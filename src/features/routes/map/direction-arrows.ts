@@ -22,6 +22,7 @@ import type { LineLook } from './livery-line';
 import { REST_LAYER, restDrawn } from './ride-rest';
 import { isMapOutOfSight } from './sheet-room';
 import { ROUTES_HIT_LAYER } from './tap';
+import { endDrawnAt } from '../model/end-labels';
 
 /**
  * Which way the jeep goes, drawn on the lit directions only; each end of each is circled and named
@@ -77,6 +78,8 @@ export interface Ride {
   to: string;
   fromHotspot?: string | null;
   toHotspot?: string | null;
+  /** Where its Start and End labels sit: on its route's own boxes (endLabelsAt), else its line's ends. */
+  labelsAt?: { from: LngLat; to: LngLat };
   /** Its route's code: a train's names its line, LRT-1, so its ends are named with their stations' codes (EndTitles). */
   routeCode?: string | null;
   /**
@@ -124,19 +127,20 @@ export function rideEnds(rides: readonly Ride[]): RideEnd[] {
     .flatMap((r) =>
       (
         [
-          ['from', r.from, r.line[0], r.fromHotspot ?? null],
-          ['to', r.to, r.line[r.line.length - 1], r.toHotspot ?? null],
+          ['from', r.from, r.line[0], r.labelsAt?.from, r.fromHotspot ?? null],
+          ['to', r.to, r.line[r.line.length - 1], r.labelsAt?.to, r.toHotspot ?? null],
         ] as const
       )
         // A loop's line comes back to where it left: its one end is the tip, the E where the ride ends there.
         .filter(([end]) => !r.loopEnd || end === (r.loopEnd === 'end' ? 'to' : 'from'))
-        .map(([end, name, at, hotspotId]) => {
+        .map(([end, name, tip, labelAt, hotspotId]) => {
+          const at = endDrawnAt(r.line, end, labelAt, r.pale);
           const same = name
             ? named.find((n) => n.name === name && haversine(n.at, at) < SAME_END_M)
             : undefined;
           if (same && same.end === end && r.id) same.rides.push(r.id);
           const paled = (r.pale ?? []).some(
-            (l) => restDrawn(l) && samePoint(end === 'from' ? l[0] : l[l.length - 1], at),
+            (l) => restDrawn(l) && samePoint(end === 'from' ? l[0] : l[l.length - 1], tip),
           );
           const e: RideEnd = {
             end,

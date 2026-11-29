@@ -9,6 +9,7 @@ import { loopRide } from './loop-ride';
 import { usePassStretches } from './pass-stretches';
 import { useRideRest } from './ride-rest';
 import type { Ridden } from './use-ride-to';
+import { endLabelsAt } from '../model/end-labels';
 import type { Hotspot } from '../model/hotspots';
 import { travelLine } from '../model/ride';
 import { directionEndHotspots, directionEnds, isLoop, type Direction } from '../model/routes';
@@ -92,6 +93,7 @@ export function useLitRides(
           ...(v.id === unmarkedId ? { isUnmarked: true, pale: [line] } : {}),
           ...directionEnds(v),
           ...directionEndHotspots(v),
+          labelsAt: endLabelsAt(v, hotspots),
           routeCode: v.route?.routeCode ?? null,
         };
       }),

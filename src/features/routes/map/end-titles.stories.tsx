@@ -54,6 +54,7 @@ const ZOOM = 13.2;
 const TALA: LngLat = [121.0467, 14.7478];
 const NOVALICHES: LngLat = [121.062, 14.75];
 const FAIRVIEW: LngLat = [121.0594, 14.7433];
+const BEHIND_TALA: LngLat = [121.0425, 14.7505];
 
 const talaToNovaliches: readonly LngLat[] = [
   TALA,
@@ -203,6 +204,54 @@ export const BothEnds: Story = {
     await expectPillOverCircle(tail);
     await expectCircleOn(canvasElement, head, TALA);
     await expectCircleOn(canvasElement, tail, NOVALICHES);
+  },
+};
+
+/**
+ * A line that runs past its tail box, on to Fairview to turn round: the End
+ * sits on its route's own tail box (`labelsAt`, endLabelsAt), Novaliches, and
+ * the line's own last point has no circle and no name. The line on past it is
+ * drawn as the rest is (the owner's call).
+ */
+export const LineRunsPastItsTailBox: Story = {
+  args: {
+    rides: [
+      rideOf({ line: [...talaToNovaliches, FAIRVIEW], labelsAt: { from: TALA, to: NOVALICHES } }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const ends = await endsOf(canvasElement, 2);
+    await settled(canvasElement);
+    const tail = endOf(ends, 'Novaliches', 'tail');
+    await expect(iconOf(tail)).toBe('end');
+    await expect(tail).not.toHaveAttribute('data-paled');
+    await expectCircleOn(canvasElement, tail, NOVALICHES);
+    await expect(tail).toHaveAttribute('data-at', NOVALICHES.join(','));
+  },
+};
+
+/**
+ * A line that starts before its head box, on a street behind Tala: the
+ * Start sits on its route's own head box (`labelsAt`), Tala, and the line's
+ * own first point has no circle and no name.
+ */
+export const LineStartsBeforeItsHeadBox: Story = {
+  args: {
+    rides: [
+      rideOf({
+        line: [BEHIND_TALA, ...talaToNovaliches],
+        labelsAt: { from: TALA, to: NOVALICHES },
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const ends = await endsOf(canvasElement, 2);
+    await settled(canvasElement);
+    const head = endOf(ends, 'Tala', 'head');
+    await expect(iconOf(head)).toBe('start');
+    await expect(head).not.toHaveAttribute('data-paled');
+    await expectCircleOn(canvasElement, head, TALA);
+    await expect(head).toHaveAttribute('data-at', TALA.join(','));
   },
 };
 

@@ -207,7 +207,13 @@ map. Until a rider picks them, where the direction leaves and where it goes.
 A row tapped on the trip becomes the end; Set as start under it makes it the
 start, and × Remove as start puts the start back where the direction leaves.
 A start alone is no ride yet: the tiles and the map stay the whole trip's
-until an end is picked.
+until an end is picked. Where the direction leaves and where it goes are
+marked on its route's own head and tail boxes, the first and last time its
+line passes them, not where the line starts and stops: a jeep that runs on past
+Philcoa to turn round by City Hall still ends at Philcoa, the turnaround drawn
+as the rest of its line (the owner, 2026-11-30). A line that never passes its
+box keeps the mark at its own end. Only the marks move: the ride, its metres
+and its fare still run the whole line.
 _Avoid_: head/tail (those are the route's), origin/destination
 
 ### People and surfaces
