@@ -100,7 +100,7 @@ const {
 // PHONE_PART=k/3 runs part k of 3, so CI can run the parts side by side, by measured time:
 // part 1 the forgiving tap and what reads its route (sections 2, 5 and 6), part 2 the trips
 // and the made-up map with what runs on it (5b, 5c, 5d, 6b and 6c), part 3 the rest (1a, 1b,
-// 3, and 4 to 4e). Section 1, the page's setup and 7 run in every part. Unset, one part runs it all.
+// 3, and 4 to 4g). Section 1, the page's setup and 7 run in every part. Unset, one part runs it all.
 const [PHONE_PART, PHONE_PARTS] = (process.env.PHONE_PART || '1/1').split('/').map(Number);
 if (
   !(PHONE_PARTS === 1 ? PHONE_PART === 1 : PHONE_PARTS === 3 && PHONE_PART >= 1 && PHONE_PART <= 3)
@@ -3874,13 +3874,17 @@ if (runsPart(3)) {
   // A tap clearly nearest one line is that line's, even with another route's line inside the
   // finger's box; midway between the two, the list asks which (the owner, 2026-11-23: a tap on one
   // route sometimes brought up the list). Found: a route's vertex with one other route's line
-  // 13–18 px off at this zoom, inside the ±20 px box, and no third route near.
+  // 13–18 px off at this zoom, inside the ±20 px box, and no third route near. Out of every
+  // hotspot's reach too, as the forgiving tap's spots are: with hotspot taps on, a box there takes
+  // the tap.
+  const besideReach = (20 * Math.SQRT2 + 9) * M_PER_PX;
   let beside = null;
   for (const r of snapshot.routes) {
     if (beside) break;
     for (const vi of sampleIndices(r.coords.length, 2000 / Math.max(1, snapshot.routes.length))) {
       const p = r.coords[vi];
       const k = mPerDegLng(p[1]);
+      if (distToHotspots(p, snapshot.polys, k) < besideReach) continue;
       const near = routesNear(p, snapshot.routes, BOX_M + 20, k);
       const others = near.filter((o) => o.routeId !== r.routeId);
       if (others.length === 0 || new Set(others.map((o) => o.routeId)).size !== 1) continue;
@@ -5020,8 +5024,50 @@ if (runsPart(3)) {
       jumped !== null && Math.abs(jumped - (40 - 24)) <= 2,
       `moved ${jumped} px for a finger's 40 px`,
     );
-    // Thrown hard past full over a long trip, the list carries on with the rest of the throw.
-    const readyCarry = await restore('low');
+    // Thrown hard past full over a long card, the list carries on with the rest of the throw. 4c's
+    // hotspot is clear of every route and lists none, so this is the card of the place with the
+    // most drawn routes linked, opened by a tap inside its box on a pixel no route covers (as 4a's),
+    // and left open for the next check to dismiss, as 4c's was; the ones after reopen 4c's.
+    const drawnDirections = new Set(
+      fileDirections.filter((d) => (d.shape?.coordinates?.length ?? 0) > 1).map((d) => d.id),
+    );
+    const routesOf = (poly) =>
+      new Set(
+        (published?.links ?? [])
+          .filter((l) => l.hotspotId === poly.id && drawnDirections.has(l.directionId))
+          .map((l) => l.directionId),
+      ).size;
+    const clearPointIn = (poly) => {
+      const c = centroidOf(poly.ring);
+      const candidates = [
+        c,
+        ...poly.ring.map((v) => [c[0] + (v[0] - c[0]) * 0.5, c[1] + (v[1] - c[1]) * 0.5]),
+      ];
+      return (
+        candidates.find((p) => {
+          if (!pointInPolygon(p, poly.ring)) return false;
+          const k = mPerDegLng(p[1]);
+          if (Math.min(...snapshot.routes.map((o) => distToLine(p, o.coords, k))) < UNDER_M)
+            return false;
+          return !snapshot.polys.some((o) => o.id !== poly.id && pointInPolygon(p, o.ring));
+        }) ?? null
+      );
+    };
+    const long = [...snapshot.polys]
+      .sort((a, b) => routesOf(b) - routesOf(a))
+      .map((poly) => ({ poly, point: clearPointIn(poly) }))
+      .find((o) => o.point);
+    let isLongOpen = false;
+    if (long) {
+      await closeCard();
+      await jumpTo(page, long.point, Z_HOT);
+      const at = await project(page, long.point);
+      const frame = await canvasBox();
+      await mapTap(frame.x + at[0], frame.y + at[1]);
+      await cardsSettled(page);
+      isLongOpen = (await cardText()).includes(long.poly.name);
+    }
+    const readyCarry = isLongOpen && (await restore('low'));
     const bodyOf = () =>
       card()
         .first()
@@ -5036,7 +5082,7 @@ if (runsPart(3)) {
       check(
         '  thrown hard past full, the sheet rests at full and the list scrolls on',
         (await sheetState()) === 'full' && carried.top > 20,
-        `data-snap=${await sheetState()}; the list scrolled ${carried.top} of ${carried.room} px`,
+        `"${long.poly.name}"'s card; data-snap=${await sheetState()}; the list scrolled ${carried.top} of ${carried.room} px`,
       );
       await card()
         .first()
@@ -5044,8 +5090,11 @@ if (runsPart(3)) {
     } else
       skip(
         '  thrown hard past full, the sheet rests at full and the list scrolls on',
-        `this trip's list has ${roomFor} px to scroll`,
+        long
+          ? `"${long.poly.name}"'s card (${routesOf(long.poly)} routes) ${isLongOpen ? `has ${roomFor} px to scroll` : 'did not open'}`
+          : 'no hotspot has a point inside it clear of every route',
       );
+    if (long && !isLongOpen) await closeCard();
 
     const readyLow = await restore('low');
     const down2 = await dragHandle(120);
