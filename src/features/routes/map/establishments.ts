@@ -28,9 +28,17 @@ const SOURCE = 'openmaptiles';
 const SOURCE_LAYER = 'poi';
 export const ESTABLISHMENT_LAYER_PREFIX = 'establishments-';
 
-const TIERS: readonly EstablishmentTier[] = [3, 2, 1];
+/**
+ * In drawing order, the malls last: MapLibre places the top layer's symbols first, so where two
+ * establishments meet, the lower tier's is kept. OpenStreetMap's terminals go over them all, and
+ * Para's own routes and hotspots over the anchor, so a mall never hides one of those.
+ */
+const TIERS: readonly EstablishmentTier[] = [3, 2, 1, 0];
 
-/** A tier's layer: the marker from its zoom, small at first; the name beside it a zoom closer. */
+/**
+ * A tier's layer: the marker from its zoom, small at first; the name beside it a zoom closer, the
+ * marker full size by then. A mall's name comes with its marker, full size from the start.
+ */
 export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecification {
   const { marker, name } = TIER_ZOOM[tier];
   return {
@@ -42,7 +50,7 @@ export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecific
     filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'name'], isEstablishment(tier)],
     layout: {
       'icon-image': byKind((kind) => establishmentImageOf(kind.glyph), ''),
-      'icon-size': ['interpolate', ['linear'], ['zoom'], marker, 0.7, name, 1],
+      'icon-size': name > marker ? ['interpolate', ['linear'], ['zoom'], marker, 0.7, name, 1] : 1,
       'icon-allow-overlap': false,
       // The most important place in a tile's grid first (OpenMapTiles' rank: 1 is the most).
       'symbol-sort-key': ['get', 'rank'],

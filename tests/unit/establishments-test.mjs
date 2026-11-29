@@ -16,6 +16,7 @@ import {
 } from '@maplibre/maplibre-gl-style-spec';
 
 import {
+  DISTRICT_ANCHOR_ZOOM,
   ESTABLISHMENT_KINDS,
   FAMILY_COLOUR,
   TIER_ZOOM,
@@ -53,7 +54,8 @@ test('the kinds never overlap: a class or subclass is one kind, and a kind is ma
 
 test('each place goes to its tier alone, with its marker and its family colour', () => {
   const cases = [
-    [place('shop', 'mall'), 1, 'establishment-shop', 'shopping'],
+    [place('shop', 'mall'), 0, 'establishment-shop', 'shopping'],
+    [place('grocery', 'department_store'), 1, 'establishment-shop', 'shopping'],
     [place('hospital', 'hospital'), 1, 'establishment-hospital', 'health'],
     [place('atm'), 2, 'establishment-atm', 'money'],
     [place('shop', 'chemist'), 2, 'establishment-pharmacy', 'health'],
@@ -66,7 +68,7 @@ test('each place goes to its tier alone, with its marker and its family colour',
   ];
   for (const [feature, tier, image, family] of cases) {
     const at = feature.properties.subclass;
-    for (const t of [1, 2, 3]) assert.equal(takes(t, feature), t === tier, `${at} in tier ${t}`);
+    for (const t of [0, 1, 2, 3]) assert.equal(takes(t, feature), t === tier, `${at} in tier ${t}`);
     const layer = establishmentLayer(tier);
     assert.equal(evaluate(layer, 'layout', 'icon-image', feature).toString(), image, at);
     assert.equal(
@@ -87,7 +89,7 @@ test('not ours: a station, a bus stop, a hotel, a charging point, a nursing home
     place('hospital', 'nursing_home'),
     nameless,
   ]) {
-    for (const t of [1, 2, 3]) assert.equal(takes(t, feature), false, JSON.stringify(feature));
+    for (const t of [0, 1, 2, 3]) assert.equal(takes(t, feature), false, JSON.stringify(feature));
   }
 });
 
@@ -102,8 +104,24 @@ test('the marker first, small; the name beside it a zoom closer', () => {
     assert.equal(evaluate(layer, 'layout', 'icon-size', atm, marker), 0.7);
     assert.equal(evaluate(layer, 'layout', 'icon-size', atm, name), 1);
   }
+  assert.ok(TIER_ZOOM[0].name < TIER_ZOOM[1].name, 'a mall named before the other big places');
+  assert.ok(
+    TIER_ZOOM[0].marker <= TIER_ZOOM[1].marker,
+    'a mall no later than the other big places',
+  );
   assert.ok(TIER_ZOOM[1].marker < TIER_ZOOM[2].marker, 'the big places before the errands');
   assert.ok(TIER_ZOOM[2].marker < TIER_ZOOM[3].marker, 'the errands before the rest');
+});
+
+test('a mall, a district anchor: its marker and its name together, full size, from its first zoom', () => {
+  const layer = establishmentLayer(0);
+  const mall = place('shop', 'mall');
+  assert.deepEqual(TIER_ZOOM[0], { marker: DISTRICT_ANCHOR_ZOOM, name: DISTRICT_ANCHOR_ZOOM });
+  assert.equal(layer.minzoom, DISTRICT_ANCHOR_ZOOM);
+  assert.equal(takes(0, mall, DISTRICT_ANCHOR_ZOOM), true);
+  const at = DISTRICT_ANCHOR_ZOOM;
+  assert.equal(evaluate(layer, 'layout', 'text-field', mall, at).toString(), 'A place');
+  assert.equal(evaluate(layer, 'layout', 'icon-size', mall, at), 1);
 });
 
 test("a design's place labels give the establishments up, and theirs are drawn last", () => {
@@ -124,10 +142,18 @@ test("a design's place labels give the establishments up, and theirs are drawn l
   const drawn = withEstablishments(style);
   assert.deepEqual(
     drawn.layers.map((l) => l.id),
-    ['background', 'detail-places', 'establishments-3', 'establishments-2', 'establishments-1'],
+    [
+      'background',
+      'detail-places',
+      'establishments-3',
+      'establishments-2',
+      'establishments-1',
+      'establishments-0',
+    ],
   );
   const places = featureFilter(drawn.layers[1].filter, 'filter');
   assert.equal(places.filter({ zoom: 17 }, place('atm')), false, 'the ATM is ours now');
+  assert.equal(places.filter({ zoom: 17 }, place('shop', 'mall')), false, 'so is the mall');
   assert.equal(places.filter({ zoom: 17 }, place('lodging', 'hotel')), true, 'the hotel is not');
   const photo = { version: 8, sources: {}, layers: [] };
   assert.equal(withEstablishments(photo), photo, 'a style without the tiles is left alone');

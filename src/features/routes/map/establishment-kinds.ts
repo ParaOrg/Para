@@ -44,8 +44,8 @@ export type EstablishmentGlyph =
   | 'money-hand'
   | 'bus';
 
-/** 1: the big places a commuter gives directions by; 2: the everyday errands; 3: the rest. */
-export type EstablishmentTier = 1 | 2 | 3;
+/** 0: the malls; 1: the other big places directions name; 2: the everyday errands; 3: the rest. */
+export type EstablishmentTier = 0 | 1 | 2 | 3;
 
 export interface EstablishmentKind {
   glyph: EstablishmentGlyph;
@@ -64,7 +64,8 @@ export interface EstablishmentKind {
  * and the department store, so those are matched by subclass.
  */
 export const ESTABLISHMENT_KINDS: readonly EstablishmentKind[] = [
-  { glyph: 'shop', family: 'shopping', tier: 1, subclasses: ['mall', 'department_store'] },
+  { glyph: 'shop', family: 'shopping', tier: 0, subclasses: ['mall'] },
+  { glyph: 'shop', family: 'shopping', tier: 1, subclasses: ['department_store'] },
   { glyph: 'hospital', family: 'health', tier: 1, subclasses: ['hospital'] },
   { glyph: 'college', family: 'education', tier: 1, classes: ['college'] },
   { glyph: 'grocery', family: 'shopping', tier: 2, subclasses: ['supermarket'] },
@@ -124,8 +125,12 @@ export const FAMILY_COLOUR: Record<EstablishmentFamily, string> = {
  */
 export const ESTABLISHMENT_FILL_ZOOM = 16;
 
+// A mall's first zoom, its name's too: a district's anchor, named from further out than the rest,
+// as Google Maps names the big malls (the owner's reference). The tiles hold no mall below z14.
+export const DISTRICT_ANCHOR_ZOOM = 14;
 /** Where a tier's marker first shows, and where its name joins it. */
 export const TIER_ZOOM: Record<EstablishmentTier, { marker: number; name: number }> = {
+  0: { marker: DISTRICT_ANCHOR_ZOOM, name: DISTRICT_ANCHOR_ZOOM },
   1: { marker: 14, name: 15 },
   2: { marker: 15, name: 16 },
   3: { marker: 16, name: 17 },

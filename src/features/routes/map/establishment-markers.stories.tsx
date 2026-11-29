@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef } from 'react';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 
 import { EXTRA_MIN_ZOOM } from './establishment-extra';
 import { markerImage } from './establishment-images';
@@ -15,8 +15,14 @@ import {
   type EstablishmentGlyph,
 } from './establishment-kinds';
 
-/** Every glyph once, in the kinds' order: what the map can draw. */
-const GLYPHS = [...new Set(ESTABLISHMENT_KINDS.map((kind) => kind.glyph))];
+/** The malls, the district anchors (tier 0): drawn as the map first shows one, with its name. */
+const MALLS = ESTABLISHMENT_KINDS.filter((kind) => kind.tier === 0);
+/** A mall's name, as the map writes it beside the marker. */
+const MALL_NAME = 'SM City Fairview';
+/** Every other glyph once, in the kinds' order: what the map can draw. */
+const GLYPHS = [
+  ...new Set(ESTABLISHMENT_KINDS.filter((kind) => kind.tier > 0).map((kind) => kind.glyph)),
+];
 /** The places the basemap's tiles lack, from Para's own files (establishment-extra.ts). */
 const EXTRAS = Object.entries(EXTRA_KIND_GLYPH);
 /** The glyphs only Overture's places use: a place to stay (establishment-overture.ts). */
@@ -50,8 +56,18 @@ function Marker({ glyph }: MarkerProps) {
 function EstablishmentLegend() {
   return (
     <ul className="grid gap-2 p-4 text-sm text-content-primary">
+      {MALLS.map((kind) => (
+        <li key={`${kind.glyph}-${kind.tier}`} className="flex items-center gap-3">
+          <Marker glyph={kind.glyph} />
+          <span className="text-map-establishment-shopping-surface italic">{MALL_NAME}</span>
+          <span>
+            a mall: {kind.family}, a district&apos;s anchor, the marker and its name together from
+            zoom {TIER_ZOOM[kind.tier].marker}
+          </span>
+        </li>
+      ))}
       {GLYPHS.map((glyph) => {
-        const kind = ESTABLISHMENT_KINDS.find((k) => k.glyph === glyph);
+        const kind = ESTABLISHMENT_KINDS.find((k) => k.glyph === glyph && k.tier > 0);
         if (!kind) return null;
         const { marker, name } = TIER_ZOOM[kind.tier];
         return (
@@ -103,11 +119,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Legend: Story = {
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('li')).toHaveLength(
-      GLYPHS.length + EXTRAS.length + OVERTURE_ONLY.length + 1,
-    );
-    await expect(canvasElement.querySelectorAll('canvas')).toHaveLength(
-      GLYPHS.length + EXTRAS.length + OVERTURE_ONLY.length + 1,
-    );
+    const count = MALLS.length + GLYPHS.length + EXTRAS.length + OVERTURE_ONLY.length + 1;
+    await expect(canvasElement.querySelectorAll('li')).toHaveLength(count);
+    await expect(canvasElement.querySelectorAll('canvas')).toHaveLength(count);
+    const mall = within(canvasElement).getByText(MALL_NAME).closest('li');
+    await expect(mall).toHaveTextContent(`together from zoom ${TIER_ZOOM[0].marker}`);
   },
 };

@@ -14,8 +14,8 @@ export const labelsNow = (page) =>
     const style = window.__map.getStyle();
     const isOurs = (l) => style.sources[l.source]?.type === 'geojson';
     const isShown = (l) => l.layout?.visibility !== 'none';
-    // The basemap's own places as markers (establishments-1 to -3), the places its tiles lack,
-    // from Para's own files (establishments-extra and -overture, GeoJSON layers), and
+    // The basemap's own places as markers (establishments-0, the malls, to -3), the places its
+    // tiles lack, from Para's own files (establishments-extra and -overture, GeoJSON layers), and
     // OpenStreetMap's terminals (osm-terminals, GeoJSON too): all go with the labels.
     const isEstablishment = (l) => /^establishments-\d$/.test(l.id);
     const isExtra = (l) =>
@@ -99,7 +99,7 @@ export async function checkLocationLabels(
       atFirst.basemap.length > 0 &&
       (isOnByDefault
         ? atFirst.basemapShown.length > 0 &&
-          atFirst.establishments.length === 3 &&
+          atFirst.establishments.length === 4 &&
           atFirst.extras === extras
         : atFirst.basemapShown.length === 0 &&
           atFirst.establishments.length === 0 &&
@@ -130,7 +130,7 @@ export async function checkLocationLabels(
     `${prefix}: on, they show with the establishments; ours stay as they were, and the choice is kept on the phone`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === 'true' &&
       shown.basemapShown.length > 0 &&
-      shown.establishments.length === 3 &&
+      shown.establishments.length === 4 &&
       shown.extras === extras &&
       sameIds(shown.ours, atFirst.ours) &&
       (await stored()) === keptOn,
