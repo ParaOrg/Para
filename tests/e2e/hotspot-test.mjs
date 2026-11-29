@@ -87,7 +87,7 @@ if (savedCount > 0) {
 // since a reload resets the camera.
 const FALLBACK_CENTER = [121.0527, 14.6187]; // Cubao, Metro Manila
 // The pinned subject line (lib/subject-line.mjs): the same roads every run.
-const savedLine = savedCount > 0 ? subjectLine(savedRoutes) : null;
+const savedLine = savedCount > 0 ? subjectLine(savedRoutes, overviews) : null;
 if (savedLine) assertNoOverview(overviews, savedLine.properties.id, 'clicking its road vertices');
 const center = savedLine
   ? savedLine.geometry.coordinates[Math.floor(savedLine.geometry.coordinates.length / 2)]

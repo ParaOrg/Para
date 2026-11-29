@@ -87,6 +87,7 @@ const centerOnLand = async () => {
   // The pinned subject line (lib/subject-line.mjs): the same roads every run.
   const subject = subjectLine(
     await page.evaluate(async () => (await window.__src('saved-routes'))?.features ?? []),
+    overviews,
   );
   savedLine = subject?.geometry.coordinates ?? [];
   if (subject) assertNoOverview(overviews, subject.properties.id, 'clicking its road vertices');

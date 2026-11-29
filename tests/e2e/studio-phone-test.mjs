@@ -110,7 +110,7 @@ await page.goto(`${BASE}/studio/?e2e=1`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__map?.loaded(), null, { timeout: 30000 });
 const saved = await waitForSource(page, 'saved-routes', 20000);
 // The pinned subject line (lib/subject-line.mjs): the same roads every run.
-const subject = saved?.length ? subjectLine(saved) : null;
+const subject = saved?.length ? subjectLine(saved, overviews) : null;
 const line = subject?.geometry.coordinates ?? [];
 if (subject) {
   assertNoOverview(overviews, subject.properties.id, 'putting points on its road vertices');
