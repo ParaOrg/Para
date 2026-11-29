@@ -3,13 +3,24 @@
 // answers fit. On a run with the stand-ins the pinned line is there with no overview, or the run
 // fails by name. On a live run editors change the lines, and any save gives a line an overview
 // (migration 0009), so a pinned line can lose its full shape at any time and nothing in the repo
-// can say which lines still have none: there the longest jeepney line the studio lists with no
-// overview stands in, with a warning naming it.
+// can say which lines still have none: there, where the studio's list gives a pinned line an
+// overview or lacks it, the longest jeepney line the list gives none stands in, with a warning
+// naming it, never one another pinned id already stands for.
 import { SUBJECT_LINES } from '../fixtures/route-tables.mjs';
 import { IS_LIVE } from './stand-ins.mjs';
 
 /** The mode a live run's stand-in line is taken from: a jeepney runs on streets the router snaps to. */
 const STAND_IN_MODE = 'jeepney';
+
+/**
+ * On a live run, the line each pinned id has stood for so far in this suite, so two pinned ids
+ * (extend-test's drawn-on and followed lines) never fall back to the same line.
+ */
+const chosenFor = new Map();
+const choose = (id, line) => {
+  chosenFor.set(id, line.properties.id);
+  return line;
+};
 
 /**
  * A subject line's feature among the saved-routes source's `features`: the drawn-on one unless
@@ -26,18 +37,25 @@ export const subjectLine = (features, overviews, id = SUBJECT_LINES.drawnOn) => 
       `subject line ${id} not in the published map; re-pick and re-record (tests/e2e/README.md)`,
     );
   }
-  if (pinned && overviews.get(id) === null) return pinned;
+  if (pinned && !overviews.has(id)) {
+    throw new Error(`pinned line ${id} was not in the studio's list`);
+  }
+  if (pinned && overviews.get(id) === null) return choose(id, pinned);
   const pins = new Set(Object.values(SUBJECT_LINES));
+  const takenByOthers = new Set(
+    [...chosenFor].filter(([pin]) => pin !== id).map(([, lineId]) => lineId),
+  );
   const candidates = lines.filter(
     (f) =>
       f.properties?.mode === STAND_IN_MODE &&
       overviews.get(f.properties.id) === null &&
-      !pins.has(f.properties.id),
+      !pins.has(f.properties.id) &&
+      !takenByOthers.has(f.properties.id),
   );
   const why = pinned ? 'has an overview' : 'is not';
   if (candidates.length === 0) {
     throw new Error(
-      `subject line ${id} ${why} in the live tables, and every other ${STAND_IN_MODE} line the studio lists has one`,
+      `subject line ${id} ${why} in the live tables, and every other ${STAND_IN_MODE} line the studio lists has one or is already a subject`,
     );
   }
   const longest = candidates.reduce((a, f) =>
@@ -46,7 +64,7 @@ export const subjectLine = (features, overviews, id = SUBJECT_LINES.drawnOn) => 
   console.log(
     `::warning::subject line ${id} ${why} in the live tables; using the longest ${STAND_IN_MODE} line without one, ${longest.properties.id} (${longest.properties.name}, ${longest.geometry.coordinates.length} points)`,
   );
-  return longest;
+  return choose(id, longest);
 };
 
 /**
