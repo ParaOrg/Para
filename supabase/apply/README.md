@@ -919,6 +919,8 @@ discarded at any age, as before. No table, policy or row changes. Apply it befor
 
 # Applying refresh_draft_base_maker to the live project
 
+**Applied by the owner on 2026-11-29** (ledger `20261129041211`); its check passed. Kept for the record; do not reapply.
+
 `20261128120000_refresh_draft_base_maker` replaces one function, `public.refresh_draft_base` (Keep my draft;
 same signature, same grants, still a security definer with its search path pinned). It answers
 `not_your_draft` to an editor who is not the draft's maker, before it reads the revision or changes anything,
