@@ -15,15 +15,20 @@ import {
   latest,
 } from '@maplibre/maplibre-gl-style-spec';
 
+import { drawEstablishmentExtras } from '../../src/features/routes/map/establishment-extra.ts';
 import {
   ESTABLISHMENT_KINDS,
   FAMILY_COLOUR,
+  MALL_ZOOM,
   TIER_ZOOM,
 } from '../../src/features/routes/map/establishment-kinds.ts';
+import { ESTABLISHMENT_ANCHOR } from '../../src/features/routes/map/establishment-loader.ts';
 import {
+  addEstablishmentLayers,
   establishmentLayer,
   withEstablishments,
 } from '../../src/features/routes/map/establishments.ts';
+import { RAIL_STOPS } from '../../src/features/routes/map/monochrome.ts';
 
 /** A place as the tiles give it: OpenMapTiles' class and subclass, a name and a rank. */
 const place = (klass, subclass = klass) => ({
@@ -53,7 +58,8 @@ test('the kinds never overlap: a class or subclass is one kind, and a kind is ma
 
 test('each place goes to its tier alone, with its marker and its family colour', () => {
   const cases = [
-    [place('shop', 'mall'), 1, 'establishment-shop', 'shopping'],
+    [place('shop', 'mall'), 0, 'establishment-shop', 'shopping'],
+    [place('grocery', 'department_store'), 1, 'establishment-shop', 'shopping'],
     [place('hospital', 'hospital'), 1, 'establishment-hospital', 'health'],
     [place('atm'), 2, 'establishment-atm', 'money'],
     [place('shop', 'chemist'), 2, 'establishment-pharmacy', 'health'],
@@ -66,7 +72,7 @@ test('each place goes to its tier alone, with its marker and its family colour',
   ];
   for (const [feature, tier, image, family] of cases) {
     const at = feature.properties.subclass;
-    for (const t of [1, 2, 3]) assert.equal(takes(t, feature), t === tier, `${at} in tier ${t}`);
+    for (const t of [0, 1, 2, 3]) assert.equal(takes(t, feature), t === tier, `${at} in tier ${t}`);
     const layer = establishmentLayer(tier);
     assert.equal(evaluate(layer, 'layout', 'icon-image', feature).toString(), image, at);
     assert.equal(
@@ -87,7 +93,7 @@ test('not ours: a station, a bus stop, a hotel, a charging point, a nursing home
     place('hospital', 'nursing_home'),
     nameless,
   ]) {
-    for (const t of [1, 2, 3]) assert.equal(takes(t, feature), false, JSON.stringify(feature));
+    for (const t of [0, 1, 2, 3]) assert.equal(takes(t, feature), false, JSON.stringify(feature));
   }
 });
 
@@ -102,8 +108,67 @@ test('the marker first, small; the name beside it a zoom closer', () => {
     assert.equal(evaluate(layer, 'layout', 'icon-size', atm, marker), 0.7);
     assert.equal(evaluate(layer, 'layout', 'icon-size', atm, name), 1);
   }
+  assert.ok(TIER_ZOOM[0].name < TIER_ZOOM[1].name, 'a mall named before the other big places');
+  assert.ok(
+    TIER_ZOOM[0].marker <= TIER_ZOOM[1].marker,
+    'a mall no later than the other big places',
+  );
   assert.ok(TIER_ZOOM[1].marker < TIER_ZOOM[2].marker, 'the big places before the errands');
   assert.ok(TIER_ZOOM[2].marker < TIER_ZOOM[3].marker, 'the errands before the rest');
+});
+
+test('a mall: its marker and its name together, full size, a zoom before a department store is named', () => {
+  const layer = establishmentLayer(0);
+  const mall = place('shop', 'mall');
+  const at = layer.minzoom;
+  assert.equal(takes(0, mall, at), true);
+  assert.equal(evaluate(layer, 'layout', 'text-field', mall, at).toString(), 'A place');
+  assert.equal(evaluate(layer, 'layout', 'icon-size', mall, at), 1);
+  const store = place('grocery', 'department_store');
+  const storeLayer = establishmentLayer(1);
+  assert.equal(evaluate(storeLayer, 'layout', 'text-field', store, MALL_ZOOM).toString(), '');
+  assert.equal(evaluate(storeLayer, 'layout', 'icon-size', store, MALL_ZOOM), 0.7);
+});
+
+/** A map that keeps its layers' order, as MapLibre's addLayer and moveLayer make it. */
+const orderedMap = (style) => {
+  const ids = style.layers.map((l) => l.id);
+  const at = (before) => (before === undefined ? ids.length : ids.indexOf(before));
+  return {
+    ids,
+    getStyle: () => style,
+    getSource: (id) => (id in style.sources ? style.sources[id] : undefined),
+    getLayer: (id) => (ids.includes(id) ? { id } : undefined),
+    setFilter: () => {},
+    addSource: () => {},
+    addLayer: (layer, before) => ids.splice(at(before), 0, layer.id),
+    moveLayer: (id, before) => {
+      ids.splice(ids.indexOf(id), 1);
+      ids.splice(at(before), 0, id);
+    },
+    on: () => {},
+  };
+};
+
+test('on the map, rail station names are placed before every establishment, and pawnshops after the malls', () => {
+  const map = orderedMap({
+    version: 8,
+    sources: { openmaptiles: { type: 'vector', url: 'https://tiles.example/planet' } },
+    layers: [{ id: 'background', type: 'background' }, RAIL_STOPS, ESTABLISHMENT_ANCHOR],
+  });
+  addEstablishmentLayers(map);
+  drawEstablishmentExtras(map);
+  // MapLibre places the top layer's symbols first: the later in this list, the sooner placed.
+  assert.deepEqual(map.ids, [
+    'background',
+    'establishments-3',
+    'establishments-2',
+    'establishments-1',
+    'establishments-extra',
+    'establishments-0',
+    RAIL_STOPS.id,
+    ESTABLISHMENT_ANCHOR.id,
+  ]);
 });
 
 test("a design's place labels give the establishments up, and theirs are drawn last", () => {
@@ -119,15 +184,25 @@ test("a design's place labels give the establishments up, and theirs are drawn l
         'source-layer': 'poi',
         filter: ['==', ['geometry-type'], 'Point'],
       },
+      RAIL_STOPS,
     ],
   };
   const drawn = withEstablishments(style);
   assert.deepEqual(
     drawn.layers.map((l) => l.id),
-    ['background', 'detail-places', 'establishments-3', 'establishments-2', 'establishments-1'],
+    [
+      'background',
+      'detail-places',
+      'establishments-3',
+      'establishments-2',
+      'establishments-1',
+      'establishments-0',
+      RAIL_STOPS.id,
+    ],
   );
   const places = featureFilter(drawn.layers[1].filter, 'filter');
   assert.equal(places.filter({ zoom: 17 }, place('atm')), false, 'the ATM is ours now');
+  assert.equal(places.filter({ zoom: 17 }, place('shop', 'mall')), false, 'so is the mall');
   assert.equal(places.filter({ zoom: 17 }, place('lodging', 'hotel')), true, 'the hotel is not');
   const photo = { version: 8, sources: {}, layers: [] };
   assert.equal(withEstablishments(photo), photo, 'a style without the tiles is left alone');

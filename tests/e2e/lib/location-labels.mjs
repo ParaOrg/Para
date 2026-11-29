@@ -14,8 +14,8 @@ export const labelsNow = (page) =>
     const style = window.__map.getStyle();
     const isOurs = (l) => style.sources[l.source]?.type === 'geojson';
     const isShown = (l) => l.layout?.visibility !== 'none';
-    // The basemap's own places as markers (establishments-1 to -3), the places its tiles lack,
-    // from Para's own files (establishments-extra and -overture, GeoJSON layers), and
+    // The basemap's own places as markers (establishments-0, the malls, to -3), the places its
+    // tiles lack, from Para's own files (establishments-extra and -overture, GeoJSON layers), and
     // OpenStreetMap's terminals (osm-terminals, GeoJSON too): all go with the labels.
     const isEstablishment = (l) => /^establishments-\d$/.test(l.id);
     const isExtra = (l) =>
@@ -30,6 +30,10 @@ export const labelsNow = (page) =>
       // terminals, 3 with the labels (2 where a page draws no terminals).
       extras: symbols.filter(isExtra).length,
       ids: style.layers.map((l) => l.id).join(','),
+      // Where Monochrome's rail station names are, and the highest establishment layer, in
+      // drawing order: MapLibre places the later layer's names first.
+      railAt: style.layers.findIndex((l) => l.id === 'detail-rail-stops'),
+      lastEstablishmentAt: style.layers.findLastIndex(isEstablishment),
       basemap: basemap.map((l) => l.id),
       basemapShown: basemap.filter(isShown).map((l) => l.id),
       ours: symbols.filter((l) => isOurs(l) && !isExtra(l) && isShown(l)).map((l) => l.id),
@@ -76,6 +80,15 @@ const pick = async (page, label) => {
 const sameIds = (a, b) => [...a].sort().join() === [...b].sort().join();
 
 /**
+ * Whether Monochrome's rail station names are drawn over every establishment (establishments.ts),
+ * so placed before them. False when either is missing: it is read only on Monochrome, labels on.
+ */
+const railStopsOver = (now) =>
+  now.railAt >= 0 && now.lastEstablishmentAt >= 0 && now.railAt > now.lastEstablishmentAt;
+const railOrder = (now) =>
+  `rail names at ${now.railAt}, the last establishment at ${now.lastEstablishmentAt}`;
+
+/**
  * The page's default, then off and on, a basemap switch, a reload, off again and another switch,
  * each read off the map. `prefix` starts each check's name; `waitForMap` waits for a reloaded
  * page's map; `isOnByDefault` and `key` are the page's own (location-labels.ts); `extras` is how
@@ -94,18 +107,19 @@ export async function checkLocationLabels(
   );
   await openCard(page);
   check(
-    `${prefix}: Location Labels is ${isOnByDefault ? 'on' : 'off'} by default, and the basemap's labels ${isOnByDefault ? 'show, with the establishments' : 'are hidden'}`,
+    `${prefix}: Location Labels is ${isOnByDefault ? 'on' : 'off'} by default, and the basemap's labels ${isOnByDefault ? 'show, with the establishments under the rail station names' : 'are hidden'}`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === String(isOnByDefault) &&
       atFirst.basemap.length > 0 &&
       (isOnByDefault
         ? atFirst.basemapShown.length > 0 &&
-          atFirst.establishments.length === 3 &&
+          atFirst.establishments.length === 4 &&
+          railStopsOver(atFirst) &&
           atFirst.extras === extras
         : atFirst.basemapShown.length === 0 &&
           atFirst.establishments.length === 0 &&
           atFirst.extras === 0) &&
       (await stored()) === null,
-    `${atFirst.basemapShown.length} of ${atFirst.basemap.length} shown; establishments ${atFirst.establishments.join(', ') || 'none'}`,
+    `${atFirst.basemapShown.length} of ${atFirst.basemap.length} shown; establishments ${atFirst.establishments.join(', ') || 'none'}; ${railOrder(atFirst)}`,
   );
   if (isOnByDefault) {
     await labelsSwitch(page).click();
@@ -127,14 +141,15 @@ export async function checkLocationLabels(
     (now) => now.basemapShown.length > 0 && now.establishments.length > 0,
   );
   check(
-    `${prefix}: on, they show with the establishments; ours stay as they were, and the choice is kept on the phone`,
+    `${prefix}: on, they show with the establishments under the rail station names; ours stay as they were, and the choice is kept on the phone`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === 'true' &&
       shown.basemapShown.length > 0 &&
-      shown.establishments.length === 3 &&
+      shown.establishments.length === 4 &&
+      railStopsOver(shown) &&
       shown.extras === extras &&
       sameIds(shown.ours, atFirst.ours) &&
       (await stored()) === keptOn,
-    `${shown.basemapShown.length} of ${shown.basemap.length} shown; ours ${shown.ours.join(', ') || 'none'}`,
+    `${shown.basemapShown.length} of ${shown.basemap.length} shown; ours ${shown.ours.join(', ') || 'none'}; ${railOrder(shown)}`,
   );
 
   const colour = await pick(page, 'Coloured');
@@ -188,5 +203,13 @@ export async function checkLocationLabels(
   check(
     `${prefix}: a tap on the words "Location Labels" flips the switch too`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === 'true',
+  );
+
+  await pick(page, 'Monochrome');
+  const back = await labelsWhen(page, (now) => now.establishments.length === 4 && now.railAt >= 0);
+  check(
+    `${prefix}: back on Monochrome, the establishments are drawn again under the rail station names`,
+    railStopsOver(back),
+    `${railOrder(back)}; ${back.ids}`,
   );
 }
