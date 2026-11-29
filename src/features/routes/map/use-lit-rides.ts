@@ -77,6 +77,11 @@ export function useLitRides(
   const selectedId = saved.selected?.id ?? null;
   const unmarkedId = startId !== null && ridden === null ? selectedId : null;
   const riding = isTripOnly && !saved.selected ? NO_DIRECTIONS : saved.litDirections;
+  // Each direction's Start and End on its route's own boxes: worked out as it lights, not at each pick.
+  const labels = useMemo(
+    () => new Map(riding.map((v) => [v.id, endLabelsAt(v, hotspots)])),
+    [riding, hotspots],
+  );
   const rides = useMemo(
     () =>
       riding.map((v): Ride => {
@@ -93,11 +98,11 @@ export function useLitRides(
           ...(v.id === unmarkedId ? { isUnmarked: true, pale: [line] } : {}),
           ...directionEnds(v),
           ...directionEndHotspots(v),
-          labelsAt: endLabelsAt(v, hotspots),
+          labelsAt: labels.get(v.id),
           routeCode: v.route?.routeCode ?? null,
         };
       }),
-    [riding, selectedId, hotspots, ridden, unmarkedId, tipId],
+    [riding, labels, selectedId, hotspots, ridden, unmarkedId, tipId],
   );
   useDirectionArrows(map, rides);
   // Outside the ride, the trip's line in its card's pale, over the lit line

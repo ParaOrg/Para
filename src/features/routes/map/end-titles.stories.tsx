@@ -8,20 +8,29 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import type { Ride } from './direction-arrows';
 import { EndTitles } from './end-titles';
+import { StationLabels } from './station-labels';
 import { CARD_SURFACE_PALE } from '../cards/livery-card';
+import { endLabelsAt } from '../model/end-labels';
+import { stopsBeyond } from '../model/end-marks';
+import type { Hotspot } from '../model/hotspots';
+import type { Direction } from '../model/routes';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-type EndTitlesProps = Omit<ComponentProps<typeof EndTitles>, 'map'>;
+type EndTitlesProps = Omit<ComponentProps<typeof EndTitles>, 'map'> & {
+  /** The first ride's stops beyond its moved Start and End too, as the open trip's (StationLabels). */
+  withStops?: boolean;
+};
 
 /**
  * The ends are DOM markers, so they need a real map to sit on. An empty
  * inline style stands in, so the story fetches no tiles (as BasemapControl's
  * do), and no line is drawn under them: the story is the ends alone.
  */
-function OnAnEmptyMap(props: EndTitlesProps) {
+function OnAnEmptyMap({ withStops = false, ...props }: EndTitlesProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
+  const [trip] = props.rides;
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -43,6 +52,16 @@ function OnAnEmptyMap(props: EndTitlesProps) {
     <>
       <div ref={containerRef} className="h-full w-full" />
       {map && <EndTitles {...props} map={map} />}
+      {map && withStops && trip && (
+        <StationLabels
+          map={map}
+          selected={talaJeep([...trip.line])}
+          hotspots={[]}
+          rows={[]}
+          livery="uv-express"
+          beyond={stopsBeyond(trip.line, trip.labelsAt, trip.pale)}
+        />
+      )}
     </>
   );
 }
@@ -207,51 +226,195 @@ export const BothEnds: Story = {
   },
 };
 
+/** A made-up box about 44 m a side around `at`: a jeep hintuan unless said otherwise. */
+const boxAround = (
+  id: string,
+  at: LngLat,
+  { informal = null, kind = 'hintuan' }: Partial<Pick<Hotspot, 'informal' | 'kind'>> = {},
+): Hotspot => {
+  const [x, y] = at;
+  const ring: LngLat[] = [
+    [x - 0.0002, y - 0.0002],
+    [x + 0.0002, y - 0.0002],
+    [x + 0.0002, y + 0.0002],
+    [x - 0.0002, y + 0.0002],
+    [x - 0.0002, y - 0.0002],
+  ];
+  return {
+    id,
+    name: id,
+    informal,
+    aliases: [],
+    kind,
+    point: { type: 'Point', coordinates: at },
+    area: { type: 'Polygon', coordinates: [ring] },
+    note: null,
+    createdAt: '2026-11-30T00:00:00Z',
+  };
+};
+
+/** The jeep from Tala to Novaliches along `line`, as the published map reads one. */
+const talaJeep = (line: LngLat[]): Direction => ({
+  id: 'tala-novaliches',
+  routeId: 'tala-novaliches-route',
+  name: 'Tala → Novaliches',
+  originTerminal: null,
+  destinationTerminal: null,
+  shape: { type: 'LineString', coordinates: line },
+  reversed: false,
+  confidence: 'drawn',
+  route: {
+    id: 'tala-novaliches-route',
+    signboard: null,
+    longName: null,
+    mode: 'jeepney',
+    fareNote: null,
+    headHotspotId: 'Tala',
+    tailHotspotId: 'Novaliches',
+    via: null,
+    name: 'Tala – Novaliches',
+  },
+});
+
+/** The ride useLitRides makes of the jeep along `line` past these boxes, its labels by endLabelsAt. */
+const rideAlong = (line: LngLat[], boxes: readonly Hotspot[], over: Partial<Ride> = {}): Ride =>
+  rideOf({ line, labelsAt: endLabelsAt(talaJeep(line), boxes), ...over });
+
+const between = (a: LngLat, b: LngLat): LngLat => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const BAYAN = between(NOVALICHES, FAIRVIEW);
+/** Tala to Novaliches, and on past Novaliches Bayan to its terminal by Fairview, to turn. */
+const runningOn: LngLat[] = [...talaToNovaliches, BAYAN, FAIRVIEW];
+/** Its boxes: Tala's, Novaliches's, and two more of Novaliches's own place past it. */
+const runningOnBoxes = [
+  boxAround('Tala', TALA),
+  boxAround('Novaliches', NOVALICHES),
+  boxAround('Novaliches Bayan', BAYAN, { informal: 'Novaliches' }),
+  boxAround('Novaliches Terminal', FAIRVIEW, { informal: 'Novaliches', kind: 'terminal' }),
+];
+
+/** The trip's stop labels (StationLabels), once the map has put `count` of them there. */
+const stopsOf = async (root: HTMLElement, count: number): Promise<HTMLElement[]> => {
+  let stops: HTMLElement[] = [];
+  await waitFor(() => {
+    stops = [...root.querySelectorAll<HTMLElement>('[data-testid="station-label"]')];
+    expect(stops).toHaveLength(count);
+  });
+  return stops;
+};
+
+/** No end title stands at the line's own end: it just ends. */
+const expectBareTip = async (ends: readonly HTMLElement[], tip: LngLat) => {
+  await expect(ends.map((e) => e.dataset.at)).not.toContain(tip.join(','));
+};
+
 /**
- * A line that runs past its tail box, on to Fairview to turn round: the End
- * sits on its route's own tail box (`labelsAt`, endLabelsAt), Novaliches, and
- * the line's own last point has no circle and no name. The line on past it is
- * drawn as the rest is (the owner's call).
+ * A line that runs past its tail box, on past Novaliches Bayan to the
+ * terminal by Fairview to turn: the End sits beside its route's own tail box,
+ * Novaliches (endLabelsAt); each hotspot the line passes beyond it is named on
+ * its box as the trip's stops are (StationLabels), and the line's own end is
+ * bare. The line on past the End is drawn as the rest is.
  */
 export const LineRunsPastItsTailBox: Story = {
-  args: {
-    rides: [
-      rideOf({ line: [...talaToNovaliches, FAIRVIEW], labelsAt: { from: TALA, to: NOVALICHES } }),
-    ],
-  },
+  args: { rides: [rideAlong(runningOn, runningOnBoxes)], withStops: true },
   play: async ({ canvasElement }) => {
     const ends = await endsOf(canvasElement, 2);
     await settled(canvasElement);
     const tail = endOf(ends, 'Novaliches', 'tail');
     await expect(iconOf(tail)).toBe('end');
     await expect(tail).not.toHaveAttribute('data-paled');
-    await expectCircleOn(canvasElement, tail, NOVALICHES);
-    await expect(tail).toHaveAttribute('data-at', NOVALICHES.join(','));
+    await expectBareTip(ends, FAIRVIEW);
+    const stops = await stopsOf(canvasElement, 2);
+    await expect(stops.map((s) => s.textContent)).toEqual([
+      'Novaliches Bayan',
+      'Novaliches Terminal',
+    ]);
+    for (const stop of stops) await expect(stop).not.toHaveAttribute('data-paled');
   },
 };
 
 /**
- * A line that starts before its head box, on a street behind Tala: the
- * Start sits on its route's own head box (`labelsAt`), Tala, and the line's
- * own first point has no circle and no name.
+ * The same line with a ride picked on its trip that stops before the tail
+ * box: Novaliches and the stops past it are all outside the ride, on the pale,
+ * as the trip's stops outside a ride are; the pick's pin carries the E.
+ */
+export const LineRunsPastItsTailBoxRidePicked: Story = {
+  args: {
+    rides: [
+      rideAlong(runningOn, runningOnBoxes, {
+        pale: [[between(talaToNovaliches[1], talaToNovaliches[2]), ...runningOn.slice(2)]],
+      }),
+    ],
+    withStops: true,
+  },
+  play: async ({ canvasElement }) => {
+    const ends = await endsOf(canvasElement, 2);
+    await settled(canvasElement);
+    const tail = endOf(ends, 'Novaliches', 'tail');
+    await expect(tail).toHaveAttribute('data-paled');
+    await expect(iconOf(tail)).toBe('none');
+    await expect(getComputedStyle(partOf(tail, 'name')).opacity).toBe('0.6');
+    for (const stop of await stopsOf(canvasElement, 2)) {
+      await expect(stop).toHaveAttribute('data-paled');
+    }
+  },
+};
+
+/** A line that starts at the depot behind Tala, before its head box. */
+const startingBehind: LngLat[] = [BEHIND_TALA, ...talaToNovaliches];
+
+/**
+ * The Start mirrored: a line that starts at the depot behind Tala. The Start
+ * sits beside its route's own head box, Tala; the depot it passes before it is
+ * named on its box as a stop is, and the line's own start is bare.
  */
 export const LineStartsBeforeItsHeadBox: Story = {
   args: {
     rides: [
-      rideOf({
-        line: [BEHIND_TALA, ...talaToNovaliches],
-        labelsAt: { from: TALA, to: NOVALICHES },
-      }),
+      rideAlong(startingBehind, [
+        boxAround('Tala', TALA),
+        boxAround('Novaliches', NOVALICHES),
+        boxAround('Tala Depot', BEHIND_TALA, { kind: 'terminal' }),
+      ]),
     ],
+    withStops: true,
   },
   play: async ({ canvasElement }) => {
     const ends = await endsOf(canvasElement, 2);
     await settled(canvasElement);
     const head = endOf(ends, 'Tala', 'head');
     await expect(iconOf(head)).toBe('start');
-    await expect(head).not.toHaveAttribute('data-paled');
-    await expectCircleOn(canvasElement, head, TALA);
-    await expect(head).toHaveAttribute('data-at', TALA.join(','));
+    await expectBareTip(ends, BEHIND_TALA);
+    const [depot] = await stopsOf(canvasElement, 1);
+    await expect(depot.textContent).toBe('Tala Depot');
+  },
+};
+
+/**
+ * A stop the direction lists before its head box, Kanlaon on the street
+ * behind Tala: a rider could board there, so the Start stays at the line's own
+ * first point (endLabelsAt's safety rule), and nothing is named beyond it.
+ */
+export const StopListedBeforeItsHeadBox: Story = {
+  args: {
+    rides: [
+      rideAlong(
+        [BEHIND_TALA, between(BEHIND_TALA, TALA), ...talaToNovaliches],
+        [
+          boxAround('Tala', TALA),
+          boxAround('Novaliches', NOVALICHES),
+          boxAround('Kanlaon', between(BEHIND_TALA, TALA)),
+        ],
+      ),
+    ],
+    withStops: true,
+  },
+  play: async ({ canvasElement }) => {
+    const ends = await endsOf(canvasElement, 2);
+    await settled(canvasElement);
+    const head = endOf(ends, 'Tala', 'head');
+    await expect(iconOf(head)).toBe('start');
+    await expect(head).toHaveAttribute('data-at', BEHIND_TALA.join(','));
+    await expect(canvasElement.querySelectorAll('[data-testid="station-label"]')).toHaveLength(0);
   },
 };
 

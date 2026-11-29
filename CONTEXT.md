@@ -210,9 +210,11 @@ A start alone is no ride yet: the tiles and the map stay the whole trip's
 until an end is picked. Where the direction leaves and where it goes are
 marked on its route's own head and tail boxes, the first and last time its
 line passes them, not where the line starts and stops: a jeep that runs on past
-Philcoa to turn round by City Hall still ends at Philcoa, the turnaround drawn
-as the rest of its line (the owner, 2026-11-30). A line that never passes its
-box keeps the mark at its own end. Only the marks move: the ride, its metres
+Philcoa to turn round by City Hall is still marked at Philcoa, the turnaround
+drawn as the rest of its line, each hotspot it passes there named on its box as
+a stop is, and the line's own end bare (the owner, 2026-11-30). A line that
+never passes its box, or passes a hintuan it lists between the box and its own
+end, keeps the mark at its own end. Only the marks move: the ride, its metres
 and its fare still run the whole line.
 _Avoid_: head/tail (those are the route's), origin/destination
 

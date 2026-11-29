@@ -16,6 +16,8 @@ const ROUTE_CARDS_FILES = [
   'src/features/routes/map/route-card-layer.tsx',
   'src/features/routes/map/route-card-slots.ts',
   'src/features/routes/map/ride-marks.tsx',
+  'src/features/routes/map/station-labels.tsx',
+  'src/features/routes/map/station-label.tsx',
   'src/features/routes/map/map-sheet-controls.tsx',
   'src/features/routes/map/map-controls-dock.tsx',
   'src/features/routes/map/use-map-floats.ts',

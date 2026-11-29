@@ -19,10 +19,11 @@ import {
 import { TILE_BUFFER, useLayerReady } from './layers';
 import { litWidthAt } from './line-style';
 import type { LineLook } from './livery-line';
-import { REST_LAYER, restDrawn } from './ride-rest';
+import { REST_LAYER } from './ride-rest';
 import { isMapOutOfSight } from './sheet-room';
 import { ROUTES_HIT_LAYER } from './tap';
-import { endDrawnAt } from '../model/end-labels';
+import type { EndLabels } from '../model/end-labels';
+import { endMark } from '../model/end-marks';
 
 /**
  * Which way the jeep goes, drawn on the lit directions only; each end of each is circled and named
@@ -79,7 +80,7 @@ export interface Ride {
   fromHotspot?: string | null;
   toHotspot?: string | null;
   /** Where its Start and End labels sit: on its route's own boxes (endLabelsAt), else its line's ends. */
-  labelsAt?: { from: LngLat; to: LngLat };
+  labelsAt?: EndLabels;
   /** Its route's code: a train's names its line, LRT-1, so its ends are named with their stations' codes (EndTitles). */
   routeCode?: string | null;
   /**
@@ -127,21 +128,18 @@ export function rideEnds(rides: readonly Ride[]): RideEnd[] {
     .flatMap((r) =>
       (
         [
-          ['from', r.from, r.line[0], r.labelsAt?.from, r.fromHotspot ?? null],
-          ['to', r.to, r.line[r.line.length - 1], r.labelsAt?.to, r.toHotspot ?? null],
+          ['from', r.from, r.fromHotspot ?? null],
+          ['to', r.to, r.toHotspot ?? null],
         ] as const
       )
         // A loop's line comes back to where it left: its one end is the tip, the E where the ride ends there.
         .filter(([end]) => !r.loopEnd || end === (r.loopEnd === 'end' ? 'to' : 'from'))
-        .map(([end, name, tip, labelAt, hotspotId]) => {
-          const at = endDrawnAt(r.line, end, labelAt, r.pale);
+        .map(([end, name, hotspotId]) => {
+          const { at, paled, isRideEnd } = endMark(r.line, end, r.labelsAt, r.pale);
           const same = name
             ? named.find((n) => n.name === name && haversine(n.at, at) < SAME_END_M)
             : undefined;
           if (same && same.end === end && r.id) same.rides.push(r.id);
-          const paled = (r.pale ?? []).some(
-            (l) => restDrawn(l) && samePoint(end === 'from' ? l[0] : l[l.length - 1], tip),
-          );
           const e: RideEnd = {
             end,
             name,
@@ -151,7 +149,7 @@ export function rideEnds(rides: readonly Ride[]): RideEnd[] {
             rides: !same && r.id ? [r.id] : [],
             of: r.id ?? null,
             paled,
-            isMarked: !paled && !r.isUnmarked && r.loopEnd !== 'bare',
+            isMarked: isRideEnd && !r.isUnmarked && r.loopEnd !== 'bare',
             mark: markOf(end, r.isBackwards ?? false),
           };
           if (e.named) named.push(e);
@@ -173,11 +171,6 @@ function markOf(end: 'from' | 'to', isBackwards: boolean): 'start' | 'end' {
  */
 export function flowLines(rides: readonly Ride[]): (readonly LngLat[])[] {
   return rides.map((r) => (r.isBackwards ? [...r.line].reverse() : r.line));
-}
-
-/** Whether two points are one: a pale stretch starting or ending where the line does. */
-function samePoint(a: LngLat, b: LngLat): boolean {
-  return a[0] === b[0] && a[1] === b[1];
 }
 
 /**

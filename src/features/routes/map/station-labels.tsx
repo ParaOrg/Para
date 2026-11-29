@@ -1,11 +1,9 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 
 import { SCALE_PX, haversine, type LngLat } from '@/shared/utils/geo';
 
-import { HintuanLabel } from './hintuan-label';
-import { useMapMarker, useMarkerElement } from './use-map-marker';
+import { StationLabel } from './station-label';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
 import { rowStops } from '../model/ride';
@@ -81,6 +79,7 @@ export function StationLabels({
   startId = null,
   endPicked = null,
   hasRide = false,
+  beyond = [],
   onPick,
 }: {
   map: MapLibreMap;
@@ -106,6 +105,12 @@ export function StationLabels({
    * every dot wears the line's colour.
    */
   hasRide?: boolean;
+  /**
+   * The hotspots the line passes beyond its moved Start and End (stopsBeyond):
+   * each named on its box as a stop is, on the pale outside the ride, and no
+   * row of the card, so no button.
+   */
+  beyond?: readonly { id: string; label: string; at: LngLat; paled: boolean }[];
 }) {
   const [named, setNamed] = useState(() => namesShow(map));
   useEffect(() => {
@@ -145,50 +150,18 @@ export function StationLabels({
           />
         ),
       )}
+      {beyond.map((s) => (
+        <StationLabel
+          key={`beyond:${s.id}`}
+          map={map}
+          rowId={s.id}
+          at={s.at}
+          label={s.label}
+          livery={livery}
+          named={named}
+          paled={s.paled}
+        />
+      ))}
     </>
-  );
-}
-
-function StationLabel({
-  map,
-  rowId,
-  at,
-  label,
-  livery,
-  named,
-  paled,
-  onPick,
-}: {
-  map: MapLibreMap;
-  rowId: string;
-  at: LngLat;
-  label: string;
-  livery: Livery;
-  named: boolean;
-  /** Outside the ride: its dot rings in the card's pale, the line's colour there, and its name is at 60%. */
-  paled: boolean;
-  onPick?: (rowId: string) => void;
-}) {
-  const el = useMarkerElement('station-label', 'hintuan-pin station-label');
-  // The row's spot moves as the trip's full line lands over its overview
-  // (rowStops runs again on the new line): moved there, not made anew (useMapMarker).
-  useMapMarker(map, el, at, { anchor: 'center', onTap: () => onPick?.(rowId) });
-  // Further out, a smaller dot (hintuan-pin.css), so the stations read as
-  // beads, not a wall; and along the rest, said for the suites, the ring's
-  // colour being the dot's own class.
-  useEffect(() => {
-    el.toggleAttribute('data-far', !named);
-    el.toggleAttribute('data-paled', paled);
-  }, [el, named, paled]);
-  // The dot and its name are one tap (the owner's call): one button around both.
-  const Tap = onPick ? 'button' : 'div';
-  return createPortal(
-    <Tap
-      {...(onPick ? { type: 'button' as const, 'aria-label': label } : {})}
-      className="station-label-tap relative flex rounded-full"
-    >
-      <HintuanLabel variant="hintuan" name={named ? label : null} livery={livery} isPaled={paled} />
-    </Tap>,
-    el,
   );
 }
