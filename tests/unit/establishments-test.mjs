@@ -15,16 +15,20 @@ import {
   latest,
 } from '@maplibre/maplibre-gl-style-spec';
 
+import { drawEstablishmentExtras } from '../../src/features/routes/map/establishment-extra.ts';
 import {
-  DISTRICT_ANCHOR_ZOOM,
   ESTABLISHMENT_KINDS,
   FAMILY_COLOUR,
+  MALL_ZOOM,
   TIER_ZOOM,
 } from '../../src/features/routes/map/establishment-kinds.ts';
+import { ESTABLISHMENT_ANCHOR } from '../../src/features/routes/map/establishment-loader.ts';
 import {
+  addEstablishmentLayers,
   establishmentLayer,
   withEstablishments,
 } from '../../src/features/routes/map/establishments.ts';
+import { RAIL_STOPS } from '../../src/features/routes/map/monochrome.ts';
 
 /** A place as the tiles give it: OpenMapTiles' class and subclass, a name and a rank. */
 const place = (klass, subclass = klass) => ({
@@ -113,15 +117,58 @@ test('the marker first, small; the name beside it a zoom closer', () => {
   assert.ok(TIER_ZOOM[2].marker < TIER_ZOOM[3].marker, 'the errands before the rest');
 });
 
-test('a mall, a district anchor: its marker and its name together, full size, from its first zoom', () => {
+test('a mall: its marker and its name together, full size, a zoom before a department store is named', () => {
   const layer = establishmentLayer(0);
   const mall = place('shop', 'mall');
-  assert.deepEqual(TIER_ZOOM[0], { marker: DISTRICT_ANCHOR_ZOOM, name: DISTRICT_ANCHOR_ZOOM });
-  assert.equal(layer.minzoom, DISTRICT_ANCHOR_ZOOM);
-  assert.equal(takes(0, mall, DISTRICT_ANCHOR_ZOOM), true);
-  const at = DISTRICT_ANCHOR_ZOOM;
+  const at = layer.minzoom;
+  assert.equal(takes(0, mall, at), true);
   assert.equal(evaluate(layer, 'layout', 'text-field', mall, at).toString(), 'A place');
   assert.equal(evaluate(layer, 'layout', 'icon-size', mall, at), 1);
+  const store = place('grocery', 'department_store');
+  const storeLayer = establishmentLayer(1);
+  assert.equal(evaluate(storeLayer, 'layout', 'text-field', store, MALL_ZOOM).toString(), '');
+  assert.equal(evaluate(storeLayer, 'layout', 'icon-size', store, MALL_ZOOM), 0.7);
+});
+
+/** A map that keeps its layers' order, as MapLibre's addLayer and moveLayer make it. */
+const orderedMap = (style) => {
+  const ids = style.layers.map((l) => l.id);
+  const at = (before) => (before === undefined ? ids.length : ids.indexOf(before));
+  return {
+    ids,
+    getStyle: () => style,
+    getSource: (id) => (id in style.sources ? style.sources[id] : undefined),
+    getLayer: (id) => (ids.includes(id) ? { id } : undefined),
+    setFilter: () => {},
+    addSource: () => {},
+    addLayer: (layer, before) => ids.splice(at(before), 0, layer.id),
+    moveLayer: (id, before) => {
+      ids.splice(ids.indexOf(id), 1);
+      ids.splice(at(before), 0, id);
+    },
+    on: () => {},
+  };
+};
+
+test('on the map, rail station names are placed before every establishment, and pawnshops after the malls', () => {
+  const map = orderedMap({
+    version: 8,
+    sources: { openmaptiles: { type: 'vector', url: 'https://tiles.example/planet' } },
+    layers: [{ id: 'background', type: 'background' }, RAIL_STOPS, ESTABLISHMENT_ANCHOR],
+  });
+  addEstablishmentLayers(map);
+  drawEstablishmentExtras(map);
+  // MapLibre places the top layer's symbols first: the later in this list, the sooner placed.
+  assert.deepEqual(map.ids, [
+    'background',
+    'establishments-3',
+    'establishments-2',
+    'establishments-1',
+    'establishments-extra',
+    'establishments-0',
+    RAIL_STOPS.id,
+    ESTABLISHMENT_ANCHOR.id,
+  ]);
 });
 
 test("a design's place labels give the establishments up, and theirs are drawn last", () => {
@@ -137,6 +184,7 @@ test("a design's place labels give the establishments up, and theirs are drawn l
         'source-layer': 'poi',
         filter: ['==', ['geometry-type'], 'Point'],
       },
+      RAIL_STOPS,
     ],
   };
   const drawn = withEstablishments(style);
@@ -149,6 +197,7 @@ test("a design's place labels give the establishments up, and theirs are drawn l
       'establishments-2',
       'establishments-1',
       'establishments-0',
+      RAIL_STOPS.id,
     ],
   );
   const places = featureFilter(drawn.layers[1].filter, 'filter');

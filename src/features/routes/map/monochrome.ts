@@ -120,7 +120,7 @@ const place = (
 });
 
 /** A rail station by its name alone, blue-gray, on the station: no train icon. */
-const RAIL_STOPS: SymbolLayerSpecification = {
+export const RAIL_STOPS: SymbolLayerSpecification = {
   id: 'detail-rail-stops',
   type: 'symbol',
   source: SOURCE,

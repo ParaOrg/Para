@@ -1,9 +1,13 @@
 import type { ExpressionSpecification, MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 
-import { drawCellLayer, type CellFeature, type CellLayer } from './establishment-cell-layer';
-import { EXTRA_SOURCE, cellSymbolLayer } from './establishment-extra';
 import {
   ESTABLISHMENT_FILL_ZOOM,
+  drawCellLayer,
+  type CellFeature,
+  type CellLayer,
+} from './establishment-cell-layer';
+import { EXTRA_SOURCE, cellSymbolLayer } from './establishment-extra';
+import {
   FAMILY_COLOUR,
   establishmentImageOf,
   familyOfGlyph,

@@ -76,6 +76,16 @@ const pick = async (page, label) => {
 const sameIds = (a, b) => [...a].sort().join() === [...b].sort().join();
 
 /**
+ * Whether Monochrome's rail station names are over every establishment (establishments.ts), so
+ * placed before them: true when the map has none, as a design without them does.
+ */
+const railStopsOver = (ids) => {
+  const order = ids.split(',');
+  const rail = order.indexOf('detail-rail-stops');
+  return rail < 0 || order.every((id, at) => !/^establishments-d$/.test(id) || at < rail);
+};
+
+/**
  * The page's default, then off and on, a basemap switch, a reload, off again and another switch,
  * each read off the map. `prefix` starts each check's name; `waitForMap` waits for a reloaded
  * page's map; `isOnByDefault` and `key` are the page's own (location-labels.ts); `extras` is how
@@ -94,12 +104,13 @@ export async function checkLocationLabels(
   );
   await openCard(page);
   check(
-    `${prefix}: Location Labels is ${isOnByDefault ? 'on' : 'off'} by default, and the basemap's labels ${isOnByDefault ? 'show, with the establishments' : 'are hidden'}`,
+    `${prefix}: Location Labels is ${isOnByDefault ? 'on' : 'off'} by default, and the basemap's labels ${isOnByDefault ? 'show, with the establishments under the rail station names' : 'are hidden'}`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === String(isOnByDefault) &&
       atFirst.basemap.length > 0 &&
       (isOnByDefault
         ? atFirst.basemapShown.length > 0 &&
           atFirst.establishments.length === 4 &&
+          railStopsOver(atFirst.ids) &&
           atFirst.extras === extras
         : atFirst.basemapShown.length === 0 &&
           atFirst.establishments.length === 0 &&
@@ -127,10 +138,11 @@ export async function checkLocationLabels(
     (now) => now.basemapShown.length > 0 && now.establishments.length > 0,
   );
   check(
-    `${prefix}: on, they show with the establishments; ours stay as they were, and the choice is kept on the phone`,
+    `${prefix}: on, they show with the establishments under the rail station names; ours stay as they were, and the choice is kept on the phone`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === 'true' &&
       shown.basemapShown.length > 0 &&
       shown.establishments.length === 4 &&
+      railStopsOver(shown.ids) &&
       shown.extras === extras &&
       sameIds(shown.ours, atFirst.ours) &&
       (await stored()) === keptOn,
