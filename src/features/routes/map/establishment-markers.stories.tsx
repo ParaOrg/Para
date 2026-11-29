@@ -39,11 +39,12 @@ const FAMILY_TEXT = {
 } satisfies Record<EstablishmentFamily, string>;
 
 /**
- * What a glyph's row stands for when more than one kind shares the glyph: the tiles' values of the
- * kinds it lists (the shop's is the department store; the mall has its own row). Else nothing.
+ * What a glyph's row stands for when another tier draws the same glyph: the tiles' values of the
+ * kinds the row lists (the shop's is the department store; the mall has its own row). Else nothing.
  */
 function sharedBy(glyph: EstablishmentGlyph): string | null {
-  if (ESTABLISHMENT_KINDS.filter((kind) => kind.glyph === glyph).length < 2) return null;
+  const tiers = new Set(ESTABLISHMENT_KINDS.filter((k) => k.glyph === glyph).map((k) => k.tier));
+  if (tiers.size < 2) return null;
   const values = ESTABLISHMENT_KINDS.filter((kind) => kind.glyph === glyph && kind.tier > 0)
     .flatMap((kind) => [...(kind.classes ?? []), ...(kind.subclasses ?? [])])
     .map((value) => value.replaceAll('_', ' '));
@@ -155,5 +156,6 @@ export const Legend: Story = {
     const mall = within(canvasElement).getByText(MALL_NAME).closest('li');
     await expect(mall).toHaveTextContent(`together from zoom ${TIER_ZOOM[0].marker}`);
     await expect(within(canvasElement).getByText(/^shop \(department store\)/)).toBeVisible();
+    await expect(within(canvasElement).getByText(/^pharmacy: health/)).toBeVisible();
   },
 };

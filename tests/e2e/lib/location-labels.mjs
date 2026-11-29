@@ -30,6 +30,10 @@ export const labelsNow = (page) =>
       // terminals, 3 with the labels (2 where a page draws no terminals).
       extras: symbols.filter(isExtra).length,
       ids: style.layers.map((l) => l.id).join(','),
+      // Where Monochrome's rail station names are, and the highest establishment layer, in
+      // drawing order: MapLibre places the later layer's names first.
+      railAt: style.layers.findIndex((l) => l.id === 'detail-rail-stops'),
+      lastEstablishmentAt: style.layers.findLastIndex(isEstablishment),
       basemap: basemap.map((l) => l.id),
       basemapShown: basemap.filter(isShown).map((l) => l.id),
       ours: symbols.filter((l) => isOurs(l) && !isExtra(l) && isShown(l)).map((l) => l.id),
@@ -76,14 +80,13 @@ const pick = async (page, label) => {
 const sameIds = (a, b) => [...a].sort().join() === [...b].sort().join();
 
 /**
- * Whether Monochrome's rail station names are over every establishment (establishments.ts), so
- * placed before them: true when the map has none, as a design without them does.
+ * Whether Monochrome's rail station names are drawn over every establishment (establishments.ts),
+ * so placed before them. False when either is missing: it is read only on Monochrome, labels on.
  */
-const railStopsOver = (ids) => {
-  const order = ids.split(',');
-  const rail = order.indexOf('detail-rail-stops');
-  return rail < 0 || order.every((id, at) => !/^establishments-d$/.test(id) || at < rail);
-};
+const railStopsOver = (now) =>
+  now.railAt >= 0 && now.lastEstablishmentAt >= 0 && now.railAt > now.lastEstablishmentAt;
+const railOrder = (now) =>
+  `rail names at ${now.railAt}, the last establishment at ${now.lastEstablishmentAt}`;
 
 /**
  * The page's default, then off and on, a basemap switch, a reload, off again and another switch,
@@ -110,13 +113,13 @@ export async function checkLocationLabels(
       (isOnByDefault
         ? atFirst.basemapShown.length > 0 &&
           atFirst.establishments.length === 4 &&
-          railStopsOver(atFirst.ids) &&
+          railStopsOver(atFirst) &&
           atFirst.extras === extras
         : atFirst.basemapShown.length === 0 &&
           atFirst.establishments.length === 0 &&
           atFirst.extras === 0) &&
       (await stored()) === null,
-    `${atFirst.basemapShown.length} of ${atFirst.basemap.length} shown; establishments ${atFirst.establishments.join(', ') || 'none'}`,
+    `${atFirst.basemapShown.length} of ${atFirst.basemap.length} shown; establishments ${atFirst.establishments.join(', ') || 'none'}; ${railOrder(atFirst)}`,
   );
   if (isOnByDefault) {
     await labelsSwitch(page).click();
@@ -142,11 +145,11 @@ export async function checkLocationLabels(
     (await labelsSwitch(page).getAttribute('aria-checked')) === 'true' &&
       shown.basemapShown.length > 0 &&
       shown.establishments.length === 4 &&
-      railStopsOver(shown.ids) &&
+      railStopsOver(shown) &&
       shown.extras === extras &&
       sameIds(shown.ours, atFirst.ours) &&
       (await stored()) === keptOn,
-    `${shown.basemapShown.length} of ${shown.basemap.length} shown; ours ${shown.ours.join(', ') || 'none'}`,
+    `${shown.basemapShown.length} of ${shown.basemap.length} shown; ours ${shown.ours.join(', ') || 'none'}; ${railOrder(shown)}`,
   );
 
   const colour = await pick(page, 'Coloured');
@@ -200,5 +203,13 @@ export async function checkLocationLabels(
   check(
     `${prefix}: a tap on the words "Location Labels" flips the switch too`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === 'true',
+  );
+
+  await pick(page, 'Monochrome');
+  const back = await labelsWhen(page, (now) => now.establishments.length === 4 && now.railAt >= 0);
+  check(
+    `${prefix}: back on Monochrome, the establishments are drawn again under the rail station names`,
+    railStopsOver(back),
+    `${railOrder(back)}; ${back.ids}`,
   );
 }
