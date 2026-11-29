@@ -1803,6 +1803,11 @@ begin
   perform private.require_editor();
   select * into d from public.draft where id = p_draft for update;
   if not found then return jsonb_build_object('code', 'no_draft'); end if;
+  -- The maker's own, or a maker-less draft (its maker's account is gone): the same rule as
+  -- save_draft and draft_update.
+  if d.editor_id is not null and d.editor_id is distinct from (select auth.uid()) then
+    return jsonb_build_object('code', 'not_your_draft');
+  end if;
   if p_revision is null or d.revision <> p_revision then
     return jsonb_build_object('code', 'revision_mismatch', 'current_revision', d.revision);
   end if;
