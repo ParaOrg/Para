@@ -35,6 +35,7 @@ if ((await waitForSource(page, 'saved-routes')).length === 0)
 // The pinned subject line (lib/subject-line.mjs): the same roads every run.
 const subject = subjectLine(
   await page.evaluate(async () => (await window.__src('saved-routes')).features),
+  overviews,
 );
 const line = subject.geometry.coordinates;
 assertNoOverview(overviews, subject.properties.id, 'extending its road vertices');
@@ -197,7 +198,7 @@ const savedFeatures = await page.evaluate(
   async () => (await window.__src('saved-routes')).features,
 );
 const saved = savedFeatures.map((f) => ({ id: f.properties.id, coords: f.geometry.coordinates }));
-const followedLine = subjectLine(savedFeatures, SUBJECT_LINES.followed);
+const followedLine = subjectLine(savedFeatures, overviews, SUBJECT_LINES.followed);
 const toFollow = followedLine.geometry.coordinates;
 assertNoOverview(overviews, followedLine.properties.id, "extend's point-for-point follow check");
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();

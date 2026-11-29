@@ -1,28 +1,50 @@
 // The saved lines the drawing suites draw on and follow, by id (SUBJECT_LINES, published lines in
 // fixtures/route-tables.mjs), so every run clicks the same roads and the router's recorded
-// answers fit. On a run with the stand-ins its absence fails the run by name. On a live run, where
-// editors can change the lines, the longest saved line stands in, with a warning naming it.
+// answers fit. On a run with the stand-ins the pinned line is there with no overview, or the run
+// fails by name. On a live run editors change the lines, and any save gives a line an overview
+// (migration 0009), so a pinned line can lose its full shape at any time and nothing in the repo
+// can say which lines still have none: there the longest jeepney line the studio lists with no
+// overview stands in, with a warning naming it.
 import { SUBJECT_LINES } from '../fixtures/route-tables.mjs';
 import { IS_LIVE } from './stand-ins.mjs';
 
-/** A subject line's feature among the saved-routes source's `features`: the drawn-on one unless named. */
-export const subjectLine = (features, id = SUBJECT_LINES.drawnOn) => {
+/** The mode a live run's stand-in line is taken from: a jeepney runs on streets the router snaps to. */
+const STAND_IN_MODE = 'jeepney';
+
+/**
+ * A subject line's feature among the saved-routes source's `features`: the drawn-on one unless
+ * named. `overviews` is watchOverviews' map, read for a live run's stand-in.
+ */
+export const subjectLine = (features, overviews, id = SUBJECT_LINES.drawnOn) => {
   const lines = features.filter(
     (f) => f.geometry?.type === 'LineString' && (f.geometry.coordinates?.length ?? 0) > 1,
   );
   const pinned = lines.find((f) => f.properties?.id === id);
-  if (pinned) return pinned;
   if (!IS_LIVE) {
+    if (pinned) return pinned;
     throw new Error(
       `subject line ${id} not in the published map; re-pick and re-record (tests/e2e/README.md)`,
     );
   }
-  const longest = lines.reduce(
-    (a, f) => (!a || f.geometry.coordinates.length > a.geometry.coordinates.length ? f : a),
-    null,
+  if (pinned && overviews.get(id) === null) return pinned;
+  const pins = new Set(Object.values(SUBJECT_LINES));
+  const candidates = lines.filter(
+    (f) =>
+      f.properties?.mode === STAND_IN_MODE &&
+      overviews.get(f.properties.id) === null &&
+      !pins.has(f.properties.id),
+  );
+  const why = pinned ? 'has an overview' : 'is not';
+  if (candidates.length === 0) {
+    throw new Error(
+      `subject line ${id} ${why} in the live tables, and every other ${STAND_IN_MODE} line the studio lists has one`,
+    );
+  }
+  const longest = candidates.reduce((a, f) =>
+    f.geometry.coordinates.length > a.geometry.coordinates.length ? f : a,
   );
   console.log(
-    `::warning::subject line ${id} not in the live tables; using the longest, ${longest?.properties?.id}`,
+    `::warning::subject line ${id} ${why} in the live tables; using the longest ${STAND_IN_MODE} line without one, ${longest.properties.id} (${longest.properties.name}, ${longest.geometry.coordinates.length} points)`,
   );
   return longest;
 };
@@ -44,8 +66,9 @@ export const watchOverviews = (page) => {
 };
 
 /**
- * That a pinned line still has no overview, so the map draws its full shape, which `needs`
- * relies on. Editors can give a live line one; then the run fails here, saying so.
+ * That a subject line has no overview, so the map draws its full shape, which `needs` relies on.
+ * The stand-ins never give the pinned lines one (fixtures/route-tables.mjs), and on a live run
+ * subjectLine has already passed over a pinned line that has one: this guards both.
  */
 export const assertNoOverview = (overviews, id, needs) => {
   if (!overviews.has(id)) throw new Error(`pinned line ${id} was not in the studio's list`);
