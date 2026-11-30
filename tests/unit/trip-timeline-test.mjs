@@ -1,6 +1,6 @@
 // A trip's timeline with the rows past its ends apart (src/features/routes/model/trip-timeline.ts):
 // the hintuans its line passes before the Start's box listed above the Start, those past the End's
-// under the End (the owner, 2026-11-30), each where a ride to it would end; a terminal past the
+// under the End, each where a ride to it would end; a terminal past the
 // End is no row. Where a ride lies among them (ride-rows.ts) and each row's state on the card
 // (timeline-row-states.ts).
 //

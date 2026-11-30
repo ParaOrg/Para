@@ -208,7 +208,7 @@ test('the owner’s example on the committed map: MRT-3 Southbound, Shaw Bouleva
   assert.ok(railFares('MRT-3', 'Shaw Boulevard', 'Quezon Avenue'), 'priced by the station pair');
 });
 
-// A line that starts before its head's box and runs on past its tail's (the owner, 2026-11-30):
+// A line that starts before its head's box and runs on past its tail's:
 // the Start at Head's box, 0.01, and the End at Tail's, 0.04; Pasong before it, Quarry after.
 const BOXED = [
   { ...box('h2', 0.01, 'Head'), kind: 'terminal' },
@@ -275,7 +275,7 @@ test('the committed map: the whole rides and fares that run between their own bo
     const metres = wholeRideMetres(v, tripTimeline(v, m.hotspots, along).span);
     return [Math.round(metres / 100) / 10, rideFare(v.route.mode, metres, '2026-11-30')];
   };
-  // The owner chose these knowingly (2026-11-30): before, each ran its whole line.
+  // Each ran its whole line before (docs/adr/0012).
   assert.deepEqual(whole('Novaliches → Philcoa'), [13, '₱30–32'], 'was 15.0 km, ₱36–38');
   assert.deepEqual(whole('Bagong Silang Kanan 5 → Novaliches'), [8.3, '₱22–24'], 'was ₱24–26');
   assert.deepEqual(whole('Bagong Silang Kanan 5 → Philcoa'), [23.3, '₱52–54'], 'was ₱54–56');

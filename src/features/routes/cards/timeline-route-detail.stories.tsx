@@ -809,7 +809,7 @@ export const RailWithCodes: Story = {
   },
 };
 
-/** Rows past the trip's ends (the owner, 2026-11-30): one the line passes before the Start, one past the End. */
+/** Rows past the trip's ends: one the line passes before the Start, one past the End. */
 const pastItsEnds = {
   before: [{ id: 'b0', label: 'Jordan Plains' }],
   after: [{ id: 'a0', label: 'Quezon City Hall' }],
