@@ -13,7 +13,7 @@
 import { chromium } from 'playwright';
 import { BASE, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
 import { drawing } from './lib/studio.mjs';
-import { assertNoOverview, subjectLine, watchOverviews } from './lib/subject-line.mjs';
+import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const W = 390,
   H = 844;
@@ -115,7 +115,7 @@ const line = subject?.geometry.coordinates ?? [];
 if (subject) {
   assertNoOverview(overviews, subject.properties.id, 'putting points on its road vertices');
 }
-const centre = line.length ? line[Math.floor(line.length / 2)] : [121.0527, 14.6187];
+const centre = line.length ? line[centreIndex(line)] : [121.0527, 14.6187];
 box = await page.locator('canvas.maplibregl-canvas').boundingBox();
 const recentre = async (zoom = 15) => {
   await page.evaluate(

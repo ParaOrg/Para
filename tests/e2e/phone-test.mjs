@@ -98,9 +98,10 @@ const {
  * holds everything its checks need, so a skip there is a check that broke.
  */
 // PHONE_PART=k/3 runs part k of 3, so CI can run the parts side by side, by measured time:
-// part 1 the forgiving tap and what reads its route (sections 2, 5 and 6), part 2 the trips
-// and the made-up map with what runs on it (5b, 5c, 5d, 6b and 6c), part 3 the rest (1a, 1b,
-// 3, and 4 to 4g). Section 1, the page's setup and 7 run in every part. Unset, one part runs it all.
+// part 1 the forgiving tap and what reads its route (sections 2, 5 and 6) and a long trip (5a),
+// part 2 the trips and the made-up map with what runs on it (5b, 5c, 5d, 6b and 6c), part 3 the
+// rest (1a, 1b, 3, and 4 to 4g). Section 1, the page's setup and 7 run in every part. Unset, one
+// part runs it all.
 const [PHONE_PART, PHONE_PARTS] = (process.env.PHONE_PART || '1/1').split('/').map(Number);
 if (
   !(PHONE_PARTS === 1 ? PHONE_PART === 1 : PHONE_PARTS === 3 && PHONE_PART >= 1 && PHONE_PART <= 3)
@@ -5516,16 +5517,14 @@ if (runsPart(1)) {
         sameCamera(camBeforeOpen, camAfterOpen) && overviewAtOpen,
         JSON.stringify({ camBeforeOpen, camAfterOpen, overviewAtOpen }),
       );
-      // A guard on the trip as it is drawn: at full height, every stop shown, so that it runs past
-      // the screen, scrolled to its end, its last row is in reach.
-      const tripEnd = (await handleTo('full'))
-        ? await endClearsFooter('[data-testid="card"]')
-        : { ok: false, why: `the trip would not go to full: data-snap=${await sheetState()}` };
-      check(
-        "  on a small phone at full height: the trip's last row clears the footer",
-        tripEnd.ok,
-        JSON.stringify(tripEnd),
-      );
+      // At full height the screen resizes to a small phone and back, for the Overview check
+      // below. The trip's last row clearing the footer is checked on a long trip (5a): this
+      // one may have no hintuans, and so nothing to scroll.
+      await handleTo('full');
+      await page.setViewportSize({ width: 375, height: 667 });
+      await cardsSettled(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await cardsSettled(page);
 
       // The sheet at another height leaves the camera where it is: the camera is the
       // commuter's until they ask, by the Overview button.
@@ -5589,6 +5588,38 @@ if (runsPart(1)) {
         `left ${leftR}; list ${listedR}`,
       );
     }
+    await closeCard();
+  }
+}
+
+// ------------------------------------- 5a. a long trip's last row, on a small phone
+// A guard on the trip as it is drawn: at full height on a small phone, every stop shown, so
+// that it runs past the screen, scrolled to its end, its last row is in reach. Checked on the
+// trip with the most hintuans that a tap can open alone, not on route A's, which is picked for
+// its room on the map and may have none.
+if (runsPart(1)) {
+  const name = 'a long trip on a small phone at full height: its last row clears the footer';
+  const hintuansOf = (id) => (published?.links ?? []).filter((l) => l.directionId === id).length;
+  const longest = fileDirections
+    .filter((d) => (d.shape?.coordinates?.length ?? 0) > 1 && !loopIds.has(d.id))
+    .sort((a, z) => hintuansOf(z.id) - hintuansOf(a.id));
+  let longOne = null;
+  for (const d of longest.slice(0, 5))
+    if (await openAlone(d)) {
+      longOne = d;
+      break;
+    }
+  if (!longOne) {
+    check(name, false, 'none of the five longest trips has a stretch of line a tap opens alone');
+  } else {
+    const tripEnd = (await handleTo('full'))
+      ? await endClearsFooter('[data-testid="card"]')
+      : { ok: false, why: `the trip would not go to full: data-snap=${await sheetState()}` };
+    check(
+      name,
+      tripEnd.ok,
+      JSON.stringify({ trip: longOne.name, hintuans: hintuansOf(longOne.id), ...tripEnd }),
+    );
     await closeCard();
   }
 }
