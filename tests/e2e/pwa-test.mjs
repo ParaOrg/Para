@@ -253,6 +253,24 @@ try {
   // ---------------------------------------------- the map: online, then off
   const ctx = await browser.newContext(phone);
   await watchPolicies(ctx, policyWatch);
+  // Every request of this context's not yet answered, the page's and its worker's own, and when one
+  // last started or ended: for the update check, which taps only once none is in flight.
+  const inFlight = new Set();
+  let lastRequestAt = Date.now();
+  ctx.on('request', (r) => {
+    inFlight.add(r);
+    lastRequestAt = Date.now();
+  });
+  for (const ended of ['requestfinished', 'requestfailed'])
+    ctx.on(ended, (r) => {
+      inFlight.delete(r);
+      lastRequestAt = Date.now();
+    });
+  /** How many requests are in flight, with the first three addresses, for a check's detail. */
+  const inFlightNow = () => {
+    const urls = [...inFlight].slice(0, 3).map((r) => r.url());
+    return urls.length ? `${inFlight.size} (${urls.join(', ')})` : '0';
+  };
   // How many new workers the browser found, for the update check's detail only: with the basemap
   // stood in, Chromium finds an extra one after the tap (.scratch/ci-flakes/issues/04).
   let workersFound = 0;
@@ -641,6 +659,19 @@ try {
     });
     check('the new worker waits while the old one keeps controlling the page', stillOld);
     if (offered) {
+      // Chromium brings a waiting worker in at skipWaiting() only once the active one has no fetch
+      // in flight, so a tap while the map still loads through the old worker waits on that load,
+      // for as long as the slowest request takes: past the check's 35 s now and then on CI (runs
+      // 46380176621 and 46438985638, one worker found, the new one still waiting). The page has
+      // just reloaded, so let its map load and the network go quiet first: what the tap must then
+      // do is the app's alone. Not quiet within 60 s, it taps all the same and the detail says so.
+      await mapLoad(page).catch(() => {});
+      const quiet = await until(
+        async () => inFlight.size === 0 && Date.now() - lastRequestAt >= 1000,
+        (isQuiet) => isQuiet,
+        60000,
+      );
+      const atTap = inFlightNow();
       await Promise.all([
         page.waitForEvent('load', { timeout: 15000 }).catch(() => {}),
         page.locator('[data-testid="update"]').click(),
@@ -661,7 +692,9 @@ try {
       check(
         'tapping Reload brings the new worker in and the button goes',
         !after.waiting && after.controlled && !after.button,
-        `${JSON.stringify(after)}, ${workersFound} new worker(s) found`,
+        `${JSON.stringify(after)}, ${workersFound} new worker(s) found, ` +
+          `${quiet ? 'the network quiet at the tap' : `in flight at the tap ${atTap}`}, ` +
+          `in flight now ${inFlightNow()}`,
       );
     }
   } finally {
