@@ -6,9 +6,9 @@ import { ESTABLISHMENT_IMAGE_PREFIX } from './establishment-loader';
  * The establishments the map draws from the basemap's own places (OpenMapTiles' `poi` layer, in
  * every design's tiles): which places, in which family, with which glyph, from which zoom. The
  * pattern is Apple Maps' (the owner's baseline, 2026-11-22): a round marker in the family's colour
- * with a white glyph, the marker alone first and its name beside it one zoom closer (but a mall,
- * named with its marker: MALL_ZOOM), the big places before the small shops, and collisions
- * thinning the rest. The look is a placeholder until the owner's Figma: the colours are tokens
+ * with a white glyph, full size and named from the zoom it first shows (TIER_ZOOM), the big places
+ * before the small shops, and collisions thinning the rest: a name that does not fit is dropped,
+ * its marker kept. The look is a placeholder until the owner's Figma: the colours are tokens
  * (Map/Establishment/…), the glyphs Maki's and Temaki's (establishment-icons/, both CC0). Like the
  * layers (establishments.ts), this is in the establishments' own chunk, fetched once a design
  * shows them: none of it is in the page's opening code.
@@ -121,19 +121,19 @@ export const FAMILY_COLOUR: Record<EstablishmentFamily, string> = {
 };
 
 /**
- * Where a mall first shows, its name with it: a district's landmark, named from further out than
- * the other places, as Google Maps names the big malls. No sooner: the basemap's tiles hold no
- * mall below z14.
+ * Where a mall first shows, with its name: a district's landmark, from as far out as the
+ * basemap's tiles allow, since they hold no mall below z14.
  */
 export const MALL_ZOOM = 14;
 
-/** Where a tier's marker first shows, and where its name joins it. */
-export const TIER_ZOOM: Record<EstablishmentTier, { marker: number; name: number }> = {
-  0: { marker: MALL_ZOOM, name: MALL_ZOOM },
-  1: { marker: 14, name: 15 },
-  2: { marker: 15, name: 16 },
-  3: { marker: 16, name: 17 },
-};
+/** Where a tier's marker first shows, full size, with its name beside it. */
+export const TIER_ZOOM: Record<EstablishmentTier, number> = { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 };
+
+/**
+ * Where a terminal's marker first shows, an everyday errand's (tier 2), and its name a zoom
+ * closer: a terminal is transit, not an establishment, so it keeps its own step.
+ */
+export const TERMINAL_ZOOM = { marker: TIER_ZOOM[2], name: TIER_ZOOM[2] + 1 } as const;
 
 export function establishmentImageOf(glyph: EstablishmentGlyph): string {
   return `${ESTABLISHMENT_IMAGE_PREFIX}${glyph}`;
