@@ -1,6 +1,5 @@
 import type { GeoJSONSource, MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 
-import { ESTABLISHMENT_FILL_ZOOM } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
 import { ESTABLISHMENT_CELL_DEG, establishmentCellOf } from '../published/establishment-cells';
 import type { CellFiles } from '../published/fetch-establishments';
@@ -12,6 +11,12 @@ import type { CellFiles } from '../published/fetch-establishments';
  * Part of the establishments' own chunk, so none of it is in the page's opening code; drawn while
  * the design shows its Location Labels, and gone with them.
  */
+
+/**
+ * Where the places from Para's own cell files first show (the pawnshops, Overture's places): the
+ * cells are read only from here in, and each place's name joins it a zoom closer.
+ */
+export const ESTABLISHMENT_FILL_ZOOM = 16;
 
 /** How many cells one view may ask for: a phone at ESTABLISHMENT_FILL_ZOOM sees one to four. */
 const MOST_CELLS = 9;

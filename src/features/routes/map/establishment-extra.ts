@@ -2,9 +2,13 @@ import type { ExpressionSpecification, MapLibreMap, SymbolLayerSpecification } f
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
-import { drawCellLayer, type CellFeature, type CellLayer } from './establishment-cell-layer';
 import {
   ESTABLISHMENT_FILL_ZOOM,
+  drawCellLayer,
+  type CellFeature,
+  type CellLayer,
+} from './establishment-cell-layer';
+import {
   EXTRA_FAMILY,
   EXTRA_KIND_GLYPH,
   FAMILY_COLOUR,
@@ -90,7 +94,8 @@ const EXTRAS: CellLayer<EstablishmentCell> = {
   layer: EXTRA_LAYER,
   files: establishmentFiles,
   features: extraFeatures,
-  under: [],
+  // Under the malls (establishments.ts' tier 0), so a pawnshop inside one never hides its name.
+  under: ['establishments-0'],
   failure: 'The map could not draw its pawnshops.',
 };
 
