@@ -13,12 +13,11 @@ import { isExpressionFilter } from './station-mask';
 /**
  * Location Labels, the Map Style card's switch: the basemap's own words
  * (places, streets, POIs, road shields, water and park names) and icons
- * shown or not. On by default on the public map, with the establishments, and
- * in the studio, where editors draw by the streets (PREFERENCE). Off by default
- * on the contributor page, so its map reads as Para's: our labels (hintuans,
- * terminals, route codes, a ride's) are drawn from our own GeoJSON sources, or
- * as HTML over the map, and always stay. The basemap's train stations stay
- * too, by their icon alone (isPlaceIcons).
+ * shown or not. Off by default on the public map and the contributor page,
+ * so the map reads as Para's: our labels (hintuans, terminals, route codes, a
+ * ride's) are drawn from our own GeoJSON sources, or as HTML over the map,
+ * and always stay. The basemap's train stations stay too, by their icon alone
+ * (isPlaceIcons). On in the studio, where editors draw by the streets.
  *
  * A basemap label is found by what it is, not by a list of names a style
  * update could change: a symbol layer drawn from a source that is not

@@ -1,4 +1,10 @@
-import type { GeoJSONSource, MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  GeoJSONSource,
+  MapLibreMap,
+  SymbolLayerSpecification,
+} from 'maplibre-gl';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
@@ -6,6 +12,8 @@ import { addEstablishmentImage } from './establishment-images';
 import { establishmentImageOf } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
 import { LANDMARK_LOOK, landmarkFeatures } from './landmark-kinds';
+import { keepLayerUnder } from './layer-order';
+import { isExpressionFilter } from './station-mask';
 import { fetchMapLandmarks } from '../published/fetch-map-landmarks';
 
 /*
@@ -16,6 +24,9 @@ import { fetchMapLandmarks } from '../published/fetch-map-landmarks';
  * (establishment-drawing.ts), so drawn while the design shows its Location Labels and gone with
  * them. They sit under the design's town and city names, which win where both would show, and
  * over its neighbourhood names; Para's own labels and the rail station names stay over them all.
+ *
+ * TODO: the landmarks' names exist only on the map canvas, like the establishments'; they need a
+ * text alternative for screen-reader users.
  */
 
 /** The landmarks' source and layer. */
@@ -31,9 +42,17 @@ interface LayerOutline {
   filter?: unknown;
 }
 
+/** NAIA's code in the basemap's airport names, whose label Para's own marker replaces. */
+const NAIA_IATA = 'MNL';
+const NOT_NAIA: ExpressionSpecification = ['!=', ['get', 'iata'], NAIA_IATA];
+
+/** Larger than any place's area in hectares, so the zoom a place first shows at sorts first. */
+const AREA_CEILING_HA = 100_000;
+
 /**
- * Each place shows between its zooms, the bigger first where two collide, its marker full size
- * and its name always with it.
+ * Each place shows between its zooms, the one that shows sooner first where two collide (a
+ * small promoted place from z11 beats a big one from z12), then the bigger; its marker full size
+ * and its name always with it. A lower sort key is placed first.
  */
 export const LANDMARK_LAYER: SymbolLayerSpecification = {
   id: LANDMARK_SOURCE,
@@ -43,7 +62,7 @@ export const LANDMARK_LAYER: SymbolLayerSpecification = {
   filter: ['all', ['>=', ['zoom'], ['get', 'fromZoom']], ['<', ['zoom'], ['get', 'untilZoom']]],
   layout: {
     'icon-image': ['get', 'image'],
-    'symbol-sort-key': ['-', 0, ['get', 'areaHa']],
+    'symbol-sort-key': ['-', ['*', ['get', 'fromZoom'], AREA_CEILING_HA], ['get', 'areaHa']],
     'text-field': ['get', 'name'],
     'text-font': ['Noto Sans Italic'],
     'text-size': 11,
@@ -85,33 +104,70 @@ function landmarksUnder(map: MapLibreMap): string {
   );
 }
 
-/** Hides the design's airport names, so NAIA is not named twice. */
-function hideAirportNames(map: MapLibreMap): void {
-  for (const id of map.getLayersOrder()) {
+/** The ids of the design's airport-name layers. */
+function airportNameIds(map: MapLibreMap): string[] {
+  return map.getLayersOrder().filter((id) => {
     const layer = map.getLayer(id);
-    if (layer && isAirportNames(layer) && map.getLayoutProperty(id, 'visibility') !== 'none')
-      map.setLayoutProperty(id, 'visibility', 'none');
+    return layer !== undefined && isAirportNames(layer);
+  });
+}
+
+/** Whether a filter is one `hideNaiaName` made: the layer's own, then NAIA left out. */
+function isWithoutNaia(
+  filter: FilterSpecification | null | undefined,
+): filter is ['all', ...(boolean | ExpressionSpecification)[]] {
+  return (
+    Array.isArray(filter) &&
+    filter.length >= 2 &&
+    filter[0] === 'all' &&
+    JSON.stringify(filter[filter.length - 1]) === JSON.stringify(NOT_NAIA)
+  );
+}
+
+/**
+ * Takes NAIA's name off the design's airport names, so it is not named twice; every other
+ * airport (Sangley's, say) keeps its label. A legacy filter, which an expression cannot join,
+ * keeps its layer as it is.
+ */
+function hideNaiaName(map: MapLibreMap): void {
+  for (const id of airportNameIds(map)) {
+    const filter = map.getFilter(id) ?? undefined;
+    if (isWithoutNaia(filter)) continue;
+    if (filter != null && !isExpressionFilter(filter)) continue;
+    map.setFilter(id, filter == null ? ['all', NOT_NAIA] : ['all', filter, NOT_NAIA]);
   }
 }
 
-const read = new WeakSet<MapLibreMap>();
+/** Gives the design's airport names back their own filter, NAIA's name with them. */
+function showNaiaName(map: MapLibreMap): void {
+  for (const id of airportNameIds(map)) {
+    const filter = map.getFilter(id) ?? undefined;
+    if (!isWithoutNaia(filter)) continue;
+    // Only NOT_NAIA after 'all' means the layer had no filter of its own.
+    map.setFilter(id, filter.length === 2 ? null : filter[1]);
+  }
+}
+
+/** The maps whose landmark file has NAIA, the one airport the design's names are cut for. */
+const namesNaia = new WeakSet<MapLibreMap>();
 const following = new WeakSet<MapLibreMap>();
 
 /**
  * The landmarks' layer under the design's town names, its markers on the map first; then the file
- * read (once a page) into it, and the design's airport names hidden. Carried over by a design
- * switch to the top, it goes back down, and the new design's airport names are hidden too; with a
- * style without the anchor (Location Labels off), it is taken away. A failed read leaves it empty
- * and the airport names shown until the next style asks again.
+ * read (once a page) into it, and NAIA's name taken off the design's airport names when the file
+ * has it. Carried over by a design switch to the top, the layer goes back down, and the new
+ * design's airport names are cut again; with a style without the anchor (Location Labels off), it
+ * is taken away and the airport names are given back. A design switch carries the source over, so
+ * a failed read leaves the layer empty and NAIA's basemap name shown until Location Labels are
+ * switched off and on again.
  */
 export function drawLandmarks(map: MapLibreMap): void {
-  const order = map.getLayersOrder();
-  const anchor = order.indexOf(ESTABLISHMENT_ANCHOR.id);
-  if (anchor >= 0 && order.indexOf(LANDMARK_SOURCE) > anchor) {
-    map.moveLayer(LANDMARK_SOURCE, landmarksUnder(map));
-    if (read.has(map)) hideAirportNames(map);
+  const hasAnchor = map.getLayersOrder().includes(ESTABLISHMENT_ANCHOR.id);
+  if (hasAnchor) {
+    keepLayerUnder(map, LANDMARK_SOURCE, landmarksUnder(map));
+    if (namesNaia.has(map)) hideNaiaName(map);
   }
-  if (anchor >= 0 && !map.getSource(LANDMARK_SOURCE)) {
+  if (hasAnchor && !map.getSource(LANDMARK_SOURCE)) {
     for (const { glyph } of Object.values(LANDMARK_LOOK))
       addEstablishmentImage(map, establishmentImageOf(glyph));
     map.addSource(LANDMARK_SOURCE, { type: 'geojson', data: landmarkFeatures([]) });
@@ -119,8 +175,10 @@ export function drawLandmarks(map: MapLibreMap): void {
     fetchMapLandmarks()
       .then(({ landmarks }) => {
         map.getSource<GeoJSONSource>(LANDMARK_SOURCE)?.setData(landmarkFeatures(landmarks));
-        read.add(map);
-        if (map.getLayer(LANDMARK_SOURCE)) hideAirportNames(map);
+        // The airport kind is NAIA alone (AIRPORT_NAMES in scripts/map-landmarks).
+        if (!landmarks.some(({ kind }) => kind === 'airport')) return;
+        namesNaia.add(map);
+        if (map.getLayer(LANDMARK_SOURCE)) hideNaiaName(map);
       })
       .catch((error: unknown) => console.warn('The map could not draw its landmarks.', error));
   }
@@ -130,5 +188,7 @@ export function drawLandmarks(map: MapLibreMap): void {
     if (map.getLayer(ESTABLISHMENT_ANCHOR.id) || !map.getSource(LANDMARK_SOURCE)) return;
     if (map.getLayer(LANDMARK_SOURCE)) map.removeLayer(LANDMARK_SOURCE);
     map.removeSource(LANDMARK_SOURCE);
+    namesNaia.delete(map);
+    showNaiaName(map);
   });
 }

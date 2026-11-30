@@ -12,12 +12,12 @@ import type { MapLandmark } from '../published/map-landmark-file-schema';
 export interface LandmarkLook {
   glyph: EstablishmentGlyph;
   family: EstablishmentFamily;
-  /** The zoom it gives way at: to the basemap's own markers, or to its terminals. */
+  /** The zoom it gives way at: to the basemap's own markers, or the airport's to its terminals. */
   untilZoom: number;
 }
 
-/** Where the airport's terminals first show, and the airport's own name gives way to them. */
-export const AIRPORT_TERMINAL_ZOOM = 13;
+/** Where the airport's name gives way: it stays through z13, beside its terminals' names. */
+const AIRPORT_UNTIL_ZOOM = 14;
 
 /** Where Monochrome's own park dots start (monochrome.ts, its minor landmarks). */
 const PARK_DOT_ZOOM = 16;
@@ -31,7 +31,7 @@ export const NO_HANDOVER_ZOOM = 24;
  * shopping family's colour so it looks the same on either side.
  */
 export const LANDMARK_LOOK: Record<MapLandmark['kind'], LandmarkLook> = {
-  airport: { glyph: 'airport', family: 'transport', untilZoom: AIRPORT_TERMINAL_ZOOM },
+  airport: { glyph: 'airport', family: 'transport', untilZoom: AIRPORT_UNTIL_ZOOM },
   'airport-terminal': { glyph: 'airport', family: 'transport', untilZoom: NO_HANDOVER_ZOOM },
   mall: { glyph: 'shop', family: 'shopping', untilZoom: TIER_ZOOM[0] },
   university: { glyph: 'college', family: 'education', untilZoom: TIER_ZOOM[1] },

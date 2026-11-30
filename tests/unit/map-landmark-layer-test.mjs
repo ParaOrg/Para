@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
-import { featureFilter } from '@maplibre/maplibre-gl-style-spec';
+import { createExpression, featureFilter } from '@maplibre/maplibre-gl-style-spec';
 
 import { mapLandmarkFileText } from '../../scripts/map-landmarks/map-landmark-file.mjs';
 import { MAP_LANDMARK_KINDS as SCRIPT_KINDS } from '../../scripts/map-landmarks/map-landmark-pick.mjs';
@@ -113,7 +113,7 @@ test('a place shows from its own zoom until its kind gives way', () => {
     mapLandmarkFileSchema.parse(FILE).landmarks,
   ).features;
   assert.deepEqual(
-    [11, 12, 13].map((zoom) => shownAt(airport, zoom)),
+    [11, 13, 14].map((zoom) => shownAt(airport, zoom)),
     [true, true, false],
   );
   assert.deepEqual(
@@ -221,8 +221,8 @@ function standInMap(layers) {
     removeSource: (id) => sources.delete(id),
     hasImage: () => true,
     addImage: () => {},
-    getLayoutProperty: (id, name) => map.getLayer(id).layout[name],
-    setLayoutProperty: (id, name, value) => (map.getLayer(id).layout[name] = value),
+    getFilter: (id) => map.getLayer(id).filter,
+    setFilter: (id, filter) => (map.getLayer(id).filter = filter ?? undefined),
     on: (event, listener) => listeners.push(listener),
     fire: () => listeners.forEach((listener) => listener()),
   };
@@ -232,28 +232,70 @@ function standInMap(layers) {
 const ANCHOR = { id: 'establishments', type: 'background' };
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-test("the layer goes under the town names, NAIA's grey name is hidden, and a switch keeps both", async () => {
+const AIRPORT_FILTER = POSITRON_LABELS[0].filter;
+const airportShown = (map, iata) =>
+  featureFilter(map.getFilter('airport'), 'filter').filter(
+    { zoom: 12 },
+    { type: 1, properties: { iata } },
+  );
+
+test("the layer goes under the town names, NAIA's own name is cut from the basemap's, and a switch keeps both", async () => {
   globalThis.fetch = async () => ({ ok: true, json: async () => FILE });
   const map = standInMap([...POSITRON_LABELS, ANCHOR]);
   drawLandmarks(map);
   const order = () => map.getLayersOrder();
   assert.equal(order().indexOf(LANDMARK_SOURCE), order().indexOf('label_town') - 1);
+  assert.deepEqual(map.getFilter('airport'), AIRPORT_FILTER);
   await settled();
   await settled();
   assert.equal(map.getSource(LANDMARK_SOURCE).data.features.length, ROWS.length);
-  assert.equal(map.getLayoutProperty('airport', 'visibility'), 'none');
+  // NAIA's name goes; Sangley's, or any other airport's, stays.
+  assert.equal(airportShown(map, 'MNL'), false);
+  assert.equal(airportShown(map, 'SGL'), true);
 
-  // A design switch carries the layer to the top and brings the design's airport name back.
+  // A design switch carries the layer to the top and brings the design's airport names back.
   map.moveLayer(LANDMARK_SOURCE, ANCHOR.id);
   map.moveLayer(ANCHOR.id, LANDMARK_SOURCE);
-  map.setLayoutProperty('airport', 'visibility', 'visible');
+  map.setFilter('airport', AIRPORT_FILTER);
   drawLandmarks(map);
   assert.equal(order().indexOf(LANDMARK_SOURCE), order().indexOf('label_town') - 1);
-  assert.equal(map.getLayoutProperty('airport', 'visibility'), 'none');
+  assert.equal(airportShown(map, 'MNL'), false);
+  assert.equal(airportShown(map, 'SGL'), true);
+  // Drawn again, the filter is not wrapped a second time.
+  drawLandmarks(map);
+  assert.equal(JSON.stringify(map.getFilter('airport')).split('"MNL"').length, 2);
 
-  // Location Labels off: the style has no anchor, and the landmarks go with it.
+  // Location Labels off: the style has no anchor, the landmarks go, and the airport names are whole.
   map.removeLayer(ANCHOR.id);
   map.fire();
   assert.equal(map.getLayer(LANDMARK_SOURCE), undefined);
   assert.equal(map.getSource(LANDMARK_SOURCE), undefined);
+  assert.deepEqual(map.getFilter('airport'), AIRPORT_FILTER);
+});
+
+test('an airport name with no filter of its own is cut and given back whole', async () => {
+  globalThis.fetch = async () => ({ ok: true, json: async () => FILE });
+  const bare = standInMap([
+    { id: 'airport', type: 'symbol', sourceLayer: 'aerodrome_label' },
+    ANCHOR,
+  ]);
+  drawLandmarks(bare);
+  await settled();
+  await settled();
+  assert.equal(airportShown(bare, 'MNL'), false);
+  assert.equal(airportShown(bare, 'SGL'), true);
+  bare.removeLayer(ANCHOR.id);
+  bare.fire();
+  assert.equal(bare.getFilter('airport'), undefined);
+});
+
+test('where two collide, the place that shows sooner goes first, then the bigger', () => {
+  const sortKey = (fromZoom, areaHa) =>
+    createExpression(
+      LANDMARK_LAYER.layout['symbol-sort-key'],
+      'layers[0].layout.symbol-sort-key',
+    ).value.evaluate({ zoom: 12 }, { type: 1, properties: { fromZoom, areaHa } });
+  assert.ok(sortKey(11, 3.7) < sortKey(12, 90));
+  assert.ok(sortKey(11, 11) < sortKey(11, 3.7));
+  assert.ok(sortKey(12, 90) < sortKey(12, 5));
 });

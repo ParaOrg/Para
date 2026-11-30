@@ -29,5 +29,6 @@ export function addEstablishmentLayers(map: MapLibreMap, drawn: EstablishmentsDr
   drawEstablishmentExtras(map);
   drawOverturePlaces(map);
   if (drawn.hasTerminalMarkers) drawTerminals(map);
+  // Unlike the terminals' markers, landmarks draw in the studio too, on purpose.
   drawLandmarks(map);
 }
