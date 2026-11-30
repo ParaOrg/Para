@@ -1,7 +1,7 @@
 import type { GeoJSONSource, MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
-import { keepLayerUnder } from './layers';
+import { keepLayerUnder } from './layer-order';
 import { ESTABLISHMENT_CELL_DEG, establishmentCellOf } from '../published/establishment-cells';
 import type { CellFiles } from '../published/fetch-establishments';
 

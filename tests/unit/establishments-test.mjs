@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 
 import {
   Color,
@@ -24,7 +25,6 @@ import {
   styleToDraw,
 } from '../../src/features/routes/map/basemap.ts';
 import { drawEstablishmentExtras } from '../../src/features/routes/map/establishment-extra.ts';
-import { drawOverturePlaces } from '../../src/features/routes/map/establishment-overture.ts';
 import {
   ESTABLISHMENT_KINDS,
   FAMILY_COLOUR,
@@ -39,6 +39,21 @@ import {
   withEstablishments,
 } from '../../src/features/routes/map/establishments.ts';
 import { RAIL_STOPS } from '../../src/features/routes/map/monochrome.ts';
+import { TERMINAL_SOURCE } from '../../src/features/routes/map/terminal-points.ts';
+
+// The establishments' chunk (establishment-drawing.ts) as the page loads it, the terminals with
+// it. Their markers' glyphs are imported as `.svg?raw`, which only Vite reads: here each is an empty
+// module, as the stand-in map below has every image already. The terminals' file is never read:
+// its fetch stays pending, and the layer empty.
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier.endsWith('.svg?raw')
+      ? { url: 'data:text/javascript,export default "";', shortCircuit: true }
+      : next(specifier, context),
+});
+globalThis.fetch = () => new Promise(() => {});
+const { addEstablishmentLayers: drawEveryPlace } =
+  await import('../../src/features/routes/map/establishment-drawing.ts');
 
 /** A place as the tiles give it: OpenMapTiles' class and subclass, a name and a rank. */
 const place = (klass, subclass = klass) => ({
@@ -204,6 +219,8 @@ const orderedMap = (style) => {
     removeLayer: (id) => {
       layers = layers.filter((l) => l.id !== id);
     },
+    hasImage: () => true,
+    addImage: () => {},
     getZoom: () => 0,
     getTerrain: () => null,
     on: (type, listener) => {
@@ -222,17 +239,14 @@ const orderedMap = (style) => {
 };
 
 /**
- * A map opened on `b` with its labels shown, its establishments drawn on each style as the page's
- * are (establishment-drawing.ts, but the terminals, whose markers' images Node cannot load), and
- * a label of Para's own over them.
+ * A map opened on `b` with its labels shown, its establishments and terminals drawn on each style
+ * as the page's are (establishment-loader.ts), and a label of Para's own over them.
  */
 const openedOn = (b) => {
   const map = orderedMap(styleToDraw(b, STYLE_FILES[b.url](), true));
   map.on('styledata', () => {
     if (!map.getLayer(ESTABLISHMENT_ANCHOR.id)) return;
-    addEstablishmentLayers(map);
-    drawEstablishmentExtras(map);
-    drawOverturePlaces(map);
+    drawEveryPlace(map, { hasTerminalMarkers: true });
   });
   map.styledata();
   map.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -265,7 +279,9 @@ test('after a design switch, and back, the layers are in the order of a map open
   switchTo(map, DARK);
   switchTo(map, MONOCHROME);
   assert.deepEqual(
-    map.ids.filter((id) => id.startsWith('establishments') || id === RAIL_STOPS.id),
+    map.ids.filter(
+      (id) => id.startsWith('establishments') || [RAIL_STOPS.id, TERMINAL_SOURCE].includes(id),
+    ),
     [
       'establishments-overture',
       'establishments-3',
@@ -274,9 +290,10 @@ test('after a design switch, and back, the layers are in the order of a map open
       'establishments-extra',
       'establishments-0',
       RAIL_STOPS.id,
+      TERMINAL_SOURCE,
       ESTABLISHMENT_ANCHOR.id,
     ],
-    'Monochrome to Dark and back: the rail station names over every place again',
+    'Monochrome to Dark and back: the rail station names over every place again, and the terminals',
   );
 });
 

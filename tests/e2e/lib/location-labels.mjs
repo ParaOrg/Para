@@ -134,19 +134,20 @@ export async function checkLocationLabels(
   );
   await openCard(page);
   check(
-    `${prefix}: Location Labels is ${isOnByDefault ? 'on' : 'off'} by default, and the basemap's labels ${isOnByDefault ? 'show, with the establishments under the rail station names' : 'are hidden'}`,
+    `${prefix}: Location Labels is ${isOnByDefault ? 'on' : 'off'} by default, and the basemap's labels ${isOnByDefault ? 'show, with the establishments under the rail station names and the places in their order' : 'are hidden'}`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === String(isOnByDefault) &&
       atFirst.basemap.length > 0 &&
       (isOnByDefault
         ? atFirst.basemapShown.length > 0 &&
           atFirst.establishments.length === 4 &&
           railStopsOver(atFirst) &&
+          inPlaceOrder(atFirst) &&
           atFirst.extras === extras
         : atFirst.basemapShown.length === 0 &&
           atFirst.establishments.length === 0 &&
           atFirst.extras === 0) &&
       (await stored()) === null,
-    `${atFirst.basemapShown.length} of ${atFirst.basemap.length} shown; establishments ${atFirst.establishments.join(', ') || 'none'}; ${railOrder(atFirst)}`,
+    `${atFirst.basemapShown.length} of ${atFirst.basemap.length} shown; establishments ${atFirst.establishments.join(', ') || 'none'}; ${railOrder(atFirst)}; ${atFirst.placeOrder.join(', ') || 'no places'}`,
   );
   if (isOnByDefault) {
     await labelsSwitch(page).click();
