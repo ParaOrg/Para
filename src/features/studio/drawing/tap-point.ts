@@ -13,10 +13,10 @@ export type TapHotspot = Pick<Hotspot, 'area'>;
 export type ReadHotspots = () => readonly TapHotspot[];
 
 /**
- * The widest box whose centre takes a tap, in metres across (acrossM). Past it, one centre is
- * too far from most of the taps in the box, and Snap's router takes a point to a road only
- * within SNAP_RADIUS_M (snap.ts), which a long box's centre can be beyond. TM. Kalaw's box, about
- * 593 m by 30 m, and Remedios's, about 422 m by 28 m, keep their taps where they land.
+ * The widest box whose centre takes a tap, in metres across. Past it, one centre is too far from
+ * most of the taps in the box, and Snap's router takes a point to a road only within SNAP_RADIUS_M
+ * (snap.ts), which a long box's centre can be beyond. TM. Kalaw's box, about 593 m by 30 m, and
+ * Remedios's, about 422 m by 28 m, keep their taps where they land.
  */
 export const MAX_CENTRED_M = 60;
 

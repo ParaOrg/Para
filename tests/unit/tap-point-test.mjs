@@ -134,6 +134,10 @@ test('the limit is the longer side: just under it moves the tap, just over keeps
   assert.ok(pointInRing(tap, under) && pointInRing(tap, over), 'the tap is inside both');
   assert.deepEqual(tapPoint(tap, [hotspot('hintuan', under)]), ringCentroid(under));
   assert.equal(tapPoint(tap, [hotspot('hintuan', over)]), tap);
+  // 59.9 m: still under, by a tenth of a metre.
+  const edge = rectM(SW, 59.9, 12);
+  assert.ok(pointInRing(tap, edge));
+  assert.deepEqual(tapPoint(tap, [hotspot('hintuan', edge)]), ringCentroid(edge));
 });
 
 test('a small box inside a long one still takes its taps; the rest of the long one keeps them', () => {
