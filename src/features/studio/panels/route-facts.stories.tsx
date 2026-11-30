@@ -53,7 +53,7 @@ const meta = {
     ),
   ],
   parameters: { layout: 'padded' },
-  args: { direction: direction() },
+  args: { direction: direction(), metres: 6_400 },
 } satisfies Meta<typeof RouteFacts>;
 
 export default meta;

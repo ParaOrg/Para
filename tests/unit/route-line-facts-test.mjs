@@ -50,7 +50,14 @@ const DIRECTION = {
   },
   route: { mode: 'jeepney', via: 'Maligaya', isLoop: false },
 };
-const TIMELINE = { from: row('a', 'Tala'), between: [row('b', 'Kanlaon')], to: row('c', 'SM') };
+/** A whole ride the length of the direction's own line: nothing before the Start or after the End. */
+const WHOLE_LINE = { fromM: 0, toM: 0, lineM: 0 };
+const TIMELINE = {
+  from: row('a', 'Tala'),
+  between: [row('b', 'Kanlaon')],
+  to: row('c', 'SM'),
+  span: WHOLE_LINE,
+};
 const asRecord = (facts) => Object.fromEntries(facts.map((f) => [f.label, f.value]));
 
 test('the summary card: where it runs, the via in the destination and its own row, and Status', () => {
@@ -73,6 +80,15 @@ test('Transit line information: fare, mode as a trip names it, distance and stop
   assert.equal(facts['Transport mode'], 'Jeep');
   assert.equal(facts.Distance, '11.3km');
   assert.equal(facts.Stops, '3');
+});
+
+test('Transit line information: the distance and the fare run from the Start to the End', () => {
+  // Measured on a 10 km line: 1.3 km of it before the Start, 1 km after the End.
+  const span = { fromM: 1_300, toM: 9_000, lineM: 10_000 };
+  const cut = asRecord(transitLineFacts(DIRECTION, [DIRECTION], { ...TIMELINE, span }));
+  assert.equal(cut.Distance, '9.0km', 'the index’s 11.3 km, less 2.3 km');
+  const whole = asRecord(transitLineFacts(DIRECTION, [DIRECTION], TIMELINE));
+  assert.notEqual(cut['Regular fare'], whole['Regular fare']);
 });
 
 test('a mode with no vehicle of its own keeps the studio word', () => {

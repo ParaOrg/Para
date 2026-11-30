@@ -1,12 +1,9 @@
-import { lineLength } from '@/shared/utils/geo';
-
 import { FREE, type Fare, type Fares } from './trip-fare';
 import { otherDirection } from '../model/departures';
 import { manilaDate, rideFare } from '../model/fares';
 import { railFares } from '../model/rail-fares';
 import {
   directionEnds,
-  directionLine,
   isDrawn,
   isFerry,
   isLoop,
@@ -16,6 +13,7 @@ import {
 } from '../model/routes';
 import { directionRowParts } from '../model/row-name';
 import type { Timeline } from '../model/timeline';
+import { wholeRideMetres, type TripTimeline } from '../model/trip-timeline';
 
 /** What a trip card shows of its direction, worked out from the map file (tripFacts). */
 interface TripFacts {
@@ -34,8 +32,8 @@ interface TripFacts {
   /** Whether the other way is in the map file but not drawn yet (the studio draws it). */
   isOtherWayUndrawn: boolean;
   /**
-   * The whole ride, measured once on its full line: the index's figure, so an overview drawn while
-   * the line is read never prices it. Its Distance and its Expected fare.
+   * The whole ride, from the Start to the End (wholeRideMetres): its Distance, its Expected fare and
+   * its Estimated Time Arrival.
    */
   metres: number;
 }
@@ -44,7 +42,7 @@ interface TripFacts {
 export function tripFacts(
   direction: Direction,
   directions: readonly Direction[],
-  timeline: Timeline,
+  timeline: TripTimeline,
 ): TripFacts {
   const loop = isLoop(direction);
   const { from, to } =
@@ -61,7 +59,7 @@ export function tripFacts(
     sibling,
     isSwitchable: !loop && !!sibling && isDrawn(sibling),
     isOtherWayUndrawn: !loop && !!sibling && !isDrawn(sibling),
-    metres: direction.metres ?? lineLength(directionLine(direction)),
+    metres: wholeRideMetres(direction, timeline.span),
   };
 }
 

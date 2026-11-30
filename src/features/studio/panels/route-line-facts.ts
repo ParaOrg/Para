@@ -6,6 +6,7 @@ import { otherRoutesFrom } from '@/features/routes/model/departures';
 import { MODES, isLoop, railLineOf, type Direction } from '@/features/routes/model/routes';
 import { directionRowParts, rowName } from '@/features/routes/model/row-name';
 import type { Timeline, TimelineRow } from '@/features/routes/model/timeline';
+import type { TripTimeline } from '@/features/routes/model/trip-timeline';
 import { vehicleOf } from '@/features/routes/model/vehicles';
 import { kmLabel } from '@/shared/utils/geo';
 
@@ -50,7 +51,7 @@ export function routeStatus(isDraftOnly: boolean, hasDraft: boolean | undefined)
 export function routeSummaryFacts(
   direction: Direction,
   directions: readonly Direction[],
-  timeline: Timeline,
+  timeline: TripTimeline,
   status: RouteStatus,
 ): RouteSummaryFact[] {
   const { from, to, via } = tripFacts(direction, directions, timeline);
@@ -70,7 +71,7 @@ export function routeSummaryFacts(
 export function transitLineFacts(
   direction: Direction,
   directions: readonly Direction[],
-  timeline: Timeline,
+  timeline: TripTimeline,
 ): TransitLineFact[] {
   const { metres } = tripFacts(direction, directions, timeline);
   const fare = fareFor(direction, metres, timeline);

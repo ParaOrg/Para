@@ -6,7 +6,7 @@ import type { useSavedRoutes } from './use-saved-routes';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
 import type { Direction } from '../model/routes';
-import type { Timeline } from '../model/timeline';
+import type { TripTimeline } from '../model/trip-timeline';
 
 type Camera<V extends Direction, S extends Hotspot> = RouteCardsState<V, S>['camera'];
 
@@ -14,7 +14,7 @@ type Camera<V extends Direction, S extends Hotspot> = RouteCardsState<V, S>['cam
 export interface OpenTrip<V extends Direction, S extends Hotspot> {
   direction: V;
   directions: readonly V[];
-  timeline: Timeline;
+  timeline: TripTimeline;
   /** The colour it opened in, kept through SWITCH. */
   livery: Livery;
   /** The ride on it: the picked hintuan, the start, the end (useRideTo). */

@@ -2,14 +2,7 @@ import type { ReactNode } from 'react';
 
 import { rulesFor, manilaDate, ruleOn, fareFor } from '@/features/routes/model/fares';
 import { peso, pesoRange } from '@/features/routes/model/peso';
-import {
-  MODES,
-  directionLine,
-  isLoop,
-  LOOP_WORD,
-  type Direction,
-} from '@/features/routes/model/routes';
-import { lineLength } from '@/shared/utils/geo';
+import { MODES, isLoop, LOOP_WORD, type Direction } from '@/features/routes/model/routes';
 
 /**
  * What only the editor sees of a direction, under the trip card the public
@@ -20,14 +13,22 @@ import { lineLength } from '@/shared/utils/geo';
  * estimate comes from. Then Edit, Extend and Delete, when the direction is the
  * editor's own.
  */
-export function RouteFacts({ direction, actions }: { direction: Direction; actions?: ReactNode }) {
+export function RouteFacts({
+  direction,
+  metres,
+  actions,
+}: {
+  direction: Direction;
+  /** The whole ride, from the Start to the End, as the trip card's Distance (tripFacts). */
+  metres: number;
+  actions?: ReactNode;
+}) {
   const r = direction.route;
   const mode = MODES.find((m) => m.value === r?.mode)?.label ?? r?.mode ?? '';
   const rules = rulesFor(r?.mode);
   const today = rules ? ruleOn(manilaDate(), rules) : null;
   // The whole ride's, as the trip card's Expected fare prices it.
-  const whole =
-    today && fareFor(direction.metres ?? lineLength(directionLine(direction)), today.rule);
+  const whole = today && fareFor(metres, today.rule);
   const verified = direction.confidence === 'verified';
 
   return (

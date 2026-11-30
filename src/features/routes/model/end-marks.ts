@@ -15,8 +15,9 @@ const SAME_M = 1;
  * Where one end of a lit direction (`line` in travel order) is drawn, its
  * label (endLabelsAt) or its line's own end; `paled`, outside the ride picked
  * on the trip, in the card's pale; `isRideEnd`, wearing the ride's S or E. A
- * label on the route's own box wears the S or E while the ride reaches it,
- * and the pale outside it; the pick's pin wears them otherwise, one of each.
+ * label wears the S or E with nothing picked, and where the ride picked starts
+ * or ends at it, and the pale outside it; the pick's pin wears them
+ * otherwise, one of each.
  */
 export function endMark(
   line: readonly LngLat[],
@@ -33,9 +34,14 @@ export function endMark(
     );
     return { at: tip, paled, isRideEnd: !paled };
   }
-  const isOutside = outsideRide(line, labels.lineM, pale);
-  const paled = isOutside(isFrom ? labels.fromM : labels.toM);
-  return { at: labels[end], paled, isRideEnd: !paled && !isOutside(isFrom ? 0 : labels.lineM) };
+  const ride = rideAlong(line, labels.lineM, pale);
+  const labelM = isFrom ? labels.fromM : labels.toM;
+  const paled = isOutsideOf(ride)(labelM);
+  // With nothing picked, the ride is the whole trip's, from the Start to the End.
+  const isPicked = (pale ?? []).some((l) => l.length > 1);
+  const edge = ride && (isFrom ? ride.from : ride.to);
+  const isAtEdge = edge !== null && Math.abs(edge - labelM) <= SAME_M;
+  return { at: labels[end], paled, isRideEnd: !paled && (!isPicked || isAtEdge) };
 }
 
 /**
@@ -49,7 +55,7 @@ export function stopsBeyond(
   pale: readonly (readonly LngLat[])[] | undefined,
 ): { id: string; label: string; at: LngLat; paled: boolean }[] {
   if (!labels) return [];
-  const isOutside = outsideRide(line, labels.lineM, pale);
+  const isOutside = isOutsideOf(rideAlong(line, labels.lineM, pale));
   return labels.beyond.map((s) => ({
     id: s.hotspotId,
     label: s.name,
@@ -64,21 +70,28 @@ function samePoint(a: LngLat, b: LngLat): boolean {
 }
 
 /**
- * Whether a place so many metres along the line is outside the ride, from the
- * pale on either side of it: the way before it starts at the line's first
- * point, the rest after it ends at its last. Nothing is outside with no ride
- * picked; everything is with the whole line pale, a start picked alone.
+ * Where the ride lies along the line, in metres, from the pale on either side
+ * of it: the way before it starts at the line's first point, the rest after it
+ * ends at its last. The whole line with no ride picked; null with the whole
+ * line pale, a start picked alone.
  */
-function outsideRide(
+function rideAlong(
   line: readonly LngLat[],
   lineM: number,
   pale: readonly (readonly LngLat[])[] = [],
-): (metres: number) => boolean {
+): { from: number; to: number } | null {
   const drawn = pale.filter((l) => l.length > 1);
   const before = drawn.find((l) => samePoint(l[0], line[0]));
   const rest = drawn.find((l) => samePoint(l[l.length - 1], line[line.length - 1]));
-  if (before && before === rest) return () => true;
-  const from = before ? lineLength(before) : 0;
-  const to = rest ? lineM - lineLength(rest) : lineM;
-  return (metres) => metres < from - SAME_M || metres > to + SAME_M;
+  if (before && before === rest) return null;
+  return {
+    from: before ? lineLength(before) : 0,
+    to: rest ? lineM - lineLength(rest) : lineM,
+  };
 }
+
+/** Whether a place so many metres along the line is outside the ride: everywhere, with none. */
+const isOutsideOf =
+  (ride: { from: number; to: number } | null) =>
+  (metres: number): boolean =>
+    !ride || metres < ride.from - SAME_M || metres > ride.to + SAME_M;

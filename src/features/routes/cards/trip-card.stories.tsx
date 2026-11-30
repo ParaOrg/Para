@@ -7,7 +7,8 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 
 import { TripCard } from './trip-card';
 import type { Direction, TransportMode } from '../model/routes';
-import type { Timeline, TimelineRow } from '../model/timeline';
+import type { TimelineRow } from '../model/timeline';
+import type { TripSpan, TripTimeline } from '../model/trip-timeline';
 
 /** Sample data only, shaped like the map file's rows. Not read from Supabase. */
 const direction = (
@@ -66,10 +67,14 @@ const row = (label: string, kind: TimelineRow['kind'] = 'hintuan'): TimelineRow 
   kind,
 });
 
-const timelineOf = (from: string, to: string, between: readonly string[]): Timeline => ({
+/** A ride from the line's start to its end: the whole ride is the direction's own `metres`. */
+const WHOLE_LINE: TripSpan = { fromM: 0, toM: 0, lineM: 0 };
+
+const timelineOf = (from: string, to: string, between: readonly string[]): TripTimeline => ({
   from: row(from, 'terminal'),
   to: row(to, 'terminal'),
   between: between.map((label) => row(label)),
+  span: WHOLE_LINE,
 });
 
 const talaToNovaliches = direction('nova', 'Tala', 'Novaliches');
@@ -389,10 +394,11 @@ const ikot: Direction = {
     isLoop: true,
   },
 };
-const ikotTimeline: Timeline = {
+const ikotTimeline: TripTimeline = {
   from: row('Oblation'),
   to: row('Oblation'),
   between: ['Palma Hall', 'Quezon Hall', 'Sunken Garden', 'Engineering'].map((l) => row(l)),
+  span: WHOLE_LINE,
 };
 
 /**

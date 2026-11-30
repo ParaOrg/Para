@@ -1665,11 +1665,12 @@ if (RUNS_ONE_OFFS) {
         const want = await page.evaluate(
           async ([id, rowId]) => {
             try {
-              const [{ rideFare }, { rideCut, travelLine }, { kmLabel }] = await Promise.all([
-                import('/src/features/routes/model/fares.ts'),
-                import('/src/features/routes/model/ride.ts'),
-                import('/src/shared/utils/geo.ts'),
-              ]);
+              const [{ rideFare }, { rideCut, rideSpan, travelLine }, { kmLabel }] =
+                await Promise.all([
+                  import('/src/features/routes/model/fares.ts'),
+                  import('/src/features/routes/model/ride.ts'),
+                  import('/src/shared/utils/geo.ts'),
+                ]);
               const { fetchIndex } = await import('/src/features/routes/published/fetch-index.ts');
               const { fetchLine } = await import('/src/features/routes/published/fetch-line.ts');
               const m = await fetchIndex();
@@ -1677,10 +1678,12 @@ if (RUNS_ONE_OFFS) {
               const v = found && { ...found, shape: (await fetchLine(id)) ?? found.shape };
               const cut = v && rideCut(v, m.hotspots, rowId);
               const line = v ? travelLine(v, m.hotspots) : [];
-              return cut
+              // Priced from the Start's box, where a ride with no start leaves.
+              const metres = v && rideSpan(v, m.hotspots, null, rowId)?.metres;
+              return cut && metres !== undefined
                 ? {
-                    fare: rideFare(v.route?.mode, cut.metres) ?? null,
-                    km: kmLabel(cut.metres),
+                    fare: rideFare(v.route?.mode, metres) ?? null,
+                    km: kmLabel(metres),
                     at: cut.at,
                     end: line[line.length - 1],
                   }

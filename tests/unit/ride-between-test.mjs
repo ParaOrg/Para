@@ -16,6 +16,9 @@ import {
   rowsOutsideStartAlone,
 } from '../../src/features/routes/model/ride-rows.ts';
 import { railFares } from '../../src/features/routes/model/rail-fares.ts';
+import { rideFare } from '../../src/features/routes/model/fares.ts';
+import { orderLinked } from '../../src/features/routes/model/timeline.ts';
+import { tripTimeline, wholeRideMetres } from '../../src/features/routes/model/trip-timeline.ts';
 import { lineLength } from '../../src/shared/utils/geo.ts';
 import { readPublished } from '../../scripts/checks/check-map-data.mjs';
 
@@ -203,4 +206,79 @@ test('the owner’s example on the committed map: MRT-3 Southbound, Shaw Bouleva
   assert.equal(back.isBackwards, true);
   assert.ok(back.metres > 3000 && back.metres < 12000, `${Math.round(back.metres)} m`);
   assert.ok(railFares('MRT-3', 'Shaw Boulevard', 'Quezon Avenue'), 'priced by the station pair');
+});
+
+// A line that starts before its head's box and runs on past its tail's (the owner, 2026-11-30):
+// the Start at Head's box, 0.01, and the End at Tail's, 0.04; Pasong before it, Quarry after.
+const BOXED = [
+  { ...box('h2', 0.01, 'Head'), kind: 'terminal' },
+  box('t2', 0.04, 'Tail'),
+  box('b', 0.02, 'Bestlink'),
+  box('c', 0.03, 'Camarin'),
+  box('p', 0.005, 'Pasong'),
+  box('q', 0.045, 'Quarry'),
+];
+const boxed = {
+  ...there,
+  id: 'boxed',
+  route: { ...there.route, mode: 'jeepney', headHotspotId: 'h2', tailHotspotId: 't2' },
+};
+
+test('no start picked: the ride leaves from the Start’s box, not where the line starts', () => {
+  const span = rideSpan(boxed, BOXED, null, 'c');
+  assert.ok(near(span.metres, 2 * KM), `${span.metres}`);
+  assert.ok(near(lineLength(span.before), KM), 'the line before the Start on the pale');
+});
+
+test('no end picked, or the End row: the ride stops at the End’s box, not where the line ends', () => {
+  const span = rideSpan(boxed, BOXED, 'b', null);
+  assert.ok(near(span.metres, 2 * KM), `${span.metres}`);
+  assert.ok(near(lineLength(span.rest), KM), 'the line after the End on the pale');
+  assert.deepEqual(rideToEnd(boxed, BOXED, 'b', 'to'), span);
+  const back = rideToEnd(boxed, BOXED, 'b', 'from');
+  assert.equal(back.isBackwards, true);
+  assert.ok(near(back.metres, KM), `back to the Start’s box: ${back.metres}`);
+});
+
+test('a stop past the End, or before the Start: the ride runs on to it, or from it', () => {
+  assert.ok(near(rideSpan(boxed, BOXED, null, 'q').metres, 3.5 * KM), 'from the Start to Quarry');
+  assert.ok(near(rideSpan(boxed, BOXED, 'p', 'c').metres, 2.5 * KM), 'from Pasong to Camarin');
+  assert.ok(near(rideToEnd(boxed, BOXED, 'p', 'to').metres, 3.5 * KM), 'from Pasong to the End');
+  // Pasong tapped first, with no start: the end, ridden back from the Start's box, as any end above it.
+  const back = rideSpan(boxed, BOXED, null, 'p');
+  assert.equal(back.isBackwards, true);
+  assert.ok(near(back.metres, 0.5 * KM), `${back.metres}`);
+});
+
+test('the whole ride, nothing picked: from the Start’s box to the End’s', () => {
+  const timeline = tripTimeline(boxed, BOXED, []);
+  assert.ok(near(timeline.span.fromM, KM) && near(timeline.span.toM, 4 * KM));
+  assert.ok(near(wholeRideMetres(boxed, timeline.span), 3 * KM));
+  // The index's own figure, measured on the full line, is cut by what the trip's line runs past.
+  assert.ok(near(wholeRideMetres({ ...boxed, metres: 5 * KM + 10 }, timeline.span), 3 * KM + 10));
+});
+
+test('the committed map: the whole rides and fares that run between their own boxes', () => {
+  const m = published();
+  const whole = (name) => {
+    const v = m.directions.find((d) => d.name === name);
+    const along = orderLinked(
+      m.links
+        .filter((l) => l.directionId === v.id)
+        .map((l) => ({
+          hotspot: m.hotspots.find((s) => s.id === l.hotspotId),
+          sequence: l.sequence,
+        }))
+        .filter((l) => l.hotspot),
+      v.shape.coordinates,
+    );
+    const metres = wholeRideMetres(v, tripTimeline(v, m.hotspots, along).span);
+    return [Math.round(metres / 100) / 10, rideFare(v.route.mode, metres, '2026-11-30')];
+  };
+  // The owner chose these knowingly (2026-11-30): before, each ran its whole line.
+  assert.deepEqual(whole('Novaliches → Philcoa'), [13, '₱30–32'], 'was 15.0 km, ₱36–38');
+  assert.deepEqual(whole('Bagong Silang Kanan 5 → Novaliches'), [8.3, '₱22–24'], 'was ₱24–26');
+  assert.deepEqual(whole('Bagong Silang Kanan 5 → Philcoa'), [23.3, '₱52–54'], 'was ₱54–56');
+  // A line that never passes its own head box keeps its whole ride.
+  assert.deepEqual(whole('Philcoa → Bagong Silang Kanan 5'), [22.9, '₱50–52']);
 });

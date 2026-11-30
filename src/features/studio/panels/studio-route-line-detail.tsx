@@ -5,7 +5,7 @@ import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots'
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { isDrawn, isLoop, type DirectionRow } from '@/features/routes/model/routes';
-import type { Timeline } from '@/features/routes/model/timeline';
+import type { TripTimeline } from '@/features/routes/model/trip-timeline';
 
 import type { AddWay } from './add-way';
 import { directionTabs } from './direction-tabs';
@@ -37,7 +37,7 @@ interface StudioRouteLineDetailProps {
   hotspots: Pick<Hotspots, 'hotspots' | 'hotspotsAlong'>;
   draw: Pick<Drawing, 'load' | 'startExtend'>;
   /** The open direction's stops (useTripTimeline's). */
-  timeline: Timeline;
+  timeline: TripTimeline;
   /** A signed-in editor; another editor's draft of the route still leaves it read-only. */
   canEdit: boolean;
   /**

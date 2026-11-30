@@ -1504,24 +1504,26 @@ const tripRow = async (id) => {
  * of the route list — as today's data allows.
  */
 const tripChecks = async () => {
-  // Two tiles under the card: the whole ride's length and pesos, as the app's
-  // own sums give them on the published line (read from the dev server's
+  // Two tiles under the card: the whole ride's length and pesos, from the
+  // Start's box to the End's, as the app's own sums give them on the
+  // published line (read from the dev server's
   // modules; a server that cannot serve them skips the check). The pesos
   // left the rail for their tile with this set.
   const [tripId] = (await litIds(page)) ?? [];
   const want = await page.evaluate(async (id) => {
     try {
-      const [{ rideFare }, { kmLabel, lineLength }, { directionLine }] = await Promise.all([
+      const [{ rideFare }, { kmLabel }, { tripTimeline, wholeRideMetres }] = await Promise.all([
         import('/src/features/routes/model/fares.ts'),
         import('/src/shared/utils/geo.ts'),
-        import('/src/features/routes/model/routes.ts'),
+        import('/src/features/routes/model/trip-timeline.ts'),
       ]);
       // The direction with its full line, as the page reads them (map-file.ts).
       const { fetchIndex } = await import('/src/features/routes/published/fetch-index.ts');
       const { fetchLine } = await import('/src/features/routes/published/fetch-line.ts');
-      const found = (await fetchIndex()).directions.find((x) => x.id === id);
+      const m = await fetchIndex();
+      const found = m.directions.find((x) => x.id === id);
       const v = found && { ...found, shape: (await fetchLine(id)) ?? found.shape };
-      const metres = v && lineLength(directionLine(v));
+      const metres = v && wholeRideMetres(v, tripTimeline(v, m.hotspots, []).span);
       return v ? { km: kmLabel(metres), fare: rideFare(v.route?.mode, metres) ?? null } : null;
     } catch {
       return null;
@@ -1618,7 +1620,7 @@ const tripChecks = async () => {
     const pickWant = await page.evaluate(
       async ([id, rowId]) => {
         try {
-          const [{ rideFare }, { rideCut }, { kmLabel }] = await Promise.all([
+          const [{ rideFare }, { rideCut, rideSpan }, { kmLabel }] = await Promise.all([
             import('/src/features/routes/model/fares.ts'),
             import('/src/features/routes/model/ride.ts'),
             import('/src/shared/utils/geo.ts'),
@@ -1629,10 +1631,12 @@ const tripChecks = async () => {
           const found = m.directions.find((x) => x.id === id);
           const v = found && { ...found, shape: (await fetchLine(id)) ?? found.shape };
           const cut = v && rideCut(v, m.hotspots, rowId);
-          return cut
+          // Priced from the Start's box, where a ride with no start leaves.
+          const metres = v && rideSpan(v, m.hotspots, null, rowId)?.metres;
+          return cut && metres !== undefined
             ? {
-                fare: rideFare(v.route?.mode, cut.metres) ?? null,
-                km: kmLabel(cut.metres),
+                fare: rideFare(v.route?.mode, metres) ?? null,
+                km: kmLabel(metres),
                 at: cut.at,
               }
             : null;

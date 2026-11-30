@@ -11,7 +11,7 @@ import type { Livery } from '../model/liveries';
 import { stationCode } from '../model/rail-codes';
 import { LINE_NOTES, LOOP_WORD, type Direction } from '../model/routes';
 import { directionRowParts } from '../model/row-name';
-import type { Timeline } from '../model/timeline';
+import type { TripTimeline } from '../model/trip-timeline';
 
 /**
  * The chosen direction as Figma's trip card (TimelineRouteDetailCard), from the map file (tripFacts):
@@ -46,7 +46,7 @@ export function TripCard({
 }: {
   direction: Direction;
   directions: readonly Direction[];
-  timeline: Timeline;
+  timeline: TripTimeline;
   /** The colour it opened in, kept through SWITCH; its line wears it too. */
   livery: Livery;
   onSwitch: (sibling: Direction) => void;

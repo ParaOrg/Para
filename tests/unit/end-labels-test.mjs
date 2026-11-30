@@ -318,18 +318,29 @@ test('a stop picked past the tail box, or before the head box: the box plain on 
   ]);
 });
 
-test('a ride on to the trip’s own end: the E on the tail box, the stops beyond it on the ride', () => {
+test('a ride on to the End, which stops on the tail box: the E there, the stops beyond it on the pale', () => {
   const labels = labelsAt(2, 7);
-  assert.deepEqual(mark('to', labels, pale(3, END)), [ROAD[7], false, true]);
-  assert.deepEqual(beyond(labels, pale(3, END)), [
+  assert.deepEqual(mark('to', labels, pale(3, 7)), [ROAD[7], false, true]);
+  assert.deepEqual(beyond(labels, pale(3, 7)), [
     ['Depot', true],
-    ['NHA', false],
-  ]);
-  // An end picked with no start: the S on the head box, the stop before it on the ride.
-  assert.deepEqual(mark('from', labels, pale(0, 6)), [ROAD[2], false, true]);
-  assert.deepEqual(beyond(labels, pale(0, 6)), [
-    ['Depot', false],
     ['NHA', true],
+  ]);
+  // An end picked with no start: the ride from the Start's box, the S there, the stop before it pale.
+  assert.deepEqual(mark('from', labels, pale(2, 6)), [ROAD[2], false, true]);
+  assert.deepEqual(beyond(labels, pale(2, 6)), [
+    ['Depot', true],
+    ['NHA', true],
+  ]);
+});
+
+test('a ride from a stop before the Start on to one past the End: both labels plain on the ride', () => {
+  const labels = labelsAt(2, 7);
+  const cut = pale(1, 9);
+  assert.deepEqual(mark('from', labels, cut), [ROAD[2], false, false]);
+  assert.deepEqual(mark('to', labels, cut), [ROAD[7], false, false]);
+  assert.deepEqual(beyond(labels, cut), [
+    ['Depot', false],
+    ['NHA', false],
   ]);
 });
 
