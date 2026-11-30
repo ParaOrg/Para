@@ -85,7 +85,7 @@ export function RouteFacts({
               {r?.fareNote && <p>{r.fareNote}</p>}
               {today && (
                 <p className="text-neutral-400">
-                  Estimate · {today.rule.source} · length of this line
+                  Estimate · {today.rule.source} · from the Start to the End
                 </p>
               )}
             </dd>
