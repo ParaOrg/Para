@@ -103,7 +103,8 @@ test('the layer is styled as the pawnshops are, from the same zoom, under its ow
   assert.equal(OVERTURE_LAYER.id, OVERTURE_SOURCE);
   assert.equal(OVERTURE_LAYER.source, OVERTURE_SOURCE);
   assert.equal(OVERTURE_LAYER.minzoom, EXTRA_LAYER.minzoom);
-  for (const key of ['text-field', 'text-font', 'text-size', 'text-anchor', 'text-offset'])
+  const keys = ['text-field', 'text-font', 'text-size', 'text-anchor', 'text-offset'];
+  for (const key of [...keys, 'text-optional', 'icon-padding'])
     assert.deepEqual(OVERTURE_LAYER.layout[key], EXTRA_LAYER.layout[key], key);
   assert.equal(OVERTURE_ATTRIBUTION, '© Overture Maps Foundation');
 });

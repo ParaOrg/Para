@@ -53,3 +53,8 @@ test('the layer starts at street level, each marker full size with its name', ()
   assert.deepEqual(EXTRA_LAYER.layout['text-field'], ['get', 'name']);
   assert.equal('icon-size' in EXTRA_LAYER.layout, false, "MapLibre's full size, 1");
 });
+
+test('a pawnshop gives way as an everyday place does: shown only with its name, with room', () => {
+  assert.equal(EXTRA_LAYER.layout['text-optional'], false);
+  assert.equal(EXTRA_LAYER.layout['icon-padding'], 30);
+});

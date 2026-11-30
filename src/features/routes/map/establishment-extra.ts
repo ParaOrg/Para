@@ -14,6 +14,7 @@ import {
   FAMILY_COLOUR,
   establishmentImageOf,
 } from './establishment-kinds';
+import { EVERYDAY_PLACE_LAYOUT } from './establishment-spacing';
 import type { EstablishmentCell } from '../published/establishment-file-schema';
 import { establishmentFiles } from '../published/fetch-establishments';
 
@@ -49,7 +50,8 @@ const IMAGE: ExpressionSpecification = [
 
 /**
  * A layer of places from Para's cell files, styled as the basemap's establishments are
- * (establishments.ts): from EXTRA_MIN_ZOOM, the marker full size and its name beside it.
+ * (establishments.ts): from EXTRA_MIN_ZOOM, the marker full size and its name beside it, giving
+ * way as an everyday place does (establishment-spacing.ts).
  */
 export function cellSymbolLayer(
   id: string,
@@ -69,7 +71,7 @@ export function cellSymbolLayer(
       'text-anchor': 'left',
       'text-offset': [0.9, 0],
       'text-max-width': 8,
-      'text-optional': true,
+      ...EVERYDAY_PLACE_LAYOUT,
     },
     paint: {
       'text-color': textColour,
