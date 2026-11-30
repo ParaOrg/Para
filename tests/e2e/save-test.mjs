@@ -130,7 +130,8 @@ check(
 );
 
 // ---- 2a. A tap inside a hintuan's box adds its point at the box's centre, in Snap and in Draw,
-// for a box up to 60 m across (MAX_CENTRED_M, tap-point.ts); in a longer box it stays put
+// for a box up to 60 m across (MAX_CENTRED_M, tap-point.ts); in a longer box it stays put. A
+// point dragged into such a box and dropped goes to its centre too
 {
   const ringOf = (row) => row.area.coordinates[0].slice(0, -1);
   /** A box's area centroid: the studio's boxCentre for a convex box. */
@@ -222,6 +223,33 @@ check(
     '  a tap inside a box over 60 m across stays where it landed',
     placed.length === 3 && metresBetween(placed[2], inLong) < 1 && acrossOf(ringOf(head)) > 60,
     `${placed.length} point(s), ${placed[2] ? metresBetween(placed[2], inLong).toFixed(2) : '?'} m from the tap, the box ${acrossOf(ringOf(head)).toFixed(0)} m`,
+  );
+  // A point dragged into a box and dropped goes to its centre, as a tap there would; while
+  // dragged it follows the pointer. The line's last point, added halfway between the two
+  // hintuans and clear of both, dragged to where the first was tapped.
+  const between = [
+    (first.centre[0] + second.centre[0]) / 2,
+    (first.centre[1] + second.centre[1]) / 2,
+  ];
+  await go(between, 17);
+  await clickAt(between, 300);
+  const [fromX, fromY] = await px(between);
+  const [toX, toY] = await px(first.tap);
+  await page.mouse.move(fromX, fromY);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++)
+    await page.mouse.move(fromX + ((toX - fromX) * i) / 8, fromY + ((toY - fromY) * i) / 8);
+  const held = (await drawnPoints())[3];
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  placed = await drawnPoints();
+  check(
+    '  a point dragged into a hintuan follows the pointer, and dropped goes to the box centre',
+    placed.length === 4 &&
+      !!held &&
+      metresBetween(held, first.tap) < 2 &&
+      metresBetween(placed[3], first.centre) < 0.1,
+    `${first.name}: ${placed.length} point(s), held ${held ? metresBetween(held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${placed[3] ? metresBetween(placed[3], first.centre).toFixed(2) : '?'} m from its centre`,
   );
   await page.locator('button[title="Discard this route"]').click();
   await page.waitForTimeout(300);

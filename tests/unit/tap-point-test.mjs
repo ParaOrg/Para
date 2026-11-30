@@ -2,14 +2,15 @@
 // hotspot's box up to MAX_CENTRED_M across, a hintuan's or a terminal's, at the box's centre, a
 // point inside it however it bends (src/features/routes/geo/box-centre.ts, boxCentre); inside a
 // longer box, or outside every box, where it landed. Where boxes overlap, the smallest holds the
-// tap, so a hintuan drawn inside a terminal keeps its own centre.
+// tap, so a hintuan drawn inside a terminal keeps its own centre. A point of the line dragged and
+// dropped goes where a tap there would add one (droppedAt), except while tracing a hotspot.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/tap-point-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boxCentre, ringCentroid } from '../../src/features/routes/geo/box-centre.ts';
 import { pointInRing } from '../../src/features/routes/geo/ring.ts';
-import { MAX_CENTRED_M, tapPoint } from '../../src/features/studio/drawing/tap-point.ts';
+import { droppedAt, MAX_CENTRED_M, tapPoint } from '../../src/features/studio/drawing/tap-point.ts';
 import { M_PER_DEG } from '../../src/shared/utils/geo.ts';
 
 /** A hotspot as the drawing reads it: its kind, and its box as GeoJSON closes it. */
@@ -148,4 +149,43 @@ test('a small box inside a long one still takes its taps; the rest of the long o
   const elsewhere = [SW[0] + 0.004, SW[1] + 0.0001];
   assert.ok(pointInRing(inSmall, small) && pointInRing(elsewhere, rectM(SW, 593, 30)));
   assert.equal(tapPoint(elsewhere, [kalaw, hotspot('hintuan', small)]), elsewhere);
+});
+
+// ------------------------------------------------------------ drops
+
+/** The drawing's refs as droppedAt reads them: the area being traced, if any, and the hotspots. */
+const refsOf = (hotspots, area = null) => ({
+  area: { current: area },
+  hotspots: { current: () => hotspots },
+});
+
+test('a point dropped inside a box under 60 m goes to its centre', () => {
+  const ring = rectM(SW, 40, 40);
+  const drop = [SW[0] + 0.0001, SW[1] + 0.0001];
+  assert.deepEqual(droppedAt(refsOf([hotspot('hintuan', ring)]), drop), ringCentroid(ring));
+});
+
+test('a point dropped outside every box, or in one over 60 m, stays where it was dropped', () => {
+  assert.equal(droppedAt(refsOf([hintuan, terminal]), [121.045, 14.7002]), null);
+  assert.equal(droppedAt(refsOf([]), [121.045, 14.7002]), null);
+  const over = hotspot('terminal', rectM(SW, 89, 40));
+  const drop = [SW[0] + 0.0001, SW[1] + 0.0001];
+  assert.equal(droppedAt(refsOf([over]), drop), null);
+});
+
+test('a hotspot corner dropped inside a box stays where it was dropped', () => {
+  const ring = rectM(SW, 40, 40);
+  const drop = [SW[0] + 0.0001, SW[1] + 0.0001];
+  assert.equal(
+    droppedAt(refsOf([hotspot('hintuan', ring)], { kind: 'hintuan', hotspotId: null }), drop),
+    null,
+  );
+});
+
+test('a drop while no hotspots have loaded stays where it was dropped', () => {
+  const drop = [SW[0] + 0.0001, SW[1] + 0.0001];
+  assert.equal(
+    droppedAt({ area: { current: null }, hotspots: { current: undefined } }, drop),
+    null,
+  );
 });
