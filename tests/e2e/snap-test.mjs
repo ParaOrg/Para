@@ -687,7 +687,11 @@ const pointsInMove = (await cps()).length;
 await clickAt(E);
 await page.waitForTimeout(300);
 const lineInMove = (await segs())[0]?.coords ?? [];
-const midLine = lineInMove[lineInMove.length >> 1];
+// The middle of its middle piece, never one of its vertices: a straight Draw stretch has only its
+// two points, and a click on a point selects it, even in Move.
+const midK = Math.max(1, lineInMove.length >> 1);
+const [m0, m1] = [lineInMove[midK - 1], lineInMove[midK]];
+const midLine = m0 && m1 ? [(m0[0] + m1[0]) / 2, (m0[1] + m1[1]) / 2] : null;
 if (midLine) await clickAt(midLine);
 await page.waitForTimeout(300);
 check(
