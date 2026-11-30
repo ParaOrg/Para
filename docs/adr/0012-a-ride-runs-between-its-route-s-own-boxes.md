@@ -12,8 +12,8 @@ A direction's line does not always start and stop at its route's ends. A Novalic
 ### Where the Start and End sit
 
 - **The Start** sits on the first box of the head's place that the line passes, but only when the line passes the route's own head box (the owner): Bagong Silang Kanan 5 starts on its first Phase 5 box, before Kanlaon. A line that never passes its own head box keeps the Start at its first point, so Philcoa → Bagong Silang Kanan 5, Philcoa → Novaliches, SM Fairview → Bagong Silang Kanan 5 via Maligaya and Malaria → SM Fairview do not move.
-- **The End** sits on the route's own tail box, the middle of the line's last pass of it. A line that never passes it keeps the End at its last point. The place rule is not used for the End (the coordinator, on the owner's condition): the last box of the tail's place along the line is another box on twelve published directions, each one whose line never passes its own tail box.
-- Each stays at the line's own point when the line starts or stops in the box, and both stay when the End would come before the Start. One rule for the map's labels and the ride: `src/features/routes/model/end-boxes.ts`.
+- **The End mirrors the Start** (the owner, 2026-11-30): it sits on the last box of the tail's place along the line, the middle of the line's last pass of it, but only when the line passes the route's own tail box. A line that never passes its own tail box keeps the End at its last point. On the published map of 2026-11-30 this moves no End: the last box of the tail's place is another box only on twelve directions, each one whose line never passes its own tail box, so each keeps its End at its last point. It replaces the coordinator's first call, on the owner's condition, to keep the End on the route's own tail box.
+- Each stays at the line's own point when the line starts or stops in the box, and both stay when the End would come before the Start. One rule, mirrored, for the map's labels and the ride: `src/features/routes/model/end-boxes.ts`.
 
 ### The ride and its fare
 

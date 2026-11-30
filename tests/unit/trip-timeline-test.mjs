@@ -123,6 +123,44 @@ test('a ride among the rows past the ends: from the Start to City Hall, Pasong o
   });
 });
 
+// Philcoa's place with a second box, Quezon City Hall, past the route's own: the End on the last.
+const PHILCOA = box('Philcoa', 121.007, { informal: 'Philcoa' });
+const QC_HALL = box('Quezon City Hall', 121.008, { informal: 'Philcoa' });
+const DEPOT = box('Depot', 121.009);
+
+test('a line that passes its own tail box, then a later box of its place: the ride, fare and rows to that box', async () => {
+  const { haversine } = await import('../../src/shared/utils/geo.ts');
+  const { rideSpan, rideToEnd } = await import('../../src/features/routes/model/ride.ts');
+  const { wholeRideMetres } = await import('../../src/features/routes/model/trip-timeline.ts');
+  const { fareFor } = await import('../../src/features/routes/cards/trip-facts.ts');
+  const { rideFare } = await import('../../src/features/routes/model/fares.ts');
+  const hotspots = [HEAD, PHILCOA, BAYAN, QC_HALL, DEPOT];
+  // The index's full line, long enough that the End's move crosses a km: 4.48 km.
+  const v = { ...jeep(HEAD, PHILCOA), metres: 4480 };
+  const t = tripTimeline(v, hotspots, [BAYAN, PHILCOA, QC_HALL, DEPOT]);
+  const toQcHall = haversine(ROAD[0], QC_HALL.point.coordinates);
+  assert.ok(Math.abs(t.span.toM - toQcHall) < 2, `the End ${t.span.toM.toFixed(0)} m in`);
+  assert.deepEqual(labels(t.after), ['Depot']);
+  // The ride from Bayan on to the End stops at Quezon City Hall's box.
+  const toEnd = haversine(BAYAN.point.coordinates, QC_HALL.point.coordinates);
+  assert.ok(Math.abs(rideSpan(v, hotspots, 'Bayan', null).metres - toEnd) < 2);
+  assert.ok(Math.abs(rideToEnd(v, hotspots, 'Bayan', 'to').metres - toEnd) < 2);
+  // The whole ride runs to there, and is priced to there: past 4 km now, not on Philcoa's box.
+  const { fromM, lineM } = t.span;
+  const whole = wholeRideMetres(v, t.span);
+  assert.ok(Math.abs(whole - (4480 - fromM - (lineM - toQcHall))) < 2);
+  const atPhilcoa = 4480 - fromM - (lineM - haversine(ROAD[0], PHILCOA.point.coordinates));
+  assert.deepEqual(fareFor(v, whole, t).regular, rideFare('jeepney', whole));
+  assert.notEqual(rideFare('jeepney', whole), rideFare('jeepney', atPhilcoa));
+});
+
+test('a line that never passes its own tail box, though it passes a box of its place: the End at its last point', () => {
+  const offRoad = box('Philcoa', 121.02, { informal: 'Philcoa' });
+  const t = tripTimeline(jeep(HEAD, offRoad), [HEAD, offRoad, QC_HALL, DEPOT], [QC_HALL, DEPOT]);
+  assert.equal(t.span.toM, t.span.lineM);
+  assert.deepEqual(t.after, []);
+});
+
 /** The committed map, every line in full (check-map-data.mjs). */
 const published = () =>
   readPublished(fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url))).file;
