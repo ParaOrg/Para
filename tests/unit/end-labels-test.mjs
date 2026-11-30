@@ -1,11 +1,11 @@
 // Where a direction's Start and End labels sit on the map
 // (src/features/routes/model/end-labels.ts): on the first box of the head's
-// place its line passes, when it passes the route's own head box, and on the
-// last box of the tail's place, when it passes the route's own tail box (one
-// rule, mirrored), not where the line starts and stops, since a jeep that runs
-// on past its tail to turn round is still called by its tail. A label stays at
-// the line's own point when the line never passes its box or starts or stops
-// in it; both stay when the End would come before the Start. Each hotspot the
+// place its line passes, and on the last box of the tail's place, whether or
+// not it passes the route's own head or tail box (one rule, mirrored), not
+// where the line starts and stops, since a jeep that runs on past its tail to
+// turn round is still called by its tail. A label stays at the line's own
+// point when the line passes no box of its place or starts or stops in the
+// box; both stay when the End would come before the Start. Each hotspot the
 // line passes beyond a label that moved is named on its box as the trip's
 // stops are, boxes of one written name passed one after another once, and the
 // line's own ends are bare; a picked ride's own ends follow the ride, one S
@@ -122,7 +122,7 @@ test('a box the line passes twice: the End on its last pass, the Start on its fi
   near(back.from, [121.004, 14.65]);
 });
 
-test('a line that never passes its box, or whose box has no area, keeps the label at its own point', () => {
+test('a line that passes no box of its place, or whose box has no area, keeps the label at its own point', () => {
   const missed = box('Elsewhere', 121.02);
   const labels = endLabelsAt(jeep(ROAD, TALA, missed), [TALA, missed]);
   assert.deepEqual(labels.to, last(ROAD));
@@ -154,10 +154,22 @@ test('a box of the tail’s own place past the route’s own: the End on that la
   assert.ok(labels.beyond.every((s) => s.metres > labels.toM));
 });
 
-test('a line that never passes the tail’s own box but passes its place: the End stays at the line’s end', () => {
-  // Philcoa off the road, north of it: the line never meets the box, nor stops in it.
+test('a line that never passes the tail’s own box but passes another box of its place: the End on that box', () => {
+  // Philcoa's own box off the road, north of it: the line never meets it, as
+  // Bagong Silang Kanan 5 → Philcoa never meets "Philcoa underpass to Memorial
+  // Circle", but it passes the place's Commonwealth box, and runs on to a terminal.
+  const tail = box('Philcoa underpass', 121.006, { lat: 14.655, informal: 'Philcoa' });
+  const commonwealth = box('Commonwealth', 121.007, { informal: 'Philcoa' });
+  const nha = box('NHA Interchange', 121.009, { kind: 'terminal' });
+  const labels = endLabelsAt(jeep(ROAD, TALA, tail), [TALA, tail, commonwealth, nha]);
+  near(labels.to, [121.007, 14.65]);
+  assert.ok(labels.toM < labels.lineM - 200, 'the line drawn on past it');
+  assert.deepEqual(named(labels), ['NHA Interchange']);
+});
+
+test('a line that passes no box of the tail’s place: the End stays at the line’s end', () => {
   const tail = box('Philcoa', 121.006, { lat: 14.655, informal: 'Philcoa' });
-  const cityHall = box('Quezon City Hall', 121.008, { informal: 'Philcoa' });
+  const cityHall = box('Quezon City Hall', 121.008);
   const labels = endLabelsAt(jeep(ROAD, TALA, tail), [TALA, tail, cityHall]);
   assert.deepEqual(labels.to, last(ROAD));
   assert.equal(labels.toM, labels.lineM);
@@ -192,10 +204,20 @@ test('a line that meets its head’s place at another of its boxes first: the St
   assert.deepEqual(labels.beyond, []);
 });
 
-test('a line that never passes the head’s own box but passes its place: the Start stays at the line’s start', () => {
-  // Kanlaon off the road, north of it: the line never meets the box, nor runs from its far end.
+test('a line that never passes the head’s own box but passes another box of its place: the Start on that box', () => {
+  // Kanlaon off the road, north of it: the line never meets the box, but passes Phase 5, of its place.
   const head = box('Kanlaon', 121.002, { lat: 14.655, informal: 'Bagong Silang' });
-  const phase5 = { ...box('a', 121.002, { informal: 'Bagong Silang' }), name: 'Phase 5' };
+  const phase5 = { ...box('a', 121.003, { informal: 'Bagong Silang' }), name: 'Phase 5' };
+  const depot = box('Depot', 121.001, { kind: 'terminal' });
+  const end = box('End', 121.01);
+  const labels = endLabelsAt(jeep(ROAD, head, end), [head, end, phase5, depot]);
+  near(labels.from, [121.003, 14.65]);
+  assert.deepEqual(named(labels), ['Depot']);
+});
+
+test('a line that passes no box of the head’s place: the Start stays at the line’s start', () => {
+  const head = box('Kanlaon', 121.002, { lat: 14.655, informal: 'Bagong Silang' });
+  const phase5 = { ...box('a', 121.003), name: 'Phase 5' };
   const end = box('End', 121.01);
   const labels = endLabelsAt(jeep(ROAD, head, end), [head, end, phase5]);
   assert.deepEqual(labels.from, ROAD[0]);
@@ -440,8 +462,8 @@ test('the published map: the Start on the first box of its head’s place the li
   assert.ok(all.length > 20, `${all.length} directions read`);
   let moved = 0;
   for (const { v, box, hotspots, line, labels, ends } of all) {
-    // Once the line passes the route's own box, the Start on the first pass of any box of the
-    // head's place and the End on the last of the tail's; else each at the line's own point.
+    // The Start on the first pass of any box of the head's place and the End on the last of the
+    // tail's, whether or not the line passes the route's own box; with none, at the line's own point.
     const along = metresOf(line);
     const lineM = along[along.length - 1];
     const placePasses = (own) =>
@@ -454,8 +476,7 @@ test('the published map: the Start on the first box of its head’s place the li
       ['from', line[0], (ps) => ps[0], (p) => p.from <= 1],
       ['to', last(line), (ps) => ps.at(-1), (p) => p.to >= lineM - 1],
     ]) {
-      const passes = placePasses(ends[end]);
-      const pass = passes.some((p) => p.box === ends[end]) ? pick(passes) : undefined;
+      const pass = ends[end] && pick(placePasses(ends[end]));
       const at = labels[end];
       if (!pass || reachesTip(pass)) {
         assert.deepEqual(at, tip, `${v.name}: its ${end} label moved off the line’s own point`);
@@ -496,6 +517,17 @@ test('the published map: Novaliches → Philcoa is marked at its Philcoa box, Ci
   assert.ok(trip, 'on the published map');
   assert.notEqual(trip.labels.to, last(trip.line), 'moved off the line’s end');
   assert.equal(trip.ends.to.name, 'Philcoa');
+  assert.deepEqual(named(trip.labels), ['Quezon City Hall', 'Quezon City Hall NHA Interchange']);
+});
+
+test('the published map: Bagong Silang Kanan 5 → Philcoa, which never passes its own tail box, is marked at the Philcoa box it passes, City Hall’s boxes named beyond it', () => {
+  const trip = published().find(({ v }) => v.name === 'Bagong Silang Kanan 5 → Philcoa');
+  assert.ok(trip, 'on the published map');
+  assert.equal(trip.ends.to.name, 'Philcoa underpass to Memorial Circle');
+  const philcoa = trip.hotspots.find((s) => s.id === '3fc68d52-0c9d-4117-95e6-eae2cdad9213');
+  assert.equal(philcoa?.name, 'Philcoa');
+  assert.ok(distanceToRingM(trip.labels.to, hotspotRing(philcoa)) <= 5, 'on the Philcoa box');
+  assert.ok(trip.labels.lineM - trip.labels.toM > 1500, 'about 2 km before the line ends');
   assert.deepEqual(named(trip.labels), ['Quezon City Hall', 'Quezon City Hall NHA Interchange']);
 });
 

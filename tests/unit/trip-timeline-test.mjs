@@ -154,9 +154,18 @@ test('a line that passes its own tail box, then a later box of its place: the ri
   assert.notEqual(rideFare('jeepney', whole), rideFare('jeepney', atPhilcoa));
 });
 
-test('a line that never passes its own tail box, though it passes a box of its place: the End at its last point', () => {
+test('a line that never passes its own tail box but passes another box of its place: the End on that box, the rows past it under it', async () => {
+  const { haversine } = await import('../../src/shared/utils/geo.ts');
   const offRoad = box('Philcoa', 121.02, { informal: 'Philcoa' });
   const t = tripTimeline(jeep(HEAD, offRoad), [HEAD, offRoad, QC_HALL, DEPOT], [QC_HALL, DEPOT]);
+  const toQcHall = haversine(ROAD[0], QC_HALL.point.coordinates);
+  assert.ok(Math.abs(t.span.toM - toQcHall) < 2, `the End ${t.span.toM.toFixed(0)} m in`);
+  assert.deepEqual(labels(t.after), ['Depot']);
+});
+
+test('a line that passes no box of its tail’s place: the End at its last point', () => {
+  const offRoad = box('Philcoa', 121.02, { informal: 'Philcoa' });
+  const t = tripTimeline(jeep(HEAD, offRoad), [HEAD, offRoad, BAYAN, DEPOT], [BAYAN, DEPOT]);
   assert.equal(t.span.toM, t.span.lineM);
   assert.deepEqual(t.after, []);
 });
@@ -184,14 +193,21 @@ test('the committed map: Novaliches → Philcoa lists Quezon City Hall under its
   assert.ok(!labels(t.between).includes('Quezon City Hall'));
 });
 
-test('the committed map: no other direction lists a row past its ends', () => {
+test('the committed map: the directions that list a row past their ends, Quezon City Hall each time', () => {
   const m = published();
   const apart = m.directions
     .filter((v) => v.shape)
     .map((v) => [v.name, timelineOf(m, v)])
     .filter(([, t]) => t.before.length || t.after.length)
-    .map(([name]) => name);
-  assert.deepEqual([...new Set(apart)], ['Novaliches → Philcoa']);
+    .map(([name, t]) => [name, labels(t.before), labels(t.after)])
+    .sort(([a], [b]) => a.localeCompare(b));
+  assert.deepEqual(apart, [
+    ['Bagong Silang Kanan 5 → Philcoa', [], ['Quezon City Hall']],
+    ['Novaliches → Philcoa', [], ['Quezon City Hall']],
+    // Each sets off by City Hall, before Philcoa Uncle Johns, the box its Start is on.
+    ['Philcoa → Bagong Silang Kanan 5', ['Quezon City Hall'], []],
+    ['Philcoa → Novaliches', ['Quezon City Hall'], []],
+  ]);
 });
 
 test('a train’s fare with a pick past its ends: priced by the stations, read off every row', async () => {

@@ -278,9 +278,10 @@ test('the committed map: the whole rides and fares that run between their own bo
   // Each ran its whole line before (docs/adr/0012).
   assert.deepEqual(whole('Novaliches → Philcoa'), [13, '₱30–32'], 'was 15.0 km, ₱36–38');
   assert.deepEqual(whole('Bagong Silang Kanan 5 → Novaliches'), [8.3, '₱22–24'], 'was ₱24–26');
-  assert.deepEqual(whole('Bagong Silang Kanan 5 → Philcoa'), [23.3, '₱52–54'], 'was ₱54–56');
-  // A line that never passes its own head box keeps its whole ride.
-  assert.deepEqual(whole('Philcoa → Bagong Silang Kanan 5'), [22.9, '₱50–52']);
+  // A line that never passes its own box, but passes another box of its place: cut there too.
+  assert.deepEqual(whole('Bagong Silang Kanan 5 → Philcoa'), [21.4, '₱48–50'], 'was ₱54–56');
+  assert.deepEqual(whole('Philcoa → Bagong Silang Kanan 5'), [20.8, '₱46–48'], 'was ₱50–52');
+  assert.deepEqual(whole('Novaliches → Bagong Silang Kanan 5'), [9, '₱22–24'], 'was ₱24–26');
 });
 
 test('an End that would come before the Start: both at the line’s own ends, and so is the ride', () => {
