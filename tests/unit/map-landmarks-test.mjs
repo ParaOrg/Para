@@ -204,3 +204,85 @@ test('the refresh table counts each kind and each first zoom, before and after',
   assert.match(table, /\| from z13 \| 119 \| 120 \| \+1 \|/);
   assert.match(mapLandmarkCountsTable('', after), /\| \*\*All\*\* \| 0 \| 120 \| \+120 \|/);
 });
+
+test('only terminals 1 to 3 are NAIA, however near a terminal 4 is', () => {
+  const features = [
+    feature('a3', squareOfHa(121.0, 14.5, 500), { aeroway: 'aerodrome', iata: 'MNL' }),
+    feature('a4', squareOfHa(121.01, 14.51, 3.4), { aeroway: 'terminal', name: 'NAIA Terminal 1' }),
+    feature('a14', squareOfHa(121.012, 14.512, 3), {
+      aeroway: 'terminal',
+      name: 'NAIA Terminal 4',
+    }),
+  ];
+  assert.deepEqual(
+    mapLandmarksFrom(features, BOX).map(({ name }) => name),
+    ['NAIA', 'NAIA Terminal 1'],
+  );
+});
+
+test('a promoted place is named even inside a bigger one of its kind', () => {
+  const features = [
+    feature('a1000', squareOfHa(121.02, 14.55, 40), { shop: 'mall', name: 'Ayala Center' }),
+    feature('a80381800', squareOfHa(121.0205, 14.5505, 2), { shop: 'mall', name: 'Glorietta' }),
+    feature('a1002', squareOfHa(121.0206, 14.5506, 2), { shop: 'mall', name: 'Some Other Mall' }),
+  ];
+  assert.deepEqual(
+    mapLandmarksFrom(features, BOX).map(({ id, name, fromZoom }) => [id, name, fromZoom]),
+    [
+      ['w500', 'Ayala Center', 12],
+      ['w40190900', 'Glorietta', 12],
+    ],
+  );
+});
+
+test('a name of only blanks is skipped, not written as an empty one', () => {
+  assert.equal(mapLandmarkKind({ shop: 'mall', name: '   ' }), null);
+  const features = [feature('a2', squareOfHa(121.05, 14.58, 11), { shop: 'mall', name: '  ' })];
+  assert.deepEqual(mapLandmarksFrom(features, BOX), []);
+});
+
+test('the same name is one place only within its kind', () => {
+  const features = [
+    feature('a2', squareOfHa(121.05, 14.58, 30), {
+      amenity: 'university',
+      name: 'Santo Tomas',
+      wikidata: 'Q1',
+    }),
+    feature('a4', squareOfHa(121.055, 14.585, 12), { amenity: 'hospital', name: 'Santo Tomas' }),
+  ];
+  assert.deepEqual(
+    mapLandmarksFrom(features, BOX).map(({ kind }) => kind),
+    ['university', 'hospital'],
+  );
+});
+
+test('the list does not depend on the order the features come in', () => {
+  const features = [
+    feature('a3', squareOfHa(121.0, 14.5, 500), { aeroway: 'aerodrome', iata: 'MNL' }),
+    feature('a4', squareOfHa(121.01, 14.51, 3.4), { aeroway: 'terminal', name: 'NAIA Terminal 1' }),
+    feature('a6', squareOfHa(121.0, 14.52, 1.6), { aeroway: 'terminal', name: 'Terminal 2 West' }),
+    feature('a8', squareOfHa(121.0, 14.523, 1.6), { aeroway: 'terminal', name: 'Terminal 2 East' }),
+    feature('a10', squareOfHa(121.2, 14.4, 12), { shop: 'mall', name: 'Mall One' }),
+    feature('n20', point(121.2005, 14.4005), { shop: 'mall', name: 'Mall One' }),
+    feature('a12', squareOfHa(121.3, 14.4, 12), { shop: 'mall', name: 'Mall Two' }),
+    feature('a14', squareOfHa(121.3, 14.45, 12), { shop: 'mall', name: 'Mall Two' }),
+  ];
+  const expected = mapLandmarksFrom(features, BOX);
+  assert.ok(expected.length >= 5);
+  const rotated = [...features.slice(3), ...features.slice(0, 3)];
+  const interleaved = [0, 2, 4, 6, 1, 3, 5, 7].map((index) => features[index]);
+  for (const order of [[...features].reverse(), rotated, interleaved])
+    assert.deepEqual(mapLandmarksFrom(order, BOX), expected);
+});
+
+test('a file over its size, or with an OSM id twice, is refused', () => {
+  const long = SOUND_LANDMARKS.map((row) => ({ ...row, name: `${row.name} ${'x'.repeat(700)}` }));
+  const big = mapLandmarkFileText({ extractAt: 'x', landmarks: long });
+  assert.ok(big.length > MAP_LANDMARK_FILE_MAX_BYTES);
+  assert.ok(mapLandmarkFileProblems(big).some((problem) => problem.includes('bytes is over')));
+  const twice = mapLandmarkFileText({
+    extractAt: 'x',
+    landmarks: [...SOUND_LANDMARKS, SOUND_LANDMARKS[0]],
+  });
+  assert.ok(mapLandmarkFileProblems(twice).includes('An OSM id is listed twice.'));
+});

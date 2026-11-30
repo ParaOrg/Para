@@ -1,6 +1,6 @@
 // Which of OpenStreetMap's big places the map names at city zoom (z11 to z13), and from which
 // zoom: the airport and its terminals, the malls, universities, hospitals and big parks, as Apple
-// Maps names them (the owner, 2026-11-30). A place is picked by its size and by whether
+// Maps names them. A place is picked by its size and by whether
 // Wikidata knows it, with a short hand-kept list for the famous ones OSM maps too small (SM City
 // North EDSA is one 3.7 ha building there). Pure: map-landmarks.mjs reads the extract's features
 // and writes the file (map-landmark-list.mjs, map-landmark-file.mjs).
@@ -104,7 +104,7 @@ export function isInside([lng, lat], geometry) {
 
 /** The landmark kind of a feature's tags, or null when it is none the map names. */
 export function mapLandmarkKind(tags) {
-  if (!tags.name && tags.aeroway !== 'aerodrome') return null;
+  if (!tags.name?.trim() && tags.aeroway !== 'aerodrome') return null;
   if (tags.disused || tags.abandoned || tags.construction) return null;
   if (tags.aeroway === 'aerodrome') return AIRPORT_NAMES[tags.iata] ? 'airport' : null;
   if (tags.aeroway === 'terminal') return 'airport-terminal';
@@ -128,5 +128,5 @@ export function fromZoomOf({ id, kind, areaHa: ha, isKnown, isCollege }) {
   return null;
 }
 
-/** The terminals' number in a name (`NAIA Terminal 3`, `Terminal 2 South Wing`), or null. */
-export const terminalNumberOf = (name) => name.match(/\bterminal\s*(\d)\b/i)?.[1] ?? null;
+/** The terminal number (1 to 3, the only ones NAIA has) in a name (`NAIA Terminal 3`, `Terminal 2 South Wing`), or null. */
+export const terminalNumberOf = (name) => name.match(/\bterminal\s*([123])\b/i)?.[1] ?? null;
