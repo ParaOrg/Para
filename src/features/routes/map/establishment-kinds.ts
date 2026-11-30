@@ -129,7 +129,10 @@ export const MALL_ZOOM = 14;
 /** Where a tier's marker first shows, full size, with its name beside it. */
 export const TIER_ZOOM: Record<EstablishmentTier, number> = { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 };
 
-/** Where a terminal's marker first shows, an everyday errand's (tier 2), and its name a zoom closer. */
+/**
+ * Where a terminal's marker first shows, an everyday errand's (tier 2), and its name a zoom
+ * closer: a terminal is transit, not an establishment, so it keeps its own step.
+ */
 export const TERMINAL_ZOOM = { marker: TIER_ZOOM[2], name: TIER_ZOOM[2] + 1 } as const;
 
 export function establishmentImageOf(glyph: EstablishmentGlyph): string {

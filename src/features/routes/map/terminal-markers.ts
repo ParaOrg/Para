@@ -28,7 +28,7 @@ import { fetchTerminals } from '../published/fetch-terminals';
  * (terminal-dots-layer.ts) draws those instead.
  */
 
-/** A shade under an establishment's marker (0.85 to 1), so Para's own pins stay the larger. */
+/** A shade under an establishment's marker (a flat 1), so Para's own pins stay the larger. */
 export const TERMINAL_LAYER: SymbolLayerSpecification = {
   id: TERMINAL_SOURCE,
   type: 'symbol',
