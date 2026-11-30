@@ -12,10 +12,10 @@ import { touchHandlers } from './draw-touch';
 
 /**
  * The drawing's pointer, while drawing: a click on the map adds a point, on
- * the line inserts one, a right-click deletes a point or asks to follow a
- * saved line (draw-clicks.ts); a mouse drags a point (draw-mouse.ts); a
- * finger does the same through touch events, and a tap or a long-press on or
- * beside a point selects it for the point bar (draw-touch.ts). In Draw, a
+ * the line inserts one, on a point selects it for the point bar (map-click.ts),
+ * a right-click deletes a point or asks to follow a saved line (draw-clicks.ts);
+ * a mouse drags a point (draw-mouse.ts); a finger does the same through touch
+ * events, a tap or a long-press on or beside a point selecting it (draw-touch.ts). In Draw, a
  * mouse's press and drag places a smooth point (draw-pen.ts), and a curve's
  * handle is dragged, or a point double-clicked between corner and smooth
  * (draw-handle-drag.ts), and a Draw stretch bent by its line

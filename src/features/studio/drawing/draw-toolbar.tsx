@@ -68,8 +68,8 @@ function Toolbar({
   const area = draw.area;
   const noun = area ? 'corner' : 'point';
   // A phone has no right-click and no shift key: it is asked before ✕ throws
-  // the drawing away, and gets the point bar (point-bar.tsx) for what the
-  // mouse's clicks do.
+  // the drawing away. Its tap on a point, as a mouse's click, opens the point
+  // bar (point-bar.tsx).
   const finger = coarsePointer();
   const [confirming, setConfirming] = useState(false);
   const doneReason = whyCannotSave(draw);

@@ -17,10 +17,11 @@ interface Undone {
 const PUT_BACK_MS = 6000;
 
 /**
- * The finger's half of the drawing's edits: the point bar's Delete, the Put
- * back it offers for a while after, and the offer to follow a saved line a
- * tap just added a point on (point-bar.tsx shows them; the pointer's tap and
- * long-press open the bar, use-draw-events.ts). The drawing's refs and
+ * The point bar's half of the drawing's edits: its Delete (by button, or by
+ * Delete or Backspace), the Put back it offers for a while after, and the
+ * offer to follow a saved line a finger's tap just added a point on
+ * (point-bar.tsx shows them; a finger's tap or long-press, or a mouse's click
+ * on a point, opens the bar, use-draw-events.ts). The drawing's refs and
  * mutators are passed in, not owned, as useGapResolver's are: the point bar
  * reads the drawing between renders through them and writes through the
  * same mutators the map's handlers use. Which point is selected stays the

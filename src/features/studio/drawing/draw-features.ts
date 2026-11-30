@@ -73,7 +73,7 @@ export function lineFeatures(
   return { type: 'FeatureCollection', features };
 }
 
-/** The point source: every control point, by index, the one a finger selected marked. */
+/** The point source: every control point, by index, the one selected marked. */
 export function pointFeatures(
   controlPoints: readonly LngLat[],
   selected: number | null,
