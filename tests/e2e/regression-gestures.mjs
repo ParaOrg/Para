@@ -357,6 +357,11 @@ check(
   'Escape deselects it: no ring, no bar',
   (await selectedPoints()).length === 0 && (await bar.count()) === 0,
 );
+// Nothing selected now, so the next click on empty map adds its point as usual.
+await click(cx + 200, cy + 40);
+await page.waitForTimeout(200);
+check('after Escape, the next click adds a point', (await pts()) === 5, String(await pts()));
+c = await cp();
 await click(second[0], second[1]);
 await page.waitForTimeout(200);
 await page.keyboard.press('Delete');
@@ -364,16 +369,16 @@ await page.waitForTimeout(300);
 const near = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
 c2 = await cp();
 s = (await segs()).sort((f, g) => f.properties.index - g.properties.index);
-const [into, out] = s.map((f) => f.geometry.coordinates);
 check(
   'Delete takes the selected point, its neighbours joined in one line',
-  c2.length === 3 &&
+  c2.length === 4 &&
     near(c2[0], c[0]) &&
     near(c2[1], c[2]) &&
-    s.length === 2 &&
-    near(into[0], c2[0]) &&
-    near(into.at(-1), out[0]) &&
-    near(out.at(-1), c2[2]),
+    s.length === 3 &&
+    s.every(
+      (f, i) =>
+        near(f.geometry.coordinates[0], c2[i]) && near(f.geometry.coordinates.at(-1), c2[i + 1]),
+    ),
   `${c2.length} points, ${s.length} stretches`,
 );
 check(

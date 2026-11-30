@@ -958,8 +958,8 @@ await page.waitForTimeout(250);
 const [fx, fy] = await proj(E);
 await page.mouse.click(box0.x + fx + 60, box0.y + fy + 60);
 await page.waitForTimeout(250);
-// With the point bar open, that click only lets the point go: it adds none, so there is nothing
-// to undo before the next step.
+// With the point bar open, a click away only closes it, so that putting the bar away never adds a
+// point.
 check(
   'handles: a click elsewhere on the map deselects it, adding no point',
   !(await showsHandlesOf(1)) && (await cps()).length === 4,
@@ -977,6 +977,10 @@ check(
   handlesInDraw > 0 && (await handleCount()) === 0,
   `${handlesInDraw} in Draw, ${await handleCount()} in Snap`,
 );
+// The point is still selected, its bar open, and a click away would only close the bar: Escape
+// lets it go, so that the click at D adds D.
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
 // One step, from the Snap button straight to D: a stepped move rests, on a slow frame, at a point
 // on the way, and Snap's preview then asks the router for a route to that point.
 const [dx0, dy0] = await proj(D);

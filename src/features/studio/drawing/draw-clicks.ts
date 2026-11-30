@@ -97,7 +97,7 @@ export function clickHandlers(ctx: DrawContext) {
       isMoving: refs.moving.current,
       isPicking: refs.picking.current !== null,
       hasSelection: refs.selected.current !== null,
-      wasDragged: ctx.drag.moved,
+      hasDragged: ctx.drag.moved,
     });
     // This click's alone: the next press on a point sets it afresh.
     ctx.drag.moved = false;

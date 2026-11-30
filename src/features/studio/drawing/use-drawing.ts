@@ -14,7 +14,7 @@ import { curveSegment, keptFirstHandle, mirror, outHandle } from './curves';
 import { clearDraft, readDraft, restoredState, useDraftSaving } from './draft';
 import { useDrawArrows } from './draw-arrows';
 import { useDrawLayers } from './draw-layers';
-import { addBeforeJoin, insertInGap, removeAt, ringSegments } from './drawing-edits';
+import { addBeforeJoin, canDeleteFrom, insertInGap, removeAt, ringSegments } from './drawing-edits';
 import type {
   AreaTarget,
   Borrow,
@@ -255,9 +255,10 @@ export function useDrawing(
     [resolveGaps, writePoints, writeSegments],
   );
 
-  /** Remove a control point, healing the two segments around it into one. */
+  /** Remove a control point, healing the two segments around it into one; a hotspot keeps 3. */
   const deletePoint = useCallback(
     async (idx: number) => {
+      if (!canDeleteFrom(!!areaRef.current, cpRef.current.length)) return;
       const edit = removeAt(cpRef.current, segRef.current, idx);
       writePoints(edit.points);
       writeSegments(edit.segments);

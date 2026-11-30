@@ -58,6 +58,7 @@ export function PointBar({ draw }: { draw: Drawing }) {
           type="button"
           onClick={() => draw.select(null)}
           aria-label="Close"
+          aria-keyshortcuts="Escape"
           className="rounded-xl px-3 py-2 text-neutral-500 hover:bg-neutral-100"
         >
           ✕

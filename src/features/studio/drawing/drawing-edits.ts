@@ -105,10 +105,10 @@ export function removeAt(points: LngLat[], segments: Segment[], idx: number): Ed
   return { points: pts, segments: segs, resolve };
 }
 
-/** A hotspot keeps at least this many corners: the point bar's Delete, by button or key, stops. */
-export const MIN_CORNERS = 3;
+/** The fewest corners a hotspot keeps: no delete, by button, key or right-click, goes below. */
+const MIN_CORNERS = 3;
 
-/** Whether the point bar's Delete may take a point of `count`: a hotspot keeps MIN_CORNERS. */
+/** Whether a delete may take a point of `count`: a hotspot keeps MIN_CORNERS (deletePoint). */
 export function canDeleteFrom(isArea: boolean, count: number): boolean {
   return !isArea || count > MIN_CORNERS;
 }

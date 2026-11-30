@@ -250,14 +250,22 @@ export const KeysOnASelectedPoint: Story = {
 export const KeysKeepThreeCorners: Story = {
   args: { draw: drawn({ selected: 0, area: { kind: 'terminal', hotspotId: null } }) },
   play: async ({ args }) => {
-    await settled();
+    // The keys bound first, so that Delete doing nothing below is the rule, not keys not yet there.
+    await waitFor(async () => {
+      await userEvent.keyboard('{Escape}');
+      await expect(args.draw.select).toHaveBeenCalledWith(null);
+    });
     await userEvent.keyboard('{Delete}{Backspace}');
     await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
   },
 };
 
-/** A letter typed in a field is the field's: D there switches nothing. */
+/**
+ * A key typed in a field is the field's: D there switches nothing, and Backspace there deletes no
+ * selected point.
+ */
 export const KeysInAField: Story = {
+  args: { draw: drawn({ selected: 1 }) },
   render: (args) => (
     <>
       <input aria-label="A field" />
@@ -266,8 +274,9 @@ export const KeysInAField: Story = {
   ),
   play: async ({ canvasElement, args }) => {
     await settled();
-    await userEvent.type(within(canvasElement).getByLabelText('A field'), 'd');
+    await userEvent.type(within(canvasElement).getByLabelText('A field'), 'd{Backspace}');
     await expect(args.draw.setFreehand).not.toHaveBeenCalled();
+    await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
   },
 };
 

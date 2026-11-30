@@ -120,7 +120,9 @@ export const MiddlePoint: Story = {
     await expect(remove).toHaveAttribute('aria-keyshortcuts', 'Delete Backspace');
     await userEvent.click(remove);
     await expect(args.draw.deleteSelected).toHaveBeenCalledOnce();
-    await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
+    const close = canvas.getByRole('button', { name: 'Close' });
+    await expect(close).toHaveAttribute('aria-keyshortcuts', 'Escape');
+    await userEvent.click(close);
     await expect(args.draw.select).toHaveBeenCalledWith(null);
   },
 };

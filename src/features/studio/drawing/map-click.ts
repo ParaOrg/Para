@@ -23,7 +23,7 @@ export interface MapClick {
   /** Whether a point is selected, its bar open. */
   hasSelection: boolean;
   /** Whether the press this click ends dragged the point under it. */
-  wasDragged: boolean;
+  hasDragged: boolean;
 }
 
 /**
@@ -52,7 +52,7 @@ export function mapClickAction(click: MapClick): MapClickAction {
   if (isPlainMouse && !click.isMoving && click.isNearClose) {
     return { kind: 'close', deselects: hasSelection };
   }
-  if (click.point !== null && click.wasDragged) return { kind: 'none', deselects: false };
+  if (click.point !== null && click.hasDragged) return { kind: 'none', deselects: false };
   if (isPlainMouse && click.point !== null) return { kind: 'select', point: click.point };
   if (hasSelection) return { kind: 'none', deselects: true };
   if (click.isMoving || click.point !== null || click.isOnLineOrHandle) {

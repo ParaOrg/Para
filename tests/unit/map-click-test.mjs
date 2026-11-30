@@ -21,7 +21,7 @@ const click = (over = {}) =>
     isMoving: false,
     isPicking: false,
     hasSelection: false,
-    wasDragged: false,
+    hasDragged: false,
     ...over,
   });
 const add = (deselects = false) => ({ kind: 'add', deselects });
@@ -53,8 +53,8 @@ test('by the closing point a click closes the line, even on the first point or w
 });
 
 test('a press that dragged a point was a drag: nothing selected, the bar left as it was', () => {
-  assert.deepEqual(click({ point: 1, wasDragged: true }), none());
-  assert.deepEqual(click({ point: 1, wasDragged: true, hasSelection: true }), none());
+  assert.deepEqual(click({ point: 1, hasDragged: true }), none());
+  assert.deepEqual(click({ point: 1, hasDragged: true, hasSelection: true }), none());
 });
 
 test('the line or a handle under the click is their own handlers', () => {
