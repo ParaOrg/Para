@@ -100,8 +100,8 @@ export interface Ride {
  * direction, when it has an id; `paled`, where the ride picked on its trip starts after it or ends
  * before it, the line there drawn in the card's pale; and `isMarked`, whether it wears its S or E:
  * not on the pale, nor on a trip whose start is picked with no ride drawn (Ride's `isUnmarked`).
- * `mark`, which of the two it wears: the origin's S and the destination's E, turned round on a ride
- * picked backwards, whose E an origin picked from its row is.
+ * `mark`, which of the two it wears (endMark): the origin's S and the destination's E, turned
+ * round on a ride picked backwards, and on a label the ride starts or ends at, the ride's own there.
  */
 interface RideEnd {
   end: 'from' | 'to';
@@ -135,7 +135,13 @@ export function rideEnds(rides: readonly Ride[]): RideEnd[] {
         // A loop's line comes back to where it left: its one end is the tip, the E where the ride ends there.
         .filter(([end]) => !r.loopEnd || end === (r.loopEnd === 'end' ? 'to' : 'from'))
         .map(([end, name, hotspotId]) => {
-          const { at, paled, isRideEnd } = endMark(r.line, end, r.labelsAt, r.pale);
+          const { at, paled, isRideEnd, mark } = endMark(
+            r.line,
+            end,
+            r.labelsAt,
+            r.pale,
+            r.isBackwards,
+          );
           const same = name
             ? named.find((n) => n.name === name && haversine(n.at, at) < SAME_END_M)
             : undefined;
@@ -150,18 +156,12 @@ export function rideEnds(rides: readonly Ride[]): RideEnd[] {
             of: r.id ?? null,
             paled,
             isMarked: isRideEnd && !r.isUnmarked && r.loopEnd !== 'bare',
-            mark: markOf(end, r.isBackwards ?? false),
+            mark,
           };
           if (e.named) named.push(e);
           return e;
         }),
     );
-}
-
-/** Which mark an end wears: the origin's S and the destination's E, the other way round on a ride picked backwards. */
-function markOf(end: 'from' | 'to', isBackwards: boolean): 'start' | 'end' {
-  if (isBackwards) return end === 'from' ? 'end' : 'start';
-  return end === 'from' ? 'start' : 'end';
 }
 
 /**

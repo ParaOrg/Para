@@ -1,5 +1,6 @@
 import { lineLength, type LngLat } from '@/shared/utils/geo';
 
+import { SAME_M } from './end-boxes';
 import type { EndLabels } from './end-labels';
 
 /*
@@ -8,40 +9,46 @@ import type { EndLabels } from './end-labels';
  * `ridden.pale`, the way not ridden on either side of it, in travel order).
  */
 
-/** Closer than this, two places along a line are one. */
-const SAME_M = 1;
-
 /**
  * Where one end of a lit direction (`line` in travel order) is drawn, its
  * label (endLabelsAt) or its line's own end; `paled`, outside the ride picked
- * on the trip, in the card's pale; `isRideEnd`, wearing the ride's S or E. A
- * label wears the S or E with nothing picked, and where the ride picked starts
- * or ends at it, and the pale outside it; the pick's pin wears them
- * otherwise, one of each.
+ * on the trip, in the card's pale; `isRideEnd`, wearing the ride's S or E; and
+ * `mark`, which of the two. A label wears its own with nothing picked, and
+ * whichever the ride picked has where it starts or ends at the label, either
+ * way round: a ride from a stop past the End back to it ends there, its E on
+ * the End's label (`isBackwards`, ridden against the line). Otherwise the
+ * pick's pin wears them, one of each, and the label the pale outside the ride.
  */
 export function endMark(
   line: readonly LngLat[],
   end: 'from' | 'to',
   labels: EndLabels | undefined,
   pale: readonly (readonly LngLat[])[] | undefined,
-): { at: LngLat; paled: boolean; isRideEnd: boolean } {
+  isBackwards = false,
+): { at: LngLat; paled: boolean; isRideEnd: boolean; mark: 'start' | 'end' } {
   const isFrom = end === 'from';
+  // Its own: the origin's S and the destination's E, turned round on a ride picked backwards.
+  const own = isFrom !== isBackwards ? 'start' : 'end';
   if (!labels) {
     // A loop's: its line and its pale turn round where the trip leaves, so its tip is matched.
     const tip = isFrom ? line[0] : line[line.length - 1];
     const paled = (pale ?? []).some(
       (l) => l.length > 1 && samePoint(isFrom ? l[0] : l[l.length - 1], tip),
     );
-    return { at: tip, paled, isRideEnd: !paled };
+    return { at: tip, paled, isRideEnd: !paled, mark: own };
   }
   const ride = rideAlong(line, labels.lineM, pale);
   const labelM = isFrom ? labels.fromM : labels.toM;
   const paled = isOutsideOf(ride)(labelM);
   // With nothing picked, the ride is the whole trip's, from the Start to the End.
   const isPicked = (pale ?? []).some((l) => l.length > 1);
-  const edge = ride && (isFrom ? ride.from : ride.to);
-  const isAtEdge = edge !== null && Math.abs(edge - labelM) <= SAME_M;
-  return { at: labels[end], paled, isRideEnd: !paled && (!isPicked || isAtEdge) };
+  if (!ride || !isPicked) return { at: labels[end], paled, isRideEnd: !paled, mark: own };
+  // The ride's edge the line reaches first is its S, forward, and its E, ridden back.
+  const isAt = (edge: number) => Math.abs(edge - labelM) <= SAME_M;
+  const role = (isFirst: boolean) => (isFirst !== isBackwards ? 'start' : 'end');
+  if (isAt(ride.from)) return { at: labels[end], paled, isRideEnd: !paled, mark: role(true) };
+  if (isAt(ride.to)) return { at: labels[end], paled, isRideEnd: !paled, mark: role(false) };
+  return { at: labels[end], paled, isRideEnd: false, mark: own };
 }
 
 /**

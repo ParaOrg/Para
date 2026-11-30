@@ -38,7 +38,7 @@ export interface EndBoxes {
 }
 
 /** Closer than this, two places along a line are one: a pass that reaches the line's end is in its box. */
-const SAME_M = 1;
+export const SAME_M = 1;
 
 /**
  * Where a ride between a direction's own ends starts and stops along `line`,

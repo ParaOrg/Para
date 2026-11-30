@@ -344,6 +344,43 @@ test('a ride from a stop before the Start on to one past the End: both labels pl
   ]);
 });
 
+/** An end's mark on a ride picked backwards or not: [where, paled, wears the ride's mark, which]. */
+const role = (end, labels, cut, isBackwards) => {
+  const m = endMark(ROAD, end, labels, cut, isBackwards);
+  return [m.at, m.paled, m.isRideEnd, m.mark];
+};
+
+test('a stop past the End made the start, the End row tapped: ridden back to the End, its E on the End’s label', () => {
+  // Quezon City Hall at 9, past the Philcoa End at 7: the ride runs from 9 back to 7.
+  assert.deepEqual(role('to', labelsAt(2, 7), pale(7, 9), true), [ROAD[7], false, true, 'end']);
+  assert.deepEqual(role('from', labelsAt(2, 7), pale(7, 9), true), [ROAD[2], true, false, 'end']);
+});
+
+test('a stop before the Start tapped as the end, no start: ridden back from the Start, its S on the Start’s label', () => {
+  assert.deepEqual(role('from', labelsAt(2, 7), pale(1, 2), true), [ROAD[2], false, true, 'start']);
+});
+
+test('a stop before the Start made the start, the Start row tapped: the E on the Start’s label', () => {
+  assert.deepEqual(role('from', labelsAt(2, 7), pale(1, 2), false), [ROAD[2], false, true, 'end']);
+});
+
+test('rideEnds: a ride from past the End back to it marks the End’s label E, the Start’s bare', () => {
+  const ride = {
+    id: 'v',
+    line: ROAD,
+    from: 'Tala',
+    to: 'Philcoa',
+    labelsAt: labelsAt(2, 7),
+    pale: pale(7, 9),
+    isBackwards: true,
+  };
+  const look = rideEnds([ride]).map((e) => [e.end, e.isMarked, e.isMarked && e.mark]);
+  assert.deepEqual(look, [
+    ['from', false, false],
+    ['to', true, 'end'],
+  ]);
+});
+
 test('rideEnds: each end where endMark puts it, one S and one E at most, the line’s own ends bare', () => {
   const ride = { id: 'v', line: ROAD, from: 'Tala', to: 'Philcoa', labelsAt: labelsAt(2, 7) };
   const look = (rides) => rideEnds(rides).map((e) => [e.end, e.name, e.at, e.paled, e.isMarked]);
