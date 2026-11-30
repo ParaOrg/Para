@@ -108,7 +108,7 @@ const loopDirection = (over = {}) => ({
   ...over,
 });
 const IKOT = loopDirection();
-const ALONG = hintuansAlong(RING, HOTSPOTS, IKOT.route).map((x) => x.hotspot);
+const ALONG = hintuansAlong(RING, HOTSPOTS, IKOT.route, undefined).map((x) => x.hotspot);
 
 test('a loop is called by its signboard, with its via when two share one', () => {
   assert.equal(loopName('UP – Ikot', null), 'UP – Ikot');
@@ -246,7 +246,9 @@ test('a loop lists its terminals as places, and a two-ended route still lists hi
     ALONG.map((s) => s.id),
     ['a', 't', 'b', 'c', 'd'],
   );
-  const two = hintuansAlong(RING, HOTSPOTS, { mode: 'jeepney' }).map((x) => x.hotspot.id);
+  const two = hintuansAlong(RING, HOTSPOTS, { mode: 'jeepney' }, undefined).map(
+    (x) => x.hotspot.id,
+  );
   assert.deepEqual(two, ['a', 'b', 'c', 'd']);
 });
 
@@ -457,7 +459,7 @@ const MID = loopFrom(RING, 1.25 * SIDE);
 const MID_LOOP = loopDirection({ shape: { type: 'LineString', coordinates: MID } });
 
 test('with no tip a loop leaves from its first place, where its timeline starts, not from where it was drawn', () => {
-  const along = hintuansAlong(MID, HOTSPOTS, MID_LOOP.route).map((x) => x.hotspot);
+  const along = hintuansAlong(MID, HOTSPOTS, MID_LOOP.route, undefined).map((x) => x.hotspot);
   assert.equal(loopTimeline(along, null).from.id, 'b');
   const fromTip = rideSpan(MID_LOOP, HOTSPOTS, null, 'c');
   assert.ok(near(fromTip.metres, SIDE), `${fromTip.metres}: b to c, not the drawn start to c`);

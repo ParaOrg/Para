@@ -1,6 +1,6 @@
 import { bboxOf, bboxesOverlap, type BBox, type LngLat } from '@/shared/utils/geo';
 
-import { besideStretches } from './beside-stretches';
+import type { BesideStretch } from './beside-source';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { hash53 } from './pass-hash';
 import { servedBy, directionLine, type Direction } from './routes';
@@ -107,15 +107,15 @@ export const passFeature = (v: Direction, coordinates: LngLat[]): PassFeature =>
 
 /**
  * One direction's orange stretches past these boxes, worked out afresh, and
- * beside the boxes it stops at beside its line, of `hotspots` (every one: the
- * beside rule asks about the route's ends and each box's place).
+ * `beside`, its beside stretches as worked out elsewhere (beside-source.ts):
+ * this file works none out, so the rule's code stays out of the public page.
  */
 export function stretchesPast(
   v: Direction,
   boxes: readonly PassBox[],
-  hotspots: readonly Hotspot[] = [],
+  beside: readonly BesideStretch[] = [],
 ): PassFeature[] {
-  return linePass(v, boxes, hotspots).pass.map((coordinates) => passFeature(v, coordinates));
+  return linePass(v, boxes, beside).pass.map((coordinates) => passFeature(v, coordinates));
 }
 
 /**
@@ -140,18 +140,20 @@ export function passKey(reached: readonly PassBox[], beside: readonly PassBox[] 
  * What the publish writes into a direction's line file: its stretches past
  * the index's boxes, exactly as stretchesPast works them out in the app — the
  * same points, not rounded, since JSON carries a number exactly — and their
- * key, and the boxes beside the line (`hotspots` as stretchesPast takes
- * them). A line of fewer than two points has none, and the key of no box.
+ * key, and `beside`, its beside stretches (as stretchesPast takes them): their
+ * boxes are listed, and their stretches come last in `pass`, one each, in that
+ * order (publishedBesideStretch reads them so). A line of fewer than two points
+ * has none, and the key of no box.
  */
 export function linePass(
   v: Direction,
   boxes: readonly PassBox[],
-  hotspots: readonly Hotspot[] = [],
+  besideStretches: readonly BesideStretch[] = [],
 ): LinePass {
   const line = directionLine(v);
   if (line.length < 2) return { pass: [], passKey: passKey([]), beside: [] };
   const reached = boxesReached(v, line, boxes);
-  const beside = besideStretches(v, line, hotspots).flatMap(({ hotspot, stretch }) => {
+  const beside = besideStretches.flatMap(({ hotspot, stretch }) => {
     const box = boxes.find((b) => b.hotspot.id === hotspot.id);
     return box ? [{ box, stretch }] : [];
   });

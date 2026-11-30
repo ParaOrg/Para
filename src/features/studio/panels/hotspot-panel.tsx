@@ -111,8 +111,8 @@ export function HotspotPanel({
   const lines = lined ?? directions;
 
   const [station, setStation] = useState(existing?.line ?? null);
-  const through = useHintuanLinks({ ring, lines, station, hotspotId, name, informal, hotspots });
-  const throughIds = useMemo(() => new Set(through.map((l) => l.directionId)), [through]);
+  const links = { ring, lines, station, hotspotId, name, informal, hotspots };
+  const { groups: hintuanGroups, besideIds } = useHintuanLinks(links);
 
   // A terminal's checklist is pre-ticked from the full lines, once they are
   // in; a box the owner ticks or unticks before then keeps the owner's
@@ -132,11 +132,8 @@ export function HotspotPanel({
 
   // An ikot links the terminals on it by itself (terminalLinks), so it is not a choice here.
   const groups = useMemo(() => groupBySignboard(lines.filter((v) => !isLoop(v))), [lines]);
-  const hintuanGroups = useMemo(
-    () => groupBySignboard(lines.filter((v) => throughIds.has(v.id))),
-    [lines, throughIds],
-  );
 
+  const passes = { groups: hintuanGroups, besideIds, station, onStationChange: setStation };
   const toggle = (id: string) => setChosen((m) => new Map(m).set(id, !ticked.has(id)));
 
   const label = kind === 'terminal' ? 'Terminal' : 'Hintuan';
@@ -262,7 +259,7 @@ export function HotspotPanel({
         {kind === 'terminal' ? (
           <TerminalChecklist groups={groups} ticked={ticked} onToggle={toggle} />
         ) : (
-          <PassesThrough groups={hintuanGroups} station={station} onStationChange={setStation} />
+          <PassesThrough {...passes} />
         )}
 
         <LineDetail points={ring.length} pointsTerm="Corners" status={status} {...stamps} />

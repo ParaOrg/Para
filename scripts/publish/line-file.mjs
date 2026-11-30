@@ -10,14 +10,16 @@
 // ignores both fields, which is not a new shape (src/features/routes/published/map-file.ts has
 // the rules). The file's shape is the app's own schema
 // (src/features/routes/published/line-file-schema.ts, since 2026-10-07):
-// each file is read back with it before it is written. Since ADR 0013 a file
-// whose line stops at a hintuan beside it also lists those boxes, `beside`,
-// which its key counts; the field is left out when there are none, so the
-// file and its key stay what an app from before reads.
+// each file is read back with it before it is written. A file whose line
+// stops at a hintuan beside it (ADR 0013) also lists those boxes, `beside`,
+// their stretches last in `pass`, one each; its key counts them. The field is
+// left out when there are none, so the file and its key stay what an app
+// from before reads.
 import {
   LINE_FILE_SCHEMA,
   lineFileSchema,
 } from '../../src/features/routes/published/line-file-schema.ts';
+import { besideStretches } from '../../src/features/routes/model/beside-stretches.ts';
 import { linePass } from '../../src/features/routes/model/line-pass.ts';
 
 /** Shape 2's, which shapes 3 and 4 kept: every index reads the same files. */
@@ -32,7 +34,7 @@ export { LINE_FILE_SCHEMA };
  * and their key). Key order is the file's contract; keep it fixed.
  */
 export function lineFileText(v, boxes, hotspots = []) {
-  const { pass, passKey, beside } = linePass(v, boxes, hotspots);
+  const { pass, passKey, beside } = linePass(v, boxes, besideStretches(v, hotspots));
   const file = {
     schema: LINE_FILE_SCHEMA,
     id: v.id,

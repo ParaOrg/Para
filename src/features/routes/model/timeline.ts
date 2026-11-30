@@ -1,6 +1,6 @@
 import { haversine, metresAlong, nearestOnSegment, type LngLat } from '@/shared/utils/geo';
 
-import { hotspotLabel, type HotspotKind, type Hotspot } from './hotspots';
+import { hotspotLabel, hotspotRing, type HotspotKind, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { servedBy, type ServedRoute } from './routes';
 import { passIndex } from '../geo/pass';
@@ -22,6 +22,28 @@ export function listedAlong(hotspot: Hotspot, route: ServedRoute): boolean {
   const isPlace =
     hotspot.kind === 'hintuan' || (route.isLoop === true && hotspot.kind === 'terminal');
   return isPlace && !!hotspot.area && servedBy(hotspot, route);
+}
+
+/** The hintuans the line passes by the 5 m rule, each where (passedAt), in the hotspots' order. */
+export function passedAlong<S extends Hotspot>(
+  line: readonly LngLat[],
+  hotspots: readonly S[],
+  route: ServedRoute,
+): { hotspot: S; index: number; at: number }[] {
+  return hotspots.flatMap((hotspot) => {
+    if (!listedAlong(hotspot, route)) return [];
+    const where = passedAt(line, hotspotRing(hotspot), hotspot);
+    return where ? [{ hotspot, ...where }] : [];
+  });
+}
+
+/** The first hintuan the line passes by the 5 m rule, or undefined. */
+export function firstPassed<S extends Hotspot>(
+  line: readonly LngLat[],
+  hotspots: readonly S[],
+  route: ServedRoute,
+): S | undefined {
+  return passedAlong(line, hotspots, route).sort(inPassingOrder)[0]?.hotspot;
 }
 
 /**

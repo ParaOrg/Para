@@ -1,21 +1,24 @@
 import { nearestOnSegment, type LngLat } from '@/shared/utils/geo';
 
-import { besideOf, besideSide, type TravelEnds } from './beside-rule';
+import { besideOf, besideSide } from './beside-rule';
+import type { BesideStop, TravelEnds } from './beside-source';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import type { ServedRoute } from './routes';
-import { inPassingOrder, listedAlong, passedAt } from './timeline';
+import { inPassingOrder, listedAlong, passedAlong } from './timeline';
 import { passIndex } from '../geo/pass';
 import type { Ring } from '../geo/ring';
 
-export type { TravelEnds } from './beside-rule';
+export type { TravelEnds } from './beside-source';
 
 /*
  * The hintuans a direction stops at: every one its line passes (pass.ts, the
  * 5 m rule), and, for a road route, each place it passes no box of whose box
  * stands beside the line on the right of travel (beside.ts). One rule for the
  * links the studio writes from either side, the timeline, the green
- * stretches, a ride's cut and the nightly map-data check (ADR 0013).
+ * stretches, a ride's cut and the nightly map-data check (ADR 0013). The
+ * public page never loads it: it reads what the publish worked out
+ * (beside-source.ts).
  */
 
 /**
@@ -25,41 +28,52 @@ export type { TravelEnds } from './beside-rule';
  * except on a loop, which has no ends. Neither are the hintuans this route
  * does not stop at (`servedBy`): the jeep hintuans under a train's track. A
  * road route lists the stations it passes as hintuans, by their own names.
- * `ends`, the direction's own in travel order, tell which way it runs and
- * which places are its ends: a road route that is not a loop has no beside
- * stops without them.
+ * `ends`, the direction's own in travel order (undefined on a loop), tell
+ * which way it runs and which places are its ends: a road route that is not
+ * a loop has no beside stops without them.
  */
 export function hintuansAlong<S extends Hotspot>(
   line: readonly LngLat[],
   hotspots: readonly S[],
   route: ServedRoute,
-  ends?: TravelEnds,
+  ends: TravelEnds | undefined,
 ): { hotspot: S; index: number }[] {
   const passed = passedAlong(line, hotspots, route);
-  const side = besideSide(line, route, ends);
-  const placesPassed = new Set(passed.map((p) => placeKey(p.hotspot)));
-  const beside = side
-    ? hotspots.flatMap((hotspot) => {
-        if (placesPassed.has(placeKey(hotspot))) return [];
-        const found = besideOf(line, hotspotRing(hotspot), hotspot, route, ends, side);
-        return found ? [{ hotspot, index: found.index, at: atOn(line, found.index, hotspot) }] : [];
-      })
-    : [];
+  const beside = besideFrom(line, hotspots, route, ends, passed).map((b) => ({
+    hotspot: b.hotspot,
+    index: b.index,
+    at: atOn(line, b.index, b.hotspot),
+  }));
   return [...passed, ...beside]
     .sort(inPassingOrder)
     .map(({ hotspot, index }) => ({ hotspot, index }));
 }
 
-/** The hintuans the line passes by the 5 m rule, each where (passedAt). */
-export function passedAlong<S extends Hotspot>(
+/** The beside rule as a page registers it (beside-source.ts): the beside stops of a line. */
+export function besideStops(
+  line: readonly LngLat[],
+  hotspots: readonly Hotspot[],
+  route: ServedRoute,
+  ends: TravelEnds | undefined,
+): BesideStop[] {
+  return besideFrom(line, hotspots, route, ends, passedAlong(line, hotspots, route));
+}
+
+/** The boxes the line stops at beside it, of the places none of whose boxes it passes (`passed`). */
+function besideFrom<S extends Hotspot>(
   line: readonly LngLat[],
   hotspots: readonly S[],
   route: ServedRoute,
-): { hotspot: S; index: number; at: number }[] {
+  ends: TravelEnds | undefined,
+  passed: readonly { hotspot: Hotspot }[],
+): { hotspot: S; index: number; from: number; to: number }[] {
+  const side = besideSide(line, route, ends);
+  if (!side) return [];
+  const placesPassed = new Set(passed.map((p) => placeKey(p.hotspot)));
   return hotspots.flatMap((hotspot) => {
-    if (!listedAlong(hotspot, route)) return [];
-    const where = passedAt(line, hotspotRing(hotspot), hotspot);
-    return where ? [{ hotspot, ...where }] : [];
+    if (placesPassed.has(placeKey(hotspot))) return [];
+    const found = besideOf(line, hotspotRing(hotspot), hotspot, route, ends, side);
+    return found ? [{ hotspot, ...found }] : [];
   });
 }
 

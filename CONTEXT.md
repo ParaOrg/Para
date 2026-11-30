@@ -172,7 +172,9 @@ place and the place is neither of its route's ends: it adds middle stops
 only, and never moves a Start or an End. Fairview Center Mall, on Quirino
 Highway, a lane out from the Cubao jeeps. A box across the road, on the
 left, is not beside. Never a train's, the ferry's or the Carousel's: a line
-stops only at its own stations. The stretch beside the box is painted green.
+stops only at its own stations. The stop is the stretch of line level with
+the box, painted green as a passed hintuan's is, and the studio's list of a
+hintuan's routes says "beside" after one that stops there so.
 [ADR 0013](docs/adr/0013-road-routes-stop-beside-their-line.md)
 _Avoid_: near, close to (without the rule), boarding spot
 

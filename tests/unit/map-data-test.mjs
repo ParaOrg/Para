@@ -477,6 +477,7 @@ test('step 13: a line file without stretches is checked as before', () => {
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
 import { boxesReached } from '../../src/features/routes/model/line-pass.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
+import { besideStretches } from '../../src/features/routes/model/beside-stretches.ts';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { toHotspot } from '../../src/features/routes/model/hotspot-schema.ts';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -649,7 +650,8 @@ test('T: a copy of public/data written as the next publish writes it gives no wa
     const beforeBoxes = passBoxes(before);
     const keyed = drawn.filter(
       (v) =>
-        linePass(v, beforeBoxes, before).passKey !== linePass(v, boxes, index.hotspots).passKey,
+        linePass(v, beforeBoxes, besideStretches(v, before)).passKey !==
+        linePass(v, boxes, besideStretches(v, index.hotspots)).passKey,
     );
     assert.ok(
       keyed.some((v) => v.id === one.id),

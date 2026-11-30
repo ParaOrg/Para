@@ -272,6 +272,12 @@ import {
   publishedStretches,
 } from '../../src/features/routes/model/published-pass.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
+import { registerBesideRule } from '../../src/features/routes/model/beside-source.ts';
+import { besideStretches } from '../../src/features/routes/model/beside-stretches.ts';
+import { besideStops } from '../../src/features/routes/model/stops-along.ts';
+
+// stretchesOf works beside stretches out by the rule the page registered, as the studio does.
+registerBesideRule(besideStops);
 import { checkMapData } from '../../scripts/checks/check-map-data.mjs';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -660,7 +666,7 @@ test('step 13: on a copy of public/data, every line file written with its stretc
       assert.ok(fromFile, `${v.id}: the file's stretches are taken`);
       assert.deepStrictEqual(
         fromFile,
-        stretchesPast(v, appBoxes, map.hotspots),
+        stretchesPast(v, appBoxes, besideStretches(v, map.hotspots)),
         `${v.id}: the same as worked out`,
       );
       assert.deepStrictEqual(stretchesOf(v, appBoxes, map.hotspots), fromFile);
@@ -676,7 +682,7 @@ test('step 13: on a copy of public/data, every line file written with its stretc
       const v = { ...row, shape: await fetchLine(row.id) };
       assert.deepStrictEqual(
         stretchesOf(v, v3Boxes, v3.hotspots),
-        stretchesPast(v, v3Boxes, v3.hotspots),
+        stretchesPast(v, v3Boxes, besideStretches(v, v3.hotspots)),
         `${v.id} against shape 3`,
       );
     }
@@ -720,7 +726,7 @@ test('step 13: the committed line files, with stretches or without, are painted 
       );
     assert.deepStrictEqual(
       stretchesOf(v, boxes, map.hotspots),
-      stretchesPast(v, boxes, map.hotspots),
+      stretchesPast(v, boxes, besideStretches(v, map.hotspots)),
     );
     // A copy of the line is one no file brought (what a file brings is kept
     // by the very object read): nothing taken, worked out as before.
@@ -732,7 +738,7 @@ test('step 13: the committed line files, with stretches or without, are painted 
     );
     assert.deepStrictEqual(
       stretchesOf(bare, boxes, map.hotspots),
-      stretchesPast(bare, boxes, map.hotspots),
+      stretchesPast(bare, boxes, besideStretches(bare, map.hotspots)),
     );
   }
 });

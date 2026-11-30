@@ -31,7 +31,7 @@ export interface SaveHotspotInput {
   /** Its station line, as the panel set it (an EDSA Carousel station's); absent keeps the one it has. */
   line?: string | null;
   /** Every saved hotspot: a hintuan is also linked to the road directions it stands beside (linksThrough). */
-  hotspots?: readonly Hotspot[];
+  hotspots: readonly Hotspot[];
 }
 
 /**
@@ -65,12 +65,17 @@ export function hotspotColumns(input: SaveHotspotInput) {
   return { row, ring };
 }
 
-/** The box's id and names as its saved row will hold them (hotspotColumns): what the beside rule's place test reads. */
-export function placeBoxOf(input: Pick<SaveHotspotInput, 'hotspotId' | 'name' | 'informal'>): {
+/** A box's id and names as its saved row will hold them: what the beside rule's place test reads. */
+export interface PlaceBox {
   id: string;
   name: string;
   informal: string | null;
-} {
+}
+
+/** The box's id and names as its saved row will hold them (hotspotColumns). */
+export function placeBoxOf(
+  input: Pick<SaveHotspotInput, 'hotspotId' | 'name' | 'informal'>,
+): PlaceBox {
   return {
     id: input.hotspotId ?? '',
     name: normaliseName(input.name),
@@ -90,7 +95,7 @@ export function hotspotLinks(
   ring: Ring,
   line: string | null,
 ): { directionId: string; sequence: number }[] {
-  const beside = input.hotspots ? { box: placeBoxOf(input), hotspots: input.hotspots } : undefined;
+  const beside = { box: placeBoxOf(input), hotspots: input.hotspots };
   return input.kind === 'hintuan'
     ? linksThrough(ring, input.directions, line, beside)
     : terminalLinks(ring, input.directionIds ?? [], input.directions);
