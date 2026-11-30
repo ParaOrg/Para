@@ -11,6 +11,7 @@
 // Usage: node --experimental-strip-types scripts/landmarks/landmarks.mjs <features.geojsonseq> <extract timestamp> <out.json>
 import { createReadStream, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
 import { haversine } from '../../src/shared/utils/geo.ts';
 import { readPanningBox } from '../tiles/area.mjs';
 import { LANDMARK_KINDS, landmarkFileText } from './landmark-file.mjs';
@@ -289,7 +290,7 @@ async function readFeatures(path) {
   return features;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [featuresPath, extractAt, outPath] = process.argv.slice(2);
   if (!featuresPath || !extractAt || !outPath) {
     console.error(

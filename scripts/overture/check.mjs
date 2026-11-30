@@ -6,6 +6,7 @@
 //   the dirs default to public/data/overture/v1 and public/data/establishments/v1
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   ESTABLISHMENT_DIR,
@@ -37,7 +38,7 @@ export function mixedIdProblems(osmCells, overtureCells) {
   return problems;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dir = process.argv[2] ?? OVERTURE_DIR;
   const osmDir = process.argv[3] ?? ESTABLISHMENT_DIR;
   const files = readEstablishmentFiles(dir);
