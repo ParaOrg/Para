@@ -391,8 +391,8 @@ export const LineStartsBeforeItsHeadBox: Story = {
 
 /**
  * A stop the direction lists before its head box, Kanlaon on the street
- * behind Tala: a rider could board there, so the Start stays at the line's own
- * first point (endLabelsAt's safety rule), and nothing is named beyond it.
+ * behind Tala: the Start still sits on Tala's box, and Kanlaon is named on its
+ * own box beyond it, as the trip lists it above the Start.
  */
 export const StopListedBeforeItsHeadBox: Story = {
   args: {
@@ -413,7 +413,39 @@ export const StopListedBeforeItsHeadBox: Story = {
     await settled(canvasElement);
     const head = endOf(ends, 'Tala', 'head');
     await expect(iconOf(head)).toBe('start');
-    await expect(head).toHaveAttribute('data-at', BEHIND_TALA.join(','));
+    await expect(head).not.toHaveAttribute('data-at', BEHIND_TALA.join(','));
+    await expectBareTip(ends, BEHIND_TALA);
+    const [kanlaon] = await stopsOf(canvasElement, 1);
+    await expect(kanlaon.textContent).toBe('Kanlaon');
+  },
+};
+
+/**
+ * A line that meets its head's place first at another of the place's boxes:
+ * it starts behind Tala, at a box of Tala's own place, before the route's own
+ * Tala box. The Start sits on that first box, where the jeep sets off, and no
+ * box of the place is named beyond it.
+ */
+export const LineMeetsItsHeadPlaceFirstElsewhere: Story = {
+  args: {
+    rides: [
+      rideAlong(
+        [BEHIND_TALA, between(BEHIND_TALA, TALA), ...talaToNovaliches],
+        [
+          boxAround('Tala', TALA, { informal: 'Tala' }),
+          boxAround('Novaliches', NOVALICHES),
+          boxAround('Tala Phase 1', between(BEHIND_TALA, TALA), { informal: 'Tala' }),
+        ],
+      ),
+    ],
+    withStops: true,
+  },
+  play: async ({ canvasElement }) => {
+    const ends = await endsOf(canvasElement, 2);
+    await settled(canvasElement);
+    const head = endOf(ends, 'Tala', 'head');
+    await expect(iconOf(head)).toBe('start');
+    await expectBareTip(ends, BEHIND_TALA);
     await expect(canvasElement.querySelectorAll('[data-testid="station-label"]')).toHaveLength(0);
   },
 };

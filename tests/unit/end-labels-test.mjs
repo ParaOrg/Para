@@ -1,11 +1,10 @@
 // Where a direction's Start and End labels sit on the map
-// (src/features/routes/model/end-labels.ts): on the route's own head and tail
-// boxes, the first and last time its line passes them, not where the line
-// starts and stops, since a jeep that runs on past its tail to turn round is
-// still called by its tail. A label stays at the line's own point when the
-// line never passes its box, starts or stops in it, or passes a hintuan the
-// direction lists between the box and that point; both stay when the End
-// would come before the Start. Each hotspot the line passes beyond a label
+// (src/features/routes/model/end-labels.ts): on the first box of the head's
+// place its line passes, and on the last pass of the route's own tail box,
+// not where the line starts and stops, since a jeep that runs on past its
+// tail to turn round is still called by its tail. A label stays at the line's
+// own point when the line never passes its box or starts or stops in it; both
+// stay when the End would come before the Start. Each hotspot the line passes beyond a label
 // that moved is named on its box as the trip's stops are, boxes of one
 // written name passed one after another once, and the line's own ends are
 // bare; a picked ride's own ends follow the ride, one S and one E at most
@@ -22,6 +21,7 @@ import { rideEnds } from '../../src/features/routes/map/direction-arrows.ts';
 import { readLineFile } from '../../src/features/routes/published/fetch-line.ts';
 import { readIndexFile } from '../../src/features/routes/published/parse-index.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
+import { placeKey } from '../../src/features/routes/model/places.ts';
 import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
 import { travelLine } from '../../src/features/routes/model/ride.ts';
 import { isLoop } from '../../src/features/routes/model/routes.ts';
@@ -128,18 +128,20 @@ test('a line that never passes its box, or whose box has no area, keeps the labe
   assert.deepEqual(endLabelsAt(jeep(ROAD, TALA, bare), [TALA, bare]).to, last(ROAD));
 });
 
-test('a hintuan the direction lists, past the tail box: the End stays at the line’s last point', () => {
+test('a hintuan the direction lists, past the tail box: the End still on the box, the hintuan a stop beyond it', () => {
   const cityHall = box('City Hall', 121.008);
   const labels = endLabelsAt(jeep(ROAD, TALA, PHILCOA), [TALA, PHILCOA, cityHall]);
-  assert.deepEqual(labels.to, last(ROAD));
-  assert.equal(labels.toM, labels.lineM);
-  assert.deepEqual(labels.beyond, []);
+  near(labels.to, [121.006, 14.65]);
+  assert.deepEqual(
+    labels.beyond.map((s) => s.name),
+    ['City Hall'],
+  );
 });
 
 /** The names of the stops beyond a direction's moved labels, in travel order. */
 const named = (labels) => labels.beyond.map((s) => s.name);
 
-test('boxes of the tail’s own place past it are no listed hintuans: the End moves, and each is a stop beyond it, as written', () => {
+test('boxes of the tail’s own place past it: the End on the route’s own box, each a stop beyond it, as written', () => {
   const tail = { ...PHILCOA, informal: 'Philcoa' };
   const cityHall = box('Quezon City Hall', 121.008, { informal: 'Philcoa' });
   const nha = box('NHA Interchange', 121.009, { informal: 'Philcoa', kind: 'terminal' });
@@ -157,21 +159,41 @@ test('a line that passes no hotspot past its moved End: no stop beyond it', () =
   assert.deepEqual(labels.beyond, []);
 });
 
-test('a line that starts before its head box: each hotspot it passes there is a stop beyond the Start', () => {
+test('a line that starts before its head’s place: each hotspot it passes there is a stop beyond the Start', () => {
   const head = box('Simbahan', 121.004, { informal: 'Phase 1' });
-  const inasal = box('Phase 1 Inasal', 121.002, { informal: 'Phase 1' });
+  const sanRoque = box('San Roque', 121.002);
   const depot = box('Depot', 121.001, { kind: 'terminal' });
   const end = box('End', 121.01);
-  const labels = endLabelsAt(jeep(ROAD, head, end), [head, end, inasal, depot]);
+  const labels = endLabelsAt(jeep(ROAD, head, end), [head, end, sanRoque, depot]);
   near(labels.from, [121.004, 14.65]);
-  assert.deepEqual(named(labels), ['Depot', 'Phase 1 Inasal']);
+  assert.deepEqual(named(labels), ['Depot', 'San Roque']);
 });
 
-test('boxes of one written name passed one after another beyond a label are one stop, at the box nearest the label', () => {
-  // Before the Start: two Phase 5 boxes of the head's own place, then Kanlaon, the head's box.
+test('a line that meets its head’s place at another of its boxes first: the Start on that box, none of the place beyond it', () => {
+  // Two Phase 5 boxes of Bagong Silang's place, then Kanlaon, the route's own head box.
   const head = box('Kanlaon', 121.004, { informal: 'Bagong Silang' });
   const phase5a = { ...box('a', 121.001, { informal: 'Bagong Silang' }), name: 'Phase 5' };
   const phase5b = { ...box('b', 121.002, { informal: 'Bagong Silang' }), name: 'Phase 5' };
+  const end = box('End', 121.01);
+  const labels = endLabelsAt(jeep(ROAD, head, end), [head, end, phase5b, phase5a]);
+  near(labels.from, [121.001, 14.65]);
+  assert.ok(labels.fromM > 50 && labels.fromM < 150, `the Start ${labels.fromM.toFixed(0)} m in`);
+  assert.deepEqual(labels.beyond, []);
+});
+
+test('a line that never passes the head’s own box but passes its place: the Start on the place’s box', () => {
+  // Kanlaon off the road, north of it: the line never meets the box, nor runs from its far end.
+  const head = box('Kanlaon', 121.002, { lat: 14.655, informal: 'Bagong Silang' });
+  const phase5 = { ...box('a', 121.002, { informal: 'Bagong Silang' }), name: 'Phase 5' };
+  const end = box('End', 121.01);
+  near(endLabelsAt(jeep(ROAD, head, end), [head, end, phase5]).from, [121.002, 14.65]);
+});
+
+test('boxes of one written name passed one after another beyond a label are one stop, at the box nearest the label', () => {
+  // Before the Start: two Phase 5 boxes of a place of their own, then Kanlaon, the head's box.
+  const head = box('Kanlaon', 121.004, { informal: 'Bagong Silang' });
+  const phase5a = { ...box('a', 121.001), name: 'Phase 5' };
+  const phase5b = { ...box('b', 121.002), name: 'Phase 5' };
   // After the End: two Twin boxes, a Lone box, and Twin again: not one after another, so its own.
   const tail = box('Tail', 121.0055);
   const twin1 = { ...box('t1', 121.007, { kind: 'terminal' }), name: 'Twin' };
@@ -206,16 +228,6 @@ test('a hotspot past the End that a jeep does not stop at, a ferry’s station: 
   const pier = { ...box('PRFS Pier', 121.008), line: 'PRFS' };
   const labels = endLabelsAt(jeep(ROAD, TALA, tail), [TALA, tail, pier]);
   assert.ok(labels.toM < labels.lineM);
-  assert.deepEqual(labels.beyond, []);
-});
-
-test('a hintuan the direction lists, before the head box: the Start stays at the line’s first point', () => {
-  const head = box('Simbahan', 121.004, { informal: 'Phase 1' });
-  const sanRoque = box('San Roque', 121.002);
-  const end = box('End', 121.01);
-  const labels = endLabelsAt(jeep(ROAD, head, end), [head, end, sanRoque]);
-  assert.deepEqual(labels.from, ROAD[0]);
-  assert.equal(labels.fromM, 0);
   assert.deepEqual(labels.beyond, []);
 });
 
@@ -348,6 +360,7 @@ const published = () => {
       return {
         v,
         box,
+        hotspots: map.hotspots,
         line: travelLine(v, map.hotspots),
         labels: endLabelsAt(v, map.hotspots),
         ends,
@@ -355,11 +368,16 @@ const published = () => {
     });
 };
 
-test('the published map: every label on its own box or at its line’s own point, the Start before the End, each stop beyond on its box, and some moved', () => {
+test('the published map: the Start on a box of its head’s place, the End on its own box or each at its line’s own point, the Start before the End, each stop beyond on its box, and some moved', () => {
   const all = published();
   assert.ok(all.length > 20, `${all.length} directions read`);
   let moved = 0;
-  for (const { v, box, line, labels, ends } of all) {
+  for (const { v, box, hotspots, line, labels, ends } of all) {
+    // The Start may sit on any box of the head's place, the End on the route's own tail box.
+    const boxesOf = {
+      from: hotspots.filter((s) => s.area && placeKey(s) === placeKey(ends.from)),
+      to: [ends.to],
+    };
     for (const [end, tip] of [
       ['from', line[0]],
       ['to', last(line)],
@@ -367,7 +385,7 @@ test('the published map: every label on its own box or at its line’s own point
       const at = labels[end];
       if (at === tip) continue;
       moved++;
-      const off = distanceToRingM(at, hotspotRing(ends[end]));
+      const off = Math.min(...boxesOf[end].map((s) => distanceToRingM(at, hotspotRing(s))));
       assert.ok(off <= 5, `${v.name}: its ${end} label is ${off.toFixed(1)} m off its box`);
     }
     assert.ok(labels.fromM <= labels.toM, `${v.name}: the Start comes after the End`);
@@ -376,7 +394,7 @@ test('the published map: every label on its own box or at its line’s own point
       assert.ok(off <= 5, `${v.name}: ${stop.name} is named ${off.toFixed(1)} m off its box`);
       assert.ok(stop.metres < labels.fromM || stop.metres > labels.toM, `${v.name}: ${stop.name}`);
     }
-    // One label per written name passed one after another on each side: Phase 5 once.
+    // One label per written name passed one after another on each side.
     labels.beyond.forEach((stop, i) => {
       const next = labels.beyond[i + 1];
       const isSameSide = next && next.metres < labels.fromM === stop.metres < labels.fromM;
@@ -394,12 +412,19 @@ test('the published map: Novaliches → Philcoa is marked at its Philcoa box, Ci
   assert.deepEqual(named(trip.labels), ['Quezon City Hall', 'Quezon City Hall NHA Interchange']);
 });
 
-test('the published map: Bagong Silang Kanan 5’s two Phase 5 boxes before its Start are one Phase 5', () => {
+test('the published map: Bagong Silang Kanan 5’s Start is on its first Phase 5 box, before Kanlaon, and no Phase 5 is beyond it', () => {
   const trips = published().filter(({ v }) => v.name.startsWith('Bagong Silang Kanan 5 →'));
   assert.equal(trips.length, 4, 'four directions from Bagong Silang Kanan 5');
-  for (const { v, labels } of trips) {
-    const phase5 = labels.beyond.filter((s) => s.name === 'Phase 5');
-    assert.equal(phase5.length, 1, `${v.name}: Phase 5 named ${phase5.length} times`);
-    assert.ok(phase5[0].metres < labels.fromM, `${v.name}: Phase 5 before the Start`);
+  for (const { v, hotspots, labels, ends } of trips) {
+    assert.equal(ends.from.name, 'Kanlaon');
+    const phase5 = hotspots.filter((s) => s.name === 'Phase 5' && s.area);
+    const off = Math.min(...phase5.map((s) => distanceToRingM(labels.from, hotspotRing(s))));
+    assert.ok(off <= 5, `${v.name}: the Start is ${off.toFixed(1)} m off Phase 5`);
+    assert.ok(distanceToRingM(labels.from, hotspotRing(ends.from)) > 100, `${v.name}: at Kanlaon`);
+    assert.deepEqual(
+      labels.beyond.filter((s) => s.name === 'Phase 5'),
+      [],
+      `${v.name}: Phase 5 named beyond`,
+    );
   }
 });

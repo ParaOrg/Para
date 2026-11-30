@@ -7,9 +7,11 @@ import { directionEndHotspots, isLoop, servedBy, type Direction } from './routes
 import { metresOf, passesAlong } from '../geo/passes-along';
 
 /*
- * Where a direction's Start and End labels sit on the map: beside the route's
- * own head and tail boxes, not where its line starts and stops. A jeep that
- * runs on past Philcoa to turn round by City Hall is still marked at Philcoa;
+ * Where a direction's Start and End labels sit on the map: on the first box
+ * of its head's place that its line passes, and on the route's own tail box,
+ * not where its line starts and stops. A jeep that runs on past Philcoa to
+ * turn round by City Hall is still marked at Philcoa, and one that sets off
+ * from Phase 5 on its way to Kanlaon, a box of the same place, at Phase 5;
  * each hotspot it passes beyond gets its stop's name on its box, as the
  * trip's stops do, and the line just ends. Only the labels move: the ride,
  * its metres and its fare still run the whole line.
@@ -48,12 +50,11 @@ const SAME_M = 1;
 
 /**
  * A direction's Start and End labels: the middle of its line's first pass of
- * the route's own head box, and of its last pass of the tail box. Each stays
- * at the line's own first or last point when the line starts or stops in the
- * box or never passes it, or when a hintuan the direction lists lies between
- * the box and that point, where a rider could board or get off; both stay when
- * the End would come before the Start. A loop has no ends to move. Undefined
- * for a line not drawn.
+ * any box of the head's place, and of its last pass of the route's own tail
+ * box. Each stays at the line's own first or last point when the line starts
+ * or stops in that box or never passes it; both stay when the End would come
+ * before the Start. A loop has no ends to move. Undefined for a line not
+ * drawn.
  */
 export function endLabelsAt(v: Direction, hotspots: readonly Hotspot[]): EndLabels | undefined {
   const line = travelLine(v, hotspots);
@@ -73,17 +74,12 @@ export function endLabelsAt(v: Direction, hotspots: readonly Hotspot[]): EndLabe
       passesAlong(line, along, hotspotRing(s)).map((p) => ({ s, ...p, m: (p.from + p.to) / 2 })),
     )
     .sort((a, b) => a.m - b.m);
-  // The hintuans the direction lists, as its timeline does: all it passes but its ends' places.
-  const endPlaces = [head, tail].map((s) => s && placeKey(s));
-  const listed = passes.filter((p) => p.s.kind === 'hintuan' && !endPlaces.includes(placeKey(p.s)));
-  const headPass = passes.find((p) => p.s === head);
+  // The Start where the line first meets the head's place, whichever of its boxes that is.
+  const headPlace = head && placeKey(head);
+  const headPass = passes.find((p) => placeKey(p.s) === headPlace);
   const tailPass = passes.findLast((p) => p.s === tail);
-  const fromM =
-    headPass && headPass.from > SAME_M && listed.every((p) => p.m > headPass.to) ? headPass.m : 0;
-  const toM =
-    tailPass && tailPass.to < lineM - SAME_M && listed.every((p) => p.m < tailPass.from)
-      ? tailPass.m
-      : lineM;
+  const fromM = headPass && headPass.from > SAME_M ? headPass.m : 0;
+  const toM = tailPass && tailPass.to < lineM - SAME_M ? tailPass.m : lineM;
   if (toM < fromM) return { ...tips, beyond: [] };
   const pointAt = (m: number) => sliceLine(line, 0, m).at(-1) ?? line[0];
   // Each hotspot passed before the Start's box or after the End's, once, where it is first.
@@ -96,7 +92,7 @@ export function endLabelsAt(v: Direction, hotspots: readonly Hotspot[]): EndLabe
     .filter((p, i, all) => all.findIndex((q) => q.s === p.s) === i)
     .map((p) => ({ hotspotId: p.s.id, name: nameOnMap(p.s), at: pointAt(p.m), metres: p.m }));
   // One written name on the ground is one stop to a commuter: boxes of one name passed one after
-  // another beyond a label (the two Phase 5 boxes) are one stop, at the box nearest the label.
+  // another beyond a label (a box on each side of the road) are one stop, at the box nearest it.
   const isBefore = (s: PassedStop) => s.metres < fromM;
   const stops = beyond.filter((s, i) => {
     const nearer = isBefore(s) ? beyond[i + 1] : beyond[i - 1];
