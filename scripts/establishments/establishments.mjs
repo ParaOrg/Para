@@ -6,6 +6,7 @@
 // Usage: node --experimental-strip-types scripts/establishments/establishments.mjs <features.geojsonseq> <extract timestamp> <out dir>
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
 
 import { osmIdOf, pointOf } from '../landmarks/landmarks.mjs';
 import { readPanningBox } from '../tiles/area.mjs';
@@ -120,7 +121,7 @@ async function readFeatures(path) {
   return features;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [featuresPath, extractAt, outDir] = process.argv.slice(2);
   if (featuresPath === '--filters') {
     console.log(osmiumFilters().join(' '));

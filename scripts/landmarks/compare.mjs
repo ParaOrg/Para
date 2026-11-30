@@ -6,6 +6,7 @@
 //   prints a Markdown table and the new ground (newGround); exits 1 when the file shrank too much
 //   and ALLOW_SHRINK is not 1.
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 /** The share of its landmarks a rebuild may lose before it is refused. */
 export const SHRINK_LIMIT = 0.2;
@@ -107,7 +108,7 @@ export function newGroundText(landmarks, shown = 25) {
   ].join('\n');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [beforePath, afterPath] = process.argv.slice(2);
   if (!beforePath || !afterPath) {
     console.error('Usage: node scripts/landmarks/compare.mjs <before.json> <after.json>');
