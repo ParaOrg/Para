@@ -8,6 +8,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import type { Ride } from './direction-arrows';
 import { EndTitles } from './end-titles';
+import { HintuanPin } from './hintuan-pin';
 import { StationLabels } from './station-labels';
 import { CARD_SURFACE_PALE } from '../cards/livery-card';
 import { endLabelsAt } from '../model/end-labels';
@@ -20,6 +21,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 type EndTitlesProps = Omit<ComponentProps<typeof EndTitles>, 'map'> & {
   /** The first ride's stops beyond its moved Start and End too, as the open trip's (StationLabels). */
   withStops?: boolean;
+  /** One of those stops picked as the ride's end, by its box's id: its pin in its label's place. */
+  pickedId?: string;
 };
 
 /**
@@ -27,10 +30,12 @@ type EndTitlesProps = Omit<ComponentProps<typeof EndTitles>, 'map'> & {
  * inline style stands in, so the story fetches no tiles (as BasemapControl's
  * do), and no line is drawn under them: the story is the ends alone.
  */
-function OnAnEmptyMap({ withStops = false, ...props }: EndTitlesProps) {
+function OnAnEmptyMap({ withStops = false, pickedId, ...props }: EndTitlesProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [trip] = props.rides;
+  const beyond = trip ? stopsBeyond(trip.line, trip.labelsAt, trip.pale) : [];
+  const picked = beyond.find((s) => s.id === pickedId);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -59,8 +64,12 @@ function OnAnEmptyMap({ withStops = false, ...props }: EndTitlesProps) {
           hotspots={[]}
           rows={[]}
           livery="uv-express"
-          beyond={stopsBeyond(trip.line, trip.labelsAt, trip.pale)}
+          pickedId={pickedId ?? null}
+          beyond={beyond}
         />
+      )}
+      {map && picked && (
+        <HintuanPin map={map} at={picked.at} label={picked.label} livery="uv-express" />
       )}
     </>
   );
@@ -356,6 +365,29 @@ export const LineRunsPastItsTailBoxRidePicked: Story = {
     for (const stop of await stopsOf(canvasElement, 2)) {
       await expect(stop).toHaveAttribute('data-paled');
     }
+  },
+};
+
+/**
+ * A stop past the End picked as the ride's end, Novaliches Bayan: its label gives way to the
+ * pick's pin, in its place; the stop beyond it stays named.
+ */
+export const StopPastTheEndPicked: Story = {
+  args: {
+    rides: [rideAlong(runningOn, runningOnBoxes, { pale: [[BAYAN, FAIRVIEW]] })],
+    withStops: true,
+    pickedId: 'Novaliches Bayan',
+  },
+  play: async ({ canvasElement }) => {
+    await endsOf(canvasElement, 2);
+    await settled(canvasElement);
+    const stops = await stopsOf(canvasElement, 1);
+    await expect(stops.map((s) => s.textContent)).toEqual(['Novaliches Terminal']);
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelector('[data-testid="hintuan-pin"]:not(.station-label)')?.textContent,
+      ).toContain('Novaliches Bayan'),
+    );
   },
 };
 

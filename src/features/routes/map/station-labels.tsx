@@ -1,14 +1,15 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useMemo, useState } from 'react';
 
-import { SCALE_PX, haversine, type LngLat } from '@/shared/utils/geo';
+import { SCALE_PX, haversine } from '@/shared/utils/geo';
 
 import { StationLabel } from './station-label';
+import type { StopBeyond } from '../model/end-marks';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
-import { rowsOutsideRide, rowsOutsideStartAlone, type RowsBeyond } from '../model/ride-rows';
+import { rowsOutsideRide, rowsOutsideStartAlone } from '../model/ride-rows';
 import { isLoop, type Direction } from '../model/routes';
-import { rowStops } from '../model/row-stops';
+import { rowBeyond, rowStops, type RowsBeyond } from '../model/row-stops';
 import type { TimelineRow } from '../model/timeline';
 
 import './hintuan-pin.css';
@@ -93,7 +94,8 @@ export function StationLabels({
   rows: readonly TimelineRow[];
   /**
    * The card's rows past the trip's ends (EndsTimeline's `before` and `after`): named by their
-   * labels beyond the Start and End (`beyond`), not here, and read for the ride's pale.
+   * labels beyond the Start and End (`beyond`), not here, and read for the ride's pale and for
+   * which label is which row.
    */
   rowsBeyond?: RowsBeyond;
   livery: Livery;
@@ -115,11 +117,12 @@ export function StationLabels({
    */
   hasRide?: boolean;
   /**
-   * The hotspots the line passes beyond its moved Start and End (stopsBeyond):
-   * each named on its box as a stop is, on the pale outside the ride, and no
-   * button; one picked is left to its HintuanPin.
+   * The hotspots the line passes beyond its moved Start and End (stopsBeyond): each named on its
+   * box as a stop is, on the pale outside the ride. One that is a row of the card picks it as a
+   * stop's dot does; a terminal there is no row, and no button. One whose row or any of whose
+   * boxes is picked is left to its HintuanPin.
    */
-  beyond?: readonly { id: string; label: string; at: LngLat; paled: boolean }[];
+  beyond?: readonly StopBeyond[];
 }) {
   const [named, setNamed] = useState(() => namesShow(map));
   useEffect(() => {
@@ -161,20 +164,24 @@ export function StationLabels({
           />
         ),
       )}
-      {beyond.map((s) =>
-        s.id === pickedId || s.id === startId ? null : (
+      {beyond.map((s) => {
+        const rowId = rowBeyond(s, rowsBeyond, hotspots);
+        const picks = [pickedId, startId];
+        if ([rowId, ...s.boxIds].some((id) => id !== null && picks.includes(id))) return null;
+        return (
           <StationLabel
             key={`beyond:${s.id}`}
             map={map}
-            rowId={s.id}
+            rowId={rowId ?? s.id}
             at={s.at}
             label={s.label}
             livery={livery}
             named={named}
             paled={s.paled}
+            onPick={rowId === null ? undefined : onPick}
           />
-        ),
-      )}
+        );
+      })}
     </>
   );
 }

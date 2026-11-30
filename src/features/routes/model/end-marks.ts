@@ -51,6 +51,16 @@ export function endMark(
   return { at: labels[end], paled, isRideEnd: false, mark: own };
 }
 
+/** A stop a lit direction passes beyond its moved labels, as the map names it (StationLabels). */
+export interface StopBeyond {
+  id: string;
+  /** Every box it stands for, its own first (PassedStop's). */
+  boxIds: readonly string[];
+  label: string;
+  at: LngLat;
+  paled: boolean;
+}
+
 /**
  * The hotspots a lit direction passes beyond its moved labels (EndLabels'
  * `beyond`), each with whether it is outside the ride picked on its trip, as
@@ -60,11 +70,12 @@ export function stopsBeyond(
   line: readonly LngLat[],
   labels: EndLabels | undefined,
   pale: readonly (readonly LngLat[])[] | undefined,
-): { id: string; label: string; at: LngLat; paled: boolean }[] {
+): StopBeyond[] {
   if (!labels) return [];
   const isOutside = isOutsideOf(rideAlong(line, labels.lineM, pale));
   return labels.beyond.map((s) => ({
     id: s.hotspotId,
+    boxIds: s.boxIds,
     label: s.name,
     at: s.at,
     paled: isOutside(s.metres),

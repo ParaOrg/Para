@@ -18,10 +18,12 @@ import type { Direction } from './routes';
  * A hotspot the line passes beyond a moved label, named on its box as the
  * trip's stops are, the nearest the label of boxes of one written name passed
  * one after another: `name` as the map names a box, `at` and `metres` the
- * middle of the line's pass of it, where a stop's dot sits (rowStops).
+ * middle of the line's pass of it, where a stop's dot sits (rowStops), and
+ * `boxIds`, every box it stands for, its own first.
  */
 export interface PassedStop {
   hotspotId: string;
+  boxIds: string[];
   name: string;
   at: LngLat;
   metres: number;
@@ -58,6 +60,7 @@ export function endLabelsAt(v: Direction, hotspots: readonly Hotspot[]): EndLabe
     .filter((p, i, all) => all.findIndex((q) => q.hotspot === p.hotspot) === i)
     .map((p) => ({
       hotspotId: p.hotspot.id,
+      boxIds: [p.hotspot.id],
       name: nameOnMap(p.hotspot),
       at: pointAt(p.m),
       metres: p.m,
@@ -65,10 +68,17 @@ export function endLabelsAt(v: Direction, hotspots: readonly Hotspot[]): EndLabe
   // One written name on the ground is one stop to a commuter: boxes of one name passed one after
   // another beyond a label (a box on each side of the road) are one stop, at the box nearest it.
   const isBefore = (s: PassedStop) => s.metres < fromM;
-  const stops = beyond.filter((s, i) => {
-    const nearer = isBefore(s) ? beyond[i + 1] : beyond[i - 1];
-    return !nearer || isBefore(nearer) !== isBefore(s) || nearer.name !== s.name;
-  });
+  const isOneStop = (a: PassedStop, b: PassedStop | undefined) =>
+    !!b && isBefore(a) === isBefore(b) && a.name === b.name;
+  // Walked from each label outwards, so the box kept is the one nearest it.
+  const outwards = [...beyond.filter(isBefore).reverse(), ...beyond.filter((s) => !isBefore(s))];
+  const kept: PassedStop[] = [];
+  for (const [i, s] of outwards.entries()) {
+    const run = kept.at(-1);
+    if (run && isOneStop(s, outwards[i - 1])) run.boxIds.push(s.hotspotId);
+    else kept.push(s);
+  }
+  const stops = kept.sort((a, b) => a.metres - b.metres);
   return {
     from: headPass ? pointAt(fromM) : line[0],
     to: tailPass ? pointAt(toM) : line[line.length - 1],

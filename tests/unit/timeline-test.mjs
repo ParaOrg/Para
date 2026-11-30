@@ -20,7 +20,7 @@ import {
 } from '../../src/features/routes/model/timeline.ts';
 import { directionLine } from '../../src/features/routes/model/routes.ts';
 import { rideCut, routeTimeline } from '../../src/features/routes/model/ride.ts';
-import { rowStops } from '../../src/features/routes/model/row-stops.ts';
+import { rowBeyond, rowStops } from '../../src/features/routes/model/row-stops.ts';
 import { otherRoutesFrom, sharingAnEnd } from '../../src/features/routes/model/departures.ts';
 import { haversine, lineLength } from '../../src/shared/utils/geo.ts';
 import { fileURLToPath } from 'node:url';
@@ -288,6 +288,17 @@ test('a dot per row, where its pick would pop; a row whose box the line misses a
     rowStops(vr(LINE), hotspots, [{ id: 'gone', label: 'Gone', kind: 'hintuan' }]),
     [],
   );
+});
+
+test('a stop named past an end is the card’s row of its place, or none: a terminal there is no row', () => {
+  const hall = { ...box('Quezon City Hall'), id: 'hall' };
+  const hallFar = { ...box('Quezon City Hall'), id: 'hall-far' };
+  const nha = { ...box('NHA Interchange', null, 'terminal'), id: 'nha' };
+  const hotspots = [hall, hallFar, nha];
+  const rows = { before: [], after: [{ id: 'hall', label: 'Quezon City Hall', kind: 'hintuan' }] };
+  const stop = (boxIds) => ({ id: boxIds[0], boxIds, label: '', at: [0, 0], paled: false });
+  assert.equal(rowBeyond(stop(['hall-far', 'hall']), rows, hotspots), 'hall', 'by its place');
+  assert.equal(rowBeyond(stop(['nha']), rows, hotspots), null);
 });
 
 test('the committed map: every trip-card row has its dot, in order, where its pick pops', () => {

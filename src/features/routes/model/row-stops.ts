@@ -1,9 +1,10 @@
 import type { LngLat } from '@/shared/utils/geo';
 
+import type { StopBeyond } from './end-marks';
 import type { Hotspot } from './hotspots';
 import { rideCut } from './ride';
 import type { Direction } from './routes';
-import type { TimelineRow } from './timeline';
+import { rowOfBox, type TimelineRow } from './timeline';
 
 /** One row of a trip's timeline placed on the map: its dot's spot, and its name. */
 interface RowStop {
@@ -34,4 +35,25 @@ export function rowStops(
       rideCut(v, hotspots, row.id)?.at ?? hotspots.find((s) => s.id === row.id)?.point.coordinates;
     return at ? [{ id: row.id, label: row.label, at }] : [];
   });
+}
+
+/** The card's rows past a trip's ends (EndsTimeline's `before` and `after`). */
+export interface RowsBeyond {
+  before: readonly TimelineRow[];
+  after: readonly TimelineRow[];
+}
+
+/** The card's row a stop past an end is: the row of the first of its boxes that is one, or null. */
+export function rowBeyond(
+  stop: StopBeyond,
+  rows: RowsBeyond,
+  hotspots: readonly Hotspot[],
+): string | null {
+  const all = [...rows.before, ...rows.after];
+  for (const id of stop.boxIds) {
+    const box = hotspots.find((h) => h.id === id);
+    const row = box && rowOfBox(box, all, hotspots);
+    if (row) return row;
+  }
+  return null;
 }

@@ -225,6 +225,11 @@ test('boxes of one written name passed one after another beyond a label are one 
   );
   near(labels.beyond[0].at, [121.002, 14.65]);
   near(labels.beyond[1].at, [121.007, 14.65]);
+  // Each label stands for every box of its run, its own first: hidden when any of them is picked.
+  assert.deepEqual(
+    labels.beyond.map((s) => s.boxIds),
+    [['b', 'a'], ['t1', 't2'], ['Lone'], ['t3']],
+  );
 });
 
 test('a hotspot past the End that a jeep does not stop at, a ferry’s station: no stop beyond it', () => {

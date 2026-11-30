@@ -8,6 +8,21 @@ import { HintuanLabel } from './hintuan-label';
 import { useMapMarker, useMarkerElement } from './use-map-marker';
 import type { Livery } from '../model/liveries';
 
+interface StationLabelProps {
+  map: MapLibreMap;
+  /** The trip's row it is, handed to `onPick` when tapped. */
+  rowId: string;
+  at: LngLat;
+  label: string;
+  livery: Livery;
+  /** Whether its name shows beside its dot (StationLabels' namesShow). */
+  named: boolean;
+  /** Outside the ride: its dot rings in the card's pale, the line's colour there, and its name is at 60%. */
+  paled: boolean;
+  /** Its row tapped; omitted, the dot and name are no control. */
+  onPick?: (rowId: string) => void;
+}
+
 /** One stop of the open trip on the map, its dot and its name (StationLabels). */
 export function StationLabel({
   map,
@@ -18,17 +33,7 @@ export function StationLabel({
   named,
   paled,
   onPick,
-}: {
-  map: MapLibreMap;
-  rowId: string;
-  at: LngLat;
-  label: string;
-  livery: Livery;
-  named: boolean;
-  /** Outside the ride: its dot rings in the card's pale, the line's colour there, and its name is at 60%. */
-  paled: boolean;
-  onPick?: (rowId: string) => void;
-}) {
+}: StationLabelProps) {
   const el = useMarkerElement('station-label', 'hintuan-pin station-label');
   // The row's spot moves as the trip's full line lands over its overview
   // (rowStops runs again on the new line): moved there, not made anew (useMapMarker).
