@@ -5,7 +5,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { kmLabel } from '@/shared/utils/geo';
 
-import { prefetchStopList } from './stop-list';
+import { prefetchTimeline } from './timeline-chunk';
 import { TimelineRouteDetailCard } from './timeline-route-detail-card';
 import { FREE } from './trip-fare';
 
@@ -81,9 +81,9 @@ const FRAME = {
 } satisfies Record<Frame, string>;
 const frameOf = (p: { frame?: Frame }) => FRAME[p.frame ?? 'phone'];
 
-/** Fetches the stop list's code before a story draws (StopList). */
-const loadStopList = async () => {
-  await prefetchStopList();
+/** Fetches the timeline's code before a story draws (TimelineChunk). */
+const loadTimeline = async () => {
+  await prefetchTimeline();
   return {};
 };
 
@@ -92,8 +92,8 @@ const meta = {
   component: TimelineRouteDetailCard,
   // Keyed on the picks, so the controls panel's `picked` starts it afresh.
   render: (args) => <Picking key={`${args.picked}:${args.endPicked}`} {...args} />,
-  // The stop list's code fetched first, as the map's settling has it fetched before a trip opens.
-  loaders: [loadStopList],
+  // The timeline's code fetched first, as the map's settling has it fetched before a trip opens.
+  loaders: [loadTimeline],
   // A map-sized box, marked @container as the apps' roots are: the trip
   // docks along its bottom where the list did, and sits in the top-left
   // corner from 1024 wide (`@float:`). Never taller than the canvas, so the

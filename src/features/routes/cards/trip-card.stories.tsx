@@ -5,7 +5,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import type { Snap } from '@/shared/ui/sheet-gesture';
 
-import { prefetchStopList } from './stop-list';
+import { prefetchTimeline } from './timeline-chunk';
 import { TripCard } from './trip-card';
 import type { Direction, TransportMode } from '../model/routes';
 import type { TimelineRow } from '../model/timeline';
@@ -111,9 +111,9 @@ function Keeping(props: ComponentProps<typeof TripCard>) {
   );
 }
 
-/** Fetches the stop list's code before a story draws (StopList). */
-const loadStopList = async () => {
-  await prefetchStopList();
+/** Fetches the timeline's code before a story draws (TimelineChunk). */
+const loadTimeline = async () => {
+  await prefetchTimeline();
   return {};
 };
 
@@ -121,8 +121,8 @@ const meta = {
   title: 'Features/Routes/TripCard',
   component: TripCard,
   render: (args) => <Keeping {...args} />,
-  // The stop list's code fetched first, as the map's settling has it fetched before a trip opens.
-  loaders: [loadStopList],
+  // The timeline's code fetched first, as the map's settling has it fetched before a trip opens.
+  loaders: [loadTimeline],
   // A map-sized box, marked @container as the apps' roots are: the trip docks
   // along its bottom on a phone, and sits in the top-left corner from 1024
   // wide, as this box is. The `phone` parameter shrinks it to a handset.
