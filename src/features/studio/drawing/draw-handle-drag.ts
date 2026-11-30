@@ -5,6 +5,7 @@ import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } fr
 import { isPastDrag } from './draw-gestures';
 import { HANDLE_DOT_LAYER, POINT_LAYER } from './draw-layers';
 import { holdHandle } from './handle-diamond';
+import { isKeyedPress } from './selection';
 
 /**
  * A curve shaped after it is drawn, the way a pen tool's editor does: a
@@ -46,7 +47,8 @@ export function handleDragHandlers(ctx: DrawContext) {
     const props = e.features?.[0]?.properties;
     const seg = props?.seg;
     const end = props?.end;
-    if (e.originalEvent.button !== 0 || typeof seg !== 'number' || seg < 0) return;
+    if (e.originalEvent.button !== 0 || isKeyedPress(e.originalEvent)) return;
+    if (typeof seg !== 'number' || seg < 0) return;
     if (end !== 0 && end !== 1) return;
     // A handle under its point gives way: the point is drawn over it, and dragged.
     if (map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER] }).length > 0) return;

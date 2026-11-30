@@ -14,6 +14,8 @@ import { act, createElement as h } from 'react';
 import { curveSegment } from '../../src/features/studio/drawing/curves.ts';
 import { handleDragHandlers } from '../../src/features/studio/drawing/draw-handle-drag.ts';
 import { lineBendHandlers } from '../../src/features/studio/drawing/draw-line-bend.ts';
+import { penHandlers } from '../../src/features/studio/drawing/draw-pen.ts';
+import { selectBoxHandlers } from '../../src/features/studio/drawing/draw-select-box.ts';
 import { useDrawing } from '../../src/features/studio/drawing/use-drawing.ts';
 import { useHistory } from '../../src/features/studio/drawing/use-history.ts';
 
@@ -27,6 +29,8 @@ const windowEvents = new EventTarget();
 for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent'])
   globalThis[k] ??= windowEvents[k].bind(windowEvents);
 globalThis.MouseEvent ??= class extends Event {};
+// A finger's touch names its target, which the drawing checks is a node on the map.
+globalThis.Node ??= class {};
 const documentEvents = new EventTarget();
 // The arrows draw in a frame of their own: none comes in Node.
 globalThis.requestAnimationFrame ??= () => 0;
@@ -279,6 +283,10 @@ function fakeMap() {
     fire: (type, e) => on.get(type)?.(e),
     queryRenderedFeatures: () => [],
     getLayer: () => undefined,
+    getSource: () => undefined,
+    addSource: noop,
+    addLayer: noop,
+    project: () => ({ x: 0, y: 0 }),
     dragPan: { enable: noop, disable: noop },
   };
 }
@@ -297,6 +305,10 @@ function gestureContext() {
     segments: { current: segments },
     area: { current: null },
     moving: { current: false },
+    freehand: { current: true },
+    picking: { current: null },
+    join: { current: null },
+    pendingOut: { current: null },
   };
   const ctx = {
     map,
@@ -309,6 +321,8 @@ function gestureContext() {
         refs.segments.current = [...next];
       },
       hold: (isHeld) => log.push(isHeld ? 'hold' : 'let go'),
+      addSmoothPoint: async () => log.push('smooth point'),
+      selectAlso: () => log.push('select'),
     },
     pan: { isSpaceHeld: false },
     drag: { idx: null, moved: false },
@@ -317,7 +331,7 @@ function gestureContext() {
   return { ctx, map, log, segments };
 }
 
-const mouse = (x, y, more = {}) => ({
+const mouse = (x, y, more = {}, keys = {}) => ({
   point: { x, y },
   lngLat: { lng: 121.0415 + x / 1e5, lat: 14.701 + y / 1e5 },
   originalEvent: {
@@ -327,10 +341,16 @@ const mouse = (x, y, more = {}) => ({
     ctrlKey: false,
     metaKey: false,
     altKey: false,
+    clientX: x,
+    clientY: y,
+    ...keys,
   },
   preventDefault: noop,
   ...more,
 });
+
+/** The mouse let go, wherever it is: every gesture listens for it on the document. */
+const release = () => doc.dispatchEvent(new globalThis.MouseEvent('mouseup'));
 
 test("a handle's drag records once, past a wobble, before its first reshape", () => {
   const { ctx, map, log } = gestureContext();
@@ -340,7 +360,8 @@ test("a handle's drag records once, past a wobble, before its first reshape", ()
   assert.deepEqual(log, ['hold'], 'a wobble under DRAG_PX records and moves nothing');
   map.fire('mousemove', mouse(110, 100));
   map.fire('mousemove', mouse(120, 100));
-  assert.deepEqual(log, ['hold', 'record', 'reshape', 'reshape']);
+  release();
+  assert.deepEqual(log, ['hold', 'record', 'reshape', 'reshape', 'let go']);
 });
 
 test("a point's double-click records once when it changes the curve", () => {
@@ -358,7 +379,44 @@ test('a bend records once, on its first move past a wobble', () => {
   map.fire('mousemove', mouse(101, 100));
   map.fire('mousemove', mouse(110, 100));
   map.fire('mousemove', mouse(120, 100));
-  assert.deepEqual(log, ['hold', 'record', 'reshape', 'reshape']);
+  release();
+  assert.deepEqual(log, ['hold', 'record', 'reshape', 'reshape', 'let go']);
+});
+
+test("the pen's press holds the drawing, and its release lets go", () => {
+  const { ctx, map, log } = gestureContext();
+  const detach = penHandlers(ctx).attach();
+  map.fire('mousedown', mouse(100, 100));
+  release();
+  assert.deepEqual(log, ['hold', 'let go'], 'a press let go unmoved is a click, placing nothing');
+  detach();
+});
+
+test("the box's press holds the drawing, and its release lets go", () => {
+  const { ctx, map, log } = gestureContext();
+  const detach = selectBoxHandlers(ctx).attach();
+  map.fire('mousedown', mouse(100, 100, {}, { ctrlKey: true }));
+  release();
+  // A quiet map puts the pressed corner at its top left: the box was drawn, and selects.
+  assert.deepEqual(log, ['hold', 'let go', 'select']);
+  detach();
+});
+
+test("with Ctrl or ⌘ held, no press is a handle's drag, a bend or a pen's point", () => {
+  for (const keys of [{ ctrlKey: true }, { metaKey: true }]) {
+    const { ctx, map, log } = gestureContext();
+    const detach = [
+      handleDragHandlers(ctx).attach('draw-handle-dots'),
+      lineBendHandlers(ctx).attach(),
+      penHandlers(ctx).attach(),
+    ];
+    map.fire(
+      'mousedown',
+      mouse(100, 100, { features: [{ properties: { seg: 0, end: 1 } }] }, keys),
+    );
+    assert.deepEqual(log, [], JSON.stringify(keys));
+    for (const off of detach) off();
+  }
 });
 
 // ------------------------------------------------- a press holds the drawing
@@ -368,14 +426,29 @@ test('a bend records once, on its first move past a wobble', () => {
  */
 function quietMap() {
   const listeners = new Map();
-  const keep = (type, layerOrFn, fn) =>
-    listeners.set(typeof layerOrFn === 'string' ? `${type} ${layerOrFn}` : type, fn ?? layerOrFn);
+  // The map's own element: a pointer cancelled on it is the press holding the map.
+  const mapContainer = Object.assign(new EventTarget(), {
+    getBoundingClientRect: () => ({ left: 0, top: 0 }),
+    contains: () => true,
+  });
+  // Every listener for an event, in the order bound: several of the drawing's parts share one.
+  const keep = (type, layerOrFn, fn) => {
+    const key = typeof layerOrFn === 'string' ? `${type} ${layerOrFn}` : type;
+    listeners.set(key, [...(listeners.get(key) ?? []), fn ?? layerOrFn]);
+  };
   const switchable = { enable: noop, disable: noop };
   const known = {
     on: keep,
     once: keep,
-    off: noop,
-    fire: (key, e) => listeners.get(key)?.(e),
+    off: (type, layerOrFn, fn) => {
+      const key = typeof layerOrFn === 'string' ? `${type} ${layerOrFn}` : type;
+      const gone = fn ?? layerOrFn;
+      listeners.set(
+        key,
+        (listeners.get(key) ?? []).filter((f) => f !== gone),
+      );
+    },
+    fire: (key, e) => (listeners.get(key) ?? []).forEach((f) => f(e)),
     getSource: () => ({ type: 'geojson', setData: noop }),
     getLayer: () => ({}),
     hasImage: () => true,
@@ -389,13 +462,41 @@ function quietMap() {
       getNorth: () => 14.8,
     }),
     getCanvas: () => ({ style: { setProperty: noop, removeProperty: noop } }),
-    getCanvasContainer: () => container,
+    getCanvasContainer: () => mapContainer,
     dragPan: switchable,
     boxZoom: switchable,
     doubleClickZoom: switchable,
   };
+  known.container = mapContainer;
   return new Proxy(known, { get: (target, key) => (key in target ? target[key] : noop) });
 }
+
+/** A drawing of three Draw points, by useDrawing over a quiet map. */
+async function drawnOnQuietMap() {
+  const map = quietMap();
+  const d = await mount(() => useDrawing(map));
+  await act(async () => d.now.start());
+  await act(async () => d.now.setFreehand(true));
+  for (const p of [A, B, C]) await act(async () => void d.now.addPoint(p));
+  return { map, d };
+}
+
+/** A mouse's press on point `index`, `keys` held. */
+const pressPoint = (map, index, keys = {}) =>
+  act(async () =>
+    map.fire(
+      'mousedown draw-point-dots',
+      mouse(0, 0, { features: [{ properties: { index } }] }, keys),
+    ),
+  );
+
+/** One finger on the map at its top left, where every point of a quiet map projects. */
+const finger = (fingers) => ({
+  point: { x: 0, y: 0 },
+  originalEvent: {
+    touches: fingers ? [{ target: new globalThis.Node(), clientX: 0, clientY: 0 }] : [],
+  },
+});
 
 test('while a press holds a point, no delete runs, by key, bar or right-click, and no Undo', async () => {
   const map = quietMap();
@@ -450,5 +551,86 @@ test('a press the window lost lets go: Undo and Delete come back without a relea
   assert.equal(d.now.controlPoints.length, 2);
   await act(async () => d.now.undo());
   assert.equal(d.now.controlPoints.length, 3);
+  await d.unmount();
+});
+
+test("a Mac's Ctrl+click on a point is its right-click: no hold, so the point is deleted", async () => {
+  // A Mac's keyboard: there, Ctrl is no selection key (isToggleKey), only the right-click's.
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)' },
+    configurable: true,
+  });
+  const { map, d } = await drawnOnQuietMap();
+  await pressPoint(map, 1, { ctrlKey: true });
+  if (real) Object.defineProperty(globalThis, 'navigator', real);
+  assert.equal(d.now.canUndo, true, 'nothing held');
+  await act(async () =>
+    map.fire('contextmenu draw-point-dots', {
+      features: [{ properties: { index: 1 } }],
+      preventDefault: noop,
+    }),
+  );
+  assert.equal(d.now.controlPoints.length, 2);
+  await d.unmount();
+});
+
+test('a finger on a point holds the drawing until it lifts, or the touch is cancelled', async () => {
+  const { map, d } = await drawnOnQuietMap();
+  await act(async () => map.fire('touchstart', finger(true)));
+  assert.equal(d.now.canUndo, false, 'held');
+  await act(async () => map.fire('touchend', finger(false)));
+  assert.equal(d.now.canUndo, true, 'lifted');
+  await act(async () => map.fire('touchstart', finger(true)));
+  await act(async () => map.fire('touchcancel', finger(false)));
+  assert.equal(d.now.canUndo, true, 'cancelled');
+  await d.unmount();
+});
+
+test('a pointer cancelled off the map keeps the hold; one on the map lets it go', async () => {
+  const { map, d } = await drawnOnQuietMap();
+  await act(async () => map.fire('touchstart', finger(true)));
+  await act(async () => doc.dispatchEvent(new Event('pointercancel')));
+  assert.equal(d.now.canUndo, false, 'a thumb on a panel is not the finger on the point');
+  await act(async () => map.container.dispatchEvent(new Event('pointercancel')));
+  assert.equal(d.now.canUndo, true);
+  await d.unmount();
+});
+
+test('a drawing ended mid-press lets go: the next drawing can Undo', async () => {
+  const { map, d } = await drawnOnQuietMap();
+  await pressPoint(map, 1);
+  assert.equal(d.now.canUndo, false);
+  await act(async () => d.now.cancel());
+  await act(async () => d.now.start());
+  await act(async () => d.now.setFreehand(true));
+  await act(async () => void d.now.addPoint(A));
+  assert.equal(d.now.canUndo, true);
+  await d.unmount();
+});
+
+test("the bar's Put back and a stretch's toggle wait for a press; the offer stays", async () => {
+  const { map, d } = await drawnOnQuietMap();
+  await act(async () => {
+    d.now.select(1);
+    d.now.deleteSelected();
+  });
+  assert.equal(d.now.canPutBack, true);
+  const segments = d.now.segments;
+  await pressPoint(map, 0);
+  await act(async () => {
+    d.now.putBack();
+    void d.now.toggleSegment(0);
+  });
+  assert.equal(d.now.controlPoints.length, 2, 'nothing put back mid-press');
+  assert.equal(d.now.segments, segments, 'no stretch toggled mid-press');
+  // Let go: the offer is still there, and both work.
+  await act(async () => map.fire('mouseup', {}));
+  assert.equal(d.now.canPutBack, true, 'the offer stayed');
+  await act(async () => d.now.putBack());
+  assert.equal(d.now.controlPoints.length, 3);
+  assert.equal(d.now.canPutBack, false);
+  await act(async () => void d.now.toggleSegment(0));
+  assert.equal(d.now.segments[0].snap, 'snapped');
   await d.unmount();
 });

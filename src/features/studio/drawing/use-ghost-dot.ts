@@ -7,7 +7,7 @@ import type { Segment } from '@/shared/utils/geo';
 import type { DrawRefs } from './draw-context';
 import { EMPTY, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
 import { GHOST_SRC as SRC, addGhostLayer, ghostSpot, isGhostShown } from './ghost-dot';
-import { isToggleKey } from './selection';
+import { isKeyedPress } from './selection';
 import { placedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
@@ -74,7 +74,8 @@ export function useGhostDot(
         isOnPoint: under([POINT_LAYER, HANDLE_DOT_LAYER]).length > 0,
         isNearClose: !!closeAt && isNearClose(map, mouse.point, closeAt),
         isPressed: mouse.buttons !== 0,
-        isModified: mouse.keys.shiftKey || isToggleKey(mouse.keys),
+        // Ctrl alone on a Mac is its right-click, no insert either.
+        isModified: mouse.keys.shiftKey || isKeyedPress(mouse.keys),
         isMoving: refs.moving.current,
         isPicking: refs.picking.current !== null,
         hasSelection: refs.selected.current.length > 0,
@@ -110,6 +111,10 @@ export function useGhostDot(
       if (mouseRef.current) mouseRef.current.buttons = 1;
       clear();
     };
+    // Let go, no button is held: a line redrawn under a still mouse shows its ghost again.
+    const handleUp = () => {
+      if (mouseRef.current) mouseRef.current.buttons = 0;
+    };
     const handleOut = () => {
       mouseRef.current = null;
       clear();
@@ -117,6 +122,7 @@ export function useGhostDot(
 
     map.on('mousemove', handleMove);
     map.on('mousedown', handleDown);
+    map.on('mouseup', handleUp);
     map.on('mouseout', handleOut);
     window.addEventListener('keydown', handleKey);
     window.addEventListener('keyup', handleKey);
@@ -125,6 +131,7 @@ export function useGhostDot(
     return () => {
       map.off('mousemove', handleMove);
       map.off('mousedown', handleDown);
+      map.off('mouseup', handleUp);
       map.off('mouseout', handleOut);
       map.off('idle', show);
       window.removeEventListener('keydown', handleKey);

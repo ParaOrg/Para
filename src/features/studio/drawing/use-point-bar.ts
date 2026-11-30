@@ -29,7 +29,8 @@ export function usePointBar(
     deletePoints: (indices: readonly number[]) => Promise<void>;
     /** The history's entry the next Undo takes, read between renders. */
     latest: () => Snapshot | null;
-    undo: () => void;
+    /** Whether it undid anything: none while a press holds the drawing. */
+    undo: () => boolean;
   },
   state: { controlPoints: LngLat[]; nextUndo: Snapshot | null },
 ) {
@@ -57,9 +58,9 @@ export function usePointBar(
   }, [selectedRef, latest, deletePoints]);
 
   const putBack = useCallback(() => {
-    if (!deleted || latest() !== deleted.entry) return;
+    // Refused while a press holds the drawing: the offer stays for when it lets go.
+    if (!deleted || latest() !== deleted.entry || !undo()) return;
     setDeleted(null);
-    undo();
   }, [deleted, latest, undo]);
 
   // Put back is offered for a few seconds after the Delete.

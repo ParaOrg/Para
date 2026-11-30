@@ -108,12 +108,14 @@ export function useHistory(
     [holdingRef],
   );
 
-  const undo = useCallback(() => {
-    if (holdingRef.current) return;
+  /** Takes back the last edit; whether it did (none while held, or with nothing to take). */
+  const undo = useCallback((): boolean => {
+    if (holdingRef.current) return false;
     const step = undone(historyRef.current, snapshot());
-    if (!step) return;
+    if (!step) return false;
     write(step.history);
     restore(step.restore);
+    return true;
   }, [holdingRef, snapshot, write, restore]);
 
   const redo = useCallback(() => {

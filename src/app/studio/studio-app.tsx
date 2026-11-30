@@ -9,7 +9,7 @@ import {
   usePasswordRecovery,
 } from '@/features/studio';
 
-import { studioScreenOf } from './studio-door';
+import { isAdmittedAfter, isAdmittedAtStart, studioScreenOf } from './studio-door';
 import { Workshop } from './workshop';
 
 /**
@@ -34,11 +34,11 @@ export function StudioApp() {
   // Read on the very first render, before supabase-js consumes the reset link.
   const recovery = usePasswordRecovery();
   // A page that skips the door for tests is through it from the start (studio-door.ts).
-  const [admitted, setAdmitted] = useState(skipSignInForTests);
+  const [admitted, setAdmitted] = useState(() => isAdmittedAtStart(skipSignInForTests()));
   const notice = isTurnedAway ? <NotEditor onSignInAgain={dismiss} /> : null;
   // Once through the door, the editor stays admitted: set during render, the
   // way React adjusts state to a prop, so no frame shows the door after it.
-  if (session && !admitted) setAdmitted(true);
+  if (isAdmittedAfter(admitted, session) !== admitted) setAdmitted(true);
   const screen = studioScreenOf(session, admitted);
 
   // Still restoring a saved session: show nothing rather than flash the door.

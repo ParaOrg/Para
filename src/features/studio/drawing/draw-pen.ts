@@ -13,7 +13,7 @@ import {
   POINT_LAYER,
   isGeoJSON,
 } from './draw-layers';
-import { isToggleKey } from './selection';
+import { isKeyedPress } from './selection';
 import { isTyping } from './toolbar-text';
 import { isNearClose, closeTargetOf } from './use-connect-hint';
 
@@ -93,7 +93,7 @@ export function penHandlers(ctx: DrawContext) {
   const onDown = (e: MapMouseEvent) => {
     if (e.originalEvent.button !== 0 || ctx.pan.isSpaceHeld) return;
     if (!refs.freehand.current || refs.moving.current) return;
-    if (refs.area.current || refs.picking.current || isToggleKey(e.originalEvent)) return;
+    if (refs.area.current || refs.picking.current || isKeyedPress(e.originalEvent)) return;
     // A point is dragged, the line inserted into, the first point clicked to close.
     const under = [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER];
     if (map.queryRenderedFeatures(e.point, { layers: under }).length > 0) return;

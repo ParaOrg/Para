@@ -13,6 +13,14 @@ interface Pixel {
 }
 
 /**
+ * Whether a mouse's press comes with Ctrl or ⌘: a selection's click or box (isToggleKey), or on a
+ * Mac a Ctrl+click, the system's right-click, which deletes a point. Never a drag, a pen's point
+ * or a bend: those presses let it go by.
+ */
+export const isKeyedPress = (e: { ctrlKey: boolean; metaKey: boolean }): boolean =>
+  e.ctrlKey || e.metaKey;
+
+/**
  * Whether the key that adds to the selection is held: Ctrl, or ⌘ on a Mac, where Ctrl+click is the
  * system's right-click (a point's delete) and stays so.
  */

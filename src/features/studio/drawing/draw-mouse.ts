@@ -11,7 +11,7 @@ import {
   type IndexedFeature,
 } from './draw-context';
 import { gapsAround, isPastDrag, modesAround, rubberBand } from './draw-gestures';
-import { isToggleKey } from './selection';
+import { isKeyedPress } from './selection';
 import { droppedAt } from './tap-point';
 
 /**
@@ -95,8 +95,8 @@ export function mouseHandlers(ctx: DrawContext) {
     // Left button only. A right-click must reach the contextmenu handler;
     // starting a drag here would swallow it.
     if (e.originalEvent.button !== 0) return;
-    // Ctrl/⌘ held, a press selects (map-click.ts) or draws a box (draw-select-box.ts), never drags.
-    if (isToggleKey(e.originalEvent)) return;
+    // Ctrl/⌘ held, a press selects or draws a box, or is a Mac's right-click: never a drag.
+    if (isKeyedPress(e.originalEvent)) return;
     e.preventDefault();
     // Pressed, it is the point selected: its handles show, as a pen tool's do.
     showHandlesAt(idx);

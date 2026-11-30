@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  isKeyedPress,
   isToggleKey,
   pointsInBox,
   toggled,
@@ -22,6 +23,12 @@ test('Ctrl is the key that adds to the selection; on a Mac, ⌘ alone', () => {
   // A Mac's Ctrl+click is its right-click, a point's delete: never a toggle.
   assert.equal(isToggleKey(keys(true, false), true), false);
   assert.equal(isToggleKey(keys(false, false), false), false);
+});
+
+test("a press with Ctrl or ⌘ is never a drag, on any keyboard: a selection, or a Mac's right-click", () => {
+  assert.equal(isKeyedPress({ ctrlKey: true, metaKey: false }), true);
+  assert.equal(isKeyedPress({ ctrlKey: false, metaKey: true }), true);
+  assert.equal(isKeyedPress({ ctrlKey: false, metaKey: false }), false);
 });
 
 test('a toggle adds a point in order, and takes out one already in', () => {

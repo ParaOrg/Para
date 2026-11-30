@@ -308,10 +308,7 @@ export function useDrawing(
     [record, resolveGaps, writePoints, writeSegments],
   );
 
-  /**
-   * Remove several control points in one edit, the line rejoined across each gap they leave
-   * (remove-points.ts). A hotspot's delete that would leave fewer than 3 corners is refused whole.
-   */
+  /** Several points removed in one edit (remove-points.ts); a hotspot keeps 3, refusing it whole. */
   const deletePoints = useCallback(
     async (indices: readonly number[]) => {
       const count = cpRef.current.length;
@@ -327,10 +324,11 @@ export function useDrawing(
 
   /**
    * Flip one segment between routed and straight. This is the escape hatch for
-   * a stretch the router refuses, and the retry for one where it failed.
+   * a stretch the router refuses, and the retry for one where it failed. None while held.
    */
   const toggleSegment = useCallback(
     async (gap: number) => {
+      if (holdingRef.current) return;
       const current: SnapMode = segRef.current[gap]?.snap ?? 'snapped';
       record();
       await resolveGaps(gap, [current === 'snapped' ? 'freehand' : 'snapped']);

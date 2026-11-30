@@ -5,7 +5,7 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 import { bendThrough, grabAt } from './curve-handles';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
-import { isToggleKey } from './selection';
+import { isKeyedPress } from './selection';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
 /**
@@ -65,7 +65,7 @@ export function lineBendHandlers(ctx: DrawContext) {
   const onLineDown = (e: MapLayerMouseEvent) => {
     const index = e.features?.[0]?.properties?.index;
     const { button, shiftKey } = e.originalEvent;
-    if (button !== 0 || shiftKey || isToggleKey(e.originalEvent) || ctx.pan.isSpaceHeld) return;
+    if (button !== 0 || shiftKey || isKeyedPress(e.originalEvent) || ctx.pan.isSpaceHeld) return;
     if (typeof index !== 'number' || index === CLOSING || refs.area.current) return;
     const segment = refs.segments.current[index];
     if (segment?.snap !== 'freehand') return;

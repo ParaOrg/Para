@@ -22,8 +22,8 @@ const PICK_PX = 40;
  * Extend leaves a line, a tap near it picks the spot. A mouse's click on a point selects it, for
  * the point bar; with Ctrl/⌘ held, adds it to the selection or takes it out. A tap that adds a
  * point on a saved line offers to follow that line instead, which is the right-click's job on a
- * desktop; the next click or tap on the map with the point bar open only closes it. A click near where the line may close (use-connect-hint.ts) ends it on that
- * point exactly, whatever lies under it. Which of these a click on the map is, is map-click.ts'.
+ * desktop; with the point bar open, the next click or tap on the map only closes it. A click by
+ * the closing point ends the line on it, whatever is under (use-connect-hint.ts, map-click.ts).
  */
 export function clickHandlers(ctx: DrawContext) {
   const { map, refs } = ctx;
