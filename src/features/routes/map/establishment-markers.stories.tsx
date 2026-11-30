@@ -65,6 +65,16 @@ const OVERTURE_ONLY = Object.entries(OVERTURE_ONLY_GLYPH_FAMILY).filter(
 
 /** The big places named from city zoom, each kind's marker (landmark-kinds.ts). */
 const LANDMARKS = Object.entries(LANDMARK_LOOK);
+/** A sample name for each landmark kind, written in its family's colour like the map does. */
+const LANDMARK_NAMES = {
+  airport: 'NAIA',
+  'airport-terminal': 'NAIA Terminal 3',
+  mall: 'SM Megamall',
+  university: 'University of the Philippines Diliman',
+  hospital: 'Philippine General Hospital',
+  park: 'Quezon Memorial Circle',
+} satisfies Record<keyof typeof LANDMARK_LOOK, string>;
+const LANDMARK_NAME_OF: Record<string, string | undefined> = LANDMARK_NAMES;
 /** Where a landmark gives way, in words. */
 const untilText = (zoom: number) =>
   zoom === NO_HANDOVER_ZOOM ? 'at every zoom closer' : `until zoom ${zoom}`;
@@ -141,6 +151,7 @@ function EstablishmentLegend() {
       {LANDMARKS.map(([kind, look]) => (
         <li key={kind} className="flex items-center gap-3">
           <Marker glyph={look.glyph} />
+          <span className={cn(FAMILY_TEXT[look.family], 'italic')}>{LANDMARK_NAME_OF[kind]}</span>
           <span>
             {kind}: {look.family}, a landmark named from zoom {LANDMARK_MIN_ZOOM} as its size earns
             it, {untilText(look.untilZoom)}
