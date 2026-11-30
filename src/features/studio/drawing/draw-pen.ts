@@ -3,7 +3,7 @@ import type { MapMouseEvent } from 'maplibre-gl';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { mirror, penStretch } from './curves';
-import { CLICK_AFTER_MS, DRAG_PX, restCursor, type DrawContext } from './draw-context';
+import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { handleLines, lineFeatures } from './draw-features';
 import {
   HANDLE_DOT_LAYER,
@@ -80,7 +80,7 @@ export function penHandlers(ctx: DrawContext) {
   const onUp = (e: MouseEvent) => {
     map.off('mousemove', onMove);
     document.removeEventListener('mouseup', onUp);
-    map.dragPan.enable();
+    letGo(ctx);
     const placed = press;
     press = null;
     // A press that never dragged is a click: the click handler places it.
@@ -107,7 +107,7 @@ export function penHandlers(ctx: DrawContext) {
       clientY: e.originalEvent.clientY,
       out: null,
     };
-    map.dragPan.disable();
+    grab(ctx);
     map.on('mousemove', onMove);
     // Let go over the toolbar, the press still ends.
     document.addEventListener('mouseup', onUp);

@@ -1,7 +1,8 @@
 import type { MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 
 import { moveHandle, toggleSmooth, type HandleRef } from './curve-handles';
-import { CLICK_AFTER_MS, restCursor, type DrawContext } from './draw-context';
+import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
+import { isPastDrag } from './draw-gestures';
 import { HANDLE_DOT_LAYER, POINT_LAYER } from './draw-layers';
 import { holdHandle } from './handle-diamond';
 
@@ -17,11 +18,14 @@ export function handleDragHandlers(ctx: DrawContext) {
   const { map, canvas, refs } = ctx;
   const { reshape, record } = ctx.actions;
   let held: HandleRef | null = null;
-  /** Whether the handle held has moved yet: its first move records the drawing for Undo. */
+  /** Where the press was, and whether the handle has moved: its first move records it for Undo. */
+  let pressedAt = { x: 0, y: 0 };
   let hasMoved = false;
 
   const onMove = (e: MapMouseEvent) => {
     if (!held) return;
+    // A wobble under DRAG_PX is a click, as a point's is (draw-mouse.ts), and moves nothing.
+    if (!hasMoved && !isPastDrag(pressedAt, e.point, DRAG_PX)) return;
     const to: [number, number] = [e.lngLat.lng, e.lngLat.lat];
     if (!hasMoved) record();
     hasMoved = true;
@@ -31,7 +35,7 @@ export function handleDragHandlers(ctx: DrawContext) {
   const onUp = () => {
     map.off('mousemove', onMove);
     document.removeEventListener('mouseup', onUp);
-    map.dragPan.enable();
+    letGo(ctx);
     canvas.style.cursor = restCursor(ctx);
     if (held) ctx.echo.until = performance.now() + CLICK_AFTER_MS;
     held = null;
@@ -48,10 +52,11 @@ export function handleDragHandlers(ctx: DrawContext) {
     if (map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER] }).length > 0) return;
     e.preventDefault();
     held = { seg, end };
+    pressedAt = { x: e.point.x, y: e.point.y };
     hasMoved = false;
     // Held, the dot is a diamond until it is let go, as a pen tool draws it.
     holdHandle(map, HANDLE_DOT_LAYER, held);
-    map.dragPan.disable();
+    grab(ctx);
     canvas.style.cursor = 'grabbing';
     map.on('mousemove', onMove);
     // Let go over the toolbar, the drag still ends.

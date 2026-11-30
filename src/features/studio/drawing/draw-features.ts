@@ -3,7 +3,7 @@ import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
 import { isOnPoint } from './curves';
 import { CLOSING } from './draw-layers';
-import type { AreaTarget, Picking } from './drawing-types';
+import type { AreaTarget, PendingOut, Picking } from './drawing-types';
 import type { UTurn } from './uturns';
 
 /**
@@ -160,7 +160,7 @@ function handlesOfPoint(
   segments: readonly Segment[],
   points: readonly LngLat[],
   at: number,
-  pending: { point: LngLat; out: LngLat } | null,
+  pending: PendingOut | null,
 ): HandleFeature[] {
   const point = points[at];
   if (!point) return [];
@@ -185,7 +185,7 @@ export function handleFeatures(
   points: readonly LngLat[],
   area: AreaTarget | null,
   shown: readonly number[],
-  pending: { point: LngLat; out: LngLat } | null,
+  pending: PendingOut | null,
 ): FeatureCollection<HandleFeature> {
   if (area) return { type: 'FeatureCollection', features: [] };
   const features = shown.flatMap((at) => handlesOfPoint(segments, points, at, pending));

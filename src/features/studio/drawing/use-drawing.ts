@@ -21,6 +21,7 @@ import type {
   Borrow,
   DrawingStart,
   HotspotKind,
+  PendingOut,
   Picking,
   Target,
 } from './drawing-types';
@@ -44,8 +45,9 @@ import { findUTurns } from './uturns';
  * state, the refs the map's handlers read, the edits as thin callers and the
  * modes, and wires the rest together. Its types are drawing-types.ts and the
  * array arithmetic behind the edits drawing-edits.ts; Undo and Redo are
- * use-history.ts; the point bar's Delete, Put back and follow offer are use-point-bar.ts, Extend's keep and the
- * right-click's join use-line-borrowing.ts; what it paints is the draw-*
+ * use-history.ts; the point bar's Delete, Put back and follow offer are
+ * use-point-bar.ts, Extend's keep and the right-click's join
+ * use-line-borrowing.ts; what it paints is the draw-*
  * layers (draw-layers.ts), fed by use-draw-rendering.ts; how the pointer
  * drives it is use-draw-events.ts, the router's answers use-gap-resolver.ts, and
  * the draft on this device draft.ts.
@@ -106,7 +108,9 @@ export function useDrawing(
    */
   const joinRef = useRef<LngLat | null>(null);
   /** The handle the last point, placed smooth, sends the stretch still to come. */
-  const pendingOutRef = useRef<{ point: LngLat; out: LngLat } | null>(null);
+  const pendingOutRef = useRef<PendingOut | null>(null);
+  /** Whether a press holds the drawing: Undo and Redo wait (draw-context.ts, grab). */
+  const holdingRef = useRef(false);
   const borrowRef = useRef<Borrow | null>(null);
   const followRef = useRef(opts.onFollow);
   const hotspotsRef = useRef(opts.hotspots);
@@ -139,6 +143,7 @@ export function useDrawing(
       freehand: freehandRef,
       moving: movingRef,
       pendingOut: pendingOutRef,
+      holding: holdingRef,
     }),
     [],
   );
@@ -544,6 +549,7 @@ export function useDrawing(
       selectAlso,
       snapshot,
       record,
+      hold: history.hold,
       showHandlesAt,
       setFollowOffer,
     }),
@@ -564,12 +570,13 @@ export function useDrawing(
       selectAlso,
       snapshot,
       record,
+      history.hold,
       showHandlesAt,
       setFollowOffer,
     ],
   );
   useDrawEvents(map, drawing, drawRefs, drawActions);
-  useGhostDot(map, drawing, controlPoints, drawRefs);
+  useGhostDot(map, drawing, segments, drawRefs);
 
   // -------------------------------------------------------------- rendering
 

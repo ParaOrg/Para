@@ -13,7 +13,7 @@ import { DIAMOND_IMAGE, HANDLE_HELD_LAYER, diamondImage } from './handle-diamond
  * `draw-*` ids are a contract — the suites read them — and never change.
  */
 
-const EMPTY = { type: 'FeatureCollection', features: [] } as const;
+export const EMPTY = { type: 'FeatureCollection', features: [] } as const;
 
 export const LINE_SRC = 'draw-line';
 export const POINT_SRC = 'draw-points';

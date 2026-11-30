@@ -2,9 +2,9 @@ import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { CLICK_AFTER_MS, DRAG_PX, type DrawContext } from './draw-context';
+import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, type DrawContext } from './draw-context';
 import { isPastDrag } from './draw-gestures';
-import { HANDLE_ARM_WIDTH, HANDLE_DOT_LAYER, ROUTE_COLOUR, isGeoJSON } from './draw-layers';
+import { EMPTY, HANDLE_ARM_WIDTH, HANDLE_DOT_LAYER, ROUTE_COLOUR, isGeoJSON } from './draw-layers';
 import { isToggleKey, pointsInBox } from './selection';
 
 /**
@@ -17,8 +17,6 @@ import { isToggleKey, pointsInBox } from './selection';
 
 /** The box's source; its two layers, the fill and the edge, are named after it. */
 export const SELECT_BOX_SRC = 'draw-select-box';
-
-const EMPTY = { type: 'FeatureCollection', features: [] } as const;
 
 /** Its source and layers, on top of the drawing, the first time a drawing listens for it. */
 function addBoxLayers(map: MapLibreMap): void {
@@ -41,8 +39,17 @@ function addBoxLayers(map: MapLibreMap): void {
 export function selectBoxHandlers(ctx: DrawContext) {
   const { map, refs } = ctx;
   const { selectAlso } = ctx.actions;
-  /** Where the press was, and where the pointer is now, in the map's pixels. */
-  let box: { from: { x: number; y: number }; to: { x: number; y: number } } | null = null;
+  /**
+   * Where the press was, on the map, so that a zoom or a pan meanwhile keeps that corner on the
+   * ground it was pressed on; and where the pointer is now, in the map's pixels.
+   */
+  let box: { from: LngLat; to: { x: number; y: number } } | null = null;
+
+  /** The box's two corners in the map's pixels, as the map stands now. */
+  const cornersOf = (b: NonNullable<typeof box>) => {
+    const from = map.project(b.from);
+    return { from: { x: from.x, y: from.y }, to: b.to };
+  };
 
   const show = (): void => {
     const src = map.getSource(SELECT_BOX_SRC);
@@ -51,7 +58,7 @@ export function selectBoxHandlers(ctx: DrawContext) {
       src.setData(EMPTY);
       return;
     }
-    const { from, to } = box;
+    const { from, to } = cornersOf(box);
     const corners = [from, { x: to.x, y: from.y }, to, { x: from.x, y: to.y }, from];
     const ring = corners.map(({ x, y }): LngLat => {
       const at = map.unproject([x, y]);
@@ -72,9 +79,10 @@ export function selectBoxHandlers(ctx: DrawContext) {
 
   const onUp = () => {
     map.off('mousemove', onMove);
+    map.off('move', show);
     document.removeEventListener('mouseup', onUp);
-    map.dragPan.enable();
-    const drawn = box;
+    letGo(ctx);
+    const drawn = box && cornersOf(box);
     box = null;
     show();
     // A press let go where it was is a click: map-click.ts answers it.
@@ -91,10 +99,11 @@ export function selectBoxHandlers(ctx: DrawContext) {
     if (map.queryRenderedFeatures(e.point, { layers: [HANDLE_DOT_LAYER] }).length > 0) return;
     // Not the map's own Ctrl+drag, which turns it.
     e.preventDefault();
-    const at = { x: e.point.x, y: e.point.y };
-    box = { from: at, to: at };
-    map.dragPan.disable();
+    box = { from: [e.lngLat.lng, e.lngLat.lat], to: { x: e.point.x, y: e.point.y } };
+    grab(ctx);
     map.on('mousemove', onMove);
+    // A wheel's zoom meanwhile moves the pressed corner with the map: the box follows it.
+    map.on('move', show);
     // Let go over the toolbar, the box still ends.
     document.addEventListener('mouseup', onUp);
   };
@@ -106,6 +115,7 @@ export function selectBoxHandlers(ctx: DrawContext) {
     return () => {
       map.off('mousedown', onDown);
       map.off('mousemove', onMove);
+      map.off('move', show);
       document.removeEventListener('mouseup', onUp);
       box = null;
       show();

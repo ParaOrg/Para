@@ -20,9 +20,9 @@ const PICK_PX = 40;
  * (shift: straightens that stretch), inside a hotspot's box at its centre (tap-point.ts); a
  * right-click on a point deletes it and on a saved line asks to follow it; while picking where an
  * Extend leaves a line, a tap near it picks the spot. A mouse's click on a point selects it, for
- * the point bar; with Ctrl/⌘ held, adds it to the selection or takes it out. A tap that adds a point on a saved line offers to follow that line instead, which
- * is the right-click's job on a desktop; the next click or tap on the map with the point bar open
- * only closes it. A click near where the line may close (use-connect-hint.ts) ends it on that
+ * the point bar; with Ctrl/⌘ held, adds it to the selection or takes it out. A tap that adds a
+ * point on a saved line offers to follow that line instead, which is the right-click's job on a
+ * desktop; the next click or tap on the map with the point bar open only closes it. A click near where the line may close (use-connect-hint.ts) ends it on that
  * point exactly, whatever lies under it. Which of these a click on the map is, is map-click.ts'.
  */
 export function clickHandlers(ctx: DrawContext) {

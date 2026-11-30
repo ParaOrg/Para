@@ -1,7 +1,10 @@
+import type { MapLibreMap } from 'maplibre-gl';
+
+import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { splitCurve } from './curves';
-import { CLOSING } from './draw-layers';
+import { CLOSING, EMPTY, POINT_LAYER, ROUTE_COLOUR } from './draw-layers';
 import { rgbOf, type RgbaImage } from './handle-diamond';
 
 /**
@@ -12,9 +15,9 @@ import { rgbOf, type RgbaImage } from './handle-diamond';
 
 /** What lies under the mouse, and what the drawing is doing, as the ghost reads them. */
 export interface Hover {
-  /** The stretch of the line under the mouse, by index (CLOSING for a hotspot's last edge), or null. */
+  /** The stretch under the mouse, by index (CLOSING for a hotspot's last edge), or null. */
   gap: number | null;
-  /** Whether a point or a curve's handle is under it: a click there selects or drags, adding none. */
+  /** Whether a point or a curve's handle is under it: a click there selects or drags. */
   isOnPoint: boolean;
   /** Whether it is by where the line may close: a click there closes it (use-connect-hint.ts). */
   isNearClose: boolean;
@@ -106,4 +109,29 @@ export function ghostImage(ink: string, fill: string, pixelRatio: number): RgbaI
     }
   }
   return { width: size, height: size, data };
+}
+
+/** The ghost's source, which the suites read. */
+export const GHOST_SRC = 'draw-ghost';
+
+/** Its source, picture and layer, once: over the line, under the points, never over one. */
+export function addGhostLayer(map: MapLibreMap): void {
+  if (map.getSource(GHOST_SRC)) return;
+  map.addSource(GHOST_SRC, { type: 'geojson', data: EMPTY });
+  const pixelRatio = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  const picture = ghostImage(ROUTE_COLOUR, MAP_PAINT['Paint/casing'], pixelRatio);
+  if (!map.hasImage(GHOST_IMAGE)) map.addImage(GHOST_IMAGE, picture, { pixelRatio });
+  map.addLayer(
+    {
+      id: 'draw-ghost-dot',
+      type: 'symbol',
+      source: GHOST_SRC,
+      layout: {
+        'icon-image': GHOST_IMAGE,
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+    },
+    POINT_LAYER,
+  );
 }

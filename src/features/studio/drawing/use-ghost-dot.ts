@@ -1,13 +1,12 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
-import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { useLayerReady } from '@/features/routes/map/layers';
-import type { LngLat } from '@/shared/utils/geo';
+import type { Segment } from '@/shared/utils/geo';
 
 import type { DrawRefs } from './draw-context';
-import { HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, ROUTE_COLOUR, isGeoJSON } from './draw-layers';
-import { GHOST_IMAGE, ghostImage, ghostSpot, isGhostShown } from './ghost-dot';
+import { EMPTY, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
+import { GHOST_SRC as SRC, addGhostLayer, ghostSpot, isGhostShown } from './ghost-dot';
 import { isToggleKey } from './selection';
 import { placedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
@@ -20,51 +19,43 @@ import { closeTargetOf, isNearClose } from './use-connect-hint';
  * screen, which has no hovering mouse. Its source is `draw-ghost`, which the suites read.
  */
 
-const SRC = 'draw-ghost';
-const GHOST_LAYER = 'draw-ghost-dot';
-
-const EMPTY = { type: 'FeatureCollection', features: [] } as const;
-
 /** What the ghost reads as the mouse moves: the drawing's own refs. */
 type GhostRefs = Pick<
   DrawRefs,
   'segments' | 'area' | 'hotspots' | 'moving' | 'picking' | 'selected'
 >;
 
+/** The keys held, as a mouse or a key event reports them. */
+interface Keys {
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+}
+
+/** The mouse as last seen over the map: where, whether a button was held, and the keys. */
+interface Mouse {
+  /** In the map's pixels. */
+  point: [number, number];
+  lngLat: { lng: number; lat: number };
+  buttons: number;
+  keys: Keys;
+}
+
 /**
- * The ghost. `controlPoints` is the drawing's: a change to it (a click that inserted, an undo)
- * takes the ghost away until the mouse next moves.
+ * The ghost. It moves with the mouse, and is worked out again as Shift or Ctrl/⌘ goes down or
+ * up, and once the map has drawn a changed line (`segments`) under a mouse that has not moved.
  */
 export function useGhostDot(
   map: MapLibreMap | null,
   isDrawing: boolean,
-  controlPoints: readonly LngLat[],
+  segments: readonly Segment[],
   refs: GhostRefs,
 ): void {
   const isPointReady = useLayerReady(map, POINT_LAYER);
+  const mouseRef = useRef<Mouse | null>(null);
 
   useEffect(() => {
-    if (!map || !isPointReady || map.getSource(SRC)) return;
-    map.addSource(SRC, { type: 'geojson', data: EMPTY });
-    const pixelRatio = Math.max(1, Math.round(window.devicePixelRatio || 1));
-    if (!map.hasImage(GHOST_IMAGE))
-      map.addImage(GHOST_IMAGE, ghostImage(ROUTE_COLOUR, MAP_PAINT['Paint/casing'], pixelRatio), {
-        pixelRatio,
-      });
-    // Over the line, under the points: it never shows over one.
-    map.addLayer(
-      {
-        id: GHOST_LAYER,
-        type: 'symbol',
-        source: SRC,
-        layout: {
-          'icon-image': GHOST_IMAGE,
-          'icon-allow-overlap': true,
-          'icon-ignore-placement': true,
-        },
-      },
-      POINT_LAYER,
-    );
+    if (map && isPointReady) addGhostLayer(map);
   }, [map, isPointReady]);
 
   useEffect(() => {
@@ -72,23 +63,24 @@ export function useGhostDot(
     if (!map || !isDrawing || !isPointReady || !isGeoJSON(src)) return;
 
     const clear = () => src.setData(EMPTY);
-    const handleMove = (e: MapMouseEvent) => {
-      const under = (layers: string[]) => map.queryRenderedFeatures(e.point, { layers });
+    const show = () => {
+      const mouse = mouseRef.current;
+      if (!mouse) return clear();
+      const under = (layers: string[]) => map.queryRenderedFeatures(mouse.point, { layers });
       const index: unknown = under([HIT_LAYER])[0]?.properties?.index;
       const closeAt = closeTargetOf(map);
-      const { buttons, shiftKey } = e.originalEvent;
       const isShown = isGhostShown({
         gap: typeof index === 'number' ? index : null,
         isOnPoint: under([POINT_LAYER, HANDLE_DOT_LAYER]).length > 0,
-        isNearClose: !!closeAt && isNearClose(map, e.point, closeAt),
-        isPressed: buttons !== 0,
-        isModified: shiftKey || isToggleKey(e.originalEvent),
+        isNearClose: !!closeAt && isNearClose(map, mouse.point, closeAt),
+        isPressed: mouse.buttons !== 0,
+        isModified: mouse.keys.shiftKey || isToggleKey(mouse.keys),
         isMoving: refs.moving.current,
         isPicking: refs.picking.current !== null,
         hasSelection: refs.selected.current.length > 0,
       });
       if (!isShown || typeof index !== 'number') return clear();
-      const spot = ghostSpot(refs.segments.current, index, placedAt(refs, e.lngLat));
+      const spot = ghostSpot(refs.segments.current, index, placedAt(refs, mouse.lngLat));
       src.setData({
         type: 'FeatureCollection',
         features: [
@@ -96,15 +88,48 @@ export function useGhostDot(
         ],
       });
     };
-
-    map.on('mousemove', handleMove);
-    map.on('mousedown', clear);
-    map.on('mouseout', clear);
-    return () => {
-      map.off('mousemove', handleMove);
-      map.off('mousedown', clear);
-      map.off('mouseout', clear);
+    const handleMove = (e: MapMouseEvent) => {
+      const { buttons, shiftKey, ctrlKey, metaKey } = e.originalEvent;
+      mouseRef.current = {
+        point: [e.point.x, e.point.y],
+        lngLat: { lng: e.lngLat.lng, lat: e.lngLat.lat },
+        buttons,
+        keys: { shiftKey, ctrlKey, metaKey },
+      };
+      show();
+    };
+    // A key down or up changes what a click there would do; so may Escape, letting a point go.
+    const handleKey = (e: KeyboardEvent) => {
+      const mouse = mouseRef.current;
+      if (!mouse) return;
+      mouse.keys = { shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey };
+      show();
+    };
+    // Pressed, a button is held until the mouse next moves or lets go: a drag, never a click.
+    const handleDown = () => {
+      if (mouseRef.current) mouseRef.current.buttons = 1;
       clear();
     };
-  }, [map, isDrawing, isPointReady, controlPoints, refs]);
+    const handleOut = () => {
+      mouseRef.current = null;
+      clear();
+    };
+
+    map.on('mousemove', handleMove);
+    map.on('mousedown', handleDown);
+    map.on('mouseout', handleOut);
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('keyup', handleKey);
+    // The line changed under a still mouse: once the map has drawn it, the ghost is read again.
+    map.once('idle', show);
+    return () => {
+      map.off('mousemove', handleMove);
+      map.off('mousedown', handleDown);
+      map.off('mouseout', handleOut);
+      map.off('idle', show);
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('keyup', handleKey);
+      clear();
+    };
+  }, [map, isDrawing, isPointReady, segments, refs]);
 }

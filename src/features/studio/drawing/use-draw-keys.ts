@@ -16,11 +16,12 @@ interface UseDrawKeysOptions {
 
 /**
  * The drawing's keys, the toolbar's buttons by keyboard, as Figma's:
- * Ctrl/⌘+Z undoes the last edit, whatever it was; Ctrl/⌘+Shift+Z or Ctrl+Y redoes; Ctrl/⌘+Enter is Done;
- * V is Move, S is Snap, D is Draw, F flips between Snap and Draw (a route's
- * only); Escape deselects every point, hiding the handles and closing the bar;
- * Delete or Backspace is the point bar's Delete, of every point selected. Plain Enter is no shortcut:
- * it stays a focused button's. A key typed in a field is the field's.
+ * Ctrl/⌘+Z undoes the last edit, whatever it was; Ctrl/⌘+Shift+Z or Ctrl+Y
+ * redoes; Ctrl/⌘+Enter is Done; V is Move, S is Snap, D is Draw, F flips
+ * between Snap and Draw (a route's only); Escape deselects every point,
+ * hiding the handles and closing the bar; Delete or Backspace is the point
+ * bar's Delete, of every point selected. Plain Enter is no shortcut: it stays
+ * a focused button's. A key typed in a field is the field's.
  */
 export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: UseDrawKeysOptions) {
   useEffect(() => {

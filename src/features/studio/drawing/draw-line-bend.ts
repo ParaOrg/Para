@@ -3,7 +3,7 @@ import type { MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { bendThrough, grabAt } from './curve-handles';
-import { CLICK_AFTER_MS, DRAG_PX, restCursor, type DrawContext } from './draw-context';
+import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
 import { isToggleKey } from './selection';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
@@ -54,7 +54,7 @@ export function lineBendHandlers(ctx: DrawContext) {
   const onUp = () => {
     map.off('mousemove', onMove);
     document.removeEventListener('mouseup', onUp);
-    map.dragPan.enable();
+    letGo(ctx);
     if (held?.isDragging) {
       canvas.style.cursor = restCursor(ctx);
       ctx.echo.until = performance.now() + CLICK_AFTER_MS;
@@ -86,7 +86,7 @@ export function lineBendHandlers(ctx: DrawContext) {
       isDragging: false,
       last: segment,
     };
-    map.dragPan.disable();
+    grab(ctx);
     map.on('mousemove', onMove);
     // Let go over the toolbar, the drag still ends.
     document.addEventListener('mouseup', onUp);

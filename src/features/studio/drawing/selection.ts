@@ -1,3 +1,5 @@
+import { isMacKeyboard } from './toolbar-text';
+
 /**
  * Several points selected at once, pure: Ctrl/⌘+click adds a point to the selection or takes it
  * out (map-click.ts), and Ctrl/⌘+drag draws a box whose points join it (draw-select-box.ts). A
@@ -10,9 +12,14 @@ interface Pixel {
   y: number;
 }
 
-/** Whether the key that adds to the selection is held: Ctrl, or ⌘ on a Mac. */
-export const isToggleKey = (e: { ctrlKey: boolean; metaKey: boolean }): boolean =>
-  e.ctrlKey || e.metaKey;
+/**
+ * Whether the key that adds to the selection is held: Ctrl, or ⌘ on a Mac, where Ctrl+click is the
+ * system's right-click (a point's delete) and stays so.
+ */
+export const isToggleKey = (
+  e: { ctrlKey: boolean; metaKey: boolean },
+  isMac: boolean = isMacKeyboard(),
+): boolean => (isMac ? e.metaKey : e.ctrlKey);
 
 /** The selection with point `i` added, or taken out when it was in. */
 export function toggled(selection: readonly number[], i: number): number[] {

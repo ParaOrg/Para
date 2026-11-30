@@ -14,10 +14,14 @@ import {
   withAdded,
 } from '../../src/features/studio/drawing/selection.ts';
 
-test('Ctrl, or ⌘ on a Mac, is the key that adds to the selection', () => {
-  assert.equal(isToggleKey({ ctrlKey: true, metaKey: false }), true);
-  assert.equal(isToggleKey({ ctrlKey: false, metaKey: true }), true);
-  assert.equal(isToggleKey({ ctrlKey: false, metaKey: false }), false);
+test('Ctrl is the key that adds to the selection; on a Mac, ⌘ alone', () => {
+  const keys = (ctrlKey, metaKey) => ({ ctrlKey, metaKey });
+  assert.equal(isToggleKey(keys(true, false), false), true);
+  assert.equal(isToggleKey(keys(false, true), false), false);
+  assert.equal(isToggleKey(keys(false, true), true), true);
+  // A Mac's Ctrl+click is its right-click, a point's delete: never a toggle.
+  assert.equal(isToggleKey(keys(true, false), true), false);
+  assert.equal(isToggleKey(keys(false, false), false), false);
 });
 
 test('a toggle adds a point in order, and takes out one already in', () => {

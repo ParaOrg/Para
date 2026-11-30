@@ -36,7 +36,7 @@ export function useLineBorrowing(
     resolveGaps: (first: number, modes: SnapMode[]) => Promise<void>;
     setBorrow: (b: Borrow | null) => void;
     setPicking: (p: Picking | null) => void;
-    /** A join is an edit Undo takes back (use-history.ts); a part kept starts the history afresh. */
+    /** A join is an edit Undo takes back (use-history.ts); a part kept starts it afresh. */
     record: () => void;
     clearHistory: () => void;
   },

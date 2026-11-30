@@ -1,13 +1,13 @@
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
-import type { Borrow } from './drawing-types';
+import type { Borrow, PendingOut } from './drawing-types';
 
 /**
  * The drawing's undo history, pure: the drawing as it was before each edit, and before each
  * Undo. use-history.ts keeps one and writes a step's drawing back. A snapshot holds the very
- * arrays the edit replaced, and every edit writes new arrays (drawing-edits.ts), so a snapshot
- * costs two arrays of references: the points and segments in it are shared with the drawing and
- * with every other snapshot, never copied.
+ * arrays the edit replaced, and every edit writes new arrays (drawing-edits.ts), so the points
+ * and segments in it are shared with the drawing and with every other snapshot, never copied. A
+ * snapshot does keep alive the segments the edit replaced, a routed road's geometry with them.
  */
 
 /** The drawing as it was before one edit: everything Undo puts back. */
@@ -19,7 +19,7 @@ export interface Snapshot {
   /** The saved direction the drawing has taken part of, by Extend or by a join. */
   borrow: Borrow | null;
   /** The handle the last point, placed smooth, sends the stretch still to come. */
-  pendingOut: { point: LngLat; out: LngLat } | null;
+  pendingOut: PendingOut | null;
 }
 
 export interface History {
@@ -33,8 +33,8 @@ export interface History {
 export const NO_HISTORY: History = { past: [], future: [] };
 
 /**
- * The most edits Undo goes back through. A snapshot of a 128-point route is two arrays of 128
- * references, about 2 KB, so the whole history stays under half a megabyte.
+ * The most edits Undo goes back through. A snapshot's own arrays are a few KB on a long route,
+ * and each edit keeps at most the few stretches it replaced, roads included: a few MB at most.
  */
 export const HISTORY_LIMIT = 200;
 

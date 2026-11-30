@@ -2,7 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { clickHandlers } from './draw-clicks';
-import type { DrawActions, DrawContext, DrawRefs } from './draw-context';
+import { letGo, type DrawActions, type DrawContext, type DrawRefs } from './draw-context';
 import { handleDragHandlers } from './draw-handle-drag';
 import { HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
 import { lineBendHandlers } from './draw-line-bend';
@@ -111,7 +111,7 @@ export function useDrawEvents(
       map.off('mousemove', onDragMove);
       map.off('mouseup', onDragEnd);
       document.removeEventListener('mouseup', onDragEnd);
-      map.dragPan.enable();
+      letGo(ctx);
       map.boxZoom.enable();
       map.doubleClickZoom.enable();
       canvas.style.cursor = '';

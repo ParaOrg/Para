@@ -9,8 +9,7 @@ interface UndoRedoProps {
 
 /**
  * Undo | Redo, the drawing toolbar's first pill (4304:21645): icons only, so
- * each is named for a screen reader and titled with its key. They step through
- * every edit, not only the points placed (use-history.ts).
+ * each is named for a screen reader and titled with its key.
  */
 export function UndoRedo({ draw }: UndoRedoProps) {
   return (

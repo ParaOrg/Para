@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
+import type { DrawRefs } from './draw-context';
 import type { Borrow } from './drawing-types';
 import { NO_HISTORY, recorded, redone, undone, type History, type Snapshot } from './history';
 
@@ -18,13 +19,7 @@ import { NO_HISTORY, recorded, redone, undone, type History, type Snapshot } fro
  * mutators are passed in, not owned, as useGapResolver's are.
  */
 export function useHistory(
-  refs: {
-    points: RefObject<LngLat[]>;
-    segments: RefObject<Segment[]>;
-    join: RefObject<LngLat | null>;
-    borrow: RefObject<Borrow | null>;
-    pendingOut: RefObject<{ point: LngLat; out: LngLat } | null>;
-  },
+  refs: Pick<DrawRefs, 'points' | 'segments' | 'join' | 'borrow' | 'pendingOut' | 'holding'>,
   actions: {
     writePoints: (pts: LngLat[]) => void;
     writeSegments: (next: Segment[]) => void;
@@ -40,10 +35,13 @@ export function useHistory(
     join: joinRef,
     borrow: borrowRef,
     pendingOut: pendingOutRef,
+    holding: holdingRef,
   } = refs;
   const { writePoints, writeSegments, setBorrow, settled, resumeWaiting } = actions;
   const historyRef = useRef<History>(NO_HISTORY);
   const [history, setHistory] = useState<History>(NO_HISTORY);
+  /** holdingRef as state, for the toolbar's Undo and Redo to rest while a press holds. */
+  const [isHolding, setIsHolding] = useState(false);
 
   const write = useCallback((next: History) => {
     historyRef.current = next;
@@ -63,8 +61,9 @@ export function useHistory(
   );
 
   /**
-   * An edit is about to be made: the drawing as it is now (or `before`, taken when a drag began)
-   * is what its Undo puts back. Returns that entry, for Put back to know its own (use-point-bar.ts).
+   * An edit is about to be made: the drawing as it is now (or `before`, taken when a drag
+   * began) is what its Undo puts back. Returns that entry, for Put back to know its own
+   * (use-point-bar.ts).
    */
   const record = useCallback(
     (before: Snapshot = snapshot()) => {
@@ -97,19 +96,33 @@ export function useHistory(
     ],
   );
 
+  /**
+   * A press holds the drawing, or lets it go (draw-context.ts, grab): while it holds, a drag or a
+   * box keeps indices into the drawing as it is, so Undo and Redo do nothing.
+   */
+  const hold = useCallback(
+    (isHeld: boolean) => {
+      holdingRef.current = isHeld;
+      setIsHolding(isHeld);
+    },
+    [holdingRef],
+  );
+
   const undo = useCallback(() => {
+    if (holdingRef.current) return;
     const step = undone(historyRef.current, snapshot());
     if (!step) return;
     write(step.history);
     restore(step.restore);
-  }, [snapshot, write, restore]);
+  }, [holdingRef, snapshot, write, restore]);
 
   const redo = useCallback(() => {
+    if (holdingRef.current) return;
     const step = redone(historyRef.current, snapshot());
     if (!step) return;
     write(step.history);
     restore(step.restore);
-  }, [snapshot, write, restore]);
+  }, [holdingRef, snapshot, write, restore]);
 
   /** No history: a drawing begun, a line opened, or Extend's part kept. */
   const clear = useCallback(() => write(NO_HISTORY), [write]);
@@ -124,8 +137,9 @@ export function useHistory(
     redo,
     clear,
     latest,
-    canUndo: history.past.length > 0,
-    canRedo: history.future.length > 0,
+    hold,
+    canUndo: history.past.length > 0 && !isHolding,
+    canRedo: history.future.length > 0 && !isHolding,
     /** The entry the next Undo takes, as of this render. */
     nextUndo: history.past.at(-1) ?? null,
   };

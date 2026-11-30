@@ -5,7 +5,7 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 import { snapSegments } from './snap';
 
 /** A router request still wanted: the stand-ins its answer will replace. */
-interface Request {
+interface RouterRequest {
   standIns: Segment[];
   controller: AbortController;
 }
@@ -19,7 +19,7 @@ interface Request {
 export function useRouterRequests() {
   /** How many router requests are out. */
   const [snapping, setSnapping] = useState(0);
-  const requestsRef = useRef(new Set<Request>());
+  const requestsRef = useRef(new Set<RouterRequest>());
   const answersRef = useRef(new WeakMap<Segment, Segment>());
 
   /**
@@ -35,14 +35,14 @@ export function useRouterRequests() {
     }
   }, []);
 
-  /** One request for the routed gaps through `pts`, `standIns` drawn for them: `write` each answer. */
+  /** One request for the routed gaps through `pts`, drawn as `standIns` until `write` answers. */
   const ask = useCallback(
     async (
       pts: LngLat[],
       standIns: Segment[],
       write: (standIn: Segment, answer: Segment) => void,
     ) => {
-      const request: Request = { standIns, controller: new AbortController() };
+      const request: RouterRequest = { standIns, controller: new AbortController() };
       requestsRef.current.add(request);
       setSnapping((n) => n + 1);
       try {

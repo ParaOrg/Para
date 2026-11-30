@@ -2,7 +2,14 @@ import type { MapMouseEvent } from 'maplibre-gl';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { DRAG_PX, restCursor, type DrawContext, type IndexedFeature } from './draw-context';
+import {
+  DRAG_PX,
+  grab,
+  letGo,
+  restCursor,
+  type DrawContext,
+  type IndexedFeature,
+} from './draw-context';
 import { gapsAround, isPastDrag, modesAround, rubberBand } from './draw-gestures';
 import { isToggleKey } from './selection';
 import { droppedAt } from './tap-point';
@@ -78,7 +85,7 @@ export function mouseHandlers(ctx: DrawContext) {
     map.off('mouseup', onDragEnd);
     document.removeEventListener('mouseup', onDragEnd);
     canvas.style.cursor = restCursor(ctx);
-    map.dragPan.enable();
+    letGo(ctx);
     settleDrag(i);
   };
 
@@ -98,7 +105,7 @@ export function mouseHandlers(ctx: DrawContext) {
     pressedAt = { x: e.point.x, y: e.point.y };
     drag.modes = modesAround(refs.segments.current, idx);
     canvas.style.cursor = 'grabbing';
-    map.dragPan.disable();
+    grab(ctx);
     map.on('mousemove', onDragMove);
     map.once('mouseup', onDragEnd);
     // MapLibre reports mouseup only over the map. Released over the toolbar,

@@ -21,7 +21,7 @@ import {
   UTURN_SRC,
   isGeoJSON,
 } from './draw-layers';
-import type { AreaTarget, Picking } from './drawing-types';
+import type { AreaTarget, PendingOut, Picking } from './drawing-types';
 import type { UTurn } from './uturns';
 
 interface DrawRenderingState {
@@ -36,7 +36,7 @@ interface DrawRenderingState {
   handlesAt: number | null;
   isFreehand: boolean;
   /** The handle the last point, placed smooth, sends the stretch still to come. */
-  pendingOut: RefObject<{ point: LngLat; out: LngLat } | null>;
+  pendingOut: RefObject<PendingOut | null>;
 }
 
 /**
