@@ -21,8 +21,10 @@ import type {
   DrawingStart,
   HotspotKind,
   Picking,
+  RedoStep,
   Target,
 } from './drawing-types';
+import type { ReadHotspots } from './tap-point';
 import { useCursorLine } from './use-cursor-line';
 import { useDrawEvents } from './use-draw-events';
 import { useDrawRendering } from './use-draw-rendering';
@@ -47,14 +49,6 @@ import { findUTurns } from './uturns';
 
 export type Drawing = ReturnType<typeof useDrawing>;
 
-/** One Undo's step: the drawing before it, and the arrays it left. */
-interface RedoStep {
-  points: LngLat[];
-  segments: Segment[];
-  pointsAfter: LngLat[];
-  segmentsAfter: Segment[];
-}
-
 export function useDrawing(
   map: MapLibreMap | null,
   opts: {
@@ -63,6 +57,8 @@ export function useDrawing(
      * it and where. The studio decides which one is meant and calls `connect`.
      */
     onFollow?: (directionIds: string[], at: LngLat, offered?: LngLat) => void;
+    /** The saved hotspots, read at each tap: one inside a box adds its point at the centre. */
+    hotspots?: ReadHotspots;
   } = {},
 ) {
   const [drawing, setDrawing] = useState(false);
@@ -109,6 +105,7 @@ export function useDrawing(
   const pendingOutRef = useRef<{ point: LngLat; out: LngLat } | null>(null);
   const borrowRef = useRef<Borrow | null>(null);
   const followRef = useRef(opts.onFollow);
+  const hotspotsRef = useRef(opts.hotspots);
   // The refs that mirror state or a prop also follow it on every commit, for
   // the setters that write no ref (setFreehand, setBorrow): in a layout effect,
   // before the map can fire another event, not during render, where a render
@@ -120,6 +117,7 @@ export function useDrawing(
     pickingRef.current = picking;
     borrowRef.current = borrow;
     followRef.current = opts.onFollow;
+    hotspotsRef.current = opts.hotspots;
   });
   const selectedRef = useRef<number | null>(null);
   /**
@@ -547,6 +545,7 @@ export function useDrawing(
         join: joinRef,
         borrow: borrowRef,
         follow: followRef,
+        hotspots: hotspotsRef,
         selected: selectedRef,
         freehand: freehandRef,
         moving: movingRef,

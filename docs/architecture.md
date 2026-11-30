@@ -340,6 +340,7 @@ flowchart TD
   features_studio_data --> shared_types
   features_studio_data --> shared_utils
   features_studio_drawing --> design_system_foundation
+  features_studio_drawing --> features_routes_geo
   features_studio_drawing --> features_routes_map
   features_studio_drawing --> features_routes_model
   features_studio_drawing --> features_studio_data
@@ -423,7 +424,7 @@ flowchart TD
 | `features/studio/auth` | `design-system/primitives`, `features/routes/map`, `features/studio/data`, `shared/lib`, `shared/ui` |
 | `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/studio/data`, `features/studio/drawing`, `shared/lib`, `shared/utils` |
 | `features/studio/data` | `features/routes/geo`, `features/routes/model`, `features/routes/published`, `features/studio/auth`, `shared/types`, `shared/utils` |
-| `features/studio/drawing` | `design-system/foundation`, `features/routes/map`, `features/routes/model`, `features/studio/data`, `shared/utils` |
+| `features/studio/drawing` | `design-system/foundation`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/data`, `shared/utils` |
 | `features/studio/maps` | `design-system/foundation`, `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/search`, `features/studio/data`, `features/studio/panels`, `shared/utils` |
 | `features/studio/old-para-routes` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/studio/osm-routes`, `shared/utils` |
 | `features/studio/osm-routes` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/studio/drawing`, `shared/utils` |

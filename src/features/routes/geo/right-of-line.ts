@@ -9,7 +9,7 @@ import { pointInRing, type Ring } from './ring';
  * anticlockwise. Measured from the first corner: a box of a few metres at
  * 121°E is lost in the rounding when each product is taken from 0°.
  */
-function signedArea2(ring: Ring): number {
+export function signedArea2(ring: Ring): number {
   const [ox, oy] = ring[0];
   let a = 0;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)

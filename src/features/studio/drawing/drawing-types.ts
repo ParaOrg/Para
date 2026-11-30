@@ -67,6 +67,14 @@ export interface DrawingStart {
   moving?: boolean;
 }
 
+/** One Undo's step (useDrawing's undo and redo): the drawing before it, and the arrays it left. */
+export interface RedoStep {
+  points: LngLat[];
+  segments: Segment[];
+  pointsAfter: LngLat[];
+  segmentsAfter: Segment[];
+}
+
 /** See `followOffer` in useDrawing. */
 export interface FollowOffer {
   ids: string[];
