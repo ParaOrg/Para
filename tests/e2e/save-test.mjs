@@ -225,15 +225,19 @@ check(
     `${placed.length} point(s), ${placed[2] ? metresBetween(placed[2], inLong).toFixed(2) : '?'} m from the tap, the box ${acrossOf(ringOf(head)).toFixed(0)} m`,
   );
   // A point dragged into a box and dropped goes to its centre, as a tap there would; while
-  // dragged it follows the pointer. The line's last point, added halfway between the two
-  // hintuans and clear of both, dragged to where the first was tapped.
-  const between = [
+  // dragged it follows the pointer. The line's last point, added some 80 m north of halfway
+  // between the two hintuans, clear of both and of the line: the stretch from the second to the
+  // long box runs through halfway, and a tap there inserts its point on that stretch instead.
+  // It is dragged from where the map draws it to where the first hintuan was tapped.
+  const beside = [
     (first.centre[0] + second.centre[0]) / 2,
-    (first.centre[1] + second.centre[1]) / 2,
+    (first.centre[1] + second.centre[1]) / 2 + 0.0007,
   ];
-  await go(between, 17);
-  await clickAt(between, 300);
-  const [fromX, fromY] = await px(between);
+  await go(beside, 17);
+  await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 });
+  await clickAt(beside, 300);
+  const added = (await drawnPoints())[3];
+  const [fromX, fromY] = await px(added ?? beside);
   const [toX, toY] = await px(first.tap);
   await page.mouse.move(fromX, fromY);
   await page.mouse.down();
@@ -251,10 +255,12 @@ check(
   check(
     '  a point dragged into a hintuan follows the pointer, and dropped goes to the box centre',
     placed.length === 4 &&
+      !!added &&
+      metresBetween(added, beside) < 1 &&
       !!held &&
       metresBetween(held, first.tap) < 2 &&
       metresBetween(placed[3], first.centre) < 0.1,
-    `${first.name}: ${placed.length} point(s), held ${held ? metresBetween(held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${placed[3] ? metresBetween(placed[3], first.centre).toFixed(2) : '?'} m from its centre`,
+    `${first.name}: ${placed.length} point(s), the last added ${added ? metresBetween(added, beside).toFixed(2) : '?'} m from its tap, held ${held ? metresBetween(held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${placed[3] ? metresBetween(placed[3], first.centre).toFixed(2) : '?'} m from its centre`,
   );
   await page.locator('button[title="Discard this route"]').click();
   await page.waitForTimeout(300);
