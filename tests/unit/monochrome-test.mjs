@@ -1,9 +1,13 @@
 // Monochrome (src/features/routes/map/monochrome.ts): Positron's detail and its gray leaning violet,
-// and a style without OpenFreeMap's tiles left as it is.
+// its roads quiet far out (quiet-roads.ts), and a style without OpenFreeMap's tiles left as it is.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/monochrome-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-spec';
+
 import { monochromeStyle } from '../../src/features/routes/map/monochrome.ts';
 import { MONOCHROME_LEAN } from '../../src/design-system/foundation/map-colours.ts';
 
@@ -98,4 +102,89 @@ test("every gray leans to parabrand/600's hue, keeping its lightness; a blue nam
   const [railHue, railSaturation] = paintOf('detail-rail-stops', 'text-color');
   assert.ok(Math.abs(railHue - 207.8) < 0.2, `${railHue}`);
   assert.ok(railSaturation > 30, `${railSaturation}`);
+});
+
+// ------------------------------------------------------------ quiet roads
+
+/** OpenFreeMap's Positron as it is served, so the street's own width and opacity are Positron's. */
+const servedPositron = () =>
+  JSON.parse(
+    readFileSync(new URL('./fixtures/openfreemap-positron-style.json', import.meta.url), 'utf8'),
+  );
+
+/** A line layer's paint property at `zoom`, on a road of `roadClass`; the layer's default when unset. */
+const paintAt = (layer, property, zoom, roadClass = 'minor') => {
+  const spec = latest.paint_line[property];
+  const value = layer.paint[property] ?? spec.default;
+  const made = createPropertyExpression(value, 'paint', spec);
+  assert.equal(made.result, 'success', `${layer.id} ${property}: ${JSON.stringify(made.value)}`);
+  return made.value.evaluate({ zoom }, { type: 2, properties: { class: roadClass } });
+};
+
+const near = (actual, expected, why) =>
+  assert.ok(Math.abs(actual - expected) < 0.02, `${why}: ${actual}, not ${expected}`);
+
+test("far out the streets are thinner and fainter; from z14 they are Positron's, white and edged", () => {
+  const served = servedPositron();
+  const layerOf = (style, id) => style.layers.find((l) => l.id === id);
+  const styled = monochromeStyle(served);
+  const street = layerOf(styled, 'highway_minor');
+  const positron = layerOf(served, 'highway_minor');
+
+  for (const zoom of [14, 16, 18, 20]) {
+    const at = `z${zoom}`;
+    near(paintAt(street, 'line-width', zoom), paintAt(positron, 'line-width', zoom), at);
+    near(paintAt(street, 'line-opacity', zoom), paintAt(positron, 'line-opacity', zoom), at);
+    assert.equal(paintAt(street, 'line-color', zoom).r, 1, `${at}: white`);
+  }
+  for (const zoom of [11, 12, 13]) {
+    const at = `z${zoom}`;
+    assert.ok(paintAt(street, 'line-width', zoom) < paintAt(positron, 'line-width', zoom), at);
+    assert.ok(paintAt(street, 'line-opacity', zoom) < paintAt(positron, 'line-opacity', zoom), at);
+  }
+  // Gray up to z13.5, white by z14; the edge comes in over the same half zoom.
+  assert.ok(paintAt(street, 'line-color', 13.5).r < 0.9, 'z13.5: gray');
+  const edge = layerOf(styled, 'detail-street-edge');
+  assert.equal(edge.minzoom, 13.5);
+  assert.equal(paintAt(edge, 'line-opacity', 13.5), 0);
+  assert.equal(paintAt(edge, 'line-opacity', 14), 1);
+});
+
+test('a tertiary road fades far out; secondary, primary and trunk keep their strength', () => {
+  const styled = monochromeStyle(servedPositron());
+  for (const id of ['highway_major_casing', 'highway_major_inner']) {
+    const road = styled.layers.find((l) => l.id === id);
+    for (const zoom of [11, 12, 13]) {
+      assert.ok(paintAt(road, 'line-opacity', zoom, 'tertiary') < 1, `${id} z${zoom} tertiary`);
+      for (const roadClass of ['secondary', 'primary', 'trunk']) {
+        assert.equal(paintAt(road, 'line-opacity', zoom, roadClass), 1, `${id} ${roadClass}`);
+      }
+    }
+    assert.equal(paintAt(road, 'line-opacity', 14, 'tertiary'), 1, `${id} z14 tertiary`);
+  }
+  // Their names, from z12.2, are Positron's.
+  const name = (style) => style.layers.find((l) => l.id === 'highway-name-major');
+  assert.equal(name(styled).minzoom, name(servedPositron()).minzoom);
+  assert.deepEqual(name(styled).filter, name(servedPositron()).filter);
+});
+
+test('a bridge or an underpass fades with its road, and is whole from z14', () => {
+  const styled = monochromeStyle(servedPositron());
+  const layerOf = (id) => styled.layers.find((l) => l.id === id);
+  const decks = styled.layers.filter((l) => /^detail-(bridge|tunnel)/.test(l.id));
+  assert.equal(decks.length, 10, 'four levels of bridges and the underpasses, each with its edge');
+  const mainRoad = layerOf('highway_major_inner');
+  for (const deck of decks) {
+    for (const zoom of [11, 12, 13]) {
+      const at = `${deck.id} z${zoom}`;
+      const tertiary = paintAt(deck, 'line-opacity', zoom, 'tertiary');
+      near(tertiary, paintAt(mainRoad, 'line-opacity', zoom, 'tertiary'), `${at} tertiary`);
+      assert.ok(paintAt(deck, 'line-opacity', zoom, 'minor') < 1, `${at} street`);
+      assert.equal(paintAt(deck, 'line-opacity', zoom, 'motorway'), 1, `${at} motorway`);
+      assert.equal(paintAt(deck, 'line-opacity', zoom, 'secondary'), 1, `${at} secondary`);
+    }
+    for (const roadClass of ['minor', 'service', 'tertiary', 'motorway']) {
+      assert.equal(paintAt(deck, 'line-opacity', 14, roadClass), 1, `${deck.id} z14 ${roadClass}`);
+    }
+  }
 });
