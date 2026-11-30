@@ -183,7 +183,10 @@ _Avoid_: east side, north side (compass sides change with the road)
 **Timeline**:
 A direction as its string of places in travel order: where it leaves from,
 every hintuan it passes, where it is going; on a loop, from its tip round to
-the tip again. What a signboard lists, generated.
+the tip again. What a signboard lists, generated. The hintuans the line passes
+before its Start, or past its End, are rows too, above where it leaves or under
+where it goes, past a thin divider, and picked as any row is (the owner,
+2026-11-30); a terminal there is not.
 A row is the place; when the place has several boxes and the box has a name
 of its own, the row reads both — `SM Fairview – Main Babaan`.
 _Avoid_: stop list, itinerary, sequence
@@ -192,9 +195,9 @@ _Avoid_: stop list, itinerary, sequence
 A direction as it is ridden: its line in travel order from the place it
 leaves, whichever way it was drawn, and what that order gives — the hintuans
 in the order reached, the metres, the fare. A ride may start and end at any
-hintuan it passes, or end at either end of the direction: the ride from
-there to there, priced between them, on
-the direction's own line; an end picked before the start is ridden back
+hintuan it passes, or at either end of the direction, where its Start and End
+are marked: the ride from there to there, priced between them, on the
+direction's own line; an end picked before the start is ridden back
 along it, its arrows turned to run from the start to the end. On the map a
 lit direction is drawn as its ride: its arrows, its ends named, the stretch
 between the picks. On a loop a ride only goes forward, round past the tip if
@@ -207,7 +210,20 @@ map. Until a rider picks them, where the direction leaves and where it goes.
 A row tapped on the trip becomes the end; Set as start under it makes it the
 start, and × Remove as start puts the start back where the direction leaves.
 A start alone is no ride yet: the tiles and the map stay the whole trip's
-until an end is picked.
+until an end is picked. Where the direction leaves is marked on the first box
+of its head's place that its line passes, once the line passes its route's own
+head box, and where it goes on the last pass of its route's own tail box, not
+where the line starts and stops: a jeep that runs on past Philcoa to turn round
+by City Hall is still marked at Philcoa, and one that sets off from Phase 5 on
+its way to Kanlaon, a box of the same place, at Phase 5. The line beyond is
+drawn as the rest of it, each hotspot it passes there named on its box as a
+stop is (boxes of one written name passed one after another, once), and the
+line's own end bare (the owner, 2026-11-30). A line that never passes its
+route's own box keeps the mark at its own end. The ride runs between the marks:
+nothing picked, the trip's Distance, fare and time run from the Start to the
+End, and a ride with no start leaves from the Start, one to the End row stops
+there; with a ride picked, the line before the Start and after the End is
+drawn in the pale, with its stops.
 _Avoid_: head/tail (those are the route's), origin/destination
 
 ### People and surfaces

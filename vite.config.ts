@@ -27,10 +27,11 @@ const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
   readFileSync(new URL('./src/features/routes/published/map-file.ts', import.meta.url), 'utf8'),
 );
 
-// The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import):
-// a chunk of their own, `route-cards`, out of `shared` (see the groups below).
+// The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import, as
+// the open trip's stop labels, where their dots sit, and the timeline's early fetch): a chunk of
+// their own, `route-cards`, out of `shared` (see the groups below).
 const ROUTE_CARDS =
-  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats)\.ts|map[\\/](route-card-layer|ride-marks|map-sheet-controls|map-controls-dock)\.tsx|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-timeline-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
 
 // The basemap host the offline worker caches from, read the way the app reads it
 // (shared/config/env.ts). A worker is only built by `vite build`, so its mode is

@@ -25,7 +25,7 @@ interface RouteStopsTimelineRowProps {
 }
 
 /** Whether the rail runs above the row's dot, and below it, by place and state. */
-function railOf(variant: TimelineRowVariant, state: TimelineRowState) {
+export function railOf(variant: TimelineRowVariant, state: TimelineRowState) {
   if (state === 'unselected') return { above: false, below: false };
   if (state === 'selectedTop') return { above: false, below: true };
   if (state === 'selectedBottom') return { above: true, below: false };

@@ -13,12 +13,8 @@ import {
   type TransportMode,
   type DirectionRow,
 } from '@/features/routes/model/routes';
-import {
-  hintuansAlong,
-  loopRows,
-  loopTimeline,
-  timelineFor,
-} from '@/features/routes/model/timeline';
+import { hintuansAlong, loopRows, loopTimeline } from '@/features/routes/model/timeline';
+import { drawnTimeline } from '@/features/routes/model/trip-timeline';
 import { haversine, joinSegments, type LngLat } from '@/shared/utils/geo';
 import { noop } from '@/shared/utils/noop';
 
@@ -212,7 +208,7 @@ export function useSaveFacts({
     }
     return {
       // The trip leaves from the first place drawn; picking another start is the commuter's.
-      timeline: loopTimeline(along),
+      timeline: { ...loopTimeline(along), before: [], after: [] },
       placesCount: rows.length,
       placesPassedTwice: [...twice],
       gapM: line.length >= 2 ? haversine(line[0], line[line.length - 1]) : 0,
@@ -237,7 +233,7 @@ export function useSaveFacts({
     const along = hintuansAlong(line, hotspots, { mode, routeCode: routeCode }).map(
       (a) => a.hotspot,
     );
-    return timelineFor(head, tail, reversed, along, line[0]);
+    return drawnTimeline([head, tail], reversed, along, line, hotspots, { mode, routeCode });
   }, [isLoop, loopFacts, head, tail, reversed, draw.segments, hotspots, mode, routeCode]);
 
   return {

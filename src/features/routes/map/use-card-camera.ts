@@ -16,9 +16,9 @@ import type { Hotspot } from '../model/hotspots';
 import { nearestStopOn, walkToLandmark, type HintuanNearHere } from '../model/landmark-goal';
 import type { Livery } from '../model/liveries';
 import type { ModePicks } from '../model/mode-filter';
-import { routeTimeline } from '../model/ride';
 import { directionLine, type Direction } from '../model/routes';
 import { rowOfBox } from '../model/timeline';
+import { tripRows, tripTimeline } from '../model/trip-timeline';
 import type { Landmark } from '../published/landmark-file-schema';
 
 /**
@@ -193,12 +193,12 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
       cards.openTrip(v, livery);
       const stop = goal && nearestStopOn(v.id, goal.near);
       if (!stop) return;
-      const timeline = routeTimeline(
+      const timeline = tripTimeline(
         v,
         hotspots.hotspots,
         hotspots.hotspotsAlong(v.id, directionLine(v)),
       );
-      const rows = [timeline.from, ...timeline.between, timeline.to].filter((r) => r !== null);
+      const rows = tripRows(timeline);
       const rowId = rowOfBox(stop.hintuan, rows, hotspots.hotspots);
       if (!rowId) return;
       ride.pickOn(v.id, rowId);
@@ -238,12 +238,12 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
      * (carryTo; the owner's call).
      */
     switchTrip: (v: Direction) => {
-      const timeline = routeTimeline(
+      const timeline = tripTimeline(
         v,
         hotspots.hotspots,
         hotspots.hotspotsAlong(v.id, directionLine(v)),
       );
-      const rows = [timeline.from, ...timeline.between, timeline.to].filter((r) => r !== null);
+      const rows = tripRows(timeline);
       ride.carryTo(v, (hotspotId) => hotspots.linkedDirectionIds(hotspotId).includes(v.id), rows);
       saved.select(v.id, { keepList: true });
     },

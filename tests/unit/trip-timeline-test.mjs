@@ -1,0 +1,183 @@
+// A trip's timeline with the rows past its ends apart (src/features/routes/model/trip-timeline.ts):
+// the hintuans its line passes before the Start's box listed above the Start, those past the End's
+// under the End, each where a ride to it would end; a terminal past the
+// End is no row. Where a ride lies among them (ride-rows.ts) and each row's state on the card
+// (timeline-row-states.ts).
+//
+//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/trip-timeline-test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+import {
+  drawnTimeline,
+  tripRows,
+  tripTimeline,
+} from '../../src/features/routes/model/trip-timeline.ts';
+import { orderLinked } from '../../src/features/routes/model/timeline.ts';
+import { rideRows, rowsOutsideRide } from '../../src/features/routes/model/ride-rows.ts';
+import { timelineRowStates } from '../../src/features/routes/cards/timeline-row-states.ts';
+import { readPublished } from '../../scripts/checks/check-map-data.mjs';
+
+/** A box about 22 m a side around (lng, 14.65), a jeep hintuan unless said otherwise. */
+const box = (id, lng, { informal = null, kind = 'hintuan' } = {}) => ({
+  id,
+  name: id,
+  informal,
+  aliases: [],
+  kind,
+  point: { type: 'Point', coordinates: [lng, 14.65] },
+  area: {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [lng - 0.0001, 14.6499],
+        [lng + 0.0001, 14.6499],
+        [lng + 0.0001, 14.6501],
+        [lng - 0.0001, 14.6501],
+        [lng - 0.0001, 14.6499],
+      ],
+    ],
+  },
+  createdAt: '2026-11-30T00:00:00Z',
+});
+/** A road east from 121.000 to 121.010, a vertex every 0.001°. */
+const ROAD = Array.from({ length: 11 }, (_, i) => [Number((121 + i * 0.001).toFixed(3)), 14.65]);
+const jeep = (head, tail) => ({
+  id: 'v',
+  routeId: 'r',
+  name: `${head.id} → ${tail.id}`,
+  shape: { type: 'LineString', coordinates: ROAD },
+  reversed: false,
+  route: { id: 'r', mode: 'jeepney', headHotspotId: head.id, tailHotspotId: tail.id },
+});
+
+// Pasong before the Start's box, Bayan between, City Hall and a terminal past the End's.
+const HEAD = box('Novaliches', 121.002, { kind: 'terminal' });
+const TAIL = box('Philcoa', 121.007);
+const PASONG = box('Pasong', 121.001);
+const BAYAN = box('Bayan', 121.004);
+const CITY_HALL = box('City Hall', 121.008);
+const NHA = box('NHA Interchange', 121.009, { kind: 'terminal' });
+const ALL = [HEAD, TAIL, PASONG, BAYAN, CITY_HALL, NHA];
+const ALONG = [PASONG, BAYAN, TAIL, CITY_HALL];
+const labels = (rows) => rows.map((r) => r.label);
+
+test('the hintuans past the ends: Pasong above the Start, City Hall under the End, no terminal row', () => {
+  const t = tripTimeline(jeep(HEAD, TAIL), ALL, ALONG);
+  assert.deepEqual(labels(t.before), ['Pasong']);
+  assert.deepEqual(labels(t.between), ['Bayan']);
+  assert.deepEqual(labels(t.after), ['City Hall']);
+  assert.deepEqual(labels(tripRows(t)), ['Pasong', 'Novaliches', 'Bayan', 'Philcoa', 'City Hall']);
+});
+
+test('a line between its own boxes: nothing apart', () => {
+  const head = box('Head', 121.0);
+  const tail = box('Tail', 121.01);
+  const t = tripTimeline(jeep(head, tail), [head, tail, BAYAN], [BAYAN]);
+  assert.deepEqual([t.before, labels(t.between), t.after], [[], ['Bayan'], []]);
+});
+
+test('the save panel’s Route line: a line drawn from its far end is read the way it is ridden', () => {
+  const drawn = [...ROAD].reverse();
+  const t = drawnTimeline([HEAD, TAIL], false, [...ALONG].reverse(), drawn, ALL, {
+    mode: 'jeepney',
+  });
+  assert.deepEqual(
+    [labels(t.before), labels(t.between), labels(t.after)],
+    [['Pasong'], ['Bayan'], ['City Hall']],
+  );
+});
+
+test('a ride among the rows past the ends: from the Start to City Hall, Pasong outside it', () => {
+  const t = tripTimeline(jeep(HEAD, TAIL), ALL, ALONG);
+  const beyond = { before: t.before, after: t.after };
+  const ride = rideRows(t.between, null, 'City Hall', null, false, beyond);
+  assert.deepEqual(ride, { first: -1, last: 2 });
+  assert.deepEqual(
+    [...rowsOutsideRide(t.between, null, 'City Hall', null, false, beyond)],
+    ['Pasong'],
+  );
+  // Rows: Pasong, the Start, Bayan, the End, City Hall.
+  assert.deepEqual(timelineRowStates(1, ride, false, { before: 1, after: 1 }), [
+    'unselected',
+    'selectedTop',
+    'rest',
+    'rest',
+    'selected',
+  ]);
+  // Pasong the start and Bayan the end: ridden through the Start.
+  const fromPasong = rideRows(t.between, 'Pasong', 'Bayan', null, false, beyond);
+  assert.deepEqual(fromPasong, { first: -2, last: 0 });
+  assert.deepEqual(timelineRowStates(1, fromPasong, false, { before: 1, after: 1 }), [
+    'selected',
+    'rest',
+    'selectedBottom',
+    'unselected',
+    'unselected',
+  ]);
+  // Pasong the start, the End row its end.
+  assert.deepEqual(rideRows(t.between, 'Pasong', null, 'to', false, beyond), {
+    first: -2,
+    last: 1,
+  });
+});
+
+/** The committed map, every line in full (check-map-data.mjs). */
+const published = () =>
+  readPublished(fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url))).file;
+const timelineOf = (m, v) => {
+  const linked = m.links
+    .filter((l) => l.directionId === v.id)
+    .map((l) => ({ hotspot: m.hotspots.find((s) => s.id === l.hotspotId), sequence: l.sequence }))
+    .filter((l) => l.hotspot);
+  return tripTimeline(v, m.hotspots, orderLinked(linked, v.shape.coordinates));
+};
+
+test('the committed map: Novaliches → Philcoa lists Quezon City Hall under its End, not the NHA terminal', () => {
+  const m = published();
+  const t = timelineOf(
+    m,
+    m.directions.find((d) => d.name === 'Novaliches → Philcoa'),
+  );
+  assert.equal(t.to.label, 'Philcoa');
+  assert.deepEqual(labels(t.after), ['Quezon City Hall']);
+  assert.deepEqual(t.before, []);
+  assert.ok(!labels(t.between).includes('Quezon City Hall'));
+});
+
+test('the committed map: no other direction lists a row past its ends', () => {
+  const m = published();
+  const apart = m.directions
+    .filter((v) => v.shape)
+    .map((v) => [v.name, timelineOf(m, v)])
+    .filter(([, t]) => t.before.length || t.after.length)
+    .map(([name]) => name);
+  assert.deepEqual([...new Set(apart)], ['Novaliches → Philcoa']);
+});
+
+test('a train’s fare with a pick past its ends: priced by the stations, read off every row', async () => {
+  const { pickedFareFor } = await import('../../src/features/routes/cards/trip-facts.ts');
+  const { railFares } = await import('../../src/features/routes/model/rail-fares.ts');
+  const station = (label) => ({ id: label, label, kind: 'hintuan' });
+  const mrt = { id: 'mrt', route: { mode: 'mrt', routeCode: 'MRT-3' } };
+  const timeline = {
+    from: station('Quezon Avenue'),
+    between: [station('Cubao')],
+    to: station('Ayala'),
+    before: [station('North Avenue')],
+    after: [station('Magallanes')],
+    span: { fromM: 0, toM: 0, lineM: 0 },
+  };
+  // A start before the Start, on to the End row.
+  assert.deepEqual(
+    pickedFareFor(mrt, undefined, timeline, 'North Avenue', null, 'to'),
+    railFares('MRT-3', 'North Avenue', 'Ayala'),
+  );
+  // No start, a stop past the End picked: from the Start to it.
+  assert.deepEqual(
+    pickedFareFor(mrt, undefined, timeline, null, 'Magallanes', null),
+    railFares('MRT-3', 'Quezon Avenue', 'Magallanes'),
+  );
+  assert.ok(railFares('MRT-3', 'Quezon Avenue', 'Magallanes'), 'a fare the table knows');
+});
