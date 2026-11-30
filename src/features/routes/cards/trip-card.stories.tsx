@@ -74,6 +74,8 @@ const timelineOf = (from: string, to: string, between: readonly string[]): TripT
   from: row(from, 'terminal'),
   to: row(to, 'terminal'),
   between: between.map((label) => row(label)),
+  before: [],
+  after: [],
   span: WHOLE_LINE,
 });
 
@@ -398,6 +400,8 @@ const ikotTimeline: TripTimeline = {
   from: row('Oblation'),
   to: row('Oblation'),
   between: ['Palma Hall', 'Quezon Hall', 'Sunken Garden', 'Engineering'].map((l) => row(l)),
+  before: [],
+  after: [],
   span: WHOLE_LINE,
 };
 

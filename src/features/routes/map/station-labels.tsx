@@ -6,12 +6,15 @@ import { SCALE_PX, haversine, type LngLat } from '@/shared/utils/geo';
 import { StationLabel } from './station-label';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
-import { rowsOutsideRide, rowsOutsideStartAlone } from '../model/ride-rows';
+import { rowsOutsideRide, rowsOutsideStartAlone, type RowsBeyond } from '../model/ride-rows';
 import { isLoop, type Direction } from '../model/routes';
 import { rowStops } from '../model/row-stops';
 import type { TimelineRow } from '../model/timeline';
 
 import './hintuan-pin.css';
+
+/** A trip that lists no rows past its ends. */
+const NO_ROWS: RowsBeyond = { before: [], after: [] };
 
 /** How much ground the scale bar's width may span with the names still on: under 3 km. */
 const NAMES_UNTIL_M = 3000;
@@ -79,6 +82,7 @@ export function StationLabels({
   startId = null,
   endPicked = null,
   hasRide = false,
+  rowsBeyond = NO_ROWS,
   beyond = [],
   onPick,
 }: {
@@ -87,6 +91,11 @@ export function StationLabels({
   hotspots: readonly Hotspot[];
   /** The trip card's hintuan rows (Timeline's `between`), in travel order. */
   rows: readonly TimelineRow[];
+  /**
+   * The card's rows past the trip's ends (EndsTimeline's `before` and `after`): named by their
+   * labels beyond the Start and End (`beyond`), not here, and read for the ride's pale.
+   */
+  rowsBeyond?: RowsBeyond;
   livery: Livery;
   /** The picked row, the ride's end, which its HintuanPin marks. */
   pickedId?: string | null;
@@ -108,7 +117,7 @@ export function StationLabels({
   /**
    * The hotspots the line passes beyond its moved Start and End (stopsBeyond):
    * each named on its box as a stop is, on the pale outside the ride, and no
-   * row of the card, so no button.
+   * button; one picked is left to its HintuanPin.
    */
   beyond?: readonly { id: string; label: string; at: LngLat; paled: boolean }[];
 }) {
@@ -129,10 +138,12 @@ export function StationLabels({
   // start and no ride, every row but the start's, the whole line pale
   // (useLitRides).
   const outside = useMemo(() => {
-    if (hasRide) return rowsOutsideRide(rows, startId, pickedId, endPicked, isLoop(selected));
+    if (hasRide) {
+      return rowsOutsideRide(rows, startId, pickedId, endPicked, isLoop(selected), rowsBeyond);
+    }
     if (startId !== null) return rowsOutsideStartAlone(rows, startId);
     return null;
-  }, [hasRide, rows, startId, pickedId, endPicked, selected]);
+  }, [hasRide, rows, startId, pickedId, endPicked, selected, rowsBeyond]);
   return (
     <>
       {stops.map((s) =>
@@ -150,18 +161,20 @@ export function StationLabels({
           />
         ),
       )}
-      {beyond.map((s) => (
-        <StationLabel
-          key={`beyond:${s.id}`}
-          map={map}
-          rowId={s.id}
-          at={s.at}
-          label={s.label}
-          livery={livery}
-          named={named}
-          paled={s.paled}
-        />
-      ))}
+      {beyond.map((s) =>
+        s.id === pickedId || s.id === startId ? null : (
+          <StationLabel
+            key={`beyond:${s.id}`}
+            map={map}
+            rowId={s.id}
+            at={s.at}
+            label={s.label}
+            livery={livery}
+            named={named}
+            paled={s.paled}
+          />
+        ),
+      )}
     </>
   );
 }

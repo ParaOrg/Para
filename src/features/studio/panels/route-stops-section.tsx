@@ -1,11 +1,15 @@
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 
-import type { TimelineRow } from '@/features/routes/model/timeline';
 import { cn } from '@/shared/utils/cn';
 
+import type { RouteStop } from './route-line-facts';
+
+/** What a screen reader hears where the stops past an end begin, as the divider shows it. */
+const BEYOND_WORDS = { start: 'Before the Start', end: 'Past the End' } as const;
+
 interface RouteStopsSectionProps {
-  /** The direction's stops in the order it rides them: its start, its hintuans, its end. */
-  stops: readonly TimelineRow[];
+  /** The direction's stops in the order it rides them (routeStops), those past its ends marked. */
+  stops: readonly RouteStop[];
   /** A stop tapped: the map moves to it. */
   onStop: (id: string) => void;
 }
@@ -13,11 +17,19 @@ interface RouteStopsSectionProps {
 /**
  * The route line detail's Route Stops (4905:28411): one row per stop on a rail in Text/tertiary,
  * each dot white within it, the rail rounded off at the first and the last; the stop's name in
- * Medium 14/20 over a hairline. A row is a button that moves the map to its stop. With none yet,
- * a line saying where they come from.
+ * Medium 14/20 over a hairline. A row is a button that moves the map to its stop. The stops the
+ * line passes before the Start and past the End are the same rows, apart from the ends by a
+ * full-width divider, the trip ends card's line, the rail running through it (the owner,
+ * 2026-11-30). With none yet, a line saying where they come from.
  */
 export function RouteStopsSection({ stops, onStop }: RouteStopsSectionProps) {
   const heading = useId();
+  const divider = (
+    <li aria-hidden className="relative">
+      <hr className="border-t-0-6 border-stroke-tertiary" />
+      <span className="absolute inset-y-0 left-0 w-4 bg-text-tertiary" />
+    </li>
+  );
   return (
     <section aria-labelledby={heading} className="flex w-full flex-col gap-2.5">
       <h3 id={heading} className="text-base-lower/6 font-bold text-text-primary">
@@ -29,32 +41,61 @@ export function RouteStopsSection({ stops, onStop }: RouteStopsSectionProps) {
         </p>
       ) : (
         <ol data-testid="route-stops" className="flex w-full flex-col">
-          {stops.map((stop, i) => (
-            <li key={stop.id} className="flex w-full items-stretch gap-2">
-              <span aria-hidden className="flex w-4 shrink-0 flex-col items-center">
-                <span className={cn('h-2.5 w-full', i > 0 && 'bg-text-tertiary')} />
-                <span
-                  className={cn(
-                    'flex w-full justify-center bg-text-tertiary p-1',
-                    i === 0 && 'rounded-t-full',
-                    i === stops.length - 1 && 'rounded-b-full',
-                  )}
-                >
-                  <span className="size-2 rounded-full bg-content-inverse" />
-                </span>
-                <span className={cn('w-full flex-1', i < stops.length - 1 && 'bg-text-tertiary')} />
-              </span>
-              <button
-                type="button"
-                onClick={() => onStop(stop.id)}
-                className="min-w-0 flex-1 border-b-0-6 border-border-secondary pt-2 pb-3 text-left text-sm/5 font-medium text-text-primary"
-              >
-                {stop.label}
-              </button>
-            </li>
-          ))}
+          {stops.map((stop, i) => {
+            const beyond = stop.beyond;
+            const isFirstBeyond = !!beyond && stops[i - 1]?.beyond !== beyond;
+            const isLastBefore = beyond === 'start' && stops[i + 1]?.beyond !== 'start';
+            return (
+              <Fragment key={stop.id}>
+                {isFirstBeyond && beyond === 'end' && divider}
+                {isFirstBeyond && beyond && <li className="sr-only">{BEYOND_WORDS[beyond]}</li>}
+                <RouteStopRow
+                  stop={stop}
+                  isFirst={i === 0}
+                  isLast={i === stops.length - 1}
+                  onStop={onStop}
+                />
+                {isLastBefore && divider}
+              </Fragment>
+            );
+          })}
         </ol>
       )}
     </section>
+  );
+}
+
+interface RouteStopRowProps {
+  stop: RouteStop;
+  isFirst: boolean;
+  isLast: boolean;
+  onStop: (id: string) => void;
+}
+
+/** One stop on the rail: its dot, and its name as a button that moves the map to it. */
+function RouteStopRow({ stop, isFirst, isLast, onStop }: RouteStopRowProps) {
+  return (
+    <li className="flex w-full items-stretch gap-2">
+      <span aria-hidden className="flex w-4 shrink-0 flex-col items-center">
+        <span className={cn('h-2.5 w-full', !isFirst && 'bg-text-tertiary')} />
+        <span
+          className={cn(
+            'flex w-full justify-center bg-text-tertiary p-1',
+            isFirst && 'rounded-t-full',
+            isLast && 'rounded-b-full',
+          )}
+        >
+          <span className="size-2 rounded-full bg-content-inverse" />
+        </span>
+        <span className={cn('w-full flex-1', !isLast && 'bg-text-tertiary')} />
+      </span>
+      <button
+        type="button"
+        onClick={() => onStop(stop.id)}
+        className="min-w-0 flex-1 border-b-0-6 border-border-secondary pt-2 pb-3 text-left text-sm/5 font-medium text-text-primary"
+      >
+        {stop.label}
+      </button>
+    </li>
   );
 }

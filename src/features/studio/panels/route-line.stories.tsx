@@ -5,6 +5,9 @@ import type { TimelineRow } from '@/features/routes/model/timeline';
 
 import { RouteLine } from './route-line';
 
+/** No hintuan past either end. */
+const NO_ROWS = { before: [], after: [] };
+
 const row = (label: string, kind: TimelineRow['kind'] = 'hintuan'): TimelineRow => ({
   id: label.toLowerCase().replace(/\W+/g, '-'),
   label,
@@ -44,6 +47,7 @@ const meta = {
     timeline: {
       from: row('North Avenue', 'terminal'),
       between: STATIONS,
+      ...NO_ROWS,
       to: row('Taft Avenue', 'terminal'),
     },
   },
@@ -79,6 +83,7 @@ export const Short: Story = {
     timeline: {
       from: row('Tala', 'terminal'),
       between: [row('Bagong Silang')],
+      ...NO_ROWS,
       to: row('SM Fairview', 'terminal'),
     },
   },
@@ -92,7 +97,12 @@ export const Short: Story = {
 /** The two ends only: a line between them with no hintuan yet. */
 export const EndsOnly: Story = {
   args: {
-    timeline: { from: row('Tala', 'terminal'), between: [], to: row('SM Fairview', 'terminal') },
+    timeline: {
+      from: row('Tala', 'terminal'),
+      between: [],
+      to: row('SM Fairview', 'terminal'),
+      ...NO_ROWS,
+    },
   },
 };
 
@@ -102,6 +112,7 @@ export const LongNames: Story = {
     timeline: {
       from: row('Robinsons Novaliches Transport Terminal, beside the overpass', 'terminal'),
       between: [row('Quirino Highway corner Zabarte Road, by the waiting shed')],
+      ...NO_ROWS,
       to: row('SM City Fairview Jeepney Terminal, Regalado Avenue side', 'terminal'),
     },
   },
@@ -109,9 +120,37 @@ export const LongNames: Story = {
 
 /** One place only, while the line reaches its first: a lone ringed dot, no rail. */
 export const OnePlace: Story = {
-  args: { timeline: { from: row('Tala', 'terminal'), between: [], to: null } },
+  args: { timeline: { from: row('Tala', 'terminal'), between: [], to: null, ...NO_ROWS } },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getAllByRole('listitem')).toHaveLength(1);
+  },
+};
+
+/**
+ * A line that runs on past its End to turn round (the owner, 2026-11-30): the place it passes there
+ * listed under the End, over a divider, and one it passes before the Start above it.
+ */
+export const PastItsEnds: Story = {
+  args: {
+    timeline: {
+      from: row('Novaliches', 'terminal'),
+      between: [row('Bayan 7/11')],
+      to: row('Philcoa'),
+      before: [row('Jordan Plains')],
+      after: [row('Quezon City Hall')],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'View more' }));
+    const names = canvas.getAllByRole('listitem').map((li) => li.textContent);
+    await expect(names).toEqual([
+      'Jordan Plains',
+      'Novaliches',
+      'Bayan 7/11',
+      'Philcoa',
+      'Quezon City Hall',
+    ]);
   },
 };
 

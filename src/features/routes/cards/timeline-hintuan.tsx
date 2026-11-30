@@ -7,7 +7,11 @@ import { cn } from '@/shared/utils/cn';
 import { BUTTON_FILL, CARD_TEXT } from './livery-card';
 import type { RouteStopSignKind } from './route-stop-sign';
 import { RouteStopSlot } from './route-stop-slot';
-import { RouteStopsTimelineRow, type TimelineRowState } from './route-stops-timeline-row';
+import {
+  RouteStopsTimelineRow,
+  type TimelineRowState,
+  type TimelineRowVariant,
+} from './route-stops-timeline-row';
 import type { RouteTripLineDetailPillContent } from './route-trip-line-detail-pill';
 import type { RowRole } from './timeline-row-role';
 import { TimelineRowTap } from './timeline-row-tap';
@@ -25,6 +29,8 @@ interface TimelineHintuanProps {
   livery: Livery;
   /** Its row's state (timelineRowStates). */
   state: TimelineRowState;
+  /** Where on the rail: a row past the End last of all is its Bottom, one before the Start first its Top. */
+  variant?: TimelineRowVariant;
   /** The ride's start (S) or end (E) in its slot; null for any other row. */
   mark: RouteStopSignKind | null;
   /** The button under the row: Set as start under the end, × Remove as start under the start. */
@@ -47,6 +53,7 @@ export function TimelineHintuan({
   pill,
   livery,
   state,
+  variant = 'middle',
   mark,
   action,
   onPick,
@@ -67,7 +74,7 @@ export function TimelineHintuan({
         onTap={onPick && (() => onPick(id))}
       >
         <RouteStopsTimelineRow
-          variant="middle"
+          variant={variant}
           state={state}
           rail={rail}
           label={<span data-part="name">{label}</span>}

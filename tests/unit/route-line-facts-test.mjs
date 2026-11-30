@@ -13,9 +13,16 @@ import {
 } from '../../src/features/studio/panels/route-line-facts.ts';
 
 const row = (id, label) => ({ id, label, kind: 'hintuan' });
+/** No hintuan past either end. */
+const NO_ROWS = { before: [], after: [] };
 
 test('a route lists its start, its hintuans and its end, in order', () => {
-  const timeline = { from: row('a', 'Tala'), between: [row('b', 'Kanlaon')], to: row('c', 'SM') };
+  const timeline = {
+    from: row('a', 'Tala'),
+    between: [row('b', 'Kanlaon')],
+    to: row('c', 'SM'),
+    ...NO_ROWS,
+  };
   assert.deepEqual(
     routeStops(timeline, false).map((r) => r.label),
     ['Tala', 'Kanlaon', 'SM'],
@@ -24,7 +31,12 @@ test('a route lists its start, its hintuans and its end, in order', () => {
 
 test('a loop lists its tip once: it leaves from it and comes back to it', () => {
   const tip = row('a', 'Cubao');
-  const timeline = { from: tip, between: [row('b', 'Kamuning'), row('c', 'Kalayaan')], to: tip };
+  const timeline = {
+    from: tip,
+    between: [row('b', 'Kamuning'), row('c', 'Kalayaan')],
+    to: tip,
+    ...NO_ROWS,
+  };
   assert.deepEqual(
     routeStops(timeline, true).map((r) => r.label),
     ['Cubao', 'Kamuning', 'Kalayaan'],
@@ -32,7 +44,27 @@ test('a loop lists its tip once: it leaves from it and comes back to it', () => 
 });
 
 test('no stops yet: an empty list', () => {
-  assert.deepEqual(routeStops({ from: null, between: [], to: null }, false), []);
+  assert.deepEqual(routeStops({ from: null, between: [], to: null, ...NO_ROWS }, false), []);
+});
+
+test('the hintuans past its ends: above the Start and under the End, each marked', () => {
+  const timeline = {
+    from: row('a', 'Novaliches'),
+    between: [row('b', 'Bayan')],
+    to: row('c', 'Philcoa'),
+    before: [row('p', 'Jordan Plains')],
+    after: [row('q', 'Quezon City Hall')],
+  };
+  assert.deepEqual(
+    routeStops(timeline, false).map((r) => [r.label, r.beyond ?? null]),
+    [
+      ['Jordan Plains', 'start'],
+      ['Novaliches', null],
+      ['Bayan', null],
+      ['Philcoa', null],
+      ['Quezon City Hall', 'end'],
+    ],
+  );
 });
 
 const DIRECTION = {
@@ -56,6 +88,7 @@ const TIMELINE = {
   from: row('a', 'Tala'),
   between: [row('b', 'Kanlaon')],
   to: row('c', 'SM'),
+  ...NO_ROWS,
   span: WHOLE_LINE,
 };
 const asRecord = (facts) => Object.fromEntries(facts.map((f) => [f.label, f.value]));

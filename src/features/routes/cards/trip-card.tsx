@@ -101,6 +101,8 @@ export function TripCard({
       fare={fareFor(direction, metres, timeline)}
       routeOrigin={from}
       hintuans={timeline.between}
+      before={timeline.before}
+      after={timeline.after}
       picked={picked}
       start={start}
       startCode={startCode}

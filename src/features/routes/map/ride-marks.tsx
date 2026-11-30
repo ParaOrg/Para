@@ -50,6 +50,7 @@ export function RideMarks<V extends Direction, S extends Hotspot>({
           selected={saved.selected}
           hotspots={hotspots.hotspots}
           rows={timeline.between}
+          rowsBeyond={timeline}
           livery={tripLivery}
           pickedId={ride.pickedId}
           startId={ride.startId}

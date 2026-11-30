@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 
-import type { Timeline, TimelineRow } from '@/features/routes/model/timeline';
+import type { TimelineRow } from '@/features/routes/model/timeline';
+import { tripRows, type EndsTimeline } from '@/features/routes/model/trip-timeline';
+import { cn } from '@/shared/utils/cn';
 
 /** How many places show before View more: Figma's collapsed box holds three. */
 const COLLAPSED_ROWS = 3;
@@ -8,8 +10,8 @@ const COLLAPSED_ROWS = 3;
 type RowPlace = 'first' | 'middle' | 'last' | 'only';
 
 interface RouteLineProps {
-  /** What the line passes, by the rule the save will apply: its ends and the hintuans between. */
-  timeline: Timeline;
+  /** What the line passes, by the rule the save will apply: its ends, the hintuans between, and those past its ends. */
+  timeline: EndsTimeline;
 }
 
 /**
@@ -20,11 +22,9 @@ interface RouteLineProps {
 export function RouteLine({ timeline }: RouteLineProps) {
   const listId = useId();
   const [isOpen, setIsOpen] = useState(false);
-  const rows: TimelineRow[] = [
-    ...(timeline.from ? [timeline.from] : []),
-    ...timeline.between,
-    ...(timeline.to ? [timeline.to] : []),
-  ];
+  const rows = tripRows(timeline);
+  // The divider under the rows before the Start and over those past the End (the owner, 2026-11-30).
+  const dividers = new Set([timeline.before.length, rows.length - timeline.after.length]);
   if (rows.length === 0) return null;
   const canFold = rows.length > COLLAPSED_ROWS;
   const isFolded = canFold && !isOpen;
@@ -34,7 +34,12 @@ export function RouteLine({ timeline }: RouteLineProps) {
       <ol id={listId} className={'overflow-clip rounded-2xl' + (isFolded ? ' max-h-31' : '')}>
         {rows.map((row, i) => (
           // The index too: a first guess can put one place at both ends.
-          <RouteLineRow key={`${i}-${row.id}`} row={row} place={rowPlace(i, rows.length)} />
+          <RouteLineRow
+            key={`${i}-${row.id}`}
+            row={row}
+            place={rowPlace(i, rows.length)}
+            hasDivider={i > 0 && dividers.has(i)}
+          />
         ))}
       </ol>
       {isFolded && (
@@ -78,13 +83,15 @@ const RAIL = {
 interface RouteLineRowProps {
   row: TimelineRow;
   place: RowPlace;
+  /** Over the row, the divider between an end and the places past it: the trip ends card's line. */
+  hasDivider: boolean;
 }
 
 /** One place on the Route line: its dot on the rail, ringed at either end, and its name. */
-function RouteLineRow({ row, place }: RouteLineRowProps) {
+function RouteLineRow({ row, place, hasDivider }: RouteLineRowProps) {
   const isEnd = place !== 'middle';
   return (
-    <li className="flex gap-2.5 px-3">
+    <li className={cn('flex gap-2.5 px-3', hasDivider && 'border-t-0-6 border-stroke-tertiary')}>
       <span aria-hidden className="flex flex-col self-stretch">
         <span className={'flex justify-center bg-content-disabled ' + RAIL[place]}>
           {isEnd ? (

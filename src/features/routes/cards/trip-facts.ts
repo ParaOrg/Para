@@ -13,7 +13,7 @@ import {
 } from '../model/routes';
 import { directionRowParts } from '../model/row-name';
 import type { Timeline } from '../model/timeline';
-import { wholeRideMetres, type TripTimeline } from '../model/trip-timeline';
+import { tripRows, wholeRideMetres, type TripTimeline } from '../model/trip-timeline';
 
 /** What a trip card shows of its direction, worked out from the map file (tripFacts). */
 interface TripFacts {
@@ -92,7 +92,7 @@ export function fareFor(
 export function pickedFareFor(
   direction: Direction,
   pickedMetres: number | undefined,
-  timeline: Timeline,
+  timeline: TripTimeline,
   start: string | null,
   picked: string | null,
   endPicked: 'from' | 'to' | null,
@@ -103,7 +103,7 @@ export function pickedFareFor(
   if (isFerry(direction.route?.mode)) return FREE;
   if (isRail(direction.route?.mode)) {
     const labelOf = (id: string | null, end: Timeline['from']) =>
-      id === null ? end?.label : timeline.between.find((r) => r.id === id)?.label;
+      id === null ? end?.label : tripRows(timeline).find((r) => r.id === id)?.label;
     const from = labelOf(start, timeline.from);
     const to = labelOf(picked, endPicked === 'from' ? timeline.from : timeline.to);
     return railFares(direction.route.routeCode, from, to);

@@ -19,6 +19,8 @@ interface TimelineBottomEndRouteProps {
   code?: string | null;
   /** Its row's state (timelineRowStates). */
   state: TimelineRowState;
+  /** Middle, the rail running on below it, over rows listed past the End. */
+  variant?: 'bottom' | 'middle';
   selected: boolean;
   /** The row tapped; omitted, the row is not a control (TimelineRowTap). */
   onTap?: () => void;
@@ -37,6 +39,7 @@ export function TimelineBottomEndRoute({
   pill,
   code = null,
   state,
+  variant = 'bottom',
   selected,
   onTap,
 }: TimelineBottomEndRouteProps) {
@@ -45,7 +48,7 @@ export function TimelineBottomEndRoute({
     <li data-testid="trip-destination" data-state={selected ? 'selected' : 'rest'}>
       <TimelineRowTap onTap={onTap} isSelected={selected} pressed={pressed}>
         <RouteStopsTimelineRow
-          variant="bottom"
+          variant={variant}
           state={state}
           rail={rail}
           label={<span data-part="name">{routeDirection}</span>}

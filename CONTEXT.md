@@ -183,7 +183,10 @@ _Avoid_: east side, north side (compass sides change with the road)
 **Timeline**:
 A direction as its string of places in travel order: where it leaves from,
 every hintuan it passes, where it is going; on a loop, from its tip round to
-the tip again. What a signboard lists, generated.
+the tip again. What a signboard lists, generated. The hintuans the line passes
+before its Start, or past its End, are rows too, above where it leaves or under
+where it goes, past a thin divider, and picked as any row is (the owner,
+2026-11-30); a terminal there is not.
 A row is the place; when the place has several boxes and the box has a name
 of its own, the row reads both — `SM Fairview – Main Babaan`.
 _Avoid_: stop list, itinerary, sequence

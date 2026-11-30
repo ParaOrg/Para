@@ -26,10 +26,11 @@ const talaToNovaliches = hintuans(
 
 type PlayContext = Parameters<NonNullable<Story['play']>>[0];
 
-/** Every row, the origin first and the destination last. */
-const rowsOf = (canvasElement: HTMLElement) => [
-  ...canvasElement.querySelectorAll<HTMLElement>('[data-testid="trip"] ol > li'),
-];
+/** Every stop's row, top to bottom: not a divider, nor the words a screen reader hears past an end. */
+const rowsOf = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll<HTMLElement>('[data-testid="trip"] ol > li')].filter((li) =>
+    li.querySelector('[data-rail]'),
+  );
 
 /** Each row's rail (`data-rail` on its rail column), the origin first. */
 const railsOf = (canvasElement: HTMLElement) =>
@@ -799,5 +800,58 @@ export const RailWithCodes: Story = {
     await expect(pillOf('h1')?.textContent).toBe('GL03');
     await expect(pillOf('h4')?.querySelector('[data-part="code"]')?.textContent).toBe('GL06');
     await expect(pillOf('h4')?.querySelector('[data-part="pesos"]')?.textContent).toBe('₱20');
+  },
+};
+
+/** Rows past the trip's ends (the owner, 2026-11-30): one the line passes before the Start, one past the End. */
+const pastItsEnds = {
+  before: [{ id: 'b0', label: 'Jordan Plains' }],
+  after: [{ id: 'a0', label: 'Quezon City Hall' }],
+} as const;
+
+/**
+ * A line that starts before its Start's box and runs on past its End's: the stops it passes there
+ * are the same rows, on the same rail, over and under a full-width divider, the rail running
+ * through it; a screen reader hears where each run begins.
+ */
+export const RowsPastItsEnds: Story = {
+  args: pastItsEnds,
+  play: async (ctx) => {
+    const n = talaToNovaliches.length;
+    await expectRows(
+      ctx,
+      ['below', ...times(n + 2, 'through'), 'above'],
+      [null, 'start', ...times(n, null), 'end', null],
+    );
+    const canvas = within(ctx.canvasElement);
+    await expect(canvas.getByText('Before the Start')).toBeInTheDocument();
+    await expect(canvas.getByText('Past the End')).toBeInTheDocument();
+    await expect(ctx.canvasElement.querySelectorAll('[data-testid="trip"] hr')).toHaveLength(2);
+  },
+};
+
+/** A stop past the End picked as the end: the ride from the Start on through the End to it. */
+export const RowPastTheEndPicked: Story = {
+  args: { ...pastItsEnds, picked: 'a0' },
+  play: async (ctx) => {
+    const n = talaToNovaliches.length;
+    await expectRows(
+      ctx,
+      ['disconnected', 'below', ...times(n + 1, 'through'), 'above'],
+      [null, 'start', ...times(n, null), null, 'end'],
+    );
+  },
+};
+
+/** A stop before the Start made the start, Amparo (h3) the end: the ride from it, through the Start. */
+export const RowBeforeTheStartAsStart: Story = {
+  args: { ...pastItsEnds, start: 'b0', picked: 'h3', onSetStart: fn(), onRemoveStart: fn() },
+  play: async (ctx) => {
+    const n = talaToNovaliches.length;
+    await expectRows(
+      ctx,
+      ['below', 'through', ...times(3, 'through'), 'above', ...times(n - 4 + 2, 'disconnected')],
+      ['start', null, null, null, null, 'end', ...times(n - 4 + 2, null)],
+    );
   },
 };
