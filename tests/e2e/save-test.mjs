@@ -239,7 +239,12 @@ check(
   await page.mouse.down();
   for (let i = 1; i <= 8; i++)
     await page.mouse.move(fromX + ((toX - fromX) * i) / 8, fromY + ((toY - fromY) * i) / 8);
-  const held = (await drawnPoints())[3];
+  // The map source takes the last move a frame or so later: read it once there, or after 1 s.
+  let held = (await drawnPoints())[3];
+  for (let i = 0; i < 20 && !(held && metresBetween(held, first.tap) < 2); i++) {
+    await page.waitForTimeout(50);
+    held = (await drawnPoints())[3];
+  }
   await page.mouse.up();
   await page.waitForTimeout(300);
   placed = await drawnPoints();

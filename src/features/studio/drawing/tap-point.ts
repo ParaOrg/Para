@@ -69,5 +69,6 @@ export function droppedAt(
 ): LngLat | null {
   if (refs.area.current) return null;
   const placed = tapPoint(dropped, refs.hotspots.current?.() ?? []);
+  // No box took it when tapPoint gives back its argument unchanged: the very array, by reference.
   return placed === dropped ? null : placed;
 }
