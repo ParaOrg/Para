@@ -9,9 +9,10 @@ import { droppedAt } from './tap-point';
 /**
  * The drawing's mouse drag and cursors: a drag moves a point, its two
  * stretches rubber-banding, then re-routing on release; a point dropped in a
- * small hotspot's box, with a snapped stretch beside it, goes to its centre
- * (tap-point.ts). The cursor is a hand over a point, a copy over the line, a
- * crosshair elsewhere. `dragTo` and `settleDrag` are a finger's drag too (touchHandlers).
+ * small hotspot's box, with a snapped stretch beside it (a line's only point:
+ * in Snap), goes to its centre (tap-point.ts). The cursor is a hand over a
+ * point, a copy over the line, a crosshair elsewhere. `dragTo` and
+ * `settleDrag` are a finger's drag too (touchHandlers).
  */
 export function mouseHandlers(ctx: DrawContext) {
   const { map, canvas, refs, drag } = ctx;

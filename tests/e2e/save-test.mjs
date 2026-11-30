@@ -16,11 +16,12 @@
 // What it checks, each against the finding it guards (the review's numbers):
 // the pill counts routes (7) and the stop table is read once a load (6); a
 // hotspot saved as a draft with its links, nothing written to the approved
-// tables; a tap in Snap inside a hintuan's box up to 60 m across adding its point at the
-// box's centre, one in Draw or in a longer box staying put, and a point dropped in one centred
-// only beside a snapped stretch (or, alone, in Snap); the map switch — Contributors,
-// Playground and Public, the address,
-// a half-drawn line, the camera and the basemap kept, the keys and clicks
+// tables; a tap in Snap inside a hintuan's box up to 60 m
+// across adding its point at the box's centre, one in Draw or
+// in a longer box staying put, and a point dropped in one
+// centred only beside a snapped stretch (or, alone, in Snap);
+// the map switch — Contributors, Playground and Public, the
+// address, a half-drawn line, the camera and the basemap kept, the keys and clicks
 // dead on the other maps; a route saved with its slot (2); the return trip
 // from the card's SWITCH, closing the loop: it begins with no point placed, the
 // first tap its first point, the outbound shows faintly under it, a click by its
@@ -253,8 +254,8 @@ check(
   // While dragged a point follows the pointer. The line's last point, added in Draw some 80 m
   // north of halfway between the two hintuans, clear of both and of the line: the stretch from the
   // second to the long box runs through halfway, and a tap there inserts its point on that stretch
-  // instead. It is dragged to where the first hintuan was tapped and, its one stretch straight,
-  // stays where it is let go.
+  // instead. With Snap picked again it is dragged to where the first hintuan was tapped and, its
+  // one stretch straight, stays where it is let go: a drop follows its stretches, not the toolbar.
   const beside = [
     (first.centre[0] + second.centre[0]) / 2,
     (first.centre[1] + second.centre[1]) / 2 + 0.0007,
@@ -263,10 +264,11 @@ check(
   await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 });
   await clickAt(beside, 300);
   const added = (await drawnPoints())[3];
+  await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
   const last = await dragPoint(3, added ?? beside, first.tap);
   placed = last.placed;
   check(
-    '  a point dragged into a hintuan follows the pointer, and dropped beside a straight stretch stays there',
+    '  a point dragged into a hintuan follows the pointer, and dropped in Snap beside a straight stretch stays there',
     placed.length === 4 &&
       !!added &&
       metresBetween(added, beside) < 1 &&

@@ -2,10 +2,11 @@
 // hotspot's box up to MAX_CENTRED_M across, a hintuan's or a terminal's, at the box's centre, a
 // point inside it however it bends (src/features/routes/geo/box-centre.ts, boxCentre); inside a
 // longer box, or outside every box, where it landed. Where boxes overlap, the smallest holds the
-// tap, so a hintuan drawn inside a terminal keeps its own centre. Only in Snap does a tap go there
-// (placedAt); in Draw it stays where it landed. A point of the line dragged and dropped goes there
-// when a stretch beside it is snapped (droppedAt), and a one-point line's goes by the toolbar;
-// never while tracing a hotspot.
+// tap, so a hintuan drawn inside a terminal keeps its own centre. Only a point a snapped stretch
+// meets goes there: a tap at the line's end in Snap, not in Draw (placedAt); a tap on the line
+// when the stretch tapped is snapped, whatever the toolbar (insertedAt); a point dragged and
+// dropped when a stretch beside it is snapped, and a one-point line's by the toolbar (droppedAt).
+// Never while tracing a hotspot.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/tap-point-test.mjs
 import { test } from 'node:test';
@@ -14,6 +15,7 @@ import { boxCentre, ringCentroid } from '../../src/features/routes/geo/box-centr
 import { pointInRing } from '../../src/features/routes/geo/ring.ts';
 import {
   droppedAt,
+  insertedAt,
   MAX_CENTRED_M,
   placedAt,
   tapPoint,
@@ -186,6 +188,26 @@ test('a tap in Draw inside a box adds its point exactly where it landed', () => 
 test('a hotspot corner tapped inside a box stays where it landed, in Snap too', () => {
   const refs = refsOf([hotspot('hintuan', box)], { area: { kind: 'hintuan', hotspotId: null } });
   assert.deepEqual(placedAt(refs, inBoxEvent), inBox);
+});
+
+/** The refs insertedAt reads, the line's stretches in `modes`, one per gap; Snap unless told. */
+const lineOf = (modes, options) => ({
+  ...refsOf([hotspot('hintuan', box)], options),
+  segments: { current: modes.map((snap) => ({ snap, coordinates: [] })) },
+});
+
+test('a tap on a straight stretch inside a box inserts its point where it landed, in Snap too', () => {
+  assert.deepEqual(insertedAt(lineOf(['snapped', 'freehand']), 1, inBoxEvent), inBox);
+});
+
+test('a tap on a snapped stretch inside a box inserts its point at the centre, in Draw too', () => {
+  const refs = lineOf(['freehand', 'snapped'], { isFreehand: true });
+  assert.deepEqual(insertedAt(refs, 1, inBoxEvent), ringCentroid(box));
+});
+
+test('a hotspot edge tapped inside a box inserts its corner where it landed', () => {
+  const refs = lineOf(['snapped'], { area: { kind: 'terminal', hotspotId: null } });
+  assert.deepEqual(insertedAt(refs, 0, inBoxEvent), inBox);
 });
 
 test('a point dropped inside a box under 60 m, beside a snapped stretch, goes to its centre', () => {

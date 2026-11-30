@@ -33,9 +33,10 @@ function acrossM(ring: Ring): number {
  * Where a tap adds a point to a route's line, or a dragged point is dropped: inside a hotspot's
  * box up to MAX_CENTRED_M across, a hintuan's or a terminal's, the box's centre (boxCentre: inside
  * the box however it bends); inside a longer box or outside every box, the tap or the drop itself.
- * Only a point a snapped stretch will meet goes there (placedAt, droppedAt): the router then takes
- * the centre to the road beside the box, as it takes any tap, when a road is within SNAP_RADIUS_M
- * of it. A straight stretch goes exactly where it is drawn, so a point it meets stays put.
+ * Only a point a snapped stretch meets goes there (placedAt, insertedAt, droppedAt): the router
+ * then takes the centre to the road beside the box, as it takes any tap, when a road is within
+ * SNAP_RADIUS_M of it. A Draw stretch, straight or curved, goes exactly where it is drawn, so a
+ * point that only Draw stretches meet stays where it is tapped or dropped.
  *
  * Where such boxes overlap, the smallest holds the tap: a hintuan drawn inside a terminal keeps
  * its own centre, and the terminal takes every tap on the rest of its box. The nearest centre
@@ -56,12 +57,26 @@ export function tapPoint(tap: LngLat, hotspots: readonly TapHotspot[]): LngLat {
 type PlacingRefs = Pick<DrawRefs, 'area' | 'hotspots' | 'freehand'>;
 
 /**
- * Where a tap on the map, or on the line, adds its point while drawing a route: in Snap,
- * tapPoint's, which the router then takes to the road; in Draw, the tap itself, since Draw's
- * straight stretches go exactly where the owner taps.
+ * Where a tap on the map adds its point at the line's end while drawing a route: the toolbar
+ * decides, as the stretch to it will be drawn. In Snap, tapPoint's, which the router then takes to
+ * the road; in Draw, the tap itself. A tap on the line is insertedAt's.
  */
 export const placedAt = (refs: PlacingRefs, { lng, lat }: { lng: number; lat: number }): LngLat =>
   refs.area.current || refs.freehand.current
+    ? [lng, lat]
+    : tapPoint([lng, lat], refs.hotspots.current?.() ?? []);
+
+/**
+ * Where a tap on stretch `gap` of a route's line inserts its point: the stretch decides, not the
+ * toolbar, since both halves keep its mode (insertInGap, drawing-edits.ts). On a snapped stretch,
+ * tapPoint's; on a Draw stretch, straight or curved, the tap itself.
+ */
+export const insertedAt = (
+  refs: Pick<DrawRefs, 'area' | 'hotspots' | 'segments'>,
+  gap: number,
+  { lng, lat }: { lng: number; lat: number },
+): LngLat =>
+  refs.area.current || refs.segments.current[gap]?.snap !== 'snapped'
     ? [lng, lat]
     : tapPoint([lng, lat], refs.hotspots.current?.() ?? []);
 
