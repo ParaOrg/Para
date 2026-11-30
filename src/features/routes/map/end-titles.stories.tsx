@@ -26,8 +26,11 @@ type EndTitlesProps = Omit<ComponentProps<typeof EndTitles>, 'map'> & {
   /** The trip card's rows past its ends, and the boxes they are, so a label past an end picks its row. */
   rowsBeyond?: ComponentProps<typeof StationLabels>['rowsBeyond'];
   hotspots?: readonly Hotspot[];
-  /** A stop's label tapped, with its row's id. */
-  onPick?: (rowId: string) => void;
+  /**
+   * A stop's label tapped, with its row's id (StationLabels' `onPick`); apart from EndTitles' own
+   * `onPick`, which the pills take and the wrapper passes on.
+   */
+  onPickStop?: (rowId: string) => void;
 };
 
 /**
@@ -40,7 +43,7 @@ function OnAnEmptyMap({
   pickedId,
   rowsBeyond,
   hotspots = [],
-  onPick,
+  onPickStop,
   ...props
 }: EndTitlesProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -78,7 +81,7 @@ function OnAnEmptyMap({
           livery="uv-express"
           pickedId={pickedId ?? null}
           rowsBeyond={rowsBeyond}
-          onPick={onPick}
+          onPick={onPickStop}
           beyond={beyond}
         />
       )}
@@ -426,7 +429,7 @@ export const StopPastTheEndTapped: Story = {
       before: [],
       after: [{ id: 'Quezon City Hall', label: 'Quezon City Hall', kind: 'hintuan' }],
     },
-    onPick: fn(),
+    onPickStop: fn(),
   },
   play: async ({ canvasElement, args }) => {
     await endsOf(canvasElement, 2);
@@ -435,7 +438,7 @@ export const StopPastTheEndTapped: Story = {
     const hall = canvasElement.querySelector<HTMLElement>('button[aria-label="Quezon City Hall"]');
     await expect(hall).toBeTruthy();
     if (hall) await userEvent.click(hall);
-    await expect(args.onPick).toHaveBeenCalledWith('Quezon City Hall');
+    await expect(args.onPickStop).toHaveBeenCalledWith('Quezon City Hall');
     await expect(canvasElement.querySelector('button[aria-label="NHA Interchange"]')).toBeNull();
   },
 };
