@@ -10,6 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { BASEMAP_COLOURS } from '../../src/design-system/foundation/basemap-colours.ts';
 import { ESTABLISHMENT_COLOURS } from '../../src/design-system/foundation/establishment-colours.ts';
 import {
   MAP_COLOURS as MAP_COLOURS_ALONE,
@@ -18,8 +19,8 @@ import {
   MONOCHROME_LEAN,
 } from '../../src/design-system/foundation/map-colours.ts';
 
-/** Every Map/… hex: map-colours.ts's, and the establishments' kept in a file of their own. */
-const MAP_COLOURS = { ...MAP_COLOURS_ALONE, ...ESTABLISHMENT_COLOURS };
+/** Every Map/… hex: map-colours.ts's, and the establishments' and the basemap's, each in a file of its own. */
+const MAP_COLOURS = { ...MAP_COLOURS_ALONE, ...ESTABLISHMENT_COLOURS, ...BASEMAP_COLOURS };
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const tokens = read('../../src/design-system/foundation/tokens.css');
