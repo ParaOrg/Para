@@ -335,7 +335,7 @@ const selectedPoints = async () =>
   );
 const bar = page.getByTestId('point-bar');
 c = await cp();
-// Where the point is, not where it was clicked: a click in a small hotspot's box goes to its centre.
+// Where the point is, as the drawing holds it, not where it was clicked.
 const second = await proj(c[1]);
 await renderedAt(second);
 await click(second[0], second[1]);
