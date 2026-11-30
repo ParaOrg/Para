@@ -8,9 +8,9 @@
  * Start, and `after`, under the End. In a ride's rows (RideRows) they run on
  * from the origin's -1 up, and from the destination's row count down.
  */
-export interface RowsBeyond {
-  before: readonly { id: string }[];
-  after: readonly { id: string }[];
+export interface RowsBeyond<TRow extends { id: string } = { id: string }> {
+  before: readonly TRow[];
+  after: readonly TRow[];
 }
 
 const NONE: RowsBeyond = { before: [], after: [] };

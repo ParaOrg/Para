@@ -3,6 +3,7 @@ import type { LngLat } from '@/shared/utils/geo';
 import type { StopBeyond } from './end-marks';
 import type { Hotspot } from './hotspots';
 import { rideCut } from './ride';
+import type { RowsBeyond } from './ride-rows';
 import type { Direction } from './routes';
 import { rowOfBox, type TimelineRow } from './timeline';
 
@@ -37,16 +38,10 @@ export function rowStops(
   });
 }
 
-/** The card's rows past a trip's ends (EndsTimeline's `before` and `after`). */
-export interface RowsBeyond {
-  before: readonly TimelineRow[];
-  after: readonly TimelineRow[];
-}
-
 /** The card's row a stop past an end is: the row of the first of its boxes that is one, or null. */
 export function rowBeyond(
   stop: StopBeyond,
-  rows: RowsBeyond,
+  rows: RowsBeyond<TimelineRow>,
   hotspots: readonly Hotspot[],
 ): string | null {
   const all = [...rows.before, ...rows.after];

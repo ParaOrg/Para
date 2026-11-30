@@ -7,15 +7,15 @@ import { StationLabel } from './station-label';
 import type { StopBeyond } from '../model/end-marks';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
-import { rowsOutsideRide, rowsOutsideStartAlone } from '../model/ride-rows';
+import { rowsOutsideRide, rowsOutsideStartAlone, type RowsBeyond } from '../model/ride-rows';
 import { isLoop, type Direction } from '../model/routes';
-import { rowBeyond, rowStops, type RowsBeyond } from '../model/row-stops';
+import { rowBeyond, rowStops } from '../model/row-stops';
 import type { TimelineRow } from '../model/timeline';
 
 import './hintuan-pin.css';
 
 /** A trip that lists no rows past its ends. */
-const NO_ROWS: RowsBeyond = { before: [], after: [] };
+const NO_ROWS: RowsBeyond<TimelineRow> = { before: [], after: [] };
 
 /** How much ground the scale bar's width may span with the names still on: under 3 km. */
 const NAMES_UNTIL_M = 3000;
@@ -97,7 +97,7 @@ export function StationLabels({
    * labels beyond the Start and End (`beyond`), not here, and read for the ride's pale and for
    * which label is which row.
    */
-  rowsBeyond?: RowsBeyond;
+  rowsBeyond?: RowsBeyond<TimelineRow>;
   livery: Livery;
   /** The picked row, the ride's end, which its HintuanPin marks. */
   pickedId?: string | null;

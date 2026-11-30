@@ -23,6 +23,11 @@ type EndTitlesProps = Omit<ComponentProps<typeof EndTitles>, 'map'> & {
   withStops?: boolean;
   /** One of those stops picked as the ride's end, by its box's id: its pin in its label's place. */
   pickedId?: string;
+  /** The trip card's rows past its ends, and the boxes they are, so a label past an end picks its row. */
+  rowsBeyond?: ComponentProps<typeof StationLabels>['rowsBeyond'];
+  hotspots?: readonly Hotspot[];
+  /** A stop's label tapped, with its row's id. */
+  onPick?: (rowId: string) => void;
 };
 
 /**
@@ -30,7 +35,14 @@ type EndTitlesProps = Omit<ComponentProps<typeof EndTitles>, 'map'> & {
  * inline style stands in, so the story fetches no tiles (as BasemapControl's
  * do), and no line is drawn under them: the story is the ends alone.
  */
-function OnAnEmptyMap({ withStops = false, pickedId, ...props }: EndTitlesProps) {
+function OnAnEmptyMap({
+  withStops = false,
+  pickedId,
+  rowsBeyond,
+  hotspots = [],
+  onPick,
+  ...props
+}: EndTitlesProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [trip] = props.rides;
@@ -61,10 +73,12 @@ function OnAnEmptyMap({ withStops = false, pickedId, ...props }: EndTitlesProps)
         <StationLabels
           map={map}
           selected={talaJeep([...trip.line])}
-          hotspots={[]}
+          hotspots={hotspots}
           rows={[]}
           livery="uv-express"
           pickedId={pickedId ?? null}
+          rowsBeyond={rowsBeyond}
+          onPick={onPick}
           beyond={beyond}
         />
       )}
@@ -388,6 +402,41 @@ export const StopPastTheEndPicked: Story = {
         canvasElement.querySelector('[data-testid="hintuan-pin"]:not(.station-label)')?.textContent,
       ).toContain('Novaliches Bayan'),
     );
+  },
+};
+
+/** The line on past its End by Quezon City Hall, a stop the trip lists, to a terminal it does not. */
+const pastCityHall = [
+  boxAround('Tala', TALA),
+  boxAround('Novaliches', NOVALICHES),
+  boxAround('Quezon City Hall', BAYAN),
+  boxAround('NHA Interchange', FAIRVIEW, { kind: 'terminal' }),
+];
+
+/**
+ * A stop's label past the End tapped: Quezon City Hall, a row of the trip card, picks that row as
+ * a stop's dot does; the terminal past it is no row, and no button.
+ */
+export const StopPastTheEndTapped: Story = {
+  args: {
+    rides: [rideAlong(runningOn, pastCityHall)],
+    withStops: true,
+    hotspots: pastCityHall,
+    rowsBeyond: {
+      before: [],
+      after: [{ id: 'Quezon City Hall', label: 'Quezon City Hall', kind: 'hintuan' }],
+    },
+    onPick: fn(),
+  },
+  play: async ({ canvasElement, args }) => {
+    await endsOf(canvasElement, 2);
+    await settled(canvasElement);
+    await stopsOf(canvasElement, 2);
+    const hall = canvasElement.querySelector<HTMLElement>('button[aria-label="Quezon City Hall"]');
+    await expect(hall).toBeTruthy();
+    if (hall) await userEvent.click(hall);
+    await expect(args.onPick).toHaveBeenCalledWith('Quezon City Hall');
+    await expect(canvasElement.querySelector('button[aria-label="NHA Interchange"]')).toBeNull();
   },
 };
 
