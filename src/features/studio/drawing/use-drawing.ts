@@ -24,7 +24,7 @@ import type {
   RedoStep,
   Target,
 } from './drawing-types';
-import type { TapHotspot } from './tap-point';
+import type { ReadHotspots } from './tap-point';
 import { useCursorLine } from './use-cursor-line';
 import { useDrawEvents } from './use-draw-events';
 import { useDrawRendering } from './use-draw-rendering';
@@ -58,7 +58,7 @@ export function useDrawing(
      */
     onFollow?: (directionIds: string[], at: LngLat, offered?: LngLat) => void;
     /** The saved hotspots, read at each tap: one inside a box adds its point at the centre. */
-    hotspots?: () => readonly TapHotspot[];
+    hotspots?: ReadHotspots;
   } = {},
 ) {
   const [drawing, setDrawing] = useState(false);

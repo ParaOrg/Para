@@ -1,15 +1,16 @@
 // Where a tap adds a route's point (src/features/studio/drawing/tap-point.ts): inside a
-// hotspot's box, a hintuan's or a terminal's, at the box's centre, a point inside it however it
-// bends (src/features/routes/geo/box-centre.ts, boxCentre); outside every box, where it landed.
-// Where boxes overlap, the smallest holds the tap, so a hintuan drawn inside a terminal keeps
-// its own centre.
+// hotspot's box up to MAX_CENTRED_M across, a hintuan's or a terminal's, at the box's centre, a
+// point inside it however it bends (src/features/routes/geo/box-centre.ts, boxCentre); inside a
+// longer box, or outside every box, where it landed. Where boxes overlap, the smallest holds the
+// tap, so a hintuan drawn inside a terminal keeps its own centre.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/tap-point-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boxCentre, ringCentroid } from '../../src/features/routes/geo/box-centre.ts';
 import { pointInRing } from '../../src/features/routes/geo/ring.ts';
-import { tapPoint } from '../../src/features/studio/drawing/tap-point.ts';
+import { MAX_CENTRED_M, tapPoint } from '../../src/features/studio/drawing/tap-point.ts';
+import { M_PER_DEG } from '../../src/shared/utils/geo.ts';
 
 /** A hotspot as the drawing reads it: its kind, and its box as GeoJSON closes it. */
 const hotspot = (kind, ring) => ({
@@ -25,19 +26,29 @@ const rect = ([w, s], [e, n]) => [
   [w, n],
 ];
 
+/** A box `widthM` east-west by `heightM` north-south, its south-west corner at `sw`. */
+const rectM = (sw, widthM, heightM) => {
+  const lngScale = Math.cos((sw[1] * Math.PI) / 180);
+  return rect(sw, [sw[0] + widthM / (M_PER_DEG * lngScale), sw[1] + heightM / M_PER_DEG]);
+};
+
+const near = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+
 // About 10 m by 8 m on Quirino Highway's roadside.
-const hintuan = hotspot('hintuan', rect([121.040123, 14.700456], [121.040215, 14.700528]));
-// About 110 m by 90 m, some way east.
-const terminal = hotspot('terminal', rect([121.05, 14.7], [121.051, 14.7008]));
+const hintuanRing = rect([121.040123, 14.700456], [121.040215, 14.700528]);
+const hintuan = hotspot('hintuan', hintuanRing);
+// About 48 m by 40 m, some way east.
+const terminalRing = rect([121.05, 14.7], [121.05045, 14.70036]);
+const terminal = hotspot('terminal', terminalRing);
+const terminalCentre = [121.050225, 14.70018];
 
 test('a tap inside a hintuan adds its point at the box centre', () => {
   const placed = tapPoint([121.04014, 14.70047], [hintuan, terminal]);
-  assert.deepEqual(placed, ringCentroid(rect([121.040123, 14.700456], [121.040215, 14.700528])));
+  assert.deepEqual(placed, ringCentroid(hintuanRing));
 });
 
 test('a tap inside a terminal adds its point at the box centre', () => {
-  const placed = tapPoint([121.0508, 14.7001], [hintuan, terminal]);
-  assert.ok(Math.abs(placed[0] - 121.0505) < 1e-9 && Math.abs(placed[1] - 14.7004) < 1e-9);
+  assert.ok(near(tapPoint([121.0504, 14.7003], [hintuan, terminal]), terminalCentre));
 });
 
 test('a tap outside every box is left where it landed, the very array', () => {
@@ -47,30 +58,28 @@ test('a tap outside every box is left where it landed, the very array', () => {
 });
 
 test('a tap on a box edge counts as inside, as a line on its kerb passes it', () => {
-  const placed = tapPoint([121.05, 14.7004], [terminal]);
-  assert.ok(Math.abs(placed[0] - 121.0505) < 1e-9);
+  assert.ok(near(tapPoint([121.05, 14.7002], [terminal]), terminalCentre));
 });
 
 test('a hotspot with no box (a legacy point-only row) takes no tap', () => {
-  const tap = [121.0505, 14.7004];
+  const tap = [121.0502, 14.7002];
   assert.equal(tapPoint(tap, [{ kind: 'hintuan', area: null }]), tap);
 });
 
-// A long, thin hintuan drawn inside a terminal, reaching toward its middle: a tap at the
+// A long, thin hintuan drawn inside the terminal, reaching toward its middle: a tap at the
 // hintuan's west end is nearer the terminal's centre than its own, yet it is the hintuan's.
-const strip = rect([121.0506, 14.7004], [121.0509, 14.70045]);
+const strip = rect([121.05023, 14.7001], [121.05043, 14.70013]);
 const nested = hotspot('hintuan', strip);
 
 test('overlapping boxes: the smallest holds the tap, whichever comes first', () => {
-  const tap = [121.05061, 14.70042];
+  const tap = [121.050235, 14.700115];
   const own = ringCentroid(strip);
   const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  assert.ok(gap(tap, [121.0505, 14.7004]) < gap(tap, own), 'nearer the terminal centre');
+  assert.ok(gap(tap, terminalCentre) < gap(tap, own), 'nearer the terminal centre');
   assert.deepEqual(tapPoint(tap, [terminal, nested]), own);
   assert.deepEqual(tapPoint(tap, [nested, terminal]), own);
   // Outside the hintuan but inside the terminal, the terminal's centre.
-  const elsewhere = tapPoint([121.0502, 14.7002], [nested, terminal]);
-  assert.ok(Math.abs(elsewhere[0] - 121.0505) < 1e-9 && Math.abs(elsewhere[1] - 14.7004) < 1e-9);
+  assert.ok(near(tapPoint([121.0501, 14.7003], [nested, terminal]), terminalCentre));
 });
 
 // A U, open to the north: its centroid falls in the gap between its arms.
@@ -93,4 +102,46 @@ test('a concave box whose centroid lies outside it places the point inside it', 
   // The gap between the arms is no part of the box: a tap there stays.
   const gap = [121.00015, 14.60025];
   assert.equal(tapPoint(gap, [hotspot('terminal', u)]), gap);
+});
+
+// ------------------------------------------------------------ long boxes
+
+const SW = [121.06, 14.58];
+
+test('a long strip, as TM. Kalaw is (about 593 m by 30 m), keeps the tap where it landed', () => {
+  const kalaw = hotspot('hintuan', rectM(SW, 593, 30));
+  const tap = [SW[0] + 0.0004, SW[1] + 0.0001];
+  assert.ok(pointInRing(tap, rectM(SW, 593, 30)), 'the tap is inside the strip');
+  assert.equal(tapPoint(tap, [kalaw]), tap);
+  // North-south, as Remedios runs (about 422 m by 28 m): the same.
+  const remedios = hotspot('hintuan', rectM(SW, 28, 422));
+  const along = [SW[0] + 0.0001, SW[1] + 0.003];
+  assert.ok(pointInRing(along, rectM(SW, 28, 422)), 'the tap is inside the strip');
+  assert.equal(tapPoint(along, [remedios]), along);
+});
+
+test('a 50 m box moves the tap to its centre', () => {
+  const ring = rectM(SW, 50, 50);
+  const tap = [SW[0] + 0.0001, SW[1] + 0.0001];
+  assert.deepEqual(tapPoint(tap, [hotspot('terminal', ring)]), ringCentroid(ring));
+});
+
+test('the limit is the longer side: just under it moves the tap, just over keeps it', () => {
+  assert.equal(MAX_CENTRED_M, 60);
+  const under = rectM(SW, 59, 12);
+  const over = rectM(SW, 12, 61);
+  const tap = [SW[0] + 0.00005, SW[1] + 0.00005];
+  assert.ok(pointInRing(tap, under) && pointInRing(tap, over), 'the tap is inside both');
+  assert.deepEqual(tapPoint(tap, [hotspot('hintuan', under)]), ringCentroid(under));
+  assert.equal(tapPoint(tap, [hotspot('hintuan', over)]), tap);
+});
+
+test('a small box inside a long one still takes its taps; the rest of the long one keeps them', () => {
+  const kalaw = hotspot('hintuan', rectM(SW, 593, 30));
+  const small = rectM([SW[0] + 0.002, SW[1] + 0.00005], 10, 8);
+  const inSmall = [SW[0] + 0.00203, SW[1] + 0.00008];
+  assert.deepEqual(tapPoint(inSmall, [kalaw, hotspot('hintuan', small)]), ringCentroid(small));
+  const elsewhere = [SW[0] + 0.004, SW[1] + 0.0001];
+  assert.ok(pointInRing(inSmall, small) && pointInRing(elsewhere, rectM(SW, 593, 30)));
+  assert.equal(tapPoint(elsewhere, [kalaw, hotspot('hintuan', small)]), elsewhere);
 });

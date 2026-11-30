@@ -643,10 +643,11 @@ check(
 // A line that comes back to where it began: the panel's first guess puts one
 // place at both ends, and the timeline's two end rows used to share a key.
 // Its last point south of the line, 50 m clear of it: one 9 m off, as it was,
-// is two pixels at zoom 15, where a click inserts into the line instead. And 2 m
-// east of P1's box, within reach of it but not in it: a tap in the box goes to its
-// centre, onto the first point, and the line closes as an ikot with no ends.
-await drawLine([P1, at(0, 0.0012), at(-0.00358, -0.0004)]);
+// is two pixels at zoom 15, where a click inserts into the line instead. And some
+// 17 m east of P1's box, clear of it whatever the pixel rounding: a tap in a box up
+// to 60 m across goes to its centre, onto the first point, and the line would close
+// as an ikot with no ends. Its end's place is still P1's: the nearest box, however far.
+await drawLine([P1, at(0, 0.0012), at(-0.00344, -0.0004)]);
 check(
   'a line back to its start guesses one place at both ends',
   (await page.getByTestId('save-head').inputValue()) !== '' &&
