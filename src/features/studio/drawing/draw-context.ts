@@ -38,10 +38,13 @@ export interface DrawRefs {
   join: RefObject<LngLat | null>;
   borrow: RefObject<Borrow | null>;
   follow: RefObject<((directionIds: string[], at: LngLat, offered?: LngLat) => void) | undefined>;
-  /** The saved hotspots: a tap inside a box adds its point at the centre (tap-point.ts). */
+  /** The saved hotspots: in Snap a tap inside a box adds its point at the centre (tap-point.ts). */
   hotspots: RefObject<ReadHotspots | undefined>;
   selected: RefObject<number | null>;
-  /** Draw (freehand) or Snap: whether a drag on empty map shapes a curve (draw-pen.ts). */
+  /**
+   * Draw (freehand) or Snap: whether a drag on empty map shapes a curve (draw-pen.ts), and whether
+   * a tap in a hotspot's box goes to its centre (tap-point.ts).
+   */
   freehand: RefObject<boolean>;
   /** Move: clicks select and drag points, handles and the line, and never add a point. */
   moving: RefObject<boolean>;

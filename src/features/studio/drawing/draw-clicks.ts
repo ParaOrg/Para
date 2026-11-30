@@ -16,7 +16,7 @@ const PICK_PX = 40;
 
 /**
  * The drawing's clicks and right-clicks: a click on the map adds a point, on the line inserts one
- * (shift: straightens that stretch), inside a hotspot's box at its centre (tap-point.ts); a
+ * (shift: straightens that stretch), in Snap inside a hotspot's box at its centre (tap-point.ts); a
  * right-click on a point deletes it and on a saved line asks to follow it; while picking where an
  * Extend leaves a line, a tap near it picks the spot. A mouse's click on a point selects it, for
  * the point bar. A tap that adds a point on a saved line offers to follow that line instead, which

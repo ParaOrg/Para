@@ -16,8 +16,10 @@
 // What it checks, each against the finding it guards (the review's numbers):
 // the pill counts routes (7) and the stop table is read once a load (6); a
 // hotspot saved as a draft with its links, nothing written to the approved
-// tables; a tap inside a hintuan's box up to 60 m across adding its point at the
-// box's centre, in Snap and in Draw, and one in a longer box staying put; the map switch — Contributors, Playground and Public, the address,
+// tables; a tap in Snap inside a hintuan's box up to 60 m across adding its point at the
+// box's centre, one in Draw or in a longer box staying put, and a point dropped in one centred
+// only beside a snapped stretch (or, alone, in Snap); the map switch — Contributors,
+// Playground and Public, the address,
 // a half-drawn line, the camera and the basemap kept, the keys and clicks
 // dead on the other maps; a route saved with its slot (2); the return trip
 // from the card's SWITCH, closing the loop: it begins with no point placed, the
@@ -129,9 +131,11 @@ check(
   head?.id === headDraft?.subject_id && !!tail,
 );
 
-// ---- 2a. A tap inside a hintuan's box adds its point at the box's centre, in Snap and in Draw,
-// for a box up to 60 m across (MAX_CENTRED_M, tap-point.ts); in a longer box it stays put. A
-// point dragged into such a box and dropped goes to its centre too
+// ---- 2a. A tap in Snap inside a hintuan's box adds its point at the box's centre, for a box up
+// to 60 m across (MAX_CENTRED_M, tap-point.ts); in a longer box it stays put, and in Draw it stays
+// where it landed. A point dragged into such a box and dropped goes to its centre when a stretch
+// beside it is snapped, or, a line's only point, in Snap; beside straight stretches it stays put.
+// The stand-in's router finds no road, so every stretch here is straight.
 {
   const ringOf = (row) => row.area.coordinates[0].slice(0, -1);
   /** A box's area centroid: the studio's boxCentre for a convex box. */
@@ -208,12 +212,13 @@ check(
     (f) => f.properties.index === 0,
   )?.geometry.coordinates;
   check(
-    '  and in Draw, the freehand line going to the centre',
+    '  in Draw, a tap inside a hintuan stays where it landed, the line going to the tap',
     placed.length === 2 &&
-      metresBetween(placed[1], second.centre) < 0.1 &&
+      metresBetween(placed[1], second.tap) < 1 &&
+      metresBetween(placed[1], second.centre) > 5 &&
       !!line &&
-      metresBetween(line.at(-1), second.centre) < 0.1,
-    `${second.name}, ${second.across.toFixed(0)} m: ${placed[1] ? metresBetween(placed[1], second.centre).toFixed(2) : '?'} m from its centre`,
+      metresBetween(line.at(-1), second.tap) < 1,
+    `${second.name}, ${second.across.toFixed(0)} m: ${placed[1] ? `${metresBetween(placed[1], second.tap).toFixed(2)} m from the tap, ${metresBetween(placed[1], second.centre).toFixed(2)} m from its centre` : 'no point'}`,
   );
   // The suite's own hintuan, about 86 m across, is past the limit: a tap there stays.
   const inLong = [P1[0] + R * 0.6, P1[1] - R * 0.5];
@@ -224,11 +229,32 @@ check(
     placed.length === 3 && metresBetween(placed[2], inLong) < 1 && acrossOf(ringOf(head)) > 60,
     `${placed.length} point(s), ${placed[2] ? metresBetween(placed[2], inLong).toFixed(2) : '?'} m from the tap, the box ${acrossOf(ringOf(head)).toFixed(0)} m`,
   );
-  // A point dragged into a box and dropped goes to its centre, as a tap there would; while
-  // dragged it follows the pointer. The line's last point, added some 80 m north of halfway
-  // between the two hintuans, clear of both and of the line: the stretch from the second to the
-  // long box runs through halfway, and a tap there inserts its point on that stretch instead.
-  // It is dragged from where the map draws it to where the first hintuan was tapped.
+  /**
+   * Point `i`, dragged by mouse from where the map draws it (`from`) to `to`, and let go: where it
+   * was while held, and the points once dropped.
+   */
+  const dragPoint = async (i, from, to) => {
+    const [fromX, fromY] = await px(from);
+    const [toX, toY] = await px(to);
+    await page.mouse.move(fromX, fromY);
+    await page.mouse.down();
+    for (let k = 1; k <= 8; k++)
+      await page.mouse.move(fromX + ((toX - fromX) * k) / 8, fromY + ((toY - fromY) * k) / 8);
+    // The map source takes the last move a frame or so later: read it once there, or after 1 s.
+    let held = (await drawnPoints())[i];
+    for (let k = 0; k < 20 && !(held && metresBetween(held, to) < 2); k++) {
+      await page.waitForTimeout(50);
+      held = (await drawnPoints())[i];
+    }
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    return { held, placed: await drawnPoints() };
+  };
+  // While dragged a point follows the pointer. The line's last point, added in Draw some 80 m
+  // north of halfway between the two hintuans, clear of both and of the line: the stretch from the
+  // second to the long box runs through halfway, and a tap there inserts its point on that stretch
+  // instead. It is dragged to where the first hintuan was tapped and, its one stretch straight,
+  // stays where it is let go.
   const beside = [
     (first.centre[0] + second.centre[0]) / 2,
     (first.centre[1] + second.centre[1]) / 2 + 0.0007,
@@ -237,30 +263,40 @@ check(
   await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 });
   await clickAt(beside, 300);
   const added = (await drawnPoints())[3];
-  const [fromX, fromY] = await px(added ?? beside);
-  const [toX, toY] = await px(first.tap);
-  await page.mouse.move(fromX, fromY);
-  await page.mouse.down();
-  for (let i = 1; i <= 8; i++)
-    await page.mouse.move(fromX + ((toX - fromX) * i) / 8, fromY + ((toY - fromY) * i) / 8);
-  // The map source takes the last move a frame or so later: read it once there, or after 1 s.
-  let held = (await drawnPoints())[3];
-  for (let i = 0; i < 20 && !(held && metresBetween(held, first.tap) < 2); i++) {
-    await page.waitForTimeout(50);
-    held = (await drawnPoints())[3];
-  }
-  await page.mouse.up();
-  await page.waitForTimeout(300);
-  placed = await drawnPoints();
+  const last = await dragPoint(3, added ?? beside, first.tap);
+  placed = last.placed;
   check(
-    '  a point dragged into a hintuan follows the pointer, and dropped goes to the box centre',
+    '  a point dragged into a hintuan follows the pointer, and dropped beside a straight stretch stays there',
     placed.length === 4 &&
       !!added &&
       metresBetween(added, beside) < 1 &&
-      !!held &&
-      metresBetween(held, first.tap) < 2 &&
-      metresBetween(placed[3], first.centre) < 0.1,
-    `${first.name}: ${placed.length} point(s), the last added ${added ? metresBetween(added, beside).toFixed(2) : '?'} m from its tap, held ${held ? metresBetween(held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${placed[3] ? metresBetween(placed[3], first.centre).toFixed(2) : '?'} m from its centre`,
+      !!last.held &&
+      metresBetween(last.held, first.tap) < 2 &&
+      metresBetween(placed[3], first.tap) < 2 &&
+      metresBetween(placed[3], first.centre) > 5,
+    `${first.name}: ${placed.length} point(s), the last added ${added ? metresBetween(added, beside).toFixed(2) : '?'} m from its tap, held ${last.held ? metresBetween(last.held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${placed[3] ? `${metresBetween(placed[3], first.tap).toFixed(2)} m from the pointer, ${metresBetween(placed[3], first.centre).toFixed(2)} m from its centre` : 'nowhere'}`,
+  );
+  await page.locator('button[title="Discard this route"]').click();
+  await page.waitForTimeout(300);
+  // A new line's only point has no stretch to go by, so the toolbar decides: in Snap, as a new
+  // route opens, it is dropped at the box's centre, as a Snap tap there would add it.
+  await go(beside, 17);
+  await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 });
+  await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.waitForTimeout(200);
+  await clickAt(beside, 300);
+  const only = (await drawnPoints())[0];
+  const alone = await dragPoint(0, only ?? beside, first.tap);
+  check(
+    "  a line's only point, in Snap, dragged into a hintuan and dropped goes to the box centre",
+    alone.placed.length === 1 &&
+      !!only &&
+      metresBetween(only, beside) < 1 &&
+      !!alone.held &&
+      metresBetween(alone.held, first.tap) < 2 &&
+      metresBetween(alone.placed[0], first.centre) < 0.1,
+    `${first.name}: ${alone.placed.length} point(s), held ${alone.held ? metresBetween(alone.held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${alone.placed[0] ? metresBetween(alone.placed[0], first.centre).toFixed(2) : '?'} m from its centre`,
   );
   await page.locator('button[title="Discard this route"]').click();
   await page.waitForTimeout(300);
