@@ -664,13 +664,17 @@ try {
       // for as long as the slowest request takes: past the check's 35 s now and then on CI (runs
       // 46380176621 and 46438985638, one worker found, the new one still waiting). The page has
       // just reloaded, so let its map load and the network go quiet first: what the tap must then
-      // do is the app's alone. Not quiet within 60 s, it taps all the same and the detail says so.
+      // do is the app's alone. Not quiet within 60 s, it taps all the same and the detail says so,
+      // as it says what was in flight when the update was offered: what a tap then would wait on.
+      const atOffer = inFlightNow();
+      const waitFrom = Date.now();
       await mapLoad(page).catch(() => {});
       const quiet = await until(
         async () => inFlight.size === 0 && Date.now() - lastRequestAt >= 1000,
         (isQuiet) => isQuiet,
         60000,
       );
+      const waited = ((Date.now() - waitFrom) / 1000).toFixed(1);
       const atTap = inFlightNow();
       await Promise.all([
         page.waitForEvent('load', { timeout: 15000 }).catch(() => {}),
@@ -693,7 +697,8 @@ try {
         'tapping Reload brings the new worker in and the button goes',
         !after.waiting && after.controlled && !after.button,
         `${JSON.stringify(after)}, ${workersFound} new worker(s) found, ` +
-          `${quiet ? 'the network quiet at the tap' : `in flight at the tap ${atTap}`}, ` +
+          `in flight when offered ${atOffer}, ` +
+          `${quiet ? `quiet after ${waited} s` : `in flight at the tap ${atTap}`}, ` +
           `in flight now ${inFlightNow()}`,
       );
     }
