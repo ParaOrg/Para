@@ -3,8 +3,8 @@
 // drawing; a step writes the drawing back in order; the router is asked again for a stretch Undo
 // or Redo brought back while it waited, and an answer that came after an Undo is the one Redo
 // brings back; a join undone lets the drawing join again; and a handle's drag, a point's
-// double-click and a bend each record once, before their first change. history-test.mjs holds
-// the stacks themselves.
+// double-click and a bend each record once, before their first change; and while a press holds
+// the drawing, no delete runs either. history-test.mjs holds the stacks themselves.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/drawing-history-hooks-test.mjs
 import { test } from 'node:test';
@@ -22,6 +22,12 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.window ??= globalThis;
 globalThis.HTMLIFrameElement ??= class {};
 const noop = () => {};
+// The pen's and the ghost's keys listen on the window.
+globalThis.addEventListener ??= noop;
+globalThis.removeEventListener ??= noop;
+// The arrows draw in a frame of their own: none comes in Node.
+globalThis.requestAnimationFrame ??= () => 0;
+globalThis.cancelAnimationFrame ??= noop;
 const container = {
   nodeType: 1,
   nodeName: 'DIV',
@@ -348,4 +354,73 @@ test('a bend records once, on its first move past a wobble', () => {
   map.fire('mousemove', mouse(110, 100));
   map.fire('mousemove', mouse(120, 100));
   assert.deepEqual(log, ['hold', 'record', 'reshape', 'reshape']);
+});
+
+// ------------------------------------------------- a press holds the drawing
+/**
+ * A map that answers useDrawing's every call: each source a GeoJSON one, every drawing layer
+ * there, nothing under a pixel; its listeners kept, by event and layer, for the test to fire.
+ */
+function quietMap() {
+  const listeners = new Map();
+  const keep = (type, layerOrFn, fn) =>
+    listeners.set(typeof layerOrFn === 'string' ? `${type} ${layerOrFn}` : type, fn ?? layerOrFn);
+  const switchable = { enable: noop, disable: noop };
+  const known = {
+    on: keep,
+    once: keep,
+    off: noop,
+    fire: (key, e) => listeners.get(key)?.(e),
+    getSource: () => ({ type: 'geojson', setData: noop }),
+    getLayer: () => ({}),
+    hasImage: () => true,
+    queryRenderedFeatures: () => [],
+    project: () => ({ x: 0, y: 0 }),
+    getZoom: () => 15,
+    getBounds: () => ({
+      getWest: () => 121,
+      getEast: () => 121.1,
+      getSouth: () => 14.6,
+      getNorth: () => 14.8,
+    }),
+    getCanvas: () => ({ style: { setProperty: noop, removeProperty: noop } }),
+    getCanvasContainer: () => container,
+    dragPan: switchable,
+    boxZoom: switchable,
+    doubleClickZoom: switchable,
+  };
+  return new Proxy(known, { get: (target, key) => (key in target ? target[key] : noop) });
+}
+
+test('while a press holds a point, no delete runs, by key, bar or right-click, and no Undo', async () => {
+  const map = quietMap();
+  const d = await mount(() => useDrawing(map));
+  await act(async () => d.now.start());
+  await act(async () => d.now.setFreehand(true));
+  for (const p of [A, B, C]) await act(async () => void d.now.addPoint(p));
+  const drawn = d.now.controlPoints;
+  // The mouse presses point 1, and holds it.
+  await act(async () =>
+    map.fire(
+      'mousedown draw-point-dots',
+      mouse(0, 0, { features: [{ properties: { index: 1 } }] }),
+    ),
+  );
+  assert.equal(d.now.canUndo, false, 'Undo rests while held');
+  await act(async () => {
+    d.now.select(1);
+    d.now.deleteSelected();
+    void d.now.deletePoint(0);
+    d.now.undo();
+  });
+  assert.equal(d.now.controlPoints, drawn, 'nothing deleted, nothing undone, mid-press');
+  assert.equal(d.now.canPutBack, false, 'and nothing offered to put back');
+  // Let go: every one of them works again.
+  await act(async () => map.fire('mouseup', {}));
+  assert.equal(d.now.canUndo, true);
+  await act(async () => void d.now.deletePoint(0));
+  assert.equal(d.now.controlPoints.length, 2);
+  await act(async () => d.now.undo());
+  assert.equal(d.now.controlPoints, drawn);
+  await d.unmount();
 });

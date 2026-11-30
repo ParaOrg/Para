@@ -295,10 +295,10 @@ export function useDrawing(
     [record, resolveGaps, writePoints, writeSegments],
   );
 
-  /** Remove a control point, healing the two segments around it into one; a hotspot keeps 3. */
+  /** Remove a point, its two stretches healed into one; a hotspot keeps 3; none while held. */
   const deletePoint = useCallback(
     async (idx: number) => {
-      if (!canDeleteFrom(!!areaRef.current, cpRef.current.length)) return;
+      if (holdingRef.current || !canDeleteFrom(!!areaRef.current, cpRef.current.length)) return;
       record();
       const edit = removeAt(cpRef.current, segRef.current, idx);
       writePoints(edit.points);
@@ -314,7 +314,8 @@ export function useDrawing(
    */
   const deletePoints = useCallback(
     async (indices: readonly number[]) => {
-      if (!canDeleteFrom(!!areaRef.current, cpRef.current.length, indices.length)) return;
+      const count = cpRef.current.length;
+      if (holdingRef.current || !canDeleteFrom(!!areaRef.current, count, indices.length)) return;
       record();
       const edit = removePoints(cpRef.current, segRef.current, indices);
       writePoints(edit.points);
@@ -528,7 +529,6 @@ export function useDrawing(
   // ------------------------------------------------------ layers and events
 
   useDrawLayers(map);
-  const { snapshot } = history;
   // One object for the drawing's life, so the map's handlers are never bound again mid-drag.
   const drawActions = useMemo(
     (): DrawActions => ({
@@ -547,7 +547,7 @@ export function useDrawing(
       select,
       toggleSelect,
       selectAlso,
-      snapshot,
+      snapshot: history.snapshot,
       record,
       hold: history.hold,
       showHandlesAt,
@@ -568,7 +568,7 @@ export function useDrawing(
       select,
       toggleSelect,
       selectAlso,
-      snapshot,
+      history.snapshot,
       record,
       history.hold,
       showHandlesAt,
