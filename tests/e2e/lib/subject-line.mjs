@@ -13,6 +13,33 @@ import { IS_LIVE } from './stand-ins.mjs';
 const STAND_IN_MODE = 'jeepney';
 
 /**
+ * The drawn-on line's vertex the drawing suites centre on, and extend-test cuts at. The router's
+ * answers (fixtures/osrm/answers.json) were recorded with the camera there. Not the line's middle
+ * vertex: a publish that adds or drops a vertex anywhere on the line moves its middle, every
+ * click with it, and the recorded answers no longer match.
+ */
+const SUBJECT_CENTRE = [121.055611, 14.730137];
+
+/**
+ * The index in `line` (a subject line's coordinates) of SUBJECT_CENTRE. On a run with the
+ * stand-ins the pinned line passes it, or the run fails by name. On a live run, where the line
+ * may be another, its middle vertex where it does not.
+ */
+export const centreIndex = (line) => {
+  const at = line.findIndex(
+    ([lng, lat]) =>
+      Math.abs(lng - SUBJECT_CENTRE[0]) < 1e-9 && Math.abs(lat - SUBJECT_CENTRE[1]) < 1e-9,
+  );
+  if (at >= 0) return at;
+  if (!IS_LIVE) {
+    throw new Error(
+      `subject line no longer passes ${SUBJECT_CENTRE}: set SUBJECT_CENTRE to one of its vertices and re-record (tests/e2e/README.md)`,
+    );
+  }
+  return Math.floor(line.length / 2);
+};
+
+/**
  * On a live run, the line each pinned id has stood for so far in this suite, so two pinned ids
  * (extend-test's drawn-on and followed lines) never fall back to the same line.
  */

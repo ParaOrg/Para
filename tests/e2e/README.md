@@ -20,8 +20,10 @@ answered by stand-ins (`lib/stand-ins.mjs`):
   run time from the published map in `public/data/` (`fixtures/route-tables.mjs`, its header for
   what is copied and what is made up) and answered strictly (`lib/route-tables-stand-in.mjs`):
   anything else sent there fails the suite, naming it. Since the drawing suites click the
-  published lines, a publish that changes them may leave the router's recorded answers short:
-  a miss names its request, and re-recording fixes it;
+  published lines, centred on a fixed vertex of the drawn-on line (`SUBJECT_CENTRE`,
+  `lib/subject-line.mjs`) rather than its middle, which moves with any vertex a publish adds or
+  drops, a publish that reshapes the line near that vertex, or removes it, may leave the
+  router's recorded answers short: a miss names its request, and re-recording fixes it;
 - Turnstile (challenges.cloudflare.com): Cloudflare's script, as the always-passing stand-in of
   `lib/fake-turnstile.mjs`, so a page showing the check (the studio's sign-in) gets its token
   without Cloudflare; a suite that tests the check keeps its own (`fakeTurnstile`);
