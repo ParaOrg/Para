@@ -1,8 +1,8 @@
 // The establishments the map draws from the basemap's own places (src/features/routes/map/
 // establishments.ts, establishment-kinds.ts): which places each tier's layer takes, which marker
 // and colour each place gets, that a design's own place labels give them up, and that every
-// family's colour holds against the light grounds and under a white glyph; and that their layers
-// are in the same order after a design switch as on a map opened on that design.
+// family's colour holds in its white rim and under its white glyph, and its name on its halo; and
+// that their layers are in the same order after a design switch as on a map opened on that design.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/establishments-test.mjs
 import { test } from 'node:test';
@@ -17,6 +17,7 @@ import {
   latest,
 } from '@maplibre/maplibre-gl-style-spec';
 
+import { MAP_PAINT } from '../../src/design-system/foundation/map-colours.ts';
 import {
   BASEMAPS,
   COLOUR,
@@ -103,7 +104,7 @@ test('each place goes to its tier alone, with its marker and its family colour',
     assert.equal(evaluate(layer, 'layout', 'icon-image', feature).toString(), image, at);
     assert.equal(
       evaluate(layer, 'paint', 'text-color', feature).toString(),
-      Color.parse(FAMILY_COLOUR[family]).toString(),
+      Color.parse(FAMILY_TEXT_COLOUR[family]).toString(),
       at,
     );
   }
@@ -395,23 +396,22 @@ const contrast = (a, b) => {
 };
 
 // A marker and its white glyph are graphics, so WCAG's non-text contrast (1.4.11) asks 3:1 of
-// each: the marker against the ground it sits on, the glyph against the marker. A name is text,
-// small at 11px, so WCAG's text contrast (1.4.3) asks 4.5:1 of it against what is behind it: its
-// white halo, and Map/Label/halo, the basemap names' own.
+// each against the colour next to it. Every establishment's marker, the pawnshops', Overture's
+// and the terminals' too, is the one image markerImage draws (establishment-images.ts): the
+// family's disc inside a white rim, Paint/casing. So what is next to the disc is that rim, never
+// the ground under the marker, and the glyph sits on the disc. A name is text, small at 11px, so
+// WCAG's text contrast (1.4.3) asks 4.5:1 of it against what is behind it: its white halo, and
+// Map/Label/halo, the basemap names' own.
 
-test('each family marker holds 3:1 on the light grounds', () => {
-  // Monochrome's ground (Positron's) and a building on it, and Coloured's ground (daylight.ts).
-  const grounds = { monochrome: '#f2f3f0', building: '#e0e0db', coloured: '#f7f3eb' };
+test('each family marker holds 3:1 against its white rim', () => {
   for (const [family, colour] of Object.entries(FAMILY_COLOUR)) {
-    for (const [name, ground] of Object.entries(grounds)) {
-      assert.ok(contrast(colour, ground) >= 3, `${family} on ${name}`);
-    }
+    assert.ok(contrast(colour, MAP_PAINT['Paint/casing']) >= 3, `${family} in its rim`);
   }
 });
 
 test("each family's white glyph holds 3:1 on its marker", () => {
   for (const [family, colour] of Object.entries(FAMILY_COLOUR)) {
-    assert.ok(contrast(colour, '#ffffff') >= 3, `${family} under white`);
+    assert.ok(contrast(colour, MAP_PAINT['Paint/casing']) >= 3, `${family} under white`);
   }
 });
 

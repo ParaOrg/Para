@@ -8,13 +8,9 @@ import type {
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
 import { byKind, isEstablishment } from './establishment-expressions';
-import {
-  FAMILY_COLOUR,
-  TIER_ZOOM,
-  establishmentImageOf,
-  type EstablishmentTier,
-} from './establishment-kinds';
+import { TIER_ZOOM, establishmentImageOf, type EstablishmentTier } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
+import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
 import { EVERYDAY_PLACE_LAYOUT, isEverydayTier } from './establishment-spacing';
 import { RAIL_STOPS } from './monochrome';
 import { isExpressionFilter } from './station-mask';
@@ -68,9 +64,9 @@ export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecific
       ...(isEverydayTier(tier) ? EVERYDAY_PLACE_LAYOUT : { 'text-optional': true }),
     },
     paint: {
-      // A name in its family's colour, so it reads as its marker's.
+      // A name in its family's darker shade, so it reads as its marker's and stays legible.
       'text-color': byKind(
-        (kind) => FAMILY_COLOUR[kind.family],
+        (kind) => FAMILY_TEXT_COLOUR[kind.family],
         MAP_PAINT['Paint/basemap-landmark'],
       ),
       'text-halo-color': MAP_PAINT['Paint/casing'],
