@@ -1,12 +1,14 @@
 // The establishments the map draws from the basemap's own places (src/features/routes/map/
 // establishments.ts, establishment-kinds.ts): which places each tier's layer takes, which marker
 // and colour each place gets, that a design's own place labels give them up, and that every
-// family's colour holds against the light grounds and under a white glyph.
+// family's colour holds against the light grounds and under a white glyph; and that their layers
+// are in the same order after a design switch as on a map opened on that design.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/establishments-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 
 import {
   Color,
@@ -15,6 +17,13 @@ import {
   latest,
 } from '@maplibre/maplibre-gl-style-spec';
 
+import {
+  BASEMAPS,
+  COLOUR,
+  MONOCHROME,
+  applyBasemap,
+  styleToDraw,
+} from '../../src/features/routes/map/basemap.ts';
 import { drawEstablishmentExtras } from '../../src/features/routes/map/establishment-extra.ts';
 import {
   ESTABLISHMENT_KINDS,
@@ -30,6 +39,21 @@ import {
   withEstablishments,
 } from '../../src/features/routes/map/establishments.ts';
 import { RAIL_STOPS } from '../../src/features/routes/map/monochrome.ts';
+import { TERMINAL_SOURCE } from '../../src/features/routes/map/terminal-points.ts';
+
+// The establishments' chunk (establishment-drawing.ts) as the page loads it, the terminals with
+// it. Their markers' glyphs are imported as `.svg?raw`, which only Vite reads: here each is an empty
+// module, as the stand-in map below has every image already. The terminals' file is never read:
+// its fetch stays pending, and the layer empty.
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier.endsWith('.svg?raw')
+      ? { url: 'data:text/javascript,export default "";', shortCircuit: true }
+      : next(specifier, context),
+});
+globalThis.fetch = () => new Promise(() => {});
+const { addEstablishmentLayers: drawEveryPlace } =
+  await import('../../src/features/routes/map/establishment-drawing.ts');
 
 /** A place as the tiles give it: OpenMapTiles' class and subclass, a name and a rank. */
 const place = (klass, subclass = klass) => ({
@@ -134,25 +158,144 @@ test('the markers first show where they did: the malls and the big places, then 
   assert.deepEqual(TIER_ZOOM, { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 });
 });
 
-/** A map that keeps its layers' order, as MapLibre's addLayer and moveLayer make it. */
-const orderedMap = (style) => {
-  const ids = style.layers.map((l) => l.id);
-  const at = (before) => (before === undefined ? ids.length : ids.indexOf(before));
-  return {
-    ids,
-    getStyle: () => style,
-    getSource: (id) => (id in style.sources ? style.sources[id] : undefined),
-    getLayer: (id) => (ids.includes(id) ? { id } : undefined),
-    setFilter: () => {},
-    addSource: () => {},
-    addLayer: (layer, before) => ids.splice(at(before), 0, layer.id),
-    moveLayer: (id, before) => {
-      ids.splice(ids.indexOf(id), 1);
-      ids.splice(at(before), 0, id);
-    },
-    on: () => {},
-  };
+/**
+ * The designs' style files, as small as the dressings and the establishments take them: the
+ * basemap's tiles, a place label, and Coloured's places by an icon of their own (Liberty's).
+ */
+const TILES = { openmaptiles: { type: 'vector', url: 'https://tiles.example/planet' } };
+const placeLabel = { id: 'poi', type: 'symbol', source: 'openmaptiles', 'source-layer': 'poi' };
+const plainStyle = () => ({
+  version: 8,
+  sources: TILES,
+  layers: [{ id: 'background', type: 'background' }, placeLabel],
+});
+const DARK = BASEMAPS.find((b) => b.id === 'fiord');
+const STYLE_FILES = {
+  [MONOCHROME.url]: plainStyle,
+  [DARK.url]: plainStyle,
+  [COLOUR.url]: () => ({
+    ...plainStyle(),
+    layers: [
+      ...plainStyle().layers,
+      { ...placeLabel, id: 'poi_r1', layout: { 'icon-image': ['get', 'class'] } },
+    ],
+  }),
 };
+
+/**
+ * A map that keeps its style as MapLibre does: its layers' order as addLayer and moveLayer make
+ * it, its sources, and a design switch through setStyle's transformStyle, with the design's file
+ * from STYLE_FILES. `styledata()` runs what listens for it; `moves` counts moveLayer's calls.
+ */
+const orderedMap = (style) => {
+  let sources = { ...style.sources };
+  let layers = [...style.layers];
+  const listeners = [];
+  const at = (before) =>
+    before === undefined ? layers.length : layers.findIndex((l) => l.id === before);
+  const map = {
+    get ids() {
+      return layers.map((l) => l.id);
+    },
+    moves: 0,
+    getStyle: () => ({ version: 8, sources, layers }),
+    getLayersOrder: () => map.ids,
+    getSource: (id) => sources[id],
+    getLayer: (id) => layers.find((l) => l.id === id),
+    setFilter: () => {},
+    addSource: (id, source) => {
+      sources = { ...sources, [id]: source };
+    },
+    removeSource: (id) => {
+      sources = Object.fromEntries(Object.entries(sources).filter(([key]) => key !== id));
+    },
+    addLayer: (layer, before) => layers.splice(at(before), 0, layer),
+    moveLayer: (id, before) => {
+      map.moves += 1;
+      const layer = map.getLayer(id);
+      layers = layers.filter((l) => l !== layer);
+      layers.splice(at(before), 0, layer);
+    },
+    removeLayer: (id) => {
+      layers = layers.filter((l) => l.id !== id);
+    },
+    hasImage: () => true,
+    addImage: () => {},
+    getZoom: () => 0,
+    getTerrain: () => null,
+    on: (type, listener) => {
+      if (type === 'styledata') listeners.push(listener);
+    },
+    setStyle: (url, { transformStyle }) => {
+      const next = transformStyle(map.getStyle(), STYLE_FILES[url]());
+      sources = { ...next.sources };
+      layers = [...next.layers];
+    },
+    styledata: () => {
+      for (const listener of [...listeners]) listener();
+    },
+  };
+  return map;
+};
+
+/**
+ * A map opened on `b` with its labels shown, its establishments and terminals drawn on each style
+ * as the page's are (establishment-loader.ts), and a label of Para's own over them.
+ */
+const openedOn = (b) => {
+  const map = orderedMap(styleToDraw(b, STYLE_FILES[b.url](), true));
+  map.on('styledata', () => {
+    if (!map.getLayer(ESTABLISHMENT_ANCHOR.id)) return;
+    drawEveryPlace(map, { hasTerminalMarkers: true });
+  });
+  map.styledata();
+  map.addSource('routes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'route-names', type: 'symbol', source: 'routes' });
+  return map;
+};
+
+const switchTo = (map, b) => {
+  applyBasemap(map, b, true);
+  map.styledata();
+};
+
+test('after a design switch, and back, the layers are in the order of a map opened on the design', () => {
+  for (const [first, next] of [
+    [MONOCHROME, DARK],
+    [MONOCHROME, COLOUR],
+    [COLOUR, MONOCHROME],
+    [DARK, COLOUR],
+  ]) {
+    const map = openedOn(first);
+    switchTo(map, next);
+    assert.deepEqual(map.ids, openedOn(next).ids, `${first.label} to ${next.label}`);
+    switchTo(map, first);
+    assert.deepEqual(map.ids, openedOn(first).ids, `${first.label} to ${next.label} and back`);
+    const moves = map.moves;
+    map.styledata();
+    assert.equal(map.moves, moves, 'in place, the next styledata moves nothing');
+  }
+  const map = openedOn(MONOCHROME);
+  switchTo(map, DARK);
+  switchTo(map, MONOCHROME);
+  assert.deepEqual(
+    map.ids.filter(
+      (id) => id.startsWith('establishments') || [RAIL_STOPS.id, TERMINAL_SOURCE].includes(id),
+    ),
+    [
+      'establishments-overture',
+      'establishments-3',
+      'establishments-2',
+      'establishments-1',
+      'establishments-extra',
+      'establishments-0',
+      RAIL_STOPS.id,
+      TERMINAL_SOURCE,
+      ESTABLISHMENT_ANCHOR.id,
+    ],
+    'Monochrome to Dark and back: the rail station names over every place again, and the terminals',
+  );
+});
 
 test('on the map, rail station names are placed before every establishment, and pawnshops after the malls', () => {
   const map = orderedMap({

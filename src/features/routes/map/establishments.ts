@@ -34,9 +34,10 @@ export const ESTABLISHMENT_LAYER_PREFIX = 'establishments-';
  * In drawing order, the malls last: MapLibre places the top layer's symbols first, so where two
  * establishments meet, the lower tier's is kept. A design's rail station names go over them all
  * (isRailStopLabel), so do OpenStreetMap's terminals, and Para's own routes and hotspots go over
- * `ESTABLISHMENT_ANCHOR`: no establishment hides one of those. Until a design switch, which
- * carries the pawnshops' and Overture's layers over the anchor, so over the rail station names
- * (basemap.ts' styleTransform): a known problem of its own.
+ * `ESTABLISHMENT_ANCHOR`: no establishment hides one of those. A design switch keeps the order: it
+ * carries the pawnshops', Overture's and the terminals' layers to the top (basemap.ts'
+ * styleTransform), and each goes back under its neighbour once these are added again
+ * (keepLayerUnder).
  */
 const TIERS: readonly EstablishmentTier[] = [3, 2, 1, 0];
 

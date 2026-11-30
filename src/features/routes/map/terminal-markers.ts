@@ -11,6 +11,7 @@ import {
   establishmentImageOf,
 } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
+import { keepLayerUnder } from './layer-order';
 import {
   COMMUTER_TERMINAL_KINDS,
   TERMINAL_DOTS,
@@ -64,12 +65,15 @@ const following = new WeakSet<MapLibreMap>();
 
 /**
  * The terminals' layer, at the anchor under Para's own labels, its marker on the map first; then
- * the file read (once a page) into it, unless the map draws the studio's dots. Taken away when a style without the anchor (Location
- * Labels off) arrives. A failed read leaves the layer empty until the next style asks again.
+ * the file read (once a page) into it, unless the map draws the studio's dots. Carried over by a
+ * design switch, it goes back under the anchor; with a style without the anchor (Location Labels
+ * off), it is taken away. A failed read leaves it empty until the next style asks again.
  */
 export function drawTerminals(map: MapLibreMap): void {
   const isWanted =
     !map.getSource(TERMINAL_DOTS.source) && map.getLayer(ESTABLISHMENT_ANCHOR.id) !== undefined;
+  if (isWanted && map.getLayer(TERMINAL_SOURCE))
+    keepLayerUnder(map, TERMINAL_SOURCE, ESTABLISHMENT_ANCHOR.id);
   if (isWanted && !map.getSource(TERMINAL_SOURCE)) {
     addEstablishmentImage(map, establishmentImageOf(TERMINAL_GLYPH));
     map.addSource(TERMINAL_SOURCE, {
