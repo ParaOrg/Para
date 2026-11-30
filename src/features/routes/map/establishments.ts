@@ -15,6 +15,7 @@ import {
   type EstablishmentTier,
 } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
+import { EVERYDAY_PLACE_LAYOUT, isEverydayTier } from './establishment-spacing';
 import { RAIL_STOPS } from './monochrome';
 import { isExpressionFilter } from './station-mask';
 
@@ -40,8 +41,9 @@ export const ESTABLISHMENT_LAYER_PREFIX = 'establishments-';
 const TIERS: readonly EstablishmentTier[] = [3, 2, 1, 0];
 
 /**
- * A tier's layer: from its zoom, the marker full size and its name beside it, the name dropped
- * where it does not fit (`text-optional`).
+ * A tier's layer: from its zoom, the marker full size and its name beside it. Where its name does
+ * not fit, a big place (tiers 0 and 1) keeps its marker; an everyday place gives way, marker and
+ * all, and keeps room around its marker (establishment-spacing.ts).
  */
 export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecification {
   return {
@@ -62,7 +64,7 @@ export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecific
       'text-anchor': 'left',
       'text-offset': [0.9, 0],
       'text-max-width': 8,
-      'text-optional': true,
+      ...(isEverydayTier(tier) ? EVERYDAY_PLACE_LAYOUT : { 'text-optional': true }),
     },
     paint: {
       // A name in its family's colour, so it reads as its marker's.

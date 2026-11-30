@@ -23,6 +23,7 @@ import {
   TIER_ZOOM,
 } from '../../src/features/routes/map/establishment-kinds.ts';
 import { ESTABLISHMENT_ANCHOR } from '../../src/features/routes/map/establishment-loader.ts';
+import { EVERYDAY_PLACE_LAYOUT } from '../../src/features/routes/map/establishment-spacing.ts';
 import {
   addEstablishmentLayers,
   establishmentLayer,
@@ -111,8 +112,21 @@ test('every tier: the marker full size and its name together, from the tier’s 
     assert.equal(takes(tier, feature, at), true);
     assert.equal(evaluate(layer, 'layout', 'text-field', feature, at).toString(), 'A place');
     assert.equal('icon-size' in layer.layout, false, `tier ${tier}: MapLibre's full size, 1`);
-    assert.equal(layer.layout['text-optional'], true, `tier ${tier}: a name that won't fit goes`);
   }
+});
+
+test('a big place keeps its marker without its name; an everyday place gives way, with room', () => {
+  for (const tier of [0, 1]) {
+    const { layout } = establishmentLayer(tier);
+    assert.equal(layout['text-optional'], true, `tier ${tier}: a name that won't fit goes alone`);
+    assert.equal('icon-padding' in layout, false, `tier ${tier}: MapLibre's default room`);
+  }
+  for (const tier of [2, 3]) {
+    const { layout } = establishmentLayer(tier);
+    assert.equal(layout['text-optional'], false, `tier ${tier}: shown only with its name`);
+    assert.equal(layout['icon-padding'], 30, `tier ${tier}: about 12 to 15 places a screen`);
+  }
+  assert.deepEqual(EVERYDAY_PLACE_LAYOUT, { 'icon-padding': 30, 'text-optional': false });
 });
 
 test('the markers first show where they did: the malls and the big places, then the errands, then the rest', () => {

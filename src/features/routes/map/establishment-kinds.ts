@@ -7,11 +7,11 @@ import { ESTABLISHMENT_IMAGE_PREFIX } from './establishment-loader';
  * every design's tiles): which places, in which family, with which glyph, from which zoom. The
  * pattern is Apple Maps' (the owner's baseline, 2026-11-22): a round marker in the family's colour
  * with a white glyph, full size and named from the zoom it first shows (TIER_ZOOM), the big places
- * before the small shops, and collisions thinning the rest: a name that does not fit is dropped,
- * its marker kept. The look is a placeholder until the owner's Figma: the colours are tokens
- * (Map/Establishment/…), the glyphs Maki's and Temaki's (establishment-icons/, both CC0). Like the
- * layers (establishments.ts), this is in the establishments' own chunk, fetched once a design
- * shows them: none of it is in the page's opening code.
+ * before the small shops, and collisions thinning the rest: a big place keeps its marker where its
+ * name does not fit, and an everyday place shows only named, with room around it
+ * (establishment-spacing.ts). The look is a placeholder until the owner's Figma: the colours are
+ * tokens (Map/Establishment/…), the glyphs Maki's and Temaki's (establishment-icons/, both CC0).
+ * Like the layers, this is in the establishments' own chunk: none of it is in the opening code.
  *
  * Pawnshops, remittance and bayad centers are not in the basemap's tiles (OpenMapTiles has no
  * class for them): they come with Para's own establishments file.
