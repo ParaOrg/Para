@@ -88,8 +88,21 @@ export function useDrawEvents(
     map.on('mouseleave', POINT_LAYER, leave);
     map.on('mouseenter', HIT_LAYER, enterLine);
     map.on('mouseleave', HIT_LAYER, leave);
+    // A press the page lost (the window left, the browser took the pointer back) ends as a release
+    // would: a mouse's gestures on the document's mouseup, a finger's as a cancel. Else its hold
+    // (grab) would keep Undo, Redo and Delete off until the next press.
+    const releaseAll = () => {
+      if (!refs.holding.current) return;
+      document.dispatchEvent(new MouseEvent('mouseup'));
+      onTouchCancel();
+      letGo(ctx);
+    };
+    window.addEventListener('blur', releaseAll);
+    document.addEventListener('pointercancel', releaseAll);
 
     return () => {
+      window.removeEventListener('blur', releaseAll);
+      document.removeEventListener('pointercancel', releaseAll);
       detachPen();
       detachHandles();
       detachBend();

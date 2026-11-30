@@ -22,9 +22,12 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.window ??= globalThis;
 globalThis.HTMLIFrameElement ??= class {};
 const noop = () => {};
-// The pen's and the ghost's keys listen on the window.
-globalThis.addEventListener ??= noop;
-globalThis.removeEventListener ??= noop;
+// The window and the document, as event targets: the gestures listen on both.
+const windowEvents = new EventTarget();
+for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent'])
+  globalThis[k] ??= windowEvents[k].bind(windowEvents);
+globalThis.MouseEvent ??= class extends Event {};
+const documentEvents = new EventTarget();
 // The arrows draw in a frame of their own: none comes in Node.
 globalThis.requestAnimationFrame ??= () => 0;
 globalThis.cancelAnimationFrame ??= noop;
@@ -38,8 +41,9 @@ const container = {
 };
 const doc = {
   nodeType: 9,
-  addEventListener: noop,
-  removeEventListener: noop,
+  addEventListener: documentEvents.addEventListener.bind(documentEvents),
+  removeEventListener: documentEvents.removeEventListener.bind(documentEvents),
+  dispatchEvent: documentEvents.dispatchEvent.bind(documentEvents),
   defaultView: globalThis,
   documentElement: container,
   body: container,
@@ -292,6 +296,7 @@ function gestureContext() {
     points: { current: points },
     segments: { current: segments },
     area: { current: null },
+    moving: { current: false },
   };
   const ctx = {
     map,
@@ -422,5 +427,28 @@ test('while a press holds a point, no delete runs, by key, bar or right-click, a
   assert.equal(d.now.controlPoints.length, 2);
   await act(async () => d.now.undo());
   assert.equal(d.now.controlPoints, drawn);
+  await d.unmount();
+});
+
+test('a press the window lost lets go: Undo and Delete come back without a release', async () => {
+  const map = quietMap();
+  const d = await mount(() => useDrawing(map));
+  await act(async () => d.now.start());
+  await act(async () => d.now.setFreehand(true));
+  for (const p of [A, B, C]) await act(async () => void d.now.addPoint(p));
+  await act(async () =>
+    map.fire(
+      'mousedown draw-point-dots',
+      mouse(0, 0, { features: [{ properties: { index: 1 } }] }),
+    ),
+  );
+  assert.equal(d.now.canUndo, false, 'held');
+  // A dialog or another window takes the page's focus; the mouse's release never comes to it.
+  await act(async () => globalThis.dispatchEvent(new Event('blur')));
+  assert.equal(d.now.canUndo, true, 'let go');
+  await act(async () => void d.now.deletePoint(0));
+  assert.equal(d.now.controlPoints.length, 2);
+  await act(async () => d.now.undo());
+  assert.equal(d.now.controlPoints.length, 3);
   await d.unmount();
 });
