@@ -9,14 +9,15 @@ import type { DrawRefs } from './draw-context';
 /** What a tap reads of a hotspot: its box. */
 export type TapHotspot = Pick<Hotspot, 'area'>;
 
-/** The saved hotspots, read at the moment of a tap. */
+/** The saved hotspots, read at the moment of a tap or a drop. */
 export type ReadHotspots = () => readonly TapHotspot[];
 
 /**
- * The widest box whose centre takes a tap, in metres across. Past it, one centre is too far from
- * most of the taps in the box, and Snap's router takes a point to a road only within SNAP_RADIUS_M
- * (snap.ts), which a long box's centre can be beyond. TM. Kalaw's box, about 593 m by 30 m, and
- * Remedios's, about 422 m by 28 m, keep their taps where they land.
+ * The widest box whose centre takes a tap or a dropped point, in metres across. Past it, one
+ * centre is too far from most of the taps in the box, and Snap's router takes a point to a road
+ * only within SNAP_RADIUS_M (snap.ts), which a long box's centre can be beyond. TM. Kalaw's box,
+ * about 593 m by 30 m, and Remedios's, about 422 m by 28 m, keep their taps and drops where they
+ * land.
  */
 export const MAX_CENTRED_M = 60;
 
@@ -28,11 +29,11 @@ function acrossM(ring: Ring): number {
 }
 
 /**
- * Where a tap adds a point to a route's line: inside a hotspot's box up to MAX_CENTRED_M across,
- * a hintuan's or a terminal's, the box's centre (boxCentre: inside the box however it bends);
- * inside a longer box or outside every box, the tap itself. In Snap the router then takes the
- * centre to the road beside the box, as it takes any tap, when a road is within SNAP_RADIUS_M of
- * it; in Draw the line goes to the centre.
+ * Where a tap adds a point to a route's line, or a dragged point is dropped: inside a hotspot's
+ * box up to MAX_CENTRED_M across, a hintuan's or a terminal's, the box's centre (boxCentre: inside
+ * the box however it bends); inside a longer box or outside every box, the tap or the drop itself.
+ * In Snap the router then takes the centre to the road beside the box, as it takes any tap, when a
+ * road is within SNAP_RADIUS_M of it; in Draw the line goes to the centre.
  *
  * Where such boxes overlap, the smallest holds the tap: a hintuan drawn inside a terminal keeps
  * its own centre, and the terminal takes every tap on the rest of its box. The nearest centre
@@ -55,3 +56,19 @@ export const placedAt = (
   { lng, lat }: { lng: number; lat: number },
 ): LngLat =>
   refs.area.current ? [lng, lat] : tapPoint([lng, lat], refs.hotspots.current?.() ?? []);
+
+/**
+ * Where a point of a route's line, dragged to `dropped`, goes as it is let go: tapPoint's centre
+ * when that is elsewhere, or null when it stays where it was dropped. While dragged it follows the
+ * pointer exactly; only the drop moves it. A hotspot's corners stay where they are dropped, and
+ * the curved point a Draw press-and-drag makes is not a drop (draw-pen.ts).
+ */
+export function droppedAt(
+  refs: Pick<DrawRefs, 'area' | 'hotspots'>,
+  dropped: LngLat,
+): LngLat | null {
+  if (refs.area.current) return null;
+  const placed = tapPoint(dropped, refs.hotspots.current?.() ?? []);
+  // No box took it when tapPoint gives back its argument unchanged: the very array, by reference.
+  return placed === dropped ? null : placed;
+}
