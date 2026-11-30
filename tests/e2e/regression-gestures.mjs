@@ -6,7 +6,7 @@
 // Opens /studio/?e2e=1, which in development skips the sign-in door so
 // drawing can be exercised while signed out (Done still asks to sign in
 // before saving). Before each drawing section the map is jumped to a
-// street-level view centred on the middle vertex of the pinned subject line
+// street-level view centred on a fixed vertex of the pinned subject line
 // (lib/subject-line.mjs), or a fixed Metro Manila point when the database has none.
 // Route clicks and drags land on that saved route's own vertices, or along a segment's own
 // road: the router refuses a click more than 25 m from a road, and a refused
@@ -16,7 +16,7 @@
 import { chromium } from 'playwright';
 import { BASE, harness, nodeFetch, waitForMapSettled, waitForSource } from './lib/harness.mjs';
 import { drawing } from './lib/studio.mjs';
-import { assertNoOverview, subjectLine, watchOverviews } from './lib/subject-line.mjs';
+import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const { check, tally } = harness({ bracketed: true });
 const b = await chromium.launch();
@@ -91,7 +91,7 @@ const centerOnLand = async () => {
   );
   savedLine = subject?.geometry.coordinates ?? [];
   if (subject) assertNoOverview(overviews, subject.properties.id, 'clicking its road vertices');
-  const center = savedLine.length > 0 ? savedLine[Math.floor(savedLine.length / 2)] : CUBAO;
+  const center = savedLine.length > 0 ? savedLine[centreIndex(savedLine)] : CUBAO;
   await page.evaluate((c) => {
     window.__map.jumpTo({ center: c, zoom: 15 });
   }, center);
