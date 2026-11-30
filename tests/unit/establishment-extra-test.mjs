@@ -1,6 +1,6 @@
 // The establishments the basemap's tiles lack (src/features/routes/map/establishment-extra.ts,
-// .scratch/establishments step E3b): which cells a view asks for, and which of a cell's places
-// the layer draws.
+// .scratch/establishments step E3b): which cells a view asks for, which of a cell's places the
+// layer draws, and in which marker and name colour.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/establishment-extra-test.mjs
 import { test } from 'node:test';
@@ -12,6 +12,12 @@ import {
   EXTRA_MIN_ZOOM,
   extraFeatures,
 } from '../../src/features/routes/map/establishment-extra.ts';
+import {
+  EXTRA_FAMILY,
+  EXTRA_KIND_GLYPH,
+  establishmentImageOf,
+} from '../../src/features/routes/map/establishment-kinds.ts';
+import { FAMILY_TEXT_COLOUR } from '../../src/features/routes/map/establishment-name-colour.ts';
 
 test('a street-level view asks for the cells it touches, and a wide one for none', () => {
   // A phone at z16 over Cubao: about 0.007° across, inside one cell.
@@ -52,6 +58,17 @@ test('the layer starts at street level, each marker full size with its name', ()
   assert.equal(EXTRA_MIN_ZOOM, 16);
   assert.deepEqual(EXTRA_LAYER.layout['text-field'], ['get', 'name']);
   assert.equal('icon-size' in EXTRA_LAYER.layout, false, "MapLibre's full size, 1");
+});
+
+test("each marker is its kind's, and its name in its family's content colour", () => {
+  assert.deepEqual(EXTRA_LAYER.layout['icon-image'], [
+    'match',
+    ['get', 'kind'],
+    'pawnshop',
+    establishmentImageOf(EXTRA_KIND_GLYPH.pawnshop),
+    establishmentImageOf(EXTRA_KIND_GLYPH.remittance),
+  ]);
+  assert.equal(EXTRA_LAYER.paint['text-color'], FAMILY_TEXT_COLOUR[EXTRA_FAMILY]);
 });
 
 test('a pawnshop gives way as an everyday place does: shown only with its name, with room', () => {

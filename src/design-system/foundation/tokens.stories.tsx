@@ -436,6 +436,11 @@ function TokensPage() {
           cls="bg-map-rail-metro-rail-way-three-timeline-surface"
         />
         <Swatch
+          box="bg-surface border-3 border-map-rail-metro-rail-way-three-station-border"
+          token="…/MetroRailWayThree/Station/border"
+          cls="border-map-rail-metro-rail-way-three-station-border"
+        />
+        <Swatch
           box="bg-map-ferry-surface border-3 border-map-ferry-border-primary"
           token="Map/Ferry"
           cls="bg-map-ferry-surface"
@@ -449,6 +454,146 @@ function TokensPage() {
           box="bg-map-ferry-timeline-surface"
           token="…/Ferry/Timeline"
           cls="bg-map-ferry-timeline-surface"
+        />
+      </Group>
+
+      <Group title="Map — the establishments' markers (in establishment-colours.ts, for the map to paint)">
+        <Swatch
+          box="bg-map-establishment-food-surface"
+          token="Map/Establishment/Food/surface"
+          cls="bg-map-establishment-food-surface"
+        />
+        <Swatch
+          box="bg-map-establishment-shopping-surface"
+          token="…/Shopping/surface"
+          cls="bg-map-establishment-shopping-surface"
+        />
+        <Swatch
+          box="bg-map-establishment-mall-surface"
+          token="…/Mall/surface"
+          cls="bg-map-establishment-mall-surface"
+        />
+        <Swatch
+          box="bg-map-establishment-money-surface"
+          token="…/Money/surface"
+          cls="bg-map-establishment-money-surface"
+        />
+        <Swatch
+          box="bg-map-establishment-health-surface"
+          token="…/Health/surface"
+          cls="bg-map-establishment-health-surface"
+        />
+        <Swatch
+          box="bg-map-establishment-education-surface"
+          token="…/Education/surface"
+          cls="bg-map-establishment-education-surface"
+        />
+        <Swatch
+          box="bg-map-establishment-transport-surface"
+          token="…/Transport/surface"
+          cls="bg-map-establishment-transport-surface"
+        />
+        <Swatch
+          box="bg-map-establishment-services-surface"
+          token="…/Services/surface"
+          cls="bg-map-establishment-services-surface"
+        />
+        <Swatch
+          box="bg-map-establishment-safety-surface"
+          token="…/Safety/surface"
+          cls="bg-map-establishment-safety-surface"
+        />
+      </Group>
+
+      <Group title="Map — the establishments' names, a darker shade of each marker (establishment-colours.ts)">
+        <Swatch
+          box="bg-map-establishment-food-content"
+          token="Map/Establishment/Food/content"
+          cls="bg-map-establishment-food-content"
+        />
+        <Swatch
+          box="bg-map-establishment-shopping-content"
+          token="…/Shopping/content"
+          cls="bg-map-establishment-shopping-content"
+        />
+        <Swatch
+          box="bg-map-establishment-mall-content"
+          token="…/Mall/content"
+          cls="bg-map-establishment-mall-content"
+        />
+        <Swatch
+          box="bg-map-establishment-money-content"
+          token="…/Money/content"
+          cls="bg-map-establishment-money-content"
+        />
+        <Swatch
+          box="bg-map-establishment-health-content"
+          token="…/Health/content"
+          cls="bg-map-establishment-health-content"
+        />
+        <Swatch
+          box="bg-map-establishment-education-content"
+          token="…/Education/content"
+          cls="bg-map-establishment-education-content"
+        />
+        <Swatch
+          box="bg-map-establishment-transport-content"
+          token="…/Transport/content"
+          cls="bg-map-establishment-transport-content"
+        />
+        <Swatch
+          box="bg-map-establishment-services-content"
+          token="…/Services/content"
+          cls="bg-map-establishment-services-content"
+        />
+        <Swatch
+          box="bg-map-establishment-safety-content"
+          token="…/Safety/content"
+          cls="bg-map-establishment-safety-content"
+        />
+      </Group>
+
+      <Group title="Map — the basemap's areas, names and roads (in basemap-colours.ts, for the map to paint)">
+        <Swatch
+          box="bg-map-area-mall-surface"
+          token="Map/Area/Mall/surface"
+          cls="bg-map-area-mall-surface"
+        />
+        <Swatch
+          box="bg-map-area-commercial-surface"
+          token="…/Commercial/surface"
+          cls="bg-map-area-commercial-surface"
+        />
+        <Swatch
+          box="bg-map-area-university-surface"
+          token="…/University/surface"
+          cls="bg-map-area-university-surface"
+        />
+        <Swatch
+          box="bg-map-area-hospital-surface"
+          token="…/Hospital/surface"
+          cls="bg-map-area-hospital-surface"
+        />
+        <Swatch
+          box="bg-map-label-street-content-minor"
+          token="Map/Label/Street/content-minor"
+          cls="bg-map-label-street-content-minor"
+        />
+        <Swatch
+          box="bg-map-label-street-content-major"
+          token="…/Street/content-major"
+          cls="bg-map-label-street-content-major"
+        />
+        <Swatch
+          box="bg-map-label-district-content"
+          token="Map/Label/District/content"
+          cls="bg-map-label-district-content"
+        />
+        <Swatch box="bg-map-label-halo" token="Map/Label/halo" cls="bg-map-label-halo" />
+        <Swatch
+          box="bg-map-road-band-surface"
+          token="Map/Road/Band/surface"
+          cls="bg-map-road-band-surface"
         />
       </Group>
 
@@ -748,6 +893,47 @@ function TokensPage() {
               { step: '800', cls: 'bg-ferry-800' },
               { step: '900', cls: 'bg-ferry-900' },
               { step: '950', cls: 'bg-ferry-950' },
+            ]}
+          />
+          <Ramp
+            name="map-establishment"
+            boxes={[
+              { step: 'food', cls: 'bg-map-establishment-food' },
+              { step: 'shop', cls: 'bg-map-establishment-shopping' },
+              { step: 'mall', cls: 'bg-map-establishment-mall' },
+              { step: 'money', cls: 'bg-map-establishment-money' },
+              { step: 'health', cls: 'bg-map-establishment-health' },
+              { step: 'edu', cls: 'bg-map-establishment-education' },
+              { step: 'trans', cls: 'bg-map-establishment-transport' },
+              { step: 'serv', cls: 'bg-map-establishment-services' },
+              { step: 'safety', cls: 'bg-map-establishment-safety' },
+            ]}
+          />
+          <Ramp
+            name="map-establishment/…-content (in code: map-…-content)"
+            boxes={[
+              { step: 'food', cls: 'bg-map-food-content' },
+              { step: 'shop', cls: 'bg-map-shopping-content' },
+              { step: 'mall', cls: 'bg-map-mall-content' },
+              { step: 'money', cls: 'bg-map-money-content' },
+              { step: 'health', cls: 'bg-map-health-content' },
+              { step: 'edu', cls: 'bg-map-education-content' },
+              { step: 'trans', cls: 'bg-map-transport-content' },
+              { step: 'serv', cls: 'bg-map-services-content' },
+            ]}
+          />
+          <Ramp
+            name="map-area, map-label (halo: map-halo), map-road"
+            boxes={[
+              { step: 'mall', cls: 'bg-map-area-mall' },
+              { step: 'comm', cls: 'bg-map-area-commercial' },
+              { step: 'univ', cls: 'bg-map-area-university' },
+              { step: 'hosp', cls: 'bg-map-area-hospital' },
+              { step: 'minor', cls: 'bg-map-label-street-minor' },
+              { step: 'major', cls: 'bg-map-label-street-major' },
+              { step: 'dist', cls: 'bg-map-label-district' },
+              { step: 'halo', cls: 'bg-map-halo' },
+              { step: 'band', cls: 'bg-map-road-band' },
             ]}
           />
           <Ramp

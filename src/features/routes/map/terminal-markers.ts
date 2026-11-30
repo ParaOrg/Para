@@ -4,13 +4,13 @@ import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
 import { addEstablishmentImage } from './establishment-images';
 import {
-  FAMILY_COLOUR,
   TERMINAL_FAMILY,
   TERMINAL_GLYPH,
   TERMINAL_ZOOM,
   establishmentImageOf,
 } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
+import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
 import { keepLayerUnder } from './layer-order';
 import {
   COMMUTER_TERMINAL_KINDS,
@@ -55,7 +55,7 @@ export const TERMINAL_LAYER: SymbolLayerSpecification = {
     'text-optional': true,
   },
   paint: {
-    'text-color': FAMILY_COLOUR[TERMINAL_FAMILY],
+    'text-color': FAMILY_TEXT_COLOUR[TERMINAL_FAMILY],
     'text-halo-color': MAP_PAINT['Paint/casing'],
     'text-halo-width': 1.2,
   },

@@ -28,16 +28,16 @@ const MALL_NAME = 'SM City Fairview';
 const GLYPHS = [
   ...new Set(ESTABLISHMENT_KINDS.filter((kind) => kind.tier > 0).map((kind) => kind.glyph)),
 ];
-/** A name in its family's colour, as the map writes it (FAMILY_COLOUR's tokens). */
+/** A name in its family's darker shade, as the map writes it (FAMILY_TEXT_COLOUR's tokens). */
 const FAMILY_TEXT = {
-  food: 'text-map-establishment-food-surface',
-  shopping: 'text-map-establishment-shopping-surface',
-  money: 'text-map-establishment-money-surface',
-  health: 'text-map-establishment-health-surface',
-  education: 'text-map-establishment-education-surface',
-  transport: 'text-map-establishment-transport-surface',
-  services: 'text-map-establishment-services-surface',
-  safety: 'text-map-establishment-safety-surface',
+  food: 'text-map-establishment-food-content',
+  shopping: 'text-map-establishment-shopping-content',
+  money: 'text-map-establishment-money-content',
+  health: 'text-map-establishment-health-content',
+  education: 'text-map-establishment-education-content',
+  transport: 'text-map-establishment-transport-content',
+  services: 'text-map-establishment-services-content',
+  safety: 'text-map-establishment-safety-content',
 } satisfies Record<EstablishmentFamily, string>;
 
 /**

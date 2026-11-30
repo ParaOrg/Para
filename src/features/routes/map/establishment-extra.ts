@@ -8,12 +8,8 @@ import {
   type CellFeature,
   type CellLayer,
 } from './establishment-cell-layer';
-import {
-  EXTRA_FAMILY,
-  EXTRA_KIND_GLYPH,
-  FAMILY_COLOUR,
-  establishmentImageOf,
-} from './establishment-kinds';
+import { EXTRA_FAMILY, EXTRA_KIND_GLYPH, establishmentImageOf } from './establishment-kinds';
+import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
 import { EVERYDAY_PLACE_LAYOUT } from './establishment-spacing';
 import type { EstablishmentCell } from '../published/establishment-file-schema';
 import { establishmentFiles } from '../published/fetch-establishments';
@@ -81,7 +77,7 @@ export function cellSymbolLayer(
   };
 }
 
-export const EXTRA_LAYER = cellSymbolLayer(EXTRA_SOURCE, IMAGE, FAMILY_COLOUR[EXTRA_FAMILY]);
+export const EXTRA_LAYER = cellSymbolLayer(EXTRA_SOURCE, IMAGE, FAMILY_TEXT_COLOUR[EXTRA_FAMILY]);
 
 const EXTRAS: CellLayer<EstablishmentCell> = {
   layer: EXTRA_LAYER,

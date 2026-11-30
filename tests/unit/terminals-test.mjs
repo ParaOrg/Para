@@ -2,17 +2,21 @@
 // under its contract (src/features/routes/published/terminal-file-schema.ts); the commuter's
 // markers take the jeepney, UV and bus terminals and the studio's dots all four kinds
 // (src/features/routes/map/terminal-points.ts); and the markers' bus is transport's, with its
-// glyph vendored beside the others.
+// glyph vendored beside the others and its name in transport's content colour.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/terminals-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 
 import {
+  TERMINAL_FAMILY,
   TERMINAL_GLYPH,
+  establishmentImageOf,
   familyOfGlyph,
 } from '../../src/features/routes/map/establishment-kinds.ts';
+import { FAMILY_TEXT_COLOUR } from '../../src/features/routes/map/establishment-name-colour.ts';
 import {
   COMMUTER_TERMINAL_KINDS,
   terminalFeatures,
@@ -25,6 +29,16 @@ import {
 const FILE = JSON.parse(
   readFileSync(new URL('../../public/data/terminals.v1.json', import.meta.url), 'utf8'),
 );
+
+// terminal-markers.ts reaches the glyphs' SVGs, which Vite reads as text and Node cannot; the
+// layer needs none of them, so each reads as an empty one.
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier.endsWith('.svg?raw')
+      ? { url: 'data:text/javascript,export default "";', shortCircuit: true }
+      : next(specifier, context),
+});
+const { TERMINAL_LAYER } = await import('../../src/features/routes/map/terminal-markers.ts');
 
 test('the built file reads under the contract, each row as a terminal', () => {
   const { terminals, attribution } = terminalFileSchema.parse(FILE);
@@ -67,4 +81,10 @@ test("the markers' bus is transport's, and its Maki glyph is vendored", () => {
     import.meta.url,
   );
   assert.ok(existsSync(icon));
+});
+
+test("the marker is the bus, and its name in transport's content colour", () => {
+  assert.equal(TERMINAL_LAYER.layout['icon-image'], establishmentImageOf(TERMINAL_GLYPH));
+  assert.equal(TERMINAL_FAMILY, 'transport');
+  assert.equal(TERMINAL_LAYER.paint['text-color'], FAMILY_TEXT_COLOUR.transport);
 });
