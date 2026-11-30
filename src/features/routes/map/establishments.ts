@@ -40,25 +40,23 @@ export const ESTABLISHMENT_LAYER_PREFIX = 'establishments-';
 const TIERS: readonly EstablishmentTier[] = [3, 2, 1, 0];
 
 /**
- * A tier's layer: the marker from its zoom, small at first; the name beside it a zoom closer, the
- * marker full size by then. A mall's name comes with its marker, full size from the start.
+ * A tier's layer: from its zoom, the marker full size and its name beside it, the name dropped
+ * where it does not fit (`text-optional`).
  */
 export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecification {
-  const { marker, name } = TIER_ZOOM[tier];
   return {
     id: `${ESTABLISHMENT_LAYER_PREFIX}${tier}`,
     type: 'symbol',
     source: SOURCE,
     'source-layer': SOURCE_LAYER,
-    minzoom: marker,
+    minzoom: TIER_ZOOM[tier],
     filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'name'], isEstablishment(tier)],
     layout: {
       'icon-image': byKind((kind) => establishmentImageOf(kind.glyph), ''),
-      'icon-size': name > marker ? ['interpolate', ['linear'], ['zoom'], marker, 0.7, name, 1] : 1,
       'icon-allow-overlap': false,
       // The most important place in a tile's grid first (OpenMapTiles' rank: 1 is the most).
       'symbol-sort-key': ['get', 'rank'],
-      'text-field': ['step', ['zoom'], '', name, ['get', 'name']],
+      'text-field': ['get', 'name'],
       'text-font': ['Noto Sans Italic'],
       'text-size': 11,
       'text-anchor': 'left',

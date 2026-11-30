@@ -13,10 +13,12 @@ import {
   OVERTURE_ONLY_GLYPH_FAMILY,
   TERMINAL_FAMILY,
   TERMINAL_GLYPH,
+  TERMINAL_ZOOM,
   TIER_ZOOM,
   type EstablishmentFamily,
   type EstablishmentGlyph,
 } from './establishment-kinds';
+import { SMALL_LODGING_ZOOM } from './establishment-overture';
 
 /** The malls (tier 0): drawn as the map first shows one, with its name. */
 const MALLS = ESTABLISHMENT_KINDS.filter((kind) => kind.tier === 0);
@@ -90,22 +92,21 @@ function EstablishmentLegend() {
           <span className={cn(FAMILY_TEXT[kind.family], 'italic')}>{MALL_NAME}</span>
           <span>
             a mall: {kind.family}, a district&apos;s landmark, the marker and its name together from
-            zoom {TIER_ZOOM[kind.tier].marker}
+            zoom {TIER_ZOOM[kind.tier]}
           </span>
         </li>
       ))}
       {GLYPHS.map((glyph) => {
         const kind = ESTABLISHMENT_KINDS.find((k) => k.glyph === glyph && k.tier > 0);
         if (!kind) return null;
-        const { marker, name } = TIER_ZOOM[kind.tier];
         const shared = sharedBy(glyph);
         return (
           <li key={glyph} className="flex items-center gap-3">
             <Marker glyph={glyph} />
             <span>
               {glyph}
-              {shared && ` (${shared})`}: {kind.family}, the marker from zoom {marker}, its name
-              from {name}
+              {shared && ` (${shared})`}: {kind.family}, the marker and its name together from zoom{' '}
+              {TIER_ZOOM[kind.tier]}
             </span>
           </li>
         );
@@ -114,8 +115,8 @@ function EstablishmentLegend() {
         <li key={glyph} className="flex items-center gap-3">
           <Marker glyph={glyph} />
           <span>
-            {glyph}: {kind}, {EXTRA_FAMILY}, from Para&apos;s own files, the marker from zoom{' '}
-            {EXTRA_MIN_ZOOM}, its name from {EXTRA_MIN_ZOOM + 1}
+            {glyph}: {kind}, {EXTRA_FAMILY}, from Para&apos;s own files, the marker and its name
+            together from zoom {EXTRA_MIN_ZOOM}
           </span>
         </li>
       ))}
@@ -124,7 +125,7 @@ function EstablishmentLegend() {
           <Marker glyph={glyph} />
           <span>
             {glyph}: {family}, Overture&apos;s hotels from zoom {EXTRA_MIN_ZOOM}, its smaller places
-            to stay from {EXTRA_MIN_ZOOM + 1}
+            to stay from {SMALL_LODGING_ZOOM}, each with its name
           </span>
         </li>
       ))}
@@ -132,8 +133,8 @@ function EstablishmentLegend() {
         <Marker glyph={TERMINAL_GLYPH} />
         <span>
           {TERMINAL_GLYPH}: OpenStreetMap&apos;s jeepney, UV and bus terminals, {TERMINAL_FAMILY}, a
-          shade smaller, the marker from zoom {TIER_ZOOM[2].marker}, its name from{' '}
-          {TIER_ZOOM[2].name}
+          shade smaller, the marker from zoom {TERMINAL_ZOOM.marker}, its name from{' '}
+          {TERMINAL_ZOOM.name}
         </span>
       </li>
     </ul>
@@ -154,8 +155,10 @@ export const Legend: Story = {
     await expect(canvasElement.querySelectorAll('li')).toHaveLength(count);
     await expect(canvasElement.querySelectorAll('canvas')).toHaveLength(count);
     const mall = within(canvasElement).getByText(MALL_NAME).closest('li');
-    await expect(mall).toHaveTextContent(`together from zoom ${TIER_ZOOM[0].marker}`);
+    await expect(mall).toHaveTextContent(`together from zoom ${TIER_ZOOM[0]}`);
     await expect(within(canvasElement).getByText(/^shop \(department store\)/)).toBeVisible();
-    await expect(within(canvasElement).getByText(/^pharmacy: health/)).toBeVisible();
+    await expect(within(canvasElement).getByText(/^pharmacy: health/)).toHaveTextContent(
+      `the marker and its name together from zoom ${TIER_ZOOM[2]}`,
+    );
   },
 };

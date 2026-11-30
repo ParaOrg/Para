@@ -49,7 +49,7 @@ const IMAGE: ExpressionSpecification = [
 
 /**
  * A layer of places from Para's cell files, styled as the basemap's establishments are
- * (establishments.ts): the marker from EXTRA_MIN_ZOOM, its name a zoom closer, as an errand's is.
+ * (establishments.ts): from EXTRA_MIN_ZOOM, the marker full size and its name beside it.
  */
 export function cellSymbolLayer(
   id: string,
@@ -63,16 +63,7 @@ export function cellSymbolLayer(
     minzoom: EXTRA_MIN_ZOOM,
     layout: {
       'icon-image': image,
-      'icon-size': [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        EXTRA_MIN_ZOOM,
-        0.85,
-        EXTRA_MIN_ZOOM + 1,
-        1,
-      ],
-      'text-field': ['step', ['zoom'], '', EXTRA_MIN_ZOOM + 1, ['get', 'name']],
+      'text-field': ['get', 'name'],
       'text-font': ['Noto Sans Italic'],
       'text-size': 11,
       'text-anchor': 'left',

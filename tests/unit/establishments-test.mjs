@@ -97,37 +97,27 @@ test('not ours: a station, a bus stop, a hotel, a charging point, a nursing home
   }
 });
 
-test('the marker first, small; the name beside it a zoom closer', () => {
-  for (const tier of [1, 2, 3]) {
+test('every tier: the marker full size and its name together, from the tier’s zoom', () => {
+  const places = [
+    [0, place('shop', 'mall')],
+    [1, place('grocery', 'department_store')],
+    [2, place('atm')],
+    [3, place('cafe')],
+  ];
+  for (const [tier, feature] of places) {
     const layer = establishmentLayer(tier);
-    const { marker, name } = TIER_ZOOM[tier];
-    assert.equal(layer.minzoom, marker);
-    const atm = place('atm');
-    assert.equal(evaluate(layer, 'layout', 'text-field', atm, name - 0.5).toString(), '');
-    assert.equal(evaluate(layer, 'layout', 'text-field', atm, name).toString(), 'A place');
-    assert.equal(evaluate(layer, 'layout', 'icon-size', atm, marker), 0.7);
-    assert.equal(evaluate(layer, 'layout', 'icon-size', atm, name), 1);
+    const at = TIER_ZOOM[tier];
+    assert.equal(layer.minzoom, at);
+    assert.equal(takes(tier, feature, at), true);
+    assert.equal(evaluate(layer, 'layout', 'text-field', feature, at).toString(), 'A place');
+    assert.equal('icon-size' in layer.layout, false, `tier ${tier}: MapLibre's full size, 1`);
+    assert.equal(layer.layout['text-optional'], true, `tier ${tier}: a name that won't fit goes`);
   }
-  assert.ok(TIER_ZOOM[0].name < TIER_ZOOM[1].name, 'a mall named before the other big places');
-  assert.ok(
-    TIER_ZOOM[0].marker <= TIER_ZOOM[1].marker,
-    'a mall no later than the other big places',
-  );
-  assert.ok(TIER_ZOOM[1].marker < TIER_ZOOM[2].marker, 'the big places before the errands');
-  assert.ok(TIER_ZOOM[2].marker < TIER_ZOOM[3].marker, 'the errands before the rest');
 });
 
-test('a mall: its marker and its name together, full size, a zoom before a department store is named', () => {
-  const layer = establishmentLayer(0);
-  const mall = place('shop', 'mall');
-  const at = layer.minzoom;
-  assert.equal(takes(0, mall, at), true);
-  assert.equal(evaluate(layer, 'layout', 'text-field', mall, at).toString(), 'A place');
-  assert.equal(evaluate(layer, 'layout', 'icon-size', mall, at), 1);
-  const store = place('grocery', 'department_store');
-  const storeLayer = establishmentLayer(1);
-  assert.equal(evaluate(storeLayer, 'layout', 'text-field', store, MALL_ZOOM).toString(), '');
-  assert.equal(evaluate(storeLayer, 'layout', 'icon-size', store, MALL_ZOOM), 0.7);
+test('the markers first show where they did: the malls and the big places, then the errands, then the rest', () => {
+  assert.equal(MALL_ZOOM, 14);
+  assert.deepEqual(TIER_ZOOM, { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 });
 });
 
 /** A map that keeps its layers' order, as MapLibre's addLayer and moveLayer make it. */

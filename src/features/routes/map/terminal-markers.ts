@@ -7,7 +7,7 @@ import {
   FAMILY_COLOUR,
   TERMINAL_FAMILY,
   TERMINAL_GLYPH,
-  TIER_ZOOM,
+  TERMINAL_ZOOM,
   establishmentImageOf,
 } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
@@ -28,19 +28,24 @@ import { fetchTerminals } from '../published/fetch-terminals';
  * (terminal-dots-layer.ts) draws those instead.
  */
 
-/** Where a terminal's marker first shows, and its name: an everyday errand's (tier 2). */
-const ZOOM = TIER_ZOOM[2];
-
 /** A shade under an establishment's marker (0.85 to 1), so Para's own pins stay the larger. */
 export const TERMINAL_LAYER: SymbolLayerSpecification = {
   id: TERMINAL_SOURCE,
   type: 'symbol',
   source: TERMINAL_SOURCE,
-  minzoom: ZOOM.marker,
+  minzoom: TERMINAL_ZOOM.marker,
   layout: {
     'icon-image': establishmentImageOf(TERMINAL_GLYPH),
-    'icon-size': ['interpolate', ['linear'], ['zoom'], ZOOM.marker, 0.7, ZOOM.name, 0.85],
-    'text-field': ['step', ['zoom'], '', ZOOM.name, ['get', 'name']],
+    'icon-size': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      TERMINAL_ZOOM.marker,
+      0.7,
+      TERMINAL_ZOOM.name,
+      0.85,
+    ],
+    'text-field': ['step', ['zoom'], '', TERMINAL_ZOOM.name, ['get', 'name']],
     'text-font': ['Noto Sans Italic'],
     'text-size': 11,
     'text-anchor': 'left',
