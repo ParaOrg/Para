@@ -3,6 +3,7 @@ import { ringToPolygon, type Ring } from '@/features/routes/geo/ring';
 import {
   normaliseName,
   type PointGeoJSON,
+  type Hotspot,
   type HotspotKind,
 } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
@@ -29,6 +30,8 @@ export interface SaveHotspotInput {
   directions: DirectionRow[];
   /** Its station line, as the panel set it (an EDSA Carousel station's); absent keeps the one it has. */
   line?: string | null;
+  /** Every saved hotspot: a hintuan is also linked to the road directions it stands beside (linksThrough). */
+  hotspots?: readonly Hotspot[];
 }
 
 /**
@@ -62,6 +65,19 @@ export function hotspotColumns(input: SaveHotspotInput) {
   return { row, ring };
 }
 
+/** The box's id and names as its saved row will hold them (hotspotColumns): what the beside rule's place test reads. */
+export function placeBoxOf(input: Pick<SaveHotspotInput, 'hotspotId' | 'name' | 'informal'>): {
+  id: string;
+  name: string;
+  informal: string | null;
+} {
+  return {
+    id: input.hotspotId ?? '',
+    name: normaliseName(input.name),
+    informal: normaliseName(input.informal) || null,
+  };
+}
+
 /**
  * A hotspot's route links, as its draft holds them: computed for a
  * hintuan, chosen for a terminal, except that an ikot's are computed for both
@@ -74,7 +90,8 @@ export function hotspotLinks(
   ring: Ring,
   line: string | null,
 ): { directionId: string; sequence: number }[] {
+  const beside = input.hotspots ? { box: placeBoxOf(input), hotspots: input.hotspots } : undefined;
   return input.kind === 'hintuan'
-    ? linksThrough(ring, input.directions, line)
+    ? linksThrough(ring, input.directions, line, beside)
     : terminalLinks(ring, input.directionIds ?? [], input.directions);
 }

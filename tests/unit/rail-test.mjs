@@ -16,7 +16,8 @@ import {
   isRail,
   servedBy,
 } from '../../src/features/routes/model/routes.ts';
-import { hintuansAlong, timelineFor } from '../../src/features/routes/model/timeline.ts';
+import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
+import { timelineFor } from '../../src/features/routes/model/timeline.ts';
 import { rideCut } from '../../src/features/routes/model/ride.ts';
 import { linksThrough } from '../../src/features/studio/data/hotspots-geometry.ts';
 

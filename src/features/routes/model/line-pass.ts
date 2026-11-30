@@ -1,6 +1,8 @@
 import { bboxOf, bboxesOverlap, type BBox, type LngLat } from '@/shared/utils/geo';
 
+import { besideStretches } from './beside-stretches';
 import { hotspotRing, type Hotspot } from './hotspots';
+import { hash53 } from './pass-hash';
 import { servedBy, directionLine, type Direction } from './routes';
 import { passBounds, passStretches } from '../geo/pass';
 import type { Ring } from '../geo/ring';
@@ -21,8 +23,9 @@ import type { Ring } from '../geo/ring';
  * them into each line file beside the line: `pass`, the stretches, and
  * `passKey`, a short hash of what they were worked out against — the id
  * and the rounded box of every hintuan the route stops at whose ground the
- * line reaches. Pure, and nothing from npm: the publish workflow runs
- * without `npm ci`.
+ * line reaches, and of each it stops at beside its line (ADR 0013), whose ids
+ * the file lists as `beside` when there are any. Pure, and nothing from npm:
+ * the publish workflow runs without `npm ci`.
  *
  * The app works the key out again from the index it has, and takes the
  * stretches from the file only when the two agree; otherwise it walks the
@@ -57,10 +60,11 @@ export interface PassFeature {
   geometry: { type: 'LineString'; coordinates: LngLat[] };
 }
 
-/** What a line file carries of its orange stretches: each stretch's points, and what they were worked out against. */
-interface LinePass {
+/** What a line file carries of its orange stretches: their points, what they were worked out against, and which boxes are beside the line. */
+export interface LinePass {
   pass: LngLat[][];
   passKey: string;
+  beside: string[];
 }
 
 /** Every hintuan with a box: what the stretches are worked out against. */
@@ -94,34 +98,41 @@ function stretchesAlong(line: readonly LngLat[], reached: readonly PassBox[]): L
   return reached.flatMap(({ ring }) => passStretches(line, ring));
 }
 
-const feature = (v: Direction, coordinates: LngLat[]): PassFeature => ({
+/** One stretch as the map source takes it. */
+export const passFeature = (v: Direction, coordinates: LngLat[]): PassFeature => ({
   type: 'Feature',
   properties: { id: v.id, routeId: v.routeId },
   geometry: { type: 'LineString', coordinates },
 });
 
-/** One direction's orange stretches past these boxes, worked out afresh. */
-export function stretchesPast(v: Direction, boxes: readonly PassBox[]): PassFeature[] {
-  const line = directionLine(v);
-  if (line.length < 2) return [];
-  return stretchesAlong(line, boxesReached(v, line, boxes)).map((coordinates) =>
-    feature(v, coordinates),
-  );
+/**
+ * One direction's orange stretches past these boxes, worked out afresh, and
+ * beside the boxes it stops at beside its line, of `hotspots` (every one: the
+ * beside rule asks about the route's ends and each box's place).
+ */
+export function stretchesPast(
+  v: Direction,
+  boxes: readonly PassBox[],
+  hotspots: readonly Hotspot[] = [],
+): PassFeature[] {
+  return linePass(v, boxes, hotspots).pass.map((coordinates) => passFeature(v, coordinates));
 }
 
 /**
  * The key of a set of stretches: a short hash of the rule and of each box
  * they were worked out against, in order, by its hintuan's id and its
- * corners in millionths of a degree (the 6 decimals the publish writes).
- * The same boxes give the same key in the publish and in any browser: whole
- * numbers and Math.imul only.
+ * corners in millionths of a degree (the 6 decimals the publish writes),
+ * then each box beside the line the same way, marked. With none beside, the
+ * key is the one an app from before the beside rule works out, so the line
+ * files still serve it. The same boxes give the same key in the publish and
+ * in any browser: whole numbers and Math.imul only.
  */
-export function passKey(reached: readonly PassBox[]): string {
+export function passKey(reached: readonly PassBox[], beside: readonly PassBox[] = []): string {
   let text = `${PASS_RULE}`;
-  for (const { hotspot, ring } of reached) {
-    text += `|${hotspot.id}:`;
-    for (const [x, y] of ring) text += `${Math.round(x * 1e6)},${Math.round(y * 1e6)};`;
-  }
+  const corners = (ring: Ring) =>
+    ring.map(([x, y]) => `${Math.round(x * 1e6)},${Math.round(y * 1e6)};`).join('');
+  for (const { hotspot, ring } of reached) text += `|${hotspot.id}:${corners(ring)}`;
+  for (const { hotspot, ring } of beside) text += `|b${hotspot.id}:${corners(ring)}`;
   return hash53(text).toString(36);
 }
 
@@ -129,69 +140,27 @@ export function passKey(reached: readonly PassBox[]): string {
  * What the publish writes into a direction's line file: its stretches past
  * the index's boxes, exactly as stretchesPast works them out in the app — the
  * same points, not rounded, since JSON carries a number exactly — and their
- * key. A line of fewer than two points has none, and the key of no box.
+ * key, and the boxes beside the line (`hotspots` as stretchesPast takes
+ * them). A line of fewer than two points has none, and the key of no box.
  */
-export function linePass(v: Direction, boxes: readonly PassBox[]): LinePass {
+export function linePass(
+  v: Direction,
+  boxes: readonly PassBox[],
+  hotspots: readonly Hotspot[] = [],
+): LinePass {
   const line = directionLine(v);
-  const reached = line.length < 2 ? [] : boxesReached(v, line, boxes);
-  return { pass: stretchesAlong(line, reached), passKey: passKey(reached) };
-}
-
-// The stretches each line file brought, by the very line object read from
-// it (fetch-line.ts, fetchLine): that object becomes the direction's `shape`
-// as it is (useSavedRoutes), so whatever is kept here is the stretches of
-// that line and no other, and goes when the line does.
-const published = new WeakMap<object, LinePass>();
-
-const isPoint = (p: unknown): p is LngLat =>
-  Array.isArray(p) && p.length === 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]);
-
-/** True for stretches as the publish writes them: each two points or more, each point two numbers. */
-export function readablePass(pass: unknown): pass is LngLat[][] {
-  return (
-    Array.isArray(pass) && pass.every((s) => Array.isArray(s) && s.length >= 2 && s.every(isPoint))
-  );
-}
-
-/**
- * Keeps the stretches a line file brought, under the line object it brought
- * (`shape`). A file without them, or with something else under their names,
- * keeps nothing, and that line's stretches are worked out on the phone
- * (stretchesPast).
- */
-export function keepLinePass(shape: object, file: { pass?: unknown; passKey?: unknown }): void {
-  if (typeof file.passKey === 'string' && readablePass(file.pass))
-    published.set(shape, { pass: file.pass, passKey: file.passKey });
-}
-
-/**
- * The direction's stretches past these boxes as its line file brought them,
- * when they were worked out against these very boxes (their key is the one
- * these give); null when its line brought none or they were worked out
- * against others, and the caller works them out (stretchesPast). Read
- * against the index's own boxes each time, so a line file that is newer or
- * older than the index is never painted with another map's hintuans.
- */
-export function publishedStretches(v: Direction, boxes: readonly PassBox[]): PassFeature[] | null {
-  const kept = v.shape ? published.get(v.shape) : undefined;
-  if (!kept) return null;
-  const line = directionLine(v);
-  if (line.length < 2 || passKey(boxesReached(v, line, boxes)) !== kept.passKey) return null;
-  return kept.pass.map((coordinates) => feature(v, coordinates));
-}
-
-/** cyrb53 (public domain): a 53-bit hash of a string, steady everywhere. Not for secrets; for telling two inputs apart. */
-function hash53(text: string): number {
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507);
-  h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507);
-  h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  if (line.length < 2) return { pass: [], passKey: passKey([]), beside: [] };
+  const reached = boxesReached(v, line, boxes);
+  const beside = besideStretches(v, line, hotspots).flatMap(({ hotspot, stretch }) => {
+    const box = boxes.find((b) => b.hotspot.id === hotspot.id);
+    return box ? [{ box, stretch }] : [];
+  });
+  return {
+    pass: [...stretchesAlong(line, reached), ...beside.map((b) => b.stretch)],
+    passKey: passKey(
+      reached,
+      beside.map((b) => b.box),
+    ),
+    beside: beside.map((b) => b.box.hotspot.id),
+  };
 }

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual } from 'node:util';
 import { rightOfLine } from '../../src/features/routes/geo/right-of-line.ts';
-import { hintuansAlong } from '../../src/features/routes/model/timeline.ts';
+import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { fileURLToPath } from 'node:url';
 import { readPublished } from '../../scripts/checks/check-map-data.mjs';

@@ -21,12 +21,14 @@ export function metresOf(line: readonly LngLat[]): number[] {
 /**
  * Each pass of the box (passStretches), as metres along the line (`along`,
  * metresOf's): walked forward, so a road run out and back past a box is two
- * passes, each where it is driven.
+ * passes, each where it is driven. `withinM` as passStretches takes it: the
+ * 5 m pass unless said, the beside reach (beside.ts) when it is.
  */
 export function passesAlong(
   line: readonly LngLat[],
   along: readonly number[],
   ring: Ring,
+  withinM?: number,
 ): { from: number; to: number }[] {
   let i = 1;
   const metresAt = (p: LngLat): number => {
@@ -39,7 +41,7 @@ export function passesAlong(
     }
     return along[along.length - 1];
   };
-  return passStretches(line, ring).map((pass) => ({
+  return passStretches(line, ring, withinM).map((pass) => ({
     from: metresAt(pass[0]),
     to: metresAt(pass[pass.length - 1]),
   }));

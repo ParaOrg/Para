@@ -1,16 +1,12 @@
 import { haversine, lineLength, type LngLat } from '@/shared/utils/geo';
 
+import { besideDots } from './beside-stretches';
 import { directionEndBoxes } from './end-boxes';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { servedBy, directionLine, isLoop, type Direction } from './routes';
-import {
-  drawnFromTheEnd,
-  hintuansAlong,
-  loopTimeline,
-  timelineFor,
-  type Timeline,
-} from './timeline';
+import { hintuansAlong } from './stops-along';
+import { drawnFromTheEnd, loopTimeline, timelineFor, type Timeline } from './timeline';
 import { passStretches } from '../geo/pass';
 
 /*
@@ -98,6 +94,8 @@ export function rideCut(
     const metres = distanceAlong(ride, piece[0]) + lineLength(piece) / 2;
     dots.push({ hotspotId: s.id, at: pointAt(ride, metres).point, metres });
   }
+  // A place the line passes no box of is cut beside its box, if it stops there (beside-stretches.ts).
+  if (dots.length === 0) dots.push(...besideDots(v, ride, hotspots, key));
   dots.sort((a, b) => a.metres - b.metres);
   const end = dots[dots.length - 1];
   if (!end || end.metres < 1) return null;

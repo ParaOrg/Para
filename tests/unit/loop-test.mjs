@@ -21,12 +21,8 @@ import {
   rawDirectionSchema,
   toDirection,
 } from '../../src/features/routes/model/direction-schema.ts';
-import {
-  hintuansAlong,
-  loopRows,
-  loopTimeline,
-  loopTip,
-} from '../../src/features/routes/model/timeline.ts';
+import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
+import { loopRows, loopTimeline, loopTip } from '../../src/features/routes/model/timeline.ts';
 import {
   loopFrom,
   rideCut,

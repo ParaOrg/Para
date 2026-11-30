@@ -10,7 +10,10 @@
 // ignores both fields, which is not a new shape (src/features/routes/published/map-file.ts has
 // the rules). The file's shape is the app's own schema
 // (src/features/routes/published/line-file-schema.ts, since 2026-10-07):
-// each file is read back with it before it is written.
+// each file is read back with it before it is written. Since ADR 0013 a file
+// whose line stops at a hintuan beside it also lists those boxes, `beside`,
+// which its key counts; the field is left out when there are none, so the
+// file and its key stay what an app from before reads.
 import {
   LINE_FILE_SCHEMA,
   lineFileSchema,
@@ -23,13 +26,21 @@ export { LINE_FILE_SCHEMA };
 /**
  * The text of `v`'s line file: its id, its line as published, and its
  * stretches past `boxes` — passBoxes of the index the app reads (the same
- * stops in every shape; the app reads shape 5), so the key is the one the app works out. No date in it: a
+ * stops in every shape; the app reads shape 5), so the key is the one the app works out — and
+ * beside the boxes of `hotspots` (the index's, every one) it stops at beside its line. No date in it: a
  * file changes only when its line does, or a hintuan near it (its stretches
  * and their key). Key order is the file's contract; keep it fixed.
  */
-export function lineFileText(v, boxes) {
-  const { pass, passKey } = linePass(v, boxes);
-  const file = { schema: LINE_FILE_SCHEMA, id: v.id, shape: v.shape, pass, passKey };
+export function lineFileText(v, boxes, hotspots = []) {
+  const { pass, passKey, beside } = linePass(v, boxes, hotspots);
+  const file = {
+    schema: LINE_FILE_SCHEMA,
+    id: v.id,
+    shape: v.shape,
+    pass,
+    passKey,
+    ...(beside.length > 0 ? { beside } : {}),
+  };
   const read = lineFileSchema.safeParse(file);
   if (!read.success) {
     throw new Error(`${v.id}: not a line file the app reads: ${read.error.issues[0]?.message}`);

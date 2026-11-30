@@ -42,7 +42,7 @@ export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions
     try {
       newHotspotId.current ??= crypto.randomUUID();
       const { result, hotspotId } = await saveHotspotDraft(
-        { hotspotId: check.hotspotId, ...input },
+        { hotspotId: check.hotspotId, hotspots: check.hotspots, ...input },
         newHotspotId.current,
       );
       const refusal = draftRefusal(result);

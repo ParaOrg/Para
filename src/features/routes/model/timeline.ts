@@ -1,43 +1,21 @@
 import { haversine, metresAlong, nearestOnSegment, type LngLat } from '@/shared/utils/geo';
 
-import { hotspotLabel, hotspotRing, type HotspotKind, type Hotspot } from './hotspots';
+import { hotspotLabel, type HotspotKind, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { servedBy, type ServedRoute } from './routes';
 import { passIndex } from '../geo/pass';
 import type { Ring } from '../geo/ring';
 
 /*
- * A direction as a string of places: the hintuans its line passes, in order,
- * and the timeline its card reads.
+ * A direction as a string of places: the hintuans it stops at, in order
+ * (stops-along.ts), and the timeline its card reads.
  */
 
 /**
- * The hintuans a line passes, in the order it reaches them. `index` is
- * where along the line, which is what `route_stop.sequence` stores.
- * Terminals are not listed, since a route's ends come from the route itself,
- * except on a loop, which has no ends. Neither are the hintuans this route
- * does not stop at (`servedBy`): the jeep hintuans under a train's track. A
- * road route lists the stations it passes as hintuans, by their own names.
- */
-export function hintuansAlong<S extends Hotspot>(
-  line: readonly LngLat[],
-  hotspots: readonly S[],
-  route: ServedRoute,
-): { hotspot: S; index: number }[] {
-  const along: { hotspot: S; index: number; at: number }[] = [];
-  for (const hotspot of hotspots) {
-    if (!listedAlong(hotspot, route)) continue;
-    const where = passedAt(line, hotspotRing(hotspot), hotspot);
-    if (where) along.push({ hotspot, ...where });
-  }
-  return along.sort(inPassingOrder).map(({ hotspot, index }) => ({ hotspot, index }));
-}
-
-/**
- * Whether hintuansAlong lists this hotspot for this route, wherever the line
+ * Whether the 5 m rule lists this hotspot for this route, wherever the line
  * runs: a hintuan with a box, at which the route stops (`servedBy`). Split
- * out with passedAt and inPassingOrder for the babaan sides, which ask it of
- * only the boxes their line cuts.
+ * out with passedAt and inPassingOrder for hintuansAlong (stops-along.ts) and
+ * the babaan sides, which ask it of only the boxes their line cuts.
  */
 export function listedAlong(hotspot: Hotspot, route: ServedRoute): boolean {
   // On a loop a terminal's box is a place on it like any hintuan's: it has no ends to be the end of.

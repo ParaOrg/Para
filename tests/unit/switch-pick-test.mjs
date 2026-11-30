@@ -476,7 +476,7 @@ test('a jeep’s SWITCH back by other streets, reaching the end’s place first:
 // row of its place the other way, or no row would show it picked while the
 // map still drew the ride.
 const { routeTimeline } = await vite.ssrLoadModule('/src/features/routes/model/ride.ts');
-const { hintuansAlong } = await vite.ssrLoadModule('/src/features/routes/model/timeline.ts');
+const { hintuansAlong } = await vite.ssrLoadModule('/src/features/routes/model/stops-along.ts');
 const { directionLine } = await vite.ssrLoadModule('/src/features/routes/model/routes.ts');
 
 test('a jeep’s SWITCH lands a place with a box on each side of the road on its row the other way', async () => {

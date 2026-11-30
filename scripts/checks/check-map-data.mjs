@@ -22,8 +22,10 @@
 // The rules are the app's own (src/features/routes/geo/pass.ts): a direction
 // passes a hotspot when its line comes within PASS_WITHIN_M of the box,
 // which is what the studio links on save and what the public map paints
-// orange. Judged here on the published line, which lies within half a metre
-// of the drawn one, so a pass is only doubted beyond that half metre.
+// orange; and a road route also stops at a hintuan beside its line
+// (src/features/routes/model/stops-along.ts, ADR 0013). Judged here on the
+// published line, which lies within half a metre of the drawn one, so a pass,
+// and the beside reach, are only doubted beyond that half metre.
 //
 // A line file that carries its orange stretches (`pass`, since 2026-10-05,
 // the cheap-phone plan, step 13: src/features/routes/model/line-pass.ts) has them worked
@@ -64,7 +66,11 @@ import { stationIndex } from '../../src/features/routes/model/rail-fares.ts';
 import { bboxOf, bboxesOverlap, haversine, lineLength } from '../../src/shared/utils/geo.ts';
 import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
 import { firstNearIndex } from '../../src/features/routes/geo/pass.ts';
-import { linePass, passBoxes, readablePass } from '../../src/features/routes/model/line-pass.ts';
+import { linePass, passBoxes } from '../../src/features/routes/model/line-pass.ts';
+import { BESIDE_WITHIN_M } from '../../src/features/routes/geo/beside.ts';
+import { travelEndsOf } from '../../src/features/routes/model/beside-rule.ts';
+import { besideIndex } from '../../src/features/routes/model/stops-along.ts';
+import { readablePass } from '../../src/features/routes/model/published-pass.ts';
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
 import { isBusway } from '../../src/features/routes/model/busway.ts';
 
@@ -336,6 +342,7 @@ export function checkMapData(file) {
     // The links against the line, by the studio's own rule.
     const linked = new Map((linksOf.get(v.id) ?? []).map((l) => [l.hotspotId, l]));
     const reach = bboxOf(line);
+    const ends = travelEndsOf(v, stops);
     for (const { s, ring, bounds } of hintuans) {
       // A hintuan this route does not stop at — a jeep's under a train's
       // track — is neither owed nor allowed a link.
@@ -347,16 +354,24 @@ export function checkMapData(file) {
         continue;
       }
       const overlaps = bboxesOverlap(reach, bounds);
+      // Beside the line (ADR 0013), with the same half metre either way on its reach.
+      const isBeside = (withinM) =>
+        !!v.route && besideIndex(line, ring, s, stops, v.route, ends, withinM) >= 0;
       if (linked.has(s.id)) {
-        if (!overlaps || firstNearIndex(line, ring, surelyFar) < 0) {
+        const passes = overlaps && firstNearIndex(line, ring, surelyFar) >= 0;
+        if (!passes && !isBeside(BESIDE_WITHIN_M + PUBLISHED_WITHIN_M)) {
           warnings.push(
             `${name}: linked to "${hotspotLabel(s)}" but the line never comes within ${PASS_WITHIN_M} m of its box ` +
-              `(nearest ${Math.round(nearestM(line, ring))} m), so the timeline lists a place the line does not reach`,
+              `(nearest ${Math.round(nearestM(line, ring))} m) nor runs beside it, so the timeline lists a place the line does not reach`,
           );
         }
       } else if (overlaps && firstNearIndex(line, ring, surelyNear) >= 0) {
         warnings.push(
           `${name}: passes "${hotspotLabel(s)}" but is not linked to it, so the timeline leaves it out`,
+        );
+      } else if (isBeside(BESIDE_WITHIN_M - PUBLISHED_WITHIN_M)) {
+        warnings.push(
+          `${name}: stops beside "${hotspotLabel(s)}" but is not linked to it, so the timeline leaves it out`,
         );
       }
     }
@@ -376,7 +391,7 @@ export function checkMapData(file) {
 
     // The orange stretches its line file carries, if any (readPublished), as the app would read them.
     if (v.pass !== undefined || v.passKey !== undefined) {
-      const own = linePass(v, boxes);
+      const own = linePass(v, boxes, stops);
       if (typeof v.passKey !== 'string' || !readablePass(v.pass) || v.passKey !== own.passKey)
         passOther.push(`${name} (lines/${v.id}.json)`);
       else if (!sameStretches(v.pass, own.pass)) {

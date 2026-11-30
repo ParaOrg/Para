@@ -14,6 +14,7 @@ import {
 } from './route-draft-edits';
 import { routePayloadOf, servedRouteOf, type DraftBase } from './route-draft-state';
 import type { SaveInput } from './route-save-input';
+import { routeTravelEnds } from './route-travel-ends';
 
 // The studio's saves as drafts (0022): each builds the subject's whole state —
 // a route with every direction and each direction's complete link set, or a
@@ -65,7 +66,9 @@ export async function saveRouteDraft(
     : await stateForNewLine(input, newRouteId);
   const loop = state.directions.length === 0 ? input.isLoop : state.route.is_loop;
   const { shape } = directionRows({ ...input, isLoop: loop }, state.subjectId);
-  const links = hintuanLinksFor(shape.coordinates, hotspots, servedRouteOf(state, input));
+  const route = servedRouteOf(state, input);
+  const ends = loop ? undefined : routeTravelEnds(state, input, hotspots);
+  const links = hintuanLinksFor(shape.coordinates, hotspots, route, ends);
   const next = withDirectionSaved(state, input, links);
   const result = await storeDraft('route', next.state, routePayloadOf(next.state));
   return { result, routeId: state.subjectId, directionId: next.directionId };

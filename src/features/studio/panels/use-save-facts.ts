@@ -13,7 +13,8 @@ import {
   type TransportMode,
   type DirectionRow,
 } from '@/features/routes/model/routes';
-import { hintuansAlong, loopRows, loopTimeline } from '@/features/routes/model/timeline';
+import { hintuansAlong } from '@/features/routes/model/stops-along';
+import { loopRows, loopTimeline } from '@/features/routes/model/timeline';
 import { drawnTimeline } from '@/features/routes/model/trip-timeline';
 import { haversine, joinSegments, type LngLat } from '@/shared/utils/geo';
 import { noop } from '@/shared/utils/noop';
@@ -230,9 +231,8 @@ export function useSaveFacts({
   const preview = useMemo(() => {
     if (isLoop) return loopFacts.timeline;
     const line = joinSegments(draw.segments);
-    const along = hintuansAlong(line, hotspots, { mode, routeCode: routeCode }).map(
-      (a) => a.hotspot,
-    );
+    const ends = reversed ? { from: tail, to: head } : { from: head, to: tail };
+    const along = hintuansAlong(line, hotspots, { mode, routeCode }, ends).map((a) => a.hotspot);
     return drawnTimeline([head, tail], reversed, along, line, hotspots, { mode, routeCode });
   }, [isLoop, loopFacts, head, tail, reversed, draw.segments, hotspots, mode, routeCode]);
 

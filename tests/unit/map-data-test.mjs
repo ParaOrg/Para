@@ -595,13 +595,13 @@ test('T: a copy of public/data written as the next publish writes it gives no wa
     const index = read('index.v6.json');
     assert.equal(index.schema, MAP_FILE_SCHEMA, 'index.v6.json is the index the app reads');
     const drawn = index.directions.filter((v) => v.shape);
-    const writeAll = (boxes) => {
+    const writeAll = (boxes, hotspots) => {
       for (const v of drawn)
-        writeFileSync(join(dir, 'lines', `${v.id}.json`), lineFileText(v, boxes));
+        writeFileSync(join(dir, 'lines', `${v.id}.json`), lineFileText(v, boxes, hotspots));
     };
-    // As write-files.mjs writes them: lineFileText against passBoxes of the index's own hotspots.
+    // As write-files.mjs writes them: lineFileText against passBoxes of the index's own hotspots, and those hotspots.
     const boxes = passBoxes(index.hotspots);
-    writeAll(boxes);
+    writeAll(boxes, index.hotspots);
     assert.ok(
       read('index.v6.json')
         .directions.filter((v) => v.shape)
@@ -648,13 +648,14 @@ test('T: a copy of public/data written as the next publish writes it gives no wa
     );
     const beforeBoxes = passBoxes(before);
     const keyed = drawn.filter(
-      (v) => linePass(v, beforeBoxes).passKey !== linePass(v, boxes).passKey,
+      (v) =>
+        linePass(v, beforeBoxes, before).passKey !== linePass(v, boxes, index.hotspots).passKey,
     );
     assert.ok(
       keyed.some((v) => v.id === one.id),
       'its key is another',
     );
-    writeAll(beforeBoxes);
+    writeAll(beforeBoxes, before);
     const stale = check('index.v6.json');
     assert.deepEqual(stale.problems, []);
     assert.equal(passWarning(stale).length, 1);

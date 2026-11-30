@@ -19,12 +19,13 @@ import { SaveFooter } from './save-footer';
 import type { SaveIntent } from './save-intent';
 import { BESIDE_BODY } from './sheet';
 import { TerminalChecklist } from './terminal-checklist';
+import { useHintuanLinks } from './use-hintuan-links';
 import { useHotspotSave } from './use-hotspot-save';
 import { useLineStamps } from './use-line-stamps';
 import { useNearLines } from './use-near-lines';
 import { useStoredDraft } from './use-stored-draft';
 import { useUnpublish } from './use-unpublish';
-import { linksThrough, directionsStartingIn } from '../data/hotspots-geometry';
+import { directionsStartingIn } from '../data/hotspots-geometry';
 import type { Drawing } from '../drawing/use-drawing';
 
 interface HotspotPanelProps {
@@ -110,7 +111,7 @@ export function HotspotPanel({
   const lines = lined ?? directions;
 
   const [station, setStation] = useState(existing?.line ?? null);
-  const through = useMemo(() => linksThrough(ring, lines, station), [ring, lines, station]);
+  const through = useHintuanLinks({ ring, lines, station, hotspotId, name, informal, hotspots });
   const throughIds = useMemo(() => new Set(through.map((l) => l.directionId)), [through]);
 
   // A terminal's checklist is pre-ticked from the full lines, once they are

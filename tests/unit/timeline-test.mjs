@@ -15,9 +15,9 @@ import {
 import {
   drawnFromTheEnd,
   timelineFor,
-  hintuansAlong,
   orderLinked,
 } from '../../src/features/routes/model/timeline.ts';
+import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { directionLine } from '../../src/features/routes/model/routes.ts';
 import { rideCut, routeTimeline } from '../../src/features/routes/model/ride.ts';
 import { rowBeyond, rowStops } from '../../src/features/routes/model/row-stops.ts';

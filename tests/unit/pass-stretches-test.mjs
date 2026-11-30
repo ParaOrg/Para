@@ -263,12 +263,14 @@ test('step 16 (a): asked again with the same direction and boxes, the very same 
 // and works them out as before otherwise.
 import {
   PASS_RULE,
-  keepLinePass,
   linePass,
   passKey,
-  publishedStretches,
   boxesReached,
 } from '../../src/features/routes/model/line-pass.ts';
+import {
+  keepLinePass,
+  publishedStretches,
+} from '../../src/features/routes/model/published-pass.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
 import { checkMapData } from '../../scripts/checks/check-map-data.mjs';
 import { createHash } from 'node:crypto';
@@ -595,7 +597,7 @@ test('step 13: on a copy of public/data, every line file written with its stretc
     for (const v of index.directions.filter((x) => x.shape)) {
       const path = join(dir, 'lines', `${v.id}.json`);
       const old = readFileSync(path, 'utf8');
-      const text = lineFileText(v, boxes);
+      const text = lineFileText(v, boxes, index.hotspots);
       // The line is the file's as it was, byte for byte: the stretches are
       // added after it. The committed file is that line alone, as published
       // before step 13, or with stretches after it once a nightly publish has
@@ -658,10 +660,10 @@ test('step 13: on a copy of public/data, every line file written with its stretc
       assert.ok(fromFile, `${v.id}: the file's stretches are taken`);
       assert.deepStrictEqual(
         fromFile,
-        stretchesPast(v, appBoxes),
+        stretchesPast(v, appBoxes, map.hotspots),
         `${v.id}: the same as worked out`,
       );
-      assert.deepStrictEqual(stretchesOf(v, appBoxes), fromFile);
+      assert.deepStrictEqual(stretchesOf(v, appBoxes, map.hotspots), fromFile);
       taken++;
       stretches += fromFile.length;
     }
@@ -673,8 +675,8 @@ test('step 13: on a copy of public/data, every line file written with its stretc
     for (const row of v3.directions.filter((x) => x.shape)) {
       const v = { ...row, shape: await fetchLine(row.id) };
       assert.deepStrictEqual(
-        stretchesOf(v, v3Boxes),
-        stretchesPast(v, v3Boxes),
+        stretchesOf(v, v3Boxes, v3.hotspots),
+        stretchesPast(v, v3Boxes, v3.hotspots),
         `${v.id} against shape 3`,
       );
     }
@@ -716,7 +718,10 @@ test('step 13: the committed line files, with stretches or without, are painted 
         null,
         `${row.id}: nothing taken from a file without stretches`,
       );
-    assert.deepStrictEqual(stretchesOf(v, boxes), stretchesPast(v, boxes));
+    assert.deepStrictEqual(
+      stretchesOf(v, boxes, map.hotspots),
+      stretchesPast(v, boxes, map.hotspots),
+    );
     // A copy of the line is one no file brought (what a file brings is kept
     // by the very object read): nothing taken, worked out as before.
     const bare = { ...row, shape: structuredClone(line) };
@@ -725,6 +730,9 @@ test('step 13: the committed line files, with stretches or without, are painted 
       null,
       `${row.id}: nothing taken for a line its file did not bring`,
     );
-    assert.deepStrictEqual(stretchesOf(bare, boxes), stretchesPast(bare, boxes));
+    assert.deepStrictEqual(
+      stretchesOf(bare, boxes, map.hotspots),
+      stretchesPast(bare, boxes, map.hotspots),
+    );
   }
 });

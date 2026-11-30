@@ -84,14 +84,15 @@ export function writeMapFiles(paths, files) {
  * the same functions the reader uses).
  */
 export function writeLines(paths, variants, stops) {
-  const passBoxesOfIndex = passBoxes(stops.map(toHotspot));
+  const hotspotsOfIndex = stops.map(toHotspot);
+  const passBoxesOfIndex = passBoxes(hotspotsOfIndex);
   mkdirSync(paths.lines, { recursive: true });
   const lineFiles = new Set();
   let written = 0;
   for (const v of variants) {
     if (!v.shape) continue;
     const path = join(paths.lines, `${v.id}.json`);
-    const text = lineFileText(toDirection(v), passBoxesOfIndex);
+    const text = lineFileText(toDirection(v), passBoxesOfIndex, hotspotsOfIndex);
     lineFiles.add(`${v.id}.json`);
     if (existsSync(path) && readFileSync(path, 'utf8') === text) continue;
     writeFileSync(path, text);

@@ -1,15 +1,14 @@
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { ServedRoute } from '@/features/routes/model/routes';
-import { hintuansAlong } from '@/features/routes/model/timeline';
+import { hintuansAlong, type TravelEnds } from '@/features/routes/model/stops-along';
 
 import { directionRows } from './direction-rows';
 import type { RouteDraftDirection, RouteDraftRoute } from './drafts';
 import { blankToNull, byStop, byWay, type Link, type RouteDraftState } from './route-draft-state';
 import { DRAWN_ALREADY, LOOP_TAKEN, type SaveInput } from './route-save-input';
 
-// What each studio action does to a route's draft state: a direction saved,
-// emptied or given its signboards, and the hintuan links a drawn line gets.
-// Pure, like the state itself (route-draft-state.ts).
+// What each studio action does to a route's draft state: a direction saved, emptied or given its
+// signboards, and the hintuan links a drawn line gets. Pure, like the state (route-draft-state.ts).
 
 const emptyDirection = (id: string, reversed: boolean): RouteDraftDirection => ({
   id,
@@ -154,12 +153,13 @@ export function hintuanLinksFor(
   line: readonly [number, number][],
   hotspots: readonly HotspotRow[],
   route: ServedRoute,
+  ends?: TravelEnds,
 ): { fresh: Link[]; managed: Set<string> } {
   const managed = hotspots.filter(
     (h) => h.area && (h.kind === 'hintuan' || (route.isLoop === true && h.kind === 'terminal')),
   );
   return {
-    fresh: hintuansAlong(line, managed, route).map(({ hotspot, index }) => ({
+    fresh: hintuansAlong(line, managed, route, ends).map(({ hotspot, index }) => ({
       stop_id: hotspot.id,
       stop_sequence: index,
     })),
