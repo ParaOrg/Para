@@ -3,6 +3,8 @@
 // the JSON with mirrorRecord; the builds that read the copy read it back with readMirrorRecord.
 // Nothing here reaches the network.
 
+import { pathToFileURL } from 'node:url';
+
 /** The public address of the copy: the R2 bucket `para-osm`, through its own domain. ODbL data only. */
 export const MIRROR_URL = 'https://osm.para-commute.org';
 /** The objects in the bucket: Geofabrik's whole file, its own .md5, and the record of both. */
@@ -72,7 +74,7 @@ export function readMirrorRecord(text) {
   return record;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // node mirror-file.mjs <source url> <last-modified> <extract timestamp> <bytes> <md5>
   const [source, lastModified, extractAt, bytes, md5] = process.argv.slice(2);
   try {

@@ -13,7 +13,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const LONG_FILE_LINES = 150;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -107,7 +107,7 @@ export function loweredBaseline(long, baseline) {
   );
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const files = {};
   for (const path of sourcesUnder(join(root, 'src'))) {
     files[path] = lineCount(readFileSync(join(root, path), 'utf8'));
