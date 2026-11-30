@@ -208,15 +208,16 @@ A row tapped on the trip becomes the end; Set as start under it makes it the
 start, and × Remove as start puts the start back where the direction leaves.
 A start alone is no ride yet: the tiles and the map stay the whole trip's
 until an end is picked. Where the direction leaves is marked on the first box
-of its head's place that its line passes, and where it goes on the last pass
-of its route's own tail box, not where the line starts and stops: a jeep that
-runs on past Philcoa to turn round by City Hall is still marked at Philcoa, and
-one that sets off from Phase 5 on its way to Kanlaon, a box of the same place,
-at Phase 5. The line beyond is drawn as the rest of it, each hotspot it passes
-there named on its box as a stop is (boxes of one written name passed one
-after another, once), and the line's own end bare (the owner, 2026-11-30). A
-line that never passes the box keeps the mark at its own end. Only the marks
-move: the ride, its metres and its fare still run the whole line.
+of its head's place that its line passes, once the line passes its route's own
+head box, and where it goes on the last pass of its route's own tail box, not
+where the line starts and stops: a jeep that runs on past Philcoa to turn round
+by City Hall is still marked at Philcoa, and one that sets off from Phase 5 on
+its way to Kanlaon, a box of the same place, at Phase 5. The line beyond is
+drawn as the rest of it, each hotspot it passes there named on its box as a
+stop is (boxes of one written name passed one after another, once), and the
+line's own end bare (the owner, 2026-11-30). A line that never passes its
+route's own box keeps the mark at its own end. Only the marks move: the ride,
+its metres and its fare still run the whole line.
 _Avoid_: head/tail (those are the route's), origin/destination
 
 ### People and surfaces

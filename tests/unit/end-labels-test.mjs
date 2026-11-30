@@ -1,6 +1,7 @@
 // Where a direction's Start and End labels sit on the map
 // (src/features/routes/model/end-labels.ts): on the first box of the head's
-// place its line passes, and on the last pass of the route's own tail box,
+// place its line passes, when it passes the route's own head box, and on the
+// last pass of the route's own tail box,
 // not where the line starts and stops, since a jeep that runs on past its
 // tail to turn round is still called by its tail. A label stays at the line's
 // own point when the line never passes its box or starts or stops in it; both
@@ -181,12 +182,15 @@ test('a line that meets its head’s place at another of its boxes first: the St
   assert.deepEqual(labels.beyond, []);
 });
 
-test('a line that never passes the head’s own box but passes its place: the Start on the place’s box', () => {
+test('a line that never passes the head’s own box but passes its place: the Start stays at the line’s start', () => {
   // Kanlaon off the road, north of it: the line never meets the box, nor runs from its far end.
   const head = box('Kanlaon', 121.002, { lat: 14.655, informal: 'Bagong Silang' });
   const phase5 = { ...box('a', 121.002, { informal: 'Bagong Silang' }), name: 'Phase 5' };
   const end = box('End', 121.01);
-  near(endLabelsAt(jeep(ROAD, head, end), [head, end, phase5]).from, [121.002, 14.65]);
+  const labels = endLabelsAt(jeep(ROAD, head, end), [head, end, phase5]);
+  assert.deepEqual(labels.from, ROAD[0]);
+  assert.equal(labels.fromM, 0);
+  assert.deepEqual(labels.beyond, []);
 });
 
 test('boxes of one written name passed one after another beyond a label are one stop, at the box nearest the label', () => {

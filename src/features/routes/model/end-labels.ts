@@ -8,9 +8,10 @@ import { metresOf, passesAlong } from '../geo/passes-along';
 
 /*
  * Where a direction's Start and End labels sit on the map: on the first box
- * of its head's place that its line passes, and on the route's own tail box,
- * not where its line starts and stops. A jeep that runs on past Philcoa to
- * turn round by City Hall is still marked at Philcoa, and one that sets off
+ * of its head's place that its line passes, when it passes the route's own
+ * head box, and on the route's own tail box, not where its line starts and
+ * stops. A jeep that runs on past Philcoa to turn round by City Hall is still
+ * marked at Philcoa, and one that sets off
  * from Phase 5 on its way to Kanlaon, a box of the same place, at Phase 5;
  * each hotspot it passes beyond gets its stop's name on its box, as the
  * trip's stops do, and the line just ends. Only the labels move: the ride,
@@ -52,7 +53,8 @@ const SAME_M = 1;
  * A direction's Start and End labels: the middle of its line's first pass of
  * any box of the head's place, and of its last pass of the route's own tail
  * box. Each stays at the line's own first or last point when the line starts
- * or stops in that box or never passes it; both stay when the End would come
+ * or stops in that box, or never passes the route's own head or tail box;
+ * both stay when the End would come
  * before the Start. A loop has no ends to move. Undefined for a line not
  * drawn.
  */
@@ -74,9 +76,12 @@ export function endLabelsAt(v: Direction, hotspots: readonly Hotspot[]): EndLabe
       passesAlong(line, along, hotspotRing(s)).map((p) => ({ s, ...p, m: (p.from + p.to) / 2 })),
     )
     .sort((a, b) => a.m - b.m);
-  // The Start where the line first meets the head's place, whichever of its boxes that is.
+  // A line that passes the head's own box starts where it first meets the head's place,
+  // whichever of its boxes that is; one that never passes it keeps the Start at its own point.
   const headPlace = head && placeKey(head);
-  const headPass = passes.find((p) => placeKey(p.s) === headPlace);
+  const headPass = passes.some((p) => p.s === head)
+    ? passes.find((p) => placeKey(p.s) === headPlace)
+    : undefined;
   const tailPass = passes.findLast((p) => p.s === tail);
   const fromM = headPass && headPass.from > SAME_M ? headPass.m : 0;
   const toM = tailPass && tailPass.to < lineM - SAME_M ? tailPass.m : lineM;
