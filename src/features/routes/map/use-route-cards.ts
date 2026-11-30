@@ -11,6 +11,7 @@ import { useLoopTip } from './use-loop-tip';
 import { useMapFloats } from './use-map-floats';
 import type { useSavedHotspots } from './use-saved-hotspots';
 import type { useSavedRoutes } from './use-saved-routes';
+import { useStopListPrefetch } from './use-stop-list-prefetch';
 import { useBackClosesCards, type Hush } from '../cards/use-back-closes-cards';
 import { useTripTimeline } from '../cards/use-trip-timeline';
 import type { Hotspot } from '../model/hotspots';
@@ -122,6 +123,7 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
   // The open trip's hintuans, worked out once per trip.
   const timeline = useTripTimeline(saved.selected, hotspots, tipId);
   const floats = useMapFloats(camera.root);
+  useStopListPrefetch(map);
   // The list's controls on the map, while the list is what is up.
   const listUp = cards.choosing && !saved.selected && !cards.tripBehind ? saved : null;
 

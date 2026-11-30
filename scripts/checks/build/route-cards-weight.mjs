@@ -22,6 +22,7 @@ const ROUTE_CARDS_FILES = [
   'src/features/routes/map/map-sheet-controls.tsx',
   'src/features/routes/map/map-controls-dock.tsx',
   'src/features/routes/map/use-map-floats.ts',
+  'src/features/routes/map/use-stop-list-prefetch.ts',
   'src/features/routes/cards/use-back-closes-cards.ts',
   'src/features/routes/cards/use-back-closes.ts',
   'src/features/routes/cards/list-top-bar.tsx',
