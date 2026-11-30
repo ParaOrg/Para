@@ -7,13 +7,13 @@
 // Hintuan hotspot (4 corners -> polygon + edges + points), undoes back down
 // to 2 corners, checks the draft survives a reload, then traces a 2-point
 // route and checks it snaps to roads via the public OSRM router. To stay
-// independent of whatever is saved today, the map is recentred on the middle
+// independent of whatever is saved today, the map is recentred on a fixed
 // vertex of the pinned subject line, lib/subject-line.mjs (or a fixed Metro Manila
 // fallback when there are none) before drawing, so clicks land on real streets instead of
 // wherever the saved-routes bounding box happens to fit right now.
 import { chromium } from 'playwright';
 import { BASE, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
-import { assertNoOverview, subjectLine, watchOverviews } from './lib/subject-line.mjs';
+import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const { check, tally } = harness();
 
@@ -79,7 +79,7 @@ if (savedCount > 0) {
 // Known risk: the map's opening view fits the saved-routes bounds, which
 // drifts as routes are added and can leave the centre over water or inside a
 // block, where the public OSRM router can't snap. Recentre on solid ground
-// before drawing: the middle vertex of the pinned subject line
+// before drawing: a fixed vertex of the pinned subject line
 // (lib/subject-line.mjs), or a fixed Metro Manila fallback (Cubao) when the database has
 // none yet. Not the first saved route: they come most recently updated first,
 // so the first changes whenever the owner edits one. The route clicks below
@@ -90,7 +90,7 @@ const FALLBACK_CENTER = [121.0527, 14.6187]; // Cubao, Metro Manila
 const savedLine = savedCount > 0 ? subjectLine(savedRoutes, overviews) : null;
 if (savedLine) assertNoOverview(overviews, savedLine.properties.id, 'clicking its road vertices');
 const center = savedLine
-  ? savedLine.geometry.coordinates[Math.floor(savedLine.geometry.coordinates.length / 2)]
+  ? savedLine.geometry.coordinates[centreIndex(savedLine.geometry.coordinates)]
   : FALLBACK_CENTER;
 const recentre = () =>
   page.evaluate(([lng, lat]) => {

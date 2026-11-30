@@ -14,7 +14,7 @@ import type { CellFiles } from '../published/fetch-establishments';
 
 /**
  * Where the places from Para's own cell files first show (the pawnshops, Overture's places): the
- * cells are read only from here in, and each place's name joins it a zoom closer.
+ * cells are read only from here in, each place with its name.
  */
 export const ESTABLISHMENT_FILL_ZOOM = 16;
 

@@ -47,8 +47,9 @@ test('a cell gives its pawnshops and remittance centres, nothing else, a nameles
   );
 });
 
-test('the layer starts at street level, its names a zoom closer', () => {
+test('the layer starts at street level, each marker full size with its name', () => {
   assert.equal(EXTRA_LAYER.minzoom, EXTRA_MIN_ZOOM);
   assert.equal(EXTRA_MIN_ZOOM, 16);
-  assert.deepEqual(EXTRA_LAYER.layout['text-field'], ['step', ['zoom'], '', 17, ['get', 'name']]);
+  assert.deepEqual(EXTRA_LAYER.layout['text-field'], ['get', 'name']);
+  assert.equal('icon-size' in EXTRA_LAYER.layout, false, "MapLibre's full size, 1");
 });
