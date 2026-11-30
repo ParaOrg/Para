@@ -310,12 +310,15 @@ const between = (a: LngLat, b: LngLat): LngLat => [(a[0] + b[0]) / 2, (a[1] + b[
 const BAYAN = between(NOVALICHES, FAIRVIEW);
 /** Tala to Novaliches, and on past Novaliches Bayan to its terminal by Fairview, to turn. */
 const runningOn: LngLat[] = [...talaToNovaliches, BAYAN, FAIRVIEW];
-/** Its boxes: Tala's, Novaliches's, and two more of Novaliches's own place past it. */
+/**
+ * Its boxes: Tala's, Novaliches's, and past it two places of their own, as Quezon City Hall is
+ * past Philcoa on the published map. A box of Novaliches's own place there would take the End.
+ */
 const runningOnBoxes = [
   boxAround('Tala', TALA),
   boxAround('Novaliches', NOVALICHES),
-  boxAround('Novaliches Bayan', BAYAN, { informal: 'Novaliches' }),
-  boxAround('Novaliches Terminal', FAIRVIEW, { informal: 'Novaliches', kind: 'terminal' }),
+  boxAround('Novaliches Bayan', BAYAN),
+  boxAround('Novaliches Terminal', FAIRVIEW, { kind: 'terminal' }),
 ];
 
 /** The trip's stop labels (StationLabels), once the map has put `count` of them there. */
@@ -335,8 +338,9 @@ const expectBareTip = async (ends: readonly HTMLElement[], tip: LngLat) => {
 
 /**
  * A line that runs past its tail box, on past Novaliches Bayan to the
- * terminal by Fairview to turn: the End sits beside its route's own tail box,
- * Novaliches (endLabelsAt); each hotspot the line passes beyond it is named on
+ * terminal by Fairview to turn, each a place of its own: the End sits beside
+ * its route's own tail box, Novaliches (endLabelsAt), the last box of its
+ * place the line passes; each hotspot the line passes beyond it is named on
  * its box as the trip's stops are (StationLabels), and the line's own end is
  * bare. The line on past the End is drawn as the rest is.
  */
@@ -405,6 +409,38 @@ export const StopPastTheEndPicked: Story = {
         canvasElement.querySelector('[data-testid="hintuan-pin"]:not(.station-label)')?.textContent,
       ).toContain('Novaliches Bayan'),
     );
+  },
+};
+
+/**
+ * The End mirrors the Start: a line that passes its route's own tail box, Novaliches, and then
+ * Novaliches Bayan, a later box of the same place. The End sits on Bayan, the last box of the
+ * place the line passes, so no box of the place is named beyond it; only the terminal by
+ * Fairview, a place of its own, is, and the line's own end is bare.
+ */
+export const LineRunsOnToALaterBoxOfItsTailPlace: Story = {
+  args: {
+    rides: [
+      rideAlong(runningOn, [
+        boxAround('Tala', TALA),
+        boxAround('Novaliches', NOVALICHES),
+        boxAround('Novaliches Bayan', BAYAN, { informal: 'Novaliches' }),
+        boxAround('Novaliches Terminal', FAIRVIEW, { kind: 'terminal' }),
+      ]),
+    ],
+    withStops: true,
+  },
+  play: async ({ canvasElement }) => {
+    const ends = await endsOf(canvasElement, 2);
+    await settled(canvasElement);
+    const tail = endOf(ends, 'Novaliches', 'tail');
+    await expect(iconOf(tail)).toBe('end');
+    const [lng, lat] = (tail.dataset.at ?? '').split(',').map(Number);
+    await expect(Math.abs(lng - BAYAN[0])).toBeLessThan(0.00005);
+    await expect(Math.abs(lat - BAYAN[1])).toBeLessThan(0.00005);
+    await expectBareTip(ends, FAIRVIEW);
+    const stops = await stopsOf(canvasElement, 1);
+    await expect(stops.map((s) => s.textContent)).toEqual(['Novaliches Terminal']);
   },
 };
 
