@@ -6,9 +6,9 @@ import { SCALE_PX, haversine, type LngLat } from '@/shared/utils/geo';
 import { StationLabel } from './station-label';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
-import { rowStops } from '../model/ride';
 import { rowsOutsideRide, rowsOutsideStartAlone } from '../model/ride-rows';
 import { isLoop, type Direction } from '../model/routes';
+import { rowStops } from '../model/row-stops';
 import type { TimelineRow } from '../model/timeline';
 
 import './hintuan-pin.css';
