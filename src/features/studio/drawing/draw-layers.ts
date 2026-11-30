@@ -27,7 +27,7 @@ export const HANDLE_DOT_LAYER = 'draw-handle-dots';
 /** The drawing's points, and the wide invisible line a click finds: the events' layers. */
 export const POINT_LAYER = 'draw-point-dots';
 export const HIT_LAYER = 'draw-line-hit';
-/** The ring round the selected point, by a finger's tap or a mouse's click. */
+/** The ring round each selected point, by a finger's tap or a mouse's click, or with Ctrl/⌘. */
 export const SELECTED_LAYER = 'draw-point-selected';
 export const AREA_FILL_LAYER = 'draw-area-fill';
 

@@ -8,6 +8,7 @@ import { HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
 import { lineBendHandlers } from './draw-line-bend';
 import { mouseHandlers } from './draw-mouse';
 import { penHandlers } from './draw-pen';
+import { selectBoxHandlers } from './draw-select-box';
 import { touchHandlers } from './draw-touch';
 
 /**
@@ -19,7 +20,9 @@ import { touchHandlers } from './draw-touch';
  * mouse's press and drag places a smooth point (draw-pen.ts), and a curve's
  * handle is dragged, or a point double-clicked between corner and smooth
  * (draw-handle-drag.ts), and a Draw stretch bent by its line
- * (draw-line-bend.ts). The arithmetic they share is draw-gestures.ts.
+ * (draw-line-bend.ts). With Ctrl/⌘ held, a mouse's click on a point adds it to the selection
+ * or takes it out, and its drag draws a box to select by (draw-select-box.ts). The arithmetic
+ * they share is draw-gestures.ts.
  *
  * The handlers are bound once per drawing and read the drawing through its
  * refs, which every mutator keeps current. They share one context, `ctx`:
@@ -29,27 +32,10 @@ export function useDrawEvents(
   map: MapLibreMap | null,
   drawing: boolean,
   refs: DrawRefs,
+  // One identity for the drawing's life (use-drawing.ts memoizes it): the handlers must not be
+  // bound again mid-drag.
   actions: DrawActions,
 ): void {
-  // Listed one by one below, never as `actions`: the caller builds that object
-  // afresh each render, and the handlers must not be bound again mid-drag.
-  const {
-    setPicking,
-    addPoint,
-    addSmoothPoint,
-    reshape,
-    insertPoint,
-    deletePoint,
-    toggleSegment,
-    resolveGaps,
-    writePoints,
-    writeSegments,
-    markStandIn,
-    isStandIn,
-    select,
-    showHandlesAt,
-    setFollowOffer,
-  } = actions;
   useEffect(() => {
     if (!map || !drawing) return;
     if (!map.getLayer(POINT_LAYER) || !map.getLayer(HIT_LAYER)) return;
@@ -69,24 +55,8 @@ export function useDrawEvents(
       map,
       canvas,
       refs,
-      actions: {
-        setPicking,
-        addPoint,
-        addSmoothPoint,
-        reshape,
-        insertPoint,
-        deletePoint,
-        toggleSegment,
-        resolveGaps,
-        writePoints,
-        writeSegments,
-        markStandIn,
-        isStandIn,
-        select,
-        showHandlesAt,
-        setFollowOffer,
-      },
-      drag: { idx: null, moved: false, modes: [undefined, undefined] },
+      actions,
+      drag: { idx: null, moved: false, modes: [undefined, undefined], before: null },
       pan: { isSpaceHeld: false },
       echo: { until: -Infinity, lastTouchEnd: -Infinity },
     };
@@ -100,6 +70,7 @@ export function useDrawEvents(
     const detachPen = penHandlers(ctx).attach();
     const detachHandles = handleDragHandlers(ctx).attach(HANDLE_DOT_LAYER);
     const detachBend = lineBendHandlers(ctx).attach();
+    const detachBox = selectBoxHandlers(ctx).attach();
 
     // The line's handler first: MapLibre calls click listeners in the order
     // they were added, and a tap on the line that closes the point bar must
@@ -122,6 +93,7 @@ export function useDrawEvents(
       detachPen();
       detachHandles();
       detachBend();
+      detachBox();
       map.off('click', onMapClick);
       map.off('click', HIT_LAYER, onLineClick);
       map.off('mousedown', POINT_LAYER, onPointDown);
@@ -145,24 +117,5 @@ export function useDrawEvents(
       canvas.style.cursor = '';
       canvas.style.removeProperty('-webkit-touch-callout');
     };
-  }, [
-    map,
-    drawing,
-    refs,
-    setPicking,
-    addPoint,
-    addSmoothPoint,
-    reshape,
-    insertPoint,
-    deletePoint,
-    toggleSegment,
-    resolveGaps,
-    writePoints,
-    writeSegments,
-    markStandIn,
-    isStandIn,
-    select,
-    showHandlesAt,
-    setFollowOffer,
-  ]);
+  }, [map, drawing, refs, actions]);
 }

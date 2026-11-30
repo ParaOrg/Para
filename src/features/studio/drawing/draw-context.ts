@@ -5,6 +5,7 @@ import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
 import type { ModesAround } from './draw-gestures';
 import type { AreaTarget, Borrow, FollowOffer, Picking } from './drawing-types';
+import type { Snapshot } from './history';
 import type { ReadHotspots } from './tap-point';
 
 /**
@@ -40,7 +41,8 @@ export interface DrawRefs {
   follow: RefObject<((directionIds: string[], at: LngLat, offered?: LngLat) => void) | undefined>;
   /** The saved hotspots: a tap inside a box adds its point at the centre (tap-point.ts). */
   hotspots: RefObject<ReadHotspots | undefined>;
-  selected: RefObject<number | null>;
+  /** The points selected, by index, ascending: one by a click or a tap, more by Ctrl/⌘. */
+  selected: RefObject<number[]>;
   /** Draw (freehand) or Snap: whether a drag on empty map shapes a curve (draw-pen.ts). */
   freehand: RefObject<boolean>;
   /** Move: clicks select and drag points, handles and the line, and never add a point. */
@@ -65,7 +67,16 @@ export interface DrawActions {
   writeSegments: (next: Segment[]) => void;
   markStandIn: (s: Segment) => void;
   isStandIn: (s: Segment) => boolean;
+  /** Point `i` selected alone, or none (null). */
   select: (i: number | null) => void;
+  /** Point `i` added to the selection, or taken out (Ctrl/⌘+click). */
+  toggleSelect: (i: number) => void;
+  /** Points added to the selection (a Ctrl/⌘+drag box, draw-select-box.ts). */
+  selectAlso: (indices: readonly number[]) => void;
+  /** The drawing as it is now, for a drag to record once it has moved (use-history.ts). */
+  snapshot: () => Snapshot;
+  /** An edit about to be made: the drawing as it is now, or `before`, is what Undo puts back. */
+  record: (before?: Snapshot) => Snapshot;
   /** Shows point `i`'s handles alone, or none (null). */
   showHandlesAt: (i: number | null) => void;
   setFollowOffer: (o: FollowOffer | null) => void;
@@ -83,8 +94,11 @@ export interface DrawContext {
   actions: DrawActions;
   /** Space held: a press on the map pans, as in a pen tool, rather than shaping a curve (draw-pen.ts). */
   pan: { isSpaceHeld: boolean };
-  /** The point being dragged, by mouse or finger, whether it has moved, and its stretches' modes. */
-  drag: { idx: number | null; moved: boolean; modes: ModesAround };
+  /**
+   * The point being dragged, by mouse or finger, whether it has moved, its stretches' modes, and
+   * the drawing before it moved: what the drag's Undo puts back.
+   */
+  drag: { idx: number | null; moved: boolean; modes: ModesAround; before: Snapshot | null };
   /**
    * Until when a click is the echo of a touch already answered, and when the
    * last touch ended: a click soon after that came from a finger.

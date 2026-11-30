@@ -92,16 +92,18 @@ function drawing(state: Partial<Drawing> = {}): Drawing {
     cancel: fn(),
     undo: fn(),
     redo: fn(),
+    canUndo: false,
     canRedo: false,
     addPoint: fn(),
     insertPoint: fn(),
     deletePoint: fn(),
     toggleSegment: fn(() => Promise.resolve()),
-    selected: null,
+    selected: [],
     select: fn(),
     hideHandles: fn(),
     deleteSelected: fn(),
     canPutBack: false,
+    deletedCount: 0,
     putBack: fn(),
     followOffer: null,
     takeFollowOffer: fn(),
@@ -109,13 +111,14 @@ function drawing(state: Partial<Drawing> = {}): Drawing {
   };
 }
 
-/** Three points routed along the streets, 640 m of line. */
+/** Three points routed along the streets, 640 m of line, placed by edits Undo can take back. */
 const drawn = (state: Partial<Drawing> = {}) =>
   drawing({
     controlPoints: points,
     segments: [routed(points[0], points[1]), routed(points[1], points[2])],
     line: points,
     metres: 640,
+    canUndo: true,
     ...state,
   });
 
@@ -235,7 +238,7 @@ export const Keys: Story = {
 
 /** A point selected, by a click or a tap: Delete or Backspace is its bar's Delete. */
 export const KeysOnASelectedPoint: Story = {
-  args: { draw: drawn({ selected: 1 }) },
+  args: { draw: drawn({ selected: [1] }) },
   play: async ({ args }) => {
     await waitFor(async () => {
       await userEvent.keyboard('{Delete}');
@@ -246,9 +249,48 @@ export const KeysOnASelectedPoint: Story = {
   },
 };
 
+/**
+ * Several points selected with Ctrl/⌘: the bar counts them, and Delete or Backspace is its Delete,
+ * of them all.
+ */
+export const KeysOnSelectedPoints: Story = {
+  args: { draw: drawn({ selected: [0, 1, 2] }) },
+  play: async ({ canvasElement, args }) => {
+    await expect(within(canvasElement).getByTestId('point-bar')).toHaveTextContent(
+      '3 points selected',
+    );
+    await waitFor(async () => {
+      await userEvent.keyboard('{Delete}');
+      await expect(args.draw.deleteSelected).toHaveBeenCalled();
+    });
+    await userEvent.keyboard('{Backspace}');
+    await expect(args.draw.deleteSelected).toHaveBeenCalledTimes(2);
+  },
+};
+
+/** Two of a hotspot's four corners selected: Delete would leave two, so it keeps them both. */
+export const KeysKeepThreeCornersOfSeveral: Story = {
+  args: {
+    draw: drawn({
+      controlPoints: [...points, [121.0435, 14.7415]],
+      selected: [1, 2],
+      area: { kind: 'terminal', hotspotId: null },
+    }),
+  },
+  play: async ({ canvasElement, args }) => {
+    await waitFor(async () => {
+      await userEvent.keyboard('{Escape}');
+      await expect(args.draw.select).toHaveBeenCalledWith(null);
+    });
+    await userEvent.keyboard('{Delete}{Backspace}');
+    await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
+    await expect(within(canvasElement).getByText('A hotspot needs 3 corners')).toBeVisible();
+  },
+};
+
 /** One of a hotspot's three corners selected: Delete keeps it, as the bar does. */
 export const KeysKeepThreeCorners: Story = {
-  args: { draw: drawn({ selected: 0, area: { kind: 'terminal', hotspotId: null } }) },
+  args: { draw: drawn({ selected: [0], area: { kind: 'terminal', hotspotId: null } }) },
   play: async ({ args }) => {
     // The keys bound first, so that Delete doing nothing below is the rule, not keys not yet there.
     await waitFor(async () => {
@@ -265,7 +307,7 @@ export const KeysKeepThreeCorners: Story = {
  * selected point.
  */
 export const KeysInAField: Story = {
-  args: { draw: drawn({ selected: 1 }) },
+  args: { draw: drawn({ selected: [1] }) },
   render: (args) => (
     <>
       <input aria-label="A field" />
@@ -626,7 +668,7 @@ export const FingerConfirmDiscard: Story = {
 
 /** Under a finger, a point tapped: its bar replaces the hint. */
 export const FingerPointSelected: Story = {
-  args: { draw: drawn({ selected: 1 }) },
+  args: { draw: drawn({ selected: [1] }) },
   beforeEach: asFinger,
 };
 

@@ -15,12 +15,16 @@ import { holdHandle } from './handle-diamond';
 
 export function handleDragHandlers(ctx: DrawContext) {
   const { map, canvas, refs } = ctx;
-  const { reshape } = ctx.actions;
+  const { reshape, record } = ctx.actions;
   let held: HandleRef | null = null;
+  /** Whether the handle held has moved yet: its first move records the drawing for Undo. */
+  let hasMoved = false;
 
   const onMove = (e: MapMouseEvent) => {
     if (!held) return;
     const to: [number, number] = [e.lngLat.lng, e.lngLat.lat];
+    if (!hasMoved) record();
+    hasMoved = true;
     reshape(moveHandle(refs.segments.current, held, to, e.originalEvent.altKey));
   };
 
@@ -44,6 +48,7 @@ export function handleDragHandlers(ctx: DrawContext) {
     if (map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER] }).length > 0) return;
     e.preventDefault();
     held = { seg, end };
+    hasMoved = false;
     // Held, the dot is a diamond until it is let go, as a pen tool draws it.
     holdHandle(map, HANDLE_DOT_LAYER, held);
     map.dragPan.disable();
@@ -57,7 +62,10 @@ export function handleDragHandlers(ctx: DrawContext) {
     const index = e.features?.[0]?.properties?.index;
     if (typeof index !== 'number' || refs.area.current) return;
     e.preventDefault();
-    reshape(toggleSmooth(refs.segments.current, refs.points.current, index));
+    const next = toggleSmooth(refs.segments.current, refs.points.current, index);
+    if (next === refs.segments.current) return;
+    record();
+    reshape(next);
   };
 
   const enterHandle = () => {

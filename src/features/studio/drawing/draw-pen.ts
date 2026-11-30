@@ -13,17 +13,17 @@ import {
   POINT_LAYER,
   isGeoJSON,
 } from './draw-layers';
+import { isToggleKey } from './selection';
 import { isTyping } from './toolbar-text';
 import { isNearClose, closeTargetOf } from './use-connect-hint';
 
 /**
- * Draw's pen: a press on empty map and a drag places a smooth point where the
- * press was, its handles mirrored, the drag pulling the one toward the next
- * stretch, as a pen tool does. A press let go without a drag is a click, and
- * places a corner (draw-clicks.ts). While the drag pulls, the stretch in
- * bends live under the pointer, as the release will write it. In Draw a drag on empty map
- * therefore shapes a curve rather than panning: hold Space to pan, as in a
- * pen tool, or pan in Snap. A mouse's: a finger places corners.
+ * Draw's pen: a press on empty map and a drag places a smooth point where the press was, its
+ * handles mirrored, the drag pulling the one toward the next stretch, as a pen tool does. A press
+ * let go without a drag is a click, and places a corner (draw-clicks.ts). While the drag pulls,
+ * the stretch in bends live under the pointer, as the release will write it. In Draw a drag on
+ * empty map therefore shapes a curve rather than panning: hold Space to pan, as in a pen tool, or
+ * pan in Snap; with Ctrl/⌘ held it draws a selection's box. A mouse's: a finger places corners.
  */
 
 export function penHandlers(ctx: DrawContext) {
@@ -93,7 +93,7 @@ export function penHandlers(ctx: DrawContext) {
   const onDown = (e: MapMouseEvent) => {
     if (e.originalEvent.button !== 0 || ctx.pan.isSpaceHeld) return;
     if (!refs.freehand.current || refs.moving.current) return;
-    if (refs.area.current || refs.picking.current) return;
+    if (refs.area.current || refs.picking.current || isToggleKey(e.originalEvent)) return;
     // A point is dragged, the line inserted into, the first point clicked to close.
     const under = [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER];
     if (map.queryRenderedFeatures(e.point, { layers: under }).length > 0) return;

@@ -28,7 +28,6 @@ export function useLineBorrowing(
     picking: RefObject<Picking | null>;
     join: RefObject<LngLat | null>;
     borrow: RefObject<Borrow | null>;
-    connected: RefObject<{ spot: LngLat; end: LngLat } | null>;
     freehand: RefObject<boolean>;
   },
   actions: {
@@ -37,6 +36,9 @@ export function useLineBorrowing(
     resolveGaps: (first: number, modes: SnapMode[]) => Promise<void>;
     setBorrow: (b: Borrow | null) => void;
     setPicking: (p: Picking | null) => void;
+    /** A join is an edit Undo takes back (use-history.ts); a part kept starts the history afresh. */
+    record: () => void;
+    clearHistory: () => void;
   },
 ) {
   const {
@@ -46,10 +48,10 @@ export function useLineBorrowing(
     picking: pickingRef,
     join: joinRef,
     borrow: borrowRef,
-    connected: connectedRef,
     freehand: freehandRef,
   } = refs;
   const { writePoints, writeSegments, resolveGaps, setBorrow, setPicking } = actions;
+  const { record, clearHistory } = actions;
 
   /**
    * Take over one side of the picked spot. The kept part becomes ordinary
@@ -68,8 +70,9 @@ export function useLineBorrowing(
       setBorrow({ directionId: p.direction.id, part });
       setPicking(null);
       pickingRef.current = null;
+      clearHistory();
     },
-    [pickingRef, joinRef, writePoints, writeSegments, setBorrow, setPicking],
+    [pickingRef, joinRef, writePoints, writeSegments, setBorrow, setPicking, clearHistory],
   );
 
   /**
@@ -147,12 +150,9 @@ export function useLineBorrowing(
       const mineSegs = dropping ? segRef.current.slice(0, -1) : segRef.current;
       const gap = mine.length - 1;
       const last = mine[gap];
+      record();
       writePoints([...mine, ...cut.controlPoints]);
       writeSegments([...mineSegs, straightSegment(last, cut.controlPoints[0]), ...cut.segments]);
-      connectedRef.current = {
-        spot: cut.controlPoints[0],
-        end: cut.controlPoints[cut.controlPoints.length - 1],
-      };
       // The ref at once, not at the next commit: a second line arriving before
       // then would otherwise pass the one-join rule.
       const borrow: Borrow = { directionId: v.id, part: 'end' };
@@ -165,13 +165,13 @@ export function useLineBorrowing(
       joinGate,
       cpRef,
       segRef,
-      connectedRef,
       borrowRef,
       freehandRef,
       resolveGaps,
       writePoints,
       writeSegments,
       setBorrow,
+      record,
     ],
   );
 

@@ -73,16 +73,16 @@ export function lineFeatures(
   return { type: 'FeatureCollection', features };
 }
 
-/** The point source: every control point, by index, the one selected marked. */
+/** The point source: every control point, by index, the ones selected marked. */
 export function pointFeatures(
   controlPoints: readonly LngLat[],
-  selected: number | null,
+  selected: readonly number[],
 ): FeatureCollection<Feature<Point, { index: number; selected: boolean }>> {
   return {
     type: 'FeatureCollection',
     features: controlPoints.map((c, i) => ({
       type: 'Feature' as const,
-      properties: { index: i, selected: i === selected },
+      properties: { index: i, selected: selected.includes(i) },
       geometry: { type: 'Point' as const, coordinates: c },
     })),
   };

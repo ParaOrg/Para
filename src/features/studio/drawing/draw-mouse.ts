@@ -4,6 +4,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { DRAG_PX, restCursor, type DrawContext, type IndexedFeature } from './draw-context';
 import { gapsAround, isPastDrag, modesAround, rubberBand } from './draw-gestures';
+import { isToggleKey } from './selection';
 import { droppedAt } from './tap-point';
 
 /**
@@ -16,6 +17,7 @@ import { droppedAt } from './tap-point';
 export function mouseHandlers(ctx: DrawContext) {
   const { map, canvas, refs, drag } = ctx;
   const { resolveGaps, writePoints, writeSegments, markStandIn, showHandlesAt } = ctx.actions;
+  const { snapshot, record } = ctx.actions;
 
   /** Point `i` goes to `point`; its two stretches rubber-band until they re-route. */
   const moveTo = (i: number, point: LngLat) => {
@@ -37,6 +39,8 @@ export function mouseHandlers(ctx: DrawContext) {
   const dragTo = (point: LngLat) => {
     const i = drag.idx;
     if (i === null) return;
+    // Its first move: the drawing as it was is what the drag's Undo puts back, once it settles.
+    if (!drag.moved) drag.before = snapshot();
     drag.moved = true;
     moveTo(i, point);
   };
@@ -54,6 +58,8 @@ export function mouseHandlers(ctx: DrawContext) {
     // A press and release that never moved is not an edit: both segments are
     // still right, so the router is not asked again.
     if (i === null || !drag.moved) return;
+    if (drag.before) record(drag.before);
+    drag.before = null;
     // Dropped inside a hintuan's or a terminal's box, the point goes to its
     // centre, as a tap there would (tap-point.ts), before its stretches route.
     const dropped = refs.points.current[i];
@@ -82,6 +88,8 @@ export function mouseHandlers(ctx: DrawContext) {
     // Left button only. A right-click must reach the contextmenu handler;
     // starting a drag here would swallow it.
     if (e.originalEvent.button !== 0) return;
+    // Ctrl/⌘ held, a press selects (map-click.ts) or draws a box (draw-select-box.ts), never drags.
+    if (isToggleKey(e.originalEvent)) return;
     e.preventDefault();
     // Pressed, it is the point selected: its handles show, as a pen tool's do.
     showHandlesAt(idx);
