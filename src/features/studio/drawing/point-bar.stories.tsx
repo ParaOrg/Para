@@ -124,6 +124,7 @@ export const MiddlePoint: Story = {
     await expect(args.draw.deleteSelected).toHaveBeenCalledOnce();
     const close = canvas.getByRole('button', { name: 'Close' });
     await expect(close).toHaveAttribute('aria-keyshortcuts', 'Escape');
+    await expect(close).toHaveAttribute('title', 'Close (Escape)');
     await userEvent.click(close);
     await expect(args.draw.select).toHaveBeenCalledWith(null);
   },

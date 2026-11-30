@@ -57,9 +57,12 @@ const parent: DirectionDrawing = {
 /**
  * A drawing in memory, every part of it: sample data only, nothing routed or
  * saved. The buttons report through `fn()`; the toolbar is drawn from what is
- * passed, so a story sets the state it shows rather than reaching it.
+ * passed, so a story sets the state it shows rather than reaching it. Points
+ * placed are placed by edits, so Undo can take them back unless a story says
+ * otherwise (OpenedToEdit).
  */
 function drawing(state: Partial<Drawing> = {}): Drawing {
+  const hasPoints = (state.controlPoints ?? []).length > 0;
   return {
     drawing: true,
     controlPoints: [],
@@ -92,7 +95,7 @@ function drawing(state: Partial<Drawing> = {}): Drawing {
     cancel: fn(),
     undo: fn(),
     redo: fn(),
-    canUndo: false,
+    canUndo: hasPoints,
     canRedo: false,
     addPoint: fn(),
     insertPoint: fn(),
@@ -111,14 +114,13 @@ function drawing(state: Partial<Drawing> = {}): Drawing {
   };
 }
 
-/** Three points routed along the streets, 640 m of line, placed by edits Undo can take back. */
+/** Three points routed along the streets, 640 m of line. */
 const drawn = (state: Partial<Drawing> = {}) =>
   drawing({
     controlPoints: points,
     segments: [routed(points[0], points[1]), routed(points[1], points[2])],
     line: points,
     metres: 640,
-    canUndo: true,
     ...state,
   });
 
@@ -342,7 +344,7 @@ export const Redo: Story = {
   },
 };
 
-/** Move picked, as a saved line opens to edit: pale brand on Move, and Snap leaves it. */
+/** Move picked: pale brand on Move, and Snap leaves it. A saved line opens in it (OpenedToEdit). */
 export const MovePicked: Story = {
   args: { draw: drawn({ moving: true }) },
   play: async ({ canvasElement, args }) => {
@@ -378,6 +380,23 @@ export const SnapPicked: Story = {
  * bound listener if there were one.
  */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+/**
+ * A saved line just opened to edit: its points, in Move, and nothing to undo or redo yet, as its
+ * history starts afresh when a line is opened (use-history.ts).
+ */
+export const OpenedToEdit: Story = {
+  args: { draw: drawn({ moving: true, canUndo: false, canRedo: false }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Move' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(canvas.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Redo' })).toBeDisabled();
+  },
+};
 
 /** With a panel open the keys belong to it: Ctrl+Enter and Ctrl+Z do nothing here. */
 export const KeysOff: Story = {
