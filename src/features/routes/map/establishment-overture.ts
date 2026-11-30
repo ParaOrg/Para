@@ -8,11 +8,11 @@ import {
 } from './establishment-cell-layer';
 import { EXTRA_SOURCE, cellSymbolLayer } from './establishment-extra';
 import {
-  FAMILY_COLOUR,
   establishmentImageOf,
   familyOfGlyph,
   type EstablishmentGlyph,
 } from './establishment-kinds';
+import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
 import { overtureFiles } from '../published/fetch-establishments';
 import type { OvertureCell, OvertureKind } from '../published/overture-file-schema';
 
@@ -70,7 +70,7 @@ export const OVERTURE_LAYER: SymbolLayerSpecification = {
   ...cellSymbolLayer(
     OVERTURE_SOURCE,
     byKind(establishmentImageOf),
-    byKind((glyph) => FAMILY_COLOUR[familyOfGlyph(glyph) ?? 'food']),
+    byKind((glyph) => FAMILY_TEXT_COLOUR[familyOfGlyph(glyph) ?? 'food']),
   ),
   filter: ['any', ['!=', ['get', 'kind'], 'lodging'], ['>=', ['zoom'], SMALL_LODGING_ZOOM]],
 };

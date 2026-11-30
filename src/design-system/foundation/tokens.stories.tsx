@@ -505,6 +505,54 @@ function TokensPage() {
         />
       </Group>
 
+      <Group title="Map — the establishments' names, a darker shade of each marker (establishment-colours.ts)">
+        <Swatch
+          box="bg-map-establishment-food-content"
+          token="Map/Establishment/Food/content"
+          cls="bg-map-establishment-food-content"
+        />
+        <Swatch
+          box="bg-map-establishment-shopping-content"
+          token="…/Shopping/content"
+          cls="bg-map-establishment-shopping-content"
+        />
+        <Swatch
+          box="bg-map-establishment-mall-content"
+          token="…/Mall/content"
+          cls="bg-map-establishment-mall-content"
+        />
+        <Swatch
+          box="bg-map-establishment-money-content"
+          token="…/Money/content"
+          cls="bg-map-establishment-money-content"
+        />
+        <Swatch
+          box="bg-map-establishment-health-content"
+          token="…/Health/content"
+          cls="bg-map-establishment-health-content"
+        />
+        <Swatch
+          box="bg-map-establishment-education-content"
+          token="…/Education/content"
+          cls="bg-map-establishment-education-content"
+        />
+        <Swatch
+          box="bg-map-establishment-transport-content"
+          token="…/Transport/content"
+          cls="bg-map-establishment-transport-content"
+        />
+        <Swatch
+          box="bg-map-establishment-services-content"
+          token="…/Services/content"
+          cls="bg-map-establishment-services-content"
+        />
+        <Swatch
+          box="bg-map-establishment-safety-content"
+          token="…/Safety/content"
+          cls="bg-map-establishment-safety-content"
+        />
+      </Group>
+
       <Group title="Map — the basemap's areas, names and roads (in basemap-colours.ts, for the map to paint)">
         <Swatch
           box="bg-map-area-mall-surface"
@@ -859,6 +907,19 @@ function TokensPage() {
               { step: 'trans', cls: 'bg-map-establishment-transport' },
               { step: 'serv', cls: 'bg-map-establishment-services' },
               { step: 'safety', cls: 'bg-map-establishment-safety' },
+            ]}
+          />
+          <Ramp
+            name="map-establishment/…-content (in code: map-…-content)"
+            boxes={[
+              { step: 'food', cls: 'bg-map-food-content' },
+              { step: 'shop', cls: 'bg-map-shopping-content' },
+              { step: 'mall', cls: 'bg-map-mall-content' },
+              { step: 'money', cls: 'bg-map-money-content' },
+              { step: 'health', cls: 'bg-map-health-content' },
+              { step: 'edu', cls: 'bg-map-education-content' },
+              { step: 'trans', cls: 'bg-map-transport-content' },
+              { step: 'serv', cls: 'bg-map-services-content' },
             ]}
           />
           <Ramp

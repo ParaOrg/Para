@@ -32,6 +32,7 @@ import {
   TIER_ZOOM,
 } from '../../src/features/routes/map/establishment-kinds.ts';
 import { ESTABLISHMENT_ANCHOR } from '../../src/features/routes/map/establishment-loader.ts';
+import { FAMILY_TEXT_COLOUR } from '../../src/features/routes/map/establishment-name-colour.ts';
 import { EVERYDAY_PLACE_LAYOUT } from '../../src/features/routes/map/establishment-spacing.ts';
 import {
   addEstablishmentLayers,
@@ -393,13 +394,30 @@ const contrast = (a, b) => {
   return (x + 0.05) / (y + 0.05);
 };
 
-test('each family holds 3:1 on the light grounds and its white glyph and name halo 4.5:1', () => {
+// A marker and its white glyph are graphics, so WCAG's non-text contrast (1.4.11) asks 3:1 of
+// each: the marker against the ground it sits on, the glyph against the marker. A name is text,
+// small at 11px, so WCAG's text contrast (1.4.3) asks 4.5:1 of it against what is behind it: its
+// white halo, and Map/Label/halo, the basemap names' own.
+
+test('each family marker holds 3:1 on the light grounds', () => {
   // Monochrome's ground (Positron's) and a building on it, and Coloured's ground (daylight.ts).
   const grounds = { monochrome: '#f2f3f0', building: '#e0e0db', coloured: '#f7f3eb' };
   for (const [family, colour] of Object.entries(FAMILY_COLOUR)) {
     for (const [name, ground] of Object.entries(grounds)) {
       assert.ok(contrast(colour, ground) >= 3, `${family} on ${name}`);
     }
-    assert.ok(contrast(colour, '#ffffff') >= 4.5, `${family} under white`);
+  }
+});
+
+test("each family's white glyph holds 3:1 on its marker", () => {
+  for (const [family, colour] of Object.entries(FAMILY_COLOUR)) {
+    assert.ok(contrast(colour, '#ffffff') >= 3, `${family} under white`);
+  }
+});
+
+test("each family's name holds 4.5:1 on white and on the basemap names' halo", () => {
+  for (const [family, colour] of Object.entries(FAMILY_TEXT_COLOUR)) {
+    assert.ok(contrast(colour, '#ffffff') >= 4.5, `${family}'s name on white`);
+    assert.ok(contrast(colour, '#f0eff4') >= 4.5, `${family}'s name on Map/Label/halo`);
   }
 });
