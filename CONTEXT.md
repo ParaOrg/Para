@@ -212,8 +212,8 @@ start, and × Remove as start puts the start back where the direction leaves.
 A start alone is no ride yet: the tiles and the map stay the whole trip's
 until an end is picked. Where the direction leaves is marked on the first box
 of its head's place that its line passes, once the line passes its route's own
-head box, and where it goes on the last pass of its route's own tail box, not
-where the line starts and stops: a jeep that runs on past Philcoa to turn round
+head box, and where it goes on the last box of its tail's place, once the line
+passes its route's own tail box, not where the line starts and stops: a jeep that runs on past Philcoa to turn round
 by City Hall is still marked at Philcoa, and one that sets off from Phase 5 on
 its way to Kanlaon, a box of the same place, at Phase 5. The line beyond is
 drawn as the rest of it, each hotspot it passes there named on its box as a
