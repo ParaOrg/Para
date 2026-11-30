@@ -5,6 +5,7 @@ import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
 import type { ModesAround } from './draw-gestures';
 import type { AreaTarget, Borrow, FollowOffer, Picking } from './drawing-types';
+import type { TapHotspot } from './tap-point';
 
 /**
  * After a touch the browser sends a click of its own. One arriving this soon
@@ -37,6 +38,8 @@ export interface DrawRefs {
   join: RefObject<LngLat | null>;
   borrow: RefObject<Borrow | null>;
   follow: RefObject<((directionIds: string[], at: LngLat, offered?: LngLat) => void) | undefined>;
+  /** The saved hotspots: a tap inside a box adds its point at the centre (tap-point.ts). */
+  hotspots: RefObject<(() => readonly TapHotspot[]) | undefined>;
   selected: RefObject<number | null>;
   /** Draw (freehand) or Snap: whether a drag on empty map shapes a curve (draw-pen.ts). */
   freehand: RefObject<boolean>;

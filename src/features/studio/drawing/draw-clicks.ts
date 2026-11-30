@@ -7,20 +7,20 @@ import { nearestSpot } from './borrow';
 import { fromFinger, isEcho, type DrawContext, type IndexedFeature } from './draw-context';
 import { featureIds } from './draw-gestures';
 import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
+import { placedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
 /** A tap this many pixels off the line being extended does not pick a spot on it. */
 const PICK_PX = 40;
 
 /**
- * The drawing's clicks and right-clicks: a click on the map adds a point, on
- * the line inserts one (shift: straightens that stretch); a right-click on a
- * point deletes it and on a saved line asks to follow it; while picking where
- * an Extend leaves a line, a tap near it picks the spot. A tap that adds a
- * point on a saved line offers to follow that line instead, which is the
- * right-click's job on a desktop; the next tap on the map with the point bar
- * open only closes it. A click near where the line may close (use-connect-hint.ts)
- * ends it on that point exactly, whatever lies under it.
+ * The drawing's clicks and right-clicks: a click on the map adds a point, on the line inserts one
+ * (shift: straightens that stretch), inside a hotspot's box at its centre (tap-point.ts); a
+ * right-click on a point deletes it and on a saved line asks to follow it; while picking where an
+ * Extend leaves a line, a tap near it picks the spot. A tap that adds a point on a saved line
+ * offers to follow that line instead, which is the right-click's job on a desktop; the next tap on
+ * the map with the point bar open only closes it. A click near where the line may close
+ * (use-connect-hint.ts) ends it on that point exactly, whatever lies under it.
  */
 export function clickHandlers(ctx: DrawContext) {
   const { map, refs } = ctx;
@@ -110,7 +110,7 @@ export function clickHandlers(ctx: DrawContext) {
       layers: [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER],
     });
     if (hits.length > 0) return;
-    const point: LngLat = [e.lngLat.lng, e.lngLat.lat];
+    const point = placedAt(refs, e.lngLat);
     void addPoint(point);
     offerFollow(e, point);
   };
@@ -144,7 +144,7 @@ export function clickHandlers(ctx: DrawContext) {
     }
     if (e.originalEvent.shiftKey) {
       if (!refs.area.current) void toggleSegment(gap);
-    } else void insertPoint(gap, [e.lngLat.lng, e.lngLat.lat]);
+    } else void insertPoint(gap, placedAt(refs, e.lngLat));
   };
 
   const onPointContext = (e: MapMouseEvent & { features?: IndexedFeature[] }) => {

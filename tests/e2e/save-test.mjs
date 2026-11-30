@@ -16,7 +16,8 @@
 // What it checks, each against the finding it guards (the review's numbers):
 // the pill counts routes (7) and the stop table is read once a load (6); a
 // hotspot saved as a draft with its links, nothing written to the approved
-// tables; the map switch — Contributors, Playground and Public, the address,
+// tables; a tap inside a hintuan's box adding its point at the box's centre, in
+// Snap and in Draw; the map switch — Contributors, Playground and Public, the address,
 // a half-drawn line, the camera and the basemap kept, the keys and clicks
 // dead on the other maps; a route saved with its slot (2); the return trip
 // from the card's SWITCH, closing the loop: it begins with no point placed, the
@@ -68,6 +69,7 @@ import {
   page,
   pointsShown,
   px,
+  R,
   said,
   saveButton,
   since,
@@ -125,6 +127,57 @@ check(
   '  approved, both are places on the map, under the ids their drafts held',
   head?.id === headDraft?.subject_id && !!tail,
 );
+
+// ---- 2a. A tap inside a hintuan's box adds its point at the box's centre, in Snap and in Draw
+{
+  /** A box's area centroid: the studio's boxCentre for a convex box such as these squares. */
+  const centreOf = (row) => {
+    const ring = row.area.coordinates[0].slice(0, -1);
+    const [ox, oy] = ring[0];
+    let a = 0,
+      cx = 0,
+      cy = 0;
+    for (const [i, [x1, y1]] of ring.entries()) {
+      const [x2, y2] = ring[(i + 1) % ring.length];
+      const f = (x1 - ox) * (y2 - oy) - (x2 - ox) * (y1 - oy);
+      a += f;
+      cx += (x1 - ox + x2 - ox) * f;
+      cy += (y1 - oy + y2 - oy) * f;
+    }
+    return [ox + cx / (3 * a), oy + cy / (3 * a)];
+  };
+  // Some 34 m from each box's middle, well inside its 87 m square.
+  const offCentre = ([x, y]) => [x + R * 0.6, y - R * 0.5];
+  await go(at(0, 0), 15);
+  await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.waitForTimeout(200);
+  await clickAt(offCentre(P1), 300);
+  let placed = await drawnPoints();
+  check(
+    'a tap inside a hintuan, in Snap, adds its point at the box centre, not where it landed',
+    placed.length === 1 &&
+      metresBetween(placed[0], centreOf(head)) < 0.1 &&
+      metresBetween(offCentre(P1), centreOf(head)) > 20,
+    `${placed.length} point(s), ${placed[0] ? metresBetween(placed[0], centreOf(head)).toFixed(2) : '?'} m from the centre`,
+  );
+  await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
+  await clickAt(offCentre(P2), 300);
+  placed = await drawnPoints();
+  const line = ((await page.evaluate(() => window.__src('draw-line')))?.features ?? []).find(
+    (f) => f.properties.index === 0,
+  )?.geometry.coordinates;
+  check(
+    '  and in Draw, the freehand line going to the centre',
+    placed.length === 2 &&
+      metresBetween(placed[1], centreOf(tail)) < 0.1 &&
+      !!line &&
+      metresBetween(line.at(-1), centreOf(tail)) < 0.1,
+    `${placed.length} point(s), ${placed[1] ? metresBetween(placed[1], centreOf(tail)).toFixed(2) : '?'} m from the centre`,
+  );
+  await page.locator('button[title="Discard this route"]').click();
+  await page.waitForTimeout(300);
+}
 
 // ---- 2b. The map switch: a half-drawn line, the camera and the basemap survive it
 {
