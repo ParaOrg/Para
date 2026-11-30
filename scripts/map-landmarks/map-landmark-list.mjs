@@ -7,6 +7,7 @@ import {
   AIRPORT_NAMES,
   AIRPORT_TERMINAL_ZOOM,
   MAP_LANDMARK_KINDS,
+  PROMOTE,
   areaHa,
   fromZoomOf,
   isInside,
@@ -76,8 +77,9 @@ function airportTerminals(candidates, airports) {
 
 /**
  * The landmarks in the box, largest first while picking: a place too small for its kind's rule
- * is left out, a name already kept within SAME_NAME_M is the same place, and a place inside a
- * kept one of its kind is part of it (Loyola Schools in the Ateneo). Then sorted by kind and
+ * is left out, a name of its kind already kept within SAME_NAME_M is the same place, and a place
+ * inside a kept one of its kind is part of it (Loyola Schools in the Ateneo; a promoted place
+ * never is). Then sorted by kind and
  * name, so a monthly rebuild reads as a diff of the places that changed.
  */
 export function mapLandmarksFrom(features, box) {
@@ -89,12 +91,16 @@ export function mapLandmarksFrom(features, box) {
     if (fromZoom === null) continue;
     const isRepeat = kept.some(
       (other) =>
+        other.kind === candidate.kind &&
         foldName(other.name) === foldName(candidate.name) &&
         metresBetween(other.point, candidate.point) <= SAME_NAME_M,
     );
-    const isPart = kept.some(
-      (other) => other.kind === candidate.kind && isInside(candidate.point, other.geometry),
-    );
+    // A promoted place is one OSM maps inside a bigger outline (Glorietta in Ayala Center) and is named on purpose.
+    const isPart =
+      !PROMOTE[candidate.id] &&
+      kept.some(
+        (other) => other.kind === candidate.kind && isInside(candidate.point, other.geometry),
+      );
     if (!isRepeat && !isPart) kept.push({ ...candidate, fromZoom });
   }
   const airports = kept.filter(({ kind }) => kind === 'airport');
