@@ -1,8 +1,8 @@
 // What a click on the map means while drawing (src/features/studio/drawing/map-click.ts): a
 // mouse's click on a point selects it, by the closing point closes the line, after a drag is the
-// drag's, elsewhere adds a point, letting a selected point go; a finger's tap with the point bar
-// open only closes it; a shift-click, Move and picking keep their meanings. The handler that reads
-// the map and acts on the answer is draw-clicks.ts; regression-gestures clicks it.
+// drag's, elsewhere adds a point; any other click or tap with the point bar open only closes it;
+// a shift-click, Move and picking keep their meanings. The handler that reads the map and acts on
+// the answer is draw-clicks.ts; regression-gestures clicks it.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/map-click-test.mjs
 import { test } from 'node:test';
@@ -40,8 +40,8 @@ test("a mouse's click on a point selects it, the line under it too, a selection 
   assert.deepEqual(click({ point: 0, hasSelection: true }), select(0));
 });
 
-test("a mouse's click elsewhere lets the selected point go and does what it would have done", () => {
-  assert.deepEqual(click({ hasSelection: true }), add(true));
+test("a mouse's click elsewhere with the bar open only closes it, adding nothing", () => {
+  assert.deepEqual(click({ hasSelection: true }), none(true));
   assert.deepEqual(click({ hasSelection: true, isOnLineOrHandle: true }), none(true));
   assert.deepEqual(click({ hasSelection: true, isMoving: true }), none(true));
 });
@@ -80,13 +80,13 @@ test('Move adds nothing and closes nothing, and its click on a point selects it'
   assert.deepEqual(click({ isMoving: true, point: 3 }), select(3));
 });
 
-test('while picking, a click only picks', () => {
+test('while picking, a click only picks, or first closes the bar', () => {
   assert.deepEqual(click({ isPicking: true, point: 1, isNearClose: true }), {
     kind: 'pick',
     deselects: false,
   });
   assert.deepEqual(click({ isPicking: true, hasSelection: true }), {
-    kind: 'pick',
+    kind: 'none',
     deselects: true,
   });
 });

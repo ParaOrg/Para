@@ -1,7 +1,7 @@
 // The drawing's edits (src/features/studio/drawing/drawing-edits.ts): the
-// array arithmetic behind addPoint before a join, insertPoint, deletePoint,
-// a hotspot's ring, the corners a hotspot keeps, and the runs of gaps still
-// waiting for the router.
+// array arithmetic behind addPoint before a join, insertPoint, deletePoint (its merged
+// stretch snapped if either side was), a hotspot's ring, the corners a hotspot keeps, and the
+// runs of gaps still waiting for the router.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/drawing-edits-test.mjs
 import { test } from 'node:test';
@@ -67,17 +67,20 @@ test('removeAt the first or last point drops its one gap and asks for nothing', 
   assert.equal(last.resolve, null);
 });
 
-test('removeAt a middle point heals its two gaps into one, asked for in the mode before, else after, else snapped', () => {
+test('removeAt a middle point heals its two gaps into one, snapped if either was, straight if both were', () => {
   const { points, segments } = line(4);
   const e = removeAt(points, segments, 1);
   sameObjects(e.points, [points[0], points[2], points[3]]);
   assert.deepEqual(e.segments, [straight(points[0], points[2]), segments[2]]);
   assert.equal(e.segments[1], segments[2]);
   assert.deepEqual(e.resolve, { from: 0, modes: ['snapped'] });
+  // A Snap stretch beside a straight one: the merged stretch follows the streets, either way round.
   const before = [straight(points[0], points[1]), segments[1], segments[2]];
-  assert.deepEqual(removeAt(points, before, 1).resolve, { from: 0, modes: ['freehand'] });
+  assert.deepEqual(removeAt(points, before, 1).resolve, { from: 0, modes: ['snapped'] });
   const after = [segments[0], straight(points[1], points[2]), segments[2]];
   assert.deepEqual(removeAt(points, after, 1).resolve, { from: 0, modes: ['snapped'] });
+  const both = [straight(points[0], points[1]), straight(points[1], points[2]), segments[2]];
+  assert.deepEqual(removeAt(points, both, 1).resolve, { from: 0, modes: ['freehand'] });
   // With the gap before missing, the one after says; with neither, snapped.
   const sparse = [];
   sparse[1] = straight(points[1], points[2]);

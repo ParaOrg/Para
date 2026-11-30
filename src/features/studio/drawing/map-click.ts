@@ -35,25 +35,28 @@ export type MapClickAction =
   | { kind: 'pick' | 'close' | 'add' | 'none'; deselects: boolean };
 
 /**
- * In this order: a finger's tap with the point bar open only closes it, so that tapping the map
- * to put the bar away never adds a point. While picking, a click picks. A mouse's plain click by
- * the closing point closes the line on it, even on the first point; not in Move, which adds
- * nothing, and not a finger's, which sees no badge and closes with the toolbar's button. A press
- * that dragged a point was the drag, and leaves the bar as it was. A mouse's plain click on a
- * point selects it, for the point bar; a shift-click on one does not. Then a click on empty map
- * adds a point, except in Move. A mouse's click that selects nothing lets the selected point go,
- * as a pen tool's does, and does what it would have done with none selected.
+ * In this order: a finger's tap with the point bar open only closes it. While picking, a click
+ * picks. A mouse's plain click by the closing point closes the line on it, even on the first
+ * point or with the bar open; not in Move, which adds nothing, and not a finger's, which sees no
+ * badge and closes with the toolbar's button. A press that dragged a point was the drag, and
+ * leaves the bar as it was. A mouse's plain click on a point selects it, for the point bar; a
+ * shift-click on one does not. Any other click with the bar open only closes it, so that putting
+ * the bar away never adds a point: the next click adds. Then a click on empty map adds a point,
+ * except in Move.
  */
 export function mapClickAction(click: MapClick): MapClickAction {
-  const deselects = click.hasSelection;
-  if (click.isFinger && deselects) return { kind: 'none', deselects };
-  if (click.isPicking) return { kind: 'pick', deselects };
+  const { hasSelection } = click;
+  if (hasSelection && (click.isFinger || click.isPicking)) return { kind: 'none', deselects: true };
+  if (click.isPicking) return { kind: 'pick', deselects: false };
   const isPlainMouse = !click.isFinger && !click.isShift;
-  if (isPlainMouse && !click.isMoving && click.isNearClose) return { kind: 'close', deselects };
+  if (isPlainMouse && !click.isMoving && click.isNearClose) {
+    return { kind: 'close', deselects: hasSelection };
+  }
   if (click.point !== null && click.wasDragged) return { kind: 'none', deselects: false };
   if (isPlainMouse && click.point !== null) return { kind: 'select', point: click.point };
+  if (hasSelection) return { kind: 'none', deselects: true };
   if (click.isMoving || click.point !== null || click.isOnLineOrHandle) {
-    return { kind: 'none', deselects };
+    return { kind: 'none', deselects: false };
   }
-  return { kind: 'add', deselects };
+  return { kind: 'add', deselects: false };
 }

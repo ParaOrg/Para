@@ -77,13 +77,15 @@ export function insertInGap(
 
 /**
  * deletePoint: remove point `idx`, healing the two segments round it into
- * one, asked for in the mode of the gap before it, else the one after, else
- * snapped. An end point takes its one gap with it and asks for nothing.
+ * one, which follows the streets if either of them did and is straight only
+ * if every one there was (snapped with neither there). An end point takes its
+ * one gap with it and asks for nothing.
  */
 export function removeAt(points: LngLat[], segments: Segment[], idx: number): Edit {
   const origLen = points.length;
-  const modeBefore = segments[idx - 1]?.snap;
-  const modeAfter = segments[idx]?.snap;
+  const around = [segments[idx - 1]?.snap, segments[idx]?.snap].filter((m) => m !== undefined);
+  const mode: SnapMode =
+    around.length > 0 && around.every((m) => m === 'freehand') ? 'freehand' : 'snapped';
 
   const pts = [...points];
   pts.splice(idx, 1);
@@ -99,10 +101,7 @@ export function removeAt(points: LngLat[], segments: Segment[], idx: number): Ed
         straightSegment(pts[idx - 1], pts[idx]),
     );
 
-  const resolve =
-    idx > 0 && idx < pts.length
-      ? { from: idx - 1, modes: [modeBefore ?? modeAfter ?? 'snapped'] }
-      : null;
+  const resolve = idx > 0 && idx < pts.length ? { from: idx - 1, modes: [mode] } : null;
   return { points: pts, segments: segs, resolve };
 }
 

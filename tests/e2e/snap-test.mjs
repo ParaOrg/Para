@@ -928,7 +928,11 @@ check(
     nearest < 6,
   `the line passes ${nearest.toFixed(1)} px from the pointer`,
 );
-// A press with no drag is a click, and inserts a point on the curve.
+// A press with no drag is a click, and inserts a point on the curve. The double-clicks above
+// selected the smooth point, and with its bar open a click would only close the bar: Escape lets
+// it go first.
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
 const [ix, iy] = await proj(pulled.coordinates[pulled.coordinates.length >> 2]);
 await page.mouse.click(box0.x + ix, box0.y + iy);
 await page.waitForTimeout(300);
@@ -954,9 +958,13 @@ await page.waitForTimeout(250);
 const [fx, fy] = await proj(E);
 await page.mouse.click(box0.x + fx + 60, box0.y + fy + 60);
 await page.waitForTimeout(250);
-check('handles: a click elsewhere on the map deselects it', !(await showsHandlesOf(1)));
-await page.keyboard.press('Control+z');
-await page.waitForTimeout(250);
+// With the point bar open, that click only lets the point go: it adds none, so there is nothing
+// to undo before the next step.
+check(
+  'handles: a click elsewhere on the map deselects it, adding no point',
+  !(await showsHandlesOf(1)) && (await cps()).length === 4,
+  `${(await cps()).length} points`,
+);
 await page.mouse.click(box0.x + sx1, box0.y + sy1);
 await page.waitForTimeout(250);
 // A routed stretch is not held: a drag on it leaves the line as it was.
