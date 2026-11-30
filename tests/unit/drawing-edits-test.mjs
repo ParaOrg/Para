@@ -1,12 +1,14 @@
 // The drawing's edits (src/features/studio/drawing/drawing-edits.ts): the
 // array arithmetic behind addPoint before a join, insertPoint, deletePoint,
-// a hotspot's ring and the runs of gaps still waiting for the router.
+// a hotspot's ring, the corners a hotspot keeps, and the runs of gaps still
+// waiting for the router.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/drawing-edits-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addBeforeJoin,
+  canDeleteFrom,
   insertInGap,
   removeAt,
   ringSegments,
@@ -140,4 +142,11 @@ test('waitingRuns finds none, one, two separated runs and a run reaching the las
     waitingRuns(pending, (s) => !!s.pending),
     [[0, 0]],
   );
+});
+
+test('canDeleteFrom: a route gives up any point; a hotspot keeps three corners', () => {
+  assert.equal(canDeleteFrom(false, 2), true);
+  assert.equal(canDeleteFrom(false, 1), true);
+  assert.equal(canDeleteFrom(true, 4), true);
+  assert.equal(canDeleteFrom(true, 3), false);
 });

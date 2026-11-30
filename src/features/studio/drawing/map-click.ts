@@ -1,0 +1,59 @@
+/**
+ * What a click on the map means while drawing, from what lies under it and how it came. Pure, so
+ * its order is tested; draw-clicks.ts reads the map and does what it answers. The line's own click
+ * (insert a point, or shift: straighten the stretch) stays onLineClick's, and a press-and-drag is
+ * draw-mouse.ts', draw-pen.ts' and draw-handle-drag.ts'.
+ */
+
+/** A click on the map, as onMapClick reads it. */
+export interface MapClick {
+  /** The drawing's point under the click, by index, or null. */
+  point: number | null;
+  /** Whether the line or a curve's handle is under the click: their own handlers answer it. */
+  isOnLineOrHandle: boolean;
+  /** Whether the click is by where the line may close (use-connect-hint.ts). */
+  isNearClose: boolean;
+  /** Whether it came from a finger, whose tap on a point draw-touch.ts has already answered. */
+  isFinger: boolean;
+  isShift: boolean;
+  /** Move: a click selects or deselects, and never adds a point. */
+  isMoving: boolean;
+  /** Choosing where a new route leaves a saved line: a click only picks. */
+  isPicking: boolean;
+  /** Whether a point is selected, its bar open. */
+  hasSelection: boolean;
+  /** Whether the press this click ends dragged the point under it. */
+  wasDragged: boolean;
+}
+
+/**
+ * Select a point; or pick, close the line, add a point or do nothing, `deselects` saying whether
+ * the selected point, if any, is let go first.
+ */
+export type MapClickAction =
+  | { kind: 'select'; point: number }
+  | { kind: 'pick' | 'close' | 'add' | 'none'; deselects: boolean };
+
+/**
+ * In this order: a finger's tap with the point bar open only closes it, so that tapping the map
+ * to put the bar away never adds a point. While picking, a click picks. A mouse's plain click by
+ * the closing point closes the line on it, even on the first point; not in Move, which adds
+ * nothing, and not a finger's, which sees no badge and closes with the toolbar's button. A press
+ * that dragged a point was the drag, and leaves the bar as it was. A mouse's plain click on a
+ * point selects it, for the point bar; a shift-click on one does not. Then a click on empty map
+ * adds a point, except in Move. A mouse's click that selects nothing lets the selected point go,
+ * as a pen tool's does, and does what it would have done with none selected.
+ */
+export function mapClickAction(click: MapClick): MapClickAction {
+  const deselects = click.hasSelection;
+  if (click.isFinger && deselects) return { kind: 'none', deselects };
+  if (click.isPicking) return { kind: 'pick', deselects };
+  const isPlainMouse = !click.isFinger && !click.isShift;
+  if (isPlainMouse && !click.isMoving && click.isNearClose) return { kind: 'close', deselects };
+  if (click.point !== null && click.wasDragged) return { kind: 'none', deselects: false };
+  if (isPlainMouse && click.point !== null) return { kind: 'select', point: click.point };
+  if (click.isMoving || click.point !== null || click.isOnLineOrHandle) {
+    return { kind: 'none', deselects };
+  }
+  return { kind: 'add', deselects };
+}

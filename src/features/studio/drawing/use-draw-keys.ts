@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import { canDeleteFrom } from './drawing-edits';
 import { isTyping } from './toolbar-text';
 import type { Drawing } from './use-drawing';
 
@@ -17,9 +18,9 @@ interface UseDrawKeysOptions {
  * The drawing's keys, the toolbar's buttons by keyboard, as Figma's:
  * Ctrl/⌘+Z undoes; Ctrl/⌘+Shift+Z or Ctrl+Y redoes; Ctrl/⌘+Enter is Done;
  * V is Move, S is Snap, D is Draw, F flips between Snap and Draw (a route's
- * only); Escape hides the selected point's handles. Plain Enter is no
- * shortcut: it stays a focused button's. A key typed in a field is the
- * field's.
+ * only); Escape deselects the point, hiding its handles and closing its bar;
+ * Delete or Backspace is the point bar's Delete. Plain Enter is no shortcut:
+ * it stays a focused button's. A key typed in a field is the field's.
  */
 export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: UseDrawKeysOptions) {
   useEffect(() => {
@@ -44,8 +45,13 @@ export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: Use
         // The letters below are plain keys only: Ctrl+S or Ctrl+D stay the browser's.
         return;
       } else if (event.key === 'Escape') {
-        // Deselects the point whose handles show, as a pen tool's Escape does.
+        // Deselects the point, as a pen tool's Escape does: its handles hide, its bar closes.
         draw.hideHandles();
+        draw.select(null);
+      } else if ((event.key === 'Delete' || event.key === 'Backspace') && draw.selected !== null) {
+        // The bar's own Delete, Put back after it included; a hotspot keeps its three corners.
+        event.preventDefault();
+        if (canDeleteFrom(isArea, points)) draw.deleteSelected();
       } else if (!isArea && key === 'v') {
         event.preventDefault();
         draw.setMoving(true);

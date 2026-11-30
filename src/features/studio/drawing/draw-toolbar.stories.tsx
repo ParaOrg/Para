@@ -226,6 +226,33 @@ export const Keys: Story = {
     await expect(args.draw.setMoving).toHaveBeenCalledWith(true);
     await userEvent.keyboard('{Escape}');
     await expect(args.draw.hideHandles).toHaveBeenCalledOnce();
+    await expect(args.draw.select).toHaveBeenCalledWith(null);
+    // No point selected: Delete and Backspace delete nothing.
+    await userEvent.keyboard('{Delete}{Backspace}');
+    await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
+  },
+};
+
+/** A point selected, by a click or a tap: Delete or Backspace is its bar's Delete. */
+export const KeysOnASelectedPoint: Story = {
+  args: { draw: drawn({ selected: 1 }) },
+  play: async ({ args }) => {
+    await waitFor(async () => {
+      await userEvent.keyboard('{Delete}');
+      await expect(args.draw.deleteSelected).toHaveBeenCalled();
+    });
+    await userEvent.keyboard('{Backspace}');
+    await expect(args.draw.deleteSelected).toHaveBeenCalledTimes(2);
+  },
+};
+
+/** One of a hotspot's three corners selected: Delete keeps it, as the bar does. */
+export const KeysKeepThreeCorners: Story = {
+  args: { draw: drawn({ selected: 0, area: { kind: 'terminal', hotspotId: null } }) },
+  play: async ({ args }) => {
+    await settled();
+    await userEvent.keyboard('{Delete}{Backspace}');
+    await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
   },
 };
 

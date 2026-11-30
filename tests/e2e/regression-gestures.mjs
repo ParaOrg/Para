@@ -309,6 +309,81 @@ check(
 // recentre before the next drawing section too.
 await centerOnLand();
 
+// In Draw, where no stretch asks the router: the clicks need no road under them, and a deletion
+// needs no recorded answer.
+console.log('== Selecting a point with the mouse');
+const beforeSelecting = routerCalls;
+await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.waitForTimeout(200);
+await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
+for (const [dx, dy] of [
+  [-120, 40],
+  [-40, -40],
+  [40, 40],
+  [120, -40],
+]) {
+  await click(cx + dx, cy + dy);
+  await page.waitForTimeout(120);
+}
+check('Draw: four clicks add four points', (await pts()) === 4, String(await pts()));
+const selectedPoints = async () =>
+  page.evaluate(async () =>
+    (await window.__src('draw-points')).features
+      .filter((f) => f.properties.selected)
+      .map((f) => f.properties.index),
+  );
+const bar = page.getByTestId('point-bar');
+c = await cp();
+// Where the point is, not where it was clicked: a click in a small hotspot's box goes to its centre.
+const second = await proj(c[1]);
+await renderedAt(second);
+await click(second[0], second[1]);
+await page.waitForTimeout(200);
+check(
+  'clicking a middle point selects it, ringed, and shows its bar',
+  JSON.stringify(await selectedPoints()) === '[1]' &&
+    (await renderedAt(second, 'draw-point-selected')) &&
+    /Point 2 of 4/.test(await bar.innerText({ timeout: 2000 }).catch(() => '')),
+  `selected ${JSON.stringify(await selectedPoints())}`,
+);
+check(
+  'selecting a point adds none and moves none',
+  JSON.stringify(await cp()) === JSON.stringify(c),
+);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
+check(
+  'Escape deselects it: no ring, no bar',
+  (await selectedPoints()).length === 0 && (await bar.count()) === 0,
+);
+await click(second[0], second[1]);
+await page.waitForTimeout(200);
+await page.keyboard.press('Delete');
+await page.waitForTimeout(300);
+const near = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+c2 = await cp();
+s = (await segs()).sort((f, g) => f.properties.index - g.properties.index);
+const [into, out] = s.map((f) => f.geometry.coordinates);
+check(
+  'Delete takes the selected point, its neighbours joined in one line',
+  c2.length === 3 &&
+    near(c2[0], c[0]) &&
+    near(c2[1], c[2]) &&
+    s.length === 2 &&
+    near(into[0], c2[0]) &&
+    near(into.at(-1), out[0]) &&
+    near(out.at(-1), c2[2]),
+  `${c2.length} points, ${s.length} stretches`,
+);
+check(
+  'the joined stretch stays straight, as Draw drew it, the router never asked',
+  s.every((f) => f.properties.snap === 'freehand') && routerCalls === beforeSelecting,
+  `${s.map((f) => f.properties.snap).join(',')}; ${routerCalls - beforeSelecting} router calls`,
+);
+await page.getByRole('button', { name: /^Discard this/ }).click();
+await page.waitForTimeout(200);
+
 console.log('== Hotspot gestures');
 const before = routerCalls;
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -373,6 +448,18 @@ await renderedAt(p3);
 await click(p3[0], p3[1], { button: 'right' });
 await page.waitForTimeout(250);
 check('right-click a corner deletes it', (await pts()) === 5);
+c = await cp();
+const third = await proj(c[2]);
+await renderedAt(third);
+await click(third[0], third[1]);
+await page.waitForTimeout(200);
+check(
+  'clicking a corner selects it, its bar saying so',
+  /Corner 3 of 5/.test(await bar.innerText({ timeout: 2000 }).catch(() => '')),
+);
+await page.keyboard.press('Backspace');
+await page.waitForTimeout(250);
+check('Backspace deletes the selected corner', (await pts()) === 4);
 // before > 0: the counter saw the route section's requests, so a 0 here is real.
 check(
   'no router calls during any hotspot gesture',

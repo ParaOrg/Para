@@ -7,6 +7,7 @@ import { nearestSpot } from './borrow';
 import { fromFinger, isEcho, type DrawContext, type IndexedFeature } from './draw-context';
 import { featureIds } from './draw-gestures';
 import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
+import { mapClickAction } from './map-click';
 import { placedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
@@ -17,10 +18,12 @@ const PICK_PX = 40;
  * The drawing's clicks and right-clicks: a click on the map adds a point, on the line inserts one
  * (shift: straightens that stretch), inside a hotspot's box at its centre (tap-point.ts); a
  * right-click on a point deletes it and on a saved line asks to follow it; while picking where an
- * Extend leaves a line, a tap near it picks the spot. A tap that adds a point on a saved line
- * offers to follow that line instead, which is the right-click's job on a desktop; the next tap on
- * the map with the point bar open only closes it. A click near where the line may close
- * (use-connect-hint.ts) ends it on that point exactly, whatever lies under it.
+ * Extend leaves a line, a tap near it picks the spot. A mouse's click on a point selects it, for
+ * the point bar, and its click elsewhere lets it go. A tap that adds a point on a saved line offers
+ * to follow that line instead, which is the right-click's job on a desktop; the next tap on the
+ * map with the point bar open only closes it. A click near where the line may close
+ * (use-connect-hint.ts) ends it on that point exactly, whatever lies under it. Which of these a
+ * click on the map is, is map-click.ts'.
  */
 export function clickHandlers(ctx: DrawContext) {
   const { map, refs } = ctx;
@@ -35,30 +38,12 @@ export function clickHandlers(ctx: DrawContext) {
     setFollowOffer,
   } = ctx.actions;
 
-  /**
-   * A click that closes the line: on its closing point, the point itself is
-   * added. A mouse's only: a finger sees no badge, so its tap there adds or
-   * selects as anywhere else, and closes with the toolbar's button; a
-   * shift-click keeps straightening the stretch under it.
-   */
-  const closesLine = (e: MapMouseEvent) => {
-    if (fromFinger(ctx) || e.originalEvent.shiftKey) return false;
-    const closeAt = closeTargetOf(map);
-    if (!closeAt || !isNearClose(map, e.point, closeAt)) return false;
-    // A copy: the drawing finds its points by identity.
-    void addPoint([closeAt[0], closeAt[1]]);
-    return true;
-  };
-
-  /**
-   * A tap while the point bar is open closes it and does nothing else, so
-   * that tapping the map to put the bar away never adds a point.
-   */
+  /** A click on the line lets the selected point go; a finger's tap then inserts nothing. */
   const closesBar = () => {
     setFollowOffer(null);
     if (refs.selected.current === null) return false;
     select(null);
-    return true;
+    return fromFinger(ctx);
   };
 
   /**
@@ -84,43 +69,58 @@ export function clickHandlers(ctx: DrawContext) {
     if (on.length === 0) showHandlesAt(null);
   };
 
-  // Clicking empty map appends a point; clicking the route itself does not.
+  /** Choosing where a new route leaves a saved one: a tap near its line picks the nearest spot. */
+  const pick = (e: MapMouseEvent) => {
+    const p = refs.picking.current;
+    const spot = p && nearestSpot(p.direction.segments ?? [], [e.lngLat.lng, e.lngLat.lat]);
+    if (!p || !spot) return;
+    const px = map.project(spot.point);
+    if (Math.hypot(px.x - e.point.x, px.y - e.point.y) > PICK_PX) return;
+    const next = { direction: p.direction, spot };
+    refs.picking.current = next;
+    setPicking(next);
+  };
+
   const onMapClick = (e: MapMouseEvent) => {
     if (isEcho(ctx)) return;
     deselects(e);
-    if (closesBar()) return;
-    // Choosing where a new route leaves a saved one: a tap near its line
-    // picks the nearest spot on it; a tap elsewhere is ignored.
-    const p = refs.picking.current;
-    if (p) {
-      const spot = nearestSpot(p.direction.segments ?? [], [e.lngLat.lng, e.lngLat.lat]);
-      if (!spot) return;
-      const px = map.project(spot.point);
-      if (Math.hypot(px.x - e.point.x, px.y - e.point.y) > PICK_PX) return;
-      const next = { direction: p.direction, spot };
-      refs.picking.current = next;
-      setPicking(next);
-      return;
-    }
-    // Move adds nothing: a click there only selects, or deselects (above).
-    if (refs.moving.current) return;
-    if (closesLine(e)) return;
-    // A curve's handle is held, not clicked through (draw-handle-drag.ts).
-    const hits = map.queryRenderedFeatures(e.point, {
-      layers: [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER],
+    setFollowOffer(null);
+    const under = (layers: string[]) => map.queryRenderedFeatures(e.point, { layers });
+    const index: unknown = under([POINT_LAYER])[0]?.properties?.index;
+    const closeAt = closeTargetOf(map);
+    const action = mapClickAction({
+      point: typeof index === 'number' ? index : null,
+      // A curve's handle is held, not clicked through (draw-handle-drag.ts).
+      isOnLineOrHandle: under([HIT_LAYER, HANDLE_DOT_LAYER]).length > 0,
+      isNearClose: !!closeAt && isNearClose(map, e.point, closeAt),
+      isFinger: fromFinger(ctx),
+      isShift: e.originalEvent.shiftKey,
+      isMoving: refs.moving.current,
+      isPicking: refs.picking.current !== null,
+      hasSelection: refs.selected.current !== null,
+      wasDragged: ctx.drag.moved,
     });
-    if (hits.length > 0) return;
-    const point = placedAt(refs, e.lngLat);
-    void addPoint(point);
-    offerFollow(e, point);
+    // This click's alone: the next press on a point sets it afresh.
+    ctx.drag.moved = false;
+    if (action.kind === 'select') select(action.point);
+    else if (action.deselects) select(null);
+    if (action.kind === 'pick') pick(e);
+    // A copy: the drawing finds its points by identity.
+    else if (action.kind === 'close' && closeAt) void addPoint([closeAt[0], closeAt[1]]);
+    else if (action.kind === 'add') {
+      const point = placedAt(refs, e.lngLat);
+      void addPoint(point);
+      offerFollow(e, point);
+    }
   };
 
   const onLineClick = (e: MapMouseEvent & { features?: IndexedFeature[] }) => {
-    if (isEcho(ctx) || closesBar()) return;
-    // A click on a point's dot is a press on that point, not a click on the
-    // line beneath it: inserting here would stack a second point on the first.
+    if (isEcho(ctx)) return;
+    // A click on a point's dot is a click on that point (onMapClick selects it), not on the line
+    // beneath it: inserting here would stack a second point on the first.
     if (map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER, HANDLE_DOT_LAYER] }).length > 0)
       return;
+    if (closesBar()) return;
     // Move inserts no point; a shift-click still straightens the stretch.
     if (refs.moving.current && !e.originalEvent.shiftKey) return;
     // The line's first stretch starts at its closing point: there, a mouse's

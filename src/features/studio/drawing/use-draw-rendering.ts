@@ -41,7 +41,7 @@ interface DrawRenderingState {
 /**
  * The drawing on the map: its segments (routed and freehand), points, a
  * hotspot's fill and closing edge, the U-turns ringed, the line being picked
- * for Extend, the point a finger selected ringed, and the handles of the
+ * for Extend, the selected point ringed, and the handles of the
  * last two points and the one the mouse selected, in Draw. What each source holds is draw-features.ts'.
  */
 export function useDrawRendering(

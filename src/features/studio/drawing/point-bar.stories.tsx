@@ -115,7 +115,10 @@ export const MiddlePoint: Story = {
     await expect(canvas.getByTestId('stretch-1')).toHaveTextContent('Follow streets');
     await userEvent.click(canvas.getByTestId('stretch-1'));
     await expect(args.draw.toggleSegment).toHaveBeenCalledWith(1);
-    await userEvent.click(canvas.getByRole('button', { name: 'Delete' }));
+    const remove = canvas.getByRole('button', { name: 'Delete' });
+    // A mouse's keyboard has the same Delete (use-draw-keys.ts): the button says so.
+    await expect(remove).toHaveAttribute('aria-keyshortcuts', 'Delete Backspace');
+    await userEvent.click(remove);
     await expect(args.draw.deleteSelected).toHaveBeenCalledOnce();
     await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
     await expect(args.draw.select).toHaveBeenCalledWith(null);
@@ -218,5 +221,5 @@ export const FollowOffer: Story = {
   },
 };
 
-/** At phone width, the only place a finger brings it up. */
+/** At phone width, where a finger's tap brings it up. */
 export const Phone: Story = { parameters: { phone: true } };

@@ -79,7 +79,7 @@ export function useDrawing(
   const [borrow, setBorrow] = useState<Borrow | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
-  /** The point a finger tapped, whose bar of actions is open (point-bar.tsx). */
+  /** The point a finger tapped or a mouse clicked, its bar of actions open (point-bar.tsx). */
   const [selected, setSelected] = useState<number | null>(null);
   /** The point whose handles show: the one the mouse pressed, as a pen tool selects it. */
   const [handlesAt, setHandlesAt] = useState<number | null>(null);
@@ -694,10 +694,10 @@ export function useDrawing(
     insertPoint,
     deletePoint,
     toggleSegment,
-    /** The point a finger tapped, or null; its bar is point-bar.tsx. */
+    /** The point a finger tapped or a mouse clicked, or null; its bar is point-bar.tsx. */
     selected,
     select,
-    /** Hides the selected point's handles: Escape (use-draw-keys.ts). */
+    /** Hides the selected point's handles: Escape, with select(null) (use-draw-keys.ts). */
     hideHandles: useCallback(() => showHandlesAt(null), [showHandlesAt]),
     deleteSelected: pointBar.deleteSelected,
     /** Whether the last Delete can still be put back. */
