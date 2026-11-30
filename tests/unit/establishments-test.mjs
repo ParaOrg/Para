@@ -17,6 +17,7 @@ import {
   latest,
 } from '@maplibre/maplibre-gl-style-spec';
 
+import { BASEMAP_COLOURS } from '../../src/design-system/foundation/basemap-colours.ts';
 import { MAP_PAINT } from '../../src/design-system/foundation/map-colours.ts';
 import {
   BASEMAPS,
@@ -399,25 +400,23 @@ const contrast = (a, b) => {
 // each against the colour next to it. Every establishment's marker, the pawnshops', Overture's
 // and the terminals' too, is the one image markerImage draws (establishment-images.ts): the
 // family's disc inside a white rim, Paint/casing. So what is next to the disc is that rim, never
-// the ground under the marker, and the glyph sits on the disc. A name is text, small at 11px, so
+// the ground under the marker, and the glyph sits on the disc. The rim and the glyph are both
+// Paint/casing, so one 3:1 against it holds the disc to both. A name is text, small at 11px, so
 // WCAG's text contrast (1.4.3) asks 4.5:1 of it against what is behind it: its white halo, and
 // Map/Label/halo, the basemap names' own.
 
-test('each family marker holds 3:1 against its white rim', () => {
+test('each family marker holds 3:1 against its white rim and under its white glyph', () => {
   for (const [family, colour] of Object.entries(FAMILY_COLOUR)) {
-    assert.ok(contrast(colour, MAP_PAINT['Paint/casing']) >= 3, `${family} in its rim`);
+    assert.ok(contrast(colour, MAP_PAINT['Paint/casing']) >= 3, family);
   }
 });
 
-test("each family's white glyph holds 3:1 on its marker", () => {
-  for (const [family, colour] of Object.entries(FAMILY_COLOUR)) {
-    assert.ok(contrast(colour, MAP_PAINT['Paint/casing']) >= 3, `${family} under white`);
-  }
-});
-
-test("each family's name holds 4.5:1 on white and on the basemap names' halo", () => {
+test("each family's name holds 4.5:1 on its white halo and on the basemap names' halo", () => {
   for (const [family, colour] of Object.entries(FAMILY_TEXT_COLOUR)) {
-    assert.ok(contrast(colour, '#ffffff') >= 4.5, `${family}'s name on white`);
-    assert.ok(contrast(colour, '#f0eff4') >= 4.5, `${family}'s name on Map/Label/halo`);
+    assert.ok(contrast(colour, MAP_PAINT['Paint/casing']) >= 4.5, `${family}'s name on white`);
+    assert.ok(
+      contrast(colour, BASEMAP_COLOURS['Map/Label/halo']) >= 4.5,
+      `${family}'s name on Map/Label/halo`,
+    );
   }
 });
