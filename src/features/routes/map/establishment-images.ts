@@ -2,6 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
+import { FAMILY_COLOUR } from './establishment-families';
 import bank from './establishment-icons/maki/bank.svg?raw';
 import bus from './establishment-icons/maki/bus.svg?raw';
 import cafe from './establishment-icons/maki/cafe.svg?raw';
@@ -24,7 +25,7 @@ import shop from './establishment-icons/maki/shop.svg?raw';
 import toilet from './establishment-icons/maki/toilet.svg?raw';
 import atm from './establishment-icons/temaki/atm.svg?raw';
 import moneyHand from './establishment-icons/temaki/money-hand.svg?raw';
-import { FAMILY_COLOUR, familyOfGlyph, type EstablishmentGlyph } from './establishment-kinds';
+import { familyOfGlyph, type EstablishmentGlyph } from './establishment-kinds';
 import { ESTABLISHMENT_IMAGE_PREFIX } from './establishment-loader';
 
 /*

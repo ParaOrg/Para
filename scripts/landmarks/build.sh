@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rebuilds the landmark file place search reads, public/data/landmarks.v1.json, the
+# Rebuilds the landmark file place search reads, public/data/landmarks.v1.json, the landmarks
+# the map names at city zoom, public/data/map-landmarks.v1.json (scripts/map-landmarks/), the
 # footbridge file the map draws, public/data/footbridges.v1.json, and the establishment files,
 # public/data/establishments/v1/ (.scratch/establishments, step E3a), from OpenStreetMap
 # (.scratch/place-search/README.md, step 2; .scratch/footbridges, ticket 01). Run it by hand or
@@ -85,6 +86,18 @@ osmium export --overwrite "$work/terminals.osm.pbf" -f geojsonseq --add-unique-i
   -o "$work/terminals.geojsonseq"
 node "$root/scripts/terminals/terminals.mjs" "$work/terminals.geojsonseq" "$extract_at" \
   "$root/public/data/terminals.v1.json"
+
+# The map's landmarks from the same download (scripts/map-landmarks/): the airport and its
+# terminals, the malls, universities, hospitals and big parks the map names at city zoom, each
+# with the zoom it first shows at, picked by its outline's size (map-landmark-pick.mjs). The
+# writer checks the file and fails the build on one not to trust.
+osmium tags-filter --overwrite "$extract" \
+  $(node --experimental-strip-types "$root/scripts/map-landmarks/map-landmarks.mjs" --filter) \
+  -o "$work/map-landmarks.osm.pbf"
+osmium export --overwrite "$work/map-landmarks.osm.pbf" -f geojsonseq --add-unique-id=type_id \
+  -o "$work/map-landmarks.geojsonseq"
+node --experimental-strip-types "$root/scripts/map-landmarks/map-landmarks.mjs" \
+  "$work/map-landmarks.geojsonseq" "$extract_at" "$root/public/data/map-landmarks.v1.json"
 
 # The studio's OSM route files (.scratch/osm-route-start): OSM's jeepney, UV, bus and rail route
 # relations that reach the box, an index and a file per route (osm-route-file.mjs). From the
