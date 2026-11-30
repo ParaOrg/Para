@@ -4,6 +4,7 @@ import { railOf, type TimelineRowState, type TimelineRowVariant } from './route-
 import { TimelineHintuan } from './timeline-hintuan';
 import { rowRole, type RowRoleInput } from './timeline-row-role';
 import type { Livery } from '../model/liveries';
+import { PAST_END_WORDS, type PastEnd } from '../model/trip-timeline';
 
 /** The picks every hintuan row reads its part from (rowRole). */
 export interface TimelinePicks extends Omit<RowRoleInput, 'isStart' | 'isEnd' | 'hasStart'> {
@@ -12,19 +13,16 @@ export interface TimelinePicks extends Omit<RowRoleInput, 'isStart' | 'isEnd' | 
   onPick?: (id: string) => void;
 }
 
-/** What a screen reader hears where the rows past an end begin, as the divider shows it. */
-const BEYOND_WORDS = { start: 'Before the Start', end: 'Past the End' } as const;
-
 interface TimelineHintuansProps {
   rows: readonly { id: string; label: string }[];
   /** Every row's state on the trip (timelineRowStates), and where among them these rows start. */
   states: readonly TimelineRowState[];
   at: number;
   /**
-   * Rows past an end (the owner, 2026-11-30): `start`, listed above the Start, the divider under
-   * them; `end`, under the End, the divider over them. Omitted, the hintuans between the ends.
+   * Rows past an end: `start`, listed above the Start, the divider under them; `end`, under the
+   * End, the divider over them. Omitted, the hintuans between the ends.
    */
-  beyond?: 'start' | 'end';
+  beyond?: PastEnd;
   rail: string;
   pressed: string;
   livery: Livery;
@@ -53,15 +51,16 @@ export function TimelineHintuans({
   const { above, below } = railOf('middle', edge);
   const isRailThrough = beyond === 'start' ? above : below;
   const divider = (
-    <li aria-hidden className="relative">
+    <li aria-hidden data-testid="trip-divider" className="relative">
       <hr className="border-t-0-6 border-stroke-tertiary" />
-      {isRailThrough && <span className={cn('absolute inset-y-0 left-4 w-6', rail)} />}
+      {isRailThrough && (
+        <span data-rail="through" className={cn('absolute inset-y-0 left-4 w-6', rail)} />
+      )}
     </li>
   );
   return (
     <>
       {beyond === 'end' && divider}
-      {beyond && <li className="sr-only">{BEYOND_WORDS[beyond]}</li>}
       {rows.map((h, i) => {
         const isStart = h.id === picks.start;
         const isEnd = h.id === picks.picked;
@@ -84,6 +83,7 @@ export function TimelineHintuans({
             livery={livery}
             state={states[at + i] ?? 'rest'}
             variant={variantOf(beyond, i, rows.length)}
+            prefix={beyond && i === 0 ? PAST_END_WORDS[beyond] : undefined}
             action={action}
             onPick={picks.onPick}
           />

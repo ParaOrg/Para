@@ -6,7 +6,7 @@ import { otherRoutesFrom } from '@/features/routes/model/departures';
 import { MODES, isLoop, railLineOf, type Direction } from '@/features/routes/model/routes';
 import { directionRowParts, rowName } from '@/features/routes/model/row-name';
 import type { TimelineRow } from '@/features/routes/model/timeline';
-import type { EndsTimeline, TripTimeline } from '@/features/routes/model/trip-timeline';
+import type { EndsTimeline, PastEnd, TripTimeline } from '@/features/routes/model/trip-timeline';
 import { vehicleOf } from '@/features/routes/model/vehicles';
 import { kmLabel } from '@/shared/utils/geo';
 
@@ -28,7 +28,7 @@ const STATUS_LABEL = {
 
 /** One of Route Stops' rows: `beyond`, a hintuan the line passes before the Start or past the End. */
 export interface RouteStop extends TimelineRow {
-  beyond?: 'start' | 'end';
+  beyond?: PastEnd;
 }
 
 /**

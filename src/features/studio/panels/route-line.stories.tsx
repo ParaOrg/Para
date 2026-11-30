@@ -127,8 +127,8 @@ export const OnePlace: Story = {
 };
 
 /**
- * A line that runs on past its End to turn round (the owner, 2026-11-30): the place it passes there
- * listed under the End, over a divider, and one it passes before the Start above it.
+ * A line that runs on past its End to turn round: the place it passes there listed under the End,
+ * over a divider, and one it passes before the Start above it.
  */
 export const PastItsEnds: Story = {
   args: {
@@ -144,12 +144,13 @@ export const PastItsEnds: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'View more' }));
     const names = canvas.getAllByRole('listitem').map((li) => li.textContent);
+    // The first past each end says which to a screen reader, before its name.
     await expect(names).toEqual([
-      'Jordan Plains',
+      'Before the Start, Jordan Plains',
       'Novaliches',
       'Bayan 7/11',
       'Philcoa',
-      'Quezon City Hall',
+      'Past the End, Quezon City Hall',
     ]);
   },
 };

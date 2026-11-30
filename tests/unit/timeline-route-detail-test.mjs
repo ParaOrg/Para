@@ -154,6 +154,9 @@ test('the stops past its ends: the same rows on the rail, a divider by each end,
   assert.deepEqual(rails(html), ['below', 'through', 'through', 'through', 'through', 'above']);
   assert.deepEqual(signs(html), [null, 'start', null, null, 'end', null]);
   assert.equal([...html.matchAll(/<hr /g)].length, 2);
+  // The words are inside the first row past each end, never list items of their own.
+  assert.doesNotMatch(html, /<li[^>]*sr-only/);
+  assert.ok(html.includes('<span class="sr-only">Past the End, </span>'));
   const order = ['Before the Start', 'Jordan Plains', 'Tala', 'Novaliches', 'Past the End'];
   const at = order.map((words) => html.indexOf(words));
   assert.ok(

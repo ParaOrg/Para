@@ -248,7 +248,7 @@ export const Loop: Story = {
 };
 
 /**
- * A line that runs on past its End (the owner, 2026-11-30): the stop it passes there listed under
+ * A line that runs on past its End: the stop it passes there listed under
  * the End, over a full-width divider the rail runs through, and one before the Start above it.
  */
 export const StopsPastItsEnds: Story = {
@@ -261,13 +261,17 @@ export const StopsPastItsEnds: Story = {
   },
   play: async ({ canvasElement }) => {
     const list = within(canvasElement).getByTestId('route-stops');
+    // The first past each end says which to a screen reader, before its name; no other list item.
     await expect(
       within(list)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Jordan Plains', ...STOPS.map((s) => s.label), 'Quezon City Hall']);
-    await expect(within(list).getByText('Before the Start')).toBeInTheDocument();
-    await expect(within(list).getByText('Past the End')).toBeInTheDocument();
+    ).toEqual([
+      'Before the Start, Jordan Plains',
+      ...STOPS.map((s) => s.label),
+      'Past the End, Quezon City Hall',
+    ]);
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(STOPS.length + 2);
     await expect(list.querySelectorAll('hr')).toHaveLength(2);
   },
 };

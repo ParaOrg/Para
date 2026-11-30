@@ -26,10 +26,16 @@ const talaToNovaliches = hintuans(
 
 type PlayContext = Parameters<NonNullable<Story['play']>>[0];
 
-/** Every stop's row, top to bottom: not a divider, nor the words a screen reader hears past an end. */
+/** Every stop's row, top to bottom: not the dividers past the ends. */
 const rowsOf = (canvasElement: HTMLElement) =>
-  [...canvasElement.querySelectorAll<HTMLElement>('[data-testid="trip"] ol > li')].filter((li) =>
-    li.querySelector('[data-rail]'),
+  [...canvasElement.querySelectorAll<HTMLElement>('[data-testid="trip"] ol > li')].filter(
+    (li) => li.dataset.testid !== 'trip-divider',
+  );
+
+/** Whether the rail runs through each divider past an end, the Start's first. */
+const dividerRails = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll('[data-testid="trip-divider"]')].map(
+    (d) => !!d.querySelector('[data-rail="through"]'),
   );
 
 /** Each row's rail (`data-rail` on its rail column), the origin first. */
@@ -817,6 +823,7 @@ const pastItsEnds = {
 export const RowsPastItsEnds: Story = {
   args: pastItsEnds,
   play: async (ctx) => {
+    const { args } = ctx;
     const n = talaToNovaliches.length;
     await expectRows(
       ctx,
@@ -824,9 +831,15 @@ export const RowsPastItsEnds: Story = {
       [null, 'start', ...times(n, null), 'end', null],
     );
     const canvas = within(ctx.canvasElement);
-    await expect(canvas.getByText('Before the Start')).toBeInTheDocument();
-    await expect(canvas.getByText('Past the End')).toBeInTheDocument();
+    await expect(canvas.getByText(/Before the Start/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Past the End/)).toBeInTheDocument();
     await expect(ctx.canvasElement.querySelectorAll('[data-testid="trip"] hr')).toHaveLength(2);
+    // Picked as any stop: tapped, or with Enter.
+    await userEvent.click(canvas.getByRole('button', { name: /Quezon City Hall/ }));
+    await expect(args.onPick).toHaveBeenLastCalledWith('a0');
+    canvas.getByRole('button', { name: /Jordan Plains/ }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onPick).toHaveBeenLastCalledWith('b0');
   },
 };
 
@@ -840,6 +853,8 @@ export const RowPastTheEndPicked: Story = {
       ['disconnected', 'below', ...times(n + 1, 'through'), 'above'],
       [null, 'start', ...times(n, null), null, 'end'],
     );
+    // The ride runs on through the End's divider; Jordan Plains, outside it, stands alone.
+    await expect(dividerRails(ctx.canvasElement)).toEqual([false, true]);
   },
 };
 
@@ -853,5 +868,7 @@ export const RowBeforeTheStartAsStart: Story = {
       ['below', 'through', ...times(3, 'through'), 'above', ...times(n - 4 + 2, 'disconnected')],
       ['start', null, null, null, null, 'end', ...times(n - 4 + 2, null)],
     );
+    // The ride runs through the Start's divider, and stops short of the End's.
+    await expect(dividerRails(ctx.canvasElement)).toEqual([true, false]);
   },
 };

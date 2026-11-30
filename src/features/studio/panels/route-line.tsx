@@ -1,7 +1,12 @@
 import { useId, useState } from 'react';
 
 import type { TimelineRow } from '@/features/routes/model/timeline';
-import { tripRows, type EndsTimeline } from '@/features/routes/model/trip-timeline';
+import {
+  PAST_END_WORDS,
+  tripRows,
+  type EndsTimeline,
+  type PastEnd,
+} from '@/features/routes/model/trip-timeline';
 import { cn } from '@/shared/utils/cn';
 
 /** How many places show before View more: Figma's collapsed box holds three. */
@@ -10,7 +15,7 @@ const COLLAPSED_ROWS = 3;
 type RowPlace = 'first' | 'middle' | 'last' | 'only';
 
 interface RouteLineProps {
-  /** What the line passes, by the rule the save will apply: its ends, the hintuans between, and those past its ends. */
+  /** What the line passes, by the rule the save will apply: its ends, the hintuans between them and past them. */
   timeline: EndsTimeline;
 }
 
@@ -23,8 +28,14 @@ export function RouteLine({ timeline }: RouteLineProps) {
   const listId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const rows = tripRows(timeline);
-  // The divider under the rows before the Start and over those past the End (the owner, 2026-11-30).
+  // The divider under the rows before the Start and over those past the End.
   const dividers = new Set([timeline.before.length, rows.length - timeline.after.length]);
+  // The first row of each run past an end, which says so to a screen reader.
+  const firstPast = (i: number): PastEnd | undefined => {
+    if (i === 0 && timeline.before.length > 0) return 'start';
+    if (timeline.after.length > 0 && i === rows.length - timeline.after.length) return 'end';
+    return undefined;
+  };
   if (rows.length === 0) return null;
   const canFold = rows.length > COLLAPSED_ROWS;
   const isFolded = canFold && !isOpen;
@@ -39,6 +50,7 @@ export function RouteLine({ timeline }: RouteLineProps) {
             row={row}
             place={rowPlace(i, rows.length)}
             hasDivider={i > 0 && dividers.has(i)}
+            pastEnd={firstPast(i)}
           />
         ))}
       </ol>
@@ -85,10 +97,12 @@ interface RouteLineRowProps {
   place: RowPlace;
   /** Over the row, the divider between an end and the places past it: the trip ends card's line. */
   hasDivider: boolean;
+  /** The first row past an end: a screen reader hears which, before its name. */
+  pastEnd?: PastEnd;
 }
 
 /** One place on the Route line: its dot on the rail, ringed at either end, and its name. */
-function RouteLineRow({ row, place, hasDivider }: RouteLineRowProps) {
+function RouteLineRow({ row, place, hasDivider, pastEnd }: RouteLineRowProps) {
   const isEnd = place !== 'middle';
   return (
     <li className={cn('flex gap-2.5 px-3', hasDivider && 'border-t-0-6 border-stroke-tertiary')}>
@@ -108,6 +122,7 @@ function RouteLineRow({ row, place, hasDivider }: RouteLineRowProps) {
         </span>
       </span>
       <span className="min-w-0 flex-1 py-2 text-sm/5 font-medium text-content-primary">
+        {pastEnd && <span className="sr-only">{PAST_END_WORDS[pastEnd]}, </span>}
         {row.label}
       </span>
     </li>

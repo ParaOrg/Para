@@ -1,11 +1,9 @@
 import { Fragment, useId } from 'react';
 
+import { PAST_END_WORDS } from '@/features/routes/model/trip-timeline';
 import { cn } from '@/shared/utils/cn';
 
 import type { RouteStop } from './route-line-facts';
-
-/** What a screen reader hears where the stops past an end begin, as the divider shows it. */
-const BEYOND_WORDS = { start: 'Before the Start', end: 'Past the End' } as const;
 
 interface RouteStopsSectionProps {
   /** The direction's stops in the order it rides them (routeStops), those past its ends marked. */
@@ -19,8 +17,8 @@ interface RouteStopsSectionProps {
  * each dot white within it, the rail rounded off at the first and the last; the stop's name in
  * Medium 14/20 over a hairline. A row is a button that moves the map to its stop. The stops the
  * line passes before the Start and past the End are the same rows, apart from the ends by a
- * full-width divider, the trip ends card's line, the rail running through it (the owner,
- * 2026-11-30). With none yet, a line saying where they come from.
+ * full-width divider, the trip ends card's line, the rail running through it; a screen reader hears
+ * which end, before the first of each. With none yet, a line saying where they come from.
  */
 export function RouteStopsSection({ stops, onStop }: RouteStopsSectionProps) {
   const heading = useId();
@@ -48,9 +46,9 @@ export function RouteStopsSection({ stops, onStop }: RouteStopsSectionProps) {
             return (
               <Fragment key={stop.id}>
                 {isFirstBeyond && beyond === 'end' && divider}
-                {isFirstBeyond && beyond && <li className="sr-only">{BEYOND_WORDS[beyond]}</li>}
                 <RouteStopRow
                   stop={stop}
+                  prefix={isFirstBeyond && beyond ? PAST_END_WORDS[beyond] : undefined}
                   isFirst={i === 0}
                   isLast={i === stops.length - 1}
                   onStop={onStop}
@@ -67,13 +65,15 @@ export function RouteStopsSection({ stops, onStop }: RouteStopsSectionProps) {
 
 interface RouteStopRowProps {
   stop: RouteStop;
+  /** Said to a screen reader before its name, unseen: the first stop past an end says which. */
+  prefix?: string;
   isFirst: boolean;
   isLast: boolean;
   onStop: (id: string) => void;
 }
 
 /** One stop on the rail: its dot, and its name as a button that moves the map to it. */
-function RouteStopRow({ stop, isFirst, isLast, onStop }: RouteStopRowProps) {
+function RouteStopRow({ stop, prefix, isFirst, isLast, onStop }: RouteStopRowProps) {
   return (
     <li className="flex w-full items-stretch gap-2">
       <span aria-hidden className="flex w-4 shrink-0 flex-col items-center">
@@ -94,6 +94,7 @@ function RouteStopRow({ stop, isFirst, isLast, onStop }: RouteStopRowProps) {
         onClick={() => onStop(stop.id)}
         className="min-w-0 flex-1 border-b-0-6 border-border-secondary pt-2 pb-3 text-left text-sm/5 font-medium text-text-primary"
       >
+        {prefix && <span className="sr-only">{prefix}, </span>}
         {stop.label}
       </button>
     </li>

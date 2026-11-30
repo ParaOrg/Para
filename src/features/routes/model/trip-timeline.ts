@@ -7,11 +7,20 @@ import { routeTimeline, travelLine } from './ride';
 import type { Direction, ServedRoute } from './routes';
 import { drawnFromTheEnd, timelineFor, type Timeline, type TimelineRow } from './timeline';
 
+/** Which end a run of rows lies past: before the Start, or past the End. */
+export type PastEnd = 'start' | 'end';
+
+/** What a screen reader hears at the first row past each end, as the divider shows it. */
+export const PAST_END_WORDS: Record<PastEnd, string> = {
+  start: 'Before the Start',
+  end: 'Past the End',
+};
+
 /**
- * A timeline with the rows its line passes past its own ends apart (the owner,
- * 2026-11-30): `before`, the hintuans it passes before the Start's box, listed
- * above the Start, and `after`, those past the End's, listed under the End.
- * `between` keeps the rest. A loop has none.
+ * A timeline with the rows its line passes past its own ends apart: `before`,
+ * the hintuans it passes before the Start's box, listed above the Start, and
+ * `after`, those past the End's, listed under the End. `between` keeps the
+ * rest. A loop has none.
  */
 export interface EndsTimeline extends Timeline {
   before: TimelineRow[];

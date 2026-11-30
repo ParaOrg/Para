@@ -31,6 +31,8 @@ interface TimelineHintuanProps {
   state: TimelineRowState;
   /** Where on the rail: a row past the End last of all is its Bottom, one before the Start first its Top. */
   variant?: TimelineRowVariant;
+  /** Said to a screen reader before its name, unseen: the first row past an end says which. */
+  prefix?: string;
   /** The ride's start (S) or end (E) in its slot; null for any other row. */
   mark: RouteStopSignKind | null;
   /** The button under the row: Set as start under the end, × Remove as start under the start. */
@@ -54,6 +56,7 @@ export function TimelineHintuan({
   livery,
   state,
   variant = 'middle',
+  prefix,
   mark,
   action,
   onPick,
@@ -77,7 +80,12 @@ export function TimelineHintuan({
           variant={variant}
           state={state}
           rail={rail}
-          label={<span data-part="name">{label}</span>}
+          label={
+            <>
+              {prefix && <span className="sr-only">{prefix}, </span>}
+              <span data-part="name">{label}</span>
+            </>
+          }
           slot={<RouteStopSlot livery={livery} sign={mark} pill={pill} />}
         />
       </TimelineRowTap>
