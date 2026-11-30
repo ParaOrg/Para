@@ -34,6 +34,12 @@ export const labelsNow = (page) =>
       // drawing order: MapLibre places the later layer's names first.
       railAt: style.layers.findIndex((l) => l.id === 'detail-rail-stops'),
       lastEstablishmentAt: style.layers.findLastIndex(isEstablishment),
+      // The places' layers, the rail station names and the anchor, in drawing order (PLACE_ORDER).
+      placeOrder: style.layers
+        .map((l) => l.id)
+        .filter(
+          (id) => /^establishments/.test(id) || ['detail-rail-stops', 'osm-terminals'].includes(id),
+        ),
       basemap: basemap.map((l) => l.id),
       basemapShown: basemap.filter(isShown).map((l) => l.id),
       ours: symbols.filter((l) => isOurs(l) && !isExtra(l) && isShown(l)).map((l) => l.id),
@@ -87,6 +93,27 @@ const railStopsOver = (now) =>
   now.railAt >= 0 && now.lastEstablishmentAt >= 0 && now.railAt > now.lastEstablishmentAt;
 const railOrder = (now) =>
   `rail names at ${now.railAt}, the last establishment at ${now.lastEstablishmentAt}`;
+
+/**
+ * The places' layers as a map opened on a design draws them, bottom to top (establishments.ts,
+ * TIERS): Overture's under the basemap's least, the pawnshops under the malls, the rail station
+ * names and OpenStreetMap's terminals over them all, under the anchor. Coloured, which draws none
+ * of the basemap's, has the rest in the same order.
+ */
+const PLACE_ORDER = [
+  'establishments-overture',
+  'establishments-3',
+  'establishments-2',
+  'establishments-1',
+  'establishments-extra',
+  'establishments-0',
+  'detail-rail-stops',
+  'osm-terminals',
+  'establishments',
+];
+/** Whether the places' layers are drawn in PLACE_ORDER, as on a map opened on the design. */
+const inPlaceOrder = (now) =>
+  now.placeOrder.join() === PLACE_ORDER.filter((id) => now.placeOrder.includes(id)).join();
 
 /**
  * The page's default, then off and on, a basemap switch, a reload, off again and another switch,
@@ -146,20 +173,24 @@ export async function checkLocationLabels(
       shown.basemapShown.length > 0 &&
       shown.establishments.length === 4 &&
       railStopsOver(shown) &&
+      inPlaceOrder(shown) &&
       shown.extras === extras &&
       sameIds(shown.ours, atFirst.ours) &&
       (await stored()) === keptOn,
-    `${shown.basemapShown.length} of ${shown.basemap.length} shown; ours ${shown.ours.join(', ') || 'none'}; ${railOrder(shown)}`,
+    `${shown.basemapShown.length} of ${shown.basemap.length} shown; ours ${shown.ours.join(', ') || 'none'}; ${railOrder(shown)}; ${shown.placeOrder.join(', ')}`,
   );
 
-  const colour = await pick(page, 'Coloured');
+  await pick(page, 'Coloured');
+  // The layers the switch carried over go back to their places once the style has arrived.
+  const colour = await labelsWhen(page, inPlaceOrder);
   check(
-    `${prefix}: a switch to Coloured keeps them shown, with its own place icons, none of the basemap's establishments, and Para's own`,
+    `${prefix}: a switch to Coloured keeps them shown, with its own place icons, none of the basemap's establishments, Para's own, and the places' layers in a fresh map's order`,
     colour.basemapShown.length > 0 &&
       colour.establishments.length === 0 &&
       colour.extras === extras &&
+      inPlaceOrder(colour) &&
       sameIds(colour.ours, atFirst.ours),
-    `${colour.basemapShown.length} of ${colour.basemap.length} shown`,
+    `${colour.basemapShown.length} of ${colour.basemap.length} shown; ${colour.placeOrder.join(', ')}`,
   );
 
   await page.reload({ waitUntil: 'load' });
@@ -208,8 +239,8 @@ export async function checkLocationLabels(
   await pick(page, 'Monochrome');
   const back = await labelsWhen(page, (now) => now.establishments.length === 4 && now.railAt >= 0);
   check(
-    `${prefix}: back on Monochrome, the establishments are drawn again under the rail station names`,
-    railStopsOver(back),
-    `${railOrder(back)}; ${back.ids}`,
+    `${prefix}: back on Monochrome, the establishments are drawn again under the rail station names, Overture's under the least, the pawnshops under the malls and the terminals under the anchor, as on a fresh map`,
+    railStopsOver(back) && inPlaceOrder(back) && back.extras === extras,
+    `${railOrder(back)}; ${back.placeOrder.join(', ')}`,
   );
 }

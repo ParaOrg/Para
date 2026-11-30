@@ -1,6 +1,7 @@
 import type { GeoJSONSource, MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
+import { keepLayerUnder } from './layers';
 import { ESTABLISHMENT_CELL_DEG, establishmentCellOf } from '../published/establishment-cells';
 import type { CellFiles } from '../published/fetch-establishments';
 
@@ -81,20 +82,23 @@ const following = new WeakMap<MapLibreMap, Set<string>>();
 
 /**
  * Adds the layer and its source under the first of `under` the map has (its images must be on
- * the map first: a GeoJSON layer drawn before them keeps its names and loses its markers), and
- * from then on draws the view's cells after each move and takes the layer away when a style
- * without the anchor (Location Labels off) arrives. Follows each map once.
+ * the map first: a GeoJSON layer drawn before them keeps its names and loses its markers), or puts
+ * the layer a design switch carried over back there, and from then on draws the view's cells after
+ * each move and takes the layer away when a style without the anchor (Location Labels off)
+ * arrives. Follows each map once.
  */
 export function drawCellLayer<TCell>(map: MapLibreMap, spec: CellLayer<TCell>): void {
   const id = spec.layer.id;
   const draw = () => {
     drawView(map, spec).catch((error: unknown) => console.warn(spec.failure, error));
   };
-  if (!map.getSource(id) && map.getLayer(ESTABLISHMENT_ANCHOR.id)) {
+  if (map.getLayer(ESTABLISHMENT_ANCHOR.id)) {
     const under = spec.under.find((layer) => map.getLayer(layer)) ?? ESTABLISHMENT_ANCHOR.id;
-    map.addSource(id, { type: 'geojson', data: EMPTY, attribution: spec.attribution });
-    map.addLayer(spec.layer, under);
-    draw();
+    if (!map.getSource(id)) {
+      map.addSource(id, { type: 'geojson', data: EMPTY, attribution: spec.attribution });
+      map.addLayer(spec.layer, under);
+      draw();
+    } else if (map.getLayer(id)) keepLayerUnder(map, id, under);
   }
   const followed = following.get(map) ?? new Set<string>();
   if (followed.has(id)) return;
