@@ -1,10 +1,12 @@
+import { canDeleteFrom } from './drawing-edits';
 import type { Drawing } from './use-drawing';
 
 /**
- * What a finger has instead of a right-click and a shift-click: the bar of a
- * point it tapped, the Put back after that bar's Delete, and the offer to
- * follow a saved line a tap landed on. Each shows only after a touch (see
- * use-draw-events.ts); a mouse keeps its clicks and never sees them.
+ * The bar of the selected point, which a finger's tap or a mouse's click
+ * selects (use-draw-events.ts), and the Put back after that bar's Delete. A
+ * finger's instead of a right-click and a shift-click; a mouse keeps those,
+ * and has Delete or Backspace for the bar's Delete (use-draw-keys.ts). The
+ * offer to follow a saved line shows only after a finger's tap landed on one.
  */
 
 const BAR = 'rounded-2xl bg-white p-1.5 text-sm shadow-lg ring-1 ring-black/10';
@@ -24,7 +26,7 @@ export function PointBar({ draw }: { draw: Drawing }) {
   const n = draw.controlPoints.length;
   const area = draw.area;
   const noun = area ? 'Corner' : 'Point';
-  const canDelete = !area || n > 3;
+  const canDelete = canDeleteFrom(!!area, n);
   // The stretch into this point is gap i - 1, the one out of it gap i.
   const stretches = area
     ? []
@@ -43,6 +45,8 @@ export function PointBar({ draw }: { draw: Drawing }) {
           <button
             type="button"
             onClick={draw.deleteSelected}
+            aria-keyshortcuts="Delete Backspace"
+            title={`Delete this ${noun.toLowerCase()} (Delete or Backspace)`}
             className={BUTTON + ' text-red-600 ring-red-200'}
           >
             Delete
@@ -54,6 +58,7 @@ export function PointBar({ draw }: { draw: Drawing }) {
           type="button"
           onClick={() => draw.select(null)}
           aria-label="Close"
+          aria-keyshortcuts="Escape"
           className="rounded-xl px-3 py-2 text-neutral-500 hover:bg-neutral-100"
         >
           ✕

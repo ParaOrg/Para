@@ -562,15 +562,18 @@ check(
   await settle();
 }
 
-// A mouse click on a dot is the desktop's, and opens no bar.
+// A mouse click on a dot opens the same bar a tap does.
 at1 = await proj((await cp())[1]);
 await page.mouse.click(box.x + at1[0], box.y + at1[1]);
 await page.waitForTimeout(400);
 check(
-  'a mouse click on a point opens no bar',
-  (await bar.count()) === 0,
+  'a mouse click on a point opens its bar too',
+  (await bar.count()) === 1,
   `bar ${await bar.count()}`,
 );
+// Closed again, so that the tap below adds its point: with the bar open it would only close it.
+await bar.getByRole('button', { name: 'Close' }).tap();
+await page.waitForTimeout(300);
 
 // --------------------------------------------------------------- Snap | Draw
 const snapDraw = page.getByTestId('snap-draw');

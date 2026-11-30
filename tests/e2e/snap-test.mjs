@@ -687,7 +687,11 @@ const pointsInMove = (await cps()).length;
 await clickAt(E);
 await page.waitForTimeout(300);
 const lineInMove = (await segs())[0]?.coords ?? [];
-const midLine = lineInMove[lineInMove.length >> 1];
+// The middle of its middle piece, never one of its vertices: a straight Draw stretch has only its
+// two points, and a click on a point selects it, even in Move.
+const midK = Math.max(1, lineInMove.length >> 1);
+const [m0, m1] = [lineInMove[midK - 1], lineInMove[midK]];
+const midLine = m0 && m1 ? [(m0[0] + m1[0]) / 2, (m0[1] + m1[1]) / 2] : null;
 if (midLine) await clickAt(midLine);
 await page.waitForTimeout(300);
 check(
@@ -928,7 +932,11 @@ check(
     nearest < 6,
   `the line passes ${nearest.toFixed(1)} px from the pointer`,
 );
-// A press with no drag is a click, and inserts a point on the curve.
+// A press with no drag is a click, and inserts a point on the curve. The double-clicks above
+// selected the smooth point, and with its bar open a click would only close the bar: Escape lets
+// it go first.
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
 const [ix, iy] = await proj(pulled.coordinates[pulled.coordinates.length >> 2]);
 await page.mouse.click(box0.x + ix, box0.y + iy);
 await page.waitForTimeout(300);
@@ -954,9 +962,13 @@ await page.waitForTimeout(250);
 const [fx, fy] = await proj(E);
 await page.mouse.click(box0.x + fx + 60, box0.y + fy + 60);
 await page.waitForTimeout(250);
-check('handles: a click elsewhere on the map deselects it', !(await showsHandlesOf(1)));
-await page.keyboard.press('Control+z');
-await page.waitForTimeout(250);
+// With the point bar open, a click away only closes it, so that putting the bar away never adds a
+// point.
+check(
+  'handles: a click elsewhere on the map deselects it, adding no point',
+  !(await showsHandlesOf(1)) && (await cps()).length === 4,
+  `${(await cps()).length} points`,
+);
 await page.mouse.click(box0.x + sx1, box0.y + sy1);
 await page.waitForTimeout(250);
 // A routed stretch is not held: a drag on it leaves the line as it was.
@@ -969,6 +981,10 @@ check(
   handlesInDraw > 0 && (await handleCount()) === 0,
   `${handlesInDraw} in Draw, ${await handleCount()} in Snap`,
 );
+// The point is still selected, its bar open, and a click away would only close the bar: Escape
+// lets it go, so that the click at D adds D.
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
 // One step, from the Snap button straight to D: a stepped move rests, on a slow frame, at a point
 // on the way, and Snap's preview then asks the router for a route to that point.
 const [dx0, dy0] = await proj(D);

@@ -2,8 +2,8 @@ import type { MapMouseEvent } from 'maplibre-gl';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { restCursor, type DrawContext, type IndexedFeature } from './draw-context';
-import { gapsAround, modesAround, rubberBand } from './draw-gestures';
+import { DRAG_PX, restCursor, type DrawContext, type IndexedFeature } from './draw-context';
+import { gapsAround, isPastDrag, modesAround, rubberBand } from './draw-gestures';
 import { droppedAt } from './tap-point';
 
 /**
@@ -41,7 +41,13 @@ export function mouseHandlers(ctx: DrawContext) {
     moveTo(i, point);
   };
 
-  const onDragMove = (e: MapMouseEvent) => dragTo([e.lngLat.lng, e.lngLat.lat]);
+  /** Where the mouse pressed the point being dragged, on the map. */
+  let pressedAt = { x: 0, y: 0 };
+
+  // A wobble under DRAG_PX is a click, which selects the point (map-click.ts), and moves nothing.
+  const onDragMove = (e: MapMouseEvent) => {
+    if (drag.moved || isPastDrag(pressedAt, e.point, DRAG_PX)) dragTo([e.lngLat.lng, e.lngLat.lat]);
+  };
 
   /** A drag let go, by mouse or finger: point `i` has moved, or not. */
   const settleDrag = (i: number | null) => {
@@ -81,6 +87,7 @@ export function mouseHandlers(ctx: DrawContext) {
     showHandlesAt(idx);
     drag.idx = idx;
     drag.moved = false;
+    pressedAt = { x: e.point.x, y: e.point.y };
     drag.modes = modesAround(refs.segments.current, idx);
     canvas.style.cursor = 'grabbing';
     map.dragPan.disable();
