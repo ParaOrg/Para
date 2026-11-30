@@ -17,7 +17,8 @@ import { metresOf, passesAlong } from '../geo/passes-along';
 
 /**
  * A hotspot the line passes beyond a moved label, named on its box as the
- * trip's stops are: `name` as the map names a box, `at` and `metres` the
+ * trip's stops are, the nearest the label of boxes of one written name passed
+ * one after another: `name` as the map names a box, `at` and `metres` the
  * middle of the line's pass of it, where a stop's dot sits (rowStops).
  */
 export interface PassedStop {
@@ -29,8 +30,9 @@ export interface PassedStop {
 
 /**
  * Where a direction's Start and End labels sit, and how far along its travel
- * line (`lineM` long) in metres; and `beyond`, each hotspot the line passes
- * before a Start that moved or after an End that moved, in travel order.
+ * line (`lineM` long) in metres; and `beyond`, each stop the line passes
+ * before a Start that moved or after an End that moved, in travel order: a
+ * hotspot, or boxes of one written name passed one after another.
  */
 export interface EndLabels {
   from: LngLat;
@@ -93,6 +95,13 @@ export function endLabelsAt(v: Direction, hotspots: readonly Hotspot[]): EndLabe
     )
     .filter((p, i, all) => all.findIndex((q) => q.s === p.s) === i)
     .map((p) => ({ hotspotId: p.s.id, name: nameOnMap(p.s), at: pointAt(p.m), metres: p.m }));
+  // One written name on the ground is one stop to a commuter: boxes of one name passed one after
+  // another beyond a label (the two Phase 5 boxes) are one stop, at the box nearest the label.
+  const isBefore = (s: PassedStop) => s.metres < fromM;
+  const stops = beyond.filter((s, i) => {
+    const nearer = isBefore(s) ? beyond[i + 1] : beyond[i - 1];
+    return !nearer || isBefore(nearer) !== isBefore(s) || nearer.name !== s.name;
+  });
   const from = fromM > 0 ? pointAt(fromM) : tips.from;
-  return { ...tips, from, to: toM < lineM ? pointAt(toM) : tips.to, fromM, toM, beyond };
+  return { ...tips, from, to: toM < lineM ? pointAt(toM) : tips.to, fromM, toM, beyond: stops };
 }

@@ -212,7 +212,8 @@ marked on its route's own head and tail boxes, the first and last time its
 line passes them, not where the line starts and stops: a jeep that runs on past
 Philcoa to turn round by City Hall is still marked at Philcoa, the turnaround
 drawn as the rest of its line, each hotspot it passes there named on its box as
-a stop is, and the line's own end bare (the owner, 2026-11-30). A line that
+a stop is (boxes of one written name passed one after another, once), and the
+line's own end bare (the owner, 2026-11-30). A line that
 never passes its box, or passes a hintuan it lists between the box and its own
 end, keeps the mark at its own end. Only the marks move: the ride, its metres
 and its fare still run the whole line.

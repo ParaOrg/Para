@@ -6,9 +6,10 @@
 // line never passes its box, starts or stops in it, or passes a hintuan the
 // direction lists between the box and that point; both stay when the End
 // would come before the Start. Each hotspot the line passes beyond a label
-// that moved is named on its box as the trip's stops are, and the line's own
-// ends are bare; a picked ride's own ends follow the ride, one S and one E at
-// most (end-marks.ts).
+// that moved is named on its box as the trip's stops are, boxes of one
+// written name passed one after another once, and the line's own ends are
+// bare; a picked ride's own ends follow the ride, one S and one E at most
+// (end-marks.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/end-labels-test.mjs
 import { test } from 'node:test';
@@ -164,6 +165,40 @@ test('a line that starts before its head box: each hotspot it passes there is a 
   const labels = endLabelsAt(jeep(ROAD, head, end), [head, end, inasal, depot]);
   near(labels.from, [121.004, 14.65]);
   assert.deepEqual(named(labels), ['Depot', 'Phase 1 Inasal']);
+});
+
+test('boxes of one written name passed one after another beyond a label are one stop, at the box nearest the label', () => {
+  // Before the Start: two Phase 5 boxes of the head's own place, then Kanlaon, the head's box.
+  const head = box('Kanlaon', 121.004, { informal: 'Bagong Silang' });
+  const phase5a = { ...box('a', 121.001, { informal: 'Bagong Silang' }), name: 'Phase 5' };
+  const phase5b = { ...box('b', 121.002, { informal: 'Bagong Silang' }), name: 'Phase 5' };
+  // After the End: two Twin boxes, a Lone box, and Twin again: not one after another, so its own.
+  const tail = box('Tail', 121.0055);
+  const twin1 = { ...box('t1', 121.007, { kind: 'terminal' }), name: 'Twin' };
+  const twin2 = { ...box('t2', 121.0075, { kind: 'terminal' }), name: 'Twin' };
+  const lone = box('Lone', 121.0085, { kind: 'terminal' });
+  const twin3 = { ...box('t3', 121.0095, { kind: 'terminal' }), name: 'Twin' };
+  const labels = endLabelsAt(jeep(ROAD, head, tail), [
+    head,
+    tail,
+    phase5a,
+    phase5b,
+    twin1,
+    twin2,
+    lone,
+    twin3,
+  ]);
+  assert.deepEqual(
+    labels.beyond.map((s) => [s.name, s.hotspotId]),
+    [
+      ['Phase 5', 'b'],
+      ['Twin', 't1'],
+      ['Lone', 'Lone'],
+      ['Twin', 't3'],
+    ],
+  );
+  near(labels.beyond[0].at, [121.002, 14.65]);
+  near(labels.beyond[1].at, [121.007, 14.65]);
 });
 
 test('a hotspot past the End that a jeep does not stop at, a ferry’s station: no stop beyond it', () => {
@@ -341,6 +376,12 @@ test('the published map: every label on its own box or at its line’s own point
       assert.ok(off <= 5, `${v.name}: ${stop.name} is named ${off.toFixed(1)} m off its box`);
       assert.ok(stop.metres < labels.fromM || stop.metres > labels.toM, `${v.name}: ${stop.name}`);
     }
+    // One label per written name passed one after another on each side: Phase 5 once.
+    labels.beyond.forEach((stop, i) => {
+      const next = labels.beyond[i + 1];
+      const isSameSide = next && next.metres < labels.fromM === stop.metres < labels.fromM;
+      assert.ok(!isSameSide || next.name !== stop.name, `${v.name}: ${stop.name} twice in a row`);
+    });
   }
   assert.ok(moved > 0, 'no label moved');
 });
@@ -351,4 +392,14 @@ test('the published map: Novaliches → Philcoa is marked at its Philcoa box, Ci
   assert.notEqual(trip.labels.to, last(trip.line), 'moved off the line’s end');
   assert.equal(trip.ends.to.name, 'Philcoa');
   assert.deepEqual(named(trip.labels), ['Quezon City Hall', 'Quezon City Hall NHA Interchange']);
+});
+
+test('the published map: Bagong Silang Kanan 5’s two Phase 5 boxes before its Start are one Phase 5', () => {
+  const trips = published().filter(({ v }) => v.name.startsWith('Bagong Silang Kanan 5 →'));
+  assert.equal(trips.length, 4, 'four directions from Bagong Silang Kanan 5');
+  for (const { v, labels } of trips) {
+    const phase5 = labels.beyond.filter((s) => s.name === 'Phase 5');
+    assert.equal(phase5.length, 1, `${v.name}: Phase 5 named ${phase5.length} times`);
+    assert.ok(phase5[0].metres < labels.fromM, `${v.name}: Phase 5 before the Start`);
+  }
 });
