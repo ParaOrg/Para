@@ -273,7 +273,17 @@ const cardKind = async () => {
   // A hotspot's card is the owner's HintuanCard since 2026-09-30: its place, a row per box.
   if ((await el.first().locator('[data-testid="card-place"]').count()) > 0)
     return { kind: 'hotspot', text };
-  // A route's card is the owner's trip card since 2026-09-29: its rail of stops.
+  // A route's card is the owner's trip card since 2026-09-29: its ends, then its rail of stops,
+  // whose code comes in a chunk of its own, a moment after the card when not yet fetched
+  // (timeline-chunk.tsx): waited for, not read once.
+  if ((await el.first().locator('[data-testid="trip-ends"]').count()) > 0) {
+    const trip = el.first().locator('[data-testid="trip"]').first();
+    const hasTrip = await trip.waitFor({ timeout: 5000 }).then(
+      () => true,
+      () => false,
+    );
+    if (hasTrip) return { kind: 'route', text: await el.first().innerText() };
+  }
   if ((await el.first().locator('[data-testid="trip"]').count()) > 0)
     return { kind: 'route', text };
   return { kind: 'unknown', text };

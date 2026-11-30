@@ -79,7 +79,8 @@ export function useLitRides(
   const riding = isTripOnly && !saved.selected ? NO_DIRECTIONS : saved.litDirections;
   // Each direction's Start and End on its route's own boxes: worked out as it lights, not at each pick.
   const labels = useMemo(
-    () => new Map(riding.map((v) => [v.id, endLabelsAt(v, hotspots)])),
+    // A loop has no ends to label: its ride is drawn from its tip (loopRide).
+    () => new Map(riding.filter((v) => !isLoop(v)).map((v) => [v.id, endLabelsAt(v, hotspots)])),
     [riding, hotspots],
   );
   const rides = useMemo(

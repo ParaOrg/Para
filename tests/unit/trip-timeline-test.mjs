@@ -125,7 +125,7 @@ test('a ride among the rows past the ends: from the Start to City Hall, Pasong o
 
 /** The committed map, every line in full (check-map-data.mjs). */
 const published = () =>
-  readPublished(fileURLToPath(new URL('../../public/data/index.v4.json', import.meta.url))).file;
+  readPublished(fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url))).file;
 const timelineOf = (m, v) => {
   const linked = m.links
     .filter((l) => l.directionId === v.id)
@@ -154,4 +154,30 @@ test('the committed map: no other direction lists a row past its ends', () => {
     .filter(([, t]) => t.before.length || t.after.length)
     .map(([name]) => name);
   assert.deepEqual([...new Set(apart)], ['Novaliches → Philcoa']);
+});
+
+test('a train’s fare with a pick past its ends: priced by the stations, read off every row', async () => {
+  const { pickedFareFor } = await import('../../src/features/routes/cards/trip-facts.ts');
+  const { railFares } = await import('../../src/features/routes/model/rail-fares.ts');
+  const station = (label) => ({ id: label, label, kind: 'hintuan' });
+  const mrt = { id: 'mrt', route: { mode: 'mrt', routeCode: 'MRT-3' } };
+  const timeline = {
+    from: station('Quezon Avenue'),
+    between: [station('Cubao')],
+    to: station('Ayala'),
+    before: [station('North Avenue')],
+    after: [station('Magallanes')],
+    span: { fromM: 0, toM: 0, lineM: 0 },
+  };
+  // A start before the Start, on to the End row.
+  assert.deepEqual(
+    pickedFareFor(mrt, undefined, timeline, 'North Avenue', null, 'to'),
+    railFares('MRT-3', 'North Avenue', 'Ayala'),
+  );
+  // No start, a stop past the End picked: from the Start to it.
+  assert.deepEqual(
+    pickedFareFor(mrt, undefined, timeline, null, 'Magallanes', null),
+    railFares('MRT-3', 'Quezon Avenue', 'Magallanes'),
+  );
+  assert.ok(railFares('MRT-3', 'Quezon Avenue', 'Magallanes'), 'a fare the table knows');
 });

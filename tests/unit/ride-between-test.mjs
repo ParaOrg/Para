@@ -160,7 +160,7 @@ test('the rows outside the ride: before the start and after the end, whichever w
 
 /** The committed map, every line in full: the index and its lines/ (check-map-data.mjs). */
 const published = () =>
-  readPublished(fileURLToPath(new URL('../../public/data/index.v4.json', import.meta.url))).file;
+  readPublished(fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url))).file;
 
 test('a start alone: every row but the start’s is outside, the whole trip on the pale', () => {
   const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
@@ -281,4 +281,37 @@ test('the committed map: the whole rides and fares that run between their own bo
   assert.deepEqual(whole('Bagong Silang Kanan 5 → Philcoa'), [23.3, '₱52–54'], 'was ₱54–56');
   // A line that never passes its own head box keeps its whole ride.
   assert.deepEqual(whole('Philcoa → Bagong Silang Kanan 5'), [22.9, '₱50–52']);
+});
+
+test('an End that would come before the Start: both at the line’s own ends, and so is the ride', () => {
+  // Out east past the tail's box and back west past the head's: the line starts nearer the head's.
+  const out = [
+    [0, 0],
+    [0.01, 0],
+    [0.02, 0],
+    [0.03, 0],
+  ];
+  const back = [
+    [0.03, 0.001],
+    [0.02, 0.001],
+    [0.01, 0.001],
+    [0.005, 0.001],
+  ];
+  const head = { ...box('hb', 0.005, 'Head', 0.001), kind: 'terminal' };
+  const tail = box('tb', 0.02, 'Tail');
+  const mid = box('m', 0.01, 'Middle');
+  const v = {
+    ...there,
+    id: 'crossed',
+    shape: { type: 'LineString', coordinates: [...out, ...back] },
+    route: { ...there.route, mode: 'jeepney', headHotspotId: 'hb', tailHotspotId: 'tb' },
+  };
+  const spots = [head, tail, mid];
+  const timeline = tripTimeline(v, spots, [mid]);
+  assert.equal(timeline.span.fromM, 0, 'the Start at the line’s first point');
+  assert.equal(timeline.span.toM, timeline.span.lineM, 'the End at its last');
+  const span = rideSpan(v, spots, null, 'm');
+  assert.deepEqual(span.before, [], 'a ride with no start leaves where the line does');
+  assert.deepEqual(span.from, out[0]);
+  assert.ok(rideToEnd(v, spots, 'm', 'to').rest.length === 0, 'and the End row is the line’s end');
 });
