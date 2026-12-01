@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { expect, fn, spyOn, userEvent, within } from 'storybook/test';
+import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test';
 
 import { createQueryClient } from '@/shared/lib/query-client';
 
@@ -90,7 +90,8 @@ export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const drawer = canvas.getByRole('complementary', { name: 'Bagong Silang – SM Fairview' });
-    await expect(drawer).toHaveFocus();
+    // The focus moves in from an effect, which can run just after the play begins.
+    await waitFor(() => expect(drawer).toHaveFocus());
     await expect(canvas.getByText('Needs work · 2 gaps')).toBeVisible();
     await expect(canvas.getByText('2 — 82 m and 140 m')).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'Open in OSM' })).toHaveAttribute(

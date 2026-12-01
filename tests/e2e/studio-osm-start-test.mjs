@@ -362,10 +362,14 @@ const selectedPoints = async () =>
         .map((f) => f.properties.index),
     ),
   );
-await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
-const [lastLng, lastLat] = (await drawnPoints()).at(-1);
-await clickAt([lastLng + 0.002, lastLat + 0.001], 600);
+// Added in Draw, so no router is asked, a little below the map's middle: the camera fits the
+// route with its last point near the edge, so a point past it could land off the map.
+await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
+const canvasBox = await page.locator('canvas.maplibregl-canvas').boundingBox();
+await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2 + 90);
+await page.waitForTimeout(600);
 await idle();
+await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
 const pointsBefore = await pointsShown();
 await clickAt((await drawnPoints())[1], 400);
 const selectedBefore = await selectedPoints();
