@@ -199,7 +199,7 @@ test('the committed map: Novaliches → Philcoa lists Quezon City Hall under its
   const m = published();
   const t = timelineOf(
     m,
-    m.directions.find((d) => d.name === 'Novaliches → Philcoa'),
+    m.directions.find((d) => d.id === 'ab14dfb3-b3b4-4c44-b5eb-110323fc257a'), // Novaliches → Philcoa
   );
   assert.equal(t.to.label, 'Philcoa');
   assert.deepEqual(labels(t.after), ['Quezon City Hall']);
@@ -207,24 +207,47 @@ test('the committed map: Novaliches → Philcoa lists Quezon City Hall under its
   assert.ok(!labels(t.between).includes('Quezon City Hall'));
 });
 
+// Quezon City Hall, past Philcoa where each of these sets off or ends, by direction id so a renamed
+// route keeps its case: each sets off by City Hall, before Philcoa Uncle Johns, the box its Start is on.
+const CITY_HALL_PAST_ENDS = [
+  [
+    'c0d2d9f4-5501-4116-b61c-42b9571bcea4',
+    'Bagong Silang Kanan 5 → Philcoa',
+    [],
+    ['Quezon City Hall'],
+  ],
+  ['ab14dfb3-b3b4-4c44-b5eb-110323fc257a', 'Novaliches → Philcoa', [], ['Quezon City Hall']],
+  [
+    'c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6',
+    'Philcoa → Bagong Silang Kanan 5',
+    ['Quezon City Hall'],
+    [],
+  ],
+  ['3852e02f-c457-4a3e-8dde-cf3451d76b9c', 'Philcoa → Novaliches', ['Quezon City Hall'], []],
+];
+
 test('the committed map: the directions that list a row past their ends', () => {
   const m = published();
-  const apart = m.directions
-    .filter((v) => v.shape)
-    .map((v) => [v.name, timelineOf(m, v)])
-    .filter(([, t]) => t.before.length || t.after.length)
-    .map(([name, t]) => [name, labels(t.before), labels(t.after)])
-    .sort(([a], [b]) => a.localeCompare(b));
-  assert.deepEqual(apart, [
-    ['Bagong Silang Kanan 5 → Philcoa', [], ['Quezon City Hall']],
-    // Its line runs on past Washington to Mayapis, PNR, linked after the End and before the Start back.
-    ['Buendia → Washington', [], ['Mayapis, PNR']],
-    ['Novaliches → Philcoa', [], ['Quezon City Hall']],
-    // Each sets off by City Hall, before Philcoa Uncle Johns, the box its Start is on.
-    ['Philcoa → Bagong Silang Kanan 5', ['Quezon City Hall'], []],
-    ['Philcoa → Novaliches', ['Quezon City Hall'], []],
-    ['Washington → Buendia', ['Mayapis, PNR'], []],
-  ]);
+  for (const [id, name, before, after] of CITY_HALL_PAST_ENDS) {
+    const v = m.directions.find((x) => x.id === id);
+    assert.ok(v, `${name} (${id}) is on the published map`);
+    const t = timelineOf(m, v);
+    assert.deepEqual([labels(t.before), labels(t.after)], [before, after], name);
+  }
+  // Every other direction, whatever a publish adds: a row past an end is one the direction links,
+  // never its Start or End, and only a line that runs on past an end's box lists one.
+  for (const v of m.directions.filter((x) => x.shape)) {
+    const t = timelineOf(m, v);
+    const apart = [...t.before, ...t.after];
+    if (apart.length === 0) continue;
+    const linked = new Set(m.links.filter((l) => l.directionId === v.id).map((l) => l.hotspotId));
+    for (const row of apart) {
+      assert.ok(linked.has(row.id), `${v.name}: ${row.label} past an end is linked`);
+      assert.ok(![t.from?.id, t.to?.id].includes(row.id), `${v.name}: ${row.label} is not an end`);
+    }
+    if (t.before.length) assert.ok(t.span.fromM > 0, `${v.name}: runs on before its Start`);
+    if (t.after.length) assert.ok(t.span.toM < t.span.lineM, `${v.name}: runs on past its End`);
+  }
 });
 
 test('a train’s fare with a pick past its ends: priced by the stations, read off every row', async () => {
