@@ -4,7 +4,8 @@ import type { BesideStretch } from './beside-source';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { hash53 } from './pass-hash';
 import { servedBy, directionLine, type Direction } from './routes';
-import { passBounds, passStretches } from '../geo/pass';
+import { passBounds } from '../geo/pass';
+import { passStretches } from '../geo/pass-runs';
 import type { Ring } from '../geo/ring';
 
 /*

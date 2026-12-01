@@ -24,7 +24,7 @@ function BesideWord() {
  * the outline, or run beside it — the polygon decides, and this shows exactly
  * what the save will write. A route whose listed ways all run beside it says
  * "beside" once, after its name; where only some of its ways do, each of
- * those says it after its own (the owner, 2026-12-01).
+ * those says it after its own.
  */
 export function PassesThrough({
   groups,

@@ -12,7 +12,8 @@
 // pair the caller skips has no stretch.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PASS_WITHIN_M, passBounds, passStretches } from '../../src/features/routes/geo/pass.ts';
+import { PASS_WITHIN_M, passBounds } from '../../src/features/routes/geo/pass.ts';
+import { passStretches } from '../../src/features/routes/geo/pass-runs.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { bboxOf, bboxesOverlap, haversine } from '../../src/shared/utils/geo.ts';
 import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
@@ -738,16 +739,13 @@ test('step 13: the committed line files, with stretches or without, are painted 
         `${row.id}: nothing taken from a file without stretches`,
       );
     // Its beside stretches are the publish's, judged on the direction's full line: as the file
-    // brings them, and on the line it brings, by the very same boxes the rule finds there.
+    // brings them. (Which boxes they are is the rule's, held on fixtures in beside-test.mjs: the
+    // full line is not in the committed files.)
     const fromFile = publishedBeside(v).map((b) => ({
       ...b,
       hotspot: map.hotspots.find((s) => s.id === b.id),
     }));
     assert.deepStrictEqual(stretchesOf(v, boxes, map.hotspots), stretchesPast(v, boxes, fromFile));
-    assert.deepEqual(
-      fromFile.map((b) => b.id),
-      besideStretches(v, map.hotspots).map((b) => b.hotspot.id),
-    );
     // A copy of the line is one no file brought (what a file brings is kept
     // by the very object read): nothing taken, worked out as before.
     const bare = { ...row, shape: structuredClone(line) };
