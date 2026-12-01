@@ -67,7 +67,7 @@ const withRoute =
     if (route) client.setQueryData(osmRouteKeys.route(route.id), route);
     return (
       <QueryClientProvider client={client}>
-        <div className="h-[60rem] bg-bg-fill-secondary font-sn-pro">
+        <div className="relative h-240 bg-bg-fill-secondary font-sn-pro">
           <Story />
         </div>
       </QueryClientProvider>

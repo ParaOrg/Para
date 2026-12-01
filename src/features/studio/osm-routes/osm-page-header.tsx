@@ -1,4 +1,3 @@
-import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
 import { InformationIcon } from '@/shared/ui/route-icons';
 
 import { formatDay, manilaDayOfTimestamp } from './osm-dates';
@@ -9,21 +8,14 @@ interface OsmPageHeaderProps {
 }
 
 /**
- * "OSM routes", the line under it, and the data's age, "OSM data of 24 Nov 2026". The title takes
- * the focus as the page opens, so a keyboard and a screen reader start at its top.
+ * The table's own header, under the studio's switch: "OSM routes", the line under it, and the
+ * data's age, "OSM data of 24 Nov 2026". The focus stays on the switch that opened the page.
  */
 export function OsmPageHeader({ extractAt }: OsmPageHeaderProps) {
-  const headingRef = useFocusHeading();
   return (
     <div className="flex items-end gap-4">
       <div className="flex flex-1 flex-col gap-1">
-        <h1
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-2xl/8 font-bold text-text-primary outline-none"
-        >
-          OSM routes
-        </h1>
+        <h1 className="text-2xl/8 font-bold text-text-primary">OSM routes</h1>
         <p className="text-sm/5 text-text-secondary">
           Routes mapped on OpenStreetMap. Find one, check it, and start a Para route from it.
         </p>

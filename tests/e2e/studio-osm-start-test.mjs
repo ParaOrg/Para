@@ -281,13 +281,17 @@ check(
 );
 
 // ---- 8. The OSM routes page (.scratch/osm-routes-page): the same files, as a table
-await page.getByRole('link', { name: 'OSM routes' }).click();
-const heading = page.getByRole('heading', { name: 'OSM routes', level: 1 });
-await heading.waitFor();
+// The switch's radio is held by React, so a click asks for the page; the band that then shows is
+// the page's own copy, its OSM routes checked and focused.
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await page.getByRole('heading', { name: 'OSM routes', level: 1 }).waitFor();
+const osmOption = page.getByRole('radio', { name: 'OSM routes' });
 check(
-  'the map switch’s OSM routes link opens the page over the map, its title focused',
+  'the map switch’s OSM routes opens the page under the switch, checked and focused, as a map is',
   new URL(page.url()).searchParams.get('view') === 'osm-routes' &&
-    (await heading.evaluate((el) => el === document.activeElement)),
+    (await osmOption.isChecked()) &&
+    (await osmOption.evaluate((el) => el === document.activeElement)) &&
+    (await page.getByRole('radiogroup', { name: 'Map' }).getByRole('radio').count()) === 4,
 );
 await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
 const table = page.getByRole('table', { name: 'OSM routes' });
@@ -311,10 +315,10 @@ check(
 await page.goBack();
 await table.getByText('Philcoa → UP Ikot (test)').waitFor();
 check('  Back steps back to All', new URL(page.url()).searchParams.get('mode') === null);
-await page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Map' }).click();
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
 await table.waitFor({ state: 'detached' });
 check(
-  '  Map leaves the page for the Playground, the map there under it all along',
+  '  Playground on the switch leaves the page for the map, there under it all along',
   new URL(page.url()).searchParams.get('map') === 'playground' &&
     (await page.evaluate(() => !!window.__map?.loaded())),
 );
@@ -381,6 +385,8 @@ check(
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goBack();
 await table.waitFor();
+// Back is the page again, its switch on OSM routes; the map's own band waits, out of reach.
+const isOsmCheckedOnBack = await page.getByRole('radio', { name: 'OSM routes' }).isChecked();
 // Whether the pen took Space from the page: read once the press has gone through every listener.
 await page.evaluate(() => {
   window.__spaceTaken = null;
@@ -398,7 +404,9 @@ await table.waitFor({ state: 'detached' });
 await page.waitForTimeout(800);
 check(
   'back on the page, Ctrl+Z, Delete, D, Space and Ctrl+Enter leave the map under it as it was',
-  (await pointsShown()) === pointsBefore &&
+  isOsmCheckedOnBack &&
+    (await page.getByRole('radio', { name: 'Playground' }).isChecked()) &&
+    (await pointsShown()) === pointsBefore &&
     (await selectedPoints()) === selectedBefore &&
     (await tool('Snap')) === 'true' &&
     spaceTaken === false &&

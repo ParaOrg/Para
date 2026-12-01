@@ -20,7 +20,7 @@ export function useOsmTableQuery() {
   const [query, setQuery] = useState(() => queryFromSearch(window.location.search));
 
   useEffect(() => {
-    // Back and Forward, and the studio moving itself (the top bar's OSM routes: a fresh table).
+    // Back and Forward, and the studio moving itself.
     const handleAddress = () => setQuery(queryFromSearch(window.location.search));
     window.addEventListener('popstate', handleAddress);
     window.addEventListener(STUDIO_ADDRESS_EVENT, handleAddress);

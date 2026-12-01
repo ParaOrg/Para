@@ -36,5 +36,28 @@ export function mapAddress(map: StudioMapName): string {
   return `?map=${map}`;
 }
 
-/** The address of the OSM routes page, its table at its defaults. */
-export const OSM_ROUTES_ADDRESS = '?view=osm-routes';
+/**
+ * The address of the OSM routes page, its table at its defaults, keeping the map it was opened
+ * from: that map is the one under the page, and the one Back returns to.
+ */
+export function osmRoutesAddress(from: StudioMapName): string {
+  return `?map=${from}&view=osm-routes`;
+}
+
+/** Whether the switch asked for the focus on the view it opens. */
+let isSwitchFocusAsked = false;
+
+/**
+ * Asked by the map switch as it moves between a map and the page: the band the keyboard was in
+ * goes out of reach (inert) as the other band shows, so the focus is put back on the switch there.
+ */
+export function askSwitchFocus(): void {
+  isSwitchFocusAsked = true;
+}
+
+/** Whether the switch asked for the focus since the view last changed; the ask is spent. */
+export function takeSwitchFocus(): boolean {
+  const wasAsked = isSwitchFocusAsked;
+  isSwitchFocusAsked = false;
+  return wasAsked;
+}
