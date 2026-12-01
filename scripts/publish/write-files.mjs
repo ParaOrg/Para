@@ -81,18 +81,28 @@ export function writeMapFiles(paths, files) {
  * the same stops in every shape, the app reads shape 5 — with the key the app checks them by.
  * The rows are the file's (the database's names); the app's rules read the
  * glossary's, so each is handed over translated (toHotspot, toDirection:
- * the same functions the reader uses).
+ * the same functions the reader uses). `fullLines`, each direction's line as
+ * stored, and `links`, the index's, are what its beside stops are judged by
+ * (line-file.mjs).
  */
-export function writeLines(paths, variants, stops) {
+export function writeLines(paths, variants, stops, { fullLines = new Map(), links = [] } = {}) {
   const hotspotsOfIndex = stops.map(toHotspot);
   const passBoxesOfIndex = passBoxes(hotspotsOfIndex);
+  const linkedTo = new Map();
+  for (const l of links) {
+    if (!linkedTo.has(l.route_variant_id)) linkedTo.set(l.route_variant_id, new Set());
+    linkedTo.get(l.route_variant_id).add(l.stop_id);
+  }
   mkdirSync(paths.lines, { recursive: true });
   const lineFiles = new Set();
   let written = 0;
   for (const v of variants) {
     if (!v.shape) continue;
     const path = join(paths.lines, `${v.id}.json`);
-    const text = lineFileText(toDirection(v), passBoxesOfIndex, hotspotsOfIndex);
+    const text = lineFileText(toDirection(v), passBoxesOfIndex, hotspotsOfIndex, {
+      fullLine: fullLines.get(v.id),
+      linked: linkedTo.get(v.id),
+    });
     lineFiles.add(`${v.id}.json`);
     if (existsSync(path) && readFileSync(path, 'utf8') === text) continue;
     writeFileSync(path, text);

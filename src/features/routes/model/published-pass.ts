@@ -4,6 +4,7 @@ import {
   boxesReached,
   passFeature,
   passKey,
+  type BesideRef,
   type LinePass,
   type PassBox,
   type PassFeature,
@@ -36,19 +37,20 @@ export function readablePass(pass: unknown): pass is LngLat[][] {
  * Keeps the stretches a line file brought, under the line object it brought
  * (`shape`). A file without them, or with something else under their names,
  * keeps nothing, and that line's stretches are worked out on the phone
- * (stretchesPast). No `beside` is none; one that is not a list of ids, each
- * with its stretch (the last of `pass`, one each), keeps nothing either.
+ * (stretchesPast). No `beside` is none; one that is not a list of boxes, each
+ * an id and where its stretch lies along the line, with a stretch each (the
+ * last of `pass`), keeps nothing either: a file written before the boxes
+ * carried where they lie is one.
  */
 export function keepLinePass(
   shape: object,
   file: { pass?: unknown; passKey?: unknown; beside?: unknown },
 ): void {
   const beside = file.beside ?? [];
-  const isIds = Array.isArray(beside) && beside.every((id) => typeof id === 'string');
   if (
     typeof file.passKey === 'string' &&
     readablePass(file.pass) &&
-    isIds &&
+    readableBeside(beside) &&
     beside.length <= file.pass.length
   )
     published.set(shape, { pass: file.pass, passKey: file.passKey, beside });
@@ -67,22 +69,48 @@ export function publishedStretches(v: Direction, boxes: readonly PassBox[]): Pas
   if (!kept) return null;
   const line = directionLine(v);
   // The boxes the file says are beside the line, as the index has them: one the index lacks is another map's.
-  const beside = kept.beside.map((id) => boxes.find((b) => b.hotspot.id === id));
-  const known = beside.filter((b) => b !== undefined);
-  if (line.length < 2 || known.length < beside.length) return null;
-  if (passKey(boxesReached(v, line, boxes), known) !== kept.passKey) return null;
+  const beside = kept.beside.flatMap(({ id, from, to }) => {
+    const box = boxes.find((b) => b.hotspot.id === id);
+    return box ? [{ box, from, to }] : [];
+  });
+  if (line.length < 2 || beside.length < kept.beside.length) return null;
+  if (passKey(boxesReached(v, line, boxes), beside) !== kept.passKey) return null;
   return kept.pass.map((coordinates) => passFeature(v, coordinates));
 }
 
+/** True for a `beside` as the publish writes it: each box's id, and where its stretch lies along the line, in metres. */
+function readableBeside(beside: unknown): beside is BesideRef[] {
+  const isMetres = (m: unknown) => typeof m === 'number' && Number.isFinite(m);
+  return (
+    Array.isArray(beside) &&
+    beside.every(
+      (b: unknown) =>
+        typeof b === 'object' &&
+        b !== null &&
+        'id' in b &&
+        typeof b.id === 'string' &&
+        'from' in b &&
+        'to' in b &&
+        isMetres(b.from) &&
+        isMetres(b.to),
+    )
+  );
+}
+
+/** A beside stop a line file brought: its box, its stretch, and where that lies along the file's line. */
+export interface PublishedBeside extends BesideRef {
+  stretch: LngLat[];
+}
+
 /**
- * The stretch the line file brought for one box its line stops at beside it,
- * or null: the file lists those boxes (`beside`) and their stretches last in
- * `pass`, one each, in that order. On this very line, as the file brought it;
- * for a ride's cut (beside-source.ts), which needs no more.
+ * The beside stops the line file brought with this very line: the file lists
+ * the boxes (`beside`), and their stretches come last in `pass`, one each, in
+ * that order. For a ride's cut (beside-source.ts), which needs no more. None
+ * when the line brought none.
  */
-export function publishedBesideStretch(v: Direction, hotspotId: string): LngLat[] | null {
+export function publishedBeside(v: Direction): PublishedBeside[] {
   const kept = v.shape ? published.get(v.shape) : undefined;
-  const i = kept ? kept.beside.indexOf(hotspotId) : -1;
-  if (!kept || i < 0) return null;
-  return kept.pass[kept.pass.length - kept.beside.length + i];
+  if (!kept) return [];
+  const first = kept.pass.length - kept.beside.length;
+  return kept.beside.map((b, i) => ({ ...b, stretch: kept.pass[first + i] }));
 }

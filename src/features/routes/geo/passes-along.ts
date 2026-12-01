@@ -31,20 +31,26 @@ export function passesAlong(
   withinM?: number,
 ): { from: number; to: number }[] {
   let i = 1;
-  const metresAt = (p: LngLat): number => {
+  /** Where p lies along the line, no sooner than `least`: a line back down a road it came up is read on the way back. */
+  const metresAt = (p: LngLat, least: number): number => {
     for (; i < line.length; i++) {
       const [a, b] = [line[i - 1], line[i]];
       // On the segment when going a → p → b adds nothing to a → b, as rideCut measures.
       if (haversine(a, p) + haversine(p, b) - haversine(a, b) < 0.05) {
-        return along[i - 1] + haversine(a, p);
+        const metres = along[i - 1] + haversine(a, p);
+        if (metres >= least) return metres;
       }
     }
     return along[along.length - 1];
   };
-  return passStretches(line, ring, withinM).map((pass) => ({
-    from: metresAt(pass[0]),
-    to: metresAt(pass[pass.length - 1]),
-  }));
+  // Each pass after the one before it: a pass ends where a sample is no longer near, so the next
+  // starts a step on at least.
+  let end = -Infinity;
+  return passStretches(line, ring, withinM).map((pass) => {
+    const from = metresAt(pass[0], end + 0.05);
+    end = metresAt(pass[pass.length - 1], from);
+    return { from, to: end };
+  });
 }
 
 /** The point `metres` along the line (`along`, metresOf's), for metres inside it. */
