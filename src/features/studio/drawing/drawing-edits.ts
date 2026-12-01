@@ -108,9 +108,12 @@ export function removeAt(points: LngLat[], segments: Segment[], idx: number): Ed
 /** The fewest corners a hotspot keeps: no delete, by button, key or right-click, goes below. */
 const MIN_CORNERS = 3;
 
-/** Whether a delete may take a point of `count`: a hotspot keeps MIN_CORNERS (deletePoint). */
-export function canDeleteFrom(isArea: boolean, count: number): boolean {
-  return !isArea || count > MIN_CORNERS;
+/**
+ * Whether a delete may take `removing` points of `count`: a hotspot keeps MIN_CORNERS, and a
+ * delete that would leave fewer is refused whole, never cut down to fit.
+ */
+export function canDeleteFrom(isArea: boolean, count: number, removing = 1): boolean {
+  return !isArea || count - removing >= MIN_CORNERS;
 }
 
 /** loadArea: a ring's edges as straight segments, one fewer than its corners. */

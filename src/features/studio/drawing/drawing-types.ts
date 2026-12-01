@@ -75,6 +75,12 @@ export interface RedoStep {
   segmentsAfter: Segment[];
 }
 
+/** The handle the last point, placed smooth, sends the stretch to come (curves.ts, outHandle). */
+export interface PendingOut {
+  point: LngLat;
+  out: LngLat;
+}
+
 /** See `followOffer` in useDrawing. */
 export interface FollowOffer {
   ids: string[];

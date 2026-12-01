@@ -6,6 +6,7 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { penStretch } from './curves';
 import {
+  EMPTY,
   HANDLE_ARM_WIDTH,
   HANDLE_DOT_LAYER,
   HIT_LAYER,
@@ -13,7 +14,7 @@ import {
   ROUTE_COLOUR,
   isGeoJSON,
 } from './draw-layers';
-import type { AreaTarget, Picking } from './drawing-types';
+import type { AreaTarget, PendingOut, Picking } from './drawing-types';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 import { previewFrom } from './use-snap-preview';
 
@@ -35,8 +36,6 @@ import { previewFrom } from './use-snap-preview';
 const SRC = 'draw-cursor';
 const CURSOR_LAYER = 'draw-cursor-line';
 
-const EMPTY = { type: 'FeatureCollection', features: [] } as const;
-
 /** What the line reads as the cursor moves: the drawing's own refs. */
 export interface CursorLineRefs {
   points: RefObject<LngLat[]>;
@@ -46,7 +45,7 @@ export interface CursorLineRefs {
   area: RefObject<AreaTarget | null>;
   picking: RefObject<Picking | null>;
   join: RefObject<LngLat | null>;
-  pendingOut: RefObject<{ point: LngLat; out: LngLat } | null>;
+  pendingOut: RefObject<PendingOut | null>;
 }
 
 /**
