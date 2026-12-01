@@ -1,10 +1,4 @@
-import type {
-  ExpressionSpecification,
-  FilterSpecification,
-  GeoJSONSource,
-  MapLibreMap,
-  SymbolLayerSpecification,
-} from 'maplibre-gl';
+import type { GeoJSONSource, MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
@@ -13,7 +7,7 @@ import { establishmentImageOf } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
 import { LANDMARK_LOOK, landmarkFeatures } from './landmark-kinds';
 import { keepLayerUnder } from './layer-order';
-import { isExpressionFilter } from './station-mask';
+import { hideNaiaName, showNaiaName } from './naia-name';
 import { fetchMapLandmarks } from '../published/fetch-map-landmarks';
 
 /*
@@ -41,10 +35,6 @@ interface LayerOutline {
   sourceLayer?: string;
   filter?: unknown;
 }
-
-/** NAIA's code in the basemap's airport names, whose label Para's own marker replaces. */
-const NAIA_IATA = 'MNL';
-const NOT_NAIA: ExpressionSpecification = ['!=', ['get', 'iata'], NAIA_IATA];
 
 /** Larger than any place's area in hectares, so the zoom a place first shows at sorts first. */
 const AREA_CEILING_HA = 100_000;
@@ -91,61 +81,12 @@ export function isTownNames(layer: LayerOutline): boolean {
   );
 }
 
-/** A design's airport names: OpenMapTiles' `aerodrome_label`, drawn by Para's own marker instead. */
-export function isAirportNames(layer: LayerOutline): boolean {
-  return layer.type === 'symbol' && layer.sourceLayer === 'aerodrome_label';
-}
-
 /** The layer the landmarks go under: the design's town names, or else the establishments' anchor. */
 function landmarksUnder(map: MapLibreMap): string {
   const order = map.getLayersOrder();
   return (
     order.find((id) => isTownNames(map.getLayer(id) ?? { type: '' })) ?? ESTABLISHMENT_ANCHOR.id
   );
-}
-
-/** The ids of the design's airport-name layers. */
-function airportNameIds(map: MapLibreMap): string[] {
-  return map.getLayersOrder().filter((id) => {
-    const layer = map.getLayer(id);
-    return layer !== undefined && isAirportNames(layer);
-  });
-}
-
-/** Whether a filter is one `hideNaiaName` made: the layer's own, then NAIA left out. */
-function isWithoutNaia(
-  filter: FilterSpecification | null | undefined,
-): filter is ['all', ...(boolean | ExpressionSpecification)[]] {
-  return (
-    Array.isArray(filter) &&
-    filter.length >= 2 &&
-    filter[0] === 'all' &&
-    JSON.stringify(filter[filter.length - 1]) === JSON.stringify(NOT_NAIA)
-  );
-}
-
-/**
- * Takes NAIA's name off the design's airport names, so it is not named twice; every other
- * airport (Sangley's, say) keeps its label. A legacy filter, which an expression cannot join,
- * keeps its layer as it is.
- */
-function hideNaiaName(map: MapLibreMap): void {
-  for (const id of airportNameIds(map)) {
-    const filter = map.getFilter(id) ?? undefined;
-    if (isWithoutNaia(filter)) continue;
-    if (filter != null && !isExpressionFilter(filter)) continue;
-    map.setFilter(id, filter == null ? ['all', NOT_NAIA] : ['all', filter, NOT_NAIA]);
-  }
-}
-
-/** Gives the design's airport names back their own filter, NAIA's name with them. */
-function showNaiaName(map: MapLibreMap): void {
-  for (const id of airportNameIds(map)) {
-    const filter = map.getFilter(id) ?? undefined;
-    if (!isWithoutNaia(filter)) continue;
-    // Only NOT_NAIA after 'all' means the layer had no filter of its own.
-    map.setFilter(id, filter.length === 2 ? null : filter[1]);
-  }
 }
 
 /** The maps whose landmark file has NAIA, the one airport the design's names are cut for. */
