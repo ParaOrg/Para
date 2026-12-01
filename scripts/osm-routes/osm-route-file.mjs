@@ -8,6 +8,8 @@
 // Only the studio fetches them: the public map's offline worker keeps none.
 import { LANDMARK_SOURCE } from '../landmarks/landmark-file.mjs';
 
+// A new column keeps the schema number and the directory: nothing caches these files (the offline
+// worker keeps none), so a reload is all a studio tab opened before it needs.
 export const OSM_ROUTE_SCHEMA = 1;
 export const OSM_ROUTE_DIR = 'public/data/osm-routes/v1';
 /** The kinds, as the studio offers them. */

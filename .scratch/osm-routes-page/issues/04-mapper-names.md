@@ -1,38 +1,36 @@
-# The monthly workflow writes the mapper names
+# The drawer asks osm.org who last edited the route
 
-Status: needs-info
-Blocked by: 01
+Status: ready-for-agent
+Blocked by: 03
 Type: task
 
 ## Why
 
-"Edited by" names the mapper of each route's last edit, from a separate public file (the owner's
-decision). The extract cannot give it: Geofabrik's public extracts carry no user names or ids
-(their OPL lines read `i0 u`), by design since 2018.
+The drawer's Edited by names the mapper of the route's last edit. The extract cannot give it:
+Geofabrik's public extracts carry no user names or ids (their rows read `i0 u`). The owner
+(2026-12-01): ask OpenStreetMap's API live, from the studio, when a route's drawer opens. Para
+stores and publishes no mapper name, and nothing lists or filters routes by mapper.
 
 ## What
 
-A step in the monthly Landmarks workflow (`.github/workflows/landmarks.yml`), after the OSM route
-files are written:
-
-- `scripts/osm-routes/osm-mappers.mjs` asks the OSM API for the current version of every relation
-  in the index: `GET https://api.openstreetmap.org/api/0.6/relations.json?relations=<ids>`, in
-  batches of 100 ids, one request at a time, with a `User-Agent` naming Para's workflow. It
-  writes `public/data/osm-routes/v1/mappers.json`: the header (licence, attribution, extract
-  date) and one row per relation, `[id, version, user]`. A version that differs from the index's
-  is kept as asked (OSM moved on since the extract) and the row says so.
-- The file's check: every index route has a row, the user is a string, the file is under 200 kB.
-- The refresh pull request's table gains a line: how many routes changed mapper.
+- `src/features/studio/osm-routes/`: a fetcher, `fetchOsmLastEditor(id)`, that asks
+  `https://api.openstreetmap.org/api/0.6/relation/<id>.json`, checks the answer with Zod (the
+  element's `version`, `user`, `uid` and `timestamp`) and throws on an error, with its key in
+  `osmRouteKeys` and a `useOsmLastEditorQuery(id)` hook (TanStack Query, kept for the visit).
+- The drawer's Edited by row, between Version and Network: the user's name, linked to
+  `https://www.openstreetmap.org/user/<name>` in a new tab. While it is asked, a quiet line says
+  so; when it fails, it says so with Try again; when OSM's version is newer than the files', it
+  says that too. The words go to the owner with the screens.
+- No table column, no filter, no file, no `.github/` change.
 
 ## Rules
 
-- A `.github/` change merges alone, after the coordinator's go-ahead (`docs/agents/how-we-work.md`).
-- The script and its unit check land first, in their own pull request; the workflow step after.
+- The studio only: the public page and the contributor page never ask
+  (`scripts/checks/check-build.mjs` finds no `api.openstreetmap.org` in them).
+- One request a drawer opened; nothing asked in the background.
+- Stories: the name, asking, failed, a newer version on OSM.
 
-## Needs the owner
+## Done when
 
-- **Privacy.** OSM user names are public on osm.org, but Geofabrik leaves them out of its
-  extracts because they are personal data under the GDPR. A file of names beside each route is a
-  new copy of that data. Is a public file right, or should the studio fetch names live from the
-  OSM API instead (no copy kept, an editor's browser asks osm.org)?
-- Whether "Edited by" links to the mapper's osm.org profile.
+- A unit check reads a recorded API answer through the schema.
+- The drawer's e2e step stubs the API and finds the name.

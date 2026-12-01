@@ -50,3 +50,7 @@ Type: task
 ## Comments
 
 - Built on `claude/osm-routes-page`, on top of 01 (2026-12-01). The page opens at `?view=osm-routes`; the map has no way in until the owner draws one.
+- 2026-12-01, the owner's answers and the reviews: the way in is OSM routes on the map switch; a
+  mode with no routes and no filters says "No OSM routes of this kind yet"; the page wears the
+  redesign tokens (#a1a1a1 greys become text/tertiary); the hidden map's keys rest while the page
+  covers it.

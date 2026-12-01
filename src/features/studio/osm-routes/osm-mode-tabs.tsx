@@ -16,7 +16,7 @@ interface OsmModeTabsProps {
 const LABELS: Record<ModeTab, string> = { all: 'All', ...MODE_LABELS };
 
 /**
- * The count tabs (Stripe's), the page's one mode choice (answer 1): All, Jeepney, UV Express, Bus
+ * The count tabs (Stripe's), the page's one mode choice: All, Jeepney, UV Express, Bus
  * and Rail, each with what it would list. A radio group, so Tab reaches it once and the arrow
  * keys move between the modes. The chosen one is underlined as well as coloured.
  */
@@ -31,10 +31,10 @@ export function OsmModeTabs({ value, counts, onChange }: OsmModeTabsProps) {
             key={mode}
             className={cn(
               'flex h-8 cursor-pointer items-center gap-1.5 border-b-2 px-2 text-sm/5 font-medium',
-              'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-content-primary',
+              'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-stroke-dark',
               isCurrent
-                ? 'border-parabrand-800 text-parabrand-800'
-                : 'border-transparent text-content-primary hover:text-content-tertiary',
+                ? 'border-parabrand-11 text-parabrand-11'
+                : 'border-transparent text-text-primary hover:text-text-secondary',
             )}
           >
             <input

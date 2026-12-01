@@ -47,10 +47,12 @@ export function DraftPlaceCard({
       if (before instanceof HTMLElement && before.isConnected) before.focus();
     };
   }, []);
-  // Escape closes it, as a card's ✕ does; not an Escape a field or a dialog has already answered.
+  // Escape closes it, as a card's ✕ does; not an Escape a field or a dialog has already answered,
+  // nor one pressed while a page covers the map (its subtree inert).
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) onClose();
+      const isCovered = !!headingRef.current?.closest('[inert]');
+      if (event.key === 'Escape' && !event.defaultPrevented && !isCovered) onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);

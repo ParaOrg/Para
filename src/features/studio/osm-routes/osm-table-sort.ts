@@ -3,7 +3,10 @@ import type { OsmTableSort, SortKey } from './osm-table-query';
 
 type Compare = (a: OsmRouteSummary, b: OsmRouteSummary) => number;
 
-const byText = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
+/** One collator for every comparison: localeCompare with options builds one a call. */
+const COLLATOR = new Intl.Collator('en', { numeric: true });
+
+const byText = (a: string, b: string) => COLLATOR.compare(a, b);
 
 /** Each column's order, smallest first. */
 const ASCENDING: Record<SortKey, Compare> = {

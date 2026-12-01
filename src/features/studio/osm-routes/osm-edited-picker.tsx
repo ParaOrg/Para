@@ -56,7 +56,7 @@ export function OsmEditedPicker({ value, today, onApply }: OsmEditedPickerProps)
         <div
           role="group"
           aria-label="Last edited"
-          className="flex w-45 flex-col gap-0.5 border-r border-neutral-150 px-2 py-2.5"
+          className="flex w-45 flex-col gap-0.5 border-r border-stroke-default px-2 py-2.5"
         >
           {rows.map(({ key, label, choice }, index) => (
             <button
@@ -92,8 +92,8 @@ export function OsmEditedPicker({ value, today, onApply }: OsmEditedPickerProps)
           <OsmMonthGrid month={range.to} from={range.from} to={range.to} onPick={handlePick} />
         </div>
       </div>
-      <div className="flex items-center gap-2 border-t border-neutral-150 py-2.5 pr-3 pl-4">
-        <p className="flex-1 text-xs/4 text-content-quaternary">
+      <div className="flex items-center gap-2 border-t border-stroke-default py-2.5 pr-3 pl-4">
+        <p className="flex-1 text-xs/4 text-text-tertiary">
           Last edited on OpenStreetMap, in Manila time
         </p>
         <Button

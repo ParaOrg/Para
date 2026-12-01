@@ -934,6 +934,12 @@
   --color-ferry-13: #061f4e;
   --color-ferry-14: #05122d;
   --color-ferry-15: #040c1e;
+
+  /* color/parabrand: only the steps a design binds yet (the studio's OSM routes page, 4995:2708,
+   * binds 2, 5 and 11 directly, with no semantic over them). The other steps join when used. */
+  --color-parabrand-2: #f6f7ff;
+  --color-parabrand-5: #dadaff;
+  --color-parabrand-11: #4900be;
 }
 
 :root {

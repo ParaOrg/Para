@@ -9,7 +9,8 @@ export interface FacetChoice {
 interface OsmFacetListProps {
   /** The facet's name, over its values. */
   title: string;
-  choices: readonly FacetChoice[];
+  /** Its values; null while the index they are counted from loads. */
+  choices: readonly FacetChoice[] | null;
   chosen: readonly string[];
   onChange: (chosen: string[]) => void;
 }
@@ -25,25 +26,29 @@ export function OsmFacetList({ title, choices, chosen, onChange }: OsmFacetListP
     <div role="group" aria-label={title} className="flex w-64 flex-col gap-0.5 p-2">
       <p
         aria-hidden
-        className="px-2.5 pt-1 pb-0.5 text-xs/4 font-semibold text-content-quaternary uppercase"
+        className="px-2.5 pt-1 pb-0.5 text-xs/4 font-semibold text-text-tertiary uppercase"
       >
         {title}
       </p>
-      <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
-        {choices.map((choice, index) => (
-          <OsmFacetOption
-            key={choice.value}
-            label={choice.label}
-            count={choice.count}
-            isChecked={chosen.includes(choice.value)}
-            onChange={(isChecked) => toggle(choice.value, isChecked)}
-            isAutofocus={index === 0}
-          />
-        ))}
-      </div>
-      <p className="px-2.5 pt-1 text-xs/4 text-content-quaternary">
-        Counts follow the other filters.
-      </p>
+      {choices === null ? (
+        <p role="status" className="px-2.5 py-1.5 text-sm/5 text-text-tertiary">
+          Loading…
+        </p>
+      ) : (
+        <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+          {choices.map((choice, index) => (
+            <OsmFacetOption
+              key={choice.value}
+              label={choice.label}
+              count={choice.count}
+              isChecked={chosen.includes(choice.value)}
+              onChange={(isChecked) => toggle(choice.value, isChecked)}
+              isAutofocus={index === 0}
+            />
+          ))}
+        </div>
+      )}
+      <p className="px-2.5 pt-1 text-xs/4 text-text-tertiary">Counts follow the other filters.</p>
     </div>
   );
 }

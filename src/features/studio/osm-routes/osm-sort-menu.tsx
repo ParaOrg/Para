@@ -38,6 +38,7 @@ export function OsmSortMenu({ sort, onSortBy }: OsmSortMenuProps) {
         <div
           role="group"
           aria-label="Sort by"
+          tabIndex={-1}
           className={cn(POPOVER_PANEL, 'right-0 left-auto flex w-44 flex-col gap-0.5 p-2')}
         >
           {SORT_KEYS.map((key, index) => {

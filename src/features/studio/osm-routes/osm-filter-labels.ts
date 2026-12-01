@@ -1,7 +1,7 @@
 import { formatDay } from './osm-dates';
 import type { EditedFilter, EditedPreset, NeedsWork } from './osm-table-query';
 
-/** The facets the filter menu offers (answers 1 and 3: no Mode, no Edited by yet). */
+/** The facets the filter menu offers. The count tabs choose the mode; no facet does. */
 export type Facet = 'edited' | 'needsWork' | 'networks';
 
 export const FACETS: readonly Facet[] = ['edited', 'needsWork', 'networks'];

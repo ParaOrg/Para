@@ -279,6 +279,12 @@ check(
 );
 
 // ---- 8. The OSM routes page (.scratch/osm-routes-page): the same files, as a table
+await page.getByRole('radio', { name: 'OSM routes' }).check({ force: true });
+await page.getByRole('heading', { name: 'OSM routes', level: 1 }).waitFor();
+check(
+  'the map switch’s OSM routes opens the page over the map',
+  new URL(page.url()).searchParams.get('view') === 'osm-routes',
+);
 await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
 const table = page.getByRole('table', { name: 'OSM routes' });
 await table.getByText('Philcoa → UP Ikot (test)').waitFor({ timeout: 15000 });

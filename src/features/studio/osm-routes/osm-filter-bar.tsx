@@ -18,7 +18,8 @@ import { DEFAULT_QUERY, hasFilters, withoutFilters, type OsmTableQuery } from '.
 
 interface OsmFilterBarProps {
   query: OsmTableQuery;
-  counts: FacetCounts;
+  /** The facets' counts; null while the index loads. */
+  counts: FacetCounts | null;
   today: string;
   onChange: (next: OsmTableQuery) => void;
   /** Typing in the search: one step in the history for all of it, not one a letter. */

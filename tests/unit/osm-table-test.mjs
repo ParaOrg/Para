@@ -153,9 +153,13 @@ test('each count leaves its own facet out, and follows the others', () => {
   );
 });
 
-test('the presets count back from today in Manila', () => {
+test('the presets count back from today in Manila, today one of their days', () => {
+  assert.deepEqual(editedBounds({ kind: 'preset', preset: '30d' }, TODAY), {
+    from: '2026-11-02',
+    to: TODAY,
+  });
   assert.deepEqual(editedBounds({ kind: 'preset', preset: '90d' }, TODAY), {
-    from: '2026-09-02',
+    from: '2026-09-03',
     to: TODAY,
   });
   assert.equal(editedBounds({ kind: 'any' }, TODAY), null);

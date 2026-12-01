@@ -31,18 +31,18 @@ export function OsmFacetChip({ facet, value, onRemove, children }: OsmFacetChipP
         className={cn(
           'flex h-7 items-center gap-1 rounded-full border text-xs/4',
           isApplied
-            ? 'border-parabrand-200 bg-parabrand-50 pr-1.5 pl-2.5 font-semibold text-parabrand-800'
-            : 'border-dashed border-border-tertiary px-2.5 font-medium text-content-tertiary',
+            ? 'border-parabrand-5 bg-parabrand-2 pr-1.5 pl-2.5 font-semibold text-parabrand-11'
+            : 'border-dashed border-stroke-tertiary px-2.5 font-medium text-text-secondary',
         )}
       >
         <button
           type="button"
           aria-expanded={isOpen}
           onClick={toggle}
-          className="flex items-center gap-1 rounded-full focus-visible:outline-2 focus-visible:outline-content-primary"
+          className="flex items-center gap-1 rounded-full focus-visible:outline-2 focus-visible:outline-stroke-dark"
         >
           {!isApplied && (
-            <span aria-hidden className="size-3.5 text-content-primary *:size-full">
+            <span aria-hidden className="size-3.5 text-text-primary *:size-full">
               <PlusIcon />
             </span>
           )}
@@ -52,14 +52,19 @@ export function OsmFacetChip({ facet, value, onRemove, children }: OsmFacetChipP
           <button
             type="button"
             aria-label={`Remove the ${facet} filter`}
+            title={`Remove the ${facet} filter`}
             onClick={onRemove}
-            className="size-3.5 rounded-full text-content-primary *:size-full focus-visible:outline-2 focus-visible:outline-content-primary"
+            className="size-3.5 rounded-full text-text-primary *:size-full focus-visible:outline-2 focus-visible:outline-stroke-dark"
           >
             <CloseIcon />
           </button>
         )}
       </div>
-      {isOpen && <div className={POPOVER_PANEL}>{children(close)}</div>}
+      {isOpen && (
+        <div tabIndex={-1} className={POPOVER_PANEL}>
+          {children(close)}
+        </div>
+      )}
     </div>
   );
 }

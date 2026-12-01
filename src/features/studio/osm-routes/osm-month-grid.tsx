@@ -24,12 +24,12 @@ const WEEKDAYS = [
 /**
  * One month's days for the custom range (4999:3653): the range's days in the brand's pale fill,
  * its ends filled. Each day is a button named in full ("30 Nov 2026"), its ends pressed.
- * The weekday letters' grey is Figma's text-quarternary, which has no token: neutral-400 stands in.
+ * The weekday letters wear text/tertiary.
  */
 export function OsmMonthGrid({ month, from, to, onPick }: OsmMonthGridProps) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm/5 font-semibold text-content-primary">{formatMonth(month)}</p>
+      <p className="text-sm/5 font-semibold text-text-primary">{formatMonth(month)}</p>
       <table className="border-separate border-spacing-0.5">
         <thead>
           <tr>
@@ -38,7 +38,7 @@ export function OsmMonthGrid({ month, from, to, onPick }: OsmMonthGridProps) {
                 key={name}
                 scope="col"
                 abbr={name}
-                className="h-7 w-9 text-xs/4 font-semibold text-neutral-400"
+                className="h-7 w-9 text-xs/4 font-semibold text-text-tertiary"
               >
                 {letter}
               </th>
@@ -78,10 +78,10 @@ function DayButton({ day, from, to, onPick }: DayButtonProps) {
       aria-pressed={isEnd}
       onClick={() => onPick(day)}
       className={cn(
-        'h-7 w-9 rounded-md text-xs/4 font-medium focus-visible:outline-2 focus-visible:outline-content-primary',
-        isEnd && 'bg-parabrand-800 text-content-inverse',
-        isInRange && 'bg-parabrand-50 text-parabrand-800',
-        !isEnd && !isInRange && 'text-content-primary hover:bg-surface-tertiary',
+        'h-7 w-9 rounded-md text-xs/4 font-medium focus-visible:outline-2 focus-visible:outline-stroke-dark',
+        isEnd && 'bg-parabrand-11 text-text-on-fill',
+        isInRange && 'bg-parabrand-2 text-parabrand-11',
+        !isEnd && !isInRange && 'text-text-primary hover:bg-bg-fill-secondary',
       )}
     >
       {Number(day.slice(8))}

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-import { SORT_LABELS } from './osm-sort-menu';
 import { ArrowDownIcon, ArrowUpIcon } from './osm-table-icons';
 import type { OsmTableSort, SortKey } from './osm-table-query';
 
@@ -35,11 +34,11 @@ export const COLUMN_COUNT = COLUMNS.length;
  */
 export function OsmRouteTable({ sort, onSortBy, children }: OsmRouteTableProps) {
   return (
-    <div className="overflow-clip rounded-xl border border-border-primary">
+    <div className="overflow-clip rounded-xl border border-stroke-secondary">
       <table className="w-full table-fixed border-collapse">
         <caption className="sr-only">OSM routes</caption>
         <thead>
-          <tr className="h-10 border-b border-neutral-150">
+          <tr className="h-10 border-b border-stroke-default">
             {COLUMNS.map(({ label, width, sortKey }) => {
               const isSorted = sortKey === sort.key;
               const ariaSort = sort.direction === 'asc' ? 'ascending' : 'descending';
@@ -51,17 +50,17 @@ export function OsmRouteTable({ sort, onSortBy, children }: OsmRouteTableProps) 
                   className={cn(
                     'px-2 text-left text-xs/4 font-semibold first:pl-4 last:pr-4',
                     width,
-                    isSorted ? 'text-content-primary' : 'text-content-quaternary',
+                    isSorted ? 'text-text-primary' : 'text-text-tertiary',
                   )}
                 >
                   {sortKey ? (
                     <button
                       type="button"
                       onClick={() => onSortBy(sortKey)}
-                      aria-label={`Sort by ${SORT_LABELS[sortKey]}`}
-                      className="flex items-center gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-content-primary"
+                      className="flex items-center gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-stroke-dark"
                     >
                       {label}
+                      <span className="sr-only">, sort</span>
                       {isSorted && (
                         <span aria-hidden className="size-3 *:size-full">
                           {sort.direction === 'asc' ? <ArrowUpIcon /> : <ArrowDownIcon />}

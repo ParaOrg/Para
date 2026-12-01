@@ -1,43 +1,52 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { useEscape } from '@/shared/hooks/use-escape';
-
 /**
  * A menu or popover under the button that opens it, both inside one anchor (`anchorRef`, the
- * button first): a press outside the anchor closes it, and Escape closes it with the focus back
- * on its button. Focus moves into it as it opens (the control marked `data-autofocus`), so a
- * keyboard can use it at once.
+ * button first): a press outside the anchor, or the focus leaving it, closes it. Escape closes it
+ * alone, with the focus back on its button: the Escape is taken (`preventDefault`) inside the
+ * anchor, so a drawer under it stays open. Focus moves into it as it opens (the control marked
+ * `data-autofocus`), so a keyboard can use it at once.
  */
 export function usePopover() {
   const [isOpen, setIsOpen] = useState(false);
   const anchorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-    anchorRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    const anchor = anchorRef.current;
+    if (!isOpen || !anchor) return;
+    anchor.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (target instanceof Node && anchorRef.current?.contains(target)) return;
+      if (event.target instanceof Node && anchor.contains(event.target)) return;
+      setIsOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      setIsOpen(false);
+      anchor.querySelector('button')?.focus();
+    };
+    const handleFocusOut = (event: FocusEvent) => {
+      if (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget)) return;
       setIsOpen(false);
     };
     document.addEventListener('pointerdown', handlePointerDown);
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
+    anchor.addEventListener('keydown', handleKeyDown);
+    anchor.addEventListener('focusout', handleFocusOut);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      anchor.removeEventListener('keydown', handleKeyDown);
+      anchor.removeEventListener('focusout', handleFocusOut);
+    };
   }, [isOpen]);
-
-  const close = () => {
-    setIsOpen(false);
-    anchorRef.current?.querySelector('button')?.focus();
-  };
-  useEscape(close, isOpen);
 
   return {
     isOpen,
     anchorRef,
     toggle: () => setIsOpen((wasOpen) => !wasOpen),
-    open: () => setIsOpen(true),
     /** Closes it and gives the focus back to its button. */
-    close,
+    close: () => {
+      setIsOpen(false);
+      anchorRef.current?.querySelector('button')?.focus();
+    },
   };
 }
-
-export type Popover = ReturnType<typeof usePopover>;

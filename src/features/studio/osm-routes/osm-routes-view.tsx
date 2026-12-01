@@ -1,35 +1,28 @@
-import { FilterIcon } from '@/shared/ui/map-control-icons';
-import { InformationIcon } from '@/shared/ui/route-icons';
+import { useEffect, useMemo } from 'react';
 
 import { OsmFilterBar } from './osm-filter-bar';
 import { OsmModeTabs } from './osm-mode-tabs';
 import { OsmPageBar } from './osm-page-bar';
 import { OsmPageHeader } from './osm-page-header';
 import { OsmRouteDrawer } from './osm-route-drawer';
-import { OsmRouteRow } from './osm-route-row';
-import type { OsmRouteIndex } from './osm-route-schema';
 import { OsmRouteTable } from './osm-route-table';
-import { OsmSkeletonRows } from './osm-skeleton-rows';
 import { OsmSortMenu } from './osm-sort-menu';
+import { OsmTableBody } from './osm-table-body';
 import { OsmTableFooter } from './osm-table-footer';
-import { OsmTableMessage } from './osm-table-message';
 import { formatCount } from './osm-table-paging';
-import { withoutFilters, type OsmTableQuery } from './osm-table-query';
+import type { OsmTableQuery } from './osm-table-query';
 import { nextSort } from './osm-table-sort';
-import { NO_FACET_COUNTS, osmTableView } from './osm-table-view';
-
-/** The index as the page has it: on its way, failed, or here. */
-export type OsmIndexState =
-  | { status: 'loading' }
-  | { status: 'error'; onRetry: () => void }
-  | { status: 'ready'; index: OsmRouteIndex };
+import { osmTableView, type OsmIndexState } from './osm-table-view';
 
 interface OsmRoutesViewProps {
   indexState: OsmIndexState;
   query: OsmTableQuery;
   /** Today in Manila. */
   today: string;
+  /** A change Back undoes: a filter, the sort, a page, a drawer opened. */
   onChange: (next: OsmTableQuery) => void;
+  /** A change in the step it is made in: a drawer closed, an unknown route dropped. */
+  onReplace: (next: OsmTableQuery) => void;
   onSearch: (search: string) => void;
 }
 
@@ -37,32 +30,43 @@ interface OsmRoutesViewProps {
  * The OSM routes page (4997:2760) for an index in any state: the top bar, the title and the
  * data's date, the count tabs, the search and filters, the table or its loading, empty or error
  * state (5001:5024, 5001:4599, 5001:5613), the credit with Previous and Next, and the open
- * route's drawer (4998:3111).
+ * route's drawer (4998:3111) beside the table, which keeps working while it is open.
  */
 export function OsmRoutesView({
   indexState,
   query,
   today,
   onChange,
+  onReplace,
   onSearch,
 }: OsmRoutesViewProps) {
   const index = indexState.status === 'ready' ? indexState.index : null;
-  const view = index ? osmTableView(index.routes, query, today) : null;
+  // Filtering 1,000 routes four ways is worth keeping between renders that change neither.
+  const view = useMemo(
+    () => (index ? osmTableView(index.routes, query, today) : null),
+    [index, query, today],
+  );
   const extractAt = index?.extractAt ?? null;
   // The drawer's route: any in the index, whether or not the filters list it.
   const opened = index?.routes.find((route) => route.id === query.routeId) ?? null;
   const sortBy = (key: Parameters<typeof nextSort>[1]) =>
     onChange({ ...query, sort: nextSort(query.sort, key), page: 1 });
 
+  // A link to a route the index no longer has: the address drops it.
+  const isUnknownRoute = index !== null && query.routeId !== null && opened === null;
+  useEffect(() => {
+    if (isUnknownRoute) onReplace({ ...query, routeId: null });
+  }, [isUnknownRoute, onReplace, query]);
+
   return (
-    <div className="flex min-h-full flex-col bg-surface">
+    <div className="flex min-h-full flex-col bg-bg-surface">
       <OsmPageBar />
       <main
         className="flex flex-col gap-4 px-8 pt-7 pb-8"
         aria-busy={indexState.status === 'loading'}
       >
         <OsmPageHeader extractAt={extractAt} />
-        <div className="flex items-center gap-4 border-b border-border-primary">
+        <div className="flex items-center gap-4 border-b border-stroke-secondary">
           <div className="flex-1">
             <OsmModeTabs
               value={query.mode}
@@ -71,8 +75,13 @@ export function OsmRoutesView({
             />
           </div>
           {view && (
-            <p role="status" className="text-sm/5 font-semibold text-content-primary">
-              {formatCount(view.page.total)} routes
+            <p role="status" className="text-sm/5 font-semibold text-text-primary">
+              {formatCount(view.page.total)} {view.page.total === 1 ? 'route' : 'routes'}
+            </p>
+          )}
+          {indexState.status === 'loading' && (
+            <p role="status" className="sr-only">
+              Loading OSM routes
             </p>
           )}
           <div className="pb-1.5">
@@ -81,40 +90,19 @@ export function OsmRoutesView({
         </div>
         <OsmFilterBar
           query={query}
-          counts={view?.facetCounts ?? NO_FACET_COUNTS}
+          counts={view?.facetCounts ?? null}
           today={today}
           onChange={onChange}
           onSearch={onSearch}
         />
         <OsmRouteTable sort={query.sort} onSortBy={sortBy}>
-          {indexState.status === 'loading' && <OsmSkeletonRows />}
-          {indexState.status === 'error' && (
-            <OsmTableMessage
-              isError
-              icon={<InformationIcon />}
-              title="Couldn’t load the OSM routes"
-              text="Check your connection, then try again. Nothing you filtered is lost."
-              action="Try again"
-              onAction={indexState.onRetry}
-            />
-          )}
-          {view?.page.total === 0 && (
-            <OsmTableMessage
-              icon={<FilterIcon />}
-              title="No routes match these filters"
-              text={`${formatCount(view.hiddenCount)} routes hidden by filters`}
-              action="Clear filters"
-              onAction={() => onChange(withoutFilters(query))}
-            />
-          )}
-          {view?.page.rows.map((route) => (
-            <OsmRouteRow
-              key={route.id}
-              route={route}
-              isSelected={route.id === query.routeId}
-              onOpen={(routeId) => onChange({ ...query, routeId })}
-            />
-          ))}
+          <OsmTableBody
+            indexState={indexState}
+            view={view}
+            query={query}
+            onChange={onChange}
+            onOpen={(routeId) => onChange({ ...query, routeId })}
+          />
         </OsmRouteTable>
         <OsmTableFooter
           extractAt={extractAt}
@@ -127,7 +115,7 @@ export function OsmRoutesView({
           key={opened.id}
           summary={opened}
           extractAt={index.extractAt}
-          onClose={() => onChange({ ...query, routeId: null })}
+          onClose={() => onReplace({ ...query, routeId: null })}
         />
       )}
     </div>

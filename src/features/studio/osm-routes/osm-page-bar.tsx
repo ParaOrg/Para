@@ -35,8 +35,8 @@ function handleNavigate(event: MouseEvent<HTMLAnchorElement>, address: string) {
  */
 export function OsmPageBar() {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-6 border-b border-border-primary px-8">
-      <span className="flex items-center gap-2 text-sm/5 font-semibold text-content-primary">
+    <header className="flex h-14 shrink-0 items-center gap-6 border-b border-stroke-secondary px-8">
+      <span className="flex items-center gap-2 text-sm/5 font-semibold text-text-primary">
         <img src={paraLogo} alt="Para" className="h-4" />
         Studio
       </span>
@@ -48,10 +48,10 @@ export function OsmPageBar() {
             aria-current={isCurrent ? 'page' : undefined}
             onClick={(event) => handleNavigate(event, address)}
             className={cn(
-              'flex h-8 items-center border-b-2 px-2 text-sm/5 font-medium focus-visible:outline-2 focus-visible:outline-content-primary',
+              'flex h-8 items-center border-b-2 px-2 text-sm/5 font-medium focus-visible:outline-2 focus-visible:outline-stroke-dark',
               isCurrent
-                ? 'border-parabrand-800 text-parabrand-800'
-                : 'border-transparent text-content-primary hover:text-content-tertiary',
+                ? 'border-parabrand-11 text-parabrand-11'
+                : 'border-transparent text-text-primary hover:text-text-secondary',
             )}
           >
             {label}

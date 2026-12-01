@@ -55,6 +55,10 @@ function StatefulView(props: ComponentProps<typeof OsmRoutesView>) {
         props.onChange(next);
         setQuery(next);
       }}
+      onReplace={(next) => {
+        props.onReplace(next);
+        setQuery(next);
+      }}
       onSearch={(search) => setQuery({ ...query, search, page: 1 })}
     />
   );
@@ -78,6 +82,7 @@ const meta = {
     query: DEFAULT_QUERY,
     today: '2026-12-01',
     onChange: fn(),
+    onReplace: fn(),
     onSearch: fn(),
   },
 } satisfies Meta<typeof OsmRoutesView>;
@@ -146,5 +151,35 @@ export const LongContent: Story = {
         ...INDEX.routes.slice(0, 4),
       ]),
     },
+  },
+};
+
+/** Sorted by name, A to Z: the arrow points up beside Name. */
+export const SortedAscending: Story = {
+  args: { query: { ...DEFAULT_QUERY, sort: { key: 'name', direction: 'asc' } } },
+};
+
+/** The sort menu open on its four columns, the current one checked. */
+export const SortMenuOpen: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Sort: Last edited' }));
+    await expect(canvas.getByRole('button', { name: 'Last edited', pressed: true })).toHaveFocus();
+  },
+};
+
+/** A mode with no routes and no filter: said plainly, with nothing to clear. */
+export const NoneOfThisKind: Story = {
+  args: {
+    indexState: {
+      status: 'ready',
+      index: index(INDEX.routes.filter((route) => route.kind !== 'rail')),
+    },
+    query: { ...DEFAULT_QUERY, mode: 'rail' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('No OSM routes of this kind yet')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   },
 };

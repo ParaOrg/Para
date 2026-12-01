@@ -29,6 +29,8 @@ export function useOsmTableQuery() {
     query,
     /** A filter, the mode, the sort or the page changed: one step in the history. */
     change: (next: OsmTableQuery) => write(next, true),
+    /** A drawer closed, or an unknown route dropped: in the step already there. */
+    replace: (next: OsmTableQuery) => write(next, false),
     /** The search typed: back on page 1, in the step the typing began. */
     search: (search: string) => write({ ...query, search, page: 1 }, query.search === ''),
   };

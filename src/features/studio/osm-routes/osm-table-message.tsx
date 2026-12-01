@@ -7,9 +7,10 @@ import { COLUMN_COUNT } from './osm-route-table';
 interface OsmTableMessageProps {
   icon: ReactNode;
   title: string;
-  text: string;
-  action: string;
-  onAction: () => void;
+  /** The line under the title; none when the title says it all. */
+  text?: string;
+  /** The one button that helps, with what it does; none when nothing would. */
+  action?: { label: string; onClick: () => void };
   /** An error is said at once (role="alert"); the empty table quietly (role="status"). */
   isError?: boolean;
 }
@@ -23,7 +24,6 @@ export function OsmTableMessage({
   title,
   text,
   action,
-  onAction,
   isError = false,
 }: OsmTableMessageProps) {
   return (
@@ -33,14 +33,21 @@ export function OsmTableMessage({
           role={isError ? 'alert' : 'status'}
           className="flex flex-col items-center gap-1 text-center"
         >
-          <span aria-hidden className="mb-2 size-6 text-content-primary *:size-full">
+          <span aria-hidden className="mb-2 size-6 text-text-primary *:size-full">
             {icon}
           </span>
-          <p className="text-sm/5 font-semibold text-content-primary">{title}</p>
-          <p className="text-xs/4 text-content-quaternary">{text}</p>
-          <span className="mt-2">
-            <Button variant="secondary" size="small" label={action} onClick={onAction} />
-          </span>
+          <p className="text-sm/5 font-semibold text-text-primary">{title}</p>
+          {text && <p className="text-xs/4 text-text-tertiary">{text}</p>}
+          {action && (
+            <span className="mt-2">
+              <Button
+                variant="secondary"
+                size="small"
+                label={action.label}
+                onClick={action.onClick}
+              />
+            </span>
+          )}
         </div>
       </td>
     </tr>

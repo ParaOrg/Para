@@ -23,6 +23,7 @@ import {
   type useDrawing,
   type useSaveFlow,
   type useSaveTarget,
+  useStudioView,
 } from '@/features/studio';
 
 interface PlaygroundToolsProps {
@@ -75,6 +76,8 @@ export function PlaygroundTools({
   // The pill counts routes, not directions: a route is two rows, one of them perhaps an empty
   // slot, so counting rows would read five routes as "10 routes".
   const routeCount = new Set(saved.directions.map((v) => v.routeId)).size;
+  // A page over the map (the OSM routes page) takes the keys: the drawing under it must not.
+  const isCovered = useStudioView() !== 'map';
 
   return (
     <>
@@ -111,7 +114,7 @@ export function PlaygroundTools({
         <DrawToolbar
           draw={draw}
           onDone={onDone}
-          keys={isPlayground && !isSaving && !isAccountDialogOpen}
+          keys={isPlayground && !isCovered && !isSaving && !isAccountDialogOpen}
           ends={extendEnds}
         />
       ) : isChoosing ? null : (
