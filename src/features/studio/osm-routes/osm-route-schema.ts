@@ -14,7 +14,7 @@ export const osmRouteKindSchema = z.enum(['jeepney', 'uv', 'bus', 'rail']);
 
 export type OsmRouteKind = z.infer<typeof osmRouteKindSchema>;
 
-/** One index row: [id, kind, ref, name, from, to, network, version, last edit, gaps, stops, coarse line]. */
+/** One index row: [id, kind, ref, name, from, to, network, version, last edit (Manila), gaps, stops, operator, clipped, coarse line]. */
 const indexRowSchema = z.tuple([
   z.number(),
   osmRouteKindSchema,
@@ -27,6 +27,8 @@ const indexRowSchema = z.tuple([
   z.string(),
   z.number(),
   z.number(),
+  z.string(),
+  z.boolean(),
   z.array(lngLatSchema),
 ]);
 
@@ -45,7 +47,7 @@ export const osmRouteIndexSchema = z.pipe(
     attribution,
     extractAt: extract_at,
     routes: routes.map(
-      ([id, kind, ref, name, from, to, network, version, lastEdit, gaps, stops, coarse]) => ({
+      ([
         id,
         kind,
         ref,
@@ -55,8 +57,25 @@ export const osmRouteIndexSchema = z.pipe(
         network,
         version,
         lastEdit,
+        gaps,
+        stops,
+        operator,
+        clipped,
+        coarse,
+      ]) => ({
+        id,
+        kind,
+        ref,
+        name,
+        from,
+        to,
+        network,
+        operator,
+        version,
+        lastEdit,
         gapCount: gaps,
         stopCount: stops,
+        isClipped: clipped,
         coarse,
       }),
     ),
