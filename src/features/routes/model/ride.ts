@@ -1,6 +1,6 @@
 import { haversine, lineLength, type LngLat } from '@/shared/utils/geo';
 
-import { besideDots } from './beside-source';
+import { beside } from './beside-slot';
 import { directionEndBoxes } from './end-boxes';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
@@ -93,8 +93,8 @@ export function rideCut(
     const metres = distanceAlong(ride, piece[0]) + lineLength(piece) / 2;
     dots.push({ hotspotId: s.id, at: pointAt(ride, metres).point, metres });
   }
-  // A place the line passes no box of is cut level with its box, if it stops there beside it (beside-source.ts).
-  if (dots.length === 0) dots.push(...besideDots(v, ride, hotspots, key));
+  // A place the line passes no box of is cut level with its box, if it stops there beside it (beside-slot.ts).
+  if (dots.length === 0) dots.push(...(beside()?.dots(v, ride, hotspots, key) ?? []));
   dots.sort((a, b) => a.metres - b.metres);
   const end = dots[dots.length - 1];
   if (!end || end.metres < 1) return null;
@@ -213,8 +213,8 @@ function tipMetres(v: Direction, hotspots: readonly Hotspot[], tipId: string | n
   if (tipId !== null) return rideCut(v, hotspots, tipId)?.metres;
   const line = directionLine(v);
   const first = firstPassed(line, hotspots, v.route);
-  const beside = besideDots(v, line, hotspots, null).map((d) => d.metres);
-  const cuts = [first && rideCut(v, hotspots, first.id)?.metres, ...beside];
+  const besides = (beside()?.dots(v, line, hotspots, null) ?? []).map((d) => d.metres);
+  const cuts = [first && rideCut(v, hotspots, first.id)?.metres, ...besides];
   const found = cuts.filter((m): m is number => m !== undefined);
   return found.length ? Math.min(...found) : undefined;
 }

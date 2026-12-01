@@ -1,6 +1,6 @@
 import type { LngLat } from '@/shared/utils/geo';
 
-import { besideMetres } from './beside-source';
+import { beside } from './beside-slot';
 import { directionEndBoxes, endBoxesAlong, type EndBoxes } from './end-boxes';
 import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
@@ -109,10 +109,8 @@ export function drawnTimeline(
   const ends = from && to ? { route, head: from, tail: to } : null;
   const timeline = timelineFor(head, tail, reversed, along, line[0]);
   const travelEnds = { from: from ?? undefined, to: to ?? undefined };
-  const besideM = (row: TimelineRow) => {
-    const box = hotspots.find((s) => s.id === row.id);
-    return box ? besideMetres(travel, hotspots, route, travelEnds, placeKey(box)) : null;
-  };
+  const besideM = (row: TimelineRow) =>
+    beside()?.metres(travel, hotspots, route, travelEnds, row.id) ?? null;
   return splitAtEnds(timeline, hotspots, endBoxesAlong(travel, hotspots, ends), besideM);
 }
 
