@@ -85,10 +85,14 @@ export const Choosing: Story = {
   },
 };
 
-/** OSM routes comes last: a page over the map, never the checked one. */
-export const OsmRoutesOption: Story = {
+/** OSM routes comes last, a link outside the radio group: the arrow keys never reach it. */
+export const OsmRoutesLink: Story = {
   play: async ({ canvasElement }) => {
-    const option = within(canvasElement).getByRole('radio', { name: 'OSM routes' });
-    await expect(option).not.toBeChecked();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('link', { name: 'OSM routes' })).toHaveAttribute(
+      'href',
+      '?view=osm-routes',
+    );
+    await expect(within(canvas.getByRole('radiogroup')).getAllByRole('radio')).toHaveLength(3);
   },
 };
