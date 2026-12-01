@@ -3,6 +3,7 @@ import { foldForSearch } from '@/features/routes/model/place-search';
 import { addDays } from './osm-dates';
 import type { OsmRouteKind, OsmRouteSummary } from './osm-route-schema';
 import type { EditedFilter, ModeTab, NeedsWork, OsmTableQuery } from './osm-table-query';
+import { compareText } from './osm-table-sort';
 
 /** What the facets count, each under the other filters. */
 export interface FacetCounts {
@@ -144,5 +145,5 @@ export function networkCounts(
   }
   return [...counts]
     .map(([network, count]) => ({ network, count }))
-    .sort((a, b) => b.count - a.count || a.network.localeCompare(b.network));
+    .sort((a, b) => b.count - a.count || compareText(a.network, b.network));
 }

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { FilterIcon } from '@/shared/ui/map-control-icons';
 import { InformationIcon } from '@/shared/ui/route-icons';
+import { cn } from '@/shared/utils/cn';
 
 import { OsmFilterBar } from './osm-filter-bar';
 import { OsmModeTabs } from './osm-mode-tabs';
@@ -56,6 +57,13 @@ export function OsmRoutesView({
   const sortBy = (key: Parameters<typeof nextSort>[1]) =>
     onChange({ ...query, sort: nextSort(query.sort, key), page: 1 });
   const isEmpty = view?.page.total === 0;
+  const hidden = view?.hiddenCount ?? 0;
+  // One status, always there, whose words change: a status that appears with its words is often
+  // not read out.
+  let status = '';
+  if (indexState.status === 'loading') status = 'Loading OSM routes';
+  if (view)
+    status = `${formatCount(view.page.total)} ${view.page.total === 1 ? 'route' : 'routes'}`;
 
   return (
     <div className="flex min-h-full flex-col bg-bg-surface">
@@ -73,16 +81,12 @@ export function OsmRoutesView({
               onChange={(mode) => onChange({ ...query, mode, page: 1 })}
             />
           </div>
-          {view && (
-            <p role="status" className="text-sm/5 font-semibold text-text-primary">
-              {formatCount(view.page.total)} {view.page.total === 1 ? 'route' : 'routes'}
-            </p>
-          )}
-          {indexState.status === 'loading' && (
-            <p role="status" className="sr-only">
-              Loading OSM routes
-            </p>
-          )}
+          <p
+            role="status"
+            className={cn('text-sm/5 font-semibold text-text-primary', !view && 'sr-only')}
+          >
+            {status}
+          </p>
           <div className="pb-1.5">
             <OsmSortMenu sort={query.sort} onSortBy={sortBy} />
           </div>
@@ -109,7 +113,7 @@ export function OsmRoutesView({
             <OsmTableMessage
               icon={<FilterIcon />}
               title="No routes match these filters"
-              text={`${formatCount(view?.hiddenCount ?? 0)} routes hidden by filters`}
+              text={`${formatCount(hidden)} ${hidden === 1 ? 'route' : 'routes'} hidden by filters`}
               action={{ label: 'Clear filters', onClick: () => onChange(withoutFilters(query)) }}
             />
           )}
