@@ -8,7 +8,15 @@ import { ESTABLISHMENT_COLOURS } from '@/design-system/foundation/establishment-
  */
 
 export type EstablishmentFamily =
-  'food' | 'shopping' | 'money' | 'health' | 'education' | 'transport' | 'services' | 'safety';
+  | 'food'
+  | 'shopping'
+  | 'money'
+  | 'health'
+  | 'education'
+  | 'transport'
+  | 'services'
+  | 'safety'
+  | 'park';
 
 /** Each family's marker colour, as the map paints it (tokens.css, Map/Establishment/…). */
 export const FAMILY_COLOUR: Record<EstablishmentFamily, string> = {
@@ -20,4 +28,5 @@ export const FAMILY_COLOUR: Record<EstablishmentFamily, string> = {
   transport: ESTABLISHMENT_COLOURS['Map/Establishment/Transport/surface'],
   services: ESTABLISHMENT_COLOURS['Map/Establishment/Services/surface'],
   safety: ESTABLISHMENT_COLOURS['Map/Establishment/Safety/surface'],
+  park: ESTABLISHMENT_COLOURS['Map/Establishment/Park/surface'],
 };

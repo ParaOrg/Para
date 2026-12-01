@@ -16,4 +16,5 @@ export const FAMILY_TEXT_COLOUR: Record<EstablishmentFamily, string> = {
   transport: ESTABLISHMENT_COLOURS['Map/Establishment/Transport/content'],
   services: ESTABLISHMENT_COLOURS['Map/Establishment/Services/content'],
   safety: ESTABLISHMENT_COLOURS['Map/Establishment/Safety/content'],
+  park: ESTABLISHMENT_COLOURS['Map/Establishment/Park/content'],
 };
