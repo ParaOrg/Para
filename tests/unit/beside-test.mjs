@@ -15,9 +15,11 @@ import { join } from 'node:path';
 import { besideAt } from '../../src/features/routes/geo/beside.ts';
 import { passIndex } from '../../src/features/routes/geo/pass.ts';
 import { passesAlong } from '../../src/features/routes/geo/passes-along.ts';
+import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
 import {
+  besideReader,
+  publishedBeside,
   besideStretchesBy,
-  registerBesideRule,
   travelEndsOf,
 } from '../../src/features/routes/model/beside-source.ts';
 import { besideForFile } from '../../src/features/routes/model/beside-file.ts';
@@ -26,7 +28,6 @@ import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { linePass, passBoxes } from '../../src/features/routes/model/line-pass.ts';
 import {
   keepLinePass,
-  publishedBeside,
   publishedStretches,
 } from '../../src/features/routes/model/published-pass.ts';
 import { rideCut, rideSpan, travelLine } from '../../src/features/routes/model/ride.ts';
@@ -36,7 +37,8 @@ import {
   besideStops,
   hintuansAlong,
 } from '../../src/features/routes/model/stops-along.ts';
-import { drawnTimeline, tripTimeline } from '../../src/features/routes/model/trip-timeline.ts';
+import { tripTimeline } from '../../src/features/routes/model/trip-timeline.ts';
+import { drawnTimeline } from '../../src/features/studio/panels/drawn-timeline.ts';
 import { readLineFile } from '../../src/features/routes/published/fetch-line.ts';
 import { readIndexFile } from '../../src/features/routes/published/parse-index.ts';
 import { stretchesOf } from '../../src/features/routes/map/pass-stretches.ts';
@@ -51,8 +53,8 @@ const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotsp
 
 // The studio registers the rule at its start; the public page never does. These checks work as the
 // studio's page does, but for those that say otherwise and take it back themselves.
-before(() => registerBesideRule(besideStops));
-after(() => registerBesideRule(null));
+before(() => setBeside(besideReader(besideStops)));
+after(() => setBeside(null));
 
 /** A committed file under public/data/, as JSON. */
 const publicData = (path) =>
@@ -541,13 +543,13 @@ test('a ride to a stop beside a spur’s way back is cut there on the public pag
   );
   const read = jeepAlong(SPUR_LINE);
   keepLinePass(read.shape, file);
-  registerBesideRule(null);
+  setBeside(besideReader(null));
   try {
     const published = rideCut(read, hotspots, 'Spur');
     assert.ok(studio.metres > 167 + 100, `${studio.metres} m: on the way back down`);
     assert.ok(Math.abs(published.metres - studio.metres) < 0.5, `${published.metres} m`);
   } finally {
-    registerBesideRule(besideStops);
+    setBeside(besideReader(besideStops));
   }
 });
 
@@ -556,13 +558,13 @@ test('the public page, with no rule of its own, paints a line its file did not b
   const across = hotspotOf('Across', rect(0.0018, -deg(5), 10, 10));
   const hotspots = [...endsOf(SPUR_LINE), SPUR, across];
   const withRule = stretchesOf(jeepAlong(SPUR_LINE), passBoxes(hotspots), hotspots);
-  registerBesideRule(null);
+  setBeside(besideReader(null));
   try {
     const without = stretchesOf(jeepAlong(SPUR_LINE), passBoxes(hotspots), hotspots);
     assert.equal(without.length, 1, 'Across alone');
     assert.equal(withRule.length, 2, 'and Spur, in the studio');
   } finally {
-    registerBesideRule(besideStops);
+    setBeside(besideReader(besideStops));
   }
 });
 

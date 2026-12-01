@@ -40,7 +40,9 @@ export type EstablishmentGlyph =
   | 'police'
   | 'jewelry-store'
   | 'money-hand'
-  | 'bus';
+  | 'bus'
+  | 'park'
+  | 'airport';
 
 /** 0: the malls; 1: the other big places directions name; 2: the everyday errands; 3: the rest. */
 export type EstablishmentTier = 0 | 1 | 2 | 3;
@@ -105,6 +107,13 @@ export const OVERTURE_ONLY_GLYPH_FAMILY: Partial<Record<EstablishmentGlyph, Esta
     lodging: 'services',
   };
 
+/** The glyphs only the map's landmarks use (landmark-kinds.ts): a big park, and the airport. */
+export const LANDMARK_ONLY_GLYPH_FAMILY: Partial<Record<EstablishmentGlyph, EstablishmentFamily>> =
+  {
+    park: 'park',
+    airport: 'transport',
+  };
+
 /**
  * Where a mall first shows, with its name: a district's landmark, from as far out as the
  * basemap's tiles allow, since they hold no mall below z14.
@@ -130,5 +139,7 @@ export function familyOfGlyph(glyph: EstablishmentGlyph): EstablishmentFamily | 
   if (glyph === TERMINAL_GLYPH) return TERMINAL_FAMILY;
   const overtureOnly = OVERTURE_ONLY_GLYPH_FAMILY[glyph];
   if (overtureOnly) return overtureOnly;
+  const landmarkOnly = LANDMARK_ONLY_GLYPH_FAMILY[glyph];
+  if (landmarkOnly) return landmarkOnly;
   return ESTABLISHMENT_KINDS.find((kind) => kind.glyph === glyph)?.family ?? null;
 }

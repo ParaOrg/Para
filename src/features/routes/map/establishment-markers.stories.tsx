@@ -19,6 +19,8 @@ import {
   type EstablishmentGlyph,
 } from './establishment-kinds';
 import { SMALL_LODGING_ZOOM } from './establishment-overture';
+import { LANDMARK_LOOK, NO_HANDOVER_ZOOM } from './landmark-kinds';
+import { LANDMARK_MIN_ZOOM } from './landmark-markers';
 
 /** The malls (tier 0): drawn as the map first shows one, with its name. */
 const MALLS = ESTABLISHMENT_KINDS.filter((kind) => kind.tier === 0);
@@ -38,6 +40,7 @@ const FAMILY_TEXT = {
   transport: 'text-map-establishment-transport-content',
   services: 'text-map-establishment-services-content',
   safety: 'text-map-establishment-safety-content',
+  park: 'text-map-establishment-park-content',
 } satisfies Record<EstablishmentFamily, string>;
 
 /**
@@ -59,6 +62,22 @@ const EXTRAS = Object.entries(EXTRA_KIND_GLYPH);
 const OVERTURE_ONLY = Object.entries(OVERTURE_ONLY_GLYPH_FAMILY).filter(
   (entry): entry is [EstablishmentGlyph, NonNullable<(typeof entry)[1]>] => entry[1] !== undefined,
 );
+
+/** The big places named from city zoom, each kind's marker (landmark-kinds.ts). */
+const LANDMARKS = Object.entries(LANDMARK_LOOK);
+/** A sample name for each landmark kind, written in its family's colour like the map does. */
+const LANDMARK_NAMES = {
+  airport: 'NAIA',
+  'airport-terminal': 'NAIA Terminal 3',
+  mall: 'SM Megamall',
+  university: 'University of the Philippines Diliman',
+  hospital: 'Philippine General Hospital',
+  park: 'Quezon Memorial Circle',
+} satisfies Record<keyof typeof LANDMARK_LOOK, string>;
+const LANDMARK_NAME_OF: Record<string, string | undefined> = LANDMARK_NAMES;
+/** Where a landmark gives way, in words. */
+const untilText = (zoom: number) =>
+  zoom === NO_HANDOVER_ZOOM ? 'at every zoom closer' : `until zoom ${zoom}`;
 
 interface MarkerProps {
   glyph: EstablishmentGlyph;
@@ -129,6 +148,16 @@ function EstablishmentLegend() {
           </span>
         </li>
       ))}
+      {LANDMARKS.map(([kind, look]) => (
+        <li key={kind} className="flex items-center gap-3">
+          <Marker glyph={look.glyph} />
+          <span className={cn(FAMILY_TEXT[look.family], 'italic')}>{LANDMARK_NAME_OF[kind]}</span>
+          <span>
+            {kind}: {look.family}, a landmark named from zoom {LANDMARK_MIN_ZOOM} as its size earns
+            it, {untilText(look.untilZoom)}
+          </span>
+        </li>
+      ))}
       <li className="flex items-center gap-3">
         <Marker glyph={TERMINAL_GLYPH} />
         <span>
@@ -151,7 +180,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Legend: Story = {
   play: async ({ canvasElement }) => {
-    const count = MALLS.length + GLYPHS.length + EXTRAS.length + OVERTURE_ONLY.length + 1;
+    const count =
+      MALLS.length + GLYPHS.length + EXTRAS.length + OVERTURE_ONLY.length + LANDMARKS.length + 1;
     await expect(canvasElement.querySelectorAll('li')).toHaveLength(count);
     await expect(canvasElement.querySelectorAll('canvas')).toHaveLength(count);
     const mall = within(canvasElement).getByText(MALL_NAME).closest('li');
@@ -160,5 +190,6 @@ export const Legend: Story = {
     await expect(within(canvasElement).getByText(/^pharmacy: health/)).toHaveTextContent(
       `the marker and its name together from zoom ${TIER_ZOOM[2]}`,
     );
+    await expect(within(canvasElement).getByText(/^park: park, a landmark/)).toBeVisible();
   },
 };

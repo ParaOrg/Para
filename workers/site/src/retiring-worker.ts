@@ -25,6 +25,7 @@ export const MAP_CACHES = [
   'establishments',
   'footbridges',
   'terminals',
+  'map-landmarks',
   'basemap-meta',
   'basemap-tiles',
 ] as const;

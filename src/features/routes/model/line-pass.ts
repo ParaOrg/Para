@@ -122,15 +122,23 @@ export const passFeature = (v: Direction, coordinates: LngLat[]): PassFeature =>
 
 /**
  * One direction's orange stretches past these boxes, worked out afresh, and
- * `beside`, its beside stretches as worked out elsewhere (beside-source.ts):
+ * `beside`, its beside stretches as worked out elsewhere (beside-slot.ts):
  * this file works none out, so the rule's code stays out of the public page.
+ * The same stretches as linePass gives, without the listing and key a line
+ * file carries, which only the publish and the check write.
  */
 export function stretchesPast(
   v: Direction,
   boxes: readonly PassBox[],
   beside: readonly BesideStretch[] = [],
 ): PassFeature[] {
-  return linePass(v, boxes, beside).pass.map((coordinates) => passFeature(v, coordinates));
+  const line = directionLine(v);
+  if (line.length < 2) return [];
+  const pass = [
+    ...stretchesAlong(line, boxesReached(v, line, boxes)),
+    ...beside.map((b) => b.stretch),
+  ];
+  return pass.map((coordinates) => passFeature(v, coordinates));
 }
 
 /**

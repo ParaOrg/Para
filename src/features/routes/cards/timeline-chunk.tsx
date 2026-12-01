@@ -4,6 +4,7 @@ import { retryingLazy } from '@/shared/lib/retrying-lazy';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
 import type { TimelineRouteDetailProps } from './timeline-route-detail';
+import { offerBeside } from '../model/beside-slot';
 
 /*
  * A trip's timeline (TimelineRouteDetail) is a chunk of its own, out of what
@@ -18,10 +19,14 @@ type TimelineComponent = ComponentType<TimelineRouteDetailProps>;
 let fetched: TimelineComponent | null = null;
 
 const fetchTimeline = retryingImport(() => import('./timeline-route-detail'));
+// The beside stops' reader, the line files' (beside-slot.ts), fetched with the timeline: a trip has
+// rows to cut a ride at beside their boxes from then on, and the code is no part of the opening.
+const fetchBeside = retryingImport(() => import('../model/beside-source'));
 
 /** Fetches the timeline's code, ahead of the first trip or as one opens; again after a failure. */
 export function prefetchTimeline(): Promise<TimelineComponent> {
-  return fetchTimeline().then((module) => {
+  return Promise.all([fetchTimeline(), fetchBeside()]).then(([module, besideModule]) => {
+    offerBeside(besideModule.besideReader(null));
     fetched = module.TimelineRouteDetail;
     return fetched;
   });

@@ -151,6 +151,16 @@ OpenStreetMap, as a round marker in its family's colour, while Location Labels
 show. Not a place: no route ends at one, and Para never draws one itself.
 _Avoid_: POI, point of interest (the tiles' word), business
 
+**Landmark** (on the map):
+A big place the map names from city zoom, as Apple Maps does: the airport
+(NAIA) and its terminals, a mall, a university, a hospital or a big park,
+each from the zoom its size earns it, as a marker with its name, until the
+basemap's own markers take over. From Para's own file of OpenStreetMap's
+places (`map-landmarks.v1.json`). Not a place: no route ends at one. Place
+search's landmarks are a wider list, its own file, with the streets,
+barangays and schools a search can match.
+_Avoid_: POI, point of interest
+
 ### A direction and its places
 
 **Passes** (a direction passes a hotspot):

@@ -15,10 +15,10 @@ import {
 } from '@/features/routes/model/routes';
 import { hintuansAlong } from '@/features/routes/model/stops-along';
 import { loopRows, loopTimeline } from '@/features/routes/model/timeline';
-import { drawnTimeline } from '@/features/routes/model/trip-timeline';
 import { haversine, joinSegments, type LngLat } from '@/shared/utils/geo';
 import { noop } from '@/shared/utils/noop';
 
+import { drawnTimeline } from './drawn-timeline';
 import { lineOf } from '../data/live';
 import { sharedMetres } from '../drawing/borrow';
 import type { Drawing } from '../drawing/use-drawing';
