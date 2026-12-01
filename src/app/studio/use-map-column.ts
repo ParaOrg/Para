@@ -23,7 +23,12 @@ export function useMapColumn(
     if (!isPageOpen || !band) return;
     const read = () => {
       const box = band.getBoundingClientRect();
-      setColumn({ left: box.left, width: box.width });
+      // Unchanged, the same column: no render for a resize that moved nothing.
+      setColumn((was) =>
+        was?.left === box.left && was.width === box.width
+          ? was
+          : { left: box.left, width: box.width },
+      );
     };
     read();
     const observer = new ResizeObserver(read);

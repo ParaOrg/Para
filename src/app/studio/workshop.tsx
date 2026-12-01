@@ -77,7 +77,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // Which of the three maps is shown. Only the Playground has tools: the others
   // stay behind the one map and its state, so a switch keeps the camera, the
   // basemap and a half-drawn line.
-  const { studioMap, chooseStudioMap } = useStudioMap();
+  const { studioMap, isCovered, chooseStudioMap } = useStudioMap();
   // On a computer the wheel pans and Ctrl/⌘+wheel zooms, as in Figma.
   useWheelNavigation(map);
   const isPlayground = studioMap === 'playground';
@@ -151,7 +151,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const routeCards = useRouteCards(map, saved, hotspots, {
     hush,
     isRidePickingOn,
-    isActive: isPlayground && !draw.drawing,
+    isActive: isPlayground && !draw.drawing && !isCovered,
     ownCard: draftTrip.trip,
     ownLayers: DRAFT_TAP_LAYERS,
     hiddenDirectionId: draw.target.directionId,

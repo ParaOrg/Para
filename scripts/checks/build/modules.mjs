@@ -60,14 +60,14 @@ export function proveModules(build, check) {
     studioModules.includes('src/features/routes/model/stops-along.ts'),
   );
 
-  // The OSM routes page (.scratch/osm-routes-page) is a chunk the studio fetches when the
-  // address asks for it: the studio's first load carries none of it.
+  // The OSM routes page (.scratch/osm-routes-page) is a chunk of its own: the studio fetches it
+  // ahead 3 s after it opens (StudioPages) or when the address asks for it, never in its first load.
   const OSM_ROUTES_PAGE = 'src/features/studio/osm-routes/osm-routes-view.tsx';
   const studioFirstLoad = build.sourceModules(
     build.chunksOf('studio/index.html', { isStaticOnly: true }),
   );
   check(
-    'the studio fetches the OSM routes page when it is asked for, never on its first load',
+    'the OSM routes page is its own chunk, fetched after the studio opens, never in its first load',
     studioModules.includes(OSM_ROUTES_PAGE) && !studioFirstLoad.includes(OSM_ROUTES_PAGE),
   );
 

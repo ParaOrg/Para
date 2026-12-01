@@ -1,7 +1,6 @@
 import { useId, type ReactNode, type Ref } from 'react';
 
-import { STUDIO_MAPS, type StudioMapName } from './studio-map';
-import { goToStudioAddress, osmRoutesAddress } from './studio-view';
+import { STUDIO_MAPS } from './studio-map';
 
 /** What the switch offers: the three maps, then the OSM routes page. */
 const SWITCH_OPTIONS = [...STUDIO_MAPS, 'osm-routes'] as const;
@@ -11,8 +10,8 @@ interface MapSwitchProps {
   ref?: Ref<HTMLDivElement>;
   /** The map shown, or the OSM routes page while it covers the map. */
   value: SwitchOption;
-  /** A map chosen; OSM routes opens its page by itself. */
-  onChange: (next: StudioMapName) => void;
+  /** An option chosen: whoever shows the switch makes the move (useStudioMap, StudioPages). */
+  onChange: (next: SwitchOption) => void;
 }
 
 const ICON_PROPS = {
@@ -78,27 +77,20 @@ const OPTION =
  * The studio's map switch, in the top band: Contributors, Playground, Public and OSM routes. One
  * radio group, so Tab reaches it once and the arrow keys move across all four. The three maps
  * change what the map shows; OSM routes opens the page that covers it (studio-view.ts), and while
- * that page is open its own copy of the band shows OSM routes checked. Moving from a map to the
- * page or back is marked a switch move (isSwitchMove), so the focus stays on the switch as the
- * copy that shows changes under the keyboard. The current option is filled and carries a check (on a phone
- * the check stands in for its icon), so it does not rest on colour alone. Below the `sm`
+ * that page is open its own copy of the band shows OSM routes checked. The switch only says what
+ * was chosen; it moves nothing itself. The current option is filled and carries a check (on a
+ * phone the check stands in for its icon), so it does not rest on colour alone. Below the `sm`
  * breakpoint the other options drop their icons too, as the current one does, so the four words
  * fit whole: at 390 px wide they and the check take some 323 px of the pill's 350.
  * The layers button changes how the map looks.
  */
 export function MapSwitch({ ref, value, onChange }: MapSwitchProps) {
   const name = useId();
-  const choose = (option: SwitchOption) => {
-    if (option !== 'osm-routes') onChange(option);
-    // Only a map's switch offers the page as a change; the page's own shows it checked.
-    else if (value !== 'osm-routes')
-      goToStudioAddress(osmRoutesAddress(value), { isSwitchMove: true });
-  };
   return (
     <div
       ref={ref}
       role="radiogroup"
-      aria-label="Map"
+      aria-label="Studio view"
       className="flex h-9 w-full items-center rounded-full bg-surface-secondary p-1 sm:w-auto"
     >
       {SWITCH_OPTIONS.map((option) => {
@@ -113,7 +105,7 @@ export function MapSwitch({ ref, value, onChange }: MapSwitchProps) {
               name={name}
               value={option}
               checked={isCurrent}
-              onChange={() => choose(option)}
+              onChange={() => onChange(option)}
               className="sr-only"
             />
             <Icon className="max-sm:hidden">{ICONS[option]}</Icon>

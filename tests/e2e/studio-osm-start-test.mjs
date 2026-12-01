@@ -288,10 +288,10 @@ await page.getByRole('heading', { name: 'OSM routes', level: 1 }).waitFor();
 const osmOption = page.getByRole('radio', { name: 'OSM routes' });
 check(
   'the map switch’s OSM routes opens the page under the switch, checked and focused, as a map is',
-  new URL(page.url()).searchParams.get('view') === 'osm-routes' &&
+  new URL(page.url()).search === '?map=playground&view=osm-routes' &&
     (await osmOption.isChecked()) &&
     (await osmOption.evaluate((el) => el === document.activeElement)) &&
-    (await page.getByRole('radiogroup', { name: 'Map' }).getByRole('radio').count()) === 4,
+    (await page.getByRole('radiogroup', { name: 'Studio view' }).getByRole('radio').count()) === 4,
 );
 await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
 const table = page.getByRole('table', { name: 'OSM routes' });
@@ -317,10 +317,27 @@ await table.getByText('Philcoa → UP Ikot (test)').waitFor();
 check('  Back steps back to All', new URL(page.url()).searchParams.get('mode') === null);
 await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
 await table.waitFor({ state: 'detached' });
+const playgroundOption = page.getByRole('radio', { name: 'Playground' });
 check(
-  '  Playground on the switch leaves the page for the map, there under it all along',
+  '  Playground on the switch leaves the page for the map, there under it all along, the focus on the map’s switch',
   new URL(page.url()).searchParams.get('map') === 'playground' &&
-    (await page.evaluate(() => !!window.__map?.loaded())),
+    (await page.evaluate(() => !!window.__map?.loaded())) &&
+    (await playgroundOption.isChecked()) &&
+    (await playgroundOption.evaluate((el) => el === document.activeElement)),
+);
+// The page over another map: opened from Public it keeps Public under it, and Public leaves it.
+await page.getByRole('radio', { name: 'Public' }).click({ force: true });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+const overPublic = new URL(page.url()).search;
+await page.getByRole('radio', { name: 'Public' }).click({ force: true });
+await table.waitFor({ state: 'detached' });
+check(
+  '  opened over Public, the page keeps Public under it, and Public on its switch leaves it',
+  overPublic === '?map=public&view=osm-routes' &&
+    new URL(page.url()).search === '?map=public' &&
+    (await page.getByRole('radio', { name: 'Public' }).isChecked()),
+  `${overPublic} then ${new URL(page.url()).search}`,
 );
 
 // ---- 9. The drawer, and a Para route started from it
@@ -356,10 +373,10 @@ check(
 // ---- 9b. A drawing's sidebar stands beside the map; on the page the switch stays put, the table
 // takes the whole width, and the picture is kept for a look.
 const hasSidebar = await page.getByTestId('sidebar').isVisible();
-const mapSwitchBox = await page.getByRole('radiogroup', { name: 'Map' }).boundingBox();
+const mapSwitchBox = await page.getByRole('radiogroup', { name: 'Studio view' }).boundingBox();
 await page.goBack();
 await table.waitFor();
-const pageSwitchBox = await page.getByRole('radiogroup', { name: 'Map' }).boundingBox();
+const pageSwitchBox = await page.getByRole('radiogroup', { name: 'Studio view' }).boundingBox();
 const tableBox = await table.boundingBox();
 await page.screenshot({ path: 'studio-osm-start-test-sidebar-page.png' });
 const sameBox = ['x', 'y', 'width', 'height'].every(
