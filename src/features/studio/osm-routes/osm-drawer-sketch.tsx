@@ -20,7 +20,7 @@ export function OsmDrawerSketch({ summary, route, isError, onRetry }: OsmDrawerS
   const lastStop = route?.stops.at(-1)?.name ?? '';
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex min-h-47.5 items-center justify-center overflow-clip rounded-xl bg-surface-tertiary">
+      <div className="flex min-h-47.5 items-center justify-center overflow-clip rounded-xl bg-bg-fill-secondary">
         {route && (
           <OsmRouteSketch
             line={route.line}
@@ -37,14 +37,14 @@ export function OsmDrawerSketch({ summary, route, isError, onRetry }: OsmDrawerS
         )}
         {!route && isError && (
           <div role="alert" className="flex flex-col items-center gap-2 px-6 text-center">
-            <p className="text-sm/5 font-semibold text-content-primary">
+            <p className="text-sm/5 font-semibold text-text-primary">
               Couldn’t read this route’s line
             </p>
             <Button variant="secondary" size="small" label="Try again" onClick={onRetry} />
           </div>
         )}
       </div>
-      <p className="text-xs/4 text-content-quaternary">
+      <p className="text-xs/4 text-text-tertiary">
         Sketch of the OSM relation, not to scale. Dashed = a gap between its ways. Start green, end
         red; dots are its stops.
       </p>

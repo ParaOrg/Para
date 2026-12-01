@@ -222,6 +222,8 @@ test('the address holds the table, and reads back the same', () => {
 });
 
 test('an address that makes no sense reads as the defaults', () => {
+  assert.equal(queryFromSearch('?route=0').routeId, null, 'no relation is 0');
+  assert.equal(queryFromSearch('?route=007').routeId, null);
   const read = queryFromSearch(
     '?mode=ferry&edited=2026-13-01..2026-11-30&work=gaps,soon&sort=-colour&page=0&route=r12',
   );

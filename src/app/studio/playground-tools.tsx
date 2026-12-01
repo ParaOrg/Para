@@ -105,7 +105,12 @@ export function PlaygroundTools({
         <ContributionHint start={contribution.start} onForget={contribution.forget} />
       )}
 
-      <OsmRouteStartTools map={map} osmStart={osmStart} isDrawing={draw.drawing} />
+      <OsmRouteStartTools
+        map={map}
+        osmStart={osmStart}
+        isDrawing={draw.drawing}
+        setNotice={saveFlow.setNotice}
+      />
       <OldParaRouteStartTools map={map} oldParaStart={oldParaStart} isDrawing={draw.drawing} />
 
       <SaveToasts toast={toast} onDismiss={() => setToast(null)} />

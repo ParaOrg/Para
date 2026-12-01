@@ -23,8 +23,8 @@ const COPY_LABELS: Record<CopyState, string> = {
 /** How long "Link copied" stays before it reads "Copy link" again. */
 const COPIED_MS = 2000;
 
-/** The studio's link to this route on the OSM routes page, its drawer open (answer 5). */
-export function studioRouteLink(routeId: number): string {
+/** The studio's link to this route on the OSM routes page, its drawer open. */
+function studioRouteLink(routeId: number): string {
   return `${window.location.origin}/studio/?view=osm-routes&route=${routeId}`;
 }
 
@@ -42,10 +42,13 @@ export function OsmDrawerActions({ routeId }: OsmDrawerActionsProps) {
   }, [copy]);
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(studioRouteLink(routeId)).then(
-      () => setCopy('copied'),
-      () => setCopy('failed'),
-    );
+    // Inside a promise, so a browser with no clipboard (an insecure page) fails as a refusal does.
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(studioRouteLink(routeId)))
+      .then(
+        () => setCopy('copied'),
+        () => setCopy('failed'),
+      );
   };
 
   return (

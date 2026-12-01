@@ -30,8 +30,8 @@ const needsWorkSchema = z.enum(NEEDS_WORK);
 const sortKeySchema = z.enum(SORT_KEYS);
 /** A page number as typed: 1 to 999999. */
 const pageSchema = z.string().check(z.regex(/^[1-9]\d{0,5}$/));
-/** A relation id: digits only. */
-const routeIdSchema = z.string().check(z.regex(/^\d{1,12}$/));
+/** A relation id: a whole number from 1. */
+const routeIdSchema = z.string().check(z.regex(/^[1-9]\d{0,11}$/));
 
 function editedFrom(text: string | null): EditedFilter {
   const preset = presetSchema.safeParse(text);

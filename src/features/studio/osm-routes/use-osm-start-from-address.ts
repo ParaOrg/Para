@@ -9,7 +9,8 @@ import { STUDIO_ADDRESS_EVENT } from '../maps/studio-view';
 /** `?osm-start=<relation id>`: the OSM routes page's "Start a Para route from it". */
 export const OSM_START_PARAM = 'osm-start';
 
-const relationIdSchema = z.string().check(z.regex(/^\d{1,12}$/));
+/** A relation id: a whole number from 1. */
+const relationIdSchema = z.string().check(z.regex(/^[1-9]\d{0,11}$/));
 
 /** One ask from the address; a new object each time, so the same route can be asked again. */
 interface StartAsk {
@@ -30,9 +31,13 @@ export function osmStartAddress(id: number): string {
  * Starts a drawing from the OSM route the address names, once the map is there and the route's
  * file is read, as the picker's Start does (useOsmRouteStart's begin); then takes the ask out of
  * the address, so a reload or Back does not start it again. A route whose file cannot be read
- * starts nothing.
+ * starts nothing, and `onFailed` says so.
  */
-export function useOsmStartFromAddress(map: MapLibreMap | null, osmStart: OsmRouteStart): void {
+export function useOsmStartFromAddress(
+  map: MapLibreMap | null,
+  osmStart: OsmRouteStart,
+  onFailed: () => void,
+): void {
   const [ask, setAsk] = useState(() => askFrom(window.location.search));
   const answered = useRef<StartAsk | null>(null);
   const route = useOsmRouteQuery(ask?.id ?? null);
@@ -56,5 +61,6 @@ export function useOsmStartFromAddress(map: MapLibreMap | null, osmStart: OsmRou
     url.searchParams.delete(OSM_START_PARAM);
     window.history.replaceState(window.history.state, '', url);
     if (route.data) begin(route.data);
-  }, [ask, map, route.data, route.isError, begin]);
+    else onFailed();
+  }, [ask, map, route.data, route.isError, begin, onFailed]);
 }

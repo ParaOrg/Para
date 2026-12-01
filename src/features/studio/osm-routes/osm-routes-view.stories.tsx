@@ -183,3 +183,16 @@ export const NoneOfThisKind: Story = {
     await expect(canvas.queryByRole('button', { name: 'Clear filters' })).toBeNull();
   },
 };
+
+/** A row's drawer open over the table's right side, its row marked; the table still works. */
+export const DrawerOpen: Story = {
+  args: { query: { ...DEFAULT_QUERY, routeId: 14820002 } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('complementary', { name: 'Quiapo – Ayala' })).toBeVisible();
+    await userEvent.click(
+      within(canvas.getByRole('radiogroup', { name: 'Mode' })).getByText('Bus'),
+    );
+    await expect(canvas.getByRole('complementary', { name: 'Quiapo – Ayala' })).toBeVisible();
+  },
+};

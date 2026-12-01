@@ -11,8 +11,8 @@ interface OsmRouteDetailsProps {
   route: OsmRoute | null;
 }
 
-/** "Needs work" words: Figma's special/orange/fill, which has no token yet (orange-800). */
-const NEEDS_WORK_TEXT = 'text-orange-800';
+/** "Needs work" words: Figma's special/orange/fill. */
+const NEEDS_WORK_TEXT = 'text-special-orange-fill';
 
 /** "82 m and 140 m": each gap's width, as the route's file measures it. */
 function gapWidths(route: OsmRoute): string {
@@ -36,7 +36,7 @@ export function OsmRouteDetails({ summary, route }: OsmRouteDetailsProps) {
           href={`https://www.openstreetmap.org/relation/${summary.id}`}
           target="_blank"
           rel="noreferrer"
-          className="text-parabrand-800 underline"
+          className="text-parabrand-11 underline"
         >
           {summary.id}
         </a>
@@ -70,12 +70,12 @@ export function OsmRouteDetails({ summary, route }: OsmRouteDetailsProps) {
   return (
     <dl className="flex flex-col">
       {rows.map(({ term, value, isNeedsWork = false }) => (
-        <div key={term} className="flex gap-3 border-b border-neutral-150 py-2 text-sm/5">
-          <dt className="w-32.5 shrink-0 text-content-quaternary">{term}</dt>
+        <div key={term} className="flex gap-3 border-b border-stroke-default py-2 text-sm/5">
+          <dt className="w-32.5 shrink-0 text-text-tertiary">{term}</dt>
           <dd
             className={cn(
               'min-w-0 flex-1 font-medium break-words',
-              isNeedsWork ? NEEDS_WORK_TEXT : 'text-content-primary',
+              isNeedsWork ? NEEDS_WORK_TEXT : 'text-text-primary',
             )}
           >
             {value}

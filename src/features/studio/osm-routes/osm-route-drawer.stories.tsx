@@ -67,7 +67,7 @@ const withRoute =
     if (route) client.setQueryData(osmRouteKeys.route(route.id), route);
     return (
       <QueryClientProvider client={client}>
-        <div className="h-[60rem] bg-surface-quaternary font-sn-pro">
+        <div className="h-[60rem] bg-bg-fill-secondary font-sn-pro">
           <Story />
         </div>
       </QueryClientProvider>
@@ -89,7 +89,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const drawer = canvas.getByRole('dialog', { name: 'Bagong Silang – SM Fairview' });
+    const drawer = canvas.getByRole('complementary', { name: 'Bagong Silang – SM Fairview' });
     await expect(drawer).toHaveFocus();
     await expect(canvas.getByText('Needs work · 2 gaps')).toBeVisible();
     await expect(canvas.getByText('2 — 82 m and 140 m')).toBeVisible();
@@ -138,5 +138,43 @@ export const LongContent: Story = {
       stopCount: 0,
       isClipped: true,
     },
+  },
+};
+
+/** A route that needs no work, has no ref and no name: no pill, no badge, "Relation …". */
+export const Plain: Story = {
+  args: {
+    summary: { ...SUMMARY, ref: '', name: '', gapCount: 0, stopCount: 6, isClipped: false },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'Relation 14820931' })).toBeVisible();
+    await expect(canvas.queryByText(/Needs work/)).toBeNull();
+  },
+};
+
+/** Copy link, copied: the button says so, and so does a status for a screen reader. */
+export const LinkCopied: Story = {
+  beforeEach: () => {
+    spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Copy link' }));
+    await expect(await canvas.findByRole('button', { name: 'Link copied' })).toBeVisible();
+  },
+};
+
+/** Copy link refused (no permission, or no clipboard on an insecure page). */
+export const CopyFailed: Story = {
+  beforeEach: () => {
+    spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Copy link' }));
+    await expect(
+      await canvas.findByRole('button', { name: 'Couldn’t copy the link' }),
+    ).toBeVisible();
   },
 };

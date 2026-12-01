@@ -25,8 +25,8 @@ the table keeps its width (answer 2). The open route is `route=<id>` in the addr
 
 ## Rules
 
-- A dialog: focus moves in when it opens, Tab stays inside, Escape and ✕ close it, and focus
-  returns to the row that opened it.
+- Not modal: a labelled panel beside the table, which keeps working. Focus moves in when it opens,
+  Escape and ✕ close it, and focus returns to the row that opened it.
 - Stories: default, loading, error, long content, needs work.
 
 ## Needs the owner
@@ -40,3 +40,7 @@ the table keeps its width (answer 2). The open route is `route=<id>` in the addr
 ## Comments
 
 - Built on `claude/osm-routes-drawer`, on top of 02 (2026-12-01). Start a Para route goes through `?map=playground&osm-start=<id>`. The external-link and copy-link icons are drafts (`osm-drawer-icons.tsx`).
+- 2026-12-01, the owner's answers and the reviews: the drawer is not modal (a labelled panel, no
+  Tab trap; focus still moves in and back), closing it replaces the history step, its top follows the
+  page's top bar, its sketch wears the redesign tokens (direction start and end fills), and a start
+  from the address that fails says so in the Playground's toast.

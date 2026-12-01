@@ -28,13 +28,14 @@ function labelAt([x, y]: Point, isAbove: boolean) {
 /**
  * The route's own line in the drawer (4998:3601), not to scale: the line in the brand's violet,
  * each gap between its ways dashed in orange and named, its stops as dots, its start green and
- * its end red (the direction colours, answer 10), the ends' names beside them.
+ * its end red (the direction colours), the ends' names beside them, in colour tokens only.
  */
 export function OsmRouteSketch({ line, gaps, stops, startName, endName }: OsmRouteSketchProps) {
   const sketch = sketchOf(line, gaps, stops, BOX);
   const start = labelAt(sketch.start, sketch.start[1] > 40);
   const end = labelAt(sketch.end, sketch.end[1] > BOX.height - 40);
-  const label = `Sketch of the line from ${startName || 'its start'} to ${endName || 'its end'}: ${stops.length} stops, ${gaps.length} gaps.`;
+  const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
+  const label = `Sketch of the line from ${startName || 'its start'} to ${endName || 'its end'}: ${counted(stops.length, 'stop')}, ${counted(gaps.length, 'gap')}.`;
   return (
     <svg
       role="img"
@@ -50,7 +51,7 @@ export function OsmRouteSketch({ line, gaps, stops, startName, endName }: OsmRou
           strokeWidth={4}
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="stroke-parabrand-800"
+          className="stroke-parabrand-11"
         />
       ))}
       {sketch.gaps.map(([before, after]) => (
@@ -63,13 +64,13 @@ export function OsmRouteSketch({ line, gaps, stops, startName, endName }: OsmRou
             strokeWidth={3}
             strokeLinecap="round"
             strokeDasharray="2 6"
-            className="stroke-content-warning"
+            className="stroke-orange-10"
           />
           <text
             x={(before[0] + after[0]) / 2}
             y={(before[1] + after[1]) / 2 - 8}
             textAnchor="middle"
-            className="fill-orange-800 font-medium"
+            className="fill-special-orange-fill font-medium"
           >
             gap
           </text>
@@ -83,7 +84,7 @@ export function OsmRouteSketch({ line, gaps, stops, startName, endName }: OsmRou
           cy={y}
           r={3.5}
           strokeWidth={2}
-          className="fill-surface stroke-parabrand-800"
+          className="fill-bg-surface stroke-parabrand-11"
         />
       ))}
       <circle
@@ -91,19 +92,19 @@ export function OsmRouteSketch({ line, gaps, stops, startName, endName }: OsmRou
         cy={sketch.start[1]}
         r={6}
         strokeWidth={2}
-        className="fill-trip-start stroke-surface"
+        className="fill-direction-start-fill stroke-stroke-light"
       />
       <circle
         cx={sketch.end[0]}
         cy={sketch.end[1]}
         r={6}
         strokeWidth={2}
-        className="fill-trip-end stroke-surface"
+        className="fill-direction-end-fill stroke-stroke-light"
       />
-      <text {...start} className="fill-content-primary">
+      <text {...start} className="fill-text-primary">
         {startName}
       </text>
-      <text {...end} className="fill-content-primary">
+      <text {...end} className="fill-text-primary">
         {endName}
       </text>
     </svg>

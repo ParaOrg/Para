@@ -319,7 +319,7 @@ check(
 await page.goBack();
 const row = table.getByRole('button', { name: 'Philcoa → UP Ikot (test)' });
 await row.click();
-const drawer = page.getByRole('dialog', { name: 'Philcoa → UP Ikot (test)' });
+const drawer = page.getByRole('complementary', { name: 'Philcoa → UP Ikot (test)' });
 await drawer.waitFor();
 check(
   'a row opens its drawer, focused, its route in the address, its gap measured from its file',
@@ -342,6 +342,19 @@ check(
   new URL(page.url()).searchParams.get('map') === 'playground' &&
     !new URL(page.url()).searchParams.has('osm-start') &&
     (await pointsShown()) === SEEDED,
+  `${await pointsShown()} points`,
+);
+
+// ---- 10. The map's keys rest while the page covers it
+await page.goBack();
+await table.waitFor();
+for (const key of ['Control+z', 'd', 'Delete', 'Control+Enter']) await page.keyboard.press(key);
+await page.goForward();
+await table.waitFor({ state: 'detached' });
+await page.waitForTimeout(800);
+check(
+  'back on the page, Ctrl+Z, d, Delete and Ctrl+Enter leave the drawing under it as it was',
+  (await pointsShown()) === SEEDED && (await page.locator('dialog[open]').count()) === 0,
   `${await pointsShown()} points`,
 );
 

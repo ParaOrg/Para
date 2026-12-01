@@ -12,6 +12,8 @@ interface OsmRouteStartToolsProps {
   map: MapLibreMap | null;
   osmStart: OsmRouteStart;
   isDrawing: boolean;
+  /** Says something in the Playground's toast. */
+  setNotice: (text: string | null) => void;
 }
 
 /**
@@ -19,8 +21,17 @@ interface OsmRouteStartToolsProps {
  * it is open and nothing is drawn, then, while a drawing from a route lasts, its hint and the dots
  * at the places to check. A start the OSM routes page asks for by address begins here too.
  */
-export function OsmRouteStartTools({ map, osmStart, isDrawing }: OsmRouteStartToolsProps) {
-  useOsmStartFromAddress(map, osmStart);
+/** Said when the OSM routes page asked for a start whose route file could not be read. */
+const START_FAILED =
+  'Couldn’t read that OSM route. Check your connection, then start it again from OSM routes.';
+
+export function OsmRouteStartTools({
+  map,
+  osmStart,
+  isDrawing,
+  setNotice,
+}: OsmRouteStartToolsProps) {
+  useOsmStartFromAddress(map, osmStart, () => setNotice(START_FAILED));
   if (!isDrawing && osmStart.isPickerOpen)
     return (
       <OsmRoutePicker

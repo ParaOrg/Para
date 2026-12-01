@@ -1,5 +1,5 @@
 /*
- * The drawer's two missing icons (answer 8): the design system has neither an external link nor
+ * The drawer's two missing icons: the design system has neither an external link nor
  * a link. Drafted here in the approved search icon's style (16 across, 1.33 strokes, round ends),
  * in currentColor, for the owner to approve or redraw.
  */
