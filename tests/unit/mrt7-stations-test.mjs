@@ -7,7 +7,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mrt7Sql } from '../../scripts/import/mrt7-stations-sql.mjs';
-import { STATIONS, stationId, stationRow } from '../../scripts/import/mrt7-stations.mjs';
+import {
+  STATIONS,
+  boxFor,
+  clashesOf,
+  stationId,
+  stationRow,
+  withPlace,
+} from '../../scripts/import/mrt7-stations.mjs';
 import {
   MAX_ACROSS_M,
   MIN_WIDTH_M,
@@ -110,31 +117,113 @@ test('with a road on one side only, the box is made as without roads', () => {
   assert.ok(reachM(box.ring) <= MAX_CENTRED_M);
 });
 
+test('a road hard by the track, a cross street, makes no sliver: the box is made as without roads', () => {
+  const roads = [
+    [at(-300, 30), at(300, 30)],
+    [at(5, -300), at(5, 300)], // across the track, 5 m from the middle
+  ];
+  const box = stationBox(outline(220, 23), EAST_TRACK, roads);
+  assert.equal(box.toRoads, false);
+});
+
+test('a station that must reach the roads and cannot is refused', () => {
+  const station = { sign: 'University Avenue', osm: 'way/1', toRoads: true };
+  assert.throws(
+    () => boxFor(station, outline(220, 23), EAST_TRACK, [[at(-300, 30), at(300, 30)]]),
+    /no road on each side/,
+  );
+  assert.throws(() => boxFor({ ...station, toRoads: false }, [], EAST_TRACK, []), /no outline/);
+  const roads = [
+    [at(-300, 30), at(300, 30)],
+    [at(300, -45), at(-300, -45)],
+  ];
+  assert.equal(boxFor(station, outline(220, 23), EAST_TRACK, roads).toRoads, true);
+});
+
 test('no box without an outline or a track', () => {
   assert.equal(stationBox([], EAST_TRACK), null);
   assert.equal(stationBox(outline(40, 30), []), null);
 });
 
-test('a row is named as the rail import named a station, with no line', () => {
+test("a row is named as a running line's station reads on the map, with no line", () => {
   const ring = stationBox(outline(150, 110), EAST_TRACK).ring;
   const quirino = STATIONS.find((s) => s.sign === 'Quirino');
   const row = stationRow(quirino, ring, '2026-12-01');
-  assert.equal(row.name, 'MRT-7 Quirino Station');
+  assert.equal(row.name, 'Quirino Station');
   assert.equal(row.informal, 'Quirino Highway');
   assert.deepEqual(row.aliases, ['Quirino']);
   assert.equal(row.line, null);
   assert.equal(row.kind, 'hintuan');
   assert.equal(row.note, 'OpenStreetMap way/1376146823, 2026-12-01');
   const sacredHeart = stationRow(STATIONS[0], ring, '2026-12-01');
+  assert.equal(sacredHeart.name, 'Sacred Heart Station');
   assert.equal(sacredHeart.informal, 'Sacred Heart');
   assert.deepEqual(sacredHeart.aliases, []);
 });
 
-test('the checklist names: Quirino Highway, Regalado, and Quezon City Hall for the circle', () => {
+const TERMINAL = 'a1f52a81-6b3c-4219-a832-210cfbe54a9f';
+const hotspot = (id, name, informal, kind = 'hintuan', lng = 121, lat = LAT) => ({
+  id,
+  name,
+  informal,
+  kind,
+  aliases: [],
+  point: { type: 'Point', coordinates: [lng, lat] },
+  area: {
+    type: 'Polygon',
+    coordinates: [[at(-5, -5), at(5, -5), at(5, 5), at(-5, 5), at(-5, -5)]].map((r) =>
+      r.map(([x, y]) => [x + lng - 121, y + lat - LAT]),
+    ),
+  },
+  line: null,
+});
+
+test("the checklist names: Quirino Highway, Regalado, and the circle joins the terminal's place", () => {
   const informal = (sign) => STATIONS.find((s) => s.sign === sign).informal;
   assert.equal(informal('Quirino'), 'Quirino Highway');
   assert.equal(informal('Regalado Avenue'), 'Regalado');
-  assert.equal(informal('Quezon Memorial Circle'), 'Quezon City Hall');
+  const circle = STATIONS.find((s) => s.sign === 'Quezon Memorial Circle');
+  assert.equal(circle.placeOf, TERMINAL);
+  // Whatever the terminal's informal name is when the script runs, the circle takes it.
+  for (const said of ['Quezon City Hall', 'Quezon Memorial Circle']) {
+    const terminal = hotspot(TERMINAL, 'Quezon City Hall NHA Interchange', said, 'terminal');
+    const row = stationRow(withPlace(circle, [terminal]), outline(40, 40), '2026-12-01');
+    assert.equal(row.informal, said);
+    assert.deepEqual(
+      row.aliases,
+      said === 'Quezon Memorial Circle' ? [] : ['Quezon Memorial Circle'],
+    );
+  }
+  assert.throws(() => withPlace(circle, []), /to join is gone/);
+});
+
+test('clashesOf finds the boxes near a new one, its name taken, and the place it joins', () => {
+  const ring = stationBox(outline(40, 40), EAST_TRACK).ring;
+  const circle = STATIONS.find((s) => s.sign === 'Quezon Memorial Circle');
+  const terminal = hotspot(
+    TERMINAL,
+    'Quezon City Hall NHA Interchange',
+    'Quezon City Hall',
+    'terminal',
+    121.01,
+  );
+  const row = stationRow(withPlace(circle, [terminal]), ring, '2026-12-01');
+  const overlapping = hotspot('h1', 'Somewhere', null);
+  const farSameName = hotspot('h2', 'quezon memorial circle station', null, 'hintuan', 121.02);
+  const far = hotspot('h3', 'Elsewhere', null, 'hintuan', 121.03);
+  const { near, sameName, place } = clashesOf(row, [terminal, overlapping, farSameName, far]);
+  assert.deepEqual(
+    near.map((s) => s.id),
+    ['h1'],
+  );
+  assert.deepEqual(
+    sameName.map((s) => s.id),
+    ['h2'],
+  );
+  assert.deepEqual(
+    place.map((s) => s.id),
+    [TERMINAL],
+  );
 });
 
 test('a station keeps its id from one run to the next, and no two share one', () => {
@@ -146,7 +235,7 @@ test('a station keeps its id from one run to the next, and no two share one', ()
   assert.equal(new Set(STATIONS.map((s) => stationId(s.osm))).size, STATIONS.length);
 });
 
-test('the apply refuses before it writes, and states each box and link once', () => {
+const sqlFor = (savedAt = '2026-11-30T00:00:00+00:00') => {
   const ring = stationBox(outline(150, 110), EAST_TRACK).ring;
   const boxes = [stationRow(STATIONS[0], ring, '2026-12-01')];
   const links = [
@@ -156,15 +245,30 @@ test('the apply refuses before it writes, and states each box and link once', ()
       stopId: boxes[0].id,
       sequence: 7,
       label: 'jeepney A → B',
-      savedAt: '2026-11-30T00:00:00+00:00',
+      savedAt,
     },
   ];
-  const { check, apply, revert } = mrt7Sql({ boxes, links, date: '2026-12-01' });
-  assert.ok(apply.indexOf('raise exception') < apply.indexOf('insert into public.stop'));
-  assert.equal(apply.split("'MRT-7 Sacred Heart Station'").length - 1, 2); // its temporary row and its insert
+  return mrt7Sql({ boxes, links, date: '2026-12-01' });
+};
+
+test('the apply makes every check before its first write, and states each box and link once', () => {
+  const { check, apply, revert } = sqlFor();
+  const firstWrite = apply.indexOf('insert into public.');
+  const refusals = [...apply.matchAll(/raise exception '([^']|'')*'/g)];
+  assert.ok(refusals.length >= 7);
+  for (const r of refusals.filter((m) => !m[0].includes('counts came out wrong')))
+    assert.ok(r.index < firstWrite, `${r[0]} comes after the first write`);
+  assert.ok(apply.indexOf('for update') < firstWrite);
+  assert.equal(apply.split("'Sacred Heart Station'").length - 1, 2); // its temporary row and its insert
   assert.match(apply, /if n_boxes <> 1 or n_links <> 1 then/);
   assert.match(check, /already linked \(0 before the apply; 1 after\)/);
   assert.doesNotMatch(check, /insert|delete|update /i);
   assert.match(revert, /delete from public\.route_stop where stop_id in/);
+  assert.match(revert, /delete from public\.takedown where kind = 'hotspot'/);
   for (const sql of [check, apply, revert]) assert.match(sql, /© OpenStreetMap contributors, ODbL/);
+});
+
+test("every link carries when its line was saved, for the apply's guard", () => {
+  assert.match(sqlFor().apply, /'2026-11-30T00:00:00\+00:00'::timestamptz/);
+  assert.throws(() => sqlFor(null), /no savedAt for direction\(s\) v1/);
 });

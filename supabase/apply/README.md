@@ -878,10 +878,13 @@ map-data check would warn about each one.
 ## Steps
 
 1. Check the precondition above.
-2. Run the check. Expect: planned 94, already linked 0, routes changed 0, stations changed 0, open
+2. Publish or discard any open route draft on Commonwealth Avenue, Quirino Highway, Regalado Avenue,
+   Mindanao Avenue or Batasan Road first: a draft on a route this links makes the apply refuse, and one
+   published after it would drop these links.
+3. Run the check. Expect: planned 94, already linked 0, routes changed 0, stations changed 0, open
    drafts 0. Open drafts: approve or send them back first. Anything changed: regenerate (below).
-3. Run the apply. It ends with a notice, `relink: 94 link(s) added`.
-4. Run the check again: already linked 94, `route_stop rows now` up by 94. (The routes and stations
+4. Run the apply. It ends with a notice, `relink: 94 link(s) added`.
+5. Run the check again: already linked 94, `route_stop rows now` up by 94. (The routes and stations
    now read as changed: the links bumped their revisions, as a save does.)
 5. Run the Publish map workflow, or wait for the nightly run. The map-data check's "passes … but is
    not linked" warnings for stations should be gone, and the Taft routes list their stations.
@@ -985,12 +988,15 @@ The 20 links, by route and direction:
 ## Steps
 
 1. Check the precondition above.
-2. Run the check. Expect: planned 20, already linked 0, routes changed 0, hintuans changed 0, open drafts
+2. Publish or discard any open route draft on Commonwealth Avenue, Quirino Highway, Regalado Avenue,
+   Mindanao Avenue or Batasan Road first: a draft on a route this links makes the apply refuse, and one
+   published after it would drop these links.
+3. Run the check. Expect: planned 20, already linked 0, routes changed 0, hintuans changed 0, open drafts
    0. Open drafts: publish or discard them first. Anything changed: regenerate (below).
-3. Run the apply. It ends with a notice, `relink: 20 link(s) added`.
-4. Run the check again: already linked 20, `route_stop rows now` up by 20. (The routes and hintuans now
+4. Run the apply. It ends with a notice, `relink: 20 link(s) added`.
+5. Run the check again: already linked 20, `route_stop rows now` up by 20. (The routes and hintuans now
    read as changed: the links bumped their revisions, as a save does.)
-5. **Republish**: run the Publish map workflow, or wait for the nightly run. The map-data check's "stops
+6. **Republish**: run the Publish map workflow, or wait for the nightly run. The map-data check's "stops
    beside … but is not linked" warnings should be gone, and the routes list their beside stops.
 
 To regenerate against the tables as they are now (after map edits, say):
@@ -1007,7 +1013,8 @@ lines), so the road routes that pass them list them as stops (ADR 0010, ADR 0013
 2026-12-01 by `scripts/import/mrt7-stations.mjs`, which makes each box the way the rail import made
 LRT-1's, LRT-2's and MRT-3's: a rectangle over the station's outline on OpenStreetMap, laid along its
 track, at least 20 m wide, here cut to reach at most 59 m (the studio centres a tap in a box up to 60 m,
-`MAX_CENTRED_M`). It reads the live tables as the publish does (publishable key, published rows only)
+`MAX_CENTRED_M`). Each is named "_name_ Station" without the line, as a running line's station reads
+on the map. It reads the live tables as the publish does (publishable key, published rows only)
 and works the links out with the studio's own save rule, as the beside relink does. Station outlines
 © OpenStreetMap contributors, ODbL 1.0.
 
@@ -1017,35 +1024,40 @@ under ADR 0013: the apply need not wait for the beside rule to reach `main`.
 | File | What it does |
 | --- | --- |
 | `20261201120000_mrt7_stations_check.sql` | Read-only dry run: the boxes and links planned, how many are already there, other hotspots with a box's name or within 60 m of a box's middle, the directions it links redrawn, taken down or gone since the plan, open drafts on the routes it links and hotspot drafts on a box's spot or name, and the `stop` and `route_stop` row counts. |
-| `20261201120000_mrt7_stations_apply.sql` | One transaction: adds the 12 hintuans, approved and ready to publish (their maker the MRT-3 stations' maker, as the rail import's), and 81 links on 19 directions. Refuses, changing nothing, when a box is already there (so a second run stops at once), when another hotspot has a box's name or stands within 60 m of one, while a draft is open on a route it links or a hotspot draft is on a box's spot or name, or when a direction it links was redrawn since the plan (then regenerate). |
-| `20261201120000_mrt7_stations_revert.sql` | One transaction: removes the 12 hintuans and every link to them, also any a studio save wrote since. Refuses while a route starts or ends at one, or a draft is open on one or on a route linked to one. |
+| `20261201120000_mrt7_stations_apply.sql` | One transaction: adds the 12 hintuans, approved and ready to publish (their maker the MRT-3 stations' maker, as the rail import's), and 81 links on 19 directions. Refuses, changing nothing, when a box is already there (so a second run stops at once), when another hotspot has a box's name or stands within 60 m of one, while a draft is open on a route it links or a hotspot draft is on a box's spot or name, or when a direction it links was redrawn since the plan (then regenerate). It holds the routes it links (`for update`) from its first check to its commit. |
+| `20261201120000_mrt7_stations_revert.sql` | One transaction: removes the 12 hintuans and every link to them, also any a studio save wrote since, and the record of any taken down. Refuses while a route starts or ends at one, or a draft is open on one or on a route linked to one. |
 
 The 12 boxes, north to south:
 
 | Station (OpenStreetMap) | Box | Informal name | Place it joins | Links |
 | --- | --- | --- | --- | --- |
-| MRT-7 Sacred Heart Station (relation/21066683) | 43 × 43 m | Sacred Heart | its own | 4 |
-| MRT-7 Quirino Station (way/1376146823) | 58 × 58 m | Quirino Highway (alias Quirino) | its own | 7 |
-| MRT-7 Mindanao Avenue Station (way/1469984721) | 59 × 59 m | Mindanao Avenue | its own | 7 |
-| MRT-7 Regalado Avenue Station (way/910654579) | 59 × 59 m | Regalado (alias Regalado Avenue) | its own | 7 |
-| MRT-7 Doña Carmen Station (way/910654580) | 59 × 34 m | Doña Carmen | its own | 9 |
-| MRT-7 Manggahan Station (way/799600846) | 58 × 58 m | Manggahan | its own | 9 |
-| MRT-7 Batasan Station (way/901908936) | 45 × 45 m | Batasan | its own | 9 |
-| MRT-7 Don Antonio Station (way/26202828) | 44 × 44 m | Don Antonio | its own | 9 |
-| MRT-7 Tandang Sora Station (way/670398505) | 42 × 42 m | Tandang Sora | its own | 9 |
-| MRT-7 University Avenue Station (way/529409684) | 20 × 58 m, reaching the roads (below) | University Avenue | its own | 11 |
-| MRT-7 Quezon Memorial Circle Station (way/547151163) | 52 × 52 m | Quezon City Hall (alias Quezon Memorial Circle) | Quezon City Hall (the NHA Interchange terminal's) | 0 |
-| MRT-7 North Avenue Station (way/910344270) | 51 × 44 m | North Avenue | North Avenue (MRT-3's station, some 330 m south) | 0 |
+| Sacred Heart Station (relation/21066683) | 43 × 43 m | Sacred Heart | its own | 4 |
+| Quirino Station (way/1376146823) | 58 × 58 m | Quirino Highway (alias Quirino) | its own | 7 |
+| Mindanao Avenue Station (way/1469984721) | 59 × 59 m | Mindanao Avenue | its own | 7 |
+| Regalado Avenue Station (way/910654579) | 59 × 59 m | Regalado (alias Regalado Avenue) | its own | 7 |
+| Doña Carmen Station (way/910654580) | 59 × 34 m | Doña Carmen | its own | 9 |
+| Manggahan Station (way/799600846) | 58 × 58 m | Manggahan | its own | 9 |
+| Batasan Station (way/901908936) | 45 × 45 m | Batasan | its own | 9 |
+| Don Antonio Station (way/26202828) | 44 × 44 m | Don Antonio | its own | 9 |
+| Tandang Sora Station (way/670398505) | 42 × 42 m | Tandang Sora | its own | 9 |
+| University Avenue Station (way/529409684) | 20 × 58 m, reaching the roads (below) | University Avenue | its own | 11 |
+| Quezon Memorial Circle Station (way/547151163) | 52 × 52 m | Quezon City Hall (alias Quezon Memorial Circle): the NHA Interchange terminal's informal name, read when the script runs | Quezon City Hall (the NHA Interchange terminal's) | 0 |
+| North Avenue Station (way/910344270) | 51 × 44 m | North Avenue | North Avenue (MRT-3's station, some 330 m south) | 0 |
 
 Boxes are along × across the track. University Avenue's outline on OpenStreetMap is only its 23 m
 platform in the middle of Commonwealth, with the road lines some 28 to 31 m off, so its box is made
-otherwise (the owner, 2026-12-01): 20 m along the track, the rail import's narrowest, and across it
-exactly to the nearest road line on each side, uncapped. It is 58 m across the road and reaches
+otherwise: 20 m along the track, the rail import's narrowest, and across it
+exactly to the nearest road line on each side, uncapped. The script refuses it when a side has no
+road between 10 and 50 m off (a nearer one is a cross street, which would make a sliver). It is 58 m across the road and reaches
 59.5 m as the studio measures it, so today it happens to stay under `MAX_CENTRED_M` and a Snap tap
 inside it does centre on it. The script does not hold it there: regenerated after a road line moves
 outward, it grows past 60 m, and then a Snap tap inside it stays where it lands.
 
-Tala and San Jose del Monte are not here: OpenStreetMap has neither (2026-12-01). Draw them in the
+Two ground names read on the map as another station's does: "Quirino Station" as LRT-1's Quirino
+Station in Malate (another place, Quirino; this one is Quirino Highway), and "North Avenue Station" as
+MRT-3's, in the same place some 330 m south. The stored names differ, so nothing refuses them.
+
+Tala and San Jose del Monte are not here: OpenStreetMap has neither yet. Draw them in the
 studio, or add them to `STATIONS` in the script once OpenStreetMap does and regenerate.
 
 ## Steps
@@ -1053,16 +1065,21 @@ studio, or add them to `STATIONS` in the script once OpenStreetMap does and rege
 1. Run the beside relink first if it is still to run (above): this apply bumps the revisions of routes
    the beside relink also links, which would make it refuse until regenerated. This one checks each
    direction's line, not its route's revision, so the beside relink does not stop it.
-2. Run the check. Expect: boxes planned 12, boxes already there 0, other hotspots with a box's name 0,
+2. Publish or discard any open route draft on Commonwealth Avenue, Quirino Highway, Regalado Avenue,
+   Mindanao Avenue or Batasan Road first: a draft on a route this links makes the apply refuse, and one
+   published after it would drop these links.
+3. Run the check. Expect: boxes planned 12, boxes already there 0, other hotspots with a box's name 0,
    within 60 m 0, planned links 81, already linked 0, directions redrawn 0, open drafts 0 and 0. Open
    drafts: publish or discard them first. A direction redrawn: regenerate (below).
-3. Run the apply. It ends with a notice, `mrt7: 12 hintuan(s) and 81 link(s) added`.
-4. Run the check again: boxes already there 12, already linked 81, `stop rows now` up by 12 and
+4. Run the apply. It ends with a notice, `mrt7: 12 hintuan(s) and 81 link(s) added`.
+5. Run the check again: boxes already there 12, already linked 81, `stop rows now` up by 12 and
    `route_stop rows now` up by 81.
-5. **Republish**: run the Publish map workflow, or wait for the nightly run. The 12 boxes reach the
+6. **Republish**: run the Publish map workflow, or wait for the nightly run. The 12 boxes reach the
    commuter map only then.
 
 To regenerate against the tables and OpenStreetMap as they are now:
 `node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/import/mrt7-stations.mjs`
 prints the boxes, their links and anything near them, and writes nothing; add `--write` to rewrite the
-three files, then commit them.
+three files, then commit them. `--write` refuses, writing nothing, while a box has another hotspot near
+it or of its name, the publish's map-data check finds a new problem, or the boxes would change links
+not theirs to add.

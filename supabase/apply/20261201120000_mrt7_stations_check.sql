@@ -3,101 +3,101 @@
 -- OpenStreetMap: station outlines © OpenStreetMap contributors, ODbL 1.0.
 -- Run as postgres in the SQL editor. See supabase/apply/README.md, "The MRT-7 stations".
 with mrt7_boxes(id, name, lng, lat) as (values
-    ('6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 'MRT-7 Sacred Heart Station', 121.083961, 14.750317),
-    ('465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 'MRT-7 Quirino Station', 121.066615, 14.735517),
-    ('4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 'MRT-7 Mindanao Avenue Station', 121.061294, 14.732988),
-    ('e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 'MRT-7 Regalado Avenue Station', 121.067989, 14.7066),
-    ('f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 'MRT-7 Doña Carmen Station', 121.078427, 14.705089),
-    ('f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 'MRT-7 Manggahan Station', 121.087276, 14.697504),
-    ('d84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 'MRT-7 Batasan Station', 121.086261, 14.685111),
-    ('8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 'MRT-7 Don Antonio Station', 121.082712, 14.677111),
-    ('def19363-26b3-5855-b3e0-d363dc170256'::uuid, 'MRT-7 Tandang Sora Station', 121.0675, 14.663328),
-    ('f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 'MRT-7 University Avenue Station', 121.054914, 14.655048),
-    ('ddd06838-432f-5a5c-826a-b225822812b5'::uuid, 'MRT-7 Quezon Memorial Circle Station', 121.047646, 14.652237),
-    ('e1ffb77d-82ca-5dca-9cd4-07cebb79cf5d'::uuid, 'MRT-7 North Avenue Station', 121.03207, 14.655152)
+    ('6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 'Sacred Heart Station', 121.083961, 14.750317),
+    ('465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 'Quirino Station', 121.066615, 14.735517),
+    ('4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 'Mindanao Avenue Station', 121.061294, 14.732988),
+    ('e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 'Regalado Avenue Station', 121.067989, 14.7066),
+    ('f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 'Doña Carmen Station', 121.078427, 14.705089),
+    ('f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 'Manggahan Station', 121.087276, 14.697504),
+    ('d84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 'Batasan Station', 121.086261, 14.685111),
+    ('8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 'Don Antonio Station', 121.082712, 14.677111),
+    ('def19363-26b3-5855-b3e0-d363dc170256'::uuid, 'Tandang Sora Station', 121.0675, 14.663328),
+    ('f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 'University Avenue Station', 121.054914, 14.655048),
+    ('ddd06838-432f-5a5c-826a-b225822812b5'::uuid, 'Quezon Memorial Circle Station', 121.047646, 14.652237),
+    ('e1ffb77d-82ca-5dca-9cd4-07cebb79cf5d'::uuid, 'North Avenue Station', 121.03207, 14.655152)
 ),
 mrt7_planned(route_variant_id, stop_id, stop_sequence) as (values
-    ('035d8d0e-b4e1-4582-9833-a8566c18e15c'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 71), -- bus UP Diliman → UPLB: MRT-7 University Avenue Station
-    ('2eed1668-fdc4-4a7c-b644-e706153f33fc'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 67), -- jeepney SM Fairview → Bagong Silang Kanan 5: MRT-7 Mindanao Avenue Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 717), -- bus S. Palay → PITX: MRT-7 Sacred Heart Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 820), -- bus S. Palay → PITX: MRT-7 Quirino Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 1018), -- bus S. Palay → PITX: MRT-7 Regalado Avenue Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 1051), -- bus S. Palay → PITX: MRT-7 Doña Carmen Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 1093), -- bus S. Palay → PITX: MRT-7 Manggahan Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 1122), -- bus S. Palay → PITX: MRT-7 Batasan Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 1149), -- bus S. Palay → PITX: MRT-7 Don Antonio Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 1203), -- bus S. Palay → PITX: MRT-7 Tandang Sora Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 1219), -- bus S. Palay → PITX: MRT-7 University Avenue Station
-    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 50), -- jeepney Philcoa → Novaliches: MRT-7 University Avenue Station
-    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 66), -- jeepney Philcoa → Novaliches: MRT-7 Tandang Sora Station
-    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 123), -- jeepney Philcoa → Novaliches: MRT-7 Don Antonio Station
-    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 147), -- jeepney Philcoa → Novaliches: MRT-7 Batasan Station
-    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 177), -- jeepney Philcoa → Novaliches: MRT-7 Manggahan Station
-    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 225), -- jeepney Philcoa → Novaliches: MRT-7 Doña Carmen Station
-    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 260), -- jeepney Philcoa → Novaliches: MRT-7 Regalado Avenue Station
-    ('64bbc1b8-0aea-46df-a664-8fc681c1242d'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 140), -- jeepney Capitol → SM Fairview: MRT-7 Quirino Station
-    ('78cd7692-4c2a-410d-b3e0-5d8f56eb8326'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 400), -- jeepney Bagong Silang Kanan 5 → SM Fairview: MRT-7 Mindanao Avenue Station
-    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 390), -- jeepney Pier → Dahlia: MRT-7 University Avenue Station
-    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 406), -- jeepney Pier → Dahlia: MRT-7 Tandang Sora Station
-    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 463), -- jeepney Pier → Dahlia: MRT-7 Don Antonio Station
-    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 487), -- jeepney Pier → Dahlia: MRT-7 Batasan Station
-    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 517), -- jeepney Pier → Dahlia: MRT-7 Manggahan Station
-    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 565), -- jeepney Pier → Dahlia: MRT-7 Doña Carmen Station
-    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 164), -- jeepney Cubao → SM Fairview: MRT-7 University Avenue Station
-    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 180), -- jeepney Cubao → SM Fairview: MRT-7 Tandang Sora Station
-    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 238), -- jeepney Cubao → SM Fairview: MRT-7 Don Antonio Station
-    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 262), -- jeepney Cubao → SM Fairview: MRT-7 Batasan Station
-    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 292), -- jeepney Cubao → SM Fairview: MRT-7 Manggahan Station
-    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 340), -- jeepney Cubao → SM Fairview: MRT-7 Doña Carmen Station
-    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 375), -- jeepney Cubao → SM Fairview: MRT-7 Regalado Avenue Station
-    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 450), -- jeepney Cubao → SM Fairview: MRT-7 Mindanao Avenue Station
-    ('8a30bb09-0ee3-4b65-a4bd-784c75149c72'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 29), -- jeepney SM Fairview → Amparo sa Nana: MRT-7 Quirino Station
-    ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 203), -- jeepney Novaliches → Tala: MRT-7 Mindanao Avenue Station
-    ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 230), -- jeepney Novaliches → Tala: MRT-7 Quirino Station
-    ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 331), -- jeepney Novaliches → Tala: MRT-7 Sacred Heart Station
-    ('a6dc5193-0dc9-4fde-964f-dd65272f6021'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 432), -- jeepney Bagong Silang Kanan 5 → SM Fairview: MRT-7 Mindanao Avenue Station
-    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 117), -- jeepney Novaliches → Philcoa: MRT-7 Regalado Avenue Station
-    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 150), -- jeepney Novaliches → Philcoa: MRT-7 Doña Carmen Station
-    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 191), -- jeepney Novaliches → Philcoa: MRT-7 Manggahan Station
-    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 220), -- jeepney Novaliches → Philcoa: MRT-7 Batasan Station
-    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 247), -- jeepney Novaliches → Philcoa: MRT-7 Don Antonio Station
-    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 300), -- jeepney Novaliches → Philcoa: MRT-7 Tandang Sora Station
-    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 315), -- jeepney Novaliches → Philcoa: MRT-7 University Avenue Station
-    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 49), -- jeepney Dahlia → Pier: MRT-7 Doña Carmen Station
-    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 90), -- jeepney Dahlia → Pier: MRT-7 Manggahan Station
-    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 120), -- jeepney Dahlia → Pier: MRT-7 Batasan Station
-    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 147), -- jeepney Dahlia → Pier: MRT-7 Don Antonio Station
-    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 200), -- jeepney Dahlia → Pier: MRT-7 Tandang Sora Station
-    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 215), -- jeepney Dahlia → Pier: MRT-7 University Avenue Station
-    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 488), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Regalado Avenue Station
-    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 521), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Doña Carmen Station
-    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 562), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Manggahan Station
-    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 592), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Batasan Station
-    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 619), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Don Antonio Station
-    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 672), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Tandang Sora Station
-    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 687), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 University Avenue Station
-    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 133), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 University Avenue Station
-    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 149), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Tandang Sora Station
-    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 207), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Don Antonio Station
-    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 231), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Batasan Station
-    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 261), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Manggahan Station
-    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 309), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Doña Carmen Station
-    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 345), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Regalado Avenue Station
-    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 422), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Mindanao Avenue Station
-    ('cd32dcb1-2145-410d-9589-0a8baaeea51a'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 28), -- jeepney SM Fairview → Capitol: MRT-7 Quirino Station
-    ('d3318898-b4e0-4964-8eba-2c69c89bd839'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 437), -- bus Ortigas Ave. → Quezon City Hall: MRT-7 University Avenue Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 650), -- bus PITX → S. Palay: MRT-7 University Avenue Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 667), -- bus PITX → S. Palay: MRT-7 Tandang Sora Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 724), -- bus PITX → S. Palay: MRT-7 Don Antonio Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 748), -- bus PITX → S. Palay: MRT-7 Batasan Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 780), -- bus PITX → S. Palay: MRT-7 Manggahan Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 828), -- bus PITX → S. Palay: MRT-7 Doña Carmen Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 863), -- bus PITX → S. Palay: MRT-7 Regalado Avenue Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 949), -- bus PITX → S. Palay: MRT-7 Mindanao Avenue Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 977), -- bus PITX → S. Palay: MRT-7 Quirino Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 1078), -- bus PITX → S. Palay: MRT-7 Sacred Heart Station
-    ('ebd4cb2e-d422-4dc9-acb0-620b37fd5f44'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 81), -- e_jeepney Malaria → SM Fairview: MRT-7 Sacred Heart Station
-    ('ebd4cb2e-d422-4dc9-acb0-620b37fd5f44'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 182) -- e_jeepney Malaria → SM Fairview: MRT-7 Quirino Station
+    ('035d8d0e-b4e1-4582-9833-a8566c18e15c'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 71), -- bus UP Diliman → UPLB: University Avenue Station
+    ('2eed1668-fdc4-4a7c-b644-e706153f33fc'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 67), -- jeepney SM Fairview → Bagong Silang Kanan 5: Mindanao Avenue Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 717), -- bus S. Palay → PITX: Sacred Heart Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 820), -- bus S. Palay → PITX: Quirino Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 1018), -- bus S. Palay → PITX: Regalado Avenue Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 1051), -- bus S. Palay → PITX: Doña Carmen Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 1093), -- bus S. Palay → PITX: Manggahan Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 1122), -- bus S. Palay → PITX: Batasan Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 1149), -- bus S. Palay → PITX: Don Antonio Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 1203), -- bus S. Palay → PITX: Tandang Sora Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 1219), -- bus S. Palay → PITX: University Avenue Station
+    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 50), -- jeepney Philcoa → Novaliches: University Avenue Station
+    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 66), -- jeepney Philcoa → Novaliches: Tandang Sora Station
+    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 123), -- jeepney Philcoa → Novaliches: Don Antonio Station
+    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 147), -- jeepney Philcoa → Novaliches: Batasan Station
+    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 177), -- jeepney Philcoa → Novaliches: Manggahan Station
+    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 225), -- jeepney Philcoa → Novaliches: Doña Carmen Station
+    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 260), -- jeepney Philcoa → Novaliches: Regalado Avenue Station
+    ('64bbc1b8-0aea-46df-a664-8fc681c1242d'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 140), -- jeepney Capitol → SM Fairview: Quirino Station
+    ('78cd7692-4c2a-410d-b3e0-5d8f56eb8326'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 400), -- jeepney Bagong Silang Kanan 5 → SM Fairview: Mindanao Avenue Station
+    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 390), -- jeepney Pier → Dahlia: University Avenue Station
+    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 406), -- jeepney Pier → Dahlia: Tandang Sora Station
+    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 463), -- jeepney Pier → Dahlia: Don Antonio Station
+    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 487), -- jeepney Pier → Dahlia: Batasan Station
+    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 517), -- jeepney Pier → Dahlia: Manggahan Station
+    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 565), -- jeepney Pier → Dahlia: Doña Carmen Station
+    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 164), -- jeepney Cubao → SM Fairview: University Avenue Station
+    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 180), -- jeepney Cubao → SM Fairview: Tandang Sora Station
+    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 238), -- jeepney Cubao → SM Fairview: Don Antonio Station
+    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 262), -- jeepney Cubao → SM Fairview: Batasan Station
+    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 292), -- jeepney Cubao → SM Fairview: Manggahan Station
+    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 340), -- jeepney Cubao → SM Fairview: Doña Carmen Station
+    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 375), -- jeepney Cubao → SM Fairview: Regalado Avenue Station
+    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 450), -- jeepney Cubao → SM Fairview: Mindanao Avenue Station
+    ('8a30bb09-0ee3-4b65-a4bd-784c75149c72'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 29), -- jeepney SM Fairview → Amparo sa Nana: Quirino Station
+    ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 203), -- jeepney Novaliches → Tala: Mindanao Avenue Station
+    ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 230), -- jeepney Novaliches → Tala: Quirino Station
+    ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 331), -- jeepney Novaliches → Tala: Sacred Heart Station
+    ('a6dc5193-0dc9-4fde-964f-dd65272f6021'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 432), -- jeepney Bagong Silang Kanan 5 → SM Fairview: Mindanao Avenue Station
+    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 117), -- jeepney Novaliches → Philcoa: Regalado Avenue Station
+    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 150), -- jeepney Novaliches → Philcoa: Doña Carmen Station
+    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 191), -- jeepney Novaliches → Philcoa: Manggahan Station
+    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 220), -- jeepney Novaliches → Philcoa: Batasan Station
+    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 247), -- jeepney Novaliches → Philcoa: Don Antonio Station
+    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 300), -- jeepney Novaliches → Philcoa: Tandang Sora Station
+    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 315), -- jeepney Novaliches → Philcoa: University Avenue Station
+    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 49), -- jeepney Dahlia → Pier: Doña Carmen Station
+    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 90), -- jeepney Dahlia → Pier: Manggahan Station
+    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 120), -- jeepney Dahlia → Pier: Batasan Station
+    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 147), -- jeepney Dahlia → Pier: Don Antonio Station
+    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 200), -- jeepney Dahlia → Pier: Tandang Sora Station
+    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 215), -- jeepney Dahlia → Pier: University Avenue Station
+    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 488), -- jeepney Bagong Silang Kanan 5 → Philcoa: Regalado Avenue Station
+    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 521), -- jeepney Bagong Silang Kanan 5 → Philcoa: Doña Carmen Station
+    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 562), -- jeepney Bagong Silang Kanan 5 → Philcoa: Manggahan Station
+    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 592), -- jeepney Bagong Silang Kanan 5 → Philcoa: Batasan Station
+    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 619), -- jeepney Bagong Silang Kanan 5 → Philcoa: Don Antonio Station
+    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 672), -- jeepney Bagong Silang Kanan 5 → Philcoa: Tandang Sora Station
+    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 687), -- jeepney Bagong Silang Kanan 5 → Philcoa: University Avenue Station
+    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 133), -- jeepney Philcoa → Bagong Silang Kanan 5: University Avenue Station
+    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 149), -- jeepney Philcoa → Bagong Silang Kanan 5: Tandang Sora Station
+    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 207), -- jeepney Philcoa → Bagong Silang Kanan 5: Don Antonio Station
+    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 231), -- jeepney Philcoa → Bagong Silang Kanan 5: Batasan Station
+    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 261), -- jeepney Philcoa → Bagong Silang Kanan 5: Manggahan Station
+    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 309), -- jeepney Philcoa → Bagong Silang Kanan 5: Doña Carmen Station
+    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 345), -- jeepney Philcoa → Bagong Silang Kanan 5: Regalado Avenue Station
+    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 422), -- jeepney Philcoa → Bagong Silang Kanan 5: Mindanao Avenue Station
+    ('cd32dcb1-2145-410d-9589-0a8baaeea51a'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 28), -- jeepney SM Fairview → Capitol: Quirino Station
+    ('d3318898-b4e0-4964-8eba-2c69c89bd839'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 437), -- bus Ortigas Ave. → Quezon City Hall: University Avenue Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 650), -- bus PITX → S. Palay: University Avenue Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 667), -- bus PITX → S. Palay: Tandang Sora Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 724), -- bus PITX → S. Palay: Don Antonio Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 748), -- bus PITX → S. Palay: Batasan Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 780), -- bus PITX → S. Palay: Manggahan Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 828), -- bus PITX → S. Palay: Doña Carmen Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 863), -- bus PITX → S. Palay: Regalado Avenue Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 949), -- bus PITX → S. Palay: Mindanao Avenue Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 977), -- bus PITX → S. Palay: Quirino Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 1078), -- bus PITX → S. Palay: Sacred Heart Station
+    ('ebd4cb2e-d422-4dc9-acb0-620b37fd5f44'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 81), -- e_jeepney Malaria → SM Fairview: Sacred Heart Station
+    ('ebd4cb2e-d422-4dc9-acb0-620b37fd5f44'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 182) -- e_jeepney Malaria → SM Fairview: Quirino Station
 ),
 mrt7_lines(route_variant_id, saved_at) as (values
     ('035d8d0e-b4e1-4582-9833-a8566c18e15c'::uuid, '2026-11-27T06:14:06.650714+00:00'::timestamptz),

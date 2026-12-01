@@ -1,10 +1,13 @@
-// MRT-7's stations as hintuans, made the way the rail import made LRT-1's, LRT-2's and MRT-3's
-// (2026-10-02): a box over each station from its outline on OpenStreetMap (station-box.mjs), named
-// "<line> <name> Station", its informal name what people say, the sign's name an alias where they
-// differ. The owner's decisions of 2026-11-29 (.scratch/mrt-7-stations/checklist.md): stations
-// only, no MRT-7 route while the line is not running, and no `line` on the boxes (stop_line_named
-// allows only the running lines), so they are plain hintuans that the road routes passing them
-// list as stops (ADR 0010, ADR 0013). Each box at most MAX_CENTRED_M across.
+// MRT-7's stations as hintuans, made the way the rail import made LRT-1's, LRT-2's and MRT-3's: a
+// box over each station from its outline on OpenStreetMap (station-box.mjs), its informal name what
+// people say, the sign's name an alias where they differ. Named "<name> Station", without the line,
+// as a station of a running line reads on the map (nameOnMap). Stations only, no MRT-7 route while
+// the line is not running, and no `line` on the boxes (stop_line_named allows only the running
+// lines), so they are plain hintuans that the road routes passing them list as stops (ADR 0010,
+// ADR 0013; .scratch/mrt-7-stations/checklist.md). Each box at most MAX_CENTRED_M across, but one.
+//
+// --write refuses while a box has another hotspot near it or of its name, the publish's map-data
+// check finds a new problem, or the boxes would change links that are not theirs to add.
 //
 // Station outlines and track © OpenStreetMap contributors, ODbL 1.0
 // (https://www.openstreetmap.org/copyright), read from api.openstreetmap.org. The links come from
@@ -27,6 +30,7 @@ import {
   ringToPolygon,
   segmentsIntersect,
 } from '../../src/features/routes/geo/ring.ts';
+import { hotspotLabel, nameOnMap } from '../../src/features/routes/model/hotspots.ts';
 import { placeKey } from '../../src/features/routes/model/places.ts';
 import { isLineMode } from '../../src/features/routes/model/routes.ts';
 import { haversine, roundLngLat } from '../../src/shared/utils/geo.ts';
@@ -47,8 +51,10 @@ const TRACK = ['relation/9140121', 'relation/9327431'];
 /**
  * The stations, north to south, each by its outline on OpenStreetMap (the station building, named
  * as the sign) and, where people say it differently, its informal name (the checklist).
- * San Jose del Monte and Tala are not here: on 2026-12-01 OpenStreetMap has neither (no station,
- * building or stop of either name; the track ends at buffer stops near 14.7706, 121.0788).
+ * `placeOf` names a hotspot whose place the station joins: its informal name is read from that
+ * hotspot as the tables have it. San Jose del Monte and Tala are not here: OpenStreetMap has
+ * neither yet (no station, building or stop of either name; the track ends at buffer stops near
+ * 14.7706, 121.0788).
  */
 export const STATIONS = [
   { sign: 'Sacred Heart', osm: 'relation/21066683' },
@@ -62,10 +68,14 @@ export const STATIONS = [
   { sign: 'Don Antonio', osm: 'way/26202828' },
   { sign: 'Tandang Sora', osm: 'way/670398505' },
   // Its outline is only the platform, in the middle of Commonwealth: the box reaches across to the
-  // road on each side, past MAX_CENTRED_M, so the routes there pass it (the owner, 2026-12-01).
+  // road on each side, past MAX_CENTRED_M if it must, so the routes there pass it.
   { sign: 'University Avenue', osm: 'way/529409684', toRoads: true },
-  // The place the Quezon City Hall NHA Interchange terminal carries, as the owner wants.
-  { sign: 'Quezon Memorial Circle', osm: 'way/547151163', informal: 'Quezon City Hall' },
+  // The place of the Quezon City Hall NHA Interchange terminal.
+  {
+    sign: 'Quezon Memorial Circle',
+    osm: 'way/547151163',
+    placeOf: 'a1f52a81-6b3c-4219-a832-210cfbe54a9f',
+  },
   // MRT-7's own platform by the North Triangle Common Station, some 330 m north of MRT-3's box.
   { sign: 'North Avenue', osm: 'way/910344270' },
 ];
@@ -82,7 +92,7 @@ export function stationRow(station, ring, date) {
   const informal = station.informal ?? station.sign;
   return {
     id: stationId(station.osm),
-    name: `MRT-7 ${station.sign} Station`,
+    name: `${station.sign} Station`,
     informal,
     aliases: informal === station.sign ? [] : [station.sign],
     kind: 'hintuan',
@@ -91,6 +101,29 @@ export function stationRow(station, ring, date) {
     note: `OpenStreetMap ${station.osm}, ${date}`,
     line: null,
   };
+}
+
+/**
+ * The station with its informal name settled: the one it says, or, with `placeOf`, the label of
+ * the hotspot whose place it joins, from `hotspotRows`. Throws when that hotspot is gone.
+ */
+export function withPlace(station, hotspotRows) {
+  if (!station.placeOf) return station;
+  const host = hotspotRows.find((s) => s.id === station.placeOf);
+  if (!host) throw new Error(`${station.sign}: the hotspot ${station.placeOf} to join is gone`);
+  return { ...station, informal: hotspotLabel(host) };
+}
+
+/**
+ * A station's box: with `toRoads`, one that reaches the road on each side (stationBox).
+ * Throws when there is no box, or a `toRoads` station's roads are not both there.
+ */
+export function boxFor(station, outline, track, roads) {
+  const box = stationBox(outline, track, station.toRoads ? roads : null);
+  if (!box) throw new Error(`${station.osm}: no outline or no track near it`);
+  if (station.toRoads && !box.toRoads)
+    throw new Error(`${station.osm}: no road on each side, within reach and not hard by the track`);
+  return box;
 }
 
 /** An element and what it is made of, as OpenStreetMap's API gives it. */
@@ -166,12 +199,23 @@ function directionLabels({ directionRows, hotspotRows }) {
  * Its line, not its route's revision, which every link written elsewhere bumps (the beside relink).
  */
 async function directionsSavedAt({ url, key }) {
-  const res = await fetch(`${url}/rest/v1/route_variant?select=id,updated_at&order=id.asc`, {
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!res.ok) throw new Error(`route_variant: HTTP ${res.status} ${await res.text()}`);
-  return new Map((await res.json()).map((v) => [v.id, v.updated_at]));
+  const PAGE = 1000;
+  const saved = new Map();
+  for (let from = 0; ; from += PAGE) {
+    const res = await fetch(`${url}/rest/v1/route_variant?select=id,updated_at&order=id.asc`, {
+      headers: {
+        apikey: key,
+        Authorization: `Bearer ${key}`,
+        Range: `${from}-${from + PAGE - 1}`,
+      },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok && res.status !== 206)
+      throw new Error(`route_variant: HTTP ${res.status} ${await res.text()}`);
+    const page = await res.json();
+    for (const v of page) saved.set(v.id, v.updated_at);
+    if (page.length < PAGE) return saved;
+  }
 }
 
 /** What the publish's own check says of the map with these rows (the rail import ran it too). */
@@ -191,6 +235,8 @@ async function main() {
   const date = new Date().toISOString().slice(0, 10);
   const config = databaseConfig(ROOT);
   if (!config) throw new Error('No database address or publishable key (.env.production).');
+  // Read first: a line redrawn after this is one the apply's guard catches.
+  const savedAt = await directionsSavedAt(config);
   const rows = await databaseReader(config).tables();
   // The road routes' lines, for a box that reaches across to the roads.
   const roads = rows.directionRows
@@ -199,16 +245,16 @@ async function main() {
   const track = await trackOf();
   const built = [];
   for (const station of STATIONS) {
-    const box = stationBox(await outlineOf(station), track, station.toRoads ? roads : null);
-    if (!box) throw new Error(`${station.osm}: no outline or no track near it`);
-    if (station.toRoads && !box.toRoads) throw new Error(`${station.osm}: no road on each side`);
-    built.push({ station, box, row: stationRow(station, box.ring, date) });
+    const settled = withPlace(station, rows.hotspotRows);
+    const box = boxFor(settled, await outlineOf(settled), track, roads);
+    built.push({ station: settled, box, row: stationRow(settled, box.ring, date) });
   }
   const ours = new Set(built.map((b) => b.row.id));
   const before = planRelink(rows, () => false);
   const withBoxes = { ...rows, hotspotRows: [...rows.hotspotRows, ...built.map((b) => b.row)] };
   const { add, other } = planRelink(withBoxes, (stop) => ours.has(stop.id));
   const labels = directionLabels(withBoxes);
+  const refusals = [];
   for (const { station, box, row } of built) {
     const links = add.filter((a) => a.stopId === row.id);
     const { near, sameName, place } = clashesOf(row, rows.hotspotRows);
@@ -218,8 +264,13 @@ async function main() {
         `"${row.informal}"${place.length ? `, joins ${place.map((s) => s.name).join(', ')}` : ''}; ${links.length} link(s)`,
     );
     for (const a of links) console.log(`    + ${labels.get(a.variantId)} @${a.sequence}`);
-    for (const s of near) console.log(`    ! near ${s.name}`);
-    for (const s of sameName) console.log(`    ! ${s.name} already has this name`);
+    for (const s of near) refusals.push(`${row.name}: near ${s.name}`);
+    for (const s of sameName) refusals.push(`${row.name}: ${s.name} already has this name`);
+    // Not refused: the ground names differ, but the map labels a running line's station without its line.
+    for (const s of rows.hotspotRows.filter(
+      (o) => o.name !== row.name && nameOnMap(o) === row.name,
+    ))
+      console.log(`    note: on the map ${s.name} reads "${row.name}" too`);
   }
   const added = other.filter((o) => !before.other.includes(o));
   console.log(
@@ -238,10 +289,13 @@ async function main() {
       ? `The map-data check, new:\n  ${fresh.join('\n  ')}`
       : 'The map-data check: nothing new.',
   );
-  if (added.length)
-    console.log(`The boxes change links not theirs to add:\n  ${added.join('\n  ')}`);
+  refusals.push(...fresh.filter((m) => m.startsWith('problem:')));
+  refusals.push(...added.map((o) => `a link not theirs to add: ${o}`));
+  if (refusals.length) console.log(`\nRefused for --write:\n  ${refusals.join('\n  ')}`);
   if (!process.argv.includes('--write')) return;
-  const savedAt = await directionsSavedAt(config);
+  if (refusals.length) throw new Error('Nothing written: see "Refused for --write" above.');
+  if (add.some((a) => !savedAt.has(a.variantId)))
+    throw new Error('Nothing written: a linked direction was not there when the lines were read.');
   const sql = mrt7Sql({
     boxes: built.map((b) => b.row),
     links: add.map((a) => ({

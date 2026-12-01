@@ -15,7 +15,8 @@ opens, its train line is added and these same boxes become its stations.
 ## How the script makes each one
 
 As the rail import made LRT-1's, LRT-2's and MRT-3's (2026-10-02): a rectangle over the station's
-outline on OpenStreetMap, laid along its track, at least 20 m wide, named "MRT-7 _sign_ Station",
+outline on OpenStreetMap, laid along its track, at least 20 m wide, named "_sign_ Station" without the line (the owner,
+2026-12-01: as MRT-3's stations read on the map),
 its informal name what people say, the sign's name an alias where the two differ, and its note the
 OpenStreetMap way it came from. Then cut to reach at most 59 m, so a tap in it while drawing a route
 lands in its middle (PR #1325). On Commonwealth most stations' outlines span the road, so most boxes
@@ -51,7 +52,8 @@ OpenStreetMap; © OpenStreetMap contributors, ODbL). Each link opens the spot on
 - [x] **Quirino**: informal **"Quirino Highway"**, not "Quirino", so it doesn't merge with
   LRT-1's Quirino station in Malate. 14.73546, 121.06668,
   [OSM](https://www.openstreetmap.org/?mlat=14.73546&mlon=121.06668#map=18/14.73546/121.06668).
-  Made: 58 × 58 m, alias "Quirino", 7 links.
+  Made: "Quirino Station", 58 × 58 m, alias "Quirino", 7 links. On the map LRT-1's Quirino Station
+  reads "Quirino Station" too; the places stay apart (Quirino Highway, Quirino).
 - [x] **Mindanao Avenue**: informal "Mindanao Avenue". 14.73303, 121.06124,
   [OSM](https://www.openstreetmap.org/?mlat=14.73303&mlon=121.06124#map=18/14.73303/121.06124).
   Made: 59 × 59 m, 7 links.
@@ -81,18 +83,21 @@ OpenStreetMap; © OpenStreetMap contributors, ODbL). Each link opens the spot on
   the studio measures it, so today a Snap tap inside it still centres on it; regenerated after a
   road line moves outward it would pass `MAX_CENTRED_M`, and a tap inside it would stay where it
   lands.
-- [x] **Quezon Memorial Circle**: joins the place the Quezon City Hall NHA Interchange terminal
-  carries, whose informal name is **"Quezon City Hall"**, so the box's informal name is "Quezon
-  City Hall" with "Quezon Memorial Circle" as its alias (the owner confirmed it, 2026-12-01). 14.65223, 121.04759,
+- [x] **Quezon Memorial Circle**: joins the place of the Quezon City Hall NHA Interchange
+  terminal (the owner, 2026-12-01). The script reads that terminal's informal name when it runs and
+  gives it to the box, the sign's name its alias. On the live tables of 2026-12-01 the terminal's
+  informal name is **"Quezon City Hall"** (the published file of 2026-11-30 still says "Quezon
+  Memorial Circle"), so today the box is "Quezon City Hall", alias "Quezon Memorial Circle"; were
+  the terminal renamed back, a regenerate would follow it. 14.65223, 121.04759,
   [OSM](https://www.openstreetmap.org/?mlat=14.65223&mlon=121.04759#map=18/14.65223/121.04759).
   Made: 52 × 52 m, 0 links (no route drawn passes it yet).
 - [x] **North Avenue (common station)**: **not skipped**, because MRT-3's North Avenue box does
-  **not** cover it. The
-  landmarks file's point (14.65763, 121.03629) is the Metro Manila Subway's North Avenue station
+  **not** cover it. The landmarks file's point (14.65763, 121.03629) is the Metro Manila Subway's North Avenue station
   (OpenStreetMap node 13565942044, network "Metro Manila Subway"), not MRT-7's. MRT-7's is its own
   platform by the North Triangle Common Station (way 910344270, 14.65515, 121.03207,
   [OSM](https://www.openstreetmap.org/?mlat=14.65515&mlon=121.03207#map=18/14.65515/121.03207)),
-  some 330 m north of MRT-3's box. Made: 51 × 44 m, informal "North Avenue", so it and MRT-3's box
+  some 330 m north of MRT-3's box. Made: "North Avenue Station" (on the map MRT-3's reads the same),
+  51 × 44 m, informal "North Avenue", so it and MRT-3's box
   are one place, "North Avenue", as the owner confirmed (2026-12-01); 0 links (no route drawn passes
   it yet).
 

@@ -1,5 +1,5 @@
 // A station's hintuan box, from its outline on OpenStreetMap: the rail import's shape (LRT-1, LRT-2
-// and MRT-3, 2026-10-02), a rectangle over the station laid along its track, at least 20 m wide,
+// and MRT-3), a rectangle over the station laid along its track, at least 20 m wide,
 // here cut down to the size the studio centres a tap in (MAX_CENTRED_M) so a Snap tap on it lands
 // in its middle. Pure: the outline and the track in, the box out. mrt7-stations.mjs uses it.
 import { MAX_CENTRED_M } from '../../src/features/studio/drawing/tap-point.ts';
@@ -72,9 +72,10 @@ export function boxSides(stationAlong, stationAcross, angle, max = MAX_ACROSS_M)
  *
  * With `roads` (road lines as [lng, lat] lines), the box is instead MIN_WIDTH_M along the track and
  * reaches across it to the nearest road on each side, so a road line meets its edge: for a station
- * whose outline is only its platform in the middle of a wide road (University Avenue, the owner,
- * 2026-12-01). Such a box may reach past MAX_ACROSS_M; one with no road on either side within
- * ROAD_REACH_M is made as without `roads`.
+ * whose outline is only its platform in the middle of a wide road (University Avenue). Such a box
+ * may reach past MAX_ACROSS_M. One without a road on each side between ROAD_NEAR_M and
+ * ROAD_REACH_M is made as without `roads`: a road nearer than that is a cross street, which would
+ * make a sliver.
  */
 export function stationBox(outline, track, roads = null) {
   if (outline.length < 2) return null;
@@ -133,11 +134,14 @@ export function stationBox(outline, track, roads = null) {
  */
 export const ROAD_REACH_M = 50;
 
+/** The least a box reaching for the roads may reach either side of the station's middle, in metres. */
+export const ROAD_NEAR_M = 10;
+
 /**
  * How far the nearest road runs from the station's middle on each side of the track, within the
  * box's length (`along`), measured across the track every metre of each road line. `roads` are in
  * the station's metres; `u` and `v` the track's direction and its left; `mu`, `mv` the middle.
- * Null unless a road runs on both sides within ROAD_REACH_M.
+ * Null unless the nearest road on each side is between ROAD_NEAR_M and ROAD_REACH_M off.
  */
 function roadsEitherSide(roads, u, v, [mu, mv], along) {
   let [left, right] = [Infinity, Infinity];
@@ -153,7 +157,8 @@ function roadsEitherSide(roads, u, v, [mu, mv], along) {
         else right = Math.min(right, -off);
       }
     }
-  return left <= ROAD_REACH_M && right <= ROAD_REACH_M ? { left, right } : null;
+  const fits = (m) => m >= ROAD_NEAR_M && m <= ROAD_REACH_M;
+  return fits(left) && fits(right) ? { left, right } : null;
 }
 
 /** How far a ring reaches, as the studio measures it (tap-point.ts): its bounding box's longer side. */
