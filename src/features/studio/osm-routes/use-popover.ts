@@ -26,7 +26,8 @@ export function usePopover() {
       anchor.querySelector('button')?.focus();
     };
     const handleFocusOut = (event: FocusEvent) => {
-      if (event.relatedTarget instanceof Node && anchor.contains(event.relatedTarget)) return;
+      // No next target: the window lost the focus, or a press landed on nothing focusable.
+      if (!(event.relatedTarget instanceof Node) || anchor.contains(event.relatedTarget)) return;
       setIsOpen(false);
     };
     document.addEventListener('pointerdown', handlePointerDown);

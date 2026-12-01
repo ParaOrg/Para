@@ -41,7 +41,7 @@ export function OsmTableBody({ indexState, view, query, onChange, onOpen }: OsmT
       <OsmTableMessage
         icon={<FilterIcon />}
         title="No routes match these filters"
-        text={`${formatCount(view.hiddenCount)} routes hidden by filters`}
+        text={`${formatCount(view.hiddenCount)} ${view.hiddenCount === 1 ? 'route' : 'routes'} hidden by filters`}
         action={{ label: 'Clear filters', onClick: () => onChange(withoutFilters(query)) }}
       />
     );

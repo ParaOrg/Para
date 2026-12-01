@@ -1,11 +1,11 @@
 /*
  * The OSM routes page's icons, each in currentColor; the size is the caller's. Plus, check,
  * calendar and the sort arrows are the design system's own paths in Figma (4995:2708), not yet
- * in code. Search is the drafted icon the owner approved. Clipped is drafted in the search icon's
- * style for the row's flag, for the owner to approve or redraw.
+ * in code. Search is Figma's drafted search icon. Clipped is drawn in the search icon's style:
+ * the design draws no icon for the row's flag.
  */
 
-/** Figma's search (draft, approved), 16 across. */
+/** Figma's search, 16 across. */
 export function SearchIcon() {
   return (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.33} aria-hidden>

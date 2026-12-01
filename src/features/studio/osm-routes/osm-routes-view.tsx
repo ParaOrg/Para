@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from 'react';
 
+import { cn } from '@/shared/utils/cn';
+
 import { OsmFilterBar } from './osm-filter-bar';
 import { OsmModeTabs } from './osm-mode-tabs';
 import { OsmPageBar } from './osm-page-bar';
@@ -57,6 +59,12 @@ export function OsmRoutesView({
   useEffect(() => {
     if (isUnknownRoute) onReplace({ ...query, routeId: null });
   }, [isUnknownRoute, onReplace, query]);
+  // One status, always there, whose words change: a status that appears with its words is often
+  // not read out.
+  let status = '';
+  if (indexState.status === 'loading') status = 'Loading OSM routes';
+  if (view)
+    status = `${formatCount(view.page.total)} ${view.page.total === 1 ? 'route' : 'routes'}`;
 
   return (
     <div className="flex min-h-full flex-col bg-bg-surface">
@@ -74,16 +82,12 @@ export function OsmRoutesView({
               onChange={(mode) => onChange({ ...query, mode, page: 1 })}
             />
           </div>
-          {view && (
-            <p role="status" className="text-sm/5 font-semibold text-text-primary">
-              {formatCount(view.page.total)} {view.page.total === 1 ? 'route' : 'routes'}
-            </p>
-          )}
-          {indexState.status === 'loading' && (
-            <p role="status" className="sr-only">
-              Loading OSM routes
-            </p>
-          )}
+          <p
+            role="status"
+            className={cn('text-sm/5 font-semibold text-text-primary', !view && 'sr-only')}
+          >
+            {status}
+          </p>
           <div className="pb-1.5">
             <OsmSortMenu sort={query.sort} onSortBy={sortBy} />
           </div>

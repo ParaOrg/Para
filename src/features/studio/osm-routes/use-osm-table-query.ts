@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { queryFromSearch, searchWithQuery } from './osm-table-address';
 import type { OsmTableQuery } from './osm-table-query';
+import { STUDIO_ADDRESS_EVENT } from '../maps/studio-view';
 
 /**
  * The table's query, kept in the address (osm-table-address.ts). A change of filter, sort or
@@ -12,9 +13,14 @@ export function useOsmTableQuery() {
   const [query, setQuery] = useState(() => queryFromSearch(window.location.search));
 
   useEffect(() => {
-    const handlePopState = () => setQuery(queryFromSearch(window.location.search));
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    // Back and Forward, and the studio moving itself (the top bar's OSM routes: a fresh table).
+    const handleAddress = () => setQuery(queryFromSearch(window.location.search));
+    window.addEventListener('popstate', handleAddress);
+    window.addEventListener(STUDIO_ADDRESS_EVENT, handleAddress);
+    return () => {
+      window.removeEventListener('popstate', handleAddress);
+      window.removeEventListener(STUDIO_ADDRESS_EVENT, handleAddress);
+    };
   }, []);
 
   const write = (next: OsmTableQuery, isNewStep: boolean) => {

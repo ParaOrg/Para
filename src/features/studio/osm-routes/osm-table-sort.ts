@@ -6,7 +6,12 @@ type Compare = (a: OsmRouteSummary, b: OsmRouteSummary) => number;
 /** One collator for every comparison: localeCompare with options builds one a call. */
 const COLLATOR = new Intl.Collator('en', { numeric: true });
 
-const byText = (a: string, b: string) => COLLATOR.compare(a, b);
+/** Two words in the table's order, by the English collator: "T2" before "T10". */
+export function compareText(a: string, b: string): number {
+  return COLLATOR.compare(a, b);
+}
+
+const byText = compareText;
 
 /** Each column's order, smallest first. */
 const ASCENDING: Record<SortKey, Compare> = {
