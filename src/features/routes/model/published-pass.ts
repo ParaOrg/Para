@@ -36,7 +36,8 @@ export function readablePass(pass: unknown): pass is LngLat[][] {
  * Keeps the stretches a line file brought, under the line object it brought
  * (`shape`). A file without them, or with something else under their names,
  * keeps nothing, and that line's stretches are worked out on the phone
- * (stretchesPast). No `beside` is none.
+ * (stretchesPast). No `beside` is none; one that is not a list of ids, each
+ * with its stretch (the last of `pass`, one each), keeps nothing either.
  */
 export function keepLinePass(
   shape: object,
@@ -44,7 +45,12 @@ export function keepLinePass(
 ): void {
   const beside = file.beside ?? [];
   const isIds = Array.isArray(beside) && beside.every((id) => typeof id === 'string');
-  if (typeof file.passKey === 'string' && readablePass(file.pass) && isIds)
+  if (
+    typeof file.passKey === 'string' &&
+    readablePass(file.pass) &&
+    isIds &&
+    beside.length <= file.pass.length
+  )
     published.set(shape, { pass: file.pass, passKey: file.passKey, beside });
 }
 
@@ -66,4 +72,17 @@ export function publishedStretches(v: Direction, boxes: readonly PassBox[]): Pas
   if (line.length < 2 || known.length < beside.length) return null;
   if (passKey(boxesReached(v, line, boxes), known) !== kept.passKey) return null;
   return kept.pass.map((coordinates) => passFeature(v, coordinates));
+}
+
+/**
+ * The stretch the line file brought for one box its line stops at beside it,
+ * or null: the file lists those boxes (`beside`) and their stretches last in
+ * `pass`, one each, in that order. On this very line, as the file brought it;
+ * for a ride's cut (beside-source.ts), which needs no more.
+ */
+export function publishedBesideStretch(v: Direction, hotspotId: string): LngLat[] | null {
+  const kept = v.shape ? published.get(v.shape) : undefined;
+  const i = kept ? kept.beside.indexOf(hotspotId) : -1;
+  if (!kept || i < 0) return null;
+  return kept.pass[kept.pass.length - kept.beside.length + i];
 }

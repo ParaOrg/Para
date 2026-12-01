@@ -1,12 +1,11 @@
 import { haversine, lineLength, type LngLat } from '@/shared/utils/geo';
 
-import { besideDots } from './beside-stretches';
+import { besideDots } from './beside-source';
 import { directionEndBoxes } from './end-boxes';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { servedBy, directionLine, isLoop, type Direction } from './routes';
-import { hintuansAlong } from './stops-along';
-import { drawnFromTheEnd, loopTimeline, timelineFor, type Timeline } from './timeline';
+import { drawnFromTheEnd, firstPassed, loopTimeline, timelineFor, type Timeline } from './timeline';
 import { passStretches } from '../geo/pass';
 
 /*
@@ -94,7 +93,7 @@ export function rideCut(
     const metres = distanceAlong(ride, piece[0]) + lineLength(piece) / 2;
     dots.push({ hotspotId: s.id, at: pointAt(ride, metres).point, metres });
   }
-  // A place the line passes no box of is cut beside its box, if it stops there (beside-stretches.ts).
+  // A place the line passes no box of is cut level with its box, if it stops there beside it (beside-source.ts).
   if (dots.length === 0) dots.push(...besideDots(v, ride, hotspots, key));
   dots.sort((a, b) => a.metres - b.metres);
   const end = dots[dots.length - 1];
@@ -215,7 +214,7 @@ function tipMetres(
   hotspots: readonly Hotspot[],
   tipId: string | null,
 ): number | undefined {
-  const id = tipId ?? hintuansAlong(directionLine(v), hotspots, v.route)[0]?.hotspot.id;
+  const id = tipId ?? firstPassed(directionLine(v), hotspots, v.route)?.id;
   return id === undefined ? undefined : rideCut(v, hotspots, id)?.metres;
 }
 

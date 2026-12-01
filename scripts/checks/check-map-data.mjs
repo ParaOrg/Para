@@ -68,7 +68,8 @@ import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
 import { firstNearIndex } from '../../src/features/routes/geo/pass.ts';
 import { linePass, passBoxes } from '../../src/features/routes/model/line-pass.ts';
 import { BESIDE_WITHIN_M } from '../../src/features/routes/geo/beside.ts';
-import { travelEndsOf } from '../../src/features/routes/model/beside-rule.ts';
+import { travelEndsOf } from '../../src/features/routes/model/beside-source.ts';
+import { besideStretches } from '../../src/features/routes/model/beside-stretches.ts';
 import { besideIndex } from '../../src/features/routes/model/stops-along.ts';
 import { readablePass } from '../../src/features/routes/model/published-pass.ts';
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
@@ -391,7 +392,7 @@ export function checkMapData(file) {
 
     // The orange stretches its line file carries, if any (readPublished), as the app would read them.
     if (v.pass !== undefined || v.passKey !== undefined) {
-      const own = linePass(v, boxes, stops);
+      const own = linePass(v, boxes, besideStretches(v, stops));
       if (typeof v.passKey !== 'string' || !readablePass(v.pass) || v.passKey !== own.passKey)
         passOther.push(`${name} (lines/${v.id}.json)`);
       else if (!sameStretches(v.pass, own.pass)) {

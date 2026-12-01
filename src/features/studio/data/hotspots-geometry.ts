@@ -1,6 +1,6 @@
 import { passIndex } from '@/features/routes/geo/pass';
 import { firstTouchIndex, type Ring } from '@/features/routes/geo/ring';
-import { travelEndsOf } from '@/features/routes/model/beside-rule';
+import { travelEndsOf } from '@/features/routes/model/beside-source';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import { servedBy, directionLine, isLoop, type DirectionRow } from '@/features/routes/model/routes';
 import { besideIndex } from '@/features/routes/model/stops-along';
@@ -45,6 +45,27 @@ export function linksThrough(
     if (idx >= 0) out.push({ directionId: v.id, sequence: idx });
   }
   return out;
+}
+
+/**
+ * Of these links (linksThrough's), the directions whose line does not pass
+ * the outline: linked because they run beside it (stops-along.ts). What the
+ * hotspot panel marks "beside".
+ */
+export function besideOnly(
+  ring: Ring,
+  links: readonly { directionId: string }[],
+  directions: readonly DirectionRow[],
+): Set<string> {
+  const byId = new Map(directions.map((v) => [v.id, v]));
+  return new Set(
+    links
+      .filter((l) => {
+        const v = byId.get(l.directionId);
+        return v !== undefined && passIndex(directionLine(v), ring) < 0;
+      })
+      .map((l) => l.directionId),
+  );
 }
 
 /**

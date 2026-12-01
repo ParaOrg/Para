@@ -487,7 +487,7 @@ test('a jeep’s SWITCH lands a place with a box on each side of the road on its
     routeTimeline(
       v,
       twoBoxes,
-      hintuansAlong(directionLine(v), twoBoxes, v.route).map((a) => a.hotspot),
+      hintuansAlong(directionLine(v), twoBoxes, v.route, undefined).map((a) => a.hotspot),
     ).between;
   const back1 = withLine('back', [...LINE].reverse(), true);
   assert.deepEqual(

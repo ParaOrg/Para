@@ -14,7 +14,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { hintuanLinksFor } from '../../src/features/studio/data/route-draft-edits.ts';
+import { hintuanLinksFor } from '../../src/features/studio/data/hintuan-links.ts';
 import { databaseConfig, databaseReader } from '../publish/read-database.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');

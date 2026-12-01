@@ -1,6 +1,6 @@
 import { ESTABLISHMENT_COLOURS } from '@/design-system/foundation/establishment-colours';
 
-import type { EstablishmentFamily } from './establishment-kinds';
+import type { EstablishmentFamily } from './establishment-families';
 
 /**
  * Each family's name colour, as the map writes a place's name beside its marker (tokens.css,

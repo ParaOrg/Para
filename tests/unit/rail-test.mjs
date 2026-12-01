@@ -123,7 +123,7 @@ const LINE = [
   [0.02, 0],
   [0.03, 0],
 ];
-const ids = (route) => hintuansAlong(LINE, HOTSPOTS, route).map((a) => a.hotspot.id);
+const ids = (route) => hintuansAlong(LINE, HOTSPOTS, route, undefined).map((a) => a.hotspot.id);
 
 test('along the same road, a road route lists the stations it passes; a train only its own', () => {
   const all = ['jeep-buendia', 'lrt-buendia', 'jeep-libertad', 'mrt-taft'];
@@ -134,7 +134,7 @@ test('along the same road, a road route lists the stations it passes; a train on
 });
 
 test("a road route's timeline names a station by its own name, one row with a hintuan of its place", () => {
-  const along = hintuansAlong(LINE, HOTSPOTS, BUS).map((a) => a.hotspot);
+  const along = hintuansAlong(LINE, HOTSPOTS, BUS, undefined).map((a) => a.hotspot);
   const [head, tail] = [HOTSPOTS[0], HOTSPOTS[1]];
   const rows = timelineFor(head, tail, false, along, LINE[0]).between;
   assert.deepEqual(
@@ -149,16 +149,16 @@ test("a road route's timeline names a station by its own name, one row with a hi
 
 test('a road route passing a ferry station does not list it; the ferry does', () => {
   const pier = [HOTSPOTS[0], HOTSPOTS[1], hintuan('pier', 0.015, 'Pier', 'PRFS')];
-  assert.deepEqual(hintuansAlong(LINE, pier, JEEP), []);
+  assert.deepEqual(hintuansAlong(LINE, pier, JEEP, undefined), []);
   assert.deepEqual(
-    hintuansAlong(LINE, pier, PRFS).map((a) => a.hotspot.id),
+    hintuansAlong(LINE, pier, PRFS, undefined).map((a) => a.hotspot.id),
     ['pier'],
   );
 });
 
 test("a station of the end's place is left out of the middle, as any box of it is", () => {
   const atTail = [...HOTSPOTS, hintuan('lrt-tail', 0.0299, 'Tail', 'LRT-1')];
-  const along = hintuansAlong(LINE, atTail, BUS).map((a) => a.hotspot);
+  const along = hintuansAlong(LINE, atTail, BUS, undefined).map((a) => a.hotspot);
   assert.ok(
     along.some((s) => s.id === 'lrt-tail'),
     'the bus passes it',
@@ -169,8 +169,8 @@ test("a station of the end's place is left out of the middle, as any box of it i
 
 test('a train still lists no road hintuan under its track, however near', () => {
   const underTrack = [HOTSPOTS[0], HOTSPOTS[1], hintuan('jeep-under', 0.015, 'Under')];
-  assert.deepEqual(hintuansAlong(LINE, underTrack, LRT1), []);
-  assert.deepEqual(hintuansAlong(LINE, underTrack, MRT3), []);
+  assert.deepEqual(hintuansAlong(LINE, underTrack, LRT1, undefined), []);
+  assert.deepEqual(hintuansAlong(LINE, underTrack, MRT3, undefined), []);
 });
 
 test("the ride-to cut of a place shared by a jeep hintuan and a station keeps to the line's own", () => {

@@ -133,7 +133,7 @@ test('the two directions of the committed map share each box they both cut', () 
   let cut = 0;
   for (const v of file.directions.filter((v) => v.shape)) {
     const line = v.shape.coordinates;
-    for (const { hotspot } of hintuansAlong(line, file.hotspots, v.route)) {
+    for (const { hotspot } of hintuansAlong(line, file.hotspots, v.route, undefined)) {
       // A station a road route passes has no babaan side (babaanSideFeatures).
       if (hotspot.line) continue;
       const ring = hotspotRing(hotspot);

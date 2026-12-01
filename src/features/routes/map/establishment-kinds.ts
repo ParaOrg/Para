@@ -1,5 +1,4 @@
-import { ESTABLISHMENT_COLOURS } from '@/design-system/foundation/establishment-colours';
-
+import type { EstablishmentFamily } from './establishment-families';
 import { ESTABLISHMENT_IMAGE_PREFIX } from './establishment-loader';
 
 /*
@@ -10,15 +9,13 @@ import { ESTABLISHMENT_IMAGE_PREFIX } from './establishment-loader';
  * before the small shops, and collisions thinning the rest: a big place keeps its marker where its
  * name does not fit, and an everyday place shows only named, with room around it
  * (establishment-spacing.ts). The look is a placeholder until the owner's Figma: the colours are
- * tokens (Map/Establishment/…), the glyphs Maki's and Temaki's (establishment-icons/, both CC0).
+ * tokens (Map/Establishment/…, establishment-families.ts), the glyphs Maki's and Temaki's
+ * (establishment-icons/, both CC0).
  * Like the layers, this is in the establishments' own chunk: none of it is in the opening code.
  *
  * Pawnshops, remittance and bayad centers are not in the basemap's tiles (OpenMapTiles has no
  * class for them): they come with Para's own establishments file.
  */
-
-export type EstablishmentFamily =
-  'food' | 'shopping' | 'money' | 'health' | 'education' | 'transport' | 'services' | 'safety';
 
 /** The glyph's file name, without `.svg`, in establishment-icons/maki/ or, for the ATM and the remittance centre, temaki/. */
 export type EstablishmentGlyph =
@@ -107,18 +104,6 @@ export const OVERTURE_ONLY_GLYPH_FAMILY: Partial<Record<EstablishmentGlyph, Esta
   {
     lodging: 'services',
   };
-
-/** Each family's marker colour, as the map paints it (tokens.css, Map/Establishment/…). */
-export const FAMILY_COLOUR: Record<EstablishmentFamily, string> = {
-  food: ESTABLISHMENT_COLOURS['Map/Establishment/Food/surface'],
-  shopping: ESTABLISHMENT_COLOURS['Map/Establishment/Shopping/surface'],
-  money: ESTABLISHMENT_COLOURS['Map/Establishment/Money/surface'],
-  health: ESTABLISHMENT_COLOURS['Map/Establishment/Health/surface'],
-  education: ESTABLISHMENT_COLOURS['Map/Establishment/Education/surface'],
-  transport: ESTABLISHMENT_COLOURS['Map/Establishment/Transport/surface'],
-  services: ESTABLISHMENT_COLOURS['Map/Establishment/Services/surface'],
-  safety: ESTABLISHMENT_COLOURS['Map/Establishment/Safety/surface'],
-};
 
 /**
  * Where a mall first shows, with its name: a district's landmark, from as far out as the

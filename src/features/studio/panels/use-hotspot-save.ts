@@ -29,7 +29,7 @@ export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions
   /** Saves the form, `check` the refusal's view of it, `input` what is written, as `intent` asks. */
   async function save(
     check: HotspotCheck,
-    input: Omit<SaveHotspotInput, 'hotspotId'>,
+    input: Omit<SaveHotspotInput, 'hotspotId' | 'hotspots'>,
     intent: SaveIntent,
   ) {
     setError(null);

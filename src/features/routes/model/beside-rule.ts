@@ -1,15 +1,9 @@
 import type { LngLat } from '@/shared/utils/geo';
 
+import type { TravelEnds } from './beside-source';
 import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
-import {
-  directionEndHotspots,
-  isLineMode,
-  isLoop,
-  servedBy,
-  type Direction,
-  type ServedRoute,
-} from './routes';
+import { isLineMode, servedBy, type ServedRoute } from './routes';
 import { drawnFromTheEnd } from './timeline';
 import { besideAt, type Beside, type Side } from '../geo/beside';
 import type { Ring } from '../geo/ring';
@@ -17,22 +11,8 @@ import type { Ring } from '../geo/ring';
 /*
  * When a road route stops at a box beside its line (beside.ts, ADR 0013): a
  * hintuan it may stop at, not of its own ends' places, on the right of
- * travel. stops-along.ts and beside-stretches.ts ask it.
+ * travel. stops-along.ts asks it.
  */
-
-/** A direction's own ends in travel order: the box it leaves from and the one it goes to. */
-export interface TravelEnds {
-  from: Hotspot | undefined;
-  to: Hotspot | undefined;
-}
-
-/** A direction's own ends in travel order, from these hotspots; none on a loop. */
-export function travelEndsOf(v: Direction, hotspots: readonly Hotspot[]): TravelEnds | undefined {
-  if (isLoop(v)) return undefined;
-  const { fromHotspot, toHotspot } = directionEndHotspots(v);
-  const find = (id: string | null) => hotspots.find((s) => s.id === id);
-  return { from: find(fromHotspot), to: find(toHotspot) };
-}
 
 /**
  * Which side of the line as drawn a box must be on to be beside it: the right

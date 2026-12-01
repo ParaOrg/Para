@@ -27,9 +27,9 @@ import {
   styleToDraw,
 } from '../../src/features/routes/map/basemap.ts';
 import { drawEstablishmentExtras } from '../../src/features/routes/map/establishment-extra.ts';
+import { FAMILY_COLOUR } from '../../src/features/routes/map/establishment-families.ts';
 import {
   ESTABLISHMENT_KINDS,
-  FAMILY_COLOUR,
   MALL_ZOOM,
   TIER_ZOOM,
 } from '../../src/features/routes/map/establishment-kinds.ts';

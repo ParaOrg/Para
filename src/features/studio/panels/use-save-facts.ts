@@ -195,7 +195,7 @@ export function useSaveFacts({
   // still counts, and this is the line the save will check.
   const loopFacts = useMemo(() => {
     const line = joinSegments(draw.segments);
-    const along = hintuansAlong(line, hotspots, { mode, routeCode, isLoop: true }).map(
+    const along = hintuansAlong(line, hotspots, { mode, routeCode, isLoop: true }, undefined).map(
       (a) => a.hotspot,
     );
     const rows = loopRows(along);

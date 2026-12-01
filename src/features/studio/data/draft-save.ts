@@ -4,14 +4,10 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 import { directionRows } from './direction-rows';
 import { hotspotDraftBase, routeDraftState, stateForNewLine } from './draft-reads';
 import { claimDraft, saveDraft, type DraftKind, type ReviewResult } from './drafts';
+import { hintuanLinksFor } from './hintuan-links';
 import { hotspotPayloadOf } from './hotspot-draft-state';
 import type { SaveHotspotInput } from './hotspot-save-input';
-import {
-  hintuanLinksFor,
-  withDirectionEmptied,
-  withDirectionSaved,
-  withSignboards,
-} from './route-draft-edits';
+import { withDirectionEmptied, withDirectionSaved, withSignboards } from './route-draft-edits';
 import { routePayloadOf, servedRouteOf, type DraftBase } from './route-draft-state';
 import type { SaveInput } from './route-save-input';
 import { routeTravelEnds } from './route-travel-ends';
