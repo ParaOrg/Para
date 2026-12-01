@@ -18,7 +18,7 @@ begin
     raise exception 'osm_route_link: already applied. Nothing was changed.';
   end if;
   if to_regclass('public.osm_route_link') is not null then
-    raise exception 'osm_route_link: the table is already there, with no ledger row. Nothing was changed.';
+    raise exception 'osm_route_link: already applied (the table is there, though the ledger has no row for it). Nothing was changed.';
   end if;
   if to_regprocedure('private.is_editor()') is null then
     raise exception 'osm_route_link: private.is_editor() is missing (is 0005 applied?). Nothing was changed.';
@@ -80,21 +80,28 @@ create policy osm_route_link_delete on public.osm_route_link
   using ((select private.is_editor()));
 -- <<< supabase/migrations/20261201090000_osm_route_link.sql
 
--- 2. After: the table, its row security and three rules, and only the grants it should have.
+-- 2. After: the table, its row security and its three rules (select, insert, delete), and only
+--    the grants it should have. has_table_privilege with a list answers whether any is held, so
+--    each privilege is asked on its own.
 do $$
 begin
   if not (select relrowsecurity from pg_class where oid = 'public.osm_route_link'::regclass) then
     raise exception 'osm_route_link: row security is off. Nothing was changed.';
   end if;
-  if (select count(*) from pg_policies
-      where schemaname = 'public' and tablename = 'osm_route_link') <> 3 then
-    raise exception 'osm_route_link: not its three rules. Nothing was changed.';
+  if (select array_agg(cmd::text order by cmd::text) from pg_policies
+      where schemaname = 'public' and tablename = 'osm_route_link')
+     is distinct from array['DELETE', 'INSERT', 'SELECT'] then
+    raise exception 'osm_route_link: its rules are not one each for select, insert and delete. Nothing was changed.';
   end if;
   if has_table_privilege('anon', 'public.osm_route_link', 'select')
-     or has_table_privilege('anon', 'public.osm_route_link', 'insert') then
-    raise exception 'osm_route_link: anon can read or write it. Nothing was changed.';
+     or has_table_privilege('anon', 'public.osm_route_link', 'insert')
+     or has_table_privilege('anon', 'public.osm_route_link', 'update')
+     or has_table_privilege('anon', 'public.osm_route_link', 'delete') then
+    raise exception 'osm_route_link: anon holds a privilege on it. Nothing was changed.';
   end if;
-  if not has_table_privilege('authenticated', 'public.osm_route_link', 'select, insert, delete')
+  if not has_table_privilege('authenticated', 'public.osm_route_link', 'select')
+     or not has_table_privilege('authenticated', 'public.osm_route_link', 'insert')
+     or not has_table_privilege('authenticated', 'public.osm_route_link', 'delete')
      or has_table_privilege('authenticated', 'public.osm_route_link', 'update') then
     raise exception 'osm_route_link: authenticated has not exactly select, insert and delete. Nothing was changed.';
   end if;

@@ -65,11 +65,13 @@ select 2, 'its three rules: select, insert and delete',
        (select array_agg(cmd::text order by cmd::text) from pg_policies
         where schemaname = 'public' and tablename = 'osm_route_link') = array['DELETE', 'INSERT', 'SELECT']
 union all
-select 3, 'anon has no privilege on it',
+select 3, 'anon has no privilege on it (a list asks whether any is held)',
        not has_table_privilege('anon', 'public.osm_route_link', 'select, insert, update, delete')
 union all
-select 4, 'authenticated selects, inserts and deletes, and never updates',
-       has_table_privilege('authenticated', 'public.osm_route_link', 'select, insert, delete')
+select 4, 'authenticated selects, inserts and deletes, and never updates (each asked alone)',
+       has_table_privilege('authenticated', 'public.osm_route_link', 'select')
+       and has_table_privilege('authenticated', 'public.osm_route_link', 'insert')
+       and has_table_privilege('authenticated', 'public.osm_route_link', 'delete')
        and not has_table_privilege('authenticated', 'public.osm_route_link', 'update')
 union all
 select 5, 'a link is one relation and one route',
