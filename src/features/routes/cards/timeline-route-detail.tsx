@@ -1,9 +1,9 @@
 import { useId } from 'react';
 
 import { TimelineBottomEndRoute } from './timeline-bottom-end-route';
-import { TimelineHintuan } from './timeline-hintuan';
+import { TimelineHintuans, type TimelinePicks } from './timeline-hintuans';
 import { STOP_PRESSED, TIMELINE_HEADING, TIMELINE_RAIL } from './timeline-look';
-import { endRowPill, originMark, rowRole, type EndRow } from './timeline-row-role';
+import { endRowPill, originMark, type EndRow } from './timeline-row-role';
 import { timelineRowStates } from './timeline-row-states';
 import { TimelineTop } from './timeline-top';
 import type { Livery } from '../model/liveries';
@@ -15,6 +15,9 @@ export interface TimelineRouteDetailProps {
   routeOrigin: string;
   /** Figma's TimelineHintuan rows: every hintuan on the way, in the order the jeep reaches them. */
   hintuans: readonly { id: string; label: string }[];
+  /** The hintuans the line passes before the Start, and past the End: rows of their own (EndsTimeline). */
+  before?: readonly { id: string; label: string }[];
+  after?: readonly { id: string; label: string }[];
   /** The hintuan picked, by its row's id — Figma's Timeline State=Selected — or null: where the ride ends (E). */
   picked: string | null;
   /** The hintuan made the ride's start (S) by Set as start, or null: from the origin (4137:9886). */
@@ -75,6 +78,8 @@ export function TimelineRouteDetail({
   livery,
   routeOrigin,
   hintuans,
+  before = [],
+  after = [],
   picked,
   onPick,
   start = null,
@@ -93,10 +98,25 @@ export function TimelineRouteDetail({
   const rail = TIMELINE_RAIL[livery];
   const pressed = STOP_PRESSED;
   const isStartAlone = start !== null && picked === null && endPicked === null;
-  const ride = rideRows(hintuans, start, picked, endPicked, isLoop);
-  const states = timelineRowStates(hintuans.length, ride, isStartAlone);
+  const ride = rideRows(hintuans, start, picked, endPicked, isLoop, { before, after });
+  const counts = { before: before.length, after: after.length };
+  const states = timelineRowStates(hintuans.length, ride, isStartAlone, counts);
+  // Where each run of rows starts among the states: before the Start, the Start, the hintuans, the End.
+  const [startAt, endAt] = [before.length, before.length + hintuans.length + 1];
   const endPill = endRowPill(start, pickedCode, pickedPesos);
   const heading = useId();
+  const look = { rail, pressed, livery };
+  const picks: TimelinePicks = {
+    start,
+    picked,
+    startCode,
+    pickedCode,
+    pickedPesos,
+    onSetStart,
+    onRemoveStart,
+    onPick,
+  };
+  const shared = { ...look, states, picks };
 
   return (
     <div data-testid="trip" data-livery={livery} className="flex w-full flex-col font-sn-pro">
@@ -104,61 +124,32 @@ export function TimelineRouteDetail({
         {TIMELINE_HEADING[livery]}
       </h3>
       <ol aria-labelledby={heading} className="flex w-full flex-col">
+        <TimelineHintuans rows={before} at={0} beyond="start" {...shared} />
         <TimelineTop
-          livery={livery}
-          rail={rail}
-          pressed={pressed}
+          {...look}
           routeOrigin={routeOrigin}
           mark={originMark(start, endPicked)}
           pill={endPicked === 'from' ? endPill : null}
           code={endPicked === 'from' && endPill ? null : originCode}
-          state={states[0] ?? 'rest'}
+          state={states[startAt] ?? 'rest'}
+          variant={before.length > 0 ? 'middle' : 'top'}
           selected={endPicked === 'from'}
           // A loop's two ends are the tip: with a start picked, either is the ride's end.
           onTap={onEnd && (() => onEnd(isLoop && start !== null ? 'to' : 'from'))}
         />
-        {hintuans.map((h, i) => {
-          const isStart = h.id === start;
-          const isEnd = h.id === picked;
-          const { mark, pill, action } = rowRole({
-            isStart,
-            isEnd,
-            hasStart: start !== null,
-            startCode,
-            pickedCode,
-            pickedPesos,
-            onSetStart,
-            onRemoveStart,
-          });
-          return (
-            <TimelineHintuan
-              key={i + ':' + h.id}
-              id={h.id}
-              rail={rail}
-              pressed={pressed}
-              label={h.label}
-              selected={isStart || isEnd}
-              mark={mark}
-              pill={pill}
-              livery={livery}
-              state={states[i + 1] ?? 'rest'}
-              action={action}
-              onPick={onPick}
-            />
-          );
-        })}
+        <TimelineHintuans rows={hintuans} at={startAt + 1} {...shared} />
         <TimelineBottomEndRoute
-          livery={livery}
-          rail={rail}
-          pressed={pressed}
+          {...look}
           routeDirection={routeDirection}
           isEnd={picked === null && (start === null || endPicked === 'to')}
           pill={endPicked === 'to' ? endPill : null}
           code={endPicked === 'to' && endPill ? null : destinationCode}
-          state={states[hintuans.length + 1] ?? 'rest'}
+          state={states[endAt] ?? 'rest'}
+          variant={after.length > 0 ? 'middle' : 'bottom'}
           selected={endPicked === 'to'}
           onTap={onEnd && (() => onEnd('to'))}
         />
+        <TimelineHintuans rows={after} at={endAt + 1} beyond="end" {...shared} />
       </ol>
     </div>
   );

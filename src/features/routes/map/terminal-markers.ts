@@ -4,13 +4,14 @@ import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
 import { addEstablishmentImage } from './establishment-images';
 import {
-  FAMILY_COLOUR,
   TERMINAL_FAMILY,
   TERMINAL_GLYPH,
-  TIER_ZOOM,
+  TERMINAL_ZOOM,
   establishmentImageOf,
 } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
+import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
+import { keepLayerUnder } from './layer-order';
 import {
   COMMUTER_TERMINAL_KINDS,
   TERMINAL_DOTS,
@@ -28,19 +29,24 @@ import { fetchTerminals } from '../published/fetch-terminals';
  * (terminal-dots-layer.ts) draws those instead.
  */
 
-/** Where a terminal's marker first shows, and its name: an everyday errand's (tier 2). */
-const ZOOM = TIER_ZOOM[2];
-
-/** A shade under an establishment's marker (0.85 to 1), so Para's own pins stay the larger. */
+/** A shade under an establishment's marker (a flat 1), so Para's own pins stay the larger. */
 export const TERMINAL_LAYER: SymbolLayerSpecification = {
   id: TERMINAL_SOURCE,
   type: 'symbol',
   source: TERMINAL_SOURCE,
-  minzoom: ZOOM.marker,
+  minzoom: TERMINAL_ZOOM.marker,
   layout: {
     'icon-image': establishmentImageOf(TERMINAL_GLYPH),
-    'icon-size': ['interpolate', ['linear'], ['zoom'], ZOOM.marker, 0.7, ZOOM.name, 0.85],
-    'text-field': ['step', ['zoom'], '', ZOOM.name, ['get', 'name']],
+    'icon-size': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      TERMINAL_ZOOM.marker,
+      0.7,
+      TERMINAL_ZOOM.name,
+      0.85,
+    ],
+    'text-field': ['step', ['zoom'], '', TERMINAL_ZOOM.name, ['get', 'name']],
     'text-font': ['Noto Sans Italic'],
     'text-size': 11,
     'text-anchor': 'left',
@@ -49,7 +55,7 @@ export const TERMINAL_LAYER: SymbolLayerSpecification = {
     'text-optional': true,
   },
   paint: {
-    'text-color': FAMILY_COLOUR[TERMINAL_FAMILY],
+    'text-color': FAMILY_TEXT_COLOUR[TERMINAL_FAMILY],
     'text-halo-color': MAP_PAINT['Paint/casing'],
     'text-halo-width': 1.2,
   },
@@ -59,12 +65,15 @@ const following = new WeakSet<MapLibreMap>();
 
 /**
  * The terminals' layer, at the anchor under Para's own labels, its marker on the map first; then
- * the file read (once a page) into it, unless the map draws the studio's dots. Taken away when a style without the anchor (Location
- * Labels off) arrives. A failed read leaves the layer empty until the next style asks again.
+ * the file read (once a page) into it, unless the map draws the studio's dots. Carried over by a
+ * design switch, it goes back under the anchor; with a style without the anchor (Location Labels
+ * off), it is taken away. A failed read leaves it empty until the next style asks again.
  */
 export function drawTerminals(map: MapLibreMap): void {
   const isWanted =
     !map.getSource(TERMINAL_DOTS.source) && map.getLayer(ESTABLISHMENT_ANCHOR.id) !== undefined;
+  if (isWanted && map.getLayer(TERMINAL_SOURCE))
+    keepLayerUnder(map, TERMINAL_SOURCE, ESTABLISHMENT_ANCHOR.id);
   if (isWanted && !map.getSource(TERMINAL_SOURCE)) {
     addEstablishmentImage(map, establishmentImageOf(TERMINAL_GLYPH));
     map.addSource(TERMINAL_SOURCE, {

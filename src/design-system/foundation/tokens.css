@@ -135,6 +135,41 @@
   --color-ferry-900: #061f4e;
   --color-ferry-950: #05122d;
 
+  /* Primitive: the map's own colours, Figma's color/map-establishment, map-area, map-label and
+     map-road. Single colours, not ramps, each named for what it paints. Where Figma's name would
+     be the utility of the semantic that aliases it, the code drops the group: color/map-label/halo
+     is --color-map-halo (Map/Label/halo is --color-map-label-halo), and
+     color/map-establishment/food-content is --color-map-food-content
+     (Map/Establishment/Food/content is --color-map-establishment-food-content). */
+  --color-map-establishment-food: #f4511e;
+  --color-map-establishment-shopping: #d06d00;
+  --color-map-establishment-mall: #b05a00;
+  --color-map-establishment-money: #0d9488;
+  --color-map-establishment-health: #e0115f;
+  --color-map-establishment-education: #a97858;
+  --color-map-establishment-transport: #2275e9;
+  --color-map-establishment-services: #7a8494;
+  --color-map-establishment-safety: #344a7a;
+  --color-map-establishment-park: #57a700;
+  --color-map-food-content: #ca3800;
+  --color-map-shopping-content: #a85701;
+  --color-map-mall-content: #aa5701;
+  --color-map-money-content: #027b71;
+  --color-map-health-content: #d8015a;
+  --color-map-education-content: #926243;
+  --color-map-transport-content: #1169dc;
+  --color-map-services-content: #646e7d;
+  --color-map-park-content: #3e7b00;
+  --color-map-area-mall: #f6ead3;
+  --color-map-area-commercial: #ece7df;
+  --color-map-area-university: #efe3d6;
+  --color-map-area-hospital: #f6e4ea;
+  --color-map-label-street-minor: #7d7891;
+  --color-map-label-street-major: #6f6a88;
+  --color-map-label-district: #77738c;
+  --color-map-halo: #f0eff4;
+  --color-map-road-band: #8f8aa3;
+
   /* Type: Figma's font/size, where it is not Tailwind's own. Base is base-upper, 17 (Tailwind's
      16), sm is sm-upper, 14; base-lower is 16 and sm-lower 13; 3xl is 28 (Tailwind's 30). Each
      keeps Tailwind's line height in pixels: 24 for both bases, 20 for both sms, 36 for 3xl. */
@@ -339,21 +374,48 @@
   --map-rail-metro-rail-way-three-surface-pale: var(--color-metro-rail-way-three-200);
   --map-rail-metro-rail-way-three-border-primary: var(--color-metro-rail-way-three-700);
   --map-rail-metro-rail-way-three-timeline-surface: var(--color-metro-rail-way-three-800);
+  /* The ring round an MRT-3 station. Figma aliases metro-rail-way-three/11, the same colour. */
+  --map-rail-metro-rail-way-three-station-border: var(--color-metro-rail-way-three-800);
   --map-ferry-surface: var(--color-ferry-600);
   --map-ferry-surface-pale: var(--color-ferry-200);
   --map-ferry-border-primary: var(--color-ferry-700);
   --map-ferry-timeline-surface: var(--color-ferry-800);
-  /* Provisional, not in Figma yet: an establishment's marker on the map (establishment-kinds.ts),
-     one colour per family, after Apple Maps' pattern. Each passes 3:1 against Monochrome's and
-     Coloured's ground and carries a white glyph at 4.5:1; on Dark, the marker's white rim does. */
-  --map-establishment-food-surface: var(--color-orange-700);
-  --map-establishment-shopping-surface: var(--color-yellow-700);
-  --map-establishment-money-surface: var(--color-teal-700);
-  --map-establishment-health-surface: var(--color-red-600);
-  --map-establishment-education-surface: var(--color-amber-800);
-  --map-establishment-transport-surface: var(--color-cyan-700);
-  --map-establishment-services-surface: var(--color-slate-600);
-  --map-establishment-safety-surface: var(--color-blue-900);
+  /* An establishment's marker on the map (establishment-families.ts), one colour per family, after
+     Apple Maps' pattern. */
+  --map-establishment-food-surface: var(--color-map-establishment-food);
+  --map-establishment-shopping-surface: var(--color-map-establishment-shopping);
+  --map-establishment-mall-surface: var(--color-map-establishment-mall);
+  --map-establishment-money-surface: var(--color-map-establishment-money);
+  --map-establishment-health-surface: var(--color-map-establishment-health);
+  --map-establishment-education-surface: var(--color-map-establishment-education);
+  --map-establishment-transport-surface: var(--color-map-establishment-transport);
+  --map-establishment-services-surface: var(--color-map-establishment-services);
+  --map-establishment-safety-surface: var(--color-map-establishment-safety);
+  --map-establishment-park-surface: var(--color-map-establishment-park);
+  /* An establishment's name beside its marker: a darker shade of the family's colour, since the
+     marker's own is too light for text on the map's halo. Safety's is already dark enough. */
+  --map-establishment-food-content: var(--color-map-food-content);
+  --map-establishment-shopping-content: var(--color-map-shopping-content);
+  --map-establishment-mall-content: var(--color-map-mall-content);
+  --map-establishment-money-content: var(--color-map-money-content);
+  --map-establishment-health-content: var(--color-map-health-content);
+  --map-establishment-education-content: var(--color-map-education-content);
+  --map-establishment-transport-content: var(--color-map-transport-content);
+  --map-establishment-services-content: var(--color-map-services-content);
+  --map-establishment-safety-content: var(--color-map-establishment-safety);
+  --map-establishment-park-content: var(--color-map-park-content);
+  /* The ground's tints under a mall, shops and offices, a university and a hospital. */
+  --map-area-mall-surface: var(--color-map-area-mall);
+  --map-area-commercial-surface: var(--color-map-area-commercial);
+  --map-area-university-surface: var(--color-map-area-university);
+  --map-area-hospital-surface: var(--color-map-area-hospital);
+  /* The basemap's names: a minor and a major street's, a district's, and the halo under them. */
+  --map-label-street-content-minor: var(--color-map-label-street-minor);
+  --map-label-street-content-major: var(--color-map-label-street-major);
+  --map-label-district-content: var(--color-map-label-district);
+  --map-label-halo: var(--color-map-halo);
+  /* The band a road is drawn with. */
+  --map-road-band-surface: var(--color-map-road-band);
 }
 
 /* The semantics as utilities: text-content-primary, bg-surface, border-border-primary… */
@@ -482,18 +544,42 @@
   --color-map-rail-metro-rail-way-three-timeline-surface: var(
     --map-rail-metro-rail-way-three-timeline-surface
   );
+  --color-map-rail-metro-rail-way-three-station-border: var(
+    --map-rail-metro-rail-way-three-station-border
+  );
   --color-map-ferry-surface: var(--map-ferry-surface);
   --color-map-ferry-surface-pale: var(--map-ferry-surface-pale);
   --color-map-ferry-border-primary: var(--map-ferry-border-primary);
   --color-map-ferry-timeline-surface: var(--map-ferry-timeline-surface);
   --color-map-establishment-food-surface: var(--map-establishment-food-surface);
   --color-map-establishment-shopping-surface: var(--map-establishment-shopping-surface);
+  --color-map-establishment-mall-surface: var(--map-establishment-mall-surface);
   --color-map-establishment-money-surface: var(--map-establishment-money-surface);
   --color-map-establishment-health-surface: var(--map-establishment-health-surface);
   --color-map-establishment-education-surface: var(--map-establishment-education-surface);
   --color-map-establishment-transport-surface: var(--map-establishment-transport-surface);
   --color-map-establishment-services-surface: var(--map-establishment-services-surface);
   --color-map-establishment-safety-surface: var(--map-establishment-safety-surface);
+  --color-map-establishment-park-surface: var(--map-establishment-park-surface);
+  --color-map-establishment-food-content: var(--map-establishment-food-content);
+  --color-map-establishment-shopping-content: var(--map-establishment-shopping-content);
+  --color-map-establishment-mall-content: var(--map-establishment-mall-content);
+  --color-map-establishment-money-content: var(--map-establishment-money-content);
+  --color-map-establishment-health-content: var(--map-establishment-health-content);
+  --color-map-establishment-education-content: var(--map-establishment-education-content);
+  --color-map-establishment-transport-content: var(--map-establishment-transport-content);
+  --color-map-establishment-services-content: var(--map-establishment-services-content);
+  --color-map-establishment-safety-content: var(--map-establishment-safety-content);
+  --color-map-establishment-park-content: var(--map-establishment-park-content);
+  --color-map-area-mall-surface: var(--map-area-mall-surface);
+  --color-map-area-commercial-surface: var(--map-area-commercial-surface);
+  --color-map-area-university-surface: var(--map-area-university-surface);
+  --color-map-area-hospital-surface: var(--map-area-hospital-surface);
+  --color-map-label-street-content-minor: var(--map-label-street-content-minor);
+  --color-map-label-street-content-major: var(--map-label-street-content-major);
+  --color-map-label-district-content: var(--map-label-district-content);
+  --color-map-label-halo: var(--map-label-halo);
+  --color-map-road-band-surface: var(--map-road-band-surface);
 }
 
 /*

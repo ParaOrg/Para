@@ -32,6 +32,7 @@ import {
   useDraftOnly,
   useDraftTrip,
   useLoopClosing,
+  useRouteStarts,
   useSaveFlow,
   useSaveTarget,
   useIsWideScreen,
@@ -92,9 +93,11 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const auth = useAuthFlow(session, recovery);
   const { isSignedIn, isAccountDialogOpen, openSignIn } = auth;
 
-  // A right-click on a saved line while drawing: decided below, once the
-  // saved lines and hotspots are loaded (onFollow).
-  const draw = useDrawing(map, { onFollow: (ids, at, offered) => onFollow(ids, at, offered) });
+  // Read at each event, once loaded below: a right-click's line to follow, a tap's hotspot box.
+  const draw = useDrawing(map, {
+    onFollow: (ids, at, offered) => onFollow(ids, at, offered),
+    hotspots: () => hotspots.hotspots,
+  });
   // The list rows, each with its overview (0009): a direction's full line is
   // read when it is lit or chosen, its drawing when it is opened (below).
   const saved = useSavedRoutes(map, listDirections, {
@@ -163,9 +166,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // Its 'load' in and not failed: the map-style button waits for it.
   const [isMapLoaded, setIsMapLoaded] = useState(false);
 
-  // Every editor edits every route and hotspot (migration 0015). There is no
-  // sign-up, so a session is an editor's; the database refuses anyone else's
-  // writes whatever this shows.
+  // Every editor edits every route and hotspot (migration 0015). There is no sign-up, so a session
+  // is an editor's; the database refuses anyone else's writes whatever this shows.
   const canEdit = isSignedIn;
 
   // What the save panel saves into, and where the drawing is headed.
@@ -208,6 +210,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     saved.directions,
     hotspots.hotspots,
   );
+  // The New +'s and "+ Add route"'s pickers: from an OSM route, or an old Para route.
+  const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip });
 
   const onDone = () => {
     if (!isSignedIn) openSignIn();
@@ -350,7 +354,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   draftTrip={draftTrip.trip}
                   opening={opening}
                   deletes={deletes}
-                  onDrawReturnTrip={startReturnTrip}
+                  onAddOtherWay={starts.addOtherWay}
                 />
                 <PlaygroundTools
                   map={map}
@@ -361,6 +365,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   saved={saved}
                   hotspots={hotspots}
                   saveFlow={saveFlow}
+                  starts={starts}
                   contribution={contribution}
                   extendEnds={extendEnds}
                   isPlayground={isPlayground}

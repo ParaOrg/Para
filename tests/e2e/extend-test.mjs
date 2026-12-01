@@ -7,12 +7,12 @@
 // where its jeep starts to where it joins: each click goes in just ahead of
 // the join point, never after the line's last point. The Extend button itself
 // is behind sign-in (it is an owner's card action), so this starts from the
-// state it leaves: a draft holding the saved line's second half, with the
+// state it leaves: a draft holding the saved line from a fixed vertex on, with the
 // join at its first point. The draft is the same one a reload restores.
 import { chromium } from 'playwright';
 import { BASE, harness, waitForMapSettled, waitForSource } from './lib/harness.mjs';
 import { SUBJECT_LINES } from './fixtures/route-tables.mjs';
-import { assertNoOverview, subjectLine, watchOverviews } from './lib/subject-line.mjs';
+import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const { check, tally } = harness();
 
@@ -35,12 +35,13 @@ if ((await waitForSource(page, 'saved-routes')).length === 0)
 // The pinned subject line (lib/subject-line.mjs): the same roads every run.
 const subject = subjectLine(
   await page.evaluate(async () => (await window.__src('saved-routes')).features),
+  overviews,
 );
 const line = subject.geometry.coordinates;
 assertNoOverview(overviews, subject.properties.id, 'extending its road vertices');
 check('a saved line to extend', line.length > 60, `${line.length} vertices`);
 
-const mid = Math.floor(line.length / 2);
+const mid = centreIndex(line);
 const join = line[mid];
 const kept = line.slice(mid);
 const draft = {
@@ -197,7 +198,7 @@ const savedFeatures = await page.evaluate(
   async () => (await window.__src('saved-routes')).features,
 );
 const saved = savedFeatures.map((f) => ({ id: f.properties.id, coords: f.geometry.coordinates }));
-const followedLine = subjectLine(savedFeatures, SUBJECT_LINES.followed);
+const followedLine = subjectLine(savedFeatures, overviews, SUBJECT_LINES.followed);
 const toFollow = followedLine.geometry.coordinates;
 assertNoOverview(overviews, followedLine.properties.id, "extend's point-for-point follow check");
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();

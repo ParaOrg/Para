@@ -12,6 +12,8 @@ import { RouteFacts } from './route-facts';
 interface TripCardExtrasProps {
   /** The direction on the trip card. */
   direction: DirectionRow;
+  /** Its whole ride, as the trip card's Distance (tripFacts), for the fare's small print. */
+  metres: number;
   /** Every listed direction: the export takes the open route's two. */
   directions: readonly DirectionRow[];
   hotspots: readonly HotspotRow[];
@@ -35,6 +37,7 @@ interface TripCardExtrasProps {
  */
 export function TripCardExtras({
   direction,
+  metres,
   directions,
   hotspots,
   hotspotsAlong,
@@ -50,6 +53,7 @@ export function TripCardExtras({
     <>
       <RouteFacts
         direction={direction}
+        metres={metres}
         actions={
           canEdit ? (
             <CardActions

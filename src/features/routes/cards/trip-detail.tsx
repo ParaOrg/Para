@@ -1,5 +1,6 @@
 import type { RideFacts } from './ride-facts-of';
-import { TimelineRouteDetail, type TimelineRouteDetailProps } from './timeline-route-detail';
+import { TimelineChunk } from './timeline-chunk';
+import type { TimelineRouteDetailProps } from './timeline-route-detail';
 import { farePesos, type Fare } from './trip-fare';
 import { TripNotes } from './trip-notes';
 import { TripSignboards } from './trip-signboards';
@@ -39,7 +40,7 @@ export type TripDetailProps = Omit<TimelineRouteDetailProps, 'pickedPesos'> & {
 /**
  * A trip's body, under its ends (BottomContent, 4821:40538), 16 in and 20 down: its signboards,
  * then its tiles (TripTiles, useTripTiles); then its stops on the sheet's surface
- * (TimelineRouteDetail), their rows 16 in as Figma lays them, and the notes under them.
+ * (TimelineRouteDetail, fetched on its own: TimelineChunk), their rows 16 in as Figma lays them, and the notes under them.
  */
 export function TripDetail({
   metres,
@@ -88,7 +89,7 @@ export function TripDetail({
       </div>
       {/* 24 at the foot, clear of the sheet's edge. */}
       <div className="flex w-full flex-col gap-4 pb-6">
-        <TimelineRouteDetail
+        <TimelineChunk
           {...stops}
           pickedPesos={pickedFare && farePesos(pickedFare, tiles.isDiscounted)}
         />

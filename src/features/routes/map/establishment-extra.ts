@@ -2,14 +2,15 @@ import type { ExpressionSpecification, MapLibreMap, SymbolLayerSpecification } f
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
-import { drawCellLayer, type CellFeature, type CellLayer } from './establishment-cell-layer';
 import {
   ESTABLISHMENT_FILL_ZOOM,
-  EXTRA_FAMILY,
-  EXTRA_KIND_GLYPH,
-  FAMILY_COLOUR,
-  establishmentImageOf,
-} from './establishment-kinds';
+  drawCellLayer,
+  type CellFeature,
+  type CellLayer,
+} from './establishment-cell-layer';
+import { EXTRA_FAMILY, EXTRA_KIND_GLYPH, establishmentImageOf } from './establishment-kinds';
+import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
+import { EVERYDAY_PLACE_LAYOUT } from './establishment-spacing';
 import type { EstablishmentCell } from '../published/establishment-file-schema';
 import { establishmentFiles } from '../published/fetch-establishments';
 
@@ -45,7 +46,8 @@ const IMAGE: ExpressionSpecification = [
 
 /**
  * A layer of places from Para's cell files, styled as the basemap's establishments are
- * (establishments.ts): the marker from EXTRA_MIN_ZOOM, its name a zoom closer, as an errand's is.
+ * (establishments.ts): from EXTRA_MIN_ZOOM, the marker full size and its name beside it, giving
+ * way as an everyday place does (establishment-spacing.ts).
  */
 export function cellSymbolLayer(
   id: string,
@@ -59,22 +61,13 @@ export function cellSymbolLayer(
     minzoom: EXTRA_MIN_ZOOM,
     layout: {
       'icon-image': image,
-      'icon-size': [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        EXTRA_MIN_ZOOM,
-        0.85,
-        EXTRA_MIN_ZOOM + 1,
-        1,
-      ],
-      'text-field': ['step', ['zoom'], '', EXTRA_MIN_ZOOM + 1, ['get', 'name']],
+      'text-field': ['get', 'name'],
       'text-font': ['Noto Sans Italic'],
       'text-size': 11,
       'text-anchor': 'left',
       'text-offset': [0.9, 0],
       'text-max-width': 8,
-      'text-optional': true,
+      ...EVERYDAY_PLACE_LAYOUT,
     },
     paint: {
       'text-color': textColour,
@@ -84,13 +77,14 @@ export function cellSymbolLayer(
   };
 }
 
-export const EXTRA_LAYER = cellSymbolLayer(EXTRA_SOURCE, IMAGE, FAMILY_COLOUR[EXTRA_FAMILY]);
+export const EXTRA_LAYER = cellSymbolLayer(EXTRA_SOURCE, IMAGE, FAMILY_TEXT_COLOUR[EXTRA_FAMILY]);
 
 const EXTRAS: CellLayer<EstablishmentCell> = {
   layer: EXTRA_LAYER,
   files: establishmentFiles,
   features: extraFeatures,
-  under: [],
+  // Under the malls (establishments.ts' tier 0), so a pawnshop inside one never hides its name.
+  under: ['establishments-0'],
   failure: 'The map could not draw its pawnshops.',
 };
 

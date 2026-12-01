@@ -2,6 +2,8 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
+import { FAMILY_COLOUR } from './establishment-families';
+import airport from './establishment-icons/maki/airport.svg?raw';
 import bank from './establishment-icons/maki/bank.svg?raw';
 import bus from './establishment-icons/maki/bus.svg?raw';
 import cafe from './establishment-icons/maki/cafe.svg?raw';
@@ -16,6 +18,7 @@ import hospital from './establishment-icons/maki/hospital.svg?raw';
 import jewelryStore from './establishment-icons/maki/jewelry-store.svg?raw';
 import laundry from './establishment-icons/maki/laundry.svg?raw';
 import lodging from './establishment-icons/maki/lodging.svg?raw';
+import park from './establishment-icons/maki/park.svg?raw';
 import pharmacy from './establishment-icons/maki/pharmacy.svg?raw';
 import police from './establishment-icons/maki/police.svg?raw';
 import restaurant from './establishment-icons/maki/restaurant.svg?raw';
@@ -24,7 +27,7 @@ import shop from './establishment-icons/maki/shop.svg?raw';
 import toilet from './establishment-icons/maki/toilet.svg?raw';
 import atm from './establishment-icons/temaki/atm.svg?raw';
 import moneyHand from './establishment-icons/temaki/money-hand.svg?raw';
-import { FAMILY_COLOUR, familyOfGlyph, type EstablishmentGlyph } from './establishment-kinds';
+import { familyOfGlyph, type EstablishmentGlyph } from './establishment-kinds';
 import { ESTABLISHMENT_IMAGE_PREFIX } from './establishment-loader';
 
 /*
@@ -57,6 +60,8 @@ const GLYPHS: Record<EstablishmentGlyph, string> = {
   'jewelry-store': jewelryStore,
   'money-hand': moneyHand,
   bus,
+  park,
+  airport,
 };
 
 /** The marker's size in CSS pixels: the disc with its rim, and the glyph inside it. */

@@ -3582,7 +3582,7 @@ const REFUSING_LOCATION = () => {
     timeout: 30000,
   });
   // No OpenStreetMap terminals among the places for now (hasTerminalMarkers): two GeoJSON layers.
-  await checkLocationLabels(page, { check, prefix: 'contributor page', waitForMap, extras: 2 });
+  await checkLocationLabels(page, { check, prefix: 'contributor page', waitForMap, extras: 3 });
   check('  no page errors', errors.length === 0, errors.join('; '));
   await page.context().close();
 }

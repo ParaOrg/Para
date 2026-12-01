@@ -5,7 +5,8 @@ import type { OtherRoute } from '@/features/routes/cards/trip-more-routes';
 import { otherRoutesFrom } from '@/features/routes/model/departures';
 import { MODES, isLoop, railLineOf, type Direction } from '@/features/routes/model/routes';
 import { directionRowParts, rowName } from '@/features/routes/model/row-name';
-import type { Timeline, TimelineRow } from '@/features/routes/model/timeline';
+import type { TimelineRow } from '@/features/routes/model/timeline';
+import type { EndsTimeline, PastEnd, TripTimeline } from '@/features/routes/model/trip-timeline';
 import { vehicleOf } from '@/features/routes/model/vehicles';
 import { kmLabel } from '@/shared/utils/geo';
 
@@ -25,16 +26,26 @@ const STATUS_LABEL = {
   unknown: '--',
 } satisfies Record<RouteStatus, string>;
 
+/** One of Route Stops' rows: `beyond`, a hintuan the line passes before the Start or past the End. */
+export interface RouteStop extends TimelineRow {
+  beyond?: PastEnd;
+}
+
 /**
- * A direction's stops in the order it rides them: its start, its hintuans, its end. A loop leaves
+ * A direction's stops in the order it rides them: its start, its hintuans, its end, and the
+ * hintuans its line passes before the Start and past the End, above and under them. A loop leaves
  * from its tip and comes back to it, so the tip is listed once, at the top, never again at the
  * foot as a second stop of the same name.
  */
-export function routeStops(timeline: Timeline, isLoopRoute: boolean): TimelineRow[] {
-  const rows = isLoopRoute
+export function routeStops(timeline: EndsTimeline, isLoopRoute: boolean): RouteStop[] {
+  const ends = isLoopRoute
     ? [timeline.from, ...timeline.between]
     : [timeline.from, ...timeline.between, timeline.to];
-  return rows.filter((row) => row !== null);
+  return [
+    ...timeline.before.map((r) => ({ ...r, beyond: 'start' as const })),
+    ...ends.filter((row) => row !== null),
+    ...timeline.after.map((r) => ({ ...r, beyond: 'end' as const })),
+  ];
 }
 
 /** The Status of a route: a draft only is a draft; otherwise whether one is stored, once read. */
@@ -50,7 +61,7 @@ export function routeStatus(isDraftOnly: boolean, hasDraft: boolean | undefined)
 export function routeSummaryFacts(
   direction: Direction,
   directions: readonly Direction[],
-  timeline: Timeline,
+  timeline: TripTimeline,
   status: RouteStatus,
 ): RouteSummaryFact[] {
   const { from, to, via } = tripFacts(direction, directions, timeline);
@@ -70,7 +81,7 @@ export function routeSummaryFacts(
 export function transitLineFacts(
   direction: Direction,
   directions: readonly Direction[],
-  timeline: Timeline,
+  timeline: TripTimeline,
 ): TransitLineFact[] {
   const { metres } = tripFacts(direction, directions, timeline);
   const fare = fareFor(direction, metres, timeline);

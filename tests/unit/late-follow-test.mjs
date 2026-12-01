@@ -71,7 +71,6 @@ async function borrowing() {
     picking: { current: null },
     join: { current: null },
     borrow: { current: null },
-    connected: { current: null },
     freehand: { current: false },
   };
   const written = [];
@@ -86,6 +85,8 @@ async function borrowing() {
     resolveGaps: async () => {},
     setBorrow: noop,
     setPicking: noop,
+    record: noop,
+    clearHistory: noop,
   };
   const out = {};
   function Probe() {

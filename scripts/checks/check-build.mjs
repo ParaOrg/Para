@@ -7,7 +7,7 @@
 // and the public page loads none of its code.
 //
 // Each proof is a file of its own under build/, numbered as they were listed:
-//   1  modules.mjs            no studio or contribute source reaches the public page
+//   1  modules.mjs            no studio or contribute source, nor the beside rule, reaches the public page
 //   2  strings.mjs            no editor-only word in the public chunks
 //   3  packages.mjs           no Supabase client on the public page, no Capacitor anywhere
 //      development-only.mjs   no e2e switch and no window.__map in a built file

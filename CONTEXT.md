@@ -151,27 +151,54 @@ OpenStreetMap, as a round marker in its family's colour, while Location Labels
 show. Not a place: no route ends at one, and Para never draws one itself.
 _Avoid_: POI, point of interest (the tiles' word), business
 
+**Landmark** (on the map):
+A big place the map names from city zoom, as Apple Maps does: the airport
+(NAIA) and its terminals, a mall, a university, a hospital or a big park,
+each from the zoom its size earns it, as a marker with its name, until the
+basemap's own markers take over. From Para's own file of OpenStreetMap's
+places (`map-landmarks.v1.json`). Not a place: no route ends at one. Place
+search's landmarks are a wider list, its own file, with the streets,
+barangays and schools a search can match.
+_Avoid_: POI, point of interest
+
 ### A direction and its places
 
 **Passes** (a direction passes a hotspot):
 The direction's line enters the hotspot's box, or comes within five metres of
 its edge — a hintuan is drawn on the roadside and the line follows the road,
 so they touch without crossing. Five metres reaches the box on this side of
-the road and not the one across it. Nothing else makes a hotspot part of a
-direction. On the map, the stretch of the line that passes a hintuan is
-painted green.
+the road and not the one across it. Passing is one of two ways a direction
+comes to stop at a hintuan; the other is running **beside** it. On the map,
+the stretch of the line that passes a hintuan is painted green.
 _Avoid_: near (without the number), serves, links to
 
+**Beside** (a direction runs beside a hintuan):
+A road route's line does not pass the hintuan's box but runs beside it, a
+lane or two out: within twenty metres, on the right of travel, where people
+board from the kerb, alongside it for fifteen metres at least, and not
+turning more than 45° where it comes nearest, as a line turning away at a
+junction does. The route stops there when its line passes no box of that
+place and the place is neither of its route's ends: it adds middle stops
+only, and never moves a Start or an End. Fairview Center Mall, on Quirino
+Highway, a lane out from the Cubao jeeps. A box across the road, on the
+left, is not beside. Never a train's, the ferry's or the Carousel's: a line
+stops only at its own stations. The stop is the stretch of line level with
+the box, painted green as a passed hintuan's is, and the studio's list of a
+hintuan's routes says "beside" after one that stops there so.
+[ADR 0013](docs/adr/0013-road-routes-stop-beside-their-line.md)
+_Avoid_: near, close to (without the rule), boarding spot
+
 **Stops at** (which hintuans a direction lists):
-Of the hintuans its line passes, a direction lists those its route stops at.
-A road route — a jeep, a bus, a UV Express — stops at every hintuan it
-passes, a train's or the EDSA Carousel's station too: a bus down Taft beside
-LRT-1 lists Quirino, Vito Cruz and Gil Puyat, each row read by the station's
-own name. Never a ferry's station: it is on the river, not the road. A line — a
-train, the ferry, the EDSA Carousel — stops only at its own line's stations,
-never at the road hintuans under its track, along its river or its busway.
-The timeline, the links, a ride's start and end and the green stretch all
-follow it. A station has no babaan side until the owner designs one. [ADR 0010](docs/adr/0010-road-routes-list-the-stations-they-pass.md)
+Of the hintuans its line passes or runs beside, a direction lists those its
+route stops at. A road route — a jeep, a bus, a UV Express — stops at every
+hintuan it passes, a train's or the EDSA Carousel's station too: a bus down
+Taft beside LRT-1 lists Quirino, Vito Cruz and Gil Puyat, each row read by
+the station's own name; and at a hintuan it runs beside. Never a ferry's
+station: it is on the river, not the road. A line — a train, the ferry, the
+EDSA Carousel — stops only at its own line's stations, never at the road
+hintuans under its track, along its river or its busway. The timeline, the
+links, a ride's start and end and the green stretch all follow it. A station
+has no babaan side until the owner designs one. [ADR 0010](docs/adr/0010-road-routes-list-the-stations-they-pass.md)
 
 **Babaan side** (of a direction at a hintuan):
 The right-hand side of the road in the direction's travel, papunta and
@@ -183,7 +210,10 @@ _Avoid_: east side, north side (compass sides change with the road)
 **Timeline**:
 A direction as its string of places in travel order: where it leaves from,
 every hintuan it passes, where it is going; on a loop, from its tip round to
-the tip again. What a signboard lists, generated.
+the tip again. What a signboard lists, generated. The hintuans the line passes
+before its Start, or past its End, are rows too, above where it leaves or under
+where it goes, past a thin divider, and picked as any row is (the owner,
+2026-11-30); a terminal there is not.
 A row is the place; when the place has several boxes and the box has a name
 of its own, the row reads both — `SM Fairview – Main Babaan`.
 _Avoid_: stop list, itinerary, sequence
@@ -192,9 +222,9 @@ _Avoid_: stop list, itinerary, sequence
 A direction as it is ridden: its line in travel order from the place it
 leaves, whichever way it was drawn, and what that order gives — the hintuans
 in the order reached, the metres, the fare. A ride may start and end at any
-hintuan it passes, or end at either end of the direction: the ride from
-there to there, priced between them, on
-the direction's own line; an end picked before the start is ridden back
+hintuan it passes, or at either end of the direction, where its Start and End
+are marked: the ride from there to there, priced between them, on the
+direction's own line; an end picked before the start is ridden back
 along it, its arrows turned to run from the start to the end. On the map a
 lit direction is drawn as its ride: its arrows, its ends named, the stretch
 between the picks. On a loop a ride only goes forward, round past the tip if
@@ -207,7 +237,21 @@ map. Until a rider picks them, where the direction leaves and where it goes.
 A row tapped on the trip becomes the end; Set as start under it makes it the
 start, and × Remove as start puts the start back where the direction leaves.
 A start alone is no ride yet: the tiles and the map stay the whole trip's
-until an end is picked.
+until an end is picked. Where the direction leaves is marked on the first box
+of its head's place that its line passes, and where it goes on the last box of
+its tail's place that it passes, whether or not the line passes its route's
+own head or tail box, not where the line starts and stops: a jeep that runs on
+past Philcoa to turn round by City Hall, a place of its own, is still marked
+at Philcoa, even when the Philcoa box it passes is not its route's own, and
+one that sets off from Phase 5 on its way to Kanlaon, a box of the same place,
+at Phase 5. The line beyond is drawn as the rest of it, each hotspot it passes
+there named on its box as a stop is (boxes of one written name passed one
+after another, once), and the line's own end bare. A line that passes no box
+of the place keeps the mark at its own end. The ride runs between the marks:
+nothing picked, the trip's Distance, fare and time run from the Start to the
+End, and a ride with no start leaves from the Start, one to the End row stops
+there; with a ride picked, the line before the Start and after the End is
+drawn in the pale, with its stops.
 _Avoid_: head/tail (those are the route's), origin/destination
 
 ### People and surfaces

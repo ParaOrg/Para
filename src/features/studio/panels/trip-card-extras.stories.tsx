@@ -83,6 +83,7 @@ const meta = {
   parameters: { layout: 'padded' },
   args: {
     direction: out,
+    metres: 6_400,
     directions: [out, back],
     hotspots: [
       hotspot('sample-tala', 'Tala', [121.0424, 14.741507]),

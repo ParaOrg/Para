@@ -6,6 +6,7 @@ import { StationLabels } from './station-labels';
 import type { RouteCardsState } from './use-route-cards';
 import type { useSavedHotspots } from './use-saved-hotspots';
 import type { useSavedRoutes } from './use-saved-routes';
+import { stopsBeyond } from '../model/end-marks';
 import type { Hotspot } from '../model/hotspots';
 import type { Direction } from '../model/routes';
 
@@ -31,6 +32,8 @@ export function RideMarks<V extends Direction, S extends Hotspot>({
   const { ride } = camera;
   const { tripLivery, litLivery } = cards;
   if (!map) return null;
+  // The trip's hotspots beyond its moved Start and End, named on their boxes as its rows are.
+  const trip = rides.find((r) => r.id === saved.selected?.id);
 
   return (
     <>
@@ -47,11 +50,13 @@ export function RideMarks<V extends Direction, S extends Hotspot>({
           selected={saved.selected}
           hotspots={hotspots.hotspots}
           rows={timeline.between}
+          rowsBeyond={timeline}
           livery={tripLivery}
           pickedId={ride.pickedId}
           startId={ride.startId}
           endPicked={ride.endPicked}
           hasRide={ride.ridden !== null}
+          beyond={trip ? stopsBeyond(trip.line, trip.labelsAt, trip.pale) : undefined}
           onPick={options.isRidePickingOn ? camera.pickOnTrip : undefined}
         />
       )}

@@ -22,7 +22,15 @@ import './end-titles.css';
 /**
  * Each lit ride's ends: a circle at each, and over the named ones Figma's
  * RouteLineEndingsLabels (3848:12135), a pill over the circle, its pointer at
- * the circle.
+ * the circle. The Start sits on the first box of its head's place the line
+ * passes, and the End on the last box of its tail's place, whether or not
+ * the line passes the route's own box, not where the line starts or stops
+ * (Ride's `labelsAt`, endLabelsAt), except where the line passes no box of
+ * the place: there it stays at the line's own end. Past a label that moved,
+ * the line's own end is bare, and the hotspots it passes there are named as
+ * the trip's stops (StationLabels' `beyond`). A ride picked on the trip
+ * leaves a label outside it Unselected, its S or E on the pick's pin
+ * (endMark).
  *
  * The circle is the hintuan's own — the card timeline's TimelineDot, as the
  * dots along the line (StationLabels) and the picked hintuan's circle

@@ -163,7 +163,7 @@ try {
   if (e instanceof AssembleError) fail(e.message);
   throw e;
 }
-const { variants, stops, links, overviews, stats } = assembled;
+const { variants, stops, links, overviews, fullLines, stats } = assembled;
 
 // The old shapes, for installed apps, without what they do not know
 // (shapes.mjs, without-lines.mjs): an app from before servedBy would paint a
@@ -218,7 +218,7 @@ const body = files.left.old;
 // ------------------------------------------------------------------ write
 
 const before = writeMapFiles(paths, files);
-const lines = writeLines(paths, variants, stops);
+const lines = writeLines(paths, variants, stops, fullLines);
 const boards = writeBoards(paths, boardText, boardsOf);
 
 // ------------------------------------------------------------------ report

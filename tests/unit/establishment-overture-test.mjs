@@ -19,11 +19,22 @@ import {
   overtureFeatures,
 } from '../../src/features/routes/map/establishment-overture.ts';
 import { EXTRA_LAYER } from '../../src/features/routes/map/establishment-extra.ts';
-import { familyOfGlyph } from '../../src/features/routes/map/establishment-kinds.ts';
+import {
+  establishmentImageOf,
+  familyOfGlyph,
+} from '../../src/features/routes/map/establishment-kinds.ts';
+import { FAMILY_TEXT_COLOUR } from '../../src/features/routes/map/establishment-name-colour.ts';
 import {
   overtureCellSchema,
   overtureIndexSchema,
 } from '../../src/features/routes/published/overture-file-schema.ts';
+
+/** What a `['match', ['get', 'kind'], kind, value, …, fallback]` expression gives a kind. */
+function valueForKind(expression, kind) {
+  const arms = expression.slice(2);
+  for (let i = 0; i < arms.length - 1; i += 2) if (arms[i] === kind) return arms[i + 1];
+  return arms.at(-1);
+}
 
 /** Files as the monthly build writes them: one place of each kind, one with a brand. */
 function builtFiles() {
@@ -90,6 +101,23 @@ test('every kind has an OSM marker and a family colour; eateries are food, clini
   assert.equal(familyOfGlyph('lodging'), 'services');
 });
 
+test("each kind's marker is its glyph's, and its name in its family's content colour", () => {
+  for (const [kind, glyph] of Object.entries(OVERTURE_KIND_GLYPH)) {
+    const family = familyOfGlyph(glyph);
+    assert.ok(family, kind);
+    assert.equal(
+      valueForKind(OVERTURE_LAYER.layout['icon-image'], kind),
+      establishmentImageOf(glyph),
+      kind,
+    );
+    assert.equal(
+      valueForKind(OVERTURE_LAYER.paint['text-color'], kind),
+      FAMILY_TEXT_COLOUR[family],
+      kind,
+    );
+  }
+});
+
 test('the small places to stay show a zoom after the hotels; every other kind at the layer’s zoom', () => {
   assert.equal(SMALL_LODGING_ZOOM, OVERTURE_LAYER.minzoom + 1);
   assert.deepEqual(OVERTURE_LAYER.filter, [
@@ -103,7 +131,8 @@ test('the layer is styled as the pawnshops are, from the same zoom, under its ow
   assert.equal(OVERTURE_LAYER.id, OVERTURE_SOURCE);
   assert.equal(OVERTURE_LAYER.source, OVERTURE_SOURCE);
   assert.equal(OVERTURE_LAYER.minzoom, EXTRA_LAYER.minzoom);
-  for (const key of ['text-field', 'text-font', 'text-size', 'text-anchor', 'text-offset'])
+  const keys = ['text-field', 'text-font', 'text-size', 'text-anchor', 'text-offset'];
+  for (const key of [...keys, 'text-optional', 'icon-padding'])
     assert.deepEqual(OVERTURE_LAYER.layout[key], EXTRA_LAYER.layout[key], key);
   assert.equal(OVERTURE_ATTRIBUTION, '© Overture Maps Foundation');
 });

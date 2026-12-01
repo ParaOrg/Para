@@ -1,10 +1,11 @@
 import { useId, type ReactNode } from 'react';
 
 import type { OtherRoute } from '@/features/routes/cards/trip-more-routes';
-import type { TimelineRow } from '@/features/routes/model/timeline';
 
+import type { AddWay } from './add-way';
 import type { DirectionTab } from './direction-tabs';
 import { OtherDestinations } from './other-destinations';
+import type { RouteStop } from './route-line-facts';
 import { RouteLineTabs, tabIdOf } from './route-line-tabs';
 import { RouteSignboardsSection } from './route-signboards-section';
 import { RouteStopsSection } from './route-stops-section';
@@ -22,7 +23,7 @@ interface RouteLineDetailProps {
   selectedId: string;
   onSelect: (directionId: string) => void;
   /** "+ Add route" on an undrawn direction's tab; absent where read-only. */
-  onAddRoute?: (directionId: string) => void;
+  onAddRoute?: (directionId: string, how: AddWay) => void;
   /** Edit Route, Extend, Export and ⋮ (RouteLineActions). */
   actions: ReactNode;
   /** The summary card's rows (routeSummaryFacts). */
@@ -31,7 +32,7 @@ interface RouteLineDetailProps {
   destinations: readonly OtherRoute[];
   onOpenDestination: (id: string) => void;
   signboards: readonly string[];
-  stops: readonly TimelineRow[];
+  stops: readonly RouteStop[];
   onStop: (id: string) => void;
 }
 

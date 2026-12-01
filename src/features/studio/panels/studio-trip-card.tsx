@@ -51,9 +51,9 @@ export function StudioTripCard({
   // Another editor's draft of this route: it can be looked at, not changed.
   const { lock, retry } = useDraftLock('route', direction.routeId);
   const isEditable = canEdit && !lock;
+  const facts = tripFacts(direction, saved.directions, timeline);
   // The other way still an undrawn slot: a button says so, as well as ⇅ on the ends card.
-  const canDrawOtherWay =
-    isEditable && tripFacts(direction, saved.directions, timeline).isOtherWayUndrawn;
+  const canDrawOtherWay = isEditable && facts.isOtherWayUndrawn;
   return (
     <TripCard
       direction={direction}
@@ -81,6 +81,7 @@ export function StudioTripCard({
       extras={
         <TripCardExtras
           direction={direction}
+          metres={facts.metres}
           directions={saved.directions}
           hotspots={hotspots.hotspots}
           hotspotsAlong={hotspots.hotspotsAlong}
@@ -93,7 +94,7 @@ export function StudioTripCard({
                 subjectId={direction.routeId}
                 lock={lock}
                 onRetry={retry}
-                onApproved={() => void saved.reload()}
+                onSettled={() => void saved.reload()}
               />
             )
           }

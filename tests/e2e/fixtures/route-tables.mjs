@@ -20,8 +20,8 @@
 //                  c0d2d9f4, the line the suites draw on, so they click its full shape; and
 //                  9c8e6422, the line extend-test follows, whose drawing it compares point for
 //                  point with what the map draws, chosen for a stretch no other line shares.
-//                  Both have no overview in the live tables, so the map draws their shapes there
-//                  too.
+//                  In the live tables a save gives a line an overview, so on a live run
+//                  lib/subject-line.mjs takes another line where a pinned one has one.
 //                  updated_at: one fixed date for every row
 //                  borrowed_from, borrowed_part, borrowed_m: null; signboards: [] where none
 //                  is published
@@ -37,9 +37,9 @@ import { fileURLToPath } from 'node:url';
 const DATA = fileURLToPath(new URL('../../../public/data/', import.meta.url));
 /**
  * The lines the drawing suites use (lib/subject-line.mjs): the one they draw on, and the one
- * extend-test follows. Their overviews are left out, as they are in the live tables, so the studio
- * reads their full shapes and the suites click and follow road vertices; every other line keeps
- * its published overview, so the overview path is drawn too.
+ * extend-test follows. Their overviews are left out, so the studio reads their full shapes and the
+ * suites click and follow road vertices; every other line keeps its published overview, so the
+ * overview path is drawn too.
  */
 export const SUBJECT_LINES = {
   drawnOn: 'c0d2d9f4-5501-4116-b61c-42b9571bcea4',

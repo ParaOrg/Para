@@ -22,8 +22,10 @@
 // The rules are the app's own (src/features/routes/geo/pass.ts): a direction
 // passes a hotspot when its line comes within PASS_WITHIN_M of the box,
 // which is what the studio links on save and what the public map paints
-// orange. Judged here on the published line, which lies within half a metre
-// of the drawn one, so a pass is only doubted beyond that half metre.
+// orange; and a road route also stops at a hintuan beside its line
+// (src/features/routes/model/stops-along.ts, ADR 0013). Judged here on the
+// published line, which lies within half a metre of the drawn one, so a pass,
+// and the beside reach, are only doubted beyond that half metre.
 //
 // A line file that carries its orange stretches (`pass`, since 2026-10-05,
 // the cheap-phone plan, step 13: src/features/routes/model/line-pass.ts) has them worked
@@ -61,10 +63,21 @@ import {
   servedBy,
 } from '../../src/features/routes/model/routes.ts';
 import { stationIndex } from '../../src/features/routes/model/rail-fares.ts';
-import { bboxOf, bboxesOverlap, haversine, lineLength } from '../../src/shared/utils/geo.ts';
+import {
+  bboxOf,
+  bboxesOverlap,
+  haversine,
+  lineLength,
+  sliceLine,
+} from '../../src/shared/utils/geo.ts';
 import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
 import { firstNearIndex } from '../../src/features/routes/geo/pass.ts';
-import { linePass, passBoxes, readablePass } from '../../src/features/routes/model/line-pass.ts';
+import { linePass, passBoxes } from '../../src/features/routes/model/line-pass.ts';
+import { BESIDE_WITHIN_M } from '../../src/features/routes/geo/beside.ts';
+import { travelEndsOf } from '../../src/features/routes/model/beside-source.ts';
+import { placeKey } from '../../src/features/routes/model/places.ts';
+import { besideIndex, placesPassed } from '../../src/features/routes/model/stops-along.ts';
+import { readablePass } from '../../src/features/routes/model/published-pass.ts';
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
 import { isBusway } from '../../src/features/routes/model/busway.ts';
 
@@ -75,6 +88,26 @@ import {
   indexOutlineSchema,
   indexSchema,
 } from '../../src/features/routes/published/index-schema.ts';
+
+/** The ids of the boxes a direction's line file lists as beside its line; none when it lists none, or nothing readable. */
+const besideIdsOf = (v) =>
+  Array.isArray(v.beside) ? v.beside.map((b) => b?.id).filter((id) => typeof id === 'string') : [];
+
+/**
+ * A direction's beside stretches as its line file brings them (line-pass.ts):
+ * each listed box, as this file has it, where its stretch lies, and the
+ * stretch itself, last in `pass`, one each. None when the file has none, or
+ * nothing readable, and then its key tells.
+ */
+function besideOfFile(v, hotspotById) {
+  if (!Array.isArray(v.beside) || !readablePass(v.pass) || v.beside.length > v.pass.length)
+    return [];
+  const first = v.pass.length - v.beside.length;
+  return v.beside.flatMap((b, i) => {
+    const hotspot = hotspotById.get(b?.id);
+    return hotspot ? [{ hotspot, from: b.from, to: b.to, stretch: v.pass[first + i] }] : [];
+  });
+}
 
 /** How far a line's first or last point may sit from the hotspot it leaves from or arrives at. */
 export const END_WITHIN_M = 50;
@@ -154,6 +187,7 @@ export function asModel(file) {
     directions: variants.map((v) => ({
       ...toDirection(v),
       ...('pass' in v || 'passKey' in v ? { pass: v.pass, passKey: v.passKey } : {}),
+      ...('beside' in v ? { beside: v.beside } : {}),
     })),
     hotspots: stops.map(toHotspot),
     links: file.links.map(toHotspotLink),
@@ -336,6 +370,7 @@ export function checkMapData(file) {
     // The links against the line, by the studio's own rule.
     const linked = new Map((linksOf.get(v.id) ?? []).map((l) => [l.hotspotId, l]));
     const reach = bboxOf(line);
+    const ends = travelEndsOf(v, stops);
     for (const { s, ring, bounds } of hintuans) {
       // A hintuan this route does not stop at — a jeep's under a train's
       // track — is neither owed nor allowed a link.
@@ -347,16 +382,35 @@ export function checkMapData(file) {
         continue;
       }
       const overlaps = bboxesOverlap(reach, bounds);
+      // Beside the line (ADR 0013), with the same half metre either way on its reach.
+      const isBeside = (withinM) =>
+        !!v.route && besideIndex(line, ring, s, stops, v.route, ends, withinM) >= 0;
       if (linked.has(s.id)) {
-        if (!overlaps || firstNearIndex(line, ring, surelyFar) < 0) {
+        const passes = overlaps && firstNearIndex(line, ring, surelyFar) >= 0;
+        // Surely beside the line by the rule, the publish's own test of its place included (a
+        // loop's terminal of the place counts): the app paints green and cuts a ride there only
+        // from the stretch the line file brings, which the publish writes for each.
+        const placePassed =
+          !!v.route && placesPassed(line, stops, v.route, surelyFar, s.id).has(placeKey(s));
+        const isOwed = !passes && !placePassed && isBeside(BESIDE_WITHIN_M - PUBLISHED_WITHIN_M);
+        if (isOwed && v.pass !== undefined && !besideIdsOf(v).includes(s.id))
+          problems.push(
+            `${name}: linked to "${hotspotLabel(s)}", which it stops at beside its line, but lines/${v.id}.json has no beside stretch for it, ` +
+              'so the app paints no green there and prices no ride to it',
+          );
+        if (!passes && !isBeside(BESIDE_WITHIN_M + PUBLISHED_WITHIN_M)) {
           warnings.push(
             `${name}: linked to "${hotspotLabel(s)}" but the line never comes within ${PASS_WITHIN_M} m of its box ` +
-              `(nearest ${Math.round(nearestM(line, ring))} m), so the timeline lists a place the line does not reach`,
+              `(nearest ${Math.round(nearestM(line, ring))} m) nor runs beside it, so the timeline lists a place the line does not reach`,
           );
         }
       } else if (overlaps && firstNearIndex(line, ring, surelyNear) >= 0) {
         warnings.push(
           `${name}: passes "${hotspotLabel(s)}" but is not linked to it, so the timeline leaves it out`,
+        );
+      } else if (isBeside(BESIDE_WITHIN_M - PUBLISHED_WITHIN_M)) {
+        warnings.push(
+          `${name}: stops beside "${hotspotLabel(s)}" but is not linked to it, so the timeline leaves it out`,
         );
       }
     }
@@ -376,7 +430,19 @@ export function checkMapData(file) {
 
     // The orange stretches its line file carries, if any (readPublished), as the app would read them.
     if (v.pass !== undefined || v.passKey !== undefined) {
-      const own = linePass(v, boxes);
+      // Its beside stretches as the file brings them: the publish judged them on the full line.
+      const beside = besideOfFile(v, hotspotById);
+      for (const b of beside) {
+        const slice = sliceLine(line, b.from, b.to);
+        const reach = BESIDE_WITHIN_M + PUBLISHED_WITHIN_M;
+        const isFar = b.stretch.some((p) => distanceToRingM(p, hotspotRing(b.hotspot)) > reach);
+        if (!sameStretches([b.stretch], [slice]) || isFar)
+          problems.push(
+            `${name}: the beside stretch for "${hotspotLabel(b.hotspot)}" in lines/${v.id}.json is not the line from ${b.from.toFixed(1)} m to ${b.to.toFixed(1)} m within ${BESIDE_WITHIN_M} m of its box, ` +
+              'and the app would paint and cut a ride there as it is',
+          );
+      }
+      const own = linePass(v, boxes, beside);
       if (typeof v.passKey !== 'string' || !readablePass(v.pass) || v.passKey !== own.passKey)
         passOther.push(`${name} (lines/${v.id}.json)`);
       else if (!sameStretches(v.pass, own.pass)) {
@@ -512,6 +578,7 @@ export function readPublished(path) {
     // Its orange stretches, when the file carries them: checked by checkMapData.
     const pass =
       'pass' in line || 'passKey' in line ? { pass: line.pass, passKey: line.passKey } : {};
+    if ('beside' in line) pass.beside = line.beside;
     return { ...v, shape: line.shape, ...pass };
   });
   // Handed back in the app's shape (asModel): directions and hotspots, the

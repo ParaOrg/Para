@@ -1,7 +1,7 @@
 import type { GeoJSONSource, MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 
-import { ESTABLISHMENT_FILL_ZOOM } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
+import { keepLayerUnder } from './layer-order';
 import { ESTABLISHMENT_CELL_DEG, establishmentCellOf } from '../published/establishment-cells';
 import type { CellFiles } from '../published/fetch-establishments';
 
@@ -12,6 +12,12 @@ import type { CellFiles } from '../published/fetch-establishments';
  * Part of the establishments' own chunk, so none of it is in the page's opening code; drawn while
  * the design shows its Location Labels, and gone with them.
  */
+
+/**
+ * Where the places from Para's own cell files first show (the pawnshops, Overture's places): the
+ * cells are read only from here in, each place with its name.
+ */
+export const ESTABLISHMENT_FILL_ZOOM = 16;
 
 /** How many cells one view may ask for: a phone at ESTABLISHMENT_FILL_ZOOM sees one to four. */
 const MOST_CELLS = 9;
@@ -76,20 +82,23 @@ const following = new WeakMap<MapLibreMap, Set<string>>();
 
 /**
  * Adds the layer and its source under the first of `under` the map has (its images must be on
- * the map first: a GeoJSON layer drawn before them keeps its names and loses its markers), and
- * from then on draws the view's cells after each move and takes the layer away when a style
- * without the anchor (Location Labels off) arrives. Follows each map once.
+ * the map first: a GeoJSON layer drawn before them keeps its names and loses its markers), or puts
+ * the layer a design switch carried over back there, and from then on draws the view's cells after
+ * each move and takes the layer away when a style without the anchor (Location Labels off)
+ * arrives. Follows each map once.
  */
 export function drawCellLayer<TCell>(map: MapLibreMap, spec: CellLayer<TCell>): void {
   const id = spec.layer.id;
   const draw = () => {
     drawView(map, spec).catch((error: unknown) => console.warn(spec.failure, error));
   };
-  if (!map.getSource(id) && map.getLayer(ESTABLISHMENT_ANCHOR.id)) {
+  if (map.getLayer(ESTABLISHMENT_ANCHOR.id)) {
     const under = spec.under.find((layer) => map.getLayer(layer)) ?? ESTABLISHMENT_ANCHOR.id;
-    map.addSource(id, { type: 'geojson', data: EMPTY, attribution: spec.attribution });
-    map.addLayer(spec.layer, under);
-    draw();
+    if (!map.getSource(id)) {
+      map.addSource(id, { type: 'geojson', data: EMPTY, attribution: spec.attribution });
+      map.addLayer(spec.layer, under);
+      draw();
+    } else if (map.getLayer(id)) keepLayerUnder(map, id, under);
   }
   const followed = following.get(map) ?? new Set<string>();
   if (followed.has(id)) return;

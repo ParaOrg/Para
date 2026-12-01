@@ -91,6 +91,9 @@ const {
     '  another box from its row: Selected, the card staying at full height, the map there',
     // No two hotspot polygons overlap.
     'two overlapping hotspots open the list',
+    // No route pair 13–18 px apart since the 2026-12-01 publish; it runs again when one returns.
+    // Not a wider band: nearer, both lines' hit areas may take the tap.
+    'a tap on one line with another route 13–18 px off opens its trip',
   ],
 });
 /**
@@ -98,9 +101,10 @@ const {
  * holds everything its checks need, so a skip there is a check that broke.
  */
 // PHONE_PART=k/3 runs part k of 3, so CI can run the parts side by side, by measured time:
-// part 1 the forgiving tap and what reads its route (sections 2, 5 and 6), part 2 the trips
-// and the made-up map with what runs on it (5b, 5c, 5d, 6b and 6c), part 3 the rest (1a, 1b,
-// 3, and 4 to 4e). Section 1, the page's setup and 7 run in every part. Unset, one part runs it all.
+// part 1 the forgiving tap and what reads its route (sections 2, 5 and 6) and a long trip (5a),
+// part 2 the trips and the made-up map with what runs on it (5b, 5c, 5d, 6b and 6c), part 3 the
+// rest (1a, 1b, 3, and 4 to 4g). Section 1, the page's setup and 7 run in every part. Unset, one
+// part runs it all.
 const [PHONE_PART, PHONE_PARTS] = (process.env.PHONE_PART || '1/1').split('/').map(Number);
 if (
   !(PHONE_PARTS === 1 ? PHONE_PART === 1 : PHONE_PARTS === 3 && PHONE_PART >= 1 && PHONE_PART <= 3)
@@ -1504,24 +1508,26 @@ const tripRow = async (id) => {
  * of the route list — as today's data allows.
  */
 const tripChecks = async () => {
-  // Two tiles under the card: the whole ride's length and pesos, as the app's
-  // own sums give them on the published line (read from the dev server's
+  // Two tiles under the card: the whole ride's length and pesos, from the
+  // Start's box to the End's, as the app's own sums give them on the
+  // published line (read from the dev server's
   // modules; a server that cannot serve them skips the check). The pesos
   // left the rail for their tile with this set.
   const [tripId] = (await litIds(page)) ?? [];
   const want = await page.evaluate(async (id) => {
     try {
-      const [{ rideFare }, { kmLabel, lineLength }, { directionLine }] = await Promise.all([
+      const [{ rideFare }, { kmLabel }, { tripTimeline, wholeRideMetres }] = await Promise.all([
         import('/src/features/routes/model/fares.ts'),
         import('/src/shared/utils/geo.ts'),
-        import('/src/features/routes/model/routes.ts'),
+        import('/src/features/routes/model/trip-timeline.ts'),
       ]);
       // The direction with its full line, as the page reads them (map-file.ts).
       const { fetchIndex } = await import('/src/features/routes/published/fetch-index.ts');
       const { fetchLine } = await import('/src/features/routes/published/fetch-line.ts');
-      const found = (await fetchIndex()).directions.find((x) => x.id === id);
+      const m = await fetchIndex();
+      const found = m.directions.find((x) => x.id === id);
       const v = found && { ...found, shape: (await fetchLine(id)) ?? found.shape };
-      const metres = v && lineLength(directionLine(v));
+      const metres = v && wholeRideMetres(v, tripTimeline(v, m.hotspots, []).span);
       return v ? { km: kmLabel(metres), fare: rideFare(v.route?.mode, metres) ?? null } : null;
     } catch {
       return null;
@@ -1618,7 +1624,7 @@ const tripChecks = async () => {
     const pickWant = await page.evaluate(
       async ([id, rowId]) => {
         try {
-          const [{ rideFare }, { rideCut }, { kmLabel }] = await Promise.all([
+          const [{ rideFare }, { rideCut, rideSpan }, { kmLabel }] = await Promise.all([
             import('/src/features/routes/model/fares.ts'),
             import('/src/features/routes/model/ride.ts'),
             import('/src/shared/utils/geo.ts'),
@@ -1629,10 +1635,12 @@ const tripChecks = async () => {
           const found = m.directions.find((x) => x.id === id);
           const v = found && { ...found, shape: (await fetchLine(id)) ?? found.shape };
           const cut = v && rideCut(v, m.hotspots, rowId);
-          return cut
+          // Priced from the Start's box, where a ride with no start leaves.
+          const metres = v && rideSpan(v, m.hotspots, null, rowId)?.metres;
+          return cut && metres !== undefined
             ? {
-                fare: rideFare(v.route?.mode, cut.metres) ?? null,
-                km: kmLabel(cut.metres),
+                fare: rideFare(v.route?.mode, metres) ?? null,
+                km: kmLabel(metres),
                 at: cut.at,
               }
             : null;
@@ -3464,6 +3472,29 @@ if (runsPart(1)) {
       sameCamera(camBeforeLineTap, camAfterLineTap) && isOfferedAtOpen,
       JSON.stringify({ camBeforeLineTap, camAfterLineTap, isOfferedAtOpen }),
     );
+    // A route's line tapped takes its card to the middle (TRIP_OPENS_AT, 45% of the map) from
+    // wherever the sheet stood: lowered to Low and the line tapped again, it rises there.
+    const middleOf = async () => {
+      const share = await tripMiddle();
+      return card()
+        .first()
+        .evaluate((el, at) => Math.round(el.offsetHeight * at), share);
+    };
+    const shownAtOpen = await shownOf(card());
+    const isLowered = await handleTo('low');
+    await mapTap(tx, ty);
+    await cardsSettled(page);
+    const shownAfterTap = (await card().count()) ? await shownOf(card()) : null;
+    const middle = await middleOf();
+    check(
+      '  it opens at the middle, and lowered, a tap on its line takes it back up there',
+      Math.abs(shownAtOpen - middle) <= 4 &&
+        isLowered &&
+        shownAfterTap !== null &&
+        Math.abs(shownAfterTap - middle) <= 4,
+      `opened at ${shownAtOpen} px, lowered ${isLowered}, after the tap ${shownAfterTap} px; the middle ${middle} px`,
+    );
+
     if (isOfferedAtOpen) await buttonTap(overview, async () => !(await overview.isVisible()));
     await page
       .waitForFunction(() => !window.__map.isMoving(), null, { timeout: 5000 })
@@ -3851,13 +3882,17 @@ if (runsPart(3)) {
   // A tap clearly nearest one line is that line's, even with another route's line inside the
   // finger's box; midway between the two, the list asks which (the owner, 2026-11-23: a tap on one
   // route sometimes brought up the list). Found: a route's vertex with one other route's line
-  // 13–18 px off at this zoom, inside the ±20 px box, and no third route near.
+  // 13–18 px off at this zoom, inside the ±20 px box, and no third route near. Out of every
+  // hotspot's reach too, as the forgiving tap's spots are: with hotspot taps on, a box there takes
+  // the tap.
+  const besideReach = (20 * Math.SQRT2 + 9) * M_PER_PX;
   let beside = null;
   for (const r of snapshot.routes) {
     if (beside) break;
     for (const vi of sampleIndices(r.coords.length, 2000 / Math.max(1, snapshot.routes.length))) {
       const p = r.coords[vi];
       const k = mPerDegLng(p[1]);
+      if (distToHotspots(p, snapshot.polys, k) < besideReach) continue;
       const near = routesNear(p, snapshot.routes, BOX_M + 20, k);
       const others = near.filter((o) => o.routeId !== r.routeId);
       if (others.length === 0 || new Set(others.map((o) => o.routeId)).size !== 1) continue;
@@ -4776,7 +4811,7 @@ if (runsPart(3)) {
     if (want === 'half') {
       // Low first, then a drag to 55%: no tap rests there.
       if (!(await restore('low'))) return false;
-      await dragHandle(await dragTo('low', 'half'));
+      await dragHandle((await dragTo('low', 'half')) - 24);
       return (await sheetState()) === 'free';
     }
     // The handle steps a third, up to full and down again: six taps reach either end.
@@ -4889,7 +4924,8 @@ if (runsPart(3)) {
     // reached is itself a failure: the drag after it would prove nothing.
     const readyUp = await restore('low');
     const camBeforeDrag = await camNow();
-    const up = await dragHandle(await dragTo('low', 'half'));
+    // The finger's first DRAG_PX (24 px) only takes hold: the sheet follows from there, no jump.
+    const up = await dragHandle((await dragTo('low', 'half')) - 24);
     const leftAt = await shownNow();
     const want = await halfShown();
     const upRests = readyUp && (await sheetState()) === 'free' && Math.abs(leftAt - want) <= 24;
@@ -4918,7 +4954,7 @@ if (runsPart(3)) {
     );
 
     const readyFull = await restore('half');
-    const upFull = await dragHandle(await dragTo('half', 'full'));
+    const upFull = await dragHandle((await dragTo('half', 'full')) - 24);
     check(
       'dragging it up to the top rests at full height',
       readyFull && (await sheetState()) === 'full',
@@ -4959,6 +4995,114 @@ if (runsPart(3)) {
       readyFlick && (await sheetState()) === 'low',
       `data-snap=${await sheetState()}`,
     );
+    // The coast is linear in the speed with no threshold for Low (glideTo): a moderate flick down
+    // from full, 1.3 px/ms, coasts some 325 px and rests between Low and full.
+    const readyFromFull = await restore('full');
+    await throwHandle(130, 5, 20);
+    check(
+      '  a moderate flick down from full coasts and rests between, not snapped to Low',
+      readyFromFull && (await sheetState()) === 'free',
+      `data-snap=${await sheetState()}`,
+    );
+    // A drag starts from where the finger is once it counts as a drag (DRAG_PX): the sheet does not
+    // jump to catch up with the 24 px the finger moved first.
+    const readyNoJump = await restore('low');
+    const startShown = await shownNow();
+    const hbJump = readyNoJump ? await handle().first().boundingBox() : null;
+    let jumped = null;
+    if (hbJump) {
+      const x = hbJump.x + hbJump.width / 2;
+      const y = hbJump.y + hbJump.height / 2;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      for (let i = 1; i <= 10; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: y - 4 * i }],
+        });
+        await page.waitForTimeout(16);
+      }
+      jumped = (await shownNow()) - startShown;
+      // Held still before letting go: a placement, not a flick.
+      await page.waitForTimeout(250);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cardsSettled(page);
+    }
+    check(
+      '  a drag follows the finger from where it took hold, with no jump at its start',
+      jumped !== null && Math.abs(jumped - (40 - 24)) <= 2,
+      `moved ${jumped} px for a finger's 40 px`,
+    );
+    // Thrown hard past full over a long card, the list carries on with the rest of the throw. 4c's
+    // hotspot is clear of every route and lists none, so this is the card of the place with the
+    // most drawn routes linked, opened by a tap inside its box on a pixel no route covers (as 4a's),
+    // and left open for the next check to dismiss, as 4c's was; the ones after reopen 4c's.
+    const drawnDirections = new Set(
+      fileDirections.filter((d) => (d.shape?.coordinates?.length ?? 0) > 1).map((d) => d.id),
+    );
+    const routesOf = (poly) =>
+      new Set(
+        (published?.links ?? [])
+          .filter((l) => l.hotspotId === poly.id && drawnDirections.has(l.directionId))
+          .map((l) => l.directionId),
+      ).size;
+    const clearPointIn = (poly) => {
+      const c = centroidOf(poly.ring);
+      const candidates = [
+        c,
+        ...poly.ring.map((v) => [c[0] + (v[0] - c[0]) * 0.5, c[1] + (v[1] - c[1]) * 0.5]),
+      ];
+      return (
+        candidates.find((p) => {
+          if (!pointInPolygon(p, poly.ring)) return false;
+          const k = mPerDegLng(p[1]);
+          if (Math.min(...snapshot.routes.map((o) => distToLine(p, o.coords, k))) < UNDER_M)
+            return false;
+          return !snapshot.polys.some((o) => o.id !== poly.id && pointInPolygon(p, o.ring));
+        }) ?? null
+      );
+    };
+    const long = [...snapshot.polys]
+      .sort((a, b) => routesOf(b) - routesOf(a))
+      .map((poly) => ({ poly, point: clearPointIn(poly) }))
+      .find((o) => o.point);
+    let isLongOpen = false;
+    if (long) {
+      await closeCard();
+      await jumpTo(page, long.point, Z_HOT);
+      const at = await project(page, long.point);
+      const frame = await canvasBox();
+      await mapTap(frame.x + at[0], frame.y + at[1]);
+      await cardsSettled(page);
+      isLongOpen = (await cardText()).includes(long.poly.name);
+    }
+    const readyCarry = isLongOpen && (await restore('low'));
+    const bodyOf = () =>
+      card()
+        .first()
+        .evaluate((el) => {
+          const body = el.children[2];
+          return { top: body.scrollTop, room: body.scrollHeight - body.clientHeight };
+        });
+    const roomFor = readyCarry ? (await bodyOf()).room : 0;
+    if (roomFor > 40) {
+      await throwHandle(-360, 4, 16);
+      const carried = await bodyOf();
+      check(
+        '  thrown hard past full, the sheet rests at full and the list scrolls on',
+        (await sheetState()) === 'full' && carried.top > 20,
+        `"${long.poly.name}"'s card; data-snap=${await sheetState()}; the list scrolled ${carried.top} of ${carried.room} px`,
+      );
+      await card()
+        .first()
+        .evaluate((el) => (el.children[2].scrollTop = 0));
+    } else
+      skip(
+        '  thrown hard past full, the sheet rests at full and the list scrolls on',
+        long
+          ? `"${long.poly.name}"'s card (${routesOf(long.poly)} routes) ${isLongOpen ? `has ${roomFor} px to scroll` : 'did not open'}`
+          : 'no hotspot has a point inside it clear of every route',
+      );
+    if (long && !isLongOpen) await closeCard();
 
     const readyLow = await restore('low');
     const down2 = await dragHandle(120);
@@ -5380,16 +5524,14 @@ if (runsPart(1)) {
         sameCamera(camBeforeOpen, camAfterOpen) && overviewAtOpen,
         JSON.stringify({ camBeforeOpen, camAfterOpen, overviewAtOpen }),
       );
-      // A guard on the trip as it is drawn: at full height, every stop shown, so that it runs past
-      // the screen, scrolled to its end, its last row is in reach.
-      const tripEnd = (await handleTo('full'))
-        ? await endClearsFooter('[data-testid="card"]')
-        : { ok: false, why: `the trip would not go to full: data-snap=${await sheetState()}` };
-      check(
-        "  on a small phone at full height: the trip's last row clears the footer",
-        tripEnd.ok,
-        JSON.stringify(tripEnd),
-      );
+      // At full height the screen resizes to a small phone and back, for the Overview check
+      // below. The trip's last row clearing the footer is checked on a long trip (5a): this
+      // one may have no hintuans, and so nothing to scroll.
+      await handleTo('full');
+      await page.setViewportSize({ width: 375, height: 667 });
+      await cardsSettled(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await cardsSettled(page);
 
       // The sheet at another height leaves the camera where it is: the camera is the
       // commuter's until they ask, by the Overview button.
@@ -5453,6 +5595,38 @@ if (runsPart(1)) {
         `left ${leftR}; list ${listedR}`,
       );
     }
+    await closeCard();
+  }
+}
+
+// ------------------------------------- 5a. a long trip's last row, on a small phone
+// A guard on the trip as it is drawn: at full height on a small phone, every stop shown, so
+// that it runs past the screen, scrolled to its end, its last row is in reach. Checked on the
+// trip with the most hintuans that a tap can open alone, not on route A's, which is picked for
+// its room on the map and may have none.
+if (runsPart(1)) {
+  const name = 'a long trip on a small phone at full height: its last row clears the footer';
+  const hintuansOf = (id) => (published?.links ?? []).filter((l) => l.directionId === id).length;
+  const longest = fileDirections
+    .filter((d) => (d.shape?.coordinates?.length ?? 0) > 1 && !loopIds.has(d.id))
+    .sort((a, z) => hintuansOf(z.id) - hintuansOf(a.id));
+  let longOne = null;
+  for (const d of longest.slice(0, 5))
+    if (await openAlone(d)) {
+      longOne = d;
+      break;
+    }
+  if (!longOne) {
+    check(name, false, 'none of the five longest trips has a stretch of line a tap opens alone');
+  } else {
+    const tripEnd = (await handleTo('full'))
+      ? await endClearsFooter('[data-testid="card"]')
+      : { ok: false, why: `the trip would not go to full: data-snap=${await sheetState()}` };
+    check(
+      name,
+      tripEnd.ok,
+      JSON.stringify({ trip: longOne.name, hintuans: hintuansOf(longOne.id), ...tripEnd }),
+    );
     await closeCard();
   }
 }
@@ -6030,8 +6204,8 @@ if (runsPart(2) && isPlaceSearchShown) {
 }
 
 // ------------------------------------------ 4e. the height kept, card to card
-// The owner's rules of 2026-11-25, in px (±2): the first card open, the list a tap opens stands at
-// its height, and at Low at Low; a trip a tap opens, on a RouteCard or on a line of one route,
+// The owner's rules, in px (±2): the first card open or at Low, the list a line's tap opens
+// stands at the middle; a trip a tap opens, on a RouteCard or on a line of one route,
 // opens at the middle (TRIP_OPENS_AT); ⇅ keeps the trip's height; ‹ gives the list back at its own
 // height from before the tap; the first card comes back at Low, whole or Low as it was left (the
 // owner, 2026-11-26), drawn there from its first frame.
@@ -6106,13 +6280,19 @@ if (runsPart(3)) {
   };
   const allClosed = async () => (await chooser.count()) === 0 && (await card().count()) === 0;
 
+  /** The route list's middle, where a line's tap brings it (heightAfterLineTap). */
+  const listMiddlePx = () =>
+    chooser
+      .first()
+      .evaluate((e, share) => Math.round(share * e.offsetHeight), middle)
+      .catch(() => null);
   const openPx = await exploreShown();
   await tapAt(at.many);
   const listAtOpen = (await chooser.count()) ? await shownOf(chooser) : null;
   check(
-    '  the first card open, the list a tap opens stands at its height',
-    near(listAtOpen, openPx),
-    `first card ${openPx} px; list ${listAtOpen} px`,
+    '  the first card open, the list a line tap opens stands at the middle',
+    near(listAtOpen, await listMiddlePx()),
+    `first card ${openPx} px; list ${listAtOpen} px; the middle ${await listMiddlePx()} px`,
   );
   if ((await chooser.count()) > 0) {
     await dragTop(chooser, -150);
@@ -6252,7 +6432,7 @@ if (runsPart(3)) {
     );
   }
 
-  // At Low, the first card lets the list open at Low, and comes back at Low once it closes.
+  // At Low too, a line's tap opens the list at the middle; the first card comes back at Low.
   await explore.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   const ePx = await exploreShown();
   const eBox = await explore.boundingBox().catch(() => null);
@@ -6260,11 +6440,11 @@ if (runsPart(3)) {
   await cardsSettled(page).catch(() => {});
   const lowRest = await explore.getAttribute('data-rest').catch(() => null);
   await tapAt(at.many);
-  const listSnap = (await chooser.count()) ? await chooser.first().getAttribute('data-snap') : null;
+  const listFromLow = (await chooser.count()) ? await shownOf(chooser) : null;
   check(
-    '  the first card at Low, the list opens at Low',
-    lowRest === 'low' && listSnap === 'low',
-    `first card ${lowRest}; list ${listSnap}`,
+    '  the first card at Low, the list a line tap opens stands at the middle',
+    lowRest === 'low' && near(listFromLow, await listMiddlePx()),
+    `first card ${lowRest}; list ${listFromLow} px; the middle ${await listMiddlePx()} px`,
   );
   await leaveTrip(allClosed);
   await explore.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});

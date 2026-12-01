@@ -1,7 +1,8 @@
 import type { Hotspot } from '@/features/routes/model/hotspots';
-import { routeTimeline, travelLine } from '@/features/routes/model/ride';
+import { travelLine } from '@/features/routes/model/ride';
 import { directionLine, isDrawn, isLoop, type Direction } from '@/features/routes/model/routes';
 import type { TimelineRow } from '@/features/routes/model/timeline';
+import { tripRows, tripTimeline } from '@/features/routes/model/trip-timeline';
 import { lineLength, type LngLat } from '@/shared/utils/geo';
 
 /*
@@ -92,10 +93,9 @@ export function routeExport(
       fareNote: route.fareNote,
     },
     directions: ordered.map((v) => {
-      const timeline = routeTimeline(v, hotspots, hotspotsAlong(v.id, directionLine(v)));
-      const rows = [timeline.from, ...timeline.between, timeline.to].filter(
-        (row): row is TimelineRow => row !== null,
-      );
+      const timeline = tripTimeline(v, hotspots, hotspotsAlong(v.id, directionLine(v)));
+      // In travel order: the rows before the Start and past the End where the line passes them.
+      const rows = tripRows(timeline);
       const line = isDrawn(v) ? [...travelLine(v, hotspots)] : null;
       return {
         id: v.id,
