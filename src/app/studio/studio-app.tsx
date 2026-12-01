@@ -10,6 +10,7 @@ import {
 } from '@/features/studio';
 
 import { isAdmittedAfter, isAdmittedAtStart, studioScreenOf } from './studio-door';
+import { StudioPages } from './studio-pages';
 import { Workshop } from './workshop';
 
 /**
@@ -66,7 +67,9 @@ export function StudioApp() {
   return (
     <>
       <StudioSessionProvider session={session}>
-        <Workshop session={session ?? null} recovery={recovery} />
+        <StudioPages>
+          <Workshop session={session ?? null} recovery={recovery} />
+        </StudioPages>
       </StudioSessionProvider>
       {notice}
     </>

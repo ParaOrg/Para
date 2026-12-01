@@ -6,7 +6,7 @@ Type: task
 
 ## What
 
-`/studio/?page=osm-routes`: the design's table frame (`4997:2760`), desktop only.
+`/studio/?view=osm-routes`: the design's table frame (`4997:2760`), desktop only.
 
 - **Top bar** as drawn: Para logo and "Studio", then Map, Contributors (only where the
   Contributors map is on) and OSM routes. Map and Contributors leave the page for that map.
@@ -29,8 +29,9 @@ Type: task
 - **Footer**: the data's date and the ODbL credit, "1–50 of 214", Previous and Next (answer 6).
 - **States**: loading (skeleton rows), error ("Couldn't load the OSM routes", Try again), empty
   ("No routes match these filters", how many the filters hide, Clear filters).
-- **Address**: `q`, `mode`, `edited` (a preset or `from..to`), `work`, `network`, `sort`, `page`
-  and `route` (the open drawer, phase 3). Shareable; Back steps through them.
+- **Address**: `view=osm-routes` opens the page; `q`, `mode`, `edited` (a preset or `from..to`),
+  `work`, `network`, `sort`, `page` and `route` (the open drawer, phase 3). Shareable; Back steps
+  through them.
 
 ## Rules
 

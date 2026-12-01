@@ -1,0 +1,80 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
+
+import { OsmFilterBar } from './osm-filter-bar';
+import { DEFAULT_QUERY } from './osm-table-query';
+
+const COUNTS = {
+  needsWork: { gaps: 41, 'no-stops': 63, clipped: 150 },
+  networks: [
+    { network: 'LTFRB National Capital Region', count: 512 },
+    { network: 'PH:PUJ:Laguna', count: 38 },
+    { network: '', count: 301 },
+  ],
+};
+
+const meta = {
+  title: 'Features/Studio/OsmFilterBar',
+  component: OsmFilterBar,
+  parameters: { layout: 'padded' },
+  decorators: [
+    (Story) => (
+      <div className="h-120 bg-surface">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    query: DEFAULT_QUERY,
+    counts: COUNTS,
+    today: '2026-12-01',
+    onChange: fn(),
+    onSearch: fn(),
+  },
+} satisfies Meta<typeof OsmFilterBar>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Nothing filtered: each facet a dashed "+" chip, no Clear filters. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
+    await expect(canvas.getByRole('group', { name: 'Filter by' })).toBeVisible();
+  },
+};
+
+/** Facets in use come first, with ✕; a network is chosen from the chip's list. */
+export const Applied: Story = {
+  args: {
+    query: {
+      ...DEFAULT_QUERY,
+      edited: { kind: 'preset', preset: '90d' },
+      needsWork: ['no-stops'],
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Last edited: Last 90 days')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Network' }));
+    await userEvent.click(canvas.getByRole('checkbox', { name: /PH:PUJ:Laguna/ }));
+    await expect(args.onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ networks: ['PH:PUJ:Laguna'], page: 1 }),
+    );
+  },
+};
+
+/** Many networks chosen read as a count; a long custom range stays on one chip. */
+export const LongContent: Story = {
+  args: {
+    query: {
+      ...DEFAULT_QUERY,
+      search: 'Bagong Silang Phase 5 via Quirino Highway and Commonwealth',
+      edited: { kind: 'range', from: '2025-01-01', to: '2026-11-30' },
+      networks: ['LTFRB National Capital Region', 'PH:PUJ:Laguna', ''],
+      needsWork: ['gaps', 'no-stops', 'clipped'],
+    },
+  },
+};

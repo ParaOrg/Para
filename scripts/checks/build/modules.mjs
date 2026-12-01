@@ -40,6 +40,17 @@ export function proveModules(build, check) {
     STUDIO_AREAS.every((a) => studioModules.some((m) => m.startsWith(a))),
   );
 
+  // The OSM routes page (.scratch/osm-routes-page) is a chunk the studio fetches when the
+  // address asks for it: the studio's first load carries none of it.
+  const OSM_ROUTES_PAGE = 'src/features/studio/osm-routes/osm-routes-view.tsx';
+  const studioFirstLoad = build.sourceModules(
+    build.chunksOf('studio/index.html', { isStaticOnly: true }),
+  );
+  check(
+    'the studio fetches the OSM routes page when it is asked for, never on its first load',
+    studioModules.includes(OSM_ROUTES_PAGE) && !studioFirstLoad.includes(OSM_ROUTES_PAGE),
+  );
+
   // The contributors' page (contribute/index.html) is a third front door. The
   // public page loads none of its code (leakedModules above already fails any
   // module outside PUBLIC_AREAS; this names it), and it loads none of the

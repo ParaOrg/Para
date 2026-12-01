@@ -3,7 +3,8 @@
 // picker's search, the route's card, a drawing seeded from the route's line with its one gap to
 // check, the drawing kept over a reload, and its save a draft that publishes nothing; then, once
 // approved, "+ Add route" → "Start from an OSM route" filling the route's empty slot, the toast
-// saying the line runs the same way as the drawn one. The OSM route
+// saying the line runs the same way as the drawn one; last, the OSM routes page's table of the
+// same files, its search and mode in the address, Back, and Map back to the map. The OSM route
 // files are the suite's own: one route from Philcoa to UP - Ikot, two published hotspots, with an
 // 82 m gap in it. The router has no roads here (save-studio answers every request with no route),
 // so the line between the seeded points is drawn straight; the seeding, the gap and the save do
@@ -274,6 +275,37 @@ check(
   writesSince(slotWrites)
     .map((w) => `${w.method} ${w.table}`)
     .join(', '),
+);
+
+// ---- 8. The OSM routes page (.scratch/osm-routes-page): the same files, as a table
+await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
+const table = page.getByRole('table', { name: 'OSM routes' });
+await table.getByText('Philcoa → UP Ikot (test)').waitFor({ timeout: 15000 });
+check(
+  '?view=osm-routes opens the OSM routes page over the map, its search read from the address',
+  (await table.getByRole('row').count()) === 2 &&
+    (await page.getByRole('searchbox', { name: 'Search OSM routes' }).inputValue()) === 'T999',
+);
+check(
+  '  the row says its gap, its stops and its last edit as "30 Jul 2026"',
+  (await table.getByText('1 gap', { exact: true }).isVisible()) &&
+    (await table.getByText('30 Jul 2026').isVisible()),
+);
+await page.getByRole('radiogroup', { name: 'Mode' }).getByText('Bus').click();
+await page.getByText('No routes match these filters').waitFor();
+check(
+  '  a mode tab with none of the search: the empty state, the mode in the address',
+  new URL(page.url()).searchParams.get('mode') === 'bus',
+);
+await page.goBack();
+await table.getByText('Philcoa → UP Ikot (test)').waitFor();
+check('  Back steps back to All', new URL(page.url()).searchParams.get('mode') === null);
+await page.getByRole('navigation', { name: 'Studio' }).getByRole('link', { name: 'Map' }).click();
+await table.waitFor({ state: 'detached' });
+check(
+  '  Map leaves the page for the Playground, the map there under it all along',
+  new URL(page.url()).searchParams.get('map') === 'playground' &&
+    (await page.evaluate(() => !!window.__map?.loaded())),
 );
 
 await finish('studio-osm-start-test.png');

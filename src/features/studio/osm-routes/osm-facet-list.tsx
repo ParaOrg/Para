@@ -1,0 +1,49 @@
+import { OsmFacetOption } from './osm-facet-option';
+
+export interface FacetChoice {
+  value: string;
+  label: string;
+  count: number;
+}
+
+interface OsmFacetListProps {
+  /** The facet's name, over its values. */
+  title: string;
+  choices: readonly FacetChoice[];
+  chosen: readonly string[];
+  onChange: (chosen: string[]) => void;
+}
+
+/**
+ * A facet's values as checkboxes with their counts (the filter menu's right side,
+ * 4999:3476). A long list (Network's) scrolls inside the menu.
+ */
+export function OsmFacetList({ title, choices, chosen, onChange }: OsmFacetListProps) {
+  const toggle = (value: string, isChecked: boolean) =>
+    onChange(isChecked ? [...chosen, value] : chosen.filter((other) => other !== value));
+  return (
+    <div role="group" aria-label={title} className="flex w-64 flex-col gap-0.5 p-2">
+      <p
+        aria-hidden
+        className="px-2.5 pt-1 pb-0.5 text-xs/4 font-semibold text-content-quaternary uppercase"
+      >
+        {title}
+      </p>
+      <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+        {choices.map((choice, index) => (
+          <OsmFacetOption
+            key={choice.value}
+            label={choice.label}
+            count={choice.count}
+            isChecked={chosen.includes(choice.value)}
+            onChange={(isChecked) => toggle(choice.value, isChecked)}
+            isAutofocus={index === 0}
+          />
+        ))}
+      </div>
+      <p className="px-2.5 pt-1 text-xs/4 text-content-quaternary">
+        Counts follow the other filters.
+      </p>
+    </div>
+  );
+}
