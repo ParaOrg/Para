@@ -11,7 +11,7 @@ import { useOsmTableQuery } from './use-osm-table-query';
  */
 export function OsmRoutesPage() {
   const indexQuery = useOsmRouteIndexQuery({ isEnabled: true });
-  const { query, change, replace, search } = useOsmTableQuery();
+  const { query, change, replace, closeDrawer, search } = useOsmTableQuery();
   const today = manilaDayOf(new Date());
 
   let indexState: OsmIndexState = { status: 'loading' };
@@ -28,6 +28,7 @@ export function OsmRoutesPage() {
       today={today}
       onChange={change}
       onReplace={replace}
+      onCloseDrawer={closeDrawer}
       onSearch={search}
     />
   );

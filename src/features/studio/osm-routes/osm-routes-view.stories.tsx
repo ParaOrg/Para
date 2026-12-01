@@ -59,6 +59,10 @@ function StatefulView(props: ComponentProps<typeof OsmRoutesView>) {
         props.onReplace(next);
         setQuery(next);
       }}
+      onCloseDrawer={() => {
+        props.onCloseDrawer();
+        setQuery({ ...query, routeId: null });
+      }}
       onSearch={(search) => setQuery({ ...query, search, page: 1 })}
     />
   );
@@ -83,6 +87,7 @@ const meta = {
     today: '2026-12-01',
     onChange: fn(),
     onReplace: fn(),
+    onCloseDrawer: fn(),
     onSearch: fn(),
   },
 } satisfies Meta<typeof OsmRoutesView>;

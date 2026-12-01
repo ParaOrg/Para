@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
+import { PAGE_BAR_MARK } from './use-page-bar-bottom';
 import paraLogo from '../auth/para-logo.svg';
 import { CONTRIBUTIONS } from '../data/env';
 import { goToStudioAddress, mapAddress, OSM_ROUTES_ADDRESS } from '../maps/studio-view';
@@ -36,8 +37,7 @@ function handleNavigate(event: MouseEvent<HTMLAnchorElement>, address: string) {
 export function OsmPageBar() {
   return (
     <header
-      // What lies under the bar finds its edge by this (use-page-bar-bottom.ts).
-      data-osm-page-bar
+      {...PAGE_BAR_MARK}
       className="flex h-14 shrink-0 items-center gap-6 border-b border-stroke-secondary px-8"
     >
       <span className="flex items-center gap-2 text-sm/5 font-semibold text-text-primary">

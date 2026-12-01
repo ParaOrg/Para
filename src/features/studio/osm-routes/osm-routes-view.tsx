@@ -23,8 +23,10 @@ interface OsmRoutesViewProps {
   today: string;
   /** A change Back undoes: a filter, the sort, a page, a drawer opened. */
   onChange: (next: OsmTableQuery) => void;
-  /** A change in the step it is made in: a drawer closed, an unknown route dropped. */
+  /** A change in the step it is made in: an unknown route dropped. */
   onReplace: (next: OsmTableQuery) => void;
+  /** The drawer closed (useOsmTableQuery's closeDrawer). */
+  onCloseDrawer: () => void;
   onSearch: (search: string) => void;
 }
 
@@ -40,6 +42,7 @@ export function OsmRoutesView({
   today,
   onChange,
   onReplace,
+  onCloseDrawer,
   onSearch,
 }: OsmRoutesViewProps) {
   const index = indexState.status === 'ready' ? indexState.index : null;
@@ -119,7 +122,7 @@ export function OsmRoutesView({
           key={opened.id}
           summary={opened}
           extractAt={index.extractAt}
-          onClose={() => onReplace({ ...query, routeId: null })}
+          onClose={onCloseDrawer}
         />
       )}
     </div>

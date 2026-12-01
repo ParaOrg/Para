@@ -16,15 +16,15 @@ interface OsmRouteStartToolsProps {
   setNotice: (text: string | null) => void;
 }
 
+/** Said when the OSM routes page asked for a start whose route file could not be read. */
+const START_FAILED =
+  'Couldn’t read that OSM route. Check your connection, then start it again from OSM routes.';
+
 /**
  * "Start from OSM route" over the Playground (.scratch/osm-route-start/plan.md): the picker while
  * it is open and nothing is drawn, then, while a drawing from a route lasts, its hint and the dots
  * at the places to check. A start the OSM routes page asks for by address begins here too.
  */
-/** Said when the OSM routes page asked for a start whose route file could not be read. */
-const START_FAILED =
-  'Couldn’t read that OSM route. Check your connection, then start it again from OSM routes.';
-
 export function OsmRouteStartTools({
   map,
   osmStart,

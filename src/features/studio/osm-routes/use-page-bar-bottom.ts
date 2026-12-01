@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
-/** The page's top bar (osm-page-bar.tsx), marked so what lies under it can find its edge. */
-export const PAGE_BAR_ATTRIBUTE = 'data-osm-page-bar';
+/** The mark the page's top bar wears (osm-page-bar.tsx), so what lies under it finds its edge. */
+export const PAGE_BAR_MARK = { 'data-osm-page-bar': '' } as const;
+
+const PAGE_BAR_SELECTOR = '[data-osm-page-bar]';
 
 /** The bar's height, h-14: where its edge is before it is measured. */
 const PAGE_BAR_PX = 56;
@@ -17,7 +19,7 @@ function subscribe(onChange: () => void): () => void {
 }
 
 function barBottom(): number {
-  const bar = document.querySelector(`[${PAGE_BAR_ATTRIBUTE}]`);
+  const bar = document.querySelector(PAGE_BAR_SELECTOR);
   return bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : PAGE_BAR_PX;
 }
 
