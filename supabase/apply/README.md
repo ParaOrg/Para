@@ -952,7 +952,7 @@ so unpublishing resets that one draft's 7 days once. No table, policy or row cha
 Not a migration: no schema changes. A road route now also stops at a hintuan beside its line (within 20 m,
 on the right of travel; ADR 0013), but a direction's links are written only when it or a hotspot is saved,
 so the directions saved before the rule lack those stops. These three files add exactly those links, with
-the `stop_sequence` a save would store. They were generated from the live tables on 2026-11-30 by
+the `stop_sequence` a save would store. They were generated from the live tables on 2026-12-01 by
 `scripts/relink/relink-beside.mjs`, which reads them as the publish does (publishable key, published rows
 only) and works the links out with the studio's own save rule on each full stored line.
 

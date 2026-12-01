@@ -164,3 +164,27 @@ test('the beside relink plans the box on the right of travel, not the one across
   assert.match(apply, /the beside relink: adds 1 links/);
   assert.match(apply, /ADR 0013/);
 });
+
+test('a station the line only runs beside is the beside relink’s, never the station relink’s', () => {
+  const ends = [
+    { ...stop('head', 0), kind: 'terminal' },
+    { ...stop('tail', 0.03), kind: 'terminal' },
+  ];
+  const jeep = {
+    ...direction('jeep', 'jeepney'),
+    reversed: false,
+    route: { id: 'r-jeep', mode: 'jeepney', head_stop_id: 'head', tail_stop_id: 'tail' },
+  };
+  const rows = {
+    directionRows: [jeep],
+    // An LRT-1 station 12 m south of the eastward line, its right: beside it, not passed.
+    hotspotRows: [...ends, { ...besideBox('station', 0.015, -12), line: 'LRT-1' }],
+    linkRows: [],
+  };
+  assert.deepEqual(planRelink(rows).add, []);
+  assert.deepEqual(planRelink(rows).other, ['jeep: stops at station but is not linked']);
+  assert.deepEqual(
+    planBeside(rows).add.map((a) => a.stopId),
+    ['station'],
+  );
+});

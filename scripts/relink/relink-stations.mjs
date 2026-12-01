@@ -9,6 +9,8 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { passIndex } from '../../src/features/routes/geo/pass.ts';
+import { polygonToRing } from '../../src/features/routes/geo/ring.ts';
 import { planRelink as plan, relinkSql as sql, runRelink } from './relink.mjs';
 
 const FILE = '20261127120000_relink_stations';
@@ -19,8 +21,11 @@ const ABOUT = {
   readme: 'The station relink',
 };
 
-/** A missing link is this relink's when its hintuan is a station. */
-const owns = (stop) => !!stop.line;
+/**
+ * A missing link is this relink's when its hintuan is a station the line passes (the 5 m rule):
+ * one it only runs beside is the beside relink's (relink-beside.mjs).
+ */
+const owns = (stop, line) => !!stop.line && passIndex(line, polygonToRing(stop.area)) >= 0;
 
 /** The station relink planned from the rows the publish reads: what to add, and what else differs. */
 export const planRelink = (rows) => plan(rows, owns);
