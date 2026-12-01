@@ -4,7 +4,6 @@ import { cn } from '@/shared/utils/cn';
 
 import { OsmFilterBar } from './osm-filter-bar';
 import { OsmModeTabs } from './osm-mode-tabs';
-import { OsmPageBar } from './osm-page-bar';
 import { OsmPageHeader } from './osm-page-header';
 import { OsmRouteDrawer } from './osm-route-drawer';
 import { OsmRouteTable } from './osm-route-table';
@@ -71,7 +70,6 @@ export function OsmRoutesView({
 
   return (
     <div className="flex min-h-full flex-col bg-bg-surface">
-      <OsmPageBar />
       <main
         className="flex flex-col gap-4 px-8 pt-7 pb-8"
         aria-busy={indexState.status === 'loading'}

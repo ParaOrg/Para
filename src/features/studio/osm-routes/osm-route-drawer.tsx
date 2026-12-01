@@ -13,7 +13,6 @@ import { MODE_LABELS, OsmModeIcon } from './osm-route-modes';
 import type { OsmRouteSummary } from './osm-route-schema';
 import { needsWorkOf } from './osm-table-filter';
 import { useOsmRouteQuery } from './use-osm-route-query';
-import { usePageBarBottom } from './use-page-bar-bottom';
 
 interface OsmRouteDrawerProps {
   summary: OsmRouteSummary;
@@ -33,10 +32,10 @@ function needsWorkText(summary: OsmRouteSummary): string | null {
 /**
  * One OSM route's details (4998:3111), over the table's right side, which keeps its width. Not
  * modal: a labelled panel beside the table, whose rows, filters and search keep working. The
- * focus moves into it as it opens and back to the row as it closes (✕ or Escape). Its top follows
- * the page's top bar as the page scrolls. The route's own file is read for its sketch and gaps.
- * Its shadow, Figma's -8 0 32 at 10%, is bound to no effect style: shadow-large, the nearest, is
- * used.
+ * focus moves into it as it opens and back to the row as it closes (✕ or Escape). It stands in the
+ * box under the switch's band, beside the scrolling table, so its top is the band's bottom. The
+ * route's own file is read for its sketch and gaps. Its shadow, Figma's -8 0 32 at 10%, is bound
+ * to no effect style: shadow-large, the nearest, is used.
  */
 export function OsmRouteDrawer({ summary, extractAt, onClose }: OsmRouteDrawerProps) {
   const ref = useRef<HTMLElement>(null);
@@ -44,7 +43,6 @@ export function OsmRouteDrawer({ summary, extractAt, onClose }: OsmRouteDrawerPr
   const route = useOsmRouteQuery(summary.id);
   useDialogFocus(ref, false);
   useEscape(onClose);
-  const top = usePageBarBottom();
   const needsWork = needsWorkText(summary);
   const fromTo = [summary.from, summary.to].filter(Boolean).join(' → ');
 
@@ -53,8 +51,7 @@ export function OsmRouteDrawer({ summary, extractAt, onClose }: OsmRouteDrawerPr
       ref={ref}
       aria-labelledby={titleId}
       tabIndex={-1}
-      style={{ top }}
-      className="fixed right-0 bottom-0 z-40 flex w-120 flex-col gap-5 overflow-y-auto border-l border-stroke-secondary bg-bg-surface px-6 py-5 shadow-large focus:outline-none"
+      className="absolute inset-y-0 right-0 z-40 flex w-120 flex-col gap-5 overflow-y-auto border-l border-stroke-secondary bg-bg-surface px-6 py-5 shadow-large focus:outline-none"
     >
       <div className="flex items-center gap-2">
         <OsmModeIcon kind={summary.kind} />

@@ -20,7 +20,7 @@
 // across adding its point at the box's centre, one in Draw or
 // in a longer box staying put, and a point dropped in one
 // centred only beside a snapped stretch (or, alone, in Snap);
-// the map switch — Contributors, Playground and Public, the
+// the map switch — Contributors, Playground and Public, then OSM routes, the
 // address, a half-drawn line, the camera and the basemap kept, the keys and clicks
 // dead on the other maps; a route saved with its slot (2); the return trip
 // from the card's SWITCH, closing the loop: it begins with no point placed, the
@@ -344,10 +344,10 @@ check(
   const cameraBefore = await camera();
 
   check(
-    'the switch always shows Contributors, Playground and Public, the Playground current',
+    'the switch always shows Contributors, Playground, Public and OSM routes, the Playground current',
     (await page.locator('[role=radiogroup] label').allInnerTexts())
       .map((t) => t.trim())
-      .join('|') === 'Contributors|Playground|Public' &&
+      .join('|') === 'Contributors|Playground|Public|OSM routes' &&
       (await page.getByRole('radio', { name: 'Playground' }).isChecked()) &&
       pointsBefore === 2,
   );
