@@ -946,3 +946,29 @@ so unpublishing resets that one draft's 7 days once. No table, policy or row cha
    `migrations/README.md`, add `20261128120000_refresh_draft_base_maker` to `APPLIED` in `verify/schema-snapshot.sh`
    and rewrite the snapshot (`--write`). The signature is unchanged, so the generated types need no change.
 
+
+# Applying osm_route_link to the live project
+
+`20261201090000_osm_route_link` adds one table, `public.osm_route_link`: which OpenStreetMap route relation a
+Para route was drawn from, for the studio's OSM routes page (`.scratch/osm-routes-page/issues/06-in-para-links.md`).
+One row a relation and route: `osm_relation_id`, `route_id` (the route's id as its draft names it, so no foreign
+key: a new route has no row until it is published), `osm_version` (the relation's version it was drawn from),
+`linked_by` and `linked_at`. Editors read every link, add their own and remove any; nobody updates one; `anon` gets
+nothing. No other table or row changes, and nothing reads it until the studio's save writes it (ticket 06, steps 2
+and 3).
+
+| File | What it does |
+| --- | --- |
+| `20261201090000_osm_route_link_apply.sql` | One transaction. Checks this is not in the ledger, the table is not there and `private.is_editor()` is. Applies `migrations/20261201090000_osm_route_link.sql` (carried unchanged). Checks row security is on with its three rules, `anon` has no privilege and `authenticated` exactly select, insert and delete. Writes the ledger row `osm_route_link`. Any failed check raises and nothing is changed. A second run stops at the first check and changes nothing. |
+| `20261201090000_osm_route_link_check.sql` | Part one acts as an editor (adds a link stamped as theirs, is refused one stamped as another's and an update, removes it), as a signed-in account that is no editor (reads nothing) and as `anon` (refused), then rolls all of it back. Part two is read-only: 6 rows, all `ok` should be `t`. |
+| `20261201090000_osm_route_link_revert.sql` | One transaction: drops the table and removes the ledger row. Refuses, changing nothing, while the table holds a link. Safe to run twice. |
+
+## Steps
+
+1. Run `20261201090000_osm_route_link_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261201090000_osm_route_link_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 6 rows,
+   all `ok = t`.
+3. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'osm_route_link';`) in
+   `migrations/README.md`, add `20261201090000_osm_route_link` to `APPLIED` in `verify/schema-snapshot.sh`, rewrite
+   the snapshot (`--write`) and regenerate `src/shared/types/database.types.ts`.
