@@ -4,7 +4,7 @@
 // 2026-09-28.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/timeline-test.mjs
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SAME_HINTUAN_M,
@@ -27,9 +27,18 @@ import { haversine, lineLength } from '../../src/shared/utils/geo.ts';
 import { fileURLToPath } from 'node:url';
 import { readPublished } from '../../scripts/checks/check-map-data.mjs';
 
-/** The committed map, every line in full: the index and its lines/ (check-map-data.mjs). */
-const published = () =>
-  readPublished(fileURLToPath(new URL('../../public/data/index.v4.json', import.meta.url))).file;
+/**
+ * The committed map, every line in full: the index and its lines/ (check-map-data.mjs). Each line
+ * keeps what its file brought with it, as the app's reader does (fetch-line.ts): the beside stops a
+ * ride is cut at.
+ */
+const published = () => {
+  const { file } = readPublished(
+    fileURLToPath(new URL('../../public/data/index.v4.json', import.meta.url)),
+  );
+  for (const v of file.directions) if (v.shape) keepLinePass(v.shape, v);
+  return file;
+};
 
 let n = 0;
 const box = (name, informal = null, kind = 'hintuan') => ({
@@ -535,6 +544,14 @@ test("the card's timeline, read from the links, puts two on one segment in the o
 // The cheap-phone plan, step 16 (b), 2026-10-04: travelLine's line turned
 // round is made once per line array and kept (ride.ts, reversedOf).
 import { travelLine } from '../../src/features/routes/model/ride.ts';
+import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
+import { besideReader } from '../../src/features/routes/model/beside-source.ts';
+import { keepLinePass } from '../../src/features/routes/model/published-pass.ts';
+
+// The line files' reader of beside stops (ADR 0013), as the public page has it once a trip's
+// timeline is fetched: a ride to a row the line stops at beside its box is cut where its file says.
+before(() => setBeside(besideReader(null)));
+after(() => setBeside(null));
 
 test('step 16 (b): a line drawn from the far end, turned round once and kept; the same as before; a new line, turned anew', () => {
   const file = published();

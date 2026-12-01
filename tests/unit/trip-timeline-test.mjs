@@ -5,7 +5,7 @@
 // (timeline-row-states.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/trip-timeline-test.mjs
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
@@ -15,6 +15,14 @@ import { orderLinked } from '../../src/features/routes/model/timeline.ts';
 import { rideRows, rowsOutsideRide } from '../../src/features/routes/model/ride-rows.ts';
 import { timelineRowStates } from '../../src/features/routes/cards/timeline-row-states.ts';
 import { readPublished } from '../../scripts/checks/check-map-data.mjs';
+import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
+import { besideReader } from '../../src/features/routes/model/beside-source.ts';
+import { keepLinePass } from '../../src/features/routes/model/published-pass.ts';
+
+// The line files' reader of beside stops (ADR 0013), as the public page has it once a trip's
+// timeline is fetched: a ride to a row the line stops at beside its box is cut where its file says.
+before(() => setBeside(besideReader(null)));
+after(() => setBeside(null));
 
 /** A box about 22 m a side around (lng, 14.65), a jeep hintuan unless said otherwise. */
 const box = (id, lng, { informal = null, kind = 'hintuan' } = {}) => ({
@@ -167,9 +175,18 @@ test('a line that passes no box of its tail’s place: the End at its last point
   assert.deepEqual(t.after, []);
 });
 
-/** The committed map, every line in full (check-map-data.mjs). */
-const published = () =>
-  readPublished(fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url))).file;
+/**
+ * The committed map, every line in full (check-map-data.mjs). Each line
+ * keeps what its file brought with it, as the app's reader does (fetch-line.ts): the beside stops a
+ * ride is cut at.
+ */
+const published = () => {
+  const { file } = readPublished(
+    fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url)),
+  );
+  for (const v of file.directions) if (v.shape) keepLinePass(v.shape, v);
+  return file;
+};
 const timelineOf = (m, v) => {
   const linked = m.links
     .filter((l) => l.directionId === v.id)
@@ -190,7 +207,7 @@ test('the committed map: Novaliches → Philcoa lists Quezon City Hall under its
   assert.ok(!labels(t.between).includes('Quezon City Hall'));
 });
 
-test('the committed map: the directions that list a row past their ends, Quezon City Hall each time', () => {
+test('the committed map: the directions that list a row past their ends', () => {
   const m = published();
   const apart = m.directions
     .filter((v) => v.shape)
@@ -200,10 +217,13 @@ test('the committed map: the directions that list a row past their ends, Quezon 
     .sort(([a], [b]) => a.localeCompare(b));
   assert.deepEqual(apart, [
     ['Bagong Silang Kanan 5 → Philcoa', [], ['Quezon City Hall']],
+    // Its line runs on past Washington to Mayapis, PNR, linked after the End and before the Start back.
+    ['Buendia → Washington', [], ['Mayapis, PNR']],
     ['Novaliches → Philcoa', [], ['Quezon City Hall']],
     // Each sets off by City Hall, before Philcoa Uncle Johns, the box its Start is on.
     ['Philcoa → Bagong Silang Kanan 5', ['Quezon City Hall'], []],
     ['Philcoa → Novaliches', ['Quezon City Hall'], []],
+    ['Washington → Buendia', ['Mayapis, PNR'], []],
   ]);
 });
 
