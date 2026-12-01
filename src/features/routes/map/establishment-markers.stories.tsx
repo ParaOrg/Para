@@ -5,6 +5,7 @@ import { expect, within } from 'storybook/test';
 import { cn } from '@/shared/utils/cn';
 
 import { EXTRA_MIN_ZOOM } from './establishment-extra';
+import type { EstablishmentFamily } from './establishment-families';
 import { markerImage } from './establishment-images';
 import {
   ESTABLISHMENT_KINDS,
@@ -15,7 +16,6 @@ import {
   TERMINAL_GLYPH,
   TERMINAL_ZOOM,
   TIER_ZOOM,
-  type EstablishmentFamily,
   type EstablishmentGlyph,
 } from './establishment-kinds';
 import { SMALL_LODGING_ZOOM } from './establishment-overture';

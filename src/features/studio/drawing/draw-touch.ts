@@ -2,7 +2,7 @@ import type { MapTouchEvent } from 'maplibre-gl';
 
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
-import { ECHO_MS, type DrawContext } from './draw-context';
+import { ECHO_MS, grab, letGo, type DrawContext } from './draw-context';
 import { modesAround, nearestWithin, waitingGapsAround } from './draw-gestures';
 
 /**
@@ -82,7 +82,7 @@ export function touchHandlers(
       if (touch) touch.long = true;
     }, LONG_PRESS_MS);
     touch = { start: one ?? e.point, idx, long: false, timer, before: null };
-    if (idx !== null) map.dragPan.disable();
+    if (idx !== null) grab(ctx);
   };
 
   const onTouchMove = (e: MapTouchEvent) => {
@@ -125,7 +125,7 @@ export function touchHandlers(
       if (gaps) void resolveGaps(gaps.from, gaps.modes);
     }
     drag.idx = null;
-    if (t.idx !== null) map.dragPan.enable();
+    if (t.idx !== null) letGo(ctx);
     t.idx = null;
   };
 
@@ -149,7 +149,7 @@ export function touchHandlers(
     if (t.idx === null) return;
     const i = drag.idx;
     drag.idx = null;
-    map.dragPan.enable();
+    letGo(ctx);
     if (i === null) {
       setFollowOffer(null);
       select(t.idx);

@@ -153,3 +153,10 @@ test('canDeleteFrom: a route gives up any point; a hotspot keeps three corners',
   assert.equal(canDeleteFrom(true, 4), true);
   assert.equal(canDeleteFrom(true, 3), false);
 });
+
+test('canDeleteFrom several: a hotspot refuses a delete that would leave fewer than three', () => {
+  assert.equal(canDeleteFrom(false, 5, 5), true, 'a route may lose every point');
+  assert.equal(canDeleteFrom(true, 6, 3), true);
+  assert.equal(canDeleteFrom(true, 5, 3), false, 'refused whole, not cut down to fit');
+  assert.equal(canDeleteFrom(true, 4, 2), false);
+});

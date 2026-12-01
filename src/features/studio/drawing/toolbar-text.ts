@@ -25,7 +25,7 @@ export function straightCount(segments: readonly (Segment | undefined)[]): numbe
 }
 
 /** Whether the keyboard is a Mac's, whose shortcuts read ⌘ for Ctrl. */
-const isMacKeyboard = () =>
+export const isMacKeyboard = (): boolean =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 /**

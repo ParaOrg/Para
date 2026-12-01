@@ -7,6 +7,7 @@
 //   prints a Markdown table; exits 1 when the file shrank too much and ALLOW_SHRINK is not 1.
 //   A before file that does not exist yet (the first build) compares as empty.
 import { existsSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 import { SHRINK_LIMIT } from '../landmarks/compare.mjs';
 
@@ -45,7 +46,7 @@ export function footbridgeTable({ rows }) {
   ].join('\n');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [beforePath, afterPath] = process.argv.slice(2);
   if (!beforePath || !afterPath) {
     console.error('Usage: node scripts/footbridges/compare.mjs <before.json> <after.json>');

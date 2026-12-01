@@ -56,6 +56,8 @@ const cp = async () =>
     (await window.__src('draw-points')).features.map((f) => f.geometry.coordinates),
   );
 const { proj, idle, renderedAt } = drawing(page);
+/** Whether two coordinates are the same spot, to a nanodegree. */
+const near = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
 const box0 = { x: 0, y: 0 };
 // A gap waiting for the router is drawn as a straight stand-in that is also
 // 'snapped', so draw-line cannot tell it from a routed segment. The draft can: a
@@ -276,9 +278,35 @@ await click(p3[0], p3[1], { button: 'right' });
 await idle();
 await page.waitForTimeout(200);
 check('right-clicking a point deletes it', (await pts()) === 4);
+// Undo steps back through every edit in order: first the delete, then the insert before it.
+const beforeUndo = routerCalls;
 await page.getByRole('button', { name: /Undo/ }).click();
 await page.waitForTimeout(150);
-check('undo removes the last point', (await pts()) === 3);
+let back = await cp();
+check(
+  'undo puts back the point the right-click deleted, where it was',
+  back.length === 5 && near(back[3], c[3]),
+  `${back.length} points`,
+);
+s = await segs();
+check(
+  '…with both its stretches on the road again, the router not asked',
+  s.length === 4 &&
+    s
+      .filter((f) => f.properties.index >= 2)
+      .every((f) => f.properties.snap === 'snapped' && f.geometry.coordinates.length > 2) &&
+    routerCalls === beforeUndo,
+  `${s.map((f) => f.geometry.coordinates.length)} coordinates; ${routerCalls - beforeUndo} router calls`,
+);
+await page.getByRole('button', { name: /Undo/ }).click();
+await page.waitForTimeout(150);
+back = await cp();
+check(
+  'undo again takes back the point the click inserted, the straightened stretch kept',
+  back.length === 4 &&
+    (await segs()).find((f) => f.properties.index === 0)?.properties.snap === 'freehand',
+  `${back.length} points`,
+);
 check(
   'Done is enabled with a route drawn',
   await page.getByRole('button', { name: /Done/ }).isEnabled(),
@@ -296,7 +324,7 @@ await waitForMapSettled(page);
 await page.waitForTimeout(800);
 check(
   'reloading the page restores the route draft',
-  (await pts()) === 3 && (await page.getByRole('button', { name: /Done/ }).count()) === 1,
+  (await pts()) === 4 && (await page.getByRole('button', { name: /Done/ }).count()) === 1,
 );
 await page.getByRole('button', { name: /^Discard this/ }).click();
 await page.waitForTimeout(200);
@@ -335,7 +363,7 @@ const selectedPoints = async () =>
   );
 const bar = page.getByTestId('point-bar');
 c = await cp();
-// Where the point is, not where it was clicked: a click in a small hotspot's box goes to its centre.
+// Where the point is, as the drawing holds it, not where it was clicked.
 const second = await proj(c[1]);
 await renderedAt(second);
 await click(second[0], second[1]);
@@ -366,7 +394,6 @@ await click(second[0], second[1]);
 await page.waitForTimeout(200);
 await page.keyboard.press('Delete');
 await page.waitForTimeout(300);
-const near = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
 c2 = await cp();
 s = (await segs()).sort((f, g) => f.properties.index - g.properties.index);
 check(
@@ -385,6 +412,157 @@ check(
   'the joined stretch stays straight, as Draw drew it, the router never asked',
   s.every((f) => f.properties.snap === 'freehand') && routerCalls === beforeSelecting,
   `${s.map((f) => f.properties.snap).join(',')}; ${routerCalls - beforeSelecting} router calls`,
+);
+await page.getByRole('button', { name: /^Discard this/ }).click();
+await page.waitForTimeout(200);
+
+// Ctrl+click and Ctrl+drag, as DOM events: this headless Chromium drops a held modifier on its own
+// synthesized mouse input (see the shift-click above).
+console.log('== Selecting several points with the mouse');
+const withCtrl = (type, [x, y]) =>
+  page.evaluate(
+    ([type, x, y]) => {
+      const el = window.__map.getCanvas();
+      const r = el.getBoundingClientRect();
+      const o = {
+        bubbles: true,
+        cancelable: true,
+        clientX: r.left + x,
+        clientY: r.top + y,
+        ctrlKey: true,
+        button: 0,
+        buttons: type === 'mouseup' || type === 'click' ? 0 : 1,
+      };
+      el.dispatchEvent(new MouseEvent(type, o));
+    },
+    [type, x, y],
+  );
+const ctrlClick = async (at) => {
+  for (const type of ['mousedown', 'mouseup', 'click']) await withCtrl(type, at);
+};
+const beforeSeveral = routerCalls;
+await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.waitForTimeout(200);
+await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
+for (const [dx, dy] of [
+  [-200, 60],
+  [-120, -60],
+  [-40, 60],
+  [40, -60],
+  [120, 60],
+  [200, -60],
+]) {
+  await click(cx + dx, cy + dy);
+  await page.waitForTimeout(120);
+}
+check('Draw: six clicks add six points', (await pts()) === 6, String(await pts()));
+c = await cp();
+for (const i of [1, 2, 4]) {
+  const at = await proj(c[i]);
+  await renderedAt(at);
+  await ctrlClick(at);
+  await page.waitForTimeout(150);
+}
+let rings = true;
+for (const i of [1, 2, 4]) rings &&= await renderedAt(await proj(c[i]), 'draw-point-selected');
+check(
+  'Ctrl+click on three points selects all three, each ringed',
+  JSON.stringify(await selectedPoints()) === '[1,2,4]' && rings,
+  `selected ${JSON.stringify(await selectedPoints())}, rings ${rings}`,
+);
+check(
+  '…the point bar reading "3 points selected"',
+  /3 points selected/.test(await bar.innerText({ timeout: 2000 }).catch(() => '')),
+);
+check(
+  'selecting several adds no point and moves none',
+  JSON.stringify(await cp()) === JSON.stringify(c),
+);
+await page.keyboard.press('Delete');
+await page.waitForTimeout(300);
+c2 = await cp();
+s = (await segs()).sort((f, g) => f.properties.index - g.properties.index);
+check(
+  'Delete takes all three: the count drops by 3',
+  c2.length === 3 && near(c2[0], c[0]) && near(c2[1], c[3]) && near(c2[2], c[5]),
+  `${c2.length} points`,
+);
+check(
+  '…and the line rejoins across each gap: one connected line',
+  s.length === 2 &&
+    s.every(
+      (f, i) =>
+        near(f.geometry.coordinates[0], c2[i]) && near(f.geometry.coordinates.at(-1), c2[i + 1]),
+    ),
+  `${s.length} stretches`,
+);
+await page.keyboard.press('Control+z');
+await page.waitForTimeout(300);
+check(
+  'Ctrl+Z brings all three back, at their exact coordinates',
+  JSON.stringify(await cp()) === JSON.stringify(c),
+  `${(await cp()).length} points`,
+);
+await page.keyboard.press('Control+Shift+Z');
+await page.waitForTimeout(300);
+check(
+  'Ctrl+Shift+Z deletes them again',
+  JSON.stringify(await cp()) === JSON.stringify(c2),
+  `${(await cp()).length} points`,
+);
+await page.keyboard.press('Control+z');
+await page.waitForTimeout(300);
+// A box round the last three points, from above the fourth's left to below the sixth's right.
+const corner = await Promise.all([3, 4, 5].map((i) => proj(c[i])));
+const boxFrom = [corner[0][0] - 20, Math.min(...corner.map((q) => q[1])) - 20];
+const boxTo = [corner[2][0] + 20, Math.max(...corner.map((q) => q[1])) + 20];
+await withCtrl('mousedown', boxFrom);
+for (let i = 1; i <= 6; i++)
+  await withCtrl('mousemove', [
+    boxFrom[0] + ((boxTo[0] - boxFrom[0]) * i) / 6,
+    boxFrom[1] + ((boxTo[1] - boxFrom[1]) * i) / 6,
+  ]);
+await withCtrl('mouseup', boxTo);
+await page.waitForTimeout(200);
+check(
+  'a Ctrl+drag box selects the points inside it',
+  JSON.stringify(await selectedPoints()) === '[3,4,5]' &&
+    /3 points selected/.test(await bar.innerText({ timeout: 2000 }).catch(() => '')),
+  `selected ${JSON.stringify(await selectedPoints())}`,
+);
+check(
+  '…moving none, and the map not panned',
+  JSON.stringify(await cp()) === JSON.stringify(c) &&
+    Math.hypot(...(await proj(c[3])).map((v, k) => v - corner[0][k])) < 0.5,
+);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
+// The ghost dot: the middle of the first stretch, then a point, then empty map.
+const ghost = async () =>
+  page.evaluate(async () => (await window.__src('draw-ghost'))?.features ?? []);
+const [g0, g1] = await Promise.all([proj(c[0]), proj(c[1])]);
+const mid = [(g0[0] + g1[0]) / 2, (g0[1] + g1[1]) / 2];
+await page.mouse.move(box0.x + mid[0] + 2, box0.y + mid[1]);
+await page.mouse.move(box0.x + mid[0], box0.y + mid[1]);
+await page.waitForTimeout(150);
+let ghosts = await ghost();
+const ghostAt = ghosts[0] ? await proj(ghosts[0].geometry.coordinates) : null;
+check(
+  'hovering the line shows the ghost dot, where a click would add the point',
+  ghosts.length === 1 && !!ghostAt && Math.hypot(ghostAt[0] - mid[0], ghostAt[1] - mid[1]) < 2,
+  `${ghosts.length} ghosts${ghostAt ? `, ${Math.hypot(ghostAt[0] - mid[0], ghostAt[1] - mid[1]).toFixed(1)} px off` : ''}`,
+);
+await page.mouse.move(box0.x + g1[0], box0.y + g1[1]);
+await page.waitForTimeout(150);
+check('…and over a point it hides', (await ghost()).length === 0);
+await page.mouse.move(box0.x + mid[0], box0.y + mid[1] + 80);
+await page.waitForTimeout(150);
+check('…and off the line', (await ghost()).length === 0);
+check(
+  'no router calls while selecting several in Draw',
+  routerCalls === beforeSeveral,
+  `${routerCalls - beforeSeveral}`,
 );
 await page.getByRole('button', { name: /^Discard this/ }).click();
 await page.waitForTimeout(200);

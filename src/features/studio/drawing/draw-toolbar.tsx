@@ -66,7 +66,6 @@ function Toolbar({
 }) {
   const points = draw.controlPoints.length;
   const area = draw.area;
-  const noun = area ? 'corner' : 'point';
   // A phone has no right-click and no shift key: it is asked before ✕ throws
   // the drawing away. Its tap on a point, as a mouse's click, opens the point
   // bar (point-bar.tsx).
@@ -115,7 +114,7 @@ function Toolbar({
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-center gap-2">
-          <UndoRedo draw={draw} noun={noun} />
+          <UndoRedo draw={draw} />
 
           <div className={PILL}>
             {!area && <SnapDraw draw={draw} />}

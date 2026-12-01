@@ -1,25 +1,18 @@
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useRef, type RefObject } from 'react';
 
 import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
 import { bend } from './curves';
+import { waitingRuns } from './drawing-edits';
 import type { AreaTarget } from './drawing-types';
-import { snapSegments } from './snap';
-
-/** A router request still wanted: the stand-ins its answer will replace. */
-interface Request {
-  standIns: Segment[];
-  controller: AbortController;
-}
+import { useRouterRequests } from './use-router-requests';
 
 /**
  * The drawing's segments and the router's answers for them. Straight
  * stand-ins are drawn while the router is asked, and while a point is
  * dragged; an answer is written only where its stand-in still is, no U-turn
  * is ever reported against one, and none can be saved. A request whose
- * stand-ins are all gone is called off: one still waiting for its turn leaves
- * the router's queue (router-queue.ts), so the next one wanted takes that
- * turn, and one already sent is cancelled.
+ * stand-ins are all gone is called off (use-router-requests.ts).
  *
  * The drawing's refs are passed in, not owned: the map's handlers read them
  * (useDrawEvents) and every mutator writes them synchronously.
@@ -34,29 +27,25 @@ export function useGapResolver(
 ) {
   // Named as refs, so they read as the refs they are.
   const { points: pointsRef, segments: segmentsRef, area: areaRef } = refs;
-  /** How many router requests are out. */
-  const [snapping, setSnapping] = useState(0);
+  const { snapping, callOff, ask, answerOf, isAsked } = useRouterRequests();
   const standInRef = useRef(new WeakSet<Segment>());
-  const requestsRef = useRef(new Set<Request>());
 
   const writeSegments = useCallback(
     (next: Segment[]) => {
       segmentsRef.current = next;
       setSegments(next);
-      for (const request of requestsRef.current) {
-        if (!request.standIns.some((s) => next.includes(s))) {
-          request.controller.abort();
-          requestsRef.current.delete(request);
-        }
-      }
+      callOff(next);
     },
-    [segmentsRef, setSegments],
+    [segmentsRef, setSegments, callOff],
   );
 
-  const writeSegment = useCallback(
-    (i: number, seg: Segment) => {
+  /** An answer goes wherever its stand-in is by now, if it is still on the line. */
+  const writeAnswer = useCallback(
+    (standIn: Segment, answer: Segment) => {
+      const at = segmentsRef.current.indexOf(standIn);
+      if (at === -1) return;
       const next = [...segmentsRef.current];
-      next[i] = seg;
+      next[at] = answer;
       writeSegments(next);
     },
     [segmentsRef, writeSegments],
@@ -93,7 +82,8 @@ export function useGapResolver(
       });
       writeSegments(next);
 
-      // Runs of adjacent routed gaps, as [from, to] offsets from `first`.
+      // Runs of adjacent routed gaps, as [from, to] offsets from `first`; each is
+      // one request, and holds routed gaps only, each with its stand-in.
       const runs: [number, number][] = [];
       routed.forEach((r, k) => {
         if (!r) return;
@@ -101,33 +91,37 @@ export function useGapResolver(
         if (last && last[1] === k - 1) last[1] = k;
         else runs.push([k, k]);
       });
-
       await Promise.all(
-        runs.map(async ([a, b]) => {
-          const request: Request = {
-            // A run holds routed gaps only, and each of those has its stand-in.
-            standIns: standIns.slice(a, b + 1).filter((standIn) => standIn !== null),
-            controller: new AbortController(),
-          };
-          requestsRef.current.add(request);
-          setSnapping((n) => n + 1);
-          try {
-            const answer = await snapSegments(pts.slice(a, b + 2), request.controller.signal);
-            answer.forEach((seg, j) => {
-              const at = segmentsRef.current.indexOf(request.standIns[j]);
-              if (at !== -1) writeSegment(at, seg);
-            });
-          } catch (err) {
-            if (!(err instanceof Error && err.name === 'AbortError')) throw err;
-          } finally {
-            requestsRef.current.delete(request);
-            setSnapping((n) => n - 1);
-          }
-        }),
+        runs.map(([a, b]) =>
+          ask(
+            pts.slice(a, b + 2),
+            standIns.slice(a, b + 1).filter((s) => s !== null),
+            writeAnswer,
+          ),
+        ),
       );
     },
-    [pointsRef, segmentsRef, areaRef, writeSegment, writeSegments],
+    [pointsRef, segmentsRef, areaRef, ask, writeAnswer, writeSegments],
   );
+
+  /** `segments` with each stand-in the router has answered since replaced by its answer. */
+  const settled = useCallback(
+    (segments: Segment[]) => segments.map((s) => (s && answerOf(s)) ?? s),
+    [answerOf],
+  );
+
+  /**
+   * Asks again for the stand-ins on the line that nothing answered and no request is out for,
+   * each run of them in one request, as the very stand-ins: Undo or Redo brought them back.
+   */
+  const resumeWaiting = useCallback(() => {
+    const isWaiting = (s: Segment) =>
+      s.snap === 'snapped' && standInRef.current.has(s) && !isAsked(s);
+    const segments = segmentsRef.current;
+    for (const [from, to] of waitingRuns(segments, isWaiting)) {
+      void ask(pointsRef.current.slice(from, to + 2), segments.slice(from, to + 1), writeAnswer);
+    }
+  }, [pointsRef, segmentsRef, ask, isAsked, writeAnswer]);
 
   /** Whether a segment is a stand-in: drawn straight, the router's answer not in. */
   const isStandIn = useCallback((s: Segment) => standInRef.current.has(s), []);
@@ -136,5 +130,13 @@ export function useGapResolver(
     standInRef.current.add(s);
   }, []);
 
-  return { snapping, writeSegments, writeSegment, resolveGaps, isStandIn, markStandIn };
+  return {
+    snapping,
+    writeSegments,
+    resolveGaps,
+    isStandIn,
+    markStandIn,
+    settled,
+    resumeWaiting,
+  };
 }
