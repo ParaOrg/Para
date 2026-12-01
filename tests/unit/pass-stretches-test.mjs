@@ -270,13 +270,14 @@ import {
 } from '../../src/features/routes/model/line-pass.ts';
 import {
   keepLinePass,
-  publishedBeside,
   publishedStretches,
 } from '../../src/features/routes/model/published-pass.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
+import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
 import {
+  besideReader,
   besideStretchesBy,
-  registerBesideRule,
+  publishedBeside,
 } from '../../src/features/routes/model/beside-source.ts';
 import { besideStops } from '../../src/features/routes/model/stops-along.ts';
 
@@ -285,8 +286,8 @@ const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotsp
 
 // stretchesOf works beside stretches out by the rule the page registered: through this file's
 // checks, the studio's page, and taken back after them.
-before(() => registerBesideRule(besideStops));
-after(() => registerBesideRule(null));
+before(() => setBeside(besideReader(besideStops)));
+after(() => setBeside(null));
 import { checkMapData } from '../../scripts/checks/check-map-data.mjs';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

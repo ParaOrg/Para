@@ -80,37 +80,11 @@ export function publishedStretches(v: Direction, boxes: readonly PassBox[]): Pas
 
 /** True for a `beside` as the publish writes it: each box's id, and where its stretch lies along the line, in metres. */
 function readableBeside(beside: unknown): beside is BesideRef[] {
-  const isMetres = (m: unknown) => typeof m === 'number' && Number.isFinite(m);
-  return (
-    Array.isArray(beside) &&
-    beside.every(
-      (b: unknown) =>
-        typeof b === 'object' &&
-        b !== null &&
-        'id' in b &&
-        typeof b.id === 'string' &&
-        'from' in b &&
-        'to' in b &&
-        isMetres(b.from) &&
-        isMetres(b.to),
-    )
-  );
+  const isBox = (b: Partial<Record<keyof BesideRef, unknown>> | null) =>
+    typeof b?.id === 'string' && Number.isFinite(b.from) && Number.isFinite(b.to);
+  return Array.isArray(beside) && beside.every(isBox);
 }
 
-/** A beside stop a line file brought: its box, its stretch, and where that lies along the file's line. */
-export interface PublishedBeside extends BesideRef {
-  stretch: LngLat[];
-}
-
-/**
- * The beside stops the line file brought with this very line: the file lists
- * the boxes (`beside`), and their stretches come last in `pass`, one each, in
- * that order. For a ride's cut (beside-source.ts), which needs no more. None
- * when the line brought none.
- */
-export function publishedBeside(v: Direction): PublishedBeside[] {
-  const kept = v.shape ? published.get(v.shape) : undefined;
-  if (!kept) return [];
-  const first = kept.pass.length - kept.beside.length;
-  return kept.beside.map((b, i) => ({ ...b, stretch: kept.pass[first + i] }));
-}
+/** What the line file brought with this very line, as kept: for its beside stops' reader (beside-source.ts). */
+export const keptPass = (v: Direction): LinePass | undefined =>
+  v.shape ? published.get(v.shape) : undefined;

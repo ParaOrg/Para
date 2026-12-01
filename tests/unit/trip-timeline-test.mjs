@@ -9,11 +9,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-import {
-  drawnTimeline,
-  tripRows,
-  tripTimeline,
-} from '../../src/features/routes/model/trip-timeline.ts';
+import { tripRows, tripTimeline } from '../../src/features/routes/model/trip-timeline.ts';
+import { drawnTimeline } from '../../src/features/studio/panels/drawn-timeline.ts';
 import { orderLinked } from '../../src/features/routes/model/timeline.ts';
 import { rideRows, rowsOutsideRide } from '../../src/features/routes/model/ride-rows.ts';
 import { timelineRowStates } from '../../src/features/routes/cards/timeline-row-states.ts';

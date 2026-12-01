@@ -6,7 +6,7 @@ import { applyHidden, useLayerReady } from './layers';
 import { litOpacity, useLighting } from './lighting';
 import { PASS_COLOUR, litWidth } from './line-style';
 import { ROUTES_HIT_LAYER } from './tap';
-import { besideStretchesOf } from '../model/beside-source';
+import { beside } from '../model/beside-slot';
 import type { Hotspot } from '../model/hotspots';
 import { passBoxes, stretchesPast, type PassBox, type PassFeature } from '../model/line-pass';
 import { publishedStretches } from '../model/published-pass';
@@ -159,7 +159,7 @@ const stretchesKept = new WeakMap<readonly PassBox[], WeakMap<Direction, readonl
  *
  * Worked out means taken from the line file when it brought them for these
  * very boxes, and walked otherwise (line-pass.ts, publishedStretches), beside
- * stretches only where the page registered the rule (beside-source.ts).
+ * stretches only where the page works them out itself (beside-slot.ts).
  */
 export function stretchesOf(
   v: Direction,
@@ -171,7 +171,8 @@ export function stretchesOf(
   let features = byDirection.get(v);
   if (!features) {
     features =
-      publishedStretches(v, boxes) ?? stretchesPast(v, boxes, besideStretchesOf(v, hotspots));
+      publishedStretches(v, boxes) ??
+      stretchesPast(v, boxes, beside()?.stretches(v, hotspots) ?? []);
     byDirection.set(v, features);
   }
   return features;

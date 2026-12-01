@@ -16,25 +16,11 @@ export interface PassRun {
   to: number;
 }
 
-/** A point the walk took, and how far along the line it lies, worked out only when asked. */
+/** A point the walk took: on the segment that ends at point `i`, `t` of the way along it (point 0, `i` 0). */
 interface Sample {
   p: LngLat;
-  at: () => number;
-}
-
-// Metres along a line at each of its points, by the very line array: a line
-// is never changed in place, and most lines walked near one box are walked
-// near many.
-const alongKept = new WeakMap<readonly LngLat[], number[]>();
-function alongOf(line: readonly LngLat[]): number[] {
-  let along = alongKept.get(line);
-  if (!along) {
-    along = [0];
-    for (let i = 1; i < line.length; i++)
-      along.push(along[i - 1] + haversine(line[i - 1], line[i]));
-    alongKept.set(line, along);
-  }
-  return along;
+  i: number;
+  t: number;
 }
 
 /**
@@ -71,6 +57,16 @@ export function passRuns(
   const near = (p: LngLat) => bboxContains(bounds, p) && distanceToRingM(p, ring) <= withinM;
 
   const out: PassRun[] = [];
+  // Metres along the line at each of its points, measured only once a stretch is found.
+  let along: number[] | undefined;
+  const at = ({ i, t }: Sample) => {
+    if (!along) {
+      along = [0];
+      for (let k = 1; k < line.length; k++)
+        along.push(along[k - 1] + haversine(line[k - 1], line[k]));
+    }
+    return i ? along[i - 1] + (along[i] - along[i - 1]) * t : 0;
+  };
   // The stretch being walked, and the last near sample between vertices, kept
   // so the stretch ends where the box does and not at the vertex before.
   // `last` is the sample before this one: a stretch that is one point — a
@@ -90,7 +86,7 @@ export function passRuns(
     const [first] = st.cur;
     const run =
       st.cur.length > 1 ? st.cur : st.before ? [st.before, first] : [first, after ?? first];
-    out.push({ stretch: run.map((x) => x.p), from: run[0].at(), to: run[run.length - 1].at() });
+    out.push({ stretch: run.map((x) => x.p), from: at(run[0]), to: at(run[run.length - 1]) });
     st.cur = null;
     st.pending = null;
   };
@@ -104,18 +100,18 @@ export function passRuns(
     } else if (isVertex) st.cur.push(x);
     st.pending = isVertex ? null : st.cur[0] === x ? null : x;
   };
-  take({ p: line[0], at: () => 0 }, true);
+  take({ p: line[0], i: 0, t: 0 }, true);
   for (let i = 1; i < line.length; i++) {
     const [a, b] = [line[i - 1], line[i]];
     if (nearBox(a, b)) {
       const steps = Math.max(1, Math.ceil(haversine(a, b) / stepM));
-      for (let t = 1; t < steps; t++) {
-        const p: LngLat = [a[0] + ((b[0] - a[0]) * t) / steps, a[1] + ((b[1] - a[1]) * t) / steps];
-        const along = () => alongOf(line);
-        take({ p, at: () => along()[i - 1] + ((along()[i] - along()[i - 1]) * t) / steps }, false);
+      for (let k = 1; k < steps; k++) {
+        // The very points the walk took before it kept metres, to the last bit.
+        const p: LngLat = [a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps];
+        take({ p, i, t: k / steps }, false);
       }
     }
-    take({ p: b, at: () => alongOf(line)[i] }, true);
+    take({ p: b, i, t: 1 }, true);
   }
   close(null);
   return out;

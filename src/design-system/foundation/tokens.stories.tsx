@@ -503,6 +503,11 @@ function TokensPage() {
           token="…/Safety/surface"
           cls="bg-map-establishment-safety-surface"
         />
+        <Swatch
+          box="bg-map-establishment-park-surface"
+          token="…/Park/surface"
+          cls="bg-map-establishment-park-surface"
+        />
       </Group>
 
       <Group title="Map — the establishments' names, a darker shade of each marker (establishment-colours.ts)">
@@ -550,6 +555,11 @@ function TokensPage() {
           box="bg-map-establishment-safety-content"
           token="…/Safety/content"
           cls="bg-map-establishment-safety-content"
+        />
+        <Swatch
+          box="bg-map-establishment-park-content"
+          token="…/Park/content"
+          cls="bg-map-establishment-park-content"
         />
       </Group>
 
@@ -907,6 +917,7 @@ function TokensPage() {
               { step: 'trans', cls: 'bg-map-establishment-transport' },
               { step: 'serv', cls: 'bg-map-establishment-services' },
               { step: 'safety', cls: 'bg-map-establishment-safety' },
+              { step: 'park', cls: 'bg-map-establishment-park' },
             ]}
           />
           <Ramp
@@ -920,6 +931,7 @@ function TokensPage() {
               { step: 'edu', cls: 'bg-map-education-content' },
               { step: 'trans', cls: 'bg-map-transport-content' },
               { step: 'serv', cls: 'bg-map-services-content' },
+              { step: 'park', cls: 'bg-map-park-content' },
             ]}
           />
           <Ramp

@@ -340,6 +340,22 @@ async function checkNames(page, where, hotspot) {
       10000,
     ),
   );
+  // The big places named from city zoom (landmark-markers.ts) go under the design's labels, so
+  // under the establishments' anchor, which the design carries last.
+  const landmarks = await until(
+    () =>
+      page.evaluate(() => {
+        const order = window.__map.getLayersOrder();
+        return { at: order.indexOf('map-landmarks'), anchor: order.indexOf('establishments') };
+      }),
+    (v) => v.at >= 0,
+    10000,
+  );
+  check(
+    "public map: the landmarks named at city zoom, under the design's labels",
+    landmarks.at >= 0 && landmarks.at < landmarks.anchor,
+    JSON.stringify(landmarks),
+  );
   check('public map: no page errors', errors.length === 0, errors.join('; '));
   await page.close();
 }

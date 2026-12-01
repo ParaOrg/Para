@@ -18,6 +18,4 @@ export const lineFileSchema = z.looseObject({
   shape: z.catch(z.nullable(lineStringSchema), null),
   pass: z.optional(z.unknown()),
   passKey: z.optional(z.unknown()),
-  /** The boxes it stops at beside its line, each with where its stretch lies, which its key counts (line-pass.ts); absent when none. */
-  beside: z.optional(z.unknown()),
 });
