@@ -21,7 +21,7 @@ import {
   UTURN_SRC,
   isGeoJSON,
 } from './draw-layers';
-import type { AreaTarget, Picking } from './drawing-types';
+import type { AreaTarget, PendingOut, Picking } from './drawing-types';
 import type { UTurn } from './uturns';
 
 interface DrawRenderingState {
@@ -30,18 +30,19 @@ interface DrawRenderingState {
   area: AreaTarget | null;
   uTurns: UTurn[];
   picking: Picking | null;
-  selected: number | null;
+  /** The points selected, each ringed. */
+  selected: readonly number[];
   /** The point the mouse selected, whose handles show beside the last two's; none in Snap. */
   handlesAt: number | null;
   isFreehand: boolean;
   /** The handle the last point, placed smooth, sends the stretch still to come. */
-  pendingOut: RefObject<{ point: LngLat; out: LngLat } | null>;
+  pendingOut: RefObject<PendingOut | null>;
 }
 
 /**
  * The drawing on the map: its segments (routed and freehand), points, a
  * hotspot's fill and closing edge, the U-turns ringed, the line being picked
- * for Extend, the selected point ringed, and the handles of the
+ * for Extend, the selected points ringed, and the handles of the
  * last two points and the one the mouse selected, in Draw. What each source holds is draw-features.ts'.
  */
 export function useDrawRendering(

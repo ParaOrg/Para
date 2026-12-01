@@ -57,9 +57,12 @@ const parent: DirectionDrawing = {
 /**
  * A drawing in memory, every part of it: sample data only, nothing routed or
  * saved. The buttons report through `fn()`; the toolbar is drawn from what is
- * passed, so a story sets the state it shows rather than reaching it.
+ * passed, so a story sets the state it shows rather than reaching it. Points
+ * placed are placed by edits, so Undo can take them back unless a story says
+ * otherwise (OpenedToEdit).
  */
 function drawing(state: Partial<Drawing> = {}): Drawing {
+  const hasPoints = (state.controlPoints ?? []).length > 0;
   return {
     drawing: true,
     controlPoints: [],
@@ -92,16 +95,18 @@ function drawing(state: Partial<Drawing> = {}): Drawing {
     cancel: fn(),
     undo: fn(),
     redo: fn(),
+    canUndo: hasPoints,
     canRedo: false,
     addPoint: fn(),
     insertPoint: fn(),
     deletePoint: fn(),
     toggleSegment: fn(() => Promise.resolve()),
-    selected: null,
+    selected: [],
     select: fn(),
     hideHandles: fn(),
     deleteSelected: fn(),
     canPutBack: false,
+    deletedCount: 0,
     putBack: fn(),
     followOffer: null,
     takeFollowOffer: fn(),
@@ -235,7 +240,7 @@ export const Keys: Story = {
 
 /** A point selected, by a click or a tap: Delete or Backspace is its bar's Delete. */
 export const KeysOnASelectedPoint: Story = {
-  args: { draw: drawn({ selected: 1 }) },
+  args: { draw: drawn({ selected: [1] }) },
   play: async ({ args }) => {
     await waitFor(async () => {
       await userEvent.keyboard('{Delete}');
@@ -246,9 +251,48 @@ export const KeysOnASelectedPoint: Story = {
   },
 };
 
+/**
+ * Several points selected with Ctrl/⌘: the bar counts them, and Delete or Backspace is its Delete,
+ * of them all.
+ */
+export const KeysOnSelectedPoints: Story = {
+  args: { draw: drawn({ selected: [0, 1, 2] }) },
+  play: async ({ canvasElement, args }) => {
+    await expect(within(canvasElement).getByTestId('point-bar')).toHaveTextContent(
+      '3 points selected',
+    );
+    await waitFor(async () => {
+      await userEvent.keyboard('{Delete}');
+      await expect(args.draw.deleteSelected).toHaveBeenCalled();
+    });
+    await userEvent.keyboard('{Backspace}');
+    await expect(args.draw.deleteSelected).toHaveBeenCalledTimes(2);
+  },
+};
+
+/** Two of a hotspot's four corners selected: Delete would leave two, so it keeps them both. */
+export const KeysKeepThreeCornersOfSeveral: Story = {
+  args: {
+    draw: drawn({
+      controlPoints: [...points, [121.0435, 14.7415]],
+      selected: [1, 2],
+      area: { kind: 'terminal', hotspotId: null },
+    }),
+  },
+  play: async ({ canvasElement, args }) => {
+    await waitFor(async () => {
+      await userEvent.keyboard('{Escape}');
+      await expect(args.draw.select).toHaveBeenCalledWith(null);
+    });
+    await userEvent.keyboard('{Delete}{Backspace}');
+    await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
+    await expect(within(canvasElement).getByText('A hotspot needs 3 corners')).toBeVisible();
+  },
+};
+
 /** One of a hotspot's three corners selected: Delete keeps it, as the bar does. */
 export const KeysKeepThreeCorners: Story = {
-  args: { draw: drawn({ selected: 0, area: { kind: 'terminal', hotspotId: null } }) },
+  args: { draw: drawn({ selected: [0], area: { kind: 'terminal', hotspotId: null } }) },
   play: async ({ args }) => {
     // The keys bound first, so that Delete doing nothing below is the rule, not keys not yet there.
     await waitFor(async () => {
@@ -265,7 +309,7 @@ export const KeysKeepThreeCorners: Story = {
  * selected point.
  */
 export const KeysInAField: Story = {
-  args: { draw: drawn({ selected: 1 }) },
+  args: { draw: drawn({ selected: [1] }) },
   render: (args) => (
     <>
       <input aria-label="A field" />
@@ -300,7 +344,7 @@ export const Redo: Story = {
   },
 };
 
-/** Move picked, as a saved line opens to edit: pale brand on Move, and Snap leaves it. */
+/** Move picked: pale brand on Move, and Snap leaves it. A saved line opens in it (OpenedToEdit). */
 export const MovePicked: Story = {
   args: { draw: drawn({ moving: true }) },
   play: async ({ canvasElement, args }) => {
@@ -336,6 +380,23 @@ export const SnapPicked: Story = {
  * bound listener if there were one.
  */
 const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+/**
+ * A saved line just opened to edit: its points, in Move, and nothing to undo or redo yet, as its
+ * history starts afresh when a line is opened (use-history.ts).
+ */
+export const OpenedToEdit: Story = {
+  args: { draw: drawn({ moving: true, canUndo: false, canRedo: false }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Move' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(canvas.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Redo' })).toBeDisabled();
+  },
+};
 
 /** With a panel open the keys belong to it: Ctrl+Enter and Ctrl+Z do nothing here. */
 export const KeysOff: Story = {
@@ -626,7 +687,7 @@ export const FingerConfirmDiscard: Story = {
 
 /** Under a finger, a point tapped: its bar replaces the hint. */
 export const FingerPointSelected: Story = {
-  args: { draw: drawn({ selected: 1 }) },
+  args: { draw: drawn({ selected: [1] }) },
   beforeEach: asFinger,
 };
 
