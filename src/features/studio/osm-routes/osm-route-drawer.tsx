@@ -33,9 +33,9 @@ function needsWorkText(summary: OsmRouteSummary): string | null {
  * One OSM route's details (4998:3111), over the table's right side, which keeps its width. Not
  * modal: a labelled panel beside the table, whose rows, filters and search keep working. The
  * focus moves into it as it opens and back to the row as it closes (✕ or Escape). It stands in the
- * box under the switch's band, beside the scrolling table, so its top is the band's bottom. The route's own file is read for its sketch and gaps.
- * Its shadow, Figma's -8 0 32 at 10%, is bound to no effect style: shadow-large, the nearest, is
- * used.
+ * box under the switch's band, beside the scrolling table, so its top is the band's bottom. The
+ * route's own file is read for its sketch and gaps. Its shadow, Figma's -8 0 32 at 10%, is bound
+ * to no effect style: shadow-large, the nearest, is used.
  */
 export function OsmRouteDrawer({ summary, extractAt, onClose }: OsmRouteDrawerProps) {
   const ref = useRef<HTMLElement>(null);

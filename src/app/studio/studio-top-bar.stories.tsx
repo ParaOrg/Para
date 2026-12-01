@@ -52,3 +52,42 @@ export const OnAPhone: Story = {
     </div>
   ),
 };
+
+/**
+ * A 390 px phone (the box), the OSM routes page open: the four words fit whole, the other
+ * options showing no icon below `sm`, the checked one its check.
+ */
+export const OsmRoutesOnAPhone: Story = {
+  args: { value: 'osm-routes' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  render: (args) => (
+    <div className="flex h-160 w-97.5 flex-col">
+      <StudioTopBar {...args} />
+      <div className="flex-1 bg-surface-quaternary" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const words = [...canvasElement.querySelectorAll<HTMLElement>('label .truncate')];
+    await expect(words.map((word) => word.textContent)).toEqual([
+      'Contributors',
+      'Playground',
+      'Public',
+      'OSM routes',
+    ]);
+    for (const word of words) await expect(word.scrollWidth).toBeLessThanOrEqual(word.clientWidth);
+  },
+};
+
+/**
+ * A phone between 360 and 639 px (414, the whole width): below `sm` only the current option
+ * carries a mark, its check; the other three are words alone.
+ */
+export const BetweenPhoneSizes: Story = {
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  render: (args) => (
+    <div className="flex h-160 flex-col">
+      <StudioTopBar {...args} />
+      <div className="flex-1 bg-surface-quaternary" />
+    </div>
+  ),
+};

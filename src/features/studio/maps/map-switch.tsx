@@ -1,7 +1,7 @@
 import { useId, type ReactNode, type Ref } from 'react';
 
 import { STUDIO_MAPS, type StudioMapName } from './studio-map';
-import { askSwitchFocus, goToStudioAddress, osmRoutesAddress } from './studio-view';
+import { goToStudioAddress, osmRoutesAddress } from './studio-view';
 
 /** What the switch offers: the three maps, then the OSM routes page. */
 const SWITCH_OPTIONS = [...STUDIO_MAPS, 'osm-routes'] as const;
@@ -79,8 +79,8 @@ const OPTION =
  * radio group, so Tab reaches it once and the arrow keys move across all four. The three maps
  * change what the map shows; OSM routes opens the page that covers it (studio-view.ts), and while
  * that page is open its own copy of the band shows OSM routes checked. Moving from a map to the
- * page or back asks for the focus to stay on the switch (askSwitchFocus), since the copy that
- * shows changes under the keyboard. The current option is filled and carries a check (on a phone
+ * page or back is marked a switch move (isSwitchMove), so the focus stays on the switch as the
+ * copy that shows changes under the keyboard. The current option is filled and carries a check (on a phone
  * the check stands in for its icon), so it does not rest on colour alone. Below the `sm`
  * breakpoint the other options drop their icons too, as the current one does, so the four words
  * fit whole: at 390 px wide they and the check take some 323 px of the pill's 350.
@@ -89,10 +89,10 @@ const OPTION =
 export function MapSwitch({ ref, value, onChange }: MapSwitchProps) {
   const name = useId();
   const choose = (option: SwitchOption) => {
-    if (option === 'osm-routes' || value === 'osm-routes') askSwitchFocus();
     if (option !== 'osm-routes') onChange(option);
     // Only a map's switch offers the page as a change; the page's own shows it checked.
-    else if (value !== 'osm-routes') goToStudioAddress(osmRoutesAddress(value));
+    else if (value !== 'osm-routes')
+      goToStudioAddress(osmRoutesAddress(value), { isSwitchMove: true });
   };
   return (
     <div

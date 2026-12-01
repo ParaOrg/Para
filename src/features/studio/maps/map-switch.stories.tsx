@@ -106,7 +106,11 @@ export const OsmRoutesArrowLeft: Story = {
   },
 };
 
-/** The longest row on a phone: four words, OSM routes checked. */
+/**
+ * The narrowest phone, 320 px (mobile1): with four options the longer words truncate, as the owner
+ * chose for phones under 360 px; OSM routes keeps its name. StudioTopBar's OsmRoutesOnAPhone
+ * shows them whole at 390.
+ */
 export const PhoneOsmRoutes: Story = {
   args: { value: 'osm-routes' },
   globals: { viewport: { value: 'mobile1', isRotated: false } },

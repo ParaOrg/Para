@@ -1,34 +1,31 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useLayoutEffect, useState, type RefObject } from 'react';
 
-/** Where the map's column stands across the window, in pixels. */
+/** Where the map's band stands across the window, in pixels. */
 export interface MapColumn {
   left: number;
   width: number;
 }
 
-/** The map's band (studio-top-bar.tsx): its column is the map's, beside any left panel. */
-const MAP_BAND = '[data-testid="studio-top-bar"]';
-
 /**
- * The map's column while a page covers it, read off the map's own band, so the page's copy of the
- * band stands exactly where the map's does: beside a drawing's sidebar on a computer, the whole
- * width on a phone. The band keeps its box while hidden (visibility only), and is watched as the
- * window changes. Null until it is first read: the page then takes the whole width.
+ * The map's band's place while a page covers it, so the page's copy of the band stands exactly
+ * there: beside a drawing's sidebar on a computer, the whole width on a phone. The band keeps its
+ * box while hidden (visibility only). Read before the page is first painted, so its switch never
+ * jumps, then again as the band or the window changes. Null while no page is open.
  */
 export function useMapColumn(
-  workshopRef: RefObject<HTMLElement | null>,
+  mapBandRef: RefObject<HTMLElement | null>,
   isPageOpen: boolean,
 ): MapColumn | null {
   const [column, setColumn] = useState<MapColumn | null>(null);
 
-  useEffect(() => {
-    const band = workshopRef.current?.querySelector(MAP_BAND);
+  useLayoutEffect(() => {
+    const band = mapBandRef.current;
     if (!isPageOpen || !band) return;
     const read = () => {
       const box = band.getBoundingClientRect();
       setColumn({ left: box.left, width: box.width });
     };
-    // A ResizeObserver answers once at the start too, so the first read needs no call here.
+    read();
     const observer = new ResizeObserver(read);
     observer.observe(band);
     window.addEventListener('resize', read);
@@ -36,7 +33,7 @@ export function useMapColumn(
       observer.disconnect();
       window.removeEventListener('resize', read);
     };
-  }, [workshopRef, isPageOpen]);
+  }, [mapBandRef, isPageOpen]);
 
-  return column;
+  return isPageOpen ? column : null;
 }

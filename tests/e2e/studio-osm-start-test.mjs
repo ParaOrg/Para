@@ -353,6 +353,26 @@ check(
   `${await pointsShown()} points`,
 );
 
+// ---- 9b. A drawing's sidebar stands beside the map; on the page the switch stays put, the table
+// takes the whole width, and the picture is kept for a look.
+const hasSidebar = await page.getByTestId('sidebar').isVisible();
+const mapSwitchBox = await page.getByRole('radiogroup', { name: 'Map' }).boundingBox();
+await page.goBack();
+await table.waitFor();
+const pageSwitchBox = await page.getByRole('radiogroup', { name: 'Map' }).boundingBox();
+const tableBox = await table.boundingBox();
+await page.screenshot({ path: 'studio-osm-start-test-sidebar-page.png' });
+const sameBox = ['x', 'y', 'width', 'height'].every(
+  (side) => Math.abs((mapSwitchBox?.[side] ?? -1) - (pageSwitchBox?.[side] ?? -2)) < 1,
+);
+check(
+  'beside a drawing’s sidebar, the page’s switch stands where the map’s does; the table the whole width',
+  hasSidebar && sameBox && (tableBox?.x ?? 999) < 64,
+  JSON.stringify({ hasSidebar, mapSwitchBox, pageSwitchBox, tableX: tableBox?.x }),
+);
+await page.goForward();
+await table.waitFor({ state: 'detached' });
+
 // ---- 10. The map's keys rest while the page covers it. Each key would act on the map: a point
 // added gives Ctrl+Z an edit, a point selected gives Delete one, Snap gives D a change, and a
 // phone's width gives Ctrl+Enter the toolbar's Done (beside the map on a computer it has none).
