@@ -80,7 +80,10 @@ const OPTION =
  * The studio's map switch, in the top band: Contributors, Playground or
  * Public, a radio group, so Tab reaches it once and the arrow keys move
  * between the maps; then, in the same pill but outside the group, OSM routes,
- * a link to the page that covers the map (studio-view.ts), which no arrow key reaches. The current one is filled and carries a check (on a phone
+ * a link to the page that covers the map (studio-view.ts), which no arrow key reaches. The
+ * group and the link are the band's own children, drawn as one pill (the group's left half, the
+ * link's right): the band holds the group itself, as its layout and its checks expect.
+ * The current map is filled and carries a check (on a phone
  * the check stands in for its icon), so it does not rest on colour alone.
  * Below the `xs` breakpoint the other options drop their icons, so the
  * words fit whole.
@@ -89,11 +92,13 @@ const OPTION =
 export function MapSwitch({ ref, value, onChange }: MapSwitchProps) {
   const name = useId();
   return (
-    <div
-      ref={ref}
-      className="flex h-9 w-full items-center rounded-full bg-surface-secondary p-1 sm:w-auto"
-    >
-      <div role="radiogroup" aria-label="Map" className="flex min-w-0 flex-auto items-center">
+    <>
+      <div
+        ref={ref}
+        role="radiogroup"
+        aria-label="Map"
+        className="flex h-9 min-w-0 flex-1 items-center rounded-l-full bg-surface-secondary py-1 pl-1 sm:flex-none"
+      >
         {STUDIO_MAPS.map((option) => {
           const isCurrent = option === value;
           return (
@@ -120,11 +125,15 @@ export function MapSwitch({ ref, value, onChange }: MapSwitchProps) {
       <a
         href={OSM_ROUTES_ADDRESS}
         onClick={handleOpenOsmRoutes}
-        className={`${OPTION} text-content-tertiary hover:bg-surface-tertiary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-content-primary`}
+        className="group flex h-9 shrink-0 items-center rounded-r-full bg-surface-secondary py-1 pr-1 focus-visible:outline-none"
       >
-        <Icon className="max-xs:hidden">{OSM_ROUTES_ICON}</Icon>
-        <span className="truncate">OSM routes</span>
+        <span
+          className={`${OPTION} text-content-tertiary group-hover:bg-surface-tertiary group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-content-primary`}
+        >
+          <Icon className="max-xs:hidden">{OSM_ROUTES_ICON}</Icon>
+          <span className="truncate">OSM routes</span>
+        </span>
       </a>
-    </div>
+    </>
   );
 }
