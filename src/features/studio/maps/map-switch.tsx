@@ -81,8 +81,9 @@ const OPTION =
  * that page is open its own copy of the band shows OSM routes checked. Moving from a map to the
  * page or back asks for the focus to stay on the switch (askSwitchFocus), since the copy that
  * shows changes under the keyboard. The current option is filled and carries a check (on a phone
- * the check stands in for its icon), so it does not rest on colour alone. Below the `xs`
- * breakpoint the other options drop their icons, so the words fit whole.
+ * the check stands in for its icon), so it does not rest on colour alone. Below the `sm`
+ * breakpoint the other options drop their icons too, as the current one does, so the four words
+ * fit whole: at 390 px wide they and the check take some 323 px of the pill's 350.
  * The layers button changes how the map looks.
  */
 export function MapSwitch({ ref, value, onChange }: MapSwitchProps) {
@@ -115,7 +116,7 @@ export function MapSwitch({ ref, value, onChange }: MapSwitchProps) {
               onChange={() => choose(option)}
               className="sr-only"
             />
-            <Icon className={isCurrent ? 'max-sm:hidden' : 'max-xs:hidden'}>{ICONS[option]}</Icon>
+            <Icon className="max-sm:hidden">{ICONS[option]}</Icon>
             {isCurrent && <Icon className="sm:hidden">{CHECK}</Icon>}
             <span className="truncate">{LABELS[option]}</span>
             {isCurrent && <Icon className="max-sm:hidden">{CHECK}</Icon>}
