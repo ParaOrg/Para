@@ -1,6 +1,13 @@
 import { bboxOf, bboxesOverlap, haversine, lineBounds, type LngLat } from '@/shared/utils/geo';
 
-import { levelWith, nearestApproach, segmentAt, turnAt, type Piece } from './beside-measure';
+import {
+  headingChange,
+  levelWith,
+  nearestApproach,
+  segmentAt,
+  turnAt,
+  type Piece,
+} from './beside-measure';
 import { metresOf, passesAlong } from './passes-along';
 import type { Ring } from './ring';
 
@@ -19,7 +26,11 @@ export const BESIDE_ALONG_M = 15;
 /** The most the line may turn at its nearest approach, in degrees, measured over TURN_SPAN_M each way. */
 export const BESIDE_TURN_DEG = 45;
 const TURN_SPAN_M = 20;
-/** A turn sharper than this, over LEG_SPAN_M each way, ends a leg: a line run out and back past a box is two. */
+/**
+ * A swing of the line's own direction sharper than this, between LEG_SPAN_M
+ * before and LEG_SPAN_M after, ends a leg: a line run out and back past a box
+ * is two, whether it turns at a corner or round a tight curve.
+ */
 const LEG_TURN_DEG = 90;
 const LEG_SPAN_M = 10;
 /** Ends this near close a line on itself (LOOP_CLOSED_M, routes.ts), so its reach across the seam is one. */
@@ -71,7 +82,10 @@ export function besideAt(
  * The legs of the line within `withinM` of the box, each one or more pieces,
  * in travel order: each run of the reach (passesAlong), cut where the line
  * turns back on itself, and on a closed line the run that ends at its end
- * joined to the one that starts at its start.
+ * joined to the one that starts at its start. A joined leg's stop is the part
+ * level with the box on the piece the line comes nearest it in: a stop is one
+ * stretch and a ride's cut one point, so a box across the seam is painted on
+ * that side of it only.
  */
 function legsWithin(
   line: readonly LngLat[],
@@ -80,11 +94,11 @@ function legsWithin(
   withinM: number,
 ): Piece[][] {
   const legs: Piece[][] = [];
-  for (const run of passesAlong(line, along, ring, withinM)) {
+  for (const run of passesAlong(line, ring, withinM)) {
     let from = run.from;
     for (let i = 1; i < line.length - 1; i++) {
       if (along[i] <= from || along[i] >= run.to) continue;
-      if (turnAt(line, along, along[i], LEG_SPAN_M) <= LEG_TURN_DEG) continue;
+      if (headingChange(line, along, along[i], LEG_SPAN_M) <= LEG_TURN_DEG) continue;
       legs.push([{ from, to: along[i] }]);
       from = along[i];
     }

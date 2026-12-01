@@ -1,8 +1,10 @@
+import { Fragment } from 'react';
+
 import { CarouselStationField } from './carousel-station-field';
 import type { SignboardGroup } from './hotspot-checks';
 
 interface PassesThroughProps {
-  /** The directions under the outline, under their route's name (groupBySignboard). */
+  /** The directions linked to the box, under the outline or beside it, under their route's name (groupBySignboard). */
   groups: SignboardGroup[];
   /** Of those, the directions linked only because they run beside the box (ADR 0013). */
   besideIds?: ReadonlySet<string>;
@@ -12,15 +14,17 @@ interface PassesThroughProps {
   onStationChange?: (line: string | null) => void;
 }
 
-/** The word a direction that runs beside the box carries, in the list's own secondary text. */
-const BESIDE = 'beside';
+/** The word a direction that runs beside the box carries, in the panel's secondary words' style. */
+function BesideWord() {
+  return <span className="text-content-disabled"> beside</span>;
+}
 
 /**
  * A hintuan's routes: a read-only preview of the directions that pass under
  * the outline, or run beside it — the polygon decides, and this shows exactly
  * what the save will write. A route whose listed ways all run beside it says
- * "beside" after its name; where only some of its ways do, each of those says
- * it after its own.
+ * "beside" once, after its name; where only some of its ways do, each of
+ * those says it after its own.
  */
 export function PassesThrough({
   groups,
@@ -44,14 +48,19 @@ export function PassesThrough({
         <ul className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1 text-sm">
           {groups.map((g) => {
             const isAllBeside = g.directions.every((v) => besideIds.has(v.id));
-            const ways = g.directions.map((v) =>
-              !isAllBeside && besideIds.has(v.id) ? `${v.name} ${BESIDE}` : v.name,
-            );
             return (
               <li key={g.routeId} className="text-neutral-700">
                 <span className="font-medium text-neutral-900">{g.signboard}</span>
-                {isAllBeside && <span className="text-neutral-400"> {BESIDE}</span>}
-                <span className="text-neutral-500"> · {ways.join(' · ')}</span>
+                {isAllBeside && <BesideWord />}
+                <span className="text-neutral-500">
+                  {g.directions.map((v) => (
+                    <Fragment key={v.id}>
+                      {' · '}
+                      {v.name}
+                      {!isAllBeside && besideIds.has(v.id) && <BesideWord />}
+                    </Fragment>
+                  ))}
+                </span>
               </li>
             );
           })}

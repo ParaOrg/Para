@@ -1,16 +1,14 @@
 import {
-  bboxContains,
   bboxMeetsSegment,
   bboxOf,
   bboxesOverlap,
-  haversine,
   lineBounds,
   pointToSegmentM,
   type BBox,
   type LngLat,
 } from '@/shared/utils/geo';
 
-import { distanceToRingM, firstTouchIndex, type Ring } from './ring';
+import { firstTouchIndex, type Ring } from './ring';
 
 /*
  * The one rule for "this direction passes this hotspot", and its geometry, in
@@ -82,87 +80,4 @@ export function firstNearIndex(line: readonly LngLat[], ring: Ring, withinM: num
  */
 export function passBounds(ring: Ring, withinM = PASS_WITHIN_M, stepM = 1): BBox {
   return bboxOf(ring, withinM + 2 * stepM);
-}
-
-/**
- * The pieces of the line that pass this box: every stretch that is inside it
- * or within PASS_WITHIN_M of its edge, as short lines in travel order. The
- * same rule as `passIndex`, so a box is painted on a direction exactly when
- * the timeline lists it, and where the line runs beside a roadside box the
- * paint is the part alongside.
- *
- * The line is walked a metre at a time near the box — a snapped road has a
- * vertex every 20–30 m, so the box edges fall between vertices — and left
- * alone everywhere else. Two points at least, so a stretch is a line.
- */
-export function passStretches(
-  line: readonly LngLat[],
-  ring: Ring,
-  withinM = PASS_WITHIN_M,
-  stepM = 1,
-): LngLat[][] {
-  if (ring.length < 3 || line.length < 2) return [];
-  // Only segments near the box's bounds are worth sampling, and only a vertex
-  // inside them is worth measuring: the ring distance is the cost here, and
-  // on a big map almost every vertex of almost every line is nowhere near
-  // this box (measured with no bounds check here or in the callers'
-  // boxesReached: 1,000 directions and 500 hotspots took 142 s to open).
-  const bounds = passBounds(ring, withinM, stepM);
-  const [w, s, e, n] = bounds;
-  const nearBox = (a: LngLat, b: LngLat) =>
-    Math.max(a[0], b[0]) >= w &&
-    Math.min(a[0], b[0]) <= e &&
-    Math.max(a[1], b[1]) >= s &&
-    Math.min(a[1], b[1]) <= n;
-  const near = (p: LngLat) => bboxContains(bounds, p) && distanceToRingM(p, ring) <= withinM;
-
-  const out: LngLat[][] = [];
-  // The stretch being walked, and the last near sample between vertices, kept
-  // so the stretch ends where the box does and not at the vertex before.
-  // `last` is the sample before this one: a stretch that is one point — a
-  // line that only comes near at a vertex, its end most often — is drawn from
-  // the sample before it, or to the one after, a metre's stub. Were it
-  // dropped, passIndex would list the hintuan, the map would paint nothing,
-  // and rideCut would find no stretch to end the ride at.
-  const st: {
-    cur: LngLat[] | null;
-    pending: LngLat | null;
-    before: LngLat | null;
-    last: LngLat | null;
-  } = {
-    cur: null,
-    pending: null,
-    before: null,
-    last: null,
-  };
-  const close = (after: LngLat | null) => {
-    if (!st.cur) return;
-    if (st.pending) st.cur.push(st.pending);
-    if (st.cur.length > 1) out.push(st.cur);
-    else out.push(st.before ? [st.before, st.cur[0]] : [st.cur[0], after ?? st.cur[0]]);
-    st.cur = null;
-    st.pending = null;
-  };
-  const take = (p: LngLat, isVertex: boolean) => {
-    const before = st.last;
-    st.last = p;
-    if (!near(p)) return close(p);
-    if (!st.cur) {
-      st.cur = [p];
-      st.before = before;
-    } else if (isVertex) st.cur.push(p);
-    st.pending = isVertex ? null : st.cur[0] === p ? null : p;
-  };
-  take(line[0], true);
-  for (let i = 1; i < line.length; i++) {
-    const [a, b] = [line[i - 1], line[i]];
-    if (nearBox(a, b)) {
-      const steps = Math.max(1, Math.ceil(haversine(a, b) / stepM));
-      for (let t = 1; t < steps; t++)
-        take([a[0] + ((b[0] - a[0]) * t) / steps, a[1] + ((b[1] - a[1]) * t) / steps], false);
-    }
-    take(b, true);
-  }
-  close(null);
-  return out;
 }

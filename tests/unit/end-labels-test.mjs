@@ -469,7 +469,7 @@ test('the published map: the Start on the first box of its head’s place the li
     const placePasses = (own) =>
       hotspots
         .filter((s) => s.area && servedBy(s, v.route) && placeKey(s) === placeKey(own))
-        .flatMap((s) => passesAlong(line, along, hotspotRing(s)).map((p) => ({ box: s, ...p })))
+        .flatMap((s) => passesAlong(line, hotspotRing(s)).map((p) => ({ box: s, ...p })))
         .sort((a, b) => a.from + a.to - (b.from + b.to));
     const isBothAtTips = labels.fromM === 0 && labels.toM === lineM;
     for (const [end, tip, pick, reachesTip] of [

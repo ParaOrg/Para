@@ -105,6 +105,32 @@ export function levelWith(
   return { from: Math.max(piece.from, metres - 0.5), to: Math.min(piece.to, metres + 0.5) };
 }
 
+/** How far either side of a place the line's direction there is read, in metres: past a snapping glitch. */
+const HEADING_SPAN_M = 2;
+
+/**
+ * How far the line's own direction swings, in degrees, from `span` metres
+ * before `metres` to `span` after: a bend taken round many short segments
+ * counts whole, as turnAt, measured between points farther apart, does not.
+ * Each direction is read between points HEADING_SPAN_M either side, so a
+ * snapped line's backtrack of a few tenths of a metre is no swing.
+ */
+export function headingChange(
+  line: readonly LngLat[],
+  along: readonly number[],
+  metres: number,
+  span: number,
+): number {
+  const end = along[along.length - 1];
+  const at = (m: number) => pointAlong(line, along, Math.min(end, Math.max(0, m)));
+  const directionAt = (m: number) => {
+    const [a, b] = [at(m - HEADING_SPAN_M), at(m + HEADING_SPAN_M)];
+    return Math.atan2(b[1] - a[1], (b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180));
+  };
+  const turn = ((directionAt(metres + span) - directionAt(metres - span)) * 180) / Math.PI;
+  return Math.abs(((turn + 540) % 360) - 180);
+}
+
 /** How far the line turns at `metres`, in degrees: its heading over `span` metres before against `span` after. */
 export function turnAt(
   line: readonly LngLat[],

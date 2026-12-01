@@ -6,7 +6,7 @@ import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { servedBy, directionLine, isLoop, type Direction } from './routes';
 import { drawnFromTheEnd, firstPassed, loopTimeline, timelineFor, type Timeline } from './timeline';
-import { passStretches } from '../geo/pass';
+import { passStretches } from '../geo/pass-runs';
 
 /*
  * A direction ridden: its line in the jeep's order, its timeline of
@@ -206,16 +206,17 @@ function closedRing(line: readonly LngLat[]): readonly LngLat[] {
 
 /**
  * Where the trip leaves from, in metres along the drawn line: the tip, or with
- * none the first place the line passes, which is where loopTimeline starts
- * too. Undefined when the line misses the place, or passes none.
+ * none the first place the line stops at, passed or beside it (its first row,
+ * where loopTimeline starts too). Undefined when it stops at none.
  */
-function tipMetres(
-  v: Direction,
-  hotspots: readonly Hotspot[],
-  tipId: string | null,
-): number | undefined {
-  const id = tipId ?? firstPassed(directionLine(v), hotspots, v.route)?.id;
-  return id === undefined ? undefined : rideCut(v, hotspots, id)?.metres;
+function tipMetres(v: Direction, hotspots: readonly Hotspot[], tipId: string | null) {
+  if (tipId !== null) return rideCut(v, hotspots, tipId)?.metres;
+  const line = directionLine(v);
+  const first = firstPassed(line, hotspots, v.route);
+  const beside = besideDots(v, line, hotspots, null).map((d) => d.metres);
+  const cuts = [first && rideCut(v, hotspots, first.id)?.metres, ...beside];
+  const found = cuts.filter((m): m is number => m !== undefined);
+  return found.length ? Math.min(...found) : undefined;
 }
 
 /**
