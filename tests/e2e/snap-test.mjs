@@ -846,13 +846,31 @@ const underPress = ([x, y]) =>
         .map((f) => `${f.layer.id} ${JSON.stringify(f.properties)}`),
     [x, y],
   );
-// A drag from `ll`. With `handle`, it waits until that handle's dot is drawn under the press: a
-// handle let go is filtered back into the dot layer (holdHandle), which the map redraws on a later
-// frame, slowly on a software-rendered browser (CI's). Pressed before that, nothing but the line
-// is under the press, and the drag bends the stretch instead of moving the handle.
+/**
+ * Where the map draws handle `seg`/`end` instead, for a failure to name: each layer drawing it,
+ * and how far its dot lies from canvas pixel [x, y]. A dot a move behind shows a stale tile.
+ */
+const dotDrawnWhere = ([x, y], { seg, end }) =>
+  page.evaluate(
+    ([x, y, seg, end]) => {
+      const m = window.__map;
+      const found = m
+        .queryRenderedFeatures({ layers: ['draw-handle-dots', 'draw-handle-held'] })
+        .filter((f) => f.properties.seg === seg && f.properties.end === end);
+      return found.map((f) => {
+        const at = m.project(f.geometry.coordinates);
+        return `${f.layer.id} ${Math.hypot(at.x - x, at.y - y).toFixed(1)} px off`;
+      });
+    },
+    [x, y, seg, end],
+  );
+// A drag from `ll`. With `handle`, it waits until that handle's dot is drawn under the press:
+// pressed before, nothing but the line is under it, and the drag bends the stretch instead of
+// moving the handle. If it never is, the detail says where the map draws it.
 const dragFrom = async (ll, dx, dy, { alt = false, handle = null } = {}) => {
   const [x, y] = await proj(ll);
   const isDrawn = handle ? await dotDrawnAt([x, y], handle) : true;
+  const drawnWhere = isDrawn ? [] : await dotDrawnWhere([x, y], handle);
   await page.mouse.move(box0.x + x, box0.y + y);
   const under = await underPress([x, y]);
   if (alt) await page.keyboard.down('Alt');
@@ -862,11 +880,11 @@ const dragFrom = async (ll, dx, dy, { alt = false, handle = null } = {}) => {
   await page.mouse.up();
   if (alt) await page.keyboard.up('Alt');
   await page.waitForTimeout(300);
-  return { isDrawn, under };
+  return { isDrawn, drawnWhere, under };
 };
 /** What a drag's press found, for a check's detail. */
-const pressDetail = ({ isDrawn, under }) =>
-  `${isDrawn ? '' : 'its dot never drawn; '}under the press: ${under.join(', ') || 'nothing'}`;
+const pressDetail = ({ isDrawn, drawnWhere, under }) =>
+  `${isDrawn ? '' : `its dot never drawn there (drawn: ${drawnWhere.join(', ') || 'nowhere'}); `}under the press: ${under.join(', ') || 'nothing'}`;
 const smoothAt = (await cps())[1];
 /** The sine of the angle between two handles about the point: 0 when they lie on one line through it. */
 const across = (h1, h2) => {

@@ -3,7 +3,7 @@ import type { MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 import { moveHandle, toggleSmooth, type HandleRef } from './curve-handles';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { isPastDrag } from './draw-gestures';
-import { HANDLE_DOT_LAYER, POINT_LAYER } from './draw-layers';
+import { HANDLE_SRC, POINT_LAYER, isGeoJSON } from './draw-layers';
 import { holdHandle } from './handle-diamond';
 import { isKeyedPress } from './selection';
 
@@ -23,6 +23,12 @@ export function handleDragHandlers(ctx: DrawContext) {
   let pressedAt = { x: 0, y: 0 };
   let hasMoved = false;
 
+  /** The handle `handle` held, its dot a diamond; or none (null). */
+  const hold = (handle: HandleRef | null) => {
+    const source = map.getSource(HANDLE_SRC);
+    if (isGeoJSON(source)) holdHandle(source, handle);
+  };
+
   const onMove = (e: MapMouseEvent) => {
     if (!held) return;
     // A wobble under DRAG_PX is a click, as a point's is (draw-mouse.ts), and moves nothing.
@@ -40,7 +46,7 @@ export function handleDragHandlers(ctx: DrawContext) {
     canvas.style.cursor = restCursor(ctx);
     if (held) ctx.echo.until = performance.now() + CLICK_AFTER_MS;
     held = null;
-    holdHandle(map, HANDLE_DOT_LAYER, null);
+    hold(null);
   };
 
   const onHandleDown = (e: MapLayerMouseEvent) => {
@@ -57,7 +63,7 @@ export function handleDragHandlers(ctx: DrawContext) {
     pressedAt = { x: e.point.x, y: e.point.y };
     hasMoved = false;
     // Held, the dot is a diamond until it is let go, as a pen tool draws it.
-    holdHandle(map, HANDLE_DOT_LAYER, held);
+    hold(held);
     grab(ctx);
     canvas.style.cursor = 'grabbing';
     map.on('mousemove', onMove);
@@ -95,7 +101,7 @@ export function handleDragHandlers(ctx: DrawContext) {
       map.off('dblclick', POINT_LAYER, onPointDoubleClick);
       map.off('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
-      if (held) holdHandle(map, HANDLE_DOT_LAYER, null);
+      if (held) hold(null);
       held = null;
     };
   };

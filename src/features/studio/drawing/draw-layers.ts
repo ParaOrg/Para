@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { LAYERS } from '@/features/routes/map/layers';
 
-import { DIAMOND_IMAGE, HANDLE_HELD_LAYER, diamondImage } from './handle-diamond';
+import { DIAMOND_IMAGE, HANDLE_FILTERS, HANDLE_HELD_LAYER, diamondImage } from './handle-diamond';
 
 /**
  * What the drawing paints on the map: its sources and layers, laid once
@@ -159,7 +159,7 @@ export function useDrawLayers(map: MapLibreMap | null): void {
       id: HANDLE_DOT_LAYER,
       type: 'circle',
       source: HANDLE_SRC,
-      filter: ['==', ['geometry-type'], 'Point'],
+      filter: HANDLE_FILTERS.dot,
       paint: {
         'circle-radius': 4,
         'circle-color': MAP_PAINT['Paint/draw-handle-dot'],
@@ -179,7 +179,7 @@ export function useDrawLayers(map: MapLibreMap | null): void {
       id: HANDLE_HELD_LAYER,
       type: 'symbol',
       source: HANDLE_SRC,
-      filter: ['all', ['==', ['geometry-type'], 'Point'], false],
+      filter: HANDLE_FILTERS.held,
       layout: {
         'icon-image': DIAMOND_IMAGE,
         'icon-allow-overlap': true,

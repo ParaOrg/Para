@@ -22,6 +22,7 @@ import {
   isGeoJSON,
 } from './draw-layers';
 import type { AreaTarget, PendingOut, Picking } from './drawing-types';
+import { drawHandles } from './handle-diamond';
 import type { UTurn } from './uturns';
 
 interface DrawRenderingState {
@@ -74,7 +75,10 @@ export function useDrawRendering(
     if (isGeoJSON(handleSrc)) {
       // In Snap nothing shows handles: only Draw's stretches bend.
       const shown = isFreehand ? handlePoints(handlesAt, controlPoints.length) : [];
-      handleSrc.setData(handleFeatures(segments, controlPoints, area, shown, pendingOut.current));
+      drawHandles(
+        handleSrc,
+        handleFeatures(segments, controlPoints, area, shown, pendingOut.current),
+      );
     }
   }, [map, segments, controlPoints, area, uTurns, selected, handlesAt, isFreehand, pendingOut]);
 
