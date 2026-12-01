@@ -18,7 +18,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { hintuanLinksFor } from '../../src/features/studio/data/route-draft-edits.ts';
+import { hintuanLinksFor } from '../../src/features/studio/data/hintuan-links.ts';
 import { databaseConfig, databaseReader } from '../publish/read-database.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -38,7 +38,7 @@ export function planRelink({ directionRows, hotspotRows, linkRows }) {
       routeCode: v.route.route_code ?? null,
       isLoop: v.route.is_loop === true,
     };
-    const { fresh, managed } = hintuanLinksFor(line, hotspotRows, route);
+    const { fresh, managed } = hintuanLinksFor(line, hotspotRows, route, undefined);
     const stored = new Map(
       linkRows.filter((l) => l.route_variant_id === v.id).map((l) => [l.stop_id, l.stop_sequence]),
     );

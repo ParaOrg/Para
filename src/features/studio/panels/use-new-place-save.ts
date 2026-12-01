@@ -88,6 +88,8 @@ export function useNewPlaceSave({ ring, hotspots, directions, onSaved }: UseNewP
         // A terminal's routes are ticked by hand; none is drawn yet to tick.
         directionIds: kind === 'terminal' ? [] : undefined,
         directions: lined,
+        // Every saved hotspot: the new hintuan is linked to the directions it stands beside too.
+        hotspots,
       };
       draftId.current ??= crypto.randomUUID();
       onSaved(await saveNewPlaceDraft(input, draftId.current));

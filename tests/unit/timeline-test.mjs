@@ -15,9 +15,10 @@ import {
 import {
   drawnFromTheEnd,
   timelineFor,
-  hintuansAlong,
   orderLinked,
 } from '../../src/features/routes/model/timeline.ts';
+import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
+import { travelEndsOf } from '../../src/features/routes/model/beside-source.ts';
 import { directionLine } from '../../src/features/routes/model/routes.ts';
 import { rideCut, routeTimeline } from '../../src/features/routes/model/ride.ts';
 import { rowBeyond, rowStops } from '../../src/features/routes/model/row-stops.ts';
@@ -93,7 +94,11 @@ test('what a place is made of: one hintuan, its boxes mini stops', () => {
 test('the committed map: no direction lists the same hintuan twice in a row', () => {
   const m = published();
   for (const v of m.directions) {
-    const rows = labels(hintuansAlong(directionLine(v), m.hotspots, v.route).map((a) => a.hotspot));
+    const rows = labels(
+      hintuansAlong(directionLine(v), m.hotspots, v.route, travelEndsOf(v, m.hotspots)).map(
+        (a) => a.hotspot,
+      ),
+    );
     rows.forEach((r, i) => assert.notEqual(r, rows[i - 1], `${v.name}: ${r} twice`));
   }
 });
@@ -473,10 +478,12 @@ test('two hintuans on one segment are listed in the order the line reaches them'
     [121, 14.7],
     [121 + 30 * m, 14.7],
   ];
-  const along = hintuansAlong(line, [box('far', 20), box('near', 5)], {
-    mode: 'jeepney',
-    routeCode: null,
-  });
+  const along = hintuansAlong(
+    line,
+    [box('far', 20), box('near', 5)],
+    { mode: 'jeepney', routeCode: null },
+    undefined,
+  );
   assert.deepEqual(
     along.map((a) => a.hotspot.id),
     ['near', 'far'],

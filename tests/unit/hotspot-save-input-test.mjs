@@ -25,6 +25,7 @@ const input = {
   note: '',
   ring,
   directions: [],
+  hotspots: [],
 };
 
 // The expected rows are spelled out, not computed by the code under test.
@@ -176,4 +177,33 @@ test('an ikot the outline no longer meets loses its link on a terminal save', ()
     directions: [direction('ikot', AWAY, { mode: 'jeepney', isLoop: true })],
   });
   assert.deepEqual(links, []);
+});
+
+test('a new hintuan, as the route save panel makes it, is linked to the road direction it stands beside, and only on its right', () => {
+  // The box's south edge is on 14.7; a road 12 m south of it, a direction each way along it.
+  const south = 14.7 - 12 / 111_320;
+  const end = (id, lng) => ({
+    id,
+    name: id,
+    informal: null,
+    kind: 'terminal',
+    point: { type: 'Point', coordinates: [lng, south] },
+    area: null,
+    line: null,
+  });
+  const westward = [
+    [121.0405, south],
+    [121.0395, south],
+  ];
+  const ends = { mode: 'jeepney', headHotspotId: 'East', tailHotspotId: 'West' };
+  const links = linksOf({
+    // Every saved hotspot, as useNewPlaceSave hands them: the route's ends are among them.
+    hotspots: [end('East', 121.0405), end('West', 121.0395)],
+    directions: [
+      // Going west the box, to the north, is on the right; going east it is on the left.
+      direction('west', westward, ends),
+      { ...direction('east', [...westward].reverse(), ends), reversed: true },
+    ],
+  });
+  assert.deepEqual(links, [{ directionId: 'west', sequence: 0 }]);
 });

@@ -1,17 +1,12 @@
 import { haversine, lineLength, type LngLat } from '@/shared/utils/geo';
 
+import { beside } from './beside-slot';
 import { directionEndBoxes } from './end-boxes';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { servedBy, directionLine, isLoop, type Direction } from './routes';
-import {
-  drawnFromTheEnd,
-  hintuansAlong,
-  loopTimeline,
-  timelineFor,
-  type Timeline,
-} from './timeline';
-import { passStretches } from '../geo/pass';
+import { drawnFromTheEnd, firstPassed, loopTimeline, timelineFor, type Timeline } from './timeline';
+import { passStretches } from '../geo/pass-runs';
 
 /*
  * A direction ridden: its line in the jeep's order, its timeline of
@@ -98,6 +93,8 @@ export function rideCut(
     const metres = distanceAlong(ride, piece[0]) + lineLength(piece) / 2;
     dots.push({ hotspotId: s.id, at: pointAt(ride, metres).point, metres });
   }
+  // A place the line passes no box of is cut level with its box, if it stops there beside it (beside-slot.ts).
+  if (dots.length === 0) dots.push(...(beside()?.dots(v, ride, hotspots, key) ?? []));
   dots.sort((a, b) => a.metres - b.metres);
   const end = dots[dots.length - 1];
   if (!end || end.metres < 1) return null;
@@ -209,16 +206,17 @@ function closedRing(line: readonly LngLat[]): readonly LngLat[] {
 
 /**
  * Where the trip leaves from, in metres along the drawn line: the tip, or with
- * none the first place the line passes, which is where loopTimeline starts
- * too. Undefined when the line misses the place, or passes none.
+ * none the first place the line stops at, passed or beside it (its first row,
+ * where loopTimeline starts too). Undefined when it stops at none.
  */
-function tipMetres(
-  v: Direction,
-  hotspots: readonly Hotspot[],
-  tipId: string | null,
-): number | undefined {
-  const id = tipId ?? hintuansAlong(directionLine(v), hotspots, v.route)[0]?.hotspot.id;
-  return id === undefined ? undefined : rideCut(v, hotspots, id)?.metres;
+function tipMetres(v: Direction, hotspots: readonly Hotspot[], tipId: string | null) {
+  if (tipId !== null) return rideCut(v, hotspots, tipId)?.metres;
+  const line = directionLine(v);
+  const first = firstPassed(line, hotspots, v.route);
+  const besides = (beside()?.dots(v, line, hotspots, null) ?? []).map((d) => d.metres);
+  const cuts = [first && rideCut(v, hotspots, first.id)?.metres, ...besides];
+  const found = cuts.filter((m): m is number => m !== undefined);
+  return found.length ? Math.min(...found) : undefined;
 }
 
 /**

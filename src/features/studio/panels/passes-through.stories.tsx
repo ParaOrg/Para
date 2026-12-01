@@ -46,6 +46,36 @@ export const AFewRoutes: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Tala – SM Fairview')).toBeVisible();
     await expect(canvas.getByText(/Tala → SM Fairview · SM Fairview → Tala/)).toBeVisible();
+    await expect(canvas.queryByText(/beside/)).toBeNull();
+  },
+};
+
+/**
+ * A route both of whose ways stop beside the box rather than passing under it (ADR 0013):
+ * "beside" once, after its name, in the panel's secondary words' style, as a word, not a colour
+ * alone; its ways carry none of their own.
+ */
+export const Beside: Story = {
+  args: { besideIds: new Set(['tala-0', 'tala-1']) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('beside')).toBeVisible();
+    await expect(canvas.getByText(/Tala → SM Fairview · SM Fairview → Tala$/)).toBeVisible();
+    await expect(canvas.getByText('Tala – SM Fairview').parentElement).toHaveTextContent(
+      'Tala – SM Fairview beside · Tala → SM Fairview · SM Fairview → Tala',
+    );
+  },
+};
+
+/** One way of a route stops beside the box and the other passes under it: the word follows that way alone. */
+export const BesideOneWay: Story = {
+  args: { besideIds: new Set(['novaliches-0']) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('beside')).toBeVisible();
+    await expect(canvas.getByText('Novaliches – SM Fairview').parentElement).toHaveTextContent(
+      'Novaliches – SM Fairview · Novaliches → SM Fairview beside · SM Fairview → Novaliches',
+    );
   },
 };
 

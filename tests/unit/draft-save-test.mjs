@@ -13,8 +13,8 @@ import {
   saveRouteDraft,
   signboardsDraft,
 } from '../../src/features/studio/data/draft-save.ts';
+import { hintuanLinksFor } from '../../src/features/studio/data/hintuan-links.ts';
 import {
-  hintuanLinksFor,
   withDirectionEmptied,
   withDirectionSaved,
 } from '../../src/features/studio/data/route-draft-edits.ts';
@@ -259,13 +259,13 @@ test('the hintuan rule links a box the line passes', () => {
     area: { type: 'Polygon', coordinates: [box.area.coordinates[0].map(([x, y]) => [x, y + 1])] },
   };
   const term = { ...box, id: 't', kind: 'terminal' };
-  const r = hintuanLinksFor(line, [box, far, term], { mode: 'jeepney' });
+  const r = hintuanLinksFor(line, [box, far, term], { mode: 'jeepney' }, undefined);
   assert.deepEqual(
     r.fresh.map((l) => l.stop_id),
     ['h1'],
   );
   assert.deepEqual([...r.managed].sort(), ['far', 'h1']);
-  const loop = hintuanLinksFor(line, [box, term], { mode: 'jeepney', isLoop: true });
+  const loop = hintuanLinksFor(line, [box, term], { mode: 'jeepney', isLoop: true }, undefined);
   assert.deepEqual([...loop.managed].sort(), ['h1', 't'], 'a loop decides its terminals too');
 });
 

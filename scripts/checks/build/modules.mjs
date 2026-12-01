@@ -2,7 +2,8 @@
 //    imports, statically or dynamically, and reads which source files went
 //    into those chunks (.vite/modules.json, written by the chunkModules plugin,
 //    scripts/node/vite-plugins/chunk-modules.ts). No file from src/app/studio/ or src/features/studio/
-//    may reach the public page, whatever it contains.
+//    may reach the public page, whatever it contains, nor any file of the beside
+//    rule (BESIDE_RULE).
 
 // The design system is domain-free and imports only itself, so it is the
 // public page's as much as the studio's.
@@ -16,6 +17,15 @@ const PUBLIC_AREAS = [
   'src/design-system/',
 ];
 const STUDIO_AREAS = ['src/app/studio/', 'src/features/studio/'];
+// The beside rule (ADR 0013): the studio's, which registers it, the publish's and the check's. The
+// public page reads each line file's beside stops instead, and its opening code stays in budget.
+const BESIDE_RULE = [
+  'src/features/routes/model/stops-along.ts',
+  'src/features/routes/model/beside-rule.ts',
+  'src/features/routes/model/beside-file.ts',
+  'src/features/routes/geo/beside.ts',
+  'src/features/routes/geo/beside-measure.ts',
+];
 const CONTRIBUTE_AREAS = ['src/app/contribute/', 'src/features/contribute/'];
 
 export function proveModules(build, check) {
@@ -38,6 +48,16 @@ export function proveModules(build, check) {
   check(
     'studio chunks hold src/app/studio/ and src/features/studio/ modules — the module search works',
     STUDIO_AREAS.every((a) => studioModules.some((m) => m.startsWith(a))),
+  );
+  const besideInPublic = commuterModules.filter((m) => BESIDE_RULE.includes(m));
+  check(
+    'public page loads none of the beside rule (stops-along, beside-rule, beside-file, geo/beside*): it reads its line files',
+    besideInPublic.length === 0,
+    besideInPublic.join(', '),
+  );
+  check(
+    'studio chunks hold the beside rule, which the studio registers — the search finds it',
+    studioModules.includes('src/features/routes/model/stops-along.ts'),
   );
 
   // The contributors' page (contribute/index.html) is a third front door. The

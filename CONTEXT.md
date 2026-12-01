@@ -167,21 +167,38 @@ _Avoid_: POI, point of interest
 The direction's line enters the hotspot's box, or comes within five metres of
 its edge — a hintuan is drawn on the roadside and the line follows the road,
 so they touch without crossing. Five metres reaches the box on this side of
-the road and not the one across it. Nothing else makes a hotspot part of a
-direction. On the map, the stretch of the line that passes a hintuan is
-painted green.
+the road and not the one across it. Passing is one of two ways a direction
+comes to stop at a hintuan; the other is running **beside** it. On the map,
+the stretch of the line that passes a hintuan is painted green.
 _Avoid_: near (without the number), serves, links to
 
+**Beside** (a direction runs beside a hintuan):
+A road route's line does not pass the hintuan's box but runs beside it, a
+lane or two out: within twenty metres, on the right of travel, where people
+board from the kerb, alongside it for fifteen metres at least, and not
+turning more than 45° where it comes nearest, as a line turning away at a
+junction does. The route stops there when its line passes no box of that
+place and the place is neither of its route's ends: it adds middle stops
+only, and never moves a Start or an End. Fairview Center Mall, on Quirino
+Highway, a lane out from the Cubao jeeps. A box across the road, on the
+left, is not beside. Never a train's, the ferry's or the Carousel's: a line
+stops only at its own stations. The stop is the stretch of line level with
+the box, painted green as a passed hintuan's is, and the studio's list of a
+hintuan's routes says "beside" after one that stops there so.
+[ADR 0013](docs/adr/0013-road-routes-stop-beside-their-line.md)
+_Avoid_: near, close to (without the rule), boarding spot
+
 **Stops at** (which hintuans a direction lists):
-Of the hintuans its line passes, a direction lists those its route stops at.
-A road route — a jeep, a bus, a UV Express — stops at every hintuan it
-passes, a train's or the EDSA Carousel's station too: a bus down Taft beside
-LRT-1 lists Quirino, Vito Cruz and Gil Puyat, each row read by the station's
-own name. Never a ferry's station: it is on the river, not the road. A line — a
-train, the ferry, the EDSA Carousel — stops only at its own line's stations,
-never at the road hintuans under its track, along its river or its busway.
-The timeline, the links, a ride's start and end and the green stretch all
-follow it. A station has no babaan side until the owner designs one. [ADR 0010](docs/adr/0010-road-routes-list-the-stations-they-pass.md)
+Of the hintuans its line passes or runs beside, a direction lists those its
+route stops at. A road route — a jeep, a bus, a UV Express — stops at every
+hintuan it passes, a train's or the EDSA Carousel's station too: a bus down
+Taft beside LRT-1 lists Quirino, Vito Cruz and Gil Puyat, each row read by
+the station's own name; and at a hintuan it runs beside. Never a ferry's
+station: it is on the river, not the road. A line — a train, the ferry, the
+EDSA Carousel — stops only at its own line's stations, never at the road
+hintuans under its track, along its river or its busway. The timeline, the
+links, a ride's start and end and the green stretch all follow it. A station
+has no babaan side until the owner designs one. [ADR 0010](docs/adr/0010-road-routes-list-the-stations-they-pass.md)
 
 **Babaan side** (of a direction at a hintuan):
 The right-hand side of the road in the direction's travel, papunta and
