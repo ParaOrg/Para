@@ -1,21 +1,83 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef } from 'react';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
+
+import { cn } from '@/shared/utils/cn';
 
 import { EXTRA_MIN_ZOOM } from './establishment-extra';
+import type { EstablishmentFamily } from './establishment-families';
 import { markerImage } from './establishment-images';
 import {
   ESTABLISHMENT_KINDS,
   EXTRA_FAMILY,
   EXTRA_KIND_GLYPH,
+  OVERTURE_ONLY_GLYPH_FAMILY,
+  TERMINAL_FAMILY,
+  TERMINAL_GLYPH,
+  TERMINAL_ZOOM,
   TIER_ZOOM,
   type EstablishmentGlyph,
 } from './establishment-kinds';
+import { SMALL_LODGING_ZOOM } from './establishment-overture';
+import { LANDMARK_LOOK, NO_HANDOVER_ZOOM } from './landmark-kinds';
+import { LANDMARK_MIN_ZOOM } from './landmark-markers';
 
-/** Every glyph once, in the kinds' order: what the map can draw. */
-const GLYPHS = [...new Set(ESTABLISHMENT_KINDS.map((kind) => kind.glyph))];
+/** The malls (tier 0): drawn as the map first shows one, with its name. */
+const MALLS = ESTABLISHMENT_KINDS.filter((kind) => kind.tier === 0);
+/** A mall's name, as the map writes it beside the marker. */
+const MALL_NAME = 'SM City Fairview';
+/** Every other glyph once, in the kinds' order: what the map can draw. */
+const GLYPHS = [
+  ...new Set(ESTABLISHMENT_KINDS.filter((kind) => kind.tier > 0).map((kind) => kind.glyph)),
+];
+/** A name in its family's darker shade, as the map writes it (FAMILY_TEXT_COLOUR's tokens). */
+const FAMILY_TEXT = {
+  food: 'text-map-establishment-food-content',
+  shopping: 'text-map-establishment-shopping-content',
+  money: 'text-map-establishment-money-content',
+  health: 'text-map-establishment-health-content',
+  education: 'text-map-establishment-education-content',
+  transport: 'text-map-establishment-transport-content',
+  services: 'text-map-establishment-services-content',
+  safety: 'text-map-establishment-safety-content',
+  park: 'text-map-establishment-park-content',
+} satisfies Record<EstablishmentFamily, string>;
+
+/**
+ * What a glyph's row stands for when another tier draws the same glyph: the tiles' values of the
+ * kinds the row lists (the shop's is the department store; the mall has its own row). Else nothing.
+ */
+function sharedBy(glyph: EstablishmentGlyph): string | null {
+  const tiers = new Set(ESTABLISHMENT_KINDS.filter((k) => k.glyph === glyph).map((k) => k.tier));
+  if (tiers.size < 2) return null;
+  const values = ESTABLISHMENT_KINDS.filter((kind) => kind.glyph === glyph && kind.tier > 0)
+    .flatMap((kind) => [...(kind.classes ?? []), ...(kind.subclasses ?? [])])
+    .map((value) => value.replaceAll('_', ' '));
+  return values.join(', ');
+}
+
 /** The places the basemap's tiles lack, from Para's own files (establishment-extra.ts). */
 const EXTRAS = Object.entries(EXTRA_KIND_GLYPH);
+/** The glyphs only Overture's places use: a place to stay (establishment-overture.ts). */
+const OVERTURE_ONLY = Object.entries(OVERTURE_ONLY_GLYPH_FAMILY).filter(
+  (entry): entry is [EstablishmentGlyph, NonNullable<(typeof entry)[1]>] => entry[1] !== undefined,
+);
+
+/** The big places named from city zoom, each kind's marker (landmark-kinds.ts). */
+const LANDMARKS = Object.entries(LANDMARK_LOOK);
+/** A sample name for each landmark kind, written in its family's colour like the map does. */
+const LANDMARK_NAMES = {
+  airport: 'NAIA',
+  'airport-terminal': 'NAIA Terminal 3',
+  mall: 'SM Megamall',
+  university: 'University of the Philippines Diliman',
+  hospital: 'Philippine General Hospital',
+  park: 'Quezon Memorial Circle',
+} satisfies Record<keyof typeof LANDMARK_LOOK, string>;
+const LANDMARK_NAME_OF: Record<string, string | undefined> = LANDMARK_NAMES;
+/** Where a landmark gives way, in words. */
+const untilText = (zoom: number) =>
+  zoom === NO_HANDOVER_ZOOM ? 'at every zoom closer' : `until zoom ${zoom}`;
 
 interface MarkerProps {
   glyph: EstablishmentGlyph;
@@ -43,15 +105,27 @@ function Marker({ glyph }: MarkerProps) {
 function EstablishmentLegend() {
   return (
     <ul className="grid gap-2 p-4 text-sm text-content-primary">
+      {MALLS.map((kind) => (
+        <li key={`${kind.glyph}-${kind.tier}`} className="flex items-center gap-3">
+          <Marker glyph={kind.glyph} />
+          <span className={cn(FAMILY_TEXT[kind.family], 'italic')}>{MALL_NAME}</span>
+          <span>
+            a mall: {kind.family}, a district&apos;s landmark, the marker and its name together from
+            zoom {TIER_ZOOM[kind.tier]}
+          </span>
+        </li>
+      ))}
       {GLYPHS.map((glyph) => {
-        const kind = ESTABLISHMENT_KINDS.find((k) => k.glyph === glyph);
+        const kind = ESTABLISHMENT_KINDS.find((k) => k.glyph === glyph && k.tier > 0);
         if (!kind) return null;
-        const { marker, name } = TIER_ZOOM[kind.tier];
+        const shared = sharedBy(glyph);
         return (
           <li key={glyph} className="flex items-center gap-3">
             <Marker glyph={glyph} />
             <span>
-              {glyph}: {kind.family}, the marker from zoom {marker}, its name from {name}
+              {glyph}
+              {shared && ` (${shared})`}: {kind.family}, the marker and its name together from zoom{' '}
+              {TIER_ZOOM[kind.tier]}
             </span>
           </li>
         );
@@ -60,11 +134,38 @@ function EstablishmentLegend() {
         <li key={glyph} className="flex items-center gap-3">
           <Marker glyph={glyph} />
           <span>
-            {glyph}: {kind}, {EXTRA_FAMILY}, from Para&apos;s own files, the marker from zoom{' '}
-            {EXTRA_MIN_ZOOM}, its name from {EXTRA_MIN_ZOOM + 1}
+            {glyph}: {kind}, {EXTRA_FAMILY}, from Para&apos;s own files, the marker and its name
+            together from zoom {EXTRA_MIN_ZOOM}
           </span>
         </li>
       ))}
+      {OVERTURE_ONLY.map(([glyph, family]) => (
+        <li key={glyph} className="flex items-center gap-3">
+          <Marker glyph={glyph} />
+          <span>
+            {glyph}: {family}, Overture&apos;s hotels from zoom {EXTRA_MIN_ZOOM}, its smaller places
+            to stay from {SMALL_LODGING_ZOOM}, each with its name
+          </span>
+        </li>
+      ))}
+      {LANDMARKS.map(([kind, look]) => (
+        <li key={kind} className="flex items-center gap-3">
+          <Marker glyph={look.glyph} />
+          <span className={cn(FAMILY_TEXT[look.family], 'italic')}>{LANDMARK_NAME_OF[kind]}</span>
+          <span>
+            {kind}: {look.family}, a landmark named from zoom {LANDMARK_MIN_ZOOM} as its size earns
+            it, {untilText(look.untilZoom)}
+          </span>
+        </li>
+      ))}
+      <li className="flex items-center gap-3">
+        <Marker glyph={TERMINAL_GLYPH} />
+        <span>
+          {TERMINAL_GLYPH}: OpenStreetMap&apos;s jeepney, UV and bus terminals, {TERMINAL_FAMILY}, a
+          shade smaller, the marker from zoom {TERMINAL_ZOOM.marker}, its name from{' '}
+          {TERMINAL_ZOOM.name}
+        </span>
+      </li>
     </ul>
   );
 }
@@ -79,9 +180,16 @@ type Story = StoryObj<typeof meta>;
 
 export const Legend: Story = {
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('li')).toHaveLength(GLYPHS.length + EXTRAS.length);
-    await expect(canvasElement.querySelectorAll('canvas')).toHaveLength(
-      GLYPHS.length + EXTRAS.length,
+    const count =
+      MALLS.length + GLYPHS.length + EXTRAS.length + OVERTURE_ONLY.length + LANDMARKS.length + 1;
+    await expect(canvasElement.querySelectorAll('li')).toHaveLength(count);
+    await expect(canvasElement.querySelectorAll('canvas')).toHaveLength(count);
+    const mall = within(canvasElement).getByText(MALL_NAME).closest('li');
+    await expect(mall).toHaveTextContent(`together from zoom ${TIER_ZOOM[0]}`);
+    await expect(within(canvasElement).getByText(/^shop \(department store\)/)).toBeVisible();
+    await expect(within(canvasElement).getByText(/^pharmacy: health/)).toHaveTextContent(
+      `the marker and its name together from zoom ${TIER_ZOOM[2]}`,
     );
+    await expect(within(canvasElement).getByText(/^park: park, a landmark/)).toBeVisible();
   },
 };

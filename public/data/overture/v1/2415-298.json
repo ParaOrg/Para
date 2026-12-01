@@ -19,6 +19,7 @@
     ["o9d75e52b989f4fe7","fast_food",120.76707,14.91794,"Lods Silog and Sizzling"],
     ["o20d2d0e21cda4289","cafe",120.7661,14.91488,"But First, Coffee",{"brand":"But First, Coffee PH"}],
     ["o759b2b1869dc4c27","cafe",120.76938,14.91279,"Parque Cafe - Calumpit"],
+    ["of39006c1633d4b80","cafe",120.77055,14.90617,"Eatopia cafe"],
     ["o3ae0d0ef6499467e","clinic",120.76773,14.9063,"Brain Child Diagnostic Center"],
     ["o458c28379b304324","clinic",120.78548,14.91989,"Calumpit Drugstore and Family Clinic"],
     ["o497ef48bcc5f4ada","clinic",120.77048,14.90631,"R. Gonzales Healthcare Laboratory and Medical Clinic"],
@@ -41,6 +42,21 @@
     ["od7393e894df644fa","school",120.77373,14.90426,"Caniogan Elementary School - Calumpit Bulacan"],
     ["odf3d84ba835b4129","school",120.76911,14.92266,"Dr. A. N. Santos Memorial Elementary School"],
     ["oe46edacd0cc14323","school",120.76808,14.91747,"F. Mendoza Memorial Elementary School"],
-    ["oa06dd6dc539844d3","college",120.75714,14.94123,"ACLC Apalit"]
+    ["oa06dd6dc539844d3","college",120.75714,14.94123,"ACLC Apalit"],
+    ["o304f5666ae2e489e","convenience",120.76487,14.91407,"Xyril's Store & Play Station"],
+    ["o54568b422bc34c8d","supermarket",120.76791,14.91363,"Nelly's Special Longganisa"],
+    ["o96e8f7786b4840d1","supermarket",120.75574,14.93477,"SM Savemore"],
+    ["oeb68af7b73cf4413","supermarket",120.765,14.92434,"Puregold"],
+    ["o104cc0cf5b634582","pharmacy",120.76665,14.91667,"Mercury calumpit"],
+    ["o2fdf17d2ead346e7","hotel",120.76394,14.9395,"Atus Resort Alauli Apalit Pampanga"],
+    ["o7670cb8d60d043da","hotel",120.77656,14.93256,"Hotel Impressa Apalit Pampanga"],
+    ["o8f3734bc1009454f","hotel",120.76575,14.92416,"Jed's Island Resort"],
+    ["o90d9887375b445db","hotel",120.78149,14.90479,"Leticia's Garden Resort and Events Place"],
+    ["o9558cf2e4a74411c","hotel",120.77501,14.90759,"Eilat Private Resort and Events Place"],
+    ["o600d12c88b8f4eb0","lodging",120.78539,14.91352,"Oishi Takoyaki"],
+    ["o77d488be0567430d","lodging",120.77309,14.90285,"RIVERSIDE Caniogan"],
+    ["o7ca0344c772b4fe3","lodging",120.76184,14.93718,"Riverside Sulipan Apalit"],
+    ["o7edb93c076284d11","lodging",120.75414,14.90067,"Casa Pia Ysabelle"],
+    ["oa36a7e8e76744bf1","lodging",120.76326,14.90062,"Sta. Lucia Calumpit"]
   ]
 }

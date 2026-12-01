@@ -1,14 +1,26 @@
-import { useId, useRef, type ReactNode } from 'react';
+import { Suspense, useRef, useState, type ReactNode } from 'react';
 
 import { IconButton, type TooltipPosition } from '@/design-system/primitives/icon-button';
+import { retryingLazy } from '@/shared/lib/retrying-lazy';
+import { retryingImport } from '@/shared/utils/retrying-import';
 
-import { ModeFilterCard } from './mode-filter-card';
-import { MODE_FILTER_LABEL, type ModeFilterControl } from '../model/mode-filter';
+import { pickCount, picksNamed, type ModeFilterControl } from '../model/mode-filter';
+
+// Loaded on the first tap, so the page carries none of it until the filter is opened.
+const ModeFilterMenu = retryingLazy(() =>
+  retryingImport(() => import('./mode-filter-menu'))().then((module) => module.ModeFilterMenu),
+);
+
+/** The filter as a list hands it to its button: the picks, and how many routes they leave. */
+export interface ListModeFilter extends ModeFilterControl {
+  /** How many routes the list shows under the picks, for the menu's "Show 36 routes". */
+  routeCount: number;
+}
 
 interface ModeFilterButtonProps {
   /** The filter, kept by the caller, who lights the map to match. */
-  modeFilter: ModeFilterControl;
-  /** The sliders' drawing: the Controller's large one, or the map's (Figma's filter). */
+  modeFilter: ListModeFilter;
+  /** The sliders' drawing: the map's (Figma's filter). */
   icon: ReactNode;
   /** Where its tooltip points from, as the place it stands needs. */
   tooltip: TooltipPosition;
@@ -17,31 +29,45 @@ interface ModeFilterButtonProps {
 }
 
 /**
- * The sliders that open the route list's filter (ModeFilterCard), the IconButton's Base: on the
- * studio's Controller bar, and floating on the public map's corner (MapControlsDock). A filter on
- * puts a dot on the sliders, and their name says which, so the dot is never the only sign.
+ * The funnel that opens the route list's filter (ModeFilterMenu), an IconButton floating on the
+ * map (ListFilter, MapSheetControls). The modes picked show
+ * as the IconButton's count (the Indicator), none under All, and its name says which ("Filter:
+ * Jeepney, Bus"), so the badge is never the only sign. The menu closed, the focus comes back here.
  */
 export function ModeFilterButton({ modeFilter, icon, tooltip, testId }: ModeFilterButtonProps) {
-  const filterCardId = useId();
-  const filterCardRef = useRef<HTMLDivElement>(null);
-  const { filter, onFilter } = modeFilter;
-  const isFiltered = filter !== 'all';
+  const [isOpen, setIsOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const { picks, onPicks, routeCount } = modeFilter;
+  const count = pickCount(picks);
+  // The dialog, closed, has handed the focus back already; this keeps it here should the
+  // browser not, as an older one may not.
+  const handleClose = () => {
+    setIsOpen(false);
+    buttonRef.current?.focus();
+  };
   return (
     <span className="relative flex">
       <IconButton
+        ref={buttonRef}
+        size="large"
+        count={count}
         icon={icon}
-        label={isFiltered ? `Filter: ${MODE_FILTER_LABEL[filter]}` : 'Filter'}
+        label={count > 0 ? `Filter: ${picksNamed(picks)}` : 'Filter'}
         tooltip={tooltip}
+        aria-haspopup="dialog"
         data-testid={testId}
-        popoverTarget={filterCardId}
+        onClick={() => setIsOpen(true)}
       />
-      {isFiltered && (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute top-0 right-0 size-3 rounded-full bg-brand-surface ring-2 ring-surface"
-        />
+      {isOpen && (
+        <Suspense fallback={null}>
+          <ModeFilterMenu
+            picks={picks}
+            onPicks={onPicks}
+            routeCount={routeCount}
+            onClose={handleClose}
+          />
+        </Suspense>
       )}
-      <ModeFilterCard id={filterCardId} ref={filterCardRef} filter={filter} onFilter={onFilter} />
     </span>
   );
 }

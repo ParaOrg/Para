@@ -141,3 +141,26 @@ test('a sign says its word: Start or End under the name, real text, its icon for
   );
   assert.doesNotMatch(html, /sr-only/);
 });
+
+test('the stops past its ends: the same rows on the rail, a divider by each end, the words a screen reader hears', () => {
+  const html = render(2, {
+    before: [{ id: 'b0', label: 'Jordan Plains' }],
+    after: [{ id: 'a0', label: 'Quezon City Hall' }],
+  });
+  assert.deepEqual(
+    rows(html).map((r) => r.id ?? r.kind),
+    ['b0', 'trip-origin', 'h0', 'h1', 'trip-destination', 'a0'],
+  );
+  assert.deepEqual(rails(html), ['below', 'through', 'through', 'through', 'through', 'above']);
+  assert.deepEqual(signs(html), [null, 'start', null, null, 'end', null]);
+  assert.equal([...html.matchAll(/<hr /g)].length, 2);
+  // The words are inside the first row past each end, never list items of their own.
+  assert.doesNotMatch(html, /<li[^>]*sr-only/);
+  assert.ok(html.includes('<span class="sr-only">Past the End, </span>'));
+  const order = ['Before the Start', 'Jordan Plains', 'Tala', 'Novaliches', 'Past the End'];
+  const at = order.map((words) => html.indexOf(words));
+  assert.ok(
+    at.every((i, k) => i >= 0 && (k === 0 || i > at[k - 1])),
+    `${at}`,
+  );
+});

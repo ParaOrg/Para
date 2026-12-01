@@ -9,8 +9,8 @@
 // roads, so every line is freehand and nothing needs the network, an account
 // or the router. Nothing reaches the live tables.
 //
-// Importing it opens the page: save-test, save-ikot-test and save-edit-test
-// each start from it, then draw their own ground on it.
+// Importing it opens the page: save-test, save-ikot-test, save-edit-test and
+// studio-osm-start-test each start from it, then draw their own ground on it.
 import { basename } from 'node:path';
 
 import { chromium } from 'playwright';
@@ -125,23 +125,47 @@ const square = ([x, y], r) => ({
     ],
   ],
 });
+/** An approved hintuan's row: a square box of half-side `r` degrees round `c`. */
+const hintuanRow = (id, name, c, r) => ({
+  id,
+  name,
+  informal: null,
+  aliases: [],
+  kind: 'hintuan',
+  point: { type: 'Point', coordinates: c },
+  area: square(c, r),
+  note: null,
+  owner_id: OWNER,
+  status: 'approved',
+  revision: 1,
+  created_at: now,
+});
 for (let i = 0; i < 500; i++) {
   const c = [east + 0.2 + (i % 25) * 0.004, south + Math.floor(i / 25) * 0.004];
-  tables.stop.push({
-    id: `far-${String(i).padStart(3, '0')}-0000-4000-8000-000000000000`,
-    name: `Far ${i}`,
-    informal: null,
-    aliases: [],
-    kind: 'hintuan',
-    point: { type: 'Point', coordinates: c },
-    area: square(c, 0.0003),
-    note: null,
-    owner_id: OWNER,
-    status: 'approved',
-    revision: 1,
-    created_at: now,
-  });
+  tables.stop.push(
+    hintuanRow(
+      `far-${String(i).padStart(3, '0')}-0000-4000-8000-000000000000`,
+      `Far ${i}`,
+      c,
+      0.0003,
+    ),
+  );
 }
+/**
+ * Two hintuans about 40 m across (under the studio's 60 m, MAX_CENTRED_M in
+ * src/features/studio/drawing/tap-point.ts), 200 m apart, between the suite's
+ * ground and the 500 far ones and clear of every other box: save-test taps
+ * inside them for the box's centre, whatever today's map holds.
+ */
+export const TAP_HINTUANS = [0, 1].map((i) =>
+  hintuanRow(
+    `tap-00${i}-0000-4000-8000-000000000000`,
+    `Stand-in Tap ${i + 1}`,
+    [east + 0.15 + i * 0.002, A[1]],
+    0.00018,
+  ),
+);
+tables.stop.push(...TAP_HINTUANS);
 
 // ---------------------------------------------------------- the stand-in
 /** Split a select on its top-level commas: `id,route_variant(id,reversed)`. */
@@ -864,6 +888,28 @@ export async function openCard(ll) {
 }
 
 /**
+ * The open trip's way back, an undrawn slot, begun: "+ Add route" on a computer's route line
+ * detail, the trip card's SWITCH on a phone.
+ */
+export async function addReturnTrip() {
+  const add = page.getByTestId('route-line-detail').getByRole('button', { name: '+ Add route' });
+  if (await add.count()) {
+    // A menu of how to add it: drawn by hand here.
+    await add.click();
+    await page.getByRole('menuitem', { name: 'Draw it' }).click();
+  } else await page.getByTestId('trip-ends-switch').click();
+}
+
+/** The open trip's Delete: in the ⋮ menu on a computer's route line detail, on a phone's card. */
+export async function pressDelete() {
+  const more = page.getByTestId('route-line-detail').getByRole('button', { name: 'More' });
+  if (await more.count()) {
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+  } else await page.getByRole('button', { name: 'Delete' }).click();
+}
+
+/**
  * The ground the parts after save-test start from, made as save-test makes it
  * and with no checks: the two hintuans, and the route between them drawn both
  * ways, its return trip begun from the card's SWITCH and closed on papunta's
@@ -880,8 +926,10 @@ export async function drawTheRoute() {
   await drafted();
   await approveAll();
   await openCard(OUT[1]);
-  await page.getByTestId('card-switch').click();
+  await addReturnTrip();
   await page.waitForTimeout(400);
+  // The return trip starts with no point: its first tap, on where papunta ended.
+  await clickAt(BACK[0], 300);
   await clickAt(BACK[1], 300);
   await clickAt(at(-0.002, -0.0015), 300);
   await closeByBadge();

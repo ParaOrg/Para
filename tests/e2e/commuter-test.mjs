@@ -1,4 +1,4 @@
-// The public map at /, on whatever the published index (public/data/index.v5.json)
+// The public map at /, on whatever the published index (public/data/index.v6.json)
 // holds today. The dev server serves that file straight from the working
 // tree, committed or not — so a passing run here says nothing about whether
 // the file was committed; `git status` does.
@@ -14,7 +14,7 @@
 // failing. Covers: the read-only public page carries none of the studio's
 // buttons or sign-in text, ships no draw-* (editor) layers, writes nothing
 // to localStorage, never calls the OSRM route snapper or the database (it
-// reads the published /data/index.v5.json, once), and tapping a route vs. a
+// reads the published /data/index.v6.json, once), and tapping a route vs. a
 // hotspot — including one hotspot with a route drawn through it — opens the
 // right card with the right content (a hotspot's only in a build with
 // VITE_HOTSPOT_TAPS; without, a tap on a box opens no place's card); and,
@@ -219,7 +219,7 @@ page.on('request', (req) => {
 // Responses, not requests: a 404 is a request too, and would count as a load.
 // The pick checks read the file again for their sums, marked so as not to count.
 page.on('response', (res) => {
-  if (/\/data\/index\.v5\.json/.test(res.url()) && !res.request().headers()['x-para-test'])
+  if (/\/data\/index\.v6\.json/.test(res.url()) && !res.request().headers()['x-para-test'])
     mapFileStatuses.push(res.status());
 });
 
@@ -273,7 +273,17 @@ const cardKind = async () => {
   // A hotspot's card is the owner's HintuanCard since 2026-09-30: its place, a row per box.
   if ((await el.first().locator('[data-testid="card-place"]').count()) > 0)
     return { kind: 'hotspot', text };
-  // A route's card is the owner's trip card since 2026-09-29: its rail of stops.
+  // A route's card is the owner's trip card since 2026-09-29: its ends, then its rail of stops,
+  // whose code comes in a chunk of its own, a moment after the card when not yet fetched
+  // (timeline-chunk.tsx): waited for, not read once.
+  if ((await el.first().locator('[data-testid="trip-ends"]').count()) > 0) {
+    const trip = el.first().locator('[data-testid="trip"]').first();
+    const hasTrip = await trip.waitFor({ timeout: 5000 }).then(
+      () => true,
+      () => false,
+    );
+    if (hasTrip) return { kind: 'route', text: await el.first().innerText() };
+  }
   if ((await el.first().locator('[data-testid="trip"]').count()) > 0)
     return { kind: 'route', text };
   return { kind: 'unknown', text };
@@ -1150,9 +1160,13 @@ if (!RUNS_ONE_OFFS) {
       // the whole list again (README decision 14). The
       // camera's framing is 4a′'s, where a tap lists more than one kind of ride.
       const filterButton = page.locator('[data-testid="chooser-filter"]');
+      // The menu's switches apply as they are tapped: Clear all, then the one kind on, then ✕.
+      const menu = page.getByTestId('mode-filter');
       const filterTo = async (label) => {
         await filterButton.click();
-        await page.getByRole('radio', { name: label, exact: true }).click();
+        await menu.getByRole('button', { name: 'Clear all' }).click();
+        if (label !== 'All') await menu.getByRole('switch', { name: label, exact: true }).click();
+        await menu.getByRole('button', { name: 'Close' }).click();
         await until(
           () => filterButton.getAttribute('aria-label'),
           (l) => l === (label === 'All' ? 'Filter' : `Filter: ${label}`),
@@ -1160,7 +1174,15 @@ if (!RUNS_ONE_OFFS) {
       };
       const before = await listedNow();
       const agree = [];
-      for (const label of ['Jeep', 'E-Jeep', 'Bus', 'LRT', 'MRT', 'Ferry']) {
+      for (const label of [
+        'Jeepney',
+        'E-Jeep',
+        'UV Express',
+        'Bus',
+        'Premium Bus / P2P',
+        'Train',
+        'Ferry',
+      ]) {
         await filterTo(label);
         const listedUnder = await listedNow();
         const litUnder = await until(litNow, (lit) => sameIds(lit, listedUnder));
@@ -1188,6 +1210,35 @@ if (!RUNS_ONE_OFFS) {
         sameIds(allAgain, before),
         `${allAgain.length} lit, ${before.length} listed`,
       );
+      // Several kinds at once: the button names them, and the map lights what both leave listed.
+      // Escape closes the menu alone, the list kept behind it, and the focus is the button's again.
+      await filterButton.click();
+      await menu.getByRole('switch', { name: 'Jeepney', exact: true }).click();
+      await menu.getByRole('switch', { name: 'Bus', exact: true }).click();
+      await page.keyboard.press('Escape');
+      // The name read already, the picks applied as tapped: wait for the menu's own close, which
+      // unmounts it on the dialog's `close` event, after the key.
+      await until(
+        () => menu.count(),
+        (n) => n === 0,
+      );
+      const named = await until(
+        () => filterButton.getAttribute('aria-label'),
+        (l) => l === 'Filter: Jeepney, Bus',
+      );
+      const listedBoth = await listedNow();
+      const litBoth = await until(litNow, (lit) => sameIds(lit, listedBoth));
+      const isFocusBack = await filterButton.evaluate((el) => el === document.activeElement);
+      check(
+        '  two kinds at once: named on the button, lit as listed; Escape closes the menu alone, focus back',
+        named === 'Filter: Jeepney, Bus' &&
+          sameIds(litBoth, listedBoth) &&
+          (await menu.count()) === 0 &&
+          (await chooser.count()) > 0 &&
+          isFocusBack,
+        `"${named}"; ${litBoth.length} lit, ${listedBoth.length} listed; menu ${await menu.count()}, list ${await chooser.count()}, focus back ${isFocusBack}`,
+      );
+      await filterTo('All');
       // Left on one kind of ride, the next list starts at All.
       await filterTo('Ferry');
       await closeCard();
@@ -1212,7 +1263,7 @@ if (!RUNS_ONE_OFFS) {
 // Overview offered to take the rail in. The last part's, with 4a.
 if (RUNS_ONE_OFFS) {
   const modeOf = new Map(
-    JSON.parse(readFileSync('public/data/index.v5.json', 'utf8')).variants.map((v) => [
+    JSON.parse(readFileSync('public/data/index.v6.json', 'utf8')).variants.map((v) => [
       v.route_id,
       v.route.mode,
     ]),
@@ -1228,7 +1279,7 @@ if (RUNS_ONE_OFFS) {
     );
   if (!mixed) {
     check(
-      'a tap where a rail line runs over a jeep road: the LRT filter lights the rail, the camera kept still',
+      'a tap where a rail line runs over a jeep road: the Train filter lights the rail, the camera kept still',
       false,
       'the map file has no such road any more: pick another two kinds of ride',
     );
@@ -1252,10 +1303,12 @@ if (RUNS_ONE_OFFS) {
       });
     const cameraWas = await camera();
     await filterButton.click();
-    await page.getByRole('radio', { name: 'LRT', exact: true }).click();
+    const menu = page.getByTestId('mode-filter');
+    await menu.getByRole('switch', { name: 'Train', exact: true }).click();
+    await menu.getByRole('button', { name: 'Close' }).click();
     await until(
       () => filterButton.getAttribute('aria-label'),
-      (l) => l === 'Filter: LRT',
+      (l) => l === 'Filter: Train',
     );
     const listed = (await cardDirections(chooser.first())).filter(Boolean);
     const lit = await until(litNow, (ids) => sameIds(ids, listed));
@@ -1267,7 +1320,7 @@ if (RUNS_ONE_OFFS) {
       Math.abs(cameraNow.lat - cameraWas.lat) > 1e-9;
     const isOverviewOffered = await page.getByRole('button', { name: 'Overview' }).isVisible();
     check(
-      'a tap where a rail line runs over a jeep road: the LRT filter lights the rail, the camera kept still',
+      'a tap where a rail line runs over a jeep road: the Train filter lights the rail, the camera kept still',
       liveries.some((l) => l?.includes('rail')) &&
         liveries.includes('jeep') &&
         listed.length > 0 &&
@@ -1622,11 +1675,12 @@ if (RUNS_ONE_OFFS) {
         const want = await page.evaluate(
           async ([id, rowId]) => {
             try {
-              const [{ rideFare }, { rideCut, travelLine }, { kmLabel }] = await Promise.all([
-                import('/src/features/routes/model/fares.ts'),
-                import('/src/features/routes/model/ride.ts'),
-                import('/src/shared/utils/geo.ts'),
-              ]);
+              const [{ rideFare }, { rideCut, rideSpan, travelLine }, { kmLabel }] =
+                await Promise.all([
+                  import('/src/features/routes/model/fares.ts'),
+                  import('/src/features/routes/model/ride.ts'),
+                  import('/src/shared/utils/geo.ts'),
+                ]);
               const { fetchIndex } = await import('/src/features/routes/published/fetch-index.ts');
               const { fetchLine } = await import('/src/features/routes/published/fetch-line.ts');
               const m = await fetchIndex();
@@ -1634,10 +1688,12 @@ if (RUNS_ONE_OFFS) {
               const v = found && { ...found, shape: (await fetchLine(id)) ?? found.shape };
               const cut = v && rideCut(v, m.hotspots, rowId);
               const line = v ? travelLine(v, m.hotspots) : [];
-              return cut
+              // Priced from the Start's box, where a ride with no start leaves.
+              const metres = v && rideSpan(v, m.hotspots, null, rowId)?.metres;
+              return cut && metres !== undefined
                 ? {
-                    fare: rideFare(v.route?.mode, cut.metres) ?? null,
-                    km: kmLabel(cut.metres),
+                    fare: rideFare(v.route?.mode, metres) ?? null,
+                    km: kmLabel(metres),
                     at: cut.at,
                     end: line[line.length - 1],
                   }
@@ -1959,7 +2015,7 @@ check('no request to router.project-osrm.org', !osrmHit);
 // Since step 5 the public map is one published map; the database is never asked.
 check('no request to the database (*.supabase.co)', !supabaseHit);
 check(
-  'the map came from /data/index.v5.json, fetched once and served',
+  'the map came from /data/index.v6.json, fetched once and served',
   mapFileStatuses.length === 1 && (mapFileStatuses[0] === 200 || mapFileStatuses[0] === 304),
   `${mapFileStatuses.length} response(s): ${mapFileStatuses.join(', ') || 'none'}`,
 );
@@ -1996,7 +2052,7 @@ if (RUNS_ONE_OFFS) {
   await nodeFetch(p);
   p.on('pageerror', (e) => errors.push(String(e)));
   let isFailing = true;
-  await p.route(/\/data\/index\.v5\.json/, (route) =>
+  await p.route(/\/data\/index\.v6\.json/, (route) =>
     isFailing ? route.abort('internetdisconnected') : route.continue(),
   );
   await p.goto(`${BASE}/`, { waitUntil: 'load' });

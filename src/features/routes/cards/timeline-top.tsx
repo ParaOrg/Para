@@ -20,6 +20,8 @@ interface TimelineTopProps {
   code?: string | null;
   /** Its row's state (timelineRowStates). */
   state: TimelineRowState;
+  /** Middle, the rail running on above it, under rows listed before the Start. */
+  variant?: 'top' | 'middle';
   selected: boolean;
   /** The row tapped; omitted, the row is not a control (TimelineRowTap). */
   onTap?: () => void;
@@ -38,6 +40,7 @@ export function TimelineTop({
   pill,
   code = null,
   state,
+  variant = 'top',
   selected,
   onTap,
 }: TimelineTopProps) {
@@ -45,7 +48,7 @@ export function TimelineTop({
     <li data-testid="trip-origin" data-state={selected ? 'selected' : 'rest'}>
       <TimelineRowTap onTap={onTap} isSelected={selected} pressed={pressed}>
         <RouteStopsTimelineRow
-          variant="top"
+          variant={variant}
           state={state}
           rail={rail}
           label={<span data-part="name">{routeOrigin}</span>}

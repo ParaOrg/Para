@@ -141,7 +141,7 @@ check(
 // rows of their own, and "origin → destination" is its sheet's name.
 const cardName = async () =>
   (await page
-    .locator('[data-testid="card"]')
+    .locator('[data-testid="card"], [data-testid="route-line-detail"]')
     .first()
     .getAttribute('aria-label')
     .catch(() => null)) ?? '';
@@ -235,16 +235,10 @@ await page.waitForTimeout(300);
   await openCard(OUT[1]);
   await page.waitForTimeout(500);
   check(
-    "at 1024 px the docked trip card's ‹ or ✕ is clickable, clear of the switch",
-    await reachable(
-      page
-        .locator('[data-testid="card"]')
-        .first()
-        .getByRole('button', { name: /^(Back|Close)$/ })
-        .first(),
-    ),
+    'at 1024 px the route line detail stands in the left panel, its Export clickable, clear of the switch',
+    await reachable(page.getByTestId('route-line-detail').getByRole('button', { name: 'Export' })),
   );
-  const cardOpen = async () => (await page.locator('[data-testid="card"]').count()) > 0;
+  const cardOpen = async () => await page.getByTestId('route-line-detail').isVisible();
   await page.getByRole('radio', { name: 'Playground' }).focus();
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(300);
@@ -253,12 +247,19 @@ await page.waitForTimeout(300);
   await page.locator('label', { hasText: 'Playground' }).click();
   await page.waitForTimeout(400);
   check(
-    'Escape on another map leaves a card open in the Playground alone',
+    'Escape on another map leaves the detail open in the Playground alone',
     mapOf() === 'playground' && (await cardOpen()),
   );
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   check('  and Escape in the Playground still closes it', !(await cardOpen()));
+  // Opened on its own, it goes back to its route listed with those sharing an end, as on the
+  // public map (the owner, 2026-11-27); that list closes by Escape too.
+  const chooser = page.getByTestId('chooser');
+  check('  back to its route listed with those sharing an end', await chooser.isVisible());
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check('  and Escape closes that list', (await chooser.count()) === 0);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.waitForTimeout(300);
 }
@@ -642,8 +643,11 @@ check(
 // A line that comes back to where it began: the panel's first guess puts one
 // place at both ends, and the timeline's two end rows used to share a key.
 // Its last point south of the line, 50 m clear of it: one 9 m off, as it was,
-// is two pixels at zoom 15, where a click inserts into the line instead.
-await drawLine([P1, at(0, 0.0012), at(-0.0036, -0.0004)]);
+// is two pixels at zoom 15, where a click inserts into the line instead. And some
+// 17 m east of P1's box, clear of it whatever the pixel rounding: a tap in a box up
+// to 60 m across goes to its centre, onto the first point, and the line would close
+// as an ikot with no ends. Its end's place is still P1's: the nearest box, however far.
+await drawLine([P1, at(0, 0.0012), at(-0.00344, -0.0004)]);
 check(
   'a line back to its start guesses one place at both ends',
   (await page.getByTestId('save-head').inputValue()) !== '' &&

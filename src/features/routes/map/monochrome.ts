@@ -8,6 +8,7 @@ import type {
 
 import { MAP_PAINT, MONOCHROME_LEAN } from '@/design-system/foundation/map-colours';
 
+import { quietRoad, STREET_CLASSES, STREET_TURN_ZOOM } from './quiet-roads';
 import { hueOf, recolouredStyle, type Recolour } from './recolour';
 
 /*
@@ -34,7 +35,8 @@ import { hueOf, recolouredStyle, type Recolour } from './recolour';
  * above it. Here the roads on the ground are drawn without either; the
  * underpasses go under everything, dashed; the bridges go over, one pair of
  * layers a level so the higher crosses the lower, edged firmer the higher
- * they are. The busway is left out, as Positron leaves it.
+ * they are. The busway is left out, as Positron leaves it. Far out the
+ * streets and the tertiary roads go quiet (quiet-roads.ts).
  *
  * Buildings — firmer than Positron's whisper, and in 3D from z15 as Colour
  * has them: they stand up when the map is tilted (two fingers up or down).
@@ -120,7 +122,7 @@ const place = (
 });
 
 /** A rail station by its name alone, blue-gray, on the station: no train icon. */
-const RAIL_STOPS: SymbolLayerSpecification = {
+export const RAIL_STOPS: SymbolLayerSpecification = {
   id: 'detail-rail-stops',
   type: 'symbol',
   source: SOURCE,
@@ -198,7 +200,6 @@ const IS_LINE: ExpressionSpecification = [
   true,
   false,
 ];
-const STREET_CLASSES = ['minor', 'service', 'track'];
 const ROAD_CLASSES = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'];
 const ALL_CLASSES = [...ROAD_CLASSES, ...STREET_CLASSES, 'path'];
 const IS_STREET: ExpressionSpecification = ['match', ['get', 'class'], STREET_CLASSES, true, false];
@@ -268,10 +269,10 @@ const roadLine = (
   paint,
 });
 
-/** Streets edged from z14, white inside, as Dark draws its roads. */
+/** Streets edged from z13.5, white inside, as Dark draws its roads. */
 const STREET_EDGE = roadLine(
   'detail-street-edge',
-  14,
+  STREET_TURN_ZOOM,
   ['all', IS_STREET, ON_GROUND],
   {
     'line-color': MAP_PAINT['Paint/basemap-street-edge'],
@@ -279,13 +280,6 @@ const STREET_EDGE = roadLine(
   },
   'round',
 );
-const STREET_COLOUR: ExpressionSpecification = [
-  'step',
-  ['zoom'],
-  MAP_PAINT['Paint/basemap-street-far'],
-  14,
-  MAP_PAINT['Paint/basemap-street'],
-];
 
 /** Paths and footbridges dashed, a shade firmer than Positron's, which hardly showed. */
 const PATH_PAINT: LineLayerSpecification['paint'] = {
@@ -405,9 +399,7 @@ function dress(l: LayerSpecification): LayerSpecification[] {
     ...l,
     filter: ['all', IS_LINE, ['match', ['get', 'class'], classes, true, false], ON_GROUND],
   };
-  if (l.id === 'highway_minor') {
-    return [STREET_EDGE, { ...grounded, paint: { ...l.paint, 'line-color': STREET_COLOUR } }];
-  }
+  if (l.id === 'highway_minor') return [STREET_EDGE, grounded];
   if (l.id === 'highway_path') return [{ ...grounded, paint: { ...l.paint, ...PATH_PAINT } }];
   return [grounded];
 }
@@ -416,14 +408,15 @@ function dress(l: LayerSpecification): LayerSpecification[] {
  * Positron as Monochrome. A Positron layer this looks for and does not find
  * leaves its addition out. The 3D buildings go over the roads, as Colour's
  * do; the one-way arrows are the first labels, so a street's name wins over
- * an arrow where they meet; the places come last. A style without
- * OpenFreeMap's tiles to draw them from (the e2e suites' bare stand-in, a gray
- * background alone) is left as it is: every layer added here reads them.
+ * an arrow where they meet; the places come last; the roads go quiet far
+ * out. A style without OpenFreeMap's tiles to draw them from (the e2e
+ * suites' bare stand-in, a gray background alone) is left as it is: every
+ * layer added here reads them.
  * Pure: the input is left alone.
  */
 export function monochromeStyle(style: StyleSpecification): StyleSpecification {
   if (!(SOURCE in style.sources)) return style;
-  const layers = style.layers.flatMap(dress);
+  const layers = style.layers.flatMap((l) => dress(l).map(quietRoad));
   const firstLabel = layers.findIndex((l) => l.type === 'symbol');
   const cut = firstLabel < 0 ? layers.length : firstLabel;
   const detailed = {

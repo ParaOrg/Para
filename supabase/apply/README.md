@@ -824,3 +824,262 @@ message. To take someone off: `delete from public.waitlist where email = '…';`
 - The email is saved but no message came: Resend's dashboard. The person is on the list either way.
 - Applied, and it must be withdrawn: export or delete the rows, run `20261112120000_waitlist_revert.sql`, and
   delete the function (`supabase functions delete waitlist`).
+
+# Applying edsa_carousel to the live project
+
+**Applied live** by the owner on 2026-11-26 (ledger `20261126014035`); its check passed, 4 rows all `t`. Do not reapply. The EDSA
+Carousel is drawn in the studio as a line: a route whose mode is `busway` ("EDSA Carousel" in the
+studio's mode picker) and hintuans marked as its stations (line `EDSA-C`). Before it was applied,
+Publish refused either one. Rows already saved were valid before and after.
+
+| File | What it does |
+| --- | --- |
+| `20261125090000_edsa_carousel_apply.sql` | One transaction. Checks this is not in the ledger. Applies `migrations/20261125090000_edsa_carousel.sql` (carried unchanged; `verify/edsa-carousel.sh` checks the copy). Checks `transport_mode` has `busway` and the station check names all five lines. Writes the ledger row `edsa_carousel`. Any failed check raises and nothing is changed. A second run stops at the first check and changes nothing. |
+| `20261125090000_edsa_carousel_check.sql` | Part one makes a hintuan an EDSA-C station, a PRFS one and none, proves EDSA-X is refused, then rolls all of it back. Part two is read-only: 4 rows, all `ok` should be `t`. |
+| `20261125090000_edsa_carousel_revert.sql` | One transaction: the station check goes back to the four lines and the ledger row goes. Refuses, changing nothing, while a stop is an EDSA-C station or a route is `busway`. The value `busway` stays in the enum (Postgres cannot drop one). Safe to run twice. |
+
+## Steps
+
+1. Run `20261125090000_edsa_carousel_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261125090000_edsa_carousel_check.sql`: part one ends with `ROLLBACK` and no error; part two gives
+   4 rows, all `ok = t`.
+3. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'edsa_carousel';`) in
+   `migrations/README.md`, add `20261125090000_edsa_carousel` to `APPLIED` in `verify/schema-snapshot.sh`,
+   rewrite the snapshot (`--write`) and regenerate `src/shared/types/database.types.ts`.
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- Applied, and it must be withdrawn: change every `busway` route to another mode and unmark every EDSA-C
+  station, then run `20261125090000_edsa_carousel_revert.sql`.
+
+# The station relink (ADR 0010)
+
+Not a migration: no schema changes. Road routes now list the train and Carousel stations they pass
+(never a ferry's), but a direction's links are written only when it or a hotspot is saved, so the
+directions saved before the rule changed lack them. These three files add exactly those links, with
+the `stop_sequence` a save would store. They were generated from the live tables on 2026-11-27 by
+`scripts/relink/relink-stations.mjs`, which reads them as the publish does (publishable key,
+published rows only) and works the links out with the studio's own save rule on each full stored
+line.
+
+**Run it only once the rule is live**: #1266 and the ferry follow-up merged into `main`, and the
+studio and the Publish map workflow running from it. Before that, the live studio still follows the
+old rule: a save of one of these routes or stations would delete the links again, and the publish's
+map-data check would warn about each one.
+
+| File | What it does |
+| --- | --- |
+| `20261127120000_relink_stations_check.sql` | Read-only dry run: the planned links, how many are already there, routes and stations saved, taken down or gone since the plan was made, open drafts on them, and the `route_stop` row count. |
+| `20261127120000_relink_stations_apply.sql` | One transaction: adds 94 links on 14 directions, removes none. Refuses, changing nothing, while a draft is open on a route or station it touches (a link write bumps both revisions and would make that draft stale), or when one of them changed since the plan (then regenerate). A second run finds every link there and changes nothing. |
+| `20261127120000_relink_stations_revert.sql` | One transaction: removes those 94 (direction, station) links, also where a later studio save wrote the same link, so use it only to undo the apply straight away. Refuses while a draft is open on them. |
+
+## Steps
+
+1. Check the precondition above.
+2. Publish or discard any open route draft on Commonwealth Avenue, Quirino Highway, Regalado Avenue,
+   Mindanao Avenue or Batasan Road first: a draft on a route this links makes the apply refuse, and one
+   published after it would drop these links.
+3. Run the check. Expect: planned 94, already linked 0, routes changed 0, stations changed 0, open
+   drafts 0. Open drafts: approve or send them back first. Anything changed: regenerate (below).
+4. Run the apply. It ends with a notice, `relink: 94 link(s) added`.
+5. Run the check again: already linked 94, `route_stop rows now` up by 94. (The routes and stations
+   now read as changed: the links bumped their revisions, as a save does.)
+5. Run the Publish map workflow, or wait for the nightly run. The map-data check's "passes … but is
+   not linked" warnings for stations should be gone, and the Taft routes list their stations.
+
+To regenerate against the tables as they are now (after map edits, say):
+`node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/relink/relink-stations.mjs`
+prints the plan and writes nothing; add `--write` to rewrite the three files, then commit them.
+
+# Applying discard_stale_draft to the live project
+
+**Applied by the owner on 2026-11-28** (ledger `20261128150102`); its check passed. Kept for the record; do not reapply.
+
+`20261128090000_discard_stale_draft` replaces one function, `public.discard_draft` (same signature, same
+grants, still a security definer with its search path pinned). Another editor may discard a draft once it
+has gone 7 days without a change (`draft.updated_at`); a younger one answers `draft_too_recent` with the
+time it can be discarded from, and nothing is deleted. The maker's own draft, and a maker-less one, are
+discarded at any age, as before. No table, policy or row changes. Apply it before the studio with the Discard… button is deployed: until it is, the older function still answers `not_your_draft` to another editor, and the studio says so in words. The 7 days are also `OTHER_EDITOR_DISCARD_DAYS` in
+`src/features/studio/data/draft-discard.ts`; the two numbers must match.
+
+| File | What it does |
+| --- | --- |
+| `20261128090000_discard_stale_draft_apply.sql` | One transaction. Checks this is not in the ledger and `review_rules` is. Applies `migrations/20261128090000_discard_stale_draft.sql` (carried unchanged). Checks `discard_draft` is a definer with a pinned path, answers `draft_too_recent` before it deletes, and is granted to `authenticated` only. Writes the ledger row `discard_stale_draft`. Any failed check raises and nothing is changed. A second run stops at the first check and changes nothing. |
+| `20261128090000_discard_stale_draft_check.sql` | Part one adds two test editors and five hotspot drafts of set ages, proves the rule (1 day and 6 days 23 hours refused; exactly 7 and 30 days discarded; the maker's own and a maker-less draft at any age; a save starts the 7 days again), then rolls all of it back. Part two is read-only: 5 rows, all `ok` should be `t`. |
+| `20261128090000_discard_stale_draft_revert.sql` | One transaction: `discard_draft` as `review_rules` wrote it (only the maker, or anyone once the maker is gone), and the ledger row removed. Touches no data. Safe to run twice. |
+
+## Steps
+
+1. Run `20261128090000_discard_stale_draft_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261128090000_discard_stale_draft_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 5 rows,
+   all `ok = t`.
+3. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'discard_stale_draft';`) in
+   `migrations/README.md`, add `20261128090000_discard_stale_draft` to `APPLIED` in `verify/schema-snapshot.sh`
+   and rewrite the snapshot (`--write`). The signature is unchanged, so the generated types need no change.
+
+# Applying refresh_draft_base_maker to the live project
+
+**Applied by the owner on 2026-11-29** (ledger `20261129041211`); its check passed. Kept for the record; do not reapply.
+
+`20261128120000_refresh_draft_base_maker` replaces one function, `public.refresh_draft_base` (Keep my draft;
+same signature, same grants, still a security definer with its search path pinned). It answers
+`not_your_draft` to an editor who is not the draft's maker, before it reads the revision or changes anything,
+the rule `save_draft` already has. A draft whose maker's account is gone can still be kept by any editor. The
+studio already refuses Keep on another editor's draft in the browser; this makes the database say it too, and
+stops another editor resetting a draft's 7 days (`20261128090000_discard_stale_draft`) through Keep. One path is left
+and is not changed here: `unpublish` rebases the unpublished subject's own in-sync draft, which counts as a change,
+so unpublishing resets that one draft's 7 days once. No table, policy or row changes.
+
+| File | What it does |
+| --- | --- |
+| `20261128120000_refresh_draft_base_maker_apply.sql` | One transaction. Checks this is not in the ledger and `review_rules` is. Applies `migrations/20261128120000_refresh_draft_base_maker.sql` (carried unchanged). Checks `refresh_draft_base` is a definer with a pinned path, answers `not_your_draft` before it reads the revision or updates, and is granted to `authenticated` only. Writes the ledger row `refresh_draft_base_maker`. Any failed check raises and nothing is changed. A second run stops at the first check and changes nothing. |
+| `20261128120000_refresh_draft_base_maker_check.sql` | Part one adds two test editors and two hotspot drafts, proves another editor's Keep is refused (with the right revision and a wrong one, never telling it the revision) and changes nothing, the maker's own Keep answers `ok`, and a maker-less draft is kept by any editor, then rolls all of it back. Part two is read-only: 3 rows, all `ok` should be `t`. |
+| `20261128120000_refresh_draft_base_maker_revert.sql` | One transaction: `refresh_draft_base` as `review_rules` wrote it (no maker test), and the ledger row removed. Touches no data. Safe to run twice. |
+
+## Steps
+
+1. Run `20261128120000_refresh_draft_base_maker_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261128120000_refresh_draft_base_maker_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 3 rows,
+   all `ok = t`.
+3. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'refresh_draft_base_maker';`) in
+   `migrations/README.md`, add `20261128120000_refresh_draft_base_maker` to `APPLIED` in `verify/schema-snapshot.sh`
+   and rewrite the snapshot (`--write`). The signature is unchanged, so the generated types need no change.
+
+
+# The beside relink (ADR 0013)
+
+Not a migration: no schema changes. A road route now also stops at a hintuan beside its line (within 20 m,
+on the right of travel; ADR 0013), but a direction's links are written only when it or a hotspot is saved,
+so the directions saved before the rule lack those stops. These three files add exactly those links, with
+the `stop_sequence` a save would store. They were generated from the live tables on 2026-12-01 by
+`scripts/relink/relink-beside.mjs`, which reads them as the publish does (publishable key, published rows
+only) and works the links out with the studio's own save rule on each full stored line.
+
+**The owner pastes these, then a republish follows.** Run them only once the rule is live: the beside-stops
+change merged into `main`, and the studio and the Publish map workflow running from it. Before that, the
+live studio still follows the old rule: a save of one of these routes would delete the links again.
+
+| File | What it does |
+| --- | --- |
+| `20261201090000_relink_beside_check.sql` | Read-only dry run: the planned links, how many are already there, routes and hintuans saved, taken down or gone since the plan was made, open drafts on them, and the `route_stop` row count. |
+| `20261201090000_relink_beside_apply.sql` | One transaction: adds 20 links on 11 directions, removes none. Refuses, changing nothing, while a draft is open on a route or hintuan it touches (a link write bumps both revisions and would make that draft stale), or when one of them changed since the plan (then regenerate). A second run finds every link there and changes nothing. |
+| `20261201090000_relink_beside_revert.sql` | One transaction: removes those 20 (direction, hintuan) links, also where a later studio save wrote the same link, so use it only to undo the apply straight away. Refuses while a draft is open on them. |
+
+The 20 links, by route and direction:
+
+| Direction | Hintuan beside it |
+| --- | --- |
+| Cubao – SM Fairview · Cubao → SM Fairview | Pearl Drive, Fairview Center Mall, North Fairview Petron |
+| Novaliches – Philcoa · Philcoa → Novaliches | Pearl Drive, Fairview Center Mall, North Fairview Petron |
+| Bagong Silang Kanan 5 – Philcoa · Philcoa → Bagong Silang Kanan 5 | Pearl Drive, Fairview Center Mall, North Fairview Petron |
+| PITX – S. Palay · PITX → S. Palay | Pearl Drive, Fairview Center Mall, North Fairview Petron |
+| Dahlia – Pier · Pier → Dahlia | Pearl Drive |
+| PITX – S. Palay · S. Palay → PITX | SM Mall of Asia (MOA) |
+| UPLB – UP Diliman · UP Diliman → UPLB | UP Archaeology Waiting Spot, Arrow Waiting Shed |
+| UPLB – UP Diliman · UPLB → UP Diliman | Arrow Waiting Shed (the one on its side) |
+| UP - Ikot | UP CSSP, Sampaguita & Kamia Residence Hall Waiting Shed |
+| Cogeo – Cubao · Cubao → Cogeo | LRT-2 Santolan Station |
+| Robinsons Antipolo – Cubao via Marcos Highway · Cubao → Robinsons Antipolo | LRT-2 Santolan Station |
+
+## Steps
+
+1. Check the precondition above.
+2. Publish or discard any open route draft on Commonwealth Avenue, Quirino Highway, Regalado Avenue,
+   Mindanao Avenue or Batasan Road first: a draft on a route this links makes the apply refuse, and one
+   published after it would drop these links.
+3. Run the check. Expect: planned 20, already linked 0, routes changed 0, hintuans changed 0, open drafts
+   0. Open drafts: publish or discard them first. Anything changed: regenerate (below).
+4. Run the apply. It ends with a notice, `relink: 20 link(s) added`.
+5. Run the check again: already linked 20, `route_stop rows now` up by 20. (The routes and hintuans now
+   read as changed: the links bumped their revisions, as a save does.)
+6. **Republish**: run the Publish map workflow, or wait for the nightly run. The map-data check's "stops
+   beside … but is not linked" warnings should be gone, and the routes list their beside stops.
+
+To regenerate against the tables as they are now (after map edits, say):
+`node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/relink/relink-beside.mjs`
+prints the plan and writes nothing; add `--write` to rewrite the three files, then commit them.
+
+# The MRT-7 stations
+
+Not a migration: no schema changes. The owner's decision of 2026-11-29
+(`.scratch/mrt-7-stations/checklist.md`): MRT-7's stations go on the map as hintuans, stations only,
+with no MRT-7 route while the line is not running, and with no `line` (the check allows only the running
+lines), so the road routes that pass them list them as stops (ADR 0010, ADR 0013). These three files add
+12 of its 14 stations and the links the routes that already pass them are owed. They were generated on
+2026-12-01 by `scripts/import/mrt7-stations.mjs`, which makes each box the way the rail import made
+LRT-1's, LRT-2's and MRT-3's: a rectangle over the station's outline on OpenStreetMap, laid along its
+track, at least 20 m wide, here cut to reach at most 59 m (the studio centres a tap in a box up to 60 m,
+`MAX_CENTRED_M`). Each is named "_name_ Station" without the line, as a running line's station reads
+on the map. It reads the live tables as the publish does (publishable key, published rows only)
+and works the links out with the studio's own save rule, as the beside relink does. Station outlines
+© OpenStreetMap contributors, ODbL 1.0.
+
+All 81 links are passes (the 5 m rule), none beside, so they are the same under the rule live today and
+under ADR 0013: the apply need not wait for the beside rule to reach `main`.
+
+| File | What it does |
+| --- | --- |
+| `20261201120000_mrt7_stations_check.sql` | Read-only dry run: the boxes and links planned, how many are already there, other hotspots with a box's name or within 60 m of a box's middle, the directions it links redrawn, taken down or gone since the plan, open drafts on the routes it links and hotspot drafts on a box's spot or name, and the `stop` and `route_stop` row counts. |
+| `20261201120000_mrt7_stations_apply.sql` | One transaction: adds the 12 hintuans, approved and ready to publish (their maker the MRT-3 stations' maker, as the rail import's), and 81 links on 19 directions. Refuses, changing nothing, when a box is already there (so a second run stops at once), when another hotspot has a box's name or stands within 60 m of one, while a draft is open on a route it links or a hotspot draft is on a box's spot or name, or when a direction it links was redrawn since the plan (then regenerate). It holds the routes it links (`for update`) from its first check to its commit. |
+| `20261201120000_mrt7_stations_revert.sql` | One transaction: removes the 12 hintuans and every link to them, also any a studio save wrote since, and the record of any taken down. Refuses while a route starts or ends at one, or a draft is open on one or on a route linked to one. |
+
+The 12 boxes, north to south:
+
+| Station (OpenStreetMap) | Box | Informal name | Place it joins | Links |
+| --- | --- | --- | --- | --- |
+| Sacred Heart Station (relation/21066683) | 43 × 43 m | Sacred Heart | its own | 4 |
+| Quirino Highway Station (way/1376146823) | 58 × 58 m | Quirino Highway (alias Quirino) | its own | 7 |
+| Mindanao Avenue Station (way/1469984721) | 59 × 59 m | Mindanao Avenue | its own | 7 |
+| Regalado Avenue Station (way/910654579) | 59 × 59 m | Regalado (alias Regalado Avenue) | its own | 7 |
+| Doña Carmen Station (way/910654580) | 59 × 34 m | Doña Carmen | its own | 9 |
+| Manggahan Station (way/799600846) | 58 × 58 m | Manggahan | its own | 9 |
+| Batasan Station (way/901908936) | 45 × 45 m | Batasan | its own | 9 |
+| Don Antonio Station (way/26202828) | 44 × 44 m | Don Antonio | its own | 9 |
+| Tandang Sora Station (way/670398505) | 42 × 42 m | Tandang Sora | its own | 9 |
+| University Avenue Station (way/529409684) | 20 × 58 m, reaching the roads (below) | University Avenue | its own | 11 |
+| Quezon Memorial Circle Station (way/547151163) | 52 × 52 m | Quezon City Hall (alias Quezon Memorial Circle): the NHA Interchange terminal's informal name, read when the script runs | Quezon City Hall (the NHA Interchange terminal's) | 0 |
+| North Avenue Station (way/910344270) | 51 × 44 m | North Avenue | North Avenue (MRT-3's station, some 330 m south) | 0 |
+
+Boxes are along × across the track. University Avenue's outline on OpenStreetMap is only its 23 m
+platform in the middle of Commonwealth, with the road lines some 28 to 31 m off, so its box is made
+otherwise: 20 m along the track, the rail import's narrowest, and across it
+exactly to the nearest road line on each side, uncapped. The script refuses it when a side has no
+road between 10 and 50 m off (a nearer one is a cross street, which would make a sliver). It is 58 m across the road and reaches
+59.5 m as the studio measures it, so today it happens to stay under `MAX_CENTRED_M` and a Snap tap
+inside it does centre on it. The script does not hold it there: regenerated after a road line moves
+outward, it grows past 60 m, and then a Snap tap inside it stays where it lands.
+
+Quirino's ground name is "Quirino Highway Station", not its sign's "Quirino Station", so it does not
+read on the map as LRT-1's Quirino Station in Malate. "North Avenue Station" does read as MRT-3's, in
+the same place some 330 m south, as the owner wants; the stored names differ, so nothing refuses it.
+
+Tala and San Jose del Monte are not here: OpenStreetMap has neither yet. Draw them in the
+studio, or add them to `STATIONS` in the script once OpenStreetMap does and regenerate.
+
+## Steps
+
+1. Run the beside relink first if it is still to run (above): this apply bumps the revisions of routes
+   the beside relink also links, which would make it refuse until regenerated. This one checks each
+   direction's line, not its route's revision, so the beside relink does not stop it.
+2. Publish or discard any open route draft on Commonwealth Avenue, Quirino Highway, Regalado Avenue,
+   Mindanao Avenue or Batasan Road first: a draft on a route this links makes the apply refuse, and one
+   published after it would drop these links.
+3. Run the check. Expect: boxes planned 12, boxes already there 0, other hotspots with a box's name 0,
+   within 60 m 0, planned links 81, already linked 0, directions redrawn 0, open drafts 0 and 0. Open
+   drafts: publish or discard them first. A direction redrawn: regenerate (below).
+4. Run the apply. It ends with a notice, `mrt7: 12 hintuan(s) and 81 link(s) added`.
+5. Run the check again: boxes already there 12, already linked 81, `stop rows now` up by 12 and
+   `route_stop rows now` up by 81.
+6. **Republish**: run the Publish map workflow, or wait for the nightly run. The 12 boxes reach the
+   commuter map only then.
+
+To regenerate against the tables and OpenStreetMap as they are now:
+`node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/import/mrt7-stations.mjs`
+prints the boxes, their links and anything near them, and writes nothing; add `--write` to rewrite the
+three files, then commit them. `--write` refuses, writing nothing, while a box has another hotspot near
+it or of its name, the publish's map-data check finds a new problem, or the boxes would change links
+not theirs to add.

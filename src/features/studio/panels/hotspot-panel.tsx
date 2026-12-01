@@ -19,12 +19,13 @@ import { SaveFooter } from './save-footer';
 import type { SaveIntent } from './save-intent';
 import { BESIDE_BODY } from './sheet';
 import { TerminalChecklist } from './terminal-checklist';
+import { useHintuanLinks } from './use-hintuan-links';
 import { useHotspotSave } from './use-hotspot-save';
 import { useLineStamps } from './use-line-stamps';
 import { useNearLines } from './use-near-lines';
 import { useStoredDraft } from './use-stored-draft';
 import { useUnpublish } from './use-unpublish';
-import { linksThrough, directionsStartingIn } from '../data/hotspots-geometry';
+import { directionsStartingIn } from '../data/hotspots-geometry';
 import type { Drawing } from '../drawing/use-drawing';
 
 interface HotspotPanelProps {
@@ -109,9 +110,9 @@ export function HotspotPanel({
   const lined = useNearLines(ring, directions, setError);
   const lines = lined ?? directions;
 
-  const station = existing?.line ?? null;
-  const through = useMemo(() => linksThrough(ring, lines, station), [ring, lines, station]);
-  const throughIds = useMemo(() => new Set(through.map((l) => l.directionId)), [through]);
+  const [station, setStation] = useState(existing?.line ?? null);
+  const links = { ring, lines, station, hotspotId, name, informal, hotspots };
+  const { groups: hintuanGroups, besideIds } = useHintuanLinks(links);
 
   // A terminal's checklist is pre-ticked from the full lines, once they are
   // in; a box the owner ticks or unticks before then keeps the owner's
@@ -131,20 +132,15 @@ export function HotspotPanel({
 
   // An ikot links the terminals on it by itself (terminalLinks), so it is not a choice here.
   const groups = useMemo(() => groupBySignboard(lines.filter((v) => !isLoop(v))), [lines]);
-  const hintuanGroups = useMemo(
-    () => groupBySignboard(lines.filter((v) => throughIds.has(v.id))),
-    [lines, throughIds],
-  );
 
-  function toggle(id: string) {
-    setChosen((m) => new Map(m).set(id, !ticked.has(id)));
-  }
+  const passes = { groups: hintuanGroups, besideIds, station, onStationChange: setStation };
+  const toggle = (id: string) => setChosen((m) => new Map(m).set(id, !ticked.has(id)));
 
   const label = kind === 'terminal' ? 'Terminal' : 'Hintuan';
 
   // What Exit would lose: the outline or a field changed since the sidebar opened. Whether the
   // outline is as it opened is the caller's (isPublished): the form starts again on a read.
-  const fields = JSON.stringify([name, informal, [...ticked].sort()]);
+  const fields = JSON.stringify([name, informal, station, [...ticked].sort()]);
   const outline = JSON.stringify(ring);
   const [opened] = useState({ fields, outline });
   const isChanged = fields !== opened.fields || outline !== opened.outline;
@@ -181,6 +177,7 @@ export function HotspotPanel({
         ring,
         directionIds: kind === 'terminal' ? [...ticked] : undefined,
         directions: lines,
+        line: station,
       },
       intent,
     );
@@ -262,7 +259,7 @@ export function HotspotPanel({
         {kind === 'terminal' ? (
           <TerminalChecklist groups={groups} ticked={ticked} onToggle={toggle} />
         ) : (
-          <PassesThrough groups={hintuanGroups} />
+          <PassesThrough {...passes} />
         )}
 
         <LineDetail points={ring.length} pointsTerm="Corners" status={status} {...stamps} />

@@ -13,7 +13,7 @@
 import { chromium } from 'playwright';
 import { BASE, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
 import { drawing } from './lib/studio.mjs';
-import { assertNoOverview, subjectLine, watchOverviews } from './lib/subject-line.mjs';
+import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const W = 390,
   H = 844;
@@ -110,12 +110,12 @@ await page.goto(`${BASE}/studio/?e2e=1`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__map?.loaded(), null, { timeout: 30000 });
 const saved = await waitForSource(page, 'saved-routes', 20000);
 // The pinned subject line (lib/subject-line.mjs): the same roads every run.
-const subject = saved?.length ? subjectLine(saved) : null;
+const subject = saved?.length ? subjectLine(saved, overviews) : null;
 const line = subject?.geometry.coordinates ?? [];
 if (subject) {
   assertNoOverview(overviews, subject.properties.id, 'putting points on its road vertices');
 }
-const centre = line.length ? line[Math.floor(line.length / 2)] : [121.0527, 14.6187];
+const centre = line.length ? line[centreIndex(line)] : [121.0527, 14.6187];
 box = await page.locator('canvas.maplibregl-canvas').boundingBox();
 const recentre = async (zoom = 15) => {
   await page.evaluate(
@@ -562,15 +562,18 @@ check(
   await settle();
 }
 
-// A mouse click on a dot is the desktop's, and opens no bar.
+// A mouse click on a dot opens the same bar a tap does.
 at1 = await proj((await cp())[1]);
 await page.mouse.click(box.x + at1[0], box.y + at1[1]);
 await page.waitForTimeout(400);
 check(
-  'a mouse click on a point opens no bar',
-  (await bar.count()) === 0,
+  'a mouse click on a point opens its bar too',
+  (await bar.count()) === 1,
   `bar ${await bar.count()}`,
 );
+// Closed again, so that the tap below adds its point: with the bar open it would only close it.
+await bar.getByRole('button', { name: 'Close' }).tap();
+await page.waitForTimeout(300);
 
 // --------------------------------------------------------------- Snap | Draw
 const snapDraw = page.getByTestId('snap-draw');

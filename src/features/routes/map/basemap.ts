@@ -233,7 +233,9 @@ export function styleToDraw(
  * half-drawn line. Ours are exactly the GeoJSON sources (the basemaps use
  * vector and raster only) and the layers drawn from them. They go on top, in
  * the order they had, so casing-under-line and draw-above-saved still hold.
- * The route and hotspot hooks never notice.
+ * The route and hotspot hooks never notice. The places drawn among the
+ * establishments (the pawnshops, Overture's, the terminals) go back to their
+ * place among them once those are added again (establishments.ts, TIERS).
  */
 function styleTransform(b: Basemap, map: MapLibreMap, areLabelsShown: boolean) {
   return (

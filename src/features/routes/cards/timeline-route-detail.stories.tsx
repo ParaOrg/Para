@@ -26,10 +26,17 @@ const talaToNovaliches = hintuans(
 
 type PlayContext = Parameters<NonNullable<Story['play']>>[0];
 
-/** Every row, the origin first and the destination last. */
-const rowsOf = (canvasElement: HTMLElement) => [
-  ...canvasElement.querySelectorAll<HTMLElement>('[data-testid="trip"] ol > li'),
-];
+/** Every stop's row, top to bottom: not the dividers past the ends. */
+const rowsOf = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll<HTMLElement>('[data-testid="trip"] ol > li')].filter(
+    (li) => li.dataset.testid !== 'trip-divider',
+  );
+
+/** Whether the rail runs through each divider past an end, the Start's first. */
+const dividerRails = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll('[data-testid="trip-divider"]')].map(
+    (d) => !!d.querySelector('[data-rail="through"]'),
+  );
 
 /** Each row's rail (`data-rail` on its rail column), the origin first. */
 const railsOf = (canvasElement: HTMLElement) =>
@@ -244,6 +251,9 @@ export const MetroRailWayThree: Story = {
 
 /** Ferry: the rail in its mode's colour. Figma draws no ferry trip yet. */
 export const Ferry: Story = { args: { livery: 'ferry' } };
+
+/** The EDSA Carousel: the train's trip in its red. Figma draws no Carousel trip of its own. */
+export const EdsaCarousel: Story = { args: { livery: 'edsa-carousel' } };
 
 /** Picked, MRT-3: the station's code and the pesos, the pill's two halves. */
 export const HintuanPickedMetroRailWayThree: Story = {
@@ -796,5 +806,69 @@ export const RailWithCodes: Story = {
     await expect(pillOf('h1')?.textContent).toBe('GL03');
     await expect(pillOf('h4')?.querySelector('[data-part="code"]')?.textContent).toBe('GL06');
     await expect(pillOf('h4')?.querySelector('[data-part="pesos"]')?.textContent).toBe('₱20');
+  },
+};
+
+/** Rows past the trip's ends: one the line passes before the Start, one past the End. */
+const pastItsEnds = {
+  before: [{ id: 'b0', label: 'Jordan Plains' }],
+  after: [{ id: 'a0', label: 'Quezon City Hall' }],
+} as const;
+
+/**
+ * A line that starts before its Start's box and runs on past its End's: the stops it passes there
+ * are the same rows, on the same rail, over and under a full-width divider, the rail running
+ * through it; a screen reader hears where each run begins.
+ */
+export const RowsPastItsEnds: Story = {
+  args: pastItsEnds,
+  play: async (ctx) => {
+    const { args } = ctx;
+    const n = talaToNovaliches.length;
+    await expectRows(
+      ctx,
+      ['below', ...times(n + 2, 'through'), 'above'],
+      [null, 'start', ...times(n, null), 'end', null],
+    );
+    const canvas = within(ctx.canvasElement);
+    await expect(canvas.getByText(/Before the Start/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Past the End/)).toBeInTheDocument();
+    await expect(ctx.canvasElement.querySelectorAll('[data-testid="trip"] hr')).toHaveLength(2);
+    // Picked as any stop: tapped, or with Enter.
+    await userEvent.click(canvas.getByRole('button', { name: /Quezon City Hall/ }));
+    await expect(args.onPick).toHaveBeenLastCalledWith('a0');
+    canvas.getByRole('button', { name: /Jordan Plains/ }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onPick).toHaveBeenLastCalledWith('b0');
+  },
+};
+
+/** A stop past the End picked as the end: the ride from the Start on through the End to it. */
+export const RowPastTheEndPicked: Story = {
+  args: { ...pastItsEnds, picked: 'a0' },
+  play: async (ctx) => {
+    const n = talaToNovaliches.length;
+    await expectRows(
+      ctx,
+      ['disconnected', 'below', ...times(n + 1, 'through'), 'above'],
+      [null, 'start', ...times(n, null), null, 'end'],
+    );
+    // The ride runs on through the End's divider; Jordan Plains, outside it, stands alone.
+    await expect(dividerRails(ctx.canvasElement)).toEqual([false, true]);
+  },
+};
+
+/** A stop before the Start made the start, Amparo (h3) the end: the ride from it, through the Start. */
+export const RowBeforeTheStartAsStart: Story = {
+  args: { ...pastItsEnds, start: 'b0', picked: 'h3', onSetStart: fn(), onRemoveStart: fn() },
+  play: async (ctx) => {
+    const n = talaToNovaliches.length;
+    await expectRows(
+      ctx,
+      ['below', 'through', ...times(3, 'through'), 'above', ...times(n - 4 + 2, 'disconnected')],
+      ['start', null, null, null, null, 'end', ...times(n - 4 + 2, null)],
+    );
+    // The ride runs through the Start's divider, and stops short of the End's.
+    await expect(dividerRails(ctx.canvasElement)).toEqual([true, false]);
   },
 };

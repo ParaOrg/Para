@@ -5,6 +5,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { kmLabel } from '@/shared/utils/geo';
 
+import { prefetchTimeline } from './timeline-chunk';
 import { TimelineRouteDetailCard } from './timeline-route-detail-card';
 import { FREE } from './trip-fare';
 
@@ -80,11 +81,19 @@ const FRAME = {
 } satisfies Record<Frame, string>;
 const frameOf = (p: { frame?: Frame }) => FRAME[p.frame ?? 'phone'];
 
+/** Fetches the timeline's code before a story draws (TimelineChunk). */
+const loadTimeline = async () => {
+  await prefetchTimeline();
+  return {};
+};
+
 const meta = {
   title: 'Features/Routes/TimelineRouteDetailCard',
   component: TimelineRouteDetailCard,
   // Keyed on the picks, so the controls panel's `picked` starts it afresh.
   render: (args) => <Picking key={`${args.picked}:${args.endPicked}`} {...args} />,
+  // The timeline's code fetched first, as the map's settling has it fetched before a trip opens.
+  loaders: [loadTimeline],
   // A map-sized box, marked @container as the apps' roots are: the trip
   // docks along its bottom where the list did, and sits in the top-left
   // corner from 1024 wide (`@float:`). Never taller than the canvas, so the
@@ -113,12 +122,9 @@ const meta = {
     hintuans: talaToNovaliches,
     routeDirection: 'Novaliches',
     switchable: true,
-    back: false,
-    // Papunta showing: PAPUNTA names it, and says Pabalik, the way a tap leads.
-    way: 'Papunta',
+    // Papunta showing: ⇅ says Pabalik, the way a tap leads.
     wayTo: 'Pabalik',
     onSwitch: fn(),
-    onBackToList: fn(),
     onClose: fn(),
     picked: null,
     onPick: fn(),
@@ -184,7 +190,7 @@ const pickedAsDrawn: Story['play'] = async (ctx) => {
 
 /**
  * On a phone, Figma's frame (3778:3183, Variant2): Tala → Novaliches, its Distance and Expected
- * fare, then every stop. The public map's: no Controller, no ‹ and no ✕ (4831:51289); Escape, as a
+ * fare, then every stop. No bar, no ‹ and no ✕ (4831:51289); Escape, as a
  * tap on the empty map does there, takes it away (`onClose`).
  */
 export const Default: Story = {
@@ -194,7 +200,6 @@ export const Default: Story = {
     await expect(
       canvas.getByRole('heading', { level: 2, name: 'Tala → Novaliches' }),
     ).toBeInTheDocument();
-    await expect(canvas.queryByTestId('card-controller')).toBeNull();
     await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull();
     await expect(canvas.queryByRole('button', { name: 'Close' })).toBeNull();
     // Escape does what ✕ did, once the sheet has taken the focus as it opens, its own effect
@@ -284,8 +289,6 @@ export const TheWayBack: Story = {
     routeOrigin: 'Novaliches',
     hintuans: [...talaToNovaliches].reverse(),
     routeDirection: 'Tala',
-    back: true,
-    way: 'Pabalik',
     wayTo: 'Papunta',
   },
   play: async ({ args, canvasElement }) => {
@@ -293,43 +296,6 @@ export const TheWayBack: Story = {
     await expect(turn).toHaveAccessibleName('Papunta');
     await userEvent.click(turn);
     await expect(args.onSwitch).toHaveBeenCalledTimes(1);
-  },
-};
-
-/** The studio's, turned round: its Controller's PAPUNTA reads Pabalik, and a tap leads to Papunta. */
-export const TheWayBackWithTheController: Story = {
-  args: { ...TheWayBack.args, hasController: true },
-  play: async ({ canvasElement }) => {
-    const way = within(canvasElement).getByTestId('card-switch');
-    await expect(way).toHaveAccessibleName('Pabalik');
-    await expect(way).toHaveAttribute('data-back', 'true');
-    // ⇅ on the ends card is named for where a tap leads, as PAPUNTA's hint is.
-    await expect(within(canvasElement).getByTestId('trip-ends-switch')).toHaveAccessibleName(
-      'Papunta',
-    );
-  },
-};
-
-/** The studio's, something behind it, the list it was picked from: ‹ in the bar, and no ✕. */
-export const SomethingBehind: Story = {
-  args: { hasController: true },
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByRole('button', { name: 'Close' })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
-    await expect(args.onBackToList).toHaveBeenCalledTimes(1);
-  },
-};
-
-/** The studio's, opened with no list behind it — a tap on its line, a hotspot's card — and no other route sharing an end drawn its way round: nothing to go back to, so ✕ stands where ‹ would. */
-export const NothingToGoBackTo: Story = {
-  args: { hasController: true },
-  render: (args) => <TimelineRouteDetailCard {...args} onBackToList={null} />,
-  play: async ({ args, canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
-    await expect(args.onClose).toHaveBeenCalledTimes(1);
   },
 };
 
@@ -385,7 +351,7 @@ export const LongNames: Story = {
 
 /**
  * From 1024 wide, docked the map's whole height on the left where the list docks, 384 wide as the
- * list is (Figma 4796:33161 draws 393: the owner to confirm), the Controller its top bar.
+ * list is (Figma 4796:33161 draws 393: the owner to confirm).
  */
 export const Floating: Story = { parameters: { frame: 'wide' } };
 
@@ -710,7 +676,7 @@ export const LongNamesPicked: Story = {
 
 /**
  * Figma's BottomSheetConfiguration (3815:5637), on a phone: the stories above sit raised (0.55, from
- * the meta), these below open at Low; a tap on the HandleNotch steps a third of the map, up to full height and back. Taps it until the
+ * the meta), these below open at Low; a press of the handle, which draws no notch, steps a third of the map, up to full height and back. Taps it until the
  * sheet is at `until`, or once with no `until`.
  */
 const tapHandle = async (canvasElement: HTMLElement, until?: 'full') => {
@@ -735,11 +701,13 @@ export const SheetFull: Story = {
   },
 };
 
-/** Low, where it opens: the header and the origin along the bottom, the map above it (3814:3976). */
+/** Low, where it opens: 80 of it, Start and the origin, the map above it (4885:42997). */
 export const SheetLow: Story = {
   args: { height: undefined },
   play: async (ctx) => {
-    await expect(within(ctx.canvasElement).getByTestId('card')).toHaveAttribute('data-snap', 'low');
+    const sheet = within(ctx.canvasElement).getByTestId('card');
+    await expect(sheet).toHaveAttribute('data-snap', 'low');
+    await expect(sheet).toHaveAttribute('data-low-px', '80');
   },
 };
 
@@ -805,7 +773,7 @@ const board = (top: string, under: string) =>
   );
 
 /**
- * The direction's boards on their own card, "Signboard" over them (4822:43834), 32 tall, 8 apart,
+ * The direction's boards on their own card, "Signboard" over them (4822:43834), 40 tall, 12 apart,
  * right above the tiles, whose first row pads itself 20 (BottomContent, 4821:40538).
  */
 export const Signboards: Story = {
@@ -814,7 +782,7 @@ export const Signboards: Story = {
     const canvas = within(canvasElement);
     const boards = canvas.getAllByTestId('trip-signboard');
     await expect(boards).toHaveLength(2);
-    await waitFor(() => expect(boards[0].getBoundingClientRect().height).toBe(32));
+    await waitFor(() => expect(boards[0].getBoundingClientRect().height).toBe(40));
     // On their own card, "Signboard" over them, right above the tiles.
     const section = canvas.getByRole('region', { name: 'Signboard' });
     const tiles = canvas.getByTestId('trip-tiles');

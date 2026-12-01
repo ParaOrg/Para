@@ -74,7 +74,8 @@ CREATE TYPE public.transport_mode AS ENUM (
     'tricycle',
     'lrt',
     'mrt',
-    'ferry'
+    'ferry',
+    'busway'
 );
 
 
@@ -1559,6 +1560,9 @@ CREATE FUNCTION public.discard_draft(p_draft uuid, p_revision integer DEFAULT NU
     AS $$
 declare
   d public.draft;
+  last_change timestamptz;
+  -- Must match OTHER_EDITOR_DISCARD_DAYS in the studio.
+  stale_after constant interval := interval '7 days';
 begin
   perform private.require_editor();
   -- FOR UPDATE: a concurrent save must land before our revision read, or
@@ -1567,8 +1571,16 @@ begin
   if not found then
     return jsonb_build_object('code', 'no_draft');
   end if;
-  if d.editor_id is not null and d.editor_id <> (select auth.uid()) then
-    return jsonb_build_object('code', 'not_your_draft');
+  -- Another editor's draft (a maker-less one belongs to nobody): only once it
+  -- has gone the whole interval without a change.
+  last_change := greatest(least(d.updated_at, now()), least(d.created_at, now()));
+  if d.editor_id is not null
+     and d.editor_id is distinct from (select auth.uid())
+     and last_change + stale_after > now() then
+    return jsonb_build_object(
+      'code', 'draft_too_recent',
+      'discardable_from', last_change + stale_after
+    );
   end if;
   if p_revision is not null and d.revision <> p_revision then
     return jsonb_build_object('code', 'revision_mismatch', 'current_revision', d.revision);
@@ -1821,6 +1833,11 @@ begin
   perform private.require_editor();
   select * into d from public.draft where id = p_draft for update;
   if not found then return jsonb_build_object('code', 'no_draft'); end if;
+  -- The maker's own, or a maker-less draft (its maker's account is gone): the same rule as
+  -- save_draft and draft_update.
+  if d.editor_id is not null and d.editor_id is distinct from (select auth.uid()) then
+    return jsonb_build_object('code', 'not_your_draft');
+  end if;
   if p_revision is null or d.revision <> p_revision then
     return jsonb_build_object('code', 'revision_mismatch', 'current_revision', d.revision);
   end if;
@@ -3264,7 +3281,7 @@ CREATE TABLE public.stop (
     last_saved_at timestamp with time zone,
     last_saved_by uuid,
     CONSTRAINT stop_line_hintuan CHECK (((line IS NULL) OR (kind = 'hintuan'::public.stop_kind))),
-    CONSTRAINT stop_line_named CHECK (((line IS NULL) OR (line = ANY (ARRAY['LRT-1'::text, 'LRT-2'::text, 'MRT-3'::text, 'PRFS'::text])))),
+    CONSTRAINT stop_line_named CHECK (((line IS NULL) OR (line = ANY (ARRAY['LRT-1'::text, 'LRT-2'::text, 'MRT-3'::text, 'PRFS'::text, 'EDSA-C'::text])))),
     CONSTRAINT stop_status_check CHECK ((status = ANY (ARRAY['approved'::text, 'taken_down'::text])))
 );
 
@@ -3273,7 +3290,7 @@ CREATE TABLE public.stop (
 -- Name: COLUMN stop.line; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.stop.line IS 'The line this hintuan is a station of: a train''s (LRT-1, LRT-2, MRT-3) or the ferry''s (PRFS); null for every other hotspot.';
+COMMENT ON COLUMN public.stop.line IS 'The line this hintuan is a station of: a train''s (LRT-1, LRT-2, MRT-3), the ferry''s (PRFS) or the EDSA Carousel''s (EDSA-C); null for every other hotspot.';
 
 
 --

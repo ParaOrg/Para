@@ -19,9 +19,11 @@ import {
 import { TILE_BUFFER, useLayerReady } from './layers';
 import { litWidthAt } from './line-style';
 import type { LineLook } from './livery-line';
-import { REST_LAYER, restDrawn } from './ride-rest';
+import { REST_LAYER } from './ride-rest';
 import { isMapOutOfSight } from './sheet-room';
 import { ROUTES_HIT_LAYER } from './tap';
+import type { EndLabels } from '../model/end-labels';
+import { endMark } from '../model/end-marks';
 
 /**
  * Which way the jeep goes, drawn on the lit directions only; each end of each is circled and named
@@ -77,6 +79,8 @@ export interface Ride {
   to: string;
   fromHotspot?: string | null;
   toHotspot?: string | null;
+  /** Where its Start and End labels sit: on its route's own boxes (endLabelsAt), else its line's ends. */
+  labelsAt?: EndLabels;
   /** Its route's code: a train's names its line, LRT-1, so its ends are named with their stations' codes (EndTitles). */
   routeCode?: string | null;
   /**
@@ -96,8 +100,8 @@ export interface Ride {
  * direction, when it has an id; `paled`, where the ride picked on its trip starts after it or ends
  * before it, the line there drawn in the card's pale; and `isMarked`, whether it wears its S or E:
  * not on the pale, nor on a trip whose start is picked with no ride drawn (Ride's `isUnmarked`).
- * `mark`, which of the two it wears: the origin's S and the destination's E, turned round on a ride
- * picked backwards, whose E an origin picked from its row is.
+ * `mark`, which of the two it wears (endMark): the origin's S and the destination's E, turned
+ * round on a ride picked backwards, and on a label the ride starts or ends at, the ride's own there.
  */
 interface RideEnd {
   end: 'from' | 'to';
@@ -124,20 +128,24 @@ export function rideEnds(rides: readonly Ride[]): RideEnd[] {
     .flatMap((r) =>
       (
         [
-          ['from', r.from, r.line[0], r.fromHotspot ?? null],
-          ['to', r.to, r.line[r.line.length - 1], r.toHotspot ?? null],
+          ['from', r.from, r.fromHotspot ?? null],
+          ['to', r.to, r.toHotspot ?? null],
         ] as const
       )
         // A loop's line comes back to where it left: its one end is the tip, the E where the ride ends there.
         .filter(([end]) => !r.loopEnd || end === (r.loopEnd === 'end' ? 'to' : 'from'))
-        .map(([end, name, at, hotspotId]) => {
+        .map(([end, name, hotspotId]) => {
+          const { at, paled, isRideEnd, mark } = endMark(
+            r.line,
+            end,
+            r.labelsAt,
+            r.pale,
+            r.isBackwards,
+          );
           const same = name
             ? named.find((n) => n.name === name && haversine(n.at, at) < SAME_END_M)
             : undefined;
           if (same && same.end === end && r.id) same.rides.push(r.id);
-          const paled = (r.pale ?? []).some(
-            (l) => restDrawn(l) && samePoint(end === 'from' ? l[0] : l[l.length - 1], at),
-          );
           const e: RideEnd = {
             end,
             name,
@@ -147,19 +155,13 @@ export function rideEnds(rides: readonly Ride[]): RideEnd[] {
             rides: !same && r.id ? [r.id] : [],
             of: r.id ?? null,
             paled,
-            isMarked: !paled && !r.isUnmarked && r.loopEnd !== 'bare',
-            mark: markOf(end, r.isBackwards ?? false),
+            isMarked: isRideEnd && !r.isUnmarked && r.loopEnd !== 'bare',
+            mark,
           };
           if (e.named) named.push(e);
           return e;
         }),
     );
-}
-
-/** Which mark an end wears: the origin's S and the destination's E, the other way round on a ride picked backwards. */
-function markOf(end: 'from' | 'to', isBackwards: boolean): 'start' | 'end' {
-  if (isBackwards) return end === 'from' ? 'end' : 'start';
-  return end === 'from' ? 'start' : 'end';
 }
 
 /**
@@ -169,11 +171,6 @@ function markOf(end: 'from' | 'to', isBackwards: boolean): 'start' | 'end' {
  */
 export function flowLines(rides: readonly Ride[]): (readonly LngLat[])[] {
   return rides.map((r) => (r.isBackwards ? [...r.line].reverse() : r.line));
-}
-
-/** Whether two points are one: a pale stretch starting or ending where the line does. */
-function samePoint(a: LngLat, b: LngLat): boolean {
-  return a[0] === b[0] && a[1] === b[1];
 }
 
 /**

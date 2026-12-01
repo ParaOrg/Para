@@ -306,6 +306,10 @@ export const Primitives: Story = {
           'bg-ferry-15',
         ]}
       />
+      <Ramp
+        name="color/parabrand (2, 5, 11)"
+        boxes={['bg-parabrand-2', 'bg-parabrand-5', 'bg-parabrand-11']}
+      />
     </div>
   ),
 };

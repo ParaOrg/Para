@@ -7,7 +7,7 @@
 // and the public page loads none of its code.
 //
 // Each proof is a file of its own under build/, numbered as they were listed:
-//   1  modules.mjs            no studio or contribute source reaches the public page
+//   1  modules.mjs            no studio or contribute source, nor the beside rule, reaches the public page
 //   2  strings.mjs            no editor-only word in the public chunks
 //   3  packages.mjs           no Supabase client on the public page, no Capacitor anywhere
 //      development-only.mjs   no e2e switch and no window.__map in a built file
@@ -15,6 +15,7 @@
 //      public-worker.mjs      what the public page's worker stores and answers
 //   4b contribute-worker.mjs  what the contributor page's worker stores and answers
 //   5  weight.mjs             the fonts', the shared chunks' and the contributor page's budgets
+//   5b route-cards-weight.mjs the route cards' chunk, apart from `shared`, under its own cap
 //   6  stylesheet-order.mjs   stylesheets before scripts, MapLibre's corners in the safe area
 //   7  maplibre-worker.mjs    MapLibre's worker imports only MapLibre's shared code
 //   8  early-map-file.mjs     the root page asks for the map file as it is read
@@ -38,6 +39,7 @@ import { proveMaplibreWorker } from './build/maplibre-worker.mjs';
 import { proveModules } from './build/modules.mjs';
 import { provePackages } from './build/packages.mjs';
 import { provePublicWorker } from './build/public-worker.mjs';
+import { proveRouteCardsWeight } from './build/route-cards-weight.mjs';
 import { proveStrings } from './build/strings.mjs';
 import { proveStylesheetOrder } from './build/stylesheet-order.mjs';
 import { proveWeight } from './build/weight.mjs';
@@ -51,6 +53,7 @@ const PROOFS = [
   provePublicWorker,
   proveContributeWorker,
   proveWeight,
+  proveRouteCardsWeight,
   proveStylesheetOrder,
   proveMaplibreWorker,
   proveEarlyMapFile,

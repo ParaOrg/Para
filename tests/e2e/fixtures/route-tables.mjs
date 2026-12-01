@@ -1,5 +1,5 @@
 // The studio's route tables (route, route_variant, route_stop, stop) for the database's stand-in
-// (lib/stand-ins.mjs), built at run time from the published map in this repo: public/data/index.v5.json
+// (lib/stand-ins.mjs), built at run time from the published map in this repo: public/data/index.v6.json
 // and public/data/lines/<id>.json. Nothing is read from the database to make them, and they hold
 // no contribution, account, contributor, draft or editor row: only routes, their directions and
 // hotspots, as the public map already carries them.
@@ -20,8 +20,8 @@
 //                  c0d2d9f4, the line the suites draw on, so they click its full shape; and
 //                  9c8e6422, the line extend-test follows, whose drawing it compares point for
 //                  point with what the map draws, chosen for a stretch no other line shares.
-//                  Both have no overview in the live tables, so the map draws their shapes there
-//                  too.
+//                  In the live tables a save gives a line an overview, so on a live run
+//                  lib/subject-line.mjs takes another line where a pinned one has one.
 //                  updated_at: one fixed date for every row
 //                  borrowed_from, borrowed_part, borrowed_m: null; signboards: [] where none
 //                  is published
@@ -37,9 +37,9 @@ import { fileURLToPath } from 'node:url';
 const DATA = fileURLToPath(new URL('../../../public/data/', import.meta.url));
 /**
  * The lines the drawing suites use (lib/subject-line.mjs): the one they draw on, and the one
- * extend-test follows. Their overviews are left out, as they are in the live tables, so the studio
- * reads their full shapes and the suites click and follow road vertices; every other line keeps
- * its published overview, so the overview path is drawn too.
+ * extend-test follows. Their overviews are left out, so the studio reads their full shapes and the
+ * suites click and follow road vertices; every other line keeps its published overview, so the
+ * overview path is drawn too.
  */
 export const SUBJECT_LINES = {
   drawnOn: 'c0d2d9f4-5501-4116-b61c-42b9571bcea4',
@@ -65,7 +65,7 @@ const drawingOf = (coordinates) => {
 
 /** The four tables, as rows the live tables hold, keyed by table name. */
 export const buildRouteTables = () => {
-  const index = JSON.parse(readFileSync(`${DATA}index.v5.json`, 'utf8'));
+  const index = JSON.parse(readFileSync(`${DATA}index.v6.json`, 'utf8'));
   const lines = new Map(
     readdirSync(`${DATA}lines`)
       .filter((f) => f.endsWith('.json'))

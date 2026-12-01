@@ -27,6 +27,12 @@ const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
   readFileSync(new URL('./src/features/routes/published/map-file.ts', import.meta.url), 'utf8'),
 );
 
+// The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import, as
+// the open trip's stop labels, where their dots sit, and the timeline's early fetch): a chunk of
+// their own, `route-cards`, out of `shared` (see the groups below).
+const ROUTE_CARDS =
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-timeline-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
+
 // The basemap host the offline worker caches from, read the way the app reads it
 // (shared/config/env.ts). A worker is only built by `vite build`, so its mode is
 // production; the same value reaches scripts/checks/check-build.mjs.
@@ -66,6 +72,11 @@ export default defineConfig({
     // silently land on the production Site URL instead. Fail loudly instead.
     port: 5173,
     strictPort: true,
+    // Agents build in git worktrees inside the checkout (.claude/worktrees). Watched, each of their
+    // edits and builds reloads every page this server serves, mid-suite: a browser suite then sees
+    // the page load twice (commuter-test's "fetched once" check). Only the worktrees under this
+    // checkout, by its own path: a server started inside a worktree still watches its own files.
+    watch: { ignored: [`${fileURLToPath(new URL('./.claude/worktrees', import.meta.url))}/**`] },
   },
   build: {
     // Three front doors, one build: the public map at /, the editor at /studio/
@@ -169,7 +180,9 @@ export default defineConfig({
             //  - shared never takes the studio's or the contributor page's own
             //    modules, nor Turnstile, which only those two load: two of
             //    their chunks importing one would otherwise put it on the
-            //    public page. Nor the published map's fetchers: the contributor
+            //    public page. Nor the beside stops' reader (beside-source.ts):
+            //    the studio loads it at its start and the public page with a
+            //    trip's timeline, never on its opening. Nor the published map's fetchers: the contributor
             //    page reads them only once its map has settled (its faint
             //    routes), so in `shared` they would ride along on its opening.
             //    Left out, they are a chunk of their own that the public page
@@ -193,7 +206,9 @@ export default defineConfig({
             //    budget for code it already carried in its own chunk; apart, it
             //    is one chunk both pages load. Nor the footbridge layer and its
             //    reader (.scratch/footbridges), fetched at street level by the
-            //    public map and, behind its switch, by the studio; nor the Map
+            //    public map and, behind its switch, by the studio; nor the
+            //    terminals' reader and their points and layers' names (.scratch/terminals),
+            //    which the establishments' chunk and the studio's dots share; nor the Map
             //    Style card's rows, which the studio's switch joins. A
             //    module lands in `shared` when two chunks import it, whichever
             //    pages they are.
@@ -211,10 +226,19 @@ export default defineConfig({
               name: 'shared',
               minShareCount: 2,
               test: (id: string) =>
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]published[\\/](fetch-index|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|landmark-search|directions-at)\.ts$|map[\\/](look-at|footbridge-layer)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/]css-duration\.ts$|shared[\\/]lib[\\/]query-client\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !ROUTE_CARDS.test(id) &&
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-source\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|landmark-search|directions-at)\.ts$|map[\\/](look-at|footbridge-layer|terminal-points)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/]css-duration\.ts$|shared[\\/]lib[\\/]query-client\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },
+            //  - route-cards: the route cards the public map and the studio's Playground
+            //    both draw (ROUTE_CARDS). In `shared` they would count against the public
+            //    page's opening budget for code it already carried in its own chunk, as
+            //    place search would; apart, one small chunk both pages load, held to its
+            //    own cap (scripts/checks/build/route-cards-weight.mjs). Below `shared`, so
+            //    what they import that both pages share stays there: a group takes the
+            //    modules its own import too.
+            { name: 'route-cards', test: ROUTE_CARDS, priority: 0 },
           ],
         },
       },

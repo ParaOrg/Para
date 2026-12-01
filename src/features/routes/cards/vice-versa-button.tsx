@@ -1,7 +1,7 @@
 import { useId } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
-import { SwitchHorizontalIcon } from '@/shared/ui/map-control-icons';
+import { SwitchVerticalIcon } from '@/shared/ui/route-icons';
 
 interface ViceVersaButtonProps {
   /** The way the list is showing (wayWord): Papunta, Pabalik, or a train's bound. */
@@ -12,15 +12,17 @@ interface ViceVersaButtonProps {
   isSwitchable: boolean;
   /** Whether the way back is showing, for the suites (`data-back`). */
   isBack: boolean;
-  /** Every route listed turned to its other way round, as the studio's PAPUNTA turns them. */
+  /** Every route listed turned to its other way round, as the ends card's ⇅ turns one. */
   onSwitch: () => void;
+  /** What the suites find it by: the map's, or the one in the bar a list at the top shows. */
+  testId?: string;
 }
 
 /**
  * Vice Versa (4831:51276), floating on the map over the public map's route list: the Button's
- * Secondary, its words then ⇆ (switch-horizontal). A tap turns every route listed the other way
+ * Secondary, its words then ⇅ (switch-vertical). A tap turns every route listed the other way
  * round. Its words never change, so a screen reader hears which way is showing and where a tap
- * leads after its name. `chooser-flip` to the suites, as the studio's PAPUNTA is.
+ * leads after its name. `chooser-flip` to the suites.
  */
 export function ViceVersaButton({
   way,
@@ -28,6 +30,7 @@ export function ViceVersaButton({
   isSwitchable,
   isBack,
   onSwitch,
+  testId = 'chooser-flip',
 }: ViceVersaButtonProps) {
   const hintId = useId();
   // The hint stands beside the button, not in it, where it would join the button's name. Figma's
@@ -36,10 +39,11 @@ export function ViceVersaButton({
     <span className="flex rounded-full shadow-sm">
       <Button
         variant="secondary"
+        size="large"
         label="Vice Versa"
-        lastIcon={<SwitchHorizontalIcon />}
+        lastIcon={<SwitchVerticalIcon />}
         aria-describedby={hintId}
-        data-testid="chooser-flip"
+        data-testid={testId}
         data-back={isBack}
         disabled={!isSwitchable}
         onClick={onSwitch}

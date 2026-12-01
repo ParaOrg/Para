@@ -9,6 +9,8 @@ import {
   usePasswordRecovery,
 } from '@/features/studio';
 
+import { isAdmittedAfter, isAdmittedAtStart, studioScreenOf } from './studio-door';
+import { StudioPages } from './studio-pages';
 import { Workshop } from './workshop';
 
 /**
@@ -32,14 +34,16 @@ export function StudioApp() {
   const { session, isTurnedAway, dismiss } = useEditorSession();
   // Read on the very first render, before supabase-js consumes the reset link.
   const recovery = usePasswordRecovery();
-  const [admitted, setAdmitted] = useState(false);
+  // A page that skips the door for tests is through it from the start (studio-door.ts).
+  const [admitted, setAdmitted] = useState(() => isAdmittedAtStart(skipSignInForTests()));
   const notice = isTurnedAway ? <NotEditor onSignInAgain={dismiss} /> : null;
   // Once through the door, the editor stays admitted: set during render, the
   // way React adjusts state to a prop, so no frame shows the door after it.
-  if (session && !admitted) setAdmitted(true);
+  if (isAdmittedAfter(admitted, session) !== admitted) setAdmitted(true);
+  const screen = studioScreenOf(session, admitted);
 
   // Still restoring a saved session: show nothing rather than flash the door.
-  if (session === undefined && !admitted) {
+  if (screen === 'loading') {
     return (
       <div className="grid h-full place-items-center bg-neutral-100">
         <p className="text-sm text-neutral-500">Loading…</p>
@@ -47,7 +51,7 @@ export function StudioApp() {
     );
   }
 
-  if (!session && !admitted && !skipSignInForTests()) {
+  if (screen === 'door') {
     return (
       <div className="relative h-full w-full bg-surface">
         {notice ?? (
@@ -63,7 +67,9 @@ export function StudioApp() {
   return (
     <>
       <StudioSessionProvider session={session}>
-        <Workshop session={session ?? null} recovery={recovery} />
+        <StudioPages>
+          <Workshop session={session ?? null} recovery={recovery} />
+        </StudioPages>
       </StudioSessionProvider>
       {notice}
     </>

@@ -5,7 +5,7 @@ import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { LAYERS, useLayerReady } from '@/features/routes/map/layers';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { DRAW_LINE_WIDTH, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
+import { DRAW_LINE_WIDTH, EMPTY, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
 import type { AreaTarget, Picking } from './drawing-types';
 import { previewRoute } from './snap';
 
@@ -34,8 +34,6 @@ const PREVIEW_LAYER = 'draw-preview-line';
  * second apart.
  */
 const PAUSE_MS = 120;
-
-const EMPTY = { type: 'FeatureCollection', features: [] } as const;
 
 /** What the preview reads at the moment the cursor rests: the drawing's own refs. */
 export interface SnapPreviewRefs {

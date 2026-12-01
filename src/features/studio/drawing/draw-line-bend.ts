@@ -3,8 +3,9 @@ import type { MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { bendThrough, grabAt } from './curve-handles';
-import { CLICK_AFTER_MS, DRAG_PX, restCursor, type DrawContext } from './draw-context';
+import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
+import { isKeyedPress } from './selection';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
 /**
@@ -17,7 +18,7 @@ import { closeTargetOf, isNearClose } from './use-connect-hint';
 
 export function lineBendHandlers(ctx: DrawContext) {
   const { map, canvas, refs } = ctx;
-  const { reshape } = ctx.actions;
+  const { reshape, record } = ctx.actions;
   /** The stretch held: which, as it was, where along it, where the press was, whether it moved. */
   let held: {
     index: number;
@@ -39,6 +40,8 @@ export function lineBendHandlers(ctx: DrawContext) {
       onUp();
       return;
     }
+    // Its first move: the stretch as it was is what the bend's Undo puts back.
+    if (!held.isDragging) record();
     held.isDragging = true;
     const by: LngLat = [e.lngLat.lng - held.from[0], e.lngLat.lat - held.from[1]];
     const next = [...refs.segments.current];
@@ -51,7 +54,7 @@ export function lineBendHandlers(ctx: DrawContext) {
   const onUp = () => {
     map.off('mousemove', onMove);
     document.removeEventListener('mouseup', onUp);
-    map.dragPan.enable();
+    letGo(ctx);
     if (held?.isDragging) {
       canvas.style.cursor = restCursor(ctx);
       ctx.echo.until = performance.now() + CLICK_AFTER_MS;
@@ -61,7 +64,8 @@ export function lineBendHandlers(ctx: DrawContext) {
 
   const onLineDown = (e: MapLayerMouseEvent) => {
     const index = e.features?.[0]?.properties?.index;
-    if (e.originalEvent.button !== 0 || e.originalEvent.shiftKey || ctx.pan.isSpaceHeld) return;
+    const { button, shiftKey } = e.originalEvent;
+    if (button !== 0 || shiftKey || isKeyedPress(e.originalEvent) || ctx.pan.isSpaceHeld) return;
     if (typeof index !== 'number' || index === CLOSING || refs.area.current) return;
     const segment = refs.segments.current[index];
     if (segment?.snap !== 'freehand') return;
@@ -82,7 +86,7 @@ export function lineBendHandlers(ctx: DrawContext) {
       isDragging: false,
       last: segment,
     };
-    map.dragPan.disable();
+    grab(ctx);
     map.on('mousemove', onMove);
     // Let go over the toolbar, the drag still ends.
     document.addEventListener('mouseup', onUp);

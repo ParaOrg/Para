@@ -8,13 +8,11 @@ import type {
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 
 import { byKind, isEstablishment } from './establishment-expressions';
-import {
-  FAMILY_COLOUR,
-  TIER_ZOOM,
-  establishmentImageOf,
-  type EstablishmentTier,
-} from './establishment-kinds';
+import { TIER_ZOOM, establishmentImageOf, type EstablishmentTier } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
+import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
+import { EVERYDAY_PLACE_LAYOUT, isEverydayTier } from './establishment-spacing';
+import { RAIL_STOPS } from './monochrome';
 import { isExpressionFilter } from './station-mask';
 
 /*
@@ -28,36 +26,47 @@ const SOURCE = 'openmaptiles';
 const SOURCE_LAYER = 'poi';
 export const ESTABLISHMENT_LAYER_PREFIX = 'establishments-';
 
-const TIERS: readonly EstablishmentTier[] = [3, 2, 1];
+/**
+ * In drawing order, the malls last: MapLibre places the top layer's symbols first, so where two
+ * establishments meet, the lower tier's is kept. A design's rail station names go over them all
+ * (isRailStopLabel), so do OpenStreetMap's terminals, and Para's own routes and hotspots go over
+ * `ESTABLISHMENT_ANCHOR`: no establishment hides one of those. A design switch keeps the order: it
+ * carries the pawnshops', Overture's and the terminals' layers to the top (basemap.ts'
+ * styleTransform), and each goes back under its neighbour once these are added again
+ * (keepLayerUnder).
+ */
+const TIERS: readonly EstablishmentTier[] = [3, 2, 1, 0];
 
-/** A tier's layer: the marker from its zoom, small at first; the name beside it a zoom closer. */
+/**
+ * A tier's layer: from its zoom, the marker full size and its name beside it. Where its name does
+ * not fit, a big place (tiers 0 and 1) keeps its marker; an everyday place gives way, marker and
+ * all, and keeps room around its marker (establishment-spacing.ts).
+ */
 export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecification {
-  const { marker, name } = TIER_ZOOM[tier];
   return {
     id: `${ESTABLISHMENT_LAYER_PREFIX}${tier}`,
     type: 'symbol',
     source: SOURCE,
     'source-layer': SOURCE_LAYER,
-    minzoom: marker,
+    minzoom: TIER_ZOOM[tier],
     filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'name'], isEstablishment(tier)],
     layout: {
       'icon-image': byKind((kind) => establishmentImageOf(kind.glyph), ''),
-      'icon-size': ['interpolate', ['linear'], ['zoom'], marker, 0.7, name, 1],
       'icon-allow-overlap': false,
       // The most important place in a tile's grid first (OpenMapTiles' rank: 1 is the most).
       'symbol-sort-key': ['get', 'rank'],
-      'text-field': ['step', ['zoom'], '', name, ['get', 'name']],
+      'text-field': ['get', 'name'],
       'text-font': ['Noto Sans Italic'],
       'text-size': 11,
       'text-anchor': 'left',
       'text-offset': [0.9, 0],
       'text-max-width': 8,
-      'text-optional': true,
+      ...(isEverydayTier(tier) ? EVERYDAY_PLACE_LAYOUT : { 'text-optional': true }),
     },
     paint: {
-      // A name in its family's colour, so it reads as its marker's.
+      // A name in its family's darker shade, so it reads as its marker's and stays legible.
       'text-color': byKind(
-        (kind) => FAMILY_COLOUR[kind.family],
+        (kind) => FAMILY_TEXT_COLOUR[kind.family],
         MAP_PAINT['Paint/basemap-landmark'],
       ),
       'text-halo-color': MAP_PAINT['Paint/casing'],
@@ -88,21 +97,36 @@ export function drawsItsOwnPlaceIcons(layers: readonly LayerSpecification[]): bo
 }
 
 /**
- * A design with its establishments drawn, last, over its own labels. Pure; a style without the
- * tiles, or with place icons of its own, as it is.
+ * A design's rail station names, which go over the establishments: a commuter looks for the
+ * station before the mall beside it. Monochrome's are the only ones: Dark and the studio's
+ * Satellite name no station, and Coloured and the studio's Terrain draw no establishments.
+ */
+export function isRailStopLabel(layer: LayerSpecification): boolean {
+  return layer.id === RAIL_STOPS.id;
+}
+
+/**
+ * A design with its establishments drawn over its own labels, and under its rail station names.
+ * Pure; a style without the tiles, or with place icons of its own, as it is.
  */
 export function withEstablishments(style: StyleSpecification): StyleSpecification {
   if (!(SOURCE in style.sources) || drawsItsOwnPlaceIcons(style.layers)) return style;
+  const layers = style.layers.map(withoutEstablishments);
   return {
     ...style,
-    layers: [...style.layers.map(withoutEstablishments), ...TIERS.map(establishmentLayer)],
+    layers: [
+      ...layers.filter((layer) => !isRailStopLabel(layer)),
+      ...TIERS.map(establishmentLayer),
+      ...layers.filter(isRailStopLabel),
+    ],
   };
 }
 
 /**
- * The map's style as withEstablishments makes it, done to the map: its place labels' filters, and
- * the layers at the anchor, under Para's own labels. Nothing when the style does not want them,
- * has no tiles, draws its own place icons, or has them already.
+ * The map's style as withEstablishments makes it, done to the map: its place labels' filters, the
+ * layers under `ESTABLISHMENT_ANCHOR`, so under Para's own labels, and its rail station names moved
+ * over them. Nothing when the style does not want them, has no tiles, draws its own place icons,
+ * or has them already.
  */
 export function addEstablishmentLayers(map: MapLibreMap): void {
   const anchor = ESTABLISHMENT_ANCHOR.id;
@@ -115,4 +139,5 @@ export function addEstablishmentLayers(map: MapLibreMap): void {
     if (given !== layer && 'filter' in given) map.setFilter(layer.id, given.filter);
   }
   for (const tier of TIERS) map.addLayer(establishmentLayer(tier), anchor);
+  for (const layer of layers) if (isRailStopLabel(layer)) map.moveLayer(layer.id, anchor);
 }

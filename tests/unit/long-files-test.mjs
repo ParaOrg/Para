@@ -2,8 +2,10 @@
 // them may only shrink (scripts/checks/long-files.mjs).
 //
 //   node --test tests/unit/long-files-test.mjs
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 
 import {
   lineCount,
@@ -116,4 +118,10 @@ test('--update lowers the baseline and drops files back under the limit, never r
 
 test('a generated file is never long: it is written by a tool', () => {
   assert.deepEqual(longFilesOf({ 'src/shared/types/database.types.ts': 3000 }), {});
+});
+
+test('running the file as a script checks the tree', () => {
+  const script = fileURLToPath(new URL('../../scripts/checks/long-files.mjs', import.meta.url));
+  const run = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  assert.match(run.stdout, /files over 150 lines/);
 });
