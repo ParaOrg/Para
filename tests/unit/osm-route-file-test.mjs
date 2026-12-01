@@ -11,6 +11,7 @@ import {
   OSM_ROUTE_DIR,
   chainWays,
   clipToBox,
+  manilaDate,
   metresBetween,
   osmRouteCountsTable,
   osmRouteFrom,
@@ -182,6 +183,14 @@ test('a relation becomes the route the studio reads: its line, gap, stops and pr
   assert.deepEqual(osmRoutesFrom(opl, far), [], 'a route never in the box is not offered');
 });
 
+test('a last edit is the day it was in Manila, eight hours ahead of OSM’s UTC', () => {
+  assert.equal(manilaDate('2026-07-30T01:02:03Z'), '2026-07-30');
+  assert.equal(manilaDate('2026-07-30T15:59:59Z'), '2026-07-30');
+  assert.equal(manilaDate('2026-07-30T16:00:00Z'), '2026-07-31');
+  assert.equal(manilaDate('2026-12-31T20:00:00Z'), '2027-01-01');
+  assert.equal(manilaDate(undefined), '');
+});
+
 test('the index and a route’s file are their header and rows, and are checked', () => {
   const opl = readOpl(OPL);
   const [route] = osmRoutesFrom(opl, BOX);
@@ -208,7 +217,7 @@ test('the index and a route’s file are their header and rows, and are checked'
   const index = osmRouteIndexText({ extractAt: 'x', routes });
   assert.deepEqual(osmRouteIndexProblems(index), []);
   const row = JSON.parse(index).routes[0];
-  assert.deepEqual(row.slice(0, 11), [
+  assert.deepEqual(row.slice(0, 13), [
     99000,
     'jeepney',
     'T101',
@@ -220,6 +229,8 @@ test('the index and a route’s file are their header and rows, and are checked'
     '2026-07-30',
     1,
     2,
+    '',
+    false,
   ]);
   const few = osmRouteIndexText({ extractAt: 'x', routes: many('jeepney', 200) });
   assert.match(osmRouteIndexProblems(few).join(' '), /0 rail routes is fewer than the 6/);
@@ -234,9 +245,13 @@ test('the committed files are sound, every route in the index has its file, and 
   const index = readFileSync(`${OSM_ROUTE_DIR}/index.json`, 'utf8');
   assert.deepEqual(osmRouteIndexProblems(index), []);
   const routes = JSON.parse(index).routes;
-  for (const [id] of routes) {
+  for (const row of routes) {
+    const [id] = row;
     const text = readFileSync(`${OSM_ROUTE_DIR}/r${id}.json`, 'utf8');
     assert.deepEqual(osmRouteProblems(text), [], `r${id}.json`);
+    // The table reads the index alone: its operator and clipped are the route file's.
+    const file = JSON.parse(text);
+    assert.deepEqual([row[11], row[12]], [file.operator, file.clipped], `index row ${id}`);
   }
   // The three lines the commuter map draws, each way, with every station.
   const stopsOf = (id) => JSON.parse(readFileSync(`${OSM_ROUTE_DIR}/r${id}.json`, 'utf8')).stops;

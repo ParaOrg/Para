@@ -259,6 +259,15 @@ function coarseLine(line, box) {
   return kept.map(([lng, lat]) => [Math.round(lng * 1e4) / 1e4, Math.round(lat * 1e4) / 1e4]);
 }
 
+/** Manila keeps UTC+8 all year: no daylight saving. */
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+/** The day an OSM timestamp (UTC) falls on in Manila, as YYYY-MM-DD: what an editor there calls it. */
+export function manilaDate(timestamp) {
+  const at = Date.parse(timestamp ?? '');
+  return Number.isNaN(at) ? '' : new Date(at + MANILA_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 const isStop = (role) => role === 'stop' || role.startsWith('stop_');
 const isPlatform = (role) => role === 'platform' || role.startsWith('platform_');
 
@@ -301,7 +310,7 @@ export function osmRouteFrom(relation, { nodes, ways }, box) {
     network: tags.network ?? '',
     operator: tags.operator ?? '',
     version: relation.version,
-    lastEdit: relation.timestamp?.slice(0, 10) ?? '',
+    lastEdit: manilaDate(relation.timestamp),
     clipped: clipped.isClipped,
     provenance: Object.fromEntries(
       PROVENANCE_TAGS.filter((key) => tags[key]).map((key) => [key, tags[key]]),
@@ -350,6 +359,8 @@ export const INDEX_COLUMNS = [
   'last_edit',
   'gaps',
   'stops',
+  'operator',
+  'clipped',
   'coarse',
 ];
 
@@ -368,6 +379,8 @@ export function osmRouteIndexText({ extractAt, routes }) {
       r.lastEdit,
       r.gaps.length,
       r.stops.length,
+      r.operator,
+      r.clipped,
       r.coarse,
     ]),
   );
@@ -437,9 +450,11 @@ export function osmRouteIndexProblems(text) {
       !/^\d{4}-\d{2}-\d{2}$/.test(row[8]) ||
       !Number.isInteger(row[9]) ||
       !Number.isInteger(row[10]) ||
-      !Array.isArray(row[11]) ||
-      row[11].length < 2 ||
-      !row[11].every(isPoint),
+      typeof row[11] !== 'string' ||
+      typeof row[12] !== 'boolean' ||
+      !Array.isArray(row[13]) ||
+      row[13].length < 2 ||
+      !row[13].every(isPoint),
   );
   if (bad.length > 0) problems.push(`${bad.length} routes are not the index's row.`);
   const ids = file.routes.map((row) => row?.[0]);
