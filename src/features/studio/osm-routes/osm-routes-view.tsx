@@ -1,10 +1,11 @@
 import { FilterIcon } from '@/shared/ui/map-control-icons';
 import { InformationIcon } from '@/shared/ui/route-icons';
 
-import { formatDay, manilaDayOfTimestamp } from './osm-dates';
 import { OsmFilterBar } from './osm-filter-bar';
 import { OsmModeTabs } from './osm-mode-tabs';
 import { OsmPageBar } from './osm-page-bar';
+import { OsmPageHeader } from './osm-page-header';
+import { OsmRouteDrawer } from './osm-route-drawer';
 import { OsmRouteRow } from './osm-route-row';
 import type { OsmRouteIndex } from './osm-route-schema';
 import { OsmRouteTable } from './osm-route-table';
@@ -35,7 +36,8 @@ interface OsmRoutesViewProps {
 /**
  * The OSM routes page (4997:2760) for an index in any state: the top bar, the title and the
  * data's date, the count tabs, the search and filters, the table or its loading, empty or error
- * state (5001:5024, 5001:4599, 5001:5613), and the credit with Previous and Next.
+ * state (5001:5024, 5001:4599, 5001:5613), the credit with Previous and Next, and the open
+ * route's drawer (4998:3111).
  */
 export function OsmRoutesView({
   indexState,
@@ -47,6 +49,8 @@ export function OsmRoutesView({
   const index = indexState.status === 'ready' ? indexState.index : null;
   const view = index ? osmTableView(index.routes, query, today) : null;
   const extractAt = index?.extractAt ?? null;
+  // The drawer's route: any in the index, whether or not the filters list it.
+  const opened = index?.routes.find((route) => route.id === query.routeId) ?? null;
   const sortBy = (key: Parameters<typeof nextSort>[1]) =>
     onChange({ ...query, sort: nextSort(query.sort, key), page: 1 });
 
@@ -57,23 +61,7 @@ export function OsmRoutesView({
         className="flex flex-col gap-4 px-8 pt-7 pb-8"
         aria-busy={indexState.status === 'loading'}
       >
-        <div className="flex items-end gap-4">
-          <div className="flex flex-1 flex-col gap-1">
-            <h1 className="text-2xl/8 font-bold text-content-primary">OSM routes</h1>
-            <p className="text-sm/5 text-content-tertiary">
-              Routes mapped on OpenStreetMap in Metro Manila. Find one, check it, and start a Para
-              route from it.
-            </p>
-          </div>
-          {extractAt && (
-            <p className="flex items-center gap-1.5 text-xs/4 text-content-tertiary">
-              <span aria-hidden className="size-4 *:size-full">
-                <InformationIcon />
-              </span>
-              OSM data of {formatDay(manilaDayOfTimestamp(extractAt))}
-            </p>
-          )}
-        </div>
+        <OsmPageHeader extractAt={extractAt} />
         <div className="flex items-center gap-4 border-b border-border-primary">
           <div className="flex-1">
             <OsmModeTabs
@@ -120,7 +108,12 @@ export function OsmRoutesView({
             />
           )}
           {view?.page.rows.map((route) => (
-            <OsmRouteRow key={route.id} route={route} />
+            <OsmRouteRow
+              key={route.id}
+              route={route}
+              isSelected={route.id === query.routeId}
+              onOpen={(routeId) => onChange({ ...query, routeId })}
+            />
           ))}
         </OsmRouteTable>
         <OsmTableFooter
@@ -129,6 +122,14 @@ export function OsmRoutesView({
           onPage={(page) => onChange({ ...query, page })}
         />
       </main>
+      {opened && index && (
+        <OsmRouteDrawer
+          key={opened.id}
+          summary={opened}
+          extractAt={index.extractAt}
+          onClose={() => onChange({ ...query, routeId: null })}
+        />
+      )}
     </div>
   );
 }

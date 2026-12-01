@@ -6,6 +6,7 @@ import { CheckSpotMarks } from './check-spot-marks';
 import { OsmRouteHint } from './osm-route-hint';
 import { OsmRoutePicker } from './osm-route-picker';
 import type { OsmRouteStart } from './use-osm-route-start';
+import { useOsmStartFromAddress } from './use-osm-start-from-address';
 
 interface OsmRouteStartToolsProps {
   map: MapLibreMap | null;
@@ -16,9 +17,10 @@ interface OsmRouteStartToolsProps {
 /**
  * "Start from OSM route" over the Playground (.scratch/osm-route-start/plan.md): the picker while
  * it is open and nothing is drawn, then, while a drawing from a route lasts, its hint and the dots
- * at the places to check.
+ * at the places to check. A start the OSM routes page asks for by address begins here too.
  */
 export function OsmRouteStartTools({ map, osmStart, isDrawing }: OsmRouteStartToolsProps) {
+  useOsmStartFromAddress(map, osmStart);
   if (!isDrawing && osmStart.isPickerOpen)
     return (
       <OsmRoutePicker

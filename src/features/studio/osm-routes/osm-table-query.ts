@@ -48,6 +48,8 @@ export interface OsmTableQuery {
   sort: OsmTableSort;
   /** From 1. */
   page: number;
+  /** The route whose drawer is open, by relation id; null while none is. */
+  routeId: number | null;
 }
 
 /** Newest edit first: what the page opens on. */
@@ -61,6 +63,7 @@ export const DEFAULT_QUERY: OsmTableQuery = {
   networks: [],
   sort: DEFAULT_SORT,
   page: 1,
+  routeId: null,
 };
 
 /** Whether any filter but the mode tab is in use: Clear filters shows only then. */
@@ -73,7 +76,7 @@ export function hasFilters(query: OsmTableQuery): boolean {
   );
 }
 
-/** The query with every filter but the mode tab cleared, back on page 1. */
+/** The query with every filter but the mode tab cleared, back on page 1; an open drawer stays. */
 export function withoutFilters(query: OsmTableQuery): OsmTableQuery {
-  return { ...DEFAULT_QUERY, mode: query.mode, sort: query.sort };
+  return { ...DEFAULT_QUERY, mode: query.mode, sort: query.sort, routeId: query.routeId };
 }

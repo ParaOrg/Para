@@ -4,7 +4,8 @@
 // check, the drawing kept over a reload, and its save a draft that publishes nothing; then, once
 // approved, "+ Add route" → "Start from an OSM route" filling the route's empty slot, the toast
 // saying the line runs the same way as the drawn one; last, the OSM routes page's table of the
-// same files, its search and mode in the address, Back, and Map back to the map. The OSM route
+// same files, its search and mode in the address, Back, Map back to the map, a route's drawer, and
+// a drawing started from it. The OSM route
 // files are the suite's own: one route from Philcoa to UP - Ikot, two published hotspots, with an
 // 82 m gap in it. The router has no roads here (save-studio answers every request with no route),
 // so the line between the seeded points is drawn straight; the seeding, the gap and the save do
@@ -306,6 +307,36 @@ check(
   '  Map leaves the page for the Playground, the map there under it all along',
   new URL(page.url()).searchParams.get('map') === 'playground' &&
     (await page.evaluate(() => !!window.__map?.loaded())),
+);
+
+// ---- 9. The drawer, and a Para route started from it
+await page.goBack();
+const row = table.getByRole('button', { name: 'Philcoa → UP Ikot (test)' });
+await row.click();
+const drawer = page.getByRole('dialog', { name: 'Philcoa → UP Ikot (test)' });
+await drawer.waitFor();
+check(
+  'a row opens its drawer, focused, its route in the address, its gap measured from its file',
+  (await drawer.evaluate((el) => el === document.activeElement)) &&
+    new URL(page.url()).searchParams.get('route') === String(ID) &&
+    (await drawer.getByText('1 — 82 m').isVisible()),
+);
+await page.keyboard.press('Escape');
+await drawer.waitFor({ state: 'detached' });
+check(
+  '  Escape closes it, the focus back on its row',
+  await row.evaluate((el) => el === document.activeElement),
+);
+await row.click();
+await drawer.getByRole('button', { name: 'Start a Para route from it' }).click();
+await table.waitFor({ state: 'detached' });
+await page.waitForTimeout(800);
+check(
+  '  "Start a Para route from it" leaves for the Playground, drawing from the route',
+  new URL(page.url()).searchParams.get('map') === 'playground' &&
+    !new URL(page.url()).searchParams.has('osm-start') &&
+    (await pointsShown()) === SEEDED,
+  `${await pointsShown()} points`,
 );
 
 await finish('studio-osm-start-test.png');

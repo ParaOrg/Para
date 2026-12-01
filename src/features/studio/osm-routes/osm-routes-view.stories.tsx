@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
+
+import { createQueryClient } from '@/shared/lib/query-client';
 
 import type { OsmRouteIndex, OsmRouteKind, OsmRouteSummary } from './osm-route-schema';
 import { OsmRoutesView } from './osm-routes-view';
@@ -61,6 +64,14 @@ const meta = {
   title: 'Features/Studio/OsmRoutesView',
   component: OsmRoutesView,
   render: (args) => <StatefulView {...args} />,
+  // A row opens its drawer, which reads the route's file: none here, so it says so.
+  decorators: [
+    (Story) => (
+      <QueryClientProvider client={createQueryClient()}>
+        <Story />
+      </QueryClientProvider>
+    ),
+  ],
   parameters: { layout: 'fullscreen' },
   args: {
     indexState: { status: 'ready', index: INDEX },

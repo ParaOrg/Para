@@ -17,11 +17,12 @@ import {
 /*
  * The OSM routes table in the address, so a link, a reload and Back show the same table:
  * `q` the search, `mode`, `edited` (30d, 90d, year, or 2026-09-01..2026-11-30), `work` (gaps,
- * no-stops, clipped), `network` once per network, `sort` (name, or -name for Z to A) and `page`.
- * Each is checked as it is read: a hand-edited address that makes no sense reads as the default.
+ * no-stops, clipped), `network` once per network, `sort` (name, or -name for Z to A), `page`, and
+ * `route`, the relation whose drawer is open. Each is checked as it is read: a hand-edited address
+ * that makes no sense reads as the default.
  */
 
-const PARAMS = ['q', 'mode', 'edited', 'work', 'network', 'sort', 'page'] as const;
+const PARAMS = ['q', 'mode', 'edited', 'work', 'network', 'sort', 'page', 'route'] as const;
 
 const modeSchema = z.enum(MODE_TABS);
 const presetSchema = z.enum(EDITED_PRESETS);
@@ -29,6 +30,8 @@ const needsWorkSchema = z.enum(NEEDS_WORK);
 const sortKeySchema = z.enum(SORT_KEYS);
 /** A page number as typed: 1 to 999999. */
 const pageSchema = z.string().check(z.regex(/^[1-9]\d{0,5}$/));
+/** A relation id: digits only. */
+const routeIdSchema = z.string().check(z.regex(/^\d{1,12}$/));
 
 function editedFrom(text: string | null): EditedFilter {
   const preset = presetSchema.safeParse(text);
@@ -57,6 +60,7 @@ export function queryFromSearch(search: string): OsmTableQuery {
   const params = new URLSearchParams(search);
   const mode = modeSchema.safeParse(params.get('mode'));
   const page = pageSchema.safeParse(params.get('page'));
+  const routeId = routeIdSchema.safeParse(params.get('route'));
   const needsWork = (params.get('work') ?? '').split(',').flatMap((reason): NeedsWork[] => {
     const parsed = needsWorkSchema.safeParse(reason);
     return parsed.success ? [parsed.data] : [];
@@ -69,6 +73,7 @@ export function queryFromSearch(search: string): OsmTableQuery {
     networks: [...new Set(params.getAll('network'))],
     sort: sortFrom(params.get('sort')),
     page: page.success ? Number(page.data) : 1,
+    routeId: routeId.success ? Number(routeId.data) : null,
   };
 }
 
@@ -88,6 +93,7 @@ export function searchWithQuery(search: string, query: OsmTableQuery): string {
     query.sort.key === DEFAULT_SORT.key && query.sort.direction === DEFAULT_SORT.direction;
   set('sort', isDefaultSort ? null : sortText(query.sort));
   set('page', query.page > 1 ? String(query.page) : null);
+  set('route', query.routeId === null ? null : String(query.routeId));
   const text = params.toString();
   return text === '' ? '' : `?${text}`;
 }
