@@ -84,3 +84,11 @@ export const Choosing: Story = {
     await expect(canvas.getByRole('radio', { name: 'Public' })).toBeChecked();
   },
 };
+
+/** OSM routes comes last: a page over the map, never the checked one. */
+export const OsmRoutesOption: Story = {
+  play: async ({ canvasElement }) => {
+    const option = within(canvasElement).getByRole('radio', { name: 'OSM routes' });
+    await expect(option).not.toBeChecked();
+  },
+};

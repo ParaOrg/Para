@@ -1,6 +1,7 @@
 import { useId, type ReactNode, type Ref } from 'react';
 
 import { STUDIO_MAPS, type StudioMapName } from './studio-map';
+import { goToStudioAddress, OSM_ROUTES_ADDRESS } from './studio-view';
 
 interface MapSwitchProps {
   ref?: Ref<HTMLDivElement>;
@@ -48,6 +49,9 @@ const ICONS: Record<StudioMapName, ReactNode> = {
 
 const CHECK = <path d="M5 12.5l4.5 4.5L19 7.5" />;
 
+/** Drafted in the maps' style for the OSM routes page: a list, for the owner to approve or redraw. */
+const OSM_ROUTES_ICON = <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />;
+
 interface IconProps {
   className?: string;
   children: ReactNode;
@@ -66,10 +70,11 @@ const OPTION =
 
 /**
  * The studio's map switch, in the top band: Contributors, Playground or
- * Public. A radio group, so Tab reaches it once and the arrow keys move
+ * Public, then OSM routes, the page that covers the map (studio-view.ts) and
+ * is never the one checked here. A radio group, so Tab reaches it once and the arrow keys move
  * between the maps. The current one is filled and carries a check (on a phone
  * the check stands in for its icon), so it does not rest on colour alone.
- * Below the `xs` breakpoint the other options drop their icons, so the three
+ * Below the `xs` breakpoint the other options drop their icons, so the
  * words fit whole.
  * This changes what the map shows; the layers button changes how it looks.
  */
@@ -104,6 +109,18 @@ export function MapSwitch({ ref, value, onChange }: MapSwitchProps) {
           </label>
         );
       })}
+      <label className={`${OPTION} text-content-tertiary hover:bg-surface-tertiary`}>
+        <input
+          type="radio"
+          name={name}
+          value="osm-routes"
+          checked={false}
+          onChange={() => goToStudioAddress(OSM_ROUTES_ADDRESS)}
+          className="sr-only"
+        />
+        <Icon className="max-xs:hidden">{OSM_ROUTES_ICON}</Icon>
+        <span className="truncate">OSM routes</span>
+      </label>
     </div>
   );
 }
