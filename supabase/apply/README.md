@@ -946,3 +946,53 @@ so unpublishing resets that one draft's 7 days once. No table, policy or row cha
    `migrations/README.md`, add `20261128120000_refresh_draft_base_maker` to `APPLIED` in `verify/schema-snapshot.sh`
    and rewrite the snapshot (`--write`). The signature is unchanged, so the generated types need no change.
 
+
+# The beside relink (ADR 0013)
+
+Not a migration: no schema changes. A road route now also stops at a hintuan beside its line (within 20 m,
+on the right of travel; ADR 0013), but a direction's links are written only when it or a hotspot is saved,
+so the directions saved before the rule lack those stops. These three files add exactly those links, with
+the `stop_sequence` a save would store. They were generated from the live tables on 2026-12-01 by
+`scripts/relink/relink-beside.mjs`, which reads them as the publish does (publishable key, published rows
+only) and works the links out with the studio's own save rule on each full stored line.
+
+**The owner pastes these, then a republish follows.** Run them only once the rule is live: the beside-stops
+change merged into `main`, and the studio and the Publish map workflow running from it. Before that, the
+live studio still follows the old rule: a save of one of these routes would delete the links again.
+
+| File | What it does |
+| --- | --- |
+| `20261201090000_relink_beside_check.sql` | Read-only dry run: the planned links, how many are already there, routes and hintuans saved, taken down or gone since the plan was made, open drafts on them, and the `route_stop` row count. |
+| `20261201090000_relink_beside_apply.sql` | One transaction: adds 20 links on 11 directions, removes none. Refuses, changing nothing, while a draft is open on a route or hintuan it touches (a link write bumps both revisions and would make that draft stale), or when one of them changed since the plan (then regenerate). A second run finds every link there and changes nothing. |
+| `20261201090000_relink_beside_revert.sql` | One transaction: removes those 20 (direction, hintuan) links, also where a later studio save wrote the same link, so use it only to undo the apply straight away. Refuses while a draft is open on them. |
+
+The 20 links, by route and direction:
+
+| Direction | Hintuan beside it |
+| --- | --- |
+| Cubao – SM Fairview · Cubao → SM Fairview | Pearl Drive, Fairview Center Mall, North Fairview Petron |
+| Novaliches – Philcoa · Philcoa → Novaliches | Pearl Drive, Fairview Center Mall, North Fairview Petron |
+| Bagong Silang Kanan 5 – Philcoa · Philcoa → Bagong Silang Kanan 5 | Pearl Drive, Fairview Center Mall, North Fairview Petron |
+| PITX – S. Palay · PITX → S. Palay | Pearl Drive, Fairview Center Mall, North Fairview Petron |
+| Dahlia – Pier · Pier → Dahlia | Pearl Drive |
+| PITX – S. Palay · S. Palay → PITX | SM Mall of Asia (MOA) |
+| UPLB – UP Diliman · UP Diliman → UPLB | UP Archaeology Waiting Spot, Arrow Waiting Shed |
+| UPLB – UP Diliman · UPLB → UP Diliman | Arrow Waiting Shed (the one on its side) |
+| UP - Ikot | UP CSSP, Sampaguita & Kamia Residence Hall Waiting Shed |
+| Cogeo – Cubao · Cubao → Cogeo | LRT-2 Santolan Station |
+| Robinsons Antipolo – Cubao via Marcos Highway · Cubao → Robinsons Antipolo | LRT-2 Santolan Station |
+
+## Steps
+
+1. Check the precondition above.
+2. Run the check. Expect: planned 20, already linked 0, routes changed 0, hintuans changed 0, open drafts
+   0. Open drafts: publish or discard them first. Anything changed: regenerate (below).
+3. Run the apply. It ends with a notice, `relink: 20 link(s) added`.
+4. Run the check again: already linked 20, `route_stop rows now` up by 20. (The routes and hintuans now
+   read as changed: the links bumped their revisions, as a save does.)
+5. **Republish**: run the Publish map workflow, or wait for the nightly run. The map-data check's "stops
+   beside … but is not linked" warnings should be gone, and the routes list their beside stops.
+
+To regenerate against the tables as they are now (after map edits, say):
+`node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/relink/relink-beside.mjs`
+prints the plan and writes nothing; add `--write` to rewrite the three files, then commit them.
