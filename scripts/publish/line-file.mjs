@@ -30,14 +30,13 @@ export { LINE_FILE_SCHEMA };
  * stretches past `boxes` — passBoxes of the index the app reads (the same
  * stops in every shape; the app reads shape 5), so the key is the one the app works out — and
  * beside the boxes of `hotspots` (the index's, every one) it stops at beside its line,
- * judged on `fullLine`, its line as stored (the line as published when none
- * is given), with every box it is `linked` to that it does not pass
- * (besideForFile). No date in it: a file changes only when its line does, or a
+ * judged on `fullLine`, its line as stored, as the studio links them (the line
+ * as published when none is given; besideForFile). No date in it: a file changes only when its line does, or a
  * hintuan near it (its stretches and their key). Key order is the file's
  * contract; keep it fixed.
  */
-export function lineFileText(v, boxes, hotspots = [], { fullLine, linked = new Set() } = {}) {
-  const beside = besideForFile(v, hotspots, fullLine ?? v.shape?.coordinates ?? [], linked);
+export function lineFileText(v, boxes, hotspots = [], fullLine = v.shape?.coordinates ?? []) {
+  const beside = besideForFile(v, hotspots, fullLine);
   const { pass, passKey, beside: listed } = linePass(v, boxes, beside);
   const file = {
     schema: LINE_FILE_SCHEMA,

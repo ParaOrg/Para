@@ -794,3 +794,24 @@ test('a row linked beside its line with no beside stretch in the line file is a 
   assert.equal(owed.length, 1, owed.join(' | '));
   assert.ok(owed[0].includes(`lines/${v.id}.json`), owed[0]);
 });
+
+test('a beside stretch in a line file that is not its line between its metres, within reach of its box, is a problem', () => {
+  const file = published();
+  const v = file.directions.find((d) => Array.isArray(d.beside) && d.beside.length > 0);
+  const moved = {
+    ...file,
+    directions: file.directions.map((d) =>
+      d.id === v.id
+        ? {
+            ...d,
+            beside: d.beside.map((b, i) =>
+              i === 0 ? { ...b, from: b.from + 50, to: b.to + 50 } : b,
+            ),
+          }
+        : d,
+    ),
+  };
+  const isOff = (p) => p.includes('beside stretch for') && p.includes(`lines/${v.id}.json`);
+  assert.deepEqual(checkMapData(file).problems.filter(isOff), []);
+  assert.equal(checkMapData(moved).problems.filter(isOff).length, 1);
+});

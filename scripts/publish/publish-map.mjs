@@ -218,7 +218,7 @@ const body = files.left.old;
 // ------------------------------------------------------------------ write
 
 const before = writeMapFiles(paths, files);
-const lines = writeLines(paths, variants, stops, { fullLines, links });
+const lines = writeLines(paths, variants, stops, fullLines);
 const boards = writeBoards(paths, boardText, boardsOf);
 
 // ------------------------------------------------------------------ report

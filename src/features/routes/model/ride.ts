@@ -6,7 +6,7 @@ import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { servedBy, directionLine, isLoop, type Direction } from './routes';
 import { drawnFromTheEnd, firstPassed, loopTimeline, timelineFor, type Timeline } from './timeline';
-import { passStretches } from '../geo/pass';
+import { passStretches } from '../geo/pass-runs';
 
 /*
  * A direction ridden: its line in the jeep's order, its timeline of

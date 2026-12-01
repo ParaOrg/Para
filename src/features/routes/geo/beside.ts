@@ -78,27 +78,6 @@ export function besideAt(
   return null;
 }
 
-/** How far either way of where the line comes nearest a box its level part is looked for, in metres. */
-const NEAREST_SPAN_M = 100;
-
-/**
- * The part of the line level with the box where the line comes nearest it,
- * whatever the rule says of it: for a link the publish must still give a
- * stretch (beside-file.ts). Null for a line or a box with too few points.
- */
-export function levelNearest(line: readonly LngLat[], ring: Ring): Beside | null {
-  if (line.length < 2 || ring.length < 3) return null;
-  const along = metresOf(line);
-  const end = along[along.length - 1];
-  const near = nearestApproach(line, along, ring, [{ from: 0, to: end }]);
-  const piece = {
-    from: Math.max(0, near.metres - NEAREST_SPAN_M),
-    to: Math.min(end, near.metres + NEAREST_SPAN_M),
-  };
-  const level = levelWith(line, along, ring, { ...near, piece });
-  return { index: segmentAt(along, level.from), ...level };
-}
-
 /**
  * The legs of the line within `withinM` of the box, each one or more pieces,
  * in travel order: each run of the reach (passesAlong), cut where the line
@@ -115,7 +94,7 @@ function legsWithin(
   withinM: number,
 ): Piece[][] {
   const legs: Piece[][] = [];
-  for (const run of passesAlong(line, along, ring, withinM)) {
+  for (const run of passesAlong(line, ring, withinM)) {
     let from = run.from;
     for (let i = 1; i < line.length - 1; i++) {
       if (along[i] <= from || along[i] >= run.to) continue;

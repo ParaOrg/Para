@@ -106,7 +106,8 @@ function namesOf(v, hotspotName) {
  * The map's rows from the database's, in the file's key order: its directions,
  * hotspots and links, each direction's overview by id, its full line as stored
  * by id (the beside stops are judged on it, as the studio links them:
- * line-file.mjs), and what the thinning did to each line. Throws an AssembleError for rows that cannot be published.
+ * line-file.mjs), and what the thinning did to each line. Throws an
+ * AssembleError for rows that cannot be published.
  */
 export function assembleMap(directionRows, hotspotRows, linkRows) {
   // Names are generated from the hotspots at each route's ends and never stored

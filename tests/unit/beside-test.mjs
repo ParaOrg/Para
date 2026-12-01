@@ -8,15 +8,19 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/beside-test.mjs
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { besideAt } from '../../src/features/routes/geo/beside.ts';
 import { passIndex } from '../../src/features/routes/geo/pass.ts';
+import { passesAlong } from '../../src/features/routes/geo/passes-along.ts';
 import {
   besideStretchesBy,
   registerBesideRule,
   travelEndsOf,
 } from '../../src/features/routes/model/beside-source.ts';
+import { besideForFile } from '../../src/features/routes/model/beside-file.ts';
 import { directionEndBoxes } from '../../src/features/routes/model/end-boxes.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { linePass, passBoxes } from '../../src/features/routes/model/line-pass.ts';
@@ -37,8 +41,10 @@ import { readLineFile } from '../../src/features/routes/published/fetch-line.ts'
 import { readIndexFile } from '../../src/features/routes/published/parse-index.ts';
 import { stretchesOf } from '../../src/features/routes/map/pass-stretches.ts';
 import { besideOnly, linksThrough } from '../../src/features/studio/data/hotspots-geometry.ts';
-import { haversine } from '../../src/shared/utils/geo.ts';
+import { haversine, roundLngLat, simplifyLine } from '../../src/shared/utils/geo.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
+import { SIMPLIFY_M } from '../../scripts/publish/assemble.mjs';
+import { writeLines } from '../../scripts/publish/write-files.mjs';
 
 /** A direction's beside stretches by the rule, on its own line. */
 const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotspots);
@@ -639,24 +645,166 @@ test('beside: a line that turns back round a tight curve is two legs, as one tha
   assert.ok(found.to <= haversine(line[0], curve[0]) + 0.5, 'on the way out');
 });
 
-test('the publish judges beside stops on the full line, lays them on the thinned one, and gives every linked row a stretch', () => {
+test('the publish judges beside stops on the full line and lays them on the thinned one; a box the rule does not find beside gets no stretch', () => {
   // A full line with a point every 2 m, which the publish thins to its two ends.
   const full = Array.from({ length: 151 }, (_, i) => [i * deg(2), 0]);
   const thinned = [full[0], full.at(-1)];
   const beside = hotspotOf('Beside', rect(deg(100), -deg(16), 30, 4));
-  // Linked, though 25 m off: the rule no longer says so, and the timeline lists it all the same.
+  // 25 m off: beyond the reach, whatever links it.
   const far = hotspotOf('Far', rect(deg(200), -deg(29), 20, 4));
   const hotspots = [...endsOf(full), beside, far];
-  const file = JSON.parse(
-    lineFileText(jeepAlong(thinned), passBoxes(hotspots), hotspots, {
-      fullLine: full,
-      linked: new Set(['Far']),
-    }),
-  );
+  const file = JSON.parse(lineFileText(jeepAlong(thinned), passBoxes(hotspots), hotspots, full));
   assert.deepEqual(
     file.beside.map((b) => b.id),
-    ['Beside', 'Far'],
+    ['Beside'],
   );
   const [b] = file.beside;
   assert.ok(Math.abs(b.from - 100) < 0.5 && Math.abs(b.to - 130) < 0.5, `${b.from}–${b.to} m`);
+});
+
+test('passes on a line back down a road it came up, with other points each way, are where they are driven', () => {
+  // East 222.6 m up a dead end and back, one more point on the way back than on the way up (as a
+  // thinning keeps); a 10 m box 2 m north of the road at 200 places along it.
+  const line = [
+    [0, 0],
+    [0.002, 0],
+    [0.00137, 0],
+    [0, 0],
+  ];
+  const lineM = 2 * haversine(line[0], line[1]);
+  let wrong = 0;
+  for (let k = 0; k < 200; k++) {
+    const start = 5 + k;
+    const ring = rect(deg(start), deg(2), 10, 4);
+    const passes = passesAlong(line, ring);
+    const middles = passes.map((p) => (p.from + p.to) / 2);
+    const expected = [start + 5, lineM - start - 5];
+    const ok =
+      passes.length === 2 &&
+      passes.every((p) => p.to > p.from && p.to - p.from < 30) &&
+      middles.every((m, i) => Math.abs(m - expected[i]) < 1);
+    if (!ok) wrong++;
+  }
+  assert.equal(wrong, 0, `${wrong} of 200 places read wrong`);
+});
+
+test('a loop that passes its place’s terminal box has no beside stop at the same place’s hintuan, in the publish or the studio', () => {
+  // A square loop anticlockwise; MCU's terminal across its east side, MCU's hintuan 12 m south of
+  // its south side (its right). One place: the line passes it, so the hintuan is no beside stop.
+  const side = 0.002;
+  const line = [
+    [0, 0],
+    [side, 0],
+    [side, side],
+    [0, side],
+    [0, 0],
+  ];
+  const named = (h) => ({ ...h, informal: 'MCU' });
+  const terminal = named(hotspotOf('MCU T', rect(side - deg(5), side / 2, 10, 10), 'terminal'));
+  const hintuan = named(hotspotOf('MCU H', rect(0.0008, -deg(16), 30, 4)));
+  const loop = {
+    ...jeepAlong(line),
+    route: { id: 'r', mode: 'jeepney', isLoop: true, headHotspotId: null, tailHotspotId: null },
+  };
+  const hotspots = [terminal, hintuan];
+  assert.ok(besideAt(line, hotspotRing(hintuan), 1), 'beside its line, by the geometry alone');
+  assert.deepEqual(besideForFile(loop, hotspots, line), []);
+  assert.deepEqual(
+    hintuansAlong(line, hotspots, loop.route, undefined).map((a) => a.hotspot.id),
+    ['MCU T'],
+  );
+  // Without the terminal, the hintuan is beside the loop.
+  assert.deepEqual(
+    besideForFile(loop, [hintuan], line).map((b) => b.hotspot.id),
+    ['MCU H'],
+  );
+});
+
+test('the publish lays a beside stop on the thinned line where it lies along it, not at the full line’s metres', () => {
+  // East along the equator, a 0.1 m zig-zag every 0.2 m from 50 to 150 m (40 m longer than the
+  // road it follows), which the thinning drops; the box 12 m south from 200 m to 230 m.
+  const full = [];
+  for (let x = 0; x <= 300; x += 0.2) {
+    const k = Math.round(x / 0.2);
+    full.push([deg(x), x > 50 && x < 150 ? deg(k % 2 ? 0.1 : -0.1) : 0]);
+  }
+  const thinned = simplifyLine(full, SIMPLIFY_M).map(roundLngLat);
+  assert.ok(thinned.length < 10, `${thinned.length} points kept`);
+  const box = hotspotOf('Box', rect(deg(200), -deg(16), 30, 4));
+  const hotspots = [...endsOf(full), box];
+  const file = JSON.parse(lineFileText(jeepAlong(thinned), passBoxes(hotspots), hotspots, full));
+  const [b] = file.beside;
+  assert.ok(Math.abs(b.from - 200) < 0.5 && Math.abs(b.to - 230) < 0.5, `${b.from}–${b.to} m`);
+});
+
+test('the publish judges a line’s beside stops on its full line as stored, not the thinned one', () => {
+  // The full line bulges 0.25 m toward a box from 90 to 140 m: 19.8 m from it, beside; the
+  // thinning drops the bulge, and the published line is 20.05 m from it, beyond the reach.
+  const full = [];
+  for (let x = 0; x <= 300; x += 2) full.push([deg(x), x >= 90 && x <= 140 ? -deg(0.25) : 0]);
+  const thinned = simplifyLine(full, SIMPLIFY_M).map(roundLngLat);
+  const stop = (id, ring, kind = 'hintuan') => ({
+    id,
+    name: id,
+    informal: null,
+    aliases: [],
+    kind,
+    point: { type: 'Point', coordinates: ring[0] },
+    area: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
+    note: null,
+    created_at: '2026-12-01T00:00:00Z',
+    line: null,
+  });
+  const stops = [
+    stop('From', rect(-deg(2), deg(30), 4, 4), 'terminal'),
+    stop('To', rect(deg(298), deg(30), 4, 4), 'terminal'),
+    stop('Box', rect(deg(100), -deg(24.05), 30, 4)),
+  ];
+  const variants = [
+    {
+      id: 'd',
+      route_id: 'r',
+      direction_name: 'From → To',
+      origin_terminal: null,
+      destination_terminal: null,
+      shape: { type: 'LineString', coordinates: thinned },
+      reversed: false,
+      confidence: 'confirmed',
+      route: {
+        id: 'r',
+        signboard: null,
+        long_name: null,
+        mode: 'jeepney',
+        fare_note: null,
+        head_stop_id: 'From',
+        tail_stop_id: 'To',
+        via: null,
+        name: 'From – To',
+      },
+    },
+  ];
+  const besideIn = (fullLines) => {
+    const dir = mkdtempSync(join(tmpdir(), 'para-beside-'));
+    try {
+      writeLines({ lines: dir }, variants, stops, fullLines);
+      const file = JSON.parse(readFileSync(join(dir, 'd.json'), 'utf8'));
+      return (file.beside ?? []).map((b) => b.id);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  assert.deepEqual(besideIn(new Map([['d', full]])), ['Box']);
+  assert.deepEqual(besideIn(new Map()), []);
+});
+
+test('beside: a snapped line’s backtrack of 0.4 m is no turn, and the stop stays level with its box', () => {
+  // East along 14.65°, a point every 2 m, stepping 0.4 m back at 118 m; a 30 m box 12 m south
+  // from 105 m to 135 m.
+  const dLng = 1 / (111_320 * Math.cos((14.65 * Math.PI) / 180));
+  const xs = [];
+  for (let x = 0; x <= 200; x += 2) xs.push(x === 118 ? [118, 117.6] : [x]);
+  const line = xs.flat().map((x) => [121.0 + x * dLng, 14.65]);
+  const found = besideAt(line, boxAt(121.0 + 105 * dLng, -12), 1);
+  assert.ok(found, 'beside');
+  assert.ok(found.to - found.from > 25, `${found.to - found.from} m, the box's 30`);
 });

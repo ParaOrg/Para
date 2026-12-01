@@ -6,13 +6,10 @@ import {
   type LngLat,
 } from '@/shared/utils/geo';
 
-import { travelEndsOf, type BesideStop, type BesideStretch } from './beside-source';
-import { hotspotRing, type Hotspot } from './hotspots';
-import { placeKey } from './places';
-import { directionLine, servedBy, type Direction } from './routes';
+import { travelEndsOf, type BesideStretch } from './beside-source';
+import type { Hotspot } from './hotspots';
+import { directionLine, type Direction } from './routes';
 import { besideStops } from './stops-along';
-import { passedAlong } from './timeline';
-import { levelNearest } from '../geo/beside';
 import { metresOf, pointAlong } from '../geo/passes-along';
 
 /*
@@ -24,10 +21,10 @@ import { metresOf, pointAlong } from '../geo/passes-along';
 
 /**
  * A direction's beside stops for its line file: those the rule finds on
- * `fullLine`, the line as stored, which the studio linked by, and every
- * hintuan it is linked to (`linked`) that its line neither passes nor runs
- * beside by the rule now, which the timeline lists all the same: each at the
- * stretch level with its box, so no listed row is without one. Each stretch
+ * `fullLine`, the line as stored, which the studio links by, so a linked
+ * beside row has its stretch however the thinning fell. A row linked that the
+ * rule does not find beside the line (a link the studio wrote before a box
+ * moved, say) gets none, and the map-data check warns of it. Each stretch
  * lies on the direction's own line, the thinned one its file brings, with its
  * ends in metres along it.
  */
@@ -35,25 +32,13 @@ export function besideForFile(
   v: Direction,
   hotspots: readonly Hotspot[],
   fullLine: readonly LngLat[],
-  linked: ReadonlySet<string>,
 ): BesideStretch[] {
   const line = directionLine(v);
   if (!v.route || line.length < 2 || fullLine.length < 2) return [];
-  const route = v.route;
-  const judged = besideStops(fullLine, hotspots, route, travelEndsOf(v, hotspots));
-  const placesPassed = new Set(
-    passedAlong(fullLine, hotspots, route).map((p) => placeKey(p.hotspot)),
-  );
-  const owed = hotspots.flatMap((s): BesideStop[] => {
-    if (!linked.has(s.id) || judged.some((b) => b.hotspot.id === s.id)) return [];
-    if (s.kind !== 'hintuan' || !s.area || !servedBy(s, route)) return [];
-    if (placesPassed.has(placeKey(s))) return [];
-    const level = levelNearest(fullLine, hotspotRing(s));
-    return level ? [{ hotspot: s, from: level.from, to: level.to }] : [];
-  });
+  const judged = besideStops(fullLine, hotspots, v.route, travelEndsOf(v, hotspots));
   const onLine = metresOnThinned(fullLine, line);
   const lineM = metresOf(line).at(-1) ?? 0;
-  return [...judged, ...owed].map(({ hotspot, from, to }) => {
+  return judged.map(({ hotspot, from, to }) => {
     const start = onLine(from);
     // At least half a metre, so the stretch is a line however the thinning fell.
     const end = Math.min(lineM, Math.max(onLine(to), start + 0.5));
