@@ -49,6 +49,24 @@ export const AFewRoutes: Story = {
   },
 };
 
+/**
+ * A route that stops beside the box rather than passing under it (ADR 0013): "beside" after its
+ * name, in the list's secondary text, as a word, not a colour alone. One way of the second route
+ * runs beside it, the other passes: the word follows that way's name instead.
+ */
+export const Beside: Story = {
+  args: {
+    besideIds: new Set(['tala-0', 'tala-1', 'novaliches-0']),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/^s*beside$/)).toBeVisible();
+    await expect(
+      canvas.getByText(/Novaliches → SM Fairview beside · SM Fairview → Novaliches$/),
+    ).toBeVisible();
+  },
+};
+
 /** No saved route passes under it yet. */
 export const Empty: Story = {
   args: { groups: [] },

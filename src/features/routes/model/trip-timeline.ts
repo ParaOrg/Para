@@ -1,9 +1,10 @@
 import type { LngLat } from '@/shared/utils/geo';
 
+import { besideMetres } from './beside-source';
 import { directionEndBoxes, endBoxesAlong, type EndBoxes } from './end-boxes';
 import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
-import { routeTimeline, travelLine } from './ride';
+import { rideCut, routeTimeline, travelLine } from './ride';
 import type { Direction, ServedRoute } from './routes';
 import { drawnFromTheEnd, timelineFor, type Timeline, type TimelineRow } from './timeline';
 
@@ -46,10 +47,17 @@ export interface TripTimeline extends EndsTimeline {
 /**
  * The timeline's rows past its ends, apart: a row lies before the Start or
  * past the End where a ride to it would end there, at the middle of the first
- * pass of its place's last box along the line, as rideCut measures it. A row
- * whose box the line misses stays between.
+ * pass of its place's last box along the line, as rideCut measures it, or a
+ * row the line stops at beside its box where `besideM` puts it, the middle
+ * of the stretch level with the box (ADR 0013). A row the line reaches
+ * neither way stays between.
  */
-function splitAtEnds(timeline: Timeline, hotspots: readonly Hotspot[], ends: EndBoxes) {
+function splitAtEnds(
+  timeline: Timeline,
+  hotspots: readonly Hotspot[],
+  ends: EndBoxes,
+  besideM: (row: TimelineRow) => number | null,
+) {
   const { fromM, toM, lineM, passes } = ends;
   if (fromM === 0 && toM === lineM) return { ...timeline, before: [], after: [] };
   const firsts = passes.filter((p, i) => passes.findIndex((q) => q.hotspot === p.hotspot) === i);
@@ -57,7 +65,7 @@ function splitAtEnds(timeline: Timeline, hotspots: readonly Hotspot[], ends: End
     const box = hotspots.find((s) => s.id === row.id);
     const key = box && placeKey(box);
     const cuts = firsts.filter((p) => p.hotspot.kind === 'hintuan' && placeKey(p.hotspot) === key);
-    return cuts.length ? Math.max(...cuts.map((p) => p.m)) : null;
+    return cuts.length ? Math.max(...cuts.map((p) => p.m)) : besideM(row);
   };
   const where = (row: TimelineRow) => {
     const m = metresOf(row);
@@ -78,7 +86,8 @@ export function tripTimeline(
 ): TripTimeline {
   const ends = directionEndBoxes(v, hotspots, travelLine(v, hotspots));
   const { fromM, toM, lineM } = ends;
-  const timeline = splitAtEnds(routeTimeline(v, hotspots, along, tipId), hotspots, ends);
+  const besideM = (row: TimelineRow) => rideCut(v, hotspots, row.id)?.metres ?? null;
+  const timeline = splitAtEnds(routeTimeline(v, hotspots, along, tipId), hotspots, ends, besideM);
   return { ...timeline, span: { fromM, toM, lineM } };
 }
 
@@ -99,7 +108,12 @@ export function drawnTimeline(
   const travel = isBack ? [...line].reverse() : line;
   const ends = from && to ? { route, head: from, tail: to } : null;
   const timeline = timelineFor(head, tail, reversed, along, line[0]);
-  return splitAtEnds(timeline, hotspots, endBoxesAlong(travel, hotspots, ends));
+  const travelEnds = { from: from ?? undefined, to: to ?? undefined };
+  const besideM = (row: TimelineRow) => {
+    const box = hotspots.find((s) => s.id === row.id);
+    return box ? besideMetres(travel, hotspots, route, travelEnds, placeKey(box)) : null;
+  };
+  return splitAtEnds(timeline, hotspots, endBoxesAlong(travel, hotspots, ends), besideM);
 }
 
 /** A timeline's rows in the order the card lists them: before the Start, the Start, …, the End, after it. */
