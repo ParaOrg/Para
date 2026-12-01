@@ -1,4 +1,4 @@
-import type { OsmRouteSummary } from './osm-route-schema';
+import type { OsmRouteIndex, OsmRouteSummary } from './osm-route-schema';
 import {
   filterRoutes,
   modeCounts,
@@ -9,6 +9,12 @@ import {
 import { pageOf, type TablePage } from './osm-table-paging';
 import type { ModeTab, OsmTableQuery } from './osm-table-query';
 import { sortRoutes } from './osm-table-sort';
+
+/** The index as the page has it: on its way (or asked again after a failure), failed, or here. */
+export type OsmIndexState =
+  | { status: 'loading' }
+  | { status: 'error'; onRetry: () => void }
+  | { status: 'ready'; index: OsmRouteIndex };
 
 export interface OsmTableView {
   /** Each count tab's number. */

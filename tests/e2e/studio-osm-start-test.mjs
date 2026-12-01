@@ -4,7 +4,8 @@
 // check, the drawing kept over a reload, and its save a draft that publishes nothing; then, once
 // approved, "+ Add route" → "Start from an OSM route" filling the route's empty slot, the toast
 // saying the line runs the same way as the drawn one; last, the OSM routes page's table of the
-// same files, its search and mode in the address, Back, and Map back to the map. The OSM route
+// same files, its search and mode in the address, Back, Map back to the map, a route's drawer, and
+// a drawing started from it. The OSM route
 // files are the suite's own: one route from Philcoa to UP - Ikot, two published hotspots, with an
 // 82 m gap in it. The router has no roads here (save-studio answers every request with no route),
 // so the line between the seeded points is drawn straight; the seeding, the gap and the save do
@@ -19,9 +20,11 @@ import {
   directionsOf,
   done,
   draftOf,
+  drawnPoints,
   go,
   drafted,
   finish,
+  idle,
   log,
   page,
   pointsShown,
@@ -314,6 +317,103 @@ check(
   '  Map leaves the page for the Playground, the map there under it all along',
   new URL(page.url()).searchParams.get('map') === 'playground' &&
     (await page.evaluate(() => !!window.__map?.loaded())),
+);
+
+// ---- 9. The drawer, and a Para route started from it
+await page.goBack();
+const row = table.getByRole('button', { name: 'Philcoa → UP Ikot (test)' });
+await row.click();
+const drawer = page.getByRole('complementary', { name: 'Philcoa → UP Ikot (test)' });
+await drawer.waitFor();
+check(
+  'a row opens its drawer, focused, its route in the address, its gap measured from its file',
+  (await drawer.evaluate((el) => el === document.activeElement)) &&
+    new URL(page.url()).searchParams.get('route') === String(ID) &&
+    (await drawer.getByText('1 — 82 m').isVisible()),
+);
+await page.keyboard.press('Escape');
+await drawer.waitFor({ state: 'detached' });
+check(
+  '  Escape closes it, the focus back on its row',
+  await row.evaluate((el) => el === document.activeElement),
+);
+await row.click();
+await drawer.getByRole('button', { name: 'Start a Para route from it' }).click();
+await table.waitFor({ state: 'detached' });
+await page.waitForTimeout(800);
+check(
+  '  "Start a Para route from it" leaves for the Playground, drawing from the route',
+  new URL(page.url()).searchParams.get('map') === 'playground' &&
+    !new URL(page.url()).searchParams.has('osm-start') &&
+    (await pointsShown()) === SEEDED,
+  `${await pointsShown()} points`,
+);
+
+// ---- 10. The map's keys rest while the page covers it. Each key would act on the map: a point
+// added gives Ctrl+Z an edit, a point selected gives Delete one, Snap gives D a change, and a
+// phone's width gives Ctrl+Enter the toolbar's Done (beside the map on a computer it has none).
+const tool = (name) =>
+  page.getByTestId('snap-draw').getByRole('button', { name }).getAttribute('aria-pressed');
+const selectedPoints = async () =>
+  JSON.stringify(
+    await page.evaluate(async () =>
+      (await window.__src('draw-points')).features
+        .filter((f) => f.properties.selected)
+        .map((f) => f.properties.index),
+    ),
+  );
+// Added in Draw, so no router is asked, a little below the map's middle: the camera fits the
+// route with its last point near the edge, so a point past it could land off the map.
+await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
+const canvasBox = await page.locator('canvas.maplibregl-canvas').boundingBox();
+await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2 + 90);
+await page.waitForTimeout(600);
+await idle();
+await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
+const pointsBefore = await pointsShown();
+await clickAt((await drawnPoints())[1], 400);
+const selectedBefore = await selectedPoints();
+check(
+  'a point added and one selected, Snap picked: something for each key to change',
+  pointsBefore === SEEDED + 1 && selectedBefore === '[1]' && (await tool('Snap')) === 'true',
+  `${pointsBefore} points, selected ${selectedBefore}`,
+);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goBack();
+await table.waitFor();
+// Whether the pen took Space from the page: read once the press has gone through every listener.
+await page.evaluate(() => {
+  window.__spaceTaken = null;
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') setTimeout(() => (window.__spaceTaken = event.defaultPrevented));
+  });
+});
+for (const key of ['Control+z', 'Delete', 'd', 'Space', 'Control+Enter']) {
+  await page.keyboard.press(key);
+}
+await page.waitForTimeout(300);
+const spaceTaken = await page.evaluate(() => window.__spaceTaken);
+await page.goForward();
+await table.waitFor({ state: 'detached' });
+await page.waitForTimeout(800);
+check(
+  'back on the page, Ctrl+Z, Delete, D, Space and Ctrl+Enter leave the map under it as it was',
+  (await pointsShown()) === pointsBefore &&
+    (await selectedPoints()) === selectedBefore &&
+    (await tool('Snap')) === 'true' &&
+    spaceTaken === false &&
+    !(await saveButton().isVisible()) &&
+    (await page.locator('dialog[open]').count()) === 0,
+  `${await pointsShown()} points, selected ${await selectedPoints()}, Space taken ${spaceTaken}`,
+);
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.locator('body').focus();
+await page.keyboard.press('Control+z');
+await page.waitForTimeout(600);
+check(
+  '  on the map again, Ctrl+Z undoes the added point: the keys were resting, not broken',
+  (await pointsShown()) === pointsBefore - 1,
+  `${await pointsShown()} points`,
 );
 
 await finish('studio-osm-start-test.png');

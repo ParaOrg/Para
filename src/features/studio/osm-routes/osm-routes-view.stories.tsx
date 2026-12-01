@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
+
+import { createQueryClient } from '@/shared/lib/query-client';
 
 import type { OsmRouteIndex, OsmRouteKind, OsmRouteSummary } from './osm-route-schema';
 import { OsmRoutesView } from './osm-routes-view';
@@ -52,6 +55,14 @@ function StatefulView(props: ComponentProps<typeof OsmRoutesView>) {
         props.onChange(next);
         setQuery(next);
       }}
+      onReplace={(next) => {
+        props.onReplace(next);
+        setQuery(next);
+      }}
+      onCloseDrawer={() => {
+        props.onCloseDrawer();
+        setQuery({ ...query, routeId: null });
+      }}
       onSearch={(search) => setQuery({ ...query, search, page: 1 })}
     />
   );
@@ -61,12 +72,22 @@ const meta = {
   title: 'Features/Studio/OsmRoutesView',
   component: OsmRoutesView,
   render: (args) => <StatefulView {...args} />,
+  // A row opens its drawer, which reads the route's file: none here, so it says so.
+  decorators: [
+    (Story) => (
+      <QueryClientProvider client={createQueryClient()}>
+        <Story />
+      </QueryClientProvider>
+    ),
+  ],
   parameters: { layout: 'fullscreen' },
   args: {
     indexState: { status: 'ready', index: INDEX },
     query: DEFAULT_QUERY,
     today: '2026-12-01',
     onChange: fn(),
+    onReplace: fn(),
+    onCloseDrawer: fn(),
     onSearch: fn(),
   },
 } satisfies Meta<typeof OsmRoutesView>;
@@ -165,5 +186,18 @@ export const NoneOfThisKind: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('No OSM routes of this kind yet')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  },
+};
+
+/** A row's drawer open over the table's right side, its row marked; the table still works. */
+export const DrawerOpen: Story = {
+  args: { query: { ...DEFAULT_QUERY, routeId: 14820002 } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('complementary', { name: 'Quiapo – Ayala' })).toBeVisible();
+    await userEvent.click(
+      within(canvas.getByRole('radiogroup', { name: 'Mode' })).getByText('Bus'),
+    );
+    await expect(canvas.getByRole('complementary', { name: 'Quiapo – Ayala' })).toBeVisible();
   },
 };

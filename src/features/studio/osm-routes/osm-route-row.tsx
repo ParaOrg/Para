@@ -1,3 +1,5 @@
+import { cn } from '@/shared/utils/cn';
+
 import { formatDay } from './osm-dates';
 import { MODE_LABELS, OsmModeIcon } from './osm-route-modes';
 import type { OsmRouteSummary } from './osm-route-schema';
@@ -5,6 +7,9 @@ import { ClippedIcon } from './osm-table-icons';
 
 interface OsmRouteRowProps {
   route: OsmRouteSummary;
+  /** Its drawer is open. */
+  isSelected: boolean;
+  onOpen: (routeId: number) => void;
 }
 
 /** The cells' shared look: one line, Figma's 14/20. */
@@ -16,12 +21,18 @@ const NEEDS_WORK_TEXT = 'font-medium text-special-orange-fill';
  * One OSM route in the table (Figma's TableRow, 4996:2799): its mode, ref, name over "from → to",
  * network, last edit, version, gaps and stops. A clipped route says so under its name, words and
  * icon. The table has no Edited by column (mapper names are asked one route at a time) and no In
- * Para column until its link table is applied.
+ * Para column until its link table is applied. Its name is the button that opens its drawer, and a
+ * press anywhere on the row presses it; the open one is marked current.
  */
-export function OsmRouteRow({ route }: OsmRouteRowProps) {
+export function OsmRouteRow({ route, isSelected, onOpen }: OsmRouteRowProps) {
   const fromTo = [route.from, route.to].filter(Boolean).join(' → ');
   return (
-    <tr className="h-15 border-b border-stroke-default last:border-b-0 hover:bg-bg-fill-secondary">
+    <tr
+      className={cn(
+        'relative h-15 border-b border-stroke-default last:border-b-0',
+        isSelected ? 'bg-parabrand-2' : 'hover:bg-bg-fill-secondary',
+      )}
+    >
       <td className={CELL}>
         <span className="flex items-center gap-2 font-medium text-text-primary">
           <OsmModeIcon kind={route.kind} />
@@ -36,9 +47,14 @@ export function OsmRouteRow({ route }: OsmRouteRowProps) {
         )}
       </td>
       <td className={`${CELL} max-w-0`}>
-        <p className="truncate font-semibold text-text-primary">
+        <button
+          type="button"
+          aria-current={isSelected ? 'true' : undefined}
+          onClick={() => onOpen(route.id)}
+          className="block max-w-full truncate text-left font-semibold text-text-primary after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-stroke-dark"
+        >
           {route.name || `Relation ${route.id}`}
-        </p>
+        </button>
         <p className="flex items-center gap-2 text-xs/4 text-text-tertiary">
           {fromTo && <span className="truncate">{fromTo}</span>}
           {route.isClipped && (
