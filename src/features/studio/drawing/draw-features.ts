@@ -126,8 +126,8 @@ export function uTurnFeatures(
   return { type: 'FeatureCollection', features: [...stubs, ...rings] };
 }
 
-/** Which handle a feature draws, so a drag on its dot knows what it moves; -1 for one being placed. */
-type HandleFeature = Feature<LineString | Point, { seg: number; end: 0 | 1 }>;
+/** Which handle a feature draws (-1: one being placed), for a drag on its dot; held if pressed. */
+export type HandleFeature = Feature<LineString | Point, { seg: number; end: 0 | 1; held?: true }>;
 
 /** A handle: the arm from its point, and the dot at its end. */
 function handleOf(point: LngLat, handle: LngLat, seg = -1, end: 0 | 1 = 0): HandleFeature[] {

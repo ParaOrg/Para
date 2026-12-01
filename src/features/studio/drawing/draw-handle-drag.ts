@@ -3,8 +3,8 @@ import type { MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 import { moveHandle, toggleSmooth, type HandleRef } from './curve-handles';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { isPastDrag } from './draw-gestures';
-import { HANDLE_DOT_LAYER, POINT_LAYER } from './draw-layers';
-import { holdHandle } from './handle-diamond';
+import { POINT_LAYER } from './draw-layers';
+import { holdHandle } from './held-handle';
 import { isKeyedPress } from './selection';
 
 /**
@@ -40,7 +40,7 @@ export function handleDragHandlers(ctx: DrawContext) {
     canvas.style.cursor = restCursor(ctx);
     if (held) ctx.echo.until = performance.now() + CLICK_AFTER_MS;
     held = null;
-    holdHandle(map, HANDLE_DOT_LAYER, null);
+    holdHandle(map, null);
   };
 
   const onHandleDown = (e: MapLayerMouseEvent) => {
@@ -57,7 +57,7 @@ export function handleDragHandlers(ctx: DrawContext) {
     pressedAt = { x: e.point.x, y: e.point.y };
     hasMoved = false;
     // Held, the dot is a diamond until it is let go, as a pen tool draws it.
-    holdHandle(map, HANDLE_DOT_LAYER, held);
+    holdHandle(map, held);
     grab(ctx);
     canvas.style.cursor = 'grabbing';
     map.on('mousemove', onMove);
@@ -95,7 +95,7 @@ export function handleDragHandlers(ctx: DrawContext) {
       map.off('dblclick', POINT_LAYER, onPointDoubleClick);
       map.off('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
-      if (held) holdHandle(map, HANDLE_DOT_LAYER, null);
+      if (held) holdHandle(map, null);
       held = null;
     };
   };

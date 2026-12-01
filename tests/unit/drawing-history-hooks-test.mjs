@@ -12,10 +12,12 @@ import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
 
 import { curveSegment } from '../../src/features/studio/drawing/curves.ts';
+import { handleFeatures } from '../../src/features/studio/drawing/draw-features.ts';
 import { handleDragHandlers } from '../../src/features/studio/drawing/draw-handle-drag.ts';
 import { lineBendHandlers } from '../../src/features/studio/drawing/draw-line-bend.ts';
 import { penHandlers } from '../../src/features/studio/drawing/draw-pen.ts';
 import { selectBoxHandlers } from '../../src/features/studio/drawing/draw-select-box.ts';
+import { drawHandles } from '../../src/features/studio/drawing/held-handle.ts';
 import { useDrawing } from '../../src/features/studio/drawing/use-drawing.ts';
 import { useHistory } from '../../src/features/studio/drawing/use-history.ts';
 
@@ -362,6 +364,40 @@ test("a handle's drag records once, past a wobble, before its first reshape", ()
   map.fire('mousemove', mouse(120, 100));
   release();
   assert.deepEqual(log, ['hold', 'record', 'reshape', 'reshape', 'let go']);
+});
+
+// No layer's filter changes: changing one makes the map lay the handles' tiles out again from the
+// data they already hold, which can race the drag's last setData and leave a dot drawn where it no
+// longer is, so the next press finds only the line. The held handle is marked in the data instead.
+test("a handle's press marks it held in the handles' data, and every let-go unmarks it; no filter changes", () => {
+  const { ctx, map } = gestureContext();
+  const written = [];
+  const source = { type: 'geojson', setData: (data) => written.push(data) };
+  const filtered = [];
+  map.getSource = () => source;
+  map.getLayer = () => ({});
+  map.setFilter = (layer) => filtered.push(layer);
+  const points = ctx.refs.points.current;
+  drawHandles(map, handleFeatures(ctx.refs.segments.current, points, null, [1], null));
+  const detach = handleDragHandlers(ctx).attach('draw-handle-dots');
+  const press = () =>
+    map.fire('mousedown', mouse(100, 100, { features: [{ properties: { seg: 0, end: 1 } }] }));
+  // A drag, a press let go unmoved, and a press the drawing ends under.
+  press();
+  map.fire('mousemove', mouse(120, 100));
+  release();
+  press();
+  release();
+  press();
+  detach();
+  const held = written.map((data) =>
+    data.features
+      .filter((f) => f.properties.held && f.geometry.type === 'Point')
+      .map((f) => `${f.properties.seg}/${f.properties.end}`)
+      .join(),
+  );
+  assert.deepEqual(held, ['', '0/1', '', '0/1', '', '0/1', '']);
+  assert.deepEqual(filtered, [], 'no layer filtered');
 });
 
 test("a point's double-click records once when it changes the curve", () => {
