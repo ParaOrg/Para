@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { searchWithMap, studioMapFromSearch, type StudioMapName } from './studio-map';
+import { STUDIO_ADDRESS_EVENT } from './studio-view';
 
 interface StudioMapState {
   studioMap: StudioMapName;
@@ -16,9 +17,14 @@ export function useStudioMap(): StudioMapState {
   const [studioMap, setStudioMap] = useState(() => studioMapFromSearch(window.location.search));
 
   useEffect(() => {
-    const handlePopState = () => setStudioMap(studioMapFromSearch(window.location.search));
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    // Back and Forward, and a page leaving for a map (goToStudioAddress).
+    const handleAddress = () => setStudioMap(studioMapFromSearch(window.location.search));
+    window.addEventListener('popstate', handleAddress);
+    window.addEventListener(STUDIO_ADDRESS_EVENT, handleAddress);
+    return () => {
+      window.removeEventListener('popstate', handleAddress);
+      window.removeEventListener(STUDIO_ADDRESS_EVENT, handleAddress);
+    };
   }, []);
 
   const chooseStudioMap = (next: StudioMapName) => {

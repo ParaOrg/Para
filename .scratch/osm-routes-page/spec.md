@@ -53,4 +53,4 @@ Phase 6's SQL can land any time; the page reads it only after the owner applies 
 
 `src/features/studio/osm-routes/`, beside the picker it shares the files and their reader with.
 The page is a lazy chunk the studio loads when the address asks for it
-(`/studio/?page=osm-routes`), never the public page (`scripts/checks/check-build.mjs`).
+(`/studio/?view=osm-routes`), never the public page (`scripts/checks/check-build.mjs`).

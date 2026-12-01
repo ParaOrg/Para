@@ -84,3 +84,15 @@ export const Choosing: Story = {
     await expect(canvas.getByRole('radio', { name: 'Public' })).toBeChecked();
   },
 };
+
+/** OSM routes comes last, a link outside the radio group: the arrow keys never reach it. */
+export const OsmRoutesLink: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('link', { name: 'OSM routes' })).toHaveAttribute(
+      'href',
+      '?view=osm-routes',
+    );
+    await expect(within(canvas.getByRole('radiogroup')).getAllByRole('radio')).toHaveLength(3);
+  },
+};

@@ -6,7 +6,7 @@ Type: task
 
 ## What
 
-`/studio/?page=osm-routes`: the design's table frame (`4997:2760`), desktop only.
+`/studio/?view=osm-routes`: the design's table frame (`4997:2760`), desktop only.
 
 - **Top bar** as drawn: Para logo and "Studio", then Map, Contributors (only where the
   Contributors map is on) and OSM routes. Map and Contributors leave the page for that map.
@@ -29,8 +29,9 @@ Type: task
 - **Footer**: the data's date and the ODbL credit, "1–50 of 214", Previous and Next (answer 6).
 - **States**: loading (skeleton rows), error ("Couldn't load the OSM routes", Try again), empty
   ("No routes match these filters", how many the filters hide, Clear filters).
-- **Address**: `q`, `mode`, `edited` (a preset or `from..to`), `work`, `network`, `sort`, `page`
-  and `route` (the open drawer, phase 3). Shareable; Back steps through them.
+- **Address**: `view=osm-routes` opens the page; `q`, `mode`, `edited` (a preset or `from..to`),
+  `work`, `network`, `sort`, `page` and `route` (the open drawer, phase 3). Shareable; Back steps
+  through them.
 
 ## Rules
 
@@ -45,3 +46,7 @@ Type: task
   top bar is still the map switch. Until the owner draws the entry there, the page is reached by
   its address and left by the top bar's Map.
 - The account button on the right of the drawn top bar: the map's account pill lives on the map.
+- 2026-12-01, the owner's answers and the reviews: the way in is OSM routes on the map switch; a
+  mode with no routes and no filters says "No OSM routes of this kind yet"; the page wears the
+  redesign tokens (#a1a1a1 greys become text/tertiary); the hidden map's keys rest while the page
+  covers it.
