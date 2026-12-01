@@ -12,17 +12,9 @@ import {
   pointFeatures,
   uTurnFeatures,
 } from './draw-features';
-import {
-  AREA_SRC,
-  BORROW_SRC,
-  HANDLE_SRC,
-  LINE_SRC,
-  POINT_SRC,
-  UTURN_SRC,
-  isGeoJSON,
-} from './draw-layers';
+import { AREA_SRC, BORROW_SRC, LINE_SRC, POINT_SRC, UTURN_SRC, isGeoJSON } from './draw-layers';
 import type { AreaTarget, PendingOut, Picking } from './drawing-types';
-import { drawHandles } from './handle-diamond';
+import { drawHandles } from './held-handle';
 import type { UTurn } from './uturns';
 
 interface DrawRenderingState {
@@ -71,15 +63,9 @@ export function useDrawRendering(
     if (isGeoJSON(areaSrc)) areaSrc.setData(areaFeatures(controlPoints, area));
     const uturnSrc = map.getSource(UTURN_SRC);
     if (isGeoJSON(uturnSrc)) uturnSrc.setData(uTurnFeatures(uTurns, controlPoints));
-    const handleSrc = map.getSource(HANDLE_SRC);
-    if (isGeoJSON(handleSrc)) {
-      // In Snap nothing shows handles: only Draw's stretches bend.
-      const shown = isFreehand ? handlePoints(handlesAt, controlPoints.length) : [];
-      drawHandles(
-        handleSrc,
-        handleFeatures(segments, controlPoints, area, shown, pendingOut.current),
-      );
-    }
+    // In Snap nothing shows handles: only Draw's stretches bend.
+    const shown = isFreehand ? handlePoints(handlesAt, controlPoints.length) : [];
+    drawHandles(map, handleFeatures(segments, controlPoints, area, shown, pendingOut.current));
   }, [map, segments, controlPoints, area, uTurns, selected, handlesAt, isFreehand, pendingOut]);
 
   useEffect(() => {

@@ -1,20 +1,15 @@
-import type { ExpressionSpecification, GeoJSONSource } from 'maplibre-gl';
-
-import type { HandleRef } from './curve-handles';
-import type { handleFeatures } from './draw-features';
+import type { ExpressionSpecification } from 'maplibre-gl';
 
 /*
  * A curve's handle while it is held, as a pen tool draws it: its dot, a
  * circle at rest, is a diamond under the press and back to a circle when let
  * go. The diamond is an image the map draws (diamondImage, pure, so
  * tests/unit/handle-diamond-test.mjs can hold it). Which handle is held is in
- * the handle source's data, its feature's `held` (holdHandle), and the two
- * layers' filters never change: a filter changed as a drag let go had the map
- * lay the source's tiles out again from the data they already held, racing
- * the drag's last setData, and the dot could stay drawn a move behind, where
- * no press finds it.
+ * the handle source's data (held-handle.ts), and the two layers pick it by
+ * fixed filters: a filter never changes, as changing one makes the map lay
+ * the source's tiles out again from the data they already hold, which can
+ * race a setData and leave a dot drawn where it no longer is.
  */
-
 /** The image the held handle's layer draws. */
 export const DIAMOND_IMAGE = 'draw-handle-diamond';
 
@@ -82,42 +77,8 @@ export function diamondImage(fill: string, rim: string, pixelRatio: number): Rgb
 
 const IS_POINT: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
 
-/** The layers' filters, never changed: the dots, every handle's but the held one's; the diamond, its. */
+/** The layers' filters: the dots, every handle's but the held one's; the diamond, the held one's. */
 export const HANDLE_FILTERS: Record<'dot' | 'held', ExpressionSpecification> = {
   dot: ['all', IS_POINT, ['!=', ['get', 'held'], true]],
   held: ['all', IS_POINT, ['==', ['get', 'held'], true]],
 };
-
-/** The handle source's data (draw-features.ts). */
-type Handles = ReturnType<typeof handleFeatures>;
-
-/** Each handle source's handles as last drawn, and the one a press holds. */
-const drawn = new WeakMap<GeoJSONSource, { handles: Handles | null; held: HandleRef | null }>();
-
-/** The handles with the one `held` marked so, and every other not. */
-function markHeld(handles: Handles, held: HandleRef | null): Handles {
-  return {
-    ...handles,
-    features: handles.features.map((f) => {
-      const { seg, end } = f.properties;
-      return { ...f, properties: { seg, end, held: seg === held?.seg && end === held.end } };
-    }),
-  };
-}
-
-/** The handles drawn on `source` (useDrawRendering), the one a press holds marked. */
-export function drawHandles(source: GeoJSONSource, handles: Handles): void {
-  const held = drawn.get(source)?.held ?? null;
-  drawn.set(source, { handles, held });
-  source.setData(markHeld(handles, held));
-}
-
-/**
- * The handle `held` drawn as a diamond and not as a dot, or (null) every handle a dot again: the
- * handles last drawn on `source`, written again with it marked.
- */
-export function holdHandle(source: GeoJSONSource, held: HandleRef | null): void {
-  const handles = drawn.get(source)?.handles ?? null;
-  drawn.set(source, { handles, held });
-  if (handles) source.setData(markHeld(handles, held));
-}

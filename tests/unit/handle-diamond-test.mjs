@@ -1,25 +1,18 @@
 // A curve's handle held is drawn as a diamond (src/features/studio/drawing/handle-diamond.ts):
-// the image the map draws for it; the two layers' filters, which pick the held handle by its
-// feature's `held` and never change; and the handle source's data, written again with the held
-// handle marked as a press takes hold and as it lets go.
+// the image the map draws for it, and the two layers' fixed filters, which pick the held handle by
+// its feature's `held`.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/handle-diamond-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { featureFilter } from '@maplibre/maplibre-gl-style-spec';
 
-import {
-  HANDLE_FILTERS,
-  diamondImage,
-  drawHandles,
-  holdHandle,
-} from '../../src/features/studio/drawing/handle-diamond.ts';
-
+import { HANDLE_FILTERS, diamondImage } from '../../src/features/studio/drawing/handle-diamond.ts';
 test("the dot layer draws every handle's dot but the held one; the held layer, that one alone", () => {
   // As the map hands a filter a feature: 1 a point, 2 a line.
   const feature = (type, properties) => ({ type, properties });
   const draws = (filter, f) => featureFilter(filter, 'filter').filter({ zoom: 16 }, f);
-  const dot = feature(1, { seg: 0, end: 1, held: false });
+  const dot = feature(1, { seg: 0, end: 1 });
   const held = feature(1, { seg: 0, end: 1, held: true });
   // The pen's handles, written as it drags (draw-pen.ts), carry no `held`.
   const placing = feature(1, { seg: -1, end: 0 });
@@ -36,55 +29,6 @@ test("the dot layer draws every handle's dot but the held one; the held layer, t
       [false, false],
     ],
   );
-});
-
-/** A stretch's handle as the handle source holds it: its arm from its point, and its dot. */
-const handleAt = (seg, end, dot) => [
-  {
-    type: 'Feature',
-    properties: { seg, end },
-    geometry: { type: 'LineString', coordinates: [[121, 14.7], dot] },
-  },
-  { type: 'Feature', properties: { seg, end }, geometry: { type: 'Point', coordinates: dot } },
-];
-/** The handle source's data: two handles across one point. */
-const handlesAt = (dot) => ({
-  type: 'FeatureCollection',
-  features: [...handleAt(0, 1, dot), ...handleAt(1, 0, [121.002, 14.701])],
-});
-/** A GeoJSON source keeping what it is given. */
-const recordingSource = () => {
-  const written = [];
-  return { written, setData: (data) => written.push(data) };
-};
-/** Which handles a write marks held, and where it puts the held one's dot. */
-const heldIn = (data) =>
-  data.features
-    .filter((f) => f.properties.held && f.geometry.type === 'Point')
-    .map((f) => [f.properties.seg, f.properties.end, ...f.geometry.coordinates]);
-
-test('a press marks its handle held in the data, moves keep it so, and the let-go writes the last move unmarked', () => {
-  const source = recordingSource();
-  drawHandles(source, handlesAt([121.001, 14.7]));
-  holdHandle(source, { seg: 0, end: 1 });
-  drawHandles(source, handlesAt([121.0015, 14.7005]));
-  holdHandle(source, null);
-  assert.deepEqual(source.written.map(heldIn), [
-    [],
-    [[0, 1, 121.001, 14.7]],
-    [[0, 1, 121.0015, 14.7005]],
-    [],
-  ]);
-  const lastDot = source.written.at(-1).features.find((f) => f.geometry.type === 'Point');
-  assert.deepEqual(lastDot.geometry.coordinates, [121.0015, 14.7005], 'let go where it was moved');
-});
-
-test('a hold before any handles are drawn writes nothing, and the next drawing marks it', () => {
-  const source = recordingSource();
-  holdHandle(source, { seg: 1, end: 0 });
-  assert.equal(source.written.length, 0);
-  drawHandles(source, handlesAt([121.001, 14.7]));
-  assert.deepEqual(heldIn(source.written[0]), [[1, 0, 121.002, 14.701]]);
 });
 
 const FILL = '#e7000b';

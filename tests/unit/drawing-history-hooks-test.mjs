@@ -14,10 +14,10 @@ import { act, createElement as h } from 'react';
 import { curveSegment } from '../../src/features/studio/drawing/curves.ts';
 import { handleFeatures } from '../../src/features/studio/drawing/draw-features.ts';
 import { handleDragHandlers } from '../../src/features/studio/drawing/draw-handle-drag.ts';
-import { drawHandles } from '../../src/features/studio/drawing/handle-diamond.ts';
 import { lineBendHandlers } from '../../src/features/studio/drawing/draw-line-bend.ts';
 import { penHandlers } from '../../src/features/studio/drawing/draw-pen.ts';
 import { selectBoxHandlers } from '../../src/features/studio/drawing/draw-select-box.ts';
+import { drawHandles } from '../../src/features/studio/drawing/held-handle.ts';
 import { useDrawing } from '../../src/features/studio/drawing/use-drawing.ts';
 import { useHistory } from '../../src/features/studio/drawing/use-history.ts';
 
@@ -366,10 +366,9 @@ test("a handle's drag records once, past a wobble, before its first reshape", ()
   assert.deepEqual(log, ['hold', 'record', 'reshape', 'reshape', 'let go']);
 });
 
-// A filter changed as a drag let go had the map lay the handles' tiles out again from the data they
-// already held, racing the drag's last setData: the dot could stay drawn a move behind, where the
-// next press found only the line. So the held handle is marked in the source's data, and no
-// layer's filter changes.
+// No layer's filter changes: changing one makes the map lay the handles' tiles out again from the
+// data they already hold, which can race the drag's last setData and leave a dot drawn where it no
+// longer is, so the next press finds only the line. The held handle is marked in the data instead.
 test("a handle's press marks it held in the handles' data, and every let-go unmarks it; no filter changes", () => {
   const { ctx, map } = gestureContext();
   const written = [];
@@ -379,7 +378,7 @@ test("a handle's press marks it held in the handles' data, and every let-go unma
   map.getLayer = () => ({});
   map.setFilter = (layer) => filtered.push(layer);
   const points = ctx.refs.points.current;
-  drawHandles(source, handleFeatures(ctx.refs.segments.current, points, null, [1], null));
+  drawHandles(map, handleFeatures(ctx.refs.segments.current, points, null, [1], null));
   const detach = handleDragHandlers(ctx).attach('draw-handle-dots');
   const press = () =>
     map.fire('mousedown', mouse(100, 100, { features: [{ properties: { seg: 0, end: 1 } }] }));
