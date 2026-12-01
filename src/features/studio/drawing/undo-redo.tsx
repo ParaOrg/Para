@@ -5,23 +5,21 @@ import type { Drawing } from './use-drawing';
 
 interface UndoRedoProps {
   draw: Drawing;
-  /** What the drawing places: a route's points, a hotspot's corners. */
-  noun: string;
 }
 
 /**
  * Undo | Redo, the drawing toolbar's first pill (4304:21645): icons only, so
  * each is named for a screen reader and titled with its key.
  */
-export function UndoRedo({ draw, noun }: UndoRedoProps) {
+export function UndoRedo({ draw }: UndoRedoProps) {
   return (
     <div className={PILL}>
       <button
         type="button"
         onClick={draw.undo}
-        disabled={draw.controlPoints.length === 0}
+        disabled={!draw.canUndo}
         aria-label="Undo"
-        title={`Undo last ${noun} (${withCommand('Z')})`}
+        title={`Undo the last edit (${withCommand('Z')})`}
         className={ICON_TOOL}
       >
         <UndoIcon />
@@ -31,7 +29,7 @@ export function UndoRedo({ draw, noun }: UndoRedoProps) {
         onClick={draw.redo}
         disabled={!draw.canRedo}
         aria-label="Redo"
-        title={`Redo the ${noun} undone (${withCommand('Shift+Z')})`}
+        title={`Redo the edit undone (${withCommand('Shift+Z')})`}
         className={ICON_TOOL}
       >
         <RedoIcon />
