@@ -37,7 +37,8 @@ import {
   besideStops,
   hintuansAlong,
 } from '../../src/features/routes/model/stops-along.ts';
-import { drawnTimeline, tripTimeline } from '../../src/features/routes/model/trip-timeline.ts';
+import { tripTimeline } from '../../src/features/routes/model/trip-timeline.ts';
+import { drawnTimeline } from '../../src/features/studio/panels/drawn-timeline.ts';
 import { readLineFile } from '../../src/features/routes/published/fetch-line.ts';
 import { readIndexFile } from '../../src/features/routes/published/parse-index.ts';
 import { stretchesOf } from '../../src/features/routes/map/pass-stretches.ts';

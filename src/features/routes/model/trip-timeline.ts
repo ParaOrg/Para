@@ -1,12 +1,9 @@
-import type { LngLat } from '@/shared/utils/geo';
-
-import { beside } from './beside-slot';
-import { directionEndBoxes, endBoxesAlong, type EndBoxes } from './end-boxes';
+import { directionEndBoxes, type EndBoxes } from './end-boxes';
 import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { rideCut, routeTimeline, travelLine } from './ride';
-import type { Direction, ServedRoute } from './routes';
-import { drawnFromTheEnd, timelineFor, type Timeline, type TimelineRow } from './timeline';
+import type { Direction } from './routes';
+import type { Timeline, TimelineRow } from './timeline';
 
 /** Which end a run of rows lies past: before the Start, or past the End. */
 export type PastEnd = 'start' | 'end';
@@ -52,7 +49,7 @@ export interface TripTimeline extends EndsTimeline {
  * of the stretch level with the box (ADR 0013). A row the line reaches
  * neither way stays between.
  */
-function splitAtEnds(
+export function splitAtEnds(
   timeline: Timeline,
   hotspots: readonly Hotspot[],
   ends: EndBoxes,
@@ -89,29 +86,6 @@ export function tripTimeline(
   const besideM = (row: TimelineRow) => rideCut(v, hotspots, row.id)?.metres ?? null;
   const timeline = splitAtEnds(routeTimeline(v, hotspots, along, tipId), hotspots, ends, besideM);
   return { ...timeline, span: { fromM, toM, lineM } };
-}
-
-/**
- * A line being drawn as its timeline (timelineFor), its rows past its ends
- * apart as a saved trip's are: the save panel's Route line. `line` as drawn.
- */
-export function drawnTimeline(
-  [head, tail]: readonly [Hotspot | null | undefined, Hotspot | null | undefined],
-  reversed: boolean,
-  along: readonly Hotspot[],
-  line: readonly LngLat[],
-  hotspots: readonly Hotspot[],
-  route: ServedRoute,
-): EndsTimeline {
-  const [from, to] = reversed ? [tail, head] : [head, tail];
-  const isBack = !!from && !!to && line.length > 1 && drawnFromTheEnd(line[0], from, to);
-  const travel = isBack ? [...line].reverse() : line;
-  const ends = from && to ? { route, head: from, tail: to } : null;
-  const timeline = timelineFor(head, tail, reversed, along, line[0]);
-  const travelEnds = { from: from ?? undefined, to: to ?? undefined };
-  const besideM = (row: TimelineRow) =>
-    beside()?.metres(travel, hotspots, route, travelEnds, row.id) ?? null;
-  return splitAtEnds(timeline, hotspots, endBoxesAlong(travel, hotspots, ends), besideM);
 }
 
 /** A timeline's rows in the order the card lists them: before the Start, the Start, …, the End, after it. */
