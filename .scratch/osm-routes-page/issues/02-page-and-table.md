@@ -46,3 +46,7 @@ Type: task
   top bar is still the map switch. Until the owner draws the entry there, the page is reached by
   its address and left by the top bar's Map.
 - The account button on the right of the drawn top bar: the map's account pill lives on the map.
+- 2026-12-01, the owner's answers and the reviews: the way in is OSM routes on the map switch; a
+  mode with no routes and no filters says "No OSM routes of this kind yet"; the page wears the
+  redesign tokens (#a1a1a1 greys become text/tertiary); the hidden map's keys rest while the page
+  covers it.

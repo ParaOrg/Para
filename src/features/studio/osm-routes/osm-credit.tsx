@@ -8,13 +8,13 @@ interface OsmCreditProps {
 /** "OSM data of 24 Nov 2026 · © OpenStreetMap contributors, ODbL": the licence asks for it. */
 export function OsmCredit({ extractAt }: OsmCreditProps) {
   return (
-    <p className="text-xs/4 text-content-quaternary">
+    <p className="text-xs/4 text-text-tertiary">
       {extractAt && `OSM data of ${formatDay(manilaDayOfTimestamp(extractAt))} · `}
       <a
         href="https://www.openstreetmap.org/copyright"
         target="_blank"
         rel="noreferrer"
-        className="text-parabrand-800 underline"
+        className="text-parabrand-11 underline"
       >
         © OpenStreetMap contributors, ODbL
       </a>

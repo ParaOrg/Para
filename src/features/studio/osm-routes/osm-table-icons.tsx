@@ -1,8 +1,8 @@
 /*
  * The OSM routes page's icons, each in currentColor; the size is the caller's. Plus, check,
  * calendar and the sort arrows are the design system's own paths in Figma (4995:2708), not yet
- * in code. Search is the drafted icon the owner approved (answer 8). Clipped is drafted in the
- * search icon's style for the row's flag (answer 4) and waits on the owner's look.
+ * in code. Search is the drafted icon the owner approved. Clipped is drafted in the search icon's
+ * style for the row's flag, for the owner to approve or redraw.
  */
 
 /** Figma's search (draft, approved), 16 across. */
@@ -67,7 +67,7 @@ export function CalendarIcon() {
   );
 }
 
-/** Drafted: a route cut at the map's edge, two strokes meeting a dashed line (answer 4). */
+/** Drafted: a route cut at the map's edge, a line stopping short of a dashed edge. */
 export function ClippedIcon() {
   return (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.33} aria-hidden>

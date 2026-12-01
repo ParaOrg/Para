@@ -17,10 +17,10 @@ export function OsmRangeField({ label, day, onChange }: OsmRangeFieldProps) {
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-xs/4 font-medium text-content-quaternary">
+      <label htmlFor={id} className="text-xs/4 font-medium text-text-tertiary">
         {label}
       </label>
-      <div className="flex h-8 w-32 items-center gap-1.5 rounded-lg bg-surface-tertiary px-2.5 text-content-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-content-primary">
+      <div className="flex h-8 w-32 items-center gap-1.5 rounded-lg bg-bg-fill-secondary px-2.5 text-text-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-stroke-dark">
         <span aria-hidden className="size-3.5 shrink-0 *:size-full">
           <CalendarIcon />
         </span>

@@ -10,7 +10,7 @@ interface OsmTableFooterProps {
   onPage: (page: number) => void;
 }
 
-/** The credit, "1–50 of 214", and Previous and Next (answer 6: 50 a page). */
+/** The credit, "1–50 of 214", and Previous and Next. */
 export function OsmTableFooter({ extractAt, page, onPage }: OsmTableFooterProps) {
   return (
     <div className="flex items-center gap-3">
@@ -19,7 +19,7 @@ export function OsmTableFooter({ extractAt, page, onPage }: OsmTableFooterProps)
       </div>
       {page && page.total > 0 && (
         <nav aria-label="Pages" className="flex items-center gap-3">
-          <p className="text-xs/4 text-content-tertiary">
+          <p className="text-xs/4 text-text-secondary">
             {formatCount(page.first)}–{formatCount(page.last)} of {formatCount(page.total)}
           </p>
           <Button

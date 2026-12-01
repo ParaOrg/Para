@@ -8,7 +8,7 @@ const meta = {
   component: OsmEditedPicker,
   decorators: [
     (Story) => (
-      <div className="w-fit rounded-xl border border-border-primary bg-surface shadow-large">
+      <div className="w-fit rounded-xl border border-stroke-secondary bg-bg-surface shadow-large">
         <Story />
       </div>
     ),

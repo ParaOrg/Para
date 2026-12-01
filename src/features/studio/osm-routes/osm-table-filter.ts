@@ -21,7 +21,8 @@ export function editedBounds(
   if (edited.kind === 'any') return null;
   if (edited.kind === 'range') return { from: edited.from, to: edited.to };
   if (edited.preset === 'year') return { from: `${today.slice(0, 4)}-01-01`, to: today };
-  return { from: addDays(today, edited.preset === '30d' ? -30 : -90), to: today };
+  // Today is one of the days: the last 30 start 29 days back.
+  return { from: addDays(today, edited.preset === '30d' ? -29 : -89), to: today };
 }
 
 /** Why a route needs work, in the facet's order. */
@@ -33,24 +34,50 @@ export function needsWorkOf(route: OsmRouteSummary): NeedsWork[] {
   ];
 }
 
+/** A search, folded once for every route it is tried on; null for no search. */
+interface SearchTerms {
+  words: string[];
+  relationId: number | null;
+}
+
+function searchTermsOf(search: string): SearchTerms | null {
+  const folded = foldForSearch(search.trim());
+  if (folded === '') return null;
+  const id = /^r?(\d+)$/i.exec(search.trim());
+  return { words: folded.split(/\s+/), relationId: id ? Number(id[1]) : null };
+}
+
+/** Each route's words, folded the first time a search reads them: the index's rows are kept. */
+const FOLDED_TEXT = new WeakMap<OsmRouteSummary, string>();
+
+function foldedTextOf(route: OsmRouteSummary): string {
+  const kept = FOLDED_TEXT.get(route);
+  if (kept !== undefined) return kept;
+  const text = foldForSearch(
+    [route.name, route.ref, route.from, route.to, route.operator, route.network].join(' '),
+  );
+  FOLDED_TEXT.set(route, text);
+  return text;
+}
+
+function answers(route: OsmRouteSummary, terms: SearchTerms | null): boolean {
+  if (!terms || terms.relationId === route.id) return true;
+  const text = foldedTextOf(route);
+  return terms.words.every((word) => text.includes(word));
+}
+
 /**
  * Whether a route answers the search: its name, ref, from, to, operator or network holds the
  * words, case and accents aside, or the search is its relation id ("10183711", "r10183711").
  */
 export function matchesSearch(route: OsmRouteSummary, search: string): boolean {
-  const folded = foldForSearch(search.trim());
-  if (folded === '') return true;
-  const id = /^r?(\d+)$/i.exec(search.trim());
-  if (id && Number(id[1]) === route.id) return true;
-  const text = foldForSearch(
-    [route.name, route.ref, route.from, route.to, route.operator, route.network].join(' '),
-  );
-  return folded.split(/\s+/).every((word) => text.includes(word));
+  return answers(route, searchTermsOf(search));
 }
 
 function keeps(
   route: OsmRouteSummary,
   query: OsmTableQuery,
+  terms: SearchTerms | null,
   bounds: { from: string; to: string } | null,
   own: OwnFacet | null,
 ): boolean {
@@ -62,7 +89,7 @@ function keeps(
     const reasons = needsWorkOf(route);
     if (!query.needsWork.some((reason) => reasons.includes(reason))) return false;
   }
-  return matchesSearch(route, query.search);
+  return answers(route, terms);
 }
 
 /** The routes the table lists for a query, today being this Manila day. */
@@ -73,7 +100,8 @@ export function filterRoutes(
   own: OwnFacet | null = null,
 ): OsmRouteSummary[] {
   const bounds = editedBounds(query.edited, today);
-  return routes.filter((route) => keeps(route, query, bounds, own));
+  const terms = searchTermsOf(query.search);
+  return routes.filter((route) => keeps(route, query, terms, bounds, own));
 }
 
 /** Each tab's count: the routes every other filter keeps, by mode. */

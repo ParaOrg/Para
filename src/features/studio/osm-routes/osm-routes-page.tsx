@@ -15,7 +15,8 @@ export function OsmRoutesPage() {
 
   let indexState: OsmIndexState = { status: 'loading' };
   if (indexQuery.data) indexState = { status: 'ready', index: indexQuery.data };
-  else if (indexQuery.isError) {
+  // Asked again after a failure: the grey rows, so Try again is seen to do something.
+  else if (indexQuery.isError && !indexQuery.isFetching) {
     indexState = { status: 'error', onRetry: () => void indexQuery.refetch() };
   }
 

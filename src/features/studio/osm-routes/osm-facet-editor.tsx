@@ -7,7 +7,8 @@ import { NEEDS_WORK, type OsmTableQuery } from './osm-table-query';
 interface OsmFacetEditorProps {
   facet: Facet;
   query: OsmTableQuery;
-  counts: FacetCounts;
+  /** The facets' counts; null while the index loads. */
+  counts: FacetCounts | null;
   /** Today in Manila, for the date presets. */
   today: string;
   /** The table with this facet changed, back on its first page. */
@@ -41,11 +42,14 @@ export function OsmFacetEditor({
     return (
       <OsmFacetList
         title={FACET_LABELS.needsWork}
-        choices={NEEDS_WORK.map((reason) => ({
-          value: reason,
-          label: NEEDS_WORK_LABELS[reason],
-          count: counts.needsWork[reason],
-        }))}
+        choices={
+          counts &&
+          NEEDS_WORK.map((reason) => ({
+            value: reason,
+            label: NEEDS_WORK_LABELS[reason],
+            count: counts.needsWork[reason],
+          }))
+        }
         chosen={query.needsWork}
         onChange={(chosen) =>
           onChange({
@@ -60,11 +64,14 @@ export function OsmFacetEditor({
   return (
     <OsmFacetList
       title={FACET_LABELS.networks}
-      choices={counts.networks.map(({ network, count }) => ({
-        value: network,
-        label: network === '' ? NO_NETWORK : network,
-        count,
-      }))}
+      choices={
+        counts &&
+        counts.networks.map(({ network, count }) => ({
+          value: network,
+          label: network === '' ? NO_NETWORK : network,
+          count,
+        }))
+      }
       chosen={query.networks}
       onChange={(networks) => onChange({ ...query, networks, page: 1 })}
     />

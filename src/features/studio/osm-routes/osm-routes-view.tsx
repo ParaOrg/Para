@@ -1,10 +1,12 @@
+import { useMemo } from 'react';
+
 import { FilterIcon } from '@/shared/ui/map-control-icons';
 import { InformationIcon } from '@/shared/ui/route-icons';
 
-import { formatDay, manilaDayOfTimestamp } from './osm-dates';
 import { OsmFilterBar } from './osm-filter-bar';
 import { OsmModeTabs } from './osm-mode-tabs';
 import { OsmPageBar } from './osm-page-bar';
+import { OsmPageHeader } from './osm-page-header';
 import { OsmRouteRow } from './osm-route-row';
 import type { OsmRouteIndex } from './osm-route-schema';
 import { OsmRouteTable } from './osm-route-table';
@@ -13,11 +15,11 @@ import { OsmSortMenu } from './osm-sort-menu';
 import { OsmTableFooter } from './osm-table-footer';
 import { OsmTableMessage } from './osm-table-message';
 import { formatCount } from './osm-table-paging';
-import { withoutFilters, type OsmTableQuery } from './osm-table-query';
+import { hasFilters, withoutFilters, type OsmTableQuery } from './osm-table-query';
 import { nextSort } from './osm-table-sort';
-import { NO_FACET_COUNTS, osmTableView } from './osm-table-view';
+import { osmTableView } from './osm-table-view';
 
-/** The index as the page has it: on its way, failed, or here. */
+/** The index as the page has it: on its way (or asked again after a failure), failed, or here. */
 export type OsmIndexState =
   | { status: 'loading' }
   | { status: 'error'; onRetry: () => void }
@@ -45,36 +47,25 @@ export function OsmRoutesView({
   onSearch,
 }: OsmRoutesViewProps) {
   const index = indexState.status === 'ready' ? indexState.index : null;
-  const view = index ? osmTableView(index.routes, query, today) : null;
+  // Filtering 1,000 routes four ways is worth keeping between renders that change neither.
+  const view = useMemo(
+    () => (index ? osmTableView(index.routes, query, today) : null),
+    [index, query, today],
+  );
   const extractAt = index?.extractAt ?? null;
   const sortBy = (key: Parameters<typeof nextSort>[1]) =>
     onChange({ ...query, sort: nextSort(query.sort, key), page: 1 });
+  const isEmpty = view?.page.total === 0;
 
   return (
-    <div className="flex min-h-full flex-col bg-surface">
+    <div className="flex min-h-full flex-col bg-bg-surface">
       <OsmPageBar />
       <main
         className="flex flex-col gap-4 px-8 pt-7 pb-8"
         aria-busy={indexState.status === 'loading'}
       >
-        <div className="flex items-end gap-4">
-          <div className="flex flex-1 flex-col gap-1">
-            <h1 className="text-2xl/8 font-bold text-content-primary">OSM routes</h1>
-            <p className="text-sm/5 text-content-tertiary">
-              Routes mapped on OpenStreetMap in Metro Manila. Find one, check it, and start a Para
-              route from it.
-            </p>
-          </div>
-          {extractAt && (
-            <p className="flex items-center gap-1.5 text-xs/4 text-content-tertiary">
-              <span aria-hidden className="size-4 *:size-full">
-                <InformationIcon />
-              </span>
-              OSM data of {formatDay(manilaDayOfTimestamp(extractAt))}
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-4 border-b border-border-primary">
+        <OsmPageHeader extractAt={extractAt} />
+        <div className="flex items-center gap-4 border-b border-stroke-secondary">
           <div className="flex-1">
             <OsmModeTabs
               value={query.mode}
@@ -83,8 +74,13 @@ export function OsmRoutesView({
             />
           </div>
           {view && (
-            <p role="status" className="text-sm/5 font-semibold text-content-primary">
-              {formatCount(view.page.total)} routes
+            <p role="status" className="text-sm/5 font-semibold text-text-primary">
+              {formatCount(view.page.total)} {view.page.total === 1 ? 'route' : 'routes'}
+            </p>
+          )}
+          {indexState.status === 'loading' && (
+            <p role="status" className="sr-only">
+              Loading OSM routes
             </p>
           )}
           <div className="pb-1.5">
@@ -93,7 +89,7 @@ export function OsmRoutesView({
         </div>
         <OsmFilterBar
           query={query}
-          counts={view?.facetCounts ?? NO_FACET_COUNTS}
+          counts={view?.facetCounts ?? null}
           today={today}
           onChange={onChange}
           onSearch={onSearch}
@@ -106,18 +102,19 @@ export function OsmRoutesView({
               icon={<InformationIcon />}
               title="Couldn’t load the OSM routes"
               text="Check your connection, then try again. Nothing you filtered is lost."
-              action="Try again"
-              onAction={indexState.onRetry}
+              action={{ label: 'Try again', onClick: indexState.onRetry }}
             />
           )}
-          {view?.page.total === 0 && (
+          {isEmpty && hasFilters(query) && (
             <OsmTableMessage
               icon={<FilterIcon />}
               title="No routes match these filters"
-              text={`${formatCount(view.hiddenCount)} routes hidden by filters`}
-              action="Clear filters"
-              onAction={() => onChange(withoutFilters(query))}
+              text={`${formatCount(view?.hiddenCount ?? 0)} routes hidden by filters`}
+              action={{ label: 'Clear filters', onClick: () => onChange(withoutFilters(query)) }}
             />
+          )}
+          {isEmpty && !hasFilters(query) && (
+            <OsmTableMessage icon={<InformationIcon />} title="No OSM routes of this kind yet" />
           )}
           {view?.page.rows.map((route) => (
             <OsmRouteRow key={route.id} route={route} />

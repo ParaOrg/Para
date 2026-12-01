@@ -39,9 +39,3 @@ export function osmTableView(
     hiddenCount: ofMode - kept.length,
   };
 }
-
-/** The facets' counts before the index has come: nothing to count. */
-export const NO_FACET_COUNTS: FacetCounts = {
-  needsWork: { gaps: 0, 'no-stops': 0, clipped: 0 },
-  networks: [],
-};

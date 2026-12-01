@@ -137,3 +137,33 @@ export const LongContent: Story = {
     },
   },
 };
+
+/** Sorted by name, A to Z: the arrow points up beside Name. */
+export const SortedAscending: Story = {
+  args: { query: { ...DEFAULT_QUERY, sort: { key: 'name', direction: 'asc' } } },
+};
+
+/** The sort menu open on its four columns, the current one checked. */
+export const SortMenuOpen: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Sort: Last edited' }));
+    await expect(canvas.getByRole('button', { name: 'Last edited', pressed: true })).toHaveFocus();
+  },
+};
+
+/** A mode with no routes and no filter: said plainly, with nothing to clear. */
+export const NoneOfThisKind: Story = {
+  args: {
+    indexState: {
+      status: 'ready',
+      index: index(INDEX.routes.filter((route) => route.kind !== 'rail')),
+    },
+    query: { ...DEFAULT_QUERY, mode: 'rail' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('No OSM routes of this kind yet')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  },
+};

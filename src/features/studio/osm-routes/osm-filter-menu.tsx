@@ -14,7 +14,8 @@ import { usePopover } from './use-popover';
 
 interface OsmFilterMenuProps {
   query: OsmTableQuery;
-  counts: FacetCounts;
+  /** The facets' counts; null while the index loads. */
+  counts: FacetCounts | null;
   today: string;
   onChange: (next: OsmTableQuery) => void;
 }
@@ -28,8 +29,8 @@ function hintOf(facet: Facet, query: OsmTableQuery): string {
 
 /**
  * Filter and its menu (4999:3476, Linear's): the facets on the left, the chosen one's values on
- * the right. No Mode (the count tabs choose it, answer 1), no Edited by until its data exists
- * (answer 3), no In Para until its table does (phase 6).
+ * the right. No Mode: the count tabs choose it. No Edited by: mapper names are asked one route at
+ * a time. No In Para until its link table is applied.
  */
 export function OsmFilterMenu({ query, counts, today, onChange }: OsmFilterMenuProps) {
   const { isOpen, anchorRef, toggle, close } = usePopover();
@@ -45,11 +46,11 @@ export function OsmFilterMenu({ query, counts, today, onChange }: OsmFilterMenuP
         onClick={toggle}
       />
       {isOpen && (
-        <div className={cn(POPOVER_PANEL, 'flex')}>
+        <div tabIndex={-1} className={cn(POPOVER_PANEL, 'flex')}>
           <div
             role="group"
             aria-label="Filter by"
-            className="flex w-50 flex-col gap-0.5 border-r border-neutral-150 p-2"
+            className="flex w-50 flex-col gap-0.5 border-r border-stroke-default p-2"
           >
             {FACETS.map((each, index) => (
               <button
@@ -58,10 +59,10 @@ export function OsmFilterMenu({ query, counts, today, onChange }: OsmFilterMenuP
                 aria-pressed={each === facet}
                 data-autofocus={index === 0 ? true : undefined}
                 onClick={() => setFacet(each)}
-                className={cn(MENU_ROW, each === facet && 'bg-surface-tertiary')}
+                className={cn(MENU_ROW, each === facet && 'bg-bg-fill-secondary')}
               >
                 <span className="flex-1">{FACET_LABELS[each]}</span>
-                <span className="max-w-24 truncate text-xs/4 text-neutral-400">
+                <span className="max-w-24 truncate text-xs/4 text-text-tertiary">
                   {hintOf(each, query)}
                 </span>
                 <span aria-hidden className="size-4 -rotate-90 *:size-full">

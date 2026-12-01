@@ -19,7 +19,7 @@ const meta = {
   parameters: { layout: 'padded' },
   decorators: [
     (Story) => (
-      <div className="h-120 bg-surface">
+      <div className="h-120 bg-bg-surface">
         <Story />
       </div>
     ),
@@ -76,5 +76,15 @@ export const LongContent: Story = {
       networks: ['LTFRB National Capital Region', 'PH:PUJ:Laguna', ''],
       needsWork: ['gaps', 'no-stops', 'clipped'],
     },
+  },
+};
+
+/** The index still on its way: the Network list says so. */
+export const NetworksLoading: Story = {
+  args: { counts: null },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Network' }));
+    await expect(canvas.getByRole('status')).toHaveTextContent('Loading…');
   },
 };

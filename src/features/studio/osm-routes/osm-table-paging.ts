@@ -1,4 +1,4 @@
-/** Rows a page of the table holds (answer 6: 50 a page, with Previous and Next). */
+/** Rows a page of the table holds, paged with Previous and Next. */
 export const PAGE_SIZE = 50;
 
 export interface TablePage<T> {
