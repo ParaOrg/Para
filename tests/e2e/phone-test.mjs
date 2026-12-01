@@ -91,6 +91,9 @@ const {
     '  another box from its row: Selected, the card staying at full height, the map there',
     // No two hotspot polygons overlap.
     'two overlapping hotspots open the list',
+    // No route pair 13–18 px apart since the 2026-12-01 publish; it runs again when one returns.
+    // Not a wider band: nearer, both lines' hit areas may take the tap.
+    'a tap on one line with another route 13–18 px off opens its trip',
   ],
 });
 /**
