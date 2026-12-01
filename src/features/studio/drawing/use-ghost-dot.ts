@@ -8,7 +8,7 @@ import type { DrawRefs } from './draw-context';
 import { EMPTY, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
 import { GHOST_SRC as SRC, addGhostLayer, ghostSpot, isGhostShown } from './ghost-dot';
 import { isKeyedPress } from './selection';
-import { placedAt } from './tap-point';
+import { insertedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
 /**
@@ -81,7 +81,7 @@ export function useGhostDot(
         hasSelection: refs.selected.current.length > 0,
       });
       if (!isShown || typeof index !== 'number') return clear();
-      const spot = ghostSpot(refs.segments.current, index, placedAt(refs, mouse.lngLat));
+      const spot = ghostSpot(refs.segments.current, index, insertedAt(refs, index, mouse.lngLat));
       src.setData({
         type: 'FeatureCollection',
         features: [

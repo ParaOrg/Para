@@ -49,7 +49,7 @@ export function isGhostShown(hover: Hover): boolean {
 
 /**
  * Where a click on stretch `gap` would put its point, `placed` being where the click lands
- * (tap-point.ts placedAt): there, or on a Draw curve its vertex nearest, as insertInGap
+ * (tap-point.ts insertedAt): there, or on a Draw curve its vertex nearest, as insertInGap
  * (drawing-edits.ts) splits it; a hotspot's closing edge appends the click itself.
  */
 export function ghostSpot(segments: readonly Segment[], gap: number, placed: LngLat): LngLat {
