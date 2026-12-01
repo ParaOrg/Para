@@ -3,10 +3,11 @@ import type { Drawing } from './use-drawing';
 
 /**
  * The bar of the selected point, which a finger's tap or a mouse's click
- * selects (use-draw-events.ts), and the Put back after that bar's Delete. A
- * finger's instead of a right-click and a shift-click; a mouse keeps those,
- * and has Delete or Backspace for the bar's Delete (use-draw-keys.ts). The
- * offer to follow a saved line shows only after a finger's tap landed on one.
+ * selects (use-draw-events.ts), or of the points Ctrl/⌘ selected, and the
+ * Put back after that bar's Delete. A finger's instead of a right-click and a
+ * shift-click; a mouse keeps those, and has Delete or Backspace for the bar's
+ * Delete (use-draw-keys.ts). The offer to follow a saved line shows only
+ * after a finger's tap landed on one.
  */
 
 const BAR = 'rounded-2xl bg-white p-1.5 text-sm shadow-lg ring-1 ring-black/10';
@@ -17,36 +18,40 @@ const BUTTON =
 
 /**
  * The selected point's actions: Delete, and for a route each stretch beside it
- * turned between following the streets and going straight. A hotspot keeps at
- * least three corners, so its third-from-last cannot be deleted here.
+ * turned between following the streets and going straight; with several
+ * selected, their count and Delete alone. A hotspot keeps at least three
+ * corners, so a delete that would leave fewer is not offered here.
  */
 export function PointBar({ draw }: { draw: Drawing }) {
-  const i = draw.selected;
-  if (i === null) return null;
+  const { selected } = draw;
+  if (selected.length === 0) return null;
   const n = draw.controlPoints.length;
   const area = draw.area;
   const noun = area ? 'Corner' : 'Point';
-  const canDelete = canDeleteFrom(!!area, n);
+  const canDelete = canDeleteFrom(!!area, n, selected.length);
+  const i = selected.length === 1 ? selected[0] : null;
+  const title =
+    i === null ? `${selected.length} ${noun.toLowerCase()}s selected` : `${noun} ${i + 1} of ${n}`;
+  const what = i === null ? `these ${noun.toLowerCase()}s` : `this ${noun.toLowerCase()}`;
   // The stretch into this point is gap i - 1, the one out of it gap i.
-  const stretches = area
-    ? []
-    : [
-        { gap: i - 1, label: `Stretch from point ${i}` },
-        { gap: i, label: `Stretch to point ${i + 2}` },
-      ].filter((s) => s.gap >= 0 && s.gap < n - 1);
+  const stretches =
+    area || i === null
+      ? []
+      : [
+          { gap: i - 1, label: `Stretch from point ${i}` },
+          { gap: i, label: `Stretch to point ${i + 2}` },
+        ].filter((s) => s.gap >= 0 && s.gap < n - 1);
 
   return (
     <div data-testid="point-bar" className={BAR + ' w-80 max-w-full'}>
       <div className="flex items-center gap-2 pl-2">
-        <span className="flex-1 font-medium text-neutral-900">
-          {noun} {i + 1} of {n}
-        </span>
+        <span className="flex-1 font-medium text-neutral-900">{title}</span>
         {canDelete ? (
           <button
             type="button"
             onClick={draw.deleteSelected}
             aria-keyshortcuts="Delete Backspace"
-            title={`Delete this ${noun.toLowerCase()} (Delete or Backspace)`}
+            title={`Delete ${what} (Delete or Backspace)`}
             className={BUTTON + ' text-red-600 ring-red-200'}
           >
             Delete
@@ -59,6 +64,7 @@ export function PointBar({ draw }: { draw: Drawing }) {
           onClick={() => draw.select(null)}
           aria-label="Close"
           aria-keyshortcuts="Escape"
+          title="Close (Escape)"
           className="rounded-xl px-3 py-2 text-neutral-500 hover:bg-neutral-100"
         >
           ✕
@@ -92,12 +98,18 @@ export function PointBar({ draw }: { draw: Drawing }) {
   );
 }
 
-/** For a few seconds after the point bar's Delete: the point back where it was. */
+/** What the point bar's last Delete took: "Point", or "3 points". */
+const deletedWhat = ({ area, deletedCount }: Drawing): string => {
+  const noun = area ? 'Corner' : 'Point';
+  return deletedCount > 1 ? `${deletedCount} ${noun.toLowerCase()}s` : noun;
+};
+
+/** For a few seconds after the point bar's Delete: the points back where they were. */
 export function PutBack({ draw }: { draw: Drawing }) {
   if (!draw.canPutBack) return null;
   return (
     <div className={BAR + ' flex items-center gap-2 pl-3'}>
-      <span className="text-neutral-600">{draw.area ? 'Corner' : 'Point'} deleted</span>
+      <span className="text-neutral-600">{deletedWhat(draw)} deleted</span>
       <button type="button" onClick={draw.putBack} className={BUTTON}>
         Put back
       </button>

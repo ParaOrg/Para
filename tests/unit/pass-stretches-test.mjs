@@ -10,7 +10,7 @@
 // this proves they change nothing about what is painted: the stretches of
 // every direction past every box in the committed map are the same, and a
 // pair the caller skips has no stretch.
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PASS_WITHIN_M, passBounds, passStretches } from '../../src/features/routes/geo/pass.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
@@ -269,15 +269,23 @@ import {
 } from '../../src/features/routes/model/line-pass.ts';
 import {
   keepLinePass,
+  publishedBeside,
   publishedStretches,
 } from '../../src/features/routes/model/published-pass.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
-import { registerBesideRule } from '../../src/features/routes/model/beside-source.ts';
-import { besideStretches } from '../../src/features/routes/model/beside-stretches.ts';
+import {
+  besideStretchesBy,
+  registerBesideRule,
+} from '../../src/features/routes/model/beside-source.ts';
 import { besideStops } from '../../src/features/routes/model/stops-along.ts';
 
-// stretchesOf works beside stretches out by the rule the page registered, as the studio does.
-registerBesideRule(besideStops);
+/** A direction's beside stretches by the rule, on its own line. */
+const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotspots);
+
+// stretchesOf works beside stretches out by the rule the page registered: through this file's
+// checks, the studio's page, and taken back after them.
+before(() => registerBesideRule(besideStops));
+after(() => registerBesideRule(null));
 import { checkMapData } from '../../scripts/checks/check-map-data.mjs';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -664,9 +672,14 @@ test('step 13: on a copy of public/data, every line file written with its stretc
       const v = { ...row, shape: await fetchLine(row.id) };
       const fromFile = publishedStretches(v, appBoxes);
       assert.ok(fromFile, `${v.id}: the file's stretches are taken`);
+      // Its 5 m stretches worked out again; its beside ones as its file brings them, the publish's.
+      const beside = publishedBeside(v).map((b) => ({
+        ...b,
+        hotspot: map.hotspots.find((s) => s.id === b.id),
+      }));
       assert.deepStrictEqual(
         fromFile,
-        stretchesPast(v, appBoxes, besideStretches(v, map.hotspots)),
+        stretchesPast(v, appBoxes, beside),
         `${v.id}: the same as worked out`,
       );
       assert.deepStrictEqual(stretchesOf(v, appBoxes, map.hotspots), fromFile);
@@ -724,9 +737,16 @@ test('step 13: the committed line files, with stretches or without, are painted 
         null,
         `${row.id}: nothing taken from a file without stretches`,
       );
-    assert.deepStrictEqual(
-      stretchesOf(v, boxes, map.hotspots),
-      stretchesPast(v, boxes, besideStretches(v, map.hotspots)),
+    // Its beside stretches are the publish's, judged on the direction's full line: as the file
+    // brings them, and on the line it brings, by the very same boxes the rule finds there.
+    const fromFile = publishedBeside(v).map((b) => ({
+      ...b,
+      hotspot: map.hotspots.find((s) => s.id === b.id),
+    }));
+    assert.deepStrictEqual(stretchesOf(v, boxes, map.hotspots), stretchesPast(v, boxes, fromFile));
+    assert.deepEqual(
+      fromFile.map((b) => b.id),
+      besideStretches(v, map.hotspots).map((b) => b.hotspot.id),
     );
     // A copy of the line is one no file brought (what a file brings is kept
     // by the very object read): nothing taken, worked out as before.

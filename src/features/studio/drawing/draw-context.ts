@@ -4,7 +4,8 @@ import type { RefObject } from 'react';
 import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
 import type { ModesAround } from './draw-gestures';
-import type { AreaTarget, Borrow, FollowOffer, Picking } from './drawing-types';
+import type { AreaTarget, Borrow, FollowOffer, PendingOut, Picking } from './drawing-types';
+import type { Snapshot } from './history';
 import type { ReadHotspots } from './tap-point';
 
 /**
@@ -40,7 +41,8 @@ export interface DrawRefs {
   follow: RefObject<((directionIds: string[], at: LngLat, offered?: LngLat) => void) | undefined>;
   /** The saved hotspots: a point a snapped stretch meets in a box goes to its centre. */
   hotspots: RefObject<ReadHotspots | undefined>;
-  selected: RefObject<number | null>;
+  /** The points selected, by index, ascending: one by a click or a tap, more by Ctrl/⌘. */
+  selected: RefObject<number[]>;
   /**
    * Draw (freehand) or Snap: whether a drag on empty map shapes a curve (draw-pen.ts), and whether
    * a tap at the line's end inside a hotspot's box goes to its centre, as does a line's only point
@@ -50,7 +52,9 @@ export interface DrawRefs {
   /** Move: clicks select and drag points, handles and the line, and never add a point. */
   moving: RefObject<boolean>;
   /** The handle the last point, placed smooth, sends the stretch still to come (curves.ts, outHandle). */
-  pendingOut: RefObject<{ point: LngLat; out: LngLat } | null>;
+  pendingOut: RefObject<PendingOut | null>;
+  /** Whether a press holds the drawing (grab): Undo and Redo wait until it lets go. */
+  holding: RefObject<boolean>;
 }
 
 /** What the pointer does to the drawing. */
@@ -69,7 +73,18 @@ export interface DrawActions {
   writeSegments: (next: Segment[]) => void;
   markStandIn: (s: Segment) => void;
   isStandIn: (s: Segment) => boolean;
+  /** Point `i` selected alone, or none (null). */
   select: (i: number | null) => void;
+  /** Point `i` added to the selection, or taken out (Ctrl/⌘+click). */
+  toggleSelect: (i: number) => void;
+  /** Points added to the selection (a Ctrl/⌘+drag box, draw-select-box.ts). */
+  selectAlso: (indices: readonly number[]) => void;
+  /** The drawing as it is now, for a drag to record once it has moved (use-history.ts). */
+  snapshot: () => Snapshot;
+  /** A press holds the drawing, or has let it go (grab, letGo). */
+  hold: (isHolding: boolean) => void;
+  /** An edit about to be made: the drawing as it is now, or `before`, is what Undo puts back. */
+  record: (before?: Snapshot) => Snapshot;
   /** Shows point `i`'s handles alone, or none (null). */
   showHandlesAt: (i: number | null) => void;
   setFollowOffer: (o: FollowOffer | null) => void;
@@ -87,8 +102,11 @@ export interface DrawContext {
   actions: DrawActions;
   /** Space held: a press on the map pans, as in a pen tool, rather than shaping a curve (draw-pen.ts). */
   pan: { isSpaceHeld: boolean };
-  /** The point being dragged, by mouse or finger, whether it has moved, and its stretches' modes. */
-  drag: { idx: number | null; moved: boolean; modes: ModesAround };
+  /**
+   * The point being dragged, by mouse or finger, whether it has moved, its stretches' modes, and
+   * the drawing before it moved: what the drag's Undo puts back.
+   */
+  drag: { idx: number | null; moved: boolean; modes: ModesAround; before: Snapshot | null };
   /**
    * Until when a click is the echo of a touch already answered, and when the
    * last touch ended: a click soon after that came from a finger.
@@ -99,6 +117,22 @@ export interface DrawContext {
 /** The cursor at rest over empty map: an arrow in Move, where a click adds nothing; else a crosshair. */
 export const restCursor = (ctx: DrawContext): string =>
   ctx.refs.moving.current ? 'default' : 'crosshair';
+
+/**
+ * A press takes hold of the drawing (a point, a handle, a bend, the pen, the box): the map stays
+ * still under it, and Undo and Redo wait (use-history.ts), so that no step changes the drawing
+ * under a gesture that holds its indices.
+ */
+export const grab = (ctx: DrawContext): void => {
+  ctx.map.dragPan.disable();
+  ctx.actions.hold(true);
+};
+
+/** The press lets go: the map pans again, and Undo and Redo are back. */
+export const letGo = (ctx: DrawContext): void => {
+  ctx.map.dragPan.enable();
+  ctx.actions.hold(false);
+};
 
 /** Whether a click now is the echo of a touch already answered. */
 export const isEcho = (ctx: DrawContext): boolean => performance.now() < ctx.echo.until;

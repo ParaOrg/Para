@@ -477,12 +477,16 @@ test('step 13: a line file without stretches is checked as before', () => {
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
 import { boxesReached } from '../../src/features/routes/model/line-pass.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
-import { besideStretches } from '../../src/features/routes/model/beside-stretches.ts';
+import { besideStretchesBy } from '../../src/features/routes/model/beside-source.ts';
+import { besideStops } from '../../src/features/routes/model/stops-along.ts';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { toHotspot } from '../../src/features/routes/model/hotspot-schema.ts';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+/** A direction's beside stretches by the rule, on its own line. */
+const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotspots);
 
 const passWarning = (r) => r.warnings.filter((w) => /orange stretches/.test(w));
 /** A small map as the index the app reads. */
@@ -765,4 +769,28 @@ test('a published file holding a contributor-only field is a problem', () => {
     contributorFieldsIn({ variants: [{ id: 'v', contribution_id: 'c' }], stops: [{ hinto: {} }] }),
     ['.variants[0].contribution_id', '.stops[0].hinto'],
   );
+});
+
+test('a row linked beside its line with no beside stretch in the line file is a problem; with one, none', () => {
+  const file = published();
+  const v = file.directions.find((d) => Array.isArray(d.beside) && d.beside.length > 0);
+  assert.ok(v, 'a committed line file lists a beside stop');
+  const { id } = v.beside[0];
+  // As after the relink: the direction linked to the box it stops at beside its line.
+  const linked = {
+    ...file,
+    links: [...file.links, { directionId: v.id, hotspotId: id, sequence: 0 }],
+  };
+  const isOwed = (p) => p.includes('has no beside stretch for it');
+  assert.deepEqual(checkMapData(linked).problems.filter(isOwed), []);
+  // Its line file without the stretch: listed, and nothing for the app to paint or price.
+  const without = {
+    ...linked,
+    directions: linked.directions.map((d) =>
+      d.id === v.id ? { ...d, beside: d.beside.filter((b) => b.id !== id) } : d,
+    ),
+  };
+  const owed = checkMapData(without).problems.filter(isOwed);
+  assert.equal(owed.length, 1, owed.join(' | '));
+  assert.ok(owed[0].includes(`lines/${v.id}.json`), owed[0]);
 });

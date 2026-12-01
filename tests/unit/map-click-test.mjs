@@ -1,8 +1,9 @@
 // What a click on the map means while drawing (src/features/studio/drawing/map-click.ts): a
 // mouse's click on a point selects it, by the closing point closes the line, after a drag is the
 // drag's, elsewhere adds a point; any other click or tap with the point bar open only closes it;
-// a shift-click, Move and picking keep their meanings. The handler that reads the map and acts on
-// the answer is draw-clicks.ts; regression-gestures clicks it.
+// a shift-click, Move and picking keep their meanings; a mouse's Ctrl/⌘+click on a point adds it
+// to the selection or takes it out, and elsewhere does nothing. The handler that reads the map
+// and acts on the answer is draw-clicks.ts; regression-gestures clicks it.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/map-click-test.mjs
 import { test } from 'node:test';
@@ -18,6 +19,7 @@ const click = (over = {}) =>
     isNearClose: false,
     isFinger: false,
     isShift: false,
+    isToggle: false,
     isMoving: false,
     isPicking: false,
     hasSelection: false,
@@ -28,6 +30,7 @@ const add = (deselects = false) => ({ kind: 'add', deselects });
 const none = (deselects = false) => ({ kind: 'none', deselects });
 const close = (deselects = false) => ({ kind: 'close', deselects });
 const select = (point) => ({ kind: 'select', point });
+const toggle = (point) => ({ kind: 'toggle', point });
 
 test('a click on empty map adds a point, by mouse or by finger', () => {
   assert.deepEqual(click(), add());
@@ -89,4 +92,27 @@ test('while picking, a click only picks, or first closes the bar', () => {
     kind: 'none',
     deselects: true,
   });
+});
+
+test("a mouse's Ctrl/⌘+click on a point adds it to the selection or takes it out", () => {
+  assert.deepEqual(click({ isToggle: true, point: 2 }), toggle(2));
+  // With a selection open it is kept, not let go: the toggle adds to it.
+  assert.deepEqual(click({ isToggle: true, point: 2, hasSelection: true }), toggle(2));
+  // In Move too, and with Shift as well.
+  assert.deepEqual(click({ isToggle: true, point: 0, isMoving: true }), toggle(0));
+  assert.deepEqual(click({ isToggle: true, point: 0, isShift: true }), toggle(0));
+});
+
+test('a Ctrl/⌘+click anywhere but a point is no edit: no point added, none closed, the selection kept', () => {
+  assert.deepEqual(click({ isToggle: true }), none());
+  assert.deepEqual(click({ isToggle: true, hasSelection: true }), none());
+  assert.deepEqual(click({ isToggle: true, isNearClose: true }), none());
+  assert.deepEqual(click({ isToggle: true, isOnLineOrHandle: true }), none());
+  // A press that dragged was a drag, not a click on the point.
+  assert.deepEqual(click({ isToggle: true, point: 1, hasDragged: true }), none());
+});
+
+test("Ctrl/⌘ changes neither picking nor a finger's tap", () => {
+  assert.deepEqual(click({ isToggle: true, isPicking: true }), { kind: 'pick', deselects: false });
+  assert.deepEqual(click({ isToggle: true, isFinger: true }), add());
 });

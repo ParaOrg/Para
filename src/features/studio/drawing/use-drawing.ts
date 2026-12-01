@@ -13,6 +13,7 @@ import {
 import { curveSegment, keptFirstHandle, mirror, outHandle } from './curves';
 import { clearDraft, readDraft, restoredState, useDraftSaving } from './draft';
 import { useDrawArrows } from './draw-arrows';
+import type { DrawActions } from './draw-context';
 import { useDrawLayers } from './draw-layers';
 import { addBeforeJoin, canDeleteFrom, insertInGap, removeAt, ringSegments } from './drawing-edits';
 import type {
@@ -20,15 +21,19 @@ import type {
   Borrow,
   DrawingStart,
   HotspotKind,
+  PendingOut,
   Picking,
-  RedoStep,
   Target,
 } from './drawing-types';
+import { removePoints } from './remove-points';
+import { toggled, withAdded } from './selection';
 import type { ReadHotspots } from './tap-point';
 import { useCursorLine } from './use-cursor-line';
 import { useDrawEvents } from './use-draw-events';
 import { useDrawRendering } from './use-draw-rendering';
 import { useGapResolver } from './use-gap-resolver';
+import { useGhostDot } from './use-ghost-dot';
+import { useHistory } from './use-history';
 import { useLineBorrowing } from './use-line-borrowing';
 import { usePointBar } from './use-point-bar';
 import { useSnapPreview } from './use-snap-preview';
@@ -39,9 +44,10 @@ import { findUTurns } from './uturns';
  * hotspot's outline, from the first click to the save. This file keeps the
  * state, the refs the map's handlers read, the edits as thin callers and the
  * modes, and wires the rest together. Its types are drawing-types.ts and the
- * array arithmetic behind the edits drawing-edits.ts; the finger's Delete,
- * Put back and follow offer are use-point-bar.ts, Extend's keep and the
- * right-click's join use-line-borrowing.ts; what it paints is the draw-*
+ * array arithmetic behind the edits drawing-edits.ts; Undo and Redo are
+ * use-history.ts; the point bar's Delete, Put back and follow offer are
+ * use-point-bar.ts, Extend's keep and the right-click's join
+ * use-line-borrowing.ts; what it paints is the draw-*
  * layers (draw-layers.ts), fed by use-draw-rendering.ts; how the pointer
  * drives it is use-draw-events.ts, the router's answers use-gap-resolver.ts, and
  * the draft on this device draft.ts.
@@ -79,8 +85,8 @@ export function useDrawing(
   const [borrow, setBorrow] = useState<Borrow | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
-  /** The point a finger tapped or a mouse clicked, its bar of actions open (point-bar.tsx). */
-  const [selected, setSelected] = useState<number | null>(null);
+  /** The points selected, ascending: one a finger tapped or a mouse clicked, more with Ctrl/⌘. */
+  const [selected, setSelected] = useState<number[]>([]);
   /** The point whose handles show: the one the mouse pressed, as a pen tool selects it. */
   const [handlesAt, setHandlesAt] = useState<number | null>(null);
 
@@ -102,7 +108,9 @@ export function useDrawing(
    */
   const joinRef = useRef<LngLat | null>(null);
   /** The handle the last point, placed smooth, sends the stretch still to come. */
-  const pendingOutRef = useRef<{ point: LngLat; out: LngLat } | null>(null);
+  const pendingOutRef = useRef<PendingOut | null>(null);
+  /** Whether a press holds the drawing: Undo and Redo wait (draw-context.ts, grab). */
+  const holdingRef = useRef(false);
   const borrowRef = useRef<Borrow | null>(null);
   const followRef = useRef(opts.onFollow);
   const hotspotsRef = useRef(opts.hotspots);
@@ -119,26 +127,30 @@ export function useDrawing(
     followRef.current = opts.onFollow;
     hotspotsRef.current = opts.hotspots;
   });
-  const selectedRef = useRef<number | null>(null);
-  /**
-   * The first and last points a right-click added by joining a saved line.
-   * While the last is still the drawing's last, Undo takes the whole join
-   * back in one step rather than one borrowed point at a time.
-   */
-  const connectedRef = useRef<{ spot: LngLat; end: LngLat } | null>(null);
-  /**
-   * What each Undo took off the end, newest last, with the drawing it left.
-   * Redo puts a step back only while the drawing is still exactly that one:
-   * any other edit writes new arrays, so the steps lapse without being cleared.
-   */
-  const [redoSteps, setRedoSteps] = useState<RedoStep[]>([]);
+  const selectedRef = useRef<number[]>([]);
+  /** Every ref above, in one object: what the map's handlers and the drawing's parts read. */
+  const drawRefs = useMemo(
+    () => ({
+      points: cpRef,
+      segments: segRef,
+      area: areaRef,
+      picking: pickingRef,
+      join: joinRef,
+      borrow: borrowRef,
+      follow: followRef,
+      hotspots: hotspotsRef,
+      selected: selectedRef,
+      freehand: freehandRef,
+      moving: movingRef,
+      pendingOut: pendingOutRef,
+      holding: holdingRef,
+    }),
+    [],
+  );
 
   // The segments and the router's answers for them.
-  const gaps = useGapResolver(
-    useMemo(() => ({ points: cpRef, segments: segRef, area: areaRef }), []),
-    setSegments,
-  );
-  const { writeSegments, resolveGaps, isStandIn, markStandIn } = gaps;
+  const gaps = useGapResolver(drawRefs, setSegments);
+  const { writeSegments, resolveGaps, isStandIn, markStandIn, settled, resumeWaiting } = gaps;
 
   const showHandlesAt = useCallback((i: number | null) => setHandlesAt(i), []);
 
@@ -151,10 +163,25 @@ export function useDrawing(
   /** Move, where clicks select and drag but never add a point; or back to Snap | Draw. */
   const setMoving = useCallback((isMoving: boolean) => setMovingState(isMoving), []);
 
-  const select = useCallback((i: number | null) => {
-    selectedRef.current = i;
-    setSelected(i);
+  const writeSelection = useCallback((next: number[]) => {
+    selectedRef.current = next;
+    setSelected(next);
   }, []);
+  /** Point `i` selected alone, or (null) none. */
+  const select = useCallback(
+    (i: number | null) => writeSelection(i === null ? [] : [i]),
+    [writeSelection],
+  );
+  /** Ctrl/⌘+click: point `i` added to the selection, or taken out. */
+  const toggleSelect = useCallback(
+    (i: number) => writeSelection(toggled(selectedRef.current, i)),
+    [writeSelection],
+  );
+  /** A Ctrl/⌘+drag box: its points added to the selection. */
+  const selectAlso = useCallback(
+    (indices: readonly number[]) => writeSelection(withAdded(selectedRef.current, indices)),
+    [writeSelection],
+  );
 
   // A point added or taken away moves every index after it, so a selection
   // lasts only while the drawing keeps its number of points.
@@ -174,8 +201,19 @@ export function useDrawing(
     [select, showHandlesAt],
   );
 
+  // Every edit below records the drawing as it was first, for Undo.
+  const history = useHistory(drawRefs, {
+    writePoints,
+    writeSegments,
+    setBorrow,
+    settled,
+    resumeWaiting,
+  });
+  const { record, clear: clearHistory } = history;
+
   const addPoint = useCallback(
     async (point: LngLat) => {
+      record();
       const mode: SnapMode = freehandRef.current ? 'freehand' : 'snapped';
       const join = joinRef.current ? cpRef.current.indexOf(joinRef.current) : -1;
       if (join !== -1 && !areaRef.current) {
@@ -203,7 +241,7 @@ export function useDrawing(
       }
       await resolveGaps(prevLen - 1, [mode]);
     },
-    [resolveGaps, writePoints, writeSegments],
+    [record, resolveGaps, writePoints, writeSegments],
   );
 
   /**
@@ -215,6 +253,7 @@ export function useDrawing(
     async (point: LngLat, out: LngLat) => {
       const hasJoin = !!joinRef.current && cpRef.current.includes(joinRef.current);
       if (!freehandRef.current || areaRef.current || hasJoin) return addPoint(point);
+      record();
       const prevLen = cpRef.current.length;
       const prev = cpRef.current[prevLen - 1];
       const c1 = prev
@@ -227,7 +266,7 @@ export function useDrawing(
       // Placed, it is the point selected: its handles stay shown, as a pen tool's do.
       showHandlesAt(cpRef.current.indexOf(point));
     },
-    [addPoint, writePoints, writeSegments, showHandlesAt],
+    [addPoint, record, writePoints, writeSegments, showHandlesAt],
   );
 
   /**
@@ -247,101 +286,62 @@ export function useDrawing(
   /** Split a segment by dropping a new control point into it. */
   const insertPoint = useCallback(
     async (gap: number, point: LngLat) => {
+      record();
       const edit = insertInGap(cpRef.current, segRef.current, gap, point);
       writePoints(edit.points);
       writeSegments(edit.segments);
       if (edit.resolve) await resolveGaps(edit.resolve.from, edit.resolve.modes);
     },
-    [resolveGaps, writePoints, writeSegments],
+    [record, resolveGaps, writePoints, writeSegments],
   );
 
-  /** Remove a control point, healing the two segments around it into one; a hotspot keeps 3. */
+  /** Remove a point, its two stretches healed into one; a hotspot keeps 3; none while held. */
   const deletePoint = useCallback(
     async (idx: number) => {
-      if (!canDeleteFrom(!!areaRef.current, cpRef.current.length)) return;
+      if (holdingRef.current || !canDeleteFrom(!!areaRef.current, cpRef.current.length)) return;
+      record();
       const edit = removeAt(cpRef.current, segRef.current, idx);
       writePoints(edit.points);
       writeSegments(edit.segments);
       if (edit.resolve) await resolveGaps(edit.resolve.from, edit.resolve.modes);
     },
-    [resolveGaps, writePoints, writeSegments],
+    [record, resolveGaps, writePoints, writeSegments],
+  );
+
+  /** Several points removed in one edit (remove-points.ts); a hotspot keeps 3, refusing it whole. */
+  const deletePoints = useCallback(
+    async (indices: readonly number[]) => {
+      const count = cpRef.current.length;
+      if (holdingRef.current || !canDeleteFrom(!!areaRef.current, count, indices.length)) return;
+      record();
+      const edit = removePoints(cpRef.current, segRef.current, indices);
+      writePoints(edit.points);
+      writeSegments(edit.segments);
+      await Promise.all(edit.resolve.map((r) => resolveGaps(r.from, r.modes)));
+    },
+    [record, resolveGaps, writePoints, writeSegments],
   );
 
   /**
    * Flip one segment between routed and straight. This is the escape hatch for
-   * a stretch the router refuses, and the retry for one where it failed.
+   * a stretch the router refuses, and the retry for one where it failed. None while held.
    */
   const toggleSegment = useCallback(
     async (gap: number) => {
+      if (holdingRef.current) return;
       const current: SnapMode = segRef.current[gap]?.snap ?? 'snapped';
+      record();
       await resolveGaps(gap, [current === 'snapped' ? 'freehand' : 'snapped']);
     },
-    [resolveGaps],
+    [record, resolveGaps],
   );
 
-  const undo = useCallback(() => {
-    // Straight after a join, Undo takes the whole join back.
-    const joined = connectedRef.current;
-    const pts = cpRef.current;
-    if (joined && pts[pts.length - 1] === joined.end) {
-      const at = pts.indexOf(joined.spot);
-      if (at > 0) {
-        connectedRef.current = null;
-        writePoints(pts.slice(0, at));
-        writeSegments(segRef.current.slice(0, at - 1));
-        setBorrow(null);
-        return;
-      }
-    }
-    const join = joinRef.current ? cpRef.current.indexOf(joinRef.current) : -1;
-    // Before a borrowed end, the last point drawn is the one just ahead of the
-    // join. With none drawn yet there is nothing of the owner's to take back.
-    if (join !== -1) {
-      if (join > 0) void deletePoint(join - 1);
-      return;
-    }
-    const before = { points: cpRef.current, segments: segRef.current };
-    if (before.points.length === 0) return;
-    writePoints(before.points.slice(0, -1));
-    writeSegments(before.segments.slice(0, -1));
-    // A stretch still waiting for the router loses its answer here, so it can't come back.
-    const taken = before.segments.at(-1);
-    if (taken && isStandIn(taken)) return;
-    setRedoSteps((steps) => [
-      ...steps,
-      { ...before, pointsAfter: cpRef.current, segmentsAfter: segRef.current },
-    ]);
-  }, [deletePoint, writePoints, writeSegments, isStandIn]);
-
-  const redoStep = redoSteps.at(-1);
-  const canRedo =
-    redoStep !== undefined &&
-    redoStep.pointsAfter === controlPoints &&
-    redoStep.segmentsAfter === segments;
-
-  const redo = useCallback(() => {
-    if (!canRedo) return;
-    setRedoSteps(redoSteps.slice(0, -1));
-    writePoints(redoStep.points);
-    writeSegments(redoStep.segments);
-  }, [canRedo, redoStep, redoSteps, writePoints, writeSegments]);
-
-  // The finger's Delete, Put back and the follow offer. Called here so its Put
+  // The point bar's Delete, Put back and the follow offer. Called here so its Put
   // back timer keeps its place among the effects.
   const pointBar = usePointBar(
-    useMemo(
-      () => ({
-        points: cpRef,
-        segments: segRef,
-        join: joinRef,
-        connected: connectedRef,
-        selected: selectedRef,
-        follow: followRef,
-      }),
-      [],
-    ),
-    { deletePoint, writePoints, writeSegments, resolveGaps, isStandIn },
-    controlPoints,
+    drawRefs,
+    { deletePoints, latest: history.latest, undo: history.undo },
+    { controlPoints, nextUndo: history.nextUndo },
   );
   const { setFollowOffer, clear: clearPointBar } = pointBar;
 
@@ -369,8 +369,8 @@ export function useDrawing(
     setPicking(null);
     pickingRef.current = null;
     joinRef.current = null;
-    connectedRef.current = null;
-  }, [writePoints, writeSegments, clearPointBar]);
+    clearHistory();
+  }, [writePoints, writeSegments, clearPointBar, clearHistory]);
 
   /**
    * Every way a drawing begins: the last one cleared, snapping on, then what
@@ -448,22 +448,15 @@ export function useDrawing(
   );
 
   // Extend's keep of one side of the picked spot, and a right-click's join.
-  const { keep, joinGate, connect } = useLineBorrowing(
-    useMemo(
-      () => ({
-        points: cpRef,
-        segments: segRef,
-        area: areaRef,
-        picking: pickingRef,
-        join: joinRef,
-        borrow: borrowRef,
-        connected: connectedRef,
-        freehand: freehandRef,
-      }),
-      [],
-    ),
-    { writePoints, writeSegments, resolveGaps, setBorrow, setPicking },
-  );
+  const { keep, joinGate, connect } = useLineBorrowing(drawRefs, {
+    writePoints,
+    writeSegments,
+    resolveGaps,
+    setBorrow,
+    setPicking,
+    record,
+    clearHistory,
+  });
 
   /** Begin tracing a hotspot outline. */
   const startArea = useCallback(
@@ -534,27 +527,9 @@ export function useDrawing(
   // ------------------------------------------------------ layers and events
 
   useDrawLayers(map);
-  useDrawEvents(
-    map,
-    drawing,
-    useMemo(
-      () => ({
-        points: cpRef,
-        segments: segRef,
-        area: areaRef,
-        picking: pickingRef,
-        join: joinRef,
-        borrow: borrowRef,
-        follow: followRef,
-        hotspots: hotspotsRef,
-        selected: selectedRef,
-        freehand: freehandRef,
-        moving: movingRef,
-        pendingOut: pendingOutRef,
-      }),
-      [],
-    ),
-    {
+  // One object for the drawing's life, so the map's handlers are never bound again mid-drag.
+  const drawActions = useMemo(
+    (): DrawActions => ({
       setPicking,
       addPoint,
       addSmoothPoint,
@@ -568,10 +543,38 @@ export function useDrawing(
       markStandIn,
       isStandIn,
       select,
+      toggleSelect,
+      selectAlso,
+      snapshot: history.snapshot,
+      record,
+      hold: history.hold,
       showHandlesAt,
       setFollowOffer,
-    },
+    }),
+    [
+      addPoint,
+      addSmoothPoint,
+      reshape,
+      insertPoint,
+      deletePoint,
+      toggleSegment,
+      resolveGaps,
+      writePoints,
+      writeSegments,
+      markStandIn,
+      isStandIn,
+      select,
+      toggleSelect,
+      selectAlso,
+      history.snapshot,
+      record,
+      history.hold,
+      showHandlesAt,
+      setFollowOffer,
+    ],
   );
+  useDrawEvents(map, drawing, drawRefs, drawActions);
+  useGhostDot(map, drawing, segments, drawRefs);
 
   // -------------------------------------------------------------- rendering
 
@@ -618,19 +621,7 @@ export function useDrawing(
     controlPoints,
     // Draw, not Move: the cursor line is offered.
     freehand && !moving,
-    useMemo(
-      () => ({
-        points: cpRef,
-        segments: segRef,
-        freehand: freehandRef,
-        moving: movingRef,
-        area: areaRef,
-        picking: pickingRef,
-        join: joinRef,
-        pendingOut: pendingOutRef,
-      }),
-      [],
-    ),
+    drawRefs,
   );
   useSnapPreview(
     map,
@@ -638,17 +629,7 @@ export function useDrawing(
     controlPoints,
     // Draw or Move: no Snap preview.
     freehand || moving,
-    useMemo(
-      () => ({
-        points: cpRef,
-        freehand: freehandRef,
-        moving: movingRef,
-        area: areaRef,
-        picking: pickingRef,
-        join: joinRef,
-      }),
-      [],
-    ),
+    drawRefs,
   );
 
   return {
@@ -687,22 +668,25 @@ export function useDrawing(
     loadArea,
     adoptHotspot,
     cancel,
-    undo,
-    /** Puts back what the last Undo took, while nothing else has changed since. */
-    redo,
-    canRedo,
+    /** Takes back the last edit, whatever it was (use-history.ts). */
+    undo: history.undo,
+    canUndo: history.canUndo,
+    /** Puts back what the last Undo took, until another edit is made. */
+    redo: history.redo,
+    canRedo: history.canRedo,
     addPoint,
     insertPoint,
     deletePoint,
     toggleSegment,
-    /** The point a finger tapped or a mouse clicked, or null; its bar is point-bar.tsx. */
+    /** The points selected, ascending; their bar is point-bar.tsx. */
     selected,
     select,
     /** Hides the selected point's handles: Escape, with select(null) (use-draw-keys.ts). */
     hideHandles: useCallback(() => showHandlesAt(null), [showHandlesAt]),
     deleteSelected: pointBar.deleteSelected,
-    /** Whether the last Delete can still be put back. */
+    /** Whether the last Delete can still be put back, and how many points it took. */
     canPutBack: pointBar.canPutBack,
+    deletedCount: pointBar.deletedCount,
     putBack: pointBar.putBack,
     /** The lines a finger tap just added a point on, while that point is still the last. */
     followOffer: pointBar.followOffer,
