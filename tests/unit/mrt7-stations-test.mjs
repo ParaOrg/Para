@@ -87,6 +87,29 @@ test('the box sits over the station, whichever side of the track it stands', () 
   assert.ok(Math.abs((middle[0] - 121) / EAST) < 0.2);
 });
 
+test('a platform in a wide road reaches to the road on each side, past the limit if it must', () => {
+  // University Avenue: a 23 m platform, the roads 30 m north and 45 m south of the track.
+  const roads = [
+    [at(-300, 30), at(300, 30)],
+    [at(300, -45), at(-300, -45)],
+    [at(-300, -90), at(300, -90)], // a street beyond: not the nearest on its side
+  ];
+  const box = stationBox(outline(220, 23), EAST_TRACK, roads);
+  assert.equal(box.toRoads, true);
+  const [along, across] = sidesOf(box.ring);
+  assert.ok(Math.abs(along - MIN_WIDTH_M) < 0.2, `along ${along}`);
+  assert.ok(Math.abs(across - 75) < 0.2, `across ${across}`);
+  assert.ok(reachM(box.ring) > MAX_CENTRED_M);
+  const lats = box.ring.map((p) => (p[1] - LAT) / NORTH);
+  assert.ok(Math.abs(Math.max(...lats) - 30) < 0.2 && Math.abs(Math.min(...lats) + 45) < 0.2);
+});
+
+test('with a road on one side only, the box is made as without roads', () => {
+  const box = stationBox(outline(220, 23), EAST_TRACK, [[at(-300, 30), at(300, 30)]]);
+  assert.equal(box.toRoads, false);
+  assert.ok(reachM(box.ring) <= MAX_CENTRED_M);
+});
+
 test('no box without an outline or a track', () => {
   assert.equal(stationBox([], EAST_TRACK), null);
   assert.equal(stationBox(outline(40, 30), []), null);

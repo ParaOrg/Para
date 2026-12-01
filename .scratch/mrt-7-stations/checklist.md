@@ -19,7 +19,7 @@ outline on OpenStreetMap, laid along its track, at least 20 m wide, named "MRT-7
 its informal name what people say, the sign's name an alias where the two differ, and its note the
 OpenStreetMap way it came from. Then cut to reach at most 59 m, so a tap in it while drawing a route
 lands in its middle (PR #1325). On Commonwealth most stations' outlines span the road, so most boxes
-come out square, 42 to 59 m. No `line` is set. The links are the studio's own save rule on each
+come out square, 42 to 59 m; University Avenue reaches across to the roads instead (below). No `line` is set. The links are the studio's own save rule on each
 route already drawn.
 
 ## How to draw one by hand
@@ -75,25 +75,29 @@ OpenStreetMap; © OpenStreetMap contributors, ODbL). Each link opens the spot on
   Made: 42 × 42 m, 9 links.
 - [x] **University Avenue**: informal "University Avenue". 14.65504, 121.05492,
   [OSM](https://www.openstreetmap.org/?mlat=14.65504&mlon=121.05492#map=18/14.65504/121.05492).
-  Made: 55 × 23 m, **0 links**. On OpenStreetMap the station is only its platform, in the middle
-  of Commonwealth, and the road lines run 28 to 31 m from it, beyond a 60 m box's reach.
+  On OpenStreetMap the station is only its 23 m platform in the middle of Commonwealth, with the
+  road lines 28 to 31 m off, so the owner chose (2026-12-01) a box that reaches the road on each
+  side, past 60 m if it must: 20 m along the track, 58 m across. Made: 11 links. It reaches 59.5 m as
+  the studio measures it, so today a Snap tap inside it still centres on it; regenerated after a
+  road line moves outward it would pass `MAX_CENTRED_M`, and a tap inside it would stay where it
+  lands.
 - [x] **Quezon Memorial Circle**: joins the place the Quezon City Hall NHA Interchange terminal
   carries, whose informal name is **"Quezon City Hall"**, so the box's informal name is "Quezon
-  City Hall" with "Quezon Memorial Circle" as its alias. 14.65223, 121.04759,
+  City Hall" with "Quezon Memorial Circle" as its alias (the owner confirmed it, 2026-12-01). 14.65223, 121.04759,
   [OSM](https://www.openstreetmap.org/?mlat=14.65223&mlon=121.04759#map=18/14.65223/121.04759).
   Made: 52 × 52 m, 0 links (no route drawn passes it yet).
-- [x] **North Avenue (common station)**: MRT-3's North Avenue box does **not** cover it. The
+- [x] **North Avenue (common station)**: **not skipped**, because MRT-3's North Avenue box does
+  **not** cover it. The
   landmarks file's point (14.65763, 121.03629) is the Metro Manila Subway's North Avenue station
   (OpenStreetMap node 13565942044, network "Metro Manila Subway"), not MRT-7's. MRT-7's is its own
   platform by the North Triangle Common Station (way 910344270, 14.65515, 121.03207,
   [OSM](https://www.openstreetmap.org/?mlat=14.65515&mlon=121.03207#map=18/14.65515/121.03207)),
-  some 330 m north of MRT-3's box. Made: 51 × 44 m, informal "North Avenue", so it joins MRT-3's
-  North Avenue place; 0 links (no route drawn passes it yet).
+  some 330 m north of MRT-3's box. Made: 51 × 44 m, informal "North Avenue", so it and MRT-3's box
+  are one place, "North Avenue", as the owner confirmed (2026-12-01); 0 links (no route drawn passes
+  it yet).
 
 ## Still open
 
 - Tala and San Jose del Monte: draw by hand, or add them to the script's `STATIONS` once
   OpenStreetMap has them and regenerate.
-- University Avenue: whether to widen its box past 60 m, or draw it on a kerb, so the Commonwealth
-  routes list it.
 - The owner applies the paste files and republishes.

@@ -28,6 +28,7 @@ import {
   segmentsIntersect,
 } from '../../src/features/routes/geo/ring.ts';
 import { placeKey } from '../../src/features/routes/model/places.ts';
+import { isLineMode } from '../../src/features/routes/model/routes.ts';
 import { haversine, roundLngLat } from '../../src/shared/utils/geo.ts';
 import { checkMapData } from '../checks/check-map-data.mjs';
 import { assembleMap } from '../publish/assemble.mjs';
@@ -60,7 +61,9 @@ export const STATIONS = [
   { sign: 'Batasan', osm: 'way/901908936' },
   { sign: 'Don Antonio', osm: 'way/26202828' },
   { sign: 'Tandang Sora', osm: 'way/670398505' },
-  { sign: 'University Avenue', osm: 'way/529409684' },
+  // Its outline is only the platform, in the middle of Commonwealth: the box reaches across to the
+  // road on each side, past MAX_CENTRED_M, so the routes there pass it (the owner, 2026-12-01).
+  { sign: 'University Avenue', osm: 'way/529409684', toRoads: true },
   // The place the Quezon City Hall NHA Interchange terminal carries, as the owner wants.
   { sign: 'Quezon Memorial Circle', osm: 'way/547151163', informal: 'Quezon City Hall' },
   // MRT-7's own platform by the North Triangle Common Station, some 330 m north of MRT-3's box.
@@ -186,16 +189,21 @@ function mapCheck({ directionRows, hotspotRows, linkRows }, date) {
 
 async function main() {
   const date = new Date().toISOString().slice(0, 10);
-  const track = await trackOf();
-  const built = [];
-  for (const station of STATIONS) {
-    const box = stationBox(await outlineOf(station), track);
-    if (!box) throw new Error(`${station.osm}: no outline or no track near it`);
-    built.push({ station, box, row: stationRow(station, box.ring, date) });
-  }
   const config = databaseConfig(ROOT);
   if (!config) throw new Error('No database address or publishable key (.env.production).');
   const rows = await databaseReader(config).tables();
+  // The road routes' lines, for a box that reaches across to the roads.
+  const roads = rows.directionRows
+    .filter((v) => v.route && !isLineMode(v.route.mode) && v.shape?.coordinates?.length > 1)
+    .map((v) => v.shape.coordinates);
+  const track = await trackOf();
+  const built = [];
+  for (const station of STATIONS) {
+    const box = stationBox(await outlineOf(station), track, station.toRoads ? roads : null);
+    if (!box) throw new Error(`${station.osm}: no outline or no track near it`);
+    if (station.toRoads && !box.toRoads) throw new Error(`${station.osm}: no road on each side`);
+    built.push({ station, box, row: stationRow(station, box.ring, date) });
+  }
   const ours = new Set(built.map((b) => b.row.id));
   const before = planRelink(rows, () => false);
   const withBoxes = { ...rows, hotspotRows: [...rows.hotspotRows, ...built.map((b) => b.row)] };

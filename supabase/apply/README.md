@@ -1011,13 +1011,13 @@ track, at least 20 m wide, here cut to reach at most 59 m (the studio centres a 
 and works the links out with the studio's own save rule, as the beside relink does. Station outlines
 © OpenStreetMap contributors, ODbL 1.0.
 
-All 70 links are passes (the 5 m rule), none beside, so they are the same under the rule live today and
+All 81 links are passes (the 5 m rule), none beside, so they are the same under the rule live today and
 under ADR 0013: the apply need not wait for the beside rule to reach `main`.
 
 | File | What it does |
 | --- | --- |
 | `20261201120000_mrt7_stations_check.sql` | Read-only dry run: the boxes and links planned, how many are already there, other hotspots with a box's name or within 60 m of a box's middle, the directions it links redrawn, taken down or gone since the plan, open drafts on the routes it links and hotspot drafts on a box's spot or name, and the `stop` and `route_stop` row counts. |
-| `20261201120000_mrt7_stations_apply.sql` | One transaction: adds the 12 hintuans, approved and ready to publish (their maker the MRT-3 stations' maker, as the rail import's), and 70 links on 17 directions. Refuses, changing nothing, when a box is already there (so a second run stops at once), when another hotspot has a box's name or stands within 60 m of one, while a draft is open on a route it links or a hotspot draft is on a box's spot or name, or when a direction it links was redrawn since the plan (then regenerate). |
+| `20261201120000_mrt7_stations_apply.sql` | One transaction: adds the 12 hintuans, approved and ready to publish (their maker the MRT-3 stations' maker, as the rail import's), and 81 links on 19 directions. Refuses, changing nothing, when a box is already there (so a second run stops at once), when another hotspot has a box's name or stands within 60 m of one, while a draft is open on a route it links or a hotspot draft is on a box's spot or name, or when a direction it links was redrawn since the plan (then regenerate). |
 | `20261201120000_mrt7_stations_revert.sql` | One transaction: removes the 12 hintuans and every link to them, also any a studio save wrote since. Refuses while a route starts or ends at one, or a draft is open on one or on a route linked to one. |
 
 The 12 boxes, north to south:
@@ -1033,9 +1033,17 @@ The 12 boxes, north to south:
 | MRT-7 Batasan Station (way/901908936) | 45 × 45 m | Batasan | its own | 9 |
 | MRT-7 Don Antonio Station (way/26202828) | 44 × 44 m | Don Antonio | its own | 9 |
 | MRT-7 Tandang Sora Station (way/670398505) | 42 × 42 m | Tandang Sora | its own | 9 |
-| MRT-7 University Avenue Station (way/529409684) | 55 × 23 m | University Avenue | its own | 0 |
+| MRT-7 University Avenue Station (way/529409684) | 20 × 58 m, reaching the roads (below) | University Avenue | its own | 11 |
 | MRT-7 Quezon Memorial Circle Station (way/547151163) | 52 × 52 m | Quezon City Hall (alias Quezon Memorial Circle) | Quezon City Hall (the NHA Interchange terminal's) | 0 |
 | MRT-7 North Avenue Station (way/910344270) | 51 × 44 m | North Avenue | North Avenue (MRT-3's station, some 330 m south) | 0 |
+
+Boxes are along × across the track. University Avenue's outline on OpenStreetMap is only its 23 m
+platform in the middle of Commonwealth, with the road lines some 28 to 31 m off, so its box is made
+otherwise (the owner, 2026-12-01): 20 m along the track, the rail import's narrowest, and across it
+exactly to the nearest road line on each side, uncapped. It is 58 m across the road and reaches
+59.5 m as the studio measures it, so today it happens to stay under `MAX_CENTRED_M` and a Snap tap
+inside it does centre on it. The script does not hold it there: regenerated after a road line moves
+outward, it grows past 60 m, and then a Snap tap inside it stays where it lands.
 
 Tala and San Jose del Monte are not here: OpenStreetMap has neither (2026-12-01). Draw them in the
 studio, or add them to `STATIONS` in the script once OpenStreetMap does and regenerate.
@@ -1046,11 +1054,11 @@ studio, or add them to `STATIONS` in the script once OpenStreetMap does and rege
    the beside relink also links, which would make it refuse until regenerated. This one checks each
    direction's line, not its route's revision, so the beside relink does not stop it.
 2. Run the check. Expect: boxes planned 12, boxes already there 0, other hotspots with a box's name 0,
-   within 60 m 0, planned links 70, already linked 0, directions redrawn 0, open drafts 0 and 0. Open
+   within 60 m 0, planned links 81, already linked 0, directions redrawn 0, open drafts 0 and 0. Open
    drafts: publish or discard them first. A direction redrawn: regenerate (below).
-3. Run the apply. It ends with a notice, `mrt7: 12 hintuan(s) and 70 link(s) added`.
-4. Run the check again: boxes already there 12, already linked 70, `stop rows now` up by 12 and
-   `route_stop rows now` up by 70.
+3. Run the apply. It ends with a notice, `mrt7: 12 hintuan(s) and 81 link(s) added`.
+4. Run the check again: boxes already there 12, already linked 81, `stop rows now` up by 12 and
+   `route_stop rows now` up by 81.
 5. **Republish**: run the Publish map workflow, or wait for the nightly run. The 12 boxes reach the
    commuter map only then.
 

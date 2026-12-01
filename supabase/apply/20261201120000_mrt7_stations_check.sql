@@ -12,11 +12,12 @@ with mrt7_boxes(id, name, lng, lat) as (values
     ('d84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 'MRT-7 Batasan Station', 121.086261, 14.685111),
     ('8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 'MRT-7 Don Antonio Station', 121.082712, 14.677111),
     ('def19363-26b3-5855-b3e0-d363dc170256'::uuid, 'MRT-7 Tandang Sora Station', 121.0675, 14.663328),
-    ('f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 'MRT-7 University Avenue Station', 121.054921, 14.655036),
+    ('f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 'MRT-7 University Avenue Station', 121.054914, 14.655048),
     ('ddd06838-432f-5a5c-826a-b225822812b5'::uuid, 'MRT-7 Quezon Memorial Circle Station', 121.047646, 14.652237),
     ('e1ffb77d-82ca-5dca-9cd4-07cebb79cf5d'::uuid, 'MRT-7 North Avenue Station', 121.03207, 14.655152)
 ),
 mrt7_planned(route_variant_id, stop_id, stop_sequence) as (values
+    ('035d8d0e-b4e1-4582-9833-a8566c18e15c'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 71), -- bus UP Diliman → UPLB: MRT-7 University Avenue Station
     ('2eed1668-fdc4-4a7c-b644-e706153f33fc'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 67), -- jeepney SM Fairview → Bagong Silang Kanan 5: MRT-7 Mindanao Avenue Station
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 717), -- bus S. Palay → PITX: MRT-7 Sacred Heart Station
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 820), -- bus S. Palay → PITX: MRT-7 Quirino Station
@@ -26,6 +27,8 @@ mrt7_planned(route_variant_id, stop_id, stop_sequence) as (values
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 1122), -- bus S. Palay → PITX: MRT-7 Batasan Station
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 1149), -- bus S. Palay → PITX: MRT-7 Don Antonio Station
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 1203), -- bus S. Palay → PITX: MRT-7 Tandang Sora Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 1219), -- bus S. Palay → PITX: MRT-7 University Avenue Station
+    ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 50), -- jeepney Philcoa → Novaliches: MRT-7 University Avenue Station
     ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 66), -- jeepney Philcoa → Novaliches: MRT-7 Tandang Sora Station
     ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 123), -- jeepney Philcoa → Novaliches: MRT-7 Don Antonio Station
     ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 147), -- jeepney Philcoa → Novaliches: MRT-7 Batasan Station
@@ -34,11 +37,13 @@ mrt7_planned(route_variant_id, stop_id, stop_sequence) as (values
     ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 260), -- jeepney Philcoa → Novaliches: MRT-7 Regalado Avenue Station
     ('64bbc1b8-0aea-46df-a664-8fc681c1242d'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 140), -- jeepney Capitol → SM Fairview: MRT-7 Quirino Station
     ('78cd7692-4c2a-410d-b3e0-5d8f56eb8326'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 400), -- jeepney Bagong Silang Kanan 5 → SM Fairview: MRT-7 Mindanao Avenue Station
+    ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 390), -- jeepney Pier → Dahlia: MRT-7 University Avenue Station
     ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 406), -- jeepney Pier → Dahlia: MRT-7 Tandang Sora Station
     ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 463), -- jeepney Pier → Dahlia: MRT-7 Don Antonio Station
     ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 487), -- jeepney Pier → Dahlia: MRT-7 Batasan Station
     ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 517), -- jeepney Pier → Dahlia: MRT-7 Manggahan Station
     ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 565), -- jeepney Pier → Dahlia: MRT-7 Doña Carmen Station
+    ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 164), -- jeepney Cubao → SM Fairview: MRT-7 University Avenue Station
     ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 180), -- jeepney Cubao → SM Fairview: MRT-7 Tandang Sora Station
     ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 238), -- jeepney Cubao → SM Fairview: MRT-7 Don Antonio Station
     ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 262), -- jeepney Cubao → SM Fairview: MRT-7 Batasan Station
@@ -57,17 +62,21 @@ mrt7_planned(route_variant_id, stop_id, stop_sequence) as (values
     ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 220), -- jeepney Novaliches → Philcoa: MRT-7 Batasan Station
     ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 247), -- jeepney Novaliches → Philcoa: MRT-7 Don Antonio Station
     ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 300), -- jeepney Novaliches → Philcoa: MRT-7 Tandang Sora Station
+    ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 315), -- jeepney Novaliches → Philcoa: MRT-7 University Avenue Station
     ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 49), -- jeepney Dahlia → Pier: MRT-7 Doña Carmen Station
     ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 90), -- jeepney Dahlia → Pier: MRT-7 Manggahan Station
     ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 120), -- jeepney Dahlia → Pier: MRT-7 Batasan Station
     ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 147), -- jeepney Dahlia → Pier: MRT-7 Don Antonio Station
     ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 200), -- jeepney Dahlia → Pier: MRT-7 Tandang Sora Station
+    ('aefcce52-56a0-4d22-9e45-9d741bb96dc9'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 215), -- jeepney Dahlia → Pier: MRT-7 University Avenue Station
     ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 488), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Regalado Avenue Station
     ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 521), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Doña Carmen Station
     ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 562), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Manggahan Station
     ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 592), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Batasan Station
     ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 619), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Don Antonio Station
     ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 672), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 Tandang Sora Station
+    ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 687), -- jeepney Bagong Silang Kanan 5 → Philcoa: MRT-7 University Avenue Station
+    ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 133), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 University Avenue Station
     ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 149), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Tandang Sora Station
     ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 207), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Don Antonio Station
     ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 231), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Batasan Station
@@ -76,6 +85,8 @@ mrt7_planned(route_variant_id, stop_id, stop_sequence) as (values
     ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 345), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Regalado Avenue Station
     ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 422), -- jeepney Philcoa → Bagong Silang Kanan 5: MRT-7 Mindanao Avenue Station
     ('cd32dcb1-2145-410d-9589-0a8baaeea51a'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 28), -- jeepney SM Fairview → Capitol: MRT-7 Quirino Station
+    ('d3318898-b4e0-4964-8eba-2c69c89bd839'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 437), -- bus Ortigas Ave. → Quezon City Hall: MRT-7 University Avenue Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 650), -- bus PITX → S. Palay: MRT-7 University Avenue Station
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 667), -- bus PITX → S. Palay: MRT-7 Tandang Sora Station
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '8621fbf8-105e-51d6-8d16-fed4e54dc198'::uuid, 724), -- bus PITX → S. Palay: MRT-7 Don Antonio Station
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'd84ad6e4-6622-5d96-ab56-44d82f18c15b'::uuid, 748), -- bus PITX → S. Palay: MRT-7 Batasan Station
@@ -89,6 +100,7 @@ mrt7_planned(route_variant_id, stop_id, stop_sequence) as (values
     ('ebd4cb2e-d422-4dc9-acb0-620b37fd5f44'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 182) -- e_jeepney Malaria → SM Fairview: MRT-7 Quirino Station
 ),
 mrt7_lines(route_variant_id, saved_at) as (values
+    ('035d8d0e-b4e1-4582-9833-a8566c18e15c'::uuid, '2026-11-27T06:14:06.650714+00:00'::timestamptz),
     ('2eed1668-fdc4-4a7c-b644-e706153f33fc'::uuid, '2026-10-21T16:43:10.994715+00:00'::timestamptz),
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '2026-11-30T15:18:09.788846+00:00'::timestamptz),
     ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, '2026-11-27T06:54:17.020188+00:00'::timestamptz),
@@ -104,6 +116,7 @@ mrt7_lines(route_variant_id, saved_at) as (values
     ('c0d2d9f4-5501-4116-b61c-42b9571bcea4'::uuid, '2026-11-29T16:14:11.353213+00:00'::timestamptz),
     ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, '2026-11-29T16:14:11.353213+00:00'::timestamptz),
     ('cd32dcb1-2145-410d-9589-0a8baaeea51a'::uuid, '2026-10-21T10:26:20.023624+00:00'::timestamptz),
+    ('d3318898-b4e0-4964-8eba-2c69c89bd839'::uuid, '2026-11-27T10:15:16.843588+00:00'::timestamptz),
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '2026-11-30T15:18:09.788846+00:00'::timestamptz),
     ('ebd4cb2e-d422-4dc9-acb0-620b37fd5f44'::uuid, '2026-11-05T14:58:38.305803+00:00'::timestamptz)
 )
@@ -113,9 +126,9 @@ select * from (values
   ('other hotspots with a box''s name (must be 0)', (select count(*) from public.stop s join mrt7_boxes b on lower(s.name) = lower(b.name) and s.id <> b.id)),
   ('other hotspots within 60 m of a box''s middle (must be 0)', (select count(*) from public.stop s join mrt7_boxes b on s.status = 'approved' and not exists (select 1 from mrt7_boxes o where o.id = s.id) and 111194.93 * sqrt(power(((s.point -> 'coordinates' ->> 0)::float8 - b.lng) * cos(radians(b.lat)), 2) + power((s.point -> 'coordinates' ->> 1)::float8 - b.lat, 2)) < 60)),
   ('planned links', (select count(*) from mrt7_planned)),
-  ('already linked (0 before the apply; 70 after)', (select count(*) from mrt7_planned p join public.route_stop s using (route_variant_id, stop_id))),
+  ('already linked (0 before the apply; 81 after)', (select count(*) from mrt7_planned p join public.route_stop s using (route_variant_id, stop_id))),
   ('directions redrawn, taken down or gone since the plan (must be 0)', (select count(*) from mrt7_lines w left join public.route_variant v on v.id = w.route_variant_id left join public.route r on r.id = v.route_id where v.id is null or v.updated_at <> w.saved_at or r.status <> 'approved')),
-  ('open drafts on the routes it links (must be 0)', (select count(*) from public.draft d where d.kind = 'route' and d.subject_id in ('19300c65-8b9a-4ceb-b266-16259329d71f'::uuid, '8502863e-e47c-4659-a4d2-fc0e391ecba7'::uuid, '4cdd6848-d45c-4e4a-af93-fc0c6afbf875'::uuid, 'b75ea312-d76a-493f-bc31-a58207726f3a'::uuid, 'f7afdd0f-64db-4846-a5d0-dff30a55c12c'::uuid, '0fc17b77-f01a-4b1e-9723-a9b56f05348e'::uuid, '699ca14b-15b2-48bc-80c5-b85fd8d6ef2c'::uuid, '2f496c85-a7b9-489f-a586-801c8ae77949'::uuid, '0e8b6704-4b59-4fae-a91b-b101257fe7ab'::uuid, 'e05562e2-1f0e-4fd6-8945-ec022691be8d'::uuid, '7eacb2d0-7ad3-4cce-8d3a-9bc91ede542e'::uuid))),
+  ('open drafts on the routes it links (must be 0)', (select count(*) from public.draft d where d.kind = 'route' and d.subject_id in ('1d050334-60c2-4362-9b51-edea3f737d6c'::uuid, '19300c65-8b9a-4ceb-b266-16259329d71f'::uuid, '8502863e-e47c-4659-a4d2-fc0e391ecba7'::uuid, '4cdd6848-d45c-4e4a-af93-fc0c6afbf875'::uuid, 'b75ea312-d76a-493f-bc31-a58207726f3a'::uuid, 'f7afdd0f-64db-4846-a5d0-dff30a55c12c'::uuid, '0fc17b77-f01a-4b1e-9723-a9b56f05348e'::uuid, '699ca14b-15b2-48bc-80c5-b85fd8d6ef2c'::uuid, '2f496c85-a7b9-489f-a586-801c8ae77949'::uuid, '0e8b6704-4b59-4fae-a91b-b101257fe7ab'::uuid, 'e05562e2-1f0e-4fd6-8945-ec022691be8d'::uuid, 'c9a86cab-80c3-4f35-b769-1b6028a896bf'::uuid, '7eacb2d0-7ad3-4cce-8d3a-9bc91ede542e'::uuid))),
   ('open hotspot drafts on a box, named like one or within 60 m (must be 0)', (select count(*) from public.draft d join mrt7_boxes b on d.kind = 'hotspot' and (d.subject_id = b.id or lower(d.payload -> 'stop' ->> 'name') = lower(b.name) or 111194.93 * sqrt(power((((d.payload -> 'stop' -> 'point') -> 'coordinates' ->> 0)::float8 - b.lng) * cos(radians(b.lat)), 2) + power(((d.payload -> 'stop' -> 'point') -> 'coordinates' ->> 1)::float8 - b.lat, 2)) < 60))),
   ('stop rows now', (select count(*) from public.stop)),
   ('route_stop rows now', (select count(*) from public.route_stop))

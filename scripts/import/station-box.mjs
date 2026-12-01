@@ -69,8 +69,14 @@ export function boxSides(stationAlong, stationAcross, angle, max = MAX_ACROSS_M)
  * that extent, with the sides boxSides gives. `outline` is the station's outline points as
  * [lng, lat], `track` the line's track as [lng, lat] lines. Four corners, not closed, rounded to
  * six decimals as the studio saves them; null when there is no outline or no track.
+ *
+ * With `roads` (road lines as [lng, lat] lines), the box is instead MIN_WIDTH_M along the track and
+ * reaches across it to the nearest road on each side, so a road line meets its edge: for a station
+ * whose outline is only its platform in the middle of a wide road (University Avenue, the owner,
+ * 2026-12-01). Such a box may reach past MAX_ACROSS_M; one with no road on either side within
+ * ROAD_REACH_M is made as without `roads`.
  */
-export function stationBox(outline, track) {
+export function stationBox(outline, track, roads = null) {
   if (outline.length < 2) return null;
   const origin = [
     outline.reduce((sum, p) => sum + p[0], 0) / outline.length,
@@ -92,17 +98,62 @@ export function stationBox(outline, track) {
     Math.min(...across),
     Math.max(...across),
   ];
-  const sides = boxSides(a1 - a0, c1 - c0, angle);
   const [mu, mv] = [(a0 + a1) / 2, (c0 + c1) / 2];
-  const corner = (su, sv) => {
-    const [du, dv] = [mu + (su * sides.along) / 2, mv + (sv * sides.across) / 2];
+  const toRoads =
+    roads &&
+    roadsEitherSide(
+      roads.map((line) => line.map(toXY)),
+      u,
+      v,
+      [mu, mv],
+      MIN_WIDTH_M,
+    );
+  const sides = toRoads
+    ? { along: MIN_WIDTH_M, across: toRoads.left + toRoads.right }
+    : boxSides(a1 - a0, c1 - c0, angle);
+  // Across the track, from the middle: to each road, or half the width either way.
+  const [vLo, vHi] = toRoads
+    ? [mv - toRoads.right, mv + toRoads.left]
+    : [mv - sides.across / 2, mv + sides.across / 2];
+  const corner = (su, high) => {
+    const [du, dv] = [mu + (su * sides.along) / 2, high ? vHi : vLo];
     return roundLngLat(toLngLat([du * u[0] + dv * v[0], du * u[1] + dv * v[1]]));
   };
   return {
-    ring: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)],
+    ring: [corner(-1, false), corner(1, false), corner(1, true), corner(-1, true)],
     station: { along: a1 - a0, across: c1 - c0 },
     sides,
+    toRoads: Boolean(toRoads),
   };
+}
+
+/**
+ * How far either way across the track a box may reach for the roads (stationBox's `roads`), in
+ * metres from the station's middle: past it, a road is another street.
+ */
+export const ROAD_REACH_M = 50;
+
+/**
+ * How far the nearest road runs from the station's middle on each side of the track, within the
+ * box's length (`along`), measured across the track every metre of each road line. `roads` are in
+ * the station's metres; `u` and `v` the track's direction and its left; `mu`, `mv` the middle.
+ * Null unless a road runs on both sides within ROAD_REACH_M.
+ */
+function roadsEitherSide(roads, u, v, [mu, mv], along) {
+  let [left, right] = [Infinity, Infinity];
+  for (const line of roads)
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]];
+      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+      for (let k = 0; k <= steps; k++) {
+        const [x, y] = [a[0] + ((b[0] - a[0]) * k) / steps, a[1] + ((b[1] - a[1]) * k) / steps];
+        if (Math.abs(x * u[0] + y * u[1] - mu) > along / 2) continue;
+        const off = x * v[0] + y * v[1] - mv;
+        if (off >= 0) left = Math.min(left, off);
+        else right = Math.min(right, -off);
+      }
+    }
+  return left <= ROAD_REACH_M && right <= ROAD_REACH_M ? { left, right } : null;
 }
 
 /** How far a ring reaches, as the studio measures it (tap-point.ts): its bounding box's longer side. */
