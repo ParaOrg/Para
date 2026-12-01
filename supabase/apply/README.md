@@ -996,3 +996,65 @@ The 20 links, by route and direction:
 To regenerate against the tables as they are now (after map edits, say):
 `node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/relink/relink-beside.mjs`
 prints the plan and writes nothing; add `--write` to rewrite the three files, then commit them.
+
+# The MRT-7 stations
+
+Not a migration: no schema changes. The owner's decision of 2026-11-29
+(`.scratch/mrt-7-stations/checklist.md`): MRT-7's stations go on the map as hintuans, stations only,
+with no MRT-7 route while the line is not running, and with no `line` (the check allows only the running
+lines), so the road routes that pass them list them as stops (ADR 0010, ADR 0013). These three files add
+12 of its 14 stations and the links the routes that already pass them are owed. They were generated on
+2026-12-01 by `scripts/import/mrt7-stations.mjs`, which makes each box the way the rail import made
+LRT-1's, LRT-2's and MRT-3's: a rectangle over the station's outline on OpenStreetMap, laid along its
+track, at least 20 m wide, here cut to reach at most 59 m (the studio centres a tap in a box up to 60 m,
+`MAX_CENTRED_M`). It reads the live tables as the publish does (publishable key, published rows only)
+and works the links out with the studio's own save rule, as the beside relink does. Station outlines
+© OpenStreetMap contributors, ODbL 1.0.
+
+All 70 links are passes (the 5 m rule), none beside, so they are the same under the rule live today and
+under ADR 0013: the apply need not wait for the beside rule to reach `main`.
+
+| File | What it does |
+| --- | --- |
+| `20261201120000_mrt7_stations_check.sql` | Read-only dry run: the boxes and links planned, how many are already there, other hotspots with a box's name or within 60 m of a box's middle, the directions it links redrawn, taken down or gone since the plan, open drafts on the routes it links and hotspot drafts on a box's spot or name, and the `stop` and `route_stop` row counts. |
+| `20261201120000_mrt7_stations_apply.sql` | One transaction: adds the 12 hintuans, approved and ready to publish (their maker the MRT-3 stations' maker, as the rail import's), and 70 links on 17 directions. Refuses, changing nothing, when a box is already there (so a second run stops at once), when another hotspot has a box's name or stands within 60 m of one, while a draft is open on a route it links or a hotspot draft is on a box's spot or name, or when a direction it links was redrawn since the plan (then regenerate). |
+| `20261201120000_mrt7_stations_revert.sql` | One transaction: removes the 12 hintuans and every link to them, also any a studio save wrote since. Refuses while a route starts or ends at one, or a draft is open on one or on a route linked to one. |
+
+The 12 boxes, north to south:
+
+| Station (OpenStreetMap) | Box | Informal name | Place it joins | Links |
+| --- | --- | --- | --- | --- |
+| MRT-7 Sacred Heart Station (relation/21066683) | 43 × 43 m | Sacred Heart | its own | 4 |
+| MRT-7 Quirino Station (way/1376146823) | 58 × 58 m | Quirino Highway (alias Quirino) | its own | 7 |
+| MRT-7 Mindanao Avenue Station (way/1469984721) | 59 × 59 m | Mindanao Avenue | its own | 7 |
+| MRT-7 Regalado Avenue Station (way/910654579) | 59 × 59 m | Regalado (alias Regalado Avenue) | its own | 7 |
+| MRT-7 Doña Carmen Station (way/910654580) | 59 × 34 m | Doña Carmen | its own | 9 |
+| MRT-7 Manggahan Station (way/799600846) | 58 × 58 m | Manggahan | its own | 9 |
+| MRT-7 Batasan Station (way/901908936) | 45 × 45 m | Batasan | its own | 9 |
+| MRT-7 Don Antonio Station (way/26202828) | 44 × 44 m | Don Antonio | its own | 9 |
+| MRT-7 Tandang Sora Station (way/670398505) | 42 × 42 m | Tandang Sora | its own | 9 |
+| MRT-7 University Avenue Station (way/529409684) | 55 × 23 m | University Avenue | its own | 0 |
+| MRT-7 Quezon Memorial Circle Station (way/547151163) | 52 × 52 m | Quezon City Hall (alias Quezon Memorial Circle) | Quezon City Hall (the NHA Interchange terminal's) | 0 |
+| MRT-7 North Avenue Station (way/910344270) | 51 × 44 m | North Avenue | North Avenue (MRT-3's station, some 330 m south) | 0 |
+
+Tala and San Jose del Monte are not here: OpenStreetMap has neither (2026-12-01). Draw them in the
+studio, or add them to `STATIONS` in the script once OpenStreetMap does and regenerate.
+
+## Steps
+
+1. Run the beside relink first if it is still to run (above): this apply bumps the revisions of routes
+   the beside relink also links, which would make it refuse until regenerated. This one checks each
+   direction's line, not its route's revision, so the beside relink does not stop it.
+2. Run the check. Expect: boxes planned 12, boxes already there 0, other hotspots with a box's name 0,
+   within 60 m 0, planned links 70, already linked 0, directions redrawn 0, open drafts 0 and 0. Open
+   drafts: publish or discard them first. A direction redrawn: regenerate (below).
+3. Run the apply. It ends with a notice, `mrt7: 12 hintuan(s) and 70 link(s) added`.
+4. Run the check again: boxes already there 12, already linked 70, `stop rows now` up by 12 and
+   `route_stop rows now` up by 70.
+5. **Republish**: run the Publish map workflow, or wait for the nightly run. The 12 boxes reach the
+   commuter map only then.
+
+To regenerate against the tables and OpenStreetMap as they are now:
+`node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/import/mrt7-stations.mjs`
+prints the boxes, their links and anything near them, and writes nothing; add `--write` to rewrite the
+three files, then commit them.
