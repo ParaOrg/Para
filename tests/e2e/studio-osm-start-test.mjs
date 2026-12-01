@@ -20,9 +20,11 @@ import {
   directionsOf,
   done,
   draftOf,
+  drawnPoints,
   go,
   drafted,
   finish,
+  idle,
   log,
   page,
   pointsShown,
@@ -347,16 +349,66 @@ check(
   `${await pointsShown()} points`,
 );
 
-// ---- 10. The map's keys rest while the page covers it
+// ---- 10. The map's keys rest while the page covers it. Each key would act on the map: a point
+// added gives Ctrl+Z an edit, a point selected gives Delete one, Snap gives D a change, and a
+// phone's width gives Ctrl+Enter the toolbar's Done (beside the map on a computer it has none).
+const tool = (name) =>
+  page.getByTestId('snap-draw').getByRole('button', { name }).getAttribute('aria-pressed');
+const selectedPoints = async () =>
+  JSON.stringify(
+    await page.evaluate(async () =>
+      (await window.__src('draw-points')).features
+        .filter((f) => f.properties.selected)
+        .map((f) => f.properties.index),
+    ),
+  );
+await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
+const [lastLng, lastLat] = (await drawnPoints()).at(-1);
+await clickAt([lastLng + 0.002, lastLat + 0.001], 600);
+await idle();
+const pointsBefore = await pointsShown();
+await clickAt((await drawnPoints())[1], 400);
+const selectedBefore = await selectedPoints();
+check(
+  'a point added and one selected, Snap picked: something for each key to change',
+  pointsBefore === SEEDED + 1 && selectedBefore === '[1]' && (await tool('Snap')) === 'true',
+  `${pointsBefore} points, selected ${selectedBefore}`,
+);
+await page.setViewportSize({ width: 390, height: 844 });
 await page.goBack();
 await table.waitFor();
-for (const key of ['Control+z', 'd', 'Delete', 'Control+Enter']) await page.keyboard.press(key);
+// Whether the pen took Space from the page: read once the press has gone through every listener.
+await page.evaluate(() => {
+  window.__spaceTaken = null;
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') setTimeout(() => (window.__spaceTaken = event.defaultPrevented));
+  });
+});
+for (const key of ['Control+z', 'Delete', 'd', 'Space', 'Control+Enter']) {
+  await page.keyboard.press(key);
+}
+await page.waitForTimeout(300);
+const spaceTaken = await page.evaluate(() => window.__spaceTaken);
 await page.goForward();
 await table.waitFor({ state: 'detached' });
 await page.waitForTimeout(800);
 check(
-  'back on the page, Ctrl+Z, d, Delete and Ctrl+Enter leave the drawing under it as it was',
-  (await pointsShown()) === SEEDED && (await page.locator('dialog[open]').count()) === 0,
+  'back on the page, Ctrl+Z, Delete, D, Space and Ctrl+Enter leave the map under it as it was',
+  (await pointsShown()) === pointsBefore &&
+    (await selectedPoints()) === selectedBefore &&
+    (await tool('Snap')) === 'true' &&
+    spaceTaken === false &&
+    !(await saveButton().isVisible()) &&
+    (await page.locator('dialog[open]').count()) === 0,
+  `${await pointsShown()} points, selected ${await selectedPoints()}, Space taken ${spaceTaken}`,
+);
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.locator('body').focus();
+await page.keyboard.press('Control+z');
+await page.waitForTimeout(600);
+check(
+  '  on the map again, Ctrl+Z undoes the added point: the keys were resting, not broken',
+  (await pointsShown()) === pointsBefore - 1,
   `${await pointsShown()} points`,
 );
 
