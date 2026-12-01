@@ -52,8 +52,8 @@ OpenStreetMap; © OpenStreetMap contributors, ODbL). Each link opens the spot on
 - [x] **Quirino**: informal **"Quirino Highway"**, not "Quirino", so it doesn't merge with
   LRT-1's Quirino station in Malate. 14.73546, 121.06668,
   [OSM](https://www.openstreetmap.org/?mlat=14.73546&mlon=121.06668#map=18/14.73546/121.06668).
-  Made: "Quirino Station", 58 × 58 m, alias "Quirino", 7 links. On the map LRT-1's Quirino Station
-  reads "Quirino Station" too; the places stay apart (Quirino Highway, Quirino).
+  Made: ground name **"Quirino Highway Station"** (the owner, 2026-12-01), so on the map it does
+  not read as LRT-1's Quirino Station; 58 × 58 m, alias "Quirino", 7 links.
 - [x] **Mindanao Avenue**: informal "Mindanao Avenue". 14.73303, 121.06124,
   [OSM](https://www.openstreetmap.org/?mlat=14.73303&mlon=121.06124#map=18/14.73303/121.06124).
   Made: 59 × 59 m, 7 links.

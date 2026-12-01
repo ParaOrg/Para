@@ -12,7 +12,7 @@ create temporary table mrt7_boxes (id uuid, name text, lng float8, lat float8) o
 insert into mrt7_boxes (id, name, lng, lat)
 values
     ('6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 'Sacred Heart Station', 121.083961, 14.750317),
-    ('465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 'Quirino Station', 121.066615, 14.735517),
+    ('465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 'Quirino Highway Station', 121.066615, 14.735517),
     ('4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 'Mindanao Avenue Station', 121.061294, 14.732988),
     ('e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 'Regalado Avenue Station', 121.067989, 14.7066),
     ('f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 'Doña Carmen Station', 121.078427, 14.705089),
@@ -29,7 +29,7 @@ values
     ('035d8d0e-b4e1-4582-9833-a8566c18e15c'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 71), -- bus UP Diliman → UPLB: University Avenue Station
     ('2eed1668-fdc4-4a7c-b644-e706153f33fc'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 67), -- jeepney SM Fairview → Bagong Silang Kanan 5: Mindanao Avenue Station
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 717), -- bus S. Palay → PITX: Sacred Heart Station
-    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 820), -- bus S. Palay → PITX: Quirino Station
+    ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 820), -- bus S. Palay → PITX: Quirino Highway Station
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 1018), -- bus S. Palay → PITX: Regalado Avenue Station
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 1051), -- bus S. Palay → PITX: Doña Carmen Station
     ('317de61d-fc6c-4044-8c17-e05c5a73a94f'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 1093), -- bus S. Palay → PITX: Manggahan Station
@@ -44,7 +44,7 @@ values
     ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'f45d2a34-1a82-53b2-bd5c-02c703bd3460'::uuid, 177), -- jeepney Philcoa → Novaliches: Manggahan Station
     ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 225), -- jeepney Philcoa → Novaliches: Doña Carmen Station
     ('3852e02f-c457-4a3e-8dde-cf3451d76b9c'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 260), -- jeepney Philcoa → Novaliches: Regalado Avenue Station
-    ('64bbc1b8-0aea-46df-a664-8fc681c1242d'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 140), -- jeepney Capitol → SM Fairview: Quirino Station
+    ('64bbc1b8-0aea-46df-a664-8fc681c1242d'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 140), -- jeepney Capitol → SM Fairview: Quirino Highway Station
     ('78cd7692-4c2a-410d-b3e0-5d8f56eb8326'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 400), -- jeepney Bagong Silang Kanan 5 → SM Fairview: Mindanao Avenue Station
     ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 390), -- jeepney Pier → Dahlia: University Avenue Station
     ('7b5ce5db-731d-44e5-b6b3-cce2f526bc26'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 406), -- jeepney Pier → Dahlia: Tandang Sora Station
@@ -60,9 +60,9 @@ values
     ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 340), -- jeepney Cubao → SM Fairview: Doña Carmen Station
     ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 375), -- jeepney Cubao → SM Fairview: Regalado Avenue Station
     ('867da6ba-4d5a-42c5-8f24-a1dbd230de55'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 450), -- jeepney Cubao → SM Fairview: Mindanao Avenue Station
-    ('8a30bb09-0ee3-4b65-a4bd-784c75149c72'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 29), -- jeepney SM Fairview → Amparo sa Nana: Quirino Station
+    ('8a30bb09-0ee3-4b65-a4bd-784c75149c72'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 29), -- jeepney SM Fairview → Amparo sa Nana: Quirino Highway Station
     ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 203), -- jeepney Novaliches → Tala: Mindanao Avenue Station
-    ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 230), -- jeepney Novaliches → Tala: Quirino Station
+    ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 230), -- jeepney Novaliches → Tala: Quirino Highway Station
     ('9c8e6422-0faa-4a1a-87bb-d0305125671c'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 331), -- jeepney Novaliches → Tala: Sacred Heart Station
     ('a6dc5193-0dc9-4fde-964f-dd65272f6021'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 432), -- jeepney Bagong Silang Kanan 5 → SM Fairview: Mindanao Avenue Station
     ('ab14dfb3-b3b4-4c44-b5eb-110323fc257a'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 117), -- jeepney Novaliches → Philcoa: Regalado Avenue Station
@@ -93,7 +93,7 @@ values
     ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 309), -- jeepney Philcoa → Bagong Silang Kanan 5: Doña Carmen Station
     ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 345), -- jeepney Philcoa → Bagong Silang Kanan 5: Regalado Avenue Station
     ('c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 422), -- jeepney Philcoa → Bagong Silang Kanan 5: Mindanao Avenue Station
-    ('cd32dcb1-2145-410d-9589-0a8baaeea51a'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 28), -- jeepney SM Fairview → Capitol: Quirino Station
+    ('cd32dcb1-2145-410d-9589-0a8baaeea51a'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 28), -- jeepney SM Fairview → Capitol: Quirino Highway Station
     ('d3318898-b4e0-4964-8eba-2c69c89bd839'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 437), -- bus Ortigas Ave. → Quezon City Hall: University Avenue Station
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'f951f002-b3dd-5918-ae44-4c3cd3b1bb91'::uuid, 650), -- bus PITX → S. Palay: University Avenue Station
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'def19363-26b3-5855-b3e0-d363dc170256'::uuid, 667), -- bus PITX → S. Palay: Tandang Sora Station
@@ -103,10 +103,10 @@ values
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'f6f1da35-612e-5347-b4b8-e6db9662708a'::uuid, 828), -- bus PITX → S. Palay: Doña Carmen Station
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, 'e4daf31a-bc83-577c-8498-f00bf274572d'::uuid, 863), -- bus PITX → S. Palay: Regalado Avenue Station
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, 949), -- bus PITX → S. Palay: Mindanao Avenue Station
-    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 977), -- bus PITX → S. Palay: Quirino Station
+    ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 977), -- bus PITX → S. Palay: Quirino Highway Station
     ('e2418eaa-12b3-42cf-a3b3-9d3ea7519b20'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 1078), -- bus PITX → S. Palay: Sacred Heart Station
     ('ebd4cb2e-d422-4dc9-acb0-620b37fd5f44'::uuid, '6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, 81), -- e_jeepney Malaria → SM Fairview: Sacred Heart Station
-    ('ebd4cb2e-d422-4dc9-acb0-620b37fd5f44'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 182); -- e_jeepney Malaria → SM Fairview: Quirino Station
+    ('ebd4cb2e-d422-4dc9-acb0-620b37fd5f44'::uuid, '465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, 182); -- e_jeepney Malaria → SM Fairview: Quirino Highway Station
 create temporary table mrt7_lines (route_variant_id uuid, saved_at timestamptz) on commit drop;
 insert into mrt7_lines (route_variant_id, saved_at)
 values
@@ -169,7 +169,7 @@ begin
   values
     ('6b4a0696-272e-5e5d-9d91-ae3fa8af8938'::uuid, maker, 'Sacred Heart Station', '{"type":"Point","coordinates":[121.083961,14.750317]}'::jsonb, 'hintuan', '{"type":"Polygon","coordinates":[[[121.084021,14.750052],[121.084235,14.750375],[121.0839,14.750582],[121.083686,14.750259],[121.084021,14.750052]]]}'::jsonb,
      'OpenStreetMap relation/21066683, 2026-12-01', 'Sacred Heart', '{}'::text[], null, 'approved', now(), maker, now(), maker),
-    ('465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, maker, 'Quirino Station', '{"type":"Point","coordinates":[121.066615,14.735517]}'::jsonb, 'hintuan', '{"type":"Polygon","coordinates":[[[121.066881,14.735783],[121.066341,14.735774],[121.066349,14.735252],[121.06689,14.73526],[121.066881,14.735783]]]}'::jsonb,
+    ('465c5ed7-dacc-5bba-a116-053d4fa798c8'::uuid, maker, 'Quirino Highway Station', '{"type":"Point","coordinates":[121.066615,14.735517]}'::jsonb, 'hintuan', '{"type":"Polygon","coordinates":[[[121.066881,14.735783],[121.066341,14.735774],[121.066349,14.735252],[121.06689,14.73526],[121.066881,14.735783]]]}'::jsonb,
      'OpenStreetMap way/1376146823, 2026-12-01', 'Quirino Highway', array['Quirino'], null, 'approved', now(), maker, now(), maker),
     ('4b2dc7fa-af03-5d1e-95b7-79fda6c319a0'::uuid, maker, 'Mindanao Avenue Station', '{"type":"Point","coordinates":[121.061294,14.732988]}'::jsonb, 'hintuan', '{"type":"Polygon","coordinates":[[[121.06102,14.733254],[121.06102,14.732723],[121.061568,14.732723],[121.061568,14.733253],[121.06102,14.733254]]]}'::jsonb,
      'OpenStreetMap way/1469984721, 2026-12-01', 'Mindanao Avenue', '{}'::text[], null, 'approved', now(), maker, now(), maker),

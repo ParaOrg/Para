@@ -50,7 +50,8 @@ const TRACK = ['relation/9140121', 'relation/9327431'];
 
 /**
  * The stations, north to south, each by its outline on OpenStreetMap (the station building, named
- * as the sign) and, where people say it differently, its informal name (the checklist).
+ * as the sign), where people say it differently its informal name (the checklist), and where the
+ * name on the ground must differ from the sign, `ground`.
  * `placeOf` names a hotspot whose place the station joins: its informal name is read from that
  * hotspot as the tables have it. San Jose del Monte and Tala are not here: OpenStreetMap has
  * neither yet (no station, building or stop of either name; the track ends at buffer stops near
@@ -58,8 +59,13 @@ const TRACK = ['relation/9140121', 'relation/9327431'];
  */
 export const STATIONS = [
   { sign: 'Sacred Heart', osm: 'relation/21066683' },
-  // Not "Quirino": that is LRT-1's Quirino station in Malate.
-  { sign: 'Quirino', osm: 'way/1376146823', informal: 'Quirino Highway' },
+  // Not "Quirino": that is LRT-1's Quirino station in Malate, on the map and in what people say.
+  {
+    sign: 'Quirino',
+    osm: 'way/1376146823',
+    ground: 'Quirino Highway',
+    informal: 'Quirino Highway',
+  },
   { sign: 'Mindanao Avenue', osm: 'way/1469984721' },
   { sign: 'Regalado Avenue', osm: 'way/910654579', informal: 'Regalado' },
   { sign: 'Doña Carmen', osm: 'way/910654580' },
@@ -92,7 +98,7 @@ export function stationRow(station, ring, date) {
   const informal = station.informal ?? station.sign;
   return {
     id: stationId(station.osm),
-    name: `${station.sign} Station`,
+    name: `${station.ground ?? station.sign} Station`,
     informal,
     aliases: informal === station.sign ? [] : [station.sign],
     kind: 'hintuan',

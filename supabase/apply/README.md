@@ -1032,7 +1032,7 @@ The 12 boxes, north to south:
 | Station (OpenStreetMap) | Box | Informal name | Place it joins | Links |
 | --- | --- | --- | --- | --- |
 | Sacred Heart Station (relation/21066683) | 43 × 43 m | Sacred Heart | its own | 4 |
-| Quirino Station (way/1376146823) | 58 × 58 m | Quirino Highway (alias Quirino) | its own | 7 |
+| Quirino Highway Station (way/1376146823) | 58 × 58 m | Quirino Highway (alias Quirino) | its own | 7 |
 | Mindanao Avenue Station (way/1469984721) | 59 × 59 m | Mindanao Avenue | its own | 7 |
 | Regalado Avenue Station (way/910654579) | 59 × 59 m | Regalado (alias Regalado Avenue) | its own | 7 |
 | Doña Carmen Station (way/910654580) | 59 × 34 m | Doña Carmen | its own | 9 |
@@ -1053,9 +1053,9 @@ road between 10 and 50 m off (a nearer one is a cross street, which would make a
 inside it does centre on it. The script does not hold it there: regenerated after a road line moves
 outward, it grows past 60 m, and then a Snap tap inside it stays where it lands.
 
-Two ground names read on the map as another station's does: "Quirino Station" as LRT-1's Quirino
-Station in Malate (another place, Quirino; this one is Quirino Highway), and "North Avenue Station" as
-MRT-3's, in the same place some 330 m south. The stored names differ, so nothing refuses them.
+Quirino's ground name is "Quirino Highway Station", not its sign's "Quirino Station", so it does not
+read on the map as LRT-1's Quirino Station in Malate. "North Avenue Station" does read as MRT-3's, in
+the same place some 330 m south, as the owner wants; the stored names differ, so nothing refuses it.
 
 Tala and San Jose del Monte are not here: OpenStreetMap has neither yet. Draw them in the
 studio, or add them to `STATIONS` in the script once OpenStreetMap does and regenerate.

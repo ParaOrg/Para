@@ -149,7 +149,7 @@ test("a row is named as a running line's station reads on the map, with no line"
   const ring = stationBox(outline(150, 110), EAST_TRACK).ring;
   const quirino = STATIONS.find((s) => s.sign === 'Quirino');
   const row = stationRow(quirino, ring, '2026-12-01');
-  assert.equal(row.name, 'Quirino Station');
+  assert.equal(row.name, 'Quirino Highway Station');
   assert.equal(row.informal, 'Quirino Highway');
   assert.deepEqual(row.aliases, ['Quirino']);
   assert.equal(row.line, null);
