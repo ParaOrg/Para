@@ -16,18 +16,24 @@ export const labelsNow = (page) =>
     const isShown = (l) => l.layout?.visibility !== 'none';
     // The basemap's own places as markers (establishments-0, the malls, to -3), the places its
     // tiles lack, from Para's own files (establishments-extra and -overture, GeoJSON layers), and
-    // OpenStreetMap's terminals (osm-terminals, GeoJSON too): all go with the labels.
+    // OpenStreetMap's terminals (osm-terminals, GeoJSON too) and the big places named from city
+    // zoom (map-landmarks, GeoJSON as well): all go with the labels.
     const isEstablishment = (l) => /^establishments-\d$/.test(l.id);
     const isExtra = (l) =>
-      ['establishments-extra', 'establishments-overture', 'osm-terminals'].includes(l.id);
+      [
+        'establishments-extra',
+        'establishments-overture',
+        'osm-terminals',
+        'map-landmarks',
+      ].includes(l.id);
     const isStation = (l) =>
       l['source-layer'] === 'poi' && l.layout?.['icon-image'] !== undefined && !isEstablishment(l);
     const symbols = style.layers.filter((l) => l.type === 'symbol');
     const basemap = symbols.filter((l) => !isOurs(l) && !isStation(l) && !isEstablishment(l));
     return {
       establishments: symbols.filter(isEstablishment).map((l) => l.id),
-      // The GeoJSON place layers drawn: the pawnshops (E3b), Overture's places (E3c) and the
-      // terminals, 3 with the labels (2 where a page draws no terminals).
+      // The GeoJSON place layers drawn: the pawnshops (E3b), Overture's places (E3c), the
+      // terminals and the landmarks, 4 with the labels (3 where a page draws no terminals).
       extras: symbols.filter(isExtra).length,
       ids: style.layers.map((l) => l.id).join(','),
       // Where Monochrome's rail station names are, and the highest establishment layer, in
@@ -119,11 +125,11 @@ const inPlaceOrder = (now) =>
  * The page's default, then off and on, a basemap switch, a reload, off again and another switch,
  * each read off the map. `prefix` starts each check's name; `waitForMap` waits for a reloaded
  * page's map; `isOnByDefault` and `key` are the page's own (location-labels.ts); `extras` is how
- * many GeoJSON place layers it draws with the labels: 2 on a page without OpenStreetMap's terminals.
+ * many GeoJSON place layers it draws with the labels: 3 on a page without OpenStreetMap's terminals.
  */
 export async function checkLocationLabels(
   page,
-  { check, prefix, waitForMap, isOnByDefault = false, key = 'para.location-labels.v1', extras = 3 },
+  { check, prefix, waitForMap, isOnByDefault = false, key = 'para.location-labels.v1', extras = 4 },
 ) {
   const stored = () => page.evaluate((k) => localStorage.getItem(k), key);
   // What the phone keeps for each state: nothing for the default, the choice away from it.
