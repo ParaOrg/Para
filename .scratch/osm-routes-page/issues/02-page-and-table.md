@@ -46,3 +46,7 @@ Type: task
   top bar is still the map switch. Until the owner draws the entry there, the page is reached by
   its address and left by the top bar's Map.
 - The account button on the right of the drawn top bar: the map's account pill lives on the map.
+
+## Comments
+
+- Built on `claude/osm-routes-page`, on top of 01 (2026-12-01). The page opens at `?view=osm-routes`; the map has no way in until the owner draws one.

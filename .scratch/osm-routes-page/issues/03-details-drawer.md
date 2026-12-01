@@ -36,3 +36,7 @@ the table keeps its width (answer 2). The open route is `route=<id>` in the addr
   gap's place in the line and its width in metres. Shown as a count with the metres until the
   owner decides whether street names are worth a lookup.
 - "edited 28 Nov 2026, 14:02": the files keep the date only; shown as "28 Nov 2026" (answer 7).
+
+## Comments
+
+- Built on `claude/osm-routes-drawer`, on top of 02 (2026-12-01). Start a Para route goes through `?map=playground&osm-start=<id>`. The external-link and copy-link icons are drafts (`osm-drawer-icons.tsx`).

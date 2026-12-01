@@ -35,3 +35,7 @@ The relation's last-edit date and version are already in the index.
 
 - `node --test tests/unit/osm-route-file-test.mjs` passes, the committed index included.
 - The index stays under its 1,500 kB limit.
+
+## Comments
+
+- Built on `claude/osm-routes-data` (2026-12-01).
