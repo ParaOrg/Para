@@ -57,7 +57,7 @@ export function useDrawing(
      * it and where. The studio decides which one is meant and calls `connect`.
      */
     onFollow?: (directionIds: string[], at: LngLat, offered?: LngLat) => void;
-    /** The saved hotspots, read at each tap: one inside a box adds its point at the centre. */
+    /** The saved hotspots, read at each tap or drop: a point may go to a small box's centre. */
     hotspots?: ReadHotspots;
   } = {},
 ) {

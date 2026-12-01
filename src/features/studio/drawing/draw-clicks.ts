@@ -8,7 +8,7 @@ import { fromFinger, isEcho, type DrawContext, type IndexedFeature } from './dra
 import { featureIds } from './draw-gestures';
 import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
 import { mapClickAction } from './map-click';
-import { placedAt } from './tap-point';
+import { insertedAt, placedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
 /** A tap this many pixels off the line being extended does not pick a spot on it. */
@@ -16,7 +16,8 @@ const PICK_PX = 40;
 
 /**
  * The drawing's clicks and right-clicks: a click on the map adds a point, on the line inserts one
- * (shift: straightens that stretch), inside a hotspot's box at its centre (tap-point.ts); a
+ * (shift: straightens that stretch), inside a hotspot's box at its centre when the stretch to it
+ * is snapped (tap-point.ts); a
  * right-click on a point deletes it and on a saved line asks to follow it; while picking where an
  * Extend leaves a line, a tap near it picks the spot. A mouse's click on a point selects it, for
  * the point bar. A tap that adds a point on a saved line offers to follow that line instead, which
@@ -143,7 +144,7 @@ export function clickHandlers(ctx: DrawContext) {
     }
     if (e.originalEvent.shiftKey) {
       if (!refs.area.current) void toggleSegment(gap);
-    } else void insertPoint(gap, placedAt(refs, e.lngLat));
+    } else void insertPoint(gap, insertedAt(refs, gap, e.lngLat));
   };
 
   const onPointContext = (e: MapMouseEvent & { features?: IndexedFeature[] }) => {
