@@ -9,8 +9,9 @@ import { droppedAt } from './tap-point';
 /**
  * The drawing's mouse drag and cursors: a drag moves a point, its two
  * stretches rubber-banding, then re-routing on release; a point dropped in a
- * small hotspot's box goes to its centre (tap-point.ts). The cursor is a hand
- * over a point, a copy over the line, a crosshair elsewhere. `dragTo` and
+ * small hotspot's box, with a snapped stretch beside it (a line's only point:
+ * in Snap), goes to its centre (tap-point.ts). The cursor is a hand over a
+ * point, a copy over the line, a crosshair elsewhere. `dragTo` and
  * `settleDrag` are a finger's drag too (touchHandlers).
  */
 export function mouseHandlers(ctx: DrawContext) {
@@ -54,10 +55,11 @@ export function mouseHandlers(ctx: DrawContext) {
     // A press and release that never moved is not an edit: both segments are
     // still right, so the router is not asked again.
     if (i === null || !drag.moved) return;
-    // Dropped inside a hintuan's or a terminal's box, the point goes to its
-    // centre, as a tap there would (tap-point.ts), before its stretches route.
+    // Dropped inside a hintuan's or a terminal's box, with a snapped stretch
+    // beside it, the point goes to its centre, as a Snap tap there would
+    // (tap-point.ts), before its stretches route.
     const dropped = refs.points.current[i];
-    const centre = dropped ? droppedAt(refs, dropped) : null;
+    const centre = dropped ? droppedAt(refs, dropped, drag.modes) : null;
     if (centre) moveTo(i, centre);
     // Only the two segments touching the moved point are stale, and they go
     // to the router together, as one request.

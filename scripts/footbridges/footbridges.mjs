@@ -6,6 +6,7 @@
 //
 // Usage: node scripts/footbridges/footbridges.mjs <features.geojsonseq> <extract_at> <out.json>
 import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 import { footbridgeFileText } from './footbridge-file.mjs';
 import { readPanningBox } from '../tiles/area.mjs';
@@ -153,7 +154,7 @@ export function inputsFrom(features) {
   return { ways, crossings, accessPoints };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [input, extractAt, output] = process.argv.slice(2);
   if (!input || !extractAt || !output) {
     console.error(

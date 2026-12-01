@@ -8,6 +8,7 @@
 //   a missing before dir reads as no establishments at all (the first build)
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { SHRINK_LIMIT } from '../landmarks/compare.mjs';
 import { ESTABLISHMENT_INDEX, readEstablishmentFiles } from './establishment-file.mjs';
@@ -77,7 +78,7 @@ export function comparisonText(
   ].join('\n');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [beforeDir, afterDir, title] = process.argv.slice(2);
   if (!beforeDir || !afterDir) {
     console.error('Usage: compare.mjs <before dir> <after dir>');

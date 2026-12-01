@@ -2,15 +2,24 @@
 // hotspot's box up to MAX_CENTRED_M across, a hintuan's or a terminal's, at the box's centre, a
 // point inside it however it bends (src/features/routes/geo/box-centre.ts, boxCentre); inside a
 // longer box, or outside every box, where it landed. Where boxes overlap, the smallest holds the
-// tap, so a hintuan drawn inside a terminal keeps its own centre. A point of the line dragged and
-// dropped goes where a tap there would add one (droppedAt), except while tracing a hotspot.
+// tap, so a hintuan drawn inside a terminal keeps its own centre. Only a point a snapped stretch
+// meets goes there: a tap at the line's end in Snap, not in Draw (placedAt); a tap on the line
+// when the stretch tapped is snapped, whatever the toolbar (insertedAt); a point dragged and
+// dropped when a stretch beside it is snapped, and a one-point line's by the toolbar (droppedAt).
+// Never while tracing a hotspot.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/tap-point-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boxCentre, ringCentroid } from '../../src/features/routes/geo/box-centre.ts';
 import { pointInRing } from '../../src/features/routes/geo/ring.ts';
-import { droppedAt, MAX_CENTRED_M, tapPoint } from '../../src/features/studio/drawing/tap-point.ts';
+import {
+  droppedAt,
+  insertedAt,
+  MAX_CENTRED_M,
+  placedAt,
+  tapPoint,
+} from '../../src/features/studio/drawing/tap-point.ts';
 import { M_PER_DEG } from '../../src/shared/utils/geo.ts';
 
 /** A hotspot as the drawing reads it: its kind, and its box as GeoJSON closes it. */
@@ -151,41 +160,112 @@ test('a small box inside a long one still takes its taps; the rest of the long o
   assert.equal(tapPoint(elsewhere, [kalaw, hotspot('hintuan', small)]), elsewhere);
 });
 
-// ------------------------------------------------------------ drops
+// ------------------------------------------------------------ taps and drops
 
-/** The drawing's refs as droppedAt reads them: the area being traced, if any, and the hotspots. */
-const refsOf = (hotspots, area = null) => ({
+/**
+ * The drawing's refs as placedAt and droppedAt read them: the area being traced, if any, the
+ * hotspots, and whether the toolbar is in Draw (freehand) rather than Snap.
+ */
+const refsOf = (hotspots, { area = null, isFreehand = false } = {}) => ({
   area: { current: area },
   hotspots: { current: () => hotspots },
+  freehand: { current: isFreehand },
 });
 
-test('a point dropped inside a box under 60 m goes to its centre', () => {
-  const ring = rectM(SW, 40, 40);
-  const drop = [SW[0] + 0.0001, SW[1] + 0.0001];
-  assert.deepEqual(droppedAt(refsOf([hotspot('hintuan', ring)]), drop), ringCentroid(ring));
+const box = rectM(SW, 40, 40);
+const inBox = [SW[0] + 0.0001, SW[1] + 0.0001];
+const inBoxEvent = { lng: inBox[0], lat: inBox[1] };
+
+test('a tap in Snap inside a box adds its point at the centre', () => {
+  assert.deepEqual(placedAt(refsOf([hotspot('hintuan', box)]), inBoxEvent), ringCentroid(box));
+});
+
+test('a tap in Draw inside a box adds its point exactly where it landed', () => {
+  const refs = refsOf([hotspot('hintuan', box)], { isFreehand: true });
+  assert.deepEqual(placedAt(refs, inBoxEvent), inBox);
+});
+
+test('a hotspot corner tapped inside a box stays where it landed, in Snap too', () => {
+  const refs = refsOf([hotspot('hintuan', box)], { area: { kind: 'hintuan', hotspotId: null } });
+  assert.deepEqual(placedAt(refs, inBoxEvent), inBox);
+});
+
+/** The refs insertedAt reads, the line's stretches in `modes`, one per gap; Snap unless told. */
+const lineOf = (modes, options) => ({
+  ...refsOf([hotspot('hintuan', box)], options),
+  segments: { current: modes.map((snap) => ({ snap, coordinates: [] })) },
+});
+
+test('a tap on a straight stretch inside a box inserts its point where it landed, in Snap too', () => {
+  assert.deepEqual(insertedAt(lineOf(['snapped', 'freehand']), 1, inBoxEvent), inBox);
+});
+
+test('a tap on a snapped stretch inside a box inserts its point at the centre, in Draw too', () => {
+  const refs = lineOf(['freehand', 'snapped'], { isFreehand: true });
+  assert.deepEqual(insertedAt(refs, 1, inBoxEvent), ringCentroid(box));
+});
+
+test('a hotspot edge tapped inside a box inserts its corner where it landed', () => {
+  const refs = lineOf(['snapped'], { area: { kind: 'terminal', hotspotId: null } });
+  assert.deepEqual(insertedAt(refs, 0, inBoxEvent), inBox);
+});
+
+test('a point dropped inside a box under 60 m, beside a snapped stretch, goes to its centre', () => {
+  const refs = refsOf([hotspot('hintuan', box)]);
+  assert.deepEqual(droppedAt(refs, inBox, ['snapped', 'snapped']), ringCentroid(box));
+});
+
+test('a point dropped between two straight stretches stays where it was dropped', () => {
+  const refs = refsOf([hotspot('hintuan', box)]);
+  assert.equal(droppedAt(refs, inBox, ['freehand', 'freehand']), null);
+});
+
+test('one snapped stretch beside a dropped point is enough to centre it, either side', () => {
+  const refs = refsOf([hotspot('hintuan', box)]);
+  assert.deepEqual(droppedAt(refs, inBox, ['snapped', 'freehand']), ringCentroid(box));
+  assert.deepEqual(droppedAt(refs, inBox, ['freehand', 'snapped']), ringCentroid(box));
+});
+
+test('a drop follows the stretches beside it, not the toolbar', () => {
+  const inDraw = refsOf([hotspot('hintuan', box)], { isFreehand: true });
+  assert.deepEqual(droppedAt(inDraw, inBox, ['snapped', 'snapped']), ringCentroid(box));
+  const inSnap = refsOf([hotspot('hintuan', box)]);
+  assert.equal(droppedAt(inSnap, inBox, ['freehand', 'freehand']), null);
+});
+
+test('an end point goes by its one stretch: centred if it is snapped, kept if it is straight', () => {
+  const refs = refsOf([hotspot('hintuan', box)]);
+  assert.deepEqual(droppedAt(refs, inBox, [undefined, 'snapped']), ringCentroid(box));
+  assert.deepEqual(droppedAt(refs, inBox, ['snapped', undefined]), ringCentroid(box));
+  assert.equal(droppedAt(refs, inBox, [undefined, 'freehand']), null);
+  assert.equal(droppedAt(refs, inBox, ['freehand', undefined]), null);
+});
+
+test("a one-point line's point, with no stretch yet, goes by the toolbar: Snap centres, Draw keeps", () => {
+  const none = [undefined, undefined];
+  assert.deepEqual(droppedAt(refsOf([hotspot('hintuan', box)]), inBox, none), ringCentroid(box));
+  const inDraw = refsOf([hotspot('hintuan', box)], { isFreehand: true });
+  assert.equal(droppedAt(inDraw, inBox, none), null);
 });
 
 test('a point dropped outside every box, or in one over 60 m, stays where it was dropped', () => {
-  assert.equal(droppedAt(refsOf([hintuan, terminal]), [121.045, 14.7002]), null);
-  assert.equal(droppedAt(refsOf([]), [121.045, 14.7002]), null);
+  const snapped = ['snapped', 'snapped'];
+  assert.equal(droppedAt(refsOf([hintuan, terminal]), [121.045, 14.7002], snapped), null);
+  assert.equal(droppedAt(refsOf([]), [121.045, 14.7002], snapped), null);
   const over = hotspot('terminal', rectM(SW, 89, 40));
-  const drop = [SW[0] + 0.0001, SW[1] + 0.0001];
-  assert.equal(droppedAt(refsOf([over]), drop), null);
+  assert.equal(droppedAt(refsOf([over]), inBox, snapped), null);
 });
 
 test('a hotspot corner dropped inside a box stays where it was dropped', () => {
-  const ring = rectM(SW, 40, 40);
-  const drop = [SW[0] + 0.0001, SW[1] + 0.0001];
-  assert.equal(
-    droppedAt(refsOf([hotspot('hintuan', ring)], { kind: 'hintuan', hotspotId: null }), drop),
-    null,
-  );
+  const refs = refsOf([hotspot('hintuan', box)], { area: { kind: 'hintuan', hotspotId: null } });
+  assert.equal(droppedAt(refs, inBox, [undefined, undefined]), null);
 });
 
 test('a drop while no hotspots have loaded stays where it was dropped', () => {
-  const drop = [SW[0] + 0.0001, SW[1] + 0.0001];
-  assert.equal(
-    droppedAt({ area: { current: null }, hotspots: { current: undefined } }, drop),
-    null,
-  );
+  const refs = {
+    area: { current: null },
+    hotspots: { current: undefined },
+    freehand: { current: false },
+  };
+  assert.equal(droppedAt(refs, inBox, ['snapped', 'snapped']), null);
 });

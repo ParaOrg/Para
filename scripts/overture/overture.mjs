@@ -12,6 +12,7 @@
 //   it reads the OSM establishment files and the landmark file already built in public/data/
 import { createReadStream, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
 
 import {
   establishmentFiles,
@@ -381,7 +382,7 @@ async function readLines(path) {
   return rows;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [placesPath, roadsPath, outDir, lodgingPath] = process.argv.slice(2);
   if (placesPath === '--roads') {
     console.log(ROAD_FILTER);

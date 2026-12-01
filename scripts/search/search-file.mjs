@@ -12,6 +12,7 @@
 import { createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
 
 import {
   ATTRIBUTION as OSM_ATTRIBUTION,
@@ -142,7 +143,7 @@ async function readLines(path) {
   return rows;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [overturePath, outDir] = process.argv.slice(2);
   if (!overturePath || !outDir) {
     console.error(
