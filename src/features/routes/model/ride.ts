@@ -4,7 +4,8 @@ import { beside } from './beside-slot';
 import { directionEndBoxes } from './end-boxes';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
-import { servedBy, directionLine, isLoop, type Direction } from './routes';
+import { directionLine, isLoop, type Direction } from './routes';
+import { isStopOn, runEnd } from './row-run';
 import { drawnFromTheEnd, firstPassed, loopTimeline, timelineFor, type Timeline } from './timeline';
 import { passStretches } from '../geo/pass-runs';
 
@@ -72,7 +73,7 @@ interface RideDot {
  * line passes gets a dot at the middle of its orange stretch
  * (`passStretches`, the one rule, walked rather than the stored `sequence`,
  * which indexes the editor's full line and overshoots the published, thinned
- * one). The ride ends at the last dot along the line.
+ * one). The ride ends at the last dot of the row's own run (row-run.ts).
  */
 export function rideCut(
   v: Direction,
@@ -85,9 +86,7 @@ export function rideCut(
   const key = placeKey(row);
   const dots: RideDot[] = [];
   for (const s of hotspots) {
-    // A loop has no ends to be the end of, so a terminal's box is a place on it like a hintuan's.
-    const isPlace = s.kind === 'hintuan' || (isLoop(v) && s.kind === 'terminal');
-    if (!isPlace || placeKey(s) !== key || !s.area || !servedBy(s, v.route)) continue;
+    if (!isStopOn(v, s) || placeKey(s) !== key) continue;
     const piece = passStretches(ride, hotspotRing(s))[0];
     if (!piece) continue;
     const metres = distanceAlong(ride, piece[0]) + lineLength(piece) / 2;
@@ -96,7 +95,8 @@ export function rideCut(
   // A place the line passes no box of is cut level with its box, if it stops there beside it (beside-slot.ts).
   if (dots.length === 0) dots.push(...(beside()?.dots(v, ride, hotspots, key) ?? []));
   dots.sort((a, b) => a.metres - b.metres);
-  const end = dots[dots.length - 1];
+  const others = hotspots.filter((s) => isStopOn(v, s) && placeKey(s) !== key);
+  const end = runEnd(dots, rowHotspotId, ride, others);
   if (!end || end.metres < 1) return null;
   return { metres: end.metres, at: pointAt(ride, end.metres).point, endHotspotId: end.hotspotId };
 }
