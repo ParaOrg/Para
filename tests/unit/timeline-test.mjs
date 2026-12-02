@@ -217,6 +217,17 @@ test('each mini stop the line passes is a get-off dot, at the middle of its own 
   assert.equal(rideCut(vr(LINE), RIDE_HOTSPOTS, 'far').endHotspotId, 'far');
 });
 
+test('another place between two boxes of one place: each of its rows rides to its own box', () => {
+  // As Novaliches → Tala passes SM Fairview's terminal, Mindanao Avenue Station, then SM Fairview's
+  // babaan: the card lists SM Fairview twice, and its first row must not ride past the station.
+  const split = [...RIDE_HOTSPOTS, mini('station', 0.0175, 'Station')];
+  const first = rideCut(vr(LINE), split, 'near');
+  assert.equal(first.endHotspotId, 'near');
+  assert.ok(Math.abs(first.metres - 1.5 * KM) < 30, `${first.metres}`);
+  assert.equal(rideCut(vr(LINE), split, 'far').endHotspotId, 'far');
+  assert.ok(rideCut(vr(LINE), split, 'station').metres < rideCut(vr(LINE), split, 'far').metres);
+});
+
 test('a line drawn from the far end is cut on the leaving side', () => {
   const r = rideCut(vr([...LINE].reverse()), RIDE_HOTSPOTS, 'near');
   assert.equal(r.endHotspotId, 'far');
