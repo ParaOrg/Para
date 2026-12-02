@@ -1,8 +1,19 @@
-import { sliceLine, type LngLat } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
 
+import { beside } from './beside-slot';
 import { hotspotRing, type Hotspot } from './hotspots';
-import { isLoop, servedBy, type Direction } from './routes';
-import { passStretches } from '../geo/pass-runs';
+import { placeKey } from './places';
+import { isLoop, type Direction } from './routes';
+import { listedAlong } from './timeline';
+import { passesAlong } from '../geo/passes-along';
+
+/*
+ * Where a ride to a row ends. A place may be passed twice with another place's
+ * row between, as a station between a mall's terminal and its babaan: the
+ * card lists the place twice, and each row rides to its own run of boxes,
+ * never past the row between. rideCut (ride.ts) and splitAtEnds
+ * (trip-timeline.ts) both read it, so the list and the ride agree.
+ */
 
 /** A dot along the ride: which box, and how far in. */
 interface RunDot {
@@ -11,34 +22,53 @@ interface RunDot {
 }
 
 /**
- * Whether `v` may stop at box `s`: a hintuan it serves, and on a loop, which has no ends to be
- * the end of, a terminal too.
- */
-export function isStopOn(v: Direction, s: Hotspot): boolean {
-  const isPlace = s.kind === 'hintuan' || (isLoop(v) && s.kind === 'terminal');
-  return isPlace && !!s.area && servedBy(s, v.route);
-}
-
-/**
- * Where a ride to a row ends (ride.ts, rideCut), of its place's dots sorted
- * along `ride`: the last of the row's own run, from its box on through the
- * place's boxes passed one after another. A box of another place (`others`)
- * passed between two of them ends the run, for that place's row stands between
- * (a station between a mall's terminal and its babaan). A row with no dot of
- * its own, a place it stops at beside its line, ends at the last.
+ * The last dot of a row's own run, of `dots`, its place's dots along the ride:
+ * from the row's box on through the place's boxes reached one after another,
+ * until another place's stop (`otherM`, metres along the same line) lies
+ * between two of them. A row with no dot of its own ends at the place's last.
  */
 export function runEnd<T extends RunDot>(
   dots: readonly T[],
   rowHotspotId: string,
-  ride: readonly LngLat[],
-  others: readonly Hotspot[],
+  otherM: readonly number[],
 ): T | undefined {
-  let last = dots.findIndex((d) => d.hotspotId === rowHotspotId);
-  if (last < 0) return dots[dots.length - 1];
-  while (last + 1 < dots.length) {
-    const between = sliceLine(ride, dots[last].metres, dots[last + 1].metres);
-    if (others.some((s) => passStretches(between, hotspotRing(s)).length > 0)) break;
+  const sorted = [...dots].sort((a, b) => a.metres - b.metres);
+  let last = sorted.findIndex((d) => d.hotspotId === rowHotspotId);
+  if (last < 0) return sorted.at(-1);
+  const isOtherBetween = (fromM: number, toM: number) => otherM.some((m) => m > fromM && m < toM);
+  while (last + 1 < sorted.length) {
+    if (isOtherBetween(sorted[last].metres, sorted[last + 1].metres)) break;
     last++;
   }
-  return dots[last];
+  return sorted[last];
+}
+
+/** The places of a direction's own ends, which no row stands for (timelineFor); a loop has none. */
+export function endPlaces(v: Direction, hotspots: readonly Hotspot[]): Set<string> {
+  if (isLoop(v)) return new Set();
+  const ids = [v.route?.headHotspotId, v.route?.tailHotspotId];
+  return new Set(hotspots.filter((s) => ids.includes(s.id)).map((s) => placeKey(s)));
+}
+
+/**
+ * Where along `ride` the direction stops at places other than `place` and its
+ * own ends: the middle of the first pass of each box it lists (listedAlong),
+ * and each stop beside its line (beside-slot.ts).
+ */
+export function otherStopsM(
+  v: Direction,
+  ride: readonly LngLat[],
+  hotspots: readonly Hotspot[],
+  place: string,
+): number[] {
+  const skip = endPlaces(v, hotspots).add(place);
+  const isOther = (s: Hotspot | undefined) => !!s && !skip.has(placeKey(s));
+  const passed = hotspots
+    .filter((s) => listedAlong(s, v.route) && isOther(s))
+    .flatMap((s) => passesAlong(ride, hotspotRing(s)).slice(0, 1))
+    .map((p) => (p.from + p.to) / 2);
+  const besides = (beside()?.dots(v, ride, hotspots, null) ?? [])
+    .filter((d) => isOther(hotspots.find((s) => s.id === d.hotspotId)))
+    .map((d) => d.metres);
+  return [...passed, ...besides];
 }

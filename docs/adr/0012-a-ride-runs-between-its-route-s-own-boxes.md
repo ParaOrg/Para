@@ -5,6 +5,8 @@ date: 2026-11-30
 
 # A ride runs between its route's own boxes
 
+> Amended 2026-12-02: a row's ride ends at the last box of its own run, not of its place. See [the amendment](#amendment-2026-12-02).
+
 A direction's line does not always start and stop at its route's ends. A Novaliches → Philcoa jeep runs on 2 km past its Philcoa box to turn round by Quezon City Hall, and the four Bagong Silang Kanan 5 directions set off from Phase 5, a box of the same place, 450 m before their own Kanlaon box. Until now a direction's Start and End were where its line starts and stops, and the ride, its metres and its fare ran the whole line. When the owner renamed Quezon City Hall (no longer informally "Philcoa") and the NHA Interchange ("Quezon Memorial Circle"), City Hall became a stop the line passes after Philcoa, and the list no longer matched the map. The owner's answers of 2026-11-30 decide it, with the coordinator's calls where the owner left one to us; each is named below.
 
 ## Decision
@@ -47,3 +49,7 @@ A direction's line does not always start and stop at its route's ends. A Novalic
 - **Installed apps.** Nothing published changes, so an app that has not updated sees nothing new: it prices the whole line, lists Quezon City Hall between the Start and the End on Novaliches → Philcoa (as it has since the rename), and marks the Start and End where the line starts and stops.
 - **Loops, trains, the ferry and the Carousel** are untouched on today's map: a loop has no ends to move, and no train, ferry or Carousel direction runs past its own boxes. The rule applies to them as to a road route; a train's fare stays by its stations, and only its Distance would move.
 - **The code both pages open with** is about 2.7 kB lighter with the timeline in its own chunk, which keeps it under its budget with the rows past the ends in.
+
+## Amendment, 2026-12-02
+
+A ride to a row now ends at the last box of the row's own run, the boxes of its place the line passes one after another, not at its place's last box along the line (the coordinator). The MRT-7 stations put a station between two boxes of one place, so the card lists that place twice, and its first row rode past the station's row: Novaliches → Tala's first SM Fairview, its terminal, rode on to the babaan past Mindanao Avenue (2516 m, not 4380 m), and Ortigas Ave. → Quezon City Hall's first Philcoa, Uncle Johns, on past University Avenue (10017 m, not 11355 m). Another place's stop between two boxes of the place ends the run: a box the line passes, or a stop beside the line (ADR 0013); the route's own ends' places do not, as they are no rows. The rows past the ends are filed by the same run (`splitAtEnds`), so the list and the ride agree. On a loop a place at the seam is one row, its first box's, and its run goes on round past the seam to that box. One rule, `src/features/routes/model/row-run.ts`, read by `rideCut` and `splitAtEnds`. No other row of the published map of 2026-12-02 moves.

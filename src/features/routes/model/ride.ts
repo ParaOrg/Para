@@ -5,8 +5,9 @@ import { directionEndBoxes } from './end-boxes';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { directionLine, isLoop, type Direction } from './routes';
-import { isStopOn, runEnd } from './row-run';
-import { drawnFromTheEnd, firstPassed, loopTimeline, timelineFor, type Timeline } from './timeline';
+import { otherStopsM, runEnd } from './row-run';
+import { drawnFromTheEnd, firstPassed, listedAlong, loopTimeline, timelineFor } from './timeline';
+import type { Timeline } from './timeline';
 import { passStretches } from '../geo/pass-runs';
 
 /*
@@ -86,7 +87,7 @@ export function rideCut(
   const key = placeKey(row);
   const dots: RideDot[] = [];
   for (const s of hotspots) {
-    if (!isStopOn(v, s) || placeKey(s) !== key) continue;
+    if (!listedAlong(s, v.route) || placeKey(s) !== key) continue;
     const piece = passStretches(ride, hotspotRing(s))[0];
     if (!piece) continue;
     const metres = distanceAlong(ride, piece[0]) + lineLength(piece) / 2;
@@ -94,9 +95,8 @@ export function rideCut(
   }
   // A place the line passes no box of is cut level with its box, if it stops there beside it (beside-slot.ts).
   if (dots.length === 0) dots.push(...(beside()?.dots(v, ride, hotspots, key) ?? []));
-  dots.sort((a, b) => a.metres - b.metres);
-  const others = hotspots.filter((s) => isStopOn(v, s) && placeKey(s) !== key);
-  const end = runEnd(dots, rowHotspotId, ride, others);
+  const end =
+    dots.length > 1 ? runEnd(dots, rowHotspotId, otherStopsM(v, ride, hotspots, key)) : dots[0];
   if (!end || end.metres < 1) return null;
   return { metres: end.metres, at: pointAt(ride, end.metres).point, endHotspotId: end.hotspotId };
 }
@@ -124,7 +124,7 @@ interface RideSpan {
  * The ride on `v` from the start row to the end row. A null start is the
  * Start, and a null end the End, where their labels sit (directionEndBoxes).
  * Each pick sits where its row's dot does, at the middle of the stretch past
- * its place's last box (rideCut's `at`, rowStops). An end before the start is
+ * the last box of its row's own run (rideCut's `at`, rowStops; row-run.ts). An end before the start is
  * ridden back along the trip's own line, the Start and the End left where they
  * were picked, rather than switched (the owner's call). Null when nothing is
  * picked, or when the line misses a picked row's box (shown picked, unpriced).

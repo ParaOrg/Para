@@ -18,6 +18,9 @@ import { readPublished } from '../../scripts/checks/check-map-data.mjs';
 import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
 import { besideReader } from '../../src/features/routes/model/beside-source.ts';
 import { keepLinePass } from '../../src/features/routes/model/published-pass.ts';
+import { rideCut, rideSpan } from '../../src/features/routes/model/ride.ts';
+import { placeKey } from '../../src/features/routes/model/places.ts';
+import { lineLength } from '../../src/shared/utils/geo.ts';
 
 // The line files' reader of beside stops (ADR 0013), as the public page has it once a trip's
 // timeline is fetched: a ride to a row the line stops at beside its box is cut where its file says.
@@ -67,6 +70,92 @@ const NHA = box('NHA Interchange', 121.009, { kind: 'terminal' });
 const ALL = [HEAD, TAIL, PASONG, BAYAN, CITY_HALL, NHA];
 const ALONG = [PASONG, BAYAN, TAIL, CITY_HALL];
 const labels = (rows) => rows.map((r) => r.label);
+
+// A place passed twice with another place's row between (row-run.ts): the Mall's terminal, a
+// Station, then the Mall's babaan past the End. The card lists the Mall twice; each row rides to
+// its own box, and the list files each where its own ride ends.
+const MALL = box('Mall', 121.005);
+const STATION = box('Station', 121.006);
+const MALL_BABAAN = box('Mall babaan', 121.0085, { informal: 'Mall' });
+const ids = (rows) => rows.map((r) => r.id);
+
+test('a place split by another row: its first row stays between, its second lies past the End', () => {
+  const v = jeep(HEAD, TAIL);
+  const hotspots = [HEAD, TAIL, MALL, STATION, MALL_BABAAN];
+  const t = tripTimeline(v, hotspots, [MALL, STATION, TAIL, MALL_BABAAN]);
+  assert.deepEqual(ids(t.between), ['Mall', 'Station']);
+  assert.deepEqual(ids(t.after), ['Mall babaan']);
+  assert.equal(rideCut(v, hotspots, 'Mall').endHotspotId, 'Mall');
+  assert.equal(rideCut(v, hotspots, 'Mall babaan').endHotspotId, 'Mall babaan');
+});
+
+test('a place split by a stop beside the line: the same, the beside stop the row between', () => {
+  // The Station's box off the road, the line stopping beside it level with 121.006 (ADR 0013).
+  const besideBox = { ...STATION, id: 'Beside', name: 'Beside' };
+  const metres = lineLength(ROAD.slice(0, 7));
+  setBeside({
+    stretches: () => [],
+    metres: () => null,
+    dots: (v, ride, hotspots, place) =>
+      place === null || place === placeKey(besideBox)
+        ? [{ hotspotId: besideBox.id, at: [121.006, 14.65], metres }]
+        : [],
+  });
+  try {
+    const v = jeep(HEAD, TAIL);
+    const hotspots = [HEAD, TAIL, MALL, { ...besideBox, area: null }, MALL_BABAAN];
+    const t = tripTimeline(v, hotspots, [MALL, hotspots[3], TAIL, MALL_BABAAN]);
+    assert.deepEqual(ids(t.between), ['Mall', 'Beside']);
+    assert.deepEqual(ids(t.after), ['Mall babaan']);
+    assert.equal(rideCut(v, hotspots, 'Mall').endHotspotId, 'Mall');
+  } finally {
+    setBeside(besideReader(null));
+  }
+});
+
+test('a loop: a place split by another row rides to its own box; one at the seam, round past it', () => {
+  /** A box like `box`'s, about (lng, lat). */
+  const boxAt = (id, lng, lat, informal = null) => {
+    const b = box(id, lng, { informal });
+    const ring = b.area.coordinates[0].map(([x, y]) => [x, y - 14.65 + lat]);
+    return {
+      ...b,
+      point: { type: 'Point', coordinates: [lng, lat] },
+      area: { ...b.area, coordinates: [ring] },
+    };
+  };
+  // East along the road, back west 0.002° north, and down to where it set off.
+  const line = [...ROAD, [121.01, 14.652], [121.0, 14.652], [121.0, 14.65]];
+  const plaza = boxAt('Plaza', 121.0005, 14.65);
+  const plazaPastSeam = boxAt('Plaza corner', 121.0, 14.6515, 'Plaza');
+  const market = box('Market', 121.003);
+  const church = box('Church', 121.005);
+  const marketSide = box('Market side', 121.007, { informal: 'Market' });
+  const hotspots = [plaza, market, church, marketSide, plazaPastSeam];
+  const loop = {
+    id: 'loop',
+    routeId: 'lr',
+    name: 'Loop',
+    shape: { type: 'LineString', coordinates: line },
+    reversed: false,
+    route: {
+      id: 'lr',
+      mode: 'jeepney',
+      isLoop: true,
+      headHotspotId: 'Plaza',
+      tailHotspotId: 'Plaza',
+    },
+  };
+  assert.equal(rideCut(loop, hotspots, 'Market').endHotspotId, 'Market');
+  assert.equal(rideCut(loop, hotspots, 'Market side').endHotspotId, 'Market side');
+  // The Plaza is one row, its first box's: going round, the jeep passes the corner, then crosses
+  // the seam to the Plaza's own box, the last of its run.
+  const plazaCut = rideCut(loop, hotspots, 'Plaza');
+  assert.equal(plazaCut.endHotspotId, 'Plaza');
+  const span = rideSpan(loop, hotspots, 'Church', 'Plaza');
+  const churchM = rideCut(loop, hotspots, 'Church').metres;
+  assert.ok(span.metres > lineLength(line) - churchM, `${span.metres}: on round past the seam`);
+});
 
 test('the hintuans past the ends: Pasong above the Start, City Hall under the End, no terminal row', () => {
   const t = tripTimeline(jeep(HEAD, TAIL), ALL, ALONG);
