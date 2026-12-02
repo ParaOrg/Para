@@ -239,6 +239,50 @@ await go(LINE[1], 16);
 await clickAt([(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2], 700);
 const detail = page.getByTestId('route-line-detail');
 await detail.waitFor();
+
+// A detail open on the Playground waits under the OSM routes page and takes none of its Backs:
+// the page's Back closes the page and leaves the detail, the next Back closes the detail. Here,
+// where step 7 has just opened it (no drawing in progress), and probed as step 7 probes it.
+const tapAt = [(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2];
+/** What a failure needs: the map's layers under the tap, the element there, and what is open. */
+const whatIsOpen = async () =>
+  JSON.stringify(
+    await page.evaluate((ll) => {
+      const q = window.__map.project(ll);
+      const layers = window.__map.queryRenderedFeatures([q.x, q.y]).map((f) => f.layer.id);
+      const count = (id) => document.querySelectorAll(`[data-testid="${id}"]`).length;
+      return {
+        layers: [...new Set(layers)].slice(0, 6),
+        drawing: count('draw-toolbar') + count('snap-draw') > 0,
+        lineDetail: count('route-line-detail'),
+        card: count('card'),
+        chooser: count('chooser'),
+        sidebar: count('sidebar'),
+        view: new URL(window.location.href).search,
+      };
+    }, tapAt),
+  );
+const isDetailOpenBefore = (await detail.count()) > 0;
+const openBefore = await whatIsOpen();
+const osmTable = page.getByRole('table', { name: 'OSM routes' });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await osmTable.waitFor();
+await page.goBack();
+await osmTable.waitFor({ state: 'detached' });
+await page.waitForTimeout(600);
+const isDetailOpenAfterBack = (await detail.count()) > 0;
+const openAfterBack = await whatIsOpen();
+await page.goBack();
+await page.waitForTimeout(600);
+check(
+  'a route’s detail open under the OSM routes page: Back closes the page and leaves it, Back again closes it',
+  isDetailOpenBefore && isDetailOpenAfterBack && (await detail.count()) === 0,
+  `before ${openBefore}; after Back ${openAfterBack}; after a second Back ${await whatIsOpen()}`,
+);
+// The detail again, for "+ Add route".
+await go(LINE[1], 16);
+await clickAt(tapAt, 700);
+await detail.waitFor();
 await detail.getByRole('button', { name: '+ Add route' }).click();
 await page.getByRole('menuitem', { name: 'Start from an OSM route' }).click();
 await picker.waitFor();
@@ -288,10 +332,10 @@ await page.getByRole('heading', { name: 'OSM routes', level: 1 }).waitFor();
 const osmOption = page.getByRole('radio', { name: 'OSM routes' });
 check(
   'the map switch’s OSM routes opens the page under the switch, checked and focused, as a map is',
-  new URL(page.url()).searchParams.get('view') === 'osm-routes' &&
+  new URL(page.url()).search === '?map=playground&view=osm-routes' &&
     (await osmOption.isChecked()) &&
     (await osmOption.evaluate((el) => el === document.activeElement)) &&
-    (await page.getByRole('radiogroup', { name: 'Map' }).getByRole('radio').count()) === 4,
+    (await page.getByRole('radiogroup', { name: 'Studio view' }).getByRole('radio').count()) === 4,
 );
 await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
 const table = page.getByRole('table', { name: 'OSM routes' });
@@ -317,14 +361,51 @@ await table.getByText('Philcoa → UP Ikot (test)').waitFor();
 check('  Back steps back to All', new URL(page.url()).searchParams.get('mode') === null);
 await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
 await table.waitFor({ state: 'detached' });
+const playgroundOption = page.getByRole('radio', { name: 'Playground' });
 check(
-  '  Playground on the switch leaves the page for the map, there under it all along',
+  '  Playground on the switch leaves the page for the map, there under it all along, the focus on the map’s switch',
   new URL(page.url()).searchParams.get('map') === 'playground' &&
-    (await page.evaluate(() => !!window.__map?.loaded())),
+    (await page.evaluate(() => !!window.__map?.loaded())) &&
+    (await playgroundOption.isChecked()) &&
+    (await playgroundOption.evaluate((el) => el === document.activeElement)),
+);
+// Back and Forward between the map and the page: the focus, left nowhere by each move, goes to
+// the switch of the band that shows.
+const isFocused = (locator) => locator.evaluate((el) => el === document.activeElement);
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+await page.goBack();
+await table.waitFor({ state: 'detached' });
+const isMapSwitchFocusedOnBack = await isFocused(playgroundOption);
+await page.goForward();
+await table.waitFor();
+check(
+  '  Back to the map puts the focus on its switch, Forward to the page on the page’s',
+  isMapSwitchFocusedOnBack && (await isFocused(page.getByRole('radio', { name: 'OSM routes' }))),
+);
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
+await table.waitFor({ state: 'detached' });
+
+// The page over another map: opened from Public it keeps Public under it, and Public leaves it.
+await page.getByRole('radio', { name: 'Public' }).click({ force: true });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+const overPublic = new URL(page.url()).search;
+await page.getByRole('radio', { name: 'Public' }).click({ force: true });
+await table.waitFor({ state: 'detached' });
+check(
+  '  opened over Public, the page keeps Public under it, and Public on its switch leaves it',
+  overPublic === '?map=public&view=osm-routes' &&
+    new URL(page.url()).search === '?map=public' &&
+    (await page.getByRole('radio', { name: 'Public' }).isChecked()),
+  `${overPublic} then ${new URL(page.url()).search}`,
 );
 
-// ---- 9. The drawer, and a Para route started from it
-await page.goBack();
+// ---- 9. The drawer, and a Para route started from it. The page is opened over the Playground,
+// where the drawing begins, so step 9b's sidebar is the map's under the page too.
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
 const row = table.getByRole('button', { name: 'Philcoa → UP Ikot (test)' });
 await row.click();
 const drawer = page.getByRole('complementary', { name: 'Philcoa → UP Ikot (test)' });
@@ -356,10 +437,10 @@ check(
 // ---- 9b. A drawing's sidebar stands beside the map; on the page the switch stays put, the table
 // takes the whole width, and the picture is kept for a look.
 const hasSidebar = await page.getByTestId('sidebar').isVisible();
-const mapSwitchBox = await page.getByRole('radiogroup', { name: 'Map' }).boundingBox();
+const mapSwitchBox = await page.getByRole('radiogroup', { name: 'Studio view' }).boundingBox();
 await page.goBack();
 await table.waitFor();
-const pageSwitchBox = await page.getByRole('radiogroup', { name: 'Map' }).boundingBox();
+const pageSwitchBox = await page.getByRole('radiogroup', { name: 'Studio view' }).boundingBox();
 const tableBox = await table.boundingBox();
 await page.screenshot({ path: 'studio-osm-start-test-sidebar-page.png' });
 const sameBox = ['x', 'y', 'width', 'height'].every(
@@ -435,13 +516,14 @@ check(
   `${await pointsShown()} points, selected ${await selectedPoints()}, Space taken ${spaceTaken}`,
 );
 await page.setViewportSize({ width: 1280, height: 800 });
-await page.locator('body').focus();
+// Forward leaves the focus on the map's switch, a radio: the shortcuts work there at once.
+const isOnSwitch = await isFocused(playgroundOption);
 await page.keyboard.press('Control+z');
 await page.waitForTimeout(600);
 check(
-  '  on the map again, Ctrl+Z undoes the added point: the keys were resting, not broken',
-  (await pointsShown()) === pointsBefore - 1,
-  `${await pointsShown()} points`,
+  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the switch: the keys rested',
+  isOnSwitch && (await pointsShown()) === pointsBefore - 1,
+  `${await pointsShown()} points, focus on the switch ${isOnSwitch}`,
 );
 
 await finish('studio-osm-start-test.png');

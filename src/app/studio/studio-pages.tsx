@@ -2,7 +2,6 @@ import { Suspense, useEffect, useRef, type ReactNode } from 'react';
 
 import {
   goToStudioAddress,
-  isSwitchMove,
   mapAddress,
   OsmRoutesPage,
   preloadOsmRoutesPage,
@@ -33,8 +32,9 @@ const PRELOAD_AFTER_MS = 3000;
  * drawing's sidebar on a computer), so the switch never moves and moving between the maps and the
  * page reads as changing tabs; the page itself takes the whole width under it. The workshop stays
  * mounted under a page, out of sight and out of reach (inert), so its camera, its drawing and its
- * Undo are there on the way back. After a move the switch made, the focus stays on the switch in
- * whichever band shows.
+ * Undo are there on the way back. When a move between the map and a page leaves the focus
+ * nowhere (on the body, or in the band that went inert), it goes to the switch in the band that
+ * shows; a reload, or a focus still somewhere, is left alone.
  */
 export function StudioPages({ children }: StudioPagesProps) {
   const view = useStudioView();
@@ -42,6 +42,7 @@ export function StudioPages({ children }: StudioPagesProps) {
   const mapBandRef = useRef<HTMLDivElement>(null);
   const pageBandRef = useRef<HTMLDivElement>(null);
   const column = useMapColumn(mapBandRef, isPageOpen);
+  const wasPageOpen = useRef(isPageOpen);
 
   useEffect(() => {
     // A moment after the studio opens, so its own first load comes first.
@@ -50,7 +51,11 @@ export function StudioPages({ children }: StudioPagesProps) {
   }, []);
 
   useEffect(() => {
-    if (!isSwitchMove(window.history.state)) return;
+    if (wasPageOpen.current === isPageOpen) return;
+    wasPageOpen.current = isPageOpen;
+    const active = document.activeElement;
+    const isFocusLost = !active || active === document.body || active.closest('[inert]') !== null;
+    if (!isFocusLost) return;
     const band = isPageOpen ? pageBandRef.current : mapBandRef.current;
     band?.querySelector<HTMLInputElement>('input:checked')?.focus();
   }, [isPageOpen]);
@@ -70,7 +75,9 @@ export function StudioPages({ children }: StudioPagesProps) {
               <StudioTopBar
                 bandRef={pageBandRef}
                 value="osm-routes"
-                onChange={(map) => goToStudioAddress(mapAddress(map), { isSwitchMove: true })}
+                onChange={(option) => {
+                  if (option !== 'osm-routes') goToStudioAddress(mapAddress(option));
+                }}
               />
             </div>
           </div>
