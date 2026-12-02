@@ -239,6 +239,50 @@ await go(LINE[1], 16);
 await clickAt([(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2], 700);
 const detail = page.getByTestId('route-line-detail');
 await detail.waitFor();
+
+// A detail open on the Playground waits under the OSM routes page and takes none of its Backs:
+// the page's Back closes the page and leaves the detail, the next Back closes the detail. Here,
+// where step 7 has just opened it (no drawing in progress), and probed as step 7 probes it.
+const tapAt = [(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2];
+/** What a failure needs: the map's layers under the tap, the element there, and what is open. */
+const whatIsOpen = async () =>
+  JSON.stringify(
+    await page.evaluate((ll) => {
+      const q = window.__map.project(ll);
+      const layers = window.__map.queryRenderedFeatures([q.x, q.y]).map((f) => f.layer.id);
+      const count = (id) => document.querySelectorAll(`[data-testid="${id}"]`).length;
+      return {
+        layers: [...new Set(layers)].slice(0, 6),
+        drawing: count('draw-toolbar') + count('snap-draw') > 0,
+        lineDetail: count('route-line-detail'),
+        card: count('card'),
+        chooser: count('chooser'),
+        sidebar: count('sidebar'),
+        view: new URL(window.location.href).search,
+      };
+    }, tapAt),
+  );
+const isDetailOpenBefore = (await detail.count()) > 0;
+const openBefore = await whatIsOpen();
+const osmTable = page.getByRole('table', { name: 'OSM routes' });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await osmTable.waitFor();
+await page.goBack();
+await osmTable.waitFor({ state: 'detached' });
+await page.waitForTimeout(600);
+const isDetailOpenAfterBack = (await detail.count()) > 0;
+const openAfterBack = await whatIsOpen();
+await page.goBack();
+await page.waitForTimeout(600);
+check(
+  'a route’s detail open under the OSM routes page: Back closes the page and leaves it, Back again closes it',
+  isDetailOpenBefore && isDetailOpenAfterBack && (await detail.count()) === 0,
+  `before ${openBefore}; after Back ${openAfterBack}; after a second Back ${await whatIsOpen()}`,
+);
+// The detail again, for "+ Add route".
+await go(LINE[1], 16);
+await clickAt(tapAt, 700);
+await detail.waitFor();
 await detail.getByRole('button', { name: '+ Add route' }).click();
 await page.getByRole('menuitem', { name: 'Start from an OSM route' }).click();
 await picker.waitFor();
@@ -341,33 +385,6 @@ check(
 );
 await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
 await table.waitFor({ state: 'detached' });
-
-// A card open on the Playground waits under the page and takes none of the page's Backs.
-const isCardOpen = async () =>
-  (await page.getByTestId('route-line-detail').count()) +
-    (await page.locator('[data-testid="card"]').count()) >
-  0;
-// Opened as step 7 opens it: the saved line tapped between two of its points.
-await go(LINE[1], 16);
-await clickAt([(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2], 700);
-await page
-  .getByTestId('route-line-detail')
-  .waitFor({ timeout: 10000 })
-  .catch(() => {});
-const isCardOpenBefore = await isCardOpen();
-await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
-await table.waitFor();
-await page.goBack();
-await table.waitFor({ state: 'detached' });
-await page.waitForTimeout(600);
-const isCardOpenAfterBack = await isCardOpen();
-await page.goBack();
-await page.waitForTimeout(600);
-check(
-  '  a card open under the page: Back closes the page and leaves the card, Back again closes it',
-  isCardOpenBefore && isCardOpenAfterBack && !(await isCardOpen()),
-  `open before ${isCardOpenBefore}, after Back ${isCardOpenAfterBack}, after a second Back ${await isCardOpen()}`,
-);
 
 // The page over another map: opened from Public it keeps Public under it, and Public leaves it.
 await page.getByRole('radio', { name: 'Public' }).click({ force: true });
