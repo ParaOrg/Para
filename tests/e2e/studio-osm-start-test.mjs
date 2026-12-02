@@ -347,10 +347,13 @@ const isCardOpen = async () =>
   (await page.getByTestId('route-line-detail').count()) +
     (await page.locator('[data-testid="card"]').count()) >
   0;
-await page.evaluate((center) => {
-  window.__map.jumpTo({ center, zoom: 17 });
-}, LINE[1]);
-await clickAt(LINE[1], 700);
+// Opened as step 7 opens it: the saved line tapped between two of its points.
+await go(LINE[1], 16);
+await clickAt([(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2], 700);
+await page
+  .getByTestId('route-line-detail')
+  .waitFor({ timeout: 10000 })
+  .catch(() => {});
 const isCardOpenBefore = await isCardOpen();
 await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
 await table.waitFor();
@@ -381,8 +384,11 @@ check(
   `${overPublic} then ${new URL(page.url()).search}`,
 );
 
-// ---- 9. The drawer, and a Para route started from it
-await page.goBack();
+// ---- 9. The drawer, and a Para route started from it. The page is opened over the Playground,
+// where the drawing begins, so step 9b's sidebar is the map's under the page too.
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
 const row = table.getByRole('button', { name: 'Philcoa → UP Ikot (test)' });
 await row.click();
 const drawer = page.getByRole('complementary', { name: 'Philcoa → UP Ikot (test)' });
@@ -493,7 +499,11 @@ check(
   `${await pointsShown()} points, selected ${await selectedPoints()}, Space taken ${spaceTaken}`,
 );
 await page.setViewportSize({ width: 1280, height: 800 });
-await page.locator('body').focus();
+// Forward left the focus on the map's switch (a radio, whose keys are its own): off it, as a
+// press on the map would take it, so Ctrl+Z is the map's.
+await page.evaluate(() => {
+  document.activeElement?.blur?.();
+});
 await page.keyboard.press('Control+z');
 await page.waitForTimeout(600);
 check(
