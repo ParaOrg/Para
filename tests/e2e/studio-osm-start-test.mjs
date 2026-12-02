@@ -499,17 +499,14 @@ check(
   `${await pointsShown()} points, selected ${await selectedPoints()}, Space taken ${spaceTaken}`,
 );
 await page.setViewportSize({ width: 1280, height: 800 });
-// Forward left the focus on the map's switch (a radio, whose keys are its own): off it, as a
-// press on the map would take it, so Ctrl+Z is the map's.
-await page.evaluate(() => {
-  document.activeElement?.blur?.();
-});
+// Forward leaves the focus on the map's switch, a radio: the shortcuts work there at once.
+const isOnSwitch = await isFocused(playgroundOption);
 await page.keyboard.press('Control+z');
 await page.waitForTimeout(600);
 check(
-  '  on the map again, Ctrl+Z undoes the added point: the keys were resting, not broken',
-  (await pointsShown()) === pointsBefore - 1,
-  `${await pointsShown()} points`,
+  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the switch: the keys rested',
+  isOnSwitch && (await pointsShown()) === pointsBefore - 1,
+  `${await pointsShown()} points, focus on the switch ${isOnSwitch}`,
 );
 
 await finish('studio-osm-start-test.png');
