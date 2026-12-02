@@ -3,6 +3,7 @@ import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { rideCut, routeTimeline, travelLine } from './ride';
 import type { Direction } from './routes';
+import { runEnd } from './row-run';
 import type { Timeline, TimelineRow } from './timeline';
 
 /** Which end a run of rows lies past: before the Start, or past the End. */
@@ -44,8 +45,8 @@ export interface TripTimeline extends EndsTimeline {
 /**
  * The timeline's rows past its ends, apart: a row lies before the Start or
  * past the End where a ride to it would end there, at the middle of the first
- * pass of its place's last box along the line, as rideCut measures it, or a
- * row the line stops at beside its box where `besideM` puts it, the middle
+ * pass of the last box of its own run (row-run.ts), as rideCut measures it, or
+ * a row the line stops at beside its box where `besideM` puts it, the middle
  * of the stretch level with the box (ADR 0013). A row the line reaches
  * neither way stays between.
  */
@@ -57,12 +58,28 @@ export function splitAtEnds(
 ) {
   const { fromM, toM, lineM, passes } = ends;
   if (fromM === 0 && toM === lineM) return { ...timeline, before: [], after: [] };
-  const firsts = passes.filter((p, i) => passes.findIndex((q) => q.hotspot === p.hotspot) === i);
+  const placeOf = (id: string | undefined) => {
+    const box = hotspots.find((s) => s.id === id);
+    return box ? placeKey(box) : null;
+  };
+  const ownEnds = new Set([placeOf(timeline.from?.id), placeOf(timeline.to?.id)]);
+  // Every stop along the line, as rideCut reads them: the first pass of each hintuan's box, but
+  // the ends' places, and where the line stops beside a row's box when it passes none of its place.
+  const stops = passes
+    .filter((p, i) => passes.findIndex((q) => q.hotspot === p.hotspot) === i)
+    .filter((p) => p.hotspot.kind === 'hintuan' && !ownEnds.has(placeKey(p.hotspot)))
+    .map((p) => ({ hotspotId: p.hotspot.id, place: placeKey(p.hotspot), metres: p.m }));
+  for (const row of timeline.between) {
+    const place = placeOf(row.id);
+    if (place === null || stops.some((s) => s.place === place)) continue;
+    const m = besideM(row);
+    if (m !== null) stops.push({ hotspotId: row.id, place, metres: m });
+  }
   const metresOf = (row: TimelineRow) => {
-    const box = hotspots.find((s) => s.id === row.id);
-    const key = box && placeKey(box);
-    const cuts = firsts.filter((p) => p.hotspot.kind === 'hintuan' && placeKey(p.hotspot) === key);
-    return cuts.length ? Math.max(...cuts.map((p) => p.m)) : besideM(row);
+    const place = placeOf(row.id);
+    const own = stops.filter((s) => s.place === place);
+    const otherM = stops.filter((s) => s.place !== place).map((s) => s.metres);
+    return runEnd(own, row.id, otherM)?.metres ?? null;
   };
   const where = (row: TimelineRow) => {
     const m = metresOf(row);
