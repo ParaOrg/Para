@@ -325,6 +325,47 @@ check(
     (await playgroundOption.isChecked()) &&
     (await playgroundOption.evaluate((el) => el === document.activeElement)),
 );
+// Back and Forward between the map and the page: the focus, left nowhere by each move, goes to
+// the switch of the band that shows.
+const isFocused = (locator) => locator.evaluate((el) => el === document.activeElement);
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+await page.goBack();
+await table.waitFor({ state: 'detached' });
+const isMapSwitchFocusedOnBack = await isFocused(playgroundOption);
+await page.goForward();
+await table.waitFor();
+check(
+  '  Back to the map puts the focus on its switch, Forward to the page on the page’s',
+  isMapSwitchFocusedOnBack && (await isFocused(page.getByRole('radio', { name: 'OSM routes' }))),
+);
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
+await table.waitFor({ state: 'detached' });
+
+// A card open on the Playground waits under the page and takes none of the page's Backs.
+const isCardOpen = async () =>
+  (await page.getByTestId('route-line-detail').count()) +
+    (await page.locator('[data-testid="card"]').count()) >
+  0;
+await page.evaluate((center) => {
+  window.__map.jumpTo({ center, zoom: 17 });
+}, LINE[1]);
+await clickAt(LINE[1], 700);
+const isCardOpenBefore = await isCardOpen();
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+await page.goBack();
+await table.waitFor({ state: 'detached' });
+await page.waitForTimeout(600);
+const isCardOpenAfterBack = await isCardOpen();
+await page.goBack();
+await page.waitForTimeout(600);
+check(
+  '  a card open under the page: Back closes the page and leaves the card, Back again closes it',
+  isCardOpenBefore && isCardOpenAfterBack && !(await isCardOpen()),
+  `open before ${isCardOpenBefore}, after Back ${isCardOpenAfterBack}, after a second Back ${await isCardOpen()}`,
+);
+
 // The page over another map: opened from Public it keeps Public under it, and Public leaves it.
 await page.getByRole('radio', { name: 'Public' }).click({ force: true });
 await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });

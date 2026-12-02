@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
-import { MapSwitch, type SwitchOption } from './map-switch';
+import { MapSwitch } from './map-switch';
+import type { SwitchOption } from './studio-map';
 
 const meta = {
   title: 'Features/Studio/MapSwitch',
@@ -114,4 +115,12 @@ export const OsmRoutesArrowLeft: Story = {
 export const PhoneOsmRoutes: Story = {
   args: { value: 'osm-routes' },
   globals: { viewport: { value: 'mobile1', isRotated: false } },
+};
+
+/** On a map, choosing OSM routes only says so: the page that shows the switch opens it. */
+export const ChoosingOsmRoutes: Story = {
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('radio', { name: 'OSM routes' }));
+    await expect(args.onChange).toHaveBeenCalledWith('osm-routes');
+  },
 };

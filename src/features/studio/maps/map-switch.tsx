@@ -1,10 +1,6 @@
 import { useId, type ReactNode, type Ref } from 'react';
 
-import { STUDIO_MAPS } from './studio-map';
-
-/** What the switch offers: the three maps, then the OSM routes page. */
-const SWITCH_OPTIONS = [...STUDIO_MAPS, 'osm-routes'] as const;
-export type SwitchOption = (typeof SWITCH_OPTIONS)[number];
+import { SWITCH_OPTIONS, type SwitchOption } from './studio-map';
 
 interface MapSwitchProps {
   ref?: Ref<HTMLDivElement>;

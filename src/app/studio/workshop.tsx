@@ -77,7 +77,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // Which of the three maps is shown. Only the Playground has tools: the others
   // stay behind the one map and its state, so a switch keeps the camera, the
   // basemap and a half-drawn line.
-  const { studioMap, isCovered, chooseStudioMap } = useStudioMap();
+  const { studioMap, isCovered, chooseSwitchOption } = useStudioMap();
   // On a computer the wheel pans and Ctrl/⌘+wheel zooms, as in Figma.
   useWheelNavigation(map);
   const isPlayground = studioMap === 'playground';
@@ -85,7 +85,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const isContributors = CONTRIBUTIONS && studioMap === 'contributors';
   const switchRef = useRef<HTMLDivElement>(null);
   const handleOpenPlayground = () => {
-    chooseStudioMap('playground');
+    chooseSwitchOption('playground');
     // The button that was pressed leaves with the placeholder; focus goes to the switch.
     switchRef.current?.querySelector<HTMLInputElement>('input[value="playground"]')?.focus();
   };
@@ -126,7 +126,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // record of which uploads its save came from (contributors/actions).
   const contribution = useContributionStart({ map, draw, setNotice });
   const handleContributionStart = (start: ContributionStart) => {
-    chooseStudioMap('playground');
+    chooseSwitchOption('playground');
     contribution.begin(start);
   };
   // Routes and hotspots that are drafts only: the sidebar opens on them as on approved ones.
@@ -261,7 +261,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <StudioTopBar ref={switchRef} value={studioMap} onChange={chooseStudioMap} />
+            <StudioTopBar ref={switchRef} value={studioMap} onChange={chooseSwitchOption} />
             {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet); the New + says what it stands in the corner. */}
             <div
               ref={root}
