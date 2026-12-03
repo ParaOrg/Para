@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
-import { loopName, routeName } from '@/features/routes/model/routes';
+import { routeName } from '@/features/routes/model/route-names';
+import { loopName } from '@/features/routes/model/routes';
 
 import { parsed, readAll } from './read-all';
 import { requireSupabase } from './supabase';
