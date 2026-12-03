@@ -1,24 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import type { Spot, SpotSource } from '@/features/routes/search/spot-source';
-import { retryingImport } from '@/shared/utils/retrying-import';
 
-import type { StoreSource } from './store-files';
+import { askKey, storeAsker, type StoreAnswerFor } from './store-asker';
+import { sourceOf, type StoreSource } from './store-files';
 import type { Stores } from './store-search-data';
+import { inThreadSearcher, workerSearcher, type LoadStores } from './store-searcher';
 
-/** Where the stores come from: the files, or a stand-in (stories). */
-export type LoadStores = () => Promise<Stores>;
-
-/** The reader and the matcher, one chunk, fetched the first time a search asks. */
-const loadModule = retryingImport(() => import('./store-search-data'));
-type StoreModule = Awaited<ReturnType<typeof loadModule>>;
-
-const loadFromFiles: LoadStores = () => loadModule().then((module) => module.fetchStores());
+export type { LoadStores } from './store-searcher';
 
 type StoresState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ready'; stores: Stores; module: StoreModule }
+  | { status: 'ready'; attribution: Stores['attribution'] }
   | { status: 'failed' };
 
 /** The stores as place search reads them, and what the credit under the results needs. */
@@ -31,16 +25,33 @@ export interface StoreSearch {
 }
 
 /**
- * The studio search's stores and establishments (useLandmarks' pattern): nothing until the first
- * letter, then both files and the matcher; a failure stays one until "Try again".
+ * The studio search's stores and establishments: nothing until asked (the field's focus or the
+ * first letter), then both files read and searched in a worker (store-search-worker.ts), so
+ * neither freezes the page; a failure stays one until "Try again". Given `load` (stories), the
+ * stand-in is searched on the page's thread instead.
+ *
+ * Place search asks for a query's stores during its render (SpotSource.search is synchronous), so
+ * the search answers with the latest answer it holds and asks the worker for the query, once; the
+ * answer comes back as state, a new search function, and place search's memo runs again.
  */
-export function useStores(load: LoadStores = loadFromFiles): StoreSearch {
+export function useStores(load?: LoadStores): StoreSearch {
   const [state, setState] = useState<StoresState>({ status: 'idle' });
+  const [answer, setAnswer] = useState<StoreAnswerFor | null>(null);
+  const [searcher] = useState(() => (load ? inThreadSearcher(load) : workerSearcher()));
+  const [ask] = useState(() =>
+    storeAsker(searcher.find, setAnswer, (error: unknown) => {
+      console.warn('Studio search could not search the stores.', error);
+      setState({ status: 'failed' });
+    }),
+  );
+
+  // The worker holds some 50 MB once read: stopped with the search.
+  useEffect(() => () => searcher.close(), [searcher]);
 
   const start = () => {
     setState({ status: 'loading' });
-    Promise.all([load(), loadModule()]).then(
-      ([stores, module]) => setState({ status: 'ready', stores, module }),
+    searcher.load().then(
+      (attribution) => setState({ status: 'ready', attribution }),
       (error: unknown) => {
         console.warn('Studio search could not read the stores.', error);
         setState({ status: 'failed' });
@@ -48,13 +59,21 @@ export function useStores(load: LoadStores = loadFromFiles): StoreSearch {
     );
   };
 
-  // A new function once the stores are read, and only then: the rows' memo keys on it.
+  // A new function once the stores are read and with each answer, and only then: the rows' memo
+  // keys on it.
+  const isReady = state.status === 'ready';
   const search = useMemo<SpotSource['search']>(
     () =>
-      state.status === 'ready'
-        ? (query, from) => state.module.searchStores(query, state.stores.stores, from)
+      isReady
+        ? (query, from) => {
+            const key = askKey(query, from);
+            if (answer?.key === key) return answer.matches;
+            ask({ key, query, from });
+            // Until this query's answer comes, the last one's: the rows change once, not twice.
+            return answer?.matches ?? [];
+          }
         : () => [],
-    [state],
+    [isReady, answer, ask],
   );
 
   return {
@@ -69,8 +88,7 @@ export function useStores(load: LoadStores = loadFromFiles): StoreSearch {
       search,
       name: 'stores',
     },
-    attribution: state.status === 'ready' ? state.stores.attribution : null,
-    sourcesOf: (listed) =>
-      state.status === 'ready' ? [...new Set(listed.map(state.module.sourceOf))] : [],
+    attribution: state.status === 'ready' ? state.attribution : null,
+    sourcesOf: (listed) => (isReady ? [...new Set(listed.map(sourceOf))] : []),
   };
 }
