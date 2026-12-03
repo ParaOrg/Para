@@ -27,7 +27,9 @@ export type OsmRouteLink = z.input<typeof osmRouteLinkSchema>;
  * server stamps who linked it and when. Throws, in the editor's words, when the link was refused.
  */
 export async function linkOsmRoute(link: OsmRouteLink): Promise<void> {
-  const row = osmRouteLinkSchema.parse(link);
+  const parsed = osmRouteLinkSchema.safeParse(link);
+  if (!parsed.success) throw new Error('the route or the OSM relation was not whole');
+  const row = parsed.data;
   const { error } = await requireSupabase()
     .from('osm_route_link')
     .upsert(row, { onConflict: 'osm_relation_id,route_id', ignoreDuplicates: true });

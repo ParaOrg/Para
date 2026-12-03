@@ -39,7 +39,7 @@ export interface UseSavePanelOptions {
   directions?: DirectionRow[];
   /** Hears the direction a save stored as a draft, and its route. */
   onDrafted?: (directionId: string, routeId: string) => void;
-  /** Hears the direction a publish made published, and its route: the map has changed. */
+  /** Hears the direction published, and its route when this sidebar's save made the draft. */
   onPublished?: (directionId: string, routeId?: string) => void;
   /** Hears of a place made from the pickers, so the map's own list is read again. */
   onPlaceSaved?: () => void;

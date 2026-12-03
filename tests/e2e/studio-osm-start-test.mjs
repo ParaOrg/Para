@@ -3,10 +3,10 @@
 // picker's search, the route's card, a drawing seeded from the route's line with its one gap to
 // check, the drawing kept over a reload, and its save a draft that publishes nothing; then, once
 // approved, "+ Add route" → "Start from an OSM route" filling the route's empty slot, the toast
-// saying the line runs the same way as the drawn one, and its save linking the route to the
-// relation (osm_route_link); then the OSM routes page's table of the same files, its search and
-// mode in the address, Back, Map back to the map, a route's drawer, and a drawing started from it,
-// saved last with its link refused: said in the toast, the draft kept. The OSM route
+// saying the line runs the same way as the drawn one, and its save, the link to the relation
+// refused, saying so with the draft kept; then the OSM routes page's table of the same files, its
+// search and mode in the address, Back, Map back to the map, a route's drawer, and a drawing
+// started from it, saved last as a new route linked to the relation (osm_route_link). The OSM route
 // files are the suite's own: one route from Philcoa to UP - Ikot, two published hotspots, with an
 // 82 m gap in it. The router has no roads here (save-studio answers every request with no route),
 // so the line between the seeded points is drawn straight; the seeding, the gap and the save do
@@ -317,9 +317,29 @@ check(
   toast,
 );
 await done();
+// Saved with the database refusing the link, as it would for an account that is no longer an
+// editor: the draft is stored first, so only the link is missing, and the toast says so.
+const REFUSED_LINK = /\/rest\/v1\/osm_route_link/;
+await page.route(REFUSED_LINK, (route) =>
+  route.fulfill({
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      code: '42501',
+      message: 'new row violates row-level security policy for table "osm_route_link"',
+      details: null,
+      hint: null,
+    }),
+  }),
+);
 const slotWrites = log.length;
 await saveButton().click();
-await drafted();
+const isRefusalSaid = await waitFor(async () =>
+  (await body()).includes(
+    'Saved, but its link to OSM route 999001 was not recorded (this account may not record links)',
+  ),
+);
+await page.unroute(REFUSED_LINK);
 const slotDraft = draftOf('route', osmRoute?.id);
 const slotDirections = slotDraft?.payload.directions ?? [];
 check(
@@ -332,14 +352,10 @@ check(
     .map((w) => `${w.method} ${w.table}`)
     .join(', '),
 );
-await page.waitForTimeout(400);
 check(
-  '  and the route is linked to the relation it was drawn from, at the version drawn',
-  tables.osm_route_link.length === 1 &&
-    tables.osm_route_link[0].osm_relation_id === ID &&
-    tables.osm_route_link[0].route_id === osmRoute?.id &&
-    tables.osm_route_link[0].osm_version === 4,
-  JSON.stringify(tables.osm_route_link),
+  '  its link refused, the toast says so in words: the draft above is saved all the same',
+  isRefusalSaid,
+  (await page.getByTestId('toast').allInnerTexts()).join(' '),
 );
 
 // ---- 8. The OSM routes page (.scratch/osm-routes-page): the same files, as a table
@@ -544,37 +560,25 @@ check(
   `${await pointsShown()} points, focus on the switch ${isOnSwitch}`,
 );
 
-// ---- 11. A link refused is said, and the drawing is saved all the same. The drawing begun from
-// the drawer is saved with the database refusing the link, as it would a signed-in account that is
-// no longer an editor.
-await page.route(/\/rest\/v1\/osm_route_link/, (route) =>
-  route.fulfill({
-    status: 403,
-    contentType: 'application/json',
-    body: JSON.stringify({
-      code: '42501',
-      message: 'new row violates row-level security policy for table "osm_route_link"',
-      details: null,
-      hint: null,
-    }),
-  }),
-);
-const linksBefore = tables.osm_route_link.length;
+// ---- 11. The drawing begun from the drawer, saved: a new route, linked under its draft's id to
+// the relation it was drawn from, at the version drawn. Its ends are the approved route's: a via
+// makes it a route of its own.
 const draftsBefore = tables.draft.length;
 await done();
-// Its ends are the approved route's: a via makes it a route of its own.
 await page.getByLabel('Via (if applicable)').fill('Katipunan');
 await saveButton().click();
-const isSaid = await waitFor(async () =>
-  (await body()).includes(
-    'Saved, but its link to OSM route 999001 was not recorded (this account may not record links)',
-  ),
-);
+await drafted();
+const newDraft = tables.draft.slice(draftsBefore).find((d) => d.kind === 'route' && d.is_new);
+const isLinked = await waitFor(async () => tables.osm_route_link.length === 1);
+const [link] = tables.osm_route_link;
 check(
-  'a link the database refuses is said in the toast, the route saved as a draft all the same',
-  isSaid && tables.draft.length > draftsBefore && tables.osm_route_link.length === linksBefore,
-  `${(await page.getByTestId('toast').allInnerTexts()).join(' ')} | drafts ${draftsBefore}→${tables.draft.length}`,
+  'the drawer’s drawing saved is a new route draft, linked to its relation under the draft’s id',
+  !!newDraft &&
+    isLinked &&
+    link.osm_relation_id === ID &&
+    link.route_id === newDraft.subject_id &&
+    link.osm_version === 4,
+  JSON.stringify(tables.osm_route_link),
 );
-await page.unroute(/\/rest\/v1\/osm_route_link/);
 
 await finish('studio-osm-start-test.png');

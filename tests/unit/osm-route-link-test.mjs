@@ -61,6 +61,8 @@ test('a link that is not whole is refused before anything is sent', async () => 
     { ...LINK, osmRelationId: 1.5 },
     { ...LINK, osmVersion: -1 },
   ])
-    await assert.rejects(linkOsmRoute(bad));
+    await assert.rejects(linkOsmRoute(bad), {
+      message: 'the route or the OSM relation was not whole',
+    });
   assert.equal(fake.log.length, 0);
 });
