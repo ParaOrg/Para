@@ -11,6 +11,8 @@ and error `5001:4599`, `5001:5024`, `5001:5613`, Read me `5001:6036`, new pieces
 ## The owner's decisions
 
 - A separate full-page table with a details drawer.
+- 2026-12-02 (#1360): "OSM routes" is the fourth option of the studio's shared switch (Contributors,
+  Playground, Public, OSM routes), not a link beside it, and the page has no top bar of its own.
 - Mapper names are asked from osm.org live, in the studio, when a route's drawer opens (phase 4,
   2026-12-01). Para stores and publishes none, and nothing filters routes by mapper.
 - An "In Para" link table from now on: a migration the owner applies (phase 6).
@@ -29,22 +31,21 @@ and error `5001:4599`, `5001:5024`, `5001:5613`, Read me `5001:6036`, new pieces
   9. Desktop only: no phone layout.
   10. The line sketch keeps its look (violet line, orange dashed gaps, green start, red end), in
       colour tokens.
-- Answered 2026-12-01: the way in is "OSM routes" on the studio's map switch, and the new top bar
-  shows on the OSM page only; Last edited starts at Any time; where design and data disagree, the
-  page keeps the data's honest version (gap widths, the date alone, the raw network tag, no "Metro
+- Answered 2026-12-01: the way in is "OSM routes" on the studio's map switch; Last edited starts at
+  Any time; where design and data disagree, the page keeps the data's honest version (gap widths, the date alone, the raw network tag, no "Metro
   Manila", Manila days); Figma's light grey #a1a1a1 becomes text/tertiary #525252; a mode with no
   routes and no filters says "No OSM routes of this kind yet".
 
 ## Phases
 
-| # | Ticket | What | Needs the owner |
-| --- | --- | --- | --- |
-| 1 | `issues/01-index-data.md` | The index carries what the table needs: operator, clipped, Manila dates | No |
-| 2 | `issues/02-page-and-table.md` | The page, the table, search, mode tabs, filters, sort, pages, states | Review of the screens; the entry from the map (see the ticket) |
-| 3 | `issues/03-details-drawer.md` | The drawer, its sketch and its three actions | Review of the screens; the drafted icons |
-| 4 | `issues/04-mapper-names.md` | The drawer asks osm.org who last edited the route | No; not built yet |
-| 5 | `issues/05-mapper-filters.md` | Dropped: no Edited by column or filter | — |
-| 6 | `issues/06-in-para-links.md` | The "In Para" link table, its migration and the page's badge | Yes: the owner applies the SQL |
+| # | Ticket | What | Needs the owner | State |
+| --- | --- | --- | --- | --- |
+| 1 | `issues/01-index-data.md` | The index carries what the table needs: operator, clipped, Manila dates | No | Resolved (#1349) |
+| 2 | `issues/02-page-and-table.md` | The page, the table, search, mode tabs, filters, sort, pages, states | Review of the screens; the entry from the map (see the ticket) | Resolved (#1350, #1360) |
+| 3 | `issues/03-details-drawer.md` | The drawer, its sketch and its three actions | Review of the screens; the drafted icons | Resolved (#1351) |
+| 4 | `issues/04-mapper-names.md` | The drawer asks osm.org who last edited the route | No | Ready for an agent; the owner said later |
+| 5 | `issues/05-mapper-filters.md` | Dropped: no Edited by column or filter | — | Dropped |
+| 6 | `issues/06-in-para-links.md` | The "In Para" link table, its migration and the page's badge | Yes: the owner applies the SQL | Needs info |
 
 Phases 1 to 3 build in order, each its own pull request on the one before. Phase 4 builds on 3.
 Phase 6's SQL can land any time; the page reads it only after the owner applies it.
