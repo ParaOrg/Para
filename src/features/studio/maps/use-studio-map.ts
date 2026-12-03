@@ -13,7 +13,7 @@ interface StudioMapState {
   studioMap: StudioMapName;
   /** A page covers the map (studio-view.ts): what waits under it takes no keys and no Back. */
   isCovered: boolean;
-  /** The map switch's choice: a map, or the OSM routes page over the map shown. */
+  /** The map switch's choice: a map, or the OSM routes page over the map shown. Stable until the map changes. */
   chooseSwitchOption: (next: SwitchOption) => void;
 }
 
@@ -38,7 +38,6 @@ export function useStudioMap(): StudioMapState {
     };
   }, []);
 
-  // One function until the map changes: the switch it is handed to is memoized (workshop.tsx).
   const chooseSwitchOption = useCallback(
     (next: SwitchOption) => {
       if (next === 'osm-routes') {

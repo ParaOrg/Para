@@ -8,7 +8,8 @@ import { StudioTopBar } from './studio-top-bar';
 /*
  * The workshop's children whose props stay the same while a line is drawn, a
  * route is tapped or a menu is opened. Each of those re-renders the whole
- * workshop; these keep their last render until their own props change.
+ * workshop; these keep their last render until their props, or a context
+ * they read, change. Every prop handed to them must keep its identity.
  */
 
 export const MemoizedMapView = memo(MapView);

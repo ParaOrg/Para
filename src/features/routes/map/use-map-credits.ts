@@ -12,6 +12,7 @@ export interface MapCredits {
   isSheetMissing: boolean;
   /** The ⓘ (MapCreditsDock): focus goes back to it as the sheet starts down. */
   buttonRef: RefObject<HTMLButtonElement | null>;
+  /** The ⓘ pressed: the sheet opens. A stable reference. */
   open: () => void;
   /** ✕, Escape or a tap on the dimmed map: the sheet starts down. A stable reference. */
   close: () => void;
@@ -35,7 +36,6 @@ export function useMapCredits(mapBox: RefObject<HTMLElement | null>): MapCredits
   // The ⓘ turned inert under the sheet the moment it opened: the page is made live again first,
   // then focus goes back to it.
   const buttonRef = useRef<HTMLButtonElement>(null);
-  // One function for the page's life: the ⓘ it is handed to may be memoized (the studio's workshop.tsx).
   const open = useCallback(() => {
     setOpenings((n) => n + 1);
     setState('open');
