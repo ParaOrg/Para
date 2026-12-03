@@ -40,32 +40,50 @@ export function OsmFacetList({
       >
         {title}
       </p>
-      {failure ? (
-        <div role="alert" className="flex flex-col items-start gap-2 px-2.5 py-1.5">
-          <p className="text-sm/5 text-text-primary">{failure.text}</p>
-          <Button variant="secondary" size="small" label="Try again" onClick={failure.onRetry} />
-        </div>
-      ) : choices === null ? (
-        <p role="status" className="px-2.5 py-1.5 text-sm/5 text-text-tertiary">
-          Loading…
-        </p>
-      ) : (
-        <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
-          {choices.map((choice, index) => (
-            <OsmFacetOption
-              key={choice.value}
-              label={choice.label}
-              count={choice.count}
-              isChecked={chosen.includes(choice.value)}
-              onChange={(isChecked) => toggle(choice.value, isChecked)}
-              isAutofocus={index === 0}
-            />
-          ))}
-        </div>
-      )}
+      <FacetValues choices={choices} chosen={chosen} failure={failure} onToggle={toggle} />
       {!failure && (
         <p className="px-2.5 pt-1 text-xs/4 text-text-tertiary">Counts follow the other filters.</p>
       )}
+    </div>
+  );
+}
+
+interface FacetValuesProps {
+  choices: readonly FacetChoice[] | null;
+  chosen: readonly string[];
+  failure: { text: string; onRetry: () => void } | null;
+  onToggle: (value: string, isChecked: boolean) => void;
+}
+
+/** The values themselves: why they could not be counted, "Loading…", or the checkboxes. */
+function FacetValues({ choices, chosen, failure, onToggle }: FacetValuesProps) {
+  if (failure) {
+    return (
+      <div role="alert" className="flex flex-col items-start gap-2 px-2.5 py-1.5">
+        <p className="text-sm/5 text-text-primary">{failure.text}</p>
+        <Button variant="secondary" size="small" label="Try again" onClick={failure.onRetry} />
+      </div>
+    );
+  }
+  if (choices === null) {
+    return (
+      <p role="status" className="px-2.5 py-1.5 text-sm/5 text-text-tertiary">
+        Loading…
+      </p>
+    );
+  }
+  return (
+    <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+      {choices.map((choice, index) => (
+        <OsmFacetOption
+          key={choice.value}
+          label={choice.label}
+          count={choice.count}
+          isChecked={chosen.includes(choice.value)}
+          onChange={(isChecked) => onToggle(choice.value, isChecked)}
+          isAutofocus={index === 0}
+        />
+      ))}
     </div>
   );
 }

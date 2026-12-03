@@ -1,5 +1,5 @@
 import { OsmEditedPicker } from './osm-edited-picker';
-import type { FacetCounts } from './osm-facet-counts';
+import type { FacetCounts, InParaCounts } from './osm-facet-counts';
 import { OsmFacetList } from './osm-facet-list';
 import {
   FACET_LABELS,
@@ -15,6 +15,8 @@ interface OsmFacetEditorProps {
   query: OsmTableQuery;
   /** The facets' counts; null while the index loads. */
   counts: FacetCounts | null;
+  /** The In Para facet's counts, or why there are none yet. */
+  inParaCounts: InParaCounts;
   /** Today in Manila, for the date presets. */
   today: string;
   /** The table with this facet changed, back on its first page. */
@@ -28,6 +30,7 @@ export function OsmFacetEditor({
   facet,
   query,
   counts,
+  inParaCounts,
   today,
   onChange,
   onApplied,
@@ -68,12 +71,12 @@ export function OsmFacetEditor({
     );
   }
   if (facet === 'inPara') {
-    const inPara = counts?.inPara ?? null;
+    const inPara = inParaCounts;
     return (
       <OsmFacetList
         title={FACET_LABELS.inPara}
         choices={
-          inPara?.status === 'ready'
+          inPara.status === 'ready'
             ? IN_PARA.map((answer) => ({
                 value: answer,
                 label: IN_PARA_LABELS[answer],
@@ -82,7 +85,7 @@ export function OsmFacetEditor({
             : null
         }
         failure={
-          inPara?.status === 'error'
+          inPara.status === 'error'
             ? { text: 'Couldn’t read which routes are in Para.', onRetry: inPara.onRetry }
             : null
         }

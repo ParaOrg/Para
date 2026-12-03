@@ -5,7 +5,7 @@ import { FilterIcon } from '@/shared/ui/map-control-icons';
 import { ChevronDownIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
-import type { FacetCounts } from './osm-facet-counts';
+import type { FacetCounts, InParaCounts } from './osm-facet-counts';
 import { OsmFacetEditor } from './osm-facet-editor';
 import { FACETS, FACET_LABELS, editedLabel, type Facet } from './osm-filter-labels';
 import { MENU_ROW, POPOVER_PANEL } from './osm-page-look';
@@ -16,6 +16,8 @@ interface OsmFilterMenuProps {
   query: OsmTableQuery;
   /** The facets' counts; null while the index loads. */
   counts: FacetCounts | null;
+  /** The In Para facet's counts, or why there are none yet. */
+  inParaCounts: InParaCounts;
   today: string;
   onChange: (next: OsmTableQuery) => void;
 }
@@ -37,7 +39,13 @@ function hintOf(facet: Facet, query: OsmTableQuery): string {
  * the right. No Mode: the count tabs choose it. No Edited by: mapper names are asked one route at
  * a time.
  */
-export function OsmFilterMenu({ query, counts, today, onChange }: OsmFilterMenuProps) {
+export function OsmFilterMenu({
+  query,
+  counts,
+  inParaCounts,
+  today,
+  onChange,
+}: OsmFilterMenuProps) {
   const { isOpen, anchorRef, toggle, close } = usePopover();
   const [facet, setFacet] = useState<Facet>('edited');
   return (
@@ -81,6 +89,7 @@ export function OsmFilterMenu({ query, counts, today, onChange }: OsmFilterMenuP
             facet={facet}
             query={query}
             counts={counts}
+            inParaCounts={inParaCounts}
             today={today}
             onChange={onChange}
             onApplied={close}

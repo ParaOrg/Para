@@ -104,6 +104,10 @@ export function OsmRoutesView({
         <OsmFilterBar
           query={query}
           counts={view?.facetCounts ?? null}
+          inParaCounts={
+            view?.inParaCounts ??
+            (drawnState.status === 'error' ? drawnState : { status: 'loading' })
+          }
           today={today}
           onChange={onChange}
           onSearch={onSearch}

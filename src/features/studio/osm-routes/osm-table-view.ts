@@ -4,6 +4,7 @@ import {
   needsWorkCounts,
   networkCounts,
   type FacetCounts,
+  type InParaCounts,
 } from './osm-facet-counts';
 import type { DrawnState } from './osm-in-para';
 import type { OsmRouteIndex, OsmRouteSummary } from './osm-route-schema';
@@ -22,6 +23,8 @@ export interface OsmTableView {
   /** Each count tab's number. */
   modeCounts: Record<ModeTab, number>;
   facetCounts: FacetCounts;
+  /** The In Para facet's: the links' own state until they are read. */
+  inParaCounts: InParaCounts;
   /** The page of rows the table shows, sorted. */
   page: TablePage<OsmRouteSummary>;
   /** Routes of the chosen mode the filters hide: the empty state says how many. */
@@ -47,11 +50,11 @@ export function osmTableView(
     facetCounts: {
       needsWork: needsWorkCounts(routes, query, today, drawn),
       networks: networkCounts(routes, query, today, drawn),
-      inPara:
-        drawnState.status === 'ready'
-          ? { status: 'ready', counts: inParaCounts(routes, query, today, drawnState.drawn) }
-          : drawnState,
     },
+    inParaCounts:
+      drawnState.status === 'ready'
+        ? { status: 'ready', counts: inParaCounts(routes, query, today, drawnState.drawn) }
+        : drawnState,
     page: pageOf(sortRoutes(kept, query.sort), query.page),
     hiddenCount: ofMode - kept.length,
   };

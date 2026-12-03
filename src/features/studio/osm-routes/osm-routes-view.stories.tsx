@@ -236,7 +236,9 @@ export const InParaLoading: Story = {
 export const InParaFilteredLoading: Story = {
   args: { drawnState: { status: 'loading' }, query: { ...DEFAULT_QUERY, inPara: ['yes'] } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByText('1–50 of 120')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent('Loading OSM routes');
+    await expect(canvas.queryByText('1–50 of 120')).toBeNull();
   },
 };
 
@@ -254,10 +256,16 @@ export const InParaFailed: Story = {
     drawnState: { status: 'error', onRetry: fn() },
     query: { ...DEFAULT_QUERY, inPara: ['no'] },
   },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent(
       'Couldn’t check which routes are in Para',
     );
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    if (args.drawnState.status === 'error')
+      await expect(args.drawnState.onRetry).toHaveBeenCalled();
+    // The In Para facet says it too, with its own Try again.
+    await userEvent.click(canvas.getByRole('button', { name: 'In Para: No' }));
+    await expect(canvas.getByText('Couldn’t read which routes are in Para.')).toBeVisible();
   },
 };

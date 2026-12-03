@@ -280,10 +280,10 @@ test('In Para keeps the routes drawn in Para, or not, and counts each under the 
   });
   assert.equal(hasFilters(query({ inPara: ['yes'] })), true);
   const ready = osmTableView(ROUTES, query({}), TODAY, { status: 'ready', drawn });
-  assert.deepEqual(ready.facetCounts.inPara, {
+  assert.deepEqual(ready.inParaCounts, {
     status: 'ready',
     counts: { yes: 1, no: ROUTES.length - 1 },
   });
   const loading = osmTableView(ROUTES, query({ inPara: ['yes'] }), TODAY);
-  assert.deepEqual(loading.facetCounts.inPara, { status: 'loading' });
+  assert.deepEqual(loading.inParaCounts, { status: 'loading' });
 });

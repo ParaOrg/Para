@@ -12,7 +12,6 @@ const COUNTS: FacetCounts = {
     { network: 'PH:PUJ:Laguna', count: 38 },
     { network: '', count: 301 },
   ],
-  inPara: { status: 'ready', counts: { yes: 12, no: 839 } },
 };
 
 const meta = {
@@ -29,6 +28,7 @@ const meta = {
   args: {
     query: DEFAULT_QUERY,
     counts: COUNTS,
+    inParaCounts: { status: 'ready', counts: { yes: 12, no: 839 } },
     today: '2026-12-01',
     onChange: fn(),
     onSearch: fn(),
@@ -103,7 +103,7 @@ export const InParaApplied: Story = {
 
 /** The links still being read: In Para's values wait. */
 export const InParaLoading: Story = {
-  args: { counts: { ...COUNTS, inPara: { status: 'loading' } } },
+  args: { inParaCounts: { status: 'loading' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /In Para/ }));
@@ -113,12 +113,15 @@ export const InParaLoading: Story = {
 
 /** The links could not be read: In Para says so, with Try again. */
 export const InParaFailed: Story = {
-  args: { counts: { ...COUNTS, inPara: { status: 'error', onRetry: fn() } } },
-  play: async ({ canvasElement }) => {
+  args: { inParaCounts: { status: 'error', onRetry: fn() } },
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /In Para/ }));
     await expect(canvas.getByRole('alert')).toHaveTextContent(
       'Couldn’t read which routes are in Para.',
     );
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    const { inParaCounts } = args;
+    if (inParaCounts.status === 'error') await expect(inParaCounts.onRetry).toHaveBeenCalled();
   },
 };

@@ -13,10 +13,9 @@ import type { DrawnRoutesByRelation } from '../data/osm-route-links-read';
 export interface FacetCounts {
   needsWork: Record<NeedsWork, number>;
   networks: readonly { network: string; count: number }[];
-  inPara: InParaCounts;
 }
 
-/** The In Para facet's counts, once the links are read. */
+/** The In Para facet's counts, once the index and the links are both read. */
 export type InParaCounts =
   | { status: 'loading' }
   | { status: 'error'; onRetry: () => void }
