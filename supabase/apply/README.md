@@ -1083,3 +1083,30 @@ prints the boxes, their links and anything near them, and writes nothing; add `-
 three files, then commit them. `--write` refuses, writing nothing, while a box has another hotspot near
 it or of its name, the publish's map-data check finds a new problem, or the boxes would change links
 not theirs to add.
+
+
+# Applying osm_route_link to the live project
+
+`20261201090000_osm_route_link` adds one table, `public.osm_route_link`: which OpenStreetMap route relation a
+Para route was drawn from, for the studio's OSM routes page (`.scratch/osm-routes-page/issues/06-in-para-links.md`).
+One row a relation and route: `osm_relation_id`, `route_id` (the route's id as its draft names it, so no foreign
+key: a new route has no row until it is published), `osm_version` (the relation's version it was drawn from),
+`linked_by` and `linked_at`. Editors read every link, add their own and remove any; nobody updates one; `anon` gets
+nothing. No other table or row changes, and nothing reads it until the studio's save writes it (ticket 06, steps 2
+and 3).
+
+| File | What it does |
+| --- | --- |
+| `20261201090000_osm_route_link_apply.sql` | One transaction. Checks this is not in the ledger, the table is not there and `private.is_editor()` is. Applies `migrations/20261201090000_osm_route_link.sql` (carried unchanged). Checks row security is on with one rule each for select, insert and delete, all for `authenticated`, `anon` and `service_role` hold no privilege on it (truncate, references and trigger included), and `authenticated` exactly select, insert and delete (each privilege asked alone). Writes the ledger row `osm_route_link`. Any failed check raises and nothing is changed. A second run stops at the first check, says it is already applied (whether or not the ledger row was written) and changes nothing. |
+| `20261201090000_osm_route_link_check.sql` | Part one adds two test editors and an account that is no editor, and rolls all of it back. An editor adds a link stamped as theirs and is refused one stamped as another's or no one's, and an update; the account that is no editor reads, adds and removes nothing; `anon` reads and adds nothing; the other editor removes the first's link. Part two is read-only: 6 rows, all `ok` should be `t`. |
+| `20261201090000_osm_route_link_revert.sql` | One transaction: drops the table and removes the ledger row. Refuses, changing nothing, while the table holds a link. Safe to run twice. |
+
+## Steps
+
+1. Run `20261201090000_osm_route_link_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261201090000_osm_route_link_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 6 rows,
+   all `ok = t`.
+3. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'osm_route_link';`) in
+   `migrations/README.md`, add `20261201090000_osm_route_link` to `APPLIED` in `verify/schema-snapshot.sh`, rewrite
+   the snapshot (`--write`) and regenerate `src/shared/types/database.types.ts`.
