@@ -1380,20 +1380,21 @@ const firstTapPrograms = async (at) => {
       ([c, ids]) =>
         new Promise((done) => {
           const m = window.__map;
-          const waiting = new Set(ids.filter((id) => m.getSource(id)));
+          // A source not added yet is waited for too: added later, it is drawn at once.
+          const waiting = new Set(ids);
           const finish = () => {
             clearTimeout(timer);
             m.off('sourcedata', onData);
             done([...waiting]);
           };
           const onData = (e) => {
-            if (e.sourceDataType === 'content' && waiting.delete(e.sourceId) && !waiting.size)
-              finish();
+            if (e.sourceDataType !== 'content') return;
+            waiting.delete(e.sourceId);
+            if (waiting.size === 0) finish();
           };
           const timer = setTimeout(finish, 20000);
           m.on('sourcedata', onData);
           m.jumpTo({ center: c, zoom: 17 });
-          if (!waiting.size) finish();
         }),
       [at, CELL_PLACE_SOURCES],
     );
