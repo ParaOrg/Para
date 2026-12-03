@@ -1087,6 +1087,8 @@ not theirs to add.
 
 # Applying osm_route_link to the live project
 
+**Applied by the owner on 2026-12-03** (ledger `20261203054744`); its check passed. Kept for the record; do not reapply.
+
 `20261201090000_osm_route_link` adds one table, `public.osm_route_link`: which OpenStreetMap route relation a
 Para route was drawn from, for the studio's OSM routes page (`.scratch/osm-routes-page/issues/06-in-para-links.md`).
 One row a relation and route: `osm_relation_id`, `route_id` (the route's id as its draft names it, so no foreign
