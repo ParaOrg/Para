@@ -1,5 +1,7 @@
 import type { MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 
+import { hoverLayer } from '@/features/routes/map/hover-query';
+
 import { moveHandle, toggleSmooth, type HandleRef } from './curve-handles';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { isPastDrag } from './draw-gestures';
@@ -85,13 +87,11 @@ export function handleDragHandlers(ctx: DrawContext) {
   /** Everything a handle's drag listens to, on; and the function that turns it all off. */
   const attach = (handleLayer: string) => {
     map.on('mousedown', handleLayer, onHandleDown);
-    map.on('mouseenter', handleLayer, enterHandle);
-    map.on('mouseleave', handleLayer, leaveHandle);
+    const unhover = hoverLayer(map, handleLayer, enterHandle, leaveHandle);
     map.on('dblclick', POINT_LAYER, onPointDoubleClick);
     return () => {
       map.off('mousedown', handleLayer, onHandleDown);
-      map.off('mouseenter', handleLayer, enterHandle);
-      map.off('mouseleave', handleLayer, leaveHandle);
+      unhover();
       map.off('dblclick', POINT_LAYER, onPointDoubleClick);
       map.off('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);

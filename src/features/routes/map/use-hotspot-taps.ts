@@ -2,6 +2,7 @@ import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, type RefObject } from 'react';
 
 import { setHotspotsTappable } from './hotspot-tappable';
+import { featuresUnder } from './hover-query';
 import {
   ROUTES_HIT_LAYER,
   HOTSPOTS_FILL_LAYER,
@@ -42,9 +43,7 @@ export function useHotspotTaps<S extends Hotspot>(
     const canvas = map.getCanvas();
 
     // Over a route line, the pointer is the line's (the routes hook sets it).
-    const routeUnder = (e: MapMouseEvent) =>
-      map.getLayer(ROUTES_HIT) &&
-      map.queryRenderedFeatures(e.point, { layers: [ROUTES_HIT] }).length > 0;
+    const routeUnder = (e: MapMouseEvent) => featuresUnder(map, e, [ROUTES_HIT]).length > 0;
 
     // One handler, one box, sized for the finger: nothing deselects (unless the page answers it,
     // isEmptyTapAnswered), one hotspot opens its card, several side by side go to the sheet. A tap

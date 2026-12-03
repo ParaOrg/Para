@@ -147,25 +147,45 @@ function hoverQuery(matches) {
   return query;
 }
 
-/** A map that keeps the layer listeners bound to it, by event and layer. */
+/** A map that keeps the listeners bound to it, by event, with `under` the layer the mouse is over. */
 function listeningMap() {
   const bound = [];
-  return {
+  const map = {
     bound,
-    on: (type, layer, f) => bound.push([type, layer, f]),
-    off(type, layer, f) {
-      const at = bound.findIndex((b) => b[0] === type && b[1] === layer && b[2] === f);
+    under: null,
+    getLayer: (id) => ({ id }),
+    queryRenderedFeatures: (_point, { layers }) =>
+      layers.includes(map.under) ? [{ layer: { id: map.under } }] : [],
+    on: (type, f) => bound.push([type, f]),
+    off(type, f) {
+      const at = bound.findIndex((b) => b[0] === type && b[1] === f);
       if (at >= 0) bound.splice(at, 1);
     },
   };
+  return map;
 }
 
-const enter = () => {};
-const leave = () => {};
-const pair = (layer) => [
-  ['mouseenter', layer, enter],
-  ['mouseleave', layer, leave],
-];
+let said = [];
+const enter = () => said.push('enter');
+const leave = () => said.push('leave');
+/** The listeners bound (hover-query.ts, hoverLayer): the move that reads what is under the mouse, and the mouse leaving the map. */
+const pair = (map) => map.bound.map(([type]) => type);
+const PAIR = ['mousemove', 'mouseout'];
+/** What the hand says as the mouse moves over `layer`, then over another layer, on a bound map. */
+const handOver = (map, layer) => {
+  said = [];
+  const move = () => {
+    const e = { originalEvent: {}, point: { x: 0, y: 0 } };
+    for (const [type, f] of map.bound) if (type === 'mousemove') f(e);
+  };
+  map.under = 'another layer';
+  move();
+  map.under = layer;
+  move();
+  map.under = 'another layer';
+  move();
+  return said;
+};
 
 test('where a pointer can hover as the hook binds, the hand is bound at once and undone with the hook', () => {
   const query = hoverQuery(true);
@@ -173,7 +193,8 @@ test('where a pointer can hover as the hook binds, the hand is bound at once and
     const map = listeningMap();
     const undo = bindHover(map, ROUTES_HIT_LAYER, enter, leave);
     assert.deepEqual(query.asked, ['(any-hover: hover)']);
-    assert.deepEqual(map.bound, pair(ROUTES_HIT_LAYER));
+    assert.deepEqual(pair(map), PAIR);
+    assert.deepEqual(handOver(map, ROUTES_HIT_LAYER), ['enter', 'leave'], 'its own layer only');
     assert.equal(query.heard.size, 0, 'nothing left to wait for');
     undo();
     assert.deepEqual(map.bound, []);
@@ -191,14 +212,15 @@ test('a phone binds no hand, until a pointer that can hover comes; then it is bo
     assert.equal(query.heard.size, 1);
     // A mouse paired, or a keyboard with a trackpad attached, mid-visit.
     query.change(true);
-    assert.deepEqual(map.bound, pair(HOTSPOTS_FILL_LAYER));
+    assert.deepEqual(pair(map), PAIR);
     assert.equal(query.heard.size, 0, 'bound once, no longer listening');
     // Gone again: the pair stays, as before step 7, so a hand left showing
     // is taken off by the next pointer's first move off the box.
     query.change(false);
-    assert.deepEqual(map.bound, pair(HOTSPOTS_FILL_LAYER), 'kept');
+    assert.deepEqual(pair(map), PAIR, 'kept');
     query.change(true);
-    assert.deepEqual(map.bound, pair(HOTSPOTS_FILL_LAYER), 'still the one pair');
+    assert.deepEqual(pair(map), PAIR, 'still the one pair');
+    assert.deepEqual(handOver(map, HOTSPOTS_FILL_LAYER), ['enter', 'leave']);
     undo();
     assert.deepEqual(map.bound, []);
   } finally {
@@ -225,7 +247,7 @@ test('without matchMedia the hand is bound at once, as on every device before st
   try {
     const map = listeningMap();
     const undo = bindHover(map, ROUTES_HIT_LAYER, enter, leave);
-    assert.deepEqual(map.bound, pair(ROUTES_HIT_LAYER));
+    assert.deepEqual(pair(map), PAIR);
     undo();
     assert.deepEqual(map.bound, []);
   } finally {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   searchWithMap,
@@ -13,7 +13,7 @@ interface StudioMapState {
   studioMap: StudioMapName;
   /** A page covers the map (studio-view.ts): what waits under it takes no keys and no Back. */
   isCovered: boolean;
-  /** The map switch's choice: a map, or the OSM routes page over the map shown. */
+  /** The map switch's choice: a map, or the OSM routes page over the map shown. Stable until the map changes. */
   chooseSwitchOption: (next: SwitchOption) => void;
 }
 
@@ -38,17 +38,20 @@ export function useStudioMap(): StudioMapState {
     };
   }, []);
 
-  const chooseSwitchOption = (next: SwitchOption) => {
-    if (next === 'osm-routes') {
-      goToStudioAddress(osmRoutesAddress(studioMap));
-      return;
-    }
-    if (next === studioMap) return;
-    const url = new URL(window.location.href);
-    url.search = searchWithMap(url.search, next);
-    window.history.pushState(null, '', url);
-    setStudioMap(next);
-  };
+  const chooseSwitchOption = useCallback(
+    (next: SwitchOption) => {
+      if (next === 'osm-routes') {
+        goToStudioAddress(osmRoutesAddress(studioMap));
+        return;
+      }
+      if (next === studioMap) return;
+      const url = new URL(window.location.href);
+      url.search = searchWithMap(url.search, next);
+      window.history.pushState(null, '', url);
+      setStudioMap(next);
+    },
+    [studioMap],
+  );
 
   return { studioMap, isCovered, chooseSwitchOption };
 }
