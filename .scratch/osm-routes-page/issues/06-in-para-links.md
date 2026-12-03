@@ -1,6 +1,6 @@
 # "In Para": which OSM relation a Para route was drawn from
 
-Status: needs-info
+Status: resolved
 Type: task
 
 ## Why
@@ -44,3 +44,4 @@ Steps 2 and 3 wait until the owner has applied step 1 and `database.types.ts` is
   - routes drawn from OSM before step 2 stay "Not in Para";
   - In Para means linked to a route that is approved (on the map): a taken-down route or a draft not yet approved reads "Not in Para".
 - 2026-12-03: step 3 is built on `osm-in-para-page`. Its PR waits, with #1372, for the size-check fix (a trim of the public page's shared code, measured without content-hash names; the ceiling unchanged).
+- 2026-12-03: step 2 merged (#1372, merge commit 12cd692) once the size-check fix (#1374, #1375) gave the public page headroom. Step 3 lands with #1373: the In Para column and badge, the drawer's row, the In Para facet and `in-para` in the address. Resolved.
