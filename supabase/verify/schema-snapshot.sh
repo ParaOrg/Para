@@ -32,6 +32,7 @@ APPLIED=(
   20261105200000_drop_dead_weight 20261110190000_retire_review_steps
   20261112100000_drop_inert_write_policies 20261125090000_edsa_carousel
   20261128090000_discard_stale_draft 20261128120000_refresh_draft_base_maker
+  20261201090000_osm_route_link
 )
 
 export DB=verify_schema_snapshot

@@ -2366,6 +2366,28 @@ CREATE TABLE public.hinto (
 
 
 --
+-- Name: osm_route_link; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.osm_route_link (
+    osm_relation_id bigint NOT NULL,
+    route_id uuid NOT NULL,
+    osm_version integer NOT NULL,
+    linked_by uuid DEFAULT auth.uid(),
+    linked_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT osm_route_link_osm_relation_id_check CHECK ((osm_relation_id > 0)),
+    CONSTRAINT osm_route_link_osm_version_check CHECK ((osm_version > 0))
+);
+
+
+--
+-- Name: TABLE osm_route_link; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.osm_route_link IS 'Which OpenStreetMap route relation a Para route was drawn from (the studio''s OSM routes page). route_id is the route''s id as its draft names it: no foreign key, since a new route has no row until it is published.';
+
+
+--
 -- Name: point_batch; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -3613,6 +3635,14 @@ ALTER TABLE ONLY public.hinto
 
 
 --
+-- Name: osm_route_link osm_route_link_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.osm_route_link
+    ADD CONSTRAINT osm_route_link_pkey PRIMARY KEY (osm_relation_id, route_id);
+
+
+--
 -- Name: point_batch point_batch_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -3959,6 +3989,13 @@ CREATE INDEX draft_last_saved_by_idx ON public.draft USING btree (last_saved_by)
 --
 
 CREATE INDEX hinto_cell ON public.hinto USING btree (cell);
+
+
+--
+-- Name: osm_route_link_route_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX osm_route_link_route_id_idx ON public.osm_route_link USING btree (route_id);
 
 
 --
@@ -4543,6 +4580,14 @@ ALTER TABLE ONLY public.hinto
 
 
 --
+-- Name: osm_route_link osm_route_link_linked_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.osm_route_link
+    ADD CONSTRAINT osm_route_link_linked_by_fkey FOREIGN KEY (linked_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: point_batch point_batch_contribution_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4793,6 +4838,33 @@ CREATE POLICY "editors read uses" ON public.contribution_use FOR SELECT TO authe
 --
 
 ALTER TABLE public.hinto ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: osm_route_link; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.osm_route_link ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: osm_route_link osm_route_link_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY osm_route_link_delete ON public.osm_route_link FOR DELETE TO authenticated USING (( SELECT private.is_editor() AS is_editor));
+
+
+--
+-- Name: osm_route_link osm_route_link_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY osm_route_link_insert ON public.osm_route_link FOR INSERT TO authenticated WITH CHECK ((( SELECT private.is_editor() AS is_editor) AND (linked_by = ( SELECT auth.uid() AS uid))));
+
+
+--
+-- Name: osm_route_link osm_route_link_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY osm_route_link_select ON public.osm_route_link FOR SELECT TO authenticated USING (( SELECT private.is_editor() AS is_editor));
+
 
 --
 -- Name: hinto phone adds hintos to its own; Type: POLICY; Schema: public; Owner: -
@@ -5683,6 +5755,13 @@ GRANT SELECT ON TABLE public.editor_name TO authenticated;
 --
 
 GRANT SELECT,INSERT ON TABLE public.hinto TO authenticated;
+
+
+--
+-- Name: TABLE osm_route_link; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE ON TABLE public.osm_route_link TO authenticated;
 
 
 --
