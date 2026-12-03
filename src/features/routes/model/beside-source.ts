@@ -1,5 +1,6 @@
 import { sliceLine, type LngLat } from '@/shared/utils/geo';
 
+import { keptRule, type KeptRule } from './beside-kept';
 import type { BesideReader } from './beside-slot';
 import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
@@ -83,7 +84,7 @@ export function publishedBeside(v: Direction): PublishedBeside[] {
 
 /** A direction's beside stretches by `rule`, on its own line as drawn. */
 export function besideStretchesBy(
-  rule: BesideRule,
+  rule: KeptRule,
   v: Direction,
   hotspots: readonly Hotspot[],
 ): BesideStretch[] {
@@ -98,15 +99,17 @@ export function besideStretchesBy(
 }
 
 /**
- * A page's beside stops' reader: the line files', and with `rule` (the
- * studio's) the rule's where no file says them. Its dots are each box of a
+ * A page's beside stops' reader: the line files', and with `given` (the
+ * studio's rule) the rule's where no file says them, each answer kept
+ * (beside-kept.ts). Its dots are each box of a
  * place (every place, when null) a ride's line stops at beside it, at the
  * middle of the stretch level with the box, in metres along the ride,
  * travelLine's: the direction's own line, or that line turned round. A file
  * says them in metres along the very line it brought, so a line that runs up
  * a spur and back is cut where the publish placed it.
  */
-export function besideReader(rule: BesideRule | null): BesideReader {
+export function besideReader(given: BesideRule | null): BesideReader {
+  const rule = given && keptRule(given);
   const dots: BesideReader['dots'] = (v, ride, hotspots, place) => {
     if (!v.route || ride.length < 2) return [];
     const along = metresOf(ride);

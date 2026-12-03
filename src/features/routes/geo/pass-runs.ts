@@ -1,5 +1,6 @@
 import { bboxContains, haversine, type LngLat } from '@/shared/utils/geo';
 
+import { lineMetres, runClearOf } from './line-index';
 import { PASS_WITHIN_M, passBounds } from './pass';
 import { distanceToRingM, type Ring } from './ring';
 
@@ -57,15 +58,11 @@ export function passRuns(
   const near = (p: LngLat) => bboxContains(bounds, p) && distanceToRingM(p, ring) <= withinM;
 
   const out: PassRun[] = [];
-  // Metres along the line at each of its points, measured only once a stretch is found.
-  let along: number[] | undefined;
+  // Metres along the line at each of its points, read only once a stretch is found.
   const at = ({ i, t }: Sample) => {
-    if (!along) {
-      along = [0];
-      for (let k = 1; k < line.length; k++)
-        along.push(along[k - 1] + haversine(line[k - 1], line[k]));
-    }
-    return i ? along[i - 1] + (along[i] - along[i - 1]) * t : 0;
+    if (!i) return 0;
+    const along = lineMetres(line);
+    return along[i - 1] + (along[i] - along[i - 1]) * t;
   };
   // The stretch being walked, and the last near sample between vertices, kept
   // so the stretch ends where the box does and not at the vertex before.
@@ -102,6 +99,15 @@ export function passRuns(
   };
   take({ p: line[0], i: 0, t: 0 }, true);
   for (let i = 1; i < line.length; i++) {
+    // Between stretches, a run of the line nowhere near the box is passed over
+    // whole: none of its points is near, so the walk would only have noted
+    // the last of them.
+    const clear = st.cur ? undefined : runClearOf(line, i - 1, bounds);
+    if (clear) {
+      st.last = { p: line[clear.last], i: clear.last, t: 1 };
+      i = clear.last;
+      continue;
+    }
     const [a, b] = [line[i - 1], line[i]];
     if (nearBox(a, b)) {
       const steps = Math.max(1, Math.ceil(haversine(a, b) / stepM));
