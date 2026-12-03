@@ -100,15 +100,15 @@ export function chunksNamed(manifest, name) {
 // The shared chunk lists every lazy chunk and stylesheet it may load by that name, so a change to
 // any of them (one more CSS class in the studio) changes the hashes the shared chunk holds and so
 // its gzipped size, by a few bytes either way. Weighing it with each hash replaced by eight
-// characters worked out from the file's name instead holds what we measure to what we wrote: a
-// hash-like string of the same length, as hard to compress as a real one, that is the same in
-// every build. Code added anywhere still weighs what it weighs.
+// characters worked out from the file's name instead holds what we measure to what we wrote: for
+// each file a hash-like string of the same length, as hard to compress as a real one, that is the
+// same in every build. Code added anywhere still weighs what it weighs.
 const HASHED_FILE = /^(.+)-[\w-]{8}(\.\w+)$/;
 const FILE_NAME = /(?<![\w.-])[\w.-]+-[\w-]{8}\.\w+/g;
 
-/** Eight hash-like characters that depend only on a file's name and extension. */
-function stableHash(name, extension) {
-  return createHash('sha256').update(`${name}${extension}`).digest('base64url').slice(0, 8);
+/** Eight hash-like characters that depend only on a file's name, extension and copy number. */
+function stableHash(name, extension, copy) {
+  return createHash('sha256').update(`${name}${extension}#${copy}`).digest('base64url').slice(0, 8);
 }
 
 /**
@@ -116,10 +116,17 @@ function stableHash(name, extension) {
  * the name, the same length; any other text, unlisted names included, is left as it is.
  */
 export function withStableHashes(text, fileNames) {
+  // Vite can name two chunks alike (two place-search-*.js); each copy gets a hash of its own, so a
+  // chunk listing both does not weigh one repeated string where two random ones are.
+  const copies = new Map();
   const stable = new Map();
-  for (const fileName of fileNames) {
+  for (const fileName of [...fileNames].sort()) {
     const match = HASHED_FILE.exec(fileName);
-    if (match) stable.set(fileName, `${match[1]}-${stableHash(match[1], match[2])}${match[2]}`);
+    if (!match) continue;
+    const [, name, extension] = match;
+    const copy = copies.get(name + extension) ?? 0;
+    copies.set(name + extension, copy + 1);
+    stable.set(fileName, `${name}-${stableHash(name, extension, copy)}${extension}`);
   }
   return text.replace(FILE_NAME, (found) => stable.get(found) ?? found);
 }

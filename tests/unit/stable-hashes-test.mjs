@@ -65,3 +65,10 @@ test('names that are not files of the build, and the rest of the text, are left 
     'const a="not-a-fileABCDEFGH.js";import"./react-CnTnkveV.js";const b="page-toasts.js"';
   assert.equal(withStableHashes(text, ['page-toasts.js', 'zod-C1D1YqdT.js']), text);
 });
+
+test('two files of the same name keep different hashes', () => {
+  const files = ['place-search-CVrBFeRK.js', 'place-search-Cj3IxPo5.js'];
+  const stable = withStableHashes(`"${files[0]}","${files[1]}"`, files);
+  const [first, second] = [...stable.matchAll(/place-search-([\w-]{8})\.js/g)].map((m) => m[1]);
+  assert.notEqual(first, second);
+});
