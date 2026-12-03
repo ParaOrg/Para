@@ -147,14 +147,14 @@ function hoverQuery(matches) {
   return query;
 }
 
-/** A map that keeps the layer listeners bound to it, by event and layer. */
+/** A map that keeps the listeners bound to it, by event. */
 function listeningMap() {
   const bound = [];
   return {
     bound,
-    on: (type, layer, f) => bound.push([type, layer, f]),
-    off(type, layer, f) {
-      const at = bound.findIndex((b) => b[0] === type && b[1] === layer && b[2] === f);
+    on: (type, f) => bound.push([type, f]),
+    off(type, f) {
+      const at = bound.findIndex((b) => b[0] === type && b[1] === f);
       if (at >= 0) bound.splice(at, 1);
     },
   };
@@ -162,10 +162,9 @@ function listeningMap() {
 
 const enter = () => {};
 const leave = () => {};
-const pair = (layer) => [
-  ['mouseenter', layer, enter],
-  ['mouseleave', layer, leave],
-];
+/** The listeners a bound hand holds (hover-query.ts, hoverLayer): the move that reads what is under the mouse, and the mouse leaving the map. */
+const pair = (map) => map.bound.map(([type]) => type);
+const PAIR = ['mousemove', 'mouseout'];
 
 test('where a pointer can hover as the hook binds, the hand is bound at once and undone with the hook', () => {
   const query = hoverQuery(true);
@@ -173,7 +172,7 @@ test('where a pointer can hover as the hook binds, the hand is bound at once and
     const map = listeningMap();
     const undo = bindHover(map, ROUTES_HIT_LAYER, enter, leave);
     assert.deepEqual(query.asked, ['(any-hover: hover)']);
-    assert.deepEqual(map.bound, pair(ROUTES_HIT_LAYER));
+    assert.deepEqual(pair(map), PAIR);
     assert.equal(query.heard.size, 0, 'nothing left to wait for');
     undo();
     assert.deepEqual(map.bound, []);
@@ -191,14 +190,14 @@ test('a phone binds no hand, until a pointer that can hover comes; then it is bo
     assert.equal(query.heard.size, 1);
     // A mouse paired, or a keyboard with a trackpad attached, mid-visit.
     query.change(true);
-    assert.deepEqual(map.bound, pair(HOTSPOTS_FILL_LAYER));
+    assert.deepEqual(pair(map), PAIR);
     assert.equal(query.heard.size, 0, 'bound once, no longer listening');
     // Gone again: the pair stays, as before step 7, so a hand left showing
     // is taken off by the next pointer's first move off the box.
     query.change(false);
-    assert.deepEqual(map.bound, pair(HOTSPOTS_FILL_LAYER), 'kept');
+    assert.deepEqual(pair(map), PAIR, 'kept');
     query.change(true);
-    assert.deepEqual(map.bound, pair(HOTSPOTS_FILL_LAYER), 'still the one pair');
+    assert.deepEqual(pair(map), PAIR, 'still the one pair');
     undo();
     assert.deepEqual(map.bound, []);
   } finally {
@@ -225,7 +224,7 @@ test('without matchMedia the hand is bound at once, as on every device before st
   try {
     const map = listeningMap();
     const undo = bindHover(map, ROUTES_HIT_LAYER, enter, leave);
-    assert.deepEqual(map.bound, pair(ROUTES_HIT_LAYER));
+    assert.deepEqual(pair(map), PAIR);
     undo();
     assert.deepEqual(map.bound, []);
   } finally {

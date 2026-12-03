@@ -1,12 +1,14 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 
+import { featuresUnder } from '@/features/routes/map/hover-query';
 import { useLayerReady } from '@/features/routes/map/layers';
 import type { Segment } from '@/shared/utils/geo';
 
 import type { DrawRefs } from './draw-context';
-import { EMPTY, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
+import { HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
 import { GHOST_SRC as SRC, addGhostLayer, ghostSpot, isGhostShown } from './ghost-dot';
+import { hoverSource } from './hover-source';
 import { isKeyedPress } from './selection';
 import { insertedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
@@ -62,11 +64,14 @@ export function useGhostDot(
     const src = map?.getSource(SRC);
     if (!map || !isDrawing || !isPointReady || !isGeoJSON(src)) return;
 
-    const clear = () => src.setData(EMPTY);
-    const show = () => {
+    const ghost = hoverSource(src);
+    const clear = ghost.clear;
+    // `e`, the mouse's move, when it is one: the move's answer is shared (hover-query.ts).
+    const show = (e?: MapMouseEvent) => {
       const mouse = mouseRef.current;
       if (!mouse) return clear();
-      const under = (layers: string[]) => map.queryRenderedFeatures(mouse.point, { layers });
+      const under = (layers: string[]) =>
+        e ? featuresUnder(map, e, layers) : map.queryRenderedFeatures(mouse.point, { layers });
       const index: unknown = under([HIT_LAYER])[0]?.properties?.index;
       const closeAt = closeTargetOf(map);
       const isShown = isGhostShown({
@@ -82,12 +87,7 @@ export function useGhostDot(
       });
       if (!isShown || typeof index !== 'number') return clear();
       const spot = ghostSpot(refs.segments.current, index, insertedAt(refs, index, mouse.lngLat));
-      src.setData({
-        type: 'FeatureCollection',
-        features: [
-          { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: spot } },
-        ],
-      });
+      ghost.show({ type: 'Point', coordinates: spot });
     };
     const handleMove = (e: MapMouseEvent) => {
       const { buttons, shiftKey, ctrlKey, metaKey } = e.originalEvent;
@@ -97,7 +97,7 @@ export function useGhostDot(
         buttons,
         keys: { shiftKey, ctrlKey, metaKey },
       };
-      show();
+      show(e);
     };
     // A key down or up changes what a click there would do; so may Escape, letting a point go.
     const handleKey = (e: KeyboardEvent) => {
@@ -127,13 +127,14 @@ export function useGhostDot(
     window.addEventListener('keydown', handleKey);
     window.addEventListener('keyup', handleKey);
     // The line changed under a still mouse: once the map has drawn it, the ghost is read again.
-    map.once('idle', show);
+    const handleIdle = () => show();
+    map.once('idle', handleIdle);
     return () => {
       map.off('mousemove', handleMove);
       map.off('mousedown', handleDown);
       map.off('mouseup', handleUp);
       map.off('mouseout', handleOut);
-      map.off('idle', show);
+      map.off('idle', handleIdle);
       window.removeEventListener('keydown', handleKey);
       window.removeEventListener('keyup', handleKey);
       clear();
