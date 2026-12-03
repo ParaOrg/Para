@@ -1,6 +1,6 @@
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
-import { passStretches } from './pass';
+import { passRuns } from './pass-runs';
 import type { Ring } from './ring';
 
 /*
@@ -19,30 +19,18 @@ export function metresOf(line: readonly LngLat[]): number[] {
 }
 
 /**
- * Each pass of the box (passStretches), as metres along the line (`along`,
- * metresOf's): walked forward, so a road run out and back past a box is two
- * passes, each where it is driven.
+ * Each pass of the box, as metres along the line: the metres the walk
+ * (passRuns) reached each pass's ends at, so a road run out and back past a
+ * box is two passes, each where it is driven, however its points fall.
+ * `withinM` as passRuns takes it: the 5 m pass unless said, the beside reach
+ * (beside.ts) when it is.
  */
 export function passesAlong(
   line: readonly LngLat[],
-  along: readonly number[],
   ring: Ring,
+  withinM?: number,
 ): { from: number; to: number }[] {
-  let i = 1;
-  const metresAt = (p: LngLat): number => {
-    for (; i < line.length; i++) {
-      const [a, b] = [line[i - 1], line[i]];
-      // On the segment when going a → p → b adds nothing to a → b, as rideCut measures.
-      if (haversine(a, p) + haversine(p, b) - haversine(a, b) < 0.05) {
-        return along[i - 1] + haversine(a, p);
-      }
-    }
-    return along[along.length - 1];
-  };
-  return passStretches(line, ring).map((pass) => ({
-    from: metresAt(pass[0]),
-    to: metresAt(pass[pass.length - 1]),
-  }));
+  return passRuns(line, ring, withinM).map(({ from, to }) => ({ from, to }));
 }
 
 /** The point `metres` along the line (`along`, metresOf's), for metres inside it. */

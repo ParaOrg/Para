@@ -150,6 +150,7 @@
   --color-map-establishment-transport: #2275e9;
   --color-map-establishment-services: #7a8494;
   --color-map-establishment-safety: #344a7a;
+  --color-map-establishment-park: #57a700;
   --color-map-food-content: #ca3800;
   --color-map-shopping-content: #a85701;
   --color-map-mall-content: #aa5701;
@@ -158,6 +159,7 @@
   --color-map-education-content: #926243;
   --color-map-transport-content: #1169dc;
   --color-map-services-content: #646e7d;
+  --color-map-park-content: #3e7b00;
   --color-map-area-mall: #f6ead3;
   --color-map-area-commercial: #ece7df;
   --color-map-area-university: #efe3d6;
@@ -389,6 +391,7 @@
   --map-establishment-transport-surface: var(--color-map-establishment-transport);
   --map-establishment-services-surface: var(--color-map-establishment-services);
   --map-establishment-safety-surface: var(--color-map-establishment-safety);
+  --map-establishment-park-surface: var(--color-map-establishment-park);
   /* An establishment's name beside its marker: a darker shade of the family's colour, since the
      marker's own is too light for text on the map's halo. Safety's is already dark enough. */
   --map-establishment-food-content: var(--color-map-food-content);
@@ -400,6 +403,7 @@
   --map-establishment-transport-content: var(--color-map-transport-content);
   --map-establishment-services-content: var(--color-map-services-content);
   --map-establishment-safety-content: var(--color-map-establishment-safety);
+  --map-establishment-park-content: var(--color-map-park-content);
   /* The ground's tints under a mall, shops and offices, a university and a hospital. */
   --map-area-mall-surface: var(--color-map-area-mall);
   --map-area-commercial-surface: var(--color-map-area-commercial);
@@ -556,6 +560,7 @@
   --color-map-establishment-transport-surface: var(--map-establishment-transport-surface);
   --color-map-establishment-services-surface: var(--map-establishment-services-surface);
   --color-map-establishment-safety-surface: var(--map-establishment-safety-surface);
+  --color-map-establishment-park-surface: var(--map-establishment-park-surface);
   --color-map-establishment-food-content: var(--map-establishment-food-content);
   --color-map-establishment-shopping-content: var(--map-establishment-shopping-content);
   --color-map-establishment-mall-content: var(--map-establishment-mall-content);
@@ -565,6 +570,7 @@
   --color-map-establishment-transport-content: var(--map-establishment-transport-content);
   --color-map-establishment-services-content: var(--map-establishment-services-content);
   --color-map-establishment-safety-content: var(--map-establishment-safety-content);
+  --color-map-establishment-park-content: var(--map-establishment-park-content);
   --color-map-area-mall-surface: var(--map-area-mall-surface);
   --color-map-area-commercial-surface: var(--map-area-commercial-surface);
   --color-map-area-university-surface: var(--map-area-university-surface);
@@ -934,6 +940,12 @@
   --color-ferry-13: #061f4e;
   --color-ferry-14: #05122d;
   --color-ferry-15: #040c1e;
+
+  /* color/parabrand: only the steps a design binds yet (the studio's OSM routes page, 4995:2708,
+   * binds 2, 5 and 11 directly, with no semantic over them). The other steps join when used. */
+  --color-parabrand-2: #f6f7ff;
+  --color-parabrand-5: #dadaff;
+  --color-parabrand-11: #4900be;
 }
 
 :root {

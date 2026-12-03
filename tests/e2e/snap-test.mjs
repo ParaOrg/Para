@@ -822,9 +822,57 @@ const dotOf = async (seg, end) =>
   (await page.evaluate(() => window.__src('draw-handles')))?.features?.find(
     (f) => f.geometry.type === 'Point' && f.properties.seg === seg && f.properties.end === end,
   )?.geometry.coordinates;
-const dragFrom = async (ll, dx, dy, { alt = false } = {}) => {
+/** Whether the map draws handle `seg`/`end`'s dot under canvas pixel [x, y] within 5 s. */
+const dotDrawnAt = async ([x, y], { seg, end }) =>
+  page
+    .waitForFunction(
+      ([x, y, seg, end]) =>
+        window.__map
+          .queryRenderedFeatures([x, y], { layers: ['draw-handle-dots'] })
+          .some((f) => f.properties.seg === seg && f.properties.end === end),
+      [x, y, seg, end],
+      { timeout: 5000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+/** What the map draws under canvas pixel [x, y] that a press could take hold of, for a failure to name. */
+const underPress = ([x, y]) =>
+  page.evaluate(
+    ([x, y]) =>
+      window.__map
+        .queryRenderedFeatures([x, y], {
+          layers: ['draw-point-dots', 'draw-handle-dots', 'draw-line-hit'],
+        })
+        .map((f) => `${f.layer.id} ${JSON.stringify(f.properties)}`),
+    [x, y],
+  );
+/**
+ * Where the map draws handle `seg`/`end` instead, for a failure to name: each layer drawing it,
+ * and how far its dot lies from canvas pixel [x, y]. A dot a move behind shows a stale tile.
+ */
+const dotDrawnWhere = ([x, y], { seg, end }) =>
+  page.evaluate(
+    ([x, y, seg, end]) => {
+      const m = window.__map;
+      const found = m
+        .queryRenderedFeatures({ layers: ['draw-handle-dots', 'draw-handle-held'] })
+        .filter((f) => f.properties.seg === seg && f.properties.end === end);
+      return found.map((f) => {
+        const at = m.project(f.geometry.coordinates);
+        return `${f.layer.id} ${Math.hypot(at.x - x, at.y - y).toFixed(1)} px off`;
+      });
+    },
+    [x, y, seg, end],
+  );
+// A drag from `ll`. With `handle`, it waits until that handle's dot is drawn under the press:
+// pressed before, nothing but the line is under it, and the drag bends the stretch instead of
+// moving the handle. If it never is, the detail says where the map draws it.
+const dragFrom = async (ll, dx, dy, { alt = false, handle = null } = {}) => {
   const [x, y] = await proj(ll);
+  const isDrawn = handle ? await dotDrawnAt([x, y], handle) : true;
+  const drawnWhere = isDrawn ? [] : await dotDrawnWhere([x, y], handle);
   await page.mouse.move(box0.x + x, box0.y + y);
+  const under = await underPress([x, y]);
   if (alt) await page.keyboard.down('Alt');
   await page.mouse.down();
   for (let i = 1; i <= 5; i++)
@@ -832,7 +880,11 @@ const dragFrom = async (ll, dx, dy, { alt = false } = {}) => {
   await page.mouse.up();
   if (alt) await page.keyboard.up('Alt');
   await page.waitForTimeout(300);
+  return { isDrawn, drawnWhere, under };
 };
+/** What a drag's press found, for a check's detail. */
+const pressDetail = ({ isDrawn, drawnWhere, under }) =>
+  `${isDrawn ? '' : `its dot never drawn there (drawn: ${drawnWhere.join(', ') || 'nowhere'}); `}under the press: ${under.join(', ') || 'nothing'}`;
 const smoothAt = (await cps())[1];
 /** The sine of the angle between two handles about the point: 0 when they lie on one line through it. */
 const across = (h1, h2) => {
@@ -874,22 +926,23 @@ check(
   heldWhilePressed === 1 && heldAfter === 0,
   `${heldWhilePressed} held, then ${heldAfter}; pressed: cursor ${pressedWith.cursor}, filter ${pressedWith.filter}`,
 );
-await dragFrom(await dotOf(0, 1), -30, -20);
+let handlePress = await dragFrom(await dotOf(0, 1), -30, -20, { handle: { seg: 0, end: 1 } });
 let after = await drafted();
 check(
   'curves: a handle dragged bends its stretch, the one across the point mirroring it',
   JSON.stringify(after[0].handles[1]) !== JSON.stringify(unbent[0].handles[1]) &&
     across(after[0].handles[1], after[1].handles[0]) < 0.01 &&
     (await cps()).length === 3,
-  JSON.stringify([after[0].handles, after[1].handles]),
+  `${JSON.stringify([after[0].handles, after[1].handles])}; ${pressDetail(handlePress)}`,
 );
 const partner = after[1].handles[0];
-await dragFrom(await dotOf(0, 1), 0, 30, { alt: true });
+handlePress = await dragFrom(await dotOf(0, 1), 0, 30, { alt: true, handle: { seg: 0, end: 1 } });
 after = await drafted();
 check(
   '  with Alt it moves alone',
   JSON.stringify(after[1].handles[0]) === JSON.stringify(partner) &&
     across(after[0].handles[1], after[1].handles[0]) > 0.05,
+  `${JSON.stringify([after[0].handles, after[1].handles])}, the one across was ${JSON.stringify(partner)}; ${pressDetail(handlePress)}`,
 );
 const [sx, sy] = await proj(smoothAt);
 await page.mouse.dblclick(box0.x + sx, box0.y + sy);

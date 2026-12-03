@@ -104,11 +104,12 @@ export function useMapStyleCard(
   }, [isOpen]);
 
   // Escape closes the card, as it closes a card (useEscape), and only the
-  // card: heard first, on the way down, so the card under it stays open.
+  // card: heard first, on the way down, so the card under it stays open. Not while a page
+  // covers the map (an inert subtree): that Escape is the page's.
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || toggleButton()?.closest('[inert]')) return;
       e.stopPropagation();
       setCard(afterClose());
       toggleButton()?.focus();

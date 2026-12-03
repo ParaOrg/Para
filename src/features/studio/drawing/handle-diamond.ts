@@ -1,15 +1,15 @@
-import type { ExpressionSpecification, MapLibreMap } from 'maplibre-gl';
-
-import type { HandleRef } from './curve-handles';
+import type { ExpressionSpecification } from 'maplibre-gl';
 
 /*
  * A curve's handle while it is held, as a pen tool draws it: its dot, a
  * circle at rest, is a diamond under the press and back to a circle when let
  * go. The diamond is an image the map draws (diamondImage, pure, so
- * tests/unit/handle-diamond-test.mjs can hold it); which handle is held is
- * the two layers' filters (holdHandle), so the drawing itself never changes.
+ * tests/unit/handle-diamond-test.mjs can hold it). Which handle is held is in
+ * the handle source's data (held-handle.ts), and the two layers pick it by
+ * fixed filters: a filter never changes, as changing one makes the map lay
+ * the source's tiles out again from the data they already hold, which can
+ * race a setData and leave a dot drawn where it no longer is.
  */
-
 /** The image the held handle's layer draws. */
 export const DIAMOND_IMAGE = 'draw-handle-diamond';
 
@@ -77,24 +77,8 @@ export function diamondImage(fill: string, rim: string, pixelRatio: number): Rgb
 
 const IS_POINT: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
 
-/** Whether a handle feature is `held`'s. */
-const isHeld = ({ seg, end }: HandleRef): ExpressionSpecification => [
-  'all',
-  ['==', ['get', 'seg'], seg],
-  ['==', ['get', 'end'], end],
-];
-
-/**
- * The handle `held` drawn as a diamond and not as a dot, or (null) every
- * handle a dot again. Only the layers' filters change.
- */
-export function holdHandle(map: MapLibreMap, dotLayer: string, held: HandleRef | null): void {
-  if (!map.getLayer(dotLayer) || !map.getLayer(HANDLE_HELD_LAYER)) return;
-  if (!held) {
-    map.setFilter(dotLayer, IS_POINT);
-    map.setFilter(HANDLE_HELD_LAYER, ['all', IS_POINT, false]);
-    return;
-  }
-  map.setFilter(dotLayer, ['all', IS_POINT, ['!', isHeld(held)]]);
-  map.setFilter(HANDLE_HELD_LAYER, ['all', IS_POINT, isHeld(held)]);
-}
+/** The layers' filters: the dots, every handle's but the held one's; the diamond, the held one's. */
+export const HANDLE_FILTERS: Record<'dot' | 'held', ExpressionSpecification> = {
+  dot: ['all', IS_POINT, ['!=', ['get', 'held'], true]],
+  held: ['all', IS_POINT, ['==', ['get', 'held'], true]],
+};

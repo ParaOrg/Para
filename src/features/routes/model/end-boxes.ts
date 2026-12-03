@@ -70,7 +70,7 @@ export function endBoxesAlong(
   const passes = hotspots
     .filter((s) => s.area && servedBy(s, route))
     .flatMap((s) =>
-      passesAlong(line, along, hotspotRing(s)).map((p) => ({
+      passesAlong(line, hotspotRing(s)).map((p) => ({
         hotspot: s,
         ...p,
         m: (p.from + p.to) / 2,

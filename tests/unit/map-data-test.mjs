@@ -477,11 +477,16 @@ test('step 13: a line file without stretches is checked as before', () => {
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
 import { boxesReached } from '../../src/features/routes/model/line-pass.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
+import { besideStretchesBy } from '../../src/features/routes/model/beside-source.ts';
+import { besideStops } from '../../src/features/routes/model/stops-along.ts';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { toHotspot } from '../../src/features/routes/model/hotspot-schema.ts';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+/** A direction's beside stretches by the rule, on its own line. */
+const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotspots);
 
 const passWarning = (r) => r.warnings.filter((w) => /orange stretches/.test(w));
 /** A small map as the index the app reads. */
@@ -595,13 +600,13 @@ test('T: a copy of public/data written as the next publish writes it gives no wa
     const index = read('index.v6.json');
     assert.equal(index.schema, MAP_FILE_SCHEMA, 'index.v6.json is the index the app reads');
     const drawn = index.directions.filter((v) => v.shape);
-    const writeAll = (boxes) => {
+    const writeAll = (boxes, hotspots) => {
       for (const v of drawn)
-        writeFileSync(join(dir, 'lines', `${v.id}.json`), lineFileText(v, boxes));
+        writeFileSync(join(dir, 'lines', `${v.id}.json`), lineFileText(v, boxes, hotspots));
     };
-    // As write-files.mjs writes them: lineFileText against passBoxes of the index's own hotspots.
+    // As write-files.mjs writes them: lineFileText against passBoxes of the index's own hotspots, and those hotspots.
     const boxes = passBoxes(index.hotspots);
-    writeAll(boxes);
+    writeAll(boxes, index.hotspots);
     assert.ok(
       read('index.v6.json')
         .directions.filter((v) => v.shape)
@@ -648,13 +653,15 @@ test('T: a copy of public/data written as the next publish writes it gives no wa
     );
     const beforeBoxes = passBoxes(before);
     const keyed = drawn.filter(
-      (v) => linePass(v, beforeBoxes).passKey !== linePass(v, boxes).passKey,
+      (v) =>
+        linePass(v, beforeBoxes, besideStretches(v, before)).passKey !==
+        linePass(v, boxes, besideStretches(v, index.hotspots)).passKey,
     );
     assert.ok(
       keyed.some((v) => v.id === one.id),
       'its key is another',
     );
-    writeAll(beforeBoxes);
+    writeAll(beforeBoxes, before);
     const stale = check('index.v6.json');
     assert.deepEqual(stale.problems, []);
     assert.equal(passWarning(stale).length, 1);
@@ -762,4 +769,49 @@ test('a published file holding a contributor-only field is a problem', () => {
     contributorFieldsIn({ variants: [{ id: 'v', contribution_id: 'c' }], stops: [{ hinto: {} }] }),
     ['.variants[0].contribution_id', '.stops[0].hinto'],
   );
+});
+
+test('a row linked beside its line with no beside stretch in the line file is a problem; with one, none', () => {
+  const file = published();
+  const v = file.directions.find((d) => Array.isArray(d.beside) && d.beside.length > 0);
+  assert.ok(v, 'a committed line file lists a beside stop');
+  const { id } = v.beside[0];
+  // As after the relink: the direction linked to the box it stops at beside its line.
+  const linked = {
+    ...file,
+    links: [...file.links, { directionId: v.id, hotspotId: id, sequence: 0 }],
+  };
+  const isOwed = (p) => p.includes('has no beside stretch for it');
+  assert.deepEqual(checkMapData(linked).problems.filter(isOwed), []);
+  // Its line file without the stretch: listed, and nothing for the app to paint or price.
+  const without = {
+    ...linked,
+    directions: linked.directions.map((d) =>
+      d.id === v.id ? { ...d, beside: d.beside.filter((b) => b.id !== id) } : d,
+    ),
+  };
+  const owed = checkMapData(without).problems.filter(isOwed);
+  assert.equal(owed.length, 1, owed.join(' | '));
+  assert.ok(owed[0].includes(`lines/${v.id}.json`), owed[0]);
+});
+
+test('a beside stretch in a line file that is not its line between its metres, within reach of its box, is a problem', () => {
+  const file = published();
+  const v = file.directions.find((d) => Array.isArray(d.beside) && d.beside.length > 0);
+  const moved = {
+    ...file,
+    directions: file.directions.map((d) =>
+      d.id === v.id
+        ? {
+            ...d,
+            beside: d.beside.map((b, i) =>
+              i === 0 ? { ...b, from: b.from + 50, to: b.to + 50 } : b,
+            ),
+          }
+        : d,
+    ),
+  };
+  const isOff = (p) => p.includes('beside stretch for') && p.includes(`lines/${v.id}.json`);
+  assert.deepEqual(checkMapData(file).problems.filter(isOff), []);
+  assert.equal(checkMapData(moved).problems.filter(isOff).length, 1);
 });

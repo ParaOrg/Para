@@ -5,19 +5,27 @@
 // (timeline-row-states.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/trip-timeline-test.mjs
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-import {
-  drawnTimeline,
-  tripRows,
-  tripTimeline,
-} from '../../src/features/routes/model/trip-timeline.ts';
+import { tripRows, tripTimeline } from '../../src/features/routes/model/trip-timeline.ts';
+import { drawnTimeline } from '../../src/features/studio/panels/drawn-timeline.ts';
 import { orderLinked } from '../../src/features/routes/model/timeline.ts';
 import { rideRows, rowsOutsideRide } from '../../src/features/routes/model/ride-rows.ts';
 import { timelineRowStates } from '../../src/features/routes/cards/timeline-row-states.ts';
 import { readPublished } from '../../scripts/checks/check-map-data.mjs';
+import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
+import { besideReader } from '../../src/features/routes/model/beside-source.ts';
+import { keepLinePass } from '../../src/features/routes/model/published-pass.ts';
+import { rideCut, rideSpan } from '../../src/features/routes/model/ride.ts';
+import { placeKey } from '../../src/features/routes/model/places.ts';
+import { lineLength } from '../../src/shared/utils/geo.ts';
+
+// The line files' reader of beside stops (ADR 0013), as the public page has it once a trip's
+// timeline is fetched: a ride to a row the line stops at beside its box is cut where its file says.
+before(() => setBeside(besideReader(null)));
+after(() => setBeside(null));
 
 /** A box about 22 m a side around (lng, 14.65), a jeep hintuan unless said otherwise. */
 const box = (id, lng, { informal = null, kind = 'hintuan' } = {}) => ({
@@ -62,6 +70,92 @@ const NHA = box('NHA Interchange', 121.009, { kind: 'terminal' });
 const ALL = [HEAD, TAIL, PASONG, BAYAN, CITY_HALL, NHA];
 const ALONG = [PASONG, BAYAN, TAIL, CITY_HALL];
 const labels = (rows) => rows.map((r) => r.label);
+
+// A place passed twice with another place's row between (row-run.ts): the Mall's terminal, a
+// Station, then the Mall's babaan past the End. The card lists the Mall twice; each row rides to
+// its own box, and the list files each where its own ride ends.
+const MALL = box('Mall', 121.005);
+const STATION = box('Station', 121.006);
+const MALL_BABAAN = box('Mall babaan', 121.0085, { informal: 'Mall' });
+const ids = (rows) => rows.map((r) => r.id);
+
+test('a place split by another row: its first row stays between, its second lies past the End', () => {
+  const v = jeep(HEAD, TAIL);
+  const hotspots = [HEAD, TAIL, MALL, STATION, MALL_BABAAN];
+  const t = tripTimeline(v, hotspots, [MALL, STATION, TAIL, MALL_BABAAN]);
+  assert.deepEqual(ids(t.between), ['Mall', 'Station']);
+  assert.deepEqual(ids(t.after), ['Mall babaan']);
+  assert.equal(rideCut(v, hotspots, 'Mall').endHotspotId, 'Mall');
+  assert.equal(rideCut(v, hotspots, 'Mall babaan').endHotspotId, 'Mall babaan');
+});
+
+test('a place split by a stop beside the line: the same, the beside stop the row between', () => {
+  // The Station's box off the road, the line stopping beside it level with 121.006 (ADR 0013).
+  const besideBox = { ...STATION, id: 'Beside', name: 'Beside' };
+  const metres = lineLength(ROAD.slice(0, 7));
+  setBeside({
+    stretches: () => [],
+    metres: () => null,
+    dots: (v, ride, hotspots, place) =>
+      place === null || place === placeKey(besideBox)
+        ? [{ hotspotId: besideBox.id, at: [121.006, 14.65], metres }]
+        : [],
+  });
+  try {
+    const v = jeep(HEAD, TAIL);
+    const hotspots = [HEAD, TAIL, MALL, { ...besideBox, area: null }, MALL_BABAAN];
+    const t = tripTimeline(v, hotspots, [MALL, hotspots[3], TAIL, MALL_BABAAN]);
+    assert.deepEqual(ids(t.between), ['Mall', 'Beside']);
+    assert.deepEqual(ids(t.after), ['Mall babaan']);
+    assert.equal(rideCut(v, hotspots, 'Mall').endHotspotId, 'Mall');
+  } finally {
+    setBeside(besideReader(null));
+  }
+});
+
+test('a loop: a place split by another row rides to its own box; one at the seam, round past it', () => {
+  /** A box like `box`'s, about (lng, lat). */
+  const boxAt = (id, lng, lat, informal = null) => {
+    const b = box(id, lng, { informal });
+    const ring = b.area.coordinates[0].map(([x, y]) => [x, y - 14.65 + lat]);
+    return {
+      ...b,
+      point: { type: 'Point', coordinates: [lng, lat] },
+      area: { ...b.area, coordinates: [ring] },
+    };
+  };
+  // East along the road, back west 0.002° north, and down to where it set off.
+  const line = [...ROAD, [121.01, 14.652], [121.0, 14.652], [121.0, 14.65]];
+  const plaza = boxAt('Plaza', 121.0005, 14.65);
+  const plazaPastSeam = boxAt('Plaza corner', 121.0, 14.6515, 'Plaza');
+  const market = box('Market', 121.003);
+  const church = box('Church', 121.005);
+  const marketSide = box('Market side', 121.007, { informal: 'Market' });
+  const hotspots = [plaza, market, church, marketSide, plazaPastSeam];
+  const loop = {
+    id: 'loop',
+    routeId: 'lr',
+    name: 'Loop',
+    shape: { type: 'LineString', coordinates: line },
+    reversed: false,
+    route: {
+      id: 'lr',
+      mode: 'jeepney',
+      isLoop: true,
+      headHotspotId: 'Plaza',
+      tailHotspotId: 'Plaza',
+    },
+  };
+  assert.equal(rideCut(loop, hotspots, 'Market').endHotspotId, 'Market');
+  assert.equal(rideCut(loop, hotspots, 'Market side').endHotspotId, 'Market side');
+  // The Plaza is one row, its first box's: going round, the jeep passes the corner, then crosses
+  // the seam to the Plaza's own box, the last of its run.
+  const plazaCut = rideCut(loop, hotspots, 'Plaza');
+  assert.equal(plazaCut.endHotspotId, 'Plaza');
+  const span = rideSpan(loop, hotspots, 'Church', 'Plaza');
+  const churchM = rideCut(loop, hotspots, 'Church').metres;
+  assert.ok(span.metres > lineLength(line) - churchM, `${span.metres}: on round past the seam`);
+});
 
 test('the hintuans past the ends: Pasong above the Start, City Hall under the End, no terminal row', () => {
   const t = tripTimeline(jeep(HEAD, TAIL), ALL, ALONG);
@@ -170,9 +264,18 @@ test('a line that passes no box of its tail’s place: the End at its last point
   assert.deepEqual(t.after, []);
 });
 
-/** The committed map, every line in full (check-map-data.mjs). */
-const published = () =>
-  readPublished(fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url))).file;
+/**
+ * The committed map, every line in full (check-map-data.mjs). Each line
+ * keeps what its file brought with it, as the app's reader does (fetch-line.ts): the beside stops a
+ * ride is cut at.
+ */
+const published = () => {
+  const { file } = readPublished(
+    fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url)),
+  );
+  for (const v of file.directions) if (v.shape) keepLinePass(v.shape, v);
+  return file;
+};
 const timelineOf = (m, v) => {
   const linked = m.links
     .filter((l) => l.directionId === v.id)
@@ -185,7 +288,7 @@ test('the committed map: Novaliches → Philcoa lists Quezon City Hall under its
   const m = published();
   const t = timelineOf(
     m,
-    m.directions.find((d) => d.name === 'Novaliches → Philcoa'),
+    m.directions.find((d) => d.id === 'ab14dfb3-b3b4-4c44-b5eb-110323fc257a'), // Novaliches → Philcoa
   );
   assert.equal(t.to.label, 'Philcoa');
   assert.deepEqual(labels(t.after), ['Quezon City Hall']);
@@ -193,21 +296,47 @@ test('the committed map: Novaliches → Philcoa lists Quezon City Hall under its
   assert.ok(!labels(t.between).includes('Quezon City Hall'));
 });
 
-test('the committed map: the directions that list a row past their ends, Quezon City Hall each time', () => {
+// Quezon City Hall, past Philcoa where each of these sets off or ends, by direction id so a renamed
+// route keeps its case: each sets off by City Hall, before Philcoa Uncle Johns, the box its Start is on.
+const CITY_HALL_PAST_ENDS = [
+  [
+    'c0d2d9f4-5501-4116-b61c-42b9571bcea4',
+    'Bagong Silang Kanan 5 → Philcoa',
+    [],
+    ['Quezon City Hall'],
+  ],
+  ['ab14dfb3-b3b4-4c44-b5eb-110323fc257a', 'Novaliches → Philcoa', [], ['Quezon City Hall']],
+  [
+    'c7ac518c-cd8d-4d6b-a4a2-8133fb4698b6',
+    'Philcoa → Bagong Silang Kanan 5',
+    ['Quezon City Hall'],
+    [],
+  ],
+  ['3852e02f-c457-4a3e-8dde-cf3451d76b9c', 'Philcoa → Novaliches', ['Quezon City Hall'], []],
+];
+
+test('the committed map: the directions that list a row past their ends', () => {
   const m = published();
-  const apart = m.directions
-    .filter((v) => v.shape)
-    .map((v) => [v.name, timelineOf(m, v)])
-    .filter(([, t]) => t.before.length || t.after.length)
-    .map(([name, t]) => [name, labels(t.before), labels(t.after)])
-    .sort(([a], [b]) => a.localeCompare(b));
-  assert.deepEqual(apart, [
-    ['Bagong Silang Kanan 5 → Philcoa', [], ['Quezon City Hall']],
-    ['Novaliches → Philcoa', [], ['Quezon City Hall']],
-    // Each sets off by City Hall, before Philcoa Uncle Johns, the box its Start is on.
-    ['Philcoa → Bagong Silang Kanan 5', ['Quezon City Hall'], []],
-    ['Philcoa → Novaliches', ['Quezon City Hall'], []],
-  ]);
+  for (const [id, name, before, after] of CITY_HALL_PAST_ENDS) {
+    const v = m.directions.find((x) => x.id === id);
+    assert.ok(v, `${name} (${id}) is on the published map`);
+    const t = timelineOf(m, v);
+    assert.deepEqual([labels(t.before), labels(t.after)], [before, after], name);
+  }
+  // Every other direction, whatever a publish adds: a row past an end is one the direction links,
+  // never its Start or End, and only a line that runs on past an end's box lists one.
+  for (const v of m.directions.filter((x) => x.shape)) {
+    const t = timelineOf(m, v);
+    const apart = [...t.before, ...t.after];
+    if (apart.length === 0) continue;
+    const linked = new Set(m.links.filter((l) => l.directionId === v.id).map((l) => l.hotspotId));
+    for (const row of apart) {
+      assert.ok(linked.has(row.id), `${v.name}: ${row.label} past an end is linked`);
+      assert.ok(![t.from?.id, t.to?.id].includes(row.id), `${v.name}: ${row.label} is not an end`);
+    }
+    if (t.before.length) assert.ok(t.span.fromM > 0, `${v.name}: runs on before its Start`);
+    if (t.after.length) assert.ok(t.span.toM < t.span.lineM, `${v.name}: runs on past its End`);
+  }
 });
 
 test('a train’s fare with a pick past its ends: priced by the stations, read off every row', async () => {

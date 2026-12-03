@@ -4,6 +4,10 @@ import * as z from 'zod/mini';
 export const STUDIO_MAPS = ['contributors', 'playground', 'public'] as const;
 export type StudioMapName = (typeof STUDIO_MAPS)[number];
 
+/** What the map switch offers: the three maps, then the OSM routes page over them. */
+export const SWITCH_OPTIONS = [...STUDIO_MAPS, 'osm-routes'] as const;
+export type SwitchOption = (typeof SWITCH_OPTIONS)[number];
+
 /** Where editors work, so it is what opens when the address names nothing. */
 export const DEFAULT_STUDIO_MAP: StudioMapName = 'playground';
 

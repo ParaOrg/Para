@@ -4,8 +4,8 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs supabase/verify/studio-drafts.mjs <op> < state.json
 import { readFileSync } from 'node:fs';
 import { hotspotPayloadOf } from '../../src/features/studio/data/hotspot-draft-state.ts';
+import { hintuanLinksFor } from '../../src/features/studio/data/hintuan-links.ts';
 import {
-  hintuanLinksFor,
   withDirectionEmptied,
   withDirectionSaved,
   withSignboards,
@@ -40,18 +40,18 @@ const lineInput = (over) => ({
 
 let payload;
 if (op === 'hotspot') {
-  payload = hotspotPayloadOf(s.input, s.line_name ?? null);
+  payload = hotspotPayloadOf({ hotspots: s.hotspots ?? [], ...s.input }, s.line_name ?? null);
 } else if (op === 'new') {
   const state = newRouteState(s.route_id);
   const input = lineInput({ headHotspotId: s.head, tailHotspotId: s.tail, signboard: 'New' });
   const ids = [...s.direction_ids];
-  const links = hintuanLinksFor(s.line, s.hotspots, servedRouteOf(state, input));
+  const links = hintuanLinksFor(s.line, s.hotspots, servedRouteOf(state, input), undefined);
   payload = routePayloadOf(withDirectionSaved(state, input, links, () => ids.shift()).state);
 } else {
   const state = routeStateFromLive(s.route, s.variants, s.links);
   if (op === 'edit') {
     const input = lineInput({ routeId: state.subjectId, directionId: s.direction });
-    const links = hintuanLinksFor(s.line, s.hotspots, servedRouteOf(state));
+    const links = hintuanLinksFor(s.line, s.hotspots, servedRouteOf(state), undefined);
     payload = routePayloadOf(withDirectionSaved(state, input, links).state);
   } else if (op === 'signboards') {
     payload = routePayloadOf(withSignboards(state, s.direction, s.names));
