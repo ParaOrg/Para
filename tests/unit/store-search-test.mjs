@@ -9,8 +9,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const { fetchStores, searchStores, sourceOf, SAME_STORE_M } =
+const { fetchStores, searchStores, SAME_STORE_M } =
   await import('../../src/features/studio/maps/store-search-data.ts');
+const { sourceOf } = await import('../../src/features/studio/maps/store-files.ts');
 
 const file = (attribution, categories, places) => ({
   schema: 1,

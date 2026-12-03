@@ -1,6 +1,6 @@
 import { foldForSearch, lettersOf, type MatchQuality } from '@/features/routes/model/place-search';
+import { MAX_RESULTS } from '@/features/routes/search/search-rows';
 import type { Spot, SpotMatch } from '@/features/routes/search/spot-source';
-import { MAX_RESULTS } from '@/features/routes/search/use-search-rows';
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import { categoryOfQuery } from './store-categories';
@@ -11,7 +11,8 @@ import { PLAIN_QUALITIES, nearest, plainMatch, typoTest } from './store-matching
  * The studio's store search (the owner's call, 2026-11-25: the studio's search only; the public
  * map's search never reads these): the stores and establishments research builds into
  * /data/search/v1/ (scripts/search/search-file.mjs), from Overture Maps Places and OpenStreetMap.
- * A chunk of its own, fetched on the first letter typed, as the landmarks are.
+ * Read and searched in the studio's store search worker (store-search-worker.ts), never on the
+ * page's thread, except over the stories' stand-in stores.
  */
 
 /** A store, its name folded once, so a keystroke over a hundred thousand folds only the query. */
@@ -28,10 +29,6 @@ export interface Stores {
   stores: SearchStore[];
   attribution: Record<StoreSource, string>;
 }
-
-/** Where a store comes from, by its id ("osm:12", "overture:7"), for the credit. */
-export const sourceOf = (spot: Spot): StoreSource =>
-  spot.id.startsWith('overture:') ? 'overture' : 'osm';
 
 /** The same name this close is one place: listed once, OpenStreetMap's first. */
 export const SAME_STORE_M = 50;
