@@ -388,6 +388,50 @@ Each PR is one purpose and changes nothing visible unless marked. "Gain" uses th
 - **Risk**: low. The first tap on + could wait for its chunk if the preload hasn't finished.
 - **Visible**: no. `supabase-js` (54 KB, 14% used at start) stays: sign-in needs it.
 
+**Tried and dropped (2026-12-03).** Built on branch `perf/studio-lazy-drawing` (not merged). The
+toolbar, the route and hotspot save forms and both start pickers became chunks of their own,
+fetched ahead 3 s after opening. Measured with this report's method:
+
+| Studio opening                                  | Before  | After   |
+| ----------------------------------------------- | ------- | ------- |
+| Studio chunk (gzip)                             | 95.1 KB | 78.0 KB |
+| JS fetched before the search field shows (gzip) | 734 KB  | 717 KB  |
+| Field shows, normal CPU (median of 6)           | 278 ms  | 272 ms  |
+| Field shows, 4× (median of 6)                   | 700 ms  | 762 ms  |
+| Script time to the field, 4× (CDP, median)      | 326 ms  | 354 ms  |
+| Field shows on a ~1.6 Mbit/s link (median of 4) | 3.83 s  | 3.69 s  |
+
+Only 17 KB left the opening, not 30–50: most of the drawing stack is hooks the workshop runs at
+open (`useDrawing` and its layers). The gain is download time only. V8 compiles a function when it
+first runs, so code that does not run at opening costs bytes, not CPU, and the 4× readings show no
+gain within their noise.
+
+What it cost, found by an independent review and the browser suites:
+
+- **Done on a phone could freeze the screen.** `isSaving` makes the map and toolbar inert at once.
+  The sheet, with its Cancel, was a chunk away. After a failed fetch, `retryingLazy` waits 10 s
+  before every ask, and each remount (every new drawing, each form's `reading` → `read` key) waits
+  the full 10 s again.
+- **The toolbar's icons could go blank until a reload.** Their CSS
+  (`draw-toolbar-icons.css`) moved to the lazy chunk. Vite's preload helper never asks again for a
+  stylesheet that failed once.
+- **There was no loading look.** The toolbar and the forms have none, so a drawing started before
+  the preload showed nothing for a moment. The pickers' fallback frame differs from their own
+  loading state.
+- **Two browser suites failed.** In studio-osm-start and studio-old-para-start, the check that "the
+  picker reads the index once it opens" failed.
+- **A build change was needed.** The beside rule had to be kept out of `shared` by name in
+  `vite.config.ts`, because two studio chunks now imported it. The public page was unchanged
+  either way.
+
+The hub dropped it: correctness first, for 17 KB. If it comes back, it needs these first:
+
+1. A loading look the owner names, for the save sheet and the toolbar.
+2. `retryingLazy` asking at once on mount and waiting only between failures.
+3. `retryingImport` retrying only `.js` addresses.
+4. The icon CSS kept with the opening.
+5. A build guard proving the parts stay out of the first chunk.
+
 ### 8. Later, only if the owner decides: fewer layers and labels at mid zoom
 
 The panning cost is MapLibre's 131 layers and its label placement. Merging the studio's own

@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import type { SearchRow } from './search-rows';
+import { MAX_RESULTS, type SearchRow } from './search-rows';
 import type { SpotSource } from './spot-source';
 import type { LandmarksState } from './use-landmarks';
 import type { Hotspot } from '../model/hotspots';
@@ -15,8 +15,12 @@ import {
 } from '../model/place-search';
 import type { Direction } from '../model/routes';
 
-/** The most results listed: more than a phone shows above its keyboard. */
-export const MAX_RESULTS = 8;
+/** The rows, and whether more may still come: so the query is not called empty meanwhile. */
+export interface SearchRows {
+  rows: SearchRow[];
+  /** The landmarks or the caller's spots still loading, or the spots' answer still coming. */
+  isStillLooking: boolean;
+}
 
 /**
  * Place search's rows for what is typed: Para's places first, then the landmarks that are not one
@@ -35,7 +39,7 @@ export function useSearchRows(
   directionsAt: (hotspotId: string) => readonly Direction[],
   noteOf: (place: SearchPlace) => string | null,
   spots?: SpotSource,
-): SearchRow[] {
+): SearchRows {
   const places = useMemo(() => searchablePlaces(hotspots), [hotspots]);
   const landmarkList = landmarks.status === 'ready' ? landmarks.landmarks.landmarks : null;
   const matchedQuery = useDeferredValue(query);
@@ -53,12 +57,14 @@ export function useSearchRows(
   const spotMatches = useMemo(
     () =>
       searchSpots && matchedQuery.trim() !== ''
-        ? searchSpots(matchedQuery, from).slice(0, MAX_RESULTS)
+        ? (searchSpots(matchedQuery, from)?.slice(0, MAX_RESULTS) ?? null)
         : [],
     [searchSpots, matchedQuery, from],
   );
-  if (!matched) return [];
-  return [
+  const isStillLooking =
+    spotMatches === null || [landmarks.status, spots?.status].includes('loading');
+  if (!matched) return { rows: [], isStillLooking };
+  const rows: SearchRow[] = [
     ...matched.places.map((match) => ({
       type: 'place' as const,
       match,
@@ -66,6 +72,7 @@ export function useSearchRows(
       note: noteOf(match.place),
     })),
     ...matched.landmarks.map((match) => ({ type: 'landmark' as const, match })),
-    ...spotMatches.map((match) => ({ type: 'spot' as const, match })),
+    ...(spotMatches ?? []).map((match) => ({ type: 'spot' as const, match })),
   ];
+  return { rows, isStillLooking };
 }
