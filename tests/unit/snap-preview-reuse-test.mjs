@@ -88,13 +88,45 @@ test('a click elsewhere asks for itself, a turn after the preview', async () => 
   assert.equal(asked.length, 2);
 });
 
-test('a click called off while it waits for the preview’s answer throws, and asks nothing', async () => {
+test('a click called off while it waits for the preview\u2019s answer throws, and asks nothing', async () => {
   await nextTurn();
   const asked = router(200);
-  void previewRoute(A, B, new AbortController().signal);
+  const previewing = previewRoute(A, B, new AbortController().signal);
   const click = new AbortController();
   const snapping = snapSegments([A, B], click.signal);
   click.abort();
   await assert.rejects(snapping, { name: 'AbortError' });
+  await previewing;
+  // Past the turn the click would have taken had it gone on to ask for itself.
+  await nextTurn();
   assert.equal(asked.length, 1);
+});
+
+test('a refusal the preview got is the click\u2019s answer too: the gap is drawn straight, asked once', async () => {
+  await nextTurn();
+  const asked = [];
+  globalThis.fetch = async (url) => {
+    asked.push(String(url));
+    return new Response(JSON.stringify({ code: 'NoSegment', message: 'coordinate 1' }), {
+      status: 400,
+      headers: { 'content-type': 'application/json' },
+    });
+  };
+  await assert.rejects(previewRoute(A, B, new AbortController().signal));
+  const [segment] = await snapSegments([A, B]);
+  assert.equal(segment.snap, 'freehand');
+  assert.equal(asked.length, 1);
+});
+
+test('a preview the router has not answered in 2 s: the click asks for itself', async () => {
+  await nextTurn();
+  const asked = router(3000);
+  void previewRoute(A, B, new AbortController().signal).catch(() => null);
+  const started = Date.now();
+  const [segment] = await snapSegments([A, B]);
+  const waited = Date.now() - started;
+  // 2 s for the preview, then the click's own request, answered 3 s later.
+  assert.equal(asked.length, 2);
+  assert.ok(waited >= 5000 && waited < 6000, `answered after ${waited} ms`);
+  assert.equal(segment.snap, 'snapped');
 });

@@ -10,11 +10,24 @@ const REQUEST_GAP_MS = 1000;
 /** A request with no answer by then is given up on, and its gap drawn straight. */
 const TIMEOUT_MS = 10_000;
 
+/**
+ * How long a click waits for the preview's answer before it asks for itself:
+ * a preview the router has not answered by then is likely stuck, and the
+ * click should not wait out the preview's whole timeout before its own.
+ */
+const PREVIEW_WAIT_MS = 2000;
+
 /** What the router sent back: its status, and its body read as JSON (null when it is not JSON). */
 export interface RouterReply {
   status: number;
   isOk: boolean;
   body: unknown;
+}
+
+/** A preview's request: what it asked, and its answer, come or on its way. */
+interface PreviewAsk {
+  url: string;
+  reply: Promise<RouterReply>;
 }
 
 /** One request every REQUEST_GAP_MS, page-wide; one given up on while it waits leaves the queue. */
@@ -25,7 +38,7 @@ const { takeTurn } = routerQueue(REQUEST_GAP_MS);
  * rested, so it asks for the very gap the preview just asked for: it takes this answer, come or
  * on its way, rather than wait a turn to ask the router the same question again.
  */
-let lastPreview: { url: string; reply: Promise<RouterReply> } | null = null;
+let lastPreview: PreviewAsk | null = null;
 
 /**
  * Waits for a turn, called off by `waitSignal`, then sends, called off by `sendSignal`. Over the
@@ -75,12 +88,16 @@ function whileWanted<T>(reply: Promise<T>, signal?: AbortSignal): Promise<T> {
  */
 export async function askRouter(url: string, signal?: AbortSignal): Promise<RouterReply> {
   if (lastPreview?.url === url) {
-    // A preview that failed, or was called off before it was sent, leaves the click to ask itself.
+    // A preview that failed, was called off before it was sent, or is not answered within
+    // PREVIEW_WAIT_MS leaves the click to ask itself. A refusal is an answer, and is taken.
+    const tooLate = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), PREVIEW_WAIT_MS),
+    );
     const reply = await whileWanted(
-      lastPreview.reply.catch(() => null),
+      Promise.race([lastPreview.reply.catch(() => null), tooLate]),
       signal,
     );
-    if (reply?.isOk) return reply;
+    if (reply && reply.status !== 429 && reply.status < 500) return reply;
   }
   return send(url, signal, signal);
 }
