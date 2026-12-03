@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import type { SearchRow } from './search-rows';
+import { MAX_RESULTS, type SearchRow } from './search-rows';
 import type { SpotSource } from './spot-source';
 import type { LandmarksState } from './use-landmarks';
 import type { Hotspot } from '../model/hotspots';
@@ -15,9 +15,6 @@ import {
 } from '../model/place-search';
 import type { Direction } from '../model/routes';
 
-/** The most results listed: more than a phone shows above its keyboard. */
-export const MAX_RESULTS = 8;
-
 /**
  * Place search's rows for what is typed: Para's places first, then the landmarks that are not one
  * of them, MAX_RESULTS in all (decision 9), then the caller's spots, MAX_RESULTS more of their own
@@ -27,6 +24,12 @@ export const MAX_RESULTS = 8;
  * moment behind the typing (useDeferredValue): a key shows in the field at once, and the rows
  * follow when the phone has time, a later key taking the place of a match not yet finished.
  */
+/** The rows, and whether the caller's spots for the query are still coming. */
+export interface SearchRows {
+  rows: SearchRow[];
+  isSpotSearchPending: boolean;
+}
+
 export function useSearchRows(
   query: string,
   hotspots: readonly Hotspot[],
@@ -35,7 +38,7 @@ export function useSearchRows(
   directionsAt: (hotspotId: string) => readonly Direction[],
   noteOf: (place: SearchPlace) => string | null,
   spots?: SpotSource,
-): SearchRow[] {
+): SearchRows {
   const places = useMemo(() => searchablePlaces(hotspots), [hotspots]);
   const landmarkList = landmarks.status === 'ready' ? landmarks.landmarks.landmarks : null;
   const matchedQuery = useDeferredValue(query);
@@ -53,12 +56,12 @@ export function useSearchRows(
   const spotMatches = useMemo(
     () =>
       searchSpots && matchedQuery.trim() !== ''
-        ? searchSpots(matchedQuery, from).slice(0, MAX_RESULTS)
+        ? (searchSpots(matchedQuery, from)?.slice(0, MAX_RESULTS) ?? null)
         : [],
     [searchSpots, matchedQuery, from],
   );
-  if (!matched) return [];
-  return [
+  if (!matched) return { rows: [], isSpotSearchPending: false };
+  const rows: SearchRow[] = [
     ...matched.places.map((match) => ({
       type: 'place' as const,
       match,
@@ -66,6 +69,7 @@ export function useSearchRows(
       note: noteOf(match.place),
     })),
     ...matched.landmarks.map((match) => ({ type: 'landmark' as const, match })),
-    ...spotMatches.map((match) => ({ type: 'spot' as const, match })),
+    ...(spotMatches ?? []).map((match) => ({ type: 'spot' as const, match })),
   ];
+  return { rows, isSpotSearchPending: spotMatches === null };
 }

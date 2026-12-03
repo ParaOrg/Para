@@ -1,6 +1,6 @@
 import { foldForSearch, lettersOf, type MatchQuality } from '@/features/routes/model/place-search';
+import { MAX_RESULTS } from '@/features/routes/search/search-rows';
 import type { Spot, SpotMatch } from '@/features/routes/search/spot-source';
-import { MAX_RESULTS } from '@/features/routes/search/use-search-rows';
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import { categoryOfQuery } from './store-categories';

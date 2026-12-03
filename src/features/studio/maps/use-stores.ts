@@ -2,10 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { Spot, SpotSource } from '@/features/routes/search/spot-source';
 
-import { askKey, storeAsker, type StoreAnswerFor } from './store-asker';
+import { ANSWERS_KEPT, answerFor, askKey, storeAsker, type StoreAnswerFor } from './store-asker';
 import { sourceOf, type StoreSource } from './store-files';
 import type { Stores } from './store-search-data';
-import { inThreadSearcher, workerSearcher, type LoadStores } from './store-searcher';
+import {
+  STORE_SEARCH_CLOSED,
+  inThreadSearcher,
+  workerSearcher,
+  type LoadStores,
+} from './store-searcher';
 
 export type { LoadStores } from './store-searcher';
 
@@ -31,18 +36,25 @@ export interface StoreSearch {
  * stand-in is searched on the page's thread instead.
  *
  * Place search asks for a query's stores during its render (SpotSource.search is synchronous), so
- * the search answers with the latest answer it holds and asks the worker for the query, once; the
- * answer comes back as state, a new search function, and place search's memo runs again.
+ * the search answers from the answers it holds (answerFor: the query's own, a related one, or null
+ * while it is coming) and asks the worker for the query, once; the answer comes back as state, a
+ * new search function, and place search's memo runs again.
  */
 export function useStores(load?: LoadStores): StoreSearch {
   const [state, setState] = useState<StoresState>({ status: 'idle' });
-  const [answer, setAnswer] = useState<StoreAnswerFor | null>(null);
+  const [answers, setAnswers] = useState<readonly StoreAnswerFor[]>([]);
   const [searcher] = useState(() => (load ? inThreadSearcher(load) : workerSearcher()));
   const [ask] = useState(() =>
-    storeAsker(searcher.find, setAnswer, (error: unknown) => {
-      console.warn('Studio search could not search the stores.', error);
-      setState({ status: 'failed' });
-    }),
+    storeAsker(
+      searcher.find,
+      (answer) => setAnswers((held) => [...held, answer].slice(-ANSWERS_KEPT)),
+      (error: unknown) => {
+        // Closed with the search (unmounted): nothing went wrong.
+        if (error === STORE_SEARCH_CLOSED) return;
+        console.warn('Studio search could not search the stores.', error);
+        setState({ status: 'failed' });
+      },
+    ),
   );
 
   // The worker holds some 50 MB once read: stopped with the search.
@@ -67,13 +79,11 @@ export function useStores(load?: LoadStores): StoreSearch {
       isReady
         ? (query, from) => {
             const key = askKey(query, from);
-            if (answer?.key === key) return answer.matches;
-            ask({ key, query, from });
-            // Until this query's answer comes, the last one's: the rows change once, not twice.
-            return answer?.matches ?? [];
+            if (!answers.some((answer) => answer.key === key)) ask({ key, query, from });
+            return answerFor(answers, query, from);
           }
         : () => [],
-    [isReady, answer, ask],
+    [isReady, answers, ask],
   );
 
   return {

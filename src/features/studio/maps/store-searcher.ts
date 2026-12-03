@@ -18,6 +18,9 @@ export interface StoreSearcher {
   close: () => void;
 }
 
+/** What a search or read still out fails with once the searcher is closed: not a fault. */
+export const STORE_SEARCH_CLOSED = new Error('The store search stopped.');
+
 interface Pending<T> {
   resolve: (value: T) => void;
   reject: (error: Error) => void;
@@ -31,7 +34,7 @@ export function workerSearcher(): StoreSearcher {
   let loads: Pending<Stores['attribution']>[] = [];
   let searches = new Map<number, Pending<SpotMatch[]>>();
 
-  const close = (error = new Error('The store search stopped.')) => {
+  const close = (error = STORE_SEARCH_CLOSED) => {
     worker?.terminate();
     worker = null;
     for (const pending of [...loads, ...searches.values()]) pending.reject(error);
@@ -60,6 +63,10 @@ export function workerSearcher(): StoreSearcher {
       // The worker's file did not load or threw: everything asked fails, and the next ask starts anew.
       worker.addEventListener('error', (event) =>
         close(new Error(event.message || 'The store search worker failed.')),
+      );
+      // An answer that could not be copied over would leave its search out for good.
+      worker.addEventListener('messageerror', () =>
+        close(new Error('An answer from the store search could not be read.')),
       );
     }
     worker.postMessage(request);

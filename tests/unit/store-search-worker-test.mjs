@@ -13,7 +13,8 @@ const { fetchStores, searchStores } =
   await import('../../src/features/studio/maps/store-search-data.ts');
 const { storeSearchService } =
   await import('../../src/features/studio/maps/store-search-service.ts');
-const { storeAsker, askKey } = await import('../../src/features/studio/maps/store-asker.ts');
+const { storeAsker, askKey, answerFor } =
+  await import('../../src/features/studio/maps/store-asker.ts');
 
 const real = (name) =>
   JSON.parse(readFileSync(new URL(`../../public/data/search/v1/${name}`, import.meta.url)));
@@ -117,4 +118,33 @@ test('storeAsker keeps one query out, skips to the newest, and asks a repeat onc
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(answered, [askKey('j', null), askKey('jol', null)]);
   assert.notEqual(askKey('j', [1, 2]), askKey('j', [1, 3]), 'where from is part of the key');
+});
+
+test("answerFor lists the query's own answer, a related one while it comes, never another query's", () => {
+  const spot = (id) => [{ spot: { id, label: id, detail: '', point: [0, 0] }, distanceM: null }];
+  const answer = (query, matches) => ({ key: askKey(query, null), query, matches });
+  const held = [answer('jo', spot('jo')), answer('jol', spot('jol')), answer('xq', [])];
+  assert.deepEqual(
+    answerFor(held, 'jo', null),
+    spot('jo'),
+    'backspacing back: its own, not the newer "jol"',
+  );
+  assert.deepEqual(answerFor(held, 'joll', null), spot('jol'), 'typing on: the newest it extends');
+  assert.deepEqual(
+    answerFor(held, 'j', null),
+    spot('jol'),
+    'backspacing past: the newest it shortens',
+  );
+  assert.equal(answerFor(held, 'm', null), null, 'unrelated: still coming, never "jo"\'s stores');
+  assert.equal(
+    answerFor(held, 'xqz', null),
+    null,
+    'a related empty answer is no answer: still coming',
+  );
+  assert.deepEqual(answerFor(held, 'xq', null), [], 'its own empty answer: none');
+  assert.deepEqual(
+    answerFor(held, 'jo', [1, 2]),
+    spot('jol'),
+    'asked from elsewhere: its own answer is another key, so a related one while it comes',
+  );
 });
