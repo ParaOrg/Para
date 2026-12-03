@@ -35,10 +35,11 @@ export function useMapCredits(mapBox: RefObject<HTMLElement | null>): MapCredits
   // The ⓘ turned inert under the sheet the moment it opened: the page is made live again first,
   // then focus goes back to it.
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const open = () => {
+  // One function for the page's life: the ⓘ it is handed to may be memoized (the studio's workshop.tsx).
+  const open = useCallback(() => {
     setOpenings((n) => n + 1);
     setState('open');
-  };
+  }, []);
   const close = useCallback(() => {
     flushSync(() => setState('leaving'));
     buttonRef.current?.focus();

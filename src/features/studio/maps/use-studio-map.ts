@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   searchWithMap,
@@ -38,17 +38,21 @@ export function useStudioMap(): StudioMapState {
     };
   }, []);
 
-  const chooseSwitchOption = (next: SwitchOption) => {
-    if (next === 'osm-routes') {
-      goToStudioAddress(osmRoutesAddress(studioMap));
-      return;
-    }
-    if (next === studioMap) return;
-    const url = new URL(window.location.href);
-    url.search = searchWithMap(url.search, next);
-    window.history.pushState(null, '', url);
-    setStudioMap(next);
-  };
+  // One function until the map changes: the switch it is handed to is memoized (workshop.tsx).
+  const chooseSwitchOption = useCallback(
+    (next: SwitchOption) => {
+      if (next === 'osm-routes') {
+        goToStudioAddress(osmRoutesAddress(studioMap));
+        return;
+      }
+      if (next === studioMap) return;
+      const url = new URL(window.location.href);
+      url.search = searchWithMap(url.search, next);
+      window.history.pushState(null, '', url);
+      setStudioMap(next);
+    },
+    [studioMap],
+  );
 
   return { studioMap, isCovered, chooseSwitchOption };
 }
