@@ -50,11 +50,11 @@ export function tapBox(
 }
 
 /**
- * Binds a layer's mouseenter and mouseleave (hoverLayer), the hand the cursor turns into
- * over a line or a box (use-route-taps.ts, use-hotspot-taps.ts), only where a pointer can
- * hover. Such a pair reads what is under the mouse on every mousemove, and a
- * finger's tap raises one before its click, so on a phone each tap would cost
- * a query for a cursor it never shows. Where
+ * Binds a layer's mouseenter and mouseleave (hoverLayer), the hand the cursor
+ * turns into over a line or a box (use-route-taps.ts, use-hotspot-taps.ts),
+ * only where a pointer can hover. Such a pair reads what is under the mouse on
+ * every mousemove, and a finger's tap raises one before its click, so on a
+ * phone each tap would cost a query for a cursor it never shows. Where
  * `(any-hover: hover)` holds as the hook binds (a mouse, a trackpad, a laptop's
  * touch screen with its trackpad), the pair is bound at once. Where it does
  * not, the pair waits for it to hold (a mouse paired with a phone or a tablet,

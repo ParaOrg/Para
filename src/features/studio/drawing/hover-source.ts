@@ -22,18 +22,18 @@ export interface HoverSource {
  * first clear writes.
  */
 export function hoverSource(src: GeoJSONSource): HoverSource {
-  let isShown = true;
+  let mayShow = true;
   return {
     show: (geometry) => {
-      isShown = true;
+      mayShow = true;
       src.setData({
         type: 'FeatureCollection',
         features: [{ type: 'Feature', properties: {}, geometry }],
       });
     },
     clear: () => {
-      if (isShown) src.setData(EMPTY);
-      isShown = false;
+      if (mayShow) src.setData(EMPTY);
+      mayShow = false;
     },
   };
 }

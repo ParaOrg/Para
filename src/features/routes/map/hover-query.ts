@@ -12,6 +12,8 @@ import type { MapGeoJSONFeature, MapLibreMap, MapMouseEvent } from 'maplibre-gl'
 /** One event's answer: the layers it was asked across, and the features under the point, topmost first. */
 interface Answer {
   event: MouseEvent;
+  x: number;
+  y: number;
   layers: ReadonlySet<string>;
   features: MapGeoJSONFeature[];
 }
@@ -33,14 +35,22 @@ export function featuresUnder(
   const asked = hovered.get(map) ?? new Set<string>();
   hovered.set(map, asked);
   for (const layer of layers) asked.add(layer);
-  let answer = answers.get(map);
-  if (answer?.event !== e.originalEvent || !layers.every((l) => answer?.layers.has(l))) {
-    const drawn = [...asked].filter((l) => map.getLayer(l));
-    const features = drawn.length ? map.queryRenderedFeatures(e.point, { layers: drawn }) : [];
-    answer = { event: e.originalEvent, layers: new Set(asked), features };
-    answers.set(map, answer);
-  }
+  const kept = answers.get(map);
+  const isKept =
+    kept?.event === e.originalEvent &&
+    kept.x === e.point.x &&
+    kept.y === e.point.y &&
+    layers.every((layer) => kept.layers.has(layer));
+  const answer: Answer = isKept ? kept : askMap(map, e, asked);
+  answers.set(map, answer);
   return answer.features.filter((f) => layers.includes(f.layer.id));
+}
+
+/** One query of every layer hovered that is in the map's style. */
+function askMap(map: MapLibreMap, e: MapMouseEvent, asked: ReadonlySet<string>): Answer {
+  const drawn = [...asked].filter((layer) => map.getLayer(layer));
+  const features = drawn.length ? map.queryRenderedFeatures(e.point, { layers: drawn }) : [];
+  return { event: e.originalEvent, x: e.point.x, y: e.point.y, layers: new Set(asked), features };
 }
 
 /**
