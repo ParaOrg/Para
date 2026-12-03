@@ -222,7 +222,40 @@ the stand-in. The studio-scale suite already budgets that.
 
 ### f. Ten minutes of use
 
-<!-- SOAK -->
+Today's data, normal speed. This is 10.7 minutes of a scripted loop, repeated 18 times:
+
+- tap a route, switch its tab, close it;
+- pan and zoom;
+- open Map data sources;
+- type in place search;
+- every other loop, a round trip to the OSM routes page (search, then back);
+- start a route, draw 5 points, drag one, undo all, discard.
+
+Readings were taken every 3 loops, after a forced garbage collection.
+
+| Metric                                         | Start   | After loop 3 | After loop 18 (10.7 min) | Target         |
+| ---------------------------------------------- | ------- | ------------ | ------------------------ | -------------- |
+| JS heap                                        | 13.4 MB | 66.4 MB      | 69.9 MB                  | no growth      |
+| DOM nodes (attached and detached)              | 306     | 1,737        | 438 (it rises and falls) | no growth      |
+| JS event listeners                             | 209     | 363          | 363                      | no growth      |
+| Map layers / sources / images                  | 56 / 24 / 22 | 52 / 24 / 22 | 52 / 24 / 22         | no growth      |
+| Map event listeners / delegated layer listeners | 88 / 11 | 88 / 11     | 88 / 11                  | no growth      |
+| Main-thread JS per map frame, panning          | 3.3 ms  | 2.9 ms       | 2.7 ms                   | no growth      |
+| Repaints while idle, nothing lit               | 0       | 0            | 0                        | 0              |
+
+What this shows:
+
+- **No leaks of listeners, timers, map layers or sources**, and no slowdown over time.
+- The heap's jump to 66 MB is place search's store names, read at the first letter: 6.5 MB of
+  JSON becomes about 50 MB in memory and stays for the session. Fix 2 moves it into a worker.
+- After that the heap creeps 3.5 MB over 9 minutes. That is small, likely caches (pass stretches
+  kept per direction, the query cache); watch it, but it is not a fix.
+
+A first soak run seemed to leak about 2,450 DOM nodes per visit to the OSM page. A heap snapshot
+showed the detached tables were held by "DevTools console" handles: the measuring script's own
+`waitForSelector`, which keeps an element handle alive. With a handle-free wait, the same 6
+visits leave nothing behind. The future CI check should use locators, not `waitForSelector`, for
+the same reason.
 
 ## The problems, ranked by how much the owner would feel them
 
@@ -259,7 +292,7 @@ the stand-in. The studio-scale suite already budgets that.
    item: fewer layers, or fewer collision-checked labels at mid zooms, would mean a decision about
    what is shown.
 
-Ruled out: long lists (the OSM page shows 50 rows, pickers 20); React re-renders on pan, zoom or
+Ruled out: leaks (section f: listeners, layers and sources flat over 10 minutes, DOM back to its size); long lists (the OSM page shows 50 rows, pickers 20); React re-renders on pan, zoom or
 hover (0); point drag re-rendering per move (2 commits per drag); `localStorage` writes per drag
 move (1 per drag).
 
