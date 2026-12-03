@@ -3,7 +3,7 @@ import * as z from 'zod/mini';
 import { lngLatSchema } from '@/features/routes/model/geojson-schema';
 import type { LngLat, Segment, StreetRun } from '@/shared/utils/geo';
 
-import { routerQueue } from './router-queue';
+import { askRouter, askRouterForPreview, type RouterReply } from './router-fetch';
 
 /**
  * FOSSGIS public OSRM. No API key, and it sends
@@ -26,16 +26,6 @@ const OSRM = 'https://router.project-osrm.org/route/v1/driving';
  */
 const SNAP_RADIUS_M = 25;
 
-/**
- * The public router allows about one request a second. Requests are spaced
- * this far apart across the page, so a quick run of clicks queues instead of
- * being refused — and a refusal draws a good stretch as a straight line.
- */
-const REQUEST_GAP_MS = 1000;
-
-/** A request with no answer by then is given up on, and its gap drawn straight. */
-const TIMEOUT_MS = 10_000;
-
 /** A straight line: correct topology, wrong geometry, always editable. */
 export function straightSegment(from: LngLat, to: LngLat): Segment {
   return { snap: 'freehand', coordinates: [from, to] };
@@ -54,21 +44,6 @@ class RouterRefusal extends Error {
 }
 
 const isAbort = (err: unknown) => err instanceof Error && err.name === 'AbortError';
-
-/** One request every REQUEST_GAP_MS, page-wide; one given up on while it waits leaves the queue. */
-const { takeTurn } = routerQueue(REQUEST_GAP_MS);
-
-async function fetchRoute(url: string, signal?: AbortSignal): Promise<Response> {
-  const attempt = async () => {
-    await takeTurn(signal);
-    // The timeout starts once it is this request's turn, not while it queues.
-    const timeout = AbortSignal.timeout(TIMEOUT_MS);
-    return fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
-  };
-  const res = await attempt();
-  // Over the limit anyway (another tab, another tool): one more try, a turn later.
-  return res.status === 429 ? attempt() : res;
-}
 
 const osrmStepSchema = z.object({
   name: z.string(),
@@ -98,20 +73,23 @@ const osrmReplySchema = z.object({
  *   and shown (findUTurns), never changed.
  * - `steps`: geometry and street names per gap, so `overview` is off.
  */
-async function route(points: LngLat[], signal?: AbortSignal): Promise<Segment[]> {
+async function route(
+  points: LngLat[],
+  signal?: AbortSignal,
+  ask: (url: string, signal?: AbortSignal) => Promise<RouterReply> = askRouter,
+): Promise<Segment[]> {
   const url =
     `${OSRM}/${points.map(([lng, lat]) => `${lng},${lat}`).join(';')}` +
     `?overview=false&geometries=geojson&steps=true&continue_straight=false` +
     `&radiuses=${points.map(() => SNAP_RADIUS_M).join(';')}`;
 
-  const res = await fetchRoute(url, signal);
-  // A refusal arrives as JSON on a 400, so read the body before the status.
+  const res = await ask(url, signal);
   // An answer not of this shape is one the router could not give.
-  const reply = z.safeParse(osrmReplySchema, await res.json().catch(() => null));
+  const reply = z.safeParse(osrmReplySchema, res.body);
   const data = reply.success ? reply.data : null;
   if (data?.code && data.code !== 'Ok') throw new RouterRefusal(data.code, data.message ?? '');
   const first = data?.routes?.[0];
-  if (!res.ok || !first) throw new Error(`OSRM ${res.status}`);
+  if (!res.isOk || !first) throw new Error(`OSRM ${res.status}`);
 
   const legs = first.legs;
   if (legs.length !== points.length - 1) throw new Error('OSRM returned the wrong number of legs');
@@ -133,15 +111,16 @@ async function route(points: LngLat[], signal?: AbortSignal): Promise<Segment[]>
 /**
  * The road from `from` to `to`, as a click at `to` would add it: Snap's live
  * preview. One request through the same page-wide queue as every other, so a
- * preview never takes the router past its one a second. Throws as `route`
- * does: a refusal, no answer, or an abort; the caller shows nothing then.
+ * preview never takes the router past its one a second, and a click on the
+ * same spot takes its answer (router-fetch.ts). Throws as `route` does: a
+ * refusal, no answer, or an abort; the caller shows nothing then.
  */
 export async function previewRoute(
   from: LngLat,
   to: LngLat,
   signal: AbortSignal,
 ): Promise<LngLat[]> {
-  const [leg] = await route([from, to], signal);
+  const [leg] = await route([from, to], signal, (url) => askRouterForPreview(url, signal));
   return leg.coordinates;
 }
 

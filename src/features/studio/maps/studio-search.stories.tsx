@@ -259,6 +259,28 @@ export const StoresFailed: Story = {
   },
 };
 
+/** Focus in the field starts reading the stores, before any letter; typing then asks no more. */
+export const ReadsStoresOnFocus: Story = {
+  args: { loadStores: fn(() => Promise.resolve(STORES)) },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(field(canvasElement));
+    await waitFor(() => expect(args.loadStores).toHaveBeenCalledTimes(1));
+    await userEvent.type(field(canvasElement), 'mercury');
+    await expect(args.loadStores).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** The stores still reading: the studio's places show, with a line saying the stores are coming. */
+export const StoresLoading: Story = {
+  args: { loadStores: () => new Promise<Stores>(() => undefined) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'cubao');
+    await expect(await canvas.findByText('Looking through stores…')).toBeVisible();
+    await expect(canvas.getAllByRole('option')[0]).toHaveTextContent('Cubao');
+  },
+};
+
 /** Signed in: a new place still in a draft is found, marked "Draft"; it has no card yet, so none opens. */
 export const Draft: Story = {
   args: { isSignedIn: true },

@@ -116,8 +116,10 @@ export function StudioSearch({
 
   return (
     <>
+      {/* Focus in the field starts reading the stores, so they are often ready by the first letter. */}
       <div
         data-testid="studio-search"
+        onFocus={stores.source.ask}
         // Centred, but never over the Contributors panel at the map's left (16 in, 384 wide) or the
         // hotspot card: its left edge stays 8 past the panel's on a narrow computer. Under the route
         // list's controls (MapControlsDock's z-[5]), which share its top row beside the list.

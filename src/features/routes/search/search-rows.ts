@@ -5,6 +5,12 @@ import type { PlaceMatch } from '../model/place-search';
 import type { Vehicle } from '../model/vehicles';
 import type { LandmarkKind } from '../published/landmark-file-schema';
 
+/**
+ * The most results listed: more than a phone shows above its keyboard. Here, apart from the
+ * search's hook, so the studio's store worker reads it without bringing React along.
+ */
+export const MAX_RESULTS = 8;
+
 /** One row of place search's results: a Para place with what rides from it, a landmark, or a spot. */
 export type SearchRow =
   | {
