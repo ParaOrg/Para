@@ -13,12 +13,12 @@ import { previewRoute } from './snap';
  * Snap's live preview: the road from the line's last point to the cursor, as
  * a click there would add it. As the cursor moves, a straight guide to it
  * shows at once, asking nothing; once the cursor has rested for PAUSE_MS the
- * router is asked, through snap.ts's one-a-second queue, and its road
- * replaces the guide. A move or a press calls off whatever is still on its
- * way, and an answer that comes after the drawing or its mode has changed
- * is dropped, so a stale road never paints. A click routes and adds its own
- * stretch; the preview only shows. Over the line or a point, where a click
- * inserts or drags instead of adding, nothing is offered.
+ * router is asked, through router-fetch.ts's one-a-second queue, and its
+ * road replaces the guide. A move or a press stops the wait (an ask sent is
+ * let finish, for a click there), and an answer that comes after the drawing
+ * or its mode has changed is dropped, so a stale road never paints. A click
+ * routes and adds its own stretch; the preview only shows. Over the line or
+ * a point, where a click inserts or drags, nothing is offered.
  *
  * None in Draw (freehand) or Move, for a hotspot, while a line is picked for Extend,
  * or before anything is drawn; and none on a touch screen, which has no
@@ -30,7 +30,7 @@ const PREVIEW_LAYER = 'draw-preview-line';
 
 /**
  * How long the cursor rests before the router is asked: shorter would ask at
- * every slowing of a sweep. The queue in snap.ts still spaces the asks a
+ * every slowing of a sweep. The queue in router-fetch.ts still spaces the asks a
  * second apart.
  */
 const PAUSE_MS = 120;

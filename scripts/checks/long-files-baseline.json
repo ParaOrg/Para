@@ -100,7 +100,7 @@
   "src/features/studio/drawing/draw-toolbar.tsx": 152,
   "src/features/studio/drawing/draw-touch.ts": 165,
   "src/features/studio/drawing/loop-closing.ts": 160,
-  "src/features/studio/drawing/snap.ts": 196,
+  "src/features/studio/drawing/snap.ts": 175,
   "src/features/studio/drawing/use-drawing.ts": 697,
   "src/features/studio/drawing/use-line-borrowing.ts": 179,
   "src/features/studio/drawing/use-loop-closing.ts": 168,
