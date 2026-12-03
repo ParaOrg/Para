@@ -103,6 +103,8 @@ export const tables = {
   // uploads on reaches the check that says so rather than crashing in the stand-in.
   contribution: [],
   contribution_use: [],
+  // Which OSM relation a route was drawn from (ticket 06): insert and delete only, no update.
+  osm_route_link: [],
 };
 
 // Everything is placed from the data's own box: the empty ground east of it,
@@ -292,6 +294,11 @@ const conflictOf = (table, row, except = null) => {
     others.some((r) => r.route_variant_id === row.route_variant_id && r.stop_id === row.stop_id)
   )
     return refuse('23505', 'duplicate key value violates unique constraint "route_stop_pkey"');
+  if (
+    table === 'osm_route_link' &&
+    others.some((r) => r.osm_relation_id === row.osm_relation_id && r.route_id === row.route_id)
+  )
+    return refuse('23505', 'duplicate key value violates unique constraint "osm_route_link_pkey"');
   return null;
 };
 /** Deletes, with the schema's cascades (0001, 0006, 0008). */
@@ -369,7 +376,9 @@ const fill = (table, r) =>
             created_at: now,
             ...r,
           }
-        : { ...r };
+        : table === 'osm_route_link'
+          ? { linked_by: OWNER, linked_at: now, ...r }
+          : { ...r };
 
 const drafts = draftWorkflow(tables, { newId, fill, now });
 
@@ -486,6 +495,8 @@ const serve = async (req) => {
   // POST: an insert, or an upsert when it says so.
   const list = Array.isArray(body) ? body : [body];
   const merge = /resolution=merge-duplicates/.test(prefer);
+  // ON CONFLICT DO NOTHING: a row already there is left as it is, and not returned.
+  const ignore = /resolution=ignore-duplicates/.test(prefer);
   const made = [];
   for (const r of list) {
     const row = fill(table, r);
@@ -499,6 +510,7 @@ const serve = async (req) => {
       );
       continue;
     }
+    if (no && ignore && no.body.code === '23505') continue;
     if (no) {
       for (const x of made) tables[table].splice(tables[table].indexOf(x), 1);
       return no;

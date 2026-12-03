@@ -7,6 +7,7 @@ import { checkSpots } from './check-spots';
 import { fitToLine } from './fit-to-line';
 import type { OsmRoute } from './osm-route-schema';
 import { seedPoints, type RouteLine } from './seed-points';
+import { useLinkOsmRouteMutation } from '../data/use-link-osm-route-mutation';
 import type { Drawing } from '../drawing/use-drawing';
 
 /** The part of a drawing the start needs. */
@@ -35,12 +36,14 @@ interface OsmStart {
 /**
  * "Start from OSM route" (.scratch/osm-route-start/plan.md): the picker's open state, and a drawing
  * begun from an OSM route, its control points seeded from the route's line (seed-points.ts) as an
- * upload's are (useContributionStart). Held only while that drawing lasts; nothing is saved by it.
+ * upload's are (useContributionStart). Held only while that drawing lasts; its save records which
+ * relation the route was drawn from (recordSaved).
  */
 export function useOsmRouteStart({ map, draw, setNotice, onSlotStart }: UseOsmRouteStartOptions) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [slot, setSlot] = useState<StartSlot | null>(null);
   const [start, setStart] = useState<OsmStart | null>(null);
+  const link = useLinkOsmRouteMutation();
   // The drawing ended (saved, cancelled): so did where it came from.
   if (!draw.drawing && start) setStart(null);
   // A drawing begun elsewhere while a slot's picker was open leaves that slot: the picker must not
@@ -63,6 +66,24 @@ export function useOsmRouteStart({ map, draw, setNotice, onSlotStart }: UseOsmRo
     if (slot) onSlotStart?.(slot.routeId, part.line);
   };
 
+  /**
+   * After a save: links the saved route to the relation it was drawn from. The drawing is saved
+   * whatever happens here; a link refused is said in the toast.
+   */
+  const recordSaved = async (routeId: string) => {
+    if (!start) return;
+    const { id, version } = start.route;
+    try {
+      await link.mutateAsync({ osmRelationId: id, routeId, osmVersion: version });
+    } catch (err) {
+      const why = err instanceof Error ? ` (${err.message})` : '';
+      // The drawing is saved: only where it came from is missing.
+      setNotice(
+        `Saved, but its link to OSM route ${id} was not recorded${why}, so the OSM routes page won’t show it as in Para.`,
+      );
+    }
+  };
+
   return {
     isPickerOpen,
     /** The slot the picker is open for; null for a new route. */
@@ -78,6 +99,7 @@ export function useOsmRouteStart({ map, draw, setNotice, onSlotStart }: UseOsmRo
     spots: start ? checkSpots(draw.line, start.part) : [],
     begin,
     forget: () => setStart(null),
+    recordSaved,
   };
 }
 
