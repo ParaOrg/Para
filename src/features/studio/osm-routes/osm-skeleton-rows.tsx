@@ -1,7 +1,7 @@
 /** How many rows stand in while the index loads: a screen's worth. */
 const ROWS = 10;
 /** Each column's bar, Figma's SkeletonRow (4996:2833). */
-const BARS = ['w-16', 'w-12', 'w-55', 'w-20', 'w-16', 'w-8', 'w-12', 'w-8'];
+const BARS = ['w-16', 'w-12', 'w-55', 'w-20', 'w-16', 'w-8', 'w-12', 'w-8', 'w-16'];
 
 /**
  * The table's loading state (5001:5024): grey bars where the rows will be. Hidden from a screen

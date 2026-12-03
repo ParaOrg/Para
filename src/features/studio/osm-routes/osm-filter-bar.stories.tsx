@@ -1,16 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import type { FacetCounts } from './osm-facet-counts';
 import { OsmFilterBar } from './osm-filter-bar';
 import { DEFAULT_QUERY } from './osm-table-query';
 
-const COUNTS = {
+const COUNTS: FacetCounts = {
   needsWork: { gaps: 41, 'no-stops': 63, clipped: 150 },
   networks: [
     { network: 'LTFRB National Capital Region', count: 512 },
     { network: 'PH:PUJ:Laguna', count: 38 },
     { network: '', count: 301 },
   ],
+  inPara: { status: 'ready', counts: { yes: 12, no: 839 } },
 };
 
 const meta = {
@@ -86,5 +88,37 @@ export const NetworksLoading: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Network' }));
     await expect(canvas.getByRole('status')).toHaveTextContent('Loading…');
+  },
+};
+
+/** In Para chosen: its chip says Yes, and its values are counted. */
+export const InParaApplied: Story = {
+  args: { query: { ...DEFAULT_QUERY, inPara: ['yes'] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'In Para: Yes' }));
+    await expect(canvas.getByRole('checkbox', { name: /Yes/ })).toBeChecked();
+  },
+};
+
+/** The links still being read: In Para's values wait. */
+export const InParaLoading: Story = {
+  args: { counts: { ...COUNTS, inPara: { status: 'loading' } } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /In Para/ }));
+    await expect(canvas.getByText('Loading…')).toBeVisible();
+  },
+};
+
+/** The links could not be read: In Para says so, with Try again. */
+export const InParaFailed: Story = {
+  args: { counts: { ...COUNTS, inPara: { status: 'error', onRetry: fn() } } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: /In Para/ }));
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'Couldn’t read which routes are in Para.',
+    );
   },
 };

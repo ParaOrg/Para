@@ -1,8 +1,14 @@
 import { OsmEditedPicker } from './osm-edited-picker';
+import type { FacetCounts } from './osm-facet-counts';
 import { OsmFacetList } from './osm-facet-list';
-import { FACET_LABELS, NEEDS_WORK_LABELS, NO_NETWORK, type Facet } from './osm-filter-labels';
-import type { FacetCounts } from './osm-table-filter';
-import { NEEDS_WORK, type OsmTableQuery } from './osm-table-query';
+import {
+  FACET_LABELS,
+  IN_PARA_LABELS,
+  NEEDS_WORK_LABELS,
+  NO_NETWORK,
+  type Facet,
+} from './osm-filter-labels';
+import { IN_PARA, NEEDS_WORK, type OsmTableQuery } from './osm-table-query';
 
 interface OsmFacetEditorProps {
   facet: Facet;
@@ -55,6 +61,36 @@ export function OsmFacetEditor({
           onChange({
             ...query,
             needsWork: NEEDS_WORK.filter((reason) => chosen.includes(reason)),
+            page: 1,
+          })
+        }
+      />
+    );
+  }
+  if (facet === 'inPara') {
+    const inPara = counts?.inPara ?? null;
+    return (
+      <OsmFacetList
+        title={FACET_LABELS.inPara}
+        choices={
+          inPara?.status === 'ready'
+            ? IN_PARA.map((answer) => ({
+                value: answer,
+                label: IN_PARA_LABELS[answer],
+                count: inPara.counts[answer],
+              }))
+            : null
+        }
+        failure={
+          inPara?.status === 'error'
+            ? { text: 'Couldn’t read which routes are in Para.', onRetry: inPara.onRetry }
+            : null
+        }
+        chosen={query.inPara}
+        onChange={(chosen) =>
+          onChange({
+            ...query,
+            inPara: IN_PARA.filter((answer) => chosen.includes(answer)),
             page: 1,
           })
         }

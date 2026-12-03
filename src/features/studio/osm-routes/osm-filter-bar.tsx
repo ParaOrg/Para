@@ -1,10 +1,12 @@
 import { Button } from '@/design-system/primitives/button';
 
 import { OsmFacetChip } from './osm-facet-chip';
+import type { FacetCounts } from './osm-facet-counts';
 import { OsmFacetEditor } from './osm-facet-editor';
 import {
   FACETS,
   FACET_LABELS,
+  IN_PARA_LABELS,
   NEEDS_WORK_LABELS,
   NO_NETWORK,
   chosenLabel,
@@ -13,7 +15,6 @@ import {
 } from './osm-filter-labels';
 import { OsmFilterMenu } from './osm-filter-menu';
 import { OsmSearchField } from './osm-search-field';
-import type { FacetCounts } from './osm-table-filter';
 import { DEFAULT_QUERY, hasFilters, withoutFilters, type OsmTableQuery } from './osm-table-query';
 
 interface OsmFilterBarProps {
@@ -34,6 +35,11 @@ function valueOf(facet: Facet, query: OsmTableQuery): string | null {
       ? null
       : chosenLabel(query.needsWork.map((reason) => NEEDS_WORK_LABELS[reason]));
   }
+  if (facet === 'inPara') {
+    return query.inPara.length === 0
+      ? null
+      : chosenLabel(query.inPara.map((answer) => IN_PARA_LABELS[answer]));
+  }
   return query.networks.length === 0
     ? null
     : chosenLabel(query.networks.map((network) => network || NO_NETWORK));
@@ -44,6 +50,7 @@ function withoutFacet(facet: Facet, query: OsmTableQuery): OsmTableQuery {
   const cleared = { ...query, page: 1 };
   if (facet === 'edited') return { ...cleared, edited: DEFAULT_QUERY.edited };
   if (facet === 'needsWork') return { ...cleared, needsWork: [] };
+  if (facet === 'inPara') return { ...cleared, inPara: [] };
   return { ...cleared, networks: [] };
 }
 

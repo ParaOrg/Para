@@ -1,11 +1,13 @@
-import type { OsmRouteIndex, OsmRouteSummary } from './osm-route-schema';
 import {
-  filterRoutes,
+  inParaCounts,
   modeCounts,
   needsWorkCounts,
   networkCounts,
   type FacetCounts,
-} from './osm-table-filter';
+} from './osm-facet-counts';
+import type { DrawnState } from './osm-in-para';
+import type { OsmRouteIndex, OsmRouteSummary } from './osm-route-schema';
+import { filterRoutes } from './osm-table-filter';
 import { pageOf, type TablePage } from './osm-table-paging';
 import type { ModeTab, OsmTableQuery } from './osm-table-query';
 import { sortRoutes } from './osm-table-sort';
@@ -26,20 +28,29 @@ export interface OsmTableView {
   hiddenCount: number;
 }
 
-/** Everything the table shows for a query, from the index's routes and today in Manila. */
+/**
+ * Everything the table shows for a query, from the index's routes, today in Manila, and which
+ * routes are drawn in Para. Until those are read, the In Para filter is not applied.
+ */
 export function osmTableView(
   routes: readonly OsmRouteSummary[],
   query: OsmTableQuery,
   today: string,
+  drawnState: DrawnState = { status: 'loading' },
 ): OsmTableView {
-  const kept = filterRoutes(routes, query, today);
+  const drawn = drawnState.status === 'ready' ? drawnState.drawn : null;
+  const kept = filterRoutes(routes, query, today, drawn);
   const ofMode =
     query.mode === 'all' ? routes.length : routes.filter((r) => r.kind === query.mode).length;
   return {
-    modeCounts: modeCounts(routes, query, today),
+    modeCounts: modeCounts(routes, query, today, drawn),
     facetCounts: {
-      needsWork: needsWorkCounts(routes, query, today),
-      networks: networkCounts(routes, query, today),
+      needsWork: needsWorkCounts(routes, query, today, drawn),
+      networks: networkCounts(routes, query, today, drawn),
+      inPara:
+        drawnState.status === 'ready'
+          ? { status: 'ready', counts: inParaCounts(routes, query, today, drawnState.drawn) }
+          : drawnState,
     },
     page: pageOf(sortRoutes(kept, query.sort), query.page),
     hiddenCount: ofMode - kept.length,

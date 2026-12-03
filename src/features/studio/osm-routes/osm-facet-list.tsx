@@ -1,3 +1,5 @@
+import { Button } from '@/design-system/primitives/button';
+
 import { OsmFacetOption } from './osm-facet-option';
 
 export interface FacetChoice {
@@ -13,13 +15,21 @@ interface OsmFacetListProps {
   choices: readonly FacetChoice[] | null;
   chosen: readonly string[];
   onChange: (chosen: string[]) => void;
+  /** Its values could not be counted: what went wrong, and the read to try again. */
+  failure?: { text: string; onRetry: () => void } | null;
 }
 
 /**
  * A facet's values as checkboxes with their counts (the filter menu's right side,
  * 4999:3476). A long list (Network's) scrolls inside the menu.
  */
-export function OsmFacetList({ title, choices, chosen, onChange }: OsmFacetListProps) {
+export function OsmFacetList({
+  title,
+  choices,
+  chosen,
+  onChange,
+  failure = null,
+}: OsmFacetListProps) {
   const toggle = (value: string, isChecked: boolean) =>
     onChange(isChecked ? [...chosen, value] : chosen.filter((other) => other !== value));
   return (
@@ -30,7 +40,12 @@ export function OsmFacetList({ title, choices, chosen, onChange }: OsmFacetListP
       >
         {title}
       </p>
-      {choices === null ? (
+      {failure ? (
+        <div role="alert" className="flex flex-col items-start gap-2 px-2.5 py-1.5">
+          <p className="text-sm/5 text-text-primary">{failure.text}</p>
+          <Button variant="secondary" size="small" label="Try again" onClick={failure.onRetry} />
+        </div>
+      ) : choices === null ? (
         <p role="status" className="px-2.5 py-1.5 text-sm/5 text-text-tertiary">
           Loading…
         </p>
@@ -48,7 +63,9 @@ export function OsmFacetList({ title, choices, chosen, onChange }: OsmFacetListP
           ))}
         </div>
       )}
-      <p className="px-2.5 pt-1 text-xs/4 text-text-tertiary">Counts follow the other filters.</p>
+      {!failure && (
+        <p className="px-2.5 pt-1 text-xs/4 text-text-tertiary">Counts follow the other filters.</p>
+      )}
     </div>
   );
 }

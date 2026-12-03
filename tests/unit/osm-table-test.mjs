@@ -18,12 +18,15 @@ import {
   searchWithQuery,
 } from '../../src/features/studio/osm-routes/osm-table-address.ts';
 import {
-  editedBounds,
-  filterRoutes,
-  matchesSearch,
+  inParaCounts,
   modeCounts,
   needsWorkCounts,
   networkCounts,
+} from '../../src/features/studio/osm-routes/osm-facet-counts.ts';
+import {
+  editedBounds,
+  filterRoutes,
+  matchesSearch,
 } from '../../src/features/studio/osm-routes/osm-table-filter.ts';
 import { PAGE_SIZE, pageOf } from '../../src/features/studio/osm-routes/osm-table-paging.ts';
 import {
@@ -207,12 +210,14 @@ test('the address holds the table, and reads back the same', () => {
     edited: { kind: 'range', from: '2026-09-01', to: '2026-11-30' },
     needsWork: ['gaps', 'clipped'],
     networks: ['LTFRB, NCR', 'LRMC'],
+    inPara: ['yes', 'no'],
     sort: { key: 'name', direction: 'desc' },
     page: 3,
     routeId: 14820931,
   });
   const search = searchWithQuery('?view=osm-routes', table);
   assert.match(search, /^\?view=osm-routes&/, 'the page’s own parameter stays');
+  assert.match(search, /&in-para=yes%2Cno&/);
   assert.deepEqual(queryFromSearch(search), table);
   assert.equal(searchWithQuery('?view=osm-routes&q=x&page=2', DEFAULT_QUERY), '?view=osm-routes');
   assert.deepEqual(queryFromSearch('?edited=90d&sort=-gaps').edited, {
@@ -225,9 +230,9 @@ test('an address that makes no sense reads as the defaults', () => {
   assert.equal(queryFromSearch('?route=0').routeId, null, 'no relation is 0');
   assert.equal(queryFromSearch('?route=007').routeId, null);
   const read = queryFromSearch(
-    '?mode=ferry&edited=2026-13-01..2026-11-30&work=gaps,soon&sort=-colour&page=0&route=r12',
+    '?mode=ferry&edited=2026-13-01..2026-11-30&work=gaps,soon&in-para=maybe,no&sort=-colour&page=0&route=r12',
   );
-  assert.deepEqual(read, { ...DEFAULT_QUERY, needsWork: ['gaps'] });
+  assert.deepEqual(read, { ...DEFAULT_QUERY, needsWork: ['gaps'], inPara: ['no'] });
   assert.deepEqual(queryFromSearch('?edited=2026-11-30..2026-09-01').edited, {
     kind: 'range',
     from: '2026-09-01',
@@ -252,4 +257,33 @@ test('days are Manila’s and read "28 Nov 2026"', () => {
   assert.equal(november[0][0], '2026-11-01', 'November 2026 starts on a Sunday');
   assert.equal(november.at(-1).filter(Boolean).at(-1), '2026-11-30');
   assert.ok(november.every((week) => week.length === 7));
+});
+
+test('In Para keeps the routes drawn in Para, or not, and counts each under the other filters', () => {
+  const drawn = new Map([[11, [{ routeId: 'a', name: 'Cubao – Divisoria' }]]]);
+  const ids = (routes) => routes.map((r) => r.id);
+  const all = ids(ROUTES);
+  assert.deepEqual(ids(filterRoutes(ROUTES, query({ inPara: ['yes'] }), TODAY, drawn)), [11]);
+  assert.deepEqual(
+    ids(filterRoutes(ROUTES, query({ inPara: ['no'] }), TODAY, drawn)),
+    all.filter((id) => id !== 11),
+  );
+  assert.deepEqual(ids(filterRoutes(ROUTES, query({ inPara: ['yes', 'no'] }), TODAY, drawn)), all);
+  assert.deepEqual(
+    ids(filterRoutes(ROUTES, query({ inPara: ['yes'] }), TODAY, null)),
+    all,
+    'until the links are read the filter is not applied (the table waits instead)',
+  );
+  assert.deepEqual(inParaCounts(ROUTES, query({ inPara: ['no'] }), TODAY, drawn), {
+    yes: 1,
+    no: ROUTES.length - 1,
+  });
+  assert.equal(hasFilters(query({ inPara: ['yes'] })), true);
+  const ready = osmTableView(ROUTES, query({}), TODAY, { status: 'ready', drawn });
+  assert.deepEqual(ready.facetCounts.inPara, {
+    status: 'ready',
+    counts: { yes: 1, no: ROUTES.length - 1 },
+  });
+  const loading = osmTableView(ROUTES, query({ inPara: ['yes'] }), TODAY);
+  assert.deepEqual(loading.facetCounts.inPara, { status: 'loading' });
 });
