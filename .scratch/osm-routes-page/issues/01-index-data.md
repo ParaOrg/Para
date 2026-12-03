@@ -1,6 +1,6 @@
 # The index carries what the table needs
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 
 ## Why
@@ -39,3 +39,4 @@ The relation's last-edit date and version are already in the index.
 ## Comments
 
 - Built on `claude/osm-routes-data` (2026-12-01).
+- 2026-12-03, resolved: merged into `staging` as #1349 (2026-12-01) and in the release of 2026-12-03.

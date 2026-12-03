@@ -1,6 +1,6 @@
 # The details drawer
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 Type: task
 
@@ -44,3 +44,4 @@ the table keeps its width (answer 2). The open route is `route=<id>` in the addr
   Tab trap; focus still moves in and back), closing it replaces the history step, its top follows the
   page's top bar, its sketch wears the redesign tokens (direction start and end fills), and a start
   from the address that fails says so in the Playground's toast.
+- 2026-12-03, resolved: merged into `staging` as #1351 (2026-12-01) and in the release of 2026-12-03.
