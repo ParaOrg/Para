@@ -3,13 +3,13 @@ import * as z from 'zod/mini';
 import {
   rawDirectionRowSchema,
   toUnnamedDirectionRow,
-} from '@/features/routes/model/direction-schema';
+} from '@/features/routes/model/direction-row-schema';
 import { lineStringSchema } from '@/features/routes/model/geojson-schema';
-import {
-  nameDirections,
-  type DirectionDrawing,
-  type DirectionRow,
-  type LineStringGeoJSON,
+import { nameDirections } from '@/features/routes/model/route-names';
+import type {
+  DirectionDrawing,
+  DirectionRow,
+  LineStringGeoJSON,
 } from '@/features/routes/model/routes';
 
 import { listHotspots } from './hotspots-read';

@@ -15,11 +15,10 @@ import {
   lineLength,
   metresAlong,
   nearestOnSegment,
-  overviewOf,
   pointToSegmentM,
-  simplifyLine,
   sliceLine,
 } from '../../src/shared/utils/geo.ts';
+import { overviewOf, simplifyLine } from '../../src/shared/utils/line-precision.ts';
 
 test('a degree of latitude is what haversine measures it', () => {
   assert.ok(Math.abs(haversine([121, 14], [121, 15]) - M_PER_DEG) < 0.001);

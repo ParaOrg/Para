@@ -2,7 +2,7 @@ import { useId, useMemo, useState, type FormEvent } from 'react';
 
 import { TextField } from '@/design-system/primitives/text-field';
 import { coarse } from '@/features/routes/map/map-view';
-import { parseAliases, type HotspotRow } from '@/features/routes/model/hotspots';
+import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { isLoop, type DirectionRow } from '@/features/routes/model/routes';
 
 import { DraftAlert } from './draft-alert';
@@ -14,6 +14,7 @@ import {
   ticksAtOpening,
 } from './hotspot-checks';
 import { LineDetail } from './line-detail';
+import { parseAliases } from './parse-aliases';
 import { PassesThrough } from './passes-through';
 import { SaveFooter } from './save-footer';
 import type { SaveIntent } from './save-intent';

@@ -2,30 +2,12 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 import { haversine, joinSegments } from '@/shared/utils/geo';
 
 import { BUSWAY_LINES, BUSWAY_MODES, lineOfMode } from './busway';
-import type { Direction, RouteRow, TransportMode, UnnamedDirectionRow } from './direction-schema';
-import { hotspotLabel, type Hotspot } from './hotspots';
+import type { RouteRow, UnnamedDirectionRow } from './direction-row-schema';
+import type { Direction, TransportMode } from './direction-schema';
 
-export type {
-  Direction,
-  RouteRow,
-  RouteSummary,
-  TransportMode,
-  UnnamedDirectionRow,
-} from './direction-schema';
+export type { Direction, RouteSummary, TransportMode } from './direction-schema';
+export type { RouteRow, UnnamedDirectionRow } from './direction-row-schema';
 export type { LineStringGeoJSON } from './geojson-schema';
-
-export const MODES: { value: TransportMode; label: string }[] = [
-  { value: 'jeepney', label: 'Jeepney' },
-  { value: 'e_jeepney', label: 'Modern e-jeepney' },
-  { value: 'uv_express', label: 'UV Express' },
-  { value: 'bus', label: 'Bus' },
-  { value: 'p2p', label: 'P2P bus' },
-  { value: 'tricycle', label: 'Tricycle' },
-  { value: 'lrt', label: 'LRT' },
-  { value: 'mrt', label: 'MRT' },
-  { value: 'ferry', label: 'Ferry' },
-  { value: 'busway', label: 'EDSA Carousel' },
-];
 
 /**
  * The train lines (0011): LRT-1, LRT-2 and MRT-3, each a route whose `routeCode` names its line. A
@@ -122,19 +104,7 @@ export function servedBy(hotspot: { line?: string | null }, route: ServedRoute):
 }
 
 /** Spaced en dash. R3: applied by the app, never typed, so it cannot vary. */
-const DASH = '–';
-
-/**
- * `Tala – SM Fairview`, or `Tala – Novaliches via Zabarte`.
- *
- * The naming rules R1–R4 (PLAN.md). Nothing stores this: it is generated
- * wherever a name is shown, from the two hotspots' current names, so renaming
- * a hotspot renames every route through it and no copy can fall behind.
- */
-export function routeName(head: string, tail: string, via?: string | null): string {
-  const base = `${head} ${DASH} ${tail}`;
-  return via && via.trim() ? `${base} via ${via.trim()}` : base;
-}
+export const DASH = '–';
 
 /**
  * A loop's name: its signboard, which it must have, and its via when another
@@ -147,23 +117,12 @@ export function loopName(signboard: string | null | undefined, via?: string | nu
 }
 
 /**
- * `SM Fairview → Tala` — a direction named from where it leaves to where it
- * is going. Generated too: a direction is only which way round the route is
- * ridden, so it has nothing of its own to name. Both ends are said, because
- * "to Tala" beside the route name "Tala – SM Fairview" read as not reversed
- * at all on a return trip (the owner's finding).
- */
-export function directionName(head: string, tail: string, reversed: boolean): string {
-  return reversed ? `${tail} → ${head}` : `${head} → ${tail}`;
-}
-
-/**
  * One direction as the editor lists it: what the map, the cards, the links
  * and a save need to know about every direction, without its drawing. The
  * drawing — the clicks and the road between each pair — is read on its own
  * when a direction is opened (DirectionDrawing, live.ts withDrawing): it is
  * half of every row, and the editor lists a thousand rows to open one. Its
- * route carries the generated name (nameDirections).
+ * route carries the generated name (nameDirections, route-names.ts).
  */
 export type DirectionRow = Omit<UnnamedDirectionRow, 'route'> & {
   route: RouteRow & { name: string };
@@ -174,50 +133,6 @@ export type DirectionDrawing = DirectionRow & {
   controlPoints: LngLat[];
   segments: Segment[];
 };
-
-type HotspotName = Pick<Hotspot, 'id' | 'name' | 'informal'>;
-
-interface Unnamed {
-  reversed: boolean;
-  name: string | null;
-  route: Pick<RouteRow, 'signboard' | 'headHotspotId' | 'tailHotspotId' | 'via'> & {
-    isLoop?: boolean;
-  };
-}
-
-/**
- * Fill in the generated names from the hotspots at each route's ends. Nothing
- * stores them (R1), so a renamed hotspot shows its new name on the next load
- * or the next publish, and no copy can fall behind. The name read is the
- * hotspot's informal one when it has one (hotspotLabel, 0007): a route is
- * `Tala – SM Fairview`, never `Tala Jeepney Terminal – SM Fairview Terminal A`.
- *
- * A route whose ends cannot be found falls back to its signboard: the foreign
- * keys make that impossible from the database, so it only means an old file.
- */
-export function nameDirections<V extends Unnamed>(
-  directions: V[],
-  hotspots: HotspotName[],
-): (V & { route: V['route'] & { name: string } })[] {
-  const byId = new Map(hotspots.map((s) => [s.id, hotspotLabel(s)]));
-  return directions.map((v) => {
-    // A loop is called by its signboard: there are no ends to read it from.
-    if (isLoop(v)) {
-      const loop = loopName(v.route.signboard, v.route.via);
-      return { ...v, name: loop, route: { ...v.route, name: loop } };
-    }
-    const head = v.route.headHotspotId === null ? undefined : byId.get(v.route.headHotspotId);
-    const tail = v.route.tailHotspotId === null ? undefined : byId.get(v.route.tailHotspotId);
-    if (!head || !tail) {
-      return { ...v, route: { ...v.route, name: v.route.signboard ?? '(unnamed)' } };
-    }
-    return {
-      ...v,
-      name: directionName(head, tail, v.reversed),
-      route: { ...v.route, name: routeName(head, tail, v.route.via) },
-    };
-  });
-}
 
 /** Whether a direction has a line to draw, as opposed to being a slot. */
 export function isDrawn(v: Direction & { segments?: Segment[] | null }): boolean {

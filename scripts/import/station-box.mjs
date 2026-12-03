@@ -3,7 +3,8 @@
 // here cut down to the size the studio centres a tap in (MAX_CENTRED_M) so a Snap tap on it lands
 // in its middle. Pure: the outline and the track in, the box out. mrt7-stations.mjs uses it.
 import { MAX_CENTRED_M } from '../../src/features/studio/drawing/tap-point.ts';
-import { M_PER_DEG, roundLngLat } from '../../src/shared/utils/geo.ts';
+import { M_PER_DEG } from '../../src/shared/utils/geo.ts';
+import { roundLngLat } from '../../src/shared/utils/line-precision.ts';
 
 /** The rail import's narrowest box, in metres across the track: a platform's own width. */
 export const MIN_WIDTH_M = 20;

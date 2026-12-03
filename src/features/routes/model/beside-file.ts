@@ -1,10 +1,5 @@
-import {
-  haversine,
-  nearestOnSegment,
-  roundLngLat,
-  sliceLine,
-  type LngLat,
-} from '@/shared/utils/geo';
+import { haversine, nearestOnSegment, sliceLine, type LngLat } from '@/shared/utils/geo';
+import { roundLngLat } from '@/shared/utils/line-precision';
 
 import { travelEndsOf, type BesideStretch } from './beside-source';
 import type { Hotspot } from './hotspots';
