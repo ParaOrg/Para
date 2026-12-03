@@ -33,7 +33,8 @@ import {
 import { hotspotLabel, nameOnMap } from '../../src/features/routes/model/hotspots.ts';
 import { placeKey } from '../../src/features/routes/model/places.ts';
 import { isLineMode } from '../../src/features/routes/model/routes.ts';
-import { haversine, roundLngLat } from '../../src/shared/utils/geo.ts';
+import { haversine } from '../../src/shared/utils/geo.ts';
+import { roundLngLat } from '../../src/shared/utils/line-precision.ts';
 import { checkMapData } from '../checks/check-map-data.mjs';
 import { assembleMap } from '../publish/assemble.mjs';
 import { databaseConfig, databaseReader } from '../publish/read-database.mjs';

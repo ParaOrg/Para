@@ -8,7 +8,7 @@ import test from 'node:test';
 import * as z from 'zod/mini';
 
 import { buildRouteTables } from '../e2e/fixtures/route-tables.mjs';
-import { rawDirectionRowSchema } from '../../src/features/routes/model/direction-schema.ts';
+import { rawDirectionRowSchema } from '../../src/features/routes/model/direction-row-schema.ts';
 import { lineStringSchema } from '../../src/features/routes/model/geojson-schema.ts';
 import {
   hotspotLinkSchema,

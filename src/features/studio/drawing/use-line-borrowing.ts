@@ -1,7 +1,7 @@
 import { useCallback, type RefObject } from 'react';
 
 import { coarsePointer } from '@/features/routes/map/tap';
-import type { BorrowPart } from '@/features/routes/model/direction-schema';
+import type { BorrowPart } from '@/features/routes/model/direction-row-schema';
 import type { DirectionDrawing } from '@/features/routes/model/routes';
 import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 

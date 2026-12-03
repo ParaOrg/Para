@@ -1,8 +1,9 @@
-import type { BorrowPart } from '@/features/routes/model/direction-schema';
+import type { BorrowPart } from '@/features/routes/model/direction-row-schema';
 import type { LineStringGeoJSON } from '@/features/routes/model/routes';
 import type { Json } from '@/shared/types/database.types';
 import type { Segment } from '@/shared/utils/geo';
-import { joinSegments, overviewOf, roundLngLat } from '@/shared/utils/geo';
+import { joinSegments } from '@/shared/utils/geo';
+import { overviewOf, roundLngLat } from '@/shared/utils/line-precision';
 
 import { toJson } from './json';
 import type { SaveInput } from './route-save-input';

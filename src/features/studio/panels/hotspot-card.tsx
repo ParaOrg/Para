@@ -5,10 +5,11 @@ import { SwitchIcon } from '@/features/routes/cards/switch-icon';
 import { drawnDepartures } from '@/features/routes/model/departures';
 import { hotspotLabel, type Hotspot } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
-import { placeSummary, siblingsOf } from '@/features/routes/model/places';
+import { siblingsOf } from '@/features/routes/model/places';
 import type { Direction } from '@/features/routes/model/routes';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
+import { placeSummary } from './place-summary';
 import { SheetHeader } from './sheet-header';
 
 interface Props {

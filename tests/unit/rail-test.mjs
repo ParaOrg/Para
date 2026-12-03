@@ -9,7 +9,6 @@ import assert from 'node:assert/strict';
 import {
   FERRY_LINES,
   LINES,
-  MODES,
   RAIL_LINES,
   isFerry,
   isLineMode,
@@ -20,6 +19,7 @@ import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { timelineFor } from '../../src/features/routes/model/timeline.ts';
 import { rideCut } from '../../src/features/routes/model/ride.ts';
 import { linksThrough } from '../../src/features/studio/data/hotspots-geometry.ts';
+import { MODES } from '../../src/features/studio/panels/mode-labels.ts';
 
 const JEEP = { mode: 'jeepney', routeCode: null };
 const LRT1 = { mode: 'lrt', routeCode: 'LRT-1' };

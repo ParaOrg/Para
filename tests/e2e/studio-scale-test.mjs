@@ -78,7 +78,7 @@ const dense = (line) => {
   }
   return out;
 };
-/** The overview a save writes beside the line (geo.ts overviewOf): Douglas–Peucker at 5 m, five decimals. */
+/** The overview a save writes beside the line (line-precision.ts overviewOf): Douglas–Peucker at 5 m, five decimals. */
 const overviewOf = (line) => {
   const flat = (p, a, b) => {
     const k = Math.cos((a[1] * Math.PI) / 180);
