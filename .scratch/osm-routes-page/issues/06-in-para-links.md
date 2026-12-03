@@ -30,3 +30,7 @@ Steps 2 and 3 wait until the owner has applied step 1 and `database.types.ts` is
 - Apply the SQL (`supabase/apply/README.md`'s steps).
 - Routes drawn from OSM before this lands have no link. Leave them "Not in Para", or link them by
   hand in the studio later?
+
+## Comments
+
+- 2026-12-03, the owner (through the hub) approved step 1 only, the table. Its pull request carries the migration, its apply, check and revert files and the ledger row ("not applied live"); the SQL was run on a local Postgres 16 (apply, a second apply refused, check with and without editors, revert refused over a link, revert twice, schema as before, re-apply) and reviewed by a second session. Steps 2 and 3 wait until the owner has applied it and `database.types.ts` is regenerated. Open for the owner before step 2: a route can hold links to several relations (the key is relation and route, as written above); say if a route should have at most one.

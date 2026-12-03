@@ -64,9 +64,10 @@ comment on table public.osm_route_link is
 
 alter table public.osm_route_link enable row level security;
 
--- Every API role is named: a new table in public is handed to anon, authenticated and service_role
--- by the project's defaults (TRUNCATE, which row security never sees, among them), and PUBLIC is
--- named for completeness. Only the studio's signed-in editors use it, through the rules below.
+-- Every API role is named. Since 0017 the project's defaults give anon and authenticated nothing
+-- on a new table in public, but still give service_role everything (TRUNCATE, which row security
+-- never sees, among it); naming all of them keeps this table's grants from leaning on a default.
+-- Only the studio's signed-in editors use it, through the rules below.
 revoke all on table public.osm_route_link from public, anon, authenticated, service_role;
 grant select, insert, delete on table public.osm_route_link to authenticated;
 
@@ -91,10 +92,10 @@ begin
   if not (select relrowsecurity from pg_class where oid = 'public.osm_route_link'::regclass) then
     raise exception 'osm_route_link: row security is off. Nothing was changed.';
   end if;
-  if (select array_agg(cmd::text order by cmd::text) from pg_policies
-      where schemaname = 'public' and tablename = 'osm_route_link')
-     is distinct from array['DELETE', 'INSERT', 'SELECT'] then
-    raise exception 'osm_route_link: its rules are not one each for select, insert and delete. Nothing was changed.';
+  if (select array_agg(cmd::text || ' ' || array_to_string(roles, ',') order by cmd::text)
+      from pg_policies where schemaname = 'public' and tablename = 'osm_route_link')
+     is distinct from array['DELETE authenticated', 'INSERT authenticated', 'SELECT authenticated'] then
+    raise exception 'osm_route_link: its rules are not one each for select, insert and delete, for authenticated. Nothing was changed.';
   end if;
   if exists (select 1 from unnest(array['anon', 'service_role']) as r(role),
                   unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references',
