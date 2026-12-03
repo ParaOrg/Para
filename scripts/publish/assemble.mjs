@@ -9,19 +9,15 @@
 //
 // It checks its own work: every original point must lie within half a metre of
 // the thinned line, or it fails.
+import { pointToSegmentM } from '../../src/shared/utils/geo.ts';
 import {
   overviewOf,
-  pointToSegmentM,
   round6,
   roundLngLat,
   simplifyLine,
-} from '../../src/shared/utils/geo.ts';
-import {
-  directionName,
-  isLineMode,
-  loopName,
-  routeName,
-} from '../../src/features/routes/model/routes.ts';
+} from '../../src/shared/utils/line-precision.ts';
+import { isLineMode, loopName } from '../../src/features/routes/model/routes.ts';
+import { directionName, routeName } from '../../src/features/routes/model/route-names.ts';
 import { hotspotLabel } from '../../src/features/routes/model/hotspots.ts';
 
 /**
@@ -33,7 +29,7 @@ export const SIMPLIFY_M = 0.3;
 export const MAX_DEVIATION_M = 0.5;
 /**
  * The overview in the index: OVERVIEW_M (5 m) and 5 decimals (about 1 m) —
- * geo.ts's overviewOf, which the editor's list draws too. Below zoom 15 a pixel here is more than 2 m, so it is the
+ * line-precision.ts's overviewOf, which the editor's list draws too. Below zoom 15 a pixel here is more than 2 m, so it is the
  * full line to the eye; closer in, and for a lit direction, the map reads
  * the full line.
  */

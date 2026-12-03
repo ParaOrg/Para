@@ -3,13 +3,14 @@ import { fareFor, tripFacts } from '@/features/routes/cards/trip-facts';
 import { farePesos } from '@/features/routes/cards/trip-fare';
 import type { OtherRoute } from '@/features/routes/cards/trip-more-routes';
 import { otherRoutesFrom } from '@/features/routes/model/departures';
-import { MODES, isLoop, railLineOf, type Direction } from '@/features/routes/model/routes';
+import { isLoop, railLineOf, type Direction } from '@/features/routes/model/routes';
 import { directionRowParts, rowName } from '@/features/routes/model/row-name';
 import type { TimelineRow } from '@/features/routes/model/timeline';
 import type { EndsTimeline, PastEnd, TripTimeline } from '@/features/routes/model/trip-timeline';
 import { vehicleOf } from '@/features/routes/model/vehicles';
 import { kmLabel } from '@/shared/utils/geo';
 
+import { MODES } from './mode-labels';
 import type { RouteSummaryFact } from './route-summary-card';
 import type { TransitLineFact } from './transit-line-info';
 

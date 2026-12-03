@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { PASS_WITHIN_M } from '@/features/routes/geo/pass';
 import { directionLine, type DirectionRow } from '@/features/routes/model/routes';
-import { bboxOf, bboxesOverlap, OVERVIEW_M, type LngLat } from '@/shared/utils/geo';
+import { bboxOf, bboxesOverlap, type LngLat } from '@/shared/utils/geo';
+import { OVERVIEW_M } from '@/shared/utils/line-precision';
 
 import { linesOf } from '../data/live';
 

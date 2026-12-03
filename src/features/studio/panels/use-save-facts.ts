@@ -2,12 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots';
 import { placeKey } from '@/features/routes/model/places';
+import { directionName, routeName } from '@/features/routes/model/route-names';
 import {
-  directionName,
   isDrawn,
   isLoop as isLoopDirection,
   loopName,
-  routeName,
   directionLine,
   type RouteRow,
   type TransportMode,

@@ -2,6 +2,7 @@
 // (which fails the build over a budget) and health.mjs (which reports the margin).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
 export const FONTS_MAX_KB = 135;
@@ -95,9 +96,48 @@ export function chunksNamed(manifest, name) {
   return Object.values(manifest).filter((c) => c.name === name && c.file.endsWith('.js'));
 }
 
-/** The gzipped size of the given files of dist/, together. */
+// A built file is named `<name>-<hash>.<ext>`, the hash eight characters of the file's content.
+// The shared chunk lists every lazy chunk and stylesheet it may load by that name, so a change to
+// any of them (one more CSS class in the studio) changes the hashes the shared chunk holds and so
+// its gzipped size, by a few bytes either way. Weighing it with each hash replaced by eight
+// characters worked out from the file's name instead holds what we measure to what we wrote: for
+// each file a hash-like string of the same length, as hard to compress as a real one, that is the
+// same in every build. Code added anywhere still weighs what it weighs.
+const HASHED_FILE = /^(.+)-[\w-]{8}(\.\w+)$/;
+const FILE_NAME = /(?<![\w.-])[\w.-]+-[\w-]{8}\.\w+/g;
+
+/** Eight hash-like characters that depend only on a file's name, extension and copy number. */
+function stableHash(name, extension, copy) {
+  return createHash('sha256').update(`${name}${extension}#${copy}`).digest('base64url').slice(0, 8);
+}
+
+/**
+ * The text with the content hash in each of the given file names replaced by one worked out from
+ * the name, the same length; any other text, unlisted names included, is left as it is.
+ */
+export function withStableHashes(text, fileNames) {
+  // Vite can name two chunks alike (two place-search-*.js); each copy gets a hash of its own, so a
+  // chunk listing both does not weigh one repeated string where two random ones are.
+  const copies = new Map();
+  const stable = new Map();
+  for (const fileName of [...fileNames].sort()) {
+    const match = HASHED_FILE.exec(fileName);
+    if (!match) continue;
+    const [, name, extension] = match;
+    const copy = copies.get(name + extension) ?? 0;
+    copies.set(name + extension, copy + 1);
+    stable.set(fileName, `${name}-${stableHash(name, extension, copy)}${extension}`);
+  }
+  return text.replace(FILE_NAME, (found) => stable.get(found) ?? found);
+}
+
+/** The gzipped size of the given files of dist/, together, each weighed with stable hashes. */
 export function gzipBytes(dist, files) {
-  return files.reduce((n, f) => n + gzipSync(readFileSync(join(dist, f))).length, 0);
+  const assets = readdirSync(join(dist, 'assets'));
+  return files.reduce((n, f) => {
+    const text = withStableHashes(readFileSync(join(dist, f), 'utf8'), assets);
+    return n + gzipSync(text).length;
+  }, 0);
 }
 
 /** Reads dist/'s manifest, or null when the app has not been built. */
