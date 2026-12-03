@@ -19,7 +19,7 @@ begin
     raise notice 'osm_route_link check: no editor to act as; part one skipped.';
     return;
   end if;
-  perform set_config('request.jwt.claims', json_build_object('sub', editor, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', editor::text, true);
   set local role authenticated;
   insert into public.osm_route_link (osm_relation_id, route_id, osm_version) values (14820931, route, 14);
   perform pg_temp.check((select linked_by from public.osm_route_link where route_id = route) = editor,
@@ -41,7 +41,7 @@ begin
   reset role;
   insert into public.osm_route_link (osm_relation_id, route_id, osm_version, linked_by)
   values (14820931, route, 14, editor);
-  perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
   set local role authenticated;
   perform pg_temp.check(not exists (select 1 from public.osm_route_link),
                         'an account that is no editor reads no link');
@@ -65,14 +65,19 @@ select 2, 'its three rules: select, insert and delete',
        (select array_agg(cmd::text order by cmd::text) from pg_policies
         where schemaname = 'public' and tablename = 'osm_route_link') = array['DELETE', 'INSERT', 'SELECT']
 union all
-select 3, 'anon has no privilege on it (a list asks whether any is held)',
-       not has_table_privilege('anon', 'public.osm_route_link', 'select, insert, update, delete')
+select 3, 'anon and service_role hold no privilege on it',
+       not exists (select 1 from unnest(array['anon', 'service_role']) as r(role),
+                     unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references',
+                                  'trigger']) as p(privilege)
+                   where has_table_privilege(r.role, 'public.osm_route_link', p.privilege))
 union all
-select 4, 'authenticated selects, inserts and deletes, and never updates (each asked alone)',
+select 4, 'authenticated selects, inserts and deletes, and nothing else',
        has_table_privilege('authenticated', 'public.osm_route_link', 'select')
        and has_table_privilege('authenticated', 'public.osm_route_link', 'insert')
        and has_table_privilege('authenticated', 'public.osm_route_link', 'delete')
-       and not has_table_privilege('authenticated', 'public.osm_route_link', 'update')
+       and not exists (select 1 from unnest(array['update', 'truncate', 'references', 'trigger'])
+                         as p(privilege)
+                       where has_table_privilege('authenticated', 'public.osm_route_link', p.privilege))
 union all
 select 5, 'a link is one relation and one route',
        exists (select 1 from pg_constraint

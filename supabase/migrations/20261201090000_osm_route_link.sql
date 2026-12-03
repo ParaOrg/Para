@@ -36,7 +36,10 @@ comment on table public.osm_route_link is
 
 alter table public.osm_route_link enable row level security;
 
-revoke all on table public.osm_route_link from anon, authenticated;
+-- Every API role is named: a new table in public is handed to anon, authenticated and service_role
+-- by the project's defaults (TRUNCATE, which row security never sees, among them), and PUBLIC is
+-- named for completeness. Only the studio's signed-in editors use it, through the rules below.
+revoke all on table public.osm_route_link from public, anon, authenticated, service_role;
 grant select, insert, delete on table public.osm_route_link to authenticated;
 
 create policy osm_route_link_select on public.osm_route_link

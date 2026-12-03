@@ -9,9 +9,12 @@ begin;
 
 do $$
 begin
-  if to_regclass('public.osm_route_link') is not null
-     and exists (select 1 from public.osm_route_link) then
-    raise exception 'osm_route_link revert: the table holds links. Nothing was changed.';
+  -- Nested, not one condition: PL/pgSQL plans a whole condition at once, and on a second run the
+  -- table it reads is gone.
+  if to_regclass('public.osm_route_link') is not null then
+    if exists (select 1 from public.osm_route_link) then
+      raise exception 'osm_route_link revert: the table holds links. Nothing was changed.';
+    end if;
   end if;
 end $$;
 

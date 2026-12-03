@@ -64,7 +64,10 @@ comment on table public.osm_route_link is
 
 alter table public.osm_route_link enable row level security;
 
-revoke all on table public.osm_route_link from anon, authenticated;
+-- Every API role is named: a new table in public is handed to anon, authenticated and service_role
+-- by the project's defaults (TRUNCATE, which row security never sees, among them), and PUBLIC is
+-- named for completeness. Only the studio's signed-in editors use it, through the rules below.
+revoke all on table public.osm_route_link from public, anon, authenticated, service_role;
 grant select, insert, delete on table public.osm_route_link to authenticated;
 
 create policy osm_route_link_select on public.osm_route_link
@@ -81,8 +84,8 @@ create policy osm_route_link_delete on public.osm_route_link
 -- <<< supabase/migrations/20261201090000_osm_route_link.sql
 
 -- 2. After: the table, its row security and its three rules (select, insert, delete), and only
---    the grants it should have. has_table_privilege with a list answers whether any is held, so
---    each privilege is asked on its own.
+--    the grants it should have: authenticated exactly select, insert and delete; anon and
+--    service_role nothing. Each privilege is asked on its own.
 do $$
 begin
   if not (select relrowsecurity from pg_class where oid = 'public.osm_route_link'::regclass) then
@@ -93,16 +96,17 @@ begin
      is distinct from array['DELETE', 'INSERT', 'SELECT'] then
     raise exception 'osm_route_link: its rules are not one each for select, insert and delete. Nothing was changed.';
   end if;
-  if has_table_privilege('anon', 'public.osm_route_link', 'select')
-     or has_table_privilege('anon', 'public.osm_route_link', 'insert')
-     or has_table_privilege('anon', 'public.osm_route_link', 'update')
-     or has_table_privilege('anon', 'public.osm_route_link', 'delete') then
-    raise exception 'osm_route_link: anon holds a privilege on it. Nothing was changed.';
+  if exists (select 1 from unnest(array['anon', 'service_role']) as r(role),
+                  unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references',
+                               'trigger']) as p(privilege)
+             where has_table_privilege(r.role, 'public.osm_route_link', p.privilege)) then
+    raise exception 'osm_route_link: anon or service_role holds a privilege on it. Nothing was changed.';
   end if;
   if not has_table_privilege('authenticated', 'public.osm_route_link', 'select')
      or not has_table_privilege('authenticated', 'public.osm_route_link', 'insert')
      or not has_table_privilege('authenticated', 'public.osm_route_link', 'delete')
-     or has_table_privilege('authenticated', 'public.osm_route_link', 'update') then
+     or exists (select 1 from unnest(array['update', 'truncate', 'references', 'trigger']) as p(privilege)
+                where has_table_privilege('authenticated', 'public.osm_route_link', p.privilege)) then
     raise exception 'osm_route_link: authenticated has not exactly select, insert and delete. Nothing was changed.';
   end if;
 end $$;
