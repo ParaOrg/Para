@@ -71,22 +71,21 @@ export function OsmFacetEditor({
     );
   }
   if (facet === 'inPara') {
-    const inPara = inParaCounts;
     return (
       <OsmFacetList
         title={FACET_LABELS.inPara}
         choices={
-          inPara.status === 'ready'
+          inParaCounts.status === 'ready'
             ? IN_PARA.map((answer) => ({
                 value: answer,
                 label: IN_PARA_LABELS[answer],
-                count: inPara.counts[answer],
+                count: inParaCounts.counts[answer],
               }))
             : null
         }
         failure={
-          inPara.status === 'error'
-            ? { text: 'Couldn’t read which routes are in Para.', onRetry: inPara.onRetry }
+          inParaCounts.status === 'error'
+            ? { text: 'Couldn’t read which routes are in Para.', onRetry: inParaCounts.onRetry }
             : null
         }
         chosen={query.inPara}
