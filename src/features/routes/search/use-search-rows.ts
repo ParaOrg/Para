@@ -15,6 +15,12 @@ import {
 } from '../model/place-search';
 import type { Direction } from '../model/routes';
 
+/** The rows, and whether the caller's spots for the query are still coming. */
+export interface SearchRows {
+  rows: SearchRow[];
+  isSpotSearchPending: boolean;
+}
+
 /**
  * Place search's rows for what is typed: Para's places first, then the landmarks that are not one
  * of them, MAX_RESULTS in all (decision 9), then the caller's spots, MAX_RESULTS more of their own
@@ -24,12 +30,6 @@ import type { Direction } from '../model/routes';
  * moment behind the typing (useDeferredValue): a key shows in the field at once, and the rows
  * follow when the phone has time, a later key taking the place of a match not yet finished.
  */
-/** The rows, and whether the caller's spots for the query are still coming. */
-export interface SearchRows {
-  rows: SearchRow[];
-  isSpotSearchPending: boolean;
-}
-
 export function useSearchRows(
   query: string,
   hotspots: readonly Hotspot[],

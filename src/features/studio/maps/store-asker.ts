@@ -19,10 +19,12 @@ export interface StoreAnswerFor {
 export const ANSWERS_KEPT = 16;
 
 /**
- * What to list for a query from the answers held, newest last: its own answer; or, while that is
- * coming, the newest non-empty answer to a query it extends or shortens (typing on, or
- * backspacing), as place search's other rows lag a moment behind the typing too; or null, still
- * coming. Never another query's stores: "jollibee"'s are not listed under "m".
+ * What to list for a query from the answers held, newest last, while place search's other rows
+ * lag a moment behind the typing too. In order: its own answer; the same words asked from
+ * elsewhere (older distances); the newest answer to a query it extends, empty or not (typing on
+ * past a name with no stores keeps none); the newest non-empty answer to a query that extends it
+ * (backspacing); else null, still coming. Never another query's stores: "jollibee"'s are not
+ * listed under "m".
  */
 export function answerFor(
   answers: readonly StoreAnswerFor[],
@@ -30,13 +32,18 @@ export function answerFor(
   from: LngLat | null,
 ): SpotMatch[] | null {
   const key = askKey(query, from);
-  const isRelated = (other: string) => query.startsWith(other) || other.startsWith(query);
-  let near: SpotMatch[] | null = null;
+  let sameWords: SpotMatch[] | null = null;
+  let typedOn: SpotMatch[] | null = null;
+  let backspaced: SpotMatch[] | null = null;
   for (const answer of answers) {
     if (answer.key === key) return answer.matches;
-    if (answer.matches.length > 0 && isRelated(answer.query)) near = answer.matches;
+    if (answer.query === query) sameWords = answer.matches;
+    else if (query.startsWith(answer.query)) typedOn = answer.matches;
+    else if (answer.query.startsWith(query) && answer.matches.length > 0) {
+      backspaced = answer.matches;
+    }
   }
-  return near;
+  return sameWords ?? typedOn ?? backspaced;
 }
 
 /** The key a query and where it was asked from make: the same two, the same answer. */

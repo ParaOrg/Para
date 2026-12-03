@@ -65,6 +65,7 @@ export function useStores(load?: LoadStores): StoreSearch {
     searcher.load().then(
       (attribution) => setState({ status: 'ready', attribution }),
       (error: unknown) => {
+        if (error === STORE_SEARCH_CLOSED) return;
         console.warn('Studio search could not read the stores.', error);
         setState({ status: 'failed' });
       },

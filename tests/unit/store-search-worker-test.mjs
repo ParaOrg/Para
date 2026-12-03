@@ -136,15 +136,20 @@ test("answerFor lists the query's own answer, a related one while it comes, neve
     'backspacing past: the newest it shortens',
   );
   assert.equal(answerFor(held, 'm', null), null, 'unrelated: still coming, never "jo"\'s stores');
-  assert.equal(
-    answerFor(held, 'xqz', null),
-    null,
-    'a related empty answer is no answer: still coming',
-  );
   assert.deepEqual(answerFor(held, 'xq', null), [], 'its own empty answer: none');
+  assert.deepEqual(answerFor(held, 'xqz', null), [], 'typing on past no stores: still none');
   assert.deepEqual(
     answerFor(held, 'jo', [1, 2]),
-    spot('jol'),
-    'asked from elsewhere: its own answer is another key, so a related one while it comes',
+    spot('jo'),
+    'asked from elsewhere: the same words first, at their older distances',
+  );
+  // "jollibee" answered with stores, then "jollibeez" with none: "jollibeezz" lists none while it
+  // comes, never jollibee's stores again.
+  const typo = [answer('jollibee', spot('jollibee')), answer('jollibeez', [])];
+  assert.deepEqual(answerFor(typo, 'jollibeezz', null), []);
+  assert.equal(
+    answerFor([answer('jolx', [])], 'jol', null),
+    null,
+    'an empty longer answer: still coming',
   );
 });
