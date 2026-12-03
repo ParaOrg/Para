@@ -112,8 +112,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     muted: !!saved.selected,
     ...HOTSPOT_MARKS,
   });
-  // The save panels and the toast, one at a time, the newest: a save's, or a
-  // problem (useSaveFlow).
+  // The save panels and the toast, one at a time, the newest: a save's or a problem (useSaveFlow).
   const saveFlow = useSaveFlow({
     isDrawing: draw.drawing,
     recoveryError: recovery.error,
@@ -257,6 +256,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             target={target}
             saveFlow={saveFlow}
             contribution={contribution}
+            osmStart={starts.osm}
             draftHotspots={draftOnly.hotspots}
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />

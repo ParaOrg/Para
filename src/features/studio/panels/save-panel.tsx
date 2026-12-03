@@ -84,7 +84,8 @@ export function SavePanel({
     subjectId: panel.parent?.id ?? null,
     isChanged,
     publishForm: () => void panel.submit('publish'),
-    onApproved: () => options.onPublished?.(existing?.id ?? panel.parent?.id ?? ''),
+    onApproved: () =>
+      options.onPublished?.(existing?.id ?? panel.parent?.id ?? '', panel.parent?.id),
     onDiscarded,
   });
   // Draft only when one is stored; published and as it was, Published; else nothing saved yet.
