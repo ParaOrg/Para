@@ -4,9 +4,8 @@ import { bboxOf, bboxesOverlap, haversine, type BBox, type LngLat } from '@/shar
  * What a walk along a line asks of it again and again, worked out once per
  * line: how far along it each point is, and its points in runs with a box
  * around each. A lit direction is walked once for every box near its line
- * (pass-runs.ts, beside.ts, pass.ts); on a long line most of those walks
- * spent their time on parts of the line nowhere near the box, and measured
- * the whole line again for each box.
+ * (pass-runs.ts, beside.ts, pass.ts), so each walk passes over the runs
+ * nowhere near its box and reads the metres already measured.
  *
  * Kept by the line's array, as lineBounds keeps its box: a loaded
  * direction's line is one array for as long as it is loaded, and a line is

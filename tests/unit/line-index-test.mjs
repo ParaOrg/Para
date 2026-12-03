@@ -2,6 +2,7 @@
 // read by pass-runs.ts, pass.ts and beside.ts), against the same walk without the skipping: the
 // green stretches, the beside reach and their metres are the same for every direction past every
 // box in the committed map, and on a made-up long line whose box sits across a run's edge. And the
+// pass index's own skip (pass.ts) is held to the walk as it was by pass-index-test. The
 // beside rule's answers, kept (src/features/routes/model/beside-kept.ts), are asked of the rule
 // once per line, hotspots, route and ends.
 //
@@ -126,6 +127,20 @@ test('a box across the edge of two runs, at the start, and at the end: the same 
     const runs = passRuns(long, ring);
     assert.deepEqual(runs, slowRuns(long, ring));
     assert.equal(runs.length, 1, `one stretch past the box from ${from} m`);
+  }
+});
+
+test('lines of 0, 1, 2, 16, 17 and 33 points: the same as walking every segment', () => {
+  const ring = boxAt(5, 15);
+  for (const length of [0, 1, 2, 16, 17, 33]) {
+    const line = long.slice(0, length);
+    assert.deepEqual(passRuns(line, ring), slowRuns(line, ring), `${length} points`);
+    const end = boxAt(length * 10 - 15, length * 10 - 5);
+    assert.deepEqual(
+      passRuns(line, end),
+      slowRuns(line, end),
+      `${length} points, a box at the end`,
+    );
   }
 });
 

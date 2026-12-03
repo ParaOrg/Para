@@ -1,6 +1,6 @@
 import { sliceLine, type LngLat } from '@/shared/utils/geo';
 
-import { keptRule } from './beside-kept';
+import { keptRule, type KeptRule } from './beside-kept';
 import type { BesideReader } from './beside-slot';
 import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
@@ -84,7 +84,7 @@ export function publishedBeside(v: Direction): PublishedBeside[] {
 
 /** A direction's beside stretches by `rule`, on its own line as drawn. */
 export function besideStretchesBy(
-  rule: BesideRule,
+  rule: KeptRule,
   v: Direction,
   hotspots: readonly Hotspot[],
 ): BesideStretch[] {
