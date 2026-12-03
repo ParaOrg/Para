@@ -53,11 +53,6 @@ export function runClearOf(line: readonly LngLat[], first: number, box: BBox): L
   return run && !bboxesOverlap(run.box, box) ? run : undefined;
 }
 
-/** Whether any segment of the line may reach `box`: false only when none can. */
-export function lineMayReach(line: readonly LngLat[], box: BBox): boolean {
-  return lineRuns(line).some((run) => bboxesOverlap(run.box, box));
-}
-
 /** Metres along the line at each of its points, as metresOf (passes-along.ts) measures them. */
 export function lineMetres(line: readonly LngLat[]): readonly number[] {
   let along = metresKept.get(line);
