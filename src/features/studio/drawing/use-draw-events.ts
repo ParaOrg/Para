@@ -1,6 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
+import { hoverLayer } from '@/features/routes/map/hover-query';
+
 import { clickHandlers } from './draw-clicks';
 import { letGo, type DrawActions, type DrawContext, type DrawRefs } from './draw-context';
 import { handleDragHandlers } from './draw-handle-drag';
@@ -84,10 +86,8 @@ export function useDrawEvents(
     map.on('touchmove', onTouchMove);
     map.on('touchend', onTouchEnd);
     map.on('touchcancel', onTouchCancel);
-    map.on('mouseenter', POINT_LAYER, enterPoint);
-    map.on('mouseleave', POINT_LAYER, leave);
-    map.on('mouseenter', HIT_LAYER, enterLine);
-    map.on('mouseleave', HIT_LAYER, leave);
+    const unhoverPoint = hoverLayer(map, POINT_LAYER, enterPoint, leave);
+    const unhoverLine = hoverLayer(map, HIT_LAYER, enterLine, leave);
     // A press the page lost (the window left, the browser took back a pointer on the map) ends as
     // a release would: a mouse's gestures on the document's mouseup, a finger's as a cancel. Else
     // its hold (grab) would keep Undo, Redo and Delete off until the next press. A pointer
@@ -119,10 +119,8 @@ export function useDrawEvents(
       map.off('touchend', onTouchEnd);
       map.off('touchcancel', onTouchCancel);
       clearTimer();
-      map.off('mouseenter', POINT_LAYER, enterPoint);
-      map.off('mouseleave', POINT_LAYER, leave);
-      map.off('mouseenter', HIT_LAYER, enterLine);
-      map.off('mouseleave', HIT_LAYER, leave);
+      unhoverPoint();
+      unhoverLine();
       map.off('mousemove', onDragMove);
       map.off('mouseup', onDragEnd);
       document.removeEventListener('mouseup', onDragEnd);
