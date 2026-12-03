@@ -8,7 +8,7 @@
 //
 // It writes to the live table, so it needs a key that may: SUPABASE_URL and
 // SUPABASE_SERVICE_ROLE_KEY in the environment (the project's settings,
-// API). Never commit that key. The overview is the app's own (geo.ts
+// API). Never commit that key. The overview is the app's own (line-precision.ts
 // overviewOf), so a backfilled row is what a save would have written.
 import { overviewOf } from '../../src/shared/utils/line-precision.ts';
 

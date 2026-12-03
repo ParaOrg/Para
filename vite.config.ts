@@ -209,7 +209,11 @@ export default defineConfig({
             //    public map and, behind its switch, by the studio; nor the
             //    terminals' reader and their points and layers' names (.scratch/terminals),
             //    which the establishments' chunk and the studio's dots share; nor the Map
-            //    Style card's rows, which the studio's switch joins. A
+            //    Style card's rows, which the studio's switch joins. Nor the
+            //    editor's own route names and rows (route-names.ts,
+            //    direction-row-schema.ts) or the rounding and thinning a save
+            //    and the publish do (line-precision.ts): only the studio and
+            //    the contributor page's upload load them. A
             //    module lands in `shared` when two chunks import it, whichever
             //    pages they are.
             //  - contribute-core: the contributor page's client and its two error
