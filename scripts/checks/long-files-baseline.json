@@ -67,16 +67,15 @@
   "src/features/routes/map/use-saved-routes.ts": 400,
   "src/features/routes/map/warm-programs.ts": 260,
   "src/features/routes/model/departures.ts": 305,
-  "src/features/routes/model/direction-schema.ts": 247,
+  "src/features/routes/model/direction-schema.ts": 151,
   "src/features/routes/model/display-path.ts": 221,
   "src/features/routes/model/landmark-search.ts": 176,
   "src/features/routes/model/line-pass.ts": 197,
   "src/features/routes/model/place-search.ts": 251,
-  "src/features/routes/model/places.ts": 152,
   "src/features/routes/model/rail-fares.ts": 316,
   "src/features/routes/model/ride-recording.ts": 472,
   "src/features/routes/model/ride.ts": 326,
-  "src/features/routes/model/routes.ts": 259,
+  "src/features/routes/model/routes.ts": 173,
   "src/features/routes/model/signboard-svg.ts": 204,
   "src/features/routes/model/timeline.ts": 253,
   "src/features/routes/published/fetch-index.ts": 225,
@@ -126,5 +125,5 @@
   "src/shared/ui/toast.tsx": 166,
   "src/shared/ui/turnstile.tsx": 164,
   "src/shared/ui/use-sheet-gestures.ts": 250,
-  "src/shared/utils/geo.ts": 302
+  "src/shared/utils/geo.ts": 248
 }

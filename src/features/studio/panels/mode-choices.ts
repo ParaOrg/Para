@@ -1,5 +1,7 @@
 import { lineOfMode } from '@/features/routes/model/busway';
-import { isLineMode, MODES, type TransportMode } from '@/features/routes/model/routes';
+import { isLineMode, type TransportMode } from '@/features/routes/model/routes';
+
+import { MODES } from './mode-labels';
 
 /**
  * Modes no new route takes: P2P is drawn as a bus for now. Routes already saved with one keep

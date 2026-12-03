@@ -94,7 +94,7 @@ A large feature groups by concern (`routes`: model, geo, map, published, cards, 
 ```ts
 import { CommuterLocation } from '@/features/locator';                   // ✅ a leaf feature's public API
 import { CommuterLocation } from '@/features/locator/commuter-location'; // ❌ deep import
-import { routeName } from '@/features/routes/model/routes';             // ✅ routes, by its concern folder
+import { isLoop } from '@/features/routes/model/routes';                // ✅ routes, by its concern folder
 ```
 
 ## Naming conventions
@@ -321,7 +321,7 @@ import { useState } from 'react';                        // 1. external packages
 import { useQuery } from '@tanstack/react-query';
 
 import { cn } from '@/shared/utils/cn';                  // 2. internal via @/
-import { routeName } from '@/features/routes/model/routes';
+import { isLoop } from '@/features/routes/model/routes';
 
 import { RouteCardSkeleton } from './route-card-skeleton'; // 3. relative
 

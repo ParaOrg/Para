@@ -6,12 +6,8 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/timeline-test.mjs
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  SAME_HINTUAN_M,
-  labelGroups,
-  placeBoxes,
-  placeSummary,
-} from '../../src/features/routes/model/places.ts';
+import { SAME_HINTUAN_M, labelGroups, placeBoxes } from '../../src/features/routes/model/places.ts';
+import { placeSummary } from '../../src/features/studio/panels/place-summary.ts';
 import {
   drawnFromTheEnd,
   timelineFor,
