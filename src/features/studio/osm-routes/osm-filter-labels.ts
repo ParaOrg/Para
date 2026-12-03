@@ -1,15 +1,21 @@
 import { formatDay } from './osm-dates';
-import type { EditedFilter, EditedPreset, NeedsWork } from './osm-table-query';
+import type { EditedFilter, EditedPreset, InPara, NeedsWork } from './osm-table-query';
 
 /** The facets the filter menu offers. The count tabs choose the mode; no facet does. */
-export type Facet = 'edited' | 'needsWork' | 'networks';
+export type Facet = 'edited' | 'needsWork' | 'networks' | 'inPara';
 
-export const FACETS: readonly Facet[] = ['edited', 'needsWork', 'networks'];
+export const FACETS: readonly Facet[] = ['edited', 'needsWork', 'networks', 'inPara'];
 
 export const FACET_LABELS: Record<Facet, string> = {
   edited: 'Last edited',
   needsWork: 'Needs work',
   networks: 'Network',
+  inPara: 'In Para',
+};
+
+export const IN_PARA_LABELS: Record<InPara, string> = {
+  yes: 'Yes',
+  no: 'No',
 };
 
 export const NEEDS_WORK_LABELS: Record<NeedsWork, string> = {

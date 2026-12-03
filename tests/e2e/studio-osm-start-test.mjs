@@ -371,6 +371,15 @@ check(
     (await osmOption.evaluate((el) => el === document.activeElement)) &&
     (await page.getByRole('radiogroup', { name: 'Studio view' }).getByRole('radio').count()) === 4,
 );
+// The approved route linked to the relation, as a save from it would have linked it (step 1's
+// drawing forgot its OSM route over the reload; step 7's link was refused on purpose).
+tables.osm_route_link.push({
+  osm_relation_id: ID,
+  route_id: osmRoute?.id,
+  osm_version: 4,
+  linked_by: null,
+  linked_at: '2026-12-03T00:00:00Z',
+});
 await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
 const table = page.getByRole('table', { name: 'OSM routes' });
 await table.getByText('Philcoa → UP Ikot (test)').waitFor({ timeout: 15000 });
@@ -384,6 +393,28 @@ check(
   (await table.getByText('1 gap', { exact: true }).isVisible()) &&
     (await table.getByText('30 Jul 2026').isVisible()),
 );
+const osmRow = table.getByRole('row').filter({ hasText: 'Philcoa → UP Ikot (test)' });
+const isRowInPara = await waitFor(
+  async () => (await osmRow.getByText('In Para', { exact: true }).count()) === 1,
+);
+check(
+  '  and that it is in Para: the approved route drawn from it is linked',
+  isRowInPara,
+  await osmRow.innerText(),
+);
+await page.goto(`${BASE}/studio/?view=osm-routes&q=T999&in-para=no`, { waitUntil: 'load' });
+await page.getByText('No routes match these filters').waitFor({ timeout: 15000 });
+const inParaChip = page.getByRole('button', { name: /In Para/ }).first();
+check(
+  '  In Para: No, from the address, hides it, the chip saying No',
+  /No/.test(await inParaChip.innerText()),
+  await inParaChip.innerText(),
+);
+await page.goto(`${BASE}/studio/?view=osm-routes&q=T999&in-para=yes`, { waitUntil: 'load' });
+await table.getByText('Philcoa → UP Ikot (test)').waitFor({ timeout: 15000 });
+check('  In Para: Yes keeps it', (await table.getByRole('row').count()) === 2);
+await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
+await table.getByText('Philcoa → UP Ikot (test)').waitFor({ timeout: 15000 });
 await page.getByRole('radiogroup', { name: 'Mode' }).getByText('Bus').click();
 await page.getByText('No routes match these filters').waitFor();
 check(
@@ -449,6 +480,11 @@ check(
   (await drawer.evaluate((el) => el === document.activeElement)) &&
     new URL(page.url()).searchParams.get('route') === String(ID) &&
     (await drawer.getByText('1 — 82 m').isVisible()),
+);
+check(
+  '  its In Para row names the Para route it was drawn as',
+  await drawer.getByText('Drawn as Philcoa – UP - Ikot').isVisible(),
+  (await drawer.innerText()).replace(/\s+/g, ' ').slice(-300),
 );
 await page.keyboard.press('Escape');
 await drawer.waitFor({ state: 'detached' });
@@ -569,15 +605,12 @@ await page.getByLabel('Via (if applicable)').fill('Katipunan');
 await saveButton().click();
 await drafted();
 const newDraft = tables.draft.slice(draftsBefore).find((d) => d.kind === 'route' && d.is_new);
-const isLinked = await waitFor(async () => tables.osm_route_link.length === 1);
-const [link] = tables.osm_route_link;
+const linkOf = () => tables.osm_route_link.find((l) => l.route_id === newDraft?.subject_id);
+const isLinked = await waitFor(async () => !!linkOf());
+const link = linkOf();
 check(
   'the drawer’s drawing saved is a new route draft, linked to its relation under the draft’s id',
-  !!newDraft &&
-    isLinked &&
-    link.osm_relation_id === ID &&
-    link.route_id === newDraft.subject_id &&
-    link.osm_version === 4,
+  !!newDraft && isLinked && link?.osm_relation_id === ID && link?.osm_version === 4,
   JSON.stringify(tables.osm_route_link),
 );
 

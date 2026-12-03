@@ -45,7 +45,7 @@ and error `5001:4599`, `5001:5024`, `5001:5613`, Read me `5001:6036`, new pieces
 | 3 | `issues/03-details-drawer.md` | The drawer, its sketch and its three actions | Review of the screens; the drafted icons | Resolved (#1351) |
 | 4 | `issues/04-mapper-names.md` | The drawer asks osm.org who last edited the route | No | Ready for an agent; the owner said later |
 | 5 | `issues/05-mapper-filters.md` | Dropped: no Edited by column or filter | — | Dropped |
-| 6 | `issues/06-in-para-links.md` | The "In Para" link table, its migration and the page's badge | Yes: the owner applies the SQL | Needs info |
+| 6 | `issues/06-in-para-links.md` | The "In Para" link table, its migration and the page's badge | Yes: the owner applies the SQL | Resolved (#1367, #1372, #1373) |
 
 Phases 1 to 3 build in order, each its own pull request on the one before. Phase 4 builds on 3.
 Phase 6's SQL can land any time; the page reads it only after the owner applies it.

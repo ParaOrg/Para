@@ -1,14 +1,22 @@
 import { OsmEditedPicker } from './osm-edited-picker';
+import type { FacetCounts, InParaCounts } from './osm-facet-counts';
 import { OsmFacetList } from './osm-facet-list';
-import { FACET_LABELS, NEEDS_WORK_LABELS, NO_NETWORK, type Facet } from './osm-filter-labels';
-import type { FacetCounts } from './osm-table-filter';
-import { NEEDS_WORK, type OsmTableQuery } from './osm-table-query';
+import {
+  FACET_LABELS,
+  IN_PARA_LABELS,
+  NEEDS_WORK_LABELS,
+  NO_NETWORK,
+  type Facet,
+} from './osm-filter-labels';
+import { IN_PARA, NEEDS_WORK, type OsmTableQuery } from './osm-table-query';
 
 interface OsmFacetEditorProps {
   facet: Facet;
   query: OsmTableQuery;
   /** The facets' counts; null while the index loads. */
   counts: FacetCounts | null;
+  /** The In Para facet's counts, or why there are none yet. */
+  inParaCounts: InParaCounts;
   /** Today in Manila, for the date presets. */
   today: string;
   /** The table with this facet changed, back on its first page. */
@@ -22,6 +30,7 @@ export function OsmFacetEditor({
   facet,
   query,
   counts,
+  inParaCounts,
   today,
   onChange,
   onApplied,
@@ -55,6 +64,35 @@ export function OsmFacetEditor({
           onChange({
             ...query,
             needsWork: NEEDS_WORK.filter((reason) => chosen.includes(reason)),
+            page: 1,
+          })
+        }
+      />
+    );
+  }
+  if (facet === 'inPara') {
+    return (
+      <OsmFacetList
+        title={FACET_LABELS.inPara}
+        choices={
+          inParaCounts.status === 'ready'
+            ? IN_PARA.map((answer) => ({
+                value: answer,
+                label: IN_PARA_LABELS[answer],
+                count: inParaCounts.counts[answer],
+              }))
+            : null
+        }
+        failure={
+          inParaCounts.status === 'error'
+            ? { text: 'Couldn’t read which routes are in Para.', onRetry: inParaCounts.onRetry }
+            : null
+        }
+        chosen={query.inPara}
+        onChange={(chosen) =>
+          onChange({
+            ...query,
+            inPara: IN_PARA.filter((answer) => chosen.includes(answer)),
             page: 1,
           })
         }
