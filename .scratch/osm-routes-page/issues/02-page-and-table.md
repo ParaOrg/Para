@@ -1,6 +1,6 @@
 # The page and its table
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 Type: task
 
@@ -54,3 +54,4 @@ Type: task
   mode with no routes and no filters says "No OSM routes of this kind yet"; the page wears the
   redesign tokens (#a1a1a1 greys become text/tertiary); the hidden map's keys rest while the page
   covers it.
+- 2026-12-03, resolved: merged into `staging` as #1350 (2026-12-01) and in the release of 2026-12-03. The own top bar this ticket describes was dropped by #1360: OSM routes is now the fourth option of the studio's shared switch, and the page has no top bar of its own.
