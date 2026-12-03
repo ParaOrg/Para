@@ -1333,12 +1333,17 @@ if (RUNS_ONE_OFFS) {
   }
 }
 
+/** The GeoJSON sources drawn from Para's cell files after each move, from zoom 16 in. */
+const CELL_PLACE_SOURCES = ['establishments-extra', 'establishments-overture'];
+
 // The GL programs a tap at `at`, at zoom 17, adds as the first tap of a page
 // of its own, once its trip is framed and the map settled, read as 4b's own
-// tap was until 2026-10-05: `{ opened, added, standIn }`, `opened` whether a
-// trip came up (programsAtRest's keys, programsSince). A page of its own, not
-// this one loaded again: section 5 counts this page's map file once. Its
-// errors and requests are watched as this page's are.
+// tap was until 2026-10-05: `{ opened, added, standIn, placesUnset }`,
+// `opened` whether a trip came up (programsAtRest's keys, programsSince),
+// `placesUnset` the cell-file sources whose places never came before the
+// baseline. A page of its own, not this one loaded again: section 5 counts
+// this page's map file once. Its errors and requests are watched as this
+// page's are.
 const firstTapPrograms = async (at) => {
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
   try {
@@ -1364,9 +1369,34 @@ const firstTapPrograms = async (at) => {
     // The warm-up drawn first (it runs after the map's first idle), so the
     // baseline below holds its programs and the tap's are only the tap's.
     await programsAtRest(p);
-    await p.evaluate((c) => {
-      window.__map.jumpTo({ center: c, zoom: 17 });
-    }, at);
+    // The view's places from Para's own cell files (the pawnshops and
+    // Overture's, establishment-cell-layer.ts) are fetched after the jump's
+    // moveend and only then set on their GeoJSON sources, which read as
+    // loaded, and empty, until they are: their symbol programs would be
+    // counted as the tap's on a runner slow to fetch them. So the jump waits
+    // for each source's setData to be taken in (MapLibre's 'sourcedata' of
+    // type 'content', which comes for a view with no places too).
+    const placesUnset = await p.evaluate(
+      ([c, ids]) =>
+        new Promise((done) => {
+          const m = window.__map;
+          const waiting = new Set(ids.filter((id) => m.getSource(id)));
+          const finish = () => {
+            clearTimeout(timer);
+            m.off('sourcedata', onData);
+            done([...waiting]);
+          };
+          const onData = (e) => {
+            if (e.sourceDataType === 'content' && waiting.delete(e.sourceId) && !waiting.size)
+              finish();
+          };
+          const timer = setTimeout(finish, 20000);
+          m.on('sourcedata', onData);
+          m.jumpTo({ center: c, zoom: 17 });
+          if (!waiting.size) finish();
+        }),
+      [at, CELL_PLACE_SOURCES],
+    );
     await mapIdle(p);
     // Its keys as the baseline: the warm-up has come and gone with the jump above.
     const rest = await programsAtRest(p, 0);
@@ -1382,7 +1412,7 @@ const firstTapPrograms = async (at) => {
       );
     // The trip framed on its whole route, as 4b waits for it, then the map settled.
     await cardsSettled(p);
-    return { opened, ...(await programsSince(p, rest.keys)) };
+    return { opened, placesUnset, ...(await programsSince(p, rest.keys)) };
   } finally {
     await p.close();
   }
@@ -1559,8 +1589,11 @@ if (RUNS_ONE_OFFS) {
       const compiled = await firstTapPrograms(clean);
       check(
         '  and it compiled no GL program',
-        compiled.opened && compiled.added.length === 0,
+        compiled.opened && compiled.placesUnset.length === 0 && compiled.added.length === 0,
         `the same tap, the first of a page of its own: ${compiled.opened ? 'its trip' : 'no trip'} opened; ` +
+          (compiled.placesUnset.length
+            ? `no places set on ${compiled.placesUnset.join(', ')} in 20 s before the baseline; `
+            : '') +
           `${compiled.added.length} added${compiled.added.length ? ': ' + compiled.added.join(', ') : ''}` +
           (compiled.standIn.length
             ? `; and ${compiled.standIn.length} a real basemap compiles at load, which the stand-in does not: ${compiled.standIn.map((k) => k.split('/')[0]).join(', ')}`
