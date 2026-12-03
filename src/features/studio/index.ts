@@ -24,6 +24,7 @@ export { MapSwitch } from './maps/map-switch';
 export { StudioDrafts } from './maps/studio-drafts';
 export { StudioSearch } from './maps/studio-search';
 export { useStudioMap } from './maps/use-studio-map';
+export { useStudioView } from './maps/use-studio-view';
 export { useWheelNavigation } from './maps/use-wheel-navigation';
 export { AccountPill } from './panels/account-pill';
 export { NEW_MENU_DOCK_FOOT, NewMenu } from './panels/new-menu';
@@ -50,5 +51,7 @@ export type { ContributionStart } from './contributors/actions/contribution-star
 export { CONTRIBUTIONS } from './data/env';
 export { OsmRouteStartTools } from './osm-routes/osm-route-start-tools';
 export { useOsmRouteStart } from './osm-routes/use-osm-route-start';
+export { OsmRoutesPage, preloadOsmRoutesPage } from './osm-routes/lazy-osm-routes-page';
+export { goToStudioAddress, mapAddress } from './maps/studio-view';
 export { OldParaRouteStartTools } from './old-para-routes/old-para-route-start-tools';
 export { useOldParaRouteStart } from './old-para-routes/use-old-para-route-start';

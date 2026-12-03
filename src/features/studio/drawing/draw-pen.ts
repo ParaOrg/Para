@@ -113,8 +113,8 @@ export function penHandlers(ctx: DrawContext) {
     document.addEventListener('mouseup', onUp);
   };
 
-  // Space held pans, unless it is typed into a field or presses a control;
-  // let go, or the window left, and the pen is back.
+  // Space held pans, unless it is typed into a field, presses or ticks a control (button, link,
+  // input) or falls on a page over the map; let go, or the window left, and the pen is back.
   const release = () => {
     if (!ctx.pan.isSpaceHeld) return;
     ctx.pan.isSpaceHeld = false;
@@ -122,9 +122,9 @@ export function penHandlers(ctx: DrawContext) {
       canvas.style.cursor = restCursor(ctx);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.code !== 'Space' || isTyping(e.target)) return;
-    // Space on a focused control presses it, as a keyboard expects.
-    if (e.target instanceof Element && e.target.closest('button, a, [role="button"]')) return;
+    if (e.code !== 'Space' || isTyping(e.target) || canvas.closest('[inert]')) return;
+    if (e.target instanceof Element && e.target.closest('button, a, [role="button"], input'))
+      return;
     // Not a scroll of the page under the map.
     e.preventDefault();
     if (ctx.pan.isSpaceHeld) return;

@@ -3,7 +3,9 @@
 // picker's search, the route's card, a drawing seeded from the route's line with its one gap to
 // check, the drawing kept over a reload, and its save a draft that publishes nothing; then, once
 // approved, "+ Add route" → "Start from an OSM route" filling the route's empty slot, the toast
-// saying the line runs the same way as the drawn one. The OSM route
+// saying the line runs the same way as the drawn one; last, the OSM routes page's table of the
+// same files, its search and mode in the address, Back, Map back to the map, a route's drawer, and
+// a drawing started from it. The OSM route
 // files are the suite's own: one route from Philcoa to UP - Ikot, two published hotspots, with an
 // 82 m gap in it. The router has no roads here (save-studio answers every request with no route),
 // so the line between the seeded points is drawn straight; the seeding, the gap and the save do
@@ -18,9 +20,11 @@ import {
   directionsOf,
   done,
   draftOf,
+  drawnPoints,
   go,
   drafted,
   finish,
+  idle,
   log,
   page,
   pointsShown,
@@ -64,6 +68,8 @@ const INDEX = {
       '2026-07-30',
       1,
       2,
+      '',
+      false,
       [PHILCOA, IKOT],
     ],
   ],
@@ -233,6 +239,50 @@ await go(LINE[1], 16);
 await clickAt([(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2], 700);
 const detail = page.getByTestId('route-line-detail');
 await detail.waitFor();
+
+// A detail open on the Playground waits under the OSM routes page and takes none of its Backs:
+// the page's Back closes the page and leaves the detail, the next Back closes the detail. Here,
+// where step 7 has just opened it (no drawing in progress), and probed as step 7 probes it.
+const tapAt = [(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2];
+/** What a failure needs: the map's layers under the tap, the element there, and what is open. */
+const whatIsOpen = async () =>
+  JSON.stringify(
+    await page.evaluate((ll) => {
+      const q = window.__map.project(ll);
+      const layers = window.__map.queryRenderedFeatures([q.x, q.y]).map((f) => f.layer.id);
+      const count = (id) => document.querySelectorAll(`[data-testid="${id}"]`).length;
+      return {
+        layers: [...new Set(layers)].slice(0, 6),
+        drawing: count('draw-toolbar') + count('snap-draw') > 0,
+        lineDetail: count('route-line-detail'),
+        card: count('card'),
+        chooser: count('chooser'),
+        sidebar: count('sidebar'),
+        view: new URL(window.location.href).search,
+      };
+    }, tapAt),
+  );
+const isDetailOpenBefore = (await detail.count()) > 0;
+const openBefore = await whatIsOpen();
+const osmTable = page.getByRole('table', { name: 'OSM routes' });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await osmTable.waitFor();
+await page.goBack();
+await osmTable.waitFor({ state: 'detached' });
+await page.waitForTimeout(600);
+const isDetailOpenAfterBack = (await detail.count()) > 0;
+const openAfterBack = await whatIsOpen();
+await page.goBack();
+await page.waitForTimeout(600);
+check(
+  'a route’s detail open under the OSM routes page: Back closes the page and leaves it, Back again closes it',
+  isDetailOpenBefore && isDetailOpenAfterBack && (await detail.count()) === 0,
+  `before ${openBefore}; after Back ${openAfterBack}; after a second Back ${await whatIsOpen()}`,
+);
+// The detail again, for "+ Add route".
+await go(LINE[1], 16);
+await clickAt(tapAt, 700);
+await detail.waitFor();
 await detail.getByRole('button', { name: '+ Add route' }).click();
 await page.getByRole('menuitem', { name: 'Start from an OSM route' }).click();
 await picker.waitFor();
@@ -272,6 +322,208 @@ check(
   writesSince(slotWrites)
     .map((w) => `${w.method} ${w.table}`)
     .join(', '),
+);
+
+// ---- 8. The OSM routes page (.scratch/osm-routes-page): the same files, as a table
+// The switch's radio is held by React, so a click asks for the page; the band that then shows is
+// the page's own copy, its OSM routes checked and focused.
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await page.getByRole('heading', { name: 'OSM routes', level: 1 }).waitFor();
+const osmOption = page.getByRole('radio', { name: 'OSM routes' });
+check(
+  'the map switch’s OSM routes opens the page under the switch, checked and focused, as a map is',
+  new URL(page.url()).search === '?map=playground&view=osm-routes' &&
+    (await osmOption.isChecked()) &&
+    (await osmOption.evaluate((el) => el === document.activeElement)) &&
+    (await page.getByRole('radiogroup', { name: 'Studio view' }).getByRole('radio').count()) === 4,
+);
+await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
+const table = page.getByRole('table', { name: 'OSM routes' });
+await table.getByText('Philcoa → UP Ikot (test)').waitFor({ timeout: 15000 });
+check(
+  '?view=osm-routes opens the OSM routes page over the map, its search read from the address',
+  (await table.getByRole('row').count()) === 2 &&
+    (await page.getByRole('searchbox', { name: 'Search OSM routes' }).inputValue()) === 'T999',
+);
+check(
+  '  the row says its gap, its stops and its last edit as "30 Jul 2026"',
+  (await table.getByText('1 gap', { exact: true }).isVisible()) &&
+    (await table.getByText('30 Jul 2026').isVisible()),
+);
+await page.getByRole('radiogroup', { name: 'Mode' }).getByText('Bus').click();
+await page.getByText('No routes match these filters').waitFor();
+check(
+  '  a mode tab with none of the search: the empty state, the mode in the address',
+  new URL(page.url()).searchParams.get('mode') === 'bus',
+);
+await page.goBack();
+await table.getByText('Philcoa → UP Ikot (test)').waitFor();
+check('  Back steps back to All', new URL(page.url()).searchParams.get('mode') === null);
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
+await table.waitFor({ state: 'detached' });
+const playgroundOption = page.getByRole('radio', { name: 'Playground' });
+check(
+  '  Playground on the switch leaves the page for the map, there under it all along, the focus on the map’s switch',
+  new URL(page.url()).searchParams.get('map') === 'playground' &&
+    (await page.evaluate(() => !!window.__map?.loaded())) &&
+    (await playgroundOption.isChecked()) &&
+    (await playgroundOption.evaluate((el) => el === document.activeElement)),
+);
+// Back and Forward between the map and the page: the focus, left nowhere by each move, goes to
+// the switch of the band that shows.
+const isFocused = (locator) => locator.evaluate((el) => el === document.activeElement);
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+await page.goBack();
+await table.waitFor({ state: 'detached' });
+const isMapSwitchFocusedOnBack = await isFocused(playgroundOption);
+await page.goForward();
+await table.waitFor();
+check(
+  '  Back to the map puts the focus on its switch, Forward to the page on the page’s',
+  isMapSwitchFocusedOnBack && (await isFocused(page.getByRole('radio', { name: 'OSM routes' }))),
+);
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
+await table.waitFor({ state: 'detached' });
+
+// The page over another map: opened from Public it keeps Public under it, and Public leaves it.
+await page.getByRole('radio', { name: 'Public' }).click({ force: true });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+const overPublic = new URL(page.url()).search;
+await page.getByRole('radio', { name: 'Public' }).click({ force: true });
+await table.waitFor({ state: 'detached' });
+check(
+  '  opened over Public, the page keeps Public under it, and Public on its switch leaves it',
+  overPublic === '?map=public&view=osm-routes' &&
+    new URL(page.url()).search === '?map=public' &&
+    (await page.getByRole('radio', { name: 'Public' }).isChecked()),
+  `${overPublic} then ${new URL(page.url()).search}`,
+);
+
+// ---- 9. The drawer, and a Para route started from it. The page is opened over the Playground,
+// where the drawing begins, so step 9b's sidebar is the map's under the page too.
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+const row = table.getByRole('button', { name: 'Philcoa → UP Ikot (test)' });
+await row.click();
+const drawer = page.getByRole('complementary', { name: 'Philcoa → UP Ikot (test)' });
+await drawer.waitFor();
+check(
+  'a row opens its drawer, focused, its route in the address, its gap measured from its file',
+  (await drawer.evaluate((el) => el === document.activeElement)) &&
+    new URL(page.url()).searchParams.get('route') === String(ID) &&
+    (await drawer.getByText('1 — 82 m').isVisible()),
+);
+await page.keyboard.press('Escape');
+await drawer.waitFor({ state: 'detached' });
+check(
+  '  Escape closes it, the focus back on its row',
+  await row.evaluate((el) => el === document.activeElement),
+);
+await row.click();
+await drawer.getByRole('button', { name: 'Start a Para route from it' }).click();
+await table.waitFor({ state: 'detached' });
+await page.waitForTimeout(800);
+check(
+  '  "Start a Para route from it" leaves for the Playground, drawing from the route',
+  new URL(page.url()).searchParams.get('map') === 'playground' &&
+    !new URL(page.url()).searchParams.has('osm-start') &&
+    (await pointsShown()) === SEEDED,
+  `${await pointsShown()} points`,
+);
+
+// ---- 9b. A drawing's sidebar stands beside the map; on the page the switch stays put, the table
+// takes the whole width, and the picture is kept for a look.
+const hasSidebar = await page.getByTestId('sidebar').isVisible();
+const mapSwitchBox = await page.getByRole('radiogroup', { name: 'Studio view' }).boundingBox();
+await page.goBack();
+await table.waitFor();
+const pageSwitchBox = await page.getByRole('radiogroup', { name: 'Studio view' }).boundingBox();
+const tableBox = await table.boundingBox();
+await page.screenshot({ path: 'studio-osm-start-test-sidebar-page.png' });
+const sameBox = ['x', 'y', 'width', 'height'].every(
+  (side) => Math.abs((mapSwitchBox?.[side] ?? -1) - (pageSwitchBox?.[side] ?? -2)) < 1,
+);
+check(
+  'beside a drawing’s sidebar, the page’s switch stands where the map’s does; the table the whole width',
+  hasSidebar && sameBox && (tableBox?.x ?? 999) < 64,
+  JSON.stringify({ hasSidebar, mapSwitchBox, pageSwitchBox, tableX: tableBox?.x }),
+);
+await page.goForward();
+await table.waitFor({ state: 'detached' });
+
+// ---- 10. The map's keys rest while the page covers it. Each key would act on the map: a point
+// added gives Ctrl+Z an edit, a point selected gives Delete one, Snap gives D a change, and a
+// phone's width gives Ctrl+Enter the toolbar's Done (beside the map on a computer it has none).
+const tool = (name) =>
+  page.getByTestId('snap-draw').getByRole('button', { name }).getAttribute('aria-pressed');
+const selectedPoints = async () =>
+  JSON.stringify(
+    await page.evaluate(async () =>
+      (await window.__src('draw-points')).features
+        .filter((f) => f.properties.selected)
+        .map((f) => f.properties.index),
+    ),
+  );
+// Added in Draw, so no router is asked, a little below the map's middle: the camera fits the
+// route with its last point near the edge, so a point past it could land off the map.
+await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
+const canvasBox = await page.locator('canvas.maplibregl-canvas').boundingBox();
+await page.mouse.click(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2 + 90);
+await page.waitForTimeout(600);
+await idle();
+await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
+const pointsBefore = await pointsShown();
+await clickAt((await drawnPoints())[1], 400);
+const selectedBefore = await selectedPoints();
+check(
+  'a point added and one selected, Snap picked: something for each key to change',
+  pointsBefore === SEEDED + 1 && selectedBefore === '[1]' && (await tool('Snap')) === 'true',
+  `${pointsBefore} points, selected ${selectedBefore}`,
+);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goBack();
+await table.waitFor();
+// Back is the page again, its switch on OSM routes; the map's own band waits, out of reach.
+const isOsmCheckedOnBack = await page.getByRole('radio', { name: 'OSM routes' }).isChecked();
+// Whether the pen took Space from the page: read once the press has gone through every listener.
+await page.evaluate(() => {
+  window.__spaceTaken = null;
+  window.addEventListener('keydown', (event) => {
+    if (event.code === 'Space') setTimeout(() => (window.__spaceTaken = event.defaultPrevented));
+  });
+});
+for (const key of ['Control+z', 'Delete', 'd', 'Space', 'Control+Enter']) {
+  await page.keyboard.press(key);
+}
+await page.waitForTimeout(300);
+const spaceTaken = await page.evaluate(() => window.__spaceTaken);
+await page.goForward();
+await table.waitFor({ state: 'detached' });
+await page.waitForTimeout(800);
+check(
+  'back on the page, Ctrl+Z, Delete, D, Space and Ctrl+Enter leave the map under it as it was',
+  isOsmCheckedOnBack &&
+    (await page.getByRole('radio', { name: 'Playground' }).isChecked()) &&
+    (await pointsShown()) === pointsBefore &&
+    (await selectedPoints()) === selectedBefore &&
+    (await tool('Snap')) === 'true' &&
+    spaceTaken === false &&
+    !(await saveButton().isVisible()) &&
+    (await page.locator('dialog[open]').count()) === 0,
+  `${await pointsShown()} points, selected ${await selectedPoints()}, Space taken ${spaceTaken}`,
+);
+await page.setViewportSize({ width: 1280, height: 800 });
+// Forward leaves the focus on the map's switch, a radio: the shortcuts work there at once.
+const isOnSwitch = await isFocused(playgroundOption);
+await page.keyboard.press('Control+z');
+await page.waitForTimeout(600);
+check(
+  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the switch: the keys rested',
+  isOnSwitch && (await pointsShown()) === pointsBefore - 1,
+  `${await pointsShown()} points, focus on the switch ${isOnSwitch}`,
 );
 
 await finish('studio-osm-start-test.png');
