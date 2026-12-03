@@ -112,7 +112,8 @@ test('the page reads each relation’s Para routes: only approved ones, named as
     if (q.table === 'osm_route_link') return { data: links, count: links.length };
     if (q.table === 'route') {
       assert.deepEqual(q.filters[0], ['eq', 'status', 'approved'], 'only routes on the map');
-      return { data: routes };
+      const [, , ids] = q.filters.find((f) => f[0] === 'in');
+      return { data: routes.filter((r) => ids.includes(r.id)) };
     }
     if (q.table === 'stop')
       return {
@@ -142,4 +143,40 @@ test('no links: no route or hotspot is asked for; a failed read throws', async (
   assert.equal((await fetchDrawnRoutes()).size, 0);
   setSupabase(fakeSupabase(() => ({ error: { message: 'permission denied' } })).client);
   await assert.rejects(fetchDrawnRoutes(), /permission denied/);
+});
+
+test('more than 100 linked routes are read 100 at a time, every one of them named', async () => {
+  const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const links = Array.from({ length: 250 }, (_, n) => ({
+    osm_relation_id: n + 1,
+    route_id: id(n),
+  }));
+  const asked = [];
+  const fake = fakeSupabase((q) => {
+    if (q.table === 'osm_route_link') return { data: links, count: links.length };
+    const [, , ids] = q.filters.find((f) => f[0] === 'in');
+    asked.push(`${q.table} ${ids.length}`);
+    if (q.table === 'route')
+      return {
+        data: ids.map((routeId) => ({
+          id: routeId,
+          signboard: null,
+          via: null,
+          is_loop: false,
+          head_stop_id: 'h',
+          tail_stop_id: 't',
+        })),
+      };
+    return {
+      data: [
+        { id: 'h', name: 'Philcoa' },
+        { id: 't', name: 'Cubao' },
+      ],
+    };
+  });
+  setSupabase(fake.client);
+  const drawn = await fetchDrawnRoutes();
+  assert.deepEqual(asked, ['route 100', 'route 100', 'route 50', 'stop 2']);
+  assert.equal(drawn.size, 250);
+  assert.deepEqual(drawn.get(250), [{ routeId: id(249), name: 'Philcoa – Cubao' }]);
 });

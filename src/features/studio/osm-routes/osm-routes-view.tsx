@@ -73,6 +73,8 @@ export function OsmRoutesView({
   let status = '';
   if (indexState.status === 'loading' || (isWaitingForLinks && drawnState.status === 'loading'))
     status = 'Loading OSM routes';
+  if (isWaitingForLinks && drawnState.status === 'error')
+    status = 'Couldn’t check which routes are in Para';
   if (view)
     status = `${formatCount(view.page.total)} ${view.page.total === 1 ? 'route' : 'routes'}`;
 

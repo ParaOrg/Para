@@ -70,12 +70,14 @@ export function drawnRoutesByRelation(
   for (const { relationId, routeId } of links) {
     const route = byId.get(routeId);
     if (!route) continue;
-    const head = route.headHotspotId ? hotspotNames.get(route.headHotspotId) : undefined;
-    const tail = route.tailHotspotId ? hotspotNames.get(route.tailHotspotId) : undefined;
-    const name =
-      route.isLoop || !head || !tail
-        ? loopName(route.signboard, route.via)
-        : routeName(head, tail, route.via);
+    // Named as the review list names a route (publication.ts), its fallbacks too.
+    const name = route.isLoop
+      ? loopName(route.signboard || 'Unnamed loop', route.via)
+      : routeName(
+          hotspotNames.get(route.headHotspotId ?? '') ?? 'Unknown head',
+          hotspotNames.get(route.tailHotspotId ?? '') ?? 'Unknown tail',
+          route.via,
+        );
     drawn.set(relationId, [...(drawn.get(relationId) ?? []), { routeId, name }]);
   }
   return drawn;

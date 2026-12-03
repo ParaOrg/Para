@@ -21,12 +21,14 @@ export function OsmRoutesPage() {
   const drawnQuery = useDrawnRoutesQuery();
   const { data: drawn, isError: isDrawnError, isFetching: isDrawnFetching, refetch } = drawnQuery;
   // Kept between renders that change none of it: the table's filtering is remembered on it.
+  // Asked again after a failure: loading, so Try again is seen to do something. A refetch of
+  // links already read (the window refocused) changes nothing here.
+  const isFailed = !drawn && isDrawnError && !isDrawnFetching;
   const drawnState = useMemo((): DrawnState => {
     if (drawn) return { status: 'ready', drawn };
-    // Asked again after a failure: loading, so Try again is seen to do something.
-    if (isDrawnError && !isDrawnFetching) return { status: 'error', onRetry: () => void refetch() };
+    if (isFailed) return { status: 'error', onRetry: () => void refetch() };
     return { status: 'loading' };
-  }, [drawn, isDrawnError, isDrawnFetching, refetch]);
+  }, [drawn, isFailed, refetch]);
 
   let indexState: OsmIndexState = { status: 'loading' };
   if (indexQuery.data) indexState = { status: 'ready', index: indexQuery.data };

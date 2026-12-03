@@ -19,8 +19,8 @@ import {
 /*
  * The OSM routes table in the address, so a link, a reload and Back show the same table:
  * `q` the search, `mode`, `edited` (30d, 90d, year, or 2026-09-01..2026-11-30), `work` (gaps,
- * no-stops, clipped), `network` once per network, `in-para` (yes, no), `sort` (name, or -name for Z to A), `page`, and
- * `route`, the relation whose drawer is open. Each is checked as it is read: a hand-edited address
+ * no-stops, clipped), `network` once per network, `in-para` (yes, no), `sort` (name, or -name for
+ * Z to A), `page`, and `route`, the relation whose drawer is open. Each is checked as it is read: a hand-edited address
  * that makes no sense reads as the default.
  */
 
