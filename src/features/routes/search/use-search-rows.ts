@@ -15,10 +15,11 @@ import {
 } from '../model/place-search';
 import type { Direction } from '../model/routes';
 
-/** The rows, and whether the caller's spots for the query are still coming. */
+/** The rows, and whether more may still come: so the query is not called empty meanwhile. */
 export interface SearchRows {
   rows: SearchRow[];
-  isSpotSearchPending: boolean;
+  /** The landmarks or the caller's spots still loading, or the spots' answer still coming. */
+  isStillLooking: boolean;
 }
 
 /**
@@ -60,7 +61,9 @@ export function useSearchRows(
         : [],
     [searchSpots, matchedQuery, from],
   );
-  if (!matched) return { rows: [], isSpotSearchPending: false };
+  const isStillLooking =
+    spotMatches === null || [landmarks.status, spots?.status].includes('loading');
+  if (!matched) return { rows: [], isStillLooking };
   const rows: SearchRow[] = [
     ...matched.places.map((match) => ({
       type: 'place' as const,
@@ -71,5 +74,5 @@ export function useSearchRows(
     ...matched.landmarks.map((match) => ({ type: 'landmark' as const, match })),
     ...(spotMatches ?? []).map((match) => ({ type: 'spot' as const, match })),
   ];
-  return { rows, isSpotSearchPending: spotMatches === null };
+  return { rows, isStillLooking };
 }
