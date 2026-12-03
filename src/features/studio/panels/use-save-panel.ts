@@ -37,10 +37,10 @@ export interface UseSavePanelOptions {
    * and, in Edit route, for refusing ends another route already has.
    */
   directions?: DirectionRow[];
-  /** Hears the direction a save stored as a draft. */
-  onDrafted?: (directionId: string) => void;
-  /** Hears the direction a publish made published: the map has changed. */
-  onPublished?: (directionId: string) => void;
+  /** Hears the direction a save stored as a draft, and its route. */
+  onDrafted?: (directionId: string, routeId: string) => void;
+  /** Hears the direction published, and its route when this sidebar's save made the draft. */
+  onPublished?: (directionId: string, routeId?: string) => void;
   /** Hears of a place made from the pickers, so the map's own list is read again. */
   onPlaceSaved?: () => void;
 }

@@ -36,10 +36,10 @@ interface StudioSaveSheetsProps {
   target: Pick<SaveTarget, 'editing' | 'parentRoute' | 'slotReversed'>;
   /** Hotspots that are drafts only (useDraftOnly): an outline drawn for one opens on its draft. */
   draftHotspots?: readonly HotspotRow[];
-  /** Hears what a save stored as a draft. */
-  onDrafted?: (subjectId: string) => void;
-  /** A draft published, a route's or a hotspot's: the map has changed. */
-  onPublished?: (subjectId: string) => void;
+  /** Hears what a save stored as a draft; a route's save names its route too. */
+  onDrafted?: (subjectId: string, routeId?: string) => void;
+  /** A draft published, a route's or a hotspot's: the map has changed. A route's names its route too. */
+  onPublished?: (subjectId: string, routeId?: string) => void;
   /** A published route or hotspot unpublished: the map has changed. */
   onUnpublished?: () => void;
   /** The editor's own draft was dropped (Discard draft): the drawing ends. */
@@ -109,14 +109,14 @@ export function StudioSaveSheets({
         ? 'Couldn’t read your draft of this route. Close this and open it again.'
         : null;
   // A draft saved here makes every cached draft stale: the next Edit or card reads afresh.
-  const handleDrafted = (subjectId: string) => {
+  const handleDrafted = (subjectId: string, routeId?: string) => {
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
-    onDrafted?.(subjectId);
+    onDrafted?.(subjectId, routeId);
   };
   // A publish makes every cached draft stale too: the draft it published is gone.
-  const handlePublished = (subjectId: string) => {
+  const handlePublished = (subjectId: string, routeId?: string) => {
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
-    onPublished?.(subjectId);
+    onPublished?.(subjectId, routeId);
   };
   // A discard leaves no draft to read: the next Edit or card reads afresh.
   const handleDiscarded = () => {

@@ -3,18 +3,20 @@
 // picker's search, the route's card, a drawing seeded from the route's line with its one gap to
 // check, the drawing kept over a reload, and its save a draft that publishes nothing; then, once
 // approved, "+ Add route" → "Start from an OSM route" filling the route's empty slot, the toast
-// saying the line runs the same way as the drawn one; last, the OSM routes page's table of the
-// same files, its search and mode in the address, Back, Map back to the map, a route's drawer, and
-// a drawing started from it. The OSM route
+// saying the line runs the same way as the drawn one, and its save, the link to the relation
+// refused, saying so with the draft kept; then the OSM routes page's table of the same files, its
+// search and mode in the address, Back, Map back to the map, a route's drawer, and a drawing
+// started from it, saved last as a new route linked to the relation (osm_route_link). The OSM route
 // files are the suite's own: one route from Philcoa to UP - Ikot, two published hotspots, with an
 // 82 m gap in it. The router has no roads here (save-studio answers every request with no route),
 // so the line between the seeded points is drawn straight; the seeding, the gap and the save do
 // not depend on the streets.
 //
 //   node tests/e2e/studio-osm-start-test.mjs     against http://localhost:5173
-import { BASE } from './lib/harness.mjs';
+import { BASE, waitFor } from './lib/harness.mjs';
 import {
   approveAll,
+  body,
   check,
   clickAt,
   directionsOf,
@@ -211,6 +213,13 @@ check(
   '  and nothing published: no route row, no publish call',
   tables.route.length === routesBefore && !writes.some((w) => /publish/.test(w.table)),
 );
+// The reload in step 4 left the drawing but not where it came from (useOsmRouteStart holds that
+// only while the page lasts): the hint is gone, and the save has no relation to link.
+check(
+  '  a drawing reloaded has forgotten its OSM route: no hint, no link written',
+  (await hint.count()) === 0 && tables.osm_route_link.length === 0,
+  JSON.stringify(tables.osm_route_link),
+);
 
 // ---- 6. The public page never asks for the OSM route files
 const publicPage = await page.context().newPage();
@@ -308,9 +317,29 @@ check(
   toast,
 );
 await done();
+// Saved with the database refusing the link, as it would for an account that is no longer an
+// editor: the draft is stored first, so only the link is missing, and the toast says so.
+const REFUSED_LINK = /\/rest\/v1\/osm_route_link/;
+await page.route(REFUSED_LINK, (route) =>
+  route.fulfill({
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      code: '42501',
+      message: 'new row violates row-level security policy for table "osm_route_link"',
+      details: null,
+      hint: null,
+    }),
+  }),
+);
 const slotWrites = log.length;
 await saveButton().click();
-await drafted();
+const isRefusalSaid = await waitFor(async () =>
+  (await body()).includes(
+    'Saved, but its link to OSM route 999001 was not recorded (this account may not record links)',
+  ),
+);
+await page.unroute(REFUSED_LINK);
 const slotDraft = draftOf('route', osmRoute?.id);
 const slotDirections = slotDraft?.payload.directions ?? [];
 check(
@@ -322,6 +351,11 @@ check(
   writesSince(slotWrites)
     .map((w) => `${w.method} ${w.table}`)
     .join(', '),
+);
+check(
+  '  its link refused, the toast says so in words: the draft above is saved all the same',
+  isRefusalSaid,
+  (await page.getByTestId('toast').allInnerTexts()).join(' '),
 );
 
 // ---- 8. The OSM routes page (.scratch/osm-routes-page): the same files, as a table
@@ -524,6 +558,27 @@ check(
   '  on the map again, Ctrl+Z undoes the added point at once, the focus on the switch: the keys rested',
   isOnSwitch && (await pointsShown()) === pointsBefore - 1,
   `${await pointsShown()} points, focus on the switch ${isOnSwitch}`,
+);
+
+// ---- 11. The drawing begun from the drawer, saved: a new route, linked under its draft's id to
+// the relation it was drawn from, at the version drawn. Its ends are the approved route's: a via
+// makes it a route of its own.
+const draftsBefore = tables.draft.length;
+await done();
+await page.getByLabel('Via (if applicable)').fill('Katipunan');
+await saveButton().click();
+await drafted();
+const newDraft = tables.draft.slice(draftsBefore).find((d) => d.kind === 'route' && d.is_new);
+const isLinked = await waitFor(async () => tables.osm_route_link.length === 1);
+const [link] = tables.osm_route_link;
+check(
+  'the drawer’s drawing saved is a new route draft, linked to its relation under the draft’s id',
+  !!newDraft &&
+    isLinked &&
+    link.osm_relation_id === ID &&
+    link.route_id === newDraft.subject_id &&
+    link.osm_version === 4,
+  JSON.stringify(tables.osm_route_link),
 );
 
 await finish('studio-osm-start-test.png');
