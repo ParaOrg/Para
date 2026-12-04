@@ -294,7 +294,7 @@ function chevronMap(view) {
   return map;
 }
 
-test('a move that starts as another ends, as a camera call stops another, draws nothing while it stays in what is held; one that stops draws for the view a frame on', async () => {
+test('a move that starts as another ends, or a frame after (the studio wheel’s glide), draws nothing while it stays in what is held; one that stops draws for the view two frames on', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   globalThis.window ??= globalThis;
   globalThis.HTMLIFrameElement ??= class {};
@@ -372,15 +372,29 @@ test('a move that starts as another ends, as a camera call stops another, draws 
     frame();
   }
   assert.equal(moves(), 2, 'back to back, inside what is held: no draw at all');
-  // It stops: nothing at once, then drawn for the view a frame on, as the steps draw them.
+  // The studio's wheel glides in steps a frame apart, each a move of its own: still held.
+  for (const [dx, dy] of [
+    [0.7, 0.1],
+    [0.8, 0.1],
+  ]) {
+    map.fire('moveend');
+    frame();
+    map.fire('movestart');
+    map.view = viewAt(line[10], zoom, dx, dy);
+    map.fire('move');
+  }
+  assert.equal(moves(), 2, 'a glide inside what is held: no draw at all');
+  // It stops: nothing at once, nor a frame on, then drawn for the view two frames on.
   map.fire('moveend');
+  assert.equal(moves(), 2);
+  frame();
   assert.equal(moves(), 2);
   frame();
   assert.equal(moves(), 3);
   assert.ok(arrows[2].length < wide && arrows[2].length > 0, `${arrows[2].length} for the view`);
   frame();
   assert.equal(moves(), 3, 'once');
-  // A move that starts a frame or more after one stopped finds nothing held: drawn wide, as before.
+  // A move that starts two frames or more after one stopped finds nothing held: drawn wide, as before.
   map.fire('movestart');
   assert.equal(moves(), 4);
   assert.ok(arrows[3].length > arrows[2].length);
@@ -390,6 +404,7 @@ test('a move that starts as another ends, as a camera call stops another, draws 
   map.fire('movestart');
   assert.equal(moves(), 5, 'drawn wide where the map now is');
   map.fire('moveend');
+  frame();
   frame();
   assert.equal(moves(), 6);
   // Undone with a draw for the view still to come: it never comes.

@@ -426,12 +426,15 @@ export function flowChevrons(
     if (onAMove(held, drawnAt, viewOf(map)) !== 'hold') draw(true);
   };
   const onEnd = () => {
-    // Back to the view itself once it stops, as the steps draw them: a frame on, and only if
-    // nothing has drawn them since.
+    // Back to the view itself once it stops, as the steps draw them: two frames on, and only if
+    // nothing has drawn them since. The studio's wheel glides in steps a frame apart, each a move
+    // of its own (use-wheel-navigation.ts): the next step comes first and finds them still held.
     if (held)
       settle = requestAnimationFrame(() => {
-        settle = 0;
-        if (held) draw();
+        settle = requestAnimationFrame(() => {
+          settle = 0;
+          if (held) draw();
+        });
       });
     moving = false;
     last = performance.now();
