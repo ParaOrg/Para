@@ -343,11 +343,13 @@ try {
     .catch(() => null);
   check("once the map is up, the status bar wears the map's background", !!bar, String(bar));
 
-  // The worker installs, activates and precaches on the first visit.
+  // The worker installs, activates and precaches on the first visit, once the map's opening has
+  // settled (after-first-screen.ts): its tiles all in, which a live run's basemap can take over
+  // 20 s to bring, or at the latest 60 s in.
   const sw = await page.evaluate(async () => {
     const reg = await Promise.race([
       navigator.serviceWorker.ready,
-      new Promise((_, rej) => setTimeout(() => rej(new Error('ready timeout')), 20000)),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('ready timeout')), 75000)),
     ]).catch((e) => ({ error: String(e) }));
     if (reg.error) return reg;
     return { scope: reg.scope, active: !!reg.active };

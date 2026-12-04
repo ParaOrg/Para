@@ -1,8 +1,14 @@
+import type { MapLibreMap } from 'maplibre-gl';
+
+import { routesDrawn } from './saved-routes-layers';
+
 /**
- * The public map's opening settled: its first 'idle', the opening view drawn, streets and all,
- * with nothing more on its way; or its first 'error', a map that may never go idle (a basemap
- * host out of reach, a tile that failed). MapView marks it (map-view.tsx) on the map that opens on
- * the routes; the studio's map marks nothing.
+ * The public map's opening settled: its first 'idle' with the routes drawn, the opening view
+ * drawn, streets and all, with nothing more on its way; or its first 'error', a map that may never
+ * go idle (a basemap host out of reach, a tile that failed). An 'idle' before the routes does not
+ * count: a map made at the centre while the map file is still on its way is not yet the opening.
+ * MapView follows it (settleOnOpening, map-view.tsx) on the map that opens on the routes; the
+ * studio's map marks nothing.
  *
  * Work a first visit can leave until then waits for it, so that it does not share a weak signal
  * with the opening's tiles, sprite and glyphs: the offline worker's install and its precache
@@ -28,5 +34,20 @@ export function openingSettledSignal() {
 }
 
 const signal = openingSettledSignal();
-export const markOpeningSettled = signal.mark;
 export const afterOpeningSettled = signal.after;
+
+type SettlingMap = Pick<MapLibreMap, 'on' | 'off' | 'once'> & Parameters<typeof routesDrawn>[0];
+
+/** Marks `mark` (the page's signal) at the map's first 'idle' with the routes drawn, or its first 'error'. */
+export function settleOnOpening(map: SettlingMap, mark: () => void = signal.mark): void {
+  const handleIdle = () => {
+    if (!routesDrawn(map)) return;
+    map.off('idle', handleIdle);
+    mark();
+  };
+  map.on('idle', handleIdle);
+  map.once('error', () => {
+    map.off('idle', handleIdle);
+    mark();
+  });
+}

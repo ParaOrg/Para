@@ -18,7 +18,10 @@ import {
   ESTABLISHMENTS_NEAR_ZOOM,
   drawEstablishments,
 } from '../../src/features/routes/map/establishment-loader.ts';
-import { openingSettledSignal } from '../../src/features/routes/map/opening-settled.ts';
+import {
+  openingSettledSignal,
+  settleOnOpening,
+} from '../../src/features/routes/map/opening-settled.ts';
 
 // The markers' glyphs are imported as `.svg?raw`, which only Vite reads: here each is an empty
 // module (as establishments-test does), so the chunk's layers can be read for their zooms.
@@ -153,4 +156,56 @@ test('a map that opens near (the studio, at 11) draws them as its style arrives'
   drawEstablishments(map, { hasTerminalMarkers: false });
   map.fire('styledata');
   assert.equal(map.anchorAsks, 1);
+});
+
+/** A map that fires 'idle' and 'error', with or without its routes drawn (routesDrawn's questions). */
+const settlingMap = () => {
+  const handlers = new Map();
+  const map = {
+    hasRoutes: false,
+    getSource: () => (map.hasRoutes ? {} : undefined),
+    getLayer: () => (map.hasRoutes ? {} : undefined),
+    isSourceLoaded: () => map.hasRoutes,
+    querySourceFeatures: () => (map.hasRoutes ? [{}] : []),
+    on: (type, f) => handlers.set(type, [...(handlers.get(type) ?? []), f]),
+    off: (type, f) =>
+      handlers.set(
+        type,
+        (handlers.get(type) ?? []).filter((g) => g !== f),
+      ),
+    once: (type, f) => {
+      const g = () => {
+        map.off(type, g);
+        f();
+      };
+      map.on(type, g);
+    },
+    fire: (type) => [...(handlers.get(type) ?? [])].forEach((f) => f()),
+  };
+  return map;
+};
+
+test("the opening settles at the first 'idle' with the routes drawn, not one before them", () => {
+  const map = settlingMap();
+  let marks = 0;
+  settleOnOpening(map, () => marks++);
+  map.fire('idle');
+  assert.equal(marks, 0, 'made at the centre, the map file still on its way');
+  map.hasRoutes = true;
+  map.fire('idle');
+  assert.equal(marks, 1);
+  map.fire('idle');
+  assert.equal(marks, 1, 'once');
+});
+
+test("a map that fails settles its opening at its first 'error'", () => {
+  const map = settlingMap();
+  let marks = 0;
+  settleOnOpening(map, () => marks++);
+  map.fire('error');
+  assert.equal(marks, 1);
+  map.hasRoutes = true;
+  map.fire('idle');
+  map.fire('error');
+  assert.equal(marks, 1, 'and no more after');
 });

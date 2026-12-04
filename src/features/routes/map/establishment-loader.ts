@@ -33,7 +33,7 @@ export interface EstablishmentsDrawn {
  * the landmarks' city zoom (LANDMARK_MIN_ZOOM, 11), so they are in by the time the map gets there.
  * The public map opens further out, at about 9, where none of them shows: its opening asks for none
  * of the chunk, the terminals' and landmarks' files or the layers' main-thread work
- * (.scratch/commuter-load/report.md, fix 3). establishments-test holds it under every layer's zoom.
+ * (.scratch/commuter-load/report.md, fix 3). first-screen-test holds it under every layer's zoom.
  */
 export const ESTABLISHMENTS_NEAR_ZOOM = 10;
 

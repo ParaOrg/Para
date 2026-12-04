@@ -16,7 +16,7 @@ export const FIRST_SCREEN_WAIT_MS = 60_000;
 export function afterFirstScreen(
   isFirstVisit: boolean,
   then: () => void,
-  afterIdle: (then: () => void) => void = afterOpeningSettled,
+  afterSettled: (then: () => void) => void = afterOpeningSettled,
 ): void {
   if (!isFirstVisit) {
     then();
@@ -30,5 +30,5 @@ export function afterFirstScreen(
     then();
   };
   const timer = setTimeout(runOnce, FIRST_SCREEN_WAIT_MS);
-  afterIdle(runOnce);
+  afterSettled(runOnce);
 }
