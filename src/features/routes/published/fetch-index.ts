@@ -102,9 +102,12 @@ export function fetchIndex(): Promise<Index> {
           return copy;
         };
         if (!res.ok) return kept(`HTTP ${res.status}`);
-        // A return visit's answer is most often the very copy openingDirections has just read.
+        // A return visit's answer is most often the very copy just read (openingDirections,
+        // index-to-draw.ts). Compared once the answer's text is in: on a weak signal the copy is
+        // read while the body still comes.
+        const body = await text().catch(() => null);
         const copy = keptRead;
-        if (copy && (await text().catch(() => null)) === copy.text) {
+        if (copy && body === copy.text) {
           stale = res.headers.get(SERVED_FROM_HEADER) === 'cache';
           return copy.file;
         }
@@ -159,9 +162,9 @@ export function fetchIndex(): Promise<Index> {
  * opens without it, the routes framed as they come, as it does after a load
  * that failed. Without that wait the map is made at its fixed centre at zoom
  * 11, and fetches that view's tiles only for the routes' fit to throw them
- * away (MapView, `openOn`). When the copy kept and the file then brought
- * differ, the routes' own fit takes the camera on to the file's framing,
- * unless the commuter has moved the map by then (framing.ts, framesRoutes).
+ * away (MapView, `openOn`). The public map draws its routes from that copy
+ * too (index-to-draw.ts), and frames them once: a newer file brought after
+ * it takes its place where the camera already is.
  */
 export async function openingDirections(): Promise<Direction[] | null> {
   // The load's end as it is now: undefined while it is on its way.

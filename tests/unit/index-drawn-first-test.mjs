@@ -3,8 +3,8 @@
 // weak signal no longer waits for the worker's answer, up to its 3 s timeout, before the routes
 // are drawn (index-to-draw.ts). What the network says after that comes through onIndexUpdate: a
 // newer file to draw in place of the copy, a file this app cannot read, or nothing but the copy,
-// which is then "Not refreshed". A first visit, with nothing kept, waits for the network as before.
-// The contributor page's fetchIndex is the network's answer, unchanged.
+// which is then "Not refreshed". A first visit, with nothing kept, waits for the network.
+// The contributor page's fetchIndex is the network's answer alone.
 //
 // The reader keeps its load for the page's life, and index-to-draw.ts reads that one reader, so
 // each case runs in a process of its own: this file runs itself with the case's name.
@@ -172,18 +172,56 @@ drawnTest('no answer at all keeps the copy drawn, "Not refreshed", read once', a
 });
 
 drawnTest(
-  'a file this app cannot read, answered after the copy was drawn, is said as before on the next load',
+  'a file this app cannot read, answered after the copy was drawn, is said to the reloads it starts, and the network is not asked again',
   async () => {
     const network = slowNetwork(JSON.stringify({ ...published, schema: 99 }));
     kept(text);
     try {
       const reader = await fresh();
-      const told = await updatesDuring(async () => {
-        await reader.indexToDraw();
-        network.answer();
+      // The hooks' reload, run inside the update as useMapFreshness runs it.
+      const reloads = [];
+      const stop = reader.onIndexUpdate(() => reloads.push(reader.indexToDraw()));
+      await reader.indexToDraw();
+      network.answer();
+      await new Promise((done) => setTimeout(done, 50));
+      stop();
+      assert.equal(reloads.length, 1, 'told once, not a loop');
+      await assert.rejects(reloads[0], { message: MAP_FILE_TOO_NEW });
+      assert.equal(network.asked.length, 1, 'the refusal read, the network not asked again');
+      // The banner's Try again or Reload: a load of its own.
+      void reader.indexToDraw().catch(() => {});
+      assert.equal(network.asked.length, 2);
+    } finally {
+      cleanUp();
+    }
+  },
+);
+
+drawnTest(
+  'a weak signal: the same file, its body coming after the copy was read, is that copy, told nothing',
+  async () => {
+    kept(text);
+    // The answer's headers at once, its body after the copy has been read and drawn.
+    globalThis.fetch = async () => {
+      const body = new globalThis.ReadableStream({
+        async start(controller) {
+          await new Promise((done) => setTimeout(done, 40));
+          controller.enqueue(new TextEncoder().encode(text));
+          controller.close();
+        },
       });
-      assert.deepEqual(told, ['file']);
-      await assert.rejects(reader.indexToDraw(), { message: MAP_FILE_TOO_NEW });
+      return new Response(body, { headers: { 'content-type': 'application/json' } });
+    };
+    try {
+      const reader = await fresh();
+      let drawn;
+      const told = await updatesDuring(async () => {
+        drawn = await reader.indexToDraw();
+        await new Promise((done) => setTimeout(done, 80));
+      });
+      assert.deepEqual(told, []);
+      assert.equal(await reader.indexToDraw(), drawn);
+      assert.equal(await reader.fetchIndex(), drawn, 'the answer is the copy, read once');
     } finally {
       cleanUp();
     }
@@ -217,7 +255,7 @@ drawnTest(
 
 // The contributor page's read is the network's answer: no copy drawn first.
 drawnTest(
-  "fetchIndex, the contributor page's read, still waits for the network's answer",
+  "fetchIndex, the contributor page's read, is the network's answer, not the copy",
   async () => {
     const network = slowNetwork(JSON.stringify({ ...published, published_at: NEWER }));
     kept(text);

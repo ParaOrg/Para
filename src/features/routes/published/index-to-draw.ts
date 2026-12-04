@@ -4,7 +4,7 @@ import type { Index } from './index-schema';
 /**
  * What the public map draws of the published index, and when: on a return visit the copy kept
  * from the last visit at once, the network's answer after it (fetch-index.ts loads both). The
- * contributor page reads fetchIndex itself, the network's answer, as before.
+ * contributor page reads fetchIndex itself: the network's answer alone.
  */
 
 /** The copy drawn before the network answered, on a return visit (indexToDraw); null otherwise. */
@@ -17,9 +17,16 @@ const updates = new Set<(update: IndexUpdate) => void>();
 const tell = (update: IndexUpdate) => updates.forEach((listener) => listener(update));
 
 /**
+ * The load's refusal (a file this app cannot read), while its `file` is being told: the hooks'
+ * reloads run inside tell() and read it there, so they say the refusal rather than ask the
+ * network again. Once told, the next load is the banner's Reload or Try again.
+ */
+let refused: Promise<Index> | null = null;
+
+/**
  * Told when what indexToDraw() answered has changed since: `file` when the network brought a
- * newer file than the copy drawn, or none this app can read (load again to read it); `age` when it
- * gave nothing but that copy (indexIsStale). Returns the unsubscribe.
+ * newer file than the copy drawn, or one this app cannot read (load again to read it, or say it);
+ * `age` when it gave nothing but that copy (indexIsStale). Returns the unsubscribe.
  */
 export function onIndexUpdate(listener: (update: IndexUpdate) => void): () => void {
   updates.add(listener);
@@ -33,6 +40,7 @@ export function onIndexUpdate(listener: (update: IndexUpdate) => void): () => vo
  * nothing kept, waits for the answer, as fetchIndex does.
  */
 export function indexToDraw(): Promise<Index> {
+  if (refused) return refused;
   const answered = fetchIndex();
   if (toDraw?.of === answered) return toDraw.index;
   drawn = null;
@@ -53,7 +61,15 @@ export function indexToDraw(): Promise<Index> {
         tell('file');
       } else if (indexIsStale()) tell('age');
     },
-    () => drawn && tell('file'),
+    () => {
+      if (!drawn) return;
+      refused = answered;
+      try {
+        tell('file');
+      } finally {
+        refused = null;
+      }
+    },
   );
   return index;
 }
