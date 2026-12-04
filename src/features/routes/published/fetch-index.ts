@@ -33,11 +33,19 @@ let keptRead: { text: string; file: ReadIndex } | null = null;
  * 500 is an answer, and comes to the page as one.
  */
 async function storedCopy(stop?: () => boolean): Promise<Index | null> {
-  return (
-    (await storedOldCopy([{ url: MAP_FILE_URL, schema: MAP_FILE_SCHEMA }], stop)) ??
-    (stop?.() ? null : await storedOldCopy(STORED_OLD, stop))
-  );
+  return (await readKept()) ?? (stop?.() ? null : await storedOldCopy(STORED_OLD, stop));
 }
+
+/**
+ * This load's read of the copy kept of MAP_FILE_URL, shared by whoever asks first (indexToDraw,
+ * openingDirections, a failed answer), and not parsed once the network has answered.
+ */
+let keptOfThisPath: Promise<Index | null> | null = null;
+export const readKept = () =>
+  (keptOfThisPath ??= storedOldCopy(
+    [{ url: MAP_FILE_URL, schema: MAP_FILE_SCHEMA }],
+    () => settled !== null,
+  ).catch(() => null));
 
 /**
  * Where a copy kept from an earlier visit is read: a map file's text by its path, or null when
@@ -94,9 +102,12 @@ export function fetchIndex(): Promise<Index> {
           return copy;
         };
         if (!res.ok) return kept(`HTTP ${res.status}`);
-        // A return visit's answer is most often the very copy openingDirections has just read.
+        // A return visit's answer is most often the very copy just read (openingDirections,
+        // index-to-draw.ts). Compared once the answer's text is in: on a weak signal the copy is
+        // read while the body still comes.
+        const body = await text().catch(() => null);
         const copy = keptRead;
-        if (copy && (await text().catch(() => null)) === copy.text) {
+        if (copy && body === copy.text) {
           stale = res.headers.get(SERVED_FROM_HEADER) === 'cache';
           return copy.file;
         }
@@ -127,12 +138,14 @@ export function fetchIndex(): Promise<Index> {
       (file) => {
         settled = { file };
         keptRead = null;
+        keptOfThisPath = null;
         return file;
       },
       (e: unknown) => {
         inFlight = null;
         settled = { file: null };
         keptRead = null;
+        keptOfThisPath = null;
         throw e;
       },
     );
@@ -149,9 +162,9 @@ export function fetchIndex(): Promise<Index> {
  * opens without it, the routes framed as they come, as it does after a load
  * that failed. Without that wait the map is made at its fixed centre at zoom
  * 11, and fetches that view's tiles only for the routes' fit to throw them
- * away (MapView, `openOn`). When the copy kept and the file then brought
- * differ, the routes' own fit takes the camera on to the file's framing,
- * unless the commuter has moved the map by then (framing.ts, framesRoutes).
+ * away (MapView, `openOn`). The public map draws its routes from that copy
+ * too (index-to-draw.ts), and frames them once: a newer file brought after
+ * it takes its place where the camera already is.
  */
 export async function openingDirections(): Promise<Direction[] | null> {
   // The load's end as it is now: undefined while it is on its way.
@@ -171,10 +184,8 @@ export async function openingDirections(): Promise<Direction[] | null> {
     : null;
 }
 
+/** Whether this load has ended: answered, or failed (index-to-draw.ts). */
+export const hasAnswered = () => settled !== null;
+
 /** True when the last load was answered from a stored copy rather than the network. Meaningful once `fetchIndex()` has resolved. */
 export const indexIsStale = () => stale;
-
-/** Loaders in the shape the two hooks take. Module-level, so they never change between renders. */
-export const loadDirectionsFromFile = () => fetchIndex().then((f) => f.directions);
-export const loadHotspotsFromFile = () =>
-  fetchIndex().then((f) => ({ hotspots: f.hotspots, links: f.links }));
