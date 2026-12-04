@@ -7,5 +7,5 @@ export { loadProblemToast, type LoadProblemToast } from './load-problem-toast';
 export { loadProblems, type LoadProblems } from './load-problems';
 export { Notices } from './notices';
 export { registerServiceWorker, reloadForNewerApp, reloadToUpdate, useNeedRefresh } from './pwa';
-export { useMapAge, useOffline } from './status';
+export { useMapFreshness, useOffline } from './status';
 export { useInstallPrompt } from './use-install-prompt';

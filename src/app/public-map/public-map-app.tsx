@@ -16,7 +16,7 @@ import {
   useNeedRefresh,
   useInstallPrompt,
   Notices,
-  useMapAge,
+  useMapFreshness,
   useOffline,
 } from '@/features/published-map';
 import { HintuanCard } from '@/features/routes/cards/hintuan-card';
@@ -36,11 +36,11 @@ import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import type { CommuterWhere } from '@/features/routes/model/loop-tip';
+import { fetchLine } from '@/features/routes/published/fetch-line';
 import {
   loadDirectionsFromFile,
   loadHotspotsFromFile,
-} from '@/features/routes/published/fetch-index';
-import { fetchLine } from '@/features/routes/published/fetch-line';
+} from '@/features/routes/published/index-to-draw';
 import { isHotspotTapOn, isPlaceSearchShown, isRidePickingOn } from '@/shared/config/env';
 import { useTurn } from '@/shared/hooks/commit-turn';
 import { cn } from '@/shared/utils/cn';
@@ -141,7 +141,7 @@ export function PublicMapApp() {
   useStatusBarColour(map);
   // The footbridges from street level in, fetched the first time it is reached (.scratch/footbridges).
   useFootbridges(map);
-  const age = useMapAge(saved.directions);
+  const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
   const needRefresh = useNeedRefresh();
   // The install prompt, once the routes are on the map (useInstallPrompt).
   const install = useInstallPrompt(saved.directions.length > 0);

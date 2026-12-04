@@ -33,11 +33,19 @@ let keptRead: { text: string; file: ReadIndex } | null = null;
  * 500 is an answer, and comes to the page as one.
  */
 async function storedCopy(stop?: () => boolean): Promise<Index | null> {
-  return (
-    (await storedOldCopy([{ url: MAP_FILE_URL, schema: MAP_FILE_SCHEMA }], stop)) ??
-    (stop?.() ? null : await storedOldCopy(STORED_OLD, stop))
-  );
+  return (await readKept()) ?? (stop?.() ? null : await storedOldCopy(STORED_OLD, stop));
 }
+
+/**
+ * This load's read of the copy kept of MAP_FILE_URL, shared by whoever asks first (indexToDraw,
+ * openingDirections, a failed answer), and not parsed once the network has answered.
+ */
+let keptOfThisPath: Promise<Index | null> | null = null;
+export const readKept = () =>
+  (keptOfThisPath ??= storedOldCopy(
+    [{ url: MAP_FILE_URL, schema: MAP_FILE_SCHEMA }],
+    () => settled !== null,
+  ).catch(() => null));
 
 /**
  * Where a copy kept from an earlier visit is read: a map file's text by its path, or null when
@@ -127,12 +135,14 @@ export function fetchIndex(): Promise<Index> {
       (file) => {
         settled = { file };
         keptRead = null;
+        keptOfThisPath = null;
         return file;
       },
       (e: unknown) => {
         inFlight = null;
         settled = { file: null };
         keptRead = null;
+        keptOfThisPath = null;
         throw e;
       },
     );
@@ -171,10 +181,8 @@ export async function openingDirections(): Promise<Direction[] | null> {
     : null;
 }
 
+/** Whether this load has ended: answered, or failed (index-to-draw.ts). */
+export const hasAnswered = () => settled !== null;
+
 /** True when the last load was answered from a stored copy rather than the network. Meaningful once `fetchIndex()` has resolved. */
 export const indexIsStale = () => stale;
-
-/** Loaders in the shape the two hooks take. Module-level, so they never change between renders. */
-export const loadDirectionsFromFile = () => fetchIndex().then((f) => f.directions);
-export const loadHotspotsFromFile = () =>
-  fetchIndex().then((f) => ({ hotspots: f.hotspots, links: f.links }));
