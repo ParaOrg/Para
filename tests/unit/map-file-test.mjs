@@ -902,7 +902,7 @@ test('with no store given there is no stored copy; a store given is read instead
     const asked = [];
     own.setMapFileStore(async (url) => {
       asked.push(url);
-      return url === contract.MAP_FILE_URL ? copy : null;
+      return url === contract.MAP_FILE_URL ? JSON.stringify(copy) : null;
     });
     assert.equal((await own.fetchIndex()).publishedAt, copy.published_at);
     assert.equal(own.indexIsStale(), true);
