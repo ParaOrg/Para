@@ -109,7 +109,8 @@ test("the establishments' layers, and the place labels' filters they set, read a
     'source-layer': 'poi',
     filter: ['all', ['==', ['geometry-type'], 'Point'], ['<=', ['get', 'rank'], 14]],
   };
-  map.layers.push(poi, RAIL_STOPS, ESTABLISHMENT_ANCHOR);
+  const before = structuredClone(poi.filter);
+  map.layers.push(poi, { ...RAIL_STOPS }, ESTABLISHMENT_ANCHOR);
   Object.assign(map, {
     getSource: (id) => map.sources[id],
     getStyle: () => ({ layers: [...map.layers] }),
@@ -129,6 +130,7 @@ test("the establishments' layers, and the place labels' filters they set, read a
     map.layers.some((l) => l.id.startsWith('establishments-')),
     'their layers are there',
   );
+  assert.notDeepEqual(poi.filter, before, 'the place labels give the establishments up');
   assert.deepEqual(errorsOf(map), []);
 });
 
