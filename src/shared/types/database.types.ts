@@ -26,10 +26,10 @@ export type Database = {
           east: number | null
           end_name: string | null
           ended_at: string
-          events: Json
+          events: NonNullable<Json>
           fare_php: number | null
           format_version: number
-          gaps: Json
+          gaps: NonNullable<Json>
           hidden_at: string | null
           hidden_by: string | null
           hidden_note: string | null
@@ -54,6 +54,7 @@ export type Database = {
           walk_s: number | null
           west: number | null
         }
+        ComputedFields: never
         Insert: {
           consent_version: number
           contributor_id?: string | null
@@ -62,10 +63,10 @@ export type Database = {
           east?: number | null
           end_name?: string | null
           ended_at: string
-          events: Json
+          events: NonNullable<Json>
           fare_php?: number | null
           format_version: number
-          gaps: Json
+          gaps: NonNullable<Json>
           hidden_at?: string | null
           hidden_by?: string | null
           hidden_note?: string | null
@@ -98,10 +99,10 @@ export type Database = {
           east?: number | null
           end_name?: string | null
           ended_at?: string
-          events?: Json
+          events?: NonNullable<Json>
           fare_php?: number | null
           format_version?: number
-          gaps?: Json
+          gaps?: NonNullable<Json>
           hidden_at?: string | null
           hidden_by?: string | null
           hidden_note?: string | null
@@ -145,6 +146,7 @@ export type Database = {
           kind: string
           subject_id: string
         }
+        ComputedFields: never
         Insert: {
           contribution_id: string
           created_at?: string
@@ -182,6 +184,7 @@ export type Database = {
           phone: string | null
           profile_updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           block_note?: string | null
           blocked_at?: string | null
@@ -214,13 +217,14 @@ export type Database = {
           kind: string
           last_saved_by: string | null
           note: string | null
-          payload: Json
+          payload: NonNullable<Json>
           revision: number
           status: string
           subject_id: string
           submitted_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           base_revision?: number | null
           created_at?: string
@@ -230,7 +234,7 @@ export type Database = {
           kind: string
           last_saved_by?: string | null
           note?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           revision?: number
           status?: string
           subject_id: string
@@ -246,7 +250,7 @@ export type Database = {
           kind?: string
           last_saved_by?: string | null
           note?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           revision?: number
           status?: string
           subject_id?: string
@@ -260,6 +264,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           name: string
           user_id: string
@@ -281,8 +286,9 @@ export type Database = {
           seq: number
           started_at: string
         }
+        ComputedFields: never
         Insert: {
-          cell?: number | null
+          cell?: never
           contribution_id: string
           lat: number
           lng: number
@@ -292,7 +298,7 @@ export type Database = {
           started_at: string
         }
         Update: {
-          cell?: number | null
+          cell?: never
           contribution_id?: string
           lat?: number
           lng?: number
@@ -311,6 +317,31 @@ export type Database = {
           },
         ]
       }
+      osm_route_link: {
+        Row: {
+          linked_at: string
+          linked_by: string | null
+          osm_relation_id: number
+          osm_version: number
+          route_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          linked_at?: string
+          linked_by?: string | null
+          osm_relation_id: number
+          osm_version: number
+          route_id: string
+        }
+        Update: {
+          linked_at?: string
+          linked_by?: string | null
+          osm_relation_id?: number
+          osm_version?: number
+          route_id?: string
+        }
+        Relationships: []
+      }
       point_batch: {
         Row: {
           accuracy_m: number[]
@@ -326,6 +357,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -379,6 +411,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -424,6 +457,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -469,6 +503,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -514,6 +549,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -559,6 +595,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -604,6 +641,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -649,6 +687,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -694,6 +733,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -739,6 +779,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -784,6 +825,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -829,6 +871,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -874,6 +917,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -919,6 +963,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -964,6 +1009,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1009,6 +1055,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1054,6 +1101,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1099,6 +1147,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1144,6 +1193,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1189,6 +1239,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1234,6 +1285,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1279,6 +1331,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1324,6 +1377,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1369,6 +1423,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1414,6 +1469,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1459,6 +1515,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1504,6 +1561,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1549,6 +1607,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1594,6 +1653,7 @@ export type Database = {
           seq: number
           speed_cms: number[] | null
         }
+        ComputedFields: never
         Insert: {
           accuracy_m: number[]
           contribution_id: string
@@ -1647,6 +1707,7 @@ export type Database = {
           updated_at: string
           via: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           fare_note?: string | null
@@ -1714,6 +1775,7 @@ export type Database = {
           stop_id: string
           stop_sequence: number
         }
+        ComputedFields: never
         Insert: {
           route_variant_id: string
           stop_id: string
@@ -1747,7 +1809,7 @@ export type Database = {
           borrowed_m: number | null
           borrowed_part: string | null
           confidence: Database["public"]["Enums"]["route_confidence"]
-          control_points: Json
+          control_points: NonNullable<Json>
           created_at: string
           destination_terminal: string | null
           direction_name: string | null
@@ -1757,17 +1819,18 @@ export type Database = {
           owner_id: string
           reversed: boolean
           route_id: string
-          segments: Json
+          segments: NonNullable<Json>
           shape: Json | null
           signboards: string[]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           borrowed_from?: string | null
           borrowed_m?: number | null
           borrowed_part?: string | null
           confidence?: Database["public"]["Enums"]["route_confidence"]
-          control_points?: Json
+          control_points?: NonNullable<Json>
           created_at?: string
           destination_terminal?: string | null
           direction_name?: string | null
@@ -1777,7 +1840,7 @@ export type Database = {
           owner_id?: string
           reversed?: boolean
           route_id: string
-          segments?: Json
+          segments?: NonNullable<Json>
           shape?: Json | null
           signboards?: string[]
           updated_at?: string
@@ -1787,7 +1850,7 @@ export type Database = {
           borrowed_m?: number | null
           borrowed_part?: string | null
           confidence?: Database["public"]["Enums"]["route_confidence"]
-          control_points?: Json
+          control_points?: NonNullable<Json>
           created_at?: string
           destination_terminal?: string | null
           direction_name?: string | null
@@ -1797,7 +1860,7 @@ export type Database = {
           owner_id?: string
           reversed?: boolean
           route_id?: string
-          segments?: Json
+          segments?: NonNullable<Json>
           shape?: Json | null
           signboards?: string[]
           updated_at?: string
@@ -1833,7 +1896,7 @@ export type Database = {
           name: string
           note: string | null
           owner_id: string
-          point: Json
+          point: NonNullable<Json>
           published_at: string | null
           published_by: string | null
           revision: number
@@ -1841,6 +1904,7 @@ export type Database = {
           status_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           aliases?: string[]
           area?: Json | null
@@ -1854,7 +1918,7 @@ export type Database = {
           name: string
           note?: string | null
           owner_id?: string
-          point: Json
+          point: NonNullable<Json>
           published_at?: string | null
           published_by?: string | null
           revision?: number
@@ -1875,7 +1939,7 @@ export type Database = {
           name?: string
           note?: string | null
           owner_id?: string
-          point?: Json
+          point?: NonNullable<Json>
           published_at?: string | null
           published_by?: string | null
           revision?: number
@@ -1895,6 +1959,7 @@ export type Database = {
           subject_id: string
           taken_down_at: string
         }
+        ComputedFields: never
         Insert: {
           editor_id?: string | null
           id?: never
@@ -1915,13 +1980,29 @@ export type Database = {
         }
         Relationships: []
       }
+      waitlist: {
+        Row: {
+          created_at: string
+          email: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      am_i_editor: { Args: never; Returns: boolean }
-      begin_claim: { Args: never; Returns: string }
+      am_i_editor: { Args: Record<PropertyKey, never>; Returns: boolean }
+      begin_claim: { Args: Record<PropertyKey, never>; Returns: string }
       block_contributor: {
         Args: { note?: string; target: string }
         Returns: undefined
@@ -1947,7 +2028,7 @@ export type Database = {
       }
       finish_claim: { Args: { token: string }; Returns: number }
       get_my_stats: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active_days: number
           bus_rides: number
@@ -1978,7 +2059,7 @@ export type Database = {
         }[]
       }
       get_my_uses: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           contribution_id: string
           kind: string
@@ -1986,7 +2067,7 @@ export type Database = {
         }[]
       }
       get_profile: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           name: string
           phone: string
@@ -2034,6 +2115,7 @@ export type Database = {
         | "lrt"
         | "mrt"
         | "ferry"
+        | "busway"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2173,6 +2255,7 @@ export const Constants = {
         "lrt",
         "mrt",
         "ferry",
+        "busway",
       ],
     },
   },

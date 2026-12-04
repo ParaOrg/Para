@@ -13,14 +13,13 @@ import {
   isClosedLine,
   isLoop,
   loopName,
-  nameDirections,
-  routeName,
 } from '../../src/features/routes/model/routes.ts';
+import { nameDirections, routeName } from '../../src/features/routes/model/route-names.ts';
 import {
-  rawDirectionRowSchema,
   rawDirectionSchema,
   toDirection,
 } from '../../src/features/routes/model/direction-schema.ts';
+import { rawDirectionRowSchema } from '../../src/features/routes/model/direction-row-schema.ts';
 import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { loopRows, loopTimeline, loopTip } from '../../src/features/routes/model/timeline.ts';
 import {

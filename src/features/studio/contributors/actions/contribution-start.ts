@@ -1,4 +1,5 @@
-import { simplifyLine, type LngLat } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
+import { simplifyLine } from '@/shared/utils/line-precision';
 
 /** How a contribution enters the Playground. */
 export type ContributionStart =

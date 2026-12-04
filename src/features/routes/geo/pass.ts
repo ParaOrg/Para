@@ -8,6 +8,7 @@ import {
   type LngLat,
 } from '@/shared/utils/geo';
 
+import { runClearOf } from './line-index';
 import { firstTouchIndex, type Ring } from './ring';
 
 /*
@@ -55,6 +56,13 @@ export function firstNearIndex(line: readonly LngLat[], ring: Ring, withinM: num
   if (!bboxesOverlap(lineBounds(line), box)) return touch;
   for (let i = 1; i < line.length; i++) {
     if (touch >= 0 && i - 1 >= touch) return touch;
+    // A run of the line nowhere near the box has no segment near the ring.
+    const clear = runClearOf(line, i - 1, box);
+    if (clear) {
+      if (touch >= 0 && clear.last - 1 >= touch) return touch;
+      i = clear.last;
+      continue;
+    }
     const [a, b] = [line[i - 1], line[i]];
     if (!bboxMeetsSegment(box, a, b)) continue;
     for (let j = 0; j < n; j++) {

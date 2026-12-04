@@ -4,9 +4,7 @@ import { useRef, useState } from 'react';
 
 import { useGazeHush } from '@/features/locator';
 import { isChoosing } from '@/features/routes/cards/card-stack';
-import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
 import { MapCreditsSheet } from '@/features/routes/map/map-credits-sheet';
-import { MapView } from '@/features/routes/map/map-view';
 import { useMapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
@@ -45,12 +43,12 @@ import { isRidePickingOn } from '@/shared/config/env';
 import { useTurn } from '@/shared/hooks/commit-turn';
 
 import { AccountDialogs } from './account-dialogs';
+import { MemoizedMapCreditsDock, MemoizedMapView, MemoizedStudioTopBar } from './memoized-parts';
 import { OtherMaps } from './other-maps';
 import { PlaygroundCards } from './playground-cards';
 import { PlaygroundSaveSheets } from './playground-save-sheets';
 import { PlaygroundTools } from './playground-tools';
 import { HOTSPOT_MARKS, STUDIO_MAP_VIEW } from './studio-map-marks';
-import { StudioTopBar } from './studio-top-bar';
 import { WorkshopLocation } from './workshop-location';
 
 /** A draft's dashed line is DraftLines' to open: a tap on it is not an empty one. */
@@ -77,7 +75,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // Which of the three maps is shown. Only the Playground has tools: the others
   // stay behind the one map and its state, so a switch keeps the camera, the
   // basemap and a half-drawn line.
-  const { studioMap, chooseStudioMap } = useStudioMap();
+  const { studioMap, isCovered, chooseSwitchOption } = useStudioMap();
   // On a computer the wheel pans and Ctrl/⌘+wheel zooms, as in Figma.
   useWheelNavigation(map);
   const isPlayground = studioMap === 'playground';
@@ -85,7 +83,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const isContributors = CONTRIBUTIONS && studioMap === 'contributors';
   const switchRef = useRef<HTMLDivElement>(null);
   const handleOpenPlayground = () => {
-    chooseStudioMap('playground');
+    chooseSwitchOption('playground');
     // The button that was pressed leaves with the placeholder; focus goes to the switch.
     switchRef.current?.querySelector<HTMLInputElement>('input[value="playground"]')?.focus();
   };
@@ -112,8 +110,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     muted: !!saved.selected,
     ...HOTSPOT_MARKS,
   });
-  // The save panels and the toast, one at a time, the newest: a save's, or a
-  // problem (useSaveFlow).
+  // The save panels and the toast, one at a time, the newest: a save's or a problem (useSaveFlow).
   const saveFlow = useSaveFlow({
     isDrawing: draw.drawing,
     recoveryError: recovery.error,
@@ -126,7 +123,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // record of which uploads its save came from (contributors/actions).
   const contribution = useContributionStart({ map, draw, setNotice });
   const handleContributionStart = (start: ContributionStart) => {
-    chooseStudioMap('playground');
+    chooseSwitchOption('playground');
     contribution.begin(start);
   };
   // Routes and hotspots that are drafts only: the sidebar opens on them as on approved ones.
@@ -151,7 +148,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const routeCards = useRouteCards(map, saved, hotspots, {
     hush,
     isRidePickingOn,
-    isActive: isPlayground && !draw.drawing,
+    isActive: isPlayground && !draw.drawing && !isCovered,
     ownCard: draftTrip.trip,
     ownLayers: DRAFT_TAP_LAYERS,
     hiddenDirectionId: draw.target.directionId,
@@ -257,11 +254,12 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             target={target}
             saveFlow={saveFlow}
             contribution={contribution}
+            osmStart={starts.osm}
             draftHotspots={draftOnly.hotspots}
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <StudioTopBar ref={switchRef} value={studioMap} onChange={chooseStudioMap} />
+            <MemoizedStudioTopBar ref={switchRef} value={studioMap} onChange={chooseSwitchOption} />
             {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet); the New + says what it stands in the corner. */}
             <div
               ref={root}
@@ -275,7 +273,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             >
               {/* Inert on the other maps, so a keyboard cannot pan the camera that waits there. */}
               <div inert={!isPlayground && !isContributors} className="contents">
-                <MapView
+                <MemoizedMapView
                   onReady={setMap}
                   onLoadedChange={setIsMapLoaded}
                   {...STUDIO_MAP_VIEW}
@@ -286,7 +284,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 />
                 {/* The public map's ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
                 {!credits.isSheetMissing && (
-                  <MapCreditsDock
+                  <MemoizedMapCreditsDock
                     isDocked={cards.open}
                     onOpen={credits.open}
                     buttonRef={credits.buttonRef}

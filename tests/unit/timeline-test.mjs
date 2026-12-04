@@ -6,12 +6,8 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/timeline-test.mjs
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  SAME_HINTUAN_M,
-  labelGroups,
-  placeBoxes,
-  placeSummary,
-} from '../../src/features/routes/model/places.ts';
+import { SAME_HINTUAN_M, labelGroups, placeBoxes } from '../../src/features/routes/model/places.ts';
+import { placeSummary } from '../../src/features/studio/panels/place-summary.ts';
 import {
   drawnFromTheEnd,
   timelineFor,
@@ -215,6 +211,17 @@ test('each mini stop the line passes is a get-off dot, at the middle of its own 
   assert.ok(Math.abs(r.at[0] - 0.015) < 0.0003, `${r.at[0]}`);
   // Asked for through its own row, the far box gives the same place's cut.
   assert.equal(rideCut(vr(LINE), RIDE_HOTSPOTS, 'far').endHotspotId, 'far');
+});
+
+test('another place between two boxes of one place: each of its rows rides to its own box', () => {
+  // As Novaliches → Tala passes SM Fairview's terminal, Mindanao Avenue Station, then SM Fairview's
+  // babaan: the card lists SM Fairview twice, and its first row must not ride past the station.
+  const split = [...RIDE_HOTSPOTS, mini('station', 0.0175, 'Station')];
+  const first = rideCut(vr(LINE), split, 'near');
+  assert.equal(first.endHotspotId, 'near');
+  assert.ok(Math.abs(first.metres - 1.5 * KM) < 30, `${first.metres}`);
+  assert.equal(rideCut(vr(LINE), split, 'far').endHotspotId, 'far');
+  assert.ok(rideCut(vr(LINE), split, 'station').metres < rideCut(vr(LINE), split, 'far').metres);
 });
 
 test('a line drawn from the far end is cut on the leaving side', () => {

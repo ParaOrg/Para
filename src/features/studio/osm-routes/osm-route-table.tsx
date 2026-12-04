@@ -22,6 +22,7 @@ const COLUMNS: readonly { label: string; width: string; sortKey?: SortKey }[] = 
   { label: 'Version', width: 'w-18' },
   { label: 'Gaps', width: 'w-22', sortKey: 'gaps' },
   { label: 'Stops', width: 'w-16' },
+  { label: 'In Para', width: 'w-31' },
 ];
 
 /** How many columns a state's one cell spans. */

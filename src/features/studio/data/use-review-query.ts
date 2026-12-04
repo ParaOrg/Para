@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 
 import { refreshDraftBase } from './draft-base';
 import { listDrafts, putBack, takeDown } from './drafts';
+import { osmRouteLinkKeys } from './osm-route-link-keys';
 import { fetchPublicationState, type PublicationSubject } from './publication';
 import { runReviewCommand } from './review-commands';
 import { reviewKeys } from './review-keys';
@@ -18,8 +19,13 @@ export function useReviewMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: runReviewCommand,
-    // Even a refusal may mean another editor acted or our earlier answer was lost.
-    onSettled: () => client.invalidateQueries({ queryKey: reviewKeys.all }),
+    // Even a refusal may mean another editor acted or our earlier answer was lost. An approval
+    // can put a linked route on the map: the OSM routes page's In Para reads again too.
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: reviewKeys.all }),
+        client.invalidateQueries({ queryKey: osmRouteLinkKeys.all }),
+      ]),
   });
 }
 
@@ -41,7 +47,12 @@ export function useSubjectStatusMutation() {
       subject.status === 'approved'
         ? takeDown(subject.kind, subject.id)
         : putBack(subject.kind, subject.id),
-    onSettled: () => client.invalidateQueries({ queryKey: reviewKeys.all }),
+    // A route taken down or put back leaves or rejoins In Para on the OSM routes page.
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: reviewKeys.all }),
+        client.invalidateQueries({ queryKey: osmRouteLinkKeys.all }),
+      ]),
   });
 }
 

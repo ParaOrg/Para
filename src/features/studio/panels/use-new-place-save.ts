@@ -1,15 +1,11 @@
 import { useRef, useState } from 'react';
 
 import type { Ring } from '@/features/routes/geo/ring';
-import {
-  hotspotLabel,
-  parseAliases,
-  type HotspotKind,
-  type HotspotRow,
-} from '@/features/routes/model/hotspots';
+import { hotspotLabel, type HotspotKind, type HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { hotspotRefusal } from './hotspot-checks';
+import { parseAliases } from './parse-aliases';
 import { placeAlreadyNamed } from './places';
 import { useNearLines } from './use-near-lines';
 import { saveNewPlaceDraft } from '../data/draft-new-place';

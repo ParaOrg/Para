@@ -450,9 +450,21 @@ const where = () =>
   page.evaluate(async () =>
     JSON.stringify((await window.__src('draw-arrows'))?.features?.[0]?.geometry.coordinates),
   );
-const before = await where();
+// They flow for ARROWS_FLOW_MS (3 s of flowing) after the last edit, then rest; a press on the map
+// flows them again (direction-arrows.ts, draw-arrows.ts). Past the flow, at rest:
+await page.waitForTimeout(3500);
+const rested = await where();
 await page.waitForTimeout(400);
-check('far click: the chevrons move along it', before !== (await where()));
+check('far click: the chevrons rest once they have flowed their while', rested === (await where()));
+// A press on the map flows them again: the right button's, on the forest, where a right-click
+// finds no line to follow and the left button's click would add a point.
+const [px, py] = await proj(W);
+await page.mouse.move(box0.x + px, box0.y + py);
+await page.mouse.down({ button: 'right' });
+const pressedAt = await where();
+await page.waitForTimeout(400);
+check('far click: a press on the map flows them again', pressedAt !== (await where()));
+await page.mouse.up({ button: 'right' });
 await discard();
 // A 429, a 5xx or a timeout also leaves the gap freehand, so a freehand line
 // alone does not prove the router refused the point. Keep the router's answers

@@ -8,7 +8,8 @@ import {
   turnAt,
   type Piece,
 } from './beside-measure';
-import { metresOf, passesAlong } from './passes-along';
+import { lineMetres } from './line-index';
+import { passesAlong } from './passes-along';
 import type { Ring } from './ring';
 
 /*
@@ -61,7 +62,7 @@ export function besideAt(
 ): Beside | null {
   if (line.length < 2 || ring.length < 3) return null;
   if (!bboxesOverlap(lineBounds(line), bboxOf(ring, withinM + 1))) return null;
-  const along = metresOf(line);
+  const along = lineMetres(line);
   for (const leg of legsWithin(line, along, ring, withinM)) {
     const length = leg.reduce((sum, p) => sum + p.to - p.from, 0);
     if (length < BESIDE_ALONG_M) continue;

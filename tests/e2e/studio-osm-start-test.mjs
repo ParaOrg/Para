@@ -3,18 +3,20 @@
 // picker's search, the route's card, a drawing seeded from the route's line with its one gap to
 // check, the drawing kept over a reload, and its save a draft that publishes nothing; then, once
 // approved, "+ Add route" → "Start from an OSM route" filling the route's empty slot, the toast
-// saying the line runs the same way as the drawn one; last, the OSM routes page's table of the
-// same files, its search and mode in the address, Back, Map back to the map, a route's drawer, and
-// a drawing started from it. The OSM route
+// saying the line runs the same way as the drawn one, and its save, the link to the relation
+// refused, saying so with the draft kept; then the OSM routes page's table of the same files, its
+// search and mode in the address, Back, Map back to the map, a route's drawer, and a drawing
+// started from it, saved last as a new route linked to the relation (osm_route_link). The OSM route
 // files are the suite's own: one route from Philcoa to UP - Ikot, two published hotspots, with an
 // 82 m gap in it. The router has no roads here (save-studio answers every request with no route),
 // so the line between the seeded points is drawn straight; the seeding, the gap and the save do
 // not depend on the streets.
 //
 //   node tests/e2e/studio-osm-start-test.mjs     against http://localhost:5173
-import { BASE } from './lib/harness.mjs';
+import { BASE, waitFor } from './lib/harness.mjs';
 import {
   approveAll,
+  body,
   check,
   clickAt,
   directionsOf,
@@ -211,6 +213,13 @@ check(
   '  and nothing published: no route row, no publish call',
   tables.route.length === routesBefore && !writes.some((w) => /publish/.test(w.table)),
 );
+// The reload in step 4 left the drawing but not where it came from (useOsmRouteStart holds that
+// only while the page lasts): the hint is gone, and the save has no relation to link.
+check(
+  '  a drawing reloaded has forgotten its OSM route: no hint, no link written',
+  (await hint.count()) === 0 && tables.osm_route_link.length === 0,
+  JSON.stringify(tables.osm_route_link),
+);
 
 // ---- 6. The public page never asks for the OSM route files
 const publicPage = await page.context().newPage();
@@ -239,6 +248,50 @@ await go(LINE[1], 16);
 await clickAt([(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2], 700);
 const detail = page.getByTestId('route-line-detail');
 await detail.waitFor();
+
+// A detail open on the Playground waits under the OSM routes page and takes none of its Backs:
+// the page's Back closes the page and leaves the detail, the next Back closes the detail. Here,
+// where step 7 has just opened it (no drawing in progress), and probed as step 7 probes it.
+const tapAt = [(LINE[1][0] + LINE[2][0]) / 2, (LINE[1][1] + LINE[2][1]) / 2];
+/** What a failure needs: the map's layers under the tap, the element there, and what is open. */
+const whatIsOpen = async () =>
+  JSON.stringify(
+    await page.evaluate((ll) => {
+      const q = window.__map.project(ll);
+      const layers = window.__map.queryRenderedFeatures([q.x, q.y]).map((f) => f.layer.id);
+      const count = (id) => document.querySelectorAll(`[data-testid="${id}"]`).length;
+      return {
+        layers: [...new Set(layers)].slice(0, 6),
+        drawing: count('draw-toolbar') + count('snap-draw') > 0,
+        lineDetail: count('route-line-detail'),
+        card: count('card'),
+        chooser: count('chooser'),
+        sidebar: count('sidebar'),
+        view: new URL(window.location.href).search,
+      };
+    }, tapAt),
+  );
+const isDetailOpenBefore = (await detail.count()) > 0;
+const openBefore = await whatIsOpen();
+const osmTable = page.getByRole('table', { name: 'OSM routes' });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await osmTable.waitFor();
+await page.goBack();
+await osmTable.waitFor({ state: 'detached' });
+await page.waitForTimeout(600);
+const isDetailOpenAfterBack = (await detail.count()) > 0;
+const openAfterBack = await whatIsOpen();
+await page.goBack();
+await page.waitForTimeout(600);
+check(
+  'a route’s detail open under the OSM routes page: Back closes the page and leaves it, Back again closes it',
+  isDetailOpenBefore && isDetailOpenAfterBack && (await detail.count()) === 0,
+  `before ${openBefore}; after Back ${openAfterBack}; after a second Back ${await whatIsOpen()}`,
+);
+// The detail again, for "+ Add route".
+await go(LINE[1], 16);
+await clickAt(tapAt, 700);
+await detail.waitFor();
 await detail.getByRole('button', { name: '+ Add route' }).click();
 await page.getByRole('menuitem', { name: 'Start from an OSM route' }).click();
 await picker.waitFor();
@@ -264,9 +317,29 @@ check(
   toast,
 );
 await done();
+// Saved with the database refusing the link, as it would for an account that is no longer an
+// editor: the draft is stored first, so only the link is missing, and the toast says so.
+const REFUSED_LINK = /\/rest\/v1\/osm_route_link/;
+await page.route(REFUSED_LINK, (route) =>
+  route.fulfill({
+    status: 403,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      code: '42501',
+      message: 'new row violates row-level security policy for table "osm_route_link"',
+      details: null,
+      hint: null,
+    }),
+  }),
+);
 const slotWrites = log.length;
 await saveButton().click();
-await drafted();
+const isRefusalSaid = await waitFor(async () =>
+  (await body()).includes(
+    'Saved, but its link to OSM route 999001 was not recorded (this account may not record links)',
+  ),
+);
+await page.unroute(REFUSED_LINK);
 const slotDraft = draftOf('route', osmRoute?.id);
 const slotDirections = slotDraft?.payload.directions ?? [];
 check(
@@ -279,6 +352,11 @@ check(
     .map((w) => `${w.method} ${w.table}`)
     .join(', '),
 );
+check(
+  '  its link refused, the toast says so in words: the draft above is saved all the same',
+  isRefusalSaid,
+  (await page.getByTestId('toast').allInnerTexts()).join(' '),
+);
 
 // ---- 8. The OSM routes page (.scratch/osm-routes-page): the same files, as a table
 // The switch's radio is held by React, so a click asks for the page; the band that then shows is
@@ -288,11 +366,20 @@ await page.getByRole('heading', { name: 'OSM routes', level: 1 }).waitFor();
 const osmOption = page.getByRole('radio', { name: 'OSM routes' });
 check(
   'the map switch’s OSM routes opens the page under the switch, checked and focused, as a map is',
-  new URL(page.url()).searchParams.get('view') === 'osm-routes' &&
+  new URL(page.url()).search === '?map=playground&view=osm-routes' &&
     (await osmOption.isChecked()) &&
     (await osmOption.evaluate((el) => el === document.activeElement)) &&
-    (await page.getByRole('radiogroup', { name: 'Map' }).getByRole('radio').count()) === 4,
+    (await page.getByRole('radiogroup', { name: 'Studio view' }).getByRole('radio').count()) === 4,
 );
+// The approved route linked to the relation, as a save from it would have linked it (step 1's
+// drawing forgot its OSM route over the reload; step 7's link was refused on purpose).
+tables.osm_route_link.push({
+  osm_relation_id: ID,
+  route_id: osmRoute?.id,
+  osm_version: 4,
+  linked_by: null,
+  linked_at: '2026-12-03T00:00:00Z',
+});
 await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
 const table = page.getByRole('table', { name: 'OSM routes' });
 await table.getByText('Philcoa → UP Ikot (test)').waitFor({ timeout: 15000 });
@@ -306,6 +393,28 @@ check(
   (await table.getByText('1 gap', { exact: true }).isVisible()) &&
     (await table.getByText('30 Jul 2026').isVisible()),
 );
+const osmRow = table.getByRole('row').filter({ hasText: 'Philcoa → UP Ikot (test)' });
+const isRowInPara = await waitFor(
+  async () => (await osmRow.getByText('In Para', { exact: true }).count()) === 1,
+);
+check(
+  '  and that it is in Para: the approved route drawn from it is linked',
+  isRowInPara,
+  await osmRow.innerText(),
+);
+await page.goto(`${BASE}/studio/?view=osm-routes&q=T999&in-para=no`, { waitUntil: 'load' });
+await page.getByText('No routes match these filters').waitFor({ timeout: 15000 });
+const inParaChip = page.getByRole('button', { name: /In Para/ }).first();
+check(
+  '  In Para: No, from the address, hides it, the chip saying No',
+  /No/.test(await inParaChip.innerText()),
+  await inParaChip.innerText(),
+);
+await page.goto(`${BASE}/studio/?view=osm-routes&q=T999&in-para=yes`, { waitUntil: 'load' });
+await table.getByText('Philcoa → UP Ikot (test)').waitFor({ timeout: 15000 });
+check('  In Para: Yes keeps it', (await table.getByRole('row').count()) === 2);
+await page.goto(`${BASE}/studio/?view=osm-routes&q=T999`, { waitUntil: 'load' });
+await table.getByText('Philcoa → UP Ikot (test)').waitFor({ timeout: 15000 });
 await page.getByRole('radiogroup', { name: 'Mode' }).getByText('Bus').click();
 await page.getByText('No routes match these filters').waitFor();
 check(
@@ -317,14 +426,51 @@ await table.getByText('Philcoa → UP Ikot (test)').waitFor();
 check('  Back steps back to All', new URL(page.url()).searchParams.get('mode') === null);
 await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
 await table.waitFor({ state: 'detached' });
+const playgroundOption = page.getByRole('radio', { name: 'Playground' });
 check(
-  '  Playground on the switch leaves the page for the map, there under it all along',
+  '  Playground on the switch leaves the page for the map, there under it all along, the focus on the map’s switch',
   new URL(page.url()).searchParams.get('map') === 'playground' &&
-    (await page.evaluate(() => !!window.__map?.loaded())),
+    (await page.evaluate(() => !!window.__map?.loaded())) &&
+    (await playgroundOption.isChecked()) &&
+    (await playgroundOption.evaluate((el) => el === document.activeElement)),
+);
+// Back and Forward between the map and the page: the focus, left nowhere by each move, goes to
+// the switch of the band that shows.
+const isFocused = (locator) => locator.evaluate((el) => el === document.activeElement);
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+await page.goBack();
+await table.waitFor({ state: 'detached' });
+const isMapSwitchFocusedOnBack = await isFocused(playgroundOption);
+await page.goForward();
+await table.waitFor();
+check(
+  '  Back to the map puts the focus on its switch, Forward to the page on the page’s',
+  isMapSwitchFocusedOnBack && (await isFocused(page.getByRole('radio', { name: 'OSM routes' }))),
+);
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
+await table.waitFor({ state: 'detached' });
+
+// The page over another map: opened from Public it keeps Public under it, and Public leaves it.
+await page.getByRole('radio', { name: 'Public' }).click({ force: true });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
+const overPublic = new URL(page.url()).search;
+await page.getByRole('radio', { name: 'Public' }).click({ force: true });
+await table.waitFor({ state: 'detached' });
+check(
+  '  opened over Public, the page keeps Public under it, and Public on its switch leaves it',
+  overPublic === '?map=public&view=osm-routes' &&
+    new URL(page.url()).search === '?map=public' &&
+    (await page.getByRole('radio', { name: 'Public' }).isChecked()),
+  `${overPublic} then ${new URL(page.url()).search}`,
 );
 
-// ---- 9. The drawer, and a Para route started from it
-await page.goBack();
+// ---- 9. The drawer, and a Para route started from it. The page is opened over the Playground,
+// where the drawing begins, so step 9b's sidebar is the map's under the page too.
+await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
+await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
+await table.waitFor();
 const row = table.getByRole('button', { name: 'Philcoa → UP Ikot (test)' });
 await row.click();
 const drawer = page.getByRole('complementary', { name: 'Philcoa → UP Ikot (test)' });
@@ -334,6 +480,11 @@ check(
   (await drawer.evaluate((el) => el === document.activeElement)) &&
     new URL(page.url()).searchParams.get('route') === String(ID) &&
     (await drawer.getByText('1 — 82 m').isVisible()),
+);
+check(
+  '  its In Para row names the Para route it was drawn as',
+  await drawer.getByText('Drawn as Philcoa – UP - Ikot').isVisible(),
+  (await drawer.innerText()).replace(/\s+/g, ' ').slice(-300),
 );
 await page.keyboard.press('Escape');
 await drawer.waitFor({ state: 'detached' });
@@ -356,10 +507,10 @@ check(
 // ---- 9b. A drawing's sidebar stands beside the map; on the page the switch stays put, the table
 // takes the whole width, and the picture is kept for a look.
 const hasSidebar = await page.getByTestId('sidebar').isVisible();
-const mapSwitchBox = await page.getByRole('radiogroup', { name: 'Map' }).boundingBox();
+const mapSwitchBox = await page.getByRole('radiogroup', { name: 'Studio view' }).boundingBox();
 await page.goBack();
 await table.waitFor();
-const pageSwitchBox = await page.getByRole('radiogroup', { name: 'Map' }).boundingBox();
+const pageSwitchBox = await page.getByRole('radiogroup', { name: 'Studio view' }).boundingBox();
 const tableBox = await table.boundingBox();
 await page.screenshot({ path: 'studio-osm-start-test-sidebar-page.png' });
 const sameBox = ['x', 'y', 'width', 'height'].every(
@@ -435,13 +586,32 @@ check(
   `${await pointsShown()} points, selected ${await selectedPoints()}, Space taken ${spaceTaken}`,
 );
 await page.setViewportSize({ width: 1280, height: 800 });
-await page.locator('body').focus();
+// Forward leaves the focus on the map's switch, a radio: the shortcuts work there at once.
+const isOnSwitch = await isFocused(playgroundOption);
 await page.keyboard.press('Control+z');
 await page.waitForTimeout(600);
 check(
-  '  on the map again, Ctrl+Z undoes the added point: the keys were resting, not broken',
-  (await pointsShown()) === pointsBefore - 1,
-  `${await pointsShown()} points`,
+  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the switch: the keys rested',
+  isOnSwitch && (await pointsShown()) === pointsBefore - 1,
+  `${await pointsShown()} points, focus on the switch ${isOnSwitch}`,
+);
+
+// ---- 11. The drawing begun from the drawer, saved: a new route, linked under its draft's id to
+// the relation it was drawn from, at the version drawn. Its ends are the approved route's: a via
+// makes it a route of its own.
+const draftsBefore = tables.draft.length;
+await done();
+await page.getByLabel('Via (if applicable)').fill('Katipunan');
+await saveButton().click();
+await drafted();
+const newDraft = tables.draft.slice(draftsBefore).find((d) => d.kind === 'route' && d.is_new);
+const linkOf = () => tables.osm_route_link.find((l) => l.route_id === newDraft?.subject_id);
+const isLinked = await waitFor(async () => !!linkOf());
+const link = linkOf();
+check(
+  'the drawer’s drawing saved is a new route draft, linked to its relation under the draft’s id',
+  !!newDraft && isLinked && link?.osm_relation_id === ID && link?.osm_version === 4,
+  JSON.stringify(tables.osm_route_link),
 );
 
 await finish('studio-osm-start-test.png');

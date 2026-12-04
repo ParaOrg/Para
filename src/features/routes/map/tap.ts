@@ -2,6 +2,7 @@ import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 
 import { clearlyNearest } from './clearly-nearest';
 import { areHotspotsTappable } from './hotspot-tappable';
+import { hoverLayer } from './hover-query';
 import { LAYERS } from './layers';
 
 /**
@@ -49,11 +50,11 @@ export function tapBox(
 }
 
 /**
- * Binds a layer's mouseenter and mouseleave, the hand the cursor turns into
- * over a line or a box (use-route-taps.ts, use-hotspot-taps.ts), only where a pointer can
- * hover. MapLibre answers such a pair with a query of the rendered features
- * on every mousemove, and a finger's tap raises one before its click, so on a
- * phone each tap would cost four queries for a cursor it never shows. Where
+ * Binds a layer's mouseenter and mouseleave (hoverLayer), the hand the cursor
+ * turns into over a line or a box (use-route-taps.ts, use-hotspot-taps.ts),
+ * only where a pointer can hover. Such a pair reads what is under the mouse on
+ * every mousemove, and a finger's tap raises one before its click, so on a
+ * phone each tap would cost a query for a cursor it never shows. Where
  * `(any-hover: hover)` holds as the hook binds (a mouse, a trackpad, a laptop's
  * touch screen with its trackpad), the pair is bound at once. Where it does
  * not, the pair waits for it to hold (a mouse paired with a phone or a tablet,
@@ -72,22 +73,18 @@ export function bindHover(
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(any-hover: hover)')
       : null;
-  let bound = false;
+  let unbind: (() => void) | null = null;
   const bind = () => {
-    if (bound || (query && !query.matches)) return;
-    bound = true;
+    if (unbind || (query && !query.matches)) return;
     query?.removeEventListener('change', bind);
-    map.on('mouseenter', layer, enter);
-    map.on('mouseleave', layer, leave);
+    unbind = hoverLayer(map, layer, enter, leave);
   };
   bind();
-  if (!bound) query?.addEventListener('change', bind);
+  if (!unbind) query?.addEventListener('change', bind);
   return () => {
     query?.removeEventListener('change', bind);
-    if (!bound) return;
-    bound = false;
-    map.off('mouseenter', layer, enter);
-    map.off('mouseleave', layer, leave);
+    unbind?.();
+    unbind = null;
   };
 }
 

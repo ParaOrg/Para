@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { memo, useId, useState, type FormEvent } from 'react';
 
 import { hotspotLabel } from '@/features/routes/model/hotspots';
 import { isLineMode } from '@/features/routes/model/routes';
@@ -20,6 +20,13 @@ import { useSavePanel, type UseSavePanelOptions } from './use-save-panel';
 import { useStoredDraft } from './use-stored-draft';
 import { useUnpublish } from './use-unpublish';
 import { ViaField } from './via-field';
+
+// The fields that read none of the line: each point added or undone re-renders the panel, and
+// they keep their render unless their own value changes.
+const MemoizedRouteInfoHeading = memo(RouteInfoHeading);
+const MemoizedLoopToggle = memo(LoopToggle);
+const MemoizedViaField = memo(ViaField);
+const MemoizedModeField = memo(ModeField);
 
 interface SavePanelProps extends UseSavePanelOptions {
   /** Why a save can't go yet, said under the form; null when it can. Beside the map only. */
@@ -118,7 +125,7 @@ export function SavePanel({
     >
       <div className={isBeside ? BESIDE_BODY : 'flex flex-col gap-5'}>
         <section className="flex flex-col gap-3">
-          <RouteInfoHeading
+          <MemoizedRouteInfoHeading
             id={headingId}
             hasDraft={stored.footer.hasDraft}
             isEdit={!!existing}
@@ -126,7 +133,11 @@ export function SavePanel({
             isLoop={isLoop}
             isRouteLocked={routeLocked}
           />
-          <LoopToggle isLoop={isLoop} isLocked={panel.loopLocked} onChange={panel.setIsLoop} />
+          <MemoizedLoopToggle
+            isLoop={isLoop}
+            isLocked={panel.loopLocked}
+            onChange={panel.setIsLoop}
+          />
           {isLoop ? (
             <IkotNameField
               value={panel.signboard}
@@ -152,13 +163,13 @@ export function SavePanel({
               onPlaceCancel={ends.closeMaking}
             />
           )}
-          <ViaField
+          <MemoizedViaField
             value={panel.via}
             isLoop={isLoop}
             isLocked={routeLocked}
             onChange={panel.setVia}
           />
-          <ModeField mode={panel.mode} isLocked={modeLocked} onChange={panel.setMode} />
+          <MemoizedModeField mode={panel.mode} isLocked={modeLocked} onChange={panel.setMode} />
         </section>
 
         {/* Add signboard, beside the map on an existing direction: a placeholder until it is drawn. */}

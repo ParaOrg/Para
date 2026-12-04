@@ -27,6 +27,11 @@ export type NeedsWork = 'gaps' | 'no-stops' | 'clipped';
 
 export const NEEDS_WORK: readonly NeedsWork[] = ['gaps', 'no-stops', 'clipped'];
 
+/** Whether a route is drawn in Para (the In Para facet). */
+export type InPara = 'yes' | 'no';
+
+export const IN_PARA: readonly InPara[] = ['yes', 'no'];
+
 /** The sortable columns. */
 export type SortKey = 'edited' | 'name' | 'ref' | 'gaps';
 
@@ -45,6 +50,7 @@ export interface OsmTableQuery {
   edited: EditedFilter;
   needsWork: readonly NeedsWork[];
   networks: readonly string[];
+  inPara: readonly InPara[];
   sort: OsmTableSort;
   /** From 1. */
   page: number;
@@ -61,6 +67,7 @@ export const DEFAULT_QUERY: OsmTableQuery = {
   edited: { kind: 'any' },
   needsWork: [],
   networks: [],
+  inPara: [],
   sort: DEFAULT_SORT,
   page: 1,
   routeId: null,
@@ -72,7 +79,8 @@ export function hasFilters(query: OsmTableQuery): boolean {
     query.search !== '' ||
     query.edited.kind !== 'any' ||
     query.needsWork.length > 0 ||
-    query.networks.length > 0
+    query.networks.length > 0 ||
+    query.inPara.length > 0
   );
 }
 
