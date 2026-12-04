@@ -344,7 +344,7 @@ try {
   check("once the map is up, the status bar wears the map's background", !!bar, String(bar));
 
   // The worker installs, activates and precaches on the first visit, once the map's opening has
-  // settled (after-first-screen.ts): its tiles all in, which a live run's basemap can take over
+  // been drawn (after-first-screen.ts): its tiles all in, which a live run's basemap can take over
   // 20 s to bring, or at the latest 60 s in.
   const sw = await page.evaluate(async () => {
     const reg = await Promise.race([

@@ -1,6 +1,6 @@
 // What a first visit leaves until the map's opening is drawn (.scratch/commuter-load/report.md,
-// fix 3): the offline worker's registration waits for the opening to settle, at its first 'idle' or
-// 'error' (src/features/routes/map/opening-settled.ts, src/features/published-map/after-first-screen.ts),
+// fix 3): the offline worker's registration waits for the map's first screen drawn
+// (src/features/published-map/after-first-screen.ts; when, tests/unit/opening-drawn-test.mjs),
 // and the establishments' chunk for a zoom near the lowest its layers show at
 // (src/features/routes/map/establishment-loader.ts).
 //
@@ -12,16 +12,13 @@ import { registerHooks } from 'node:module';
 import {
   FIRST_SCREEN_WAIT_MS,
   afterFirstScreen,
+  firstScreenSignal,
 } from '../../src/features/published-map/after-first-screen.ts';
 import {
   ESTABLISHMENT_ANCHOR,
   ESTABLISHMENTS_NEAR_ZOOM,
   drawEstablishments,
 } from '../../src/features/routes/map/establishment-loader.ts';
-import {
-  openingSettledSignal,
-  settleOnOpening,
-} from '../../src/features/routes/map/opening-settled.ts';
 
 // The markers' glyphs are imported as `.svg?raw`, which only Vite reads: here each is an empty
 // module (as establishments-test does), so the chunk's layers can be read for their zooms.
@@ -37,8 +34,8 @@ const { OVERTURE_LAYER } = await import('../../src/features/routes/map/establish
 const { LANDMARK_LAYER } = await import('../../src/features/routes/map/landmark-markers.ts');
 const { TERMINAL_LAYER } = await import('../../src/features/routes/map/terminal-markers.ts');
 
-test('the opening settled runs what waits for it once, and what comes later at once', () => {
-  const signal = openingSettledSignal();
+test('the first screen drawn runs what waits for it once, and what comes later at once', () => {
+  const signal = firstScreenSignal();
   const ran = [];
   signal.after(() => ran.push('a'));
   signal.after(() => ran.push('b'));
@@ -50,7 +47,7 @@ test('the opening settled runs what waits for it once, and what comes later at o
   assert.deepEqual(ran, ['a', 'b', 'c']);
 });
 
-test("a return visit's worker starts at once; a first visit's once the opening settles", () => {
+test("a return visit's worker starts at once; a first visit's once the first screen is drawn", () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     let returns = 0;
@@ -61,7 +58,7 @@ test("a return visit's worker starts at once; a first visit's once the opening s
     );
     assert.equal(returns, 1);
 
-    const signal = openingSettledSignal();
+    const signal = firstScreenSignal();
     let firsts = 0;
     afterFirstScreen(true, () => firsts++, signal.after);
     assert.equal(firsts, 0);
@@ -74,10 +71,10 @@ test("a return visit's worker starts at once; a first visit's once the opening s
   }
 });
 
-test('a first visit whose map never settles starts the worker at the cap, once', () => {
+test('a first visit whose map is never drawn starts the worker at the cap, once', () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
-    const signal = openingSettledSignal();
+    const signal = firstScreenSignal();
     let firsts = 0;
     afterFirstScreen(true, () => firsts++, signal.after);
     mock.timers.tick(FIRST_SCREEN_WAIT_MS - 1);
@@ -85,7 +82,7 @@ test('a first visit whose map never settles starts the worker at the cap, once',
     mock.timers.tick(1);
     assert.equal(firsts, 1);
     signal.mark();
-    assert.equal(firsts, 1, 'not again at a late settling');
+    assert.equal(firsts, 1, 'not again at a late drawing');
   } finally {
     mock.timers.reset();
   }
@@ -156,56 +153,4 @@ test('a map that opens near (the studio, at 11) draws them as its style arrives'
   drawEstablishments(map, { hasTerminalMarkers: false });
   map.fire('styledata');
   assert.equal(map.anchorAsks, 1);
-});
-
-/** A map that fires 'idle' and 'error', with or without its routes drawn (routesDrawn's questions). */
-const settlingMap = () => {
-  const handlers = new Map();
-  const map = {
-    hasRoutes: false,
-    getSource: () => (map.hasRoutes ? {} : undefined),
-    getLayer: () => (map.hasRoutes ? {} : undefined),
-    isSourceLoaded: () => map.hasRoutes,
-    querySourceFeatures: () => (map.hasRoutes ? [{}] : []),
-    on: (type, f) => handlers.set(type, [...(handlers.get(type) ?? []), f]),
-    off: (type, f) =>
-      handlers.set(
-        type,
-        (handlers.get(type) ?? []).filter((g) => g !== f),
-      ),
-    once: (type, f) => {
-      const g = () => {
-        map.off(type, g);
-        f();
-      };
-      map.on(type, g);
-    },
-    fire: (type) => [...(handlers.get(type) ?? [])].forEach((f) => f()),
-  };
-  return map;
-};
-
-test("the opening settles at the first 'idle' with the routes drawn, not one before them", () => {
-  const map = settlingMap();
-  let marks = 0;
-  settleOnOpening(map, () => marks++);
-  map.fire('idle');
-  assert.equal(marks, 0, 'made at the centre, the map file still on its way');
-  map.hasRoutes = true;
-  map.fire('idle');
-  assert.equal(marks, 1);
-  map.fire('idle');
-  assert.equal(marks, 1, 'once');
-});
-
-test("a map that fails settles its opening at its first 'error'", () => {
-  const map = settlingMap();
-  let marks = 0;
-  settleOnOpening(map, () => marks++);
-  map.fire('error');
-  assert.equal(marks, 1);
-  map.hasRoutes = true;
-  map.fire('idle');
-  map.fire('error');
-  assert.equal(marks, 1, 'and no more after');
 });

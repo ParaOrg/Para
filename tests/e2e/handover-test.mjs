@@ -102,6 +102,9 @@ try {
   const old = serveWorker(oldWorker);
   await ctx.route(isWorker, old);
   await page.goto(`${base}/`, { waitUntil: 'load' });
+  // Registered as the old app registered it, at once: this build's page leaves a first visit's
+  // worker until its map is drawn (after-first-screen.ts), which a basemap out of reach never is.
+  await page.evaluate(() => navigator.serviceWorker.register('/sw.js'));
   await page
     .waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 })
     .catch(() => {});

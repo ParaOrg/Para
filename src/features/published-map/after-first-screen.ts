@@ -1,22 +1,56 @@
-import { afterOpeningSettled } from '@/features/routes/map/opening-settled';
+import type { MapLibreMap } from 'maplibre-gl';
+import { useEffect } from 'react';
 
-/** How long a first visit waits for the map's opening to settle, at most. */
+import { whenOpeningDrawn } from '@/features/routes/map/opening-drawn';
+
+/** How long a first visit waits for the map's opening to be drawn, at most. */
 export const FIRST_SCREEN_WAIT_MS = 60_000;
+
+/** The first screen drawn: what waits for it runs once, at once if it already has been. */
+export function firstScreenSignal() {
+  let isDrawn = false;
+  const waiting: (() => void)[] = [];
+  return {
+    mark(): void {
+      if (isDrawn) return;
+      isDrawn = true;
+      for (const then of waiting.splice(0)) then();
+    },
+    after(then: () => void): void {
+      if (isDrawn) then();
+      else waiting.push(then);
+    },
+  };
+}
+
+const signal = firstScreenSignal();
+
+/**
+ * Marks the page's first screen drawn at the public map's opening drawn, streets and routes
+ * (whenOpeningDrawn). Kept here, on the public page alone, rather than in MapView, which every
+ * page's shared code carries.
+ */
+export function useFirstScreenDrawn(map: MapLibreMap | null): void {
+  useEffect(() => {
+    if (!map) return;
+    return whenOpeningDrawn(map, signal.mark);
+  }, [map]);
+}
 
 /**
  * Runs `then` (the offline worker's registration, pwa.ts) at once on a return visit, and on a
- * first visit once the map's opening has settled, drawn or failed (opening-settled.ts), or after
- * FIRST_SCREEN_WAIT_MS if it never does (no WebGL, so no map at all): once either way.
+ * first visit once the map's first screen is drawn (useFirstScreenDrawn), or after
+ * FIRST_SCREEN_WAIT_MS if it never is (a map that failed, no WebGL): once either way.
  *
  * On a first visit the worker's install and its precache would otherwise share the link with the
  * opening's tiles, sprite and glyphs, and hold the streets back (.scratch/commuter-load/report.md,
- * fix 3). A commuter who leaves before the map is drawn gets no offline copy until their next
- * visit. A return visit is the worker's already, so it waits for nothing.
+ * fix 3): about 160 kB on Slow 4G. A commuter who leaves before the map is drawn gets no offline
+ * copy until their next visit. A return visit is the worker's already, so it waits for nothing.
  */
 export function afterFirstScreen(
   isFirstVisit: boolean,
   then: () => void,
-  afterSettled: (then: () => void) => void = afterOpeningSettled,
+  afterDrawn: (then: () => void) => void = signal.after,
 ): void {
   if (!isFirstVisit) {
     then();
@@ -30,5 +64,5 @@ export function afterFirstScreen(
     then();
   };
   const timer = setTimeout(runOnce, FIRST_SCREEN_WAIT_MS);
-  afterSettled(runOnce);
+  afterDrawn(runOnce);
 }
