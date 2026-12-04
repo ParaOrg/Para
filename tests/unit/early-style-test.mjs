@@ -7,10 +7,14 @@
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/early-style-test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-import { basemapStyleEarlyScript } from '../../scripts/node/vite-plugins/basemap-style-early.ts';
+import {
+  OPENING_FONTS,
+  basemapStyleEarlyScript,
+} from '../../scripts/node/vite-plugins/basemap-style-early.ts';
 import {
   BASEMAPS,
   COLOUR,
@@ -160,4 +164,68 @@ test('an early answer that is not a style, or failed, hands MapLibre the URL, as
   const failed = { url: MONOCHROME.url, style: Promise.reject(new TypeError('offline')) };
   failed.style.catch(() => {});
   assert.equal((await initialWith(failed, MONOCHROME)).style, MONOCHROME.url);
+});
+
+// The opening view's letters, asked for with the style, beside the tiles (MapLibre asks only
+// once a tile is unpacked).
+
+const GLYPHS = 'https://tiles.example/assets/fonts/{fontstack}/{range}.pbf';
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+/** The early script on a page `readyState` far, with `style` as the network's answer for the style. */
+function runWithLetters(style, readyState) {
+  const asked = [];
+  const loads = [];
+  const window = {
+    fetch: (url) => {
+      asked.push(url);
+      return Promise.resolve({ ok: true, json: async () => style, arrayBuffer: async () => null });
+    },
+    addEventListener: (type, listener) => type === 'load' && loads.push(listener),
+    localStorage: storage(null),
+    document: { ...page(HOST), readyState },
+  };
+  window.window = window;
+  vm.runInNewContext(basemapStyleEarlyScript(), window);
+  return { asked, load: () => loads.forEach((listener) => listener()) };
+}
+
+const letters = (fonts) =>
+  fonts.map((f) => GLYPHS.replace('{fontstack}', f).replace('{range}', '0-255'));
+
+test("with the style in and the page loaded, the first range of each opening face is asked, as MapLibre's glyph manager names it", async () => {
+  const { asked } = runWithLetters({ ...STYLE, glyphs: GLYPHS }, 'complete');
+  await settle();
+  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS));
+  assert.match(asked[1], / /, 'the face name as MapLibre puts it in, its spaces left to fetch');
+});
+
+test("the letters wait for the page's load: the app's code keeps the link until then", async () => {
+  const { asked, load } = runWithLetters({ ...STYLE, glyphs: GLYPHS }, 'interactive');
+  await settle();
+  assert.equal(asked.length, 1, 'the style alone');
+  load();
+  await settle();
+  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS));
+});
+
+test('no letters are asked for a style with no glyphs, or no style', async () => {
+  for (const style of [STYLE, undefined, { ...STYLE, glyphs: 42 }]) {
+    const { asked, load } = runWithLetters(style, 'complete');
+    load();
+    await settle();
+    assert.equal(asked.length, 1, JSON.stringify(style));
+  }
+});
+
+test('the opening faces are the ones Para draws its own labels in', () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const own = new Set(
+    [
+      '../../src/features/routes/map/monochrome.ts',
+      '../../src/features/routes/map/saved-hotspots-labels.ts',
+      '../../src/features/routes/map/terminal-dots-layer.ts',
+    ].flatMap((path) => [...read(path).matchAll(/'(Noto Sans [A-Za-z]+)'/g)].map((m) => m[1])),
+  );
+  assert.deepEqual([...own].sort(), [...OPENING_FONTS].sort());
 });
