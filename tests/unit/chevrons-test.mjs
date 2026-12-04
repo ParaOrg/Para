@@ -407,9 +407,10 @@ test('a move that starts as another ends, or a frame after (the studio wheel’s
   frame();
   frame();
   assert.equal(moves(), 6);
-  // Undone with a draw for the view still to come: it never comes.
+  // Undone with a draw for the view still to come, a frame into its two: it never comes.
   map.fire('movestart');
   map.fire('moveend');
+  frame();
   const before = moves();
   await act(async () => root.unmount());
   frame();

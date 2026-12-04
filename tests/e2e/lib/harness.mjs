@@ -184,10 +184,10 @@ export const waitForSource = async (page, id, ms = 20000) => {
 };
 
 /**
- * The sources that never come to rest while their chevrons flow, set afresh
- * fifteen times a second (flowChevrons, direction-arrows.ts): a lit route's
- * and the studio's drawn line's (draw-arrows.ts). The map is at rest all the
- * same, though MapLibre's loaded() and 'idle' wait on them.
+ * The sources that do not come to rest while their chevrons flow, set afresh
+ * fifteen times a second for their 3 s (flowChevrons, direction-arrows.ts):
+ * a lit route's and the studio's drawn line's (draw-arrows.ts). The map is at
+ * rest all the same, though MapLibre's loaded() and 'idle' wait on them.
  */
 const FLOWING_SOURCES = ['direction-arrows', 'draw-arrows'];
 
