@@ -1,0 +1,11 @@
+import { readFileSync } from 'node:fs';
+const [file, kind = 'return', runI = '0'] = process.argv.slice(2);
+const d = JSON.parse(readFileSync(file, 'utf8'));
+const v = d.runs[Number(runI)][kind];
+const ev = [];
+for (const [k, t] of Object.entries(v.marks)) ev.push([t, `MARK ${k}`]);
+for (const l of v.loafs) ev.push([l.start, `LoAF ${l.dur}ms (block ${l.block}, render ${l.render}) ${l.scripts.filter((s) => s.dur >= 10).map((s) => `${s.inv?.slice(0, 40)}:${s.fn || ''}@${(s.url || '').split('/').pop().slice(0, 25)} ${s.dur}`).join(' | ')}`]);
+for (const t of v.longTasks) ev.push([t.start, `  long ${t.dur}`]);
+for (const r of v.requests) ev.push([r.start, `  req ${r.path.slice(0, 50)} → ${r.end} (${r.bytes}B)`]);
+ev.sort((a, b) => a[0] - b[0]);
+for (const [t, s] of ev) if (t <= (v.settledAt ?? 1e9)) console.log(String(t).padStart(6), s);
