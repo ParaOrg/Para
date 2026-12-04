@@ -1,7 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
-import { whenOpeningDrawn } from '@/features/routes/map/opening-drawn';
+import { useOpeningDrawn } from '@/features/routes/map/opening-drawn';
 
 /** How long a first visit waits for the map's opening to be drawn, at most. */
 export const FIRST_SCREEN_WAIT_MS = 60_000;
@@ -26,15 +26,17 @@ export function firstScreenSignal() {
 const signal = firstScreenSignal();
 
 /**
- * Marks the page's first screen drawn at the public map's opening drawn, streets and routes
- * (whenOpeningDrawn). Kept here, on the public page alone, rather than in MapView, which every
- * page's shared code carries.
+ * True from the public map's opening drawn, streets and routes (useOpeningDrawn), when it also
+ * marks the page's first screen drawn for afterFirstScreen. What waits for the map rather than
+ * cover it as it loads reads it: the install prompt. Kept here, on the public page alone, rather
+ * than in MapView, which every page's shared code carries.
  */
-export function useFirstScreenDrawn(map: MapLibreMap | null): void {
+export function useFirstScreenDrawn(map: MapLibreMap | null): boolean {
+  const isDrawn = useOpeningDrawn(map);
   useEffect(() => {
-    if (!map) return;
-    return whenOpeningDrawn(map, signal.mark);
-  }, [map]);
+    if (isDrawn) signal.mark();
+  }, [isDrawn]);
+  return isDrawn;
 }
 
 /**
