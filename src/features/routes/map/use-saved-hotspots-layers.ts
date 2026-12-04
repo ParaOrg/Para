@@ -17,6 +17,7 @@ import {
   hiddenHotspotFilters,
 } from './saved-hotspots-layers';
 import { maskStations } from './station-mask';
+import { uncheckedAdds } from './unchecked-adds';
 import { useHotspotPins } from './use-hotspot-pins';
 import { warmSoon, type Twin } from './warm-programs';
 import { ringToPolygon, type Ring } from '../geo/ring';
@@ -51,13 +52,12 @@ export function useSavedHotspotsLayers(
   dotKinds?: readonly HotspotKind[],
 ) {
   // The hotspots the source was last laid out from: added with them when they are already in,
-  // laid out in the one worker round trip that adds the source rather
-  // than an empty one and then the hotspots; later ones are the next
-  // effect's, and the same ones are not laid out twice.
+  // laid out in the one worker round trip that adds the source rather than an empty one and
+  // then the hotspots; later ones are the next effect's, and the same ones are not laid out twice.
   const laidOut = useRef<readonly Hotspot[] | null>(null);
   useEffect(() => {
     if (!map || map.getSource(SRC)) return;
-    addSavedHotspots(map, hotspots, {}, dotKinds);
+    addSavedHotspots(uncheckedAdds(map), hotspots, {}, dotKinds);
     maskStations(map, hotspots);
     laidOut.current = hotspots;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lays out the hotspots (and dot kinds) the source is made with; later ones are the next effect's
