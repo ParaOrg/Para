@@ -92,6 +92,16 @@ const pick = async (page, label) => {
 const sameIds = (a, b) => [...a].sort().join() === [...b].sort().join();
 
 /**
+ * The map at city zoom, where it stood further out: the establishments' layers come only once a
+ * map nears their zooms (establishment-loader.ts, ESTABLISHMENTS_NEAR_ZOOM), and the public map
+ * opens at about 9.
+ */
+const nearPlaces = (page) =>
+  page.evaluate(() => {
+    if (window.__map.getZoom() < 11) window.__map.jumpTo({ zoom: 11 });
+  });
+
+/**
  * A check's parts as `[name, holds, seen]`: whether they all hold, and a message that names each
  * part that failed with what the map showed, so a failure says which one broke.
  */
@@ -148,6 +158,7 @@ export async function checkLocationLabels(
   // What the phone keeps for each state: nothing for the default, the choice away from it.
   const keptOn = isOnByDefault ? null : 'shown';
   const keptOff = isOnByDefault ? 'hidden' : null;
+  await nearPlaces(page);
   const atFirst = await labelsWhen(page, (now) =>
     isOnByDefault ? now.establishments.length > 0 : now.basemap.length > 0,
   );
@@ -239,6 +250,7 @@ export async function checkLocationLabels(
 
   await page.reload({ waitUntil: 'load' });
   await waitForMap(page);
+  await nearPlaces(page);
   const reloaded = await labelsWhen(page, (now) => now.basemap.length > 0);
   await openCard(page);
   check(

@@ -11,6 +11,7 @@ import { basemapStyleUrl } from '@/shared/config/basemap-host';
 import { basemapHost } from '@/shared/config/env';
 
 import { daylightStyle } from './daylight';
+import { BASEMAP_STORAGE_KEY, takeEarlyStyle } from './early-style';
 import { withLocationLabels } from './location-labels';
 import { monochromeStyle } from './monochrome';
 import { maskedStyle } from './station-mask';
@@ -93,17 +94,10 @@ export const BASEMAPS: readonly Basemap[] = [MONOCHROME, COLOUR, FIORD];
 
 export const DEFAULT_BASEMAP = MONOCHROME;
 
-/**
- * Remembered on the device only, and only once a commuter has chosen: one
- * who never touches the control leaves the browser's storage empty, which the
- * commuter test asserts and the no-tracking promise relies on.
- */
-const STORAGE_KEY = 'para.basemap.v1';
-
 /** The remembered design among `offered`; one this page does not offer (the studio's satellite, on the public map) falls back to the default. */
 export function readBasemap(offered: readonly Basemap[]): Basemap {
   try {
-    const id = localStorage.getItem(STORAGE_KEY);
+    const id = localStorage.getItem(BASEMAP_STORAGE_KEY);
     return offered.find((b) => b.id === id) ?? DEFAULT_BASEMAP;
   } catch {
     return DEFAULT_BASEMAP;
@@ -112,8 +106,8 @@ export function readBasemap(offered: readonly Basemap[]): Basemap {
 
 export function rememberBasemap(b: Basemap): void {
   try {
-    if (b.id === DEFAULT_BASEMAP.id) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, b.id);
+    if (b.id === DEFAULT_BASEMAP.id) localStorage.removeItem(BASEMAP_STORAGE_KEY);
+    else localStorage.setItem(BASEMAP_STORAGE_KEY, b.id);
   } catch {
     // Private mode or blocked storage: the choice lasts for this page only.
   }
@@ -192,7 +186,8 @@ export function isStyle(raw: unknown): raw is StyleSpecification {
  * no transform hook, so a design with something to add (`dressed`, or its
  * labels hidden: location-labels.ts) fetches its style here and is dressed
  * before the map exists — one request, the same one MapLibre would have made,
- * and no plain-gray flash first. If the fetch fails, or brings no style
+ * and no plain-gray flash first; on the public map, the one index.html made
+ * (early-style.ts). If the fetch fails, or brings no style
  * (isStyle), the plain URL goes in instead, and MapLibre's own error path
  * reports what it can.
  */
@@ -201,9 +196,8 @@ export async function initialStyle(
   areLabelsShown: boolean,
 ): Promise<StyleSpecification | string> {
   try {
-    const r = await fetch(b.url);
-    if (!r.ok) return b.url;
-    const style: unknown = await r.json();
+    const style: unknown = await (takeEarlyStyle(b.url) ??
+      fetch(b.url).then((r) => (r.ok ? r.json() : undefined)));
     return isStyle(style) ? styleToDraw(b, style, areLabelsShown) : b.url;
   } catch {
     return b.url;
