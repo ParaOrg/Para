@@ -13,6 +13,7 @@ import {
   loadProblems,
   reloadForNewerApp,
   reloadToUpdate,
+  useFirstScreenDrawn,
   useNeedRefresh,
   useInstallPrompt,
   Notices,
@@ -28,7 +29,6 @@ import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
 import { MapCreditsSheet } from '@/features/routes/map/map-credits-sheet';
 import { METRO_MANILA, MapView } from '@/features/routes/map/map-view';
 import { openOnRoutes } from '@/features/routes/map/open-on-routes';
-import { useOpeningDrawn } from '@/features/routes/map/opening-drawn';
 import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
 import { useMapCredits } from '@/features/routes/map/use-map-credits';
@@ -138,13 +138,13 @@ export function PublicMapApp() {
   const locatorTurn = useTurn();
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   const offline = useOffline();
-  // The phone's status bar in the map's colour (status-bar.ts).
-  useStatusBarColour(map);
+  useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
+  const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
   // The footbridges from street level in, fetched the first time it is reached (.scratch/footbridges).
   useFootbridges(map);
   const age = useMapAge(saved.directions);
   const needRefresh = useNeedRefresh();
-  const install = useInstallPrompt(useOpeningDrawn(map)); // Never over the map as it loads.
+  const install = useInstallPrompt(isFirstScreenDrawn); // Never over the map as it loads.
 
   // The map's credits, the Map Data Source sheet, opened by the ⓘ: the map and the cards under it
   // are out of reach while it is open.
