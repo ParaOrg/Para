@@ -413,7 +413,7 @@ export function flowChevrons(
   // A camera call made while another moves the map stops that one, which says 'moveend', and says
   // 'movestart' at once for its own (MapLibre's easeTo: _stop, then _prepareEase): the compass
   // camera eases at every turn of the phone of 3° or more (use-compass.ts), thirty times for a
-  // quarter turn made in a second. So the draw back to the view waits for the next frame, and is
+  // quarter turn made in a second. So the draw back to the view waits two frames (onEnd), and is
   // dropped if a move starts first; and a move that starts inside what is held, at its zoom, draws
   // nothing. Back to back, such eases cost no draw, where each would cost two, one of them nine
   // screens' worth. What is on screen is the same: what is held has every chevron a draw for the
@@ -429,6 +429,8 @@ export function flowChevrons(
     // Back to the view itself once it stops, as the steps draw them: two frames on, and only if
     // nothing has drawn them since. The studio's wheel glides in steps a frame apart, each a move
     // of its own (use-wheel-navigation.ts): the next step comes first and finds them still held.
+    cancelAnimationFrame(settle);
+    settle = 0;
     if (held)
       settle = requestAnimationFrame(() => {
         settle = requestAnimationFrame(() => {
