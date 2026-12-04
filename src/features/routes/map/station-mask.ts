@@ -142,7 +142,7 @@ export function maskStations(map: MapLibreMap, hotspots: readonly Hotspot[]): vo
   if (mask) masks.set(map, mask);
   else masks.delete(map);
   for (const l of map.getStyle().layers) {
-    // The basemap's own filter, our mask beside it: not checked again (unchecked-adds.ts).
+    // Unchecked, as our own layers are (unchecked-adds.ts): the spec check is a unit check's.
     if (!isBasemapPlace(l)) continue;
     map.setFilter(l.id, masked(map.getFilter(l.id) ?? undefined, mask), { validate: false });
   }
