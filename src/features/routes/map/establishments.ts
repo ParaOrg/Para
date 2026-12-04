@@ -14,6 +14,7 @@ import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
 import { EVERYDAY_PLACE_LAYOUT, isEverydayTier } from './establishment-spacing';
 import { RAIL_STOPS } from './monochrome';
 import { isExpressionFilter } from './station-mask';
+import { uncheckedAdds } from './unchecked-adds';
 
 /*
  * The establishments' layers (establishment-kinds.ts): one per tier, read from the basemap's own
@@ -134,10 +135,14 @@ export function addEstablishmentLayers(map: MapLibreMap): void {
     return;
   const { layers } = map.getStyle();
   if (drawsItsOwnPlaceIcons(layers)) return;
+  // Unchecked, as the routes' are (unchecked-adds.ts); the unit checks check them.
   for (const layer of layers) {
     const given = withoutEstablishments(layer);
-    if (given !== layer && 'filter' in given) map.setFilter(layer.id, given.filter);
+    if (given !== layer && 'filter' in given) {
+      map.setFilter(layer.id, given.filter, { validate: false });
+    }
   }
-  for (const tier of TIERS) map.addLayer(establishmentLayer(tier), anchor);
+  const adds = uncheckedAdds(map);
+  for (const tier of TIERS) adds.addLayer(establishmentLayer(tier), anchor);
   for (const layer of layers) if (isRailStopLabel(layer)) map.moveLayer(layer.id, anchor);
 }

@@ -13,6 +13,7 @@ import {
   loadProblems,
   reloadForNewerApp,
   reloadToUpdate,
+  useFirstScreenDrawn,
   useNeedRefresh,
   useInstallPrompt,
   Notices,
@@ -137,14 +138,13 @@ export function PublicMapApp() {
   const locatorTurn = useTurn();
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   const offline = useOffline();
-  // The phone's status bar in the map's colour (status-bar.ts).
-  useStatusBarColour(map);
+  useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
+  useFirstScreenDrawn(map); // A first visit's offline worker waits for it (after-first-screen.ts).
   // The footbridges from street level in, fetched the first time it is reached (.scratch/footbridges).
   useFootbridges(map);
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
   const needRefresh = useNeedRefresh();
-  // The install prompt, once the routes are on the map (useInstallPrompt).
-  const install = useInstallPrompt(saved.directions.length > 0);
+  const install = useInstallPrompt(saved.directions.length > 0); // Once the routes are in.
 
   // The map's credits, the Map Data Source sheet, opened by the ⓘ: the map and the cards under it
   // are out of reach while it is open.
