@@ -1,12 +1,12 @@
-import { afterOpeningIdle } from '@/features/routes/map/opening-idle';
+import { afterOpeningSettled } from '@/features/routes/map/opening-settled';
 
-/** How long a first visit waits for the map's opening, at most: a map that never goes idle. */
+/** How long a first visit waits for the map's opening to settle, at most. */
 export const FIRST_SCREEN_WAIT_MS = 60_000;
 
 /**
  * Runs `then` (the offline worker's registration, pwa.ts) at once on a return visit, and on a
- * first visit once the map's opening has gone idle (opening-idle.ts), or after
- * FIRST_SCREEN_WAIT_MS if it never does (no WebGL, a map that failed): once either way.
+ * first visit once the map's opening has settled, drawn or failed (opening-settled.ts), or after
+ * FIRST_SCREEN_WAIT_MS if it never does (no WebGL, so no map at all): once either way.
  *
  * On a first visit the worker's install and its precache would otherwise share the link with the
  * opening's tiles, sprite and glyphs, and hold the streets back (.scratch/commuter-load/report.md,
@@ -16,7 +16,7 @@ export const FIRST_SCREEN_WAIT_MS = 60_000;
 export function afterFirstScreen(
   isFirstVisit: boolean,
   then: () => void,
-  afterIdle: (then: () => void) => void = afterOpeningIdle,
+  afterIdle: (then: () => void) => void = afterOpeningSettled,
 ): void {
   if (!isFirstVisit) {
     then();

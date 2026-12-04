@@ -1,6 +1,6 @@
 // What a first visit leaves until the map's opening is drawn (.scratch/commuter-load/report.md,
-// fix 3): the offline worker's registration waits for the opening's first 'idle'
-// (src/features/routes/map/opening-idle.ts, src/features/published-map/after-first-screen.ts),
+// fix 3): the offline worker's registration waits for the opening to settle, at its first 'idle' or
+// 'error' (src/features/routes/map/opening-settled.ts, src/features/published-map/after-first-screen.ts),
 // and the establishments' chunk for a zoom near the lowest its layers show at
 // (src/features/routes/map/establishment-loader.ts).
 //
@@ -18,7 +18,7 @@ import {
   ESTABLISHMENTS_NEAR_ZOOM,
   drawEstablishments,
 } from '../../src/features/routes/map/establishment-loader.ts';
-import { openingIdleSignal } from '../../src/features/routes/map/opening-idle.ts';
+import { openingSettledSignal } from '../../src/features/routes/map/opening-settled.ts';
 
 // The markers' glyphs are imported as `.svg?raw`, which only Vite reads: here each is an empty
 // module (as establishments-test does), so the chunk's layers can be read for their zooms.
@@ -34,8 +34,8 @@ const { OVERTURE_LAYER } = await import('../../src/features/routes/map/establish
 const { LANDMARK_LAYER } = await import('../../src/features/routes/map/landmark-markers.ts');
 const { TERMINAL_LAYER } = await import('../../src/features/routes/map/terminal-markers.ts');
 
-test('the opening idle runs what waits for it once, and what comes later at once', () => {
-  const signal = openingIdleSignal();
+test('the opening settled runs what waits for it once, and what comes later at once', () => {
+  const signal = openingSettledSignal();
   const ran = [];
   signal.after(() => ran.push('a'));
   signal.after(() => ran.push('b'));
@@ -47,7 +47,7 @@ test('the opening idle runs what waits for it once, and what comes later at once
   assert.deepEqual(ran, ['a', 'b', 'c']);
 });
 
-test("a return visit's worker starts at once; a first visit's at the opening idle, once", () => {
+test("a return visit's worker starts at once; a first visit's once the opening settles", () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     let returns = 0;
@@ -58,7 +58,7 @@ test("a return visit's worker starts at once; a first visit's at the opening idl
     );
     assert.equal(returns, 1);
 
-    const signal = openingIdleSignal();
+    const signal = openingSettledSignal();
     let firsts = 0;
     afterFirstScreen(true, () => firsts++, signal.after);
     assert.equal(firsts, 0);
@@ -71,10 +71,10 @@ test("a return visit's worker starts at once; a first visit's at the opening idl
   }
 });
 
-test('a first visit whose map never goes idle starts the worker at the cap, once', () => {
+test('a first visit whose map never settles starts the worker at the cap, once', () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
-    const signal = openingIdleSignal();
+    const signal = openingSettledSignal();
     let firsts = 0;
     afterFirstScreen(true, () => firsts++, signal.after);
     mock.timers.tick(FIRST_SCREEN_WAIT_MS - 1);
@@ -82,7 +82,7 @@ test('a first visit whose map never goes idle starts the worker at the cap, once
     mock.timers.tick(1);
     assert.equal(firsts, 1);
     signal.mark();
-    assert.equal(firsts, 1, 'not again at a late idle');
+    assert.equal(firsts, 1, 'not again at a late settling');
   } finally {
     mock.timers.reset();
   }
