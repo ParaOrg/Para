@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
-import { routeName, loopName } from '@/features/routes/model/routes';
+import { routeName } from '@/features/routes/model/route-names';
+import { loopName } from '@/features/routes/model/routes';
 import { indexSchema, type Index } from '@/features/routes/published/index-schema';
 import { MAP_FILE_URL } from '@/features/routes/published/map-file';
 

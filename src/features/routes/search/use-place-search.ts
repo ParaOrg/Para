@@ -57,12 +57,12 @@ export function usePlaceSearch({
   // The landmark whose routes near here are open, after it was chosen.
   const [landmark, setLandmark] = useState<Landmark | null>(null);
   const landmarks = useLandmarks(loadLandmarks);
-  const rows = useSearchRows(query, hotspots, landmarks.state, from, directionsAt, noteOf, spots);
+  const found = useSearchRows(query, hotspots, landmarks.state, from, directionsAt, noteOf, spots);
+  const { rows } = found;
   const isOpen = query.trim() !== '';
   const hasActive = activeIndex >= 0 && activeIndex < rows.length;
   const hasList = rows.length > 0;
-  const isEmpty =
-    isOpen && !hasList && ![landmarks.state.status, spots?.status].includes('loading');
+  const isEmpty = isOpen && !hasList && !found.isStillLooking;
   const emptyMessage = isEmpty ? `No place called ‘${query.trim()}’ yet` : '';
   // The hintuans near the landmark chosen, for its panel (decision 8).
   const near = landmark

@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 
 import { rulesFor, manilaDate, ruleOn, fareFor } from '@/features/routes/model/fares';
 import { peso, pesoRange } from '@/features/routes/model/peso';
-import { MODES, isLoop, LOOP_WORD, type Direction } from '@/features/routes/model/routes';
+import { isLoop, LOOP_WORD, type Direction } from '@/features/routes/model/routes';
+
+import { MODES } from './mode-labels';
 
 /**
  * What only the editor sees of a direction, under the trip card the public

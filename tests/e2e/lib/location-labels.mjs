@@ -92,6 +92,19 @@ const pick = async (page, label) => {
 const sameIds = (a, b) => [...a].sort().join() === [...b].sort().join();
 
 /**
+ * A check's parts as `[name, holds, seen]`: whether they all hold, and a message that names each
+ * part that failed with what the map showed, so a failure says which one broke.
+ */
+const partsHold = (parts) => parts.every(([, holds]) => holds);
+const partsFailed = (parts) => {
+  const failed = parts
+    .filter(([, holds]) => !holds)
+    .map(([name, , seen]) => `${name}: saw ${seen}`);
+  return failed.length > 0 ? `FAILED PARTS: ${failed.join(' | ')}` : 'all parts held';
+};
+const listed = (ids) => ids.join(', ') || 'none';
+
+/**
  * Whether Monochrome's rail station names are drawn over every establishment (establishments.ts),
  * so placed before them. False when either is missing: it is read only on Monochrome, labels on.
  */
@@ -158,14 +171,38 @@ export async function checkLocationLabels(
   if (isOnByDefault) {
     await labelsSwitch(page).click();
     const offFirst = await labelsWhen(page, (now) => now.basemapShown.length === 0);
+    const offFirstStored = await stored();
+    const offFirstParts = [
+      [
+        "the basemap's labels hidden (expected 0 shown)",
+        offFirst.basemapShown.length === 0,
+        `${offFirst.basemapShown.length} shown: ${listed(offFirst.basemapShown)}`,
+      ],
+      [
+        'the establishment layers gone (expected none)',
+        offFirst.establishments.length === 0,
+        listed(offFirst.establishments),
+      ],
+      [
+        'the GeoJSON place layers gone (expected 0)',
+        offFirst.extras === 0,
+        String(offFirst.extras),
+      ],
+      [
+        `our own labels kept (expected ${listed(atFirst.ours)})`,
+        sameIds(offFirst.ours, atFirst.ours),
+        listed(offFirst.ours),
+      ],
+      [
+        `the choice kept in ${key} (expected ${keptOff === null ? 'nothing stored' : keptOff})`,
+        offFirstStored === keptOff,
+        offFirstStored === null ? 'nothing stored' : offFirstStored,
+      ],
+    ];
     check(
       `${prefix}: off, the basemap's labels and the establishments go; ours stay, and the choice is kept`,
-      offFirst.basemapShown.length === 0 &&
-        offFirst.establishments.length === 0 &&
-        offFirst.extras === 0 &&
-        sameIds(offFirst.ours, atFirst.ours) &&
-        (await stored()) === keptOff,
-      `${offFirst.basemapShown.length} shown; ours ${offFirst.ours.join(', ') || 'none'}`,
+      partsHold(offFirstParts),
+      `${partsFailed(offFirstParts)}; ${offFirst.basemapShown.length} shown; ours ${listed(offFirst.ours)}`,
     );
   }
 
@@ -213,28 +250,79 @@ export async function checkLocationLabels(
 
   await labelsSwitch(page).click();
   const off = await labelsWhen(page, (now) => now.basemapShown.length === 0);
-  check(
-    `${prefix}: off on Coloured, its place icons stay for the train stations alone (class railway), with no names`,
-    reloaded.stations.length > 0 &&
+  const stationParts = [
+    [
+      'labels on: station layers exist (expected at least 1)',
+      reloaded.stations.length > 0,
+      String(reloaded.stations.length),
+    ],
+    [
+      'labels on: every station layer shown, named and not railway-only',
       reloaded.stations.every(
         (station) => station.isShown && station.hasName && !station.isRailwayOnly,
-      ) &&
-      off.stations.length === reloaded.stations.length &&
+      ),
+      JSON.stringify(reloaded.stations),
+    ],
+    [
+      'labels off: the same station layers remain',
+      off.stations.length === reloaded.stations.length,
+      `${off.stations.length} remain of ${reloaded.stations.length}`,
+    ],
+    [
+      'labels off: every station layer shown, without a name, railway-only',
       off.stations.every((station) => station.isShown && !station.hasName && station.isRailwayOnly),
-    JSON.stringify({ on: reloaded.stations, off: off.stations }),
+      JSON.stringify(off.stations),
+    ],
+  ];
+  check(
+    `${prefix}: off on Coloured, its place icons stay for the train stations alone (class railway), with no names`,
+    partsHold(stationParts),
+    partsFailed(stationParts),
   );
   const dark = await pick(page, 'Dark');
   const fiordHidden = await labelsWhen(page, (now) => now.basemap.length > 0);
+  const darkStored = await stored();
+  const darkParts = [
+    [
+      'off on Coloured: the basemap had no labels shown (expected 0)',
+      off.basemapShown.length === 0,
+      `${off.basemapShown.length} shown: ${listed(off.basemapShown)}`,
+    ],
+    [
+      'on Dark: the basemap has label layers (expected at least 1)',
+      fiordHidden.basemap.length > 0,
+      String(fiordHidden.basemap.length),
+    ],
+    [
+      'on Dark: the basemap labels hidden (expected 0 shown)',
+      fiordHidden.basemapShown.length === 0,
+      `${fiordHidden.basemapShown.length} shown: ${listed(fiordHidden.basemapShown)}`,
+    ],
+    [
+      'on Dark: the establishment layers gone (expected none)',
+      fiordHidden.establishments.length === 0,
+      listed(fiordHidden.establishments),
+    ],
+    [
+      'on Dark: the GeoJSON place layers gone (expected 0)',
+      fiordHidden.extras === 0,
+      String(fiordHidden.extras),
+    ],
+    [
+      `on Dark: our own labels kept (expected ${listed(atFirst.ours)})`,
+      sameIds(fiordHidden.ours, atFirst.ours),
+      listed(fiordHidden.ours),
+    ],
+    [
+      `the choice kept in ${key} (expected ${keptOff === null ? 'nothing stored' : keptOff})`,
+      darkStored === keptOff,
+      darkStored === null ? 'nothing stored' : darkStored,
+    ],
+  ];
   check(
     `${prefix}: off again they hide, and a switch to Dark keeps them hidden; ours stay`,
-    off.basemapShown.length === 0 &&
-      fiordHidden.basemap.length > 0 &&
-      fiordHidden.basemapShown.length === 0 &&
-      fiordHidden.establishments.length === 0 &&
-      fiordHidden.extras === 0 &&
-      sameIds(fiordHidden.ours, atFirst.ours) &&
-      (await stored()) === keptOff,
-    `${dark.basemapShown.length} of ${dark.basemap.length} shown on Dark`,
+    partsHold(darkParts),
+    `${partsFailed(darkParts)}; ${dark.basemapShown.length} of ${dark.basemap.length} shown on Dark`,
   );
 
   await card(page).getByText('Location Labels', { exact: true }).click();

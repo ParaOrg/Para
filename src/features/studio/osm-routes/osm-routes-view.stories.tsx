@@ -5,6 +5,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { createQueryClient } from '@/shared/lib/query-client';
 
+import type { DrawnState } from './osm-in-para';
 import type { OsmRouteIndex, OsmRouteKind, OsmRouteSummary } from './osm-route-schema';
 import { OsmRoutesView } from './osm-routes-view';
 import { DEFAULT_QUERY, type OsmTableQuery } from './osm-table-query';
@@ -43,6 +44,16 @@ const index = (routes: OsmRouteSummary[]): OsmRouteIndex => ({
 });
 
 const INDEX = index(Array.from({ length: 120 }, (_, n) => sampleRoute(n)));
+
+/** Every ninth route drawn in Para. */
+const DRAWN: DrawnState = {
+  status: 'ready',
+  drawn: new Map(
+    INDEX.routes
+      .filter((_, n) => n % 9 === 0)
+      .map((route) => [route.id, [{ routeId: `para-${route.id}`, name: route.name }]]),
+  ),
+};
 
 /** The view with its query kept, so the filters, sort and pages work in the story. */
 function StatefulView(props: ComponentProps<typeof OsmRoutesView>) {
@@ -83,6 +94,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     indexState: { status: 'ready', index: INDEX },
+    drawnState: DRAWN,
     query: DEFAULT_QUERY,
     today: '2026-12-01',
     onChange: fn(),
@@ -199,5 +211,61 @@ export const DrawerOpen: Story = {
       within(canvas.getByRole('radiogroup', { name: 'Mode' })).getByText('Bus'),
     );
     await expect(canvas.getByRole('complementary', { name: 'Quiapo – Ayala' })).toBeVisible();
+  },
+};
+
+/** Filtered to the routes in Para: each row's badge says so. */
+export const InParaOnly: Story = {
+  args: { query: { ...DEFAULT_QUERY, inPara: ['yes'] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('1–14 of 14')).toBeVisible();
+    await expect(canvas.queryByText('Not in Para')).toBeNull();
+  },
+};
+
+/** The links on their way: the In Para cells are grey bars; the rest of the table works. */
+export const InParaLoading: Story = {
+  args: { drawnState: { status: 'loading' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getAllByText('Checking').length).toBeGreaterThan(0);
+  },
+};
+
+/** Filtered by In Para while the links are on their way: grey rows, not a wrong list. */
+export const InParaFilteredLoading: Story = {
+  args: { drawnState: { status: 'loading' }, query: { ...DEFAULT_QUERY, inPara: ['yes'] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('status')).toHaveTextContent('Loading OSM routes');
+    await expect(canvas.queryByText('1–50 of 120')).toBeNull();
+  },
+};
+
+/** The links could not be read, no In Para filter: each In Para cell is a dash, "Unknown". */
+export const InParaUnknown: Story = {
+  args: { drawnState: { status: 'error', onRetry: fn() } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getAllByText('Unknown').length).toBeGreaterThan(0);
+  },
+};
+
+/** The links could not be read and In Para is filtered: the table says so, with Try again. */
+export const InParaFailed: Story = {
+  args: {
+    drawnState: { status: 'error', onRetry: fn() },
+    query: { ...DEFAULT_QUERY, inPara: ['no'] },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'Couldn’t check which routes are in Para',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    if (args.drawnState.status === 'error')
+      await expect(args.drawnState.onRetry).toHaveBeenCalled();
+    // The In Para facet says it too, with its own Try again.
+    await userEvent.click(canvas.getByRole('button', { name: 'In Para: No' }));
+    await expect(canvas.getByText('Couldn’t read which routes are in Para.')).toBeVisible();
   },
 };

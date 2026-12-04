@@ -3,12 +3,15 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import { formatDay } from './osm-dates';
+import { drawnRoutesOf, type DrawnState } from './osm-in-para';
 import type { OsmRoute, OsmRouteSummary } from './osm-route-schema';
 
 interface OsmRouteDetailsProps {
   summary: OsmRouteSummary;
   /** The route's own file, for each gap's width; null while it is read or when it failed. */
   route: OsmRoute | null;
+  /** Which routes are drawn in Para, for the In Para row. */
+  drawnState: DrawnState;
 }
 
 /** "Needs work" words: Figma's special/orange/fill. */
@@ -24,10 +27,11 @@ function gapWidths(route: OsmRoute): string {
 
 /**
  * The drawer's facts (4998:3621): the relation (a link to it on osm.org), its version and last
- * edit, network, operator, ends, stops, gaps and whether it was clipped. A gap is given by its
- * width: the files hold no street to name it by. Edited by and In Para wait for their data.
+ * edit, network, operator, ends, stops, gaps, whether it was clipped, and the Para routes it was
+ * drawn as. A gap is given by its width: the files hold no street to name it by. Edited by waits
+ * for its data.
  */
-export function OsmRouteDetails({ summary, route }: OsmRouteDetailsProps) {
+export function OsmRouteDetails({ summary, route, drawnState }: OsmRouteDetailsProps) {
   const rows: { term: string; value: ReactNode; isNeedsWork?: boolean }[] = [
     {
       term: 'Relation',
@@ -66,6 +70,7 @@ export function OsmRouteDetails({ summary, route }: OsmRouteDetailsProps) {
         ? 'Yes — the route runs on past the map’s area'
         : 'No — the whole route is inside the map’s area',
     },
+    { term: 'In Para', value: <InParaValue relationId={summary.id} drawnState={drawnState} /> },
   ];
   return (
     <dl className="flex flex-col">
@@ -83,5 +88,27 @@ export function OsmRouteDetails({ summary, route }: OsmRouteDetailsProps) {
         </div>
       ))}
     </dl>
+  );
+}
+
+interface InParaValueProps {
+  relationId: number;
+  drawnState: DrawnState;
+}
+
+/** "Not yet drawn", or "Drawn as" each Para route on its own line; said while read or if failed. */
+function InParaValue({ relationId, drawnState }: InParaValueProps) {
+  if (drawnState.status === 'loading') return <span className="text-text-tertiary">Checking…</span>;
+  if (drawnState.status === 'error') {
+    return <span className="text-text-tertiary">Couldn’t check</span>;
+  }
+  const drawn = drawnRoutesOf(relationId, drawnState.drawn);
+  if (drawn.length === 0) return 'Not yet drawn';
+  return (
+    <ul>
+      {drawn.map(({ routeId, name }) => (
+        <li key={routeId}>Drawn as {name}</li>
+      ))}
+    </ul>
   );
 }

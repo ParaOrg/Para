@@ -1,18 +1,13 @@
 import { foldForSearch } from '@/features/routes/model/place-search';
 
 import { addDays } from './osm-dates';
-import type { OsmRouteKind, OsmRouteSummary } from './osm-route-schema';
-import type { EditedFilter, ModeTab, NeedsWork, OsmTableQuery } from './osm-table-query';
-import { compareText } from './osm-table-sort';
-
-/** What the facets count, each under the other filters. */
-export interface FacetCounts {
-  needsWork: Record<NeedsWork, number>;
-  networks: readonly { network: string; count: number }[];
-}
+import { inParaOf } from './osm-in-para';
+import type { OsmRouteSummary } from './osm-route-schema';
+import type { EditedFilter, NeedsWork, OsmTableQuery } from './osm-table-query';
+import type { DrawnRoutesByRelation } from '../data/osm-route-links-read';
 
 /** A filter the counts leave out, so each facet counts what choosing it would show. */
-type OwnFacet = 'mode' | 'needsWork' | 'networks';
+export type OwnFacet = 'mode' | 'needsWork' | 'networks' | 'inPara';
 
 /** The first and last Manila day the Last edited filter keeps, or null for any day. */
 export function editedBounds(
@@ -80,6 +75,7 @@ function keeps(
   query: OsmTableQuery,
   terms: SearchTerms | null,
   bounds: { from: string; to: string } | null,
+  drawn: DrawnRoutesByRelation | null,
   own: OwnFacet | null,
 ): boolean {
   if (own !== 'mode' && query.mode !== 'all' && route.kind !== query.mode) return false;
@@ -90,60 +86,25 @@ function keeps(
     const reasons = needsWorkOf(route);
     if (!query.needsWork.some((reason) => reasons.includes(reason))) return false;
   }
+  // Until the links are read the filter cannot be applied; the table says so instead of rows.
+  if (own !== 'inPara' && drawn && query.inPara.length > 0) {
+    if (!query.inPara.includes(inParaOf(route.id, drawn))) return false;
+  }
   return answers(route, terms);
 }
 
-/** The routes the table lists for a query, today being this Manila day. */
+/**
+ * The routes the table lists for a query, today being this Manila day, with which routes are drawn
+ * in Para (null until read). Given a facet, its own filter is left out, for its counts.
+ */
 export function filterRoutes(
   routes: readonly OsmRouteSummary[],
   query: OsmTableQuery,
   today: string,
+  drawn: DrawnRoutesByRelation | null = null,
   own: OwnFacet | null = null,
 ): OsmRouteSummary[] {
   const bounds = editedBounds(query.edited, today);
   const terms = searchTermsOf(query.search);
-  return routes.filter((route) => keeps(route, query, terms, bounds, own));
-}
-
-/** Each tab's count: the routes every other filter keeps, by mode. */
-export function modeCounts(
-  routes: readonly OsmRouteSummary[],
-  query: OsmTableQuery,
-  today: string,
-): Record<ModeTab, number> {
-  const kept = filterRoutes(routes, query, today, 'mode');
-  const count = (kind: OsmRouteKind) => kept.filter((route) => route.kind === kind).length;
-  return {
-    all: kept.length,
-    jeepney: count('jeepney'),
-    uv: count('uv'),
-    bus: count('bus'),
-    rail: count('rail'),
-  };
-}
-
-/** Each "Needs work" reason's count, under every other filter. */
-export function needsWorkCounts(
-  routes: readonly OsmRouteSummary[],
-  query: OsmTableQuery,
-  today: string,
-): Record<NeedsWork, number> {
-  const kept = filterRoutes(routes, query, today, 'needsWork').map(needsWorkOf);
-  const count = (reason: NeedsWork) => kept.filter((reasons) => reasons.includes(reason)).length;
-  return { gaps: count('gaps'), 'no-stops': count('no-stops'), clipped: count('clipped') };
-}
-
-/** Every network with its count under every other filter, most first; a chosen one is kept. */
-export function networkCounts(
-  routes: readonly OsmRouteSummary[],
-  query: OsmTableQuery,
-  today: string,
-): { network: string; count: number }[] {
-  const counts = new Map<string, number>(query.networks.map((network) => [network, 0]));
-  for (const route of filterRoutes(routes, query, today, 'networks')) {
-    counts.set(route.network, (counts.get(route.network) ?? 0) + 1);
-  }
-  return [...counts]
-    .map(([network, count]) => ({ network, count }))
-    .sort((a, b) => b.count - a.count || compareText(a.network, b.network));
+  return routes.filter((route) => keeps(route, query, terms, bounds, drawn, own));
 }

@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 
-import { routeName } from '@/features/routes/model/routes';
+import { routeName } from '@/features/routes/model/route-names';
 
 import type { DraftRow } from './review-schema';
 

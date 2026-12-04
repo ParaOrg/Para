@@ -43,7 +43,8 @@ import { readLineFile } from '../../src/features/routes/published/fetch-line.ts'
 import { readIndexFile } from '../../src/features/routes/published/parse-index.ts';
 import { stretchesOf } from '../../src/features/routes/map/pass-stretches.ts';
 import { besideOnly, linksThrough } from '../../src/features/studio/data/hotspots-geometry.ts';
-import { haversine, roundLngLat, simplifyLine } from '../../src/shared/utils/geo.ts';
+import { haversine } from '../../src/shared/utils/geo.ts';
+import { roundLngLat, simplifyLine } from '../../src/shared/utils/line-precision.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
 import { SIMPLIFY_M } from '../../scripts/publish/assemble.mjs';
 import { writeLines } from '../../scripts/publish/write-files.mjs';

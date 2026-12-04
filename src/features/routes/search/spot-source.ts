@@ -28,8 +28,12 @@ export interface SpotSource {
   ask: () => void;
   /** Read them again after a failure. */
   retry: () => void;
-  /** The spots the query matches, best first; none until ready. */
-  search: (query: string, from: LngLat | null) => SpotMatch[];
+  /**
+   * The spots the query matches, best first; none until ready. Null while this query's answer is
+   * still coming (the studio searches in a worker): its rows list no spots yet, and place search
+   * does not call the query empty meanwhile.
+   */
+  search: (query: string, from: LngLat | null) => SpotMatch[] | null;
   /** What they are called in the results' lines: "stores". */
   name: string;
   /** The credit their licences ask for, for the spots listed. */

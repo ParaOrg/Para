@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { cn } from '@/shared/utils/cn';
 
 import { OsmFilterBar } from './osm-filter-bar';
+import type { DrawnState } from './osm-in-para';
 import { OsmModeTabs } from './osm-mode-tabs';
 import { OsmPageHeader } from './osm-page-header';
 import { OsmRouteDrawer } from './osm-route-drawer';
@@ -17,6 +18,8 @@ import { osmTableView, type OsmIndexState } from './osm-table-view';
 
 interface OsmRoutesViewProps {
   indexState: OsmIndexState;
+  /** Which OSM routes are drawn in Para (the links). */
+  drawnState: DrawnState;
   query: OsmTableQuery;
   /** Today in Manila. */
   today: string;
@@ -37,6 +40,7 @@ interface OsmRoutesViewProps {
  */
 export function OsmRoutesView({
   indexState,
+  drawnState,
   query,
   today,
   onChange,
@@ -45,10 +49,13 @@ export function OsmRoutesView({
   onSearch,
 }: OsmRoutesViewProps) {
   const index = indexState.status === 'ready' ? indexState.index : null;
+  // Filtered by In Para, nothing is counted until the links are read: the table says why.
+  const isWaitingForLinks = query.inPara.length > 0 && drawnState.status !== 'ready';
   // Filtering 1,000 routes four ways is worth keeping between renders that change neither.
   const view = useMemo(
-    () => (index ? osmTableView(index.routes, query, today) : null),
-    [index, query, today],
+    () =>
+      index && !isWaitingForLinks ? osmTableView(index.routes, query, today, drawnState) : null,
+    [index, isWaitingForLinks, query, today, drawnState],
   );
   const extractAt = index?.extractAt ?? null;
   // The drawer's route: any in the index, whether or not the filters list it.
@@ -64,7 +71,10 @@ export function OsmRoutesView({
   // One status, always there, whose words change: a status that appears with its words is often
   // not read out.
   let status = '';
-  if (indexState.status === 'loading') status = 'Loading OSM routes';
+  if (indexState.status === 'loading' || (isWaitingForLinks && drawnState.status === 'loading'))
+    status = 'Loading OSM routes';
+  if (isWaitingForLinks && drawnState.status === 'error')
+    status = 'Couldn’t check which routes are in Para';
   if (view)
     status = `${formatCount(view.page.total)} ${view.page.total === 1 ? 'route' : 'routes'}`;
 
@@ -96,6 +106,10 @@ export function OsmRoutesView({
         <OsmFilterBar
           query={query}
           counts={view?.facetCounts ?? null}
+          inParaCounts={
+            view?.inParaCounts ??
+            (drawnState.status === 'error' ? drawnState : { status: 'loading' })
+          }
           today={today}
           onChange={onChange}
           onSearch={onSearch}
@@ -104,6 +118,7 @@ export function OsmRoutesView({
           <OsmTableBody
             indexState={indexState}
             view={view}
+            drawnState={drawnState}
             query={query}
             onChange={onChange}
             onOpen={(routeId) => onChange({ ...query, routeId })}
@@ -119,6 +134,7 @@ export function OsmRoutesView({
         <OsmRouteDrawer
           key={opened.id}
           summary={opened}
+          drawnState={drawnState}
           extractAt={index.extractAt}
           onClose={onCloseDrawer}
         />

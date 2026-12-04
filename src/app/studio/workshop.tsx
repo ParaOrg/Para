@@ -4,9 +4,7 @@ import { useRef, useState } from 'react';
 
 import { useGazeHush } from '@/features/locator';
 import { isChoosing } from '@/features/routes/cards/card-stack';
-import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
 import { MapCreditsSheet } from '@/features/routes/map/map-credits-sheet';
-import { MapView } from '@/features/routes/map/map-view';
 import { useMapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
@@ -45,12 +43,12 @@ import { isRidePickingOn } from '@/shared/config/env';
 import { useTurn } from '@/shared/hooks/commit-turn';
 
 import { AccountDialogs } from './account-dialogs';
+import { MemoizedMapCreditsDock, MemoizedMapView, MemoizedStudioTopBar } from './memoized-parts';
 import { OtherMaps } from './other-maps';
 import { PlaygroundCards } from './playground-cards';
 import { PlaygroundSaveSheets } from './playground-save-sheets';
 import { PlaygroundTools } from './playground-tools';
 import { HOTSPOT_MARKS, STUDIO_MAP_VIEW } from './studio-map-marks';
-import { StudioTopBar } from './studio-top-bar';
 import { WorkshopLocation } from './workshop-location';
 
 /** A draft's dashed line is DraftLines' to open: a tap on it is not an empty one. */
@@ -112,8 +110,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     muted: !!saved.selected,
     ...HOTSPOT_MARKS,
   });
-  // The save panels and the toast, one at a time, the newest: a save's, or a
-  // problem (useSaveFlow).
+  // The save panels and the toast, one at a time, the newest: a save's or a problem (useSaveFlow).
   const saveFlow = useSaveFlow({
     isDrawing: draw.drawing,
     recoveryError: recovery.error,
@@ -257,11 +254,12 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             target={target}
             saveFlow={saveFlow}
             contribution={contribution}
+            osmStart={starts.osm}
             draftHotspots={draftOnly.hotspots}
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <StudioTopBar ref={switchRef} value={studioMap} onChange={chooseSwitchOption} />
+            <MemoizedStudioTopBar ref={switchRef} value={studioMap} onChange={chooseSwitchOption} />
             {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet); the New + says what it stands in the corner. */}
             <div
               ref={root}
@@ -275,7 +273,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             >
               {/* Inert on the other maps, so a keyboard cannot pan the camera that waits there. */}
               <div inert={!isPlayground && !isContributors} className="contents">
-                <MapView
+                <MemoizedMapView
                   onReady={setMap}
                   onLoadedChange={setIsMapLoaded}
                   {...STUDIO_MAP_VIEW}
@@ -286,7 +284,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 />
                 {/* The public map's ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
                 {!credits.isSheetMissing && (
-                  <MapCreditsDock
+                  <MemoizedMapCreditsDock
                     isDocked={cards.open}
                     onOpen={credits.open}
                     buttonRef={credits.buttonRef}

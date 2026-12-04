@@ -1,12 +1,16 @@
 import { cn } from '@/shared/utils/cn';
 
 import { formatDay } from './osm-dates';
+import type { InParaState } from './osm-in-para';
+import { OsmInParaBadge } from './osm-in-para-badge';
 import { MODE_LABELS, OsmModeIcon } from './osm-route-modes';
 import type { OsmRouteSummary } from './osm-route-schema';
 import { ClippedIcon } from './osm-table-icons';
 
 interface OsmRouteRowProps {
   route: OsmRouteSummary;
+  /** Whether it is drawn in Para, or still being read, or unknown (the read failed). */
+  inPara: InParaState;
   /** Its drawer is open. */
   isSelected: boolean;
   onOpen: (routeId: number) => void;
@@ -19,12 +23,12 @@ const NEEDS_WORK_TEXT = 'font-medium text-special-orange-fill';
 
 /**
  * One OSM route in the table (Figma's TableRow, 4996:2799): its mode, ref, name over "from → to",
- * network, last edit, version, gaps and stops. A clipped route says so under its name, words and
- * icon. The table has no Edited by column (mapper names are asked one route at a time) and no In
- * Para column until its link table is applied. Its name is the button that opens its drawer, and a
+ * network, last edit, version, gaps, stops and whether it is in Para. A clipped route says so
+ * under its name, words and icon. The table has no Edited by column (mapper names are asked one
+ * route at a time). Its name is the button that opens its drawer, and a
  * press anywhere on the row presses it; the open one is marked current.
  */
-export function OsmRouteRow({ route, isSelected, onOpen }: OsmRouteRowProps) {
+export function OsmRouteRow({ route, inPara, isSelected, onOpen }: OsmRouteRowProps) {
   const fromTo = [route.from, route.to].filter(Boolean).join(' → ');
   return (
     <tr
@@ -89,6 +93,33 @@ export function OsmRouteRow({ route, isSelected, onOpen }: OsmRouteRowProps) {
           <span className={NEEDS_WORK_TEXT}>No stops</span>
         )}
       </td>
+      <td className={CELL}>
+        <InParaCell inPara={inPara} />
+      </td>
     </tr>
   );
+}
+
+interface InParaCellProps {
+  inPara: InParaState;
+}
+
+/** The In Para cell: its badge, a grey bar while the links are read, or a dash if they failed. */
+function InParaCell({ inPara }: InParaCellProps) {
+  if (inPara === 'loading') {
+    return (
+      <span className="block h-2.5 w-16 rounded-full bg-bg-fill-secondary motion-safe:animate-pulse">
+        <span className="sr-only">Checking</span>
+      </span>
+    );
+  }
+  if (inPara === 'unknown') {
+    return (
+      <span className="text-text-tertiary">
+        <span aria-hidden>—</span>
+        <span className="sr-only">Unknown</span>
+      </span>
+    );
+  }
+  return <OsmInParaBadge inPara={inPara} />;
 }

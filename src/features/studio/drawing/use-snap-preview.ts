@@ -2,23 +2,25 @@ import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, type RefObject } from 'react';
 
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { featuresUnder } from '@/features/routes/map/hover-query';
 import { LAYERS, useLayerReady } from '@/features/routes/map/layers';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { DRAW_LINE_WIDTH, EMPTY, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
 import type { AreaTarget, Picking } from './drawing-types';
+import { hoverSource } from './hover-source';
 import { previewRoute } from './snap';
 
 /**
  * Snap's live preview: the road from the line's last point to the cursor, as
  * a click there would add it. As the cursor moves, a straight guide to it
  * shows at once, asking nothing; once the cursor has rested for PAUSE_MS the
- * router is asked, through snap.ts's one-a-second queue, and its road
- * replaces the guide. A move or a press calls off whatever is still on its
- * way, and an answer that comes after the drawing or its mode has changed
- * is dropped, so a stale road never paints. A click routes and adds its own
- * stretch; the preview only shows. Over the line or a point, where a click
- * inserts or drags instead of adding, nothing is offered.
+ * router is asked, through router-fetch.ts's one-a-second queue, and its
+ * road replaces the guide. A move or a press stops the wait (an ask sent is
+ * let finish, for a click there), and an answer that comes after the drawing
+ * or its mode has changed is dropped, so a stale road never paints. A click
+ * routes and adds its own stretch; the preview only shows. Over the line or
+ * a point, where a click inserts or drags, nothing is offered.
  *
  * None in Draw (freehand) or Move, for a hotspot, while a line is picked for Extend,
  * or before anything is drawn; and none on a touch screen, which has no
@@ -30,7 +32,7 @@ const PREVIEW_LAYER = 'draw-preview-line';
 
 /**
  * How long the cursor rests before the router is asked: shorter would ask at
- * every slowing of a sweep. The queue in snap.ts still spaces the asks a
+ * every slowing of a sweep. The queue in router-fetch.ts still spaces the asks a
  * second apart.
  */
 const PAUSE_MS = 120;
@@ -101,12 +103,16 @@ export function useSnapPreview(
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let asking: AbortController | null = null;
-    const stop = () => {
+    const { show: showShape, clear } = hoverSource(src);
+    const callOff = () => {
       if (timer) clearTimeout(timer);
       timer = null;
       asking?.abort();
       asking = null;
-      src.setData(EMPTY);
+    };
+    const stop = () => {
+      callOff();
+      clear();
     };
     const fromNow = () =>
       previewFrom(
@@ -117,13 +123,7 @@ export function useSnapPreview(
           !refs.area.current &&
           !refs.picking.current,
       );
-    const show = (line: LngLat[]) =>
-      src.setData({
-        type: 'FeatureCollection',
-        features: [
-          { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } },
-        ],
-      });
+    const show = (line: LngLat[]) => showShape({ type: 'LineString', coordinates: line });
     const ask = async (from: LngLat, to: LngLat) => {
       const controller = new AbortController();
       asking = controller;
@@ -141,14 +141,14 @@ export function useSnapPreview(
       show(line);
     };
     const handleMove = (e: MapMouseEvent) => {
-      stop();
+      // What was offered goes, and is written over by the next guide if one is offered here.
+      callOff();
       // A button held is a drag, of a point or of the map: nothing to offer.
-      if (e.originalEvent.buttons !== 0) return;
+      if (e.originalEvent.buttons !== 0) return clear();
       // Over the line a click inserts a point, over a point it drags: it adds no stretch.
-      if (map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER, HIT_LAYER] }).length > 0)
-        return;
+      if (featuresUnder(map, e, [POINT_LAYER, HIT_LAYER]).length > 0) return clear();
       const from = fromNow();
-      if (!from) return;
+      if (!from) return clear();
       const to: LngLat = [e.lngLat.lng, e.lngLat.lat];
       // The straight guide at once, until the road comes.
       show([from, to]);

@@ -4,6 +4,7 @@ import { expect, fn, spyOn, userEvent, waitFor, within } from 'storybook/test';
 
 import { createQueryClient } from '@/shared/lib/query-client';
 
+import type { DrawnState } from './osm-in-para';
 import { OsmRouteDrawer } from './osm-route-drawer';
 import { osmRouteKeys } from './osm-route-keys';
 import type { OsmRoute, OsmRouteSummary } from './osm-route-schema';
@@ -58,6 +59,9 @@ const ROUTE: OsmRoute = {
   })),
 };
 
+/** The links read, this route drawn as none. */
+const NOT_DRAWN: DrawnState = { status: 'ready', drawn: new Map() };
+
 /** The route's file in the cache, or none for a story that reads it from the network. */
 const withRoute =
   (route: OsmRoute | null) =>
@@ -79,7 +83,12 @@ const meta = {
   component: OsmRouteDrawer,
   decorators: [withRoute(ROUTE)],
   parameters: { layout: 'fullscreen' },
-  args: { summary: SUMMARY, extractAt: '2026-11-23T21:21:17Z', onClose: fn() },
+  args: {
+    summary: SUMMARY,
+    drawnState: NOT_DRAWN,
+    extractAt: '2026-11-23T21:21:17Z',
+    onClose: fn(),
+  },
 } satisfies Meta<typeof OsmRouteDrawer>;
 
 export default meta;
@@ -177,5 +186,54 @@ export const CopyFailed: Story = {
     await expect(
       await canvas.findByRole('button', { name: 'Couldn’t copy the link' }),
     ).toBeVisible();
+  },
+};
+
+/** Drawn in Para, twice (one route each way): the badge, and each route named. */
+export const InPara: Story = {
+  args: {
+    drawnState: {
+      status: 'ready',
+      drawn: new Map([
+        [
+          SUMMARY.id,
+          [
+            { routeId: 'a', name: 'Bagong Silang – SM Fairview' },
+            { routeId: 'b', name: 'SM Fairview – Bagong Silang via Quirino Hwy' },
+          ],
+        ],
+      ]),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The badge's words and the details row's term.
+    await expect(canvas.getAllByText('In Para')).toHaveLength(2);
+    await expect(canvas.getByText('Drawn as Bagong Silang – SM Fairview')).toBeVisible();
+  },
+};
+
+/** Not in Para: the grey badge and "Not yet drawn". */
+export const NotInPara: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Not in Para')).toBeVisible();
+    await expect(canvas.getByText('Not yet drawn')).toBeVisible();
+  },
+};
+
+/** The links still being read: no badge yet, the row says it is checking. */
+export const InParaChecking: Story = {
+  args: { drawnState: { status: 'loading' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('Checking…')).toBeVisible();
+  },
+};
+
+/** The links could not be read: no badge, the row says so. */
+export const InParaFailed: Story = {
+  args: { drawnState: { status: 'error', onRetry: fn() } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('Couldn’t check')).toBeVisible();
   },
 };

@@ -7,7 +7,7 @@ import {
   type HotspotKind,
 } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
-import { roundLngLat } from '@/shared/utils/geo';
+import { roundLngLat } from '@/shared/utils/line-precision';
 
 import { linksThrough, terminalLinks } from './hotspots-geometry';
 

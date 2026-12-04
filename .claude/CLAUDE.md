@@ -94,7 +94,7 @@ A large feature groups by concern (`routes`: model, geo, map, published, cards, 
 ```ts
 import { CommuterLocation } from '@/features/locator';                   // ✅ a leaf feature's public API
 import { CommuterLocation } from '@/features/locator/commuter-location'; // ❌ deep import
-import { routeName } from '@/features/routes/model/routes';             // ✅ routes, by its concern folder
+import { isLoop } from '@/features/routes/model/routes';                // ✅ routes, by its concern folder
 ```
 
 ## Naming conventions
@@ -266,6 +266,7 @@ Never put secrets in the frontend. Only the Supabase URL, the publishable key an
 - Never use an effect to derive state, transform data or fetch data. Compute during render or use TanStack Query.
   - The one exception is the published map's reads (`features/routes/published/` and the hooks that load them, such as `use-saved-routes.ts`). They load in an effect because the public page carries no TanStack Query, to keep it small; `scripts/checks/check-build.mjs` proves it.
 - Use `useMemo` and `useCallback` only for a measured performance problem, or when a stable reference is genuinely required (an effect dependency, a memoized child).
+- `memo` a component only for a measured re-render cost, as `const MemoizedX = memo(X)` beside its call site; every prop it receives must keep its identity.
 - Wrap imperative libraries like MapLibre in one component or hook that owns the instance in a `useRef`. The rest of the app talks to it through props and callbacks, never by reaching into the instance.
 
 ## Styling with Tailwind v4
@@ -321,7 +322,7 @@ import { useState } from 'react';                        // 1. external packages
 import { useQuery } from '@tanstack/react-query';
 
 import { cn } from '@/shared/utils/cn';                  // 2. internal via @/
-import { routeName } from '@/features/routes/model/routes';
+import { isLoop } from '@/features/routes/model/routes';
 
 import { RouteCardSkeleton } from './route-card-skeleton'; // 3. relative
 

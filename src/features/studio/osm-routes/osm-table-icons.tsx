@@ -76,3 +76,17 @@ export function ClippedIcon() {
     </svg>
   );
 }
+
+/** Figma's InParaBadge check (4995:2755), 12 across: a stroked tick, unlike the menus' check. */
+export function InParaCheckIcon() {
+  return (
+    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" aria-hidden>
+      <path
+        d="M2.5 6.25L4.75 8.5L9.5 3.75"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

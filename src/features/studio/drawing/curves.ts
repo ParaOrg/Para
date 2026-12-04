@@ -1,12 +1,12 @@
-import { roundLngLat, type LngLat, type Segment } from '@/shared/utils/geo';
+import type { LngLat, Segment } from '@/shared/utils/geo';
+import { roundLngLat } from '@/shared/utils/line-precision';
 
 /*
- * Curves in Draw, the way a pen tool makes them: a Draw stretch may bend as a
- * cubic Bézier, its two handles kept on the segment (`handles`) and the curve
- * flattened into its `coordinates`, so the line, the save's shape and the
- * publish read a polyline as they always have. Only Draw's (freehand)
- * stretches bend, never a routed one. Pure, so tests/unit/curves-test.mjs can
- * hold it. Lng/lat are treated as flat: a jeepney's stretch is a street long.
+ * Curves in Draw, the way a pen tool makes them: a Draw stretch may bend as a cubic Bézier, its two
+ * handles kept on the segment (`handles`) and the curve flattened into its `coordinates`, so the
+ * line, the save's shape and the publish read a polyline as they always have. Only Draw's
+ * (freehand) stretches bend, never a routed one. Pure, so tests/unit/curves-test.mjs can hold it.
+ * Lng/lat are treated as flat: a jeepney's stretch is a street long.
  */
 
 /** Points a curve is flattened into, its two ends among them: smooth at street zoom, light in a save. */
