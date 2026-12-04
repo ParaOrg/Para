@@ -202,7 +202,7 @@ export async function checkLocationLabels(
     check(
       `${prefix}: off, the basemap's labels and the establishments go; ours stay, and the choice is kept`,
       partsHold(offFirstParts),
-      partsFailed(offFirstParts),
+      `${partsFailed(offFirstParts)}; ${offFirst.basemapShown.length} shown; ours ${listed(offFirst.ours)}`,
     );
   }
 
@@ -250,7 +250,6 @@ export async function checkLocationLabels(
 
   await labelsSwitch(page).click();
   const off = await labelsWhen(page, (now) => now.basemapShown.length === 0);
-  const stationShape = (list) => JSON.stringify(list);
   const stationParts = [
     [
       'labels on: station layers exist (expected at least 1)',
@@ -262,7 +261,7 @@ export async function checkLocationLabels(
       reloaded.stations.every(
         (station) => station.isShown && station.hasName && !station.isRailwayOnly,
       ),
-      stationShape(reloaded.stations),
+      JSON.stringify(reloaded.stations),
     ],
     [
       'labels off: the same station layers remain',
@@ -272,13 +271,13 @@ export async function checkLocationLabels(
     [
       'labels off: every station layer shown, without a name, railway-only',
       off.stations.every((station) => station.isShown && !station.hasName && station.isRailwayOnly),
-      stationShape(off.stations),
+      JSON.stringify(off.stations),
     ],
   ];
   check(
     `${prefix}: off on Coloured, its place icons stay for the train stations alone (class railway), with no names`,
     partsHold(stationParts),
-    `${partsFailed(stationParts)}; ${JSON.stringify({ on: reloaded.stations, off: off.stations })}`,
+    partsFailed(stationParts),
   );
   const dark = await pick(page, 'Dark');
   const fiordHidden = await labelsWhen(page, (now) => now.basemap.length > 0);
