@@ -13,7 +13,9 @@ import {
  * preconnect, which the build points at the configured basemap host (basemap-preconnect.ts), so
  * the script is the same text, and has the same hash in the content policy, whatever the host.
  * Asked as initialStyle asks, so the request and its answer are the same; read as JSON here,
- * undefined for an answer that is not ok. Plain ES5, for any browser that reads the page.
+ * undefined for an answer that is not ok. At the default priority, unlike the map file's early
+ * request: the style is 3 kB, and the tiles wait on it. Plain ES5, for any browser that reads the
+ * page.
  */
 export function basemapStyleEarlyScript(): string {
   return (
