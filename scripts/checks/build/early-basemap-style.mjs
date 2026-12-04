@@ -12,7 +12,8 @@ import { EARLY_STYLE } from '../../../src/features/routes/map/early-style.ts';
 export function proveEarlyBasemapStyle(build, check) {
   const { html, basemapHost } = build;
   const head = html('index.html').slice(0, html('index.html').indexOf('</head>'));
-  const early = [...head.matchAll(/<script>([\s\S]*?)<\/script>/g)].find((m) =>
+  // Any case, and an end tag with spaces or junk before its `>`, as a browser reads them.
+  const early = [...head.matchAll(/<script>([\s\S]*?)<\/script[^>]*>/gi)].find((m) =>
     m[1].includes(`window.${EARLY_STYLE}=`),
   );
   const preconnects = [...head.matchAll(/<link rel="preconnect" href="([^"]*)"/g)];
