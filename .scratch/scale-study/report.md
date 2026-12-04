@@ -213,7 +213,39 @@ point: about 5,000 routes (45 ms here, about 0.2 s on a phone).
 
 ### 4. The studio
 
-STUDIO_TABLE
+Laptop, 1280×800, bare basemap. "Normal" is this container's CPU; "4×" stands in for a cheap
+laptop. The stand-in answers at once, so these times have **no network in them**: against the
+real database each request also waits its round trip, and the link pages are many.
+
+**Opening** (seconds from the navigation):
+
+| Scale | Requests at open | Read at open | of which links | Lines on screen, normal / 4× | Hotspots in, normal / 4× | Main thread blocked, 4× | JS heap | Tab memory |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| today | 6 | 0.4 MB | 0.1 MB | 1.1 / 2.6 | 1.2 / 2.8 | 2.8 s | 18 MB | 330 MB |
+| 500 | 15 | 3.3 MB | 1.1 MB | 1.4 / 2.0 | 1.5 / 2.2 | 2.6 s | 22 MB | 404 MB |
+| old Para | 43 | 11.6 MB | 4.1 MB | 2.2 / 4.9 | 2.3 / 5.1 | 4.7 s | 27 MB | 599 MB |
+| 2,500 | 59 | 16.6 MB | 5.9 MB | 2.7 / 5.2 | 2.8 / 5.5 | 4.1 s | 83 MB | 658 MB |
+| 5,000 | 118 | 33.6 MB | 11.8 MB | 3.8 / 8.2 | 4.1 / 8.5 | 6.7 s | 57 MB | 860 MB |
+| 10,000 | 231 | 67.2 MB | 23.6 MB | 6.6 / **13.2** | 7.0 / **13.8** | 10.5 s | 102 MB | 1,331 MB |
+
+Every table is read whole, 1,000 rows a page: at 10,000 routes 22 pages of directions (39 MB of
+overviews), 192 of links, 11 of routes' edit stamps.
+
+**Using it** (4×; normal in brackets):
+
+| Scale | Route tap → lit | Place search, last key → results | Drawing's hover, per mouse move, zoom 13 | Zoom out to zoom 10 |
+| --- | --- | --- | --- | --- |
+| today | 0.46 s (0.17) | 0.02 s (0.00) | 120 ms (23) | 1.1 s (0.8) |
+| 500 | 0.42 s (0.18) | 0.02 s (0.00) | 78 ms (22) | 1.5 s (1.1) |
+| old Para | 0.44 s (0.18) | 0.01 s (0.00) | 136 ms (27) | 1.7 s (2.0) |
+| 2,500 | 0.35 s (0.17) | 0.05 s (0.00) | 127 ms (21) | 2.0 s (1.8) |
+| 5,000 | 0.49 s (0.23) | 0.45 s (0.00) | 258 ms (62) | 2.3 s (2.7) |
+| 10,000 | 0.59 s (0.23) | **1.2 s** (0.00) | **331 ms** (247) | **31 s** (7.0) |
+
+Drawing's hover runs 16 `queryRenderedFeatures` per mouse move (studio-smoothness report, b);
+it reads every route line under the cursor, so it grows with how many lines stack on a road.
+The tap stays quick: it reads one line. Zooming out to the whole map at 10,000 routes makes
+MapLibre's worker cut every overview again; on a cheap laptop the studio froze for 31 s.
 
 ## The breaking points
 
@@ -233,10 +265,11 @@ directions.
 | GitHub | 50 MiB warning, 100 MiB refused | ~5,000 and ~10,000 routes | `map.json` |
 | The site's deploy | 20,000 files (Workers Free) | ~10,000 routes | one line file per direction |
 | The publish | nightly run under 30 min | not crossed (18.6 min at 10,000) | line files grow with directions × hotspots |
-| Studio | STUDIO_LIMIT | STUDIO_AT | STUDIO_CAUSE |
+| Studio | lines within 5 s on a cheap laptop; under 20 MB read to open | ~2,500 routes (5.2 s, 16.6 MB, before any network wait) | every direction, hotspot and link read on opening; drawing's hover and zooming out grow with the lines on screen |
 
 So: **the commuter map's practical limit is about 500–700 routes** on a weak signal and about
-1,200 on a good one. The old Para's 1,737 routes are past it already.
+1,200 on a good one, the deploy's about 2,650 routes, and the studio's about 2,500. The old
+Para's 1,737 routes are past the commuter's limit already.
 
 ## The plan
 
@@ -249,7 +282,7 @@ migration are in the proposed ADR,
 | A. Index split by area | names and stops loaded as panned | 2–3 sessions | for names and stops, later; no help for the first screen, which frames every route |
 | B. Route overviews as vector tiles (PMTiles in R2, served by the tiles Worker) | the first screen costs what is in view: 29 kB at 500 routes, 145 kB at 2,500, 264 kB at 5,000 (zoom 9, four tiles) instead of 0.4, 2.0 and 4.4 MB | 3–4 sessions | **first** |
 | C. A compact search index | search reads 5–33 kB, never the links | 1 session | **with B** |
-| D. The studio by area | the studio reads what is in view | 2 sessions | when the studio reaches its limit |
+| D. The studio by area | the studio reads what is in view | 2 sessions | start at 1,500 routes, before its limit at ~2,500 |
 | E. A trimmed index | 16% less sent | 1 session | in passing, with B's new shape |
 
 Without lines, the index is 69 kB at 500 routes, 282 kB at 2,500, 601 kB at 5,000 and 1.27 MB at

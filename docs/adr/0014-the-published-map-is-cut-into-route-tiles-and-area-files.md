@@ -63,7 +63,7 @@ Place search reads the hotspots and which vehicles stop at each, not the routes.
 
 ### D. The studio reads by area
 
-The studio reads every direction's overview, every hotspot and every link on opening, a page of 1,000 rows at a time. It would read the directions whose box is in view (columns `west`, `south`, `east`, `north`, kept by a trigger, as contributions already have), and draw the rest from the published route tiles of B. See the report's studio section for its measured breaking point.
+The studio reads every direction's overview, every hotspot and every link on opening, a page of 1,000 rows at a time. It would read the directions whose box is in view (columns `west`, `south`, `east`, `north`, kept by a trigger, as contributions already have), and draw the rest from the published route tiles of B. Measured: on opening it reads 16.6 MB in 59 requests at 2,520 routes and 67 MB in 231 at 10,150, its lines show at 5.2 s and 13.2 s on a cheap laptop before any network wait, and zooming out to the whole map at 10,150 routes froze it for 31 s.
 
 - **Cost:** about 2 sessions, a migration included. **Risks:** a direction edited but not yet published shows its old line in the background until it is in view. **Budget:** the studio has none of the public page's.
 
@@ -73,14 +73,14 @@ Drop what the map does not read at load (a hotspot's note and created date, the 
 
 ## Proposed decision
 
-**B, then C, then A for the names and stops; D when the studio reaches its own limit.** In stages, each started early enough to land before the next limit:
+**B, then C, then A for the names and stops; D for the studio from 1,500 routes.** In stages, each started early enough to land before the next limit:
 
 | Stage | What | Start when the map has | Must land by | Why then |
 | --- | --- | --- | --- | --- |
 | 0 | Stop writing `map.json` (due anyway, `map-file.ts`); keep the index's lookups out of each render (`directionsAtHotspots`, `linkedDirectionIds`); a nightly scale run at 2× today's map | now | 250 routes | `map.json` passes 25 MiB first; the publish's weight warning (150 kB) passes at about 80 routes |
 | 1 | B: route tiles; the index without lines; C: the search index | 250 routes | 500 routes | at 500 routes a first visit on Slow 4G is 1.7 s slower and a return visit 1.1 s slower than today; past 700 routes Slow 4G passes 10 s |
 | 2 | A for names and stops: a small core (search index, route names) and area files of routes and their stops, read as the map is panned; line files to R2 | 1,500 routes | 2,500 routes | the index without lines passes 300 kB at about 2,700 routes; the line files near Cloudflare's file cap at 10,000 |
-| S | D: the studio by area | the studio's limit (report) | — | — |
+| S | D: the studio by area | 1,500 routes | 2,500 routes | at 2,500 routes the studio reads 17 MB to open and its lines take 5 s on a cheap laptop, before any network wait |
 
 The recommended trigger is **250 routes on the published map**: start stage 1 then. The map has 35 today.
 
