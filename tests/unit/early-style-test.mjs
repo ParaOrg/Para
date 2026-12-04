@@ -12,6 +12,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 import {
+  MAP_LABELS_STORAGE_KEY,
   OPENING_FONTS,
   basemapStyleEarlyScript,
 } from '../../scripts/node/vite-plugins/basemap-style-early.ts';
@@ -22,8 +23,11 @@ import {
   MONOCHROME,
   initialStyle,
   readBasemap,
+  styleToDraw,
 } from '../../src/features/routes/map/basemap.ts';
+import { rememberLocationLabels } from '../../src/features/routes/map/location-labels.ts';
 import {
+  BASEMAP_STORAGE_KEY,
   EARLY_STYLE,
   PUBLIC_BASEMAP_IDS,
   takeEarlyStyle,
@@ -172,17 +176,21 @@ test('an early answer that is not a style, or failed, hands MapLibre the URL, as
 const GLYPHS = 'https://tiles.example/assets/fonts/{fontstack}/{range}.pbf';
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-/** The early script on a page `readyState` far, with `style` as the network's answer for the style. */
-function runWithLetters(style, readyState) {
+/**
+ * The early script on a page `readyState` far, with `style` as the network's answer for the
+ * style, and `remembered` in storage (key → value); `failing` makes every letter's fetch fail.
+ */
+function runWithLetters(style, readyState, { remembered = {}, failing = false } = {}) {
   const asked = [];
   const loads = [];
   const window = {
     fetch: (url) => {
       asked.push(url);
+      if (failing && asked.length > 1) return Promise.reject(new TypeError('offline'));
       return Promise.resolve({ ok: true, json: async () => style, arrayBuffer: async () => null });
     },
     addEventListener: (type, listener) => type === 'load' && loads.push(listener),
-    localStorage: storage(null),
+    localStorage: { ...storage(null), getItem: (key) => remembered[key] ?? null },
     document: { ...page(HOST), readyState },
   };
   window.window = window;
@@ -192,21 +200,32 @@ function runWithLetters(style, readyState) {
 
 const letters = (fonts) =>
   fonts.map((f) => GLYPHS.replace('{fontstack}', f).replace('{range}', '0-255'));
+const WITH_GLYPHS = { ...STYLE, glyphs: GLYPHS };
 
 test("with the style in and the page loaded, the first range of each opening face is asked, as MapLibre's glyph manager names it", async () => {
-  const { asked } = runWithLetters({ ...STYLE, glyphs: GLYPHS }, 'complete');
+  const { asked } = runWithLetters(WITH_GLYPHS, 'complete');
   await settle();
-  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS));
+  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[DEFAULT_BASEMAP.id]));
   assert.match(asked[1], / /, 'the face name as MapLibre puts it in, its spaces left to fetch');
 });
 
+test("each design's own faces, for the design the device remembers", async () => {
+  for (const id of PUBLIC_BASEMAP_IDS) {
+    const { asked } = runWithLetters(WITH_GLYPHS, 'complete', {
+      remembered: { [BASEMAP_STORAGE_KEY]: id },
+    });
+    await settle();
+    assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[id]), id);
+  }
+});
+
 test("the letters wait for the page's load: the app's code keeps the link until then", async () => {
-  const { asked, load } = runWithLetters({ ...STYLE, glyphs: GLYPHS }, 'interactive');
+  const { asked, load } = runWithLetters(WITH_GLYPHS, 'interactive');
   await settle();
   assert.equal(asked.length, 1, 'the style alone');
   load();
   await settle();
-  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS));
+  assert.deepEqual(asked.slice(1), letters(OPENING_FONTS[DEFAULT_BASEMAP.id]));
 });
 
 test('no letters are asked for a style with no glyphs, or no style', async () => {
@@ -218,14 +237,58 @@ test('no letters are asked for a style with no glyphs, or no style', async () =>
   }
 });
 
-test('the opening faces are the ones Para draws its own labels in', () => {
-  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  const own = new Set(
-    [
-      '../../src/features/routes/map/monochrome.ts',
-      '../../src/features/routes/map/saved-hotspots-labels.ts',
-      '../../src/features/routes/map/terminal-dots-layer.ts',
-    ].flatMap((path) => [...read(path).matchAll(/'(Noto Sans [A-Za-z]+)'/g)].map((m) => m[1])),
+test('no letters are asked once the commuter hid the labels, as location-labels.ts remembers it', async () => {
+  const remembered = {};
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: { setItem: (key, value) => (remembered[key] = value), removeItem() {} },
+    configurable: true,
+  });
+  try {
+    rememberLocationLabels('map', false);
+  } finally {
+    if (saved) Object.defineProperty(globalThis, 'localStorage', saved);
+    else delete globalThis.localStorage;
+  }
+  assert.deepEqual(Object.keys(remembered), [MAP_LABELS_STORAGE_KEY]);
+  const { asked } = runWithLetters(WITH_GLYPHS, 'complete', { remembered });
+  await settle();
+  assert.equal(asked.length, 1, 'the style alone');
+});
+
+test('a letter that fails to come leaves no unhandled rejection', async () => {
+  const unhandled = [];
+  const note = (e) => unhandled.push(e);
+  process.on('unhandledRejection', note);
+  try {
+    const { asked } = runWithLetters(WITH_GLYPHS, 'complete', { failing: true });
+    await settle();
+    await settle();
+    assert.equal(asked.length, 1 + OPENING_FONTS[DEFAULT_BASEMAP.id].length);
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off('unhandledRejection', note);
+  }
+});
+
+/** The faces of `b`'s labels shown at the opening zoom, as the map draws `b` (dressed, labels shown). */
+function openingFaces(b) {
+  const raw = JSON.parse(
+    readFileSync(new URL(`../e2e/fixtures/basemap/${b.id}.json`, import.meta.url), 'utf8'),
   );
-  assert.deepEqual([...own].sort(), [...OPENING_FONTS].sort());
+  const faces = new Set();
+  for (const layer of styleToDraw(b, raw, true).layers) {
+    if (layer.type !== 'symbol' || !layer.layout?.['text-field']) continue;
+    if (layer.layout.visibility === 'none') continue;
+    // The opening zoom: about 9.1 on an Android phone, 8.8 on an iPhone (the load report).
+    if ((layer.minzoom ?? 0) > 9.1 || (layer.maxzoom ?? 24) <= 8.8) continue;
+    for (const face of layer.layout['text-font'] ?? []) faces.add(face);
+  }
+  return [...faces].sort();
+}
+
+test("each design's opening faces are the ones its labels are drawn in at the opening zoom", () => {
+  for (const b of BASEMAPS) {
+    assert.deepEqual([...OPENING_FONTS[b.id]].sort(), openingFaces(b), b.id);
+  }
 });
