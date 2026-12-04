@@ -34,6 +34,7 @@ import { readLocationLabels, type LabelsPlace } from './location-labels';
 import { mapAttribution } from './map-attribution';
 import { watchMapErrors } from './map-errors';
 import { MapFailure } from './map-failure';
+import { markOpeningIdle } from './opening-idle';
 import { routesDrawn } from './saved-routes-layers';
 import { noteTile, tilesFirstScreenIn } from './tiles-asked';
 
@@ -370,6 +371,8 @@ export function MapView({
       // in view too. Only the text: the design buttons, the clock and the
       // failure banner still go by 'load' (below; the page's by onLoadedChange).
       stopLift = loadingLifts(map, openOn ? routesDrawn : null, () => setLifted(true));
+      // The opening drawn and quiet: a first visit's offline worker may start (opening-idle.ts).
+      if (openOn) map.once('idle', markOpeningIdle);
 
       // Record how far MapLibre gets, so a silent failure at least says
       // which stage it died in.

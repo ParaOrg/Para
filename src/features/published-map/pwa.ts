@@ -6,20 +6,19 @@ import { takeTilesAsked, takeTilesAskedLater } from '@/features/routes/map/tiles
 import { MAP_FILE_URL } from '@/features/routes/published/map-file';
 import { noop } from '@/shared/utils/noop';
 
+import { afterFirstScreen } from './after-first-screen';
 import { isOldAppInControl } from './old-app';
 import { styleFiles } from './style-files';
 
 /**
- * The service worker, registered from the public page only. The studio never
- * runs this, and the plugin injects no registration script of its own
- * (scripts/node/offline-worker.ts, `injectRegister: false`), so /studio/
- * stays a plain page.
+ * The service worker, registered from the public page only. The studio never runs this, and the
+ * plugin injects no registration script of its own (scripts/node/offline-worker.ts,
+ * `injectRegister: false`), so /studio/ stays a plain page.
  *
- * A new version is never applied on its own: it waits, `needRefresh` turns
- * true, and the page shows "Update Para!". The one exception is a phone
- * still carrying the old app's worker (old-app.ts): ours takes over from it as
- * on a first visit, with no prompt and no reload. Under `npm run dev` the
- * virtual module is a no-op, so the headless checks never meet a worker.
+ * A new version is never applied on its own: it waits, `needRefresh` turns true, and the page
+ * shows "Update Para!". The one exception is a phone still carrying the old app's worker
+ * (old-app.ts): ours takes over from it as on a first visit, with no prompt and no reload. Under
+ * `npm run dev` the virtual module is a no-op, so the headless checks never meet a worker.
  */
 
 let needRefresh = false;
@@ -29,10 +28,12 @@ const listeners = new Set<() => void>();
 
 export function registerServiceWorker(): void {
   if (!('serviceWorker' in navigator)) return;
-  // A page nobody controls yet is a first visit: see warmCaches. Read before
-  // registering, so a worker that claims the page meanwhile cannot hide it.
+  // A page nobody controls yet is a first visit: see warmCaches. Read before registering, so a
+  // worker that claims the page meanwhile cannot hide it. Its install waits for the map's opening.
   const firstVisit = !navigator.serviceWorker.controller;
-  void isOldAppInControl().then((replacesOldApp) => register(firstVisit, replacesOldApp));
+  afterFirstScreen(firstVisit, () => {
+    void isOldAppInControl().then((replacesOldApp) => register(firstVisit, replacesOldApp));
+  });
 }
 
 function register(firstVisit: boolean, replacesOldApp: boolean): void {
@@ -79,16 +80,14 @@ async function takeOverFromOldApp(): Promise<void> {
 }
 
 /**
- * On the first visit the page fetches the map file and the basemap's style
- * before the new worker has taken control, so none of it reaches the worker's
- * caches — and an install followed by airplane mode would open to a map with
- * no routes. Once the worker controls the page, ask for those few small files
- * again: a conditional request each, answered 304, and this time the worker
- * stores them. So too the basemap tiles the map asked for until then, which
- * the browser's own cache answers, and those of its first screen still to
- * come, once they have (tiles-asked.ts). Glyphs, and tiles further afield,
- * are left to normal use. From the second visit on the page's own requests
- * go through the worker, so this is not run again.
+ * On the first visit the page fetches the map file and the basemap's style before the new worker
+ * has taken control, so none of it reaches the worker's caches — and an install followed by
+ * airplane mode would open to a map with no routes. Once the worker controls the page, ask for
+ * those few small files again: a conditional request each, answered 304, and this time the worker
+ * stores them. So too the basemap tiles the map asked for until then, which the browser's own
+ * cache answers, and any of its first screen still to come, once they have (tiles-asked.ts).
+ * Glyphs, and tiles further afield, are left to normal use. From the second visit on the page's
+ * own requests go through the worker, so this is not run again.
  */
 async function warmCaches(): Promise<void> {
   if (!navigator.serviceWorker.controller) {
