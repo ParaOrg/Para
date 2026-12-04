@@ -7,22 +7,6 @@ import {
 } from '../../../src/features/routes/map/early-style.ts';
 
 /**
- * The script that asks for the opening design's style as the root page is read
- * (src/features/routes/map/early-style.ts): the design the device remembers when the public map
- * offers it, else the default, as basemap.ts's readBasemap picks. The host is read off the page's
- * preconnect, which the build points at the configured basemap host (basemap-preconnect.ts), so
- * the script is the same text, and has the same hash in the content policy, whatever the host.
- * Asked as initialStyle asks, so the request and its answer are the same; read as JSON here,
- * undefined for an answer that is not ok.
- *
- * With the style in, the first range of each of OPENING_FONTS is asked for from its `glyphs`,
- * as MapLibre's glyph manager asks, so its own request, made once a tile is unpacked, is answered
- * by the browser's cache; each answer is read to its end, so the cache holds all of it. Not
- * before the page's `load`: by then the app's script and stylesheets
- * are in, and the letters share the link with the tiles rather than with the app's code.
- * Plain ES5, for any browser that reads the page.
- */
-/**
  * The faces the opening view's labels are drawn in, whichever design: the basemaps' place and
  * water names, and Para's own hotspot, terminal and route labels (monochrome.ts,
  * saved-hotspots-labels.ts, terminal-dots-layer.ts). Each one's first range, 0-255, holds the
@@ -31,6 +15,23 @@ import {
  */
 export const OPENING_FONTS = ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold'] as const;
 
+/**
+ * The script that asks for the opening design's style as the root page is read
+ * (src/features/routes/map/early-style.ts): the design the device remembers when the public map
+ * offers it, else the default, as basemap.ts's readBasemap picks. The host is read off the page's
+ * preconnect, which the build points at the configured basemap host (basemap-preconnect.ts), so
+ * the script is the same text, and has the same hash in the content policy, whatever the host.
+ * Asked as initialStyle asks, so the request and its answer are the same; read as JSON here,
+ * undefined for an answer that is not ok. At the default priority, unlike the map file's early
+ * request: the style is 3 kB, and the tiles wait on it.
+ *
+ * With the style in, the first range of each of OPENING_FONTS is asked for from its `glyphs`,
+ * as MapLibre's glyph manager asks, so its own request, made once a tile is unpacked, is answered
+ * by the browser's cache; each answer is read to its end, so the cache holds all of it. Not
+ * before the page's `load`: by then the app's script and stylesheets are in, and the letters
+ * share the link with the tiles rather than with the app's code. Plain ES5, for any browser that
+ * reads the page.
+ */
 export function basemapStyleEarlyScript(): string {
   return (
     `(function(){var l=document.querySelector('link[rel=preconnect]');` +
