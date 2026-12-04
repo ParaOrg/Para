@@ -35,7 +35,7 @@ let keptRead: { text: string; file: ReadIndex } | null = null;
 async function storedCopy(stop?: () => boolean): Promise<Index | null> {
   return (
     (await storedOldCopy([{ url: MAP_FILE_URL, schema: MAP_FILE_SCHEMA }], stop)) ??
-    (await storedOldCopy(STORED_OLD, stop))
+    (stop?.() ? null : await storedOldCopy(STORED_OLD, stop))
   );
 }
 

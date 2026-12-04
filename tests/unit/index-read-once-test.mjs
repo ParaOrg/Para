@@ -86,7 +86,7 @@ test('a file this app reads whole is validated whole, not row by row first', () 
   try {
     parseIndex(published, MAP_FILE_URL, MAP_FILE_SCHEMA, 'skip');
     assert.equal(rowsChecked, 0);
-    // One row it cannot read: row by row, as before.
+    // One row it cannot read: read row by row, that row left out.
     const [first, ...rest] = published.variants;
     const odd = { ...first, route: { ...first.route, mode: 'hovercraft' } };
     const file = parseIndex(
@@ -137,6 +137,31 @@ test('an answer that differs from the kept copy is read on its own', async () =>
     assert.deepEqual(framing, (await readAlone()).directions);
   } finally {
     delete globalThis.caches;
+  }
+});
+
+test("index.html's request: the answer that is the kept copy is that copy too", async () => {
+  let answer;
+  const early = new Promise((done) => (answer = done)).then(() => {
+    const res = new Response(text, { headers: { 'content-type': 'application/json' } });
+    return { res, body: res.clone().json() };
+  });
+  globalThis.__paraMapFile = early;
+  globalThis.fetch = async () => {
+    throw new Error('asked again');
+  };
+  kept(text);
+  try {
+    const reader = await fresh();
+    const loading = reader.fetchIndex();
+    const framing = await reader.openingDirections();
+    answer();
+    const file = await loading;
+    assert.equal(file.directions, framing, 'the same read, not a second');
+    assert.deepEqual(file, await readAlone());
+  } finally {
+    delete globalThis.caches;
+    delete globalThis.__paraMapFile;
   }
 });
 
