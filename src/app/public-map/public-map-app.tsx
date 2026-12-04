@@ -31,6 +31,7 @@ import { openOnRoutes } from '@/features/routes/map/open-on-routes';
 import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
 import { useMapCredits } from '@/features/routes/map/use-map-credits';
+import { useOpeningDrawn } from '@/features/routes/map/use-opening-drawn';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
@@ -143,8 +144,7 @@ export function PublicMapApp() {
   useFootbridges(map);
   const age = useMapAge(saved.directions);
   const needRefresh = useNeedRefresh();
-  // The install prompt, once the routes are on the map (useInstallPrompt).
-  const install = useInstallPrompt(saved.directions.length > 0);
+  const install = useInstallPrompt(useOpeningDrawn(map)); // Never over the map as it loads.
 
   // The map's credits, the Map Data Source sheet, opened by the ⓘ: the map and the cards under it
   // are out of reach while it is open.
