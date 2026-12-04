@@ -15,6 +15,7 @@ import {
   SRC,
   addSavedRoutes,
 } from './saved-routes-layers';
+import { uncheckedAdds } from './unchecked-adds';
 import type { Direction, LineStringGeoJSON } from '../model/routes';
 
 /**
@@ -41,7 +42,7 @@ export function useSavedRoutesLayers(
   // the rows. Later rows are the next effect's.
   useEffect(() => {
     if (!map || map.getSource(SRC)) return;
-    addSavedRoutes(map, rows);
+    addSavedRoutes(uncheckedAdds(map), rows);
     laidOut.current = rows;
     patched.current = new Map();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lays out the rows the source is made with; later rows are the next effect's
