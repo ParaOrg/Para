@@ -61,6 +61,12 @@ export function parseIndex(
   if (shapeNumber > MAP_FILE_SCHEMA) throw new Error(MAP_FILE_TOO_NEW);
   if (shape !== schema) throw new Error(`${url} is shape ${shapeNumber}, not the index`);
 
+  // Every row read, the file is validated once, as it is. Only a file with a row this app
+  // cannot read is read again row by row.
+  const whole = indexSchema.safeParse(raw);
+  if (whole.success) return { ...whole.data, skipped: 0 };
+  if (rows === 'refuse') throw unreadable(url, whole.error);
+
   const directions = readable(outline.data.variants, indexDirectionSchema);
   const hotspots = readable(outline.data.stops, hotspotSchema);
   const links = readable(outline.data.links, hotspotLinkSchema);
@@ -72,24 +78,28 @@ export function parseIndex(
       !hotspots.skippedIds.has(ends.data.stop_id)
     );
   });
-  const hasNoDirection = outline.data.variants.length > 0 && directions.kept.length === 0;
-  const parsed = indexSchema.safeParse(
-    rows === 'refuse' || hasNoDirection
-      ? raw
-      : { ...outline.data, variants: directions.kept, stops: hotspots.kept, links: linked },
-  );
-  if (!parsed.success) {
-    const [issue] = parsed.error.issues;
-    const at = issue?.path.map(String).join('.') ?? '';
-    throw new Error(
-      `${url} has a row this app cannot read: ${at} ${issue?.message ?? ''}`.trimEnd(),
-    );
+  // A file with no direction left is refused, with the first row it could not read.
+  if (outline.data.variants.length > 0 && directions.kept.length === 0) {
+    throw unreadable(url, whole.error);
   }
-  const skipped =
-    rows === 'refuse'
-      ? 0
-      : directions.skipped + hotspots.skipped + outline.data.links.length - linked.length;
+  const parsed = indexSchema.safeParse({
+    ...outline.data,
+    variants: directions.kept,
+    stops: hotspots.kept,
+    links: linked,
+  });
+  if (!parsed.success) throw unreadable(url, parsed.error);
+  const skipped = directions.skipped + hotspots.skipped + outline.data.links.length - linked.length;
   return { ...parsed.data, skipped };
+}
+
+/** The refusal for a row this app cannot read, naming the first. */
+function unreadable(url: string, error: z.core.$ZodError): Error {
+  const [issue] = error.issues;
+  const at = issue?.path.map(String).join('.') ?? '';
+  return new Error(
+    `${url} has a row this app cannot read: ${at} ${issue?.message ?? ''}`.trimEnd(),
+  );
 }
 
 /**
