@@ -1,12 +1,12 @@
 // The public map's opening drawn, streets and routes: its first 'idle' with the routes on it
-// (src/features/routes/map/use-opening-drawn.ts), which the install prompt waits for so it never
+// (src/features/routes/map/opening-drawn.ts), which the install prompt waits for so it never
 // covers the map while it loads (D1 in .scratch/commuter-load/report.md).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/opening-drawn-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { whenOpeningDrawn } from '../../src/features/routes/map/use-opening-drawn.ts';
+import { whenOpeningDrawn } from '../../src/features/routes/map/opening-drawn.ts';
 
 /** A map with or without its routes drawn (routesDrawn's four questions), that fires 'idle'. */
 const fakeMap = () => {

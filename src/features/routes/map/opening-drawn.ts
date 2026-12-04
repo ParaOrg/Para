@@ -23,9 +23,10 @@ export function whenOpeningDrawn(map: DrawnMap, then: () => void): () => void {
 
 /**
  * True from the public map's opening drawn, streets and routes (whenOpeningDrawn): what waits
- * for the map rather than cover it while it loads, such as the install prompt. The public map
- * hands its map over as its style loads, before any tile, so the first such 'idle' is never
- * missed.
+ * for the map rather than cover it while it loads, such as the install prompt. For the public map
+ * only: it hands its map over as its style loads, before any tile, so the first such 'idle' is
+ * never missed. The studio hands its map over at 'load', which may be too late. An 'idle' with
+ * none of the routes in view does not count either: it waits for the next one with them.
  */
 export function useOpeningDrawn(map: MapLibreMap | null): boolean {
   const [isDrawn, setIsDrawn] = useState(false);
