@@ -41,7 +41,23 @@ export function passRuns(
   ring: Ring,
   withinM = PASS_WITHIN_M,
   stepM = 1,
-): PassRun[] {
+): readonly PassRun[] {
+  let byBox = walked.get(line);
+  if (!byBox) walked.set(line, (byBox = new Map()));
+  const key = `${withinM} ${stepM} ${ring.join(' ')}`;
+  let runs = byBox.get(key);
+  if (!runs) byBox.set(key, (runs = walk(line, ring, withinM, stepM)));
+  return runs;
+}
+
+/**
+ * Each line's walks, by box and reach: a route tap asks the same walk of its card's timeline, the
+ * lit ride's cut and its end labels. Keyed on the line array, as ride.ts's turned-round copies are
+ * (no line is changed in place, so a new line is a new key), and a box by its points, its ring
+ * being made afresh each time (hotspotRing). Read-only: no caller changes what the next gets.
+ */
+const walked = new WeakMap<readonly LngLat[], Map<string, readonly PassRun[]>>();
+function walk(line: readonly LngLat[], ring: Ring, withinM: number, stepM: number): PassRun[] {
   if (ring.length < 3 || line.length < 2) return [];
   // Only segments near the box's bounds are worth sampling, and only a vertex
   // inside them is worth measuring: the ring distance is the cost here, and
