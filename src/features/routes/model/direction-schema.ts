@@ -138,7 +138,7 @@ export const toDirection = (raw: RawDirection) => ({
   /**
    * The ride's length in metres, measured on its full line: the published
    * index carries it, so a trip's Distance and fare never read an overview.
-   * Absent from the studio's rows and from map.json's, whose lines are whole.
+   * Absent from the studio's rows, whose lines are whole.
    */
   ...(raw.metres === undefined ? {} : { metres: raw.metres }),
   /**
