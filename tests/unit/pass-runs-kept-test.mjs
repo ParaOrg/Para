@@ -2,7 +2,7 @@
 // walk of the card's timeline, the lit ride's cut and its end labels, and each asks it with a ring
 // made afresh (hotspotRing). Kept by the line array and the box's points, the walk is done once:
 // the same answer for the same line and box, a new one for a new line array or another box or
-// reach, and always what a fresh walk finds.
+// reach, and always what a fresh walk finds. A box outside the line's bounds is none, and not kept.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/pass-runs-kept-test.mjs
 import { test } from 'node:test';
@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs';
 
 import { passRuns } from '../../src/features/routes/geo/pass-runs.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
+import { passBounds } from '../../src/features/routes/geo/pass.ts';
+import { bboxesOverlap, lineBounds } from '../../src/shared/utils/geo.ts';
 import { parseIndex } from '../../src/features/routes/published/parse-index.ts';
 import { directionLine } from '../../src/features/routes/model/routes.ts';
 
@@ -65,13 +67,20 @@ test('another box the line passes is its own walk, kept on its own', () => {
   assert.fail('no line passes two boxes in the committed map');
 });
 
-test('a walk past no box is not kept: nothing to hold for a box the line never nears', () => {
+test("a box outside the line's bounds is none, not kept; a box near it is kept, passed or not", () => {
   const { line } = passing();
-  const far = boxes.find((b) => passRuns(line, hotspotRing(b)).length === 0);
-  assert.ok(far, 'a box this line passes none of');
+  const reach = lineBounds(line);
+  const near = (b) => bboxesOverlap(reach, passBounds(hotspotRing(b)));
+  const far = boxes.find((b) => !near(b));
+  assert.ok(far, "a box outside this line's bounds");
   const none = passRuns(line, hotspotRing(far));
   assert.deepEqual(none, []);
-  assert.notEqual(passRuns(line, hotspotRing(far)), none, 'walked again, cheaply, not kept');
+  assert.notEqual(passRuns(line, hotspotRing(far)), none, 'not kept');
+  const nearMiss = boxes.find((b) => near(b) && passRuns([...line], hotspotRing(b)).length === 0);
+  if (nearMiss) {
+    const empty = passRuns(line, hotspotRing(nearMiss));
+    assert.equal(passRuns(line, hotspotRing(nearMiss)), empty, 'near, walked once and kept');
+  }
 });
 
 test('every direction past every box: the walk kept is the one a fresh line array gets', () => {

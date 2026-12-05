@@ -1,5 +1,6 @@
 import { bboxContains, haversine, type LngLat } from '@/shared/utils/geo';
 
+import { keptWalks } from './kept-walks';
 import { lineMetres, runClearOf } from './line-index';
 import { PASS_WITHIN_M, passBounds } from './pass';
 import { distanceToRingM, type Ring } from './ring';
@@ -42,21 +43,11 @@ export function passRuns(
   withinM = PASS_WITHIN_M,
   stepM = 1,
 ): readonly PassRun[] {
-  const key = `${withinM} ${stepM} ${ring.join(' ')}`;
-  const kept = walked.get(line)?.get(key);
-  if (kept) return kept;
-  const runs = walk(line, ring, withinM, stepM);
-  if (runs.length) walked.set(line, (walked.get(line) ?? new Map()).set(key, runs));
-  return runs;
+  return keptRuns(line, ring, withinM, stepM);
 }
 
-/**
- * Each line's walks, by box and reach: a route tap asks the same walk of its card's timeline, the
- * lit ride's cut and its end labels. Keyed on the line array, as ride.ts's turned-round copies are
- * (no line is changed in place, so a new line is a new key), and a box by its points, its ring
- * made afresh (hotspotRing). Only walks that found a pass: one past no box is cheap. Read-only.
- */
-const walked = new WeakMap<readonly LngLat[], Map<string, readonly PassRun[]>>();
+const keptRuns = keptWalks(walk);
+
 function walk(line: readonly LngLat[], ring: Ring, withinM: number, stepM: number): PassRun[] {
   if (ring.length < 3 || line.length < 2) return [];
   // Only segments near the box's bounds are worth sampling, and only a vertex
