@@ -18,11 +18,10 @@ function directionIdsAt(links: readonly HotspotLink[]): Map<string, string[]> {
     grouped.set(link.hotspotId, group);
   }
   const at = new Map<string, string[]>();
-  for (const [hotspotId, group] of grouped)
-    at.set(
-      hotspotId,
-      group.sort((a, b) => a.sequence - b.sequence).map((link) => link.directionId),
-    );
+  for (const [hotspotId, group] of grouped) {
+    const ids = group.sort((a, b) => a.sequence - b.sequence).map((link) => link.directionId);
+    at.set(hotspotId, ids);
+  }
   return at;
 }
 
@@ -44,7 +43,11 @@ export function directionsAtHotspots(
   links: readonly HotspotLink[],
 ): (hotspotId: string) => Direction[] {
   return (hotspotId) => {
-    const byId = madeOnce(byIdOf, directions, () => new Map(directions.map((d) => [d.id, d])));
+    const byId = madeOnce(
+      byIdOf,
+      directions,
+      () => new Map(directions.map((direction) => [direction.id, direction])),
+    );
     const at = madeOnce(atHotspotOf, links, () => directionIdsAt(links));
     return (at.get(hotspotId) ?? [])
       .map((id) => byId.get(id))
