@@ -102,3 +102,20 @@ test('a staging pointer that cannot be read or opened leaves staging on producti
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('ETag'), `"${LIVE}"`);
 });
+
+test('a deleted staging.json puts staging back on production’s build within five minutes', async () => {
+  const realNow = Date.now;
+  let clock = 1_000_000;
+  Date.now = () => clock;
+  try {
+    const { get, bucket } = setup();
+    assert.equal((await get('/3/2/3.pbf', STAGING)).headers.get('ETag'), `"${TRIAL}"`);
+    bucket.files.delete('tiles/staging.json');
+    assert.equal((await get('/3/2/3.pbf', STAGING)).headers.get('ETag'), `"${TRIAL}"`, 'cached');
+    clock += 5 * 60 * 1000 + 1;
+    assert.equal((await get('/3/2/3.pbf', STAGING)).headers.get('ETag'), `"${LIVE}"`);
+    assert.equal((await get('/3/2/3.pbf', PRODUCTION)).headers.get('ETag'), `"${LIVE}"`);
+  } finally {
+    Date.now = realNow;
+  }
+});
