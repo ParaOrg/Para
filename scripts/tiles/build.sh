@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Builds the tiles: fetches Planetiler and Geofabrik's Philippines extract, each checked against its
-# checksum, then runs Planetiler's OpenMapTiles profile over the box. Runs in GitHub Actions
-# (Geofabrik and Maven are not reachable from the agents' containers).
-# Usage: scripts/tiles/build.sh <work dir> <bounds> <build date YYYY-MM-DD>
+# checksum, then runs Planetiler's OpenMapTiles profile over the box, then lightens the far-out
+# tiles by the styles (lighten.mjs: what no style draws is left out). Runs in GitHub Actions
+# (Geofabrik and Maven are not reachable from the agents' containers), after `npm ci`.
+# Usage: scripts/tiles/build.sh <work dir> <bounds> <build date YYYY-MM-DD> <styles dir>
 # Environment: PLANETILER_VERSION, PLANETILER_SHA256.
 # Writes <work dir>/parapo.pmtiles and <work dir>/extract-date.txt (the extract's date).
 set -euo pipefail
@@ -10,6 +11,14 @@ set -euo pipefail
 work="$1"
 bounds="$2"
 build_date="$3"
+styles="$4"
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+for name in positron liberty fiord; do
+  if [ ! -f "$styles/$name.json" ]; then
+    echo "::error::$styles/$name.json is missing (fetch-assets.mjs writes it). Nothing was downloaded."
+    exit 1
+  fi
+done
 if ! [[ "$bounds" =~ ^-?[0-9.]+,-?[0-9.]+,-?[0-9.]+,-?[0-9.]+$ ]]; then
   echo "::error::The bounds \"$bounds\" are not west,south,east,north. Nothing was downloaded."
   exit 1
@@ -39,6 +48,10 @@ java -Xmx8g -jar planetiler.jar \
   --maxzoom=14 \
   --download \
   --archive_version="$build_date" \
-  --output=parapo.pmtiles \
+  --output=planetiler.pmtiles \
   --tmpdir=planetiler-tmp \
   --force
+
+# Planetiler's file stays as it is; parapo.pmtiles is the lightened copy the workflow checks.
+(cd "$repo" && node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs \
+  scripts/tiles/lighten.mjs "$work/planetiler.pmtiles" "$work/parapo.pmtiles" "$styles")

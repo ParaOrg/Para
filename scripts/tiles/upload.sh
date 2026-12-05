@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
 # Uploads a checked build to R2 through its S3 API: the tiles file, then the basemap assets, then
-# `current.json` last so a failed upload never points at a half file. Keeps the last 3 builds.
-# Usage: scripts/tiles/upload.sh <parapo-YYYY-MM-DD-RUNID.pmtiles> <current.json> <assets dir> [previous current.json]
-# Environment: TILES_R2_ENDPOINT, TILES_R2_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY.
-# Prints sizes and counts only, never the secrets.
+# the pointer last so a failed upload never points at a half file. The pointer is
+# TILES_POINTER_KEY: tiles/staging.json from staging, tiles/current.json (production) from main
+# (workers/tiles/README.md, "Two channels"). Keeps the last 3 builds, and always the ones the two
+# pointers name.
+# Usage: scripts/tiles/upload.sh <parapo-YYYY-MM-DD-RUNID.pmtiles> <pointer json> <assets dir>
+# Environment: TILES_POINTER_KEY, TILES_R2_ENDPOINT, TILES_R2_BUCKET, AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY. Prints sizes and counts only, never the secrets.
 set -euo pipefail
 
 pmtiles="$1"
 pointer="$2"
 assets="$3"
-previous="${4:-}"
+pointer_key="${TILES_POINTER_KEY:-}"
+POINTERS=(tiles/current.json tiles/staging.json)
 KEEP=3
+if [ "$pointer_key" != tiles/current.json ] && [ "$pointer_key" != tiles/staging.json ]; then
+  echo "::error::TILES_POINTER_KEY is \"$pointer_key\", not tiles/current.json or tiles/staging.json. Nothing was uploaded."
+  exit 1
+fi
 export AWS_DEFAULT_REGION=auto
 s3() { aws "$@" --endpoint-url "$TILES_R2_ENDPOINT"; }
 
@@ -36,22 +44,29 @@ echo "Uploaded tiles/$name: $uploaded bytes"
 s3 s3 sync "$assets" "s3://$TILES_R2_BUCKET/assets/" --only-show-errors
 echo "Synced the assets: $(find "$assets" -type f | wc -l) files"
 
-s3 s3 cp "$pointer" "s3://$TILES_R2_BUCKET/tiles/current.json" \
-  --content-type application/json --cache-control 'no-cache' --only-show-errors
-echo "Moved tiles/current.json to $name"
-
-# Only now that current.json has moved. Never the file just uploaded nor the one current.json
-# pointed at before (the Worker may still be serving it); of the rest, the newest fill the remaining
-# slots. Names carry the date, then the run id, so a version sort orders them by age.
+# The builds the pointers name before this one moves: the Worker may still be serving them.
+named="$(mktemp -d)"
 protected="$name"
-if [ -n "$previous" ]; then
-  live="$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).file))' "$previous")"
+for key in "${POINTERS[@]}"; do
+  found="$(s3 s3api list-objects-v2 --bucket "$TILES_R2_BUCKET" --prefix "$key" \
+    --query 'Contents[0].Key' --output text)"
+  [ "$found" = "$key" ] || continue
+  s3 s3 cp "s3://$TILES_R2_BUCKET/$key" "$named/$(basename "$key")" --only-show-errors
+  live="$(node -e 'process.stdout.write(String(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).file))' "$named/$(basename "$key")")"
   if ! [[ "$live" =~ ^parapo-[0-9]{4}-[0-9]{2}-[0-9]{2}(-[0-9]+)?\.pmtiles$ ]]; then
-    echo "::error::The previous current.json names \"$live\", which is not a build file. Nothing was deleted."
+    echo "::error::$key names \"$live\", which is not a build file. The pointer was not moved and nothing was deleted."
     exit 1
   fi
   protected="$protected"$'\n'"$live"
-fi
+done
+
+s3 s3 cp "$pointer" "s3://$TILES_R2_BUCKET/$pointer_key" \
+  --content-type application/json --cache-control 'no-cache' --only-show-errors
+echo "Moved $pointer_key to $name"
+
+# Only now that the pointer has moved. Never the file just uploaded nor one a pointer named; of the
+# rest, the newest fill the remaining slots. Names carry the date, then the run id, so a version
+# sort orders them by age.
 slots=$((KEEP - $(echo "$protected" | sort -u | wc -l)))
 old="$(s3 s3api list-objects-v2 --bucket "$TILES_R2_BUCKET" --prefix tiles/parapo- \
   --query 'Contents[].Key' --output text | tr '\t' '\n' \
