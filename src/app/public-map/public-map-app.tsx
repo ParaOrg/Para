@@ -247,10 +247,7 @@ export function PublicMapApp() {
                   <PlaceSearchBar
                     map={map}
                     hotspots={hotspots.hotspots}
-                    directionsAt={directionsAtHotspots(
-                      saved.directions,
-                      hotspots.linkedDirectionIds,
-                    )}
+                    directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
                     whereNow={() => where.current?.at ?? null}
                     onPick={(hotspot) => openPlace(hotspot.id)}
                     onLookAt={(point) => lookAt(map, point)}
