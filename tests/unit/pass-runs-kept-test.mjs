@@ -36,21 +36,42 @@ test('the same line past the same box, its ring made afresh: the very same walk'
   assert.equal(passRuns(line, hotspotRing(s)), first);
 });
 
-test('a new line array, another reach or another step: walked anew, and the same as a fresh walk', () => {
+test('a new line array, another reach or another step: walked anew, each then kept on its own', () => {
   const { line, s } = passing();
   const ring = hotspotRing(s);
   const kept = passRuns(line, ring);
   const copy = [...line];
-  assert.notEqual(passRuns(copy, ring), kept, 'a new line is a new key');
-  assert.deepEqual(passRuns(copy, ring), kept);
-  assert.notEqual(passRuns(line, ring, 40), kept, 'another reach');
-  assert.notEqual(passRuns(line, ring, undefined, 2), kept, 'another step');
+  const ofCopy = passRuns(copy, ring);
+  assert.notEqual(ofCopy, kept, 'a new line is a new key');
+  assert.deepEqual(ofCopy, kept);
+  assert.equal(passRuns(copy, hotspotRing(s)), ofCopy, 'and then kept for itself');
+  const wider = passRuns(line, ring, 40);
+  assert.notEqual(wider, kept, 'another reach');
+  assert.equal(passRuns(line, hotspotRing(s), 40), wider, 'kept by its own reach');
+  const coarser = passRuns(line, ring, undefined, 2);
+  assert.notEqual(coarser, kept, 'another step');
+  assert.equal(passRuns(line, hotspotRing(s), undefined, 2), coarser, 'kept by its own step');
 });
 
-test('another box on the same line is its own walk', () => {
-  const { line, s } = passing();
-  const other = boxes.find((b) => b !== s && b.area);
-  assert.notEqual(passRuns(line, hotspotRing(other)), passRuns(line, hotspotRing(s)));
+test('another box the line passes is its own walk, kept on its own', () => {
+  for (const line of lines) {
+    const passed = boxes.filter((b) => passRuns(line, hotspotRing(b)).length);
+    if (passed.length < 2) continue;
+    const [a, b] = passed;
+    assert.notEqual(passRuns(line, hotspotRing(a)), passRuns(line, hotspotRing(b)));
+    assert.notDeepEqual(passRuns(line, hotspotRing(a)), passRuns(line, hotspotRing(b)));
+    return;
+  }
+  assert.fail('no line passes two boxes in the committed map');
+});
+
+test('a walk past no box is not kept: nothing to hold for a box the line never nears', () => {
+  const { line } = passing();
+  const far = boxes.find((b) => passRuns(line, hotspotRing(b)).length === 0);
+  assert.ok(far, 'a box this line passes none of');
+  const none = passRuns(line, hotspotRing(far));
+  assert.deepEqual(none, []);
+  assert.notEqual(passRuns(line, hotspotRing(far)), none, 'walked again, cheaply, not kept');
 });
 
 test('every direction past every box: the walk kept is the one a fresh line array gets', () => {

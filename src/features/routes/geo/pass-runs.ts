@@ -42,11 +42,11 @@ export function passRuns(
   withinM = PASS_WITHIN_M,
   stepM = 1,
 ): readonly PassRun[] {
-  let byBox = walked.get(line);
-  if (!byBox) walked.set(line, (byBox = new Map()));
   const key = `${withinM} ${stepM} ${ring.join(' ')}`;
-  let runs = byBox.get(key);
-  if (!runs) byBox.set(key, (runs = walk(line, ring, withinM, stepM)));
+  const kept = walked.get(line)?.get(key);
+  if (kept) return kept;
+  const runs = walk(line, ring, withinM, stepM);
+  if (runs.length) walked.set(line, (walked.get(line) ?? new Map()).set(key, runs));
   return runs;
 }
 
@@ -54,7 +54,7 @@ export function passRuns(
  * Each line's walks, by box and reach: a route tap asks the same walk of its card's timeline, the
  * lit ride's cut and its end labels. Keyed on the line array, as ride.ts's turned-round copies are
  * (no line is changed in place, so a new line is a new key), and a box by its points, its ring
- * being made afresh each time (hotspotRing). Read-only: no caller changes what the next gets.
+ * made afresh (hotspotRing). Only walks that found a pass: one past no box is cheap. Read-only.
  */
 const walked = new WeakMap<readonly LngLat[], Map<string, readonly PassRun[]>>();
 function walk(line: readonly LngLat[], ring: Ring, withinM: number, stepM: number): PassRun[] {
