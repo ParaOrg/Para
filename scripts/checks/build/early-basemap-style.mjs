@@ -7,14 +7,13 @@
 //     contributor page's have none. Without it the app asks for the style
 //     itself once its script has run, and the map opens all the same, only
 //     later: no suite would say so.
+import { plainScriptWith } from './inline-scripts.mjs';
 import { EARLY_STYLE } from '../../../src/features/routes/map/early-style.ts';
 
 export function proveEarlyBasemapStyle(build, check) {
   const { html, basemapHost } = build;
   const head = html('index.html').slice(0, html('index.html').indexOf('</head>'));
-  const early = [...head.matchAll(/<script>([\s\S]*?)<\/script>/g)].find((m) =>
-    m[1].includes(`window.${EARLY_STYLE}=`),
-  );
+  const early = plainScriptWith(head, `window.${EARLY_STYLE}=`);
   const preconnects = [...head.matchAll(/<link rel="preconnect" href="([^"]*)"/g)];
   check(
     `index.html has one preconnect, to this build's basemap host, for the early style to read`,
@@ -27,8 +26,8 @@ export function proveEarlyBasemapStyle(build, check) {
   check(
     `index.html asks its preconnect's host for the opening style as it is read: a plain script in its head, after the preconnect, ahead of its module script, preloads and stylesheets, leaving the request as window.${EARLY_STYLE}`,
     !!early &&
-      early[1].includes("querySelector('link[rel=preconnect]')") &&
-      early[1].includes('fetch(u)') &&
+      early.text.includes("querySelector('link[rel=preconnect]')") &&
+      early.text.includes('fetch(u)') &&
       preconnects.length > 0 &&
       preconnects[0].index < early.index &&
       after.length > 0 &&
