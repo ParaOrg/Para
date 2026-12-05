@@ -90,3 +90,15 @@ test('with no staging.json, staging reads production’s build and asks R2 once'
   }
   assert.equal(bucket.reads.filter((key) => key === 'tiles/staging.json').length, 1);
 });
+
+test('a staging pointer that cannot be read or opened leaves staging on production’s build', async () => {
+  const broken = setup();
+  broken.bucket.files.set('tiles/staging.json', Buffer.from('{ not json'));
+  assert.equal((await broken.get('/3/2/3.pbf', STAGING)).headers.get('ETag'), `"${LIVE}"`);
+
+  const missingFile = setup();
+  missingFile.bucket.files.set('tiles/staging.json', pointer('parapo-2026-12-06-9.pmtiles'));
+  const response = await missingFile.get('/3/2/3.pbf', STAGING);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('ETag'), `"${LIVE}"`);
+});

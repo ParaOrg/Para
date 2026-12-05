@@ -48,8 +48,23 @@ export function createApp() {
       };
       readers.set(env.TILES, read);
     }
-    const staged = channel === 'staging' ? await read.staging() : null;
-    return staged ?? read.production();
+    if (channel === 'staging') {
+      const staged = await stagedBuild(env, read);
+      if (staged) return staged;
+    }
+    return read.production();
+  }
+
+  /** Staging's own build, or null when it has none or it cannot be read or opened: then staging reads production's. */
+  async function stagedBuild(env: Env, read: Readers): Promise<Current | null> {
+    try {
+      const staged = await read.staging();
+      if (staged) await archiveFor(env, staged);
+      return staged;
+    } catch (error) {
+      console.error('staging tiles unreadable; serving production', error);
+      return null;
+    }
   }
 
   function archiveFor(env: Env, current: Current): Promise<Archive> {

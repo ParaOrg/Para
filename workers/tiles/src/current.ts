@@ -26,11 +26,13 @@ function parseCurrent(value: unknown): Current {
  * Reads a pointer file (`current.json`'s shape) at most once every five minutes per isolate.
  * `null` when the bucket has no such file, remembered for as long as a value would be, so a
  * missing optional pointer costs one read per five minutes, not one per request.
+ * `keepWhenGone`: a pointer that disappears keeps its last value (production's must never go dark);
+ * without it, a deleted pointer reads as `null` from the next read on.
  */
 export function createPointerReader(
   bucket: R2Bucket,
   key: string,
-  now: () => number = Date.now,
+  { now = Date.now, keepWhenGone = false }: { now?: () => number; keepWhenGone?: boolean } = {},
 ): () => Promise<Current | null> {
   let cached: { value: Current | null; readAt: number } | undefined;
   return async () => {
@@ -39,7 +41,7 @@ export function createPointerReader(
       const object = await bucket.get(key);
       if (!object || !isBody(object)) {
         // A pointer that was there names a file that still exists, so keep serving it.
-        if (cached?.value) return cached.value;
+        if (keepWhenGone && cached?.value) return cached.value;
         cached = { value: null, readAt: now() };
         return null;
       }
@@ -58,7 +60,7 @@ export function createCurrentReader(
   bucket: R2Bucket,
   now: () => number = Date.now,
 ): () => Promise<Current> {
-  const read = createPointerReader(bucket, CURRENT_KEY, now);
+  const read = createPointerReader(bucket, CURRENT_KEY, { now, keepWhenGone: true });
   return async () => {
     const value = await read();
     if (!value) throw new Error('no tiles published yet');
