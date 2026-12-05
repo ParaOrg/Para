@@ -7,8 +7,6 @@
 # loops and the EDSA Carousel), the indexes older installed apps read
 # (index.v5.json without the Carousel, index.v4.json without the loops too,
 # index.v3.json without the ferry too, index.json without any line) and a line file per direction.
-# The old single file map.json is no longer copied onto staging: no app has read it since
-# 2026-09-30, and the publish stops writing it (ADR 0014, stage 0).
 # Then scripts/checks/check-map-data.mjs reads the indexes back: a problem the app
 # could not show honestly (a link to a hotspot that is not there, a route
 # whose end hotspot is missing) fails the run before the commit; a warning
