@@ -5,7 +5,7 @@ const FIXED_ORIGINS = new Set([
 ]);
 // Workers Builds previews: https://<branch>-<worker>.<account>.workers.dev. The site's
 // Worker is `para` on para-ph-info.
-const PREVIEW_ORIGINS = [
+export const PREVIEW_ORIGINS = [
   /^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?-para\.para-ph-info\.workers\.dev$/,
 ];
 
