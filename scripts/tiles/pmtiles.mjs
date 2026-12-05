@@ -1,5 +1,6 @@
 // A small PMTiles v3 reader: header, metadata, directories, tile bytes. The monthly tiles build
-// uses it to check the file and to lighten it (pmtiles-write.mjs); it is a script, not an app dependency, so nothing is added to package.json.
+// uses it to check the file and to lighten it (pmtiles-write.mjs); it is a script, not an app
+// dependency, so nothing is added to package.json.
 import { closeSync, openSync, readSync, fstatSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 

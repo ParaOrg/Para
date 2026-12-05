@@ -3,6 +3,8 @@
 // lightening (lighten.mjs) keeps a feature only if one of those filters can pass it at some zoom,
 // and only the properties some layer reads. MapLibre's own filter code decides, so a feature is
 // kept exactly when the map could draw it.
+import { createHash } from 'node:crypto';
+
 import { featureFilter } from '@maplibre/maplibre-gl-style-spec';
 
 const SOURCE = 'openmaptiles';
@@ -17,8 +19,10 @@ function collectReads(value, reads) {
     return;
   }
   if (!Array.isArray(value)) {
-    if (value && typeof value === 'object')
-      for (const v of Object.values(value)) collectReads(v, reads);
+    if (!value || typeof value !== 'object') return;
+    // An old-style property function: `{ property: 'class', stops: [...] }`.
+    if (typeof value.property === 'string') reads.add(value.property);
+    for (const v of Object.values(value)) collectReads(v, reads);
     return;
   }
   const [op, key] = value;
@@ -65,4 +69,30 @@ export function drawnData(styles) {
     }
   }
   return byLayer;
+}
+
+/**
+ * A short fingerprint of what `styles` can draw, per tile layer: its layers' filters and the
+ * properties they read. drawn-signature.mjs keeps it in step with the app's own style code.
+ */
+export function drawnSignature(styles) {
+  const byLayer = new Map();
+  for (const style of Object.values(styles)) {
+    for (const layer of style.layers) {
+      if (layer.source !== SOURCE) continue;
+      const sourceLayer = layer['source-layer'];
+      if (!byLayer.has(sourceLayer))
+        byLayer.set(sourceLayer, { filters: new Set(), reads: new Set() });
+      const entry = byLayer.get(sourceLayer);
+      entry.filters.add(JSON.stringify(layer.filter ?? true));
+      for (const part of [layer.filter, layer.layout, layer.paint]) collectReads(part, entry.reads);
+    }
+  }
+  const signature = {};
+  for (const sourceLayer of [...byLayer.keys()].sort()) {
+    const { filters, reads } = byLayer.get(sourceLayer);
+    const text = JSON.stringify([[...filters].sort(), [...reads].sort()]);
+    signature[sourceLayer] = createHash('sha256').update(text).digest('hex').slice(0, 16);
+  }
+  return signature;
 }

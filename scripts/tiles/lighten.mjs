@@ -2,26 +2,21 @@
 // every feature no basemap style can draw and every property no style reads, so the map downloads
 // and unpacks less and nothing on screen changes. Tiles above zoom 10 are copied as they are.
 //
-// "Can draw" is decided from the styles as the app draws them: the three styles the build serves
-// (fetch-assets.mjs), each also dressed by the app's own code (Monochrome's and Colour's additions,
-// the place icons), and MapLibre's own filter code over every quarter zoom. A layer's zoom range is
+// "Can draw" is decided from the styles as the app draws them (app-styles.mjs) by MapLibre's own
+// filter code over every quarter zoom (drawn-data.mjs). A layer's zoom range is
 // not consulted: a tile can stand in above or below its zoom while its neighbours load.
 //
 // Usage (the app's dressing is TypeScript, hence the hook):
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs \
 //     scripts/tiles/lighten.mjs <in.pmtiles> <out.pmtiles> <styles dir>
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import { BASEMAPS, styleToDraw } from '../../src/features/routes/map/basemap.ts';
-import { withEstablishments } from '../../src/features/routes/map/establishments.ts';
+import { appStyles } from './app-styles.mjs';
 import { drawnData } from './drawn-data.mjs';
 import { lightenTile } from './lighten-tile.mjs';
 import { PmtilesFile, tileIdToZxy } from './pmtiles.mjs';
 import { writePmtiles } from './pmtiles-write.mjs';
 
-/** The deepest zoom lightened: the owner approved zoom 10 and below (2026-12-05). */
-export const LIGHTEN_MAX_ZOOM = 10;
+/** The deepest zoom lightened: what the map opens on and one step in. */
+const LIGHTEN_MAX_ZOOM = 10;
 const COMPRESSION_GZIP = 2;
 
 const [inPath, outPath, stylesDir] = process.argv.slice(2);
@@ -29,15 +24,7 @@ if (!inPath || !outPath || !stylesDir) {
   throw new Error('usage: lighten.mjs <in.pmtiles> <out.pmtiles> <styles dir>');
 }
 
-const styles = {};
-for (const basemap of BASEMAPS) {
-  const raw = JSON.parse(readFileSync(join(stylesDir, `${basemap.id}.json`), 'utf8'));
-  const drawn = styleToDraw(basemap, structuredClone(raw), true);
-  styles[`${basemap.id} as served`] = raw;
-  styles[`${basemap.id} as drawn`] = drawn;
-  styles[`${basemap.id} with place icons`] = withEstablishments(drawn);
-}
-const drawn = drawnData(styles);
+const drawn = drawnData(appStyles(stylesDir));
 console.log(`Tile layers the styles draw: ${[...drawn.keys()].sort().join(', ')}`);
 
 const source = new PmtilesFile(inPath);

@@ -11,11 +11,11 @@ set -euo pipefail
 work="$1"
 bounds="$2"
 build_date="$3"
-styles="$4"
+styles="${4:-}"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 for name in positron liberty fiord; do
   if [ ! -f "$styles/$name.json" ]; then
-    echo "::error::$styles/$name.json is missing (fetch-assets.mjs writes it). Nothing was downloaded."
+    echo "::error::No $name.json in the styles folder \"$styles\" (the 4th argument; fetch-assets.mjs writes it). Nothing was downloaded."
     exit 1
   fi
 done

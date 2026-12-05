@@ -1,29 +1,28 @@
 // A small Mapbox Vector Tile (MVT 2.1) codec for the tiles build: reads a tile's layers, features
 // and their properties, and writes a tile back. A feature's geometry is kept as its raw bytes and
-// never decoded, so whatever a filter keeps is drawn exactly as before. No dependencies: the tiles
-// workflow runs Node without `npm ci`.
+// never decoded, so whatever a filter keeps is drawn exactly as before. Plain Node, no packages.
 
-/** Reads a varint at `pos.at`, moving it on. Numbers stay exact up to 2^53. */
-function readVarint(buf, pos) {
-  let result = 0;
-  let shift = 0;
+/** Reads a varint at `pos.at`, moving it on. Exact up to 2^53; `asBigInt` for int64 values. */
+function readVarint(buf, pos, asBigInt = false) {
+  let result = 0n;
+  let shift = 0n;
   for (;;) {
     const byte = buf[pos.at++];
     if (byte === undefined) throw new Error('truncated varint');
-    result += (byte & 0x7f) * 2 ** shift;
-    if (byte < 0x80) return result;
-    shift += 7;
+    result |= BigInt(byte & 0x7f) << shift;
+    if (byte < 0x80) return asBigInt ? result : Number(result);
+    shift += 7n;
   }
 }
 
-/** Yields `[field, wireType, value]`: a number for a varint, a Buffer for anything else. */
+/** Yields `[field, wireType, value]`: a BigInt for a varint, a Buffer for anything else. */
 function* fields(buf) {
   const pos = { at: 0 };
   while (pos.at < buf.length) {
     const key = readVarint(buf, pos);
     const field = Math.floor(key / 8);
     const wire = key % 8;
-    if (wire === 0) yield [field, wire, readVarint(buf, pos)];
+    if (wire === 0) yield [field, wire, readVarint(buf, pos, true)];
     else if (wire === 2) {
       const length = readVarint(buf, pos);
       yield [field, wire, buf.subarray(pos.at, (pos.at += length))];
@@ -46,10 +45,10 @@ function decodeValue(buf) {
     if (field === 1) return value.toString('utf8');
     if (field === 2) return value.readFloatLE(0);
     if (field === 3) return value.readDoubleLE(0);
-    if (field === 4) return Number(BigInt.asIntN(64, BigInt(value)));
-    if (field === 5) return value;
-    if (field === 6) return value % 2 === 0 ? value / 2 : -(value + 1) / 2;
-    if (field === 7) return value !== 0;
+    if (field === 4) return Number(BigInt.asIntN(64, value));
+    if (field === 5) return Number(value);
+    if (field === 6) return Number((value >> 1n) ^ -(value & 1n));
+    if (field === 7) return value !== 0n;
   }
   return null;
 }
@@ -69,8 +68,8 @@ export function decodeTile(buf) {
     const rawFeatures = [];
     for (const [f, , v] of fields(layerBuf)) {
       if (f === 1) layer.name = v.toString('utf8');
-      else if (f === 15) layer.version = v;
-      else if (f === 5) layer.extent = v;
+      else if (f === 15) layer.version = Number(v);
+      else if (f === 5) layer.extent = Number(v);
       else if (f === 3) keys.push(v.toString('utf8'));
       else if (f === 4) values.push({ value: decodeValue(v), raw: v });
       else if (f === 2) rawFeatures.push(v);
@@ -78,8 +77,8 @@ export function decodeTile(buf) {
     for (const featureBuf of rawFeatures) {
       const feature = { id: undefined, type: 0, geometry: Buffer.alloc(0), properties: new Map() };
       for (const [f, , v] of fields(featureBuf)) {
-        if (f === 1) feature.id = v;
-        else if (f === 3) feature.type = v;
+        if (f === 1) feature.id = Number(v);
+        else if (f === 3) feature.type = Number(v);
         else if (f === 4) feature.geometry = v;
         else if (f === 2) {
           const tags = packedVarints(v);

@@ -41,8 +41,14 @@ if [ "$uploaded" != "$size" ]; then
 fi
 echo "Uploaded tiles/$name: $uploaded bytes"
 
-s3 s3 sync "$assets" "s3://$TILES_R2_BUCKET/assets/" --only-show-errors
-echo "Synced the assets: $(find "$assets" -type f | wc -l) files"
+# The styles, sprite and glyphs are shared by both channels, so only a production upload replaces
+# them: a staging build never changes what production draws.
+if [ "$pointer_key" = tiles/current.json ]; then
+  s3 s3 sync "$assets" "s3://$TILES_R2_BUCKET/assets/" --only-show-errors
+  echo "Synced the assets: $(find "$assets" -type f | wc -l) files"
+else
+  echo "A staging upload: the assets production serves are left as they are."
+fi
 
 # The builds the pointers name before this one moves: the Worker may still be serving them.
 named="$(mktemp -d)"
