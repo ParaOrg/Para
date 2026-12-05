@@ -144,11 +144,11 @@ export function PublicMapApp() {
   useFootbridges(map);
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
   const needRefresh = useNeedRefresh();
-  const install = useInstallPrompt(isFirstScreenDrawn && !cards.open); // And the commuter idle.
 
   // The map's credits, the Map Data Source sheet, opened by the ⓘ: the map and the cards under it
   // are out of reach while it is open.
   const credits = useMapCredits(root);
+  const install = useInstallPrompt(isFirstScreenDrawn && !cards.open && credits.state === 'shut');
 
   return (
     // `data-directions`, `data-hotspot-taps`, `data-place-search`: for the suites on a production

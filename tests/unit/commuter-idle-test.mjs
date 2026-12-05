@@ -117,3 +117,35 @@ test('cancelled, it never says idle and listens no more', () =>
     assert.equal(idles, 0);
     assert.equal(target.listening(), 0);
   }));
+
+test('the window let go (blur: the app switched) forgets the fingers it never heard lift', () =>
+  withTimers(() => {
+    const target = fakeWindow();
+    let idles = 0;
+    watchIdle(() => idles++, { target, isFieldFocused: () => false });
+    target.send('pointerdown', { pointerId: 3 });
+    mock.timers.tick(IDLE_BEFORE_PROMPT_MS * 2);
+    assert.equal(idles, 0);
+    target.send('blur', { target: { something: 'else' } });
+    mock.timers.tick(IDLE_BEFORE_PROMPT_MS * 2);
+    assert.equal(idles, 0, "a field's blur is not the window's");
+    target.send('blur', { target });
+    mock.timers.tick(IDLE_BEFORE_PROMPT_MS);
+    assert.equal(idles, 1);
+  }));
+
+test('a touch the browser took over to scroll keeps it waiting while it scrolls', () =>
+  withTimers(() => {
+    const target = fakeWindow();
+    let idles = 0;
+    watchIdle(() => idles++, { target, isFieldFocused: () => false });
+    target.send('pointerdown', { pointerId: 4 });
+    target.send('pointercancel', { pointerId: 4 });
+    for (const type of ['touchmove', 'scroll', 'touchmove', 'scroll']) {
+      mock.timers.tick(IDLE_BEFORE_PROMPT_MS - 100);
+      target.send(type);
+    }
+    assert.equal(idles, 0);
+    mock.timers.tick(IDLE_BEFORE_PROMPT_MS);
+    assert.equal(idles, 1);
+  }));

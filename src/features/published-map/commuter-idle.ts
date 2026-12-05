@@ -3,17 +3,25 @@ import { useEffect, useState } from 'react';
 /** How long the commuter leaves the page alone before the install prompt may open. */
 export const IDLE_BEFORE_PROMPT_MS = 3000;
 
-/** What says the commuter is busy: a finger or a key, the wheel, typing, a field's focus. */
+/**
+ * What says the commuter is busy: a finger or a key, the wheel, typing, a field's focus, and a
+ * touch the browser took over to scroll (its pointer cancelled, its touches and scrolls go on).
+ * `blur` (the window left, the app switched) lets go of every finger held.
+ */
 const INPUT_EVENTS = [
   'pointerdown',
   'pointermove',
   'pointerup',
   'pointercancel',
+  'touchstart',
+  'touchmove',
+  'scroll',
   'keydown',
   'wheel',
   'input',
   'focusin',
   'focusout',
+  'blur',
 ] as const;
 
 type Listen = Pick<Window, 'addEventListener' | 'removeEventListener'>;
@@ -62,6 +70,8 @@ export function watchIdle(
     if (pointerId !== null && event.type === 'pointerdown') held.add(pointerId);
     if (pointerId !== null && (event.type === 'pointerup' || event.type === 'pointercancel'))
       held.delete(pointerId);
+    // A lift the page never heard (released outside it, the app switched) holds it no longer.
+    if (event.type === 'blur' && event.target === target) held.clear();
     clearTimeout(timer);
     timer = setTimeout(check, quietMs);
   };

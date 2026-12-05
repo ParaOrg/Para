@@ -389,7 +389,7 @@ const mapSettled = (page) =>
     await page.keyboard.type('a');
     isShownWhileTyping = await promptShownWithin(page, 500);
   }
-  check('no install prompt while the commuter types', !isShownWhileTyping);
+  check('no install prompt while the commuter types in a focused field', !isShownWhileTyping);
   check(
     '  nor while the field keeps the focus, typing paused',
     !(await promptShownWithin(page, IDLE_MS + 2000)),
