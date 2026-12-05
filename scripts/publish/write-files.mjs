@@ -47,9 +47,16 @@ export function readPrevious(paths) {
   };
 }
 
-/** Writes the five indexes, and answers each one's text as it was before, or null. */
+/** Shape 1, the one file every route was in: no app reads it, so one left in the folder is removed. */
+const RETIRED = ['map.json'];
+
+/**
+ * Writes the five indexes, removes a retired one still in the folder, and answers each index's
+ * text as it was before, or null.
+ */
 export function writeMapFiles(paths, files) {
   mkdirSync(dirname(paths.v6), { recursive: true });
+  for (const name of RETIRED) rmSync(join(dirname(paths.v6), name), { force: true });
   const before = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
   const previous = {
     v2: before(paths.v2),

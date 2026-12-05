@@ -39,8 +39,7 @@ export const LINES_URL = '/data/lines/';
  *     might still read it — a month at least. The service worker's map-file
  *     rule and the publish workflow's `git add` both name the path.
  *   - Shape 1 was `/data/map.json`, one file with every line in full. No
- *     app has read it since 2026-09-30, and the publish no longer writes it
- *     (ADR 0014, stage 0).
+ *     app reads it, and the publish removes it (ADR 0014, stage 0).
  *   - Shape 2 is `/data/index.json`; shape 3, `/data/index.v3.json`, is the
  *     same index with the train lines in: a train's `routeCode` and a
  *     station's `line` change which hintuans a line stops at (servedBy), so a

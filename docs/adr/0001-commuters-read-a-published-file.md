@@ -5,7 +5,7 @@ date: 2026-09-22
 
 # Commuters read a published file, never the database
 
-> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07).
+> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07). Since 2026-12-05 `map.json` is no longer written ([amendment](#amendment-2026-12-05)).
 
 The public map at `/` reads one static file, `public/data/map.json`, rebuilt
 from the studio's tables by a nightly workflow (and by hand on demand) and

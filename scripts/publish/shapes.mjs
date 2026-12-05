@@ -68,7 +68,7 @@ export function shapesOf(all) {
     ['shape 5', v5, true],
     ['shape 4', v4, false],
     ['shape 3', v3, false],
-    ['shapes 1 and 2', old, false],
+    ['shape 2', old, false],
   ]) {
     const leaked = hasLoops ? [] : rows.variants.filter(isLoopRow);
     if (leaked.length) {

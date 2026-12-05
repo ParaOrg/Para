@@ -9,7 +9,9 @@
 // were, and never write a file before every one is known good.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ShapeError,
@@ -198,4 +200,22 @@ test('source versions travel only in shape 5 and leave older file formats unchan
   assert.deepEqual(JSON.parse(after.v5).source_revisions, sourceRevisions);
   for (const shape of ['v2', 'v3', 'v4']) assert.equal(after[shape], before[shape]);
   assert.ok(!JSON.stringify(JSON.parse(after.v5).source_revisions).includes('editor'));
+});
+
+test('the publish writes the five indexes and removes a map.json, shape 1, left in the folder', async () => {
+  const { dataPaths, writeMapFiles } = await import('../../scripts/publish/write-files.mjs');
+  const { index, all, context } = committedRows();
+  const root = mkdtempSync(join(tmpdir(), 'publish-'));
+  const paths = dataPaths(root);
+  writeMapFiles(paths, buildFiles(all, index.published_at, context));
+  writeFileSync(join(root, 'public', 'data', 'map.json'), '{"schema":1}');
+  writeMapFiles(paths, buildFiles(all, index.published_at, context));
+  assert.deepEqual(readdirSync(join(root, 'public', 'data')).sort(), [
+    'index.json',
+    'index.v3.json',
+    'index.v4.json',
+    'index.v5.json',
+    'index.v6.json',
+  ]);
+  assert.equal(existsSync(join(root, 'public', 'data', 'map.json')), false);
 });

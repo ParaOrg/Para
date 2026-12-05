@@ -200,7 +200,7 @@ for (const [name, cut] of [
   ['shape 5', files.left.v5],
   ['shape 4', files.left.v4],
   ['shape 3', files.left.v3],
-  ['shapes 1 and 2', files.left.old],
+  ['shape 2', files.left.old],
 ]) {
   if (cut.ids.variants.size || cut.ids.stops.size) {
     console.log(
