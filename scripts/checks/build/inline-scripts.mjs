@@ -1,10 +1,11 @@
-// The script elements of a built page, read as a browser reads them, for the build guards that
-// look for index.html's early requests (early-map-file.mjs, early-basemap-style.mjs): the tag in
-// any case, with or without attributes, its end tag with whitespace or anything else before `>`.
+// The script elements of a built page, for the build guards that look for index.html's early
+// requests (early-map-file.mjs, early-basemap-style.mjs): the tag in any case, with or without
+// attributes, its end tag with whitespace or anything after it before `>`. Not a parser: an
+// attribute whose value holds a `>` is cut there, which no page the build writes has.
 //
 //   tests/unit/inline-scripts-test.mjs
 
-const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
+const SCRIPT = /<script(?=[\s>])([^>]*)>([\s\S]*?)<\/script(?:\s[^>]*)?>/gi;
 
 /** Each script in `html`, in order: its attributes as written, its text, and where its tag starts. */
 export function scriptsIn(html) {

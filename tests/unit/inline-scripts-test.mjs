@@ -46,3 +46,11 @@ test('a script does not run into the next one, and none is found where none is',
   assert.equal(plainScriptWith(html, 'window.__z='), undefined);
   assert.deepEqual(scriptsIn('<p>no scripts</p>'), []);
 });
+
+test('another tag that starts with script is no script, and a script with any attribute is not the plain one', () => {
+  assert.deepEqual(scriptsIn('<scripts>window.__x=1</scripts>'), []);
+  assert.deepEqual(scriptsIn('<script-x>window.__x=1</script-x>'), []);
+  assert.equal(plainScriptWith('<script async>window.__x=1</script>', 'window.__x='), undefined);
+  // An end tag that is another element's does not end the script.
+  assert.equal(scriptsIn('<script>a()</script-x>b()</script>')[0].text, 'a()</script-x>b()');
+});
