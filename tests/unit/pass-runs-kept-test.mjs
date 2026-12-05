@@ -77,10 +77,9 @@ test("a box outside the line's bounds is none, not kept; a box near it is kept, 
   assert.deepEqual(none, []);
   assert.notEqual(passRuns(line, hotspotRing(far)), none, 'not kept');
   const nearMiss = boxes.find((b) => near(b) && passRuns([...line], hotspotRing(b)).length === 0);
-  if (nearMiss) {
-    const empty = passRuns(line, hotspotRing(nearMiss));
-    assert.equal(passRuns(line, hotspotRing(nearMiss)), empty, 'near, walked once and kept');
-  }
+  assert.ok(nearMiss, 'a box near this line that it passes none of');
+  const empty = passRuns(line, hotspotRing(nearMiss));
+  assert.equal(passRuns(line, hotspotRing(nearMiss)), empty, 'near, walked once and kept');
 });
 
 test('every direction past every box: the walk kept is the one a fresh line array gets', () => {
