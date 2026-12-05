@@ -56,8 +56,10 @@ test('the commit step deletes the key however the step ends', () => {
 test('staging is given the files the publish writes, and no other data', async () => {
   const { dataPaths } = await import('../../scripts/publish/write-files.mjs');
   const root = '/repo';
+  // map.json is still written until the publish stops (ADR 0014, stage 0); it is no longer copied.
   const written = Object.values(dataPaths(root))
     .map((path) => path.slice(root.length + 1))
+    .filter((path) => path !== 'public/data/map.json')
     .sort();
   const commit = stepNamed('Commit if the map changed');
   const list = /published_paths=\(([^)]*)\)/.exec(commit)?.[1];
