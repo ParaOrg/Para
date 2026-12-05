@@ -38,9 +38,9 @@ export const LINES_URL = '/data/lines/';
  *     while the old path keeps the old shape for as long as installed apps
  *     might still read it — a month at least. The service worker's map-file
  *     rule and the publish workflow's `git add` both name the path.
- *   - Shape 1 is `/data/map.json`, one file with every line in full; the
- *     publish keeps writing it for one release after shape 2, the index at
- *     its own path, so an app installed before still loads.
+ *   - Shape 1 was `/data/map.json`, one file with every line in full. No
+ *     app has read it since 2026-09-30, and the publish no longer writes it
+ *     (ADR 0014, stage 0).
  *   - Shape 2 is `/data/index.json`; shape 3, `/data/index.v3.json`, is the
  *     same index with the train lines in: a train's `routeCode` and a
  *     station's `line` change which hintuans a line stops at (servedBy), so a

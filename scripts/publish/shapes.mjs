@@ -9,9 +9,7 @@ export const ATTRIBUTION =
   'Route data © Para contributors, ODbL (https://opendatacommons.org/licenses/odbl/1-0/). ' +
   'Derived from OpenStreetMap, © OpenStreetMap contributors.';
 
-/** map.json's shape, the one before the index: fixed, since installed apps read it as it is. */
-export const MAP_SCHEMA = 1;
-/** The old index's shape, before the train lines: fixed, as map.json's. */
+/** The old index's shape, before the train lines: fixed. */
 export const INDEX_V2_SCHEMA = 2;
 /** The index with the trains but not the ferry: fixed. */
 export const INDEX_V3_SCHEMA = 3;
@@ -114,9 +112,7 @@ export function indexRowsOf(rows, { overviews, boardsOf }) {
 /**
  * A file's text. The terms travel inside each file, so no copy can arrive
  * without them. Read back as the app reads it (index-schema.ts) before it
- * is written: a file the reader would refuse is never published. map.json
- * carries whole lines as `shape`, the one shape the index schema does not
- * describe; its rows are the index's own, checked there.
+ * is written: a file the reader would refuse is never published.
  */
 export function stampFile(schema, publishedAt, rows) {
   const file = {
@@ -126,14 +122,12 @@ export function stampFile(schema, publishedAt, rows) {
     attribution: ATTRIBUTION,
     ...rows,
   };
-  if (schema !== MAP_SCHEMA) {
-    const read = indexSchema.safeParse(file);
-    if (!read.success) {
-      const [issue] = read.error.issues;
-      throw new ShapeError(
-        `FAIL  shape ${schema}: not an index the app reads: ${issue.path.join('.')} ${issue.message}`,
-      );
-    }
+  const read = indexSchema.safeParse(file);
+  if (!read.success) {
+    const [issue] = read.error.issues;
+    throw new ShapeError(
+      `FAIL  shape ${schema}: not an index the app reads: ${issue.path.join('.')} ${issue.message}`,
+    );
   }
   return JSON.stringify(file) + '\n';
 }
@@ -144,13 +138,11 @@ export function stampFile(schema, publishedAt, rows) {
  */
 export function buildFiles(all, publishedAt, indexContext) {
   const { v6, v5, v4, v3, old } = shapesOf(all);
-  const body = { variants: old.variants, stops: old.stops, links: old.links };
   const revisions = indexContext?.sourceRevisions
     ? { source_revisions: indexContext.sourceRevisions }
     : {};
   return {
     left: { v5, v4, v3, old },
-    map: stampFile(MAP_SCHEMA, publishedAt, body),
     v2: stampFile(INDEX_V2_SCHEMA, publishedAt, indexRowsOf(old, indexContext)),
     v3: stampFile(INDEX_V3_SCHEMA, publishedAt, indexRowsOf(v3, indexContext)),
     v4: stampFile(INDEX_V4_SCHEMA, publishedAt, indexRowsOf(v4, indexContext)),
