@@ -90,9 +90,10 @@ jobs:
           distribution: temurin
           java-version: 21
       # The build lightens the far-out tiles by the app's own styles (scripts/tiles/lighten.mjs),
-      # which needs MapLibre's style code and the app's TypeScript.
+      # which needs MapLibre's style code and the app's TypeScript. No install scripts: none is
+      # needed here, and this job holds the bucket's write keys.
       - name: Install the app's packages
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: Check the upload may run
         if: env.SHOULD_UPLOAD == 'true'
