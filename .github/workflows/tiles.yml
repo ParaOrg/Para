@@ -4,10 +4,15 @@
 # uploaded to a private-by-default R2 bucket with the basemap's sprite, glyphs and styles.
 #
 # A pull request builds and checks but uploads nothing. Upload runs only from `staging` or `main`:
-# on a push to staging that changes scripts/tiles/, on the monthly schedule (GitHub runs `schedule`
-# only from the default branch) and on "Run workflow" with `upload` ticked. A change to this file
-# alone uploads nothing: its own steps (an alert, a comment) are no reason to rebuild and replace
-# the live tiles; a pull request still builds and checks it. A failure is a red run with an
+# on a push to either that changes scripts/tiles/, on the monthly schedule (GitHub runs `schedule`
+# only from the default branch, main) and on "Run workflow" with `upload` ticked. A change to this
+# file alone uploads nothing: its own steps (an alert, a comment) are no reason to rebuild and
+# replace the live tiles; a pull request still builds and checks it.
+#
+# STAGING FIRST: an upload from staging moves `tiles/staging.json`, which only the staging site and
+# the branch previews read (workers/tiles/README.md, "Two channels"); an upload from main moves
+# `tiles/current.json`, which production reads. So a change to the tiles build reaches production
+# only through a release (staging -> main), which rebuilds there. A failure is a red run with an
 # ::error:: line, and the `alert` job opens an issue (.scratch/ready-for-100k/issues/04-alerts.md).
 #
 # THE OWNER'S SETUP: an R2 bucket and an API token ("Object Read & Write", scoped to that bucket),
@@ -36,7 +41,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [staging]
+    branches: [staging, main]
     paths:
       - scripts/tiles/**
   pull_request:
@@ -70,6 +75,8 @@ jobs:
     environment: ${{ github.event_name != 'pull_request' && 'tiles' || '' }}
     env:
       SHOULD_UPLOAD: ${{ github.event_name == 'schedule' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
+      # The pointer this run's upload moves: staging's own from staging, production's from main.
+      TILES_POINTER_KEY: ${{ github.ref == 'refs/heads/main' && 'tiles/current.json' || 'tiles/staging.json' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -82,6 +89,10 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # The build lightens the far-out tiles by the app's own styles (scripts/tiles/lighten.mjs),
+      # which needs MapLibre's style code and the app's TypeScript.
+      - name: Install the app's packages
+        run: npm ci --no-audit --no-fund
 
       - name: Check the upload may run
         if: env.SHOULD_UPLOAD == 'true'
@@ -93,6 +104,12 @@ jobs:
         run: |
           if [ "$GITHUB_REF" != refs/heads/staging ] && [ "$GITHUB_REF" != refs/heads/main ]; then
             echo "::error::The tiles are uploaded only from staging or main; this run is on $GITHUB_REF_NAME. Untick 'upload' to build and check only."
+            exit 1
+          fi
+          # An upload script that ignores TILES_POINTER_KEY would move production's pointer from
+          # staging; refuse rather than risk it.
+          if ! grep -q TILES_POINTER_KEY scripts/tiles/upload.sh; then
+            echo "::error::scripts/tiles/upload.sh does not read TILES_POINTER_KEY, so it would move production's tiles/current.json. Nothing was built or uploaded."
             exit 1
           fi
           missing=0
@@ -135,14 +152,22 @@ jobs:
           AWS_DEFAULT_REGION: auto
         run: |
           scripts/tiles/sources.sh pull "$WORK/data/sources"
-          found="$(aws s3api list-objects-v2 --endpoint-url "$TILES_R2_ENDPOINT" --bucket "$TILES_R2_BUCKET" \
-            --prefix tiles/current.json --query 'Contents[0].Key' --output text)"
-          if [ "$found" = "tiles/current.json" ]; then
-            aws s3 cp "s3://$TILES_R2_BUCKET/tiles/current.json" "$WORK/previous.json" \
-              --endpoint-url "$TILES_R2_ENDPOINT" --only-show-errors
-          else
-            echo "No current.json in the bucket yet: this is the first build."
-          fi
+          # The last build this run's pointer named, or production's when it names none yet.
+          for key in "$TILES_POINTER_KEY" tiles/current.json; do
+            found="$(aws s3api list-objects-v2 --endpoint-url "$TILES_R2_ENDPOINT" --bucket "$TILES_R2_BUCKET" \
+              --prefix "$key" --query 'Contents[0].Key' --output text)"
+            if [ "$found" = "$key" ]; then
+              aws s3 cp "s3://$TILES_R2_BUCKET/$key" "$WORK/previous.json" \
+                --endpoint-url "$TILES_R2_ENDPOINT" --only-show-errors
+              echo "The last build: $key"
+              break
+            fi
+          done
+          [ -f "$WORK/previous.json" ] || echo "No current.json in the bucket yet: this is the first build."
+
+      # Before the build: it lightens the far-out tiles by these styles.
+      - name: Get the styles, sprite and glyphs
+        run: node scripts/tiles/fetch-assets.mjs "$WORK/assets"
 
       - name: Build the tiles
         id: build
@@ -151,7 +176,7 @@ jobs:
         run: |
           build_date="$(date -u +%F)"
           echo "build_date=$build_date" >> "$GITHUB_OUTPUT"
-          scripts/tiles/build.sh "$WORK" "$BOUNDS" "$build_date"
+          scripts/tiles/build.sh "$WORK" "$BOUNDS" "$build_date" "$WORK/assets/styles"
           echo "extract_date=$(cat "$WORK/extract-date.txt")" >> "$GITHUB_OUTPUT"
           # Unique per run, so a second upload on the same day never reuses a name.
           mv "$WORK/parapo.pmtiles" "$WORK/parapo-$build_date-$GITHUB_RUN_ID.pmtiles"
@@ -165,9 +190,6 @@ jobs:
           [ -f "$WORK/previous.json" ] && previous=("$WORK/previous.json")
           node scripts/tiles/check.mjs "$WORK/parapo-$BUILD_DATE-$GITHUB_RUN_ID.pmtiles" "$WORK/current.json" "${previous[@]}"
 
-      - name: Get the styles, sprite and glyphs
-        run: node scripts/tiles/fetch-assets.mjs "$WORK/assets"
-
       - name: Upload to R2
         if: env.SHOULD_UPLOAD == 'true'
         env:
@@ -177,9 +199,8 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.TILES_R2_SECRET_ACCESS_KEY }}
           BUILD_DATE: ${{ steps.build.outputs.build_date }}
         run: |
-          previous=()
-          [ -f "$WORK/previous.json" ] && previous=("$WORK/previous.json")
-          scripts/tiles/upload.sh "$WORK/parapo-$BUILD_DATE-$GITHUB_RUN_ID.pmtiles" "$WORK/current.json" "$WORK/assets" "${previous[@]}"
+          # It moves $TILES_POINTER_KEY, and keeps the builds both pointers name.
+          scripts/tiles/upload.sh "$WORK/parapo-$BUILD_DATE-$GITHUB_RUN_ID.pmtiles" "$WORK/current.json" "$WORK/assets"
           scripts/tiles/sources.sh push "$WORK/data/sources"
 
       - name: Write the summary
@@ -187,7 +208,7 @@ jobs:
         run: |
           {
             echo "### Tiles"
-            echo "Upload: ${SHOULD_UPLOAD/true/yes}"
+            echo "Upload: ${SHOULD_UPLOAD/true/yes}, to $TILES_POINTER_KEY"
             if [ -f "$WORK/current.json" ]; then
               printf '\n```json\n%s\n```\n' "$(cat "$WORK/current.json")"
             fi
