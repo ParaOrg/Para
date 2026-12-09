@@ -476,6 +476,43 @@ const retryButton = (page, name) =>
   check('  the day cap says it tries again later', fake.rows.size === 0);
 }
 
+// ------------------------------- a ride's own screen: reload, Back, and retry on its Status row
+{
+  const id = 'aaaaaaaa-0000-4000-8000-000000000030';
+  const { page, fake } = await phone();
+  fake.next.save = 'bad_points';
+  await seed(page, [savedRide(id, T0, { name: 'Own screen ride' })]);
+  await page.reload({ waitUntil: 'load' });
+  await waitForStatus(page, 'Own screen ride', /^Tap retry upload$/);
+  await openRide(page, 'Own screen ride');
+  const hashOf = () => page.evaluate(() => location.hash);
+  check('a ride opens at #ride/ and its id', (await hashOf()) === `#ride/${id}`);
+  // A page load sends a ride that has no upload mark again, so the refusal is set once more for it.
+  fake.next.save = 'bad_points';
+  await page.reload({ waitUntil: 'load' });
+  await page.getByTestId('dock-handle').waitFor();
+  check('  a reload stays on the ride', (await hashOf()) === `#ride/${id}`);
+  await page.goBack();
+  await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
+  check('  Back returns to History', (await hashOf()) === '#history');
+  await waitForStatus(page, 'Own screen ride', /^Tap retry upload$/);
+  await openRide(page, 'Own screen ride');
+  await raiseSheet(page);
+  const retry = page.getByRole('button', { name: /^Tap retry upload, / });
+  check(
+    "  its ride's sheet reads Tap retry upload on the Status row, a button",
+    (await retry.count()) === 1,
+  );
+  const sendsBefore = fake.saveRequests;
+  await retry.click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await waitForStatus(page, 'Own screen ride', UPLOADED);
+  check(
+    '  Tap retry upload sends it',
+    fake.rows.size === 1 && fake.saveRequests === sendsBefore + 1,
+  );
+}
+
 // ------------------------------- a save refused by Para's checks: said on Record, not only in History
 {
   const { page, fake, errors } = await phone();
