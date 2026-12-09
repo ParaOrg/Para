@@ -14,6 +14,11 @@
 #      published; a stale draft refused, then discarded) and
 #      review-publication-test (publish, then the real publisher in a copy of
 #      the repository).
+#   3. `contributions`: the isolated contributions preview
+#      (scripts/preview/README.md) on its own Postgres and PostgREST containers,
+#      then contributions-preview-test (two phones upload rides through real
+#      PostgREST, row security keeps each to its own, and an editor finds every
+#      upload in the studio's Contributors list and on its map).
 #
 # On pull requests that touch the SQL, the code that calls it, the preview or
 # these suites; nightly; and on demand.
@@ -31,6 +36,7 @@ on:
       - 'scripts/preview/**'
       - 'tests/e2e/review-test.mjs'
       - 'tests/e2e/review-publication-test.mjs'
+      - 'tests/e2e/contributions-preview-test.mjs'
       - '.github/workflows/database.yml'
       - '.github/actions/prepare-browser-suite/**'
   schedule:
@@ -186,10 +192,94 @@ jobs:
           path: /tmp/para-review-screenshots
           if-no-files-found: ignore
 
+  contributions:
+    name: Contributions suite on the isolated preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare-browser-suite
+      # Step 1 of "Contributions" in scripts/preview/README.md. The review job's containers
+      # can't be shared. This one has its own database, its own PostgREST port and its own build.
+      - name: Start the disposable database
+        run: |
+          docker network create para-preview
+          docker run -d --name para-preview-db --network para-preview -e POSTGRES_PASSWORD=preview-only postgres:17
+          # Three answers over TCP in a row, as in the review job above.
+          answered=0
+          for _ in $(seq 90); do
+            if docker exec para-preview-db psql -h 127.0.0.1 -U postgres -tAc 'select 1' > /dev/null 2>&1; then
+              answered=$((answered + 1))
+              [ "$answered" -ge 3 ] && exit 0
+            else
+              answered=0
+            fi
+            sleep 1
+          done
+          echo '::error::the disposable Postgres did not answer over TCP three times in a row within 90 s'
+          docker logs para-preview-db | tail -n 20
+          exit 1
+      # Step 2: every applied migration in ledger order, PostgREST's login role, the editor.
+      - name: Make the preview database
+        env:
+          PSQL: docker exec -i para-preview-db psql -U postgres
+        run: bash scripts/preview/contributions-db.sh
+      # Step 3: PostgREST on loopback port 4291 only, trusting the fixture's demo signing key.
+      - name: Start PostgREST
+        run: |
+          secret=$(node --input-type=module -e "import { PREVIEW_JWT_SECRET } from './scripts/preview/review-fixture.mjs'; console.log(PREVIEW_JWT_SECRET)")
+          docker run -d --name para-preview-api --network para-preview -p 127.0.0.1:4291:3000 \
+            -e PGRST_DB_URI=postgres://authenticator:preview@para-preview-db:5432/postgres \
+            -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_SCHEMAS=public -e PGRST_JWT_SECRET="$secret" \
+            postgrest/postgrest:v12.2.3
+          for _ in $(seq 60); do
+            curl -sf -o /dev/null http://127.0.0.1:4291/ && exit 0
+            sleep 1
+          done
+          docker logs para-preview-api
+          echo '::error::PostgREST did not start'
+          exit 1
+      # Steps 4 and 5: the app built against the loopback server, and the server that stands in
+      # for Supabase's auth and proxies to PostgREST.
+      - name: Build the preview and start its server
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:4280/api
+          VITE_SUPABASE_PUBLISHABLE_KEY: isolated-preview-publishable
+          VITE_CONTRIBUTIONS: '1'
+          VITE_EXPOSE_MAP: '1'
+        run: |
+          npx vite build --outDir /tmp/para-contributions-preview
+          nohup node scripts/preview/contributions-server.mjs > /tmp/para-contributions-server.log 2>&1 &
+          for _ in $(seq 60); do
+            curl -sf -o /dev/null http://127.0.0.1:4280/studio/ && exit 0
+            sleep 1
+          done
+          cat /tmp/para-contributions-server.log
+          echo '::error::the preview server did not start'
+          exit 1
+      - name: contributions-preview-test
+        env:
+          PARA_PREVIEW: http://127.0.0.1:4280
+          PARA_SHOTS: /tmp/para-contributions-screenshots
+        run: node tests/e2e/contributions-preview-test.mjs
+      - name: The preview's logs
+        if: failure()
+        run: |
+          cat /tmp/para-contributions-server.log || true
+          docker logs para-preview-api || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: contributions-screenshots
+          path: /tmp/para-contributions-screenshots
+          if-no-files-found: ignore
+
   # A failed nightly run opens the `alert` issue (scripts/watch/report-failed-run.mjs); the watch
   # closes it once the next run passes. Not on a pull request, whose own checks say it failed.
   alert:
-    needs: [verify, review]
+    needs: [verify, review, contributions]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
