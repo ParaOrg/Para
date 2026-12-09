@@ -379,7 +379,8 @@ M6). It is never applied.
 The script builds a database from every migration the ledger lists, in the ledger's order (not the file
 names' order), each through its paste file where it has one, as the owner applied it. It then dumps the two
 schemas (`pg_dump --schema-only --no-owner`). The check fails when the snapshot differs. When a migration is
-recorded as applied, add it to `APPLIED` in the script and rewrite the snapshot in the same change. A
+recorded as applied, add it to `APPLIED` in `ledger.sh` and rewrite the snapshot in the same change. The
+contributions preview (`scripts/preview/contributions-db.sh`) builds from the same list. A
 migration not yet applied stays out until it is.
 
 It is rebuilt here, not read from the live project, so it has what the migrations made. It does not have
