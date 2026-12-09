@@ -77,4 +77,4 @@
 # by hash: the same waitlist form, Turnstile and waitlist function.
 /coming-soon/*
   X-Robots-Tag: noindex
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-wyWN7SSP0iud1vc8sBtRD7wimzNMqopywzTAHyz8UuI=' https://challenges.cloudflare.com; style-src 'self' 'sha256-0XLk4MyG6Ftbvst/JONuIzFicmQqVyxVbqsU2aoq9DU='; frame-src https://challenges.cloudflare.com; connect-src 'self' https://smzwbqxttdyvohuizynl.supabase.co
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-wyWN7SSP0iud1vc8sBtRD7wimzNMqopywzTAHyz8UuI=' https://challenges.cloudflare.com; style-src 'self' 'sha256-8tHq668FPiUeLSMmDOxndM/Q2f4pnu4snKnYmZueqvg='; frame-src https://challenges.cloudflare.com; connect-src 'self' https://smzwbqxttdyvohuizynl.supabase.co
