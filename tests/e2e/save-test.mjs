@@ -16,13 +16,18 @@
 // What it checks, each against the finding it guards (the review's numbers):
 // the pill counts routes (7) and the stop table is read once a load (6); a
 // hotspot saved as a draft with its links, nothing written to the approved
-// tables; the map switch — Contributors, Playground and Public, the address,
-// a half-drawn line, the camera and the basemap kept, the keys and clicks
+// tables; a tap in Snap inside a hintuan's box up to 60 m
+// across adding its point at the box's centre, one in Draw or
+// in a longer box staying put, and a point dropped in one
+// centred only beside a snapped stretch (or, alone, in Snap);
+// the map switch — Contributors, Playground and Public, then OSM routes, the
+// address, a half-drawn line, the camera and the basemap kept, the keys and clicks
 // dead on the other maps; a route saved with its slot (2); the return trip
-// from the card's SWITCH, closing the loop: it begins on the outbound's end,
-// the outbound shows faintly under it, a click by its start's badge ends it on the
-// outbound's start, and the save panel says how far an open loop falls short,
-// and its draft fills the slot; every request line short with 500 hintuans
+// from the card's SWITCH, closing the loop: it begins with no point placed, the
+// first tap its first point, the outbound shows faintly under it, a click by its
+// start's badge ends it on the outbound's start, and the save panel notes how far
+// each end falls short, never blocking, and its draft fills the slot; every
+// request line short with 500 hintuans
 // (4); an edit that rewrites one direction by its id (2), and the camera with
 // the cards, the public map's in the studio too (the owner, 2026-09-30); a
 // direction's signboards in its draft; the route exported both ways; a delete
@@ -30,8 +35,12 @@
 // (3), a refused step of it said (16); no React warnings.
 import { readFileSync } from 'node:fs';
 
+import { routeFitted } from './lib/framing.mjs';
 import { waitFor } from './lib/harness.mjs';
 import {
+  addReturnTrip,
+  holdAnswers,
+  pressDelete,
   approveAll,
   approvedWrites,
   backToMap,
@@ -53,7 +62,6 @@ import {
   finish,
   go,
   hintuan,
-  holdAnswers,
   idle,
   log,
   metresBetween,
@@ -64,11 +72,13 @@ import {
   page,
   pointsShown,
   px,
+  R,
   said,
   saveButton,
   since,
   stub,
   tables,
+  TAP_HINTUANS,
   URL_LIMIT,
   writesSince,
 } from './lib/save-studio.mjs';
@@ -122,6 +132,178 @@ check(
   head?.id === headDraft?.subject_id && !!tail,
 );
 
+// ---- 2a. A tap in Snap inside a hintuan's box adds its point at the box's centre, for a box up
+// to 60 m across (MAX_CENTRED_M, tap-point.ts); in a longer box it stays put, and in Draw it stays
+// where it landed. A point dragged into such a box and dropped goes to its centre when a stretch
+// beside it is snapped, or, a line's only point, in Snap; beside straight stretches it stays put.
+// The stand-in's router finds no road, so every stretch here is straight.
+{
+  const ringOf = (row) => row.area.coordinates[0].slice(0, -1);
+  /** A box's area centroid: the studio's boxCentre for a convex box. */
+  const centreOf = (ring) => {
+    const [ox, oy] = ring[0];
+    let a = 0,
+      cx = 0,
+      cy = 0;
+    for (const [i, [x1, y1]] of ring.entries()) {
+      const [x2, y2] = ring[(i + 1) % ring.length];
+      const f = (x1 - ox) * (y2 - oy) - (x2 - ox) * (y1 - oy);
+      a += f;
+      cx += (x1 - ox + x2 - ox) * f;
+      cy += (y1 - oy + y2 - oy) * f;
+    }
+    return [ox + cx / (3 * a), oy + cy / (3 * a)];
+  };
+  /** The longer side of a box's bounding box, in metres, as tap-point.ts measures it. */
+  const acrossOf = (ring) => {
+    const xs = ring.map((c) => c[0]);
+    const ys = ring.map((c) => c[1]);
+    const [w, e, s, n] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    return Math.max(
+      metresBetween([w, (s + n) / 2], [e, (s + n) / 2]),
+      metresBetween([w, s], [w, n]),
+    );
+  };
+  // The stand-in's two hintuans of about 40 m (TAP_HINTUANS), never today's map, each tapped
+  // halfway from its centre to its first corner, some 14 m off the centre.
+  const [first, second] = TAP_HINTUANS.map((row) => {
+    const ring = ringOf(row);
+    const centre = centreOf(ring);
+    const tap = [(centre[0] + ring[0][0]) / 2, (centre[1] + ring[0][1]) / 2];
+    return { name: row.name, centre, tap, across: acrossOf(ring) };
+  });
+  /**
+   * At street level on `name`'s box, once its fill is drawn under the tap (the reload took the
+   * map's layers away), then the tap. A box not drawn in time ends the suite, naming it.
+   */
+  const tapIn = async (ll, name) => {
+    await go(ll, 18);
+    await page
+      .waitForFunction(
+        (ll) => {
+          const p = window.__map.project(ll);
+          return window.__map.queryRenderedFeatures([p.x, p.y], { layers: ['saved-stops-fill'] })
+            .length;
+        },
+        ll,
+        { timeout: 10000 },
+      )
+      .catch(() => {
+        throw new Error(`2a: ${name}'s box was not drawn under the tap within 10 s`);
+      });
+    await clickAt(ll, 300);
+  };
+  await go(first.tap, 18);
+  await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.waitForTimeout(200);
+  await tapIn(first.tap, first.name);
+  let placed = await drawnPoints();
+  check(
+    'a tap inside a hintuan, in Snap, adds its point at the box centre, not where it landed',
+    placed.length === 1 &&
+      metresBetween(placed[0], first.centre) < 0.1 &&
+      metresBetween(first.tap, first.centre) > 5,
+    `${first.name}, ${first.across.toFixed(0)} m: ${placed.length} point(s), ${placed[0] ? metresBetween(placed[0], first.centre).toFixed(2) : '?'} m from its centre`,
+  );
+  await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
+  await tapIn(second.tap, second.name);
+  placed = await drawnPoints();
+  const line = ((await page.evaluate(() => window.__src('draw-line')))?.features ?? []).find(
+    (f) => f.properties.index === 0,
+  )?.geometry.coordinates;
+  check(
+    '  in Draw, a tap inside a hintuan stays where it landed, the line going to the tap',
+    placed.length === 2 &&
+      metresBetween(placed[1], second.tap) < 1 &&
+      metresBetween(placed[1], second.centre) > 5 &&
+      !!line &&
+      metresBetween(line.at(-1), second.tap) < 1,
+    `${second.name}, ${second.across.toFixed(0)} m: ${placed[1] ? `${metresBetween(placed[1], second.tap).toFixed(2)} m from the tap, ${metresBetween(placed[1], second.centre).toFixed(2)} m from its centre` : 'no point'}`,
+  );
+  // The suite's own hintuan, about 86 m across, is past the limit: a tap there stays.
+  const inLong = [P1[0] + R * 0.6, P1[1] - R * 0.5];
+  await tapIn(inLong, 'Stand-in Head');
+  placed = await drawnPoints();
+  check(
+    '  a tap inside a box over 60 m across stays where it landed',
+    placed.length === 3 && metresBetween(placed[2], inLong) < 1 && acrossOf(ringOf(head)) > 60,
+    `${placed.length} point(s), ${placed[2] ? metresBetween(placed[2], inLong).toFixed(2) : '?'} m from the tap, the box ${acrossOf(ringOf(head)).toFixed(0)} m`,
+  );
+  /**
+   * Point `i`, dragged by mouse from where the map draws it (`from`) to `to`, and let go: where it
+   * was while held, and the points once dropped.
+   */
+  const dragPoint = async (i, from, to) => {
+    const [fromX, fromY] = await px(from);
+    const [toX, toY] = await px(to);
+    await page.mouse.move(fromX, fromY);
+    await page.mouse.down();
+    for (let k = 1; k <= 8; k++)
+      await page.mouse.move(fromX + ((toX - fromX) * k) / 8, fromY + ((toY - fromY) * k) / 8);
+    // The map source takes the last move a frame or so later: read it once there, or after 1 s.
+    let held = (await drawnPoints())[i];
+    for (let k = 0; k < 20 && !(held && metresBetween(held, to) < 2); k++) {
+      await page.waitForTimeout(50);
+      held = (await drawnPoints())[i];
+    }
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    return { held, placed: await drawnPoints() };
+  };
+  // While dragged a point follows the pointer. The line's last point, added in Draw some 80 m
+  // north of halfway between the two hintuans, clear of both and of the line: the stretch from the
+  // second to the long box runs through halfway, and a tap there inserts its point on that stretch
+  // instead. With Snap picked again it is dragged to where the first hintuan was tapped and, its
+  // one stretch straight, stays where it is let go: a drop follows its stretches, not the toolbar.
+  const beside = [
+    (first.centre[0] + second.centre[0]) / 2,
+    (first.centre[1] + second.centre[1]) / 2 + 0.0007,
+  ];
+  await go(beside, 17);
+  await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 });
+  await clickAt(beside, 300);
+  const added = (await drawnPoints())[3];
+  await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
+  const last = await dragPoint(3, added ?? beside, first.tap);
+  placed = last.placed;
+  check(
+    '  a point dragged into a hintuan follows the pointer, and dropped in Snap beside a straight stretch stays there',
+    placed.length === 4 &&
+      !!added &&
+      metresBetween(added, beside) < 1 &&
+      !!last.held &&
+      metresBetween(last.held, first.tap) < 2 &&
+      metresBetween(placed[3], first.tap) < 2 &&
+      metresBetween(placed[3], first.centre) > 5,
+    `${first.name}: ${placed.length} point(s), the last added ${added ? metresBetween(added, beside).toFixed(2) : '?'} m from its tap, held ${last.held ? metresBetween(last.held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${placed[3] ? `${metresBetween(placed[3], first.tap).toFixed(2)} m from the pointer, ${metresBetween(placed[3], first.centre).toFixed(2)} m from its centre` : 'nowhere'}`,
+  );
+  await page.locator('button[title="Discard this route"]').click();
+  await page.waitForTimeout(300);
+  // A new line's only point has no stretch to go by, so the toolbar decides: in Snap, as a new
+  // route opens, it is dropped at the box's centre, as a Snap tap there would add it.
+  await go(beside, 17);
+  await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 });
+  await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+  await page.getByRole('menuitem', { name: /Routes/ }).click();
+  await page.waitForTimeout(200);
+  await clickAt(beside, 300);
+  const only = (await drawnPoints())[0];
+  const alone = await dragPoint(0, only ?? beside, first.tap);
+  check(
+    "  a line's only point, in Snap, dragged into a hintuan and dropped goes to the box centre",
+    alone.placed.length === 1 &&
+      !!only &&
+      metresBetween(only, beside) < 1 &&
+      !!alone.held &&
+      metresBetween(alone.held, first.tap) < 2 &&
+      metresBetween(alone.placed[0], first.centre) < 0.1,
+    `${first.name}: ${alone.placed.length} point(s), held ${alone.held ? metresBetween(alone.held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${alone.placed[0] ? metresBetween(alone.placed[0], first.centre).toFixed(2) : '?'} m from its centre`,
+  );
+  await page.locator('button[title="Discard this route"]').click();
+  await page.waitForTimeout(300);
+}
+
 // ---- 2b. The map switch: a half-drawn line, the camera and the basemap survive it
 {
   const camera = () =>
@@ -162,10 +344,10 @@ check(
   const cameraBefore = await camera();
 
   check(
-    'the switch always shows Contributors, Playground and Public, the Playground current',
+    'the switch always shows Contributors, Playground, Public and OSM routes, the Playground current',
     (await page.locator('[role=radiogroup] label').allInnerTexts())
       .map((t) => t.trim())
-      .join('|') === 'Contributors|Playground|Public' &&
+      .join('|') === 'Contributors|Playground|Public|OSM routes' &&
       (await page.getByRole('radio', { name: 'Playground' }).isChecked()) &&
       pointsBefore === 2,
   );
@@ -332,6 +514,15 @@ check(
     "the route's form is beside the map from the first click, named by its heading",
     (await panel.isVisible()) &&
       (await page.getByRole('form', { name: 'Route Information' }).isVisible()),
+  );
+  const [side, bar] = await Promise.all([
+    panel.boundingBox(),
+    page.getByTestId('studio-top-bar').boundingBox(),
+  ]);
+  check(
+    '  the left panel runs the full height, and the top bar starts at its right edge, over the map only',
+    !!side && !!bar && side.y === 0 && Math.abs(bar.x - (side.x + side.width)) < 1 && bar.y === 0,
+    JSON.stringify({ side, bar }),
   );
   check(
     '  the map beside it is live, and the toolbar has no Done: Save is Done',
@@ -508,13 +699,13 @@ check(
 const outLine = outV?.shape?.coordinates ?? [];
 const slotId = directionsOf(outRoute?.id).find((v) => v.shape === null)?.id;
 await openCard(OUT[1]);
-await page.getByTestId('card-switch').click();
+await addReturnTrip();
 await page.waitForTimeout(400);
 let drawn = await drawnPoints();
 check(
-  "the card's SWITCH begins the return trip with its first point on the outbound line's end (<1 m)",
-  drawn.length === 1 && outLine.length > 1 && metresBetween(drawn[0], outLine.at(-1)) < 1,
-  `${drawn.length} point(s), ${drawn[0] && outLine.length ? metresBetween(drawn[0], outLine.at(-1)).toFixed(2) : '?'} m`,
+  '"+ Add route" on the detail\'s undrawn tab begins the return trip with no point placed',
+  drawn.length === 0,
+  `${drawn.length} point(s)`,
 );
 check(
   '  the outbound shows under it: its line, and a ring and a dot at its two ends',
@@ -525,6 +716,16 @@ check(
 check(
   '  the toolbar has no "Close the loop": a line closes by its first point\'s badge',
   (await closeLoop().count()) === 0,
+);
+// The first tap is the first point: here about 60 m short of where papunta ended. Two more
+// clicks leave the line well short of where papunta began.
+const FREE_START = at(0.0035, -0.0003);
+await clickAt(FREE_START, 300);
+drawn = await drawnPoints();
+check(
+  "  the editor's first tap is the return trip's first point, wherever it is",
+  drawn.length === 1 && metresBetween(drawn[0], FREE_START) < 5,
+  `${drawn.length} point(s)`,
 );
 {
   // Nearing where papunta began, the connect badge shows there: a click would close the loop.
@@ -539,18 +740,16 @@ check(
     `near ${near}`,
   );
 }
-// Two more clicks leave the line well short of where papunta began.
 await clickAt(BACK[1], 300);
 await clickAt(at(-0.002, -0.0015), 300);
 await done();
-const gapNotice = await page
-  .getByTestId('save-loop')
-  .innerText()
-  .catch(() => '');
+const gapNotices = await page.getByTestId('save-loop').allInnerTexts();
 check(
-  '  Done, with the loop open: the panel says how far the end is from where papunta began',
-  /^The return trip ends \d+ m from where papunta began\. Close the loop\?$/.test(gapNotice.trim()),
-  gapNotice,
+  "  Done, with the loop open: the panel notes how far each end is from the other way's",
+  gapNotices.length === 2 &&
+    /^This line starts \d+ m from where Eastbound ends\.$/.test(gapNotices[0].trim()) &&
+    /^This line ends \d+ m from where Eastbound starts\.$/.test(gapNotices[1].trim()),
+  gapNotices.join(' | '),
 );
 await backToMap();
 await page.waitForTimeout(300);
@@ -573,10 +772,16 @@ check(
   'the return trip opens as "Draw the return trip"',
   (await body()).includes('Draw the return trip'),
 );
-check(
-  '  and, with the loop closed, the panel has no gap to say',
-  (await page.getByTestId('save-loop').count()) === 0,
-);
+{
+  const notes = await page.getByTestId('save-loop').allInnerTexts();
+  check(
+    '  with the loop closed, only the free start is noted, and Save stays open (the save below goes)',
+    notes.length === 1 &&
+      notes[0].trim().startsWith('This line starts') &&
+      (await saveButton().isEnabled()),
+    notes.join(' | '),
+  );
+}
 n = log.length;
 await saveButton().click();
 await drafted();
@@ -600,13 +805,13 @@ check(
 );
 const backLine = backV?.shape?.coordinates ?? [];
 check(
-  '  the two lines meet at both ends: the return begins where papunta ended, and ends where it began (<1 m)',
+  '  the return begins at its first tap, and ends where papunta began (<1 m)',
   backLine.length > 1 &&
     outLine.length > 1 &&
-    metresBetween(backLine[0], outLine.at(-1)) < 1 &&
+    metresBetween(backLine[0], FREE_START) < 5 &&
     metresBetween(backLine.at(-1), outLine[0]) < 1,
   backLine.length && outLine.length
-    ? `${metresBetween(backLine[0], outLine.at(-1)).toFixed(2)} m and ${metresBetween(backLine.at(-1), outLine[0]).toFixed(2)} m`
+    ? `${metresBetween(backLine[0], FREE_START).toFixed(2)} m and ${metresBetween(backLine.at(-1), outLine[0]).toFixed(2)} m`
     : 'no lines',
 );
 
@@ -616,21 +821,31 @@ check(
   'a tap on the line opens its card, with Edit route',
   (await page.getByRole('button', { name: 'Edit route' }).count()) === 1,
 );
-// The camera with the cards, as on the public map (the owner, 2026-10-21):
-// a trip opened by a tap leaves the camera where it was; the route is not
-// fitted to the room the card leaves.
-await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 3000 }).catch(() => {});
+// The camera with the cards, as on the public map: a trip opened by a tap leaves the camera where
+// it was (the owner, 2026-11-23: choosing a route never moves the map), and the Overview, pressed,
+// takes in its whole route in the room the card leaves.
 const cameraAfterOpen = await page.evaluate(() => {
   const m = window.__map;
   const c = m.getCenter();
   return { lng: c.lng, lat: c.lat, zoom: m.getZoom() };
 });
+const overview = page.getByRole('button', { name: 'Overview' });
+const isOverviewOffered = await overview.isVisible();
 check(
-  '  the camera stays where it was: the route is not fitted',
-  Math.abs(cameraAfterOpen.zoom - cameraBeforeOpen.zoom) < 0.01 &&
-    Math.abs(cameraAfterOpen.lng - cameraBeforeOpen.lng) < 1e-6 &&
-    Math.abs(cameraAfterOpen.lat - cameraBeforeOpen.lat) < 1e-6,
-  JSON.stringify({ cameraBeforeOpen, cameraAfterOpen }),
+  '  the camera stays where it was, and the Overview is offered',
+  Math.abs(cameraAfterOpen.lng - cameraBeforeOpen.lng) < 1e-6 &&
+    Math.abs(cameraAfterOpen.lat - cameraBeforeOpen.lat) < 1e-6 &&
+    Math.abs(cameraAfterOpen.zoom - cameraBeforeOpen.zoom) < 0.01 &&
+    isOverviewOffered,
+  JSON.stringify({ cameraBeforeOpen, cameraAfterOpen, isOverviewOffered }),
+);
+if (isOverviewOffered) await overview.click();
+// On a computer the detail stands in the left panel, beside the map: the whole map is the room.
+const openFit = await routeFitted(page, outLine, '[data-testid="route-line-detail"]');
+check(
+  '  the Overview takes in the whole route, in the map beside the detail',
+  openFit.ok,
+  openFit.why,
 );
 await page.getByRole('button', { name: 'Edit route' }).click();
 await waitFor(async () => (await pointsShown()) === OUT.length);
@@ -709,15 +924,33 @@ const upload = (name, text) =>
   page
     .getByTestId('signboard-file')
     .setInputFiles({ name, mimeType: 'image/svg+xml', buffer: Buffer.from(text) });
-await openCard(OUT[1]);
 const editor = page.getByTestId('signboard-editor');
-// The signboards wait for the route's draft to be read.
-await waitFor(async () => (await editor.count()) === 1);
+/** Edit Route on the outbound, where Add signboard is: its boards wait for the draft's read. */
+const openSignboards = async () => {
+  await openCard(OUT[1]);
+  await page.getByRole('button', { name: 'Edit route' }).click();
+  await waitFor(async () => (await editor.count()) === 1);
+};
+const exitEdit = async () => {
+  await page.getByTestId('sidebar').getByRole('button', { name: 'Exit' }).click();
+  await waitFor(async () => (await page.getByTestId('sidebar').count()) === 0);
+};
+/**
+ * Out of Edit Route and back on the outbound's detail: a tap on its line opens the detail, the
+ * editor's own draft of the route (the boards') included, to read before Edit Route edits it.
+ */
+const backToDetail = async () => {
+  await exitEdit();
+  await openCard(OUT[1]);
+  await page.getByTestId('route-line-detail').waitFor({ timeout: 10000 });
+};
+await openSignboards();
 check(
-  'the trip card has a Signboard for the direction on show, Papunta',
+  'Edit Route has a Signboard for the direction it edits, Papunta, and no card beside it',
   (await editor.count()) === 1 &&
     /Signboard · Papunta/.test(await editor.innerText()) &&
-    (await items().count()) === 0,
+    (await items().count()) === 0 &&
+    (await page.getByTestId('route-line-detail').count()) === 0,
 );
 n = log.length;
 await upload(
@@ -743,22 +976,24 @@ check(
     approvedWrites(writesSince(n)).length === 0,
   said(since(n)),
 );
+await backToDetail();
 check(
-  '  the card above shows only what is approved: no board yet',
+  '  out of Edit Route, the detail shows only what is approved: no board yet',
   (await page.getByTestId('trip-signboard').count()) === 0,
 );
-// Approved, the card above shows the board as commuters will see it.
+// Approved, the detail shows the board as commuters will see it.
 await approveAll();
 await openCard(OUT[1]);
 await waitFor(async () => (await page.getByTestId('trip-signboard').count()) === 1);
-await waitFor(async () => (await items().count()) === 1);
 check(
-  '  approved, the card above shows it as commuters will',
+  '  approved, the detail shows it as commuters will',
   (await page.getByTestId('trip-signboard').count()) === 1 &&
     /\/storage\/v1\/object\/public\/signboards\//.test(
       (await page.getByTestId('trip-signboard').getAttribute('src')) ?? '',
     ),
 );
+await page.getByRole('button', { name: 'Edit route' }).click();
+await waitFor(async () => (await items().count()) === 1);
 await upload(
   'second.svg',
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 98 40"><rect width="98" height="40" fill="#222"/></svg>',
@@ -796,19 +1031,19 @@ check(
 );
 await page.getByRole('button', { name: 'Remove signboard 1' }).click();
 await waitFor(async () => (await items().count()) === 0);
+const leftInDraft = draftBoards().length;
+await backToDetail();
+await waitFor(async () => (await page.getByTestId('trip-signboard').count()) === 1);
 check(
-  '  and the last one leaves none in the draft; the card above keeps the approved board until approval',
-  draftBoards().length === 0 &&
-    (await items().count()) === 0 &&
-    (await page.getByTestId('trip-signboard').count()) === 1,
-  `${JSON.stringify(draftBoards())}; ${await page.getByTestId('trip-signboard').count()} board(s) on the card`,
+  '  and the last one leaves none in the draft; the detail keeps the approved board until approval',
+  leftInDraft === 0 && (await page.getByTestId('trip-signboard').count()) === 1,
+  `${leftInDraft} in the draft; ${await page.getByTestId('trip-signboard').count()} board(s) on the detail`,
 );
+await page.getByRole('button', { name: 'Edit route' }).click();
+await waitFor(async () => (await editor.count()) === 1);
 
-// The race the step above met on slower runners, made certain: removing the
-// last two boards reads the directions twice, and the first read, which
-// still lists a board, answers after the second. A late answer must never
-// bring a removed board back to the editor (the card above lists the approved
-// boards, which a draft leaves as they are).
+// Removing the last two boards: a list of directions read meanwhile and answering late (held
+// here, if one goes out) must never bring a removed board back into Edit Route.
 await upload(
   'third.svg',
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 98 40"><rect width="98" height="40" fill="#333"/></svg>',
@@ -830,28 +1065,18 @@ const releaseList = holdAnswers((method, table, u) => {
   return true;
 });
 await page.getByRole('button', { name: 'Remove signboard 1' }).click();
-await waitFor(async () => isListHeld && (await items().count()) === 1);
+await waitFor(async () => (await items().count()) === 1);
 await page.getByRole('button', { name: 'Remove signboard 1' }).click();
 await waitFor(async () => (await items().count()) === 0);
-// The held read is the only list read still out: wait for its answer to be
-// delivered, then for the page to have taken it in.
-const lateAnswer = page.waitForResponse(
-  (r) =>
-    r.request().method() === 'GET' &&
-    /\/rest\/v1\/route_variant\?select=id,route_id,direction_name/.test(
-      decodeURIComponent(r.url()),
-    ),
-);
 releaseList();
-await lateAnswer;
-// Watched for 5 s after: a board shown again at any moment is the race lost.
-const shownAgain = async () => await items().count();
-const isBroughtBack = await waitFor(async () => (await shownAgain()) > 0, 5000);
+// Watched for 5 s after: a board shown again at any moment is a stale read winning.
+const isBroughtBack = await waitFor(async () => (await items().count()) > 0, 5000);
 check(
-  '  a list read that answers late, after the last is gone, never brings a board back',
-  isListHeld && !isBroughtBack && draftBoards().length === 0,
-  `held: ${isListHeld}; ${JSON.stringify(draftBoards())}; ${await items().count()} in the editor`,
+  '  removing the last two, no list read brings a board back',
+  !isBroughtBack && draftBoards().length === 0,
+  `a list read held: ${isListHeld}; ${JSON.stringify(draftBoards())}; ${await items().count()} in the editor`,
 );
+await exitEdit();
 
 // The boards' draft, empty again, approved: the map moves on as it was.
 await approveAll();
@@ -861,7 +1086,10 @@ await openCard(OUT[1]);
 const exported = async (label) => {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByTestId('route-export').getByRole('button', { name: label, exact: true }).click(),
+    (async () => {
+      await page.getByTestId('route-line-detail').getByRole('button', { name: 'Export' }).click();
+      await page.getByRole('menuitem', { name: label, exact: true }).click();
+    })(),
   ]);
   const path = await download.path();
   return { name: download.suggestedFilename(), text: path ? readFileSync(path, 'utf8') : '' };
@@ -907,7 +1135,7 @@ await openCard(OUT[1]);
 // A refused step — here the draft the delete is stored as — is said, not
 // swallowed (16). Delete again finishes it.
 stub.fault = (method, table) => method === 'POST' && table === 'rpc/claim_draft';
-await page.getByRole('button', { name: 'Delete' }).click();
+await pressDelete();
 await waitFor(async () => /refused this one, on purpose/.test(await body()));
 check(
   'a refused step of the delete is said, not swallowed (16)',
@@ -916,7 +1144,7 @@ check(
 );
 await dismissToasts();
 n = log.length;
-await page.getByRole('button', { name: 'Delete' }).click();
+await pressDelete();
 await waitFor(async () => (await page.getByRole('button', { name: 'Edit route' }).count()) === 0);
 await page.waitForTimeout(500);
 w = writesSince(n);

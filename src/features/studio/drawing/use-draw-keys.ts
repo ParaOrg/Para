@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import { canDeleteFrom } from './drawing-edits';
 import { isTyping } from './toolbar-text';
 import type { Drawing } from './use-drawing';
 
@@ -15,11 +16,12 @@ interface UseDrawKeysOptions {
 
 /**
  * The drawing's keys, the toolbar's buttons by keyboard, as Figma's:
- * Ctrl/⌘+Z undoes; Ctrl/⌘+Shift+Z or Ctrl+Y redoes; Ctrl/⌘+Enter is Done;
- * V is Move, S is Snap, D is Draw, F flips between Snap and Draw (a route's
- * only); Escape hides the selected point's handles. Plain Enter is no
- * shortcut: it stays a focused button's. A key typed in a field is the
- * field's.
+ * Ctrl/⌘+Z undoes the last edit, whatever it was; Ctrl/⌘+Shift+Z or Ctrl+Y
+ * redoes; Ctrl/⌘+Enter is Done; V is Move, S is Snap, D is Draw, F flips
+ * between Snap and Draw (a route's only); Escape deselects every point,
+ * hiding the handles and closing the bar; Delete or Backspace is the point
+ * bar's Delete, of every point selected. Plain Enter is no shortcut: it stays
+ * a focused button's. A key typed in a field is the field's.
  */
 export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: UseDrawKeysOptions) {
   useEffect(() => {
@@ -36,7 +38,7 @@ export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: Use
         // Same as the button: nothing to undo is nothing to do, but the
         // browser's own undo must not run on the map either way.
         event.preventDefault();
-        if (points > 0) draw.undo();
+        if (draw.canUndo) draw.undo();
       } else if (isCommandHeld && !event.shiftKey && event.key === 'Enter') {
         event.preventDefault();
         if (canDone) onDone();
@@ -44,8 +46,16 @@ export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: Use
         // The letters below are plain keys only: Ctrl+S or Ctrl+D stay the browser's.
         return;
       } else if (event.key === 'Escape') {
-        // Deselects the point whose handles show, as a pen tool's Escape does.
+        // Deselects, as a pen tool's Escape does: the handles hide, the bar closes.
         draw.hideHandles();
+        draw.select(null);
+      } else if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        draw.selected.length > 0
+      ) {
+        // The bar's own Delete, Put back after it included; a hotspot keeps its three corners.
+        event.preventDefault();
+        if (canDeleteFrom(isArea, points, draw.selected.length)) draw.deleteSelected();
       } else if (!isArea && key === 'v') {
         event.preventDefault();
         draw.setMoving(true);

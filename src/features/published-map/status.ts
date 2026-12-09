@@ -1,6 +1,7 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
-import { fetchIndex, indexIsStale } from '@/features/routes/published/fetch-index';
+import { indexIsStale } from '@/features/routes/published/fetch-index';
+import { indexToDraw, onIndexUpdate } from '@/features/routes/published/index-to-draw';
 import { noop } from '@/shared/utils/noop';
 
 /**
@@ -30,9 +31,27 @@ export function useOffline(): boolean {
  * routes load (`loaded`, their list), so a first load that failed and a "Try
  * again" that worked do not leave the notice saying "Offline" with no date:
  * a new `loaded` is a new subscription, and each subscription reads the
- * index again (watchMapAge).
+ * index again (watchMapAge); and whenever the load says more after a return
+ * visit drew its kept copy (onIndexUpdate).
+ *
+ * That copy is drawn before the network has answered (index-to-draw.ts). A newer
+ * file answered since takes its place: `reloadRoutes` and `reloadHotspots`
+ * read it, as the studio's hooks reload after a change.
  */
-export function useMapAge(loaded: unknown): MapAge {
+export function useMapFreshness(
+  loaded: unknown,
+  reloadRoutes: () => Promise<void>,
+  reloadHotspots: () => Promise<void>,
+): MapAge {
+  useEffect(
+    () =>
+      onIndexUpdate((update) => {
+        if (update !== 'file') return;
+        void reloadRoutes();
+        void reloadHotspots();
+      }),
+    [reloadRoutes, reloadHotspots],
+  );
   // `loaded` is the reason to subscribe again, not something the callback reads.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const subscribe = useCallback((notify: () => void) => watchMapAge(notify), [loaded]);
@@ -45,26 +64,36 @@ export function useMapAge(loaded: unknown): MapAge {
 
 const NO_AGE: MapAge = { publishedAt: null, stale: false };
 let mapAge = NO_AGE;
-/** The fetchIndex() read the age last came from: the same promise says nothing new. */
+/** The indexToDraw() read the age last came from: the same promise says nothing new. */
 let lastRead: Promise<unknown> | null = null;
 const ageListeners = new Set<() => void>();
 
 /** Tells `notify` of every new age, after reading the shared index once more. */
 function watchMapAge(notify: () => void): () => void {
   ageListeners.add(notify);
-  const read = fetchIndex();
-  if (read !== lastRead) {
-    lastRead = read;
-    read.then((file) => {
-      const now = sameAge(mapAge, { publishedAt: file.publishedAt, stale: indexIsStale() });
-      if (now === mapAge) return;
-      mapAge = now;
-      for (const listener of ageListeners) listener();
-    }, noop);
-  }
+  readAge();
+  // The load said more after it answered: read it again, though the promise is the same.
+  const stopWatching = onIndexUpdate(() => {
+    lastRead = null;
+    readAge();
+  });
   return () => {
     ageListeners.delete(notify);
+    stopWatching();
   };
+}
+
+/** The age from the shared index, told to the listeners when it says something new. */
+function readAge(): void {
+  const read = indexToDraw();
+  if (read === lastRead) return;
+  lastRead = read;
+  read.then((file) => {
+    const now = sameAge(mapAge, { publishedAt: file.publishedAt, stale: indexIsStale() });
+    if (now === mapAge) return;
+    mapAge = now;
+    for (const listener of ageListeners) listener();
+  }, noop);
 }
 
 /** When the map on screen was published, and whether it is a stored copy. */

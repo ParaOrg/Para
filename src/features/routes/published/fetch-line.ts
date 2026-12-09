@@ -1,7 +1,7 @@
 import { lineFileSchema } from './line-file-schema';
 import { LINES_URL, mapFileAt } from './map-file';
 import type { LineStringGeoJSON } from '../model/geojson-schema';
-import { keepLinePass } from '../model/line-pass';
+import { keepLinePass } from '../model/published-pass';
 
 const lines = new Map<string, Promise<LineStringGeoJSON | null>>();
 
@@ -11,7 +11,7 @@ const lines = new Map<string, Promise<LineStringGeoJSON | null>>();
  * again — until then the map keeps the overview, which is the same road.
  *
  * The orange stretches the file brings with the line are kept under the line
- * itself (line-pass.ts), and painted only if they were worked out against the
+ * itself (published-pass.ts), and painted only if they were worked out against the
  * index's own hintuans; otherwise, and for a file without them, the map works
  * them out itself (pass-stretches.ts, stretchesPast).
  */

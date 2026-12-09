@@ -1,11 +1,13 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 
+import { clearlyNearest } from './clearly-nearest';
+import { areHotspotsTappable } from './hotspot-tappable';
+import { hoverLayer } from './hover-query';
 import { LAYERS } from './layers';
 
 /**
- * How big a tap is, and what it lands on. A finger covers far more of the map
- * than a mouse pointer does, so on a phone we ask the map what is near the
- * tap, not what is under the single pixel it reported.
+ * How big a tap is, and what it lands on. A finger covers far more of the map than a mouse pointer
+ * does, so on a phone we ask the map what is near the tap, not the single pixel it reported.
  */
 
 /** Half-width in px of the box queried around a tap: a finger vs a mouse. */
@@ -28,7 +30,7 @@ export const HOTSPOT_TAP_LAYERS = [LAYERS.hotspotsPin, LAYERS.hotspotsDot, HOTSP
  * trackpad. Without an event, fall back to the device's primary pointer.
  */
 export function coarsePointer(event?: Event): boolean {
-  const type = (event as { pointerType?: string } | undefined)?.pointerType;
+  const type: unknown = event && 'pointerType' in event ? event.pointerType : undefined;
   if (type === 'touch' || type === 'pen') return true;
   if (type === 'mouse') return false;
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -48,11 +50,11 @@ export function tapBox(
 }
 
 /**
- * Binds a layer's mouseenter and mouseleave, the hand the cursor turns into
- * over a line or a box (route-taps.ts, hotspot-taps.ts), only where a pointer can
- * hover. MapLibre answers such a pair with a query of the rendered features
- * on every mousemove, and a finger's tap raises one before its click, so on a
- * phone each tap would cost four queries for a cursor it never shows. Where
+ * Binds a layer's mouseenter and mouseleave (hoverLayer), the hand the cursor
+ * turns into over a line or a box (use-route-taps.ts, use-hotspot-taps.ts),
+ * only where a pointer can hover. Such a pair reads what is under the mouse on
+ * every mousemove, and a finger's tap raises one before its click, so on a
+ * phone each tap would cost a query for a cursor it never shows. Where
  * `(any-hover: hover)` holds as the hook binds (a mouse, a trackpad, a laptop's
  * touch screen with its trackpad), the pair is bound at once. Where it does
  * not, the pair waits for it to hold (a mouse paired with a phone or a tablet,
@@ -71,22 +73,18 @@ export function bindHover(
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(any-hover: hover)')
       : null;
-  let bound = false;
+  let unbind: (() => void) | null = null;
   const bind = () => {
-    if (bound || (query && !query.matches)) return;
-    bound = true;
+    if (unbind || (query && !query.matches)) return;
     query?.removeEventListener('change', bind);
-    map.on('mouseenter', layer, enter);
-    map.on('mouseleave', layer, leave);
+    unbind = hoverLayer(map, layer, enter, leave);
   };
   bind();
-  if (!bound) query?.addEventListener('change', bind);
+  if (!unbind) query?.addEventListener('change', bind);
   return () => {
     query?.removeEventListener('change', bind);
-    if (!bound) return;
-    bound = false;
-    map.off('mouseenter', layer, enter);
-    map.off('mouseleave', layer, leave);
+    unbind?.();
+    unbind = null;
   };
 }
 
@@ -163,13 +161,12 @@ function queryTargets(
     const drawn = layers.filter((layer) => map.getLayer(layer));
     return drawn.length > 0 ? map.queryRenderedFeatures(where, { layers: drawn }) : [];
   };
-  // A pin, a dot or a box under the tap, topmost first, each one the box's: one query for all
-  // three, as a tap asks the map once (phone-test counts them).
+  // A pin, a dot or a box under the tap, topmost first, one query for all three (phone-test).
   const hotspots = (where: typeof box | [number, number] = box) =>
-    idsInOrder(features(HOTSPOT_TAP_LAYERS, where));
+    areHotspotsTappable(map) ? idsInOrder(features(HOTSPOT_TAP_LAYERS, where)) : [];
   const inside = hotspots([point.x, point.y]);
   if (inside.length > 0) return { routeIds: [], routeKeys: [], hotspotIds: inside };
-  const routes = features([ROUTES_HIT_LAYER]);
+  const routes = clearlyNearest(map, point, features([ROUTES_HIT_LAYER]));
   if (routes.length > 0)
     return {
       routeIds: idsInOrder(routes),

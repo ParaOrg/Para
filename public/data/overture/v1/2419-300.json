@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "cell": "2419-300",
+  "attribution": "© Overture Maps Foundation",
+  "establishments": [
+    ["o624790820ca344ae","restaurant",120.96495,15.02073,"Ching-Ching's Steak Garden"],
+    ["o755db844fd8643ed","fast_food",120.95208,15.0243,"Jason's Crispy Sisig"],
+    ["o73f4d916731f4eb5","clinic",120.96972,15.02323,"Bacolod-Iballar Family Clinic"],
+    ["o2a43037228854b66","school",120.98811,15.02514,"Upig High School"],
+    ["o7e7986ac22b64ed9","school",120.96255,15.02047,"Salapungan Elementary School"],
+    ["oda0df579c4e44a44","school",120.98139,15.0027,"DepEd Coral na Bato Elementary School"],
+    ["o59b054be39474309","pharmacy",120.9988,15.01622,"Southstar Drug"],
+    ["o0cf7dda59ca64bf2","hotel",120.95161,15.03955,"Clara Ville Private Resort and Events Place"],
+    ["od128dc77d9f544e7","hotel",120.98066,15.04109,"Angels Dream Resort and Leisure Farm"]
+  ]
+}

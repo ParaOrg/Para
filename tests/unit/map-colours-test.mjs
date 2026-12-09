@@ -10,12 +10,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { BASEMAP_COLOURS } from '../../src/design-system/foundation/basemap-colours.ts';
+import { ESTABLISHMENT_COLOURS } from '../../src/design-system/foundation/establishment-colours.ts';
 import {
-  MAP_COLOURS,
+  MAP_COLOURS as MAP_COLOURS_ALONE,
   MAP_PAINT,
   MODE_COLOURS,
   MONOCHROME_LEAN,
 } from '../../src/design-system/foundation/map-colours.ts';
+
+/** Every Map/… hex: map-colours.ts's, and the establishments' and the basemap's, each in a file of its own. */
+const MAP_COLOURS = { ...MAP_COLOURS_ALONE, ...ESTABLISHMENT_COLOURS, ...BASEMAP_COLOURS };
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const tokens = read('../../src/design-system/foundation/tokens.css');
@@ -96,7 +101,11 @@ const modeCssName = (figma) => {
 };
 
 test('each mode colour is the primitive its Card/<Mode>/… token aliases', () => {
-  assert.equal(Object.keys(MODE_COLOURS).length, 4, 'Jeep, UV Express, E-Jeep and Bus');
+  assert.equal(
+    Object.keys(MODE_COLOURS).length,
+    6,
+    'Jeep, UV Express, E-Jeep, Bus and the Carousel’s two',
+  );
   for (const [figma, hex] of Object.entries(MODE_COLOURS)) {
     const css = modeCssName(figma);
     const primitive = tokens.match(

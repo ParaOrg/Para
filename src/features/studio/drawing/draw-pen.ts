@@ -3,7 +3,7 @@ import type { MapMouseEvent } from 'maplibre-gl';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { mirror, penStretch } from './curves';
-import { CLICK_AFTER_MS, DRAG_PX, restCursor, type DrawContext } from './draw-context';
+import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { handleLines, lineFeatures } from './draw-features';
 import {
   HANDLE_DOT_LAYER,
@@ -13,17 +13,17 @@ import {
   POINT_LAYER,
   isGeoJSON,
 } from './draw-layers';
+import { isKeyedPress } from './selection';
 import { isTyping } from './toolbar-text';
 import { isNearClose, closeTargetOf } from './use-connect-hint';
 
 /**
- * Draw's pen: a press on empty map and a drag places a smooth point where the
- * press was, its handles mirrored, the drag pulling the one toward the next
- * stretch, as a pen tool does. A press let go without a drag is a click, and
- * places a corner (draw-clicks.ts). While the drag pulls, the stretch in
- * bends live under the pointer, as the release will write it. In Draw a drag on empty map
- * therefore shapes a curve rather than panning: hold Space to pan, as in a
- * pen tool, or pan in Snap. A mouse's: a finger places corners.
+ * Draw's pen: a press on empty map and a drag places a smooth point where the press was, its
+ * handles mirrored, the drag pulling the one toward the next stretch, as a pen tool does. A press
+ * let go without a drag is a click, and places a corner (draw-clicks.ts). While the drag pulls,
+ * the stretch in bends live under the pointer, as the release will write it. In Draw a drag on
+ * empty map therefore shapes a curve rather than panning: hold Space to pan, as in a pen tool, or
+ * pan in Snap; with Ctrl/⌘ held it draws a selection's box. A mouse's: a finger places corners.
  */
 
 export function penHandlers(ctx: DrawContext) {
@@ -80,7 +80,7 @@ export function penHandlers(ctx: DrawContext) {
   const onUp = (e: MouseEvent) => {
     map.off('mousemove', onMove);
     document.removeEventListener('mouseup', onUp);
-    map.dragPan.enable();
+    letGo(ctx);
     const placed = press;
     press = null;
     // A press that never dragged is a click: the click handler places it.
@@ -93,7 +93,7 @@ export function penHandlers(ctx: DrawContext) {
   const onDown = (e: MapMouseEvent) => {
     if (e.originalEvent.button !== 0 || ctx.pan.isSpaceHeld) return;
     if (!refs.freehand.current || refs.moving.current) return;
-    if (refs.area.current || refs.picking.current) return;
+    if (refs.area.current || refs.picking.current || isKeyedPress(e.originalEvent)) return;
     // A point is dragged, the line inserted into, the first point clicked to close.
     const under = [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER];
     if (map.queryRenderedFeatures(e.point, { layers: under }).length > 0) return;
@@ -107,14 +107,14 @@ export function penHandlers(ctx: DrawContext) {
       clientY: e.originalEvent.clientY,
       out: null,
     };
-    map.dragPan.disable();
+    grab(ctx);
     map.on('mousemove', onMove);
     // Let go over the toolbar, the press still ends.
     document.addEventListener('mouseup', onUp);
   };
 
-  // Space held pans, unless it is typed into a field or presses a control;
-  // let go, or the window left, and the pen is back.
+  // Space held pans, unless it is typed into a field, presses or ticks a control (button, link,
+  // input) or falls on a page over the map; let go, or the window left, and the pen is back.
   const release = () => {
     if (!ctx.pan.isSpaceHeld) return;
     ctx.pan.isSpaceHeld = false;
@@ -122,9 +122,9 @@ export function penHandlers(ctx: DrawContext) {
       canvas.style.cursor = restCursor(ctx);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.code !== 'Space' || isTyping(e.target)) return;
-    // Space on a focused control presses it, as a keyboard expects.
-    if (e.target instanceof Element && e.target.closest('button, a, [role="button"]')) return;
+    if (e.code !== 'Space' || isTyping(e.target) || canvas.closest('[inert]')) return;
+    if (e.target instanceof Element && e.target.closest('button, a, [role="button"], input'))
+      return;
     // Not a scroll of the page under the map.
     e.preventDefault();
     if (ctx.pan.isSpaceHeld) return;

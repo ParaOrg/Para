@@ -5,9 +5,11 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import type { Snap } from '@/shared/ui/sheet-gesture';
 
+import { prefetchTimeline } from './timeline-chunk';
 import { TripCard } from './trip-card';
 import type { Direction, TransportMode } from '../model/routes';
-import type { Timeline, TimelineRow } from '../model/timeline';
+import type { TimelineRow } from '../model/timeline';
+import type { TripSpan, TripTimeline } from '../model/trip-timeline';
 
 /** Sample data only, shaped like the map file's rows. Not read from Supabase. */
 const direction = (
@@ -66,10 +68,16 @@ const row = (label: string, kind: TimelineRow['kind'] = 'hintuan'): TimelineRow 
   kind,
 });
 
-const timelineOf = (from: string, to: string, between: readonly string[]): Timeline => ({
+/** A ride from the line's start to its end: the whole ride is the direction's own `metres`. */
+const WHOLE_LINE: TripSpan = { fromM: 0, toM: 0, lineM: 0 };
+
+const timelineOf = (from: string, to: string, between: readonly string[]): TripTimeline => ({
   from: row(from, 'terminal'),
   to: row(to, 'terminal'),
   between: between.map((label) => row(label)),
+  before: [],
+  after: [],
+  span: WHOLE_LINE,
 });
 
 const talaToNovaliches = direction('nova', 'Tala', 'Novaliches');
@@ -103,10 +111,18 @@ function Keeping(props: ComponentProps<typeof TripCard>) {
   );
 }
 
+/** Fetches the timeline's code before a story draws (TimelineChunk). */
+const loadTimeline = async () => {
+  await prefetchTimeline();
+  return {};
+};
+
 const meta = {
   title: 'Features/Routes/TripCard',
   component: TripCard,
   render: (args) => <Keeping {...args} />,
+  // The timeline's code fetched first, as the map's settling has it fetched before a trip opens.
+  loaders: [loadTimeline],
   // A map-sized box, marked @container as the apps' roots are: the trip docks
   // along its bottom on a phone, and sits in the top-left corner from 1024
   // wide, as this box is. The `phone` parameter shrinks it to a handset.
@@ -129,7 +145,6 @@ const meta = {
     directions: [talaToNovaliches, novalichesToTala],
     timeline: talaTimeline,
     livery: 'jeep',
-    onBackToList: fn(),
     onSwitch: fn(),
     onClose: fn(),
     picked: null,
@@ -152,10 +167,10 @@ export const Jeepney: Story = {};
 /** Raised to full height: every hintuan on the way in sight. */
 export const JeepneyFull: Story = { args: { height: { snap: 'full', onSnap: fn() } } };
 
-/** PAPUNTA turns it round: the way back is drawn, so the card asks for that direction. */
+/** ⇅ on the ends card turns it round: the way back is drawn, so the card asks for that direction. */
 export const TurnsRound: Story = {
   play: async ({ args, canvasElement }) => {
-    const turn = within(canvasElement).getByTestId('card-switch');
+    const turn = within(canvasElement).getByTestId('trip-ends-switch');
     await userEvent.click(turn);
     turn.blur();
     await expect(args.onSwitch).toHaveBeenCalledWith(novalichesToTala);
@@ -170,25 +185,25 @@ export const TheWayBack: Story = {
   },
 };
 
-/** The way back still a slot: PAPUNTA rests disabled, and a tap asks for nothing. */
+/** The way back still a slot: ⇅ rests disabled, and a tap asks for nothing. */
 export const NoWayBack: Story = {
   args: { directions: [talaToNovaliches, { ...novalichesToTala, shape: null }] },
   play: async ({ args, canvasElement }) => {
-    const turn = within(canvasElement).getByTestId('card-switch');
+    const turn = within(canvasElement).getByTestId('trip-ends-switch');
     await expect(turn).toBeDisabled();
     await userEvent.click(turn);
     await expect(args.onSwitch).not.toHaveBeenCalled();
   },
 };
 
-/** In the studio, the way back still a slot: PAPUNTA is open, and a tap starts drawing it. */
+/** In the studio, the way back still a slot: ⇅ is open, and a tap starts drawing it. */
 export const DrawTheWayBack: Story = {
   args: {
     directions: [talaToNovaliches, { ...novalichesToTala, shape: null }],
     onDrawOtherWay: fn(),
   },
   play: async ({ args, canvasElement }) => {
-    const turn = within(canvasElement).getByTestId('card-switch');
+    const turn = within(canvasElement).getByTestId('trip-ends-switch');
     await expect(turn).toBeEnabled();
     await userEvent.click(turn);
     await expect(args.onDrawOtherWay).toHaveBeenCalled();
@@ -196,17 +211,11 @@ export const DrawTheWayBack: Story = {
   },
 };
 
-/** Opened from a hotspot's card, not the list: no ‹ back to it. */
-export const NoList: Story = {
-  render: (args) => <Keeping {...args} onBackToList={null} />,
-};
-
-/** A hintuan picked: the pick opens the stops, and its pill prices the ride from Tala to there. */
+/** A hintuan picked: its pill prices the ride from Tala to there. */
 export const PickedHintuan: Story = {
   args: { picked: 'amparo', pickedMetres: 7_300, height: { snap: 'full', onSnap: fn() } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByTestId('trip-view-more')).toHaveAttribute('aria-expanded', 'true');
     const amparo = canvasElement.querySelector(
       '[data-testid="trip-hintuan"][data-hintuan="amparo"]',
     );
@@ -219,7 +228,7 @@ export const PickedHintuan: Story = {
 /** The far end's row picked: the whole ride, that end on the map. */
 export const EndPicked: Story = { args: { endPicked: 'to' } };
 
-/** Another route leaves from the same place: "Other routes" lists it, and a tap opens it in this one's place. */
+/** Another route leaves from the same place: "View 1 more destination" opens it, and a tap opens its trip in this one's place. */
 export const OtherRoutes: Story = {
   args: {
     directions: [talaToNovaliches, novalichesToTala, talaToFairview],
@@ -227,6 +236,7 @@ export const OtherRoutes: Story = {
     height: { snap: 'full', onSnap: fn() },
   },
   play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId('trip-more-routes'));
     const other = within(canvasElement).getByTestId('trip-other-route');
     await userEvent.click(other);
     other.blur();
@@ -234,7 +244,7 @@ export const OtherRoutes: Story = {
   },
 };
 
-/** A train: priced by its stations, not its metres, in its line's colours; its line and bound at the top (LRT-1 Southbound); the picked station's code in its pill. */
+/** A train: priced by its stations, not its metres, in its line's colours; its line in the Transport mode tile (LRT Line 1) and its bound in the Direction row (Southbound); the picked station's code in its pill. */
 export const Train: Story = {
   args: {
     direction: direction('lrt1', 'Fernando Poe Jr.', 'Baclaran', {
@@ -253,11 +263,15 @@ export const Train: Story = {
     pickedCode: 'CAR',
     height: { snap: 'full', onSnap: fn() },
   },
-  // Carriedo picked: the stations before it on the ride, EDSA the one after
-  // it, shown as it is, so nothing folds.
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('trip-mode')).toHaveTextContent('LRT Line 1');
+    await expect(canvas.getByTestId('trip-bound')).toHaveTextContent('Southbound');
+    await expect(canvas.getByTestId('trip-hintuan-fare')).toHaveTextContent('CAR');
+  },
 };
 
-/** MRT-3 Northbound: its header's words black on the white halves, not its yellow. */
+/** MRT-3 Northbound: the line in the Transport mode tile, its bound in the Direction row. */
 export const TrainMrt3: Story = {
   args: {
     direction: direction('mrt3', 'Taft Avenue', 'North Avenue', {
@@ -268,12 +282,17 @@ export const TrainMrt3: Story = {
     timeline: timelineOf('Taft Avenue', 'North Avenue', ['Magallanes', 'Ayala', 'Cubao']),
     livery: 'metro-rail-way-three',
   },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('trip-mode')).toHaveTextContent('MRT Line 3');
+    await expect(canvas.getByTestId('trip-bound')).toHaveTextContent('Northbound');
+  },
 };
 
 /**
- * A train whose end the line's table does not know: no bound, so the header shows the line alone,
- * and PAPUNTA falls back to Pabalik and Papunta, as over a mixed list (wayWord). TODO: what
- * PAPUNTA should say for a train with no known bound is not designed yet.
+ * A train whose end the line's table does not know: no bound, so no Direction row,
+ * and the way word falls back to Pabalik and Papunta, as over a mixed list (wayWord). TODO: what
+ * it should say for a train with no known bound is not designed yet.
  */
 export const TrainNoBound: Story = {
   args: {
@@ -284,6 +303,11 @@ export const TrainNoBound: Story = {
     directions: [],
     timeline: timelineOf('Fernando Poe Jr.', 'Nowhere', ['Balintawak', 'Monumento']),
     livery: 'light-rail-way-one',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('trip-mode').textContent).toBe('LRT Line 1');
+    await expect(canvas.queryByTestId('trip-bound')).toBeNull();
   },
 };
 
@@ -381,30 +405,37 @@ const ikot: Direction = {
     isLoop: true,
   },
 };
-const ikotTimeline: Timeline = {
+const ikotTimeline: TripTimeline = {
   from: row('Oblation'),
   to: row('Oblation'),
   between: ['Palma Hall', 'Quezon Hall', 'Sunken Garden', 'Engineering'].map((l) => row(l)),
+  before: [],
+  after: [],
+  span: WHOLE_LINE,
 };
 
 /**
- * A loop's trip (UP – Ikot): its name a badge after the mode's, the tip at the top
- * and again at the bottom, the tiles the whole loop's, and no PAPUNTA.
+ * A loop's trip (UP – Ikot): the tip at the top and again at the bottom, the tiles the whole
+ * loop's, and no way to turn. Its name is the sheet's, for a screen reader.
  */
 export const Loop: Story = {
   args: { direction: ikot, directions: [ikot], timeline: ikotTimeline, livery: 'bus' },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
-    await expect(card.queryByTestId('card-switch')).toBeNull();
-    await expect(card.getByText('UP – Ikot')).toBeVisible();
+    await expect(card.queryByTestId('trip-ends-switch')).toBeNull();
+    await expect(
+      card.getByRole('heading', { level: 2, name: 'UP – Ikot (Ikot)' }),
+    ).toBeInTheDocument();
   },
 };
 
-/** A loop with no name of its own: its badge says Ikot. */
+/** A loop with no name of its own: the sheet is named by its tip, Oblation (Ikot). */
 export const LoopNoName: Story = {
   args: { ...Loop.args, direction: { ...ikot, name: null } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('Ikot')).toBeVisible();
+    await expect(
+      within(canvasElement).getByRole('heading', { level: 2, name: 'Oblation (Ikot)' }),
+    ).toBeInTheDocument();
   },
 };
 

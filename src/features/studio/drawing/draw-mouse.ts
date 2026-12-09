@@ -2,25 +2,33 @@ import type { MapMouseEvent } from 'maplibre-gl';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { restCursor, type DrawContext, type IndexedFeature } from './draw-context';
-import { gapsAround, modesAround, rubberBand } from './draw-gestures';
+import {
+  DRAG_PX,
+  grab,
+  letGo,
+  restCursor,
+  type DrawContext,
+  type IndexedFeature,
+} from './draw-context';
+import { gapsAround, isPastDrag, modesAround, rubberBand } from './draw-gestures';
+import { isKeyedPress } from './selection';
+import { droppedAt } from './tap-point';
 
 /**
  * The drawing's mouse drag and cursors: a drag moves a point, its two
- * stretches rubber-banding, then re-routing on release; the cursor is a hand
- * over a point, a copy over the line, a crosshair elsewhere. `dragTo` and
+ * stretches rubber-banding, then re-routing on release; a point dropped in a
+ * small hotspot's box, with a snapped stretch beside it (a line's only point:
+ * in Snap), goes to its centre (tap-point.ts). The cursor is a hand over a
+ * point, a copy over the line, a crosshair elsewhere. `dragTo` and
  * `settleDrag` are a finger's drag too (touchHandlers).
  */
 export function mouseHandlers(ctx: DrawContext) {
   const { map, canvas, refs, drag } = ctx;
   const { resolveGaps, writePoints, writeSegments, markStandIn, showHandlesAt } = ctx.actions;
+  const { snapshot, record } = ctx.actions;
 
-  /** The point being dragged follows the pointer; its two stretches rubber-band. */
-  const dragTo = (point: LngLat) => {
-    const i = drag.idx;
-    if (i === null) return;
-    drag.moved = true;
-    // Rubber-band the two neighbours while dragging; they re-route on release.
+  /** Point `i` goes to `point`; its two stretches rubber-band until they re-route. */
+  const moveTo = (i: number, point: LngLat) => {
     const moved = rubberBand(
       refs.points.current,
       refs.segments.current,
@@ -35,13 +43,37 @@ export function mouseHandlers(ctx: DrawContext) {
     writeSegments(moved.segments);
   };
 
-  const onDragMove = (e: MapMouseEvent) => dragTo([e.lngLat.lng, e.lngLat.lat]);
+  /** The point being dragged follows the pointer exactly; its two stretches rubber-band. */
+  const dragTo = (point: LngLat) => {
+    const i = drag.idx;
+    if (i === null) return;
+    // Its first move: the drawing as it was is what the drag's Undo puts back, once it settles.
+    if (!drag.moved) drag.before = snapshot();
+    drag.moved = true;
+    moveTo(i, point);
+  };
+
+  /** Where the mouse pressed the point being dragged, on the map. */
+  let pressedAt = { x: 0, y: 0 };
+
+  // A wobble under DRAG_PX is a click, which selects the point (map-click.ts), and moves nothing.
+  const onDragMove = (e: MapMouseEvent) => {
+    if (drag.moved || isPastDrag(pressedAt, e.point, DRAG_PX)) dragTo([e.lngLat.lng, e.lngLat.lat]);
+  };
 
   /** A drag let go, by mouse or finger: point `i` has moved, or not. */
   const settleDrag = (i: number | null) => {
     // A press and release that never moved is not an edit: both segments are
     // still right, so the router is not asked again.
     if (i === null || !drag.moved) return;
+    if (drag.before) record(drag.before);
+    drag.before = null;
+    // Dropped inside a hintuan's or a terminal's box, with a snapped stretch
+    // beside it, the point goes to its centre, as a Snap tap there would
+    // (tap-point.ts), before its stretches route.
+    const dropped = refs.points.current[i];
+    const centre = dropped ? droppedAt(refs, dropped, drag.modes) : null;
+    if (centre) moveTo(i, centre);
     // Only the two segments touching the moved point are stale, and they go
     // to the router together, as one request.
     const gaps = gapsAround(i, refs.points.current.length - 1, drag.modes);
@@ -55,7 +87,7 @@ export function mouseHandlers(ctx: DrawContext) {
     map.off('mouseup', onDragEnd);
     document.removeEventListener('mouseup', onDragEnd);
     canvas.style.cursor = restCursor(ctx);
-    map.dragPan.enable();
+    letGo(ctx);
     settleDrag(i);
   };
 
@@ -65,14 +97,17 @@ export function mouseHandlers(ctx: DrawContext) {
     // Left button only. A right-click must reach the contextmenu handler;
     // starting a drag here would swallow it.
     if (e.originalEvent.button !== 0) return;
+    // Ctrl/⌘ held, a press selects or draws a box, or is a Mac's right-click: never a drag.
+    if (isKeyedPress(e.originalEvent)) return;
     e.preventDefault();
     // Pressed, it is the point selected: its handles show, as a pen tool's do.
     showHandlesAt(idx);
     drag.idx = idx;
     drag.moved = false;
+    pressedAt = { x: e.point.x, y: e.point.y };
     drag.modes = modesAround(refs.segments.current, idx);
     canvas.style.cursor = 'grabbing';
-    map.dragPan.disable();
+    grab(ctx);
     map.on('mousemove', onDragMove);
     map.once('mouseup', onDragEnd);
     // MapLibre reports mouseup only over the map. Released over the toolbar,

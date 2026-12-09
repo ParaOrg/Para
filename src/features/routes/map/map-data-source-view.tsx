@@ -1,6 +1,7 @@
 import { basemapHost } from '@/shared/config/env';
 
-import { mapCredits } from './map-attribution';
+import { useHostDrawing } from './basemap-host-drawing';
+import { dataSourceCredits } from './data-source-credits';
 import { MapDataSourceSheet } from './map-data-source-sheet';
 
 interface MapDataSourceViewProps {
@@ -10,9 +11,13 @@ interface MapDataSourceViewProps {
   onClosed: () => void;
 }
 
-/** The Map Data Source sheet with this build's credits: the basemap host decides the tiles' line. */
+/**
+ * The Map Data Source sheet with the map's credits, Overture's among them: the host that draws the
+ * basemap decides the tiles' line, this build's unless the map fell back to OpenFreeMap.
+ */
 export function MapDataSourceView({ onClose, onClosed }: MapDataSourceViewProps) {
+  const host = useHostDrawing(basemapHost);
   return (
-    <MapDataSourceSheet credits={mapCredits(basemapHost)} onClose={onClose} onClosed={onClosed} />
+    <MapDataSourceSheet credits={dataSourceCredits(host)} onClose={onClose} onClosed={onClosed} />
   );
 }

@@ -1,8 +1,7 @@
 // A trip's stops as they first render (src/features/routes/cards/timeline-route-detail.tsx), Figma's
-// RouteStopsCard (4681:29138) and its RouteStopsTimeline rows (4611:10957): every stop drawn, the
-// card cut at 120 and the stops under the cut out of a keyboard's reach until "View more"; a pick
-// opens it (T2). Rendered to HTML by React's own server renderer, the component read
-// through Vite (it is TSX, which Node cannot strip). What a tap on View more does is phone-test's.
+// RouteHintuans (4796:29755): every stop drawn and in a keyboard's reach, nothing folded. Rendered
+// to HTML by React's own server renderer, the component read through Vite (it is TSX, which Node
+// cannot strip).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/timeline-route-detail-test.mjs
 import { after, test } from 'node:test';
@@ -60,22 +59,13 @@ const rows = (html) =>
 const rails = (html) => rows(html).map((r) => r.rail);
 const signs = (html) => rows(html).map((r) => r.sign);
 
-test('it opens folded: every stop drawn, the card cut at 120, the stops under the cut inert', () => {
-  const html = render(4);
-  const all = rows(html);
-  assert.equal(all.length, 6);
-  assert.deepEqual(
-    all.map((r) => r.isInert),
-    [false, false, true, true, true, true],
-  );
-  assert.match(html, /max-h-30/);
-  assert.match(html, /aria-expanded="false"[^>]*>View more/);
-});
-
-test('no hintuans: nothing folds, no View more', () => {
-  const html = render(0);
-  assert.doesNotMatch(html, /View more|View less|max-h-30/);
-  assert.ok(rows(html).every((r) => !r.isInert));
+test('every stop drawn and in reach, nothing folded, no View more', () => {
+  for (const n of [0, 4]) {
+    const html = render(n);
+    assert.equal(rows(html).length, n + 2);
+    assert.ok(rows(html).every((r) => !r.isInert));
+    assert.doesNotMatch(html, /View more|View less|max-h-30/);
+  }
 });
 
 test('nothing picked: every stop on the rail, S on the origin, E on the destination', () => {
@@ -84,10 +74,8 @@ test('nothing picked: every stop on the rail, S on the origin, E on the destinat
   assert.deepEqual(signs(html), ['start', null, null, null, 'end']);
 });
 
-test('a picked end opens the stops; the ride from the origin to it, the rest standing alone', () => {
+test('a picked end: the ride from the origin to it, the rest standing alone', () => {
   const html = render(4, { picked: 'h1', pickedPesos: '₱13', onSetStart() {} });
-  assert.match(html, /aria-expanded="true"[^>]*>View less/);
-  assert.ok(rows(html).every((r) => !r.isInert));
   assert.deepEqual(rails(html), [
     'below',
     'through',
@@ -144,8 +132,35 @@ test('a train: its ends carry their station codes; a picked station its code and
   assert.match(rows(picked)[2].inside, /₱20/);
 });
 
-test('a sign is for the eye: its row says start or end after the name', () => {
+test('a sign says its word: Start or End under the name, real text, its icon for the eye', () => {
   const html = render(2);
-  assert.match(rows(html)[0].inside, /Tala<\/span><span class="sr-only">, start<\/span>/);
-  assert.match(rows(html).at(-1).inside, /Novaliches<\/span><span class="sr-only">, end<\/span>/);
+  assert.match(rows(html)[0].inside, /Tala<\/span>.*data-part="start".*<\/span>Start<\/span>/);
+  assert.match(
+    rows(html).at(-1).inside,
+    /Novaliches<\/span>.*data-part="end".*<\/span>End<\/span>/,
+  );
+  assert.doesNotMatch(html, /sr-only/);
+});
+
+test('the stops past its ends: the same rows on the rail, a divider by each end, the words a screen reader hears', () => {
+  const html = render(2, {
+    before: [{ id: 'b0', label: 'Jordan Plains' }],
+    after: [{ id: 'a0', label: 'Quezon City Hall' }],
+  });
+  assert.deepEqual(
+    rows(html).map((r) => r.id ?? r.kind),
+    ['b0', 'trip-origin', 'h0', 'h1', 'trip-destination', 'a0'],
+  );
+  assert.deepEqual(rails(html), ['below', 'through', 'through', 'through', 'through', 'above']);
+  assert.deepEqual(signs(html), [null, 'start', null, null, 'end', null]);
+  assert.equal([...html.matchAll(/<hr /g)].length, 2);
+  // The words are inside the first row past each end, never list items of their own.
+  assert.doesNotMatch(html, /<li[^>]*sr-only/);
+  assert.ok(html.includes('<span class="sr-only">Past the End, </span>'));
+  const order = ['Before the Start', 'Jordan Plains', 'Tala', 'Novaliches', 'Past the End'];
+  const at = order.map((words) => html.indexOf(words));
+  assert.ok(
+    at.every((i, k) => i >= 0 && (k === 0 || i > at[k - 1])),
+    `${at}`,
+  );
 });

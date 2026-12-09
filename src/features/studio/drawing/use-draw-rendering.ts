@@ -12,16 +12,9 @@ import {
   pointFeatures,
   uTurnFeatures,
 } from './draw-features';
-import {
-  AREA_SRC,
-  BORROW_SRC,
-  HANDLE_SRC,
-  LINE_SRC,
-  POINT_SRC,
-  UTURN_SRC,
-  isGeoJSON,
-} from './draw-layers';
-import type { AreaTarget, Picking } from './drawing-types';
+import { AREA_SRC, BORROW_SRC, LINE_SRC, POINT_SRC, UTURN_SRC, isGeoJSON } from './draw-layers';
+import type { AreaTarget, PendingOut, Picking } from './drawing-types';
+import { drawHandles } from './held-handle';
 import type { UTurn } from './uturns';
 
 interface DrawRenderingState {
@@ -30,18 +23,19 @@ interface DrawRenderingState {
   area: AreaTarget | null;
   uTurns: UTurn[];
   picking: Picking | null;
-  selected: number | null;
+  /** The points selected, each ringed. */
+  selected: readonly number[];
   /** The point the mouse selected, whose handles show beside the last two's; none in Snap. */
   handlesAt: number | null;
   isFreehand: boolean;
   /** The handle the last point, placed smooth, sends the stretch still to come. */
-  pendingOut: RefObject<{ point: LngLat; out: LngLat } | null>;
+  pendingOut: RefObject<PendingOut | null>;
 }
 
 /**
  * The drawing on the map: its segments (routed and freehand), points, a
  * hotspot's fill and closing edge, the U-turns ringed, the line being picked
- * for Extend, the point a finger selected ringed, and the handles of the
+ * for Extend, the selected points ringed, and the handles of the
  * last two points and the one the mouse selected, in Draw. What each source holds is draw-features.ts'.
  */
 export function useDrawRendering(
@@ -69,12 +63,9 @@ export function useDrawRendering(
     if (isGeoJSON(areaSrc)) areaSrc.setData(areaFeatures(controlPoints, area));
     const uturnSrc = map.getSource(UTURN_SRC);
     if (isGeoJSON(uturnSrc)) uturnSrc.setData(uTurnFeatures(uTurns, controlPoints));
-    const handleSrc = map.getSource(HANDLE_SRC);
-    if (isGeoJSON(handleSrc)) {
-      // In Snap nothing shows handles: only Draw's stretches bend.
-      const shown = isFreehand ? handlePoints(handlesAt, controlPoints.length) : [];
-      handleSrc.setData(handleFeatures(segments, controlPoints, area, shown, pendingOut.current));
-    }
+    // In Snap nothing shows handles: only Draw's stretches bend.
+    const shown = isFreehand ? handlePoints(handlesAt, controlPoints.length) : [];
+    drawHandles(map, handleFeatures(segments, controlPoints, area, shown, pendingOut.current));
   }, [map, segments, controlPoints, area, uTurns, selected, handlesAt, isFreehand, pendingOut]);
 
   useEffect(() => {

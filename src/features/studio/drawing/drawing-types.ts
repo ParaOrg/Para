@@ -1,4 +1,4 @@
-import type { BorrowPart } from '@/features/routes/model/direction-schema';
+import type { BorrowPart } from '@/features/routes/model/direction-row-schema';
 import type { DirectionDrawing } from '@/features/routes/model/routes';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
@@ -65,6 +65,20 @@ export interface DrawingStart {
   picking?: Picking | null;
   /** Begin in Move, where clicks select and drag but add nothing: a saved line opened to edit. */
   moving?: boolean;
+}
+
+/** One Undo's step (useDrawing's undo and redo): the drawing before it, and the arrays it left. */
+export interface RedoStep {
+  points: LngLat[];
+  segments: Segment[];
+  pointsAfter: LngLat[];
+  segmentsAfter: Segment[];
+}
+
+/** The handle the last point, placed smooth, sends the stretch to come (curves.ts, outHandle). */
+export interface PendingOut {
+  point: LngLat;
+  out: LngLat;
 }
 
 /** See `followOffer` in useDrawing. */

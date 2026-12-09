@@ -15,24 +15,29 @@ import {
   SaveToasts,
   StudioDrafts,
   ContributionHint,
+  OsmRouteStartTools,
+  OldParaRouteStartTools,
+  type RouteStarts,
   type useAuthFlow,
   type useContributionStart,
   type useDrawing,
   type useSaveFlow,
   type useSaveTarget,
+  useStudioView,
 } from '@/features/studio';
 
 interface PlaygroundToolsProps {
   map: MapLibreMap | null;
-  /** A draft tapped on the map, opened into its sidebar (useOpenDraft). */
+  /** A draft tapped on the map, opened to read first (useOpenDraft). */
   onOpenDraft: ComponentProps<typeof StudioDrafts>['onOpenDraft'];
   session: Session | null;
   auth: ReturnType<typeof useAuthFlow>;
   draw: ReturnType<typeof useDrawing>;
   saved: ReturnType<typeof useSavedRoutes<DirectionRow>>;
   hotspots: ReturnType<typeof useSavedHotspots<HotspotRow>>;
-  routeCount: number;
   saveFlow: ReturnType<typeof useSaveFlow>;
+  /** The start pickers, shared with "+ Add route" (useRouteStarts). */
+  starts: RouteStarts;
   contribution: ReturnType<typeof useContributionStart>;
   extendEnds: ReturnType<typeof useSaveTarget>['extendEnds'];
   isPlayground: boolean;
@@ -54,8 +59,8 @@ export function PlaygroundTools({
   draw,
   saved,
   hotspots,
-  routeCount,
   saveFlow,
+  starts,
   contribution,
   extendEnds,
   isPlayground,
@@ -67,6 +72,12 @@ export function PlaygroundTools({
 }: PlaygroundToolsProps) {
   const { isSignedIn, isAccountDialogOpen, openSignIn, openPasswordChange } = auth;
   const { isSaving, toast, setToast } = saveFlow;
+  const { osm: osmStart, oldPara: oldParaStart } = starts;
+  // The pill counts routes, not directions: a route is two rows, one of them perhaps an empty
+  // slot, so counting rows would read five routes as "10 routes".
+  const routeCount = new Set(saved.directions.map((v) => v.routeId)).size;
+  // A page over the map (the OSM routes page) takes the keys: the drawing under it must not.
+  const isCovered = useStudioView() !== 'map';
 
   return (
     <>
@@ -94,13 +105,21 @@ export function PlaygroundTools({
         <ContributionHint start={contribution.start} onForget={contribution.forget} />
       )}
 
+      <OsmRouteStartTools
+        map={map}
+        osmStart={osmStart}
+        isDrawing={draw.drawing}
+        setNotice={saveFlow.setNotice}
+      />
+      <OldParaRouteStartTools map={map} oldParaStart={oldParaStart} isDrawing={draw.drawing} />
+
       <SaveToasts toast={toast} onDismiss={() => setToast(null)} />
 
       {draw.drawing ? (
         <DrawToolbar
           draw={draw}
           onDone={onDone}
-          keys={isPlayground && !isSaving && !isAccountDialogOpen}
+          keys={isPlayground && !isCovered && !isSaving && !isAccountDialogOpen}
           ends={extendEnds}
         />
       ) : isChoosing ? null : (
@@ -115,6 +134,14 @@ export function PlaygroundTools({
           isOpen={isNewMenuOpen}
           onOpenChange={onNewMenuOpenChange}
           onNewRoute={() => draw.start()}
+          onNewFromOsm={() => {
+            oldParaStart.closePicker();
+            osmStart.openPicker();
+          }}
+          onNewFromOldPara={() => {
+            osmStart.closePicker();
+            oldParaStart.openPicker();
+          }}
           onNewHotspot={(kind) => draw.startArea(kind)}
         />
       )}

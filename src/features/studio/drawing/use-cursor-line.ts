@@ -1,11 +1,13 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, type RefObject } from 'react';
 
+import { featuresUnder } from '@/features/routes/map/hover-query';
 import { useLayerReady } from '@/features/routes/map/layers';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { penStretch } from './curves';
 import {
+  EMPTY,
   HANDLE_ARM_WIDTH,
   HANDLE_DOT_LAYER,
   HIT_LAYER,
@@ -13,7 +15,8 @@ import {
   ROUTE_COLOUR,
   isGeoJSON,
 } from './draw-layers';
-import type { AreaTarget, Picking } from './drawing-types';
+import type { AreaTarget, PendingOut, Picking } from './drawing-types';
+import { hoverSource } from './hover-source';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 import { previewFrom } from './use-snap-preview';
 
@@ -35,8 +38,6 @@ import { previewFrom } from './use-snap-preview';
 const SRC = 'draw-cursor';
 const CURSOR_LAYER = 'draw-cursor-line';
 
-const EMPTY = { type: 'FeatureCollection', features: [] } as const;
-
 /** What the line reads as the cursor moves: the drawing's own refs. */
 export interface CursorLineRefs {
   points: RefObject<LngLat[]>;
@@ -46,7 +47,7 @@ export interface CursorLineRefs {
   area: RefObject<AreaTarget | null>;
   picking: RefObject<Picking | null>;
   join: RefObject<LngLat | null>;
-  pendingOut: RefObject<{ point: LngLat; out: LngLat } | null>;
+  pendingOut: RefObject<PendingOut | null>;
 }
 
 /**
@@ -109,24 +110,17 @@ export function useCursorLine(
     const src = map?.getSource(SRC);
     if (!map || !isDrawing || !isPointReady || !isGeoJSON(src)) return;
 
-    const clear = () => src.setData(EMPTY);
+    const { show, clear } = hoverSource(src);
     const handleMove = (e: MapMouseEvent) => {
       if (e.originalEvent.buttons !== 0) return clear();
-      const over = map.queryRenderedFeatures(e.point, {
-        layers: [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER],
-      });
+      const over = featuresUnder(map, e, [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER]);
       const closeAt = closeTargetOf(map);
       const isClosing = !!closeAt && isNearClose(map, e.point, closeAt);
       if (over.length > 0 && !isClosing) return clear();
       const to: LngLat = closeAt && isClosing ? closeAt : [e.lngLat.lng, e.lngLat.lat];
       const line = cursorLine(refs, to);
       if (!line) return clear();
-      src.setData({
-        type: 'FeatureCollection',
-        features: [
-          { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } },
-        ],
-      });
+      show({ type: 'LineString', coordinates: line });
     };
 
     map.on('mousemove', handleMove);

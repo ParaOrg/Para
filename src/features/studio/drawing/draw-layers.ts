@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { LAYERS } from '@/features/routes/map/layers';
 
-import { DIAMOND_IMAGE, HANDLE_HELD_LAYER, diamondImage } from './handle-diamond';
+import { DIAMOND_IMAGE, HANDLE_FILTERS, HANDLE_HELD_LAYER, diamondImage } from './handle-diamond';
 
 /**
  * What the drawing paints on the map: its sources and layers, laid once
@@ -13,7 +13,7 @@ import { DIAMOND_IMAGE, HANDLE_HELD_LAYER, diamondImage } from './handle-diamond
  * `draw-*` ids are a contract — the suites read them — and never change.
  */
 
-const EMPTY = { type: 'FeatureCollection', features: [] } as const;
+export const EMPTY = { type: 'FeatureCollection', features: [] } as const;
 
 export const LINE_SRC = 'draw-line';
 export const POINT_SRC = 'draw-points';
@@ -27,7 +27,7 @@ export const HANDLE_DOT_LAYER = 'draw-handle-dots';
 /** The drawing's points, and the wide invisible line a click finds: the events' layers. */
 export const POINT_LAYER = 'draw-point-dots';
 export const HIT_LAYER = 'draw-line-hit';
-/** The ring round the point a finger selected. */
+/** The ring round each selected point, by a finger's tap or a mouse's click, or with Ctrl/⌘. */
 export const SELECTED_LAYER = 'draw-point-selected';
 export const AREA_FILL_LAYER = 'draw-area-fill';
 
@@ -159,7 +159,7 @@ export function useDrawLayers(map: MapLibreMap | null): void {
       id: HANDLE_DOT_LAYER,
       type: 'circle',
       source: HANDLE_SRC,
-      filter: ['==', ['geometry-type'], 'Point'],
+      filter: HANDLE_FILTERS.dot,
       paint: {
         'circle-radius': 4,
         'circle-color': MAP_PAINT['Paint/draw-handle-dot'],
@@ -179,7 +179,7 @@ export function useDrawLayers(map: MapLibreMap | null): void {
       id: HANDLE_HELD_LAYER,
       type: 'symbol',
       source: HANDLE_SRC,
-      filter: ['all', ['==', ['geometry-type'], 'Point'], false],
+      filter: HANDLE_FILTERS.held,
       layout: {
         'icon-image': DIAMOND_IMAGE,
         'icon-allow-overlap': true,

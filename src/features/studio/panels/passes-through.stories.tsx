@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { groupBySignboard, type ListedDirection } from './hotspot-checks';
 import { PassesThrough } from './passes-through';
@@ -46,6 +46,36 @@ export const AFewRoutes: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Tala – SM Fairview')).toBeVisible();
     await expect(canvas.getByText(/Tala → SM Fairview · SM Fairview → Tala/)).toBeVisible();
+    await expect(canvas.queryByText(/beside/)).toBeNull();
+  },
+};
+
+/**
+ * A route both of whose ways stop beside the box rather than passing under it (ADR 0013):
+ * "beside" once, after its name, in the panel's secondary words' style, as a word, not a colour
+ * alone; its ways carry none of their own.
+ */
+export const Beside: Story = {
+  args: { besideIds: new Set(['tala-0', 'tala-1']) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('beside')).toBeVisible();
+    await expect(canvas.getByText(/Tala → SM Fairview · SM Fairview → Tala$/)).toBeVisible();
+    await expect(canvas.getByText('Tala – SM Fairview').parentElement).toHaveTextContent(
+      'Tala – SM Fairview beside · Tala → SM Fairview · SM Fairview → Tala',
+    );
+  },
+};
+
+/** One way of a route stops beside the box and the other passes under it: the word follows that way alone. */
+export const BesideOneWay: Story = {
+  args: { besideIds: new Set(['novaliches-0']) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('beside')).toBeVisible();
+    await expect(canvas.getByText('Novaliches – SM Fairview').parentElement).toHaveTextContent(
+      'Novaliches – SM Fairview · Novaliches → SM Fairview beside · SM Fairview → Novaliches',
+    );
   },
 };
 
@@ -56,6 +86,39 @@ export const Empty: Story = {
     await expect(
       within(canvasElement).getByText(/No saved route passes under this outline yet/),
     ).toBeVisible();
+  },
+};
+
+/**
+ * A plain hintuan, with the choice to mark it an EDSA Carousel station: ticked, only the Carousel's
+ * routes of the lines pass under it (servedBy); a road route passing it still lists it.
+ */
+export const CarouselStationChoice: Story = {
+  args: { station: null, onStationChange: fn() },
+  play: async ({ args, canvasElement }) => {
+    const box = within(canvasElement).getByRole('checkbox', { name: /EDSA Carousel station/ });
+    await expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    await expect(args.onStationChange).toHaveBeenCalledWith('EDSA-C');
+  },
+};
+
+/** Marked an EDSA Carousel station: unticking it makes it a plain hintuan again. */
+export const CarouselStation: Story = {
+  args: { station: 'EDSA-C', onStationChange: fn() },
+  play: async ({ args, canvasElement }) => {
+    const box = within(canvasElement).getByRole('checkbox', { name: /EDSA Carousel station/ });
+    await expect(box).toBeChecked();
+    await userEvent.click(box);
+    await expect(args.onStationChange).toHaveBeenCalledWith(null);
+  },
+};
+
+/** A train's station: its line came with its import, so there is no Carousel choice. */
+export const TrainStation: Story = {
+  args: { station: 'MRT-3', onStationChange: fn() },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('checkbox')).toBeNull();
   },
 };
 

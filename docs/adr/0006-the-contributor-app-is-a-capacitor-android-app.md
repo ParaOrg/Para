@@ -39,9 +39,11 @@ service with a visible "Para is recording" notification.
   release keystore from the secret `PARAPO_KEY_PASSPHRASE` and uploads it
   encrypted (AES-256-CBC, PBKDF2) with the certificate's SHA-256 fingerprint.
   Both are committed (`android/release-key.p12.enc`, `android/release-key.sha256`).
-  The release build decrypts the key with the same secret into a temp file,
-  deletes it at the end, and refuses an APK whose certificate is not the
-  recorded fingerprint. **The repository is public, so the passphrase is all
+  The release is built unsigned by a job that has no secret. A separate job,
+  `sign`, which checks out three files, installs no packages and runs no build
+  script, decrypts the key with the same secret into a temp file, signs the
+  APK, deletes the key at the end, and refuses an APK whose certificate is not
+  the recorded fingerprint. **The repository is public, so the passphrase is all
   that protects the key**: anyone can download the file and guess offline. It
   must be at least 24 characters, ideally six or more random words, kept in a
   password manager. A release run with no passphrase fails; it never publishes
@@ -118,7 +120,7 @@ service with a visible "Para is recording" notification.
   and comes back if Android kills the process; only Pause, Finish or a refused permission stops it.
 - It takes the fixes from Play Services' `FusedLocationProviderClient`, one a second, writes each
   straight to `FixLog` and hands it to the page while the page is there (`RidePlugin`'s `rideFix`
-  event). The page keeps its catch-up from the log (`native-fix-catch-up.ts`, `importNativeFixes`).
+  event). The page keeps its catch-up from the log (`native/fix-catch-up.ts`; `importNativeFixes` in `native-bridge/native-fixes.ts`).
 - The notification's Pause and Finish stop the service; Resume starts it again while the page is
   alive and its watch was on, as before. A page gone no longer ends a recording ride.
 - `ParaServiceWatchers.java` and `ParaApplication`'s broadcast listener are gone with the

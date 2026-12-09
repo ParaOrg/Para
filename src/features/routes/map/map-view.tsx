@@ -15,8 +15,11 @@ import { noop } from '@/shared/utils/noop';
 
 import { BASEMAPS, DEFAULT_BASEMAP, initialStyle, readBasemap, type Basemap } from './basemap';
 import { BasemapControl, type MapButtonStyle } from './basemap-control';
+import { openingFallback } from './basemap-failover';
+import { followHostDrawing } from './basemap-host-drawing';
 import { BASEMAP_THUMBNAILS } from './basemap-thumbnails';
 import { diagnose, type Diagnosis } from './diagnose';
+import { drawEstablishments } from './establishment-loader';
 import { exposeMap, exposeMapEarly } from './expose-map';
 import {
   OPENING_WAIT_MS,
@@ -29,9 +32,10 @@ import {
 } from './framing';
 import { readLocationLabels, type LabelsPlace } from './location-labels';
 import { mapAttribution } from './map-attribution';
+import { watchMapErrors } from './map-errors';
 import { MapFailure } from './map-failure';
 import { routesDrawn } from './saved-routes-layers';
-import { noteTile } from './tiles-asked';
+import { noteTile, tilesFirstScreenIn } from './tiles-asked';
 
 /**
  * MapLibre 6 spawns its tile-parsing worker from a sibling file whose URL it
@@ -115,10 +119,14 @@ interface Props {
   /** Said when the map's 'load' comes, and again when a failure takes it back. */
   onLoadedChange?: (isLoaded: boolean) => void;
   /**
+   * False for a second, passing map on a page (a flagged stop's): the suites keep reading the
+   * page's own. Read once, as the map is made.
+   */
+  isExposed?: boolean;
+  /**
    * MapLibre's +, − and compass, top right, for a mouse (never a finger:
-   * `coarse`). The studio keeps them; the public map has none (the owner's
-   * call: they were annoying for commuters), as the wheel, a double click and
-   * the keys zoom it. Read once, as the map is made.
+   * `coarse`). Off on every page for now: a pinch, the wheel, a double click and
+   * the keys zoom the map. Read once, as the map is made.
    */
   zoomButtons?: boolean;
   /**
@@ -188,6 +196,8 @@ interface Props {
    * the map says of itself, its failure included, stays under it.
    */
   isCovered?: boolean;
+  /** The studio's: the failure box with its diagnostics (MapFailure). Elsewhere, its first line alone. */
+  showsDiagnostics?: boolean;
   /**
    * What the map is made with in place of `initialStyle`: the contributor app's, which falls back
    * to its copies of the basemaps' styles, so it loads with no signal
@@ -200,6 +210,8 @@ interface Props {
    * instead (`openOn`). Read once, as the map is made.
    */
   transformRequest?: RequestTransformFunction;
+  /** OpenStreetMap's terminals among the places (terminal-markers.ts). Read once, as it is made. */
+  hasTerminalMarkers?: boolean;
 }
 
 /**
@@ -220,6 +232,7 @@ export const METRO_MANILA: [[number, number], [number, number]] = [
 export function MapView({
   onReady,
   onLoadedChange,
+  isExposed = true,
   zoomButtons = true,
   maxBounds,
   foldCredits = false,
@@ -232,8 +245,10 @@ export function MapView({
   creditsAtBottom = false,
   areCreditsShown = true,
   isCovered = false,
+  showsDiagnostics = false,
   makeStyle = initialStyle,
   transformRequest,
+  hasTerminalMarkers = true,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Kept from an effect declared before the map's own: the map hands itself
@@ -335,7 +350,7 @@ export function MapView({
       const made = map;
 
       // From its making, for the builds that hand it out (expose-map.ts).
-      exposeMapEarly(map);
+      if (isExposed) exposeMapEarly(map);
 
       // The public map: what it opened framed on, and the commuter's gestures
       // from now on, for the routes' own fit to leave a map they have moved
@@ -383,10 +398,17 @@ export function MapView({
 
       if (zoomButtons && !coarse) map.addControl(new NavigationControl(), 'top-right');
       map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
-      map.addControl(
-        new AttributionControl({ compact: true, customAttribution: mapAttribution(basemapHost) }),
-        coarse && !creditsAtBottom ? 'top-right' : 'bottom-right',
-      );
+      const credits = new AttributionControl({
+        compact: true,
+        customAttribution: mapAttribution(basemapHost),
+      });
+      // The credits name the host that draws: OpenFreeMap once the opening fell back to it.
+      // Followed before the control joins the map, so the control redraws them at the same event.
+      followHostDrawing(map, basemapHost, (host) => {
+        credits.options.customAttribution = mapAttribution(host);
+      });
+      map.addControl(credits, coarse && !creditsAtBottom ? 'top-right' : 'bottom-right');
+      drawEstablishments(map, { hasTerminalMarkers });
       // What MapLibre itself does to them on the first drag.
       if (foldCredits)
         map
@@ -400,24 +422,29 @@ export function MapView({
         setLoaded(true);
         setError(null);
         // At its 'load', for the builds that hand it out (expose-map.ts).
-        exposeMap(made);
+        if (isExposed) exposeMap(made);
         setReady(map);
         // The public map's was handed over at its style's load (above).
         if (!openOn) onReadyRef.current?.(made);
+        // The first screen's tiles have all been asked for: the noting ends (tiles-asked.ts).
+        if (openOn) tilesFirstScreenIn();
       });
 
-      map.on('error', (e) => {
-        const message = e.error?.message ?? 'unknown map error';
-        // Once the map is up, an error is a tile, glyph or sprite that did not
-        // arrive — offline, a place never viewed before. The map is drawn and
-        // working; that is not "failed to load", so only the console hears it.
-        if (isLoaded) {
-          console.warn('[map]', message);
-          return;
-        }
-        console.error('[map]', message, e);
-        setError(message);
-        void diagnose(basemap.url).then(setDiag);
+      // Para's own basemap host failing to bring the style: OpenFreeMap's, once (ADR 0007).
+      const fallBack = openingFallback(map, {
+        host: basemapHost,
+        styleUrl: basemap.url,
+        makeStyle: (url) => makeStyle({ ...basemap, url }, areLabelsShown),
+        isGone: () => cancelled,
+      });
+      watchMapErrors(map, {
+        isLoaded: () => isLoaded,
+        areRoutesDrawn: () => routesDrawn(made),
+        fallBack,
+        onFailure: (message) => {
+          setError(message);
+          void diagnose(basemap.url).then(setDiag);
+        },
       });
 
       // From the map's making; on the public map (`openOn`) again from its
@@ -452,7 +479,7 @@ export function MapView({
       setReady(null);
       map?.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is made once: `basemap`, `zoomButtons`, `maxBounds`, `foldCredits`, `openOn`, `makeStyle` and `transformRequest` are read once, as it is made (each prop says so)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is made once: `basemap`, `isExposed`, `zoomButtons`, `maxBounds`, `foldCredits`, `openOn`, `makeStyle`, `transformRequest` and `hasTerminalMarkers` are read once, as it is made (each prop says so)
   }, []);
 
   return (
@@ -505,6 +532,7 @@ export function MapView({
           dom={dom}
           trace={trace}
           styleUrl={basemap.url}
+          showsDiagnostics={showsDiagnostics}
         />
       )}
     </>

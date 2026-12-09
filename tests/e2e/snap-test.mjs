@@ -157,8 +157,16 @@ await nodeFetch(page);
 const isRouter = (u) => /routing\.openstreetmap\.de|route\/v1\/driving/.test(u);
 let routerCalls = 0,
   routerRefused = 0;
+/** Each router request's points, [lng, lat], in the order asked. */
+const routerAsked = [];
+/** The requests from index `from` on that end more than 5 m from every one of `targets`. */
+const askedElsewhere = (from, targets) =>
+  routerAsked.slice(from).filter((points) => targets.every((t) => metres(points.at(-1), t) > 5));
 page.on('request', (r) => {
-  if (isRouter(r.url())) routerCalls++;
+  if (!isRouter(r.url())) return;
+  routerCalls++;
+  const points = new URL(r.url()).pathname.split('/').at(-1) ?? '';
+  routerAsked.push(points.split(';').map((p) => p.split(',').map(Number)));
 });
 page.on('response', (r) => {
   if (isRouter(r.url()) && (r.status() === 429 || r.status() >= 500)) routerRefused++;
@@ -216,7 +224,38 @@ const clickAt = async (c) => {
   const [x, y] = await proj(c);
   await page.mouse.click(box0.x + x, box0.y + y);
 };
+// Once the camera is at rest: its centre the same over REST_FRAMES frames running. The studio's
+// wheel pan glides on in panBy steps of no duration (use-wheel-navigation.ts), which isMoving()
+// never reports, and a jump made while it glides is carried off by its last steps.
+const REST_FRAMES = 5;
+const cameraAtRest = async (ms = 10000) => {
+  const moving = await page.evaluate(
+    ([frames, ms]) =>
+      new Promise((resolve) => {
+        const m = window.__map;
+        const centres = [m.getCenter().toArray()];
+        let still = 0;
+        const deadline = setTimeout(() => resolve(centres.slice(-2)), ms);
+        const look = () => {
+          const [lng, lat] = m.getCenter().toArray();
+          const [lastLng, lastLat] = centres[centres.length - 1];
+          still = lng === lastLng && lat === lastLat && !m.isMoving() ? still + 1 : 0;
+          centres.push([lng, lat]);
+          if (still < frames) return requestAnimationFrame(look);
+          clearTimeout(deadline);
+          resolve(null);
+        };
+        requestAnimationFrame(look);
+      }),
+    [REST_FRAMES, ms],
+  );
+  if (moving) {
+    throw new Error(`view: the camera still moving after ${ms} ms: ${JSON.stringify(moving)}`);
+  }
+};
 // Centre the map on a scenario's points at street level; each scenario spans well under the viewport.
+// The clicks that follow are where these points fall on the screen, so the camera must be exactly
+// here: a drift would ask the router for other points than those recorded.
 const view = async (points) => {
   const lng = points.map((p) => p[0]),
     lat = points.map((p) => p[1]);
@@ -224,8 +263,25 @@ const view = async (points) => {
     (Math.min(...lng) + Math.max(...lng)) / 2,
     (Math.min(...lat) + Math.max(...lat)) / 2,
   ];
-  await page.evaluate(([c, z]) => window.__map.jumpTo({ center: c, zoom: z }), [center, ZOOM]);
+  await cameraAtRest();
+  await page.evaluate(
+    ([c, z]) => {
+      window.__map.jumpTo({ center: c, zoom: z });
+    },
+    [center, ZOOM],
+  );
   await page.waitForTimeout(300);
+  const at = await page.evaluate(() => ({
+    center: window.__map.getCenter().toArray(),
+    zoom: window.__map.getZoom(),
+  }));
+  const isThere =
+    Math.abs(at.center[0] - center[0]) < 1e-9 &&
+    Math.abs(at.center[1] - center[1]) < 1e-9 &&
+    Math.abs(at.zoom - ZOOM) < 1e-9;
+  if (!isThere) {
+    throw new Error(`view: the camera at ${JSON.stringify(at)}, not ${center} at zoom ${ZOOM}`);
+  }
 };
 const newRoute = async () => {
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -360,6 +416,21 @@ check(
   cameraAfter.zoom > cameraBefore.zoom + 0.1,
   JSON.stringify([cameraBefore, cameraAfter]),
 );
+// A camera move made while the pan still glides lands where it was sent: the glide stops.
+await page.mouse.wheel(0, 300);
+const sentTo = { lng: cameraAfter.lng + 0.01, lat: cameraAfter.lat + 0.01, zoom: cameraAfter.zoom };
+await page.evaluate((c) => {
+  window.__map.jumpTo({ center: [c.lng, c.lat], zoom: c.zoom });
+}, sentTo);
+await page.waitForTimeout(1000);
+const landed = await camera();
+check(
+  'wheel: a jump while the pan glides lands where it was sent',
+  Math.abs(landed.lng - sentTo.lng) < 1e-9 &&
+    Math.abs(landed.lat - sentTo.lat) < 1e-9 &&
+    Math.abs(landed.zoom - sentTo.zoom) < 1e-9,
+  JSON.stringify([sentTo, landed]),
+);
 
 console.log('== Far click (Quirino Highway, La Mesa watershed)');
 await view([Q1, Q2, W]);
@@ -379,9 +450,21 @@ const where = () =>
   page.evaluate(async () =>
     JSON.stringify((await window.__src('draw-arrows'))?.features?.[0]?.geometry.coordinates),
   );
-const before = await where();
+// They flow for ARROWS_FLOW_MS (3 s of flowing) after the last edit, then rest; a press on the map
+// flows them again (direction-arrows.ts, draw-arrows.ts). Past the flow, at rest:
+await page.waitForTimeout(3500);
+const rested = await where();
 await page.waitForTimeout(400);
-check('far click: the chevrons move along it', before !== (await where()));
+check('far click: the chevrons rest once they have flowed their while', rested === (await where()));
+// A press on the map flows them again: the right button's, on the forest, where a right-click
+// finds no line to follow and the left button's click would add a point.
+const [px, py] = await proj(W);
+await page.mouse.move(box0.x + px, box0.y + py);
+await page.mouse.down({ button: 'right' });
+const pressedAt = await where();
+await page.waitForTimeout(400);
+check('far click: a press on the map flows them again', pressedAt !== (await where()));
+await page.mouse.up({ button: 'right' });
 await discard();
 // A 429, a 5xx or a timeout also leaves the gap freehand, so a freehand line
 // alone does not prove the router refused the point. Keep the router's answers
@@ -516,9 +599,11 @@ const preview = async () =>
   ((await page.evaluate(() => window.__src('draw-preview')))?.features ?? []).flatMap(
     (f) => f.geometry?.coordinates ?? [],
   );
+// One step: a stepped move rests, on a slow frame, at a point on the way, and the preview then
+// asks the router for a route to that point (askedElsewhere).
 const restAt = async (c) => {
   const [x, y] = await proj(c);
-  await page.mouse.move(box0.x + x, box0.y + y, { steps: 4 });
+  await page.mouse.move(box0.x + x, box0.y + y);
 };
 /** The road offered once the cursor rests, and how long after the rest it came. */
 const roadOffered = async () => {
@@ -530,6 +615,7 @@ const roadOffered = async () => {
   }
   return { line, ms: Date.now() - restedAt };
 };
+const askedBeforePreview = routerAsked.length;
 await drawRoute([A, B]);
 await restAt(D);
 const guide = await preview();
@@ -581,6 +667,12 @@ const drawOnD = await pressed('Draw');
 await page.keyboard.press('s');
 const snapOnS = await pressed('Snap');
 check('keys: D picks Draw, S picks Snap', drawOnD === 'true' && snapOnS === 'true');
+const offPreview = askedElsewhere(askedBeforePreview, [B, D, E]);
+check(
+  'preview: the router is asked for routes to B, D and E only, where the clicks and rests were',
+  offPreview.length === 0,
+  `${routerAsked.length - askedBeforePreview} asked, ${offPreview.length} elsewhere: ${JSON.stringify(offPreview)}`,
+);
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Draw' }).click();
 await restAt(D);
 await page.waitForTimeout(2500);
@@ -607,7 +699,11 @@ const pointsInMove = (await cps()).length;
 await clickAt(E);
 await page.waitForTimeout(300);
 const lineInMove = (await segs())[0]?.coords ?? [];
-const midLine = lineInMove[lineInMove.length >> 1];
+// The middle of its middle piece, never one of its vertices: a straight Draw stretch has only its
+// two points, and a click on a point selects it, even in Move.
+const midK = Math.max(1, lineInMove.length >> 1);
+const [m0, m1] = [lineInMove[midK - 1], lineInMove[midK]];
+const midLine = m0 && m1 ? [(m0[0] + m1[0]) / 2, (m0[1] + m1[1]) / 2] : null;
 if (midLine) await clickAt(midLine);
 await page.waitForTimeout(300);
 check(
@@ -738,9 +834,57 @@ const dotOf = async (seg, end) =>
   (await page.evaluate(() => window.__src('draw-handles')))?.features?.find(
     (f) => f.geometry.type === 'Point' && f.properties.seg === seg && f.properties.end === end,
   )?.geometry.coordinates;
-const dragFrom = async (ll, dx, dy, { alt = false } = {}) => {
+/** Whether the map draws handle `seg`/`end`'s dot under canvas pixel [x, y] within 5 s. */
+const dotDrawnAt = async ([x, y], { seg, end }) =>
+  page
+    .waitForFunction(
+      ([x, y, seg, end]) =>
+        window.__map
+          .queryRenderedFeatures([x, y], { layers: ['draw-handle-dots'] })
+          .some((f) => f.properties.seg === seg && f.properties.end === end),
+      [x, y, seg, end],
+      { timeout: 5000 },
+    )
+    .then(() => true)
+    .catch(() => false);
+/** What the map draws under canvas pixel [x, y] that a press could take hold of, for a failure to name. */
+const underPress = ([x, y]) =>
+  page.evaluate(
+    ([x, y]) =>
+      window.__map
+        .queryRenderedFeatures([x, y], {
+          layers: ['draw-point-dots', 'draw-handle-dots', 'draw-line-hit'],
+        })
+        .map((f) => `${f.layer.id} ${JSON.stringify(f.properties)}`),
+    [x, y],
+  );
+/**
+ * Where the map draws handle `seg`/`end` instead, for a failure to name: each layer drawing it,
+ * and how far its dot lies from canvas pixel [x, y]. A dot a move behind shows a stale tile.
+ */
+const dotDrawnWhere = ([x, y], { seg, end }) =>
+  page.evaluate(
+    ([x, y, seg, end]) => {
+      const m = window.__map;
+      const found = m
+        .queryRenderedFeatures({ layers: ['draw-handle-dots', 'draw-handle-held'] })
+        .filter((f) => f.properties.seg === seg && f.properties.end === end);
+      return found.map((f) => {
+        const at = m.project(f.geometry.coordinates);
+        return `${f.layer.id} ${Math.hypot(at.x - x, at.y - y).toFixed(1)} px off`;
+      });
+    },
+    [x, y, seg, end],
+  );
+// A drag from `ll`. With `handle`, it waits until that handle's dot is drawn under the press:
+// pressed before, nothing but the line is under it, and the drag bends the stretch instead of
+// moving the handle. If it never is, the detail says where the map draws it.
+const dragFrom = async (ll, dx, dy, { alt = false, handle = null } = {}) => {
   const [x, y] = await proj(ll);
+  const isDrawn = handle ? await dotDrawnAt([x, y], handle) : true;
+  const drawnWhere = isDrawn ? [] : await dotDrawnWhere([x, y], handle);
   await page.mouse.move(box0.x + x, box0.y + y);
+  const under = await underPress([x, y]);
   if (alt) await page.keyboard.down('Alt');
   await page.mouse.down();
   for (let i = 1; i <= 5; i++)
@@ -748,7 +892,11 @@ const dragFrom = async (ll, dx, dy, { alt = false } = {}) => {
   await page.mouse.up();
   if (alt) await page.keyboard.up('Alt');
   await page.waitForTimeout(300);
+  return { isDrawn, drawnWhere, under };
 };
+/** What a drag's press found, for a check's detail. */
+const pressDetail = ({ isDrawn, drawnWhere, under }) =>
+  `${isDrawn ? '' : `its dot never drawn there (drawn: ${drawnWhere.join(', ') || 'nowhere'}); `}under the press: ${under.join(', ') || 'nothing'}`;
 const smoothAt = (await cps())[1];
 /** The sine of the angle between two handles about the point: 0 when they lie on one line through it. */
 const across = (h1, h2) => {
@@ -790,22 +938,23 @@ check(
   heldWhilePressed === 1 && heldAfter === 0,
   `${heldWhilePressed} held, then ${heldAfter}; pressed: cursor ${pressedWith.cursor}, filter ${pressedWith.filter}`,
 );
-await dragFrom(await dotOf(0, 1), -30, -20);
+let handlePress = await dragFrom(await dotOf(0, 1), -30, -20, { handle: { seg: 0, end: 1 } });
 let after = await drafted();
 check(
   'curves: a handle dragged bends its stretch, the one across the point mirroring it',
   JSON.stringify(after[0].handles[1]) !== JSON.stringify(unbent[0].handles[1]) &&
     across(after[0].handles[1], after[1].handles[0]) < 0.01 &&
     (await cps()).length === 3,
-  JSON.stringify([after[0].handles, after[1].handles]),
+  `${JSON.stringify([after[0].handles, after[1].handles])}; ${pressDetail(handlePress)}`,
 );
 const partner = after[1].handles[0];
-await dragFrom(await dotOf(0, 1), 0, 30, { alt: true });
+handlePress = await dragFrom(await dotOf(0, 1), 0, 30, { alt: true, handle: { seg: 0, end: 1 } });
 after = await drafted();
 check(
   '  with Alt it moves alone',
   JSON.stringify(after[1].handles[0]) === JSON.stringify(partner) &&
     across(after[0].handles[1], after[1].handles[0]) > 0.05,
+  `${JSON.stringify([after[0].handles, after[1].handles])}, the one across was ${JSON.stringify(partner)}; ${pressDetail(handlePress)}`,
 );
 const [sx, sy] = await proj(smoothAt);
 await page.mouse.dblclick(box0.x + sx, box0.y + sy);
@@ -848,7 +997,11 @@ check(
     nearest < 6,
   `the line passes ${nearest.toFixed(1)} px from the pointer`,
 );
-// A press with no drag is a click, and inserts a point on the curve.
+// A press with no drag is a click, and inserts a point on the curve. The double-clicks above
+// selected the smooth point, and with its bar open a click would only close the bar: Escape lets
+// it go first.
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
 const [ix, iy] = await proj(pulled.coordinates[pulled.coordinates.length >> 2]);
 await page.mouse.click(box0.x + ix, box0.y + iy);
 await page.waitForTimeout(300);
@@ -874,13 +1027,18 @@ await page.waitForTimeout(250);
 const [fx, fy] = await proj(E);
 await page.mouse.click(box0.x + fx + 60, box0.y + fy + 60);
 await page.waitForTimeout(250);
-check('handles: a click elsewhere on the map deselects it', !(await showsHandlesOf(1)));
-await page.keyboard.press('Control+z');
-await page.waitForTimeout(250);
+// With the point bar open, a click away only closes it, so that putting the bar away never adds a
+// point.
+check(
+  'handles: a click elsewhere on the map deselects it, adding no point',
+  !(await showsHandlesOf(1)) && (await cps()).length === 4,
+  `${(await cps()).length} points`,
+);
 await page.mouse.click(box0.x + sx1, box0.y + sy1);
 await page.waitForTimeout(250);
 // A routed stretch is not held: a drag on it leaves the line as it was.
 const handlesInDraw = await handleCount();
+const askedBeforeSnap = routerAsked.length;
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
 await page.waitForTimeout(150);
 check(
@@ -888,11 +1046,23 @@ check(
   handlesInDraw > 0 && (await handleCount()) === 0,
   `${handlesInDraw} in Draw, ${await handleCount()} in Snap`,
 );
+// The point is still selected, its bar open, and a click away would only close the bar: Escape
+// lets it go, so that the click at D adds D.
+await page.keyboard.press('Escape');
+await page.waitForTimeout(150);
+// One step, from the Snap button straight to D: a stepped move rests, on a slow frame, at a point
+// on the way, and Snap's preview then asks the router for a route to that point.
 const [dx0, dy0] = await proj(D);
-await page.mouse.move(box0.x + dx0, box0.y + dy0, { steps: 3 });
+await page.mouse.move(box0.x + dx0, box0.y + dy0);
 check('cursor line: none in Snap', (await cursorLine()).length === 0);
 await clickAt(D);
 await settle();
+const offD = askedElsewhere(askedBeforeSnap, [D]);
+check(
+  'snap: the router is asked for routes to D only, where the cursor went',
+  offD.length === 0,
+  `${routerAsked.length - askedBeforeSnap} asked, ${offD.length} elsewhere: ${JSON.stringify(offD)}`,
+);
 // The router's answer in, so nothing but the drag could change the line.
 for (let i = 0; i < 30 && !(await drafted()).at(-1)?.streets; i++) await page.waitForTimeout(300);
 const routedLine = (await drafted()).at(-1);

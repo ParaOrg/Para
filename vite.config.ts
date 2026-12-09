@@ -10,10 +10,13 @@ import { contributeWorker } from './scripts/node/contribute-worker.ts';
 import { mapFileConstants } from './scripts/node/map-file-constants.ts';
 import { offlineWorker } from './scripts/node/offline-worker.ts';
 import { basemapPreconnect } from './scripts/node/vite-plugins/basemap-preconnect.ts';
+import { basemapStyleEarly } from './scripts/node/vite-plugins/basemap-style-early.ts';
 import { chunkModules } from './scripts/node/vite-plugins/chunk-modules.ts';
 import { mapFileEarly } from './scripts/node/vite-plugins/map-file-early.ts';
 import { maplibreWorkerWithThePage } from './scripts/node/vite-plugins/maplibre-worker.ts';
 import { onlyTheMapHasAManifest } from './scripts/node/vite-plugins/only-the-map-has-a-manifest.ts';
+import { previewPolicies } from './scripts/node/vite-plugins/preview-policies.ts';
+import { servedSource } from './scripts/node/vite-plugins/served-source.ts';
 import { stylesheetsFirst } from './scripts/node/vite-plugins/stylesheets-first.ts';
 import { parseBasemapHost } from './src/shared/config/basemap-host.ts';
 
@@ -24,6 +27,12 @@ import { parseBasemapHost } from './src/shared/config/basemap-host.ts';
 const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
   readFileSync(new URL('./src/features/routes/published/map-file.ts', import.meta.url), 'utf8'),
 );
+
+// The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import, as
+// the open trip's stop labels, where their dots sit, and the timeline's early fetch): a chunk of
+// their own, `route-cards`, out of `shared` (see the groups below).
+const ROUTE_CARDS =
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-timeline-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
 
 // The basemap host the offline worker caches from, read the way the app reads it
 // (shared/config/env.ts). A worker is only built by `vite build`, so its mode is
@@ -39,13 +48,18 @@ export default defineConfig({
     tailwindcss(),
     chunkModules(),
     mapFileEarly(MAP_FILE_URL, EARLY_MAP_FILE),
-    basemapPreconnect(BASEMAP_HOST),
+    basemapStyleEarly(),
+    basemapPreconnect(),
     // The public map's manifest and offline worker: dist/sw.js.
     offlineWorker(basemapCacheRules(BASEMAP_HOST)),
     onlyTheMapHasAManifest(),
     stylesheetsFirst(),
     // The contributor page's own worker, apart from the one above: dist/contribute/sw.js.
     contributeWorker(),
+    // `vite preview` only: the content policies of the build's _headers, as Cloudflare sends them.
+    previewPolicies(),
+    // Under `npm run dev` only: which folder and commit this server serves, for the browser suites.
+    servedSource(),
   ],
   resolve: {
     // `@/x` is src/x, for any import that leaves its own folder. tsconfig.json
@@ -60,6 +74,11 @@ export default defineConfig({
     // silently land on the production Site URL instead. Fail loudly instead.
     port: 5173,
     strictPort: true,
+    // Agents build in git worktrees inside the checkout (.claude/worktrees). Watched, each of their
+    // edits and builds reloads every page this server serves, mid-suite: a browser suite then sees
+    // the page load twice (commuter-test's "fetched once" check). Only the worktrees under this
+    // checkout, by its own path: a server started inside a worktree still watches its own files.
+    watch: { ignored: [`${fileURLToPath(new URL('./.claude/worktrees', import.meta.url))}/**`] },
   },
   build: {
     // Three front doors, one build: the public map at /, the editor at /studio/
@@ -151,10 +170,10 @@ export default defineConfig({
               test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
               priority: 1,
             },
-            //  - fields: the design system's input fields, which only the
-            //    studio and the contributor page draw. Both import them, so left
-            //    to `shared` they would ride along on the public page, which has
-            //    no form.
+            //  - fields: the design system's input fields. The studio and the
+            //    contributor page draw most of them; the public page draws one,
+            //    its place search (and a toast borrows a field's icon), so it
+            //    loads this chunk too.
             {
               name: 'fields',
               test: /[\\/]src[\\/]design-system[\\/]primitives[\\/](field-frame|field-error|field-icons|text-field|text-area-field|password-field|phone-field|otp-field|select-field)\.tsx$/,
@@ -163,7 +182,9 @@ export default defineConfig({
             //  - shared never takes the studio's or the contributor page's own
             //    modules, nor Turnstile, which only those two load: two of
             //    their chunks importing one would otherwise put it on the
-            //    public page. Nor the published map's fetchers: the contributor
+            //    public page. Nor the beside stops' reader (beside-source.ts):
+            //    the studio loads it at its start and the public page with a
+            //    trip's timeline, never on its opening. Nor the published map's fetchers: the contributor
             //    page reads them only once its map has settled (its faint
             //    routes), so in `shared` they would ride along on its opening.
             //    Left out, they are a chunk of their own that the public page
@@ -187,8 +208,14 @@ export default defineConfig({
             //    budget for code it already carried in its own chunk; apart, it
             //    is one chunk both pages load. Nor the footbridge layer and its
             //    reader (.scratch/footbridges), fetched at street level by the
-            //    public map and, behind its switch, by the studio; nor the Map
-            //    Style card's rows, which the studio's switch joins. A
+            //    public map and, behind its switch, by the studio; nor the
+            //    terminals' reader and their points and layers' names (.scratch/terminals),
+            //    which the establishments' chunk and the studio's dots share; nor the Map
+            //    Style card's rows, which the studio's switch joins. Nor the
+            //    editor's own route names and rows (route-names.ts,
+            //    direction-row-schema.ts) or the rounding and thinning a save
+            //    and the publish do (line-precision.ts): only the studio and
+            //    the contributor page's upload load them. A
             //    module lands in `shared` when two chunks import it, whichever
             //    pages they are.
             //  - contribute-core: the contributor page's client and its two error
@@ -205,10 +232,19 @@ export default defineConfig({
               name: 'shared',
               minShareCount: 2,
               test: (id: string) =>
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]published[\\/](fetch-index|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|landmark-search|directions-at)\.ts$|map[\\/](look-at|footbridge-layer)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/]css-duration\.ts$|shared[\\/]lib[\\/]query-client\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !ROUTE_CARDS.test(id) &&
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-source\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|landmark-search|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|footbridge-layer|terminal-points)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },
+            //  - route-cards: the route cards the public map and the studio's Playground
+            //    both draw (ROUTE_CARDS). In `shared` they would count against the public
+            //    page's opening budget for code it already carried in its own chunk, as
+            //    place search would; apart, one small chunk both pages load, held to its
+            //    own cap (scripts/checks/build/route-cards-weight.mjs). Below `shared`, so
+            //    what they import that both pages share stays there: a group takes the
+            //    modules its own import too.
+            { name: 'route-cards', test: ROUTE_CARDS, priority: 0 },
           ],
         },
       },

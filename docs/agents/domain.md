@@ -4,6 +4,8 @@ How the engineering skills should consume this repo's domain documentation when 
 
 This repo is single-context: one `CONTEXT.md` at the root and one `docs/adr/` folder.
 
+**The glossary is `CONTEXT.md`.** Where a skill says `GLOSSARY.md` (or `GLOSSARY-MAP.md`), read and edit `CONTEXT.md`. Never create a `GLOSSARY.md`: a second glossary would split the vocabulary, and `npm run check:glossary` reads `CONTEXT.md` only.
+
 ## Before exploring, read these
 
 - **`CONTEXT.md`** at the repo root, or

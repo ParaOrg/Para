@@ -1,5 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
+import { isMapExposed } from '@/shared/config/env';
+
 /*
  * The map handed out on `window`, for the headless suites and the cheap-phone timer, and for no
  * one else. Dev builds do it, so the suites (tests/e2e/) can read real screen positions from the
@@ -15,8 +17,7 @@ import type { MapLibreMap } from 'maplibre-gl';
  * was made at and the first lines it draws, before its 'load' on the public map.
  */
 export function exposeMapEarly(map: MapLibreMap): void {
-  if (import.meta.env.DEV || import.meta.env.VITE_EXPOSE_MAP === '1')
-    (window as unknown as { __mapEarly?: MapLibreMap }).__mapEarly = map;
+  if (isMapExposed) Reflect.set(window, '__mapEarly', map);
 }
 
 /**
@@ -25,10 +26,16 @@ export function exposeMapEarly(map: MapLibreMap): void {
  * suites to see what a tap compiles.
  */
 export function exposeMap(shown: MapLibreMap): void {
-  if (import.meta.env.DEV || import.meta.env.VITE_EXPOSE_MAP === '1') {
-    const w = window as unknown as { __map?: MapLibreMap; __programs?: () => string[] };
-    w.__map = shown;
-    w.__programs = () =>
-      Object.keys((shown as unknown as { painter: { cache: object } }).painter.cache);
+  if (isMapExposed) {
+    Reflect.set(window, '__map', shown);
+    Reflect.set(window, '__programs', () => programKeys(shown));
   }
+}
+
+/** The keys of MapLibre's compiled-program cache, read off its painter as unknown. */
+function programKeys(map: MapLibreMap): string[] {
+  const painter: unknown = Reflect.get(map, 'painter');
+  if (typeof painter !== 'object' || painter === null) return [];
+  const cache: unknown = Reflect.get(painter, 'cache');
+  return typeof cache === 'object' && cache !== null ? Object.keys(cache) : [];
 }

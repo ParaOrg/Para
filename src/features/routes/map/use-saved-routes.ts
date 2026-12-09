@@ -2,15 +2,16 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ROUTES_FRAMING, framesRoutes, routesBounds } from './framing';
+import { requestLine } from './line-requests';
 import { loadOnce } from './load-once';
 import { perFrame, type PerFrame } from './per-frame';
 import { RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers';
-import { useRouteTaps } from './route-taps';
 import { litOf, shownOf, showingOf, steady } from './routes-shown';
+import { useRouteTaps } from './use-route-taps';
 import { useSavedRoutesLayers } from './use-saved-routes-layers';
 import type { Listing } from '../model/departures';
 import type { Livery } from '../model/liveries';
-import { passesModeFilter, type ModeFilter } from '../model/mode-filter';
+import { NO_PICKS, passesModePicks, type ModePicks } from '../model/mode-filter';
 import { directionLine, type LineStringGeoJSON, type Direction } from '../model/routes';
 
 /**
@@ -112,20 +113,20 @@ export function useSavedRoutes<T extends Direction>(
    */
   const [listing, setListing] = useState<Listing>('every-line');
   /**
-   * The kind of ride the list narrows to (ModeFilterCard), All again with each new list (the
-   * owner's call). The map lights what passes it, as the cards show; a hotspot's own card does
-   * not follow it.
+   * The kinds of ride the list narrows to (ModeFilterMenu), several at once, none picked being All
+   * again with each new list (the owner's call). The map lights what passes them, as the cards
+   * show; a hotspot's own card does not follow them.
    */
-  const [modeFilter, setModeFilter] = useState<ModeFilter>('all');
+  const [modePicks, setModePicks] = useState<ModePicks>(NO_PICKS);
   /** A new list under a tap: every kind of ride again. */
   const listRoutes = useCallback((c: T[]) => {
     setCandidates(c);
-    setModeFilter('all');
+    setModePicks(NO_PICKS);
   }, []);
   /**
    * The Selected RouteCard, whose directions alone are lit while no trip is
    * open; with none picked, a list lights every direction it shows, so it
-   * never lights nothing (the owner's call). PAPUNTA, a new list, a map tap,
+   * never lights nothing (the owner's call). A new list, a map tap,
    * opening a trip and closing let it go.
    */
   const [highlight, setHighlight] = useState<Highlight | null>(null);
@@ -139,9 +140,9 @@ export function useSavedRoutes<T extends Direction>(
     setBack((b) => !b);
     setHighlight(null);
   }, []);
-  /** The filter changed: a Selected card is let go, as PAPUNTA lets it go (the owner's call). */
-  const filterModes = useCallback((filter: ModeFilter) => {
-    setModeFilter(filter);
+  /** The filter changed: a Selected card is let go, as a new list lets it go (the owner's call). */
+  const filterModes = useCallback((picks: ModePicks) => {
+    setModePicks(picks);
     setHighlight(null);
   }, []);
 
@@ -168,7 +169,7 @@ export function useSavedRoutes<T extends Direction>(
   const openList = useCallback((directions: readonly T[], way: boolean) => {
     setSelectedId(null);
     setCandidates([...directions]);
-    setModeFilter('all');
+    setModePicks(NO_PICKS);
     setBack(way);
     setListing('way-round');
     setHighlight(null);
@@ -250,13 +251,13 @@ export function useSavedRoutes<T extends Direction>(
   const showing = useMemo(
     () =>
       showingOf(
-        candidates.filter((v) => passesModeFilter(v, modeFilter)),
+        candidates.filter((v) => passesModePicks(v, modePicks)),
         back,
         listing,
         directions,
         cardShows,
       ),
-    [candidates, modeFilter, back, listing, directions, cardShows],
+    [candidates, modePicks, back, listing, directions, cardShows],
   );
   // Each kept one array while it holds the same (steady): an unrelated
   // line's arrival lights nothing new, and the chevrons flow on.
@@ -303,16 +304,14 @@ export function useSavedRoutes<T extends Direction>(
   const request = useCallback(
     (id: string) => {
       if (!loadLine || requestedRef.current.has(id) || !drawn.has(id)) return;
-      requestedRef.current.add(id);
-      failedRef.current.delete(id);
-      loadLine(id).then(
-        (line) => {
-          if (line) arrivals.current?.add(id, line);
-        },
-        () => {
-          requestedRef.current.delete(id);
-          failedRef.current.add(id);
-        },
+      // Kept only if the routes have not been loaded again by the time it comes (line-requests.ts).
+      const askedUnder = latestLoad.current;
+      requestLine(
+        id,
+        loadLine,
+        { requested: requestedRef.current, failed: failedRef.current },
+        () => askedUnder === latestLoad.current,
+        (line) => arrivals.current?.add(id, line),
       );
     },
     [loadLine, drawn],
@@ -361,7 +360,7 @@ export function useSavedRoutes<T extends Direction>(
 
   // ----------------------------------------------------------------- events
 
-  useRouteTaps(
+  const lineTaps = useRouteTaps(
     map,
     { drawing: drawingRef, byId, shown: shownRef, back: backRef },
     {
@@ -389,9 +388,10 @@ export function useSavedRoutes<T extends Direction>(
     back,
     listing,
     flip,
-    modeFilter,
+    modePicks,
     filterModes,
     highlight,
+    lineTaps, // How many times a route's line has been tapped.
     highlightCard: setHighlight,
     showCard: setCardShows,
     lit,

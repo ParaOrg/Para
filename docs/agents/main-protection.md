@@ -48,7 +48,7 @@ The backup's secrets move the same way, into the `backup` environment (`main` on
 
 ## The hub's step afterwards
 
-Two rulesets, not one: an admin bypass covers every rule in its ruleset, so putting the admin role in the ruleset with the CI rule would let admins merge with CI red. `5` is the built-in **admin** repository role. `15368` is the GitHub Actions app, the source of the CI checks. A `DeployKey` actor takes `actor_id: null`, and `pull_request` bypass mode does not apply to it, so it uses `always`. "Build and unit checks" is not listed: the two summary checks depend on it.
+Two rulesets, not one: an admin bypass covers every rule in its ruleset, so putting the admin role in the ruleset with the CI rule would let admins merge with CI red. `5` is the built-in **admin** repository role. `15368` is the GitHub Actions app, the source of the CI checks. A `DeployKey` actor takes `actor_id: null`, and `pull_request` bypass mode does not apply to it, so it uses `always`. "Build and lint" and "Formatting and the unit checks" are not listed: the two summary checks depend on them.
 
 A ruleset "main: no deleting, no force-push" (id 25882502) already exists. Ruleset A replaces it: create A, check it is active, then delete 25882502.
 
@@ -108,6 +108,16 @@ A ruleset "main: no deleting, no force-push" (id 25882502) already exists. Rules
 Create each with `gh api -X POST repos/ParaOrg/Para/rulesets --input <file>.json`; the old ruleset's id comes from `gh api repos/ParaOrg/Para/rulesets`, and `gh api -X DELETE repos/ParaOrg/Para/rulesets/25882502` removes it.
 
 The shapes come from GitHub's REST reference, "Create a repository ruleset": <https://docs.github.com/en/rest/repos/rules?apiVersion=2022-11-28#create-a-repository-ruleset>. For `bypass_actors` it says `actor_type` can be `DeployKey` ("If actor_type is DeployKey, this should be null" for `actor_id`) and that `pull_request` bypass mode "is not applicable for the DeployKey actor type".
+
+## Adding the secrets scan to the required checks
+
+Not done yet: the owner's step, once the nightly failures of Security open an alert (so a broken scan is seen the same day it would start blocking merges). Ruleset A is id 26126587. In its `required_status_checks`, add one line after "The editor":
+
+```json
+{ "context": "No secrets in the history", "integration_id": 15368 }
+```
+
+Read the ruleset with `gh api repos/ParaOrg/Para/rulesets/26126587`, add the line to its `rules`, and send the whole ruleset back with `gh api -X PUT repos/ParaOrg/Para/rulesets/26126587 --input <file>.json`. Don't add "No known holes in production dependencies": a new advisory for a package Para uses would block every merge the day it is published.
 
 ## Why CI skips the publish commit
 

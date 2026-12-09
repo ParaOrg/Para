@@ -11,11 +11,36 @@ export function formatDistance(metres: number): string {
   return metres < 1000 ? `${Math.round(metres)} m` : `${(metres / 1000).toFixed(2)} km`;
 }
 
-/** A key pressed while typing belongs to the field, never to the map. */
+/** Input types that take typed text, dates' too: a key pressed in one is the field's. */
+const TEXT_INPUT_TYPES = new Set([
+  'text',
+  'search',
+  'number',
+  'email',
+  'password',
+  'tel',
+  'url',
+  'date',
+  'time',
+  'datetime-local',
+  'month',
+  'week',
+]);
+
+/**
+ * A key pressed while typing belongs to the field, never to the map: a text input, a text area, a
+ * select or anything editable. A focused radio, checkbox or button types nothing, so the map's
+ * shortcuts still work there (the map switch keeps the focus on its radio).
+ */
 export function isTyping(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el) return false;
-  return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  if (!target) return false;
+  const isEditable = 'isContentEditable' in target && target.isContentEditable === true;
+  const tagName = 'tagName' in target && typeof target.tagName === 'string' ? target.tagName : '';
+  if (tagName === 'INPUT') {
+    const type = 'type' in target && typeof target.type === 'string' ? target.type : 'text';
+    return TEXT_INPUT_TYPES.has(type.toLowerCase());
+  }
+  return isEditable || tagName === 'TEXTAREA' || tagName === 'SELECT';
 }
 
 /** How many of a route's stretches go straight (Draw's, or refused by the router): the count's "N straight". */
@@ -24,7 +49,7 @@ export function straightCount(segments: readonly (Segment | undefined)[]): numbe
 }
 
 /** Whether the keyboard is a Mac's, whose shortcuts read ⌘ for Ctrl. */
-const isMacKeyboard = () =>
+export const isMacKeyboard = (): boolean =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
 
 /**
