@@ -1,4 +1,4 @@
-import { EARLY_MAP_FILE, MAP_FILE_URL, type EarlyMapFile } from './map-file';
+import { EARLY_MAP_FILE, MAP_FILE_URL, mapFileAt, type EarlyMapFile } from './map-file';
 
 /** The network's answer for the map file, and its body read as JSON or as text (either, once). */
 export interface MapFileAnswer {
@@ -45,7 +45,7 @@ const parse = (text: string): unknown => JSON.parse(text);
  */
 export function askMapFile(): Promise<MapFileAnswer> {
   const own = () =>
-    fetch(MAP_FILE_URL, { cache: 'no-cache' }).then((res) => {
+    fetch(mapFileAt(MAP_FILE_URL), { cache: 'no-cache' }).then((res) => {
       const text = textOnce(res);
       return { res, text, json: () => text().then(parse) };
     });
