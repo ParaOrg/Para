@@ -33,7 +33,7 @@ const { check, tally } = harness();
 const SHOTS = process.env.PARA_SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
-/** Zoomed in, well past where a pin would start (12.89, the scale bar at 500 m), and zoomed out. */
+/** Zoomed in, well past where a pin would start (13.89, the scale bar at 300 m), and zoomed out. */
 const ZOOMED_IN = 17.5;
 const ZOOMED_OUT = 12.5;
 /** Either side of the names' zoom (13.89, the scale bar at 300 m). */

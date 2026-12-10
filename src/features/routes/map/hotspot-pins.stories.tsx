@@ -137,7 +137,7 @@ const expectDotRadius = async (map: MapLibreMap, inside: number, outside: number
   }
 };
 
-/** Zoomed in (the scale bar under 500 m): each box with its pin, the stem's foot on its middle. */
+/** Zoomed in (the scale bar under 300 m): each box with its pin, the stem's foot on its middle. */
 export const ZoomedIn: Story = {
   args: { zoom: 17.2 },
   play: async ({ canvasElement }) => {
@@ -148,7 +148,7 @@ export const ZoomedIn: Story = {
   },
 };
 
-/** Just short of the pins (the scale bar at 1 km): each box with its dot all but 16 px across, no pin. */
+/** Just short of the pins (the scale bar at 500 m): each box with its dot all but 16 px across, no pin. */
 export const ZoomedOut: Story = {
   args: { zoom: Math.floor(PINS_FROM_ZOOM * 10) / 10 - 0.1 },
   play: async ({ canvasElement }) => {
@@ -160,8 +160,8 @@ export const ZoomedOut: Story = {
 };
 
 /**
- * Zoomed far out, near the public map's opening view of all of Metro
- * Manila: each box with a 6 px dot, the smallest. The two boxes, some 100 m
+ * Zoomed far out, a city's view: each box with a 6 px dot, the
+ * smallest. The two boxes, some 100 m
  * apart, are a few px apart here, so their dots overlap.
  */
 export const SmallDot: Story = {
@@ -183,9 +183,9 @@ export const MidDot: Story = {
   },
 };
 
-/** Zoom 13, just past the pins' zoom (the scale bar at 500 m): each box with its pin, the farthest out a pin is drawn. */
+/** Zoom 14, just past the pins' zoom (the scale bar at 300 m): each box with its pin, about the farthest out a pin is drawn. */
 export const PinsComeIn: Story = {
-  args: { zoom: 13 },
+  args: { zoom: Math.ceil(PINS_FROM_ZOOM * 10) / 10 },
   play: async ({ canvasElement }) => {
     const map = await drawnMap(canvasElement);
     await waitFor(() => expect(map.queryRenderedFeatures({ layers: [PIN] }).length).toBe(2));

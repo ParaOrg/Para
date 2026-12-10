@@ -14,13 +14,14 @@ import {
   OVERTURE_ONLY_GLYPH_FAMILY,
   TERMINAL_FAMILY,
   TERMINAL_GLYPH,
-  TERMINAL_ZOOM,
+  TERMINAL_NAME_ZOOM,
   TIER_ZOOM,
   type EstablishmentGlyph,
 } from './establishment-kinds';
 import { SMALL_LODGING_ZOOM } from './establishment-overture';
 import { LANDMARK_LOOK, NO_HANDOVER_ZOOM } from './landmark-kinds';
 import { LANDMARK_MIN_ZOOM } from './landmark-markers';
+import { TERMINAL_MARKER_ZOOM } from './terminal-markers';
 
 /** The malls (tier 0): drawn as the map first shows one, with its name. */
 const MALLS = ESTABLISHMENT_KINDS.filter((kind) => kind.tier === 0);
@@ -162,8 +163,8 @@ function EstablishmentLegend() {
         <Marker glyph={TERMINAL_GLYPH} />
         <span>
           {TERMINAL_GLYPH}: OpenStreetMap&apos;s jeepney, UV and bus terminals, {TERMINAL_FAMILY}, a
-          shade smaller, the marker from zoom {TERMINAL_ZOOM.marker}, its name from{' '}
-          {TERMINAL_ZOOM.name}
+          shade smaller, the marker from zoom {TERMINAL_MARKER_ZOOM.toFixed(2)}, its name from{' '}
+          {TERMINAL_NAME_ZOOM}
         </span>
       </li>
     </ul>

@@ -16,7 +16,7 @@
     ["n6140229550","pharmacy",121.14576,14.54571,"ExtremeXcience Incorporated"],
     ["n7165352950","pharmacy",121.10616,14.54369,"TGP",{"brand":"The Generics Pharmacy"}],
     ["n7165352951","pharmacy",121.106,14.54381,"Generika"],
-    ["n8288716036","pharmacy",121.12067,14.54967,"Ayson Pharmacy"],
+    ["n8288716036","pharmacy",121.12069,14.54968,"Ayson Pharmacy"],
     ["n10550721410","pharmacy",121.10453,14.54478,"Southstar Drug"],
     ["n10550721411","pharmacy",121.1045,14.54466,"ValueMed"],
     ["n10593417605","pharmacy",121.12033,14.54554,"Rcure"],
@@ -178,7 +178,7 @@
     ["n5421560488","laundry",121.12034,14.54968,"Pink Suds"],
     ["n11033542966","laundry",121.14882,14.5376,"Hyperwash King Laundromat"],
     ["w562117145","laundry",121.12212,14.54933,"Laundry and Dry Cleaner"],
-    ["w562118228","laundry",121.12041,14.54967,"Agos Self Service Laundry"],
+    ["w562118228","laundry",121.11934,14.54957,"Agos Self Service Laundry"],
     ["n2829323720","toilets",121.14393,14.51978,"Lakeside Park"],
     ["n5400360734","toilets",121.12502,14.54709],
     ["n5771140153","toilets",121.11231,14.53503],
@@ -193,6 +193,7 @@
     ["w236255044","police",121.12424,14.54429,"Barangay Peace-keeping Action Team (BPAT)"],
     ["w586226204","police",121.10966,14.54115],
     ["w603977126","police",121.12063,14.54774],
-    ["w686001514","police",121.10666,14.53383,"Purok 6 Outpost,Block 43-44 Barangay Santa Ana"]
+    ["w686001514","police",121.10666,14.53383,"Purok 6 Outpost,Block 43-44 Barangay Santa Ana"],
+    ["w763032986","police",121.10498,14.53424]
   ]
 }

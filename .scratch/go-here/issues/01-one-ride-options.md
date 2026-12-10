@@ -25,3 +25,7 @@ Pure functions in `routes/model/`, no React and no map:
   - the widening.
 - A check on the published index: options from a few real places, timed; the target is under 20 ms on a laptop for today's 53 directions, to be measured.
 - `npm run check`; CI green; merged into staging.
+
+## Comments
+
+2026-12-10: the finding, the ranking and the widening are built in `routes/model/one-ride-options.ts` (`oneRideOptions`), with `tests/unit/one-ride-options-test.mjs`. On the published index (75 directions) a search takes about 0.8 ms, under the 20 ms target. A loop counts any other hintuan as later, round its tip. `isWidened` is true only when the wider search found options. Not built, and still to do: the fare over a ride. It needs the trip timeline for a train's stations (`pickedFareFor` is in `cards/trip-facts.ts`, which the model can't import), so it belongs to the ticket that shows a row, from the option's `rideM` and later the full line's length.

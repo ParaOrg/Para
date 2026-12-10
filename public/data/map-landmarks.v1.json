@@ -4,7 +4,7 @@
   "attribution": "© OpenStreetMap contributors",
   "license_note": "Derived from OpenStreetMap data, which is available under the Open Database License (https://opendatacommons.org/licenses/odbl/1-0/). Keep the attribution with any copy or anything made from it. Built by scripts/landmarks/build.sh.",
   "source": "https://download.geofabrik.de/asia/philippines/philippines-latest.osm.pbf",
-  "extract_at": "2026-11-23T21:21:17Z",
+  "extract_at": "2026-12-06T21:21:20Z",
   "kinds": ["airport","airport-terminal","mall","university","hospital","park"],
   "landmarks": [
     ["r12733706","airport",121.01296,14.51224,11,510.2,"NAIA"],
@@ -251,7 +251,6 @@
     ["w338075743","park",121.16106,14.04822,13,3,"Malvar Sports Center"],
     ["w755100264","park",120.98269,14.56884,13,3.8,"Manila Baywalk"],
     ["w25175881","park",121.0893,14.63113,12,13.6,"Marikina River Park"],
-    ["w52541138","park",120.98102,14.59226,13,2.2,"Mehan Garden"],
     ["w1302451772","park",121.02296,14.26026,13,3,"MMDA Nature Park"],
     ["w235955171","park",121.24525,14.1633,13,3.2,"Molawin Biopark"],
     ["w480543764","park",121.02179,14.41418,12,6.3,"Narra Park, Ayala Alabang"],
