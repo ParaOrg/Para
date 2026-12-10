@@ -129,15 +129,11 @@ export function proveStrings(build, check) {
       contribute.includes(siteKey),
     testKey ?? '',
   );
-  // /app/ is a static page with its key written in (public/app/index.html); the suites serve it
-  // with a test key at visit time only (contribute-offline-test).
-  const appKeys = [
-    ...readFileSync(join(dist, 'app', 'index.html'), 'utf8').matchAll(/data-sitekey="([^"]*)"/g),
-  ].map((m) => m[1]);
+  // /app/ is a static page that asks nothing of another site: no bot check, no form.
+  const appPage = readFileSync(join(dist, 'app', 'index.html'), 'utf8');
   check(
-    '/app/ ships one Turnstile site key, and not a test key',
-    appKeys.length === 1 && appKeys[0] !== '' && !TEST_SITE_KEY.test(appKeys[0]),
-    appKeys.join(', '),
+    '/app/ carries no Turnstile key and no script from another site',
+    !/data-sitekey=/.test(appPage) && !/<script[^>]*\bsrc="https?:/.test(appPage),
   );
 
   const missing = EDITOR_ONLY.filter((s) => !studio.includes(s));
