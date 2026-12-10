@@ -1,4 +1,6 @@
-import { lineLength, metresAlong, type LngLat } from '@/shared/utils/geo';
+import { haversine, lineLength, metresAlong, type LngLat } from '@/shared/utils/geo';
+
+import { metresEastNorth, placesNear } from './line-places';
 
 /** Within this many metres of the stop, the commuter is at it. */
 export const GET_OFF_HERE_M = 50;
@@ -15,9 +17,16 @@ export interface GetOffTrip {
   isLoop: boolean;
 }
 
-/** How far along the line the commuter has got. Hand it back with the next fix. */
+/** On a loop, a fix up to this far behind is a wobble; any farther is the way round. */
+const WOBBLE_M = 300;
+/** A move between fixes this long tells the way the commuter goes; a longer gap may turn corners. */
+const WAY_MIN_M = 20;
+const WAY_MAX_M = 300;
+
+/** How far along the line the commuter has got, and the fix it came from. Hand it back with the next fix. */
 export interface GetOffProgress {
   alongM: number;
+  at: LngLat;
 }
 
 export type GetOffStatus =
@@ -30,18 +39,31 @@ export type Reminder = 'two' | 'next' | 'here';
 
 const mod = (value: number, whole: number): number => ((value % whole) + whole) % whole;
 
-/** The progress a fix gives: its projection onto the line, never behind where the commuter had got. */
+/**
+ * The progress a fix gives. Of the places on the line it could be on (the way out and the way back
+ * on one road), the least step forward, on a stretch that runs the way the commuter moved when the
+ * move is short enough to tell. A step back holds the progress, so the count never goes up.
+ */
 function progressAfter(
   trip: GetOffTrip,
   whole: number,
   fix: LngLat,
   previous: GetOffProgress | null,
 ): GetOffProgress {
-  const fixM = metresAlong(trip.line, fix);
-  if (!previous) return { alongM: fixM };
-  if (!trip.isLoop) return { alongM: Math.max(previous.alongM, fixM) };
-  // On a loop a fix less than half the way round ahead is forward, and anything else is a wobble.
-  return mod(fixM - previous.alongM, whole) <= whole / 2 ? { alongM: fixM } : previous;
+  const places = placesNear(trip.line, fix);
+  if (!previous) return { alongM: places[0]?.alongM ?? 0, at: fix };
+  const moved = metresEastNorth(previous.at, fix);
+  const movedM = Math.hypot(moved[0], moved[1]);
+  const isWayKnown = movedM >= WAY_MIN_M && movedM <= WAY_MAX_M;
+  const steps = places
+    .filter((place) => !isWayKnown || place.way[0] * moved[0] + place.way[1] * moved[1] > 0)
+    .map((place) => {
+      const diff = place.alongM - previous.alongM;
+      return { place, step: trip.isLoop ? mod(diff, whole) : diff };
+    })
+    .filter(({ step }) => step >= 0 && !(trip.isLoop && step > whole - WOBBLE_M))
+    .sort((a, b) => a.step - b.step);
+  return { alongM: steps[0]?.place.alongM ?? previous.alongM, at: fix };
 }
 
 /**
@@ -57,7 +79,13 @@ export function getOffCountdown(
 ): { status: GetOffStatus; progress: GetOffProgress } {
   const whole = lineLength(trip.line);
   const progress = progressAfter(trip, whole, fix, previous);
-  if (whole === 0) return { status: { kind: 'here' }, progress };
+  if (whole === 0) {
+    // No line to count along: the straight distance to the stop, and no hintuans.
+    const metres = haversine(fix, trip.getOffAt);
+    const status: GetOffStatus =
+      metres <= GET_OFF_HERE_M ? { kind: 'here' } : { kind: 'distance', metres };
+    return { status, progress };
+  }
   const ahead = (to: LngLat): number => {
     const diff = metresAlong(trip.line, to) - progress.alongM;
     return trip.isLoop ? mod(diff, whole) : diff;

@@ -102,6 +102,44 @@ test('on a loop a fix a little back is a wobble, and one just past the stop is s
   assert.deepEqual(just, { kind: 'here' });
 });
 
+test('on a loop a long gap is the way round, not a wobble', () => {
+  // Fix at 200 m up the west side, then, after the screen was off, down the east side to the stop.
+  const trip = { ...loop([]), getOffAt: pt(1000, 300) };
+  const statuses = ride(trip, [pt(0, 200), pt(1000, 600), pt(1000, 400), pt(1000, 300)]);
+  assert.equal(statuses[1].kind, 'distance');
+  assert.ok(Math.abs(statuses[1].metres - 300) < 5, `${statuses[1].metres} m`);
+  assert.deepEqual(statuses.at(-1), { kind: 'here' });
+});
+
+/** North 2 km, then back south on a street 40 m east: the stop is on the way back, 400 m up. */
+const outAndBack = () => ({
+  line: [north(0), north(2000), pt(40, 2000), pt(40, 0)],
+  getOffAt: pt(40, 400),
+  hintuans: [],
+  isLoop: false,
+});
+
+test('on a road run both ways, a fix nearer the way back still counts on the way out', () => {
+  const fixes = [north(100), pt(25, 350), north(600), north(850), north(1100), north(1350)]
+    .concat([north(1600), north(1850), pt(40, 1900), pt(40, 1700), pt(40, 1450), pt(40, 1200)])
+    .concat([pt(40, 950), pt(40, 700), pt(40, 420)]);
+  const statuses = ride(outAndBack(), fixes);
+  assert.ok(
+    statuses.slice(0, -1).every((status) => status.kind === 'distance'),
+    statuses.map((status) => status.kind).join(' '),
+  );
+  assert.ok(statuses[1].metres > 3000, `${statuses[1].metres} m left at the second fix`);
+  assert.deepEqual(statuses.at(-1), { kind: 'here' });
+});
+
+test('with no line it says the straight distance, and here only at the stop', () => {
+  const trip = { ...road(), line: [] };
+  const [far, near] = [ride(trip, [north(500)])[0], ride(trip, [north(1980)])[0]];
+  assert.equal(far.kind, 'distance');
+  assert.ok(Math.abs(far.metres - 1500) < 2);
+  assert.deepEqual(near, { kind: 'here' });
+});
+
 test('the reminder says two to go, then next, then here, each once and never backwards', () => {
   const say = (status, last) => nextReminder(status, last);
   assert.equal(say({ kind: 'hintuans', left: 3 }, null), null);
