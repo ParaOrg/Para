@@ -55,16 +55,12 @@ interface KeepingProps {
 /** Keeps the picks as the public map does, so a story can be tapped through. */
 function Keeping({ picks: startsOn, onFilter }: KeepingProps) {
   const [picks, setPicks] = useState(startsOn);
+  const handleFilter = (next: ModePicks) => {
+    onFilter(next);
+    setPicks(next);
+  };
   return (
-    <MapFilter
-      directions={DIRECTIONS}
-      picks={picks}
-      onFilter={(next) => {
-        onFilter(next);
-        setPicks(next);
-      }}
-      tooltip="right"
-    />
+    <MapFilter directions={DIRECTIONS} picks={picks} onFilter={handleFilter} tooltip="right" />
   );
 }
 
@@ -112,18 +108,17 @@ export const Filtered: Story = {
   },
 };
 
-/** No route on the map yet (the published map still on its way), or none of the kinds picked: "Show 0 routes". */
+/** None of the kinds picked is on the map (no ferry here): the badge still says Ferry, "Show 0 routes". */
 export const Empty: Story = {
-  render: (args) => (
-    <MapFilter directions={[]} picks={args.picks} onFilter={args.onFilter} tooltip="right" />
-  ),
+  args: { picks: ['ferry'] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter: Ferry' }));
     const menu = within(
       await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Filter' }),
     );
     await expect(menu.getByText(/0 routes/)).toBeInTheDocument();
+    await expect(canvas.getByText('1')).toBeVisible();
   },
 };
 

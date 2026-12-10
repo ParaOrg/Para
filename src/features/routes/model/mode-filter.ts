@@ -107,3 +107,17 @@ const KEPT = {
 export function passesModePicks(direction: Direction, picks: ModePicks): boolean {
   return !isNarrowed(picks) || picks.some((mode) => KEPT[mode](direction));
 }
+
+/**
+ * The picks a new list of `directions` starts on: `picks` kept where `shouldKeep` and some of them
+ * pass (a tap on a line of another kind, lit by a card, lists it under All); else All.
+ */
+export function picksForNewList(
+  picks: ModePicks,
+  directions: readonly Direction[],
+  shouldKeep = false,
+): ModePicks {
+  return shouldKeep && directions.some((direction) => passesModePicks(direction, picks))
+    ? picks
+    : NO_PICKS;
+}

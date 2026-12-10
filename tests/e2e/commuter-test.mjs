@@ -1236,6 +1236,26 @@ if (!RUNS_ONE_OFFS) {
           isFocusBack,
         `"${named}"; ${litBoth.length} lit, ${listedBoth.length} listed; menu ${await menu.count()}, list ${await chooser.count()}, focus back ${isFocusBack}`,
       );
+      // On the public map a new list keeps the kinds picked: Jeepney and Bus, the two this tap lists
+      // (both still drawn, so the tap still lists them), then the same tap again.
+      await filterButton.click();
+      await menu.getByRole('button', { name: 'Clear all' }).click();
+      await menu.getByRole('switch', { name: 'Jeepney', exact: true }).click();
+      await menu.getByRole('switch', { name: 'Bus', exact: true }).click();
+      await menu.getByRole('button', { name: 'Close' }).click();
+      await closeCard();
+      await page.evaluate((c) => {
+        window.__map.jumpTo({ center: c, zoom: 18 });
+      }, hit);
+      await mapIdle(page);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await shows();
+      const keptLabel = await filterButton.getAttribute('aria-label');
+      check(
+        '  a new list keeps the kind picked',
+        keptLabel === 'Filter: Jeepney',
+        String(keptLabel),
+      );
       await filterTo('All');
       // Left on one kind of ride, the map keeps it: with nothing open its
       // own filter stands over locate-me and says so, the map draws fewer routes, and a new list
@@ -1254,9 +1274,12 @@ if (!RUNS_ONE_OFFS) {
         mapLabel === 'Filter: Ferry' && ferryDrawn < allDrawn,
         `"${mapLabel}"; ${ferryDrawn} drawn of ${allDrawn}`,
       );
-      await mapFilter.click();
-      await menu.getByRole('button', { name: 'Clear all' }).click();
-      await menu.getByRole('button', { name: 'Close' }).click();
+      // All again from the map's own filter, or the suite goes on with Ferry picked.
+      if ((await mapFilter.count()) > 0) {
+        await mapFilter.click();
+        await menu.getByRole('button', { name: 'Clear all' }).click();
+        await menu.getByRole('button', { name: 'Close' }).click();
+      }
       const againDrawn = await until(restingCount, (n) => n === allDrawn);
       check(
         '  All again on the map: every route drawn',

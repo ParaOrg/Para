@@ -89,7 +89,7 @@ export function PublicMapApp() {
   // read as it is lit (fetch-line.ts).
   const saved = useSavedRoutes(map, loadDirectionsFromFile, {
     loadLine: fetchLine,
-    keepsPicks: true,
+    shouldKeepPicks: true,
   });
   // While a trip is open, the map lights only the trip.
   const hotspots = useSavedHotspots(map, loadHotspotsFromFile, {

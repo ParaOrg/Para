@@ -11,7 +11,7 @@ import { useRouteTaps } from './use-route-taps';
 import { useSavedRoutesLayers } from './use-saved-routes-layers';
 import type { Listing } from '../model/departures';
 import type { Livery } from '../model/liveries';
-import { NO_PICKS, passesModePicks, type ModePicks } from '../model/mode-filter';
+import { NO_PICKS, passesModePicks, picksForNewList, type ModePicks } from '../model/mode-filter';
 import { directionLine, type LineStringGeoJSON, type Direction } from '../model/routes';
 
 /**
@@ -64,7 +64,7 @@ export function useSavedRoutes<T extends Direction>(
     drawing?: boolean;
     hiddenDirectionId?: string | null;
     loadLine?: (id: string) => Promise<LineStringGeoJSON | null>;
-    keepsPicks?: boolean; // The public map's: a new list keeps the kinds picked (MapFilter).
+    shouldKeepPicks?: boolean; // The public map's: a new list keeps the kinds picked (MapFilter).
   } = {},
 ) {
   // The rows as loaded, and the full lines read since, by direction.
@@ -115,16 +115,16 @@ export function useSavedRoutes<T extends Direction>(
   const [listing, setListing] = useState<Listing>('every-line');
   /**
    * The kinds of ride the list narrows to (ModeFilterMenu), several at once, none picked being All
-   * again with each new list, unless `keepsPicks`; a trip's ‹ list, led by its own route, at All. The
+   * again with each new list, unless `shouldKeepPicks`; a trip's ‹ list, led by its own route, at All. The
    * map lights what passes them, as the cards show; a hotspot's own card does not follow them.
    */
   const [modePicks, setModePicks] = useState<ModePicks>(NO_PICKS);
   const listRoutes = useCallback(
     (c: T[]) => {
       setCandidates(c);
-      if (!opts.keepsPicks) setModePicks(NO_PICKS);
+      setModePicks((picks) => picksForNewList(picks, c, opts.shouldKeepPicks));
     },
-    [opts.keepsPicks],
+    [opts.shouldKeepPicks],
   );
   /**
    * The Selected RouteCard, whose directions alone are lit while no trip is

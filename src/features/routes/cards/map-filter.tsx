@@ -22,9 +22,9 @@ function routesLeft(directions: readonly Direction[], picks: ModePicks): number 
 }
 
 /**
- * The map's own filter, from the first look, nothing open: the route list's (ListFilter, one look
- * for both) over locate-me, as a list of every direction on the map, its menu counting the routes the picks leave on the map. The map draws only those,
- * and the lists keep the picks (useSavedRoutes).
+ * The map's own filter, shown when no card is open: the route list's (ListFilter, one look for
+ * both) over locate-me, as a list of every direction on the map, its menu counting the routes the
+ * picks leave there. The map draws only those, and the public map's lists keep the picks.
  */
 export function MapFilter({ directions, picks, onFilter, tooltip }: MapFilterProps) {
   return (
