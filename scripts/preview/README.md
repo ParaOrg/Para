@@ -56,8 +56,8 @@ key in `review-fixture.mjs`, which only the disposable PostgREST trusts.
 1. `docker network create para-preview`, then Postgres 17 as
    `para-preview-db` on it, with no published port.
 2. `PSQL="docker exec -i para-preview-db psql -U postgres" bash scripts/preview/contributions-db.sh`:
-   every migration in ledger order, the contributions paste file, a login role for
-   PostgREST, the editor.
+   every applied migration in ledger order (`supabase/verify/ledger.sh`), each through its
+   paste file where it has one, a login role for PostgREST, the editor.
 3. PostgREST v12 as `para-preview-api` on the same network, published on
    `127.0.0.1:4291` only: `PGRST_DB_URI=postgres://authenticator:preview@para-preview-db:5432/postgres`,
    `PGRST_DB_ANON_ROLE=anon`, `PGRST_DB_SCHEMAS=public`, `PGRST_JWT_SECRET` the demo key.
