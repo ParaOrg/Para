@@ -4,7 +4,7 @@
   "attribution": "© OpenStreetMap contributors",
   "license_note": "Derived from OpenStreetMap data, which is available under the Open Database License (https://opendatacommons.org/licenses/odbl/1-0/). Keep the attribution with any copy or anything made from it. Built by scripts/landmarks/build.sh.",
   "source": "https://download.geofabrik.de/asia/philippines/philippines-latest.osm.pbf",
-  "extract_at": "2026-11-23T21:21:17Z",
+  "extract_at": "2026-12-06T21:21:20Z",
   "id": 2721967,
   "kind": "jeepney",
   "ref": "",

@@ -26,11 +26,12 @@ export function nearestStopOn(
   return near.find((stop) => stop.directionIds.includes(directionId)) ?? null;
 }
 
-/**
- * The walk from the ride's end to the landmark, in words for the trip card (ticket 07): straight-line
- * metres, to the nearest 10 and never under 10, so "about" is honest.
- */
+/** A walk's straight-line metres to the nearest 10 and never under 10, so "about" is honest. */
+export function roundedWalkM(distanceM: number): number {
+  return Math.max(10, Math.round(distanceM / 10) * 10);
+}
+
+/** The walk from the ride's end to the landmark, in words for the trip card (ticket 07). */
 export function walkToLandmark(distanceM: number, landmarkName: string): string {
-  const metres = Math.max(10, Math.round(distanceM / 10) * 10);
-  return `About ${metres} m to ${landmarkName}, in a straight line`;
+  return `About ${roundedWalkM(distanceM)} m to ${landmarkName}, in a straight line`;
 }

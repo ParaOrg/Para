@@ -96,7 +96,7 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 
 - **You'd see:** a red Tiles run (monthly, 18:00 UTC on the 3rd, which is 02:00 Manila on the 4th), and GitHub's email.
 - **First check:** the run's `::error::` line (tiles.yml): a secret missing from the `tiles` environment, an endpoint not in R2's shape, the area check, or Planetiler's download.
-- **Fix:** the live tiles keep serving the last good build (`tiles/current.json` only moves on a checked upload), so there is no rush. Fix the cause, then Run workflow with upload ticked, from `main`.
+- **Fix:** the live tiles keep serving the last good build (`tiles/current.json` only moves on a checked upload), so there is no rush. Fix the cause, then Run workflow with upload ticked, from `main`. A run from `staging` moves only `tiles/staging.json`, the build the staging site tries first (`workers/tiles/README.md`, Two channels).
 
 ### The landmark refresh failed
 
