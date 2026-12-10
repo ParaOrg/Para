@@ -1,8 +1,7 @@
 import type { TooltipPosition } from '@/design-system/primitives/icon-button';
-import { FilterIcon } from '@/shared/ui/map-control-icons';
 
+import { FloatingFilter } from './floating-filter';
 import { listedRouteCount } from './list-way';
-import { ModeFilterButton } from './mode-filter-button';
 import type { Listing } from '../model/departures';
 import type { ModePicks } from '../model/mode-filter';
 import type { Direction } from '../model/routes';
@@ -23,22 +22,19 @@ interface ListFilterProps {
 }
 
 /**
- * A route list's filter floating on the map (4879:37812), on the public map and the studio's on a
- * computer: a 48 IconButton under shadow-sm, the modes picked counted.
+ * A route list's filter floating on the map (FloatingFilter), on the public map and the studio's on
+ * a computer, counting the routes the list shows under the picks.
  */
 export function ListFilter({ list, onFilter, tooltip }: ListFilterProps) {
   return (
-    <span className="flex rounded-full shadow-sm">
-      <ModeFilterButton
-        modeFilter={{
-          picks: list.modePicks,
-          onPicks: onFilter,
-          routeCount: listedRouteCount(list.candidates, list.back, list.listing, list.modePicks),
-        }}
-        icon={<FilterIcon />}
-        tooltip={tooltip}
-        testId="chooser-filter"
-      />
-    </span>
+    <FloatingFilter
+      modeFilter={{
+        picks: list.modePicks,
+        onPicks: onFilter,
+        routeCount: listedRouteCount(list.candidates, list.back, list.listing, list.modePicks),
+      }}
+      tooltip={tooltip}
+      testId="chooser-filter"
+    />
   );
 }

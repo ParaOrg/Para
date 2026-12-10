@@ -1237,7 +1237,7 @@ if (!RUNS_ONE_OFFS) {
         `"${named}"; ${litBoth.length} lit, ${listedBoth.length} listed; menu ${await menu.count()}, list ${await chooser.count()}, focus back ${isFocusBack}`,
       );
       await filterTo('All');
-      // Left on one kind of ride, the map keeps it (the owner, 2026-12-10): with nothing open its
+      // Left on one kind of ride, the map keeps it: with nothing open its
       // own filter stands over locate-me and says so, the map draws fewer routes, and a new list
       // would start on it; All again from there draws them all.
       const restingCount = () =>

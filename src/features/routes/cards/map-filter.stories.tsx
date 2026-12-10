@@ -112,6 +112,21 @@ export const Filtered: Story = {
   },
 };
 
+/** No route on the map yet (the published map still on its way), or none of the kinds picked: "Show 0 routes". */
+export const Empty: Story = {
+  render: (args) => (
+    <MapFilter directions={[]} picks={args.picks} onFilter={args.onFilter} tooltip="right" />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
+    const menu = within(
+      await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Filter' }),
+    );
+    await expect(menu.getByText(/0 routes/)).toBeInTheDocument();
+  },
+};
+
 /** On a phone's map, 393 wide, over locate-me in the right-hand column, the explore cards under. */
 export const OnPhone: Story = {
   decorators: [

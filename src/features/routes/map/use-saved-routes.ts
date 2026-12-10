@@ -114,7 +114,7 @@ export function useSavedRoutes<T extends Direction>(
   const [listing, setListing] = useState<Listing>('every-line');
   /**
    * The kinds of ride the lists narrow to (ModeFilterMenu), several at once, none picked being All.
-   * Kept from list to list, as picked on the map's own filter (the owner's call): the map lights
+   * Kept from list to list, as picked on the map's own filter: the map lights
    * what passes them, as the cards show, and the public map draws only those at rest; a hotspot's
    * own card does not follow them.
    */

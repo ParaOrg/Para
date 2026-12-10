@@ -17,7 +17,7 @@ interface FilterOverLocateProps {
 }
 
 /**
- * The funnel over locate-me (the owner's call, 2026-12-10): a route list's filter while one is up
+ * The funnel over locate-me: a route list's filter while one is up
  * and not floating; with nothing open, the map's own (MapFilter), from the first look. Nothing over
  * a trip or a hotspot's card. The picks are one, kept by useSavedRoutes, so either narrows both.
  */
