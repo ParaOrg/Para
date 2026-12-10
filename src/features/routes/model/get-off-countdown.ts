@@ -70,8 +70,7 @@ export function getOffCountdown(
     trip.isLoop && previous
       ? mod(metresAlong(trip.line, trip.getOffAt) - previous.alongM, whole)
       : null;
-  const movement =
-    trip.isLoop && previous ? mod(progress.alongM - previous.alongM, whole) : 0;
+  const movement = trip.isLoop && previous ? mod(progress.alongM - previous.alongM, whole) : 0;
   const movedForward = movement > 0 && movement <= whole / 2;
   const passedStop =
     trip.isLoop &&
