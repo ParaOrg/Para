@@ -366,6 +366,21 @@ database the revert refuses while the list holds an email, then, once it is empt
 schema as before and re-applying passes the check. The function itself is checked by
 `tests/unit/waitlist-test.mjs`, with a fake fetch.
 
+## waitlist-end.sh
+
+`migrations/20261210120000_stop_waitlist_writes.sql` and `migrations/20261210120100_drop_waitlist.sql` on
+databases of their own, run by `run.sh` or alone:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/waitlist-end.sh
+
+Each database starts from `bootstrap.sql` and the waitlist as the live project has it (its paste file, and two
+emails). Stop is applied twice (the second run must stop and change nothing), its check's rolled-back part must
+raise nothing and its 5 read-only rows be `t`, and both emails must still be there; reverted twice, the old
+function's role adds again, and re-applying passes the check. Stop must refuse a database with no list, and one
+with a function that names the list. The drop must refuse before stop is applied and with its line still `'no'`;
+with `'yes'` the list goes, its 2 rows are `t` and a second run stops; reverted twice the table is back, empty and
+closed, and stop's check passes on it.
+
 ## schema-snapshot.sh
 
 `../schema/snapshot.sql` is the `public` and `private` schemas as the live project has them, in one file:
