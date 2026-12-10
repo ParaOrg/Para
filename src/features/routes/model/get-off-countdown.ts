@@ -17,8 +17,8 @@ export interface GetOffTrip {
   isLoop: boolean;
 }
 
-/** On a loop, a fix up to this far behind is a wobble; any farther is the way round. */
-const WOBBLE_M = 300;
+/** A fix up to this far behind the progress is a wobble, and holds it (a quarter of a short loop). */
+const BACK_M = 100;
 /** A move between fixes this long tells the way the commuter goes; a longer gap may turn corners. */
 const WAY_MIN_M = 20;
 const WAY_MAX_M = 300;
@@ -40,9 +40,10 @@ export type Reminder = 'two' | 'next' | 'here';
 const mod = (value: number, whole: number): number => ((value % whole) + whole) % whole;
 
 /**
- * The progress a fix gives. Of the places on the line it could be on (the way out and the way back
- * on one road), the least step forward, on a stretch that runs the way the commuter moved when the
- * move is short enough to tell. A step back holds the progress, so the count never goes up.
+ * The progress a fix gives, of the places on the line it could be on (the way out and the way back
+ * on one road). The first fix takes the earliest. Then a place up to BACK_M behind holds the
+ * progress, so a wobble never moves it, nor counts up; else the least step forward, on a stretch
+ * running the way the commuter moved when the move is short enough to tell.
  */
 function progressAfter(
   trip: GetOffTrip,
@@ -51,19 +52,28 @@ function progressAfter(
   previous: GetOffProgress | null,
 ): GetOffProgress {
   const places = placesNear(trip.line, fix);
-  if (!previous) return { alongM: places[0]?.alongM ?? 0, at: fix };
+  if (!previous)
+    return { alongM: Math.min(...places.map((place) => place.alongM), whole), at: fix };
+  const backM = trip.isLoop ? Math.min(BACK_M, whole / 4) : BACK_M;
+  const stepOf = (alongM: number): number => {
+    const diff = alongM - previous.alongM;
+    if (!trip.isLoop) return diff;
+    const forward = mod(diff, whole);
+    return forward > whole - backM ? forward - whole : forward;
+  };
+  const held = { alongM: previous.alongM, at: fix };
+  if (places.some((place) => stepOf(place.alongM) <= 0 && stepOf(place.alongM) >= -backM)) {
+    return held;
+  }
   const moved = metresEastNorth(previous.at, fix);
   const movedM = Math.hypot(moved[0], moved[1]);
   const isWayKnown = movedM >= WAY_MIN_M && movedM <= WAY_MAX_M;
-  const steps = places
+  const next = places
     .filter((place) => !isWayKnown || place.way[0] * moved[0] + place.way[1] * moved[1] > 0)
-    .map((place) => {
-      const diff = place.alongM - previous.alongM;
-      return { place, step: trip.isLoop ? mod(diff, whole) : diff };
-    })
-    .filter(({ step }) => step >= 0 && !(trip.isLoop && step > whole - WOBBLE_M))
-    .sort((a, b) => a.step - b.step);
-  return { alongM: steps[0]?.place.alongM ?? previous.alongM, at: fix };
+    .map((place) => ({ place, step: stepOf(place.alongM) }))
+    .filter(({ step }) => step > 0)
+    .sort((x, y) => x.step - y.step)[0];
+  return next ? { alongM: next.place.alongM, at: fix } : held;
 }
 
 /**
