@@ -765,10 +765,13 @@ run), and so do `takedown`'s, which the nightly publish reads through.
 
 # Applying waitlist to the live project
 
-**Applied live** on 2026-11-12 (ledger `20261112124300`). Do not reapply. `public.waitlist` holds the
-emails people left on `/app/` and Coming soon to be told when the app is out. The form, Coming soon and the
-`waitlist` Edge Function that wrote to it are gone from the code; nothing in the app reads the table. Its
-three files stay as the record of how it was made:
+**Applied live** on 2026-11-12 (ledger `20261112124300`, read from the live ledger). Nothing to do here: do not
+reapply. `public.waitlist` holds the emails people left on `/app/` and Coming soon to be told when the app is
+out. Nothing in the app reads it. The form on `/app/` and the `waitlist` Edge Function's code are removed from the
+repo; Coming soon goes with the site Worker's switch (#1439). The deployed function, its secrets and the table's
+end are the owner's steps in "Ending the waitlist" (#1440). The schema snapshot does not list the table yet
+(`verify/schema-snapshot.sh`): adding it needs a `--write` on Postgres 17, a change of its own. Its three files
+stay as the record of how it was made:
 
 | File | What it does |
 | --- | --- |
