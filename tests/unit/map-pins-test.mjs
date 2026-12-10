@@ -21,6 +21,7 @@ import {
   hotspotPinsData,
 } from '../../src/features/routes/map/hotspot-pins.ts';
 import { NAMES_FROM } from '../../src/features/routes/map/saved-hotspots-labels.ts';
+import { TERMINAL_DOTS_MIN_ZOOM } from '../../src/features/routes/map/terminal-points.ts';
 import { hiddenHotspotFilters } from '../../src/features/routes/map/saved-hotspots-layers.ts';
 import {
   HOTSPOTS_FILL_LAYER,
@@ -122,19 +123,17 @@ const barReads = (metres) => {
   return [5, 3, 2, 1].find((step) => step * tens <= metres) * tens;
 };
 
-test('the pins come in the moment the scale bar first reads 500 m: its 100 px under 1000 m', () => {
-  assert.ok(Math.abs(barMetres(PINS_FROM_ZOOM) - 1000) < 1e-6);
-  assert.ok(Math.abs(PINS_FROM_ZOOM - 12.89) < 0.01, `${PINS_FROM_ZOOM}`);
-  assert.equal(barReads(barMetres(PINS_FROM_ZOOM - 0.01)), 1000);
-  assert.equal(barReads(barMetres(PINS_FROM_ZOOM + 0.01)), 500);
+test('the pins come in the moment the scale bar first reads 300 m: its 100 px under 500 m', () => {
+  assert.ok(Math.abs(barMetres(PINS_FROM_ZOOM) - 500) < 1e-6);
+  assert.ok(Math.abs(PINS_FROM_ZOOM - 13.89) < 0.01, `${PINS_FROM_ZOOM}`);
+  assert.equal(barReads(barMetres(PINS_FROM_ZOOM - 0.01)), 500);
+  assert.equal(barReads(barMetres(PINS_FROM_ZOOM + 0.01)), 300);
 });
 
-test('the names come in the moment the scale bar first reads 300 m: its 100 px under 500 m', () => {
+test("the names, the studio's possible terminals and the pins come in together, at 13.89", () => {
   assert.ok(Math.abs(barMetres(NAMES_FROM) - 500) < 1e-6);
-  assert.ok(Math.abs(NAMES_FROM - 13.89) < 0.01, `${NAMES_FROM}`);
-  assert.equal(barReads(barMetres(NAMES_FROM - 0.01)), 500);
-  assert.equal(barReads(barMetres(NAMES_FROM + 0.01)), 300);
-  assert.ok(NAMES_FROM > PINS_FROM_ZOOM, 'the pins before the names');
+  assert.equal(NAMES_FROM, PINS_FROM_ZOOM);
+  assert.equal(TERMINAL_DOTS_MIN_ZOOM, PINS_FROM_ZOOM);
 });
 
 test('the dot is 6 px across to zoom 11, grows evenly to 16 px at the pins, and never past it', () => {

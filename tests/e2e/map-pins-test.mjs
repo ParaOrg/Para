@@ -33,7 +33,7 @@ const { check, tally } = harness();
 const SHOTS = process.env.PARA_SHOTS;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
-/** Zoomed in, well past where a pin would start (12.89, the scale bar at 500 m), and zoomed out. */
+/** Zoomed in, well past where a pin would start (13.89, the scale bar at 300 m), and zoomed out. */
 const ZOOMED_IN = 17.5;
 const ZOOMED_OUT = 12.5;
 /** Either side of the names' zoom (13.89, the scale bar at 300 m). */
@@ -589,7 +589,7 @@ let looked;
     again > 0 && asked.length === 1,
     `${again} drawn; ${asked.length} asked`,
   );
-  // A moment at street zoom for anything that would come: the dots wait for zoom 13.
+  // A moment at street zoom for anything that would come: the dots wait for zoom 13.89.
   await settle(page, lift, 17);
   await page.waitForTimeout(1500);
   const terminals = await page.evaluate(() => ({

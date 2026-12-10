@@ -26,15 +26,16 @@ export const PIN = LAYERS.hotspotsPin;
 export const DOT = LAYERS.hotspotsDot;
 
 /** The most ground the scale bar's width may cover with the pins drawn. */
-const PINS_WITHIN_M = 1000;
+const PINS_WITHIN_M = 500;
 
 /**
  * The zoom from which a hotspot shows its pin, and below which its dot: the
- * moment the scale bar first reads 500 m (the owner's choice), once its width
- * covers less than 1000 m, zoom 12.89. The bar steps 1, 2, 3, 5: it reads 1 km
- * while its width covers 2000 m down to 1000 m, and 500 m below that. One zoom
- * on every page, so the pins come in at the same scale everywhere; the names
- * follow a zoom later (NAMES_FROM).
+ * moment the scale bar first reads 300 m (the owner's choice), once its width
+ * covers less than 500 m, zoom 13.89. The bar steps 1, 2, 3, 5: it reads 500 m
+ * while its width covers 1000 m down to 500 m, and 300 m below that. Farther
+ * out, at the commuter map's opening view, the routes alone. One zoom on every
+ * page, so the pins come in at the same scale everywhere, with the names
+ * (NAMES_FROM) and the terminals' markers (TERMINAL_MARKER_ZOOM).
  */
 export const PINS_FROM_ZOOM = zoomForScale(PINS_WITHIN_M, SCALE_RULE_LAT);
 
