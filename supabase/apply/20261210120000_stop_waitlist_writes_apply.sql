@@ -12,8 +12,11 @@
 
 begin;
 
--- 1. Before: the list is there, recorded, and this has not run. No function names the list: one
---    that does could still write to it, and is the owner's to look at before going on.
+-- 1. Before: the list is there, recorded, and this has not run. Nothing else can still reach it: no
+--    function names it or leans on it (a plpgsql body by its text, a BEGIN ATOMIC one by its
+--    dependency), no view or rule uses it, no trigger sits on it, no pg_cron job names it. A view or
+--    function runs with its owner's rights, so one would outlive every revoke below; the apply stops
+--    and names it, for the owner to look at first.
 do $$
 declare
   named text;
@@ -27,17 +30,39 @@ begin
   if not exists (select 1 from supabase_migrations.schema_migrations where name = 'waitlist') then
     raise exception 'stop_waitlist_writes: the waitlist migration is not in the ledger. Nothing was changed.';
   end if;
-  select string_agg(p.oid::regprocedure::text, ', ') into named
+  select string_agg(distinct p.oid::regprocedure::text, ', ') into named
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname not in ('pg_catalog', 'information_schema') and p.prosrc ilike '%waitlist%';
+  where n.nspname not in ('pg_catalog', 'information_schema')
+    and (p.prosrc ilike '%waitlist%'
+         or exists (select 1 from pg_depend d
+                    where d.classid = 'pg_proc'::regclass and d.objid = p.oid
+                      and d.refobjid = 'public.waitlist'::regclass));
   if named is not null then
     raise exception 'stop_waitlist_writes: these functions name the list: %. Nothing was changed.', named;
+  end if;
+  select string_agg(distinct r.ev_class::regclass::text, ', ') into named
+  from pg_depend d join pg_rewrite r on r.oid = d.objid
+  where d.classid = 'pg_rewrite'::regclass and d.refobjid = 'public.waitlist'::regclass
+    and r.ev_class <> 'public.waitlist'::regclass;
+  if named is not null then
+    raise exception 'stop_waitlist_writes: these views or rules use the list: %. Nothing was changed.', named;
+  end if;
+  if exists (select 1 from pg_rewrite where ev_class = 'public.waitlist'::regclass) then
+    raise exception 'stop_waitlist_writes: the list has a rule. Nothing was changed.';
   end if;
   if exists (select 1 from pg_trigger where tgrelid = 'public.waitlist'::regclass and not tgisinternal) then
     raise exception 'stop_waitlist_writes: the list has a trigger. Nothing was changed.';
   end if;
+  if to_regclass('cron.job') is not null then
+    execute $q$select string_agg(jobid::text, ', ') from cron.job where command ilike '%waitlist%'$q$ into named;
+    if named is not null then
+      raise exception 'stop_waitlist_writes: these pg_cron jobs name the list: %. Nothing was changed.', named;
+    end if;
+  end if;
 end $$;
 
+-- No email can arrive while the privileges change and the count is compared.
+lock table public.waitlist in share row exclusive mode;
 create temporary table before_count on commit drop as select count(*) as emails from public.waitlist;
 
 -- >>> supabase/migrations/20261210120000_stop_waitlist_writes.sql, unchanged

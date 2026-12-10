@@ -9,7 +9,8 @@
 begin;
 create function pg_temp.check(ok boolean, what text) returns void language plpgsql as $$
 begin if not coalesce(ok, false) then raise exception 'FAILED: %', what; end if; end $$;
--- Runs `statement` as the caller and passes only when it is refused for want of a privilege.
+-- Runs `statement` as the caller and passes only when it is refused (42501: no privilege, or row
+-- security).
 create function pg_temp.refused(statement text) returns boolean language plpgsql as $$
 begin
   execute statement;
@@ -43,7 +44,7 @@ select pg_temp.check((select count(*) from public.waitlist) = (select emails fro
   'every email is still on the list');
 rollback;
 
--- Part two: read-only. 5 rows, every ok should be t.
+-- Part two: read-only. 6 rows, every ok should be t.
 select 1 as n, 'no API role holds a privilege on the list' as what,
   not exists (
     select 1 from unnest(array['anon', 'authenticated', 'service_role']) as r(api_role)
@@ -55,10 +56,17 @@ select 2, 'no rule on the list', not exists (select 1 from pg_policies where sch
 union all
 select 3, 'row security is on', (select relrowsecurity from pg_class where oid = 'public.waitlist'::regclass)
 union all
-select 4, 'no function names the list', not exists (
+select 4, 'no function names the list or leans on it', not exists (
   select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname not in ('pg_catalog', 'information_schema') and p.prosrc ilike '%waitlist%')
+  where n.nspname not in ('pg_catalog', 'information_schema')
+    and (p.prosrc ilike '%waitlist%'
+         or exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid
+                      and d.refobjid = 'public.waitlist'::regclass)))
 union all
-select 5, 'the ledger has stop_waitlist_writes once',
+select 5, 'no view or rule uses the list', not exists (
+  select 1 from pg_depend d join pg_rewrite r on r.oid = d.objid
+  where d.classid = 'pg_rewrite'::regclass and d.refobjid = 'public.waitlist'::regclass)
+union all
+select 6, 'the ledger has stop_waitlist_writes once',
   (select count(*) = 1 from supabase_migrations.schema_migrations where name = 'stop_waitlist_writes')
 order by 1;

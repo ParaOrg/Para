@@ -1116,55 +1116,66 @@ and 3).
 # Ending the waitlist on the live project
 
 **Not applied live.** Para is live, so the waitlist's form (on `/app/` and Coming soon) and the `waitlist` Edge
-Function are gone from the code. Two migrations end the list itself, in two steps, weeks apart:
+Function are removed from the code, in the same release as the first migration below (#1439 and #1441). Two
+migrations end the list itself, in two steps, weeks apart:
 
-1. `20261210120000_stop_waitlist_writes`, with the release that takes the form away: no role but the owner's may
-   read or add to `public.waitlist` (the function's `service_role` loses its select and insert), and any rule on
-   it is dropped. Every email stays.
+1. `20261210120000_stop_waitlist_writes`, once that release is out: no role but the owner's may read or add to
+   `public.waitlist` (the function's `service_role` loses its select and insert), and any rule on it is dropped.
+   Every email stays.
 2. `20261210120100_drop_waitlist`, **only after the owner has told the people on the list that Para is live**:
-   the table and every email on it go, for good. It is not in the ledger until then, and must not be applied
-   before.
+   the table and every email in it go. It is not in the ledger until then, and must not be applied before. Copies
+   outside the table are not touched: Resend's logs of the confirmations it sent, and Supabase's backups until they
+   expire. Never run it, or any of these files, with `supabase db push`.
 
 | File | What it does |
 | --- | --- |
-| `20261210120000_stop_waitlist_writes_apply.sql` | One transaction. Checks this is not in the ledger, the list is there and `waitlist` is in the ledger, and no function names the list and no trigger sits on it (it stops and names any, for the owner to look at first). Applies `migrations/20261210120000_stop_waitlist_writes.sql` (carried unchanged; `verify/waitlist-end.sh` checks the copy). Checks `anon`, `authenticated` and `service_role` hold no privilege on the list, no rule is left, row security is on, and the number of emails is the same. Writes the ledger row `stop_waitlist_writes`. Any failed check raises and nothing is changed. A second run stops at the first check and changes nothing. |
-| `20261210120000_stop_waitlist_writes_check.sql` | Part one tries to read, add, change, delete and empty the list as `anon`, `authenticated` and `service_role`, proves each refused and every email still there, and rolls back. It reads no email. Part two is read-only: 5 rows, all `ok` should be `t`. |
-| `20261210120000_stop_waitlist_writes_revert.sql` | One transaction: gives `service_role` its select and insert back, as `waitlist` left it, and removes the ledger row. Touches no email. Safe to run twice. |
-| `20261210120100_drop_waitlist_apply.sql` | One transaction. Refuses unless the line at its top is changed from `'no'` to `'yes'`, `stop_waitlist_writes` is in the ledger, this is not, the list is there and no view or other table's key leans on it. Applies `migrations/20261210120100_drop_waitlist.sql` (carried unchanged), checks the list is gone, writes the ledger row `drop_waitlist`. A second run stops at the first check and changes nothing. |
+| `20261210120000_stop_waitlist_writes_apply.sql` | One transaction. Checks this is not in the ledger, the list is there and `waitlist` is in the ledger, and nothing else can still reach the list: no function names it or leans on it (a `BEGIN ATOMIC` one included), no view or rule uses it, no trigger sits on it, no pg_cron job names it. It stops and names any it finds, for the owner to look at first. Locks the list, applies `migrations/20261210120000_stop_waitlist_writes.sql` (carried unchanged; `verify/waitlist-end.sh` checks the copy), and checks `anon`, `authenticated` and `service_role` hold no privilege on it, no rule is left, row security is on, and the number of emails is the same. Writes the ledger row `stop_waitlist_writes`. Any failed check raises and nothing is changed. A second run stops at the first check and changes nothing. |
+| `20261210120000_stop_waitlist_writes_check.sql` | Part one tries to read, add, change, delete and empty the list as `anon`, `authenticated` and `service_role`, proves each refused and every email still there, and rolls back. It reads no email. Part two is read-only: 6 rows, all `ok` should be `t`. |
+| `20261210120000_stop_waitlist_writes_revert.sql` | One transaction: gives `service_role` its select and insert back, as `waitlist` left it, and removes the ledger row. Touches no email. Refuses once `drop_waitlist` is applied. Safe to run twice. |
+| `20261210120100_drop_waitlist_apply.sql` | One transaction. Refuses unless its `set_config` line is changed from `'no'` to `'yes'`, `stop_waitlist_writes` is in the ledger, this is not, the list is there and no view or other table's key leans on it. Applies `migrations/20261210120100_drop_waitlist.sql` (carried unchanged; the migration carries the same guard, so the bare file refuses too), checks the list is gone, writes the ledger row `drop_waitlist`. A second run stops at the first check and changes nothing. |
 | `20261210120100_drop_waitlist_check.sql` | Read-only: 2 rows, all `ok` should be `t`. |
-| `20261210120100_drop_waitlist_revert.sql` | One transaction: makes the table again, **empty** and closed as `stop_waitlist_writes` left it, and removes the ledger row. No email comes back. Safe to run twice. |
+| `20261210120100_drop_waitlist_revert.sql` | One transaction: makes the table again, **empty** and closed as `stop_waitlist_writes` left it, and removes the ledger row. No email comes back. Does nothing while `drop_waitlist` is not in the ledger. Safe to run twice. |
 
 ## Steps, with the release
 
-1. Run `20261210120000_stop_waitlist_writes_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
-2. Run `20261210120000_stop_waitlist_writes_check.sql`: part one ends with `ROLLBACK` and no error; part two gives
-   5 rows, all `ok = t`.
-3. Delete the Edge Function: Supabase → Edge Functions → `waitlist` → Settings → Delete function (or
+1. Wait until the release that removes the form is deployed (`/app/` shows no email field).
+2. Delete the Edge Function: Supabase → Edge Functions → `waitlist` → Settings → Delete function (or
    `supabase functions delete waitlist --project-ref smzwbqxttdyvohuizynl`).
-4. Delete its secrets: Supabase → Edge Functions → Secrets → delete `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY` and
-   `WAITLIST_FROM`. Leave `SUPABASE_*`, which Supabase sets. Supabase Auth's own Turnstile secret (Authentication
-   settings) and its SMTP key are separate and stay.
-5. In Resend, delete the sending-only API key made for the waitlist (API Keys). The key Supabase Auth's SMTP uses
+3. Delete its secrets: Supabase → Edge Functions → Secrets → delete `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY` and
+   `WAITLIST_FROM`. Leave the `SUPABASE_*` ones, which Supabase sets. `TURNSTILE_SECRET_KEY` was a copy of the
+   same Turnstile widget's secret that Supabase Auth holds for the studio's and contributor page's sign-in: only
+   the copy goes; do not rotate the widget's secret for this. The project's secret key the function read
+   (`SUPABASE_SECRET_KEYS`) stays valid; rotating it is the owner's choice, not needed here.
+4. In Resend, delete the sending-only API key made for the waitlist (API Keys). The key Supabase Auth's SMTP uses
    stays.
-6. Record the ledger version
+5. Run `20261210120000_stop_waitlist_writes_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+6. Run `20261210120000_stop_waitlist_writes_check.sql`: part one ends with `ROLLBACK` and no error; part two gives
+   6 rows, all `ok = t`.
+7. Record the ledger version
    (`select version from supabase_migrations.schema_migrations where name = 'stop_waitlist_writes';`) in
    `migrations/README.md`.
 
 To read the list for the announcement: `select email from public.waitlist order by created_at;` in the SQL editor.
+Sending it with every address in Bcc keeps the people on the list from seeing each other's.
 
 ## Steps, after the announcement
 
 1. Export the list first only if a copy must be kept, and never into the repo.
-2. In `20261210120100_drop_waitlist_apply.sql`, change `'no'` to `'yes'` on the `set_config` line, then run the
-   whole file. It ends with `COMMIT`; an error means nothing changed.
+2. Paste `20261210120100_drop_waitlist_apply.sql` into the SQL editor, change `'no'` to `'yes'` on its
+   `set_config` line there (never in the repo's copy), and run it. It ends with `COMMIT`; an error means nothing
+   changed.
 3. Run `20261210120100_drop_waitlist_check.sql`: 2 rows, all `ok = t`.
 4. Record the ledger version in `migrations/README.md`, and regenerate `src/shared/types/database.types.ts`: the
    `waitlist` type goes.
 
+The schema snapshot (`verify/schema-snapshot.sh`, `schema/snapshot.sql`) does not list `waitlist` yet, though it
+was applied live in November; adding it, then these two, needs a `--write` on Postgres 17, a change of its own.
+
 ## Recovery
 
-- An apply refused: nothing changed. The message names what it found; a function or trigger it names is the
-  owner's to look at before going on.
+- An apply refused: nothing changed. The message names what it found. A function, view, trigger or job it names
+  is the owner's to look at: drop it, or change it so it no longer reaches the list (an export function the owner
+  wrote included), then apply again.
 - Writes must be opened again (the form is not coming back, so only for a reason of the owner's): run
   `20261210120000_stop_waitlist_writes_revert.sql`.
 - The drop cannot be undone: its revert makes an empty table.
