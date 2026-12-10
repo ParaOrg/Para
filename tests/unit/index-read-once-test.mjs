@@ -1,6 +1,6 @@
 // The published index read once a load (src/features/routes/published/fetch-index.ts and
 // parse-index.ts). On a return visit the map opens framed on the copy kept from the last visit
-// (openingDirections), and the network's answer is most often that same file: it is that copy,
+// (openingIndex), and the network's answer is most often that same file: it is that copy,
 // not a second read and validation of it. A file of rows this app reads whole is validated once,
 // not row by row and then whole. The results are the same as reading each answer on its own.
 //
@@ -13,6 +13,9 @@ import { indexDirectionSchema } from '../../src/features/routes/published/index-
 import { MAP_FILE_SCHEMA, MAP_FILE_URL } from '../../src/features/routes/published/map-file.ts';
 import { parseIndex } from '../../src/features/routes/published/parse-index.ts';
 import { cacheStorageMapFiles } from '../../src/features/routes/map/map-file-store.ts';
+
+/** The directions of the index the public map opens on (openingIndex), null with none. */
+const directionsOf = (index) => index?.directions ?? null;
 
 const text = readFileSync(new URL('../../public/data/index.v6.json', import.meta.url), 'utf8');
 const published = JSON.parse(text);
@@ -110,7 +113,7 @@ test('a return visit: the answer that is the kept copy is that copy, read once',
   try {
     const reader = await fresh();
     const loading = reader.fetchIndex();
-    const framing = await reader.openingDirections();
+    const framing = await reader.openingIndex().then(directionsOf);
     answer();
     const file = await loading;
     assert.equal(file.directions, framing, 'the same read, not a second');
@@ -129,7 +132,7 @@ test('an answer that differs from the kept copy is read on its own', async () =>
   try {
     const reader = await fresh();
     const loading = reader.fetchIndex();
-    const framing = await reader.openingDirections();
+    const framing = await reader.openingIndex().then(directionsOf);
     answer();
     const file = await loading;
     assert.notEqual(file.directions, framing);
@@ -154,7 +157,7 @@ test("index.html's request: the answer that is the kept copy is that copy too", 
   try {
     const reader = await fresh();
     const loading = reader.fetchIndex();
-    const framing = await reader.openingDirections();
+    const framing = await reader.openingIndex().then(directionsOf);
     answer();
     const file = await loading;
     assert.equal(file.directions, framing, 'the same read, not a second');
@@ -173,7 +176,7 @@ test('a kept copy that comes after the answer is not read at all', async () => {
     const parses = await parsesOf(text, async () => {
       const reader = await fresh();
       const loading = reader.fetchIndex();
-      const framing = reader.openingDirections();
+      const framing = reader.openingIndex().then(directionsOf);
       const file = await loading;
       open();
       assert.equal(await framing, file.directions);
@@ -192,7 +195,7 @@ test('a return visit parses the kept text once, and the same answer not at all',
     const parses = await parsesOf(text, async () => {
       const reader = await fresh();
       const loading = reader.fetchIndex();
-      await reader.openingDirections();
+      await reader.openingIndex().then(directionsOf);
       answer();
       await loading;
     });
