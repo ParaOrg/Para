@@ -13,15 +13,13 @@
 //     default, auto-trailing-slash).
 //
 // The script (workers/site/src/index.ts) runs first for /api/*, where it
-// answers a commuter's route report at /api/report, and for every
-// page address, where on the production site it answers with Coming soon in
-// the map's place (coming-soon.ts). The built folders below that hold no page
-// of the map's (the hashed bundles, the published map's data, icons, the
-// editor, the contributor page, Coming soon itself and /app/'s fonts) are
-// served from dist/ as above, without the script. The report's two secrets,
-// REPORT_DATABASE_URL and TURNSTILE_SECRET_KEY, are set by the owner in the
-// dashboard (Workers & Pages → para → Settings → Variables and Secrets), never
-// here.
+// answers a commuter's route report at /api/report, and for the download
+// page, /app/, which on the production site redirects to the map
+// (app-page.ts). Every other address, the map's offline worker /sw.js among
+// them, is served from dist/ as above, without the script. The report's two
+// secrets, REPORT_DATABASE_URL and TURNSTILE_SECRET_KEY, are set by the owner
+// in the dashboard (Workers & Pages → para → Settings → Variables and
+// Secrets), never here.
 {
   "name": "para",
   "main": "workers/site/src/index.ts",
@@ -32,16 +30,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": [
-      "/*",
-      "!/assets/*",
-      "!/data/*",
-      "!/icons/*",
-      "!/studio/*",
-      "!/contribute/*",
-      "!/coming-soon/*",
-      "!/app/fonts/*",
-    ],
+    "run_worker_first": ["/api/*", "/app", "/app/*", "!/app/fonts/*"],
   },
   // Five reports a minute from one sender. The limiter is keyed by the
   // sender's address in Cloudflare's memory; the address is never stored or

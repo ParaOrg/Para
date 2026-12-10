@@ -1,8 +1,9 @@
 # para (the site's Worker)
 
 The Worker that serves the site, `para` (`wrangler.jsonc` at the repo root). Every address is served from
-`dist/` as before. Only `/api/*` runs this script (`run_worker_first`), and it answers one address:
-`/api/report`, a commuter's route report. Its record and ADR are in open draft PR #909, not yet merged;
+`dist/` as before. Only `/api/*` and the download page, `/app/`, run this script (`run_worker_first`).
+It answers one address, `/api/report`, a commuter's route report; on the production site `/app/`
+redirects to the map until the owner says it is ready (`src/app-page.ts`). Its record and ADR are in open draft PR #909, not yet merged;
 ADR 0010 is now another decision, so #909's ADR takes the next free number, 0012, when it resumes.
 
 ## /api/report

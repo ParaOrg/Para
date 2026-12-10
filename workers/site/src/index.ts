@@ -1,14 +1,13 @@
-import { servePage } from './coming-soon';
+import { servePage } from './app-page';
 import { handleReport } from './report';
 import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
 
 /**
- * The site's Worker, `para`. wrangler.jsonc sends /api/* here, and every page address
- * (run_worker_first): /api/report is the route report, and a page is served from dist/, with Coming
- * soon in the map's place on the production site (coming-soon.ts). The built files under /assets/,
- * /data/, /fonts/ and /icons/, the editor and the contributor page are served from dist/ without
- * this script running.
+ * The site's Worker, `para`. wrangler.jsonc sends /api/* here, and the download page's addresses
+ * (run_worker_first): /api/report is the route report, and a page is served from dist/, with /app/
+ * redirected to the map on the production site (app-page.ts). Every other address is served from
+ * dist/ without this script running.
  */
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
