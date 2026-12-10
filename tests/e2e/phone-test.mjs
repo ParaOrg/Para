@@ -5678,18 +5678,17 @@ if (runsPart(2)) {
       `list shown ${await listShown()}, trip ${await trip().count()}`,
     );
     if (await listShown()) {
-      // A card per place they leave from and livery, the way the trip went (departures.ts
-      // routeCards): a jeep and an e-jeep from one place are two cards. A row for each.
+      // As many cards as the app groups the fan into, the way the trip went (departures.ts
+      // routeCards: a place and livery each, so a jeep and an e-jeep from one place are two,
+      // and a rail line's bounds and a loop apart). A row for each direction.
       const ends = fan.map((d) => (d.name ?? '').split(' → '));
-      const liveries = await page.evaluate(
-        (directions) =>
-          import('/src/features/routes/model/liveries.ts').then(({ liveryOf }) =>
-            directions.map(liveryOf),
+      const cards = await page.evaluate(
+        ({ directions, back }) =>
+          import('/src/features/routes/model/departures.ts').then(
+            ({ routeCards }) => routeCards(directions, back).length,
           ),
-        fan,
+        { directions: fan, back: fannedOne.reversed },
       );
-      const cards = new Set(ends.map(([from = ''], i) => `${from.toLowerCase()}|${liveries[i]}`))
-        .size;
       const title = `${cards} ${cards === 1 ? 'Route' : 'Routes'}`;
       const named = await chooser.first().getAttribute('aria-label');
       check(`  named "${title}", a card per place and livery`, named === title, String(named));
