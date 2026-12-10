@@ -48,7 +48,13 @@ test('the committed files read through the studio’s schema', () => {
   assert.equal(carousel.isClipped, false);
   assert.equal(carousel.stops[0].name, 'Monumento/MCU');
   assert.equal(carousel.provenance['source:ref'], 'LTFRB Memorandum Circular 2022-067');
-  assert.equal(carousel.gaps.length, 1);
+  // OSM closes and opens gaps between extracts, so the live file is held to the shape only;
+  // the made-up lines below test what a gap does.
+  for (const gap of carousel.gaps) {
+    assert.ok(Number.isInteger(gap.after) && gap.after >= 0, `gap after ${gap.after}`);
+    assert.ok(gap.after < carousel.line.length - 1, `gap after ${gap.after} inside the line`);
+    assert.ok(gap.metres > 0, `gap of ${gap.metres} m`);
+  }
 });
 
 test('the fetchers read the files by their URLs and fail on a missing one', async () => {
