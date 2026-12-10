@@ -100,6 +100,11 @@ test('on a loop a fix a little back is a wobble, and one just past the stop is s
   assert.deepEqual(wobble, first);
   const [just] = ride(loop([]), [pt(0, 530)]);
   assert.deepEqual(just, { kind: 'here' });
+  const [near, past] = ride(loop([]), [pt(0, 530), pt(0, 600)]);
+  assert.deepEqual(near, { kind: 'here' });
+  assert.deepEqual(past, { kind: 'past' });
+  const [, jumpedPast] = ride(loop([]), [pt(0, 400), pt(0, 600)]);
+  assert.deepEqual(jumpedPast, { kind: 'past' });
 });
 
 test('the reminder says two to go, then next, then here, each once and never backwards', () => {

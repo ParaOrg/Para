@@ -18,6 +18,8 @@ export interface GetOffTrip {
 /** How far along the line the commuter has got. Hand it back with the next fix. */
 export interface GetOffProgress {
   alongM: number;
+  stopPassed?: boolean;
+  stopSide?: 'before' | 'after';
 }
 
 export type GetOffStatus =
@@ -56,25 +58,50 @@ export function getOffCountdown(
   previous: GetOffProgress | null,
 ): { status: GetOffStatus; progress: GetOffProgress } {
   const whole = lineLength(trip.line);
+  if (whole === 0) return { status: { kind: 'here' }, progress: { alongM: 0 } };
   const progress = progressAfter(trip, whole, fix, previous);
-  if (whole === 0) return { status: { kind: 'here' }, progress };
   const ahead = (to: LngLat): number => {
     const diff = metresAlong(trip.line, to) - progress.alongM;
     return trip.isLoop ? mod(diff, whole) : diff;
   };
   const remaining = ahead(trip.getOffAt);
+  const behind = trip.isLoop ? whole - remaining : 0;
+  const previousRemaining =
+    trip.isLoop && previous
+      ? mod(metresAlong(trip.line, trip.getOffAt) - previous.alongM, whole)
+      : null;
+  const movement =
+    trip.isLoop && previous ? mod(progress.alongM - previous.alongM, whole) : 0;
+  const movedForward = movement > 0 && movement <= whole / 2;
+  const passedStop =
+    trip.isLoop &&
+    (previous?.stopPassed === true ||
+      (movedForward &&
+        behind > GET_OFF_HERE_M &&
+        ((previousRemaining !== null && previousRemaining <= movement) ||
+          previous?.stopSide === 'after')));
+  const stopSide =
+    trip.isLoop && remaining <= GET_OFF_HERE_M
+      ? 'before'
+      : trip.isLoop && behind <= GET_OFF_HERE_M
+        ? 'after'
+        : undefined;
+  const nextProgress: GetOffProgress = trip.isLoop
+    ? { ...progress, stopPassed: passedStop, stopSide }
+    : progress;
+  if (passedStop) return { status: { kind: 'past' }, progress: nextProgress };
   if (remaining <= GET_OFF_HERE_M && remaining >= -GET_OFF_HERE_M) {
-    return { status: { kind: 'here' }, progress };
+    return { status: { kind: 'here' }, progress: nextProgress };
   }
   if (trip.isLoop && whole - remaining <= GET_OFF_HERE_M)
-    return { status: { kind: 'here' }, progress };
-  if (remaining < 0) return { status: { kind: 'past' }, progress };
+    return { status: { kind: 'here' }, progress: nextProgress };
+  if (remaining < 0) return { status: { kind: 'past' }, progress: nextProgress };
   const left = trip.hintuans
     .map(ahead)
     .filter((metres) => metres > 0 && metres < remaining - GET_OFF_HERE_M).length;
   const status: GetOffStatus =
     left > 0 ? { kind: 'hintuans', left } : { kind: 'distance', metres: remaining };
-  return { status, progress };
+  return { status, progress: nextProgress };
 }
 
 const ORDER: readonly Reminder[] = ['two', 'next', 'here'];
