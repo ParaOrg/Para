@@ -190,19 +190,9 @@ await page.getByRole('button', { name: 'Undo' }).click();
 await page.waitForTimeout(200);
 check('undo after redo takes them off again', (await page.evaluate(cornersNow)) === 2);
 
-// draft survives reload with kind: the reload waits for the third corner, as a fixed wait let a
-// slow runner reload before the click had landed.
-await page.mouse.click(cx + 80, cy + 60);
-const cornersBefore = await page
-  .waitForFunction(
-    async () => ((await window.__src('draw-points'))?.features?.length ?? 0) === 3,
-    null,
-    { timeout: 5000 },
-  )
-  .then(() => 3)
-  .catch(() => page.evaluate(cornersNow));
-check('the third corner is placed before the reload', cornersBefore === 3, `${cornersBefore}`);
-// What the draft holds on either side of the reload, for the check below to say.
+// draft survives reload with kind. The reload waits until the third corner is on the map and in
+// the stored draft: on a slow runner the click can land after a fixed wait. The wait polls from
+// Node, as page.waitForFunction takes an async predicate's promise for a truthy answer at once.
 const storedCorners = () =>
   page.evaluate(() => {
     try {
@@ -213,6 +203,20 @@ const storedCorners = () =>
       return -1;
     }
   });
+const thirdCornerKept = async () => {
+  for (let i = 0; i < 50; i++) {
+    if ((await page.evaluate(cornersNow)) === 3 && (await storedCorners()) === 3) return true;
+    await page.waitForTimeout(100);
+  }
+  return false;
+};
+await page.mouse.click(cx + 80, cy + 60);
+const isThirdKept = await thirdCornerKept();
+check(
+  'the third corner is placed and kept in the draft before the reload',
+  isThirdKept,
+  `${await page.evaluate(cornersNow)} on the map, ${await storedCorners()} stored`,
+);
 const storedBefore = await storedCorners();
 await page.reload({ waitUntil: 'load' });
 const storedAfter = await storedCorners();
