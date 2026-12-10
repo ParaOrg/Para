@@ -50,9 +50,9 @@ test('with no place, or at the centre itself, the bound is southbound', () => {
 });
 
 test('an exactly diagonal place goes north–south', () => {
-  // On the equator a degree is a degree each way: one south and one west of the centre is diagonal.
-  assert.equal(boundToward([-1, 0], [0, 1]), 'Northbound');
-  assert.equal(boundToward([1, 1], [0, 0]), 'Southbound');
+  // About the equator a degree is a degree each way: one east and one south of the centre.
+  assert.equal(boundToward([1, -0.5], [0, 0.5]), 'Northbound');
+  assert.equal(boundToward([-1, 0.5], [0, -0.5]), 'Southbound');
 });
 
 test('a road direction takes its bound from its line, start to end', () => {
@@ -170,4 +170,106 @@ test('a train takes its bound as riders say it, whatever its line', () => {
     },
   );
   assert.equal(directionBound(out), 'Southbound');
+});
+
+test('of two directions on the bound, the one running most toward it; the bound wins over the line', () => {
+  // A train drawn against its stations: by the stations Southbound, by its line northward.
+  const southByStations = road(
+    'mrt',
+    false,
+    [
+      [121, 14.5],
+      [121, 14.7],
+    ],
+    {
+      name: 'North Avenue → Taft Avenue',
+      route: { name: 'North Avenue – Taft Avenue', mode: 'train', routeCode: 'MRT-3' },
+    },
+  );
+  const northByStations = road(
+    'mrt',
+    true,
+    [
+      [121, 14.7],
+      [121, 14.5],
+    ],
+    {
+      name: 'Taft Avenue → North Avenue',
+      route: { name: 'North Avenue – Taft Avenue', mode: 'train', routeCode: 'MRT-3' },
+    },
+  );
+  const shown = facingDirections([southByStations, northByStations], 'Southbound');
+  assert.deepEqual(
+    shown.map((v) => v.id),
+    ['mrt-out'],
+  );
+});
+
+test('a loop drawn both ways shows its outbound direction, whatever its line leans', () => {
+  const route = { name: 'Loop', mode: 'jeepney', isLoop: true };
+  const out = road(
+    'l',
+    false,
+    [
+      [121, 14.6],
+      [121.01, 14.61],
+      [121, 14.6000001],
+    ],
+    { route },
+  );
+  const back = road(
+    'l',
+    true,
+    [
+      [121, 14.6],
+      [121.01, 14.59],
+      [121, 14.5999999],
+    ],
+    { route },
+  );
+  for (const bound of ['Northbound', 'Southbound', 'Eastbound', 'Westbound']) {
+    assert.deepEqual(
+      facingDirections([back, out], bound).map((v) => v.id),
+      ['l-out'],
+    );
+  }
+});
+
+test('a route drawn only the way back shows the way back; routes keep the order given', () => {
+  const backOnly = [
+    road('b', false, null),
+    road('b', true, [
+      [121, 14.7],
+      [121, 14.5],
+    ]),
+  ];
+  const ns = both('ns', [
+    [121, 14.7],
+    [121, 14.5],
+  ]);
+  const shown = facingDirections([ns[1], ...backOnly, ns[0]], 'Northbound');
+  assert.deepEqual(
+    shown.map((v) => v.id),
+    ['ns-back', 'b-back'],
+  );
+});
+
+test('a direction built from segments, with no shape, is read from its segments', () => {
+  const segmented = road('s', false, null, {
+    segments: [
+      {
+        coordinates: [
+          [121, 14.7],
+          [121, 14.6],
+        ],
+      },
+      {
+        coordinates: [
+          [121, 14.6],
+          [121, 14.5],
+        ],
+      },
+    ],
+  });
+  assert.equal(directionBound(segmented), 'Southbound');
 });

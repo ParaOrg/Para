@@ -21,11 +21,12 @@ const HEADING: Record<Bound, LngLat> = {
 };
 
 /**
- * A step east and north between two points on a flat patch, east shrunk by the cosine of the
- * latitude so a degree east weighs what it covers on the ground.
+ * A step east and north between two points on a flat patch, east shrunk by the cosine of their
+ * middle latitude, so a degree east weighs what it covers on the ground and a step and its reverse
+ * are each other's mirror.
  */
 function stepBetween(from: LngLat, to: LngLat): LngLat {
-  const shrink = Math.cos((from[1] * Math.PI) / 180);
+  const shrink = Math.cos(((from[1] + to[1]) * Math.PI) / 360);
   return [(to[0] - from[0]) * shrink, to[1] - from[1]];
 }
 
@@ -45,8 +46,8 @@ export function boundToward(at: LngLat | null, centre: LngLat): Bound {
 }
 
 /** A drawn direction's step from its first point to its last. */
-function directionStep(v: Direction): LngLat | null {
-  const line = directionLine(v);
+function directionStep(direction: Direction): LngLat | null {
+  const line = directionLine(direction);
   const [first, last] = [line[0], line[line.length - 1]];
   return first && last && line.length > 1 ? stepBetween(first, last) : null;
 }
@@ -55,15 +56,15 @@ function directionStep(v: Direction): LngLat | null {
  * A direction's bound: a train's or the Carousel's as riders say it (railBound), else its line's
  * from start to end. Null for a loop, which has no ends, and for a direction not drawn.
  */
-export function directionBound(v: Direction): Bound | null {
-  if (isLoop(v)) return null;
-  const step = directionStep(v);
-  return railBound(v) ?? (step && boundOfStep(step));
+export function directionBound(direction: Direction): Bound | null {
+  if (isLoop(direction)) return null;
+  const step = directionStep(direction);
+  return railBound(direction) ?? (step && boundOfStep(step));
 }
 
 /** How far a direction's start-to-end step runs toward a bound, as a share of its length. */
-function towardness(v: Direction, bound: Bound): number {
-  const step = directionStep(v);
+function towardness(direction: Direction, bound: Bound): number {
+  const step = directionStep(direction);
   if (!step) return -Infinity;
   const length = Math.hypot(step[0], step[1]);
   const [east, north] = HEADING[bound];
@@ -72,27 +73,31 @@ function towardness(v: Direction, bound: Bound): number {
 
 /**
  * The drawn directions the idle map shows, one per route, facing `bound`: the one on that bound;
- * when neither is (a route across it), the one whose line runs most toward it; on an exact tie,
- * the outbound one. A loop, or a route with one drawn direction, shows that one. Kept in the
- * order given.
+ * when none is (a route across it), the one whose line runs most toward it; on an exact tie, the
+ * outbound one, the first given among equals. A loop shows its outbound direction, and a route
+ * with one drawn direction that one. Kept in the order given.
  */
 export function facingDirections<T extends Direction>(directions: readonly T[], bound: Bound): T[] {
   const byRoute = new Map<string, T[]>();
-  for (const v of directions) {
-    if (!isDrawn(v)) continue;
-    byRoute.set(v.routeId, [...(byRoute.get(v.routeId) ?? []), v]);
+  for (const direction of directions) {
+    if (!isDrawn(direction)) continue;
+    byRoute.set(direction.routeId, [...(byRoute.get(direction.routeId) ?? []), direction]);
   }
   const shown = new Set<T>();
-  for (const pair of byRoute.values()) shown.add(facingOne(pair, bound));
-  return directions.filter((v) => shown.has(v));
+  for (const drawn of byRoute.values()) shown.add(facingOne(drawn, bound));
+  return directions.filter((direction) => shown.has(direction));
 }
 
 /** One route's drawn directions (one or more): the one facing `bound`. */
-function facingOne<T extends Direction>(pair: readonly T[], bound: Bound): T {
-  const onBound = pair.filter((v) => directionBound(v) === bound);
-  if (onBound.length === 1 && onBound[0]) return onBound[0];
-  const outboundFirst = [...pair].sort((a, b) => Number(a.reversed) - Number(b.reversed));
-  return outboundFirst.reduce((best, v) =>
-    towardness(v, bound) > towardness(best, bound) ? v : best,
+function facingOne<T extends Direction>(drawn: readonly T[], bound: Bound): T {
+  // Stable: the outbound first, and among equals the order given.
+  const outboundFirst = [...drawn].sort((a, b) => Number(a.reversed) - Number(b.reversed));
+  const [first] = outboundFirst;
+  // A loop's line ends where it starts: which way it leans says nothing.
+  if (first && outboundFirst.some(isLoop)) return first;
+  const onBound = outboundFirst.filter((direction) => directionBound(direction) === bound);
+  const choices = onBound.length > 0 ? onBound : outboundFirst;
+  return choices.reduce((best, direction) =>
+    towardness(direction, bound) > towardness(best, bound) ? direction : best,
   );
 }
