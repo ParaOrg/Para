@@ -20,8 +20,8 @@
 // VITE_HOTSPOT_TAPS; without, a tap on a box opens no place's card); and,
 // since 2026-10-04, that the end circles' GL program is compiled before any
 // tap and a trip's tap compiles none (since 2026-10-05 asked of it as the
-// first tap of a page of its own), and that the map is made framed on the routes, where their fit
-// framed it, and stays there (the owner's Q1).
+// first tap of a page of its own), and that the map is made on the busiest spot at about 1 km,
+// and stays there.
 import { readFileSync } from 'node:fs';
 
 import { chromium } from 'playwright';
@@ -36,7 +36,7 @@ import {
   until,
   waitForSource,
 } from './lib/harness.mjs';
-import { routeFitted, routesFraming } from './lib/framing.mjs';
+import { openingCamera, routeFitted } from './lib/framing.mjs';
 import { checkLocationLabels } from './lib/location-labels.mjs';
 import { centroidOf, pointInPolygon } from './lib/geo.mjs';
 import {
@@ -342,13 +342,11 @@ await mapIdle(page);
 // the empty map's, so no place's card opens from the map; the page's root says which.
 const isHotspotTapOn = (await page.locator('[data-hotspot-taps="on"]').count()) > 0;
 
-// 0. The map is made framed on the routes (the owner's Q1, 2026-10-04):
-// where their fit put it after the map's 'load' until then — the box round
-// every overview in the published map, 100 px clear of the edges, zoom 13
-// at most — and the fit no longer moves it. phone-test holds the same at a
-// phone's size, and a finger moving the map before the routes come.
+// 0. The map is made on its opening view: with no place for the commuter, the busiest spot (the
+// hotspot linked to the most routes) at about 1 km on the scale bar, zoom 12.89; nothing frames
+// the routes after. phone-test holds the same at a phone's size.
 {
-  const want = await routesFraming(page);
+  const want = await openingCamera(page);
   const { opening, now } = await page.evaluate(() => {
     const m = window.__map;
     return {
@@ -365,13 +363,13 @@ const isHotspotTapOn = (await page.locator('[data-hotspot-taps="on"]').count()) 
   const same = (a, b) =>
     !!a &&
     !!b &&
-    ['lng', 'lat', 'zoom', 'bearing', 'pitch'].every((k) => Math.abs(a[k] - b[k]) < 1e-9);
+    ['lng', 'lat', 'zoom', 'bearing', 'pitch'].every((k) => Math.abs(a[k] - b[k]) < 1e-7);
   const show = (c) =>
     c ? `${c.lng.toFixed(5)},${c.lat.toFixed(5)} z${c.zoom.toFixed(4)}` : 'none';
   check(
-    "the map is made framed on the routes, where their fit framed it: padding 100, zoom 13 at most (the owner's Q1)",
+    'the map is made on the busiest spot at about 1 km: zoom 12.89, the scale bar at 500 m',
     same(opening.made, want),
-    `made at ${show(opening.made)}; the fit's ${show(want)}`,
+    `made at ${show(opening.made)}; the busiest spot ${show(want)}`,
   );
   check(
     "  and stays there: the same camera at its 'load' and at rest, never moved since",
@@ -1238,9 +1236,13 @@ if (!RUNS_ONE_OFFS) {
           isFocusBack,
         `"${named}"; ${litBoth.length} lit, ${listedBoth.length} listed; menu ${await menu.count()}, list ${await chooser.count()}, focus back ${isFocusBack}`,
       );
-      await filterTo('All');
-      // Left on one kind of ride, the next list starts at All.
-      await filterTo('Ferry');
+      // On the public map a new list keeps the kinds picked: Jeepney and Bus, the two this tap lists
+      // (both still drawn, so the tap still lists them), then the same tap again.
+      await filterButton.click();
+      await menu.getByRole('button', { name: 'Clear all' }).click();
+      await menu.getByRole('switch', { name: 'Jeepney', exact: true }).click();
+      await menu.getByRole('switch', { name: 'Bus', exact: true }).click();
+      await menu.getByRole('button', { name: 'Close' }).click();
       await closeCard();
       await page.evaluate((c) => {
         window.__map.jumpTo({ center: c, zoom: 18 });
@@ -1248,10 +1250,42 @@ if (!RUNS_ONE_OFFS) {
       await mapIdle(page);
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       await shows();
-      const nextLabel = await page
-        .locator('[data-testid="chooser-filter"]')
-        .getAttribute('aria-label');
-      check('  a new list starts at All', nextLabel === 'Filter', String(nextLabel));
+      const keptLabel = await filterButton.getAttribute('aria-label');
+      check(
+        '  a new list keeps the kinds picked',
+        keptLabel === 'Filter: Jeepney, Bus',
+        String(keptLabel),
+      );
+      await filterTo('All');
+      // Left on one kind of ride, the map keeps it: with nothing open its
+      // own filter stands over locate-me and says so, the map draws fewer routes, and a new list
+      // would start on it; All again from there draws them all.
+      const restingCount = () =>
+        page.evaluate(() => window.__map.getFilter('saved-routes-line')?.[2]?.[2]?.[1]?.length);
+      const allDrawn = await restingCount();
+      await filterTo('Ferry');
+      await closeCard();
+      const mapFilter = page.locator('[data-testid="map-filter"]');
+      await mapFilter.waitFor({ timeout: 5000 }).catch(() => {});
+      const mapLabel = await mapFilter.getAttribute('aria-label').catch(() => null);
+      const ferryDrawn = await restingCount();
+      check(
+        '  the map keeps the kind picked: its own filter says so, and draws that kind alone',
+        mapLabel === 'Filter: Ferry' && ferryDrawn < allDrawn,
+        `"${mapLabel}"; ${ferryDrawn} drawn of ${allDrawn}`,
+      );
+      // All again from the map's own filter, or the suite goes on with Ferry picked.
+      if ((await mapFilter.count()) > 0) {
+        await mapFilter.click();
+        await menu.getByRole('button', { name: 'Clear all' }).click();
+        await menu.getByRole('button', { name: 'Close' }).click();
+      }
+      const againDrawn = await until(restingCount, (n) => n === allDrawn);
+      check(
+        '  All again on the map: every route drawn',
+        (await mapFilter.getAttribute('aria-label')) === 'Filter' && againDrawn === allDrawn,
+        `${againDrawn} drawn of ${allDrawn}`,
+      );
     }
     await closeCard();
   }
@@ -1329,6 +1363,10 @@ if (RUNS_ONE_OFFS) {
         isOverviewOffered,
       `cards ${liveries.join(', ')}; ${lit.length} lit, ${listed.length} listed; camera ${JSON.stringify(cameraWas)} → ${JSON.stringify(cameraNow)}; Overview ${isOverviewOffered ? 'offered' : 'hidden'}`,
     );
+    // The map keeps the picks: All again, so what follows taps every kind of ride.
+    await filterButton.click();
+    await menu.getByRole('button', { name: 'Clear all' }).click();
+    await menu.getByRole('button', { name: 'Close' }).click();
     await closeCard();
   }
 }

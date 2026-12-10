@@ -4,4 +4,5 @@
 export { useGazeHush } from './dot-gaze';
 export { CommuterLocation, type CommuterLocationHandle } from './commuter-location';
 export { ContributorLocation } from './contributor-location';
+export { isLocationGranted } from './location-permission';
 export type { LocatorNote } from './locator-note';

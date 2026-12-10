@@ -44,10 +44,16 @@ const north = (p, m) => ({ longitude: p.longitude, latitude: p.latitude + m * M_
 
 const b = await chromium.launch();
 const stubTiles = (page) => NO_TILES && bareStyle(page);
-const open = async (page) => {
+/**
+ * The public map open and idle. `allowAfter`: location allowed only once it is, so the locator
+ * waits for its tap: a browser that allows it already from the start locates at once
+ * (useFirstLook), checked on its own at the end.
+ */
+const open = async (page, { allowAfter = false } = {}) => {
   await page.goto(`${BASE}/`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
   await mapIdle(page);
+  if (allowAfter) await page.context().grantPermissions(['geolocation']);
 };
 const overlay = (page) => page.locator('[data-testid="locator-overlay"]');
 const attr = async (page, name) => overlay(page).first().getAttribute(name);
@@ -203,14 +209,13 @@ const ctx = await b.newContext({
   hasTouch: true,
   deviceScaleFactor: 2,
   geolocation: { ...P0, accuracy: 30 },
-  permissions: ['geolocation'],
   ...(VIDEO ? { recordVideo: { dir: VIDEO, size: { width: 390, height: 844 } } } : {}),
 });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await stubTiles(page);
-await open(page);
+await open(page, { allowAfter: true });
 
 const button = page.locator('[data-testid="where"]');
 const mode = () => button.getAttribute('data-mode');
@@ -236,6 +241,12 @@ check(
   JSON.stringify(foot),
 );
 
+// From the city: the map opens at about 1 km, so it is taken out first, for the tap's rule from
+// further out than 2 km on the scale bar.
+await page.evaluate(() => {
+  window.__map.jumpTo({ zoom: 11 });
+});
+await mapIdle(page);
 await button.click();
 check(
   'a tap shows the overlay',
@@ -972,11 +983,10 @@ await ctx5.close();
 const ctx4 = await b.newContext({
   viewport: { width: 1280, height: 800 },
   geolocation: { ...P0, accuracy: 20 },
-  permissions: ['geolocation'],
 });
 const page4 = await ctx4.newPage();
 await stubTiles(page4);
-await open(page4);
+await open(page4, { allowAfter: true });
 const where4 = page4.locator('[data-testid="where"]');
 const corner = await page4.evaluate(() => {
   const b = document.querySelector('[data-testid="where"]').getBoundingClientRect();
@@ -1159,11 +1169,10 @@ const ctx7 = await b.newContext({
   isMobile: true,
   hasTouch: true,
   geolocation: { ...P0, accuracy: 30 },
-  permissions: ['geolocation'],
 });
 const page7 = await ctx7.newPage();
 await stubTiles(page7);
-await open(page7);
+await open(page7, { allowAfter: true });
 const where7 = page7.locator('[data-testid="where"]');
 const view7 = page7.locator('[data-testid="map-view-pill"] button[aria-label^="Switch to"]');
 const pitch7 = () => page7.evaluate(() => window.__map.getPitch());
@@ -1220,6 +1229,37 @@ check(
   `pitch ${(await pitch7()).toFixed(1)}; ${await view7.getAttribute('aria-label')}`,
 );
 await ctx7.close();
+
+// ---------------------------------------------------------- location allowed from the start
+// The browser allows location already: the locator starts with no tap (useFirstLook), and its
+// first fix brings the camera to the commuter at the zoom the map opened at, about 1 km on the bar.
+const ctx8 = await b.newContext({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  geolocation: { ...P0, accuracy: 30 },
+  permissions: ['geolocation'],
+});
+const page8 = await ctx8.newPage();
+await stubTiles(page8);
+await open(page8);
+const where8 = page8.locator('[data-testid="where"]');
+const isTracked8 = await until(
+  async () => (await where8.getAttribute('data-mode')) === 'TrackedLocation',
+  8000,
+);
+await mapIdle(page8);
+const cam8 = await camera(page8);
+const opening8 = await zoomFor(page8, 1000);
+check(
+  'location allowed from the start: the locator on with no tap, the camera on the commuter at about 1 km',
+  isTracked8 &&
+    (await overlay(page8).count()) === 1 &&
+    (await centred(page8, P0)) < 4 &&
+    Math.abs(cam8.zoom - opening8) < 0.05,
+  `${await where8.getAttribute('data-mode')}; ${(await centred(page8, P0)).toFixed(1)} px off, zoom ${cam8.zoom.toFixed(2)} for ${opening8.toFixed(2)}`,
+);
+await ctx8.close();
 
 await b.close();
 tally();

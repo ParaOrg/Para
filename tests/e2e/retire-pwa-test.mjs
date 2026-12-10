@@ -1,26 +1,31 @@
-// A phone that installed the public map, once the production site retires it, checked against
-// the production build in `vite preview`. Run `npm run build` first.
+// A phone whose installed map was retired while the production site showed Coming soon gets the
+// map's real offline worker back once the production site serves the map, checked against the
+// production build in `vite preview`. Run `npm run build` first.
 //
 //   node tests/e2e/retire-pwa-test.mjs
 //
 // Starts its own preview server on :4173 (or uses PARA_BASE) and the site in front of it on
-// :4175. First the build is served as a
-// Preview serves it: the map's worker installs and fills its stores, the contributor page's
-// worker installs beside it, and the editor is open in a tab. Then every request is answered by
-// the site Worker's own code (workers/site/src/coming-soon.ts) as the production host
-// www.para-commute.org, with the build as its files, and the map's tab checks for an update as an
-// installed app does. Then:
-//   - the map's worker is gone (no registration for /), and so are its stores, the precache
-//     among them
-//   - the map's tab was reloaded onto Coming soon, and a fresh visit to / is Coming soon
-//   - the contributor page's worker and its store are still there, and the editor's tab was not
-//     reloaded
-//   - no page errors
+// :4175, which answers in three ways in turn:
+//   1. as a Preview does: the build as it is. The map's worker installs and fills its stores.
+//   2. as the production site did while it showed Coming soon: /sw.js is the retiring worker it
+//      served (fixtures/retiring-worker.js) and a page is a Coming soon stand-in. The installed
+//      map checks for an update, and the retiring worker removes it.
+//   3. as the production site does now: every request through the site Worker's own code
+//      (workers/site/src/index.ts), with the build as its files.
+// Two phones go through it:
+//   - one with only the map open: opened again, the map shows and registers its real worker,
+//     which takes the page, fills its stores again, and shows the map with no network
+//   - one with the editor open in a second tab while the map was retired, which keeps the retired
+//     registration alive in the browser: the map still shows from the network, and its real worker
+//     comes back by the page's own update check as "Update Para!", which one tap puts in place
+//   - no page errors, and never a blank page
+// It takes about three minutes: a retired phone opening the map is a first visit, which waits up
+// to a minute for the map's opening before it registers its worker.
 //
 // Each check prints PASS/FAIL and the script exits non-zero on any failure.
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,11 +38,13 @@ const { chromium } = require('playwright');
 
 // The site Worker is TypeScript that imports without extensions, as the app does.
 await import('../../scripts/node/ts-resolve.mjs');
-const { servePage } = await import('../../workers/site/src/coming-soon.ts');
+const { default: siteWorker } = await import('../../workers/site/src/index.ts');
 
 const PRODUCTION = 'https://www.para-commute.org';
-const MAP_CACHES = ['map-file'];
 const SITE_PORT = 4175;
+const RETIRING_WORKER = readFileSync(join(root, 'tests/e2e/fixtures/retiring-worker.js'), 'utf8');
+const COMING_SOON = '<!doctype html><title>Para is coming soon</title><p>Coming soon</p>';
+const COMING_SOON_TITLE = 'Para is coming soon';
 
 let failed = 0;
 const check = (name, ok, detail = '') => {
@@ -49,6 +56,7 @@ if (!existsSync(join(root, 'dist', 'sw.js'))) {
   console.log('FAIL  dist/sw.js missing — run npm run build first');
   process.exit(1);
 }
+const BUILT_WORKER = readFileSync(join(root, 'dist', 'sw.js'), 'utf8');
 
 let server = null;
 let base = process.env.PARA_BASE;
@@ -59,86 +67,108 @@ if (!base) {
 }
 console.log(`preview at ${base}`);
 
-// The site the browser visits: a server of its own in front of the preview. It passes each
-// request to the preview as a Preview's host does, until `isProduction` is set; from then on it
-// answers as the production site does, through the site Worker's code. The browser's update
-// check for a worker is its own request, which only a real server sees.
-let isProduction = false;
+// The site the browser visits: a server of its own in front of the preview, so the browser's
+// update checks for a worker, which only a real server sees, are answered as `mode` says.
+/** @type {'preview' | 'retiring' | 'production'} */
+let mode = 'preview';
 const files = {
   fetch: async (asked) => {
     const { pathname, search } = new URL(asked.url);
     return fetch(`${base}${pathname}${search}`, { redirect: 'manual' });
   },
 };
-/** Each time the site answered /sw.js as the production site: what a failed swap reports. */
-let productionWorkerAnswers = 0;
+const KEPT = ['/studio', '/contribute'];
+const isKept = (pathname) => KEPT.some((p) => pathname === p || pathname.startsWith(p + '/'));
+
+/** How the production site answered while it showed Coming soon. */
+async function retiringSite(asked) {
+  const { pathname } = new URL(asked.url);
+  if (pathname === '/sw.js') {
+    return new Response(RETIRING_WORKER, {
+      headers: { 'content-type': 'text/javascript', 'cache-control': 'no-store' },
+    });
+  }
+  const response = await files.fetch(asked);
+  if (isKept(pathname) || !response.headers.get('content-type')?.startsWith('text/html')) {
+    return response;
+  }
+  return new Response(COMING_SOON, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
+/** Each /sw.js the site sent in today's production mode, and whether it was the built file. */
+const productionWorkerAnswers = [];
 const site = createServer(async (incoming, outgoing) => {
-  const path = incoming.url ?? '/';
-  if (isProduction && new URL(path, PRODUCTION).pathname === '/sw.js') productionWorkerAnswers++;
-  const asked = new Request(`${PRODUCTION}${path}`, { method: incoming.method });
-  const response = isProduction ? await servePage(asked, files) : await files.fetch(asked);
+  const asked = new Request(`${PRODUCTION}${incoming.url ?? '/'}`, { method: incoming.method });
+  const response =
+    mode === 'preview'
+      ? await files.fetch(asked)
+      : mode === 'retiring'
+        ? await retiringSite(asked)
+        : await siteWorker.fetch(asked, { ASSETS: files }, { waitUntil: () => {} });
+  const body = Buffer.from(await response.arrayBuffer());
+  if (mode === 'production' && new URL(asked.url).pathname === '/sw.js') {
+    productionWorkerAnswers.push(body.toString('utf8') === BUILT_WORKER);
+  }
   const headers = Object.fromEntries(response.headers);
   // fetch has already decoded the body.
   delete headers['content-encoding'];
   delete headers['content-length'];
   outgoing.writeHead(response.status, headers);
-  outgoing.end(Buffer.from(await response.arrayBuffer()));
+  outgoing.end(body);
 });
 await new Promise((done) => site.listen(SITE_PORT, '127.0.0.1', done));
 const siteBase = `http://localhost:${SITE_PORT}`;
 
-// Nothing but the site is reachable: every other host is not found, for the pages and the
-// workers alike, so the basemap's requests fail at once rather than stay in flight, which would
-// hold a new worker's activation back. A request route would not do: Playwright's interception
-// of a page a worker controls can leave a request of the old worker open, and the new one
-// waiting behind it.
-// The basemap unanswered rather than stood in by a route, as in handover-test: the old worker's
-// tile requests answered through Playwright's routing hold its update checks back.
+// Nothing but the site is reachable: every other host is not found, so the basemap's requests
+// fail at once rather than stay in flight and hold a new worker's activation back (as in
+// handover-test).
 keepBasemapUnreachable();
 const browser = await chromium.launch({
   args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'],
 });
-const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
 const errors = [];
 
-context.on('page', (page) => page.on('pageerror', (error) => errors.push(error.message)));
-
-/**
- * What a page can see of the workers and the stores, and each registration's workers, for a
- * failed swap to report. Read mid-navigation, a page has nothing to say yet.
- */
+/** What a page can see of the map's worker and the stores. Mid-navigation, it has nothing yet. */
 const state = (page) =>
   page
     .evaluate(async () => {
-      const registrations = await navigator.serviceWorker.getRegistrations();
+      const map = await navigator.serviceWorker.getRegistration('/');
+      const isMapScope = map && new URL(map.scope).pathname === '/';
       return {
-        scopes: registrations.map((r) => new URL(r.scope).pathname),
-        settled: registrations
-          .filter((r) => !r.installing && !r.waiting && r.active?.state === 'activated')
-          .map((r) => new URL(r.scope).pathname),
-        workers: registrations.map(
-          (r) =>
-            `${new URL(r.scope).pathname} ` +
-            ['installing', 'waiting', 'active']
-              .map((slot) => `${slot}:${r[slot]?.state ?? '-'}`)
-              .join(','),
+        hasMapWorker: Boolean(isMapScope),
+        mapWorker: isMapScope
+          ? ['installing', 'waiting', 'active'].map((s) => `${s}:${map[s]?.state ?? '-'}`).join(',')
+          : 'none',
+        isSettled: Boolean(
+          isMapScope && !map.installing && !map.waiting && map.active?.state === 'activated',
         ),
+        isControlled: Boolean(navigator.serviceWorker.controller),
         caches: await caches.keys(),
         title: document.title,
-        marked: window.__retirePwaMark === true,
+        hasMap: Boolean(document.querySelector('[data-directions]')),
+        hasUpdateOffer: /Update Para/i.test(document.body?.innerText ?? ''),
       };
     })
     .catch(() => ({
-      scopes: ['?'],
-      settled: [],
-      workers: [],
+      hasMapWorker: false,
+      mapWorker: '?',
+      isSettled: false,
+      isControlled: false,
       caches: ['?'],
       title: '?',
-      marked: true,
+      hasMap: false,
+      hasUpdateOffer: false,
     }));
 
-try {
-  // 1. As a Preview serves it: the map installs, then the contributor page, and the editor opens.
+const isFilled = (s) =>
+  s.caches.some((n) => n.startsWith('workbox-precache')) && s.caches.includes('map-file');
+const isEmptied = (s) => !s.caches.some((n) => n.startsWith('workbox-') || n === 'map-file');
+
+/** A phone with the map installed as a Preview serves it, then retired by Coming soon's site. */
+async function installThenRetire(label, { isEditorOpen }) {
+  mode = 'preview';
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
+  context.on('page', (page) => page.on('pageerror', (error) => errors.push(error.message)));
   const map = await context.newPage();
   await map.goto(`${siteBase}/`);
   await map.evaluate(() => navigator.serviceWorker.ready);
@@ -148,86 +178,137 @@ try {
     20_000,
   );
   await map.reload();
-  await until(
-    () => state(map),
-    (s) => s.caches.includes('map-file'),
-    20_000,
-  );
-
-  const contribute = await context.newPage();
-  await contribute.goto(`${siteBase}/contribute/`);
-  await until(
-    () => state(contribute),
-    (s) =>
-      s.settled.includes('/contribute/') && s.caches.some((n) => n.startsWith('para-contribute-')),
-    30_000,
-  );
-
-  const studio = await context.newPage();
-  await studio.goto(`${siteBase}/studio/`);
-  await studio.evaluate(() => (window.__retirePwaMark = true));
-  await map.evaluate(() => (window.__retirePwaMark = true));
-
-  const before = await state(map);
+  const installed = await until(() => state(map), isFilled, 20_000);
   check(
-    'before: the map worker and the contributor page worker are installed and active, none pending',
-    before.settled.includes('/') && before.settled.includes('/contribute/'),
-    before.workers.join(' | '),
+    `${label}, before: the map's worker is installed and its stores filled`,
+    installed.isSettled && isFilled(installed),
+    `${installed.mapWorker} | ${installed.caches.join(' ')}`,
   );
-  check(
-    "before: the map's stores are filled",
-    before.caches.some((n) => n.startsWith('workbox-precache')) &&
-      before.caches.includes('map-file'),
-    before.caches.join(' '),
-  );
-  check('before: the map tab is the map', before.title === 'Para', before.title);
 
-  // 2. The production site: the installed app checks for an update, as it does on a navigation,
-  //    hourly, and at least daily.
-  isProduction = true;
+  const editor = isEditorOpen ? await context.newPage() : null;
+  await editor?.goto(`${siteBase}/studio/`);
+
+  // A request still in flight through the map's worker holds the next worker's activation back:
+  // the update check comes once the page is quiet, as on a phone some time after opening it.
+  await map.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => {});
+  mode = 'retiring';
   await map.evaluate(async () => (await navigator.serviceWorker.getRegistration('/'))?.update());
-  const seen = await until(
+  const retired = await until(
     () => state(map),
-    (s) => !s.scopes.includes('/') && s.title === 'Para is coming soon',
+    (s) => !s.hasMapWorker && s.title === COMING_SOON_TITLE && isEmptied(s),
+    40_000,
+  );
+  check(
+    `${label}, retired: the map's worker and stores are gone and the tab shows Coming soon`,
+    !retired.hasMapWorker && isEmptied(retired) && retired.title === COMING_SOON_TITLE,
+    `${retired.mapWorker} | ${retired.caches.join(' ')} | ${retired.title}`,
+  );
+  return { context, map, editor };
+}
+
+/**
+ * Today's production site: the map shows and its real worker takes the page again. With the
+ * editor's tab open through the retirement, the browser kept the retired registration alive, and
+ * the map's registration brings it back, retiring worker and all: it answers nothing (no fetch
+ * handler), so the map shows from the network, and the real worker arrives as a new version
+ * behind it, offered as "Update Para!".
+ */
+async function comesBack(label, { context, map, editor }) {
+  mode = 'production';
+  const before = productionWorkerAnswers.length;
+  await map.reload();
+  const shown = await until(
+    () => state(map),
+    (s) => s.hasMap,
     20_000,
   );
   check(
-    'after: the site answered the update check with the retiring worker',
-    productionWorkerAnswers > 0,
-    `${productionWorkerAnswers} answer(s); workers ${seen.workers.join(' | ')}`,
+    `${label}: opened again, the tab shows the map, not a blank page`,
+    shown.hasMap && shown.title === 'Para',
+    shown.title,
   );
-  check("after: the map's worker is gone", !seen.scopes.includes('/'), seen.scopes.join(' '));
-  check(
-    "after: the map's stores are gone, the precache among them",
-    !seen.caches.some((n) => n.startsWith('workbox-') || MAP_CACHES.includes(n)),
-    seen.caches.join(' '),
-  );
-  check(
-    "after: the map's tab was reloaded onto Coming soon",
-    seen.title === 'Para is coming soon' && !seen.marked,
-    `${seen.title}; reloaded ${!seen.marked}`,
-  );
-  check(
-    "after: the contributor page's worker and its store are still there",
-    seen.scopes.includes('/contribute/') &&
-      seen.caches.some((n) => n.startsWith('para-contribute-')),
-    `${seen.scopes.join(' ')} | ${seen.caches.join(' ')}`,
-  );
-  const studioAfter = await state(studio);
-  check("after: the editor's tab was not reloaded", studioAfter.marked, studioAfter.title);
 
-  const fresh = await context.newPage();
-  await fresh.goto(`${siteBase}/`);
-  const freshState = await state(fresh);
-  check(
-    'after: a fresh visit to / is Coming soon',
-    freshState.title === 'Para is coming soon',
-    freshState.title,
+  // Opened again, the page is a first visit: it registers its worker once the map's opening is
+  // drawn, or after a minute (after-first-screen.ts), and here the basemap never answers. It also
+  // asks for an update once an hour, which a phone that keeps the app open meets: asked here every
+  // ten seconds. "Update Para!", once offered, is tapped, as a commuter would; dispatched, as in
+  // handover-test, since a map with no basemap never settles for a pointer's click.
+  let askedAt = Date.now();
+  let isOffered = false;
+  const back = await until(
+    async () => {
+      const s = await state(map);
+      if (s.hasUpdateOffer && !isOffered) {
+        isOffered = true;
+        await map
+          .getByTestId('update')
+          .dispatchEvent('click')
+          .catch(() => {});
+      } else if (!(s.isSettled && isFilled(s)) && Date.now() - askedAt > 10_000) {
+        askedAt = Date.now();
+        await map
+          .evaluate(async () =>
+            (await navigator.serviceWorker.getRegistration('/'))?.update().catch(() => {}),
+          )
+          .catch(() => {});
+      }
+      return s;
+    },
+    (s) => s.isSettled && isFilled(s) && !s.hasUpdateOffer,
+    150_000,
   );
   check(
-    'after: and it installs no worker for /',
-    !freshState.scopes.includes('/'),
-    freshState.scopes.join(' '),
+    `${label}: the map's real worker is active again and its stores filled`,
+    back.isSettled && isFilled(back),
+    `${back.mapWorker} | ${back.caches.join(' ')}`,
+  );
+  check(
+    editor
+      ? `${label}: it came as "Update Para!", and one tap put it in place`
+      : `${label}: it came with no prompt`,
+    isOffered === Boolean(editor),
+    `offered ${isOffered}`,
+  );
+  const answers = productionWorkerAnswers.slice(before);
+  check(
+    `${label}: every /sw.js the site sent was the built worker`,
+    answers.length > 0 && answers.every(Boolean),
+    `${answers.length} answer(s)`,
+  );
+
+  await map.reload();
+  const controlled = await until(
+    () => state(map),
+    (s) => s.hasMap && s.isControlled,
+    20_000,
+  );
+  check(
+    `${label}: reloaded, the page is controlled by the map's worker and shows the map`,
+    controlled.hasMap && controlled.isControlled,
+    controlled.mapWorker,
+  );
+
+  await context.setOffline(true);
+  await map.reload().catch(() => {});
+  const offline = await until(
+    () => state(map),
+    (s) => s.hasMap,
+    20_000,
+  );
+  check(
+    `${label}: with no network, a reload still shows the map`,
+    offline.hasMap && offline.title === 'Para',
+    offline.title,
+  );
+  await context.setOffline(false);
+  await context.close();
+}
+
+try {
+  await comesBack('map only', await installThenRetire('map only', { isEditorOpen: false }));
+  await comesBack(
+    'editor open too',
+    await installThenRetire('editor open too', { isEditorOpen: true }),
   );
 } catch (error) {
   check('the suite ran to the end', false, error instanceof Error ? error.message : String(error));

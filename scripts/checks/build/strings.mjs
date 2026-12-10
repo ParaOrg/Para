@@ -9,7 +9,7 @@
 //    and the studio's search files (/data/search/), OSM route files (/data/osm-routes/) and
 //    old Para route files (/data/old-para-routes/), which only the studio fetches.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadEnv } from 'vite';
 
@@ -129,16 +129,9 @@ export function proveStrings(build, check) {
       contribute.includes(siteKey),
     testKey ?? '',
   );
-  // /app/ is a static page with its key written in (public/app/index.html); the suites serve it
-  // with a test key at visit time only (contribute-offline-test).
-  const appKeys = [
-    ...readFileSync(join(dist, 'app', 'index.html'), 'utf8').matchAll(/data-sitekey="([^"]*)"/g),
-  ].map((m) => m[1]);
-  check(
-    '/app/ ships one Turnstile site key, and not a test key',
-    appKeys.length === 1 && appKeys[0] !== '' && !TEST_SITE_KEY.test(appKeys[0]),
-    appKeys.join(', '),
-  );
+  // /app/ is no page: the site Worker redirects it to the map (workers/site/src/index.ts), and a
+  // file there would never be served.
+  check('the build has nothing under /app/', !existsSync(join(dist, 'app')));
 
   const missing = EDITOR_ONLY.filter((s) => !studio.includes(s));
   check(
