@@ -202,7 +202,20 @@ const cornersBefore = await page
   .then(() => 3)
   .catch(() => page.evaluate(cornersNow));
 check('the third corner is placed before the reload', cornersBefore === 3, `${cornersBefore}`);
+// What the draft holds on either side of the reload, for the check below to say.
+const storedCorners = () =>
+  page.evaluate(() => {
+    try {
+      return (
+        JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null')?.controlPoints?.length ?? 0
+      );
+    } catch {
+      return -1;
+    }
+  });
+const storedBefore = await storedCorners();
 await page.reload({ waitUntil: 'load' });
+const storedAfter = await storedCorners();
 await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
 await recentre();
 await page.waitForTimeout(500);
@@ -214,7 +227,7 @@ const afterReload = await page.evaluate(async () => ({
 check(
   'draft restores as a Hintuan after reload',
   afterReload.toolbarHintuan && afterReload.points === 3 && afterReload.polygons === 1,
-  JSON.stringify(afterReload),
+  JSON.stringify({ ...afterReload, storedBefore, storedAfter }),
 );
 
 await page.screenshot({ path: 'hotspot-trace.png' });
