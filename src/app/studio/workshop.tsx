@@ -331,7 +331,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   map={map}
                   hotspots={hotspots.hotspots}
                   isSignedIn={isSignedIn}
-                  directionsAt={directionsAtHotspots(saved.directions, hotspots.linkedDirectionIds)}
+                  directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
                   isDrawing={draw.drawing}
                   onOpenHotspot={isPlayground ? camera.openPlace : undefined}
                   onSubjectChanged={isPlayground ? reloadMap : undefined}

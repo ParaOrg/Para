@@ -14,7 +14,9 @@
 // from a place's card steps back to the card, the card closes on the next
 // Back, and the one after leaves (in a build with VITE_HOTSPOT_TAPS, where a
 // box opens its card). The same from the route list. A card closed
-// by its own ✕ leaves no Back behind it. The address never changes.
+// by its own ✕ leaves no Back behind it. The address never changes. And on an Android phone,
+// the install prompt waits for the commuter: none while they type, hold a finger down or have a
+// card open, and once let go, none before the page has been left alone a moment.
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 import { BASE, bareStyle, emptyMapPoint, harness } from './lib/harness.mjs';
@@ -130,13 +132,18 @@ const json = (body) => ({
   body: JSON.stringify(body),
 });
 
+/** An Android phone's Chrome: the install prompt listens for an offer only there (install-offer.ts). */
+const ANDROID =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
 /** A phone on the made-up map, reached from a blank page: where Back leaves to. */
-const phone = async (loops) => {
+const phone = async (loops, { userAgent } = {}) => {
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 },
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
+    ...(userAgent ? { userAgent } : {}),
   });
   await context.route(/\/data\/index\.v\d+\.json(\?.*)?$/, (route) =>
     route.fulfill(json(fixtureOf(loops))),
@@ -321,6 +328,130 @@ const back = async (page) => {
     'and leaves no Back behind it: the first Back leaves the page',
     page.url() === 'about:blank',
     page.url(),
+  );
+  check('no page errors', errors.length === 0, errors.join('; '));
+  await context.close();
+}
+
+// ------------------------- 5. the install prompt waits for the commuter to be idle
+// The prompt opens once the map is drawn and no card is open, after the commuter has left the
+// page alone for IDLE_BEFORE_PROMPT_MS (commuter-idle.ts): never while someone types, holds a
+// finger down or has a card open. Chrome's offer (`beforeinstallprompt`) is sent by the test, as
+// Chrome sends it to an installable page; an Android phone's page only listens for it.
+const IDLE_MS = Number(
+  /IDLE_BEFORE_PROMPT_MS = ([\d_]+);/
+    .exec(readFileSync('src/features/published-map/commuter-idle.ts', 'utf8'))?.[1]
+    .replaceAll('_', ''),
+);
+const PROMPT = '[data-testid="install-prompt"]';
+/** Chrome's install offer, as it reaches the page. */
+const offerInstall = (page) =>
+  page.evaluate(() => {
+    const offer = new Event('beforeinstallprompt', { cancelable: true });
+    Object.assign(offer, {
+      prompt: () => Promise.resolve(),
+      userChoice: Promise.resolve({ outcome: 'dismissed' }),
+    });
+    window.dispatchEvent(offer);
+  });
+/** Whether the prompt shows at any moment in the next `ms`, looked for every 100 ms. */
+const promptShownWithin = async (page, ms) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if ((await shown(page, PROMPT)) > 0) return true;
+    await page.waitForTimeout(100);
+  }
+  return (await shown(page, PROMPT)) > 0;
+};
+/** The map's opening drawn, streets and routes: what the prompt waits for first. */
+const mapSettled = (page) =>
+  page.waitForFunction(() => window.__map.loaded() && !window.__map.isMoving(), null, {
+    timeout: 15000,
+  });
+
+// 5a. Typing in a field, then the field still focused, then let go.
+{
+  const { context, page, errors } = await phone([IKOT], { userAgent: ANDROID });
+  await mapSettled(page);
+  // A text field as the page's place search is one; a build without it (VITE_PLACE_SEARCH) has
+  // none of its own, so the test brings one.
+  await page.evaluate(() => {
+    const field = document.createElement('input');
+    field.id = 'typed-into';
+    field.setAttribute('aria-label', 'Search');
+    field.style.cssText = 'position:fixed;top:8px;left:8px;z-index:1000';
+    document.body.append(field);
+  });
+  await page.locator('#typed-into').tap();
+  await offerInstall(page);
+  let isShownWhileTyping = false;
+  for (let i = 0; i < 12 && !isShownWhileTyping; i++) {
+    await page.keyboard.type('a');
+    isShownWhileTyping = await promptShownWithin(page, 500);
+  }
+  check('no install prompt while the commuter types in a focused field', !isShownWhileTyping);
+  check(
+    '  nor while the field keeps the focus, typing paused',
+    !(await promptShownWithin(page, IDLE_MS + 2000)),
+  );
+  await page.evaluate(() => document.getElementById('typed-into')?.blur());
+  const isEarly = await promptShownWithin(page, IDLE_MS - 1000);
+  const isShown = !isEarly && (await promptShownWithin(page, 4000));
+  check(
+    `  the field let go, it opens once the page is left alone ${IDLE_MS / 1000} s`,
+    !isEarly && isShown,
+    `early ${isEarly}, shown ${isShown}`,
+  );
+  check('no page errors', errors.length === 0, errors.join('; '));
+  await context.close();
+}
+
+// 5b. A card open: none while it is; the card closed, the wait starts again.
+{
+  const { context, page, errors } = await phone([IKOT], { userAgent: ANDROID });
+  await mapSettled(page);
+  await tapLine(page);
+  await page.locator(TRIP).waitFor({ timeout: 15000 });
+  await offerInstall(page);
+  check(
+    'no install prompt while a card is open, the commuter idle',
+    !(await promptShownWithin(page, IDLE_MS + 3000)),
+  );
+  await back(page);
+  await gone(page, TRIP);
+  const isEarly = await promptShownWithin(page, IDLE_MS - 1000);
+  const isShown = !isEarly && (await promptShownWithin(page, 4000));
+  check(
+    '  the card closed, it opens once the page is left alone',
+    !isEarly && isShown,
+    `early ${isEarly}, shown ${isShown}`,
+  );
+  check('no page errors', errors.length === 0, errors.join('; '));
+  await context.close();
+}
+
+// 5c. A finger held down (a sheet or the map being dragged slowly): none until it lifts.
+{
+  const { context, page, errors } = await phone([IKOT], { userAgent: ANDROID });
+  await mapSettled(page);
+  await offerInstall(page);
+  const empty = await emptyMapPoint(page);
+  if (!empty) throw new Error('no empty map in sight to hold');
+  await page.mouse.move(empty.x, empty.y);
+  await page.mouse.down();
+  check(
+    'no install prompt while a finger is held down',
+    !(await promptShownWithin(page, IDLE_MS + 3000)),
+  );
+  await page.mouse.up();
+  const isEarly = await promptShownWithin(page, IDLE_MS - 1000);
+  const isShown = !isEarly && (await promptShownWithin(page, 4000));
+  check(
+    '  lifted, it opens once the page is left alone, with its own words',
+    !isEarly &&
+      isShown &&
+      (await page.locator(PROMPT).getByRole('heading', { name: 'Welcome to Para' }).count()) === 1,
+    `early ${isEarly}, shown ${isShown}`,
   );
   check('no page errors', errors.length === 0, errors.join('; '));
   await context.close();
