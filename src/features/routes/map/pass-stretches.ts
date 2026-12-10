@@ -6,14 +6,10 @@ import { applyHidden, useLayerReady } from './layers';
 import { litOpacity, useLighting } from './lighting';
 import { PASS_COLOUR, litWidth } from './line-style';
 import { ROUTES_HIT_LAYER } from './tap';
+import { beside } from '../model/beside-slot';
 import type { Hotspot } from '../model/hotspots';
-import {
-  passBoxes,
-  publishedStretches,
-  stretchesPast,
-  type PassBox,
-  type PassFeature,
-} from '../model/line-pass';
+import { passBoxes, stretchesPast, type PassBox, type PassFeature } from '../model/line-pass';
+import { publishedStretches } from '../model/published-pass';
 import type { Direction } from '../model/routes';
 
 /**
@@ -21,8 +17,8 @@ import type { Direction } from '../model/routes';
  * stretch.
  *
  * The owner's Figma design (blue, a band of colour, blue). What is painted is
- * decided by the one "passes" rule — inside the box or within five metres of
- * it — so a box is green on a direction exactly when the timeline lists it.
+ * decided by the one stop rule (inside the box, within five metres of it, or
+ * beside it) — so a box is green on a direction exactly when the timeline lists it.
  * Hintuans only: the ends are the ends. On the lit directions only, given the
  * map's two looks: a resting jeepney line is one light blue end to end, and
  * no route line is see-through (the owner's call). Shown from zoom 15, where
@@ -111,8 +107,8 @@ export function usePassStretches(
   // direction works out that direction's alone, not every lit one's again.
   const boxes = useMemo(() => passBoxes(hotspots), [hotspots]);
   const features = useMemo(
-    () => directions.flatMap((v) => stretchesOf(v, boxes)),
-    [directions, boxes],
+    () => directions.flatMap((v) => stretchesOf(v, boxes, hotspots)),
+    [directions, boxes, hotspots],
   );
 
   useEffect(() => {
@@ -162,17 +158,21 @@ const stretchesKept = new WeakMap<readonly PassBox[], WeakMap<Direction, readonl
  * before it changes one (geojson_source_diff.ts), and nothing here does.
  *
  * Worked out means taken from the line file when it brought them for these
- * very boxes, and walked otherwise (line-pass.ts, publishedStretches).
+ * very boxes, and walked otherwise (line-pass.ts, publishedStretches), beside
+ * stretches only where the page works them out itself (beside-slot.ts).
  */
-export function stretchesOf(v: Direction, boxes: readonly PassBox[]): readonly PassFeature[] {
-  let byDirection = stretchesKept.get(boxes);
-  if (!byDirection) {
-    byDirection = new WeakMap();
-    stretchesKept.set(boxes, byDirection);
-  }
+export function stretchesOf(
+  v: Direction,
+  boxes: readonly PassBox[],
+  hotspots: readonly Hotspot[] = [],
+): readonly PassFeature[] {
+  const byDirection = stretchesKept.get(boxes) ?? new WeakMap<Direction, readonly PassFeature[]>();
+  stretchesKept.set(boxes, byDirection);
   let features = byDirection.get(v);
   if (!features) {
-    features = publishedStretches(v, boxes) ?? stretchesPast(v, boxes);
+    features =
+      publishedStretches(v, boxes) ??
+      stretchesPast(v, boxes, beside()?.stretches(v, hotspots) ?? []);
     byDirection.set(v, features);
   }
   return features;

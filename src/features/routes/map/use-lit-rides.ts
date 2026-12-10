@@ -5,16 +5,18 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { useBabaanSides } from './babaan-sides';
 import { useDirectionArrows, type Ride } from './direction-arrows';
+import { loopRide } from './loop-ride';
 import { usePassStretches } from './pass-stretches';
 import { useRideRest } from './ride-rest';
 import type { Ridden } from './use-ride-to';
-import { hotspotLabel, type Hotspot } from '../model/hotspots';
-import type { TipOnRide } from '../model/loop-tip';
-import { tipLine, travelLine } from '../model/ride';
+import { endLabelsAt } from '../model/end-labels';
+import type { Hotspot } from '../model/hotspots';
+import { travelLine } from '../model/ride';
 import { directionEndHotspots, directionEnds, isLoop, type Direction } from '../model/routes';
 
 /** No stretch drawn pale: one array, so the rest's source is not set afresh each render. */
 const NOTHING_PALE: readonly (readonly LngLat[])[] = [];
+const NO_DIRECTIONS: readonly Direction[] = []; // No ride with no trip open (`isTripOnly`).
 
 /**
  * What a lit route wears on the map, in both apps: its green stretches
@@ -55,6 +57,8 @@ export function useLitRides(
    * has no ends to circle.
    */
   tipId: string | null = null,
+  /** Only an open trip wears chevrons and its ends (the public map's): else the lit line alone. */
+  isTripOnly = false,
 ): Ride[] {
   // Where a lit direction passes a hintuan, the line turns green for that
   // stretch: worked out on the full lines read — a lit direction's is asked
@@ -72,9 +76,16 @@ export function useLitRides(
   // circle with its place's name and, where the route says, its hotspot.
   const selectedId = saved.selected?.id ?? null;
   const unmarkedId = startId !== null && ridden === null ? selectedId : null;
+  const riding = isTripOnly && !saved.selected ? NO_DIRECTIONS : saved.litDirections;
+  // Each direction's Start and End on its route's own boxes: worked out as it lights, not at each pick.
+  const labels = useMemo(
+    // A loop has no ends to label: its ride is drawn from its tip (loopRide).
+    () => new Map(riding.filter((v) => !isLoop(v)).map((v) => [v.id, endLabelsAt(v, hotspots)])),
+    [riding, hotspots],
+  );
   const rides = useMemo(
     () =>
-      saved.litDirections.map((v): Ride => {
+      riding.map((v): Ride => {
         if (isLoop(v))
           return loopRide(v, hotspots, selectedId === v.id ? tipId : null, ridden, unmarkedId);
         const line = travelLine(v, hotspots);
@@ -88,10 +99,11 @@ export function useLitRides(
           ...(v.id === unmarkedId ? { isUnmarked: true, pale: [line] } : {}),
           ...directionEnds(v),
           ...directionEndHotspots(v),
+          labelsAt: labels.get(v.id),
           routeCode: v.route?.routeCode ?? null,
         };
       }),
-    [saved.litDirections, selectedId, hotspots, ridden, unmarkedId, tipId],
+    [riding, labels, selectedId, hotspots, ridden, unmarkedId, tipId],
   );
   useDirectionArrows(map, rides);
   // Outside the ride, the trip's line in its card's pale, over the lit line
@@ -102,44 +114,4 @@ export function useLitRides(
   // The chosen direction's side of each hintuan it cuts across: its right.
   useBabaanSides(map, saved.selected, hotspots);
   return rides;
-}
-
-/**
- * A lit loop as a ride: its line as drawn, or with its trip open, rotated to
- * leave from its tip (tipLine) with one circle there, named for the tip.
- */
-function loopRide(
-  v: Direction,
-  hotspots: readonly Hotspot[],
-  tipId: string | null,
-  ridden: Ridden | null,
-  unmarkedId: string | null,
-): Ride {
-  const line = tipLine(v, hotspots, tipId);
-  const tip = tipId === null ? undefined : hotspots.find((s) => s.id === tipId);
-  const name = tip ? hotspotLabel(tip) : (v.name ?? '');
-  return {
-    id: v.id,
-    line,
-    ...(ridden?.directionId === v.id ? { pale: ridden.pale, isBackwards: ridden.isBackwards } : {}),
-    ...(v.id === unmarkedId ? { isUnmarked: true, pale: [line] } : {}),
-    from: name,
-    to: name,
-    fromHotspot: tip?.id ?? null,
-    toHotspot: tip?.id ?? null,
-    routeCode: v.route?.routeCode ?? null,
-    loopEnd: loopEndOf(tip !== undefined, ridden?.directionId === v.id ? ridden.atTip : undefined),
-  };
-}
-
-/**
- * What a loop's tip wears on the map: nothing with no trip open, its S at rest
- * and on a ride from it, the E where a ride with a start ends there, and a bare
- * circle where a ride passes through it or stops short.
- */
-function loopEndOf(hasTip: boolean, atTip: TipOnRide | undefined): Ride['loopEnd'] {
-  if (!hasTip) return 'none';
-  if (atTip === 'end') return 'end';
-  if (atTip === 'through' || atTip === 'outside') return 'bare';
-  return 'start';
 }

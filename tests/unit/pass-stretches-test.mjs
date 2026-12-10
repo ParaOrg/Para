@@ -10,9 +10,10 @@
 // this proves they change nothing about what is painted: the stretches of
 // every direction past every box in the committed map are the same, and a
 // pair the caller skips has no stretch.
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PASS_WITHIN_M, passBounds, passStretches } from '../../src/features/routes/geo/pass.ts';
+import { PASS_WITHIN_M, passBounds } from '../../src/features/routes/geo/pass.ts';
+import { passStretches } from '../../src/features/routes/geo/pass-runs.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { bboxOf, bboxesOverlap, haversine } from '../../src/shared/utils/geo.ts';
 import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
@@ -263,13 +264,30 @@ test('step 16 (a): asked again with the same direction and boxes, the very same 
 // and works them out as before otherwise.
 import {
   PASS_RULE,
-  keepLinePass,
   linePass,
   passKey,
-  publishedStretches,
   boxesReached,
 } from '../../src/features/routes/model/line-pass.ts';
+import {
+  keepLinePass,
+  publishedStretches,
+} from '../../src/features/routes/model/published-pass.ts';
 import { lineFileText } from '../../scripts/publish/line-file.mjs';
+import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
+import {
+  besideReader,
+  besideStretchesBy,
+  publishedBeside,
+} from '../../src/features/routes/model/beside-source.ts';
+import { besideStops } from '../../src/features/routes/model/stops-along.ts';
+
+/** A direction's beside stretches by the rule, on its own line. */
+const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotspots);
+
+// stretchesOf works beside stretches out by the rule the page registered: through this file's
+// checks, the studio's page, and taken back after them.
+before(() => setBeside(besideReader(besideStops)));
+after(() => setBeside(null));
 import { checkMapData } from '../../scripts/checks/check-map-data.mjs';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -373,7 +391,7 @@ test("step 13: a line file whose key is the index's own: its stretches are the o
   assert.deepStrictEqual(coordsOf(stretchesOf(trusted, boxes)), made.pass);
 });
 
-test('step 13: a hintuan moved, added, gone, of another id, or no longer stopped at: another key, and the stretches are worked out', () => {
+test('step 13: a hintuan moved, added, gone, of another id, or a station the road route now stops at: another key, and the stretches are worked out', () => {
   const { v, stops } = smallMap();
   const { file, v: read } = asRead(v, lineFileText(v, passBoxes(stops)));
   const changed = {
@@ -383,9 +401,10 @@ test('step 13: a hintuan moved, added, gone, of another id, or no longer stopped
     'a hintuan of another id in the same box': stops.map((s) =>
       s.id === 'On' ? { ...s, id: 'On2' } : s,
     ),
-    'a hintuan made a station the jeep does not stop at': stops.map((s) =>
-      s.id === 'On' ? { ...s, line: 'LRT-1' } : s,
-    ),
+    'a station added on the road, which the jeep stops at as at any hintuan': [
+      ...stops,
+      hotspot('Station', 'hintuan', 500, 0, { line: 'LRT-1' }),
+    ],
     'a hintuan made a terminal': stops.map((s) =>
       s.id === 'Beside' ? { ...s, kind: 'terminal' } : s,
     ),
@@ -400,8 +419,14 @@ test('step 13: a hintuan moved, added, gone, of another id, or no longer stopped
       `${what}: worked out, not the file's`,
     );
   }
-  // The route made a train: it stops at none of the jeep's hintuans.
+  // The route made a train: it stops at none of the jeep's hintuans, and a road hintuan added
+  // under its track leaves its key as it was.
   const train = { ...read, route: { ...read.route, mode: 'lrt', routeCode: 'LRT-1' } };
+  const trainKey = (boxes) => linePass(train, boxes).passKey;
+  assert.equal(
+    trainKey(passBoxes([...stops, hotspot('Under', 'hintuan', 500, 0)])),
+    trainKey(passBoxes(stops)),
+  );
   assert.equal(publishedStretches(train, passBoxes(stops)), null);
   assert.deepStrictEqual(stretchesOf(train, passBoxes(stops)), []);
 });
@@ -411,10 +436,9 @@ test('step 13: what does not change the stretches does not change the key', () =
   const key = linePass(v, passBoxes(stops)).passKey;
   const same = {
     'a hintuan 2 km away': [...stops, hotspot('Far', 'hintuan', 3000, 2000)],
-    'a station on the road the jeep does not stop at': [
-      ...stops,
-      hotspot('Station', 'hintuan', 500, 0, { line: 'LRT-1' }),
-    ],
+    'a hintuan made a station, which the jeep stops at all the same': stops.map((s) =>
+      s.id === 'On' ? { ...s, line: 'LRT-1' } : s,
+    ),
     'a hintuan renamed': stops.map((s) =>
       s.id === 'On' ? { ...s, name: 'Renamed', informal: 'Elsewhere' } : s,
     ),
@@ -589,7 +613,7 @@ test('step 13: on a copy of public/data, every line file written with its stretc
     for (const v of index.directions.filter((x) => x.shape)) {
       const path = join(dir, 'lines', `${v.id}.json`);
       const old = readFileSync(path, 'utf8');
-      const text = lineFileText(v, boxes);
+      const text = lineFileText(v, boxes, index.hotspots);
       // The line is the file's as it was, byte for byte: the stretches are
       // added after it. The committed file is that line alone, as published
       // before step 13, or with stretches after it once a nightly publish has
@@ -650,12 +674,17 @@ test('step 13: on a copy of public/data, every line file written with its stretc
       const v = { ...row, shape: await fetchLine(row.id) };
       const fromFile = publishedStretches(v, appBoxes);
       assert.ok(fromFile, `${v.id}: the file's stretches are taken`);
+      // Its 5 m stretches worked out again; its beside ones as its file brings them, the publish's.
+      const beside = publishedBeside(v).map((b) => ({
+        ...b,
+        hotspot: map.hotspots.find((s) => s.id === b.id),
+      }));
       assert.deepStrictEqual(
         fromFile,
-        stretchesPast(v, appBoxes),
+        stretchesPast(v, appBoxes, beside),
         `${v.id}: the same as worked out`,
       );
-      assert.deepStrictEqual(stretchesOf(v, appBoxes), fromFile);
+      assert.deepStrictEqual(stretchesOf(v, appBoxes, map.hotspots), fromFile);
       taken++;
       stretches += fromFile.length;
     }
@@ -667,8 +696,8 @@ test('step 13: on a copy of public/data, every line file written with its stretc
     for (const row of v3.directions.filter((x) => x.shape)) {
       const v = { ...row, shape: await fetchLine(row.id) };
       assert.deepStrictEqual(
-        stretchesOf(v, v3Boxes),
-        stretchesPast(v, v3Boxes),
+        stretchesOf(v, v3Boxes, v3.hotspots),
+        stretchesPast(v, v3Boxes, besideStretches(v, v3.hotspots)),
         `${v.id} against shape 3`,
       );
     }
@@ -710,7 +739,14 @@ test('step 13: the committed line files, with stretches or without, are painted 
         null,
         `${row.id}: nothing taken from a file without stretches`,
       );
-    assert.deepStrictEqual(stretchesOf(v, boxes), stretchesPast(v, boxes));
+    // Its beside stretches are the publish's, judged on the direction's full line: as the file
+    // brings them. (Which boxes they are is the rule's, held on fixtures in beside-test.mjs: the
+    // full line is not in the committed files.)
+    const fromFile = publishedBeside(v).map((b) => ({
+      ...b,
+      hotspot: map.hotspots.find((s) => s.id === b.id),
+    }));
+    assert.deepStrictEqual(stretchesOf(v, boxes, map.hotspots), stretchesPast(v, boxes, fromFile));
     // A copy of the line is one no file brought (what a file brings is kept
     // by the very object read): nothing taken, worked out as before.
     const bare = { ...row, shape: structuredClone(line) };
@@ -719,6 +755,9 @@ test('step 13: the committed line files, with stretches or without, are painted 
       null,
       `${row.id}: nothing taken for a line its file did not bring`,
     );
-    assert.deepStrictEqual(stretchesOf(bare, boxes), stretchesPast(bare, boxes));
+    assert.deepStrictEqual(
+      stretchesOf(bare, boxes, map.hotspots),
+      stretchesPast(bare, boxes, besideStretches(bare, map.hotspots)),
+    );
   }
 });

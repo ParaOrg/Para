@@ -5,11 +5,11 @@
 //
 // Why this exists: an installed app keeps its code for months and fetches
 // whatever its path serves. This proves it reads today's index
-// (/data/index.v5.json, schema 5: the train lines, the ferry and the loops in) with each direction's overview as its line until the full line
+// (/data/index.v6.json, schema 6: the train lines, the ferry, the loops and the EDSA Carousel in) with each direction's overview as its line until the full line
 // is read from /data/lines/, ignores fields it does not know, and refuses a
 // shape it does not know with the message the banner shows — instead of
 // drawing nonsense or a blank map. Shape 1 was the one file, /data/map.json,
-// which the publish keeps writing for one release so older apps still load;
+// no longer written (ADR 0014, stage 0);
 // shape 2, /data/index.json, the same without any line, and shape 3,
 // /data/index.v3.json, without the ferry, and shape 4, /data/index.v4.json, without
 // the loops, each for a month.
@@ -21,6 +21,9 @@ let n = 0;
 /** A fresh copy of the module, since it caches the first successful load. */
 import * as contract from '../../src/features/routes/published/map-file.ts';
 import { cacheStorageMapFiles } from '../../src/features/routes/map/map-file-store.ts';
+
+/** The directions of the index the public map opens on (openingIndex), null with none. */
+const directionsOf = (index) => index?.directions ?? null;
 
 /** The two fetchers afresh (their module-level state with them), with the contract's names beside. */
 const fresh = async () => {
@@ -36,7 +39,7 @@ const fresh = async () => {
 };
 
 const base = {
-  schema: 5,
+  schema: 6,
   published_at: '2026-09-29T11:33:22Z',
   variants: [],
   stops: [],
@@ -91,7 +94,7 @@ const hotspot = {
   created_at: '2026-09-29T00:00:00Z',
 };
 
-/** Serve by path: `{ '/data/index.v5.json': body }`; a string body is sent as it is. */
+/** Serve by path: `{ '/data/index.v6.json': body }`; a string body is sent as it is. */
 function serve(files, { status = 200, headers = {} } = {}) {
   globalThis.fetch = async (url) => {
     const body = files[String(url)];
@@ -102,18 +105,18 @@ function serve(files, { status = 200, headers = {} } = {}) {
     });
   };
 }
-const index = (body, opts) => serve({ '/data/index.v5.json': body }, opts);
+const index = (body, opts) => serve({ '/data/index.v6.json': body }, opts);
 
-test("today's index, schema 5, loads", async () => {
+test("today's index, schema 6, loads", async () => {
   index(base);
   const { fetchIndex, MAP_FILE_SCHEMA } = await fresh();
-  assert.equal(MAP_FILE_SCHEMA, 5);
-  assert.equal((await fetchIndex()).schema, 5);
+  assert.equal(MAP_FILE_SCHEMA, 6);
+  assert.equal((await fetchIndex()).schema, 6);
 });
 
 test("a direction's overview is its line until the full line is read", async () => {
   serve({
-    '/data/index.v5.json': { ...base, variants: [direction] },
+    '/data/index.v6.json': { ...base, variants: [direction] },
     '/data/lines/d1.json': { schema: 2, id: 'd1', shape: line },
   });
   const { fetchIndex, fetchLine } = await fresh();
@@ -138,8 +141,8 @@ test("a line file that is not that direction's is refused, and a failed line is 
 // The line read is the same object either way; the stretches are kept
 // under it, and a file without them, or with them unreadable, keeps none.
 test("step 13: a line file's orange stretches are kept under the line it brings; the line is read as before", async () => {
-  const { passBoxes, linePass, publishedStretches } =
-    await import('../../src/features/routes/model/line-pass.ts');
+  const { passBoxes, linePass } = await import('../../src/features/routes/model/line-pass.ts');
+  const { publishedStretches } = await import('../../src/features/routes/model/published-pass.ts');
   // A jeep's hintuan on the line's middle point.
   const [x, y] = line.coordinates[1];
   const d = 0.0001;
@@ -213,14 +216,14 @@ test('a row the app cannot read is refused, saying which, and no stored copy sta
   const { fetchIndex } = await fresh();
   await assert.rejects(fetchIndex(), {
     message:
-      '/data/index.v5.json has a row this app cannot read: variants.0.reversed Invalid input',
+      '/data/index.v6.json has a row this app cannot read: variants.0.reversed Invalid input',
   });
 });
 
 test('a stored copy with a row the app cannot read is passed over for the next one', async () => {
   index(base, { status: 503 });
   const store = {
-    '/data/index.v5.json': { ...base, stops: [{ ...hotspot, kind: 'bus stop' }] },
+    '/data/index.v6.json': { ...base, stops: [{ ...hotspot, kind: 'bus stop' }] },
     '/data/index.v4.json': { ...base, schema: 4, stops: [{ ...hotspot, kind: 'bus stop' }] },
     '/data/index.v3.json': { ...base, schema: 3, published_at: 'the v3 copy', stops: [hotspot] },
   };
@@ -250,8 +253,8 @@ test('a line file whose shape is not a line string reads as no line, as before',
   assert.equal(await fetchLine('d1'), null);
 });
 
-test('a shape this app does not know (schema 6) is refused with the banner message', async () => {
-  index({ ...base, schema: 6 });
+test('a shape this app does not know (schema 7) is refused with the banner message', async () => {
+  index({ ...base, schema: 7 });
   const { fetchIndex, MAP_FILE_TOO_NEW } = await fresh();
   await assert.rejects(fetchIndex(), { message: MAP_FILE_TOO_NEW });
 });
@@ -259,31 +262,35 @@ test('a shape this app does not know (schema 6) is refused with the banner messa
 test("an older shape at the index's path is not the index", async () => {
   index({ ...base, schema: 1 });
   const { fetchIndex } = await fresh();
-  await assert.rejects(fetchIndex(), { message: '/data/index.v5.json is shape 1, not the index' });
+  await assert.rejects(fetchIndex(), { message: '/data/index.v6.json is shape 1, not the index' });
   index({ ...base, schema: 2 });
   await assert.rejects((await fresh()).fetchIndex(), {
-    message: '/data/index.v5.json is shape 2, not the index',
+    message: '/data/index.v6.json is shape 2, not the index',
   });
   index({ ...base, schema: 3 });
   await assert.rejects((await fresh()).fetchIndex(), {
-    message: '/data/index.v5.json is shape 3, not the index',
+    message: '/data/index.v6.json is shape 3, not the index',
   });
   index({ ...base, schema: 4 });
   await assert.rejects((await fresh()).fetchIndex(), {
-    message: '/data/index.v5.json is shape 4, not the index',
+    message: '/data/index.v6.json is shape 4, not the index',
+  });
+  index({ ...base, schema: 5 });
+  await assert.rejects((await fresh()).fetchIndex(), {
+    message: '/data/index.v6.json is shape 5, not the index',
   });
 });
 
 test('something that is not a map is that error, whatever number it carries', async () => {
-  index({ schema: 6, hello: 'world' });
+  index({ schema: 7, hello: 'world' });
   const { fetchIndex } = await fresh();
-  await assert.rejects(fetchIndex(), { message: '/data/index.v5.json is not a published map' });
+  await assert.rejects(fetchIndex(), { message: '/data/index.v6.json is not a published map' });
 });
 
 test('a failed answer is an HTTP error', async () => {
   index('gone', { status: 503 });
   const { fetchIndex } = await fresh();
-  await assert.rejects(fetchIndex(), { message: '/data/index.v5.json: HTTP 503' });
+  await assert.rejects(fetchIndex(), { message: '/data/index.v6.json: HTTP 503' });
 });
 
 test('a failure is not cached: the next load asks again', async () => {
@@ -291,7 +298,7 @@ test('a failure is not cached: the next load asks again', async () => {
   const { fetchIndex } = await fresh();
   await assert.rejects(fetchIndex());
   index(base);
-  assert.equal((await fetchIndex()).schema, 5);
+  assert.equal((await fetchIndex()).schema, 6);
 });
 
 test('the stored-copy header marks the load stale; a network answer does not', async () => {
@@ -340,7 +347,7 @@ const counted = (files) => {
 };
 
 test("step 20: index.html's request is the one read, taken once; after a failure the page asks itself", async () => {
-  const asked = counted({ '/data/index.v5.json': { ...base, published_at: 'from the page' } });
+  const asked = counted({ '/data/index.v6.json': { ...base, published_at: 'from the page' } });
   globalThis.__paraMapFile = pageAsked(json({ ...base, published_at: 'from index.html' }));
   try {
     const a = await fresh();
@@ -356,21 +363,21 @@ test("step 20: index.html's request is the one read, taken once; after a failure
     // A failed one: the next load asks the network itself, never the same answer again.
     globalThis.__paraMapFile = pageAsked(json('gone', { status: 503 }));
     const b = await fresh();
-    await assert.rejects(b.fetchIndex(), { message: '/data/index.v5.json: HTTP 503' });
+    await assert.rejects(b.fetchIndex(), { message: '/data/index.v6.json: HTTP 503' });
     assert.equal((await b.fetchIndex()).publishedAt, 'from the page');
-    assert.deepEqual(asked, ['/data/index.v5.json']);
+    assert.deepEqual(asked, ['/data/index.v6.json']);
   } finally {
     delete globalThis.__paraMapFile;
   }
 });
 
 test("step 20: a request of index.html's that failed (no network as the page was read) is asked again by the page", async () => {
-  const asked = counted({ '/data/index.v5.json': base });
+  const asked = counted({ '/data/index.v6.json': base });
   globalThis.__paraMapFile = pageAsked(Promise.reject(new TypeError('Failed to fetch')));
   try {
     const { fetchIndex } = await fresh();
-    assert.equal((await fetchIndex()).schema, 5);
-    assert.deepEqual(asked, ['/data/index.v5.json']);
+    assert.equal((await fetchIndex()).schema, 6);
+    assert.deepEqual(asked, ['/data/index.v6.json']);
   } finally {
     delete globalThis.__paraMapFile;
   }
@@ -388,12 +395,12 @@ test("step 20: a request of index.html's that failed (no network as the page was
 
 test("step 20: index.html's answer is read as the page's own was: an error, the page in place of the file, a stored copy, the worker's stamp", async () => {
   const asked = counted({});
-  const stored = { '/data/index.v5.json': { ...base, published_at: '2026-09-30T00:00:00Z' } };
+  const stored = { '/data/index.v6.json': { ...base, published_at: '2026-09-30T00:00:00Z' } };
   try {
     // A server's error: the error, and with a copy in store, the copy, marked stale.
     globalThis.__paraMapFile = pageAsked(json('gone', { status: 503 }));
     await assert.rejects((await fresh()).fetchIndex(), {
-      message: '/data/index.v5.json: HTTP 503',
+      message: '/data/index.v6.json: HTTP 503',
     });
     globalThis.caches = {
       match: async (url, { cacheName }) =>
@@ -417,7 +424,7 @@ test("step 20: index.html's answer is read as the page's own was: an error, the 
       new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }),
     );
     await assert.rejects((await fresh()).fetchIndex(), {
-      message: '/data/index.v5.json: not JSON',
+      message: '/data/index.v6.json: not JSON',
     });
     // Served by the worker from its store: stale; from the network: not.
     globalThis.__paraMapFile = pageAsked(
@@ -431,7 +438,7 @@ test("step 20: index.html's answer is read as the page's own was: an error, the 
     await d.fetchIndex();
     assert.equal(d.indexIsStale(), false);
     // A shape this app does not know: the banner's message, as before.
-    globalThis.__paraMapFile = pageAsked(json({ ...base, schema: 6 }));
+    globalThis.__paraMapFile = pageAsked(json({ ...base, schema: 7 }));
     const { fetchIndex, MAP_FILE_TOO_NEW } = await fresh();
     await assert.rejects(fetchIndex(), { message: MAP_FILE_TOO_NEW });
     // An ok answer handed over without its body read: read here.
@@ -484,11 +491,11 @@ const store = (stored, gate = Promise.resolve()) => {
 
 test("Q1: the framing is the map file's once its load has ended, and the kept copy is not read for it", async () => {
   index({ ...base, variants: [direction] });
-  const asked = store({ '/data/index.v5.json': kept });
+  const asked = store({ '/data/index.v6.json': kept });
   try {
-    const { fetchIndex, openingDirections } = await fresh();
+    const { fetchIndex, openingIndex } = await fresh();
     const file = await fetchIndex();
-    assert.deepEqual(await openingDirections(), file.directions);
+    assert.deepEqual(await openingIndex().then(directionsOf), file.directions);
     assert.deepEqual(asked, [], 'the store not asked');
   } finally {
     delete globalThis.caches;
@@ -497,22 +504,22 @@ test("Q1: the framing is the map file's once its load has ended, and the kept co
 
 test('Q1: while the file is on its way, the copy kept from an earlier visit frames the opening', async () => {
   globalThis.fetch = () => new Promise(() => {});
-  const asked = store({ '/data/index.v5.json': kept });
+  const asked = store({ '/data/index.v6.json': kept });
   try {
     const a = await fresh();
     void a.fetchIndex();
     assert.deepEqual(
-      (await a.openingDirections()).map((v) => v.id),
+      (await a.openingIndex().then(directionsOf)).map((v) => v.id),
       ['kept'],
     );
-    assert.deepEqual(asked, ['/data/index.v5.json']);
+    assert.deepEqual(asked, ['/data/index.v6.json']);
     // Before any load at all, the same; with nothing kept and no load, nothing.
     assert.deepEqual(
-      (await (await fresh()).openingDirections()).map((v) => v.id),
+      (await (await fresh()).openingIndex().then(directionsOf)).map((v) => v.id),
       ['kept'],
     );
     store({});
-    assert.equal(await (await fresh()).openingDirections(), null);
+    assert.equal(await (await fresh()).openingIndex().then(directionsOf), null);
   } finally {
     delete globalThis.caches;
   }
@@ -529,7 +536,10 @@ test('Q1: with no copy kept, the file on its way once it comes (MapView waits a 
     const a = await fresh();
     void a.fetchIndex();
     let framing = null;
-    const opening = a.openingDirections().then((v) => (framing = v));
+    const opening = a
+      .openingIndex()
+      .then(directionsOf)
+      .then((v) => (framing = v));
     await new Promise((done) => setTimeout(done, 10));
     assert.equal(framing, null, 'still waiting for the file');
     arrive();
@@ -542,7 +552,7 @@ test('Q1: with no copy kept, the file on its way once it comes (MapView waits a 
     delete globalThis.caches;
     const b = await fresh();
     void b.fetchIndex();
-    const later = b.openingDirections();
+    const later = b.openingIndex().then(directionsOf);
     arrive();
     assert.deepEqual(
       (await later).map((v) => v.id),
@@ -554,7 +564,7 @@ test('Q1: with no copy kept, the file on its way once it comes (MapView waits a 
     };
     const c = await fresh();
     c.fetchIndex().catch(() => {});
-    assert.equal(await c.openingDirections(), null);
+    assert.equal(await c.openingIndex().then(directionsOf), null);
   } finally {
     delete globalThis.caches;
   }
@@ -567,11 +577,11 @@ test('Q1: a file that comes while the kept copy is read is the one opened on', a
       arrive = () => done(json({ ...base, variants: [direction] }));
     });
   let open;
-  store({ '/data/index.v5.json': kept }, new Promise((done) => (open = done)));
+  store({ '/data/index.v6.json': kept }, new Promise((done) => (open = done)));
   try {
-    const { fetchIndex, openingDirections } = await fresh();
+    const { fetchIndex, openingIndex } = await fresh();
     const loading = fetchIndex();
-    const framing = openingDirections();
+    const framing = openingIndex().then(directionsOf);
     await new Promise((done) => setTimeout(done, 0));
     arrive();
     await loading;
@@ -589,13 +599,13 @@ test('Q1: a load that failed, with no copy kept, opens on nothing; the next load
   globalThis.fetch = async () => {
     throw new TypeError('Failed to fetch');
   };
-  const { fetchIndex, openingDirections } = await fresh();
+  const { fetchIndex, openingIndex } = await fresh();
   await assert.rejects(fetchIndex(), { message: 'Failed to fetch' });
-  assert.equal(await openingDirections(), null);
+  assert.equal(await openingIndex().then(directionsOf), null);
   index({ ...base, variants: [direction] });
   await fetchIndex();
   assert.deepEqual(
-    (await openingDirections()).map((v) => v.id),
+    (await openingIndex().then(directionsOf)).map((v) => v.id),
     ['d1'],
   );
 });
@@ -609,7 +619,7 @@ test('the committed index parses with its schema, every line file with its own, 
   const { indexSchema } = await import('../../src/features/routes/published/index-schema.ts');
   const { lineFileSchema } =
     await import('../../src/features/routes/published/line-file-schema.ts');
-  const raw = read('index.v5.json');
+  const raw = read('index.v6.json');
   const parsed = indexSchema.parse(raw);
   // The fastest of three rounds: a busy machine (a build beside the tests) slows a round, not the
   // parse, and failed this once at 98.8 ms where it takes well under 50 alone.
@@ -628,7 +638,7 @@ test('the committed index parses with its schema, every line file with its own, 
 });
 
 test('the committed index and every line beside it are files this app reads', async () => {
-  const files = { '/data/index.v5.json': read('index.v5.json') };
+  const files = { '/data/index.v6.json': read('index.v6.json') };
   for (const f of lineFiles) files[`/data/lines/${f}`] = read(`lines/${f}`);
   serve(files);
   const { fetchIndex, fetchLine, MAP_FILE_SCHEMA } = await fresh();
@@ -651,7 +661,7 @@ test('the committed index and every line beside it are files this app reads', as
 test('the committed files carry no more decimals than the publish script writes', () => {
   const decimals = (n) => (String(n).split('.')[1] ?? '').length;
   const worst = { overview: 0, line: 0, hotspot: 0 };
-  const file = read('index.v5.json');
+  const file = read('index.v6.json');
   for (const v of file.variants)
     for (const c of v.overview?.coordinates ?? [])
       for (const n of c) worst.overview = Math.max(worst.overview, decimals(n));
@@ -672,51 +682,73 @@ test('the committed files carry no more decimals than the publish script writes'
 // The shapes an app installed before a line reads (scripts/publish/without-lines.mjs):
 // the same map, without the lines it does not know or their stations, so it
 // never draws a jeep stopping at one: shape 3 without the ferry, shapes 1 and 2 without any line.
-// Shape 4 is the same without the loops (scripts/publish/shapes.mjs): a route
-// with no ends, which a shape-4 app refuses the whole index for.
+// Shape 5 is the same without the EDSA Carousel, and shape 4 without the loops
+// too (scripts/publish/shapes.mjs): a mode or a route with no ends that the
+// older app's schema refuses the whole index for.
 test('the committed older shapes are the index without the lines and loops they do not know', () => {
+  const v6 = read('index.v6.json');
   const v5 = read('index.v5.json');
   const v4 = read('index.v4.json');
   const v3 = read('index.v3.json');
   const v2 = read('index.json');
-  const v1 = read('map.json');
-  assert.equal(v5.schema, contract.MAP_FILE_SCHEMA);
+  assert.equal(v6.schema, contract.MAP_FILE_SCHEMA);
+  assert.equal(v5.schema, 5);
   assert.equal(v4.schema, 4);
   assert.equal(v3.schema, 3);
   assert.equal(v2.schema, 2);
-  assert.equal(v1.schema, 1);
-  const loops = new Set(v5.variants.filter((v) => v.route.is_loop === true).map((v) => v.id));
+  const loops = new Set(v6.variants.filter((v) => v.route.is_loop === true).map((v) => v.id));
   // A road route that starts or ends at a left-out station goes too: the old app would find no stop there.
-  const cut = (modes, lines) => {
-    const stations = new Set(v5.stops.filter((s) => lines.includes(s.line)).map((s) => s.id));
+  const cut = (modes, lines, dropLoops = true) => {
+    const stations = new Set(v6.stops.filter((s) => lines.includes(s.line)).map((s) => s.id));
     const endsAtStation = (route) =>
       stations.has(route.head_stop_id) || stations.has(route.tail_stop_id);
     const gone = new Set(
-      v5.variants
-        .filter((v) => loops.has(v.id) || modes.includes(v.route.mode) || endsAtStation(v.route))
+      v6.variants
+        .filter(
+          (v) =>
+            (dropLoops && loops.has(v.id)) ||
+            modes.includes(v.route.mode) ||
+            endsAtStation(v.route),
+        )
         .map((v) => v.id),
     );
     return { gone, stations };
   };
+  const CAROUSEL = [['busway'], ['EDSA-C']];
+  const plus = ([modes, lines], [more, moreLines]) => [
+    [...modes, ...more],
+    [...lines, ...moreLines],
+  ];
   for (const [old, { gone, stations }] of [
-    [v4, cut([], [])],
-    [v3, cut(['ferry'], ['PRFS'])],
-    [v2, cut(['lrt', 'mrt', 'ferry'], ['LRT-1', 'LRT-2', 'MRT-3', 'PRFS'])],
-    [v1, cut(['lrt', 'mrt', 'ferry'], ['LRT-1', 'LRT-2', 'MRT-3', 'PRFS'])],
+    [v5, cut(...CAROUSEL, false)],
+    [v4, cut(...CAROUSEL)],
+    [v3, cut(...plus([['ferry'], ['PRFS']], CAROUSEL))],
+    [
+      v2,
+      cut(
+        ...plus(
+          [
+            ['lrt', 'mrt', 'ferry'],
+            ['LRT-1', 'LRT-2', 'MRT-3', 'PRFS'],
+          ],
+          CAROUSEL,
+        ),
+      ),
+    ],
   ]) {
     assert.deepEqual(
       old.variants.map((v) => v.id),
-      v5.variants.filter((v) => !gone.has(v.id)).map((v) => v.id),
+      v6.variants.filter((v) => !gone.has(v.id)).map((v) => v.id),
     );
     assert.deepEqual(
       old.stops.map((s) => s.id),
-      v5.stops.filter((s) => !stations.has(s.id)).map((s) => s.id),
+      v6.stops.filter((s) => !stations.has(s.id)).map((s) => s.id),
     );
     assert.equal(
       old.links.some((l) => gone.has(l.route_variant_id) || stations.has(l.stop_id)),
       false,
     );
-    assert.equal(old.published_at, v5.published_at);
+    assert.equal(old.published_at, v6.published_at);
   }
 });
 
@@ -776,7 +808,7 @@ test('offline after an update, the newest stored older copy is the map, marked s
 // when fetch fails outright; a 5xx reached the page, which showed the error
 // banner with a good copy in the store.
 test("a server's error with a stored copy shows the copy, marked stale", async () => {
-  const stored = { '/data/index.v5.json': { ...base, published_at: '2026-09-30T00:00:00Z' } };
+  const stored = { '/data/index.v6.json': { ...base, published_at: '2026-09-30T00:00:00Z' } };
   globalThis.caches = {
     match: async (url, { cacheName }) =>
       cacheName === 'map-file' && stored[url]
@@ -790,7 +822,7 @@ test("a server's error with a stored copy shows the copy, marked stale", async (
     assert.equal(file.publishedAt, '2026-09-30T00:00:00Z');
     assert.equal(a.indexIsStale(), true);
     // Only an older shape kept: that one, as offline; the newest first.
-    delete stored['/data/index.v5.json'];
+    delete stored['/data/index.v6.json'];
     stored['/data/index.v4.json'] = { ...base, schema: 4 };
     stored['/data/index.v3.json'] = { ...base, schema: 3 };
     const b = await fresh();
@@ -800,7 +832,7 @@ test("a server's error with a stored copy shows the copy, marked stale", async (
     // Nothing kept: the error, as before.
     delete stored['/data/index.v3.json'];
     await assert.rejects((await fresh()).fetchIndex(), {
-      message: '/data/index.v5.json: HTTP 503',
+      message: '/data/index.v6.json: HTTP 503',
     });
   } finally {
     delete globalThis.caches;
@@ -810,20 +842,20 @@ test("a server's error with a stored copy shows the copy, marked stale", async (
 test('the page served in place of a missing index shows the stored copy too', async () => {
   globalThis.caches = {
     match: async (url, { cacheName }) =>
-      cacheName === 'map-file' && url === '/data/index.v5.json'
+      cacheName === 'map-file' && url === '/data/index.v6.json'
         ? new Response(JSON.stringify(base), { status: 200 })
         : undefined,
   };
   try {
     index('<!doctype html><title>Para</title>', { headers: { 'content-type': 'text/html' } });
     const a = await fresh();
-    assert.equal((await a.fetchIndex()).schema, 5);
+    assert.equal((await a.fetchIndex()).schema, 6);
     assert.equal(a.indexIsStale(), true);
   } finally {
     delete globalThis.caches;
   }
   index('<!doctype html>', { headers: { 'content-type': 'text/html' } });
-  await assert.rejects((await fresh()).fetchIndex(), { message: '/data/index.v5.json: not JSON' });
+  await assert.rejects((await fresh()).fetchIndex(), { message: '/data/index.v6.json: not JSON' });
 });
 
 // The cheap-phone plan, step 16 (g), 2026-10-04: the public map's age is set
@@ -862,7 +894,7 @@ test('with no store given there is no stored copy; a store given is read instead
     const asked = [];
     own.setMapFileStore(async (url) => {
       asked.push(url);
-      return url === contract.MAP_FILE_URL ? copy : null;
+      return url === contract.MAP_FILE_URL ? JSON.stringify(copy) : null;
     });
     assert.equal((await own.fetchIndex()).publishedAt, copy.published_at);
     assert.equal(own.indexIsStale(), true);

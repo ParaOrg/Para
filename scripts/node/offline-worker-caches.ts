@@ -6,8 +6,8 @@ type RuntimeCaching = NonNullable<NonNullable<VitePWAOptions['workbox']>['runtim
 
 /**
  * What the public map's offline worker keeps as it is used: the published map's
- * index, its lines and signboards, place search's landmarks, the footbridges,
- * and the basemap's files and tiles. Workbox
+ * index, its lines and signboards, place search's landmarks, the footbridges, the terminals,
+ * the landmarks the map names at city zoom, and the basemap's files and tiles. Workbox
  * copies each `urlPattern` function into the worker as text, so none of them may
  * reach a value outside itself; the basemap's host travels in its rules' regular
  * expressions instead.
@@ -18,15 +18,16 @@ export function runtimeCaches(basemapRules: BasemapCacheRules): RuntimeCaching {
       // The published map's index: fresh when the network answers in
       // time, the last copy otherwise. Only GET, only this file — the
       // studio's database reads share the origin and must never come
-      // from here. (Shapes 1 to 4, /data/map.json, /data/index.json,
-      // /data/index.v3.json and /data/index.v4.json, are older apps', each
-      // read through its own worker; an older copy left in this store is
-      // the offline map until the new one is fetched, map-file.ts's
-      // STORED_OLD. maxEntries 1 drops it only when the new one is stored.)
+      // from here. (Shapes 1 to 5, /data/map.json, /data/index.json,
+      // /data/index.v3.json, /data/index.v4.json and /data/index.v5.json,
+      // are older apps', each read through its own worker; an older copy
+      // left in this store is the offline map until the new one is
+      // fetched, map-file.ts's STORED_OLD. maxEntries 1 drops it only when
+      // the new one is stored.)
       urlPattern: ({ url, request }) =>
         request.method === 'GET' &&
         url.origin === self.location.origin &&
-        url.pathname === '/data/index.v5.json',
+        url.pathname === '/data/index.v6.json',
       handler: 'NetworkFirst',
       options: {
         cacheName: 'map-file',
@@ -156,6 +157,37 @@ export function runtimeCaches(basemapRules: BasemapCacheRules): RuntimeCaching {
       },
     },
     {
+      // The establishment files and Overture's (.scratch/establishments, steps E3a to E3c):
+      // the index and the cells the map has looked at, read once the map
+      // reaches street level with Location Labels on, then served from the
+      // copy kept at once and refreshed behind it, as the landmarks are. A
+      // cell is some 10 kB over the wire; the index names each cell's hash,
+      // so a changed cell is read again. Offline before the first read, the
+      // map simply draws none.
+      urlPattern: ({ url, request }) =>
+        request.method === 'GET' &&
+        url.origin === self.location.origin &&
+        (url.pathname.startsWith('/data/establishments/v1/') ||
+          url.pathname.startsWith('/data/overture/v1/')) &&
+        url.pathname.endsWith('.json'),
+      handler: 'StaleWhileRevalidate',
+      options: {
+        cacheName: 'establishments',
+        cacheableResponse: { statuses: [200] },
+        // Two folders' indexes and the cells looked at in each.
+        expiration: { maxEntries: 120, purgeOnQuotaError: true },
+        plugins: [
+          {
+            // Only JSON: a file not there is the map's page, 200.
+            cacheWillUpdate: async ({ response }) =>
+              (response.headers.get('content-type') ?? '').startsWith('application/json')
+                ? response
+                : null,
+          },
+        ],
+      },
+    },
+    {
       // The map's OpenStreetMap footbridges (.scratch/footbridges): read the
       // first time the map reaches street level, then served from the copy
       // kept at once and refreshed behind it, as the landmarks are. The file
@@ -168,6 +200,58 @@ export function runtimeCaches(basemapRules: BasemapCacheRules): RuntimeCaching {
       handler: 'StaleWhileRevalidate',
       options: {
         cacheName: 'footbridges',
+        cacheableResponse: { statuses: [200] },
+        expiration: { maxEntries: 1, purgeOnQuotaError: true },
+        plugins: [
+          {
+            // Only JSON: a file not there is the map's page, 200.
+            cacheWillUpdate: async ({ response }) =>
+              (response.headers.get('content-type') ?? '').startsWith('application/json')
+                ? response
+                : null,
+          },
+        ],
+      },
+    },
+    {
+      // OpenStreetMap's terminals (.scratch/terminals): read when the map
+      // first draws its places, then served from the copy kept at once and
+      // refreshed behind it, as the footbridges are. Some 40 kB, changed
+      // monthly; offline before the first read, the map simply draws none.
+      urlPattern: ({ url, request }) =>
+        request.method === 'GET' &&
+        url.origin === self.location.origin &&
+        url.pathname === '/data/terminals.v1.json',
+      handler: 'StaleWhileRevalidate',
+      options: {
+        cacheName: 'terminals',
+        cacheableResponse: { statuses: [200] },
+        expiration: { maxEntries: 1, purgeOnQuotaError: true },
+        plugins: [
+          {
+            // Only JSON: a file not there is the map's page, 200.
+            cacheWillUpdate: async ({ response }) =>
+              (response.headers.get('content-type') ?? '').startsWith('application/json')
+                ? response
+                : null,
+          },
+        ],
+      },
+    },
+    {
+      // The landmarks the map names at city zoom (scripts/map-landmarks/):
+      // read as the map first draws its places, which is as it opens, then
+      // served from the copy kept at once and refreshed behind it, as the
+      // terminals are. Some 22 kB, changed monthly; offline before the first
+      // read, the map simply names none. Not precached: the first visit online
+      // reads it anyway.
+      urlPattern: ({ url, request }) =>
+        request.method === 'GET' &&
+        url.origin === self.location.origin &&
+        url.pathname === '/data/map-landmarks.v1.json',
+      handler: 'StaleWhileRevalidate',
+      options: {
+        cacheName: 'map-landmarks',
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 1, purgeOnQuotaError: true },
         plugins: [

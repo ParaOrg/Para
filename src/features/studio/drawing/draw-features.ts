@@ -3,7 +3,7 @@ import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 
 import { isOnPoint } from './curves';
 import { CLOSING } from './draw-layers';
-import type { AreaTarget, Picking } from './drawing-types';
+import type { AreaTarget, PendingOut, Picking } from './drawing-types';
 import type { UTurn } from './uturns';
 
 /**
@@ -73,16 +73,16 @@ export function lineFeatures(
   return { type: 'FeatureCollection', features };
 }
 
-/** The point source: every control point, by index, the one a finger selected marked. */
+/** The point source: every control point, by index, the ones selected marked. */
 export function pointFeatures(
   controlPoints: readonly LngLat[],
-  selected: number | null,
+  selected: readonly number[],
 ): FeatureCollection<Feature<Point, { index: number; selected: boolean }>> {
   return {
     type: 'FeatureCollection',
     features: controlPoints.map((c, i) => ({
       type: 'Feature' as const,
-      properties: { index: i, selected: i === selected },
+      properties: { index: i, selected: selected.includes(i) },
       geometry: { type: 'Point' as const, coordinates: c },
     })),
   };
@@ -126,8 +126,8 @@ export function uTurnFeatures(
   return { type: 'FeatureCollection', features: [...stubs, ...rings] };
 }
 
-/** Which handle a feature draws, so a drag on its dot knows what it moves; -1 for one being placed. */
-type HandleFeature = Feature<LineString | Point, { seg: number; end: 0 | 1 }>;
+/** Which handle a feature draws (-1: one being placed), for a drag on its dot; held if pressed. */
+export type HandleFeature = Feature<LineString | Point, { seg: number; end: 0 | 1; held?: true }>;
 
 /** A handle: the arm from its point, and the dot at its end. */
 function handleOf(point: LngLat, handle: LngLat, seg = -1, end: 0 | 1 = 0): HandleFeature[] {
@@ -160,7 +160,7 @@ function handlesOfPoint(
   segments: readonly Segment[],
   points: readonly LngLat[],
   at: number,
-  pending: { point: LngLat; out: LngLat } | null,
+  pending: PendingOut | null,
 ): HandleFeature[] {
   const point = points[at];
   if (!point) return [];
@@ -185,7 +185,7 @@ export function handleFeatures(
   points: readonly LngLat[],
   area: AreaTarget | null,
   shown: readonly number[],
-  pending: { point: LngLat; out: LngLat } | null,
+  pending: PendingOut | null,
 ): FeatureCollection<HandleFeature> {
   if (area) return { type: 'FeatureCollection', features: [] };
   const features = shown.flatMap((at) => handlesOfPoint(segments, points, at, pending));

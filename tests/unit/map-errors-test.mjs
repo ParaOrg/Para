@@ -76,10 +76,10 @@ test('before the routes are drawn and with nowhere to fall back, the map failed,
 
 // ------------------------------------------------------------- who sees the diagnostics
 const source = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
-/** The props a file hands its one <MapView>. */
+/** The props a file hands its one <MapView> (the studio's, memoized: app/studio/memoized-parts.ts). */
 const mapViewProps = (path) => {
   const text = source(path);
-  const tags = [...text.matchAll(/<MapView\b[\s\S]*?\n\s*\/?>/g)];
+  const tags = [...text.matchAll(/<(?:Memoized)?MapView\b[\s\S]*?\n\s*\/?>/g)];
   assert.equal(tags.length, 1, `${path} draws one MapView`);
   return tags[0][0];
 };

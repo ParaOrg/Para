@@ -1,15 +1,15 @@
 // A hotspot's pin (src/features/routes/map/hotspot-pins.ts): where it stands,
 // the middle of its box and always inside it, however the box bends
 // (src/features/routes/geo/box-centre.ts, boxCentre); the zoom it comes in at,
-// the one where the scale bar first reads 500 m at Manila's latitude, with its
-// dot below it, never both, growing from 6 px to 16 px; the names a zoom later,
-// where the bar first reads 300 m; and a tap on a pin or a dot, the box's own, even
+// the one where the scale bar first reads 300 m at Manila's latitude, with its
+// dot below it, never both, growing from 6 px to 16 px; the names with it; and
+// a tap on a pin or a dot, the box's own, even
 // where a route runs under it (src/features/routes/map/tap.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/map-pins-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-spec';
+import { createPropertyExpression, featureFilter, latest } from '@maplibre/maplibre-gl-style-spec';
 import { boxCentre, ringCentroid } from '../../src/features/routes/geo/box-centre.ts';
 import { pointInRing } from '../../src/features/routes/geo/ring.ts';
 import {
@@ -21,6 +21,7 @@ import {
   hotspotPinsData,
 } from '../../src/features/routes/map/hotspot-pins.ts';
 import { NAMES_FROM } from '../../src/features/routes/map/saved-hotspots-labels.ts';
+import { hiddenHotspotFilters } from '../../src/features/routes/map/saved-hotspots-layers.ts';
 import {
   HOTSPOTS_FILL_LAYER,
   ROUTES_HIT_LAYER,
@@ -121,19 +122,16 @@ const barReads = (metres) => {
   return [5, 3, 2, 1].find((step) => step * tens <= metres) * tens;
 };
 
-test('the pins come in the moment the scale bar first reads 500 m: its 100 px under 1000 m', () => {
-  assert.ok(Math.abs(barMetres(PINS_FROM_ZOOM) - 1000) < 1e-6);
-  assert.ok(Math.abs(PINS_FROM_ZOOM - 12.89) < 0.01, `${PINS_FROM_ZOOM}`);
-  assert.equal(barReads(barMetres(PINS_FROM_ZOOM - 0.01)), 1000);
-  assert.equal(barReads(barMetres(PINS_FROM_ZOOM + 0.01)), 500);
+test('the pins come in the moment the scale bar first reads 300 m: its 100 px under 500 m', () => {
+  assert.ok(Math.abs(barMetres(PINS_FROM_ZOOM) - 500) < 1e-6);
+  assert.ok(Math.abs(PINS_FROM_ZOOM - 13.89) < 0.01, `${PINS_FROM_ZOOM}`);
+  assert.equal(barReads(barMetres(PINS_FROM_ZOOM - 0.01)), 500);
+  assert.equal(barReads(barMetres(PINS_FROM_ZOOM + 0.01)), 300);
 });
 
-test('the names come in the moment the scale bar first reads 300 m: its 100 px under 500 m', () => {
+test('the names and the pins come in together, at 13.89', () => {
   assert.ok(Math.abs(barMetres(NAMES_FROM) - 500) < 1e-6);
-  assert.ok(Math.abs(NAMES_FROM - 13.89) < 0.01, `${NAMES_FROM}`);
-  assert.equal(barReads(barMetres(NAMES_FROM - 0.01)), 500);
-  assert.equal(barReads(barMetres(NAMES_FROM + 0.01)), 300);
-  assert.ok(NAMES_FROM > PINS_FROM_ZOOM, 'the pins before the names');
+  assert.equal(NAMES_FROM, PINS_FROM_ZOOM);
 });
 
 test('the dot is 6 px across to zoom 11, grows evenly to 16 px at the pins, and never past it', () => {
@@ -166,13 +164,41 @@ test('the dot below that zoom and the pin from it: one or the other, never both'
   assert.equal(pin.source, dot.source, 'one source of points');
   // MapLibre draws a layer from its minzoom, inclusive, to its maxzoom, exclusive.
   const drawn = (l, z) => z >= (l.minzoom ?? 0) && z < (l.maxzoom ?? 24);
-  for (const z of [10, 12.5, 12.88, PINS_FROM_ZOOM, 12.9, 13.9, 15.9, 17, 20]) {
+  for (const z of [10, 12.5, 13.88, PINS_FROM_ZOOM, 13.9, 15.9, 17, 20]) {
     assert.equal(drawn(dot, z) + drawn(pin, z), 1, `zoom ${z}`);
     assert.equal(drawn(pin, z), z >= PINS_FROM_ZOOM, `zoom ${z}`);
   }
   assert.equal(dot.type, 'circle');
   assert.equal(pin.layout['icon-anchor'], 'bottom-left');
   assert.deepEqual(pin.layout['icon-offset'], [-2, 0], "the stem's middle on the point");
+});
+
+test("a map given dot kinds draws only those kinds' dots, the box being edited left out still; given none, every hotspot's", () => {
+  const point = (id, kind) => ({ type: 1, properties: { id, kind } });
+  const points = [point('h1', 'hintuan'), point('h2', 'hintuan'), point('t1', 'terminal')];
+  const dotted = (dotKinds, hidden = '') => {
+    const layers = [];
+    addHotspotPins(
+      { addSource: () => {}, addLayer: (l) => layers.push(l) },
+      [],
+      undefined,
+      dotKinds,
+    );
+    const added = layers.find((l) => l.id === DOT).filter;
+    const filters = new Map(hiddenHotspotFilters(hidden, dotKinds));
+    const shown = (filter) =>
+      points
+        .filter((p) => featureFilter(filter, 'filter').filter({ zoom: 11 }, p))
+        .map((p) => p.properties.id);
+    // As added, and as the studio sets it on opening an outline: the same dots.
+    if (hidden === '')
+      assert.deepEqual(shown(added), shown(filters.get(DOT)), 'added and set agree');
+    return shown(filters.get(DOT));
+  };
+  assert.deepEqual(dotted(undefined), ['h1', 'h2', 't1']);
+  assert.deepEqual(dotted(['terminal']), ['t1'], "the public map's: a terminal's dot alone");
+  assert.deepEqual(dotted([]), [], 'no kind, no dot');
+  assert.deepEqual(dotted(['hintuan'], 'h1'), ['h2'], 'the box being edited has no dot either way');
 });
 
 // ------------------------------------------------------------ the tap

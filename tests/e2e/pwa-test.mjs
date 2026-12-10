@@ -24,6 +24,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { until } from './lib/harness.mjs';
+import { checkPolicies, watchPolicies } from './lib/policy.mjs';
+import { serveBasemapOverHttps } from './lib/stand-ins.mjs';
 import { OPENFREEMAP_HOST, builtBasemapHost, startOwnTilesStandIn } from './own-tiles-stand-in.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -48,7 +50,7 @@ if (!existsSync(join(root, 'dist', 'sw.js'))) {
   console.log('FAIL  dist/sw.js missing — run npm run build first');
   process.exit(1);
 }
-const published = JSON.parse(readFileSync(join(root, 'public', 'data', 'index.v5.json'), 'utf8'));
+const published = JSON.parse(readFileSync(join(root, 'public', 'data', 'index.v6.json'), 'utf8'));
 /** One past the shape this app reads (src/features/routes/published/map-file.ts, MAP_FILE_SCHEMA). */
 const MAP_FILE_SCHEMA_NEXT = published.schema + 1;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -177,6 +179,15 @@ async function openSomeTrip(page) {
 }
 
 const stopStandIn = isOwnTiles ? await startOwnTilesStandIn(basemapHost) : null;
+// What the pages' content policies flag, both contexts' together. The stand-in's loopback address
+// is a test build's alone: the policies name the hosts the site is deployed with.
+const policyWatch = {
+  into: [],
+  allow: (blocked) => isOwnTiles && blocked.startsWith(basemapHost),
+};
+// Its worker caches the basemap, so the stand-in is a real server rather than routes
+// (.scratch/ci-flakes/issues/04).
+await serveBasemapOverHttps();
 const browser = await chromium.launch();
 const phone = {
   viewport: { width: 390, height: 844 },
@@ -217,6 +228,7 @@ try {
   // ------------------------------------------------- the studio: no worker
   {
     const ctx = await browser.newContext();
+    await watchPolicies(ctx, policyWatch);
     const page = await ctx.newPage();
     await page.goto(`${base}/studio/`, { waitUntil: 'load' });
     // The positive control: the two negatives below mean nothing on a blank page.
@@ -240,7 +252,41 @@ try {
 
   // ---------------------------------------------- the map: online, then off
   const ctx = await browser.newContext(phone);
+  await watchPolicies(ctx, policyWatch);
+  // Every request of this context's not yet answered, the page's and its worker's own, and when one
+  // last started or ended: for the update check, which taps only once none is in flight.
+  const inFlight = new Set();
+  let lastRequestAt = Date.now();
+  ctx.on('request', (r) => {
+    inFlight.add(r);
+    lastRequestAt = Date.now();
+  });
+  for (const ended of ['requestfinished', 'requestfailed'])
+    ctx.on(ended, (r) => {
+      inFlight.delete(r);
+      lastRequestAt = Date.now();
+    });
+  /** How many requests are in flight, with the first three addresses, for a check's detail. */
+  const inFlightNow = () => {
+    const urls = [...inFlight].slice(0, 3).map((r) => r.url());
+    return urls.length ? `${inFlight.size} (${urls.join(', ')})` : '0';
+  };
+  // How many new workers the browser found, for the update check's detail only: with the basemap
+  // stood in, Chromium finds an extra one after the tap (.scratch/ci-flakes/issues/04).
+  let workersFound = 0;
+  await ctx.addInitScript(() => {
+    const watch = async () => {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      if (!registration || registration.onupdatefound) return;
+      registration.onupdatefound = () => console.log('pwa-test: updatefound');
+    };
+    navigator.serviceWorker?.addEventListener('controllerchange', () => void watch());
+    addEventListener('load', () => void watch());
+  });
   const page = await ctx.newPage();
+  page.on('console', (m) => {
+    if (m.text() === 'pwa-test: updatefound') workersFound++;
+  });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   let supabase = 0;
@@ -297,11 +343,13 @@ try {
     .catch(() => null);
   check("once the map is up, the status bar wears the map's background", !!bar, String(bar));
 
-  // The worker installs, activates and precaches on the first visit.
+  // The worker installs, activates and precaches on the first visit, once the map's opening has
+  // been drawn (after-first-screen.ts): its tiles all in, which a live run's basemap can take over
+  // 20 s to bring, or at the latest 60 s in.
   const sw = await page.evaluate(async () => {
     const reg = await Promise.race([
       navigator.serviceWorker.ready,
-      new Promise((_, rej) => setTimeout(() => rej(new Error('ready timeout')), 20000)),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('ready timeout')), 75000)),
     ]).catch((e) => ({ error: String(e) }));
     if (reg.error) return reg;
     return { scope: reg.scope, active: !!reg.active };
@@ -357,11 +405,12 @@ try {
     names.join(', '),
   );
   check(
-    'map-file cache holds /data/index.v5.json',
-    !!mapFile && caches[mapFile].some((u) => u.endsWith('/data/index.v5.json')),
+    'map-file cache holds /data/index.v6.json',
+    !!mapFile && caches[mapFile].some((u) => u.endsWith('/data/index.v6.json')),
   );
-  // OpenFreeMap's style names a TileJSON; Para's own server writes the tiles into the style and
-  // serves the sprite and glyphs under /assets.
+  // OpenFreeMap's style names a TileJSON (/planet, or /backup_planet while it serves from its
+  // backup); Para's own server writes the tiles into the style and serves the sprite and glyphs
+  // under /assets.
   check(
     isOwnTiles
       ? `basemap-meta holds the style and its assets from ${basemapHost}`
@@ -369,7 +418,7 @@ try {
     !!meta &&
       caches[meta].some((u) => u.endsWith('/styles/positron')) &&
       caches[meta].some((u) =>
-        isOwnTiles ? u.startsWith(`${basemapHost}/assets/`) : u.endsWith('/planet'),
+        isOwnTiles ? u.startsWith(`${basemapHost}/assets/`) : /\/(backup_)?planet$/.test(u),
       ),
   );
   const tilesKept = tiles ? caches[tiles].length : 0;
@@ -397,7 +446,7 @@ try {
     ['/', '/assets/public-map-', true],
     ['/studio', null, false],
     ['/studio/', 'Para Studio', false],
-    ['/data/index.v5.json', '"published_at"', null],
+    ['/data/index.v6.json', '"published_at"', null],
     ['/manifest.webmanifest', '"short_name"', null],
   ]) {
     const r = await page.goto(`${base}${path}`, { waitUntil: 'load' });
@@ -498,7 +547,7 @@ try {
     await new Promise((r) => setTimeout(r, 6000));
     await route.continue().catch(() => {});
   };
-  await ctx.route('**/data/index.v5.json', slow);
+  await ctx.route('**/data/index.v6.json', slow);
   await page.reload({ waitUntil: 'load' });
   const slowMap = await arrived.waitFor({ state: 'attached', timeout: 20000 }).then(
     () => true,
@@ -515,7 +564,7 @@ try {
     slowMap && slowText === `Not refreshed · map as of ${expectedDate}`,
     slowText,
   );
-  await ctx.unroute('**/data/index.v5.json', slow);
+  await ctx.unroute('**/data/index.v6.json', slow);
   await page.reload({ waitUntil: 'load' });
   check('fast again: no notice', (await until(offlineNotices, (n) => n === 0, 20000)) === 0);
 
@@ -558,7 +607,7 @@ try {
       contentType: 'application/json',
       body: JSON.stringify({ ...published, schema: MAP_FILE_SCHEMA_NEXT }),
     });
-  await ctx.route('**/data/index.v5.json', newer);
+  await ctx.route('**/data/index.v6.json', newer);
   await page.reload({ waitUntil: 'load' });
   const tooNewToast = page
     .locator('[data-testid="toast"]')
@@ -572,7 +621,7 @@ try {
     tooNewShown &&
       (await tooNewToast.getByRole('button', { name: 'Reload', exact: true }).count()) > 0,
   );
-  await ctx.unroute('**/data/index.v5.json', newer);
+  await ctx.unroute('**/data/index.v6.json', newer);
   if (tooNewShown) {
     await Promise.all([
       page.waitForEvent('load', { timeout: 20000 }).catch(() => {}),
@@ -612,6 +661,23 @@ try {
     });
     check('the new worker waits while the old one keeps controlling the page', stillOld);
     if (offered) {
+      // Chromium brings a waiting worker in at skipWaiting() only once the active one has no fetch
+      // in flight, so a tap while the map still loads through the old worker waits on that load,
+      // for as long as the slowest request takes: past the check's 35 s now and then on CI (runs
+      // 46380176621 and 46438985638, one worker found, the new one still waiting). The page has
+      // just reloaded, so let its map load and the network go quiet first: what the tap must then
+      // do is the app's alone. Not quiet within 60 s, it taps all the same and the detail says so,
+      // as it says what was in flight when the update was offered: what a tap then would wait on.
+      const atOffer = inFlightNow();
+      const waitFrom = Date.now();
+      await mapLoad(page).catch(() => {});
+      const quiet = await until(
+        async () => inFlight.size === 0 && Date.now() - lastRequestAt >= 1000,
+        (isQuiet) => isQuiet,
+        60000,
+      );
+      const waited = ((Date.now() - waitFrom) / 1000).toFixed(1);
+      const atTap = inFlightNow();
       await Promise.all([
         page.waitForEvent('load', { timeout: 15000 }).catch(() => {}),
         page.locator('[data-testid="update"]').click(),
@@ -632,7 +698,10 @@ try {
       check(
         'tapping Reload brings the new worker in and the button goes',
         !after.waiting && after.controlled && !after.button,
-        JSON.stringify(after),
+        `${JSON.stringify(after)}, ${workersFound} new worker(s) found, ` +
+          `in flight when offered ${atOffer}, ` +
+          `${quiet ? `quiet after ${waited} s` : `in flight at the tap ${atTap}`}, ` +
+          `in flight now ${inFlightNow()}`,
       );
     }
   } finally {
@@ -642,6 +711,7 @@ try {
   // --------------------------------------------------------- housekeeping
   check('no page errors', errors.length === 0, errors.join(' | '));
   check('no request to the database', supabase === 0);
+  checkPolicies(check, policyWatch.into);
   await ctx.close();
 } finally {
   await browser.close();

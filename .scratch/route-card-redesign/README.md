@@ -31,8 +31,8 @@ New variables: `Card/{Jeep,UVExpress,Ejeep,Bus}/{…-surface, …-surface-second
 11. **Mobile sheet:** the drag and the Low / Middle / Max snaps stay; Max fills the whole screen. No handle unless Figma draws one; no scrollbar.
 12. **The studio** uses the same list, layout and filter. Its trip card keeps its editor extras.
 13. **Station codes** ("PL01") from `rail-codes.ts` where one exists, otherwise nothing. The S and E icons beside them go.
-14. **The filter on the map** (step 7): the filter starts at All with each new list. Changing it frames the routes still lit, as ⇆ does, and lets a Selected card go. A hintuan's or terminal's own card does not follow it.
-15. **No hotspot pins on the commuter map, for now**: no terminal or hintuan flag zoomed in. Zoomed out each hotspot keeps its small dot, so it stays in sight (Q28). One switch, `SHOW_HOTSPOT_PINS` in `public-map-app.tsx`, turns the flags back on. The boxes, their names, their dots and their taps stay. The studio and the contributor page keep their pins.
+14. **The filter on the map** (step 7): the filter stands on the map from the first look, over locate-me, and the idle map draws only the kinds it picks; on the public map each new list keeps the picks, and a trip's ‹ list, led by the trip's own route, starts at All; the studio's lists still start at All (the owner, 2026-12-10, replacing "starts at All with each new list" on the public map). The filter shows once the map's routes are in. Known limit, to revisit: the picks are one state, so a trip's ‹ list (at All) and leaving a trip opened on its own (the empty map, Escape) clear the map's own filter too. Changing it lets a Selected card go. A hintuan's or terminal's own card does not follow it. Changing it no longer frames the routes still lit, and nor does ⇆: the owner's rule since 2026-11-23 is that choosing a route never moves the map, and the Overview button frames what is lit when asked.
+15. **No hotspot pins on the commuter map, for now**: no terminal or hintuan flag zoomed in. Zoomed out each hotspot kept its small dot, so it stayed in sight (Q28); since 2026-11-21 only a terminal's (the owner: "remove the dots completely please, it's annoying"). One constant, `HOTSPOT_MARKS` in `public-map-app.tsx`, holds both choices. The boxes, their names, the terminals' dots and their taps stay. The studio and the contributor page keep their pins.
 16. **Map lines** (step 9, #818), since changed by the owner: see PR #828 (the APK session's). At rest every road line is one pale brand colour (parabrand/300) with no border; active, a line takes its full colour with a neutral-800 border; trains keep their pales. #818's per-mode resting colours are what #828 replaces.
 17. **Free-drag sheets** (2026-11-07): every sheet (the route list, the trip and hotspot cards, the studio's list, the contributor's ride sheet) opens at Low and drags freely to full height, resting where it is let go. Only Low keeps a magnet: let go within 80 px of it, or flicked down from anywhere, it goes to Low; a flick down from Low closes it (Q49). Nothing raises a sheet for the commuter: picking an end, "Other routes" and a picked hintuan leave it where it is. At Low a tap on the body raises it a third and reaches nothing under it (Q50), so a card at Low takes a tap to raise, then a tap to pick. The handle, Enter and a wheel's push step a third of the map, up from Low to full and back (a wheel never raises from Low), and the handle says the height. `data-snap` is `low`, `free` or `full`; the map counts as covered above 90%.
 
@@ -122,14 +122,13 @@ These sit in the shared sheet as opt-in props (`shape`, `handle`, `footer`, `flo
 
 The builder designed these for now, or left them out. Each waits for the owner's frames:
 
-- the filter's card (ModeFilterCard: a centred popover of radio buttons), the dot on the sliders while a filter is on, and the empty state of a filter with no matches (ModeFilterEmpty);
+- the filter's empty state, a filter with no matches (ModeFilterEmpty: "No Jeepney or Bus routes here" and Show all routes). The menu itself is the owner's now (ModeFilterMenu, 4896:42082 and 4896:43309);
 - the list's sheet at Low (240 px: the first card's mode and name above the Controller), which Figma does not draw;
 - a way to change the list sheet's height without a handle, for the keyboard (today a visually hidden button, shown as the usual notch while it has the keyboard's focus);
 - the trip and place cards' width beside the 368 list (they stay 384);
-- the trip card at full height beside the list's, which fills the screen (it keeps its strip of map);
 - the loading, empty, error and long-content states;
 - the studio's version (the owner is revamping it all);
-- the route detail's new frame;
+- the route detail's new frame; and the commuter's route detail on a computer, which has no frame of its own yet: today's (TimelineRouteDetail, with its fares and ride picks) stands in, docked where the list stood and ending at its content, the map below it (the owner, 2026-11-27: "remove this white");
 - the S and E icons beside station codes;
 - operator logos;
 - tricycle and P2P looks;

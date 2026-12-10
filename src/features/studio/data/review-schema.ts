@@ -1,7 +1,6 @@
 import * as z from 'zod/mini';
 
 export type DraftKind = 'route' | 'hotspot';
-export type DraftStatus = 'draft' | 'pending';
 
 /** The machine codes publish_draft and friends answer with (0022, 20261105160000_draft_published). */
 const reviewCodeSchema = z.enum([
@@ -15,6 +14,7 @@ const reviewCodeSchema = z.enum([
   'revision_mismatch',
   'no_draft',
   'not_your_draft',
+  'draft_too_recent',
   'not_approved',
   'not_published',
   'not_taken_down',
@@ -31,7 +31,6 @@ const reviewCodeSchema = z.enum([
   'busy',
   'refused',
 ]);
-export type ReviewCode = z.infer<typeof reviewCodeSchema>;
 
 export const draftRowSchema = z.object({
   id: z.string(),
@@ -57,5 +56,7 @@ export const reviewResultSchema = z.object({
   draft: z.optional(draftRowSchema),
   current_revision: z.optional(z.number().check(z.int(), z.nonnegative())),
   created: z.optional(z.boolean()),
+  /** With draft_too_recent: when another editor's draft may be discarded. */
+  discardable_from: z.optional(z.string()),
 });
 export type ReviewResult = z.infer<typeof reviewResultSchema>;

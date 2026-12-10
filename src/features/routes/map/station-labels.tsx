@@ -1,19 +1,21 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 
-import { SCALE_PX, haversine, type LngLat } from '@/shared/utils/geo';
+import { SCALE_PX, haversine } from '@/shared/utils/geo';
 
-import { HintuanLabel } from './hintuan-label';
-import { useMapMarker, useMarkerElement } from './use-map-marker';
+import { StationLabel } from './station-label';
+import type { StopBeyond } from '../model/end-marks';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
-import { rowStops } from '../model/ride';
-import { rowsOutsideRide, rowsOutsideStartAlone } from '../model/ride-rows';
+import { rowsOutsideRide, rowsOutsideStartAlone, type RowsBeyond } from '../model/ride-rows';
 import { isLoop, type Direction } from '../model/routes';
+import { rowBeyond, rowStops } from '../model/row-stops';
 import type { TimelineRow } from '../model/timeline';
 
 import './hintuan-pin.css';
+
+/** A trip that lists no rows past its ends. */
+const NO_ROWS: RowsBeyond<TimelineRow> = { before: [], after: [] };
 
 /** How much ground the scale bar's width may span with the names still on: under 3 km. */
 const NAMES_UNTIL_M = 3000;
@@ -41,7 +43,7 @@ function namesShow(map: MapLibreMap): boolean {
  * picked circle pops (rowStops; the owner's call), so a pick replaces the dot
  * in its spot. Each is Figma's HintuanLabel, Hintuan (4068:4791): the
  * timeline's own TimelineDot at rest and beside it the name, the Label's
- * Default, in the line's colour, SN Pro 14/20, drawn flat. The dot is ringed
+ * Default, in the line's colour, Livvic 14/20, drawn flat. The dot is ringed
  * in the lit line's colour, the card's surface, so the dot and its name are
  * one colour. Past a picked hintuan the line is drawn in the card's
  * surface-pale (useRideRest), and the dots along that rest ring in the same
@@ -62,9 +64,9 @@ function namesShow(map: MapLibreMap): boolean {
  * Once the scale bar reads 3 km only the dots show, smaller. That 3 km is the
  * owner's call for stations a kilometre or two apart; a jeepney's hintuans sit
  * a few hundred metres apart, so at the bar's 2 km their names overlap — kept
- * at 3 km until the owner says otherwise. Given `onPick`, the dot and its name
- * are one button that hands it the row's id, as the row's tap on the card does
- * (useRideTo's pick): the public map and the studio both pick it. A long
+ * at 3 km until the owner says otherwise. Given `onPick` (the studio always, the public map where
+ * picking is on), the dot and its name are one button that hands it the row's id, as the row's
+ * tap on the card does (useRideTo's pick); without it, plain, no control. A long
  * jeepney trip is thirty or forty of these markers, each a button MapLibre
  * re-projects at every move — the one place a trip puts dozens of DOM markers
  * on the map, as many as the end titles at their most. TODO: count them in
@@ -81,6 +83,8 @@ export function StationLabels({
   startId = null,
   endPicked = null,
   hasRide = false,
+  rowsBeyond = NO_ROWS,
+  beyond = [],
   onPick,
 }: {
   map: MapLibreMap;
@@ -88,6 +92,12 @@ export function StationLabels({
   hotspots: readonly Hotspot[];
   /** The trip card's hintuan rows (Timeline's `between`), in travel order. */
   rows: readonly TimelineRow[];
+  /**
+   * The card's rows past the trip's ends (EndsTimeline's `before` and `after`): named by their
+   * labels beyond the Start and End (`beyond`), not here, and read for the ride's pale and for
+   * which label is which row.
+   */
+  rowsBeyond?: RowsBeyond<TimelineRow>;
   livery: Livery;
   /** The picked row, the ride's end, which its HintuanPin marks. */
   pickedId?: string | null;
@@ -106,6 +116,13 @@ export function StationLabels({
    * every dot wears the line's colour.
    */
   hasRide?: boolean;
+  /**
+   * The hotspots the line passes beyond its moved Start and End (stopsBeyond): each named on its
+   * box as a stop is, on the pale outside the ride. One that is a row of the card picks it as a
+   * stop's dot does; a terminal there is no row, and no button. One whose row or any of whose
+   * boxes is picked is left to its HintuanPin.
+   */
+  beyond?: readonly StopBeyond[];
 }) {
   const [named, setNamed] = useState(() => namesShow(map));
   useEffect(() => {
@@ -124,10 +141,12 @@ export function StationLabels({
   // start and no ride, every row but the start's, the whole line pale
   // (useLitRides).
   const outside = useMemo(() => {
-    if (hasRide) return rowsOutsideRide(rows, startId, pickedId, endPicked, isLoop(selected));
+    if (hasRide) {
+      return rowsOutsideRide(rows, startId, pickedId, endPicked, isLoop(selected), rowsBeyond);
+    }
     if (startId !== null) return rowsOutsideStartAlone(rows, startId);
     return null;
-  }, [hasRide, rows, startId, pickedId, endPicked, selected]);
+  }, [hasRide, rows, startId, pickedId, endPicked, selected, rowsBeyond]);
   return (
     <>
       {stops.map((s) =>
@@ -145,50 +164,24 @@ export function StationLabels({
           />
         ),
       )}
+      {beyond.map((s) => {
+        const rowId = rowBeyond(s, rowsBeyond, hotspots);
+        const picks = [pickedId, startId];
+        if ([rowId, ...s.boxIds].some((id) => id !== null && picks.includes(id))) return null;
+        return (
+          <StationLabel
+            key={`beyond:${s.id}`}
+            map={map}
+            rowId={rowId ?? s.id}
+            at={s.at}
+            label={s.label}
+            livery={livery}
+            named={named}
+            paled={s.paled}
+            onPick={rowId === null ? undefined : onPick}
+          />
+        );
+      })}
     </>
-  );
-}
-
-function StationLabel({
-  map,
-  rowId,
-  at,
-  label,
-  livery,
-  named,
-  paled,
-  onPick,
-}: {
-  map: MapLibreMap;
-  rowId: string;
-  at: LngLat;
-  label: string;
-  livery: Livery;
-  named: boolean;
-  /** Outside the ride: its dot rings in the card's pale, the line's colour there, and its name is at 60%. */
-  paled: boolean;
-  onPick?: (rowId: string) => void;
-}) {
-  const el = useMarkerElement('station-label', 'hintuan-pin station-label');
-  // The row's spot moves as the trip's full line lands over its overview
-  // (rowStops runs again on the new line): moved there, not made anew (useMapMarker).
-  useMapMarker(map, el, at, { anchor: 'center', onTap: () => onPick?.(rowId) });
-  // Further out, a smaller dot (hintuan-pin.css), so the stations read as
-  // beads, not a wall; and along the rest, said for the suites, the ring's
-  // colour being the dot's own class.
-  useEffect(() => {
-    el.toggleAttribute('data-far', !named);
-    el.toggleAttribute('data-paled', paled);
-  }, [el, named, paled]);
-  // The dot and its name are one tap (the owner's call): one button around both.
-  const Tap = onPick ? 'button' : 'div';
-  return createPortal(
-    <Tap
-      {...(onPick ? { type: 'button' as const, 'aria-label': label } : {})}
-      className="station-label-tap relative flex rounded-full"
-    >
-      <HintuanLabel variant="hintuan" name={named ? label : null} livery={livery} isPaled={paled} />
-    </Tap>,
-    el,
   );
 }

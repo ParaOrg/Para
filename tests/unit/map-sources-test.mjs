@@ -555,6 +555,9 @@ function routesMap() {
       for (const [id, s] of live) live.set(id, made(s.spec));
       map.fire('style.load');
     },
+    // The hooks add through the style, unchecked, then lay it out (unchecked-adds.ts).
+    style: { addSource: (id, spec) => map.addSource(id, spec), addLayer: map.addLayer },
+    _update: () => map,
   });
   return map;
 }

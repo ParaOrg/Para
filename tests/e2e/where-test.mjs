@@ -16,9 +16,9 @@
 // a circle the size of its accuracy, and brings the camera to it 200 m on the scale bar
 // across, north up (TrackedLocation); a walk turns the beam its way and the
 // camera follows; a drag lets go (TrackOwnLocation) and a tap comes back; the
-// next tap tilts the camera, 200 m on the bar, turned the way the compass says
-// (TracksTheMapBasedOnCompassFacing), and turns with it; the next puts north
-// up again, and the next tilts again; an app camera move lets go; a route
+// next tap turns the camera the way the compass says, 200 m on the bar, at the
+// chosen view's tilt (TracksTheMapBasedOnCompassFacing), and turns with it; the
+// next puts north up again, and the next turns it again; an app camera move lets go; a route
 // tapped draws the dot's gaze, and the card it opened set to another height
 // while the camera follows keeps the camera on the commuter; a browser
 // that refuses says so in one toast, however often tapped, and ✕ closes it;
@@ -44,10 +44,16 @@ const north = (p, m) => ({ longitude: p.longitude, latitude: p.latitude + m * M_
 
 const b = await chromium.launch();
 const stubTiles = (page) => NO_TILES && bareStyle(page);
-const open = async (page) => {
+/**
+ * The public map open and idle. `allowAfter`: location allowed only once it is, so the locator
+ * waits for its tap: a browser that allows it already from the start locates at once
+ * (useFirstLook), checked on its own at the end.
+ */
+const open = async (page, { allowAfter = false } = {}) => {
   await page.goto(`${BASE}/`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
   await mapIdle(page);
+  if (allowAfter) await page.context().grantPermissions(['geolocation']);
 };
 const overlay = (page) => page.locator('[data-testid="locator-overlay"]');
 const attr = async (page, name) => overlay(page).first().getAttribute(name);
@@ -203,14 +209,13 @@ const ctx = await b.newContext({
   hasTouch: true,
   deviceScaleFactor: 2,
   geolocation: { ...P0, accuracy: 30 },
-  permissions: ['geolocation'],
   ...(VIDEO ? { recordVideo: { dir: VIDEO, size: { width: 390, height: 844 } } } : {}),
 });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await stubTiles(page);
-await open(page);
+await open(page, { allowAfter: true });
 
 const button = page.locator('[data-testid="where"]');
 const mode = () => button.getAttribute('data-mode');
@@ -221,17 +226,27 @@ check(
     (await overlay(page).count()) === 0,
 );
 check('it says what it does', (await button.getAttribute('aria-label')) === 'Turn on my location');
+// With nothing open the explore cards stand along the bottom, and the button 16 over them
+// (FirstTime, 4848:33680).
+await page.getByTestId('explore-cards').waitFor();
 const foot = await page.evaluate(() => {
   const b = document.querySelector('[data-testid="where"]').getBoundingClientRect();
   const m = window.__map.getContainer().getBoundingClientRect();
-  return { below: m.bottom - b.bottom, right: m.right - b.right };
+  const cards = document.querySelector('[data-testid="explore-cards"]').getBoundingClientRect();
+  return { overCards: cards.top - b.bottom, right: m.right - b.right };
 });
 check(
-  '  at the map foot, bottom right, 12 in',
-  Math.abs(foot.below - 12) <= 1 && Math.abs(foot.right - 12) <= 1,
+  '  bottom right, alone, 16 over the explore cards and 16 in (4885:44805)',
+  Math.abs(foot.overCards - 16) <= 1 && Math.abs(foot.right - 16) <= 1,
   JSON.stringify(foot),
 );
 
+// From the city: the map opens at about 1 km, so it is taken out first, for the tap's rule from
+// further out than 2 km on the scale bar.
+await page.evaluate(() => {
+  window.__map.jumpTo({ zoom: 11 });
+});
+await mapIdle(page);
 await button.click();
 check(
   'a tap shows the overlay',
@@ -386,7 +401,9 @@ check(
 );
 // Google Maps' way (the owner's screenshots, 2026-10-01): the circle is the
 // fix's metres, so zoomed out it shrinks under the dot and is gone.
-await page.evaluate(() => window.__map.jumpTo({ zoom: 12 }));
+await page.evaluate(() => {
+  window.__map.jumpTo({ zoom: 12 });
+});
 await until(async () => (await attr(page, 'data-halo-px')) === '0', 3000);
 check(
   '  zoomed out till the dot covers its circle, the circle is gone',
@@ -400,7 +417,9 @@ check(
   `scale ${await attr(page, 'data-scale')}`,
 );
 // A fix indoors, 1 km out: the circle claims 80 m at most (the owner's call, 2026-10-01).
-await page.evaluate(() => window.__map.jumpTo({ zoom: 16 }));
+await page.evaluate(() => {
+  window.__map.jumpTo({ zoom: 16 });
+});
 await ctx.setGeolocation({ ...p, accuracy: 1000 });
 await until(async () => (await attr(page, 'data-accuracy-m')) === '1000');
 await mapIdle(page);
@@ -458,10 +477,10 @@ await mapIdle(page);
 cam = await camera(page);
 const compassZoom = await zoomFor(page, 200);
 check(
-  'the next tap tilts the camera, 200 m on the scale bar, turned the way the phone faces',
+  "the next tap turns the camera the way the phone faces, 200 m on the scale bar, at the view's tilt: flat in 2D",
   (await mode()) === 'TracksTheMapBasedOnCompassFacing' &&
     Math.abs(cam.zoom - compassZoom) < 0.05 &&
-    Math.abs(cam.pitch - 45) < 0.5 &&
+    cam.pitch < 0.5 &&
     apart(cam.bearing, 120) < 1,
   `${await mode()}, zoom ${cam.zoom.toFixed(2)} for ${compassZoom.toFixed(2)}, pitch ${cam.pitch.toFixed(1)}, bearing ${cam.bearing.toFixed(1)}`,
 );
@@ -521,19 +540,17 @@ await button.click();
 await until(async () => (await mode()) === 'TracksTheMapBasedOnCompassFacing', 3000);
 await mapIdle(page);
 check(
-  '  and the next tilts again',
-  (await mode()) === 'TracksTheMapBasedOnCompassFacing' &&
-    Math.abs((await camera(page)).pitch - 45) < 0.5,
+  '  and the next turns it again',
+  (await mode()) === 'TracksTheMapBasedOnCompassFacing' && (await camera(page)).pitch < 0.5,
   `${await mode()}`,
 );
 
 // The app moves the camera for the commuter (a hintuan picked, an end tapped:
 // features/routes/map/map-view.tsx APP_MOVE). That lets go too, or the next fix undoes it.
 const away = north(p, 400);
-await page.evaluate(
-  (c) => window.__map.easeTo({ center: [c.longitude, c.latitude], duration: 0 }, { appMove: true }),
-  away,
-);
+await page.evaluate((c) => {
+  window.__map.easeTo({ center: [c.longitude, c.latitude], duration: 0 }, { appMove: true });
+}, away);
 await until(async () => (await mode()) === 'TrackOwnLocation', 3000);
 check(
   'an app camera move lets go: TrackOwnLocation',
@@ -640,13 +657,9 @@ if (!onLine) {
   );
 
   // The card that tap opened set to another height while the camera follows
-  // the commuter: the card's overview starts (useHeightOverview) and the
-  // camera following the commuter takes over in the same commit, as it did
-  // when the locator's hooks were PublicMapApp's own, after the cards'. Since
-  // they moved into CommuterLocation, which React runs before the page's own
-  // effects, its camera waits for the page's turn (commit-turn.ts; the
-  // cheap-phone plan, step 15, 2026-10-05). It stays on the commuter, at the
-  // zoom it followed at.
+  // the commuter: the sheet's height moves no route overview, and the camera
+  // following the commuter keeps them clear of the sheet at its new height,
+  // at the zoom it followed at.
   // A list where routes share the road, or a trip's card: either has a handle. The list's draws
   // nothing, kept for the keyboard alone, so the height is set as a keyboard sets it.
   const handle = page.locator('button[data-testid="dock-handle"]').first();
@@ -669,7 +682,7 @@ if (!onLine) {
     const now = await camera(page);
     const is = await onScreen(page, p);
     check(
-      "a card set to another height while the camera follows: it stays on the commuter, at its zoom, the card's overview overtaken",
+      'a card set to another height while the camera follows: it stays on the commuter, at its zoom',
       Math.abs(now.zoom - following.zoom) < 0.05 &&
         Math.abs(is.x - is.w / 2) < 4 &&
         is.y > 0 &&
@@ -738,8 +751,8 @@ check(
   await until(() => toastSays(page2, 'Location is off for this site'), 5000),
   `${await toast2.count()} toast(s)`,
 );
-// A trip's card raised to full height under that toast: the toast stays at the top, for the
-// trip's ‹ or ✕ is in its Controller at the card's foot, in reach and uncovered. The trip opened from a route line in sight; a list where
+// A trip's card raised to full height under that toast: the toast stays at the top. The trip
+// opened from a route line in sight; a list where
 // routes share the road takes a tap to raise it at Low, and one more to pick.
 {
   const at = await page2.evaluate(() => {
@@ -776,21 +789,52 @@ check(
       await cardsSettled(page2);
     }
   }
-  const way = card.getByRole('button', { name: /^(Back|Close)$/ }).first();
+  // The trip has no ‹ or ✕ (the owner, 2026-11-21): its first control below the handle, ⇅ on the
+  // ends card where it has one, is what the toast must stay clear of. At full height the trip fills
+  // the screen, no strip of map above it, so the toast sits 12 under the ⇅ (the owner, 2026-11-25).
+  const way = card.locator('button:not([data-testid="dock-handle"])').first();
   const placed = (await trip.count())
     ? {
         snap: await card.getAttribute('data-snap'),
         wayTop: await way.evaluate((e) => e.getBoundingClientRect().top),
+        wayBottom: await way.evaluate((e) => e.getBoundingClientRect().bottom),
         toastTop: await toast2.evaluate((e) => e.getBoundingClientRect().top),
         toastBottom: await toast2.evaluate((e) => e.getBoundingClientRect().bottom),
       }
     : null;
   check(
-    "  over a trip's card at full height it stays 12 from the top, clear of the trip's ‹ or ✕",
-    placed?.snap === 'full' &&
-      Math.abs(placed.toastTop - 12) <= 1 &&
-      placed.toastBottom < placed.wayTop,
+    "  over a trip's card at full height it sits 12 under the trip's first control, clear of it",
+    placed?.snap === 'full' && Math.abs(placed.toastTop - placed.wayBottom - 12) <= 1,
     placed ? JSON.stringify(placed) : 'no trip opened from a route line',
+  );
+}
+// The toast's places under a full card (toast-under-full.ts), read from the page's own styles.
+// Tailwind wraps a group's selector in a forgiving :is(), so an invalid one (a :has() inside the
+// group's :has()) is not dropped but emptied to `:has(:is())`, which matches nothing: a rule kept
+// whole still names `[data-snap="full"]` as parsed. The place card's rule is checked so because
+// builds keep hotspot taps off, and no test can open a place's card to see the toast moved.
+{
+  const toastTops = await page2.evaluate(() => {
+    const found = [];
+    const walk = (rules) => {
+      for (const rule of rules) {
+        if (rule.cssRules) walk(rule.cssRules);
+        const value = rule.style?.getPropertyValue('--toast-top');
+        if (value && rule.selectorText?.includes('[data-snap="full"]')) found.push(value);
+      }
+    };
+    for (const sheet of document.styleSheets) walk(sheet.cssRules);
+    return found;
+  });
+  check(
+    "  the toast's place under a full place card is a rule the browser keeps",
+    toastTops.some((value) => value.includes('23.5')),
+    JSON.stringify(toastTops),
+  );
+  check(
+    "  the toast's place under a full trip is a rule the browser keeps",
+    toastTops.some((value) => value.includes('35.125')),
+    JSON.stringify(toastTops),
   );
 }
 await ctx2.close();
@@ -939,11 +983,10 @@ await ctx5.close();
 const ctx4 = await b.newContext({
   viewport: { width: 1280, height: 800 },
   geolocation: { ...P0, accuracy: 20 },
-  permissions: ['geolocation'],
 });
 const page4 = await ctx4.newPage();
 await stubTiles(page4);
-await open(page4);
+await open(page4, { allowAfter: true });
 const where4 = page4.locator('[data-testid="where"]');
 const corner = await page4.evaluate(() => {
   const b = document.querySelector('[data-testid="where"]').getBoundingClientRect();
@@ -951,8 +994,8 @@ const corner = await page4.evaluate(() => {
   return { below: m.bottom - b.bottom, right: m.right - b.right };
 });
 check(
-  'with a mouse: bottom right, clear of the credit line',
-  Math.abs(corner.below - 40) <= 1 && Math.abs(corner.right - 12) <= 1,
+  'with a mouse: bottom right, 16 up and 16 in (4886:47571)',
+  Math.abs(corner.below - 16) <= 1 && Math.abs(corner.right - 16) <= 1,
   JSON.stringify(corner),
 );
 await where4.click();
@@ -1012,6 +1055,211 @@ check(
   `${await where4.getAttribute('data-mode')}, pitch ${flat.toFixed(1)}`,
 );
 await ctx4.close();
+
+// ---------------------------------------------------------- the view: 2D, then 3D, kept
+// A first visit is 2D; the button offers the other view, tilts the camera to VIEW_PITCH['3d'] and
+// the device keeps the choice across a reload (view-mode.ts; the owner, 4885:44801).
+const ctx6 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+const page6 = await ctx6.newPage();
+await stubTiles(page6);
+await open(page6);
+const view = page6.locator('[data-testid="map-view-pill"] button[aria-label^="Switch to"]');
+const pitchOf = () => page6.evaluate(() => window.__map.getPitch());
+const stored = () => page6.evaluate(() => localStorage.getItem('para.view-mode.v1'));
+const want3d = await page6.evaluate(
+  async () => (await import('/src/features/routes/map/view-mode.ts')).VIEW_PITCH['3d'],
+);
+check(
+  'a first visit opens flat, the button offering 3D',
+  (await pitchOf()) < 0.5 && (await view.getAttribute('aria-label')) === 'Switch to 3D view',
+  `pitch ${(await pitchOf()).toFixed(1)}; ${await view.getAttribute('aria-label')}`,
+);
+await view.click();
+const tilted = await until(async () => Math.abs((await pitchOf()) - want3d) < 0.5, 5000);
+check(
+  `  a tap tilts it to 3D (${want3d}°), kept on the device, the button offering 2D`,
+  tilted &&
+    (await stored()) === '3d' &&
+    (await view.getAttribute('aria-label')) === 'Switch to 2D view',
+  `pitch ${(await pitchOf()).toFixed(1)}; stored ${await stored()}; ${await view.getAttribute('aria-label')}`,
+);
+await open(page6); // The page again, on the same device.
+check(
+  '  after a reload it opens in 3D still',
+  Math.abs((await pitchOf()) - want3d) < 0.5 &&
+    (await view.getAttribute('aria-label')) === 'Switch to 2D view',
+  `pitch ${(await pitchOf()).toFixed(1)}; ${await view.getAttribute('aria-label')}`,
+);
+await view.click();
+const flattened = await until(async () => (await pitchOf()) < 0.5, 5000);
+check(
+  '  and a tap brings it back to 2D, kept',
+  flattened && (await stored()) === '2d',
+  `pitch ${(await pitchOf()).toFixed(1)}; stored ${await stored()}`,
+);
+await ctx6.close();
+
+// The owner's rule (2026-11-26): 2D is a flat map, the buildings flat footprints however the
+// map is tilted by hand; 3D raises them as the design does. In every design, and across a switch.
+{
+  const ctxB = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const pageB = await ctxB.newPage();
+  await stubTiles(pageB);
+  await open(pageB);
+  const viewB = pageB.locator('[data-testid="map-view-pill"] button[aria-label^="Switch to"]');
+  /** Every extrusion layer's height now: 0 where flat. */
+  const heights = () =>
+    pageB.evaluate(() => {
+      const m = window.__map;
+      return m
+        .getStyle()
+        .layers.filter((l) => l.type === 'fill-extrusion')
+        .map((l) => JSON.stringify(m.getPaintProperty(l.id, 'fill-extrusion-height')));
+    });
+  const isFlat = (hs) => hs.length > 0 && hs.every((h) => h === '0');
+  const isRaised = (hs) => hs.length > 0 && hs.every((h) => h !== '0' && h !== undefined);
+  /** Another design picked on the Map Style card, the map's style in. */
+  const otherDesign = async () => {
+    await pageB.getByRole('button', { name: 'Map design' }).click();
+    const other = pageB
+      .locator('[data-testid="basemap-menu"] button[aria-pressed="false"]')
+      .first();
+    await other.click();
+    await pageB.keyboard.press('Escape');
+    await mapIdle(pageB);
+  };
+  const flat2d = await heights();
+  await pageB.evaluate(() => {
+    window.__map.jumpTo({ pitch: 50 });
+  });
+  const tiltedBy2d = await heights();
+  check(
+    'in 2D the buildings lie flat, and stay flat with the map tilted by hand',
+    isFlat(flat2d) && isFlat(tiltedBy2d),
+    JSON.stringify({ flat2d, tiltedBy2d }),
+  );
+  await viewB.click();
+  await mapIdle(pageB);
+  const raised3d = await heights();
+  await otherDesign();
+  const raisedOther = await heights();
+  check(
+    '  in 3D they stand as the design raises them, and in another design picked',
+    isRaised(raised3d) && isRaised(raisedOther),
+    JSON.stringify({ raised3d, raisedOther }),
+  );
+  await viewB.click();
+  await mapIdle(pageB);
+  const flatAgain = await heights();
+  await otherDesign();
+  const flatOther = await heights();
+  check(
+    '  back to 2D they lie flat, and in another design picked in 2D',
+    isFlat(flatAgain) && isFlat(flatOther),
+    JSON.stringify({ flatAgain, flatOther }),
+  );
+  await ctxB.close();
+}
+
+// ------------------------------------------------- the view with the camera on the commuter
+// The camera that follows the commuter rests at the chosen view's tilt (restingPitch): coming back
+// from the compass view, and as a fix lands while the camera tilts, the map and the button agree.
+const ctx7 = await b.newContext({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  geolocation: { ...P0, accuracy: 30 },
+});
+const page7 = await ctx7.newPage();
+await stubTiles(page7);
+await open(page7, { allowAfter: true });
+const where7 = page7.locator('[data-testid="where"]');
+const view7 = page7.locator('[data-testid="map-view-pill"] button[aria-label^="Switch to"]');
+const pitch7 = () => page7.evaluate(() => window.__map.getPitch());
+await where7.click();
+await until(async () => (await where7.getAttribute('data-mode')) === 'TrackedLocation', 5000);
+await face(page7, 120);
+await where7.click();
+await until(
+  async () => (await where7.getAttribute('data-mode')) === 'TracksTheMapBasedOnCompassFacing',
+  3000,
+);
+await mapIdle(page7);
+await view7.click();
+await face(page7, 160);
+await mapIdle(page7);
+await face(page7, 200);
+await mapIdle(page7);
+check(
+  '3D picked in the compass view: the map tilts to 3D and holds it as the phone turns',
+  Math.abs((await pitch7()) - want3d) < 0.5,
+  `pitch ${(await pitch7()).toFixed(1)}`,
+);
+await view7.click();
+await face(page7, 240);
+await mapIdle(page7);
+check(
+  '  2D picked: flat, as the phone turns',
+  (await pitch7()) < 0.5,
+  `pitch ${(await pitch7()).toFixed(1)}`,
+);
+await view7.click();
+await face(page7, 120);
+await mapIdle(page7);
+await where7.click();
+await until(async () => (await where7.getAttribute('data-mode')) === 'TrackedLocation', 3000);
+await mapIdle(page7);
+check(
+  '  3D again, back on TrackedLocation: the map is in 3D, as the button says',
+  Math.abs((await pitch7()) - want3d) < 0.5 &&
+    (await view7.getAttribute('aria-label')) === 'Switch to 2D view',
+  `pitch ${(await pitch7()).toFixed(1)}; ${await view7.getAttribute('aria-label')}`,
+);
+await view7.click();
+await page7.waitForTimeout(150);
+await ctx7.setGeolocation({
+  latitude: P0.latitude + 0.0002,
+  longitude: P0.longitude,
+  accuracy: 30,
+});
+await mapIdle(page7);
+check(
+  '  2D picked as a fix lands mid-tilt: the camera follows it and goes on to flat',
+  (await pitch7()) < 0.5 && (await view7.getAttribute('aria-label')) === 'Switch to 3D view',
+  `pitch ${(await pitch7()).toFixed(1)}; ${await view7.getAttribute('aria-label')}`,
+);
+await ctx7.close();
+
+// ---------------------------------------------------------- location allowed from the start
+// The browser allows location already: the locator starts with no tap (useFirstLook), and its
+// first fix brings the camera to the commuter at the zoom the map opened at, about 1 km on the bar.
+const ctx8 = await b.newContext({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  geolocation: { ...P0, accuracy: 30 },
+  permissions: ['geolocation'],
+});
+const page8 = await ctx8.newPage();
+await stubTiles(page8);
+await open(page8);
+const where8 = page8.locator('[data-testid="where"]');
+const isTracked8 = await until(
+  async () => (await where8.getAttribute('data-mode')) === 'TrackedLocation',
+  8000,
+);
+await mapIdle(page8);
+const cam8 = await camera(page8);
+const opening8 = await zoomFor(page8, 1000);
+check(
+  'location allowed from the start: the locator on with no tap, the camera on the commuter at about 1 km',
+  isTracked8 &&
+    (await overlay(page8).count()) === 1 &&
+    (await centred(page8, P0)) < 4 &&
+    Math.abs(cam8.zoom - opening8) < 0.05,
+  `${await where8.getAttribute('data-mode')}; ${(await centred(page8, P0)).toFixed(1)} px off, zoom ${cam8.zoom.toFixed(2)} for ${opening8.toFixed(2)}`,
+);
+await ctx8.close();
 
 await b.close();
 tally();

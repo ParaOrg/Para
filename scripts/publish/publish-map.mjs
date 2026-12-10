@@ -4,14 +4,21 @@
 //                                                   writes public/data/
 //
 // Six things:
-//   data/index.v5.json      schema 5, what the app reads (MAP_FILE_URL): the
-//                           index below with every line and every loop in —
-//                           a loop's route has no ends and `is_loop: true`,
-//                           last in its row and on loops only.
+//   data/index.v6.json      schema 6, what the app reads (MAP_FILE_URL): the
+//                           index below with every line in, the EDSA
+//                           Carousel's too (mode 'busway', its stations'
+//                           `line` EDSA-C).
+//   data/index.v5.json      schema 5: the same without the EDSA Carousel
+//                           (without-lines.mjs), for an app whose schema does
+//                           not know its mode and would refuse the whole
+//                           index for it. Every loop in — a loop's route has
+//                           no ends and `is_loop: true`, last in its row and
+//                           on loops only. Kept a month at least after shape
+//                           6 ships.
 //   data/index.v4.json      schema 4: the same without the loops
 //                           (shapes.mjs), for an app that would refuse the
 //                           whole index for a route with no ends. Every line
-//                           in, the trains and the ferry — a line's
+//                           in but the Carousel, the trains and the ferry — a line's
 //                           `route_code`, a station's `line` — read by
 //                           servedBy (src/features/routes/model/routes.ts).
 //                           Kept a month at least after shape 5 ships.
@@ -35,11 +42,6 @@
 //                           stretches worked out (`pass`, and `passKey`, what
 //                           they were worked out against:
 //                           src/features/routes/model/line-pass.ts).
-//   data/map.json           schema 1, everything in full (without any line,
-//                           as the index), for one release: an installed app
-//                           that has not updated reads it. Drop it a month at least after the
-//                           index ships (src/features/routes/published/map-file.ts has the
-//                           rule), with its commit line in the workflow.
 // A line file of a direction that no longer exists is removed.
 //
 // Reading is read-database.mjs's, the rows are assembled by assemble.mjs (with
@@ -156,7 +158,7 @@ try {
   if (e instanceof AssembleError) fail(e.message);
   throw e;
 }
-const { variants, stops, links, overviews, stats } = assembled;
+const { variants, stops, links, overviews, fullLines, stats } = assembled;
 
 // The old shapes, for installed apps, without what they do not know
 // (shapes.mjs, without-lines.mjs): an app from before servedBy would paint a
@@ -172,7 +174,7 @@ const previous = readPrevious(paths);
 // in; until it has one, the newest older file against the whole map, which is
 // never more than the whole.
 if (!FORCE) {
-  const was = previous.v5 ?? previous.v4 ?? previous.v3 ?? previous.map;
+  const was = previous.v6 ?? previous.v5 ?? previous.v4 ?? previous.v3 ?? previous.v2;
   const refusals = shrinkRefusals({ was, now: all, takenDown, maxShrink: MAX_SHRINK });
   if (refusals.length) fail(refusals.map((r) => `FAIL  ${r}`).join('\n'));
 }
@@ -180,7 +182,7 @@ if (!FORCE) {
 const sourceRevisions = sourceRevisionsOf(directionRows, hotspotRows);
 const indexContext = { overviews, boardsOf, sourceRevisions };
 const published_at = publishedAtOf({
-  prior: previous.v5 ?? previous.v4,
+  prior: previous.v6 ?? previous.v5,
   rows: indexRowsOf(all, indexContext),
   sourceRevisions,
 });
@@ -195,9 +197,10 @@ try {
   throw e;
 }
 for (const [name, cut] of [
+  ['shape 5', files.left.v5],
   ['shape 4', files.left.v4],
   ['shape 3', files.left.v3],
-  ['shapes 1 and 2', files.left.old],
+  ['shape 2', files.left.old],
 ]) {
   if (cut.ids.variants.size || cut.ids.stops.size) {
     console.log(
@@ -205,12 +208,11 @@ for (const [name, cut] of [
     );
   }
 }
-const body = files.left.old;
 
 // ------------------------------------------------------------------ write
 
 const before = writeMapFiles(paths, files);
-const lines = writeLines(paths, variants, stops);
+const lines = writeLines(paths, variants, stops, fullLines);
 const boards = writeBoards(paths, boardText, boardsOf);
 
 // ------------------------------------------------------------------ report
@@ -220,15 +222,11 @@ for (const s of stats)
     `  ${s.name}: ${s.before} → ${s.after} points, within ${s.dev.toFixed(1)} m; overview ${s.overview}`,
   );
 const gz = (text) => gzipSync(Buffer.from(text)).length;
-console.log(
-  // By the bytes, not the map content: new terms in an unchanged map are still a change to commit.
-  `${previous.mapText === files.map ? 'Unchanged' : 'Wrote'} public/data/map.json: ${body.variants.length} direction(s), ${body.stops.length} hotspot(s), ` +
-    `${body.links.length} link(s); ${files.map.length} bytes, ${gz(files.map)} gzipped; published_at ${published_at}`,
-);
 for (const [shape, name] of [
   ['v2', 'index.json'],
   ['v3', 'index.v3.json'],
   ['v4', 'index.v4.json'],
+  ['v5', 'index.v5.json'],
 ]) {
   console.log(
     `${before[shape] === files[shape] ? 'Unchanged' : 'Wrote'} public/data/${name}: ${files[shape].length} bytes, ${gz(files[shape])} gzipped`,
@@ -236,11 +234,11 @@ for (const [shape, name] of [
 }
 const loopCount = variants.filter((v) => v.route.is_loop === true).length;
 console.log(
-  `${before.v5 === files.v5 ? 'Unchanged' : 'Wrote'} public/data/index.v5.json: ${variants.length} direction(s) (${loopCount} loop(s)), ` +
-    `${stops.length} hotspot(s), ${links.length} link(s); ${files.v5.length} bytes, ${gz(files.v5)} gzipped; ` +
-    `lines/: ${lines.files} file(s), ${lines.written} written, ${lines.removed} removed`,
+  `${before.v6 === files.v6 ? 'Unchanged' : 'Wrote'} public/data/index.v6.json: ${variants.length} direction(s) (${loopCount} loop(s)), ` +
+    `${stops.length} hotspot(s), ${links.length} link(s); ${files.v6.length} bytes, ${gz(files.v6)} gzipped; ` +
+    `published_at ${published_at}; lines/: ${lines.files} file(s), ${lines.written} written, ${lines.removed} removed`,
 );
-const indexWarning = indexWeightWarning(gz(files.v5));
+const indexWarning = indexWeightWarning(gz(files.v6));
 if (indexWarning) console.log(indexWarning);
 console.log(
   `signboards/: ${boards.files} file(s), ${boards.written} written, ${boards.removed} removed` +

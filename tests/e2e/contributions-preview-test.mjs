@@ -24,6 +24,8 @@ const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.
 /** This run's tag, so names are this run's whatever the disposable database already holds. */
 const RUN = Date.now().toString(36).slice(-4);
 const STUDIO_KEY = 'sb-127-auth-token';
+/** The editor the preview database seeds (scripts/preview/contributions-db.sh). */
+const EDITOR_EMAIL = 'preview@para.test';
 const PHONE_KEY = 'para.contributor-auth';
 
 const GPS = () => {
@@ -68,7 +70,35 @@ async function newPage(context) {
   return page;
 }
 
-/** A phone on the contributor page. */
+let phones = 0;
+
+/**
+ * A contributor account with its name and number stored, made through the stand-in's sign-up and
+ * set_profile as the page's Create an account would (account-test drives those screens).
+ */
+async function account() {
+  phones += 1;
+  const signedUp = await fetch(`${BASE}/api/auth/v1/signup`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: `phone${phones}-${RUN}@para.test`, password: 'preview-only' }),
+  });
+  const session = await signedUp.json();
+  const profile = await fetch(`${BASE}/api/rest/v1/rpc/set_profile`, {
+    method: 'POST',
+    headers: {
+      apikey: 'x',
+      authorization: `Bearer ${session.access_token}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ name: `Phone ${phones}`, phone: `+63917000000${phones}` }),
+  });
+  if (!signedUp.ok || !profile.ok)
+    throw new Error('The preview could not make a contributor account');
+  return session;
+}
+
+/** A phone on the contributor page, signed in to its own account. */
 async function phone() {
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 },
@@ -78,6 +108,12 @@ async function phone() {
   });
   const page = await newPage(context);
   await page.addInitScript(GPS);
+  await page.addInitScript(
+    ([key, session]) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, session);
+    },
+    [PHONE_KEY, JSON.stringify(await account())],
+  );
   await page.goto(`${BASE}/contribute/`, { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Start Tracking' }).waitFor({ timeout: 30000 });
   return { context, page };
@@ -99,6 +135,8 @@ async function openHistory(page) {
 /** Records `seconds` of a ride north from `lat`, a fix a second, and saves it with a start name. */
 async function recordAndSave(page, name, lat, seconds = 40) {
   await page.getByRole('button', { name: 'Start Tracking' }).click();
+  // A recording starts on Lakad (walk); hintos count while riding.
+  await page.getByRole('button', { name: 'Switch to Sakay' }).click();
   for (let s = 0; s < seconds; s += 1) {
     const standing = s >= 15 && s < 25;
     const north = (standing ? 15 : s < 15 ? s : s - 10) * 8;
@@ -107,7 +145,8 @@ async function recordAndSave(page, name, lat, seconds = 40) {
       lat + north / 111_320,
     );
   }
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Finish', exact: true }).click();
   await page.getByLabel('Start point name').fill(`${name} ${RUN}`);
   await page.getByLabel('End point name').fill('Cubao');
   await page.getByRole('button', { name: 'Save recording' }).click();
@@ -195,7 +234,7 @@ check(
   (await studio.getByRole('list', { name: 'Uploads' }).count()) === 0,
 );
 await shot(studio, '3-studio-signed-out');
-await studio.getByRole('textbox', { name: 'Email', exact: true }).fill('preview@para.test');
+await studio.getByRole('textbox', { name: 'Email', exact: true }).fill(EDITOR_EMAIL);
 await studio.getByLabel('Password', { exact: true }).fill('preview');
 await studio.locator('button[type="submit"]').click();
 await studio.getByRole('list', { name: 'Uploads' }).waitFor({ timeout: 20000 });
@@ -384,7 +423,7 @@ await recordAndSave(shared.page, 'Same browser', 14.76);
 const phoneSession = await shared.page.evaluate((k) => localStorage.getItem(k), PHONE_KEY);
 const sharedStudio = await newPage(shared.context);
 await sharedStudio.goto(`${BASE}/studio/?map=contributors`, { waitUntil: 'load' });
-await sharedStudio.getByRole('textbox', { name: 'Email', exact: true }).fill('preview@para.test');
+await sharedStudio.getByRole('textbox', { name: 'Email', exact: true }).fill(EDITOR_EMAIL);
 await sharedStudio.getByLabel('Password', { exact: true }).fill('preview');
 await sharedStudio.locator('button[type="submit"]').click();
 await sharedStudio.getByRole('list', { name: 'Uploads' }).waitFor({ timeout: 20000 });
@@ -392,7 +431,7 @@ check(
   "in one browser, the editor's sign-in leaves the phone's session as it was, and the phone's never became the studio's",
   (await sharedStudio.evaluate((k) => localStorage.getItem(k), PHONE_KEY)) === phoneSession &&
     JSON.parse(await sharedStudio.evaluate((k) => localStorage.getItem(k), STUDIO_KEY)).user
-      .is_anonymous === false,
+      .email === EDITOR_EMAIL,
 );
 
 check(

@@ -9,8 +9,10 @@
 // roads, so every line is freehand and nothing needs the network, an account
 // or the router. Nothing reaches the live tables.
 //
-// Importing it opens the page: save-test, save-ikot-test and save-edit-test
-// each start from it, then draw their own ground on it.
+// Importing it opens the page: save-test, save-ikot-test, save-edit-test and
+// studio-osm-start-test each start from it, then draw their own ground on it.
+import { basename } from 'node:path';
+
 import { chromium } from 'playwright';
 import { readPublished } from './big-map.mjs';
 import { BASE, bareStyle, harness, waitFor } from './harness.mjs';
@@ -22,7 +24,14 @@ const PROJECT_REF = 'smzwbqxttdyvohuizynl';
 /** A request line past this is trouble at the gateway; the link sync once sent 19 kB. */
 export const URL_LIMIT = 2000;
 
-export const { check, tally } = harness();
+const counted = harness();
+export const { tally } = counted;
+let hasFailed = false;
+/** The harness's check, noting a failure so `finish` keeps the trace. */
+export const check = (name, ok, detail = '') => {
+  if (!ok) hasFailed = true;
+  counted.check(name, ok, detail);
+};
 
 // ------------------------------------------------------------- the tables
 const m = readPublished();
@@ -94,6 +103,8 @@ export const tables = {
   // uploads on reaches the check that says so rather than crashing in the stand-in.
   contribution: [],
   contribution_use: [],
+  // Which OSM relation a route was drawn from (ticket 06): insert and delete only, no update.
+  osm_route_link: [],
 };
 
 // Everything is placed from the data's own box: the empty ground east of it,
@@ -116,23 +127,47 @@ const square = ([x, y], r) => ({
     ],
   ],
 });
+/** An approved hintuan's row: a square box of half-side `r` degrees round `c`. */
+const hintuanRow = (id, name, c, r) => ({
+  id,
+  name,
+  informal: null,
+  aliases: [],
+  kind: 'hintuan',
+  point: { type: 'Point', coordinates: c },
+  area: square(c, r),
+  note: null,
+  owner_id: OWNER,
+  status: 'approved',
+  revision: 1,
+  created_at: now,
+});
 for (let i = 0; i < 500; i++) {
   const c = [east + 0.2 + (i % 25) * 0.004, south + Math.floor(i / 25) * 0.004];
-  tables.stop.push({
-    id: `far-${String(i).padStart(3, '0')}-0000-4000-8000-000000000000`,
-    name: `Far ${i}`,
-    informal: null,
-    aliases: [],
-    kind: 'hintuan',
-    point: { type: 'Point', coordinates: c },
-    area: square(c, 0.0003),
-    note: null,
-    owner_id: OWNER,
-    status: 'approved',
-    revision: 1,
-    created_at: now,
-  });
+  tables.stop.push(
+    hintuanRow(
+      `far-${String(i).padStart(3, '0')}-0000-4000-8000-000000000000`,
+      `Far ${i}`,
+      c,
+      0.0003,
+    ),
+  );
 }
+/**
+ * Two hintuans about 40 m across (under the studio's 60 m, MAX_CENTRED_M in
+ * src/features/studio/drawing/tap-point.ts), 200 m apart, between the suite's
+ * ground and the 500 far ones and clear of every other box: save-test taps
+ * inside them for the box's centre, whatever today's map holds.
+ */
+export const TAP_HINTUANS = [0, 1].map((i) =>
+  hintuanRow(
+    `tap-00${i}-0000-4000-8000-000000000000`,
+    `Stand-in Tap ${i + 1}`,
+    [east + 0.15 + i * 0.002, A[1]],
+    0.00018,
+  ),
+);
+tables.stop.push(...TAP_HINTUANS);
 
 // ---------------------------------------------------------- the stand-in
 /** Split a select on its top-level commas: `id,route_variant(id,reversed)`. */
@@ -259,6 +294,11 @@ const conflictOf = (table, row, except = null) => {
     others.some((r) => r.route_variant_id === row.route_variant_id && r.stop_id === row.stop_id)
   )
     return refuse('23505', 'duplicate key value violates unique constraint "route_stop_pkey"');
+  if (
+    table === 'osm_route_link' &&
+    others.some((r) => r.osm_relation_id === row.osm_relation_id && r.route_id === row.route_id)
+  )
+    return refuse('23505', 'duplicate key value violates unique constraint "osm_route_link_pkey"');
   return null;
 };
 /** Deletes, with the schema's cascades (0001, 0006, 0008). */
@@ -336,7 +376,9 @@ const fill = (table, r) =>
             created_at: now,
             ...r,
           }
-        : { ...r };
+        : table === 'osm_route_link'
+          ? { linked_by: OWNER, linked_at: now, ...r }
+          : { ...r };
 
 const drafts = draftWorkflow(tables, { newId, fill, now });
 
@@ -453,6 +495,8 @@ const serve = async (req) => {
   // POST: an insert, or an upsert when it says so.
   const list = Array.isArray(body) ? body : [body];
   const merge = /resolution=merge-duplicates/.test(prefer);
+  // ON CONFLICT DO NOTHING: a row already there is left as it is, and not returned.
+  const ignore = /resolution=ignore-duplicates/.test(prefer);
   const made = [];
   for (const r of list) {
     const row = fill(table, r);
@@ -466,6 +510,7 @@ const serve = async (req) => {
       );
       continue;
     }
+    if (no && ignore && no.body.code === '23505') continue;
     if (no) {
       for (const x of made) tables[table].splice(tables[table].indexOf(x), 1);
       return no;
@@ -629,6 +674,24 @@ async function mapLoaded(page) {
 }
 
 export const page = await open(true, '/studio/');
+
+// A failed run keeps what CI's artifact needs to say why: the trace of every
+// step (the page as each action found it) and the screen as it stopped, named
+// for the suite. A passing run keeps neither.
+const SUITE = basename(process.argv[1] ?? 'save-studio', '.mjs');
+await page.context().tracing.start({ snapshots: true, screenshots: true });
+async function keepTheFailure() {
+  await page.screenshot({ path: `${SUITE}-failure.png` });
+  await page.context().tracing.stop({ path: `${SUITE}-trace.zip` });
+  console.log(`Kept ${SUITE}-failure.png and ${SUITE}-trace.zip (npx playwright show-trace).`);
+}
+// A step that throws (a click that times out) ends the suite here, not at finish.
+process.on('uncaughtException', (error) => {
+  console.error(error);
+  keepTheFailure()
+    .catch((keepError) => console.error('The failure could not be kept:', keepError))
+    .finally(() => process.exit(1));
+});
 export const body = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
 export const since = (n) => log.slice(n);
 export const writesSince = (n) => since(n).filter((w) => w.method !== 'GET' && w.method !== 'HEAD');
@@ -636,7 +699,12 @@ export const said = (ws) =>
   ws.map((w) => `${w.method} ${w.table}${w.query.slice(0, 70)}`).join(' · ');
 /** Put the map on a place, at a zoom, and give back where a [lng, lat] lands on the page. */
 export const go = async (c, zoom) => {
-  await page.evaluate(([c, z]) => window.__map.jumpTo({ center: c, zoom: z }), [c, zoom]);
+  await page.evaluate(
+    ([c, z]) => {
+      window.__map.jumpTo({ center: c, zoom: z });
+    },
+    [c, zoom],
+  );
   await page.waitForTimeout(400);
 };
 export const box = await page.locator('canvas.maplibregl-canvas').boundingBox();
@@ -707,6 +775,23 @@ export const directionsOf = (routeId) => tables.route_variant.filter((v) => v.ro
 export const DRAFTED = 'Saved as a draft. The map changes once it is approved.';
 /** Waits for a save's draft to be stored, as the page says. */
 export const drafted = () => waitFor(async () => (await body()).includes(DRAFTED));
+/**
+ * Whether the drawing kept on the device (para.draft.v1) is still there the instant a save's toast
+ * is drawn: started before the save, awaited after it.
+ */
+export const keptAtToast = () =>
+  page.evaluate(
+    (text) =>
+      new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          if (!document.body.textContent?.includes(text)) return;
+          observer.disconnect();
+          resolve(localStorage.getItem('para.draft.v1') !== null);
+        });
+        observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+      }),
+    DRAFTED,
+  );
 /** The draft of a route or hotspot, if one is kept. */
 export const draftOf = (kind, subjectId) =>
   tables.draft.find((d) => d.kind === kind && d.subject_id === subjectId);
@@ -815,6 +900,28 @@ export async function openCard(ll) {
 }
 
 /**
+ * The open trip's way back, an undrawn slot, begun: "+ Add route" on a computer's route line
+ * detail, the trip card's SWITCH on a phone.
+ */
+export async function addReturnTrip() {
+  const add = page.getByTestId('route-line-detail').getByRole('button', { name: '+ Add route' });
+  if (await add.count()) {
+    // A menu of how to add it: drawn by hand here.
+    await add.click();
+    await page.getByRole('menuitem', { name: 'Draw it' }).click();
+  } else await page.getByTestId('trip-ends-switch').click();
+}
+
+/** The open trip's Delete: in the ⋮ menu on a computer's route line detail, on a phone's card. */
+export async function pressDelete() {
+  const more = page.getByTestId('route-line-detail').getByRole('button', { name: 'More' });
+  if (await more.count()) {
+    await more.click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+  } else await page.getByRole('button', { name: 'Delete' }).click();
+}
+
+/**
  * The ground the parts after save-test start from, made as save-test makes it
  * and with no checks: the two hintuans, and the route between them drawn both
  * ways, its return trip begun from the card's SWITCH and closed on papunta's
@@ -831,8 +938,10 @@ export async function drawTheRoute() {
   await drafted();
   await approveAll();
   await openCard(OUT[1]);
-  await page.getByTestId('card-switch').click();
+  await addReturnTrip();
   await page.waitForTimeout(400);
+  // The return trip starts with no point: its first tap, on where papunta ended.
+  await clickAt(BACK[0], 300);
   await clickAt(BACK[1], 300);
   await clickAt(at(-0.002, -0.0015), 300);
   await closeByBadge();
@@ -859,6 +968,8 @@ export async function finish(screenshot) {
     warnings.slice(0, 3).join(' | '),
   );
   await page.screenshot({ path: screenshot });
+  if (hasFailed) await keepTheFailure();
+  else await page.context().tracing.stop();
   await b.close();
   tally();
 }

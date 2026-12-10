@@ -1,15 +1,11 @@
 import { useRef, useState } from 'react';
 
 import type { Ring } from '@/features/routes/geo/ring';
-import {
-  hotspotLabel,
-  parseAliases,
-  type HotspotKind,
-  type HotspotRow,
-} from '@/features/routes/model/hotspots';
+import { hotspotLabel, type HotspotKind, type HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { hotspotRefusal } from './hotspot-checks';
+import { parseAliases } from './parse-aliases';
 import { placeAlreadyNamed } from './places';
 import { useNearLines } from './use-near-lines';
 import { saveNewPlaceDraft } from '../data/draft-new-place';
@@ -88,6 +84,8 @@ export function useNewPlaceSave({ ring, hotspots, directions, onSaved }: UseNewP
         // A terminal's routes are ticked by hand; none is drawn yet to tick.
         directionIds: kind === 'terminal' ? [] : undefined,
         directions: lined,
+        // Every saved hotspot: the new hintuan is linked to the directions it stands beside too.
+        hotspots,
       };
       draftId.current ??= crypto.randomUUID();
       onSaved(await saveNewPlaceDraft(input, draftId.current));

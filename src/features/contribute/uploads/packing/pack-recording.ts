@@ -1,5 +1,6 @@
 import { keptFixes, mergeGaps, summarize, type Fix } from '@/features/routes/model/ride-recording';
-import { overviewOf, type LngLat } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
+import { overviewOf } from '@/shared/utils/line-precision';
 
 import { markEvent } from './mark-event';
 import { walkRideSplit } from './walk-ride-split';

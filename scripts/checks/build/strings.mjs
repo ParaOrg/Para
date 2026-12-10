@@ -6,6 +6,19 @@
 //      Draw the return trip
 //      .supabase.co              the database's address: commuters read the
 //                                published map and never call it
+//    and the studio's search files (/data/search/), OSM route files (/data/osm-routes/) and
+//    old Para route files (/data/old-para-routes/), which only the studio fetches.
+
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { loadEnv } from 'vite';
+
+/** Cloudflare's script, at the address src/shared/ui/turnstile.tsx loads it from. */
+const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+/** The suites' Turnstile stand-in's own mark and words (tests/e2e/lib/fake-turnstile.mjs). */
+const TURNSTILE_STAND_IN = ['para-e2e-turnstile-stand-in', 'Turnstile stand-in'];
+/** Cloudflare's test site keys, which pass or fail every check whoever answers it. */
+const TEST_SITE_KEY = /[123]x0{20}[A-F]{2}/;
 
 const EDITOR_ONLY = [
   'router.project-osrm.org',
@@ -18,10 +31,41 @@ const EDITOR_ONLY = [
 ];
 
 export function proveStrings(build, check) {
-  const { commuterFiles, contributeFiles, text, commuter, studio, contribute } = build;
+  const { root, dist, walk, commuterFiles, contributeFiles, text, commuter, studio, contribute } =
+    build;
 
   const leaked = EDITOR_ONLY.filter((s) => commuter.includes(s));
   check('public page contains no editor-only string', leaked.length === 0, leaked.join(', '));
+
+  // The studio's search files (scripts/search/search-file.mjs, about 1.7 MB gzipped together):
+  // fetched only by the studio's search, never by the public page or the contributor page.
+  const SEARCH_FILES = '/data/search/';
+  check(
+    'public page and contribute page name no studio search file; the studio names them — the string search works',
+    !commuter.includes(SEARCH_FILES) &&
+      !contribute.includes(SEARCH_FILES) &&
+      studio.includes(SEARCH_FILES),
+  );
+
+  // The studio's OSM route files (scripts/osm-routes/, .scratch/osm-route-start): read only by
+  // "Start from OSM route", never by the public page or the contributor page.
+  const OSM_ROUTE_FILES = '/data/osm-routes/';
+  check(
+    'public page and contribute page name no OSM route file; the studio names them — the string search works',
+    !commuter.includes(OSM_ROUTE_FILES) &&
+      !contribute.includes(OSM_ROUTE_FILES) &&
+      studio.includes(OSM_ROUTE_FILES),
+  );
+
+  // The studio's old Para route files (scripts/old-para-routes/, .scratch/old-para-routes): read
+  // only by "Start from an old Para route", never by the public page or the contributor page.
+  const OLD_PARA_ROUTE_FILES = '/data/old-para-routes/';
+  check(
+    'public page and contribute page name no old Para route file; the studio names them — the string search works',
+    !commuter.includes(OLD_PARA_ROUTE_FILES) &&
+      !contribute.includes(OLD_PARA_ROUTE_FILES) &&
+      studio.includes(OLD_PARA_ROUTE_FILES),
+  );
 
   // Its own chunks, not the ones it shares with the public page, whose map reader
   // names route_variant in the published file's fields.
@@ -56,6 +100,38 @@ export function proveStrings(build, check) {
     'public page loads no Turnstile; the studio and the contributor page carry it — the string search works',
     !commuter.includes(TURNSTILE) && studio.includes(TURNSTILE) && contribute.includes(TURNSTILE),
   );
+
+  // The check is Cloudflare's own: the script at its own address, none of the suites' stand-in
+  // built in, and the site key the build was given. Every build checked here is production-mode
+  // (vite build), the deploy's and the preview builds the suites run alike, so a Cloudflare test
+  // key, in the build or in the key it was given, fails: there is no exemption.
+  check(
+    "the studio and the contributor page load Cloudflare's own Turnstile script, at its address",
+    studio.includes(TURNSTILE_SCRIPT) && contribute.includes(TURNSTILE_SCRIPT),
+  );
+  const built = [...walk(dist)]
+    .filter((path) => /\.(js|html|json|webmanifest)$/.test(path))
+    .map((path) => readFileSync(path, 'utf8'))
+    .join('\n');
+  const standIn = TURNSTILE_STAND_IN.filter((s) => built.includes(s));
+  check(
+    'no file of the build carries the Turnstile stand-in',
+    standIn.length === 0,
+    standIn.join(', '),
+  );
+  const siteKey = loadEnv('production', root, 'VITE_').VITE_TURNSTILE_SITE_KEY ?? '';
+  const testKey = TEST_SITE_KEY.exec(siteKey)?.[0] ?? TEST_SITE_KEY.exec(built)?.[0];
+  check(
+    'no Turnstile test key in the build or the key it was given, and the studio and contributor page carry that key',
+    testKey === undefined &&
+      siteKey !== '' &&
+      studio.includes(siteKey) &&
+      contribute.includes(siteKey),
+    testKey ?? '',
+  );
+  // /app/ is no page: the site Worker redirects it to the map (workers/site/src/index.ts), and a
+  // file there would never be served.
+  check('the build has nothing under /app/', !existsSync(join(dist, 'app')));
 
   const missing = EDITOR_ONLY.filter((s) => !studio.includes(s));
   check(

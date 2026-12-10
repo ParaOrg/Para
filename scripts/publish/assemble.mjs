@@ -9,19 +9,15 @@
 //
 // It checks its own work: every original point must lie within half a metre of
 // the thinned line, or it fails.
+import { pointToSegmentM } from '../../src/shared/utils/geo.ts';
 import {
   overviewOf,
-  pointToSegmentM,
   round6,
   roundLngLat,
   simplifyLine,
-} from '../../src/shared/utils/geo.ts';
-import {
-  directionName,
-  isLineMode,
-  loopName,
-  routeName,
-} from '../../src/features/routes/model/routes.ts';
+} from '../../src/shared/utils/line-precision.ts';
+import { isLineMode, loopName } from '../../src/features/routes/model/routes.ts';
+import { directionName, routeName } from '../../src/features/routes/model/route-names.ts';
 import { hotspotLabel } from '../../src/features/routes/model/hotspots.ts';
 
 /**
@@ -33,7 +29,7 @@ export const SIMPLIFY_M = 0.3;
 export const MAX_DEVIATION_M = 0.5;
 /**
  * The overview in the index: OVERVIEW_M (5 m) and 5 decimals (about 1 m) —
- * geo.ts's overviewOf, which the editor's list draws too. Below zoom 15 a pixel here is more than 2 m, so it is the
+ * line-precision.ts's overviewOf, which the editor's list draws too. Below zoom 15 a pixel here is more than 2 m, so it is the
  * full line to the eye; closer in, and for a lit direction, the map reads
  * the full line.
  */
@@ -104,8 +100,10 @@ function namesOf(v, hotspotName) {
 
 /**
  * The map's rows from the database's, in the file's key order: its directions,
- * hotspots and links, each direction's overview by id, and what the thinning
- * did to each line. Throws an AssembleError for rows that cannot be published.
+ * hotspots and links, each direction's overview by id, its full line as stored
+ * by id (the beside stops are judged on it, as the studio links them:
+ * line-file.mjs), and what the thinning did to each line. Throws an
+ * AssembleError for rows that cannot be published.
  */
 export function assembleMap(directionRows, hotspotRows, linkRows) {
   // Names are generated from the hotspots at each route's ends and never stored
@@ -118,6 +116,8 @@ export function assembleMap(directionRows, hotspotRows, linkRows) {
   const stats = [];
   /** Each direction's overview, by id: its line at 5 m, 5 decimals. */
   const overviews = new Map();
+  /** Each direction's line as stored, before the thinning, by id. */
+  const fullLines = new Map();
   const variants = directionRows.map((v) => {
     if (!v.route) {
       throw new AssembleError(
@@ -154,6 +154,7 @@ export function assembleMap(directionRows, hotspotRows, linkRows) {
       });
       shape = { type: 'LineString', coordinates: slim };
       overviews.set(v.id, { type: 'LineString', coordinates: rough });
+      fullLines.set(v.id, coords);
     }
     // Key order is the file's contract; keep it fixed. A direction with no line
     // yet is published as it is — shape null — so a card can offer the flip and
@@ -208,7 +209,7 @@ export function assembleMap(directionRows, hotspotRows, linkRows) {
     stop_sequence: l.stop_sequence,
   }));
 
-  return { variants, stops, links, overviews, stats };
+  return { variants, stops, links, overviews, fullLines, stats };
 }
 
 /**

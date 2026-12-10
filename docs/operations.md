@@ -8,16 +8,16 @@ Written 2026-10-28 from the repo and from what the hub checked live that day. An
 
 | Service and account | What Para keeps there | Who signs in | Where its keys and secrets are kept |
 | --- | --- | --- | --- |
-| **GitHub**, organisation `ParaOrg`, repository `Para` (public) | The code; the published map in `public/data/`, committed by the nightly publish when the map changes; the workflows; the contributor app's releases (`para-contributor.apk` and `latest.json` on GitHub Releases, ADR 0006); the backup's public key (`.github/backup/owner-public-key.asc`); the encrypted app signing key (`android/release-key.p12.enc`) | The owner (admin) (owner to confirm: any other member) | Environment `publish`, `main` only: `PUBLISH_DEPLOY_KEY` (publish-map.yml). Environment `backup`, `main` only: `BACKUP_DATABASE_URL`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (backup.yml). Until the change that names these environments reaches `main`, the same values are also repository secrets; they are deleted after it (`docs/agents/main-protection.md`). Environment `tiles`: `TILES_R2_ENDPOINT`, `TILES_R2_ACCESS_KEY_ID`, `TILES_R2_SECRET_ACCESS_KEY`, `TILES_R2_BUCKET` (tiles.yml). Environment `app-release`: `PARAPO_KEY_PASSPHRASE` (contributor-app.yml, make-app-signing-key.yml). The deploy key "Nightly publish" (Settings → Deploy keys, `docs/agents/main-protection.md`) |
-| **Cloudflare, the Para account** | The zone `para-commute.org` (Free plan). The `para` Worker: the site from `dist/` (`wrangler.jsonc`), built by Workers Builds from GitHub, production branch `main`, a preview per branch. The `para-tiles` Worker (`workers/tiles/wrangler.jsonc`). The R2 bucket `parapo-tiles` (the tiles, styles, sprite and glyphs). The backup's R2 bucket (its name is the secret `R2_BUCKET`) | The owner | R2 API tokens, one per bucket (backup.yml and tiles.yml headers); their values are only in the GitHub secrets above. Workers Builds reaches GitHub through Cloudflare's GitHub App |
-| **Cloudflare, the old Villaralvorovic2 account** | The Turnstile widget (its site key is in `.env.production` and `.env.apk`), and the old `parapo` Worker | The owner | Turnstile's secret key is in Supabase's Auth settings and, for the waitlist form on `/app/`, the Edge Function secret `TURNSTILE_SECRET_KEY`; never in the repo |
+| **GitHub**, organisation `ParaOrg`, repository `Para` (public) | The code; the published map in `public/data/`, committed by the nightly publish when the map changes; the workflows; the contributor app's releases (`para-contributor.apk` and `latest.json` on GitHub Releases, ADR 0006); the backup's public key (`.github/backup/owner-public-key.asc`); the encrypted app signing key (`android/release-key.p12.enc`) | The owner (admin) (owner to confirm: any other member) | Environment `publish`, `main` only: `PUBLISH_DEPLOY_KEY` (publish-map.yml). Environment `backup`, `main` only: `BACKUP_DATABASE_URL`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` (backup.yml). Until the change that names these environments reaches `main`, the same values are also repository secrets; they are deleted after it (`docs/agents/main-protection.md`). Environment `tiles`: `TILES_R2_ENDPOINT`, `TILES_R2_ACCESS_KEY_ID`, `TILES_R2_SECRET_ACCESS_KEY`, `TILES_R2_BUCKET` (tiles.yml). Environment `app-release`: `PARAPO_KEY_PASSPHRASE` (contributor-app.yml, make-app-signing-key.yml). Repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (deploy.yml, deploy-tiles.yml; see How the site deploys). The deploy key "Nightly publish" (Settings → Deploy keys, `docs/agents/main-protection.md`) |
+| **Cloudflare, the Para account** | The zone `para-commute.org` (Free plan). The `para` Worker: the site from `dist/` (`wrangler.jsonc`), deployed from GitHub Actions (`deploy.yml`): production from `main`, a preview per pull request and for `staging`. The `para-tiles` Worker (`workers/tiles/wrangler.jsonc`), deployed by `deploy-tiles.yml` when `workers/tiles/` changes. The R2 bucket `parapo-tiles` (the tiles, styles, sprite and glyphs). The backup's R2 bucket (its name is the secret `R2_BUCKET`) | The owner | R2 API tokens, one per bucket (backup.yml and tiles.yml headers), and the Workers API token the deploys use ("Edit Cloudflare Workers"); their values are only in the GitHub secrets above. Workers Builds built both Workers until 2026-11-27 and is switched off on both (How the site deploys) |
+| **Cloudflare, the old Villaralvorovic2 account** | The Turnstile widget (its site key is in `.env.production` and `.env.apk`), once the old `parapo` Worker too, which the owner deleted on 2026-11-23 with `parapo-studio-review-preview` (`docs/operations/retire-old-site.md`) | The owner | Turnstile's secret key is in Supabase's Auth settings and the `para` Worker's secret `TURNSTILE_SECRET_KEY` (the route report); never in the repo. Until the owner deletes it, the `waitlist` Edge Function holds a copy too (`supabase/apply/README.md`, "Ending the waitlist") |
 | **Supabase**, project in Singapore (named in the consent wording, `src/features/contribute/consent/consent-panel.tsx`; the screen is off while the owner redesigns it, ADR 0004) | The database: the route tables, drafts and review, the contributors and their rides; Auth (editors, contributors, anonymous phones); the public Storage bucket `signboards` (`features/studio/data/signboards.ts`) | The owner (owner to confirm: any other dashboard member) | The project URL and publishable key are public (`.env.production`). The `backup_reader` role's password is only inside the secret `BACKUP_DATABASE_URL`. The service and database passwords: the owner's password manager (owner to confirm) |
 | **Namecheap** | The registration of `para-commute.org`. Nameservers point at Cloudflare | The owner | The owner's password manager (owner to confirm) |
-| **Resend** | Sends the password-reset email, as Supabase Auth's SMTP, and the waitlist's one confirmation, from the `waitlist` Edge Function over Resend's API (once the owner deploys it, `supabase/apply/README.md`). Its DKIM record (`resend._domainkey`) and the `send` MX and TXT records are in Cloudflare DNS | The owner | Its API key is in Supabase's SMTP settings (owner to confirm). The waitlist's own sending-only key is the Edge Function secret `RESEND_API_KEY` |
+| **Resend** | Sends the password-reset email, as Supabase Auth's SMTP. Its DKIM record (`resend._domainkey`) and the `send` MX and TXT records are in Cloudflare DNS | The owner | Its API key is in Supabase's SMTP settings (owner to confirm) |
 | **The owner's own computer and password manager** | The backup's private GPG key (never on GitHub, R2 or Supabase); the app key passphrase; recovery codes | The owner | Password manager and an offline copy (backup.yml step 3) |
 | **Facebook** | The page the consent wording links as the way to reach the owner (`src/features/contribute/consent/consent-panel.tsx`; the screen is off while the owner redesigns it, ADR 0004) | The owner | (owner to confirm) |
 | **The privacy policy** | Para's privacy policy, a document the owner holds; not in the repo | The owner | – |
-| **Services Para uses without an account** | OpenStreetMap data through Geofabrik's extract and Planetiler (tiles.yml), and through openstreetmap.fr's Metro Manila extract for place search's landmark file (landmarks.yml); OpenFreeMap's styles, sprite and glyphs, copied monthly (`scripts/tiles/fetch-assets.mjs`); the public OSRM demo router for the studio's snapping; Esri and AWS's elevation tiles for the studio's Satellite and Terrain designs (`studio-basemaps.ts`) | – | – |
+| **Services Para uses without an account** | OpenStreetMap data through Geofabrik's extract and Planetiler (tiles.yml), and through Geofabrik's Philippines extract, cut to the map's panning box, for place search's landmark file, the footbridges and the establishment files (landmarks.yml); Overture Maps' public Places release on S3, read anonymously by the same monthly run for the Overture place files (`scripts/overture/pull.py`, duckdb from pip); OpenFreeMap's styles, sprite and glyphs, copied monthly (`scripts/tiles/fetch-assets.mjs`); the public OSRM demo router for the studio's snapping; Esri and AWS's elevation tiles for the studio's Satellite and Terrain designs (`studio-basemaps.ts`) | – | – |
 | **Google Play and Apple** | Nothing yet. The commuter app is planned for both stores (ADR 0008); the contributor app is a direct download (ADR 0006) | – | – |
 
 The addresses (checked live 2026-10-28):
@@ -25,7 +25,7 @@ The addresses (checked live 2026-10-28):
 - `www.para-commute.org`: the `para` Worker, through a Workers route on the zone.
 - `tiles.para-commute.org`: the `para-tiles` Worker, through a Workers route.
 - `para-commute.org`: a redirect rule to `www`, 301, with Always Use HTTPS on.
-- Staging: `staging-para.para-ph-info.workers.dev` is meant to be the `para` Worker's preview of `staging`, but on 2026-10-28 it answered Cloudflare's 404 for `/` and `/data/index.v5.json`, likely (not proven) because its builds fail (the "Workers Builds: para" check, ticket ready-for-100k 07). The staging address that works today is the old account's `staging-parapo.villaralvorovic2.workers.dev` (owner to confirm when the new one takes over).
+- Staging: `staging-para.para-ph-info.workers.dev`, the `para` Worker's Preview named `staging` (`wrangler preview`), deployed by `deploy.yml` on every push to `staging`. The old account's `staging-parapo.villaralvorovic2.workers.dev` is gone: the owner deleted its Worker on 2026-11-23, and the address answers 404.
 
 ## Costs and limits
 
@@ -37,7 +37,7 @@ The addresses (checked live 2026-10-28):
 | Supabase | Free (backup.yml and publish-map.yml call it "Free Supabase"; owner to confirm in ticket ready-for-100k 01) | 500 MB database (then read-only: writes fail), 50,000 monthly active users, 5 GB egress, 1 GB Storage. A Free project with too little activity in 7 days is paused; the nightly publish counts as activity. No downloadable backups, hence the R2 backup | supabase.com/docs, "About billing on Supabase", "Database size" and "Project pausing", read 2026-10-28 |
 | GitHub | Free organisation, public repository (owner to confirm) | Actions minutes on standard runners are free for a public repository (owner to confirm). Scheduled workflows stop after 60 days without activity in a public repository; GitHub emails first and one click turns them back on (publish-map.yml header) | GitHub's docs, from the workflow header; (owner to confirm the plan) |
 | Namecheap | `para-commute.org`, auto-renew on | Renewal price (owner to confirm) | The owner's screenshot, `.scratch/custom-domain/issues/01` |
-| Resend | (owner to confirm the plan) | (owner to confirm the free allowance; at its limit password-reset email stops sending, and the waitlist's confirmations count against the same allowance: each new email on the list is one message, sent only after the bot check passes) | – |
+| Resend | (owner to confirm the plan) | (owner to confirm the free allowance; at its limit password-reset email stops sending) | – |
 
 ## Renewals and dates
 
@@ -59,7 +59,7 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 ### The map is blank
 
 - **You'd see:** `www.para-commute.org` loads with no map, or no page at all.
-- **First check:** the `para` Worker in Cloudflare (Workers & Pages → `para` → Deployments): did the last deploy fail? Then open `https://www.para-commute.org/data/index.v5.json`: JSON, or the page's HTML?
+- **First check:** the latest **Deploy** run on `main` in GitHub Actions: a failed build or guard stops there. Then the `para` Worker in Cloudflare (Workers & Pages → `para` → Deployments). Then open `https://www.para-commute.org/data/index.v6.json`: JSON, or the page's HTML?
 - **Fix:** a bad deploy: roll back to the previous version under Deployments. A missing or broken index: see "A publish failed". A Workers route gone: the zone's Workers Routes must list `www.para-commute.org/*` → `para`.
 
 ### The street map is blank but routes show (the tiles)
@@ -71,7 +71,7 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 ### The published map is stale
 
 - **You'd see:** an approved change isn't on the map the next day; the map shows "Not refreshed" (`features/published-map/notices.tsx`).
-- **First check:** `published_at` in `https://www.para-commute.org/data/index.v5.json`, then the Publish map runs in GitHub Actions and the open issue "The map needs a look".
+- **First check:** `published_at` in `https://www.para-commute.org/data/index.v6.json`, then the Publish map runs in GitHub Actions and the open issue "The map needs a look".
 - **Fix:** if the schedule was turned off (60 days without commits), turn it back on in Actions. If runs fail, see "A publish failed". If runs pass with "The map is unchanged", the change was not approved yet (ADR 0003).
 
 ### A publish failed
@@ -83,8 +83,8 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 ### A publish didn't deploy
 
 - **You'd see:** the issue "Alert: a publish did not reach the live site". The nightly publish pushed a new map to `main` over 2 hours ago, and `www.para-commute.org` still serves the one before. The Publish map run itself is green: its job ends at the push.
-- **First check:** Cloudflare → Workers & Pages → `para` → Deployments. Is the latest build for `main` failed, or missing? Compare `published_at` in `https://www.para-commute.org/data/index.v5.json` with the same file on `main` in GitHub.
-- **Fix:** a failed build: read its log, then Retry deployment. No build at all: check that Workers Builds is still connected to the repository (Settings → Builds). Commuters keep the earlier map meanwhile, so nothing is lost; the issue closes itself once the live map matches `main`.
+- **First check:** GitHub → Actions → Deploy, the run for the publish's commit on `main`. Did it fail, or say in a notice that the Cloudflare secrets are not set? Compare `published_at` in `https://www.para-commute.org/data/index.v6.json` with the same file on `main` in GitHub.
+- **Fix:** a failed run: read its log (a guard in the build, or wrangler's error), fix the cause, then Re-run jobs. A notice about the secrets: add them (How the site deploys). A revoked or expired token: make a new one (Rotating a key). No run at all: check that Actions is enabled for the repository. Commuters keep the earlier map meanwhile, so nothing is lost; the issue closes itself once the live map matches `main`.
 
 ### A backup failed
 
@@ -96,18 +96,24 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 
 - **You'd see:** a red Tiles run (monthly, 18:00 UTC on the 3rd, which is 02:00 Manila on the 4th), and GitHub's email.
 - **First check:** the run's `::error::` line (tiles.yml): a secret missing from the `tiles` environment, an endpoint not in R2's shape, the area check, or Planetiler's download.
-- **Fix:** the live tiles keep serving the last good build (`tiles/current.json` only moves on a checked upload), so there is no rush. Fix the cause, then Run workflow with upload ticked, from `main`.
+- **Fix:** the live tiles keep serving the last good build (`tiles/current.json` only moves on a checked upload), so there is no rush. Fix the cause, then Run workflow with upload ticked, from `main`. A run from `staging` moves only `tiles/staging.json`, the build the staging site tries first (`workers/tiles/README.md`, Two channels).
 
 ### The landmark refresh failed
 
 - **You'd see:** a red Landmarks run (monthly, 19:37 UTC on the 8th, which is 03:37 Manila on the 9th), and the `alert` issue it opens.
-- **First check:** the failed step (landmarks.yml): the download from openstreetmap.fr or its MD5, osmium, the file's own check (`scripts/landmarks/check.mjs`), or the comparison refusing a file that lost more than 20% of its landmarks.
+- **First check:** the failed step (landmarks.yml): the download from Geofabrik or its MD5, osmium, the file's own check (`scripts/landmarks/check.mjs`), or the comparison refusing a file that lost more than 20% of its landmarks.
 - **Fix:** place search keeps the committed `public/data/landmarks.v1.json`, so there is no rush. Fix the cause, or, if a shrink is real (a tagging change on OpenStreetMap), Run workflow with "allow shrink" ticked. The run opens a pull request into staging; nothing merges by itself.
+
+### The OSM mirror failed
+
+- **You'd see:** the issue "Alert: the OSM mirror run failed", after the weekly run (Sundays 19:13 UTC, which is 03:13 Manila on Monday).
+- **First check:** the failed step (osm-mirror.yml): a secret missing from the `osm-mirror` environment, an endpoint not in R2's shape, or "No source gave the Philippines extract", when Geofabrik and openstreetmap.fr both failed or stalled (`scripts/osm-mirror/mirror.sh`).
+- **Fix:** the copy at `https://osm.para-commute.org/philippines-latest.osm.pbf` stays last week's, and the builds keep reading it, so there is no rush. Run workflow on staging later.
 
 ### The database check failed
 
 - **You'd see:** the issue "Alert: the Database run failed", after the nightly run (19:43 UTC, which is 03:43 Manila). A pull request's own run shows on the pull request instead and opens no issue.
-- **First check:** which job failed (database.yml). "Migrations and row security on a throwaway Postgres" builds every migration on an empty database and checks who may read and write what. "Review suites on the isolated preview" drives the studio against that kind of copy. Neither reads or changes the live database.
+- **First check:** which job failed (database.yml). "Migrations and row security on a throwaway Postgres" builds every migration on an empty database and checks who may read and write what. "Review suites on the isolated preview" drives the studio against that kind of copy. "Contributions suite on the isolated preview" uploads rides from two phones and finds them in the studio. None of them reads or changes the live database.
 - **Fix:** with no change to the SQL since the last green night, it is usually a download or a container that did not start: Re-run failed jobs, once. If it fails again, the last change under `supabase/`, `src/features/studio/data/` or `src/features/contribute/api/` broke a rule. Nothing is broken live, but apply no migration until the check is green again. The issue closes itself when the next run passes.
 
 ### A secret or a vulnerable package was found
@@ -176,12 +182,34 @@ Where each key is made, and where its new value goes. Make the new one, put it i
 | `BACKUP_DATABASE_URL` | Supabase SQL editor: `alter role backup_reader with password '…';` | The `backup` environment's secret, with the new password percent-encoded | Run **Backup** once |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Cloudflare → R2 → Manage API tokens, a new token scoped to the backup bucket | The `backup` environment's two secrets | Run **Backup** once, then delete the old token |
 | `TILES_R2_ACCESS_KEY_ID`, `TILES_R2_SECRET_ACCESS_KEY` | Cloudflare → R2 → Manage API tokens, a new token scoped to `parapo-tiles` | The `tiles` environment's two secrets | Run **Tiles** once, then delete the old token |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare (Para account) → My Profile → API Tokens, the "Edit Cloudflare Workers" template, as in How the site deploys | The repository secret of the same name | Re-run the latest **Deploy** run on `main`, then delete the old token |
 | `PARAPO_KEY_PASSPHRASE` | Not rotated: it unlocks the app signing key, and a new key means testers uninstall (make-app-signing-key.yml) | – | If it leaks, tell the hub before anything else |
 | The backup's GPG key | A new pair on your own computer (backup.yml step 3) | The public half: `.github/backup/owner-public-key.asc`, by pull request. The private half: your password manager and an offline copy | Keep the old private key: older backups only open with it |
 
+## How the site deploys
+
+GitHub Actions builds and deploys both Workers; Cloudflare's own Workers Builds is no longer used (its free plan's 3,000 build minutes ran out in November 2026, and Actions minutes are free for a public repository).
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| `deploy.yml` | A push to `main` | `npm run build` (every guard in `check-build.mjs`), then `wrangler deploy`: production, `www.para-commute.org` |
+| `deploy.yml` | A push to `staging` | The same build, then `wrangler preview`: the Worker Preview `staging`, at `https://staging-para.para-ph-info.workers.dev`. Production is untouched |
+| `deploy.yml` | Every pull request from this repository | The same, a Preview named after the branch, at the address Workers Builds gave it (`claude/foo` → `claude-foo-para.para-ph-info.workers.dev`), and one comment on the pull request with the link, edited on every push. A newer push cancels the older run. Not `wrangler versions upload --preview-alias`: an alias cannot take an address a Preview already holds, so `staging` stayed on Workers Builds' last build |
+| `deploy-tiles.yml` | A push to `main` or `staging` that changes `workers/tiles/`, or "Run workflow" | `wrangler deploy` of `para-tiles` from `main`; a preview version from any other branch |
+
+A deploy that has started on `main` or `staging` always finishes. Pull requests from forks and from Dependabot get no secrets and skip the deploy with a notice, green; so does every run until the secrets exist. wrangler is pinned in both files (`WRANGLER_VERSION`) and fetched with `npx`, not installed with the app.
+
+**The owner's setup, once:**
+
+1. Cloudflare (the Para account) → My Profile → API Tokens → Create Token → the **Edit Cloudflare Workers** template, account resources: the Para account, zone resources: `para-commute.org`. Copy the token.
+2. GitHub → Settings → Secrets and variables → Actions → New repository secret: `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (the Para account's id, on any Worker's overview page).
+3. Done 2026-11-27: Workers Builds is switched off on `para` and `para-tiles` (Cloudflare → Workers & Pages → the Worker → Settings → Build). If it is ever connected again, both would deploy.
+
+The token can deploy production from any branch's copy of the workflow, as Cloudflare's GitHub App could: only people with write access to the repository open pull requests that receive it.
+
 ## Branch previews
 
-Every branch gets a preview address of its own, `<branch>-para…workers.dev`, built from that branch's code.
+Every pull request gets a preview address of its own, `<branch>-para…workers.dev`, built from that branch's code (How the site deploys).
 
 **Don't sign in to the studio or the contributor page on a branch preview address.** Its code hasn't been reviewed and it talks to the live database. Test signed-in work on staging or locally.
 
