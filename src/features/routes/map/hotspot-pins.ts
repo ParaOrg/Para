@@ -31,11 +31,10 @@ const PINS_WITHIN_M = 500;
 /**
  * The zoom from which a hotspot shows its pin, and below which its dot: the
  * moment the scale bar first reads 300 m (the owner's choice), once its width
- * covers less than 500 m, zoom 13.89. The bar steps 1, 2, 3, 5: it reads 500 m
- * while its width covers 1000 m down to 500 m, and 300 m below that. Farther
- * out, at the commuter map's opening view, the routes alone. One zoom on every
- * page, so the pins come in at the same scale everywhere, with the names
- * (NAMES_FROM) and the terminals' markers (TERMINAL_MARKER_ZOOM).
+ * covers less than 500 m, zoom 13.89; the bar reads 500 m from 1000 m down to
+ * 500 m. Farther out, at the commuter map's opening view, the routes alone.
+ * One zoom on every page, so the pins come in at the same scale everywhere,
+ * with the names (NAMES_FROM) and the terminals' markers (TERMINAL_MARKER_ZOOM).
  */
 export const PINS_FROM_ZOOM = zoomForScale(PINS_WITHIN_M, SCALE_RULE_LAT);
 
