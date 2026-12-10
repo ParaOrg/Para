@@ -3,7 +3,7 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/publish/publish-map.mjs
 //                                                   writes public/data/
 //
-// Seven things:
+// Six things:
 //   data/index.v6.json      schema 6, what the app reads (MAP_FILE_URL): the
 //                           index below with every line in, the EDSA
 //                           Carousel's too (mode 'busway', its stations'
@@ -42,11 +42,6 @@
 //                           stretches worked out (`pass`, and `passKey`, what
 //                           they were worked out against:
 //                           src/features/routes/model/line-pass.ts).
-//   data/map.json           schema 1, everything in full (without any line,
-//                           as the index), for one release: an installed app
-//                           that has not updated reads it. Drop it a month at least after the
-//                           index ships (src/features/routes/published/map-file.ts has the
-//                           rule), with its commit line in the workflow.
 // A line file of a direction that no longer exists is removed.
 //
 // Reading is read-database.mjs's, the rows are assembled by assemble.mjs (with
@@ -179,7 +174,7 @@ const previous = readPrevious(paths);
 // in; until it has one, the newest older file against the whole map, which is
 // never more than the whole.
 if (!FORCE) {
-  const was = previous.v6 ?? previous.v5 ?? previous.v4 ?? previous.v3 ?? previous.map;
+  const was = previous.v6 ?? previous.v5 ?? previous.v4 ?? previous.v3 ?? previous.v2;
   const refusals = shrinkRefusals({ was, now: all, takenDown, maxShrink: MAX_SHRINK });
   if (refusals.length) fail(refusals.map((r) => `FAIL  ${r}`).join('\n'));
 }
@@ -205,7 +200,7 @@ for (const [name, cut] of [
   ['shape 5', files.left.v5],
   ['shape 4', files.left.v4],
   ['shape 3', files.left.v3],
-  ['shapes 1 and 2', files.left.old],
+  ['shape 2', files.left.old],
 ]) {
   if (cut.ids.variants.size || cut.ids.stops.size) {
     console.log(
@@ -213,7 +208,6 @@ for (const [name, cut] of [
     );
   }
 }
-const body = files.left.old;
 
 // ------------------------------------------------------------------ write
 
@@ -228,11 +222,6 @@ for (const s of stats)
     `  ${s.name}: ${s.before} → ${s.after} points, within ${s.dev.toFixed(1)} m; overview ${s.overview}`,
   );
 const gz = (text) => gzipSync(Buffer.from(text)).length;
-console.log(
-  // By the bytes, not the map content: new terms in an unchanged map are still a change to commit.
-  `${previous.mapText === files.map ? 'Unchanged' : 'Wrote'} public/data/map.json: ${body.variants.length} direction(s), ${body.stops.length} hotspot(s), ` +
-    `${body.links.length} link(s); ${files.map.length} bytes, ${gz(files.map)} gzipped; published_at ${published_at}`,
-);
 for (const [shape, name] of [
   ['v2', 'index.json'],
   ['v3', 'index.v3.json'],
@@ -247,7 +236,7 @@ const loopCount = variants.filter((v) => v.route.is_loop === true).length;
 console.log(
   `${before.v6 === files.v6 ? 'Unchanged' : 'Wrote'} public/data/index.v6.json: ${variants.length} direction(s) (${loopCount} loop(s)), ` +
     `${stops.length} hotspot(s), ${links.length} link(s); ${files.v6.length} bytes, ${gz(files.v6)} gzipped; ` +
-    `lines/: ${lines.files} file(s), ${lines.written} written, ${lines.removed} removed`,
+    `published_at ${published_at}; lines/: ${lines.files} file(s), ${lines.written} written, ${lines.removed} removed`,
 );
 const indexWarning = indexWeightWarning(gz(files.v6));
 if (indexWarning) console.log(indexWarning);

@@ -6,8 +6,7 @@
 # index the public map reads (index.v6.json, with the trains, the ferry, the
 # loops and the EDSA Carousel), the indexes older installed apps read
 # (index.v5.json without the Carousel, index.v4.json without the loops too,
-# index.v3.json without the ferry too, index.json without any line), a line file per direction, and, for one release after the index
-# shipped, the old single file map.json, without any line too.
+# index.v3.json without the ferry too, index.json without any line) and a line file per direction.
 # Then scripts/checks/check-map-data.mjs reads the indexes back: a problem the app
 # could not show honestly (a link to a hotspot that is not there, a route
 # whose end hotspot is missing) fails the run before the commit; a warning
@@ -213,7 +212,7 @@ jobs:
           # Staging's ruleset (docs/agents/staging-protection.md), once on,
           # must list the deploy key as a bypass actor, as main's does, or
           # this push is refused.
-          published_paths=(public/data/map.json public/data/index.json public/data/index.v3.json public/data/index.v4.json public/data/index.v5.json public/data/index.v6.json public/data/lines public/data/signboards)
+          published_paths=(public/data/index.json public/data/index.v3.json public/data/index.v4.json public/data/index.v5.json public/data/index.v6.json public/data/lines public/data/signboards)
           published="$(git rev-parse HEAD)"
           removed="$(git diff --name-only --diff-filter=D HEAD~1 HEAD -- "${published_paths[@]}" 2>/dev/null || true)"
           [ "$is_changed" = true ] || removed=""
