@@ -102,16 +102,16 @@ DB=verify_waitlist_end_drop
 with_list
 yes_file=$(mktemp)
 trap 'rm -f "$yes_file"' EXIT
-sed "s/'para.waitlist_announced', 'no'/'para.waitlist_announced', 'yes'/" ../apply/${DROP}_apply.sql > "$yes_file"
-grep -q "'para.waitlist_announced', 'yes'" "$yes_file" || { echo 'FAILED: no announcement line to change'; exit 1; }
+sed "s/'para.waitlist_email_sent', 'no'/'para.waitlist_email_sent', 'yes'/" ../apply/${DROP}_apply.sql > "$yes_file"
+grep -q "'para.waitlist_email_sent', 'yes'" "$yes_file" || { echo 'FAILED: no email-sent line to change'; exit 1; }
 out=$(apply < "$yes_file" || true)
 echo "$out" | grep -q 'stop_waitlist_writes is not applied' || { echo "FAILED: drop ran before stop: $out"; exit 1; }
 apply < ../apply/${STOP}_apply.sql
 out=$(apply < ../apply/${DROP}_apply.sql || true)
-echo "$out" | grep -q 'run only after the announcement' || { echo "FAILED: drop ran without yes: $out"; exit 1; }
+echo "$out" | grep -q 'run only after the one email' || { echo "FAILED: drop ran without yes: $out"; exit 1; }
 [ "$(listed)" = 2 ] || { echo 'FAILED: a refused drop changed the list'; exit 1; }
 out=$(apply -1 < ../migrations/${DROP}.sql || true)
-echo "$out" | grep -q 'run only after the announcement' || { echo "FAILED: the bare migration ran: $out"; exit 1; }
+echo "$out" | grep -q 'run only after the one email' || { echo "FAILED: the bare migration ran: $out"; exit 1; }
 out=$(apply < "$yes_file" || true)
 [ -z "$out" ] || { echo "FAILED: applying drop: $out"; exit 1; }
 read_only ${DROP}_check.sql 2

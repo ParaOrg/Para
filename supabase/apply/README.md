@@ -1120,9 +1120,10 @@ Function are removed from the code, in the same release as the first migration b
 migrations end the list itself, in two steps, weeks apart:
 
 1. `20261210120000_stop_waitlist_writes`, once that release is out: no role but the owner's may read or add to
-   `public.waitlist` (the function's `service_role` loses its select and insert), and any rule on it is dropped.
+   `public.waitlist` (the functions' `service_role` loses its select and insert), and any rule on it is dropped.
    Every email stays.
-2. `20261210120100_drop_waitlist`, **only after the owner has told the people on the list that Para is live**:
+2. `20261210120100_drop_waitlist`, **only after the owner has sent the list its one email**. The form promised
+   "We'll email you once, when the iPhone app is out", so that email goes when the owner decides, and only then:
    the table and every email in it go. It is not in the ledger until then, and must not be applied before. Copies
    outside the table are not touched: Resend's logs of the confirmations it sent, and Supabase's backups until they
    expire. Never run it, or any of these files, with `supabase db push`.
@@ -1139,8 +1140,9 @@ migrations end the list itself, in two steps, weeks apart:
 ## Steps, with the release
 
 1. Wait until the release that removes the form is deployed (`/app/` shows no email field).
-2. Delete the Edge Function: Supabase → Edge Functions → `waitlist` → Settings → Delete function (or
-   `supabase functions delete waitlist --project-ref smzwbqxttdyvohuizynl`).
+2. Delete both Edge Functions that write to the list: `waitlist`, and `quick-worker`, an earlier copy of it
+   deployed under the dashboard's default name. Supabase → Edge Functions → each → Settings → Delete function (or
+   `supabase functions delete waitlist --project-ref smzwbqxttdyvohuizynl`, and the same for `quick-worker`).
 3. Delete its secrets: Supabase → Edge Functions → Secrets → delete `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY` and
    `WAITLIST_FROM`. Leave the `SUPABASE_*` ones, which Supabase sets. `TURNSTILE_SECRET_KEY` was a copy of the
    same Turnstile widget's secret that Supabase Auth holds for the studio's and contributor page's sign-in: only
@@ -1155,10 +1157,11 @@ migrations end the list itself, in two steps, weeks apart:
    (`select version from supabase_migrations.schema_migrations where name = 'stop_waitlist_writes';`) in
    `migrations/README.md`.
 
-To read the list for the announcement: `select email from public.waitlist order by created_at;` in the SQL editor.
-Sending it with every address in Bcc keeps the people on the list from seeing each other's.
+The list is kept for its one promised email (the iPhone app), which the owner sends when they decide; Para going
+live is not that email. To read the list then: `select email from public.waitlist order by created_at;` in the SQL
+editor. Sending it with every address in Bcc keeps the people on the list from seeing each other's.
 
-## Steps, after the announcement
+## Steps, after the one email is sent
 
 1. Export the list first only if a copy must be kept, and never into the repo.
 2. Paste `20261210120100_drop_waitlist_apply.sql` into the SQL editor, change `'no'` to `'yes'` on its

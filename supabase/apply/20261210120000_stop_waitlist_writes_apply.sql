@@ -70,7 +70,8 @@ create temporary table before_count on commit drop as select count(*) as emails 
 --
 -- Para is live, so the form on /app/ and Coming soon, and the waitlist Edge
 -- Function behind them, are gone. The emails already on the list are kept
--- until the owner has told those people Para is live; then
+-- for the one email they were promised (the iPhone app is out), sent when
+-- the owner decides; then
 -- 20261210120100_drop_waitlist.sql drops the table.
 --
 -- Who may do what, after this:
