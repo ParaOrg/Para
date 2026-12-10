@@ -190,9 +190,18 @@ await page.getByRole('button', { name: 'Undo' }).click();
 await page.waitForTimeout(200);
 check('undo after redo takes them off again', (await page.evaluate(cornersNow)) === 2);
 
-// draft survives reload with kind
+// draft survives reload with kind: the reload waits for the third corner, as a fixed wait let a
+// slow runner reload before the click had landed.
 await page.mouse.click(cx + 80, cy + 60);
-await page.waitForTimeout(200);
+const cornersBefore = await page
+  .waitForFunction(
+    async () => ((await window.__src('draw-points'))?.features?.length ?? 0) === 3,
+    null,
+    { timeout: 5000 },
+  )
+  .then(() => 3)
+  .catch(() => page.evaluate(cornersNow));
+check('the third corner is placed before the reload', cornersBefore === 3, `${cornersBefore}`);
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
 await recentre();
