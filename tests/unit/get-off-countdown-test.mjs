@@ -155,6 +155,17 @@ test('the first fix is the earliest place it could be on, not the way back besid
   assert.ok(first.metres > 3000, `${first.metres} m`);
 });
 
+test('boarding on the way back, the count finds the way back within 20 m', () => {
+  // Ways 20 m apart, the stop 1000 m down the way back; fixes every 10 m heading south from 1500.
+  const trip = { ...bothWays(20), getOffAt: pt(20, 1000) };
+  const statuses = ride(
+    trip,
+    Array.from({ length: 6 }, (_, i) => pt(20, 1500 - i * 10)),
+  );
+  assert.ok(statuses[2].metres < 520, `${Math.round(statuses[2].metres)} m at the third fix`);
+  assert.ok(Math.abs(statuses[5].metres - 450) < 5, `${Math.round(statuses[5].metres)} m`);
+});
+
 test('a short loop counts on, and a line drawn with many points counts down', () => {
   const side = 70;
   const small = {
