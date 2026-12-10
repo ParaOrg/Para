@@ -18,7 +18,7 @@ interface FilterOverLocateProps {
 
 /**
  * The funnel over locate-me: a route list's filter while one is up
- * and not floating; with nothing open, the map's own (MapFilter), from the first look. Nothing over
+ * and not floating; with nothing open, the map's own (MapFilter), once its routes are in. Nothing over
  * a trip or a hotspot's card. The picks are one, kept by useSavedRoutes, so either narrows both.
  */
 export function FilterOverLocate({ saved, routeCards }: FilterOverLocateProps) {
@@ -27,7 +27,8 @@ export function FilterOverLocate({ saved, routeCards }: FilterOverLocateProps) {
     if (floats) return null;
     return <ListFilter list={listUp} onFilter={camera.filterList} tooltip="right" />;
   }
-  if (cards.open) return null;
+  // Nothing to narrow till the map's routes are in: no menu offering none.
+  if (cards.open || saved.directions.length === 0) return null;
   return (
     <MapFilter
       directions={saved.directions}

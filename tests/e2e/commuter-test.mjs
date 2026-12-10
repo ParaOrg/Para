@@ -1340,6 +1340,10 @@ if (RUNS_ONE_OFFS) {
         isOverviewOffered,
       `cards ${liveries.join(', ')}; ${lit.length} lit, ${listed.length} listed; camera ${JSON.stringify(cameraWas)} → ${JSON.stringify(cameraNow)}; Overview ${isOverviewOffered ? 'offered' : 'hidden'}`,
     );
+    // The map keeps the picks: All again, so what follows taps every kind of ride.
+    await filterButton.click();
+    await menu.getByRole('button', { name: 'Clear all' }).click();
+    await menu.getByRole('button', { name: 'Close' }).click();
     await closeCard();
   }
 }

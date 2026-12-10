@@ -7,11 +7,12 @@ import { loadOnce } from './load-once';
 import { perFrame, type PerFrame } from './per-frame';
 import { RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers';
 import { litOf, shownOf, showingOf, steady } from './routes-shown';
+import { useListPicks } from './use-list-picks';
 import { useRouteTaps } from './use-route-taps';
 import { useSavedRoutesLayers } from './use-saved-routes-layers';
 import type { Listing } from '../model/departures';
 import type { Livery } from '../model/liveries';
-import { NO_PICKS, passesModePicks, type ModePicks } from '../model/mode-filter';
+import { passesModePicks, type ModePicks } from '../model/mode-filter';
 import { directionLine, type LineStringGeoJSON, type Direction } from '../model/routes';
 
 /**
@@ -64,6 +65,8 @@ export function useSavedRoutes<T extends Direction>(
     drawing?: boolean;
     hiddenDirectionId?: string | null;
     loadLine?: (id: string) => Promise<LineStringGeoJSON | null>;
+    /** The public map's: a new list keeps the kinds picked, as its own filter has them. */
+    keepsPicks?: boolean;
   } = {},
 ) {
   // The rows as loaded, and the full lines read since, by direction.
@@ -112,13 +115,8 @@ export function useSavedRoutes<T extends Direction>(
    * alone (openList).
    */
   const [listing, setListing] = useState<Listing>('every-line');
-  /**
-   * The kinds of ride the lists narrow to (ModeFilterMenu), several at once, none picked being All.
-   * Kept from list to list, as picked on the map's own filter: the map lights
-   * what passes them, as the cards show, and the public map draws only those at rest; a hotspot's
-   * own card does not follow them.
-   */
-  const [modePicks, setModePicks] = useState<ModePicks>(NO_PICKS);
+  const picks = useListPicks(opts.keepsPicks ?? false, setCandidates);
+  const { modePicks, setModePicks, listRoutes, pickForListLedBy } = picks;
   /**
    * The Selected RouteCard, whose directions alone are lit while no trip is
    * open; with none picked, a list lights every direction it shows, so it
@@ -137,10 +135,13 @@ export function useSavedRoutes<T extends Direction>(
     setHighlight(null);
   }, []);
   /** The filter changed: a Selected card is let go, as a new list lets it go (the owner's call). */
-  const filterModes = useCallback((picks: ModePicks) => {
-    setModePicks(picks);
-    setHighlight(null);
-  }, []);
+  const filterModes = useCallback(
+    (picks: ModePicks) => {
+      setModePicks(picks);
+      setHighlight(null);
+    },
+    [setModePicks],
+  );
 
   /**
    * Choosing one direction answers the question the chooser was asking, so
@@ -162,13 +163,17 @@ export function useSavedRoutes<T extends Direction>(
    * route shares its head or its tail with others (the public map's, by the
    * owner's call; PublicMapApp says which).
    */
-  const openList = useCallback((directions: readonly T[], way: boolean) => {
-    setSelectedId(null);
-    setCandidates([...directions]);
-    setBack(way);
-    setListing('way-round');
-    setHighlight(null);
-  }, []);
+  const openList = useCallback(
+    (directions: readonly T[], way: boolean) => {
+      setSelectedId(null);
+      setCandidates([...directions]);
+      pickForListLedBy(directions[0]);
+      setBack(way);
+      setListing('way-round');
+      setHighlight(null);
+    },
+    [pickForListLedBy],
+  );
 
   // The full lines asked for, and those whose read failed.
   const requestedRef = useRef(new Set<string>());
@@ -359,7 +364,7 @@ export function useSavedRoutes<T extends Direction>(
     {
       highlight: setHighlight,
       selectedId: setSelectedId,
-      candidates: setCandidates,
+      candidates: listRoutes,
       back: setBack,
       listing: setListing,
     },

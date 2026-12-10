@@ -87,7 +87,10 @@ export function PublicMapApp() {
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   // One index, fetched once, shared by both hooks; a direction's full line
   // read as it is lit (fetch-line.ts).
-  const saved = useSavedRoutes(map, loadDirectionsFromFile, { loadLine: fetchLine });
+  const saved = useSavedRoutes(map, loadDirectionsFromFile, {
+    loadLine: fetchLine,
+    keepsPicks: true,
+  });
   // While a trip is open, the map lights only the trip.
   const hotspots = useSavedHotspots(map, loadHotspotsFromFile, {
     muted: !!saved.selected,

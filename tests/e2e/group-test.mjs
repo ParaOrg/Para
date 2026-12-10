@@ -847,7 +847,8 @@ const tap = async (x, y) => {
   }
   // The filter, in the studio as on the public map (README decisions 12 and 14): under each kind
   // of ride the map lights just what the list shows, All lights the whole list again, and a new
-  // list keeps the kinds picked. Last, as a filter moves the camera.
+  // list starts at All: keeping the picks is the public map's alone. Last, as a filter moves the
+  // camera.
   {
     const all = await reopen(false);
     const filterButton = page.locator('[data-testid="chooser-filter"]');
@@ -894,7 +895,7 @@ const tap = async (x, y) => {
     await filterTo('Ferry');
     await reopen(false);
     const label = await filterButton.getAttribute('aria-label');
-    check('  a new list keeps the kinds picked', label === 'Filter: Ferry', String(label));
+    check('  a new list starts at All', label === 'Filter', String(label));
   }
 }
 
