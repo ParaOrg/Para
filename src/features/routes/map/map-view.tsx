@@ -396,7 +396,10 @@ export function MapView({
         credits.options.customAttribution = mapAttribution(host);
       });
       map.addControl(credits, coarse && !creditsAtBottom ? 'top-right' : 'bottom-right');
-      drawEstablishments(map, { hasTerminalMarkers });
+      // The public map's places wait for its first idle: at its opening zoom they would share the
+      // opening's work, and most of their markers show only closer in.
+      if (openOn) made.once('idle', () => drawEstablishments(made, { hasTerminalMarkers }));
+      else drawEstablishments(map, { hasTerminalMarkers });
       // What MapLibre itself does to them on the first drag.
       if (foldCredits)
         map

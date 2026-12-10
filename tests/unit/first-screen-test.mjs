@@ -151,6 +151,14 @@ test("the public map's opening, further out, asks for none of the chunk until zo
 test('a map that opens near (the studio, at 11) draws them as its style arrives', () => {
   const map = fakeMap(11);
   drawEstablishments(map, { hasTerminalMarkers: false });
+  // Asked once as they are set up, its style not in yet: nothing to draw on.
+  assert.equal(map.anchorAsks, 1, 'asked at once');
   map.fire('styledata');
+  assert.equal(map.anchorAsks, 2, 'and as its style arrives');
+});
+
+test("a map already styled and near (the public map's, after its first idle) draws them at once", () => {
+  const map = fakeMap(12.89);
+  drawEstablishments(map, { hasTerminalMarkers: true });
   assert.equal(map.anchorAsks, 1);
 });

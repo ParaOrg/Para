@@ -61,6 +61,8 @@ export function drawEstablishments(map: MapLibreMap, drawn: EstablishmentsDrawn)
     addLayers();
   };
   map.on('zoom', handleZoom);
+  // Asked now too, for a map already styled and still (the public map's, after its first idle).
+  handleZoom();
   map.on('styledata', () => {
     if (isNear) addLayers();
     else handleZoom();
