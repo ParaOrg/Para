@@ -1252,8 +1252,8 @@ if (!RUNS_ONE_OFFS) {
       await shows();
       const keptLabel = await filterButton.getAttribute('aria-label');
       check(
-        '  a new list keeps the kind picked',
-        keptLabel === 'Filter: Jeepney',
+        '  a new list keeps the kinds picked',
+        keptLabel === 'Filter: Jeepney, Bus',
         String(keptLabel),
       );
       await filterTo('All');
