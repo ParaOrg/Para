@@ -21,7 +21,6 @@ import {
   useOffline,
 } from '@/features/published-map';
 import { HintuanCard } from '@/features/routes/cards/hintuan-card';
-import { ListFilter } from '@/features/routes/cards/list-filter';
 import { TripCard } from '@/features/routes/cards/trip-card';
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
 import { lookAt } from '@/features/routes/map/look-at';
@@ -47,6 +46,7 @@ import { useTurn } from '@/shared/hooks/commit-turn';
 import { cn } from '@/shared/utils/cn';
 
 import { DonationCard } from './donation-card';
+import { FilterOverLocate } from './filter-over-locate';
 import { ExploreCards, PageToasts, PlaceSearchBar } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
 import type { SaidNote } from './page-toasts';
@@ -115,7 +115,7 @@ export function PublicMapApp() {
   if ((locatorNote || loadToast) && !hasToasts) setHasToasts(true);
 
   // At rest far out the routes alone, each facing the routes' middle from the commuter (resting-map).
-  const facing = useFacingRoutes(map, saved.directions, saved.lit);
+  const facing = useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit);
   useHotspotBoxesCloseIn(map);
   const { where, handleWhere } = useCommuterWhere(facing.handleWhere);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
@@ -126,7 +126,7 @@ export function PublicMapApp() {
   // The route list, a hotspot's card and the trip opened from either, the camera with them and
   // what the lit routes wear (useRouteCards); RouteCards draws them.
   const routeCards = useRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
-  const { cards, camera, listUp, floats } = routeCards;
+  const { cards, camera } = routeCards;
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
   const [exploreRest, setExploreRest] = useState<ExploreRest>('open'); // Whole, then Low once a card opened.
   if (cards.open && exploreRest === 'open') setExploreRest('low'); // Back from a card: Low (the owner).
@@ -216,10 +216,7 @@ export function PublicMapApp() {
               offset={clearOfOpen}
               docked={cards.open}
               hasMapStyle={false}
-              above={
-                listUp &&
-                !floats && <ListFilter list={listUp} onFilter={camera.filterList} tooltip="right" />
-              }
+              above={<FilterOverLocate saved={saved} routeCards={routeCards} />}
               cameraTurn={locatorTurn}
               picks={{
                 pickedId: ride.pickedId,

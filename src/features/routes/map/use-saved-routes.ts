@@ -113,16 +113,12 @@ export function useSavedRoutes<T extends Direction>(
    */
   const [listing, setListing] = useState<Listing>('every-line');
   /**
-   * The kinds of ride the list narrows to (ModeFilterMenu), several at once, none picked being All
-   * again with each new list (the owner's call). The map lights what passes them, as the cards
-   * show; a hotspot's own card does not follow them.
+   * The kinds of ride the lists narrow to (ModeFilterMenu), several at once, none picked being All.
+   * Kept from list to list, as picked on the map's own filter (the owner's call): the map lights
+   * what passes them, as the cards show, and the public map draws only those at rest; a hotspot's
+   * own card does not follow them.
    */
   const [modePicks, setModePicks] = useState<ModePicks>(NO_PICKS);
-  /** A new list under a tap: every kind of ride again. */
-  const listRoutes = useCallback((c: T[]) => {
-    setCandidates(c);
-    setModePicks(NO_PICKS);
-  }, []);
   /**
    * The Selected RouteCard, whose directions alone are lit while no trip is
    * open; with none picked, a list lights every direction it shows, so it
@@ -169,7 +165,6 @@ export function useSavedRoutes<T extends Direction>(
   const openList = useCallback((directions: readonly T[], way: boolean) => {
     setSelectedId(null);
     setCandidates([...directions]);
-    setModePicks(NO_PICKS);
     setBack(way);
     setListing('way-round');
     setHighlight(null);
@@ -364,7 +359,7 @@ export function useSavedRoutes<T extends Direction>(
     {
       highlight: setHighlight,
       selectedId: setSelectedId,
-      candidates: listRoutes,
+      candidates: setCandidates,
       back: setBack,
       listing: setListing,
     },

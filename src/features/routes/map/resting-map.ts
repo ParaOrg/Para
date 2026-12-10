@@ -9,6 +9,7 @@ import { RESTING_FILTER, RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers'
 import { NAMES_FROM } from './saved-hotspots-labels';
 import { HIT } from './saved-routes-layers';
 import { NO_PLACE_BOUND, boundToward, facingDirections } from '../model/facing-bound';
+import { passesModePicks, type ModePicks } from '../model/mode-filter';
 import type { Direction } from '../model/routes';
 
 /**
@@ -32,8 +33,9 @@ const keeping = (ids: readonly string[]): ExpressionSpecification => [
 ];
 
 /**
- * The public map's routes at rest, each drawn the one way round, toward the middle of Para's
- * routes from the commuter (facingDirections; southbound with no place). A tap finds those and
+ * The public map's routes at rest: the kinds of ride the map's filter picks (`picks`, none being
+ * all), each drawn the one way round, toward the middle of Para's routes from the commuter
+ * (facingDirections; southbound with no place). A tap finds those and
  * whatever is lit (`lit`: a list's, a trip's, a hotspot card's, drawn by the lit layers whichever
  * way they run), and still lists every direction of the routes under it (useRouteTaps). The filters
  * are set on the resting layers and the tap target, which a basemap switch carries over with them
@@ -43,6 +45,7 @@ const keeping = (ids: readonly string[]): ExpressionSpecification => [
 export function useFacingRoutes(
   map: MapLibreMap | null,
   directions: readonly Direction[],
+  picks: ModePicks,
   lit: readonly string[],
 ) {
   const centre = middleOfRoutes(directions);
@@ -50,8 +53,12 @@ export function useFacingRoutes(
   const bound = centre ? boundToward(at, centre) : NO_PLACE_BOUND;
   // Memoised: a stable list for the effects below, each of which lays the routes' tiles out again.
   const facingIds = useMemo(
-    () => facingDirections(directions, bound).map((direction) => direction.id),
-    [directions, bound],
+    () =>
+      facingDirections(
+        directions.filter((direction) => passesModePicks(direction, picks)),
+        bound,
+      ).map((direction) => direction.id),
+    [directions, picks, bound],
   );
 
   // The layers are there already: useSavedRoutes, called before this on the page, adds them in an

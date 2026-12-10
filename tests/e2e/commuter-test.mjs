@@ -1237,19 +1237,32 @@ if (!RUNS_ONE_OFFS) {
         `"${named}"; ${litBoth.length} lit, ${listedBoth.length} listed; menu ${await menu.count()}, list ${await chooser.count()}, focus back ${isFocusBack}`,
       );
       await filterTo('All');
-      // Left on one kind of ride, the next list starts at All.
+      // Left on one kind of ride, the map keeps it (the owner, 2026-12-10): with nothing open its
+      // own filter stands over locate-me and says so, the map draws fewer routes, and a new list
+      // would start on it; All again from there draws them all.
+      const restingCount = () =>
+        page.evaluate(() => window.__map.getFilter('saved-routes-line')?.[2]?.[2]?.[1]?.length);
+      const allDrawn = await restingCount();
       await filterTo('Ferry');
       await closeCard();
-      await page.evaluate((c) => {
-        window.__map.jumpTo({ center: c, zoom: 18 });
-      }, hit);
-      await mapIdle(page);
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await shows();
-      const nextLabel = await page
-        .locator('[data-testid="chooser-filter"]')
-        .getAttribute('aria-label');
-      check('  a new list starts at All', nextLabel === 'Filter', String(nextLabel));
+      const mapFilter = page.locator('[data-testid="map-filter"]');
+      await mapFilter.waitFor({ timeout: 5000 }).catch(() => {});
+      const mapLabel = await mapFilter.getAttribute('aria-label').catch(() => null);
+      const ferryDrawn = await restingCount();
+      check(
+        '  the map keeps the kind picked: its own filter says so, and draws that kind alone',
+        mapLabel === 'Filter: Ferry' && ferryDrawn < allDrawn,
+        `"${mapLabel}"; ${ferryDrawn} drawn of ${allDrawn}`,
+      );
+      await mapFilter.click();
+      await menu.getByRole('button', { name: 'Clear all' }).click();
+      await menu.getByRole('button', { name: 'Close' }).click();
+      const againDrawn = await until(restingCount, (n) => n === allDrawn);
+      check(
+        '  All again on the map: every route drawn',
+        (await mapFilter.getAttribute('aria-label')) === 'Filter' && againDrawn === allDrawn,
+        `${againDrawn} drawn of ${allDrawn}`,
+      );
     }
     await closeCard();
   }
