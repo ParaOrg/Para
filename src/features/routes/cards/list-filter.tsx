@@ -1,7 +1,8 @@
 import type { TooltipPosition } from '@/design-system/primitives/icon-button';
+import { FilterIcon } from '@/shared/ui/map-control-icons';
 
-import { FloatingFilter } from './floating-filter';
 import { listedRouteCount } from './list-way';
+import { ModeFilterButton } from './mode-filter-button';
 import type { Listing } from '../model/departures';
 import type { ModePicks } from '../model/mode-filter';
 import type { Direction } from '../model/routes';
@@ -19,22 +20,37 @@ interface ListFilterProps {
   onFilter: (picks: ModePicks) => void;
   /** Where its tooltip points from, as the place it stands needs. */
   tooltip: TooltipPosition;
+  /** The routes the picks leave, where the caller counts them (MapFilter); else the list's own. */
+  routeCount?: number;
+  /** What the e2e suites find it by. */
+  testId?: string;
 }
 
 /**
- * A route list's filter floating on the map (FloatingFilter), on the public map and the studio's on
- * a computer, counting the routes the list shows under the picks.
+ * A route list's filter floating on the map (4879:37812), on the public map and the studio's on a
+ * computer: a 48 IconButton under shadow-sm, the modes picked counted.
  */
-export function ListFilter({ list, onFilter, tooltip }: ListFilterProps) {
+export function ListFilter({
+  list,
+  onFilter,
+  tooltip,
+  routeCount,
+  testId = 'chooser-filter',
+}: ListFilterProps) {
   return (
-    <FloatingFilter
-      modeFilter={{
-        picks: list.modePicks,
-        onPicks: onFilter,
-        routeCount: listedRouteCount(list.candidates, list.back, list.listing, list.modePicks),
-      }}
-      tooltip={tooltip}
-      testId="chooser-filter"
-    />
+    <span className="flex rounded-full shadow-sm">
+      <ModeFilterButton
+        modeFilter={{
+          picks: list.modePicks,
+          onPicks: onFilter,
+          routeCount:
+            routeCount ??
+            listedRouteCount(list.candidates, list.back, list.listing, list.modePicks),
+        }}
+        icon={<FilterIcon />}
+        tooltip={tooltip}
+        testId={testId}
+      />
+    </span>
   );
 }

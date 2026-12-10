@@ -1,6 +1,6 @@
 import type { TooltipPosition } from '@/design-system/primitives/icon-button';
 
-import { FloatingFilter } from './floating-filter';
+import { ListFilter } from './list-filter';
 import { passesModePicks, type ModePicks } from '../model/mode-filter';
 import { isDrawn, type Direction } from '../model/routes';
 
@@ -22,15 +22,17 @@ function routesLeft(directions: readonly Direction[], picks: ModePicks): number 
 }
 
 /**
- * The map's own filter, from the first look, nothing open: the route list's (FloatingFilter) over
- * locate-me, its menu counting the routes the picks leave on the map. The map draws only those,
+ * The map's own filter, from the first look, nothing open: the route list's (ListFilter, one look
+ * for both) over locate-me, as a list of every direction on the map, its menu counting the routes the picks leave on the map. The map draws only those,
  * and the lists keep the picks (useSavedRoutes).
  */
 export function MapFilter({ directions, picks, onFilter, tooltip }: MapFilterProps) {
   return (
-    <FloatingFilter
-      modeFilter={{ picks, onPicks: onFilter, routeCount: routesLeft(directions, picks) }}
+    <ListFilter
+      list={{ candidates: directions, back: false, listing: 'every-line', modePicks: picks }}
+      onFilter={onFilter}
       tooltip={tooltip}
+      routeCount={routesLeft(directions, picks)}
       testId="map-filter"
     />
   );

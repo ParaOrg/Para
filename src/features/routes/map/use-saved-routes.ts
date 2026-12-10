@@ -7,12 +7,11 @@ import { loadOnce } from './load-once';
 import { perFrame, type PerFrame } from './per-frame';
 import { RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers';
 import { litOf, shownOf, showingOf, steady } from './routes-shown';
-import { useListPicks } from './use-list-picks';
 import { useRouteTaps } from './use-route-taps';
 import { useSavedRoutesLayers } from './use-saved-routes-layers';
 import type { Listing } from '../model/departures';
 import type { Livery } from '../model/liveries';
-import { passesModePicks, type ModePicks } from '../model/mode-filter';
+import { NO_PICKS, passesModePicks, type ModePicks } from '../model/mode-filter';
 import { directionLine, type LineStringGeoJSON, type Direction } from '../model/routes';
 
 /**
@@ -65,8 +64,7 @@ export function useSavedRoutes<T extends Direction>(
     drawing?: boolean;
     hiddenDirectionId?: string | null;
     loadLine?: (id: string) => Promise<LineStringGeoJSON | null>;
-    /** The public map's: a new list keeps the kinds picked, as its own filter has them. */
-    keepsPicks?: boolean;
+    keepsPicks?: boolean; // The public map's: a new list keeps the kinds picked (MapFilter).
   } = {},
 ) {
   // The rows as loaded, and the full lines read since, by direction.
@@ -115,8 +113,19 @@ export function useSavedRoutes<T extends Direction>(
    * alone (openList).
    */
   const [listing, setListing] = useState<Listing>('every-line');
-  const picks = useListPicks(opts.keepsPicks ?? false, setCandidates);
-  const { modePicks, setModePicks, listRoutes, pickForListLedBy } = picks;
+  /**
+   * The kinds of ride the list narrows to (ModeFilterMenu), several at once, none picked being All
+   * again with each new list, unless `keepsPicks`; a trip's ‹ list, led by its own route, at All. The
+   * map lights what passes them, as the cards show; a hotspot's own card does not follow them.
+   */
+  const [modePicks, setModePicks] = useState<ModePicks>(NO_PICKS);
+  const listRoutes = useCallback(
+    (c: T[]) => {
+      setCandidates(c);
+      if (!opts.keepsPicks) setModePicks(NO_PICKS);
+    },
+    [opts.keepsPicks],
+  );
   /**
    * The Selected RouteCard, whose directions alone are lit while no trip is
    * open; with none picked, a list lights every direction it shows, so it
@@ -135,13 +144,10 @@ export function useSavedRoutes<T extends Direction>(
     setHighlight(null);
   }, []);
   /** The filter changed: a Selected card is let go, as a new list lets it go (the owner's call). */
-  const filterModes = useCallback(
-    (picks: ModePicks) => {
-      setModePicks(picks);
-      setHighlight(null);
-    },
-    [setModePicks],
-  );
+  const filterModes = useCallback((picks: ModePicks) => {
+    setModePicks(picks);
+    setHighlight(null);
+  }, []);
 
   /**
    * Choosing one direction answers the question the chooser was asking, so
@@ -163,17 +169,14 @@ export function useSavedRoutes<T extends Direction>(
    * route shares its head or its tail with others (the public map's, by the
    * owner's call; PublicMapApp says which).
    */
-  const openList = useCallback(
-    (directions: readonly T[], way: boolean) => {
-      setSelectedId(null);
-      setCandidates([...directions]);
-      pickForListLedBy(directions[0]);
-      setBack(way);
-      setListing('way-round');
-      setHighlight(null);
-    },
-    [pickForListLedBy],
-  );
+  const openList = useCallback((directions: readonly T[], way: boolean) => {
+    setSelectedId(null);
+    setCandidates([...directions]);
+    setModePicks(NO_PICKS);
+    setBack(way);
+    setListing('way-round');
+    setHighlight(null);
+  }, []);
 
   // The full lines asked for, and those whose read failed.
   const requestedRef = useRef(new Set<string>());
@@ -277,9 +280,8 @@ export function useSavedRoutes<T extends Direction>(
 
   useSavedRoutesLayers(map, rows, lines, opts.hiddenDirectionId, lit);
 
-  // Open on the routes, not on a fixed centre. Once, on first load, and never
-  // while drawing: a draft already has a view the user chose. The public map
-  // opens on a view of its own and keeps it (MapView's `openOn`, framesRoutes).
+  // Open on the routes once, on first load, never while drawing (a draft has its own view). The
+  // public map opens on a view of its own and keeps it (MapView's `openOn`, framesRoutes).
   const fittedRef = useRef(false);
   useEffect(() => {
     if (!map || fittedRef.current || drawingRef.current || !framesRoutes(map)) return;
