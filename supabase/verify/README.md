@@ -350,21 +350,21 @@ keep_uploads_on_user_delete, the apply refuses and writes no ledger row. On a th
 leaves the schema as before, line for line once the dumps are sorted (the two columns come back at the end of
 `route`), and re-applying passes the check.
 
-## waitlist.sh
+## waitlist-end.sh
 
-`migrations/20261112120000_waitlist.sql` on databases of its own, run by `run.sh` or alone:
+`migrations/20261210120000_stop_waitlist_writes.sql` and `migrations/20261210120100_drop_waitlist.sql` on
+databases of their own, run by `run.sh` or alone:
 
-    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/waitlist.sh
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/waitlist-end.sh
 
-The migration leans on no other, so each database starts from `bootstrap.sql` alone, whose default privileges
-hand a new table to `anon` and `authenticated` as a project from before 0017 did: the migration's own revoke
-is what closes it. Then `../apply/20261112120000_waitlist_apply.sql` twice (the second run must stop and change
-nothing), and `…_check.sql`: its rolled-back behaviour part (`anon` and a signed-in phone can neither read nor
-add, `service_role` adds an email once and cannot delete, an email in capitals, with a space or with no dot is
-refused) must raise nothing and leave no row behind, and its 4 read-only rows must be `t`. On a second
-database the revert refuses while the list holds an email, then, once it is empty, revert twice leaves the
-schema as before and re-applying passes the check. The function itself is checked by
-`tests/unit/waitlist-test.mjs`, with a fake fetch.
+Each database starts from `bootstrap.sql` and the waitlist as the live project has it (its paste file, and two
+emails). Stop is applied twice (the second run must stop and change nothing), its check's rolled-back part must
+raise nothing and its 6 read-only rows be `t`, and both emails must still be there; reverted twice, the old
+function's role adds again, and re-applying passes the check. Stop must refuse a database with no list, with no
+`waitlist` ledger row, or with a function (plpgsql or `BEGIN ATOMIC`), view or trigger that could still reach the
+list, and must drop a rule (policy) on it. The drop must refuse before stop is applied, with its line still
+`'no'`, and as the bare migration file; with `'yes'` the list goes, its 2 rows are `t`, a second run stops and
+stop's revert refuses; reverted twice the table is back, empty and closed, and stop's check passes on it.
 
 ## schema-snapshot.sh
 

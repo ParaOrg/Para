@@ -6,12 +6,13 @@ import { addEstablishmentImage } from './establishment-images';
 import {
   TERMINAL_FAMILY,
   TERMINAL_GLYPH,
-  TERMINAL_ZOOM,
+  TERMINAL_NAME_ZOOM,
   establishmentImageOf,
 } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
 import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
 import { keepLayerUnder } from './layer-order';
+import { NAMES_FROM } from './saved-hotspots-labels';
 import {
   COMMUTER_TERMINAL_KINDS,
   TERMINAL_DOTS,
@@ -29,24 +30,30 @@ import { fetchTerminals } from '../published/fetch-terminals';
  * (terminal-dots-layer.ts) draws those instead.
  */
 
+/**
+ * Where a terminal's marker first shows: with the hotspots' names and pins, once the scale bar's
+ * width covers under 500 m (NAMES_FROM). The commuter map opens farther out, on the routes alone.
+ */
+export const TERMINAL_MARKER_ZOOM = NAMES_FROM;
+
 /** A shade under an establishment's marker (a flat 1), so Para's own pins stay the larger. */
 export const TERMINAL_LAYER: SymbolLayerSpecification = {
   id: TERMINAL_SOURCE,
   type: 'symbol',
   source: TERMINAL_SOURCE,
-  minzoom: TERMINAL_ZOOM.marker,
+  minzoom: TERMINAL_MARKER_ZOOM,
   layout: {
     'icon-image': establishmentImageOf(TERMINAL_GLYPH),
     'icon-size': [
       'interpolate',
       ['linear'],
       ['zoom'],
-      TERMINAL_ZOOM.marker,
+      TERMINAL_MARKER_ZOOM,
       0.7,
-      TERMINAL_ZOOM.name,
+      TERMINAL_NAME_ZOOM,
       0.85,
     ],
-    'text-field': ['step', ['zoom'], '', TERMINAL_ZOOM.name, ['get', 'name']],
+    'text-field': ['step', ['zoom'], '', TERMINAL_NAME_ZOOM, ['get', 'name']],
     'text-font': ['Noto Sans Italic'],
     'text-size': 11,
     'text-anchor': 'left',

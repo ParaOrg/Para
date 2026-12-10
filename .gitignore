@@ -34,3 +34,6 @@ supabase/.temp/
 
 # Wrangler's local state (wrangler dev)
 .wrangler/
+
+# Merge and patch leftovers
+*.orig

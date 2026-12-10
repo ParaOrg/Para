@@ -108,10 +108,10 @@ export function drawRideSummary(
   ctx.fillStyle = colours.muted;
   ctx.font = `500 32px ${FONT}`;
   ctx.fillText(summary.date, PAD, CARD_HEIGHT - 56);
-  // Where whoever sees the card gets the app: the download page the posters' QR codes open too.
+  // Where whoever sees the card finds Para.
   ctx.textAlign = 'right';
   ctx.fillStyle = colours.link;
-  ctx.fillText('para-commute.org/app', CARD_WIDTH - PAD, CARD_HEIGHT - 56);
+  ctx.fillText('para-commute.org', CARD_WIDTH - PAD, CARD_HEIGHT - 56);
   ctx.textAlign = 'left';
 }
 
