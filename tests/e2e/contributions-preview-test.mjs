@@ -24,6 +24,8 @@ const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.
 /** This run's tag, so names are this run's whatever the disposable database already holds. */
 const RUN = Date.now().toString(36).slice(-4);
 const STUDIO_KEY = 'sb-127-auth-token';
+/** The editor the preview database seeds (scripts/preview/contributions-db.sh). */
+const EDITOR_EMAIL = 'preview@para.test';
 const PHONE_KEY = 'para.contributor-auth';
 
 const GPS = () => {
@@ -232,7 +234,7 @@ check(
   (await studio.getByRole('list', { name: 'Uploads' }).count()) === 0,
 );
 await shot(studio, '3-studio-signed-out');
-await studio.getByRole('textbox', { name: 'Email', exact: true }).fill('preview@para.test');
+await studio.getByRole('textbox', { name: 'Email', exact: true }).fill(EDITOR_EMAIL);
 await studio.getByLabel('Password', { exact: true }).fill('preview');
 await studio.locator('button[type="submit"]').click();
 await studio.getByRole('list', { name: 'Uploads' }).waitFor({ timeout: 20000 });
@@ -421,7 +423,7 @@ await recordAndSave(shared.page, 'Same browser', 14.76);
 const phoneSession = await shared.page.evaluate((k) => localStorage.getItem(k), PHONE_KEY);
 const sharedStudio = await newPage(shared.context);
 await sharedStudio.goto(`${BASE}/studio/?map=contributors`, { waitUntil: 'load' });
-await sharedStudio.getByRole('textbox', { name: 'Email', exact: true }).fill('preview@para.test');
+await sharedStudio.getByRole('textbox', { name: 'Email', exact: true }).fill(EDITOR_EMAIL);
 await sharedStudio.getByLabel('Password', { exact: true }).fill('preview');
 await sharedStudio.locator('button[type="submit"]').click();
 await sharedStudio.getByRole('list', { name: 'Uploads' }).waitFor({ timeout: 20000 });
@@ -429,7 +431,7 @@ check(
   "in one browser, the editor's sign-in leaves the phone's session as it was, and the phone's never became the studio's",
   (await sharedStudio.evaluate((k) => localStorage.getItem(k), PHONE_KEY)) === phoneSession &&
     JSON.parse(await sharedStudio.evaluate((k) => localStorage.getItem(k), STUDIO_KEY)).user
-      .is_anonymous === false,
+      .email === EDITOR_EMAIL,
 );
 
 check(
