@@ -589,7 +589,7 @@ let looked;
     again > 0 && asked.length === 1,
     `${again} drawn; ${asked.length} asked`,
   );
-  // A moment at street zoom for anything that would come: the dots wait for zoom 13.89.
+  // A moment at street zoom for anything that would come: the dots wait for zoom 13.
   await settle(page, lift, 17);
   await page.waitForTimeout(1500);
   const terminals = await page.evaluate(() => ({

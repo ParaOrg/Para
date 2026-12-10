@@ -21,7 +21,6 @@ import {
   hotspotPinsData,
 } from '../../src/features/routes/map/hotspot-pins.ts';
 import { NAMES_FROM } from '../../src/features/routes/map/saved-hotspots-labels.ts';
-import { TERMINAL_DOTS_MIN_ZOOM } from '../../src/features/routes/map/terminal-points.ts';
 import { hiddenHotspotFilters } from '../../src/features/routes/map/saved-hotspots-layers.ts';
 import {
   HOTSPOTS_FILL_LAYER,
@@ -130,10 +129,9 @@ test('the pins come in the moment the scale bar first reads 300 m: its 100 px un
   assert.equal(barReads(barMetres(PINS_FROM_ZOOM + 0.01)), 300);
 });
 
-test("the names, the studio's possible terminals and the pins come in together, at 13.89", () => {
+test('the names and the pins come in together, at 13.89', () => {
   assert.ok(Math.abs(barMetres(NAMES_FROM) - 500) < 1e-6);
   assert.equal(NAMES_FROM, PINS_FROM_ZOOM);
-  assert.equal(TERMINAL_DOTS_MIN_ZOOM, PINS_FROM_ZOOM);
 });
 
 test('the dot is 6 px across to zoom 11, grows evenly to 16 px at the pins, and never past it', () => {

@@ -6,10 +6,9 @@ import type {
 } from 'maplibre-gl';
 
 import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
-import { zoomForScale } from '@/shared/utils/geo';
 
 import { LAYERS } from './layers';
-import { SCALE_RULE_LAT } from './saved-hotspots-labels';
+import { NAMES_FROM } from './saved-hotspots-labels';
 import { boxCentre } from '../geo/box-centre';
 import { hotspotRing, type Hotspot, type HotspotKind } from '../model/hotspots';
 
@@ -25,18 +24,13 @@ export const PINS_SRC = 'saved-stops-pins';
 export const PIN = LAYERS.hotspotsPin;
 export const DOT = LAYERS.hotspotsDot;
 
-/** The most ground the scale bar's width may cover with the pins drawn. */
-const PINS_WITHIN_M = 500;
-
 /**
- * The zoom from which a hotspot shows its pin, and below which its dot: the
- * moment the scale bar first reads 300 m (the owner's choice), once its width
- * covers less than 500 m, zoom 13.89; the bar reads 500 m from 1000 m down to
- * 500 m. Farther out, at the commuter map's opening view, the routes alone.
- * One zoom on every page, so the pins come in at the same scale everywhere,
- * with the names (NAMES_FROM) and the terminals' markers (TERMINAL_MARKER_ZOOM).
+ * The zoom from which a hotspot shows its pin, and below which its dot: with the names
+ * (NAMES_FROM), once the scale bar's 100 px cover under 500 m, zoom 13.89. Farther out, at the
+ * commuter map's opening view, the routes alone. One zoom on every page, so the pins come in at the
+ * same scale everywhere, with the names and the commuter's terminal markers (TERMINAL_MARKER_ZOOM).
  */
-export const PINS_FROM_ZOOM = zoomForScale(PINS_WITHIN_M, SCALE_RULE_LAT);
+export const PINS_FROM_ZOOM = NAMES_FROM;
 
 /** The pin's colour and its dot's, the same (MapPins). */
 export const PIN_COLOUR: Record<HotspotKind, string> = {

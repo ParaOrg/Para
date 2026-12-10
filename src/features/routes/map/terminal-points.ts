@@ -1,4 +1,3 @@
-import { NAMES_FROM } from './saved-hotspots-labels';
 import type { Terminal } from '../published/terminal-file-schema';
 
 /*
@@ -11,11 +10,8 @@ import type { Terminal } from '../published/terminal-file-schema';
 /** The commuter's terminal markers' source and layer. */
 export const TERMINAL_SOURCE = 'osm-terminals';
 
-/**
- * Where the studio's possible terminals first show: with the hotspots' names and pins, once the
- * scale bar's width covers under 500 m (NAMES_FROM, zoom 13.89).
- */
-export const TERMINAL_DOTS_MIN_ZOOM = NAMES_FROM;
+/** From the district in, where the studio's possible terminals start to tell apart. */
+export const TERMINAL_DOTS_MIN_ZOOM = 13;
 
 /** Where a dot's name joins it. */
 export const TERMINAL_DOTS_NAME_ZOOM = 15;
