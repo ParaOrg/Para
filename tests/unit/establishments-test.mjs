@@ -213,6 +213,9 @@ const orderedMap = (style) => {
       sources = Object.fromEntries(Object.entries(sources).filter(([key]) => key !== id));
     },
     addLayer: (layer, before) => layers.splice(at(before), 0, layer),
+    // The establishments add through the style, unchecked, then lay it out (unchecked-adds.ts).
+    style: { addLayer: (layer, before) => map.addLayer(layer, before) },
+    _update: () => map,
     moveLayer: (id, before) => {
       map.moves += 1;
       const layer = map.getLayer(id);

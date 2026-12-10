@@ -5,7 +5,7 @@ date: 2026-09-22
 
 # Commuters read a published file, never the database
 
-> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07).
+> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07). Since 2026-12-05 `map.json` is no longer written ([amendment](#amendment-2026-12-05)).
 
 The public map at `/` reads one static file, `public/data/map.json`, rebuilt
 from the studio's tables by a nightly workflow (and by hand on demand) and
@@ -54,3 +54,10 @@ It is now `index.v6.json`: shape 5 with the EDSA Carousel in. Its mode,
 `busway`, is one a shape-5 app's schema does not know, and it refuses the whole
 map for one such row, so `index.v5.json` and the older indexes are written
 without the Carousel.
+
+## Amendment, 2026-12-05
+
+`map.json`, shape 1, is no longer written. No app has read it since 2026-09-30, and the builds
+that did ran only on the old `parapo` Worker, deleted on 2026-11-23. It was the largest file the
+publish wrote and the first to pass Cloudflare's 25 MiB limit as the map grows (ADR 0014, stage
+0).

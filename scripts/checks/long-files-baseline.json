@@ -1,5 +1,5 @@
 {
-  "src/app/public-map/public-map-app.tsx": 346,
+  "src/app/public-map/public-map-app.tsx": 343,
   "src/app/studio/playground-cards.tsx": 174,
   "src/app/studio/workshop.tsx": 386,
   "src/design-system/primitives/otp-field.tsx": 185,
@@ -41,7 +41,7 @@
   "src/features/routes/cards/route-card-list.tsx": 197,
   "src/features/routes/cards/timeline-route-detail.tsx": 166,
   "src/features/routes/geo/pass.ts": 168,
-  "src/features/routes/map/basemap.ts": 283,
+  "src/features/routes/map/basemap.ts": 275,
   "src/features/routes/map/chevrons.ts": 220,
   "src/features/routes/map/daylight.ts": 161,
   "src/features/routes/map/direction-arrows.ts": 514,

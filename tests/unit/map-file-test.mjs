@@ -9,7 +9,7 @@
 // is read from /data/lines/, ignores fields it does not know, and refuses a
 // shape it does not know with the message the banner shows — instead of
 // drawing nonsense or a blank map. Shape 1 was the one file, /data/map.json,
-// which the publish keeps writing for one release so older apps still load;
+// no longer written (ADR 0014, stage 0);
 // shape 2, /data/index.json, the same without any line, and shape 3,
 // /data/index.v3.json, without the ferry, and shape 4, /data/index.v4.json, without
 // the loops, each for a month.
@@ -685,13 +685,11 @@ test('the committed older shapes are the index without the lines and loops they 
   const v4 = read('index.v4.json');
   const v3 = read('index.v3.json');
   const v2 = read('index.json');
-  const v1 = read('map.json');
   assert.equal(v6.schema, contract.MAP_FILE_SCHEMA);
   assert.equal(v5.schema, 5);
   assert.equal(v4.schema, 4);
   assert.equal(v3.schema, 3);
   assert.equal(v2.schema, 2);
-  assert.equal(v1.schema, 1);
   const loops = new Set(v6.variants.filter((v) => v.route.is_loop === true).map((v) => v.id));
   // A road route that starts or ends at a left-out station goes too: the old app would find no stop there.
   const cut = (modes, lines, dropLoops = true) => {
@@ -721,18 +719,6 @@ test('the committed older shapes are the index without the lines and loops they 
     [v3, cut(...plus([['ferry'], ['PRFS']], CAROUSEL))],
     [
       v2,
-      cut(
-        ...plus(
-          [
-            ['lrt', 'mrt', 'ferry'],
-            ['LRT-1', 'LRT-2', 'MRT-3', 'PRFS'],
-          ],
-          CAROUSEL,
-        ),
-      ),
-    ],
-    [
-      v1,
       cut(
         ...plus(
           [
@@ -902,7 +888,7 @@ test('with no store given there is no stored copy; a store given is read instead
     const asked = [];
     own.setMapFileStore(async (url) => {
       asked.push(url);
-      return url === contract.MAP_FILE_URL ? copy : null;
+      return url === contract.MAP_FILE_URL ? JSON.stringify(copy) : null;
     });
     assert.equal((await own.fetchIndex()).publishedAt, copy.published_at);
     assert.equal(own.indexIsStale(), true);
