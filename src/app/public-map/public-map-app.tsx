@@ -122,7 +122,7 @@ export function PublicMapApp() {
   useHotspotBoxesCloseIn(map);
   const { where, handleWhere } = useCommuterWhere(facing.handleWhere);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
-  useOpeningCamera(map, locator);
+  useOpeningCamera(map, locator, saved.directions);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
 
