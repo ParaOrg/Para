@@ -50,9 +50,10 @@ contribution on the phone, from Start to Save, and sends it to the studio,
 where only editors see it. It is a page of its own, so the public map carries
 none of it, and the contributor app is the same page inside an Android shell.
 
-**`/app/` is where the app is downloaded**, and what the QR codes on posters open, so their link
-holds while the app moves on. It is plain HTML in `public/app/`, outside Vite's entries: Android gets
-the newest APK from `releases/latest`, an iPhone the contributor page in the browser.
+**The contributor app's APK is on GitHub Releases**:
+`https://github.com/ParaOrg/Para/releases/latest/download/para-contributor.apk` is always the newest, and
+the app's own update check reads `latest.json` beside it. There is no download page: `/app/`, which the
+posters' QR codes open, redirects to the map (the site Worker, `workers/site/`).
 
 Nothing from `src/app/studio/` or `src/features/studio/` reaches the public page: `npm run lint`
 checks the import boundaries (`eslint.config.js`) and `npm run build` the built page, and each

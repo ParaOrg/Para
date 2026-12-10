@@ -14,7 +14,7 @@
 //   - an update (a changed worker) found with a recording open waits, and the page is not
 //     reloaded; once the recording is saved it takes over and the page reloads once
 //   - the studio, which no other suite opens on a build: its sign-in, and an editor's map in
-//     Terrain and Satellite; and /app/, the download page: each for its content policy
+//     Terrain and Satellite: each for its content policy
 //
 // A stand-in GPS is fed with Playwright's setGeolocation, the way the browser reports it.
 // Each check prints PASS/FAIL and the script exits non-zero on any failure.
@@ -493,25 +493,6 @@ try {
     `its policy sent ${hasStudioPolicy}; sign-in ${isSignInShown}; map ${isMapShown}; picked ${picked.join(', ') || 'none'}`,
   );
 
-  // The app's page, on the same watched context: its own files only, so its policy names no other
-  // site, and the page asks none.
-  const app = await studio.newPage();
-  app.on('pageerror', (e) => errors.push(String(e)));
-  const elsewhere = [];
-  app.on('request', (request) => {
-    if (new URL(request.url()).origin !== new URL(base).origin) elsewhere.push(request.url());
-  });
-  const appPage = await app.goto(`${base}/app/`, { waitUntil: 'load' });
-  const appPolicy = (await appPage?.allHeaders())?.['content-security-policy-report-only'];
-  const hasAppPolicy = !!appPolicy && !appPolicy.includes('https://');
-  const isDownloadShown = await app
-    .getByRole('link', { name: 'Download the Android app' })
-    .isVisible();
-  check(
-    '/app/ on a build, sent its own policy: the download page, nothing from another site',
-    hasAppPolicy && isDownloadShown && elsewhere.length === 0,
-    `its policy sent ${hasAppPolicy}; download shown ${isDownloadShown}; elsewhere ${elsewhere.slice(0, 3).join(' ') || 'none'}`,
-  );
   await studio.close();
 
   check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

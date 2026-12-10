@@ -41,13 +41,22 @@ test('every host serves the map, its offline worker, the editor and the contribu
   }
 });
 
-test('every host serves the download page and its pictures as built, the production site among them', async () => {
+test('every host redirects /app and everything under it to the map, with a 302', async () => {
   for (const host of [...PRODUCTION, ...PREVIEWS]) {
-    for (const path of ['/app/', '/app/para-logo.svg']) {
-      const response = await serve(`https://${host}${path}`, assets());
-      assert.equal(response.status, 200, `${host}${path}`);
-      assert.equal(await response.text(), `built ${path}`, `${host}${path}`);
+    for (const path of ['/app', '/app/', '/app/para-logo.svg', '/app/?from=poster']) {
+      const binding = assets();
+      const response = await serve(`https://${host}${path}`, binding);
+      assert.equal(response.status, 302, `${host}${path}`);
+      assert.equal(response.headers.get('location'), `https://${host}/`, `${host}${path}`);
+      assert.deepEqual(binding.asked, [], `${host}${path}`);
     }
+  }
+});
+
+test('an address that only starts like /app is served as built', async () => {
+  for (const path of ['/apps', '/application']) {
+    const response = await serve(`https://www.para-commute.org${path}`, assets());
+    assert.equal(response.status, 200, path);
   }
 });
 
