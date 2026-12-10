@@ -1,8 +1,10 @@
-import { haversine, lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/geo';
+import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import type { Hotspot, HotspotLink } from './hotspots';
+import { isTurnedRound, rideLengthM } from './one-ride-passes';
 import { travelLine } from './ride';
 import { directionLine, isLoop, type Direction } from './routes';
+import { orderLinked } from './timeline';
 
 /** How far a commuter walks, straight-line, to board and from where they get off (go-here README, question 1). */
 export const ONE_RIDE_REACH_M = 600;
@@ -70,16 +72,6 @@ function bestPair(passes: readonly Pass[], reachM: number, hasTip: boolean): Pai
   return best;
 }
 
-/** The ride along the travel line: boarding's nearest place on it to the get-off's nearest after. */
-function rideLengthM(line: readonly LngLat[], from: Hotspot, to: Hotspot, hasTip: boolean): number {
-  const whole = lineLength(line);
-  const boardM = metresAlong(line, from.point.coordinates);
-  const onward = hasTip
-    ? [...sliceLine(line, boardM, whole), ...sliceLine(line, 0, boardM)]
-    : sliceLine(line, boardM, whole);
-  return metresAlong(onward, to.point.coordinates);
-}
-
 function optionsWithin(
   start: LngLat,
   place: LngLat,
@@ -93,19 +85,20 @@ function optionsWithin(
   }
   const options: OneRideOption[] = [];
   for (const direction of index.directions) {
+    const drawn = directionLine(direction);
+    if (drawn.length < 2) continue;
     const line = travelLine(direction, index.hotspots);
-    if (line.length < 2) continue;
-    // The links run the way the line was drawn; a line drawn from its far end is turned round.
-    const drawnStart = directionLine(direction)[0];
-    const isTurned = line[0][0] !== drawnStart[0] || line[0][1] !== drawnStart[1];
-    const passes = [...(linksOf.get(direction.id) ?? [])]
-      .sort((a, b) => (isTurned ? b.sequence - a.sequence : a.sequence - b.sequence))
-      .flatMap((link) => {
-        const hotspot = hotspotOf.get(link.hotspotId);
-        if (!hotspot) return [];
-        const at = hotspot.point.coordinates;
-        return [{ hotspot, toStartM: haversine(start, at), toPlaceM: haversine(place, at) }];
-      });
+    // The links run the way the line was drawn, ties apart by place (orderLinked), as the timeline.
+    const linked = (linksOf.get(direction.id) ?? []).flatMap((link) => {
+      const hotspot = hotspotOf.get(link.hotspotId);
+      return hotspot ? [{ hotspot, sequence: link.sequence }] : [];
+    });
+    const ordered = orderLinked(linked, drawn);
+    if (isTurnedRound(direction, drawn, hotspotOf)) ordered.reverse();
+    const passes = ordered.map((hotspot) => {
+      const at = hotspot.point.coordinates;
+      return { hotspot, toStartM: haversine(start, at), toPlaceM: haversine(place, at) };
+    });
     const hasTip = isLoop(direction);
     const pair = bestPair(passes, reachM, hasTip);
     if (!pair) continue;

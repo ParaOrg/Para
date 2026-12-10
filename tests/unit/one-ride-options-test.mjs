@@ -136,6 +136,51 @@ test('a line drawn from its far end is ridden from its head, the way the route r
   assert.deepEqual(idsOf(oneRideOptions(at(1950), at(50), index)), []);
 });
 
+test('a closed line drawn from where the ride ends is turned round too', () => {
+  // Route H → T round a lasso: drawn T, E, H, W, T, so the ride runs T, W, H, E, T.
+  const east = (eastM, northM) => [121 + eastM / METRES_PER_DEGREE_EAST, at(northM)[1]];
+  const place = (id, eastM, northM) => ({
+    id,
+    point: { type: 'Point', coordinates: east(eastM, northM) },
+  });
+  const index = {
+    directions: [
+      {
+        ...direction('D', 'H → T', []),
+        shape: {
+          type: 'LineString',
+          coordinates: [east(0, 0), east(1500, 500), east(0, 1500), east(-1500, 500), east(0, 0)],
+        },
+        route: { isLoop: false, headHotspotId: 'H', tailHotspotId: 'T' },
+        reversed: false,
+      },
+    ],
+    hotspots: [
+      place('H', 0, 1500),
+      place('T', 0, 0),
+      place('E', 1500, 500),
+      place('W', -1500, 500),
+    ],
+    links: [link('D', 'E', 0), link('D', 'H', 1), link('D', 'W', 2)],
+  };
+  assert.deepEqual(idsOf(oneRideOptions(east(1500, 500), east(-1500, 500), index)), []);
+  const [option] = oneRideOptions(east(-1500, 500), east(1500, 500), index).options;
+  assert.equal(option.boardAt.id, 'W');
+  assert.equal(option.getOffAt.id, 'E');
+});
+
+test('links that share a sequence are ordered by where the line passes them', () => {
+  const index = {
+    directions: [direction('D', 'Line', [0, 2000])],
+    hotspots: [hotspot('A', 0), hotspot('B', 1500), hotspot('C', 500)],
+    // B and C share a sequence: C, 500 m along, comes first.
+    links: [link('D', 'A', 0), link('D', 'B', 1), link('D', 'C', 1)],
+  };
+  const [option] = oneRideOptions(at(500), at(1500), index).options;
+  assert.equal(option.boardAt.id, 'C');
+  assert.equal(option.getOffAt.id, 'B');
+});
+
 test('a ride is measured onward from where it boards, never back, on a road run both ways', () => {
   // North 2 km, then back south 40 m east. B is on the way back, 1 km up, but nearer the way out.
   const east = (eastM, northM) => [121 + eastM / METRES_PER_DEGREE_EAST, at(northM)[1]];
