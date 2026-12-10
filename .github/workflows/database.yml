@@ -29,7 +29,11 @@ on:
     paths:
       - 'supabase/**'
       - 'src/features/studio/data/**'
-      - 'src/features/contribute/api/**'
+      # The contributions suite drives the contributor page (its api/ included) and the studio's
+      # Contributors screens.
+      - 'src/app/contribute/**'
+      - 'src/features/contribute/**'
+      - 'src/features/studio/contributors/**'
       # supabase/verify/studio-drafts.mjs builds its payloads with route-draft-state.ts,
       # route-draft-edits.ts and hotspot-draft-state.ts (studio/data, above), which read routes/model.
       - 'src/features/routes/model/**'
@@ -247,6 +251,9 @@ jobs:
         env:
           VITE_SUPABASE_URL: http://127.0.0.1:4280/api
           VITE_SUPABASE_PUBLISHABLE_KEY: isolated-preview-publishable
+          VITE_BASEMAP_HOST: https://tiles.openfreemap.org
+          # Cloudflare's always-pass Turnstile key, as the review job's build.
+          VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
           VITE_CONTRIBUTIONS: '1'
           VITE_EXPOSE_MAP: '1'
         run: |
