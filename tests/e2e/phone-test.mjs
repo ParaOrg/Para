@@ -5678,12 +5678,21 @@ if (runsPart(2)) {
       `list shown ${await listShown()}, trip ${await trip().count()}`,
     );
     if (await listShown()) {
-      // A card per place they leave from, the way the trip went; a row for each.
+      // A card per place they leave from and livery, the way the trip went (departures.ts
+      // routeCards): a jeep and an e-jeep from one place are two cards. A row for each.
       const ends = fan.map((d) => (d.name ?? '').split(' → '));
-      const places = new Set(ends.map(([from = '']) => from.toLowerCase())).size;
-      const title = `${places} ${places === 1 ? 'Route' : 'Routes'}`;
+      const liveries = await page.evaluate(
+        (directions) =>
+          import('/src/features/routes/model/liveries.ts').then(({ liveryOf }) =>
+            directions.map(liveryOf),
+          ),
+        fan,
+      );
+      const cards = new Set(ends.map(([from = ''], i) => `${from.toLowerCase()}|${liveries[i]}`))
+        .size;
+      const title = `${cards} ${cards === 1 ? 'Route' : 'Routes'}`;
       const named = await chooser.first().getAttribute('aria-label');
-      check(`  named "${title}", a card per place`, named === title, String(named));
+      check(`  named "${title}", a card per place and livery`, named === title, String(named));
       const items = chooser.locator('button[data-testid="chooser-item"]');
       const rows = [];
       for (let i = 0; i < (await items.count()); i++)
@@ -5699,11 +5708,11 @@ if (runsPart(2)) {
         JSON.stringify(lit) === JSON.stringify(fan.map((d) => d.id).sort()),
         JSON.stringify(lit),
       );
-      // One place, one card: it wears the colour the trip wore — the list
+      // One card: it wears the colour the trip wore — the list
       // leads with the trip's route (sharingAnEnd), a card wears its first
       // row's route's colour (liveries.ts), and the trip's route was drawn as
       // it opened.
-      if (places === 1) {
+      if (cards === 1) {
         const listColour = await chooser
           .locator('[data-livery]')
           .first()
