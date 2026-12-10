@@ -1331,7 +1331,7 @@ const snapshot = await page.evaluate(async () => {
 for (const r of snapshot.routes) r.bbox = bboxOf(r.coords);
 /**
  * The directions the map draws at rest, and so the only ones a tap on a line finds: each route the
- * one way round, facing the middle of Para's routes (use-facing-routes.ts), as the tap layer's
+ * one way round, facing the middle of Para's routes (resting-map.ts), as the tap layer's
  * filter names them. Every direction with no such filter.
  */
 const restingIds = new Set(
@@ -3381,7 +3381,7 @@ if (runsPart(1)) {
   } else {
     let best = null;
     for (const [ri, r] of snapshot.routes.entries()) {
-      if (loopIds.has(r.id) || farelessIds.has(r.id)) continue;
+      if (loopIds.has(r.id) || farelessIds.has(r.id) || !restingIds.has(r.id)) continue;
       for (const vi of sampleIndices(r.coords.length, 1500 / snapshot.routes.length)) {
         const p = r.coords[vi];
         const k = mPerDegLng(p[1]);
@@ -3873,12 +3873,12 @@ if (runsPart(1)) {
 let handleByHand = 0;
 if (runsPart(3)) {
   let shared = null;
-  for (const r of snapshot.routes) {
+  for (const r of restingRoutes) {
     if (shared) break;
-    for (const vi of sampleIndices(r.coords.length, 2000 / Math.max(1, snapshot.routes.length))) {
+    for (const vi of sampleIndices(r.coords.length, 2000 / Math.max(1, restingRoutes.length))) {
       const p = r.coords[vi];
       const k = mPerDegLng(p[1]);
-      const near = routesNear(p, snapshot.routes, BOX_M + 20, k);
+      const near = routesNear(p, restingRoutes, BOX_M + 20, k);
       if (near.length !== 2) continue;
       const other = near.find((o) => o.id !== r.id);
       if (!other || !near.some((o) => o.id === r.id)) continue;
@@ -4492,7 +4492,7 @@ if (runsPart(3)) {
       const nearest = Math.min(...snapshot.routes.map((o) => distToLine(p, o.coords, k)), Infinity);
       if (nearest < UNDER_M) continue;
       if (snapshot.polys.some((o) => o.id !== poly.id && pointInPolygon(p, o.ring))) continue;
-      const routesInBox = routesNear(p, snapshot.routes, NEAR_M, k);
+      const routesInBox = routesNear(p, restingRoutes, NEAR_M, k);
       inside = { poly, point: p, routesInBox };
       break;
     }

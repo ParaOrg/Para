@@ -37,8 +37,8 @@ export function routesBounds(directions: readonly Direction[]): Bounds | null {
  * without one. The view is in at once when the map file is; otherwise it is
  * a read of the copy kept from an earlier visit, tens of milliseconds, or
  * with none kept the file on its way: a round trip on a second visit, which
- * asks it again (a 304). Past this, the map is made at the centre, and goes
- * to the view as it comes, unless something has moved it by then: a file
+ * asks it again (a 304). Past this, the map is made at the centre, and the
+ * page goes to the view as it comes (useOpeningCamera), unless the map has moved: a file
  * held up, a store that never answers. The map's own 12 s timer says what
  * fails after.
  */

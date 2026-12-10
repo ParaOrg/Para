@@ -29,6 +29,7 @@ import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
 import { MapCreditsSheet } from '@/features/routes/map/map-credits-sheet';
 import { METRO_MANILA, MapView } from '@/features/routes/map/map-view';
 import { openingView } from '@/features/routes/map/opening-view';
+import { useFacingRoutes, useHotspotBoxesCloseIn } from '@/features/routes/map/resting-map';
 import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
 import { useMapCredits } from '@/features/routes/map/use-map-credits';
@@ -52,8 +53,9 @@ import type { SaidNote } from './page-toasts';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
+import { useCommuterWhere } from './use-commuter-where';
 import type { ExploreRest } from './use-explore-sheet';
-import { useFirstLook } from './use-first-look';
+import { useOpeningCamera } from './use-opening-camera';
 
 /**
  * The hotspots on the commuter map, the owner's calls for now: no pins zoomed in, no dots zoomed
@@ -112,10 +114,12 @@ export function PublicMapApp() {
   });
   if ((locatorNote || loadToast) && !hasToasts) setHasToasts(true);
 
-  // Where the commuter is (a ref, for a loop's tip), the routes' way round, and location already
-  // allowed located at once (useFirstLook).
+  // At rest far out the routes alone, each facing the routes' middle from the commuter (resting-map).
+  const facing = useFacingRoutes(map, saved.directions, saved.lit);
+  useHotspotBoxesCloseIn(map);
+  const { where, handleWhere } = useCommuterWhere(facing.handleWhere);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
-  const { where, handleWhere } = useFirstLook(map, saved.directions, locator);
+  useOpeningCamera(map, locator);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
 
@@ -173,7 +177,8 @@ export function PublicMapApp() {
       <div inert={credits.state === 'open'} className="contents">
         {/*
         No count of routes and hotspots, no +, − or compass: clutter for commuters (the owner).
-        Opened on the commuter's own streets, drawn once its style is in (`openOn`). MapLibre's corner
+        Opened on the busiest spot at about 1 km, drawn once its style is in (`openOn`), or on the
+        commuter once located. MapLibre's corner
         credits step aside: the map's ⓘ (MapCreditsDock) opens them as the Map Data Source sheet.
       */}
         <MapView

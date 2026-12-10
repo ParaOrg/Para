@@ -21,18 +21,20 @@ export const middleOf = ([[west, south], [east, north]]: Bounds): LngLat => [
   (south + north) / 2,
 ];
 
+/** The opening view, once asked: MapView and useOpeningCamera ask the same promise. */
+let asked: Promise<OpeningView | null> | null = null;
+
 /**
  * Where the public map opens (MapView's `openOn`): at OPENING_ZOOM, on the busiest spot, where the
  * most routes meet (busiestHotspot), worked out from the index the map opens on; with no hotspot
- * linked, the middle of the routes; null with neither. A commuter whose location is already on is
- * brought to by the locator's first fix (useFirstLook). Module-level, as the page's loaders are:
- * one function for the page's life, so the map asks once.
+ * linked, the middle of the routes; null with neither. Asked once for the page's life; a view later
+ * than MapView waits for, and the commuter once located, are useOpeningCamera's.
  */
 export const openingView = (): Promise<OpeningView | null> =>
-  openingIndex().then((index) => {
+  (asked ??= openingIndex().then((index) => {
     if (!index) return null;
     const busiest = busiestHotspot(index.hotspots, index.links, index.directions);
     const box = routesBounds(index.directions);
     const center = busiest?.point.coordinates ?? (box && middleOf(box));
     return center ? { center, zoom: OPENING_ZOOM } : null;
-  });
+  }));

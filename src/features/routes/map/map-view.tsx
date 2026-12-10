@@ -147,7 +147,7 @@ interface Props {
    * (opening-view.ts), from the map file in by then, the copy kept from an earlier visit, or the
    * file on its way; null for none. Asked for as the map is about to be made and waited for a
    * second at most (OPENING_WAIT_MS), so the first tiles are the view's own; one later still is
-   * gone to if nothing has moved the map by then. `onReady` fires as soon as the style is in, so
+   * the page's to go to (useOpeningCamera). `onReady` fires as soon as the style is in, so
    * the routes are drawn while the basemap's tiles still come, and "Loading map…" goes with the
    * first frame that draws them, or at the map's 'load' if that comes first (loadingLifts). Without
    * it (the studio), the map opens at the centre, and `onReady` and "Loading map…" wait for
@@ -342,17 +342,13 @@ export function MapView({
       // From its making, for the builds that hand it out (expose-map.ts).
       if (isExposed) exposeMapEarly(map);
 
-      // The public map: opened on a view of its own, never the routes' fit (framing.ts), or on its
-      // way to one that came late. And the map is handed over as soon as its style is in, for the
+      // The public map: opened on a view of its own, never the routes' fit, or on its way to one
+      // that comes late (framing.ts, useOpeningCamera). And the map is handed over as soon as its style is in, for the
       // routes to go on it then, not after every basemap tile in view has come and been read
       // ('load'): the first 'style.load' only, never a basemap switch's. Registered here, before
       // anything can load.
       if (openOn) {
         openedOn(map);
-        // A view still to come is gone to only if nothing, a finger or the locator, moved it first.
-        let isMoved = false;
-        made.once('movestart', () => (isMoved = true));
-        if (!framing) void openOn().then((view) => view && !isMoved && made.jumpTo(view));
         made.once('style.load', () => onReadyRef.current?.(made));
       }
 
