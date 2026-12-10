@@ -1,7 +1,8 @@
-import { haversine, lineLength, metresAlong, type LngLat } from '@/shared/utils/geo';
+import { haversine, lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/geo';
 
 import type { Hotspot, HotspotLink } from './hotspots';
-import { isLoop, type Direction } from './routes';
+import { travelLine } from './ride';
+import { directionLine, isLoop, type Direction } from './routes';
 
 /** How far a commuter walks, straight-line, to board and from where they get off (go-here README, question 1). */
 export const ONE_RIDE_REACH_M = 600;
@@ -69,12 +70,14 @@ function bestPair(passes: readonly Pass[], reachM: number, hasTip: boolean): Pai
   return best;
 }
 
-/** The ride's length along the overview line, round the whole loop when the line is one. */
+/** The ride along the travel line: boarding's nearest place on it to the get-off's nearest after. */
 function rideLengthM(line: readonly LngLat[], from: Hotspot, to: Hotspot, hasTip: boolean): number {
-  const along = metresAlong(line, to.point.coordinates) - metresAlong(line, from.point.coordinates);
-  if (!hasTip) return Math.max(0, along);
   const whole = lineLength(line);
-  return whole > 0 ? ((along % whole) + whole) % whole : 0;
+  const boardM = metresAlong(line, from.point.coordinates);
+  const onward = hasTip
+    ? [...sliceLine(line, boardM, whole), ...sliceLine(line, 0, boardM)]
+    : sliceLine(line, boardM, whole);
+  return metresAlong(onward, to.point.coordinates);
 }
 
 function optionsWithin(
@@ -90,10 +93,13 @@ function optionsWithin(
   }
   const options: OneRideOption[] = [];
   for (const direction of index.directions) {
-    const line = direction.shape?.coordinates;
-    if (!line || line.length < 2) continue;
+    const line = travelLine(direction, index.hotspots);
+    if (line.length < 2) continue;
+    // The links run the way the line was drawn; a line drawn from its far end is turned round.
+    const drawnStart = directionLine(direction)[0];
+    const isTurned = line[0][0] !== drawnStart[0] || line[0][1] !== drawnStart[1];
     const passes = [...(linksOf.get(direction.id) ?? [])]
-      .sort((a, b) => a.sequence - b.sequence)
+      .sort((a, b) => (isTurned ? b.sequence - a.sequence : a.sequence - b.sequence))
       .flatMap((link) => {
         const hotspot = hotspotOf.get(link.hotspotId);
         if (!hotspot) return [];
