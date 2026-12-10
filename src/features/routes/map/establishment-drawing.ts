@@ -6,7 +6,7 @@ import { EXTRA_KIND_GLYPH, establishmentImageOf } from './establishment-kinds';
 import type { EstablishmentsDrawn } from './establishment-loader';
 import { OVERTURE_GLYPHS, drawOverturePlaces } from './establishment-overture';
 import { addEstablishmentLayers as addBasemapEstablishments } from './establishments';
-import { drawLandmarks } from './landmark-markers';
+import { LANDMARK_LAYER, LANDMARK_SOURCE, drawLandmarks } from './landmark-markers';
 import { drawTerminals } from './terminal-markers';
 
 /*
@@ -31,4 +31,7 @@ export function addEstablishmentLayers(map: MapLibreMap, drawn: EstablishmentsDr
   if (drawn.hasTerminalMarkers) drawTerminals(map);
   // Unlike the terminals' markers, landmarks draw in the studio too, on purpose.
   drawLandmarks(map);
+  // The one layer showing farther out than the public map's places start (landmarks, from z11).
+  if (drawn.fromZoom !== undefined && map.getLayer(LANDMARK_SOURCE))
+    map.setLayerZoomRange(LANDMARK_SOURCE, drawn.fromZoom, LANDMARK_LAYER.maxzoom ?? 24);
 }
