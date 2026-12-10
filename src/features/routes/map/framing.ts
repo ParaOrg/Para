@@ -1,18 +1,20 @@
+import type { LngLat } from '@/shared/utils/geo';
+
 import { directionLine, type Direction } from '../model/routes';
 
 /** [[west, south], [east, north]]. */
 export type Bounds = [[number, number], [number, number]];
 
 /**
- * How the map frames the routes as it opens: every route in, 100 px clear
- * of the edges, no closer than zoom 13 (useSavedRoutes' fit).
+ * How the studio's map frames the routes as they come: every route in, 100 px
+ * clear of the edges, no closer than zoom 13 (useSavedRoutes' fit).
  */
 export const ROUTES_FRAMING = { padding: 100, maxZoom: 13 } as const;
 
 /**
- * The box round every point of `directions`' lines, as the opening's framing
- * reads them (directionLine: the overviews the map draws first); null with
- * fewer than two points.
+ * The box round every point of `directions`' lines (directionLine: the
+ * overviews the map draws first): the studio's fit, and the middle of Para's
+ * routes the public map's directions face. Null with fewer than two points.
  */
 export function routesBounds(directions: readonly Direction[]): Bounds | null {
   const coords = directions.flatMap(directionLine);
@@ -30,23 +32,15 @@ export function routesBounds(directions: readonly Direction[]): Bounds | null {
   ];
 }
 
-/** Whether two boxes are the same box, corner for corner. */
-export const sameBounds = (a: Bounds | null, b: Bounds | null): boolean =>
-  !!a &&
-  !!b &&
-  a[0][0] === b[0][0] &&
-  a[0][1] === b[0][1] &&
-  a[1][0] === b[1][0] &&
-  a[1][1] === b[1][1];
-
 /**
- * How long MapView waits for the framing to open on before it makes the map
- * without one. The framing is in at once when the map file is; otherwise it
- * is a read of the copy kept from an earlier visit, tens of milliseconds, or
+ * How long MapView waits for the view to open on before it makes the map
+ * without one. The view is in at once when the map file is; otherwise it is
+ * a read of the copy kept from an earlier visit, tens of milliseconds, or
  * with none kept the file on its way: a round trip on a second visit, which
- * asks it again (a 304). Past this, the map is made at the centre, and the
- * routes are framed as they come: a file held up, a store that never answers.
- * The map's own 12 s timer says what fails after.
+ * asks it again (a 304). Past this, the map is made at the centre, and goes
+ * to the view as it comes, unless something has moved it by then: a file
+ * held up, a store that never answers. The map's own 12 s timer says what
+ * fails after.
  */
 export const OPENING_WAIT_MS = 1000;
 
@@ -67,76 +61,26 @@ export function within<T>(p: Promise<T>, ms: number, none: T): Promise<T> {
   });
 }
 
-/**
- * A commuter's gestures: MapLibre's, each carrying the input that made it
- * (originalEvent); the app's own moves carry none (APP_MOVE, or no event
- * data at all). A drag, a zoom, a turn or a tilt, and two that none of
- * those four carry (MapLibre 6.7):
- * - 'movestart', for an arrow key's pan: the keys ease the map with its
- *   zoom, bearing and pitch kept (handler/keyboard.ts), so the one event
- *   that carries the key is 'movestart'. Any 'movestart' with an input is
- *   a commuter's (MapLibre's handlers, the keys, its controls' buttons); a
- *   resize carries none, nor do the app's moves.
- * - 'boxzoomstart', for a shift-drag's box: MapLibre zooms to it with no
- *   input (box_zoom.ts, fitScreenCoordinates), so it is noted as the box
- *   is drawn, and no fit moves the map under it.
- */
-const GESTURES = [
-  'dragstart',
-  'zoomstart',
-  'rotatestart',
-  'pitchstart',
-  'movestart',
-  'boxzoomstart',
-] as const;
-
-type Listener = (e: { originalEvent?: unknown }) => void;
-interface Watched {
-  on(type: string, listener: Listener): unknown;
-  off(type: string, listener: Listener): unknown;
+/** Where the public map opens (MapView's `openOn`): a centre and a zoom. */
+export interface OpeningView {
+  center: LngLat;
+  zoom: number;
 }
 
-/** What a map made with MapView's `openOn` opened framed on, and whether the commuter has moved it since. */
-interface Opening {
-  on: Bounds | null;
-  moved: boolean;
-}
-const openings = new WeakMap<object, Opening>();
+/** The maps made with MapView's `openOn`: the public map's, which opens on a view of its own. */
+const opened = new WeakSet<object>();
 
-/**
- * The public map's opening: MapView makes the map framed on the routes, `on`
- * (null when it had none to frame on, and opened at the centre), and calls
- * this as soon as the map is made. From then on the commuter's first drag,
- * zoom, turn or tilt, pan by the arrow keys or box drawn to zoom to
- * (GESTURES) is noted, so the routes' framing never takes the map back from
- * under a finger, a key or a mouse (framesRoutes). The studio's map is never
- * recorded here.
- */
-export function openedOn(map: Watched, on: Bounds | null): void {
-  const opening: Opening = { on, moved: false };
-  openings.set(map, opening);
-  const gesture: Listener = (e) => {
-    if (!e.originalEvent) return;
-    opening.moved = true;
-    for (const type of GESTURES) map.off(type, gesture);
-  };
-  for (const type of GESTURES) map.on(type, gesture);
+/** Notes that `map` opened on a view of its own (MapView's `openOn`), never on the routes' fit. */
+export function openedOn(map: object): void {
+  opened.add(map);
 }
 
 /**
- * Whether useSavedRoutes frames the routes on `map` now, their lines in at
- * last (`bounds`, routesBounds). For the studio's map, always. The public
- * map's (openedOn) opened framed already, so only if what came frames
- * otherwise — the copy kept from an earlier visit (map-file.ts,
- * openingDirections) differing from the one the network brought, or none to
- * open on — and never once the commuter has moved it: the camera ends where
- * the framing of what came puts it, or where the commuter took it.
+ * Whether useSavedRoutes frames the routes on `map` once they are in: the studio's, always; the
+ * public map's never, as it opens on its own view (openedOn, the commuter or the busiest spot) and
+ * keeps it.
  */
-export function framesRoutes(map: object, bounds: Bounds): boolean {
-  const opening = openings.get(map);
-  if (!opening) return true;
-  return !opening.moved && !sameBounds(opening.on, bounds);
-}
+export const framesRoutes = (map: object): boolean => !opened.has(map);
 
 interface Styled {
   once(type: string, listener: () => void): unknown;

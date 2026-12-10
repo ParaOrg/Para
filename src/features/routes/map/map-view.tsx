@@ -23,12 +23,11 @@ import { drawEstablishments } from './establishment-loader';
 import { exposeMap, exposeMapEarly } from './expose-map';
 import {
   OPENING_WAIT_MS,
-  ROUTES_FRAMING,
   loadClock,
   loadingLifts,
   openedOn,
   within,
-  type Bounds,
+  type OpeningView,
 } from './framing';
 import { readLocationLabels, type LabelsPlace } from './location-labels';
 import { mapAttribution } from './map-attribution';
@@ -144,21 +143,17 @@ interface Props {
    */
   foldCredits?: boolean;
   /**
-   * The public map's: the routes' framing to open on, from the map file in by
-   * then, the copy kept from an earlier visit, or the file on its way
-   * (fetch-index.ts, openingDirections), null for none. It is asked for as the
-   * map is about to be made, waited for a second at most (OPENING_WAIT_MS), and
-   * the map is made framed on it — as the routes' own fit (useSavedRoutes)
-   * leaves it, padding 100, zoom 13 at most — so its first tiles are those of
-   * the view it keeps, not of a fixed centre at zoom 11 that a fit would then
-   * throw away. And `onReady` fires as soon as the style is in, so the routes
-   * are drawn while the basemap's tiles still come, and "Loading map…" goes
-   * with the first frame that draws them, or at the map's 'load' if that comes
-   * first (loadingLifts). Without it (the studio), the map opens at the centre,
-   * and `onReady` and "Loading map…" wait for 'load'. Read once, as the map is
-   * made.
+   * The public map's: the view to open on, the commuter's place or the busiest spot at about 1 km
+   * (opening-view.ts), from the map file in by then, the copy kept from an earlier visit, or the
+   * file on its way; null for none. Asked for as the map is about to be made and waited for a
+   * second at most (OPENING_WAIT_MS), so the first tiles are the view's own; one later still is
+   * gone to if nothing has moved the map by then. `onReady` fires as soon as the style is in, so
+   * the routes are drawn while the basemap's tiles still come, and "Loading map…" goes with the
+   * first frame that draws them, or at the map's 'load' if that comes first (loadingLifts). Without
+   * it (the studio), the map opens at the centre, and `onReady` and "Loading map…" wait for
+   * 'load'. Read once, as the map is made.
    */
-  openOn?: () => Promise<Bounds | null>;
+  openOn?: () => Promise<OpeningView | null>;
   /**
    * The designs the menu offers. The public map's are BASEMAPS; the studio
    * adds its satellite ones. Read once, as the map is made.
@@ -328,13 +323,8 @@ export function MapView({
           // (MapLibre 6.7, map.ts). A style that fails still says so, by
           // 'error' or the 12 s timeout below, each with `diagnose`.
           validateStyle: false,
-          // Framed on the routes from its making, on the public map: MapLibre
-          // fits these bounds as the map is made, with no animation, on the
-          // same size and limits a fit made later would meet, so the camera
-          // is the one the routes' own fit (useSavedRoutes) would put it at.
-          // commuter-test and phone-test hold it to cameraForBounds of the
-          // map file's routes.
-          ...(framing ? { bounds: framing, fitBoundsOptions: ROUTES_FRAMING } : {}),
+          // On its opening view from its making, on the public map (`openOn`).
+          ...framing,
           // The public map notes the tiles it asks for, changing none, so the
           // service worker can keep a first visit's (tiles-asked.ts). The
           // studio has no worker and notes nothing.
@@ -352,15 +342,17 @@ export function MapView({
       // From its making, for the builds that hand it out (expose-map.ts).
       if (isExposed) exposeMapEarly(map);
 
-      // The public map: what it opened framed on, and the commuter's gestures
-      // from now on, for the routes' own fit to leave a map they have moved
-      // alone (framing.ts). And the map is handed over as soon as its style is
-      // in, for the routes to go on it then, not after every basemap tile in
-      // view has come and been read ('load'): the first 'style.load' only, the
-      // one of this style, never a basemap switch's. Registered here, before
+      // The public map: opened on a view of its own, never the routes' fit (framing.ts), or on its
+      // way to one that came late. And the map is handed over as soon as its style is in, for the
+      // routes to go on it then, not after every basemap tile in view has come and been read
+      // ('load'): the first 'style.load' only, never a basemap switch's. Registered here, before
       // anything can load.
       if (openOn) {
-        openedOn(map, framing);
+        openedOn(map);
+        // A view still to come is gone to only if nothing, a finger or the locator, moved it first.
+        let isMoved = false;
+        made.once('movestart', () => (isMoved = true));
+        if (!framing) void openOn().then((view) => view && !isMoved && made.jumpTo(view));
         made.once('style.load', () => onReadyRef.current?.(made));
       }
 

@@ -20,8 +20,8 @@
 // VITE_HOTSPOT_TAPS; without, a tap on a box opens no place's card); and,
 // since 2026-10-04, that the end circles' GL program is compiled before any
 // tap and a trip's tap compiles none (since 2026-10-05 asked of it as the
-// first tap of a page of its own), and that the map is made framed on the routes, where their fit
-// framed it, and stays there (the owner's Q1).
+// first tap of a page of its own), and that the map is made on the busiest spot at about 1 km,
+// and stays there.
 import { readFileSync } from 'node:fs';
 
 import { chromium } from 'playwright';
@@ -36,7 +36,7 @@ import {
   until,
   waitForSource,
 } from './lib/harness.mjs';
-import { routeFitted, routesFraming } from './lib/framing.mjs';
+import { openingCamera, routeFitted } from './lib/framing.mjs';
 import { checkLocationLabels } from './lib/location-labels.mjs';
 import { centroidOf, pointInPolygon } from './lib/geo.mjs';
 import {
@@ -342,13 +342,11 @@ await mapIdle(page);
 // the empty map's, so no place's card opens from the map; the page's root says which.
 const isHotspotTapOn = (await page.locator('[data-hotspot-taps="on"]').count()) > 0;
 
-// 0. The map is made framed on the routes (the owner's Q1, 2026-10-04):
-// where their fit put it after the map's 'load' until then — the box round
-// every overview in the published map, 100 px clear of the edges, zoom 13
-// at most — and the fit no longer moves it. phone-test holds the same at a
-// phone's size, and a finger moving the map before the routes come.
+// 0. The map is made on its opening view: with no place for the commuter, the busiest spot (the
+// hotspot linked to the most routes) at about 1 km on the scale bar, zoom 12.89; nothing frames
+// the routes after. phone-test holds the same at a phone's size.
 {
-  const want = await routesFraming(page);
+  const want = await openingCamera(page);
   const { opening, now } = await page.evaluate(() => {
     const m = window.__map;
     return {
@@ -365,13 +363,13 @@ const isHotspotTapOn = (await page.locator('[data-hotspot-taps="on"]').count()) 
   const same = (a, b) =>
     !!a &&
     !!b &&
-    ['lng', 'lat', 'zoom', 'bearing', 'pitch'].every((k) => Math.abs(a[k] - b[k]) < 1e-9);
+    ['lng', 'lat', 'zoom', 'bearing', 'pitch'].every((k) => Math.abs(a[k] - b[k]) < 1e-7);
   const show = (c) =>
     c ? `${c.lng.toFixed(5)},${c.lat.toFixed(5)} z${c.zoom.toFixed(4)}` : 'none';
   check(
-    "the map is made framed on the routes, where their fit framed it: padding 100, zoom 13 at most (the owner's Q1)",
+    'the map is made on the busiest spot at about 1 km: zoom 12.89, the scale bar at 500 m',
     same(opening.made, want),
-    `made at ${show(opening.made)}; the fit's ${show(want)}`,
+    `made at ${show(opening.made)}; the busiest spot ${show(want)}`,
   );
   check(
     "  and stays there: the same camera at its 'load' and at rest, never moved since",

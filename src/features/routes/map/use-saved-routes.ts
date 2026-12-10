@@ -279,16 +279,14 @@ export function useSavedRoutes<T extends Direction>(
 
   // Open on the routes, not on a fixed centre. Once, on first load, and never
   // while drawing: a draft already has a view the user chose. The public map
-  // opens framed on them itself, from its making (MapView's `openOn`, the
-  // owner's call): there only if what came frames otherwise, and never once
-  // the commuter has moved the map (framesRoutes).
+  // opens on a view of its own and keeps it (MapView's `openOn`, framesRoutes).
   const fittedRef = useRef(false);
   useEffect(() => {
-    if (!map || fittedRef.current || drawingRef.current) return;
+    if (!map || fittedRef.current || drawingRef.current || !framesRoutes(map)) return;
     const bounds = routesBounds(directions);
     if (!bounds) return;
     fittedRef.current = true;
-    if (framesRoutes(map, bounds)) map.fitBounds(bounds, { ...ROUTES_FRAMING, duration: 0 });
+    map.fitBounds(bounds, { ...ROUTES_FRAMING, duration: 0 });
   }, [map, directions]);
 
   // Reading a direction's full line, once. One that failed (offline, never

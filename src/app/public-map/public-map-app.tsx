@@ -28,7 +28,7 @@ import { lookAt } from '@/features/routes/map/look-at';
 import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
 import { MapCreditsSheet } from '@/features/routes/map/map-credits-sheet';
 import { METRO_MANILA, MapView } from '@/features/routes/map/map-view';
-import { openOnRoutes } from '@/features/routes/map/open-on-routes';
+import { openingView } from '@/features/routes/map/opening-view';
 import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
 import { useMapCredits } from '@/features/routes/map/use-map-credits';
@@ -36,7 +36,6 @@ import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { directionsAtHotspots } from '@/features/routes/model/directions-at';
-import type { CommuterWhere } from '@/features/routes/model/loop-tip';
 import { fetchLine } from '@/features/routes/published/fetch-line';
 import {
   loadDirectionsFromFile,
@@ -54,6 +53,7 @@ import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
 import type { ExploreRest } from './use-explore-sheet';
+import { useFirstLook } from './use-first-look';
 
 /**
  * The hotspots on the commuter map, the owner's calls for now: no pins zoomed in, no dots zoomed
@@ -112,14 +112,10 @@ export function PublicMapApp() {
   });
   if ((locatorNote || loadToast) && !hasToasts) setHasToasts(true);
 
-  // Where the commuter is, as CommuterLocation tells it (the first fix, then
-  // each 50 m), kept in memory only, for the tip of a loop's trip: where its
-  // timeline leaves from, chosen once as the trip opens (useLoopTip). A ref,
-  // not state: a fix renders nothing, and only the trip's opening reads it.
-  const where = useRef<CommuterWhere | null>(null);
-  const handleWhere = (at: CommuterWhere | null) => {
-    where.current = at;
-  };
+  // Where the commuter is (a ref, for a loop's tip), the routes' way round, and location already
+  // allowed located at once (useFirstLook).
+  const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
+  const { where, handleWhere } = useFirstLook(map, saved.directions, locator);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
 
@@ -136,7 +132,6 @@ export function PublicMapApp() {
   // page's turn: after the cards' camera above, which a sheet set to another height moves in the
   // same commit (commit-turn.ts).
   const locatorTurn = useTurn();
-  const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   const offline = useOffline();
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
   const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
@@ -178,7 +173,7 @@ export function PublicMapApp() {
       <div inert={credits.state === 'open'} className="contents">
         {/*
         No count of routes and hotspots, no +, − or compass: clutter for commuters (the owner).
-        Opened framed on the routes, drawn once its style is in (`openOn`). MapLibre's corner
+        Opened on the commuter's own streets, drawn once its style is in (`openOn`). MapLibre's corner
         credits step aside: the map's ⓘ (MapCreditsDock) opens them as the Map Data Source sheet.
       */}
         <MapView
@@ -186,7 +181,7 @@ export function PublicMapApp() {
           onLoadedChange={setIsMapLoaded}
           zoomButtons={false}
           maxBounds={METRO_MANILA}
-          openOn={openOnRoutes}
+          openOn={openingView}
           areCreditsShown={credits.isSheetMissing}
           hasMapStyleButton={false}
         />
