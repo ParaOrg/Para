@@ -50,3 +50,13 @@ test('every host serves the download page and its pictures as built, the product
     }
   }
 });
+
+test('an /api/ address never reaches the built files: an unknown one is a JSON 404', async () => {
+  for (const host of [...PRODUCTION, ...PREVIEWS]) {
+    const binding = assets();
+    const response = await serve(`https://${host}/api/unknown`, binding);
+    assert.equal(response.status, 404, host);
+    assert.deepEqual(await response.json(), { code: 'not_found' }, host);
+    assert.deepEqual(binding.asked, [], host);
+  }
+});
