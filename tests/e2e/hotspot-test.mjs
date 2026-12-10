@@ -12,7 +12,7 @@
 // fallback when there are none) before drawing, so clicks land on real streets instead of
 // wherever the saved-routes bounding box happens to fit right now.
 import { chromium } from 'playwright';
-import { BASE, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
+import { BASE, harness, nodeFetch, waitFor, waitForSource } from './lib/harness.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const { check, tally } = harness();
@@ -203,15 +203,11 @@ const storedCorners = () =>
       return -1;
     }
   });
-const thirdCornerKept = async () => {
-  for (let i = 0; i < 50; i++) {
-    if ((await page.evaluate(cornersNow)) === 3 && (await storedCorners()) === 3) return true;
-    await page.waitForTimeout(100);
-  }
-  return false;
-};
 await page.mouse.click(cx + 80, cy + 60);
-const isThirdKept = await thirdCornerKept();
+const isThirdKept = await waitFor(
+  async () => (await page.evaluate(cornersNow)) === 3 && (await storedCorners()) === 3,
+  5000,
+);
 check(
   'the third corner is placed and kept in the draft before the reload',
   isThirdKept,
