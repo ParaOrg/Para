@@ -27,8 +27,8 @@ export interface EstablishmentsDrawn {
   /** OpenStreetMap's terminals as markers (terminal-markers.ts). */
   hasTerminalMarkers: boolean;
   /**
-   * The zoom the places start at, none of them farther out, the chunk fetched only there: the
-   * public map's, with its hintuans (NAMES_FROM, 500 m on the scale bar). Else each its own.
+   * Where every place starts, the chunk fetched only from there: the public map's, with its hintuans
+   * (NAMES_FROM, 500 m on the scale bar). Without it, each layer from its own zoom.
    */
   fromZoom?: number;
 }
@@ -44,7 +44,7 @@ export const ESTABLISHMENTS_NEAR_ZOOM = 10;
 
 /**
  * Draws the establishments once a style that wants them arrives and the map is near their zooms
- * (ESTABLISHMENTS_NEAR_ZOOM), as the page opens, at the first zoom in or after a switch, and each
+ * (ESTABLISHMENTS_NEAR_ZOOM, or the map's own `fromZoom`), as the page opens, at the first zoom in or after a switch, and each
  * marker the first time the map asks for it. MapLibre lays the waiting places out again once their
  * image arrives. Once per map.
  */
