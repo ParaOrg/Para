@@ -93,7 +93,6 @@ const SOURCE = [
   'scripts/**/*.ts',
   'workers/tiles/src/**/*.ts',
   'workers/site/src/**/*.ts',
-  'supabase/functions/**/*.ts',
 ];
 
 // The MapLibre Map methods the suites call that return the map itself (an esquery regex): see the
