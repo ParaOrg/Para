@@ -144,11 +144,11 @@ export function PublicMapApp() {
   useFootbridges(map);
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
   const needRefresh = useNeedRefresh();
-  const install = useInstallPrompt(isFirstScreenDrawn); // Never over the map as it loads.
 
   // The map's credits, the Map Data Source sheet, opened by the ⓘ: the map and the cards under it
   // are out of reach while it is open.
   const credits = useMapCredits(root);
+  const install = useInstallPrompt(isFirstScreenDrawn && !cards.open && credits.state === 'shut');
 
   return (
     // `data-directions`, `data-hotspot-taps`, `data-place-search`: for the suites on a production
@@ -247,10 +247,7 @@ export function PublicMapApp() {
                   <PlaceSearchBar
                     map={map}
                     hotspots={hotspots.hotspots}
-                    directionsAt={directionsAtHotspots(
-                      saved.directions,
-                      hotspots.linkedDirectionIds,
-                    )}
+                    directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
                     whereNow={() => where.current?.at ?? null}
                     onPick={(hotspot) => openPlace(hotspot.id)}
                     onLookAt={(point) => lookAt(map, point)}

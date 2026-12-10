@@ -24,9 +24,13 @@ const row = (id, extra) => ({
   ...extra,
 });
 
-// The first hotspot already on the map is up to date; "Waiting place" is not on it yet.
+// The first hotspot already on the map is up to date, at the revision the index published it at;
+// "Waiting place" is not on it yet.
 let stops = [
-  row(published.stops[0].id, { name: published.stops[0].name }),
+  row(published.stops[0].id, {
+    name: published.stops[0].name,
+    revision: published.source_revisions?.hotspots?.[published.stops[0].id] ?? 1,
+  }),
   row('waiting-place', { name: 'Waiting place', updated_at: new Date().toISOString() }),
 ];
 const serve = (route) => {

@@ -1,6 +1,6 @@
 // Writes the published map into public/data/:
 //   index.v6.json      schema 6, what the app reads (MAP_FILE_URL)
-//   index.v5.json, index.v4.json, index.v3.json, index.json, map.json
+//   index.v5.json, index.v4.json, index.v3.json, index.json
 //                      the older shapes, for installed apps (publish-map.mjs's header)
 //   lines/<id>.json    each direction's full line, with its orange stretches
 //   signboards/<name>  each direction's boards
@@ -17,7 +17,6 @@ import { lineFileText } from './line-file.mjs';
 export function dataPaths(root) {
   const data = join(root, 'public', 'data');
   return {
-    map: join(data, 'map.json'),
     v2: join(data, 'index.json'),
     v3: join(data, 'index.v3.json'),
     v4: join(data, 'index.v4.json'),
@@ -37,12 +36,10 @@ const readJson = (path) => {
   }
 };
 
-/** The files the last publish wrote, read back: map.json's text, and each shape that has a reader of its own. */
+/** The indexes the last publish wrote, read back. */
 export function readPrevious(paths) {
-  const { text: mapText, json: map } = readJson(paths.map);
   return {
-    mapText,
-    map,
+    v2: readJson(paths.v2).json,
     v3: readJson(paths.v3).json,
     v4: readJson(paths.v4).json,
     v5: readJson(paths.v5).json,
@@ -50,9 +47,16 @@ export function readPrevious(paths) {
   };
 }
 
-/** Writes the six map files, and answers each one's text as it was before, or null. */
+/** Shape 1, the one file every route was in: no app reads it, so one left in the folder is removed. */
+const RETIRED = ['map.json'];
+
+/**
+ * Writes the five indexes, removes a retired one still in the folder, and answers each index's
+ * text as it was before, or null.
+ */
 export function writeMapFiles(paths, files) {
-  mkdirSync(dirname(paths.map), { recursive: true });
+  mkdirSync(dirname(paths.v6), { recursive: true });
+  for (const name of RETIRED) rmSync(join(dirname(paths.v6), name), { force: true });
   const before = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
   const previous = {
     v2: before(paths.v2),
@@ -61,7 +65,6 @@ export function writeMapFiles(paths, files) {
     v5: before(paths.v5),
     v6: before(paths.v6),
   };
-  writeFileSync(paths.map, files.map);
   writeFileSync(paths.v2, files.v2);
   writeFileSync(paths.v3, files.v3);
   writeFileSync(paths.v4, files.v4);

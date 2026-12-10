@@ -1,5 +1,6 @@
 import { bboxContains, haversine, type LngLat } from '@/shared/utils/geo';
 
+import { keptWalks } from './kept-walks';
 import { lineMetres, runClearOf } from './line-index';
 import { PASS_WITHIN_M, passBounds } from './pass';
 import { distanceToRingM, type Ring } from './ring';
@@ -41,7 +42,13 @@ export function passRuns(
   ring: Ring,
   withinM = PASS_WITHIN_M,
   stepM = 1,
-): PassRun[] {
+): readonly PassRun[] {
+  return keptRuns(line, ring, withinM, stepM);
+}
+
+const keptRuns = keptWalks(walk);
+
+function walk(line: readonly LngLat[], ring: Ring, withinM: number, stepM: number): PassRun[] {
   if (ring.length < 3 || line.length < 2) return [];
   // Only segments near the box's bounds are worth sampling, and only a vertex
   // inside them is worth measuring: the ring distance is the cost here, and
