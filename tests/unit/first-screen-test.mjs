@@ -151,14 +151,20 @@ test("the public map's opening, further out, asks for none of the chunk until zo
 test('a map that opens near (the studio, at 11) draws them as its style arrives', () => {
   const map = fakeMap(11);
   drawEstablishments(map, { hasTerminalMarkers: false });
-  // Asked once as they are set up, its style not in yet: nothing to draw on.
-  assert.equal(map.anchorAsks, 1, 'asked at once');
   map.fire('styledata');
-  assert.equal(map.anchorAsks, 2, 'and as its style arrives');
+  assert.equal(map.anchorAsks, 1);
 });
 
-test("a map already styled and near (the public map's, after its first idle) draws them at once", () => {
+test("the public map's places wait for their own zoom, the hintuans' (500 m): none at its 1 km opening", () => {
+  const fromZoom = 13.89;
   const map = fakeMap(12.89);
-  drawEstablishments(map, { hasTerminalMarkers: true });
-  assert.equal(map.anchorAsks, 1);
+  drawEstablishments(map, { hasTerminalMarkers: true, fromZoom });
+  map.fire('styledata');
+  assert.equal(map.anchorAsks, 0, 'at the opening');
+  map.zoom = 13.5;
+  map.fire('zoom');
+  assert.equal(map.anchorAsks, 0, 'not yet at 500 m');
+  map.zoom = fromZoom;
+  map.fire('zoom');
+  assert.equal(map.anchorAsks, 1, 'from 500 m in');
 });

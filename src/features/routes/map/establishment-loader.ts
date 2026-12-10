@@ -26,14 +26,19 @@ export const ESTABLISHMENT_IMAGE_PREFIX = 'establishment-';
 export interface EstablishmentsDrawn {
   /** OpenStreetMap's terminals as markers (terminal-markers.ts). */
   hasTerminalMarkers: boolean;
+  /**
+   * The zoom the places start at, none of them farther out, the chunk fetched only there: the
+   * public map's, with its hintuans (NAMES_FROM, 500 m on the scale bar). Else each its own.
+   */
+  fromZoom?: number;
 }
 
 /**
  * Where the chunk is fetched and its layers added: a zoom under the lowest any of them shows at,
  * the landmarks' city zoom (LANDMARK_MIN_ZOOM, 11), so they are in by the time the map gets there.
- * The public map opens further out, at about 9, where none of them shows: its opening asks for none
- * of the chunk, the terminals' and landmarks' files or the layers' main-thread work
- * (.scratch/commuter-load/report.md, fix 3). first-screen-test holds it under every layer's zoom.
+ * The public map waits for its own `fromZoom` (EstablishmentsDrawn), closer in than it opens: its
+ * opening asks for none of the chunk, the terminals' and landmarks' files or the layers' main-thread
+ * work (.scratch/commuter-load/report.md, fix 3). first-screen-test holds it under every layer's zoom.
  */
 export const ESTABLISHMENTS_NEAR_ZOOM = 10;
 
@@ -55,14 +60,12 @@ export function drawEstablishments(map: MapLibreMap, drawn: EstablishmentsDrawn)
   // Once near, always near: a style that comes later is drawn at once, at any zoom.
   let isNear = false;
   const handleZoom = () => {
-    if (map.getZoom() < ESTABLISHMENTS_NEAR_ZOOM) return;
+    if (map.getZoom() < (drawn.fromZoom ?? ESTABLISHMENTS_NEAR_ZOOM)) return;
     isNear = true;
     map.off('zoom', handleZoom);
     addLayers();
   };
   map.on('zoom', handleZoom);
-  // Asked now too, for a map already styled and still (the public map's, after its first idle).
-  handleZoom();
   map.on('styledata', () => {
     if (isNear) addLayers();
     else handleZoom();
