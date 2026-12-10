@@ -1,6 +1,6 @@
-// The site Worker's pages: every address but /api/* is the built file, on the production site and
-// on a Preview alike, with the static-assets binding stood in for. The route report has its own
-// checks (report-worker-test.mjs).
+// The site Worker's pages: every address but /api/* and /app is the built file, on the production
+// site and on a Preview alike, and /app redirects to the map, with the static-assets binding stood
+// in for. The route report has its own checks (report-worker-test.mjs).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/site-worker-test.mjs
 import { test } from 'node:test';

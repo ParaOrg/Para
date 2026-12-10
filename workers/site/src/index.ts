@@ -3,7 +3,7 @@ import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
 
 /**
- * The site's Worker, `para`. wrangler.jsonc sends /api/* and /app/* here (run_worker_first):
+ * The site's Worker, `para`. wrangler.jsonc sends /api/*, /app and /app/* here (run_worker_first):
  * /api/report is the route report, and /app/ redirects to the map. Every other address is served
  * from dist/ without this script running; one that still reaches it is passed to the same files.
  */
