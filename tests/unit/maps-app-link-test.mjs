@@ -27,6 +27,10 @@ test("Android's link names the end and carries its name, latitude first", () => 
     mapsAppLink('android', FROM, TO, 'SM North EDSA'),
     'geo:14.609100,121.058300?q=14.609100,121.058300(SM%20North%20EDSA)',
   );
+  assert.equal(
+    mapsAppLink('android', FROM, TO, 'SM (North)'),
+    'geo:14.609100,121.058300?q=14.609100,121.058300(SM%20%28North%29)',
+  );
 });
 
 test("iPhone's link names both ends and asks for walking", () => {

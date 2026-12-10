@@ -12,6 +12,10 @@ export function mapsPlatformOf(userAgent: string): MapsPlatform {
 
 const coord = ([lng, lat]: LngLat): string => `${lat.toFixed(6)},${lng.toFixed(6)}`;
 
+/** A name for a `geo:` label: brackets end the label, so they are encoded too. */
+const labelOf = (name: string): string =>
+  encodeURIComponent(name).replace(/\(/g, '%28').replace(/\)/g, '%29');
+
 /**
  * A link that hands a walk to the phone's own maps app for a real path (go-here ticket 05, question
  * 4). Android's `geo:` link names one place, so it opens the end, and the commuter's app routes from
@@ -25,7 +29,7 @@ export function mapsAppLink(
   toName?: string,
 ): string {
   if (platform === 'android') {
-    const label = toName ? `(${encodeURIComponent(toName)})` : '';
+    const label = toName ? `(${labelOf(toName)})` : '';
     return `geo:${coord(to)}?q=${coord(to)}${label}`;
   }
   if (platform === 'ios') {
