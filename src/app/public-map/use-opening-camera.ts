@@ -3,7 +3,13 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 import { isLocationGranted, type CommuterLocationHandle } from '@/features/locator';
 import { openingView } from '@/features/routes/map/opening-view';
-import type { Direction } from '@/features/routes/model/routes';
+
+/** The map's position when the camera first saw it: a later view goes there only if it is unmoved. */
+interface OpeningAt {
+  map: MapLibreMap;
+  center: ReturnType<MapLibreMap['getCenter']>;
+  zoom: number;
+}
 
 /**
  * The public map's camera as it first looks, after MapView made it on its opening view
@@ -15,25 +21,22 @@ import type { Direction } from '@/features/routes/model/routes';
  * - A commuter whose browser already allows their location is located at once, as a tap on the
  *   locator would, so its first fix brings the camera to them at the zoom it is at. Asked only of a
  *   browser that answers "granted": no prompt, and nothing leaves the phone (ADR 0004).
+ * - With no view (the index did not load), it asks again once the routes have loaded.
  */
 export function useOpeningCamera(
   map: MapLibreMap | null,
   locator: RefObject<CommuterLocationHandle | null>,
-  directions: readonly Direction[],
+  hasDirections: boolean,
 ) {
   /** Keep the first map position across direction reloads, so a late result does not undo a pan. */
-  const openingAt = useRef<{
-    map: MapLibreMap;
-    center: ReturnType<MapLibreMap['getCenter']>;
-    zoom: number;
-  } | null>(null);
+  const openingAt = useRef<OpeningAt | null>(null);
 
   useEffect(() => {
     if (!map) return;
-    if (openingAt.current?.map !== map)
+    if (openingAt.current?.map !== map) {
       openingAt.current = { map, center: map.getCenter(), zoom: map.getZoom() };
+    }
     const opening = openingAt.current;
-    if (!opening) return;
     let isCancelled = false;
     void openingView()
       .then((view) => {
@@ -41,11 +44,12 @@ export function useOpeningCamera(
           map.getZoom() === opening.zoom && map.getCenter().distanceTo(opening.center) === 0;
         if (view && !isCancelled && isStill && opening.zoom !== view.zoom) map.jumpTo(view);
       })
-      .catch(() => undefined);
+      // The map still opens where MapView made it; the view is asked again once the routes load.
+      .catch((error: unknown) => console.warn('The opening view could not be worked out', error));
     return () => {
       isCancelled = true;
     };
-  }, [map, directions]);
+  }, [map, hasDirections]);
 
   useEffect(() => {
     if (!map) return;
