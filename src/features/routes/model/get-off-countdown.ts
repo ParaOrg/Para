@@ -84,6 +84,26 @@ function progressAfter(
 }
 
 /**
+ * On a loop, where the stop is (on alongM's scale) once a step forward has carried the commuter past
+ * it; until then the count runs round the loop. A step much longer along the line than the commuter
+ * moved is the progress finding the other way of a road run both ways, not a ride past the stop.
+ */
+function stopRiddenPast(
+  trip: GetOffTrip,
+  whole: number,
+  fix: LngLat,
+  moved: GetOffProgress,
+  previous: GetOffProgress | null,
+): number | undefined {
+  if (!trip.isLoop || !previous) return undefined;
+  const wasAheadM = mod(metresAlong(trip.line, trip.getOffAt) - previous.alongM, whole);
+  const stepM = moved.alongM - previous.alongM;
+  const movedM = Math.hypot(...metresEastNorth(previous.at, fix));
+  const isRiddenPast = stepM > wasAheadM && stepM <= 2 * movedM + GET_OFF_HERE_M;
+  return isRiddenPast ? previous.alongM + wasAheadM : undefined;
+}
+
+/**
  * How far the commuter is from their stop (go-here ticket 06): the hintuans left before it, or the
  * metres when the line has none between. The fix counts by its projection onto the line, so one
  * beside the road is on it, and the count never goes back up when a fix wobbles, as `previous`, the
@@ -107,13 +127,8 @@ export function getOffCountdown(
     const diff = metresAlong(trip.line, to) - moved.alongM;
     return trip.isLoop ? mod(diff, whole) : diff;
   };
-  // On a loop the stop's lap is fixed once a step forward brings it within GET_OFF_NEXT_M. Until
-  // then the count runs round the loop, so a first fix on the wrong way of a shared road, or boarding
-  // just past the stop, never fixes it; once fixed, a commuter carried past it hears "past".
   const aheadM = ahead(trip.getOffAt);
-  const isNearing =
-    trip.isLoop && previous !== null && moved.alongM > previous.alongM && aheadM <= GET_OFF_NEXT_M;
-  const stopAlongM = previous?.stopAlongM ?? (isNearing ? moved.alongM + aheadM : undefined);
+  const stopAlongM = previous?.stopAlongM ?? stopRiddenPast(trip, whole, fix, moved, previous);
   const progress = stopAlongM === undefined ? moved : { ...moved, stopAlongM };
   const remaining = stopAlongM === undefined ? aheadM : stopAlongM - moved.alongM;
   if (Math.abs(remaining) <= GET_OFF_HERE_M) return { status: { kind: 'here' }, progress };
