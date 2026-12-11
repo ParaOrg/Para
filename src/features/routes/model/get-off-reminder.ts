@@ -1,5 +1,4 @@
-import type { GetOffStatus } from './get-off-countdown';
-import { GET_OFF_NEXT_M } from './get-off-countdown';
+import { GET_OFF_NEXT_M, type GetOffStatus } from './get-off-countdown';
 
 export type Reminder = 'two' | 'next' | 'here';
 
@@ -16,7 +15,10 @@ function reminderFor(status: GetOffStatus): Reminder | null {
   return null;
 }
 
-/** The next reminder, never repeating or going back to an earlier one. */
+/**
+ * What the reminder says now, or null for nothing: two hintuans to go, then the next one, then
+ * here, each once and never an earlier one after a later one. `last` is what it said before.
+ */
 export function nextReminder(status: GetOffStatus, last: Reminder | null): Reminder | null {
   const now = reminderFor(status);
   if (now === null) return null;
