@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
+
 import { BASEMAPS } from './basemap';
 import { BASEMAP_THUMBNAILS } from './basemap-thumbnails';
 import { MapViewPill } from './map-view-pill';
@@ -75,34 +77,30 @@ export const CardOpen: Story = {
   },
 };
 
-/** The shadow drawn over what one of the pill's buttons holds. */
-const shadowOf = (button: HTMLElement): string => {
-  const layer = button.querySelector<HTMLElement>(':scope > span.absolute');
-  if (!layer) throw new Error('no shadow layer');
-  return getComputedStyle(layer).boxShadow;
-};
+/** The class of the shadow layer drawn over what one of the pill's buttons holds. */
+const layerClassOf = (button: HTMLElement): string | undefined =>
+  button.querySelector(':scope > span.absolute')?.className;
 
 /**
- * Hovered by a mouse: the Special voice's hover, the filter's own (SPECIAL_SHADOW_LAYER), on the
- * design button; while the map loads, the design button waits, and shows no hover.
+ * Both buttons carry the Special voice's hover and pressed shadows, the filter's own
+ * (SPECIAL_SHADOW_LAYER). A story's pointer events set no CSS :hover, so the look itself under a
+ * real mouse is where-test's.
  */
-export const Hovered: Story = {
+export const HoverLook: Story = {
   play: async ({ canvasElement }) => {
-    const design = within(canvasElement).getByRole('button', { name: 'Map design' });
-    const rest = shadowOf(design);
-    await userEvent.hover(design);
-    await waitFor(() => expect(shadowOf(design)).not.toBe(rest));
+    const canvas = within(canvasElement);
+    for (const name of ['Map design', 'Switch to 3D view']) {
+      await expect(layerClassOf(canvas.getByRole('button', { name }))).toContain(
+        SPECIAL_SHADOW_LAYER,
+      );
+    }
   },
 };
 
-/** While the map loads, the design button waits: a mouse over it draws no hover. */
-export const MapLoadingHovered: Story = {
+/** While the map loads, the design button is disabled, which its hover waits on (group-enabled). */
+export const MapLoadingNoHover: Story = {
   args: { isMapLoaded: false },
   play: async ({ canvasElement }) => {
-    const design = within(canvasElement).getByRole('button', { name: 'Map design' });
-    const rest = shadowOf(design);
-    await userEvent.hover(design);
-    await new Promise((settle) => setTimeout(settle, 300));
-    await expect(shadowOf(design)).toBe(rest);
+    await expect(within(canvasElement).getByRole('button', { name: 'Map design' })).toBeDisabled();
   },
 };

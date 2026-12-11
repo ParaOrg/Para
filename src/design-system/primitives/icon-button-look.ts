@@ -24,14 +24,15 @@ export const VARIANT = {
 } satisfies Record<Variant, string>;
 
 /**
- * The special voice's shadow for a button that draws it on a layer over what it holds (the
- * locator's, the map style's and the view mode's buttons, whose `group` the layer is in): rest,
- * hover and pressed as `special`'s, both only while the button is enabled, so pressed, written
- * the same way and after it, wins over hover as `special`'s does.
+ * The special voice's shadow for a button that draws it on an `absolute inset-0` layer over what
+ * it holds; the button carries `group`. Rest, hover and pressed as `special`'s, the last two only
+ * while the button is enabled and not aria-disabled, so pressed, written the same way and after
+ * it, wins over hover as `special`'s does.
  */
 export const SPECIAL_SHADOW_LAYER =
-  'shadow-special-button-rest group-enabled:group-hover:shadow-special-button-hover ' +
-  'group-enabled:group-active:shadow-special-button-pressed';
+  'shadow-special-button-rest ' +
+  'group-enabled:group-not-aria-disabled:group-hover:shadow-special-button-hover ' +
+  'group-enabled:group-not-aria-disabled:group-active:shadow-special-button-pressed';
 
 // Large is 48px round (10px around a 28px icon); Base 40px (8px around 24px);
 // Small 32px (6px around 20px).

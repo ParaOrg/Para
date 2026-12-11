@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
+
+import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
 
 import { LocatorButton } from './locator-button';
 
@@ -59,19 +61,15 @@ export const Pressed: Story = {
 };
 
 /**
- * Hovered by a mouse: the Special voice's hover, the filter's own (SPECIAL_SHADOW_LAYER), on the
- * shadow drawn over what the button holds.
+ * The Special voice's hover and pressed shadows, the filter's own (SPECIAL_SHADOW_LAYER), on the
+ * layer drawn over what the button holds. A story's pointer events set no CSS :hover, so the
+ * look itself under a real mouse is where-test's.
  */
-export const Hovered: Story = {
+export const HoverLook: Story = {
   args: { mode: 'TrackOwnLocation' },
   play: async ({ canvasElement }) => {
     const button = within(canvasElement).getByRole('button', { name: 'Show where I am' });
-    const layer = button.querySelector<HTMLElement>(':scope > span.absolute');
-    if (!layer) throw new Error('no shadow layer');
-    const rest = getComputedStyle(layer).boxShadow;
-    await userEvent.hover(button);
-    await waitFor(() => expect(getComputedStyle(layer).boxShadow).not.toBe(rest));
-    await userEvent.unhover(button);
-    await waitFor(() => expect(getComputedStyle(layer).boxShadow).toBe(rest));
+    const layer = button.querySelector(':scope > span.absolute');
+    await expect(layer?.className).toContain(SPECIAL_SHADOW_LAYER);
   },
 };
