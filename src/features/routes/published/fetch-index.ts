@@ -2,7 +2,6 @@ import { askMapFile } from './ask-map-file';
 import type { Index } from './index-schema';
 import { MAP_FILE_SCHEMA, MAP_FILE_URL, SERVED_FROM_HEADER, STORED_OLD } from './map-file';
 import { parseIndex, type ReadIndex } from './parse-index';
-import type { Direction } from '../model/direction-schema';
 
 /**
  * The published index, fetched, validated and shared: the public map's one
@@ -17,10 +16,10 @@ import type { Direction } from '../model/direction-schema';
 
 let inFlight: Promise<Index> | null = null;
 let stale = false;
-/** How the last load ended, once it has: its index, or null for a failure; null while it is on its way (openingDirections). */
+/** How the last load ended, once it has: its index, or null for a failure; null while it is on its way (openingIndex). */
 let settled: { file: Index | null } | null = null;
 /**
- * This load's read of the copy kept of MAP_FILE_URL (openingDirections), its text beside it. A
+ * This load's read of the copy kept of MAP_FILE_URL (openingIndex), its text beside it. A
  * network's answer of the same text is that copy: read once, not a second time. Dropped as the
  * load ends.
  */
@@ -38,7 +37,7 @@ async function storedCopy(stop?: () => boolean): Promise<Index | null> {
 
 /**
  * This load's read of the copy kept of MAP_FILE_URL, shared by whoever asks first (indexToDraw,
- * openingDirections, a failed answer), and not parsed once the network has answered.
+ * openingIndex, a failed answer), and not parsed once the network has answered.
  */
 let keptOfThisPath: Promise<Index | null> | null = null;
 export const readKept = () =>
@@ -102,7 +101,7 @@ export function fetchIndex(): Promise<Index> {
           return copy;
         };
         if (!res.ok) return kept(`HTTP ${res.status}`);
-        // A return visit's answer is most often the very copy just read (openingDirections,
+        // A return visit's answer is most often the very copy just read (openingIndex,
         // index-to-draw.ts). Compared once the answer's text is in: on a weak signal the copy is
         // read while the body still comes.
         const body = await text().catch(() => null);
@@ -153,35 +152,24 @@ export function fetchIndex(): Promise<Index> {
 }
 
 /**
- * The directions the public map opens framed on (MapView's `openOn`), asked
- * as the map is about to be made: the index's, when its load has ended by
- * then; the copy the worker kept on an earlier visit when it has not
- * (storedCopy, read only then: it costs a parse of the whole file), unless
- * the file comes while it is read; and with no copy kept, the file once it
- * comes. MapView waits for it no more than a second (OPENING_WAIT_MS), and
- * opens without it, the routes framed as they come, as it does after a load
- * that failed. Without that wait the map is made at its fixed centre at zoom
- * 11, and fetches that view's tiles only for the routes' fit to throw them
- * away (MapView, `openOn`). The public map draws its routes from that copy
- * too (index-to-draw.ts), and frames them once: a newer file brought after
- * it takes its place where the camera already is.
+ * The index the public map opens on (MapView's `openOn`, opening-view.ts), asked as the map is
+ * about to be made: the load's, when it has ended by then; the copy the worker kept on an earlier
+ * visit when it has not (storedCopy, read only then: it costs a parse of the whole file), unless
+ * the file comes while it is read; and with no copy kept, the file once it comes. MapView waits for
+ * it no more than a second (OPENING_WAIT_MS). The public map draws its routes from that copy too
+ * (index-to-draw.ts): a newer file brought after it takes its place where the camera already is.
  */
-export async function openingDirections(): Promise<Direction[] | null> {
+export async function openingIndex(): Promise<Index | null> {
   // The load's end as it is now: undefined while it is on its way.
-  const ended = () => (settled ? (settled.file?.directions ?? null) : undefined);
+  const ended = () => (settled ? settled.file : undefined);
   const now = ended();
   if (now !== undefined) return now;
   // Not read at all once the load has ended: the file is what the map opens on.
   const copy = await storedCopy(() => ended() !== undefined).catch(() => null);
   const since = ended();
   if (since !== undefined) return since;
-  if (copy) return copy.directions;
-  return inFlight
-    ? inFlight.then(
-        (file) => file.directions,
-        () => null,
-      )
-    : null;
+  if (copy) return copy;
+  return inFlight ? inFlight.catch(() => null) : null;
 }
 
 /** Whether this load has ended: answered, or failed (index-to-draw.ts). */

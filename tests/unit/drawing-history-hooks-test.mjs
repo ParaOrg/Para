@@ -411,10 +411,11 @@ test("a point's double-click records once when it changes the curve", () => {
 test('a bend records once, on its first move past a wobble', () => {
   const { ctx, map, log } = gestureContext();
   lineBendHandlers(ctx).attach();
-  map.fire('mousedown', mouse(100, 100, { features: [{ properties: { index: 0 } }] }));
-  map.fire('mousemove', mouse(101, 100));
-  map.fire('mousemove', mouse(110, 100));
-  map.fire('mousemove', mouse(120, 100));
+  // Pressed on the stretch, where the fake map draws it: every point projects to the top left.
+  map.fire('mousedown', mouse(0, 0, { features: [{ properties: { index: 0 } }] }));
+  map.fire('mousemove', mouse(1, 0));
+  map.fire('mousemove', mouse(10, 0));
+  map.fire('mousemove', mouse(20, 0));
   release();
   assert.deepEqual(log, ['hold', 'record', 'reshape', 'reshape', 'let go']);
 });
@@ -603,6 +604,7 @@ test("a Mac's Ctrl+click on a point is its right-click: no hold, so the point is
   assert.equal(d.now.canUndo, true, 'nothing held');
   await act(async () =>
     map.fire('contextmenu draw-point-dots', {
+      point: { x: 0, y: 0 },
       features: [{ properties: { index: 1 } }],
       preventDefault: noop,
     }),

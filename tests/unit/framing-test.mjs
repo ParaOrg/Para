@@ -1,8 +1,6 @@
-// The public map opens framed on the routes (the owner's Q1, 2026-10-04):
-// src/features/routes/map/framing.ts. The box it frames is the one useSavedRoutes'
-// fit framed after the map's 'load' until then; the fit itself now runs on
-// the public map only if what came frames otherwise, and never once the
-// commuter has moved the map. The studio's map is framed as it always was.
+// The map's framing (src/features/routes/map/framing.ts): the studio's map is
+// framed on the routes as they come, as it always was; the public map opens
+// on a view of its own (opening-view.ts) and is never framed on the routes.
 // And the map's 12 s to load, which on the public map counts again from its
 // style, when its routes go on (review of Q1, 2026-10-05). And "Loading
 // map…", which on the public map goes with the first frame that draws its
@@ -21,7 +19,6 @@ import {
   loadingLifts,
   openedOn,
   routesBounds,
-  sameBounds,
   within,
 } from '../../src/features/routes/map/framing.ts';
 import { ROUTES_LINE } from '../../src/features/routes/map/rail-rest-layers.ts';
@@ -79,9 +76,9 @@ test('fewer than two points frame nothing, as the fit did', () => {
   assert.equal(oldBox([direction('a', line([121, 14.6]))]), null);
 });
 
-test("the framing is the fit's: 100 px clear of the edges, zoom 13 at most", () => {
+test("the studio's framing is the fit's: 100 px clear of the edges, zoom 13 at most", () => {
   assert.deepEqual({ ...ROUTES_FRAMING }, { padding: 100, maxZoom: 13 });
-  // useSavedRoutes and MapView both read it, so neither can drift from the other.
+  // useSavedRoutes fits with it; MapView opens the public map on its own view, never on it.
   const hook = readFileSync(
     new URL('../../src/features/routes/map/use-saved-routes.ts', import.meta.url),
     'utf8',
@@ -91,34 +88,11 @@ test("the framing is the fit's: 100 px clear of the edges, zoom 13 at most", () 
     'utf8',
   );
   assert.match(hook, /map\.fitBounds\(bounds, \{ \.\.\.ROUTES_FRAMING, duration: 0 \}\)/);
-  assert.match(view, /bounds: framing, fitBoundsOptions: ROUTES_FRAMING/);
+  assert.match(view, /\.\.\.framing,/);
+  assert.doesNotMatch(view, /fitBoundsOptions|ROUTES_FRAMING/);
 });
 
-test('sameBounds: corner for corner, and never with none', () => {
-  const a = [
-    [120.9, 14.6],
-    [121.1, 14.8],
-  ];
-  assert.equal(
-    sameBounds(a, [
-      [120.9, 14.6],
-      [121.1, 14.8],
-    ]),
-    true,
-  );
-  assert.equal(
-    sameBounds(a, [
-      [120.9, 14.6],
-      [121.1, 14.80001],
-    ]),
-    false,
-  );
-  assert.equal(sameBounds(null, a), false);
-  assert.equal(sameBounds(a, null), false);
-  assert.equal(sameBounds(null, null), false);
-});
-
-/** As much of a MapLibre map as openedOn uses, firing events by hand. */
+/** As much of a MapLibre map as the clocks use, firing events by hand. */
 function eventedMap() {
   const listeners = new Map();
   return {
@@ -137,96 +111,16 @@ function eventedMap() {
     count: () => [...listeners.values()].reduce((n, fs) => n + fs.length, 0),
   };
 }
-const box = [
-  [120.97, 14.48],
-  [121.12, 14.78],
-];
-const other = [
-  [120.97, 14.48],
-  [121.13, 14.78],
-];
 
 test("the studio's map, never opened through openedOn, is framed as it always was", () => {
-  assert.equal(framesRoutes(eventedMap(), box), true);
+  assert.equal(framesRoutes({}), true);
 });
 
-test('the public map opened on the routes is not framed again on the same box; a different box is framed', () => {
-  const map = eventedMap();
-  openedOn(map, box);
-  assert.equal(
-    framesRoutes(map, [
-      [120.97, 14.48],
-      [121.12, 14.78],
-    ]),
-    false,
-    'the same box: it is there already',
-  );
-  // The copy kept from an earlier visit framed it, and the network brought another.
-  assert.equal(framesRoutes(map, other), true);
-});
-
-test('opened on nothing (the file still on its way, no copy kept), the routes are framed as they come', () => {
-  const map = eventedMap();
-  openedOn(map, null);
-  assert.equal(framesRoutes(map, box), true);
-});
-
-test("a commuter's drag, zoom, turn or tilt before the routes come keeps the map where they took it", () => {
-  for (const type of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart']) {
-    const map = eventedMap();
-    openedOn(map, null);
-    assert.equal(map.count(), 6, 'six gestures listened for');
-    map.fire(type, { originalEvent: { type: 'touchmove' } });
-    assert.equal(framesRoutes(map, box), false, `after a ${type}`);
-    assert.equal(map.count(), 0, 'and no longer listened for once one came');
-    // Opened on a box and taken elsewhere: a different box is not framed either.
-    const framed = eventedMap();
-    openedOn(framed, box);
-    framed.fire(type, { originalEvent: {} });
-    assert.equal(framesRoutes(framed, other), false);
-  }
-});
-
-// Two inputs that none of the four above carry (review of the owner's Q1,
-// 2026-10-05), as MapLibre 6.7 fires them: an arrow key eases the map with
-// its zoom, bearing and pitch kept, so only its 'movestart' carries the key
-// (handler/keyboard.ts, camera.ts _prepareEase); a shift-drag's box fires
-// 'boxzoomstart' with the mouse, then zooms with no input (box_zoom.ts,
-// fitScreenCoordinates).
-test("a commuter's pan by the arrow keys, or box drawn to zoom to, keeps the map where they took it", () => {
-  const key = eventedMap();
-  openedOn(key, null);
-  key.fire('movestart', { originalEvent: { type: 'keydown', key: 'ArrowRight' } });
-  key.fire('move', { originalEvent: { type: 'keydown' } });
-  assert.equal(framesRoutes(key, box), false, 'after an arrow key');
-  assert.equal(key.count(), 0, 'and no longer listened for');
-
-  const shift = eventedMap();
-  openedOn(shift, box);
-  shift.fire('boxzoomstart', { originalEvent: { type: 'mousemove', shiftKey: true } });
-  // The zoom to the box as MapLibre makes it: no input on its events.
-  shift.fire('movestart', {});
-  shift.fire('zoomstart', {});
-  assert.equal(
-    framesRoutes(shift, other),
-    false,
-    'after a box zoom, a different box is not framed either',
-  );
-  assert.equal(shift.count(), 0);
-});
-
-test("the app's own moves are no gesture: they carry no input (a fit, a glide, APP_MOVE, a resize)", () => {
-  const map = eventedMap();
-  openedOn(map, null);
-  map.fire('zoomstart', {});
-  map.fire('dragstart', { appMove: true });
-  map.fire('movestart', {});
-  map.fire('movestart', { appMove: true });
-  // A resize hands MapLibre's ResizeObserver entries on as its event data.
-  map.fire('movestart', { 0: { contentRect: {} } });
-  map.fire('boxzoomstart', {});
-  assert.equal(framesRoutes(map, box), true);
-  assert.equal(map.count(), 6);
+test('the public map, opened on its own view, is never framed on the routes', () => {
+  const map = {};
+  openedOn(map);
+  assert.equal(framesRoutes(map), false);
+  assert.equal(framesRoutes({}), true, 'another map is not');
 });
 
 test('within: the value that comes in time; none for one that fails or comes late', async () => {

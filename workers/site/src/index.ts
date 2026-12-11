@@ -3,9 +3,9 @@ import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
 
 /**
- * The site's Worker, `para`. wrangler.jsonc sends /api/* here (run_worker_first): /api/report is the
- * route report. Every other address is served from dist/ without this script running; one that
- * still reaches it is passed to the same files.
+ * The site's Worker, `para`. wrangler.jsonc sends /api/*, /app and /app/* here (run_worker_first):
+ * /api/report is the route report, and /app/ redirects to the map. Every other address is served
+ * from dist/ without this script running; one that still reaches it is passed to the same files.
  */
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
@@ -28,6 +28,13 @@ const notFound = (): Response =>
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
   });
 
+/**
+ * The download page that was at /app/ is gone; old links and the posters' QR codes land on the map.
+ * A 302, not a 301: a browser keeps a 301 for good, and the address may hold a page again.
+ */
+const isRetiredDownloadPage = (pathname: string): boolean =>
+  pathname === '/app' || pathname.startsWith('/app/');
+
 const unavailable = (): Response =>
   new Response(JSON.stringify({ code: 'unavailable' }), {
     status: 503,
@@ -35,7 +42,9 @@ const unavailable = (): Response =>
   });
 
 async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
+  if (isRetiredDownloadPage(pathname)) return Response.redirect(new URL('/', url).toString(), 302);
   if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
   if (pathname !== '/api/report') return notFound();
   const databaseUrl = env.REPORT_DATABASE_URL;

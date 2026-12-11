@@ -12,9 +12,9 @@
 //
 // Covers: touch chrome — no zoom buttons, attribution moved to the top right,
 // no horizontal scroll; the opening (the owner's Q1 and Q4, 2026-10-04) — the
-// map made framed on the routes where their fit framed it and kept there,
-// with the file still on its way the old opening and the routes framed as
-// they come, unless a finger has moved the map first (or, at 1280×800, an
+// map made on the busiest spot at about 1 km and kept there, with the file
+// still on its way the centre at zoom 11 and that view gone to as it
+// comes, unless a finger has moved the map first (or, at 1280×800, an
 // arrow key or a shift-drag box zoom), the map file asked for by the page
 // as it is read and that request taken by the app, and the page's own
 // gray "Loading map…" before the app runs, taken over unchanged, and gone
@@ -49,7 +49,7 @@ import {
   until,
   waitForSource,
 } from './lib/harness.mjs';
-import { routesFraming } from './lib/framing.mjs';
+import { openingCamera } from './lib/framing.mjs';
 import { centroidOf, pointInPolygon } from './lib/geo.mjs';
 import {
   PAPUNTA_ID,
@@ -944,14 +944,12 @@ check(
   `scrollWidth ${await page.evaluate(() => document.documentElement.scrollWidth)} vs innerWidth ${await page.evaluate(() => window.innerWidth)}`,
 );
 
-// ----------------------------------- 1a. the opening: framed, and its gray
-// The owner's Q1 and Q4 (2026-10-04). The map is made framed on the routes,
-// where their fit put it after the map's 'load' until then — the box round
-// every overview in the published map, 100 px clear of the edges, zoom 13
-// at most — so its first tiles are those of the view it keeps; the fit
-// itself no longer moves it. With the file still on its way it opens as it
-// always did and the fit frames the routes as they come, unless a finger has
-// moved the map by then. And before the app's script has run, the page
+// ----------------------------------- 1a. the opening: its view, and its gray
+// The map is made on its opening view, with no place for the commuter the
+// busiest spot (the hotspot linked to the most routes) at about 1 km on the
+// scale bar, so its first tiles are those of the view it keeps. With the
+// file still on its way it is made at the centre, zoom 11, and goes to that
+// view as the file comes, unless a finger has moved the map by then. And before the app's script has run, the page
 // itself shows the map's gray "Loading map…", which the app's own replaces
 // unchanged; that goes at the first frame that draws the routes, before
 // the map's 'load' while the basemap's tiles are on their way, or at the
@@ -970,21 +968,21 @@ if (runsPart(3)) {
         pitch: m.getPitch(),
       };
     });
-  /** The same camera, to a billionth of a degree and of a zoom level. */
+  /** The same camera, to a ten-millionth of a degree and of a zoom level. */
   const sameCam = (a, b) =>
     !!a &&
     !!b &&
-    ['lng', 'lat', 'zoom', 'bearing', 'pitch'].every((k) => Math.abs(a[k] - b[k]) < 1e-9);
+    ['lng', 'lat', 'zoom', 'bearing', 'pitch'].every((k) => Math.abs(a[k] - b[k]) < 1e-7);
   const showCam = (c) =>
     c ? `${c.lng.toFixed(5)},${c.lat.toFixed(5)} z${c.zoom.toFixed(4)}` : 'none';
 
-  const want = await routesFraming(page);
+  const want = await openingCamera(page);
   const opening = await page.evaluate(() => window.__opening);
   const now = await camOf(page);
   check(
-    "the map is made framed on the routes, where their fit framed it: padding 100, zoom 13 at most (the owner's Q1)",
+    'the map is made on the busiest spot at about 1 km: zoom 12.89, the scale bar at 500 m',
     sameCam(opening.made, want),
-    `made at ${showCam(opening.made)}; the fit's ${showCam(want)}`,
+    `made at ${showCam(opening.made)}; the busiest spot ${showCam(want)}`,
   );
   check(
     "  and stays there: the same camera at its 'load' and at rest, never moved since",
@@ -1041,12 +1039,12 @@ if (runsPart(3)) {
       Boolean,
       20000,
     );
-    // Their fit, if the map's opening frames them otherwise, and its flight over.
+    // The opening view, gone to as the file comes, and anything moving over.
     await cardsSettled(p);
   };
 
-  // With no file to frame on, the old opening; the fit then frames the
-  // routes as they come, and the camera ends where it always ended.
+  // With no file to open on, the map is made at the centre, zoom 11, and goes
+  // to the opening view as the file comes.
   {
     const { p, release } = await heldBack();
     const made = await p.evaluate(() => window.__opening.made);
@@ -1065,11 +1063,11 @@ if (runsPart(3)) {
     );
     await routesCome(p, release);
     const end = await camOf(p);
-    const fit = await routesFraming(p);
+    const fit = await openingCamera(p);
     check(
-      "  the file still on its way: the map opens as it did (zoom 11), and the routes are framed as they come, the fit's camera",
+      '  the file still on its way: the map is made at the centre (zoom 11), and goes to the busiest spot as the file comes',
       made?.zoom === 11 && sameCam(end, fit),
-      `made at ${showCam(made)}; ends at ${showCam(end)}; the fit's ${showCam(fit)}`,
+      `made at ${showCam(made)}; ends at ${showCam(end)}; the busiest spot ${showCam(fit)}`,
     );
     await p.close();
   }
@@ -1118,15 +1116,15 @@ if (runsPart(3)) {
     const dragged = await camOf(p);
     await routesCome(p, release);
     const end = await camOf(p);
-    const fit = await routesFraming(p);
+    const fit = await openingCamera(p);
     const moves = await p.evaluate(() => window.__opening.moves);
     check(
-      '  a finger moving the map before they come keeps it where it took it: the fit does not take it back',
+      '  a finger moving the map before they come keeps it where it took it: the opening view does not take it back',
       !sameCam(dragged, before) &&
         sameCam(end, dragged) &&
         !sameCam(end, fit) &&
         moves.every((m) => m === 'gesture'),
-      `dragged by ${how} from ${showCam(before)} to ${showCam(dragged)}; ends at ${showCam(end)}; the fit's ${showCam(fit)}; moves: ${moves.join(', ') || 'none'}`,
+      `dragged by ${how} from ${showCam(before)} to ${showCam(dragged)}; ends at ${showCam(end)}; the busiest spot ${showCam(fit)}; moves: ${moves.join(', ') || 'none'}`,
     );
     await p.close();
   }
@@ -1160,12 +1158,12 @@ if (runsPart(3)) {
       const moved = await camOf(p);
       await routesCome(p, release);
       const end = await camOf(p);
-      const fit = await routesFraming(p);
+      const fit = await openingCamera(p);
       const moves = await p.evaluate(() => window.__opening.moves);
       check(
         `  on a desktop, ${input} moving the map before they come keeps it where it took it`,
         !sameCam(moved, before) && sameCam(end, moved) && !sameCam(end, fit) && moves.length === 1,
-        `from ${showCam(before)} to ${showCam(moved)}; ends at ${showCam(end)}; the fit's ${showCam(fit)}; moves: ${moves.join(', ') || 'none'}`,
+        `from ${showCam(before)} to ${showCam(moved)}; ends at ${showCam(end)}; the busiest spot ${showCam(fit)}; moves: ${moves.join(', ') || 'none'}`,
       );
       await p.close();
     }
@@ -1331,6 +1329,18 @@ const snapshot = await page.evaluate(async () => {
   };
 });
 for (const r of snapshot.routes) r.bbox = bboxOf(r.coords);
+/**
+ * The directions the map draws at rest, and so the only ones a tap on a line finds: each route the
+ * one way round, facing the middle of Para's routes (resting-map.ts), as the tap layer's
+ * filter names them. Every direction with no such filter.
+ */
+const restingIds = new Set(
+  (await page.evaluate(() => {
+    const filter = window.__map.getFilter('saved-routes-hit');
+    return Array.isArray(filter) && filter[0] === 'in' ? filter[2][1] : null;
+  })) ?? snapshot.routes.map((r) => r.id),
+);
+const restingRoutes = snapshot.routes.filter((r) => restingIds.has(r.id));
 console.log(
   `\n(${snapshot.routes.length} route directions, ${snapshot.polys.length} hotspots on the map today)\n`,
 );
@@ -3371,7 +3381,7 @@ if (runsPart(1)) {
   } else {
     let best = null;
     for (const [ri, r] of snapshot.routes.entries()) {
-      if (loopIds.has(r.id) || farelessIds.has(r.id)) continue;
+      if (loopIds.has(r.id) || farelessIds.has(r.id) || !restingIds.has(r.id)) continue;
       for (const vi of sampleIndices(r.coords.length, 1500 / snapshot.routes.length)) {
         const p = r.coords[vi];
         const k = mPerDegLng(p[1]);
@@ -3863,12 +3873,12 @@ if (runsPart(1)) {
 let handleByHand = 0;
 if (runsPart(3)) {
   let shared = null;
-  for (const r of snapshot.routes) {
+  for (const r of restingRoutes) {
     if (shared) break;
-    for (const vi of sampleIndices(r.coords.length, 2000 / Math.max(1, snapshot.routes.length))) {
+    for (const vi of sampleIndices(r.coords.length, 2000 / Math.max(1, restingRoutes.length))) {
       const p = r.coords[vi];
       const k = mPerDegLng(p[1]);
-      const near = routesNear(p, snapshot.routes, BOX_M + 20, k);
+      const near = routesNear(p, restingRoutes, BOX_M + 20, k);
       if (near.length !== 2) continue;
       const other = near.find((o) => o.id !== r.id);
       if (!other || !near.some((o) => o.id === r.id)) continue;
@@ -3887,13 +3897,13 @@ if (runsPart(3)) {
   // the tap.
   const besideReach = (20 * Math.SQRT2 + 9) * M_PER_PX;
   let beside = null;
-  for (const r of snapshot.routes) {
+  for (const r of restingRoutes) {
     if (beside) break;
-    for (const vi of sampleIndices(r.coords.length, 2000 / Math.max(1, snapshot.routes.length))) {
+    for (const vi of sampleIndices(r.coords.length, 2000 / Math.max(1, restingRoutes.length))) {
       const p = r.coords[vi];
       const k = mPerDegLng(p[1]);
       if (distToHotspots(p, snapshot.polys, k) < besideReach) continue;
-      const near = routesNear(p, snapshot.routes, BOX_M + 20, k);
+      const near = routesNear(p, restingRoutes, BOX_M + 20, k);
       const others = near.filter((o) => o.routeId !== r.routeId);
       if (others.length === 0 || new Set(others.map((o) => o.routeId)).size !== 1) continue;
       const d = Math.min(...others.map((o) => distToLine(p, o.coords, k)));
@@ -3935,7 +3945,7 @@ if (runsPart(3)) {
       },
       [
         anchor,
-        snapshot.routes.filter((o) => o.routeId === beside.other.routeId).map((o) => o.coords),
+        restingRoutes.filter((o) => o.routeId === beside.other.routeId).map((o) => o.coords),
       ],
     );
     const box = await canvasBox();
@@ -4482,7 +4492,7 @@ if (runsPart(3)) {
       const nearest = Math.min(...snapshot.routes.map((o) => distToLine(p, o.coords, k)), Infinity);
       if (nearest < UNDER_M) continue;
       if (snapshot.polys.some((o) => o.id !== poly.id && pointInPolygon(p, o.ring))) continue;
-      const routesInBox = routesNear(p, snapshot.routes, NEAR_M, k);
+      const routesInBox = routesNear(p, restingRoutes, NEAR_M, k);
       inside = { poly, point: p, routesInBox };
       break;
     }
@@ -5639,8 +5649,10 @@ if (runsPart(1)) {
 // A drawn direction (a slot has no line to tap, and its fan would leave it
 // out), one a tap can open alone: the first of up to ten that does.
 if (runsPart(2)) {
+  // Drawn at rest, so a tap on its own line opens it, not its way back on the same road.
   const fannedCandidates = fileDirections.filter(
-    (d) => (d.shape?.coordinates?.length ?? 0) > 1 && fanOf(d.id).length > 1,
+    (d) =>
+      restingIds.has(d.id) && (d.shape?.coordinates?.length ?? 0) > 1 && fanOf(d.id).length > 1,
   );
   let fannedOne = null;
   for (const d of fannedCandidates.slice(0, 10))

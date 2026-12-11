@@ -6,6 +6,7 @@ import { moveHandle, toggleSmooth, type HandleRef } from './curve-handles';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { isPastDrag } from './draw-gestures';
 import { POINT_LAYER } from './draw-layers';
+import { drawnPoint } from './drawn-index';
 import { holdHandle } from './held-handle';
 import { isKeyedPress } from './selection';
 
@@ -68,8 +69,9 @@ export function handleDragHandlers(ctx: DrawContext) {
   };
 
   const onPointDoubleClick = (e: MapLayerMouseEvent) => {
-    const index = e.features?.[0]?.properties?.index;
-    if (typeof index !== 'number' || refs.area.current) return;
+    if (refs.area.current) return;
+    const index = drawnPoint(ctx, e.point, e.features?.[0]);
+    if (index === null) return;
     e.preventDefault();
     const next = toggleSmooth(refs.segments.current, refs.points.current, index);
     if (next === refs.segments.current) return;

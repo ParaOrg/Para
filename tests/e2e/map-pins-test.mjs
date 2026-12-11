@@ -239,13 +239,14 @@ async function checkNames(page, where, hotspot) {
     await settle(page, at, ZOOMED_OUT);
     await page.screenshot({ path: `${SHOTS}/public-zoomed-out.png` });
   }
-  // Zoomed out round each, where a dot would be drawn: no dot of any kind on the screen, and the
-  // box still drawn where the dot gave way to it (below that, a terminal's box is too small).
+  // Zoomed out round each, where a dot would be drawn: no dot of any kind on the screen, and no box
+  // either, the routes alone, until the names come (13.89, the scale bar at 300 m), the box with
+  // them.
   for (const [kind, near, boxId] of [
     ['terminal', at, id],
     ['hintuan', hintuanAt, hintuanId],
   ]) {
-    for (const zoom of [9, 11, ZOOMED_OUT]) {
+    for (const zoom of [9, 11, ZOOMED_OUT, NAMES_IN]) {
       await settle(page, near, zoom);
       const dots = await page.evaluate(
         (dot) =>
@@ -254,16 +255,18 @@ async function checkNames(page, where, hotspot) {
             : 0,
         LAYER.dot,
       );
-      check(
-        `public map: round a ${kind}, at zoom ${zoom}, no dot${zoom < ZOOMED_OUT ? '' : '; its box still drawn'}`,
-        dots === 0 &&
-          (zoom < ZOOMED_OUT ||
-            (await until(
+      const isBoxDrawn =
+        zoom < NAMES_IN
+          ? await drawn(page, LAYER.fill, boxId)
+          : await until(
               () => drawn(page, LAYER.fill, boxId),
               (v) => v,
               3000,
-            ))),
-        `${dots} dots`,
+            );
+      check(
+        `public map: round a ${kind}, at zoom ${zoom}, no dot; ${zoom < NAMES_IN ? 'no box, the routes alone' : 'its box drawn'}`,
+        dots === 0 && isBoxDrawn === zoom >= NAMES_IN,
+        `${dots} dots; box ${isBoxDrawn ? 'drawn' : 'not drawn'}`,
       );
     }
   }

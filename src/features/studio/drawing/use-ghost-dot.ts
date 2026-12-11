@@ -7,6 +7,7 @@ import type { Segment } from '@/shared/utils/geo';
 
 import type { DrawRefs } from './draw-context';
 import { HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
+import { drawnGap } from './drawn-index';
 import { GHOST_SRC as SRC, addGhostLayer, ghostSpot, isGhostShown } from './ghost-dot';
 import { hoverSource } from './hover-source';
 import { isKeyedPress } from './selection';
@@ -24,7 +25,7 @@ import { closeTargetOf, isNearClose } from './use-connect-hint';
 /** What the ghost reads as the mouse moves: the drawing's own refs. */
 type GhostRefs = Pick<
   DrawRefs,
-  'segments' | 'area' | 'hotspots' | 'moving' | 'picking' | 'selected'
+  'points' | 'segments' | 'area' | 'hotspots' | 'moving' | 'picking' | 'selected'
 >;
 
 /** The keys held, as a mouse or a key event reports them. */
@@ -72,10 +73,11 @@ export function useGhostDot(
       if (!mouse) return clear();
       const under = (layers: string[]) =>
         e ? featuresUnder(map, e, layers) : map.queryRenderedFeatures(mouse.point, { layers });
-      const index: unknown = under([HIT_LAYER])[0]?.properties?.index;
+      const [x, y] = mouse.point;
+      const index = drawnGap({ map, refs }, { x, y }, under([HIT_LAYER])[0]);
       const closeAt = closeTargetOf(map);
       const isShown = isGhostShown({
-        gap: typeof index === 'number' ? index : null,
+        gap: index,
         isOnPoint: under([POINT_LAYER, HANDLE_DOT_LAYER]).length > 0,
         isNearClose: !!closeAt && isNearClose(map, mouse.point, closeAt),
         isPressed: mouse.buttons !== 0,
@@ -85,7 +87,7 @@ export function useGhostDot(
         isPicking: refs.picking.current !== null,
         hasSelection: refs.selected.current.length > 0,
       });
-      if (!isShown || typeof index !== 'number') return clear();
+      if (!isShown || index === null) return clear();
       const spot = ghostSpot(refs.segments.current, index, insertedAt(refs, index, mouse.lngLat));
       ghost.show({ type: 'Point', coordinates: spot });
     };

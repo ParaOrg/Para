@@ -22,7 +22,7 @@ export const MODES = MODE_FILTERS.filter((option): option is Mode => option !== 
  */
 export type ModePicks = readonly Mode[];
 
-/** No mode picked: every route listed. One array, so a new list's reset keeps the same picks. */
+/** No mode picked: every route listed. */
 export const NO_PICKS: ModePicks = [];
 
 /** The picks a single choice makes: none under All, else that one. */
@@ -106,4 +106,18 @@ const KEPT = {
 /** Whether a direction stays listed under these picks: it is a ride of any mode picked. */
 export function passesModePicks(direction: Direction, picks: ModePicks): boolean {
   return !isNarrowed(picks) || picks.some((mode) => KEPT[mode](direction));
+}
+
+/**
+ * The picks a new list of `directions` starts on: `picks` kept where `shouldKeep` and some of them
+ * pass (a tap on a line of another kind, lit by a card, lists it under All); else All.
+ */
+export function picksForNewList(
+  picks: ModePicks,
+  directions: readonly Direction[],
+  shouldKeep = false,
+): ModePicks {
+  return shouldKeep && directions.some((direction) => passesModePicks(direction, picks))
+    ? picks
+    : NO_PICKS;
 }
