@@ -21,20 +21,32 @@ export const middleOf = ([[west, south], [east, north]]: Bounds): LngLat => [
   (south + north) / 2,
 ];
 
-/** The opening view, once asked: MapView and useOpeningCamera ask the same promise. */
+/** A pending or successful view is shared. A missing view can be retried after a reload. */
 let asked: Promise<OpeningView | null> | null = null;
 
 /**
  * Where the public map opens (MapView's `openOn`): at OPENING_ZOOM, on the busiest spot, where the
  * most routes meet (busiestHotspot), worked out from the index the map opens on; with no hotspot
- * linked, the middle of the routes; null with neither. Asked once for the page's life; a view later
- * than MapView waits for, and the commuter once located, are useOpeningCamera's.
+ * linked, the middle of the routes; null with neither. A null result is retried on the next call.
+ * A view later than MapView waits for, and the commuter once located, are useOpeningCamera's.
  */
-export const openingView = (): Promise<OpeningView | null> =>
-  (asked ??= openingIndex().then((index) => {
+export const openingView = (): Promise<OpeningView | null> => {
+  if (asked) return asked;
+  const request = openingIndex().then((index) => {
     if (!index) return null;
     const busiest = busiestHotspot(index.hotspots, index.links, index.directions);
     const box = routesBounds(index.directions);
     const center = busiest?.point.coordinates ?? (box && middleOf(box));
     return center ? { center, zoom: OPENING_ZOOM } : null;
-  }));
+  });
+  asked = request;
+  void request.then(
+    (view) => {
+      if (!view && asked === request) asked = null;
+    },
+    () => {
+      if (asked === request) asked = null;
+    },
+  );
+  return request;
+};
