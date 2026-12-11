@@ -44,7 +44,8 @@ export function useOpeningCamera(
           map.getZoom() === opening.zoom && map.getCenter().distanceTo(opening.center) === 0;
         if (view && !isCancelled && isStill && opening.zoom !== view.zoom) map.jumpTo(view);
       })
-      // The map still opens where MapView made it; the view is asked again once the routes load.
+      // Only a bug rejects here: openingIndex turns a failed index into null. The map stays
+      // where MapView made it.
       .catch((error: unknown) => console.warn('The opening view could not be worked out', error));
     return () => {
       isCancelled = true;
