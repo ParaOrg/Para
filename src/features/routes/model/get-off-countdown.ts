@@ -28,6 +28,8 @@ export interface GetOffProgress {
   alongM: number;
   /** Where the commuter was when their way was last measured, WAY_MIN_M or more back. */
   at: LngLat;
+  /** The occurrence of the chosen stop this ride is approaching on a loop. */
+  targetAlongM?: number;
 }
 
 export type GetOffStatus =
@@ -35,8 +37,6 @@ export type GetOffStatus =
   | { kind: 'distance'; metres: number }
   | { kind: 'here' }
   | { kind: 'past' };
-
-export type Reminder = 'two' | 'next' | 'here';
 
 const mod = (value: number, whole: number): number => ((value % whole) + whole) % whole;
 
@@ -73,14 +73,14 @@ function progressAfter(
     isNearest: i === 0,
     isOurWay: !isWayKnown || place.way[0] * moved[0] + place.way[1] * moved[1] > 0,
   }));
-  const held = { alongM: previous.alongM, at };
+  const held = { ...previous, alongM: previous.alongM, at };
   const isWobble = ({ step, isNearest, isOurWay }: (typeof candidates)[number]): boolean =>
     (isNearest || isOurWay) && step <= 0 && step >= -backM;
   if (candidates.some(isWobble)) return held;
   const next = Math.min(
     ...candidates.filter(({ step, isOurWay }) => isOurWay && step > 0).map(({ step }) => step),
   );
-  return Number.isFinite(next) ? { alongM: previous.alongM + next, at } : held;
+  return Number.isFinite(next) ? { ...previous, alongM: previous.alongM + next, at } : held;
 }
 
 /**
@@ -95,7 +95,16 @@ export function getOffCountdown(
   previous: GetOffProgress | null,
 ): { status: GetOffStatus; progress: GetOffProgress } {
   const whole = lineLength(trip.line);
-  const progress = progressAfter(trip, whole, fix, previous);
+  const movedProgress = progressAfter(trip, whole, fix, previous);
+  const stopAlongM = metresAlong(trip.line, trip.getOffAt);
+  const targetAlongM =
+    previous?.targetAlongM ??
+    (trip.isLoop &&
+    stopAlongM < movedProgress.alongM &&
+    movedProgress.alongM - stopAlongM > GET_OFF_HERE_M
+      ? stopAlongM + whole
+      : stopAlongM);
+  const progress = { ...movedProgress, targetAlongM };
   if (whole === 0) {
     // No line to count along: the straight distance to the stop, and no hintuans.
     const metres = haversine(fix, trip.getOffAt);
@@ -107,11 +116,11 @@ export function getOffCountdown(
     const diff = metresAlong(trip.line, to) - progress.alongM;
     return trip.isLoop ? mod(diff, whole) : diff;
   };
-  const remaining = ahead(trip.getOffAt);
+  const remaining = trip.isLoop ? targetAlongM - progress.alongM : ahead(trip.getOffAt);
   if (remaining <= GET_OFF_HERE_M && remaining >= -GET_OFF_HERE_M) {
     return { status: { kind: 'here' }, progress };
   }
-  if (trip.isLoop && whole - remaining <= GET_OFF_HERE_M)
+  if (trip.isLoop && remaining > 0 && whole - remaining <= GET_OFF_HERE_M)
     return { status: { kind: 'here' }, progress };
   if (remaining < 0) return { status: { kind: 'past' }, progress };
   const left = trip.hintuans
@@ -120,27 +129,4 @@ export function getOffCountdown(
   const status: GetOffStatus =
     left > 0 ? { kind: 'hintuans', left } : { kind: 'distance', metres: remaining };
   return { status, progress };
-}
-
-const ORDER: readonly Reminder[] = ['two', 'next', 'here'];
-
-/** What a status calls for, with no memory of what was said. */
-function reminderFor(status: GetOffStatus): Reminder | null {
-  if (status.kind === 'here') return 'here';
-  if (status.kind === 'hintuans') {
-    if (status.left === 2) return 'two';
-    return status.left === 1 ? 'next' : null;
-  }
-  if (status.kind === 'distance' && status.metres <= GET_OFF_NEXT_M) return 'next';
-  return null;
-}
-
-/**
- * What the reminder says now, or null for nothing: two hintuans to go, then the next one, then
- * here, each once and never an earlier one after a later one. `last` is what it said before.
- */
-export function nextReminder(status: GetOffStatus, last: Reminder | null): Reminder | null {
-  const now = reminderFor(status);
-  if (now === null) return null;
-  return last === null || ORDER.indexOf(now) > ORDER.indexOf(last) ? now : null;
 }
