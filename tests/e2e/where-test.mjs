@@ -998,6 +998,47 @@ check(
   Math.abs(corner.below - 16) <= 1 && Math.abs(corner.right - 16) <= 1,
   JSON.stringify(corner),
 );
+// Over it, one even stack, 12 apart: the map's own filter, and the map-style pill over that.
+await page4.locator('[data-testid="map-filter"]').waitFor({ timeout: 10000 });
+const stack = await page4.evaluate(() => {
+  const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+  const [pill, filter, where] = ['map-view-pill', 'map-filter', 'where'].map((id) =>
+    box(`[data-testid="${id}"]`),
+  );
+  return { pillToFilter: filter.top - pill.bottom, filterToWhere: where.top - filter.bottom };
+});
+check(
+  '  with the map filter over it, and the map-style pill over that: one stack, 12 apart',
+  Math.abs(stack.pillToFilter - 12) <= 1 && Math.abs(stack.filterToWhere - 12) <= 1,
+  JSON.stringify(stack),
+);
+// Under a real mouse, Locate and the map-style button take the filter's own hover.
+const shadowOf = (testId) =>
+  page4.evaluate((id) => {
+    const button = document.querySelector(`[data-testid="${id}"]`);
+    const layer = [...button.querySelectorAll(':scope > span')].find((span) =>
+      span.className.includes('inset-0'),
+    );
+    return getComputedStyle(layer ?? button).boxShadow;
+  }, testId);
+const hovered = {};
+for (const id of ['map-filter', 'where', 'basemap']) {
+  const rest = await shadowOf(id);
+  await page4.hover(`[data-testid="${id}"]`);
+  await page4.waitForTimeout(300);
+  hovered[id] = { rest, hover: await shadowOf(id) };
+}
+await page4.mouse.move(5, 5);
+check(
+  "  a mouse over Locate and the map-style button: the filter's own hover, gone at rest",
+  ['where', 'basemap'].every(
+    (id) =>
+      hovered[id].hover !== hovered[id].rest &&
+      hovered[id].hover === hovered['map-filter'].hover &&
+      hovered[id].rest === hovered['map-filter'].rest,
+  ),
+  JSON.stringify(hovered),
+);
 await where4.click();
 await until(async () => (await where4.getAttribute('data-mode')) === 'TrackedLocation', 8000);
 await mapIdle(page4);

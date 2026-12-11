@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
+
 import type { ViewMode } from './view-mode';
 import { ThreeDIcon, TwoDIcon } from './view-mode-icons';
 
@@ -51,8 +53,7 @@ export function ViewModeButton({ mode, onToggle, corners = 'all' }: ViewModeButt
       <span
         aria-hidden
         className={
-          'pointer-events-none absolute inset-0 shadow-special-button-rest group-active:shadow-special-button-pressed ' +
-          CORNERS[corners]
+          'pointer-events-none absolute inset-0 ' + SPECIAL_SHADOW_LAYER + ' ' + CORNERS[corners]
         }
       />
     </button>
