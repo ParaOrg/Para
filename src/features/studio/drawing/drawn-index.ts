@@ -5,10 +5,13 @@ import type { Pixel } from './draw-gestures';
 import { CLOSING } from './draw-layers';
 
 /**
- * How far, in pixels, the drawing's own point or stretch may be from the cursor and still be the
- * one the map says is there: the point circle's radius (12) and the hit line's half width (11),
- * with room for a finger or a pen's slop.
+ * How far, in pixels, the drawing's own point may be from the cursor and still be the one the map
+ * says is there: the dot's radius with its ring (8.5), with a little slop. Kept tight so a stale
+ * index can't land on another corner close by.
  */
+export const DRAWN_POINT_REACH_PX = 14;
+
+/** The same for a stretch: the hit line's half width (11), with room for a pen's slop. */
 export const DRAWN_REACH_PX = 24;
 
 type Project = (c: LngLat) => Pixel;
@@ -40,7 +43,7 @@ export function livePointIndex(
   if (typeof drawnIndex !== 'number' || !Number.isInteger(drawnIndex)) return null;
   const point = points[drawnIndex];
   if (!point) return null;
-  return distancePx(project(point), at) <= DRAWN_REACH_PX ? drawnIndex : null;
+  return distancePx(project(point), at) <= DRAWN_POINT_REACH_PX ? drawnIndex : null;
 }
 
 /**

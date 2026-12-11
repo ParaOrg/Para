@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  DRAWN_REACH_PX,
+  DRAWN_POINT_REACH_PX,
   drawnGap,
   drawnPoint,
   liveGapIndex,
@@ -26,7 +26,8 @@ test('a drawn point counts while the drawing has it there', () => {
     [100, 100],
   ];
   assert.equal(livePointIndex(2, points, at(102, 98), project), 2);
-  assert.equal(livePointIndex(0, points, at(0, DRAWN_REACH_PX), project), 0);
+  assert.equal(livePointIndex(0, points, at(0, DRAWN_POINT_REACH_PX), project), 0);
+  assert.equal(livePointIndex(0, points, at(0, DRAWN_POINT_REACH_PX + 1), project), null);
 });
 
 test('a drawn point that undo took away is no point', () => {
