@@ -16,7 +16,7 @@ import { styleFiles } from './style-files';
  * `injectRegister: false`), so /studio/ stays a plain page.
  *
  * A new version is never applied on its own: it waits, `needRefresh` turns true, and the page
- * shows "Update Para!". The one exception is a phone still carrying the old app's worker
+ * shows the update card. The one exception is a phone still carrying the old app's worker
  * (old-app.ts): ours takes over from it as on a first visit, with no prompt and no reload. Under
  * `npm run dev` the virtual module is a no-op, so the headless checks never meet a worker.
  */
