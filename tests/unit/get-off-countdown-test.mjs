@@ -152,13 +152,15 @@ test('on a loop on one road both ways, boarding on the way back past the stop co
   assert.ok(Math.abs(statuses.at(-1).metres - 3450) < 10, `${statuses.at(-1).metres} m`);
 });
 
+/** North 2 km and back south on a street 15 m east, as one loop. */
+const sharedLoop = (getOffAt) => ({
+  line: [north(0), north(2000), pt(15, 2000), pt(15, 0), north(0)],
+  getOffAt,
+  hintuans: [],
+  isLoop: true,
+});
+
 test('on a shared-road loop, a wobble while boarding on the way back never makes it past', () => {
-  const sharedLoop = (getOffAt) => ({
-    line: [north(0), north(2000), pt(15, 2000), pt(15, 0), north(0)],
-    getOffAt,
-    hintuans: [],
-    isLoop: true,
-  });
   // The stop on the way back near the top; the first fixes wobble a few metres before heading south.
   const top = ride(
     sharedLoop(pt(15, 1900)),
@@ -287,4 +289,23 @@ test('with no hintuans the reminder says next from the distance, and a jump skip
   assert.equal(nextReminder({ kind: 'distance', metres: GET_OFF_NEXT_M + 1 }, null), null);
   assert.equal(nextReminder({ kind: 'distance', metres: GET_OFF_NEXT_M }, null), 'next');
   assert.equal(nextReminder({ kind: 'hintuans', left: 1 }, null), 'next');
+});
+
+test('on a shared-road loop, riding round the tip past the stop is past, even after a gap', () => {
+  const close = ride(sharedLoop(pt(15, 1950)), [north(1880), north(1900), pt(15, 1800)]);
+  assert.deepEqual(close.at(-1), { kind: 'past' });
+  const gap = ride(sharedLoop(pt(15, 1950)), [north(1850), north(1900), pt(15, 1850)]);
+  assert.deepEqual(gap.at(-1), { kind: 'past' });
+});
+
+test('on a shared-road loop, boarding near the tip on the way back and moving on is never past', () => {
+  const cases = [
+    [pt(15, 1975), [pt(15, 1960), pt(15, 1915)]],
+    [pt(15, 1930), [pt(15, 1900), pt(15, 1700)]],
+    [north(1920), [pt(15, 1900), pt(15, 1670)]],
+  ];
+  for (const [getOffAt, fixes] of cases) {
+    const kinds = ride(sharedLoop(getOffAt), fixes).map((status) => status.kind);
+    assert.ok(!kinds.includes('past'), kinds.join(' '));
+  }
 });

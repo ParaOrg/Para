@@ -28,7 +28,9 @@ export interface GetOffProgress {
   alongM: number;
   /** Where the commuter was when their way was last measured, WAY_MIN_M or more back. */
   at: LngLat;
-  /** On a loop, the stop on the lap being ridden, on alongM's scale, once the commuter nears it. */
+  /** On a loop: the progress has stepped forward on a move that told the commuter's way. */
+  isWaySettled?: boolean;
+  /** On a loop: the stop on alongM's scale, once a step has carried the commuter past it. */
   stopAlongM?: number;
 }
 
@@ -84,23 +86,27 @@ function progressAfter(
 }
 
 /**
- * On a loop, where the stop is (on alongM's scale) once a step forward has carried the commuter past
- * it; until then the count runs round the loop. A step much longer along the line than the commuter
- * moved is the progress finding the other way of a road run both ways, not a ride past the stop.
+ * On a loop the count runs round till a step forward carries the commuter past the stop: beyond it,
+ * "past". Only once their way is settled: the step that settles it may cross a road run both ways.
  */
-function stopRiddenPast(
+function onLoop(
   trip: GetOffTrip,
   whole: number,
   fix: LngLat,
-  moved: GetOffProgress,
+  stepped: GetOffProgress,
   previous: GetOffProgress | null,
-): number | undefined {
-  if (!trip.isLoop || !previous) return undefined;
-  const wasAheadM = mod(metresAlong(trip.line, trip.getOffAt) - previous.alongM, whole);
-  const stepM = moved.alongM - previous.alongM;
+): Pick<GetOffProgress, 'isWaySettled' | 'stopAlongM'> {
+  if (!trip.isLoop || !previous) return {};
+  if (previous.stopAlongM !== undefined) return previous;
+  const stepM = stepped.alongM - previous.alongM;
   const movedM = Math.hypot(...metresEastNorth(previous.at, fix));
-  const isRiddenPast = stepM > wasAheadM && stepM <= 2 * movedM + GET_OFF_HERE_M;
-  return isRiddenPast ? previous.alongM + wasAheadM : undefined;
+  const isWayStep = stepM > 0 && movedM >= WAY_MIN_M && movedM <= WAY_MAX_M;
+  const wasAheadM = mod(metresAlong(trip.line, trip.getOffAt) - previous.alongM, whole);
+  const isRiddenPast = previous.isWaySettled === true && stepM > wasAheadM;
+  return {
+    isWaySettled: previous.isWaySettled === true || isWayStep,
+    stopAlongM: isRiddenPast ? previous.alongM + wasAheadM : undefined,
+  };
 }
 
 /**
@@ -115,22 +121,22 @@ export function getOffCountdown(
   previous: GetOffProgress | null,
 ): { status: GetOffStatus; progress: GetOffProgress } {
   const whole = lineLength(trip.line);
-  const moved = progressAfter(trip, whole, fix, previous);
+  const stepped = progressAfter(trip, whole, fix, previous);
   if (whole === 0) {
     // No line to count along: the straight distance to the stop, and no hintuans.
     const metres = haversine(fix, trip.getOffAt);
     const status: GetOffStatus =
       metres <= GET_OFF_HERE_M ? { kind: 'here' } : { kind: 'distance', metres };
-    return { status, progress: moved };
+    return { status, progress: stepped };
   }
   const ahead = (to: LngLat): number => {
-    const diff = metresAlong(trip.line, to) - moved.alongM;
+    const diff = metresAlong(trip.line, to) - stepped.alongM;
     return trip.isLoop ? mod(diff, whole) : diff;
   };
   const aheadM = ahead(trip.getOffAt);
-  const stopAlongM = previous?.stopAlongM ?? stopRiddenPast(trip, whole, fix, moved, previous);
-  const progress = stopAlongM === undefined ? moved : { ...moved, stopAlongM };
-  const remaining = stopAlongM === undefined ? aheadM : stopAlongM - moved.alongM;
+  const { isWaySettled, stopAlongM } = onLoop(trip, whole, fix, stepped, previous);
+  const progress = trip.isLoop ? { ...stepped, isWaySettled, stopAlongM } : stepped;
+  const remaining = stopAlongM === undefined ? aheadM : stopAlongM - stepped.alongM;
   if (Math.abs(remaining) <= GET_OFF_HERE_M) return { status: { kind: 'here' }, progress };
   if (trip.isLoop && stopAlongM === undefined && whole - remaining <= GET_OFF_HERE_M)
     return { status: { kind: 'here' }, progress };
