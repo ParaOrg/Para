@@ -129,3 +129,18 @@ export const OnAMapReturning: StoryObj<typeof OnAMap> = {
     await waitFor(() => expect(pitch()).toBe(VIEW_PITCH['2d']));
   },
 };
+
+/**
+ * Hovered by a mouse: the Special voice's hover, the filter's own (SPECIAL_SHADOW_LAYER), on the
+ * shadow drawn over what the button holds.
+ */
+export const Hovered: Story = {
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: 'Switch to 3D view' });
+    const layer = button.querySelector<HTMLElement>(':scope > span.absolute');
+    if (!layer) throw new Error('no shadow layer');
+    const rest = getComputedStyle(layer).boxShadow;
+    await userEvent.hover(button);
+    await waitFor(() => expect(getComputedStyle(layer).boxShadow).not.toBe(rest));
+  },
+};

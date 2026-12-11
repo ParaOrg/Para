@@ -23,6 +23,16 @@ export const VARIANT = {
   plain: 'bg-transparent text-content-primary',
 } satisfies Record<Variant, string>;
 
+/**
+ * The special voice's shadow for a button that draws it on a layer over what it holds (the
+ * locator's, the map style's and the view mode's buttons, whose `group` the layer is in): rest,
+ * hover and pressed as `special`'s, both only while the button is enabled, so pressed, written
+ * the same way and after it, wins over hover as `special`'s does.
+ */
+export const SPECIAL_SHADOW_LAYER =
+  'shadow-special-button-rest group-enabled:group-hover:shadow-special-button-hover ' +
+  'group-enabled:group-active:shadow-special-button-pressed';
+
 // Large is 48px round (10px around a 28px icon); Base 40px (8px around 24px);
 // Small 32px (6px around 20px).
 // The size is pinned as well as padded, so a parent that stretches its children

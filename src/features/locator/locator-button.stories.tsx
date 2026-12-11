@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { LocatorButton } from './locator-button';
 
@@ -56,4 +56,22 @@ export const Pressed: Story = {
       <LocatorButton {...args} mode="TracksTheMapBasedOnCompassFacing" aria-label="Put north up" />
     </div>
   ),
+};
+
+/**
+ * Hovered by a mouse: the Special voice's hover, the filter's own (SPECIAL_SHADOW_LAYER), on the
+ * shadow drawn over what the button holds.
+ */
+export const Hovered: Story = {
+  args: { mode: 'TrackOwnLocation' },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: 'Show where I am' });
+    const layer = button.querySelector<HTMLElement>(':scope > span.absolute');
+    if (!layer) throw new Error('no shadow layer');
+    const rest = getComputedStyle(layer).boxShadow;
+    await userEvent.hover(button);
+    await waitFor(() => expect(getComputedStyle(layer).boxShadow).not.toBe(rest));
+    await userEvent.unhover(button);
+    await waitFor(() => expect(getComputedStyle(layer).boxShadow).toBe(rest));
+  },
 };

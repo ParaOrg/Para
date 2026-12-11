@@ -74,3 +74,35 @@ export const CardOpen: Story = {
     await expect(card.getBoundingClientRect().top).toBeGreaterThan(pill.bottom);
   },
 };
+
+/** The shadow drawn over what one of the pill's buttons holds. */
+const shadowOf = (button: HTMLElement): string => {
+  const layer = button.querySelector<HTMLElement>(':scope > span.absolute');
+  if (!layer) throw new Error('no shadow layer');
+  return getComputedStyle(layer).boxShadow;
+};
+
+/**
+ * Hovered by a mouse: the Special voice's hover, the filter's own (SPECIAL_SHADOW_LAYER), on the
+ * design button; while the map loads, the design button waits, and shows no hover.
+ */
+export const Hovered: Story = {
+  play: async ({ canvasElement }) => {
+    const design = within(canvasElement).getByRole('button', { name: 'Map design' });
+    const rest = shadowOf(design);
+    await userEvent.hover(design);
+    await waitFor(() => expect(shadowOf(design)).not.toBe(rest));
+  },
+};
+
+/** While the map loads, the design button waits: a mouse over it draws no hover. */
+export const MapLoadingHovered: Story = {
+  args: { isMapLoaded: false },
+  play: async ({ canvasElement }) => {
+    const design = within(canvasElement).getByRole('button', { name: 'Map design' });
+    const rest = shadowOf(design);
+    await userEvent.hover(design);
+    await new Promise((settle) => setTimeout(settle, 300));
+    await expect(shadowOf(design)).toBe(rest);
+  },
+};

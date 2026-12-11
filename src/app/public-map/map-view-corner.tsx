@@ -12,11 +12,13 @@ interface MapViewCornerProps {
 /**
  * Where the public map's MapViewPill stands (4885:44805): at the top right on a phone, 24 down and
  * 16 in, under the open card's sheet, which slides over it. Where the card floats (`@float:`,
- * 4886:47571), at the bottom right, 12 over the LocatorButton: its 48 and the 16 under it.
+ * 4886:47571), at the bottom right, 12 over the LocatorButton: its 48 and the 16 under it; and
+ * while the map's own filter stands over the LocatorButton (`data-map-filter`, FilterOverLocate),
+ * 12 over that instead, its 48 and its 12 more: one even stack, pill, filter, LocatorButton.
  */
 export function MapViewCorner({ map, isMapLoaded }: MapViewCornerProps) {
   return (
-    <div className="pointer-events-auto absolute top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem)] right-[calc(1rem+env(safe-area-inset-right))] z-[5] @float:top-auto @float:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]">
+    <div className="pointer-events-auto absolute top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem)] right-[calc(1rem+env(safe-area-inset-right))] z-[5] @float:top-auto @float:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] @float:group-has-[[data-map-filter]]/map:bottom-[calc(8.5rem+env(safe-area-inset-bottom))]">
       <MapViewPill
         map={map}
         isMapLoaded={isMapLoaded}
