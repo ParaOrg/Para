@@ -113,7 +113,7 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 ### The database check failed
 
 - **You'd see:** the issue "Alert: the Database run failed", after the nightly run (19:43 UTC, which is 03:43 Manila). A pull request's own run shows on the pull request instead and opens no issue.
-- **First check:** which job failed (database.yml). "Migrations and row security on a throwaway Postgres" builds every migration on an empty database and checks who may read and write what. "Review suites on the isolated preview" drives the studio against that kind of copy. Neither reads or changes the live database.
+- **First check:** which job failed (database.yml). "Migrations and row security on a throwaway Postgres" builds every migration on an empty database and checks who may read and write what. "Review suites on the isolated preview" drives the studio against that kind of copy. "Contributions suite on the isolated preview" uploads rides from two phones and finds them in the studio. None of them reads or changes the live database.
 - **Fix:** with no change to the SQL since the last green night, it is usually a download or a container that did not start: Re-run failed jobs, once. If it fails again, the last change under `supabase/`, `src/features/studio/data/` or `src/features/contribute/api/` broke a rule. Nothing is broken live, but apply no migration until the check is green again. The issue closes itself when the next run passes.
 
 ### A secret or a vulnerable package was found

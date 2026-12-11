@@ -48,8 +48,9 @@ change the `para` Worker, its staging Preview or production. The last one,
 
 A separate loopback preview for contributor uploads, on the real SQL behind real
 PostgREST. It never reaches Supabase: the build's API address is the loopback
-server, which also stands in for Supabase Auth (a phone's anonymous sign-in adds
-an anonymous user to the disposable database; the editor signs in as
+server, which also stands in for Supabase Auth (a sign-up with an email adds a
+contributor account to the disposable database, as the suite's phones use; an
+anonymous sign-up adds an anonymous user; the editor signs in as
 `preview@para.test` with any password). Tokens are signed with the public demo
 key in `review-fixture.mjs`, which only the disposable PostgREST trusts.
 
