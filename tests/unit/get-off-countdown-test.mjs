@@ -111,6 +111,45 @@ test('on a loop a long gap is the way round, not a wobble', () => {
   assert.deepEqual(statuses.at(-1), { kind: 'here' });
 });
 
+test('on a loop a stop ridden past is past, not counted round the loop again', () => {
+  const kinds = ride(loop([]), [pt(0, 300), pt(0, 400), pt(0, 480), pt(0, 600), pt(0, 900)]).map(
+    (status) => status.kind,
+  );
+  assert.deepEqual(kinds, ['distance', 'distance', 'here', 'past', 'past']);
+  // Fixes far apart may never land at the stop: nearing it is enough.
+  const sparse = ride(loop([]), [pt(0, 100), pt(0, 300), pt(0, 700)]);
+  assert.deepEqual(sparse.at(-1), { kind: 'past' });
+});
+
+test('on a loop, boarding up to 50 m past the stop counts round the loop', () => {
+  const statuses = ride(loop([]), [pt(0, 530), pt(0, 560), pt(0, 600), pt(0, 700)]);
+  assert.deepEqual(statuses[0], { kind: 'here' });
+  assert.deepEqual(
+    statuses.slice(1).map((status) => status.kind),
+    ['distance', 'distance', 'distance'],
+  );
+  assert.ok(Math.abs(statuses[1].metres - 3940) < 5, `${statuses[1].metres} m`);
+});
+
+test('on a loop on one road both ways, boarding on the way back past the stop counts round', () => {
+  // North 2 km, back south on a street 15 m east; the stop 1000 m up the way back, boarded at 800.
+  const trip = {
+    line: [north(0), north(2000), pt(15, 2000), pt(15, 0), north(0)],
+    getOffAt: pt(15, 1000),
+    hintuans: [],
+    isLoop: true,
+  };
+  const statuses = ride(
+    trip,
+    Array.from({ length: 20 }, (_, i) => pt(15, 800 - i * 20)),
+  );
+  assert.ok(
+    statuses.every((status) => status.kind === 'distance'),
+    statuses.map((status) => status.kind).join(' '),
+  );
+  assert.ok(Math.abs(statuses.at(-1).metres - 3450) < 10, `${statuses.at(-1).metres} m`);
+});
+
 /** North 2 km, then back south on a street 40 m east: the stop is on the way back, 400 m up. */
 const outAndBack = () => ({
   line: [north(0), north(2000), pt(40, 2000), pt(40, 0)],

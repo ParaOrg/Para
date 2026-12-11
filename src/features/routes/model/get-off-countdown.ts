@@ -28,8 +28,8 @@ export interface GetOffProgress {
   alongM: number;
   /** Where the commuter was when their way was last measured, WAY_MIN_M or more back. */
   at: LngLat;
-  /** The occurrence of the chosen stop this ride is approaching on a loop. */
-  targetAlongM?: number;
+  /** On a loop, the stop on the lap being ridden, on alongM's scale, once the commuter nears it. */
+  stopAlongM?: number;
 }
 
 export type GetOffStatus =
@@ -73,14 +73,14 @@ function progressAfter(
     isNearest: i === 0,
     isOurWay: !isWayKnown || place.way[0] * moved[0] + place.way[1] * moved[1] > 0,
   }));
-  const held = { ...previous, alongM: previous.alongM, at };
+  const held = { alongM: previous.alongM, at };
   const isWobble = ({ step, isNearest, isOurWay }: (typeof candidates)[number]): boolean =>
     (isNearest || isOurWay) && step <= 0 && step >= -backM;
   if (candidates.some(isWobble)) return held;
   const next = Math.min(
     ...candidates.filter(({ step, isOurWay }) => isOurWay && step > 0).map(({ step }) => step),
   );
-  return Number.isFinite(next) ? { ...previous, alongM: previous.alongM + next, at } : held;
+  return Number.isFinite(next) ? { alongM: previous.alongM + next, at } : held;
 }
 
 /**
@@ -95,32 +95,29 @@ export function getOffCountdown(
   previous: GetOffProgress | null,
 ): { status: GetOffStatus; progress: GetOffProgress } {
   const whole = lineLength(trip.line);
-  const movedProgress = progressAfter(trip, whole, fix, previous);
-  const stopAlongM = metresAlong(trip.line, trip.getOffAt);
-  const targetAlongM =
-    previous?.targetAlongM ??
-    (trip.isLoop &&
-    stopAlongM < movedProgress.alongM &&
-    movedProgress.alongM - stopAlongM > GET_OFF_HERE_M
-      ? stopAlongM + whole
-      : stopAlongM);
-  const progress = { ...movedProgress, targetAlongM };
+  const moved = progressAfter(trip, whole, fix, previous);
   if (whole === 0) {
     // No line to count along: the straight distance to the stop, and no hintuans.
     const metres = haversine(fix, trip.getOffAt);
     const status: GetOffStatus =
       metres <= GET_OFF_HERE_M ? { kind: 'here' } : { kind: 'distance', metres };
-    return { status, progress };
+    return { status, progress: moved };
   }
   const ahead = (to: LngLat): number => {
-    const diff = metresAlong(trip.line, to) - progress.alongM;
+    const diff = metresAlong(trip.line, to) - moved.alongM;
     return trip.isLoop ? mod(diff, whole) : diff;
   };
-  const remaining = trip.isLoop ? targetAlongM - progress.alongM : ahead(trip.getOffAt);
-  if (remaining <= GET_OFF_HERE_M && remaining >= -GET_OFF_HERE_M) {
-    return { status: { kind: 'here' }, progress };
-  }
-  if (trip.isLoop && remaining > 0 && whole - remaining <= GET_OFF_HERE_M)
+  // On a loop the stop's lap is fixed once a step forward brings it within GET_OFF_NEXT_M. Until
+  // then the count runs round the loop, so a first fix on the wrong way of a shared road, or boarding
+  // just past the stop, never fixes it; once fixed, a commuter carried past it hears "past".
+  const aheadM = ahead(trip.getOffAt);
+  const isNearing =
+    trip.isLoop && previous !== null && moved.alongM > previous.alongM && aheadM <= GET_OFF_NEXT_M;
+  const stopAlongM = previous?.stopAlongM ?? (isNearing ? moved.alongM + aheadM : undefined);
+  const progress = stopAlongM === undefined ? moved : { ...moved, stopAlongM };
+  const remaining = stopAlongM === undefined ? aheadM : stopAlongM - moved.alongM;
+  if (Math.abs(remaining) <= GET_OFF_HERE_M) return { status: { kind: 'here' }, progress };
+  if (trip.isLoop && stopAlongM === undefined && whole - remaining <= GET_OFF_HERE_M)
     return { status: { kind: 'here' }, progress };
   if (remaining < 0) return { status: { kind: 'past' }, progress };
   const left = trip.hintuans
