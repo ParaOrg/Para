@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the area files area search would read, public/data/areas/v1/ (scripts/areas/README.md):
+# Builds the area files area search reads, public/data/areas/v1/ (scripts/areas/README.md):
 # an index of the cities, municipalities and barangays in the map's panning box, and one
 # simplified outline per area, from OpenStreetMap's administrative boundaries. Commuters never
 # reach OpenStreetMap: this runs once, here, and the app reads the files.

@@ -1,9 +1,9 @@
 # Area files
 
-The data for area search, a prototype: a commuter searches "Marikina" or "Tumana", taps it, and the
-map draws that city's or barangay's outline (a dotted line, no fill) and fits the camera to it. No
-app code reads these files yet. The outlines come from OpenStreetMap's administrative boundaries
-only, under the ODbL.
+The data for area search: a commuter searches "Marikina" or "Tumana", taps it, and the map draws
+that city's or barangay's outline (purple dots, no fill) and fits the camera to it. Search reads
+the index with the landmarks, on the first letter typed; an outline is read only when its area is
+tapped. The outlines come from OpenStreetMap's administrative boundaries only, under the ODbL.
 
 ```
 scripts/areas/build.sh [work dir] [out dir]   # out dir defaults to public/data/areas/v1
