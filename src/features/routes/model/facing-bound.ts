@@ -57,7 +57,7 @@ function directionStep(direction: Direction): LngLat | null {
  * from start to end. Null for a loop, which has no ends, and for a direction not drawn.
  */
 export function directionBound(direction: Direction): Bound | null {
-  if (isLoop(direction)) return null;
+  if (isLoop(direction) || !isDrawn(direction)) return null;
   const step = directionStep(direction);
   return railBound(direction) ?? (step && boundOfStep(step));
 }
