@@ -16,7 +16,7 @@ const coordinatesLabel = ([lng, lat]: readonly [number, number]): string =>
  * "Go to this spot" row, which only moves the camera. A link that can't be read, or a point outside
  * the Philippines, lists nothing and answers "still looking" (null), so place search does not call
  * it a place it can't find: the studio says what is wrong under the results (StudioSearchFooter).
- * Anything else is searched as a name, as before.
+ * Anything else is searched as a name.
  */
 export function searchWithPastedLocation(search: SpotSource['search']): SpotSource['search'] {
   return (query, from): SpotMatch[] | null => {

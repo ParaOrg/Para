@@ -361,9 +361,25 @@ export const PastedCoordinates: Story = {
     );
     await expect(canvas.queryByText(/No place called/)).toBeNull();
     await expect(canvas.queryByText('Look up in Google Maps')).toBeNull();
+    await expect(canvas.queryByText(/^Stores/)).toBeNull();
     await userEvent.keyboard('{Enter}');
     await expect(args.onOpenHotspot).not.toHaveBeenCalled();
     await expect(field(canvasElement)).toHaveValue('');
+  },
+};
+
+/** Coordinates chosen on a map: the camera goes there and leaves the search's dot. */
+export const PastedCoordinatesLeaveADot: Story = {
+  render: (args) => <OnAnEmptyMap {...args} />,
+  play: async ({ canvasElement }) => {
+    await paste(canvasElement, '14.6535, 121.0335');
+    await waitFor(() =>
+      expect(within(canvasElement).getAllByRole('option')[0]).toHaveTextContent('Go to this spot'),
+    );
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-testid="search-mark"]')).toHaveLength(1),
+    );
   },
 };
 
@@ -389,6 +405,19 @@ export const PastedShortLink: Story = {
     await paste(canvasElement, 'https://maps.app.goo.gl/AbCdEf123');
     await expect(
       await canvas.findByText(/Short links can’t be read here/, { selector: '[role="status"]' }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('option')).toBeNull();
+    await expect(canvas.queryByText(/No place called/)).toBeNull();
+  },
+};
+
+/** A map link with no point in it: the editor is asked for the coordinates. */
+export const PastedLinkWithNoSpot: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await paste(canvasElement, 'https://www.google.com/maps/place/Quiapo+Church');
+    await expect(
+      await canvas.findByText('This link has no spot in it. Paste the coordinates instead.'),
     ).toBeVisible();
     await expect(canvas.queryByRole('option')).toBeNull();
     await expect(canvas.queryByText(/No place called/)).toBeNull();

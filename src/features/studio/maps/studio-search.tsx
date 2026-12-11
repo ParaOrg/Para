@@ -49,11 +49,11 @@ interface StudioSearchProps {
 /**
  * Place search in the studio (.scratch/place-search, ticket 05): the commuter's search over the
  * studio's own hotspots, drafts included, the OpenStreetMap landmarks, then Overture's and
- * OpenStreetMap's stores (useStores), and pasted coordinates or map links (StudioSearchFooter), at
- * the top of the workshop and the Contributors map, on a computer only. A saved hotspot opens its
- * card in the workshop; a draft, a landmark, anything on the Contributors map or found while a line
- * is drawn only moves the camera and leaves a dot until the search starts over or another result
- * is picked. It never touches the drawing or a draft, and offers no "make a hotspot here".
+ * OpenStreetMap's stores (useStores) and pasted coordinates or links (useWithPastedLocation), atop
+ * the workshop and the Contributors map, on a computer only. A saved hotspot opens its card in the
+ * workshop; a draft, a landmark, anything on the Contributors map or found while a line is drawn
+ * only moves the camera and leaves a dot until the search starts over or another result is picked.
+ * It never touches the drawing or a draft, and offers no "make a hotspot here".
  */
 export function StudioSearch({
   map,
