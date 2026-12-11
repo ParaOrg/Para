@@ -5,37 +5,22 @@ import * as z from 'zod/mini';
  * words. The hub writes a release's entry with its release notes (docs/agents/release-rhythm.md).
  * The update card shows the newest; the changelog page shows them all. A group with nothing in it
  * is left out of the file and off the screen.
+ *
+ * Only the checks the public page's zod chunk already carries (a refine or an ISO date would add
+ * to it). The file's own rules, newest first and something in every release, are the unit
+ * check's (tests/unit/whats-new-test.mjs).
  */
-const changeListSchema = z.optional(z.array(z.string().check(z.trim(), z.minLength(1))));
+const changeListSchema = z.optional(z.array(z.string().check(z.regex(/\S/))));
 
-export const releaseNotesSchema = z
-  .object({
-    /** The day the release reached commuters, as YYYY-MM-DD. */
-    date: z.iso.date(),
-    fixes: changeListSchema,
-    updates: changeListSchema,
-    changes: changeListSchema,
-  })
-  .check(
-    z.refine(
-      (notes) =>
-        [notes.fixes, notes.updates, notes.changes].some((list) => (list ?? []).length > 0),
-      'A release lists at least one fix, update or change',
-    ),
-  );
-
-export const whatsNewSchema = z.object({
-  releases: z.array(releaseNotesSchema).check(
-    z.refine(
-      (releases) =>
-        releases.every((notes, i) => {
-          const newer = releases[i - 1];
-          return newer === undefined || newer.date > notes.date;
-        }),
-      'Releases go newest first, one entry per day',
-    ),
-  ),
+export const releaseNotesSchema = z.object({
+  /** The day the release reached commuters, as YYYY-MM-DD. */
+  date: z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/)),
+  fixes: changeListSchema,
+  updates: changeListSchema,
+  changes: changeListSchema,
 });
+
+export const whatsNewSchema = z.object({ releases: z.array(releaseNotesSchema) });
 
 export type ReleaseNotes = z.infer<typeof releaseNotesSchema>;
 export type WhatsNew = z.infer<typeof whatsNewSchema>;
