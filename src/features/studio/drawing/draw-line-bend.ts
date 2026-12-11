@@ -5,6 +5,7 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 import { bendThrough, grabAt } from './curve-handles';
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, restCursor, type DrawContext } from './draw-context';
 import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
+import { drawnGap } from './drawn-index';
 import { isKeyedPress } from './selection';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
@@ -63,10 +64,11 @@ export function lineBendHandlers(ctx: DrawContext) {
   };
 
   const onLineDown = (e: MapLayerMouseEvent) => {
-    const index = e.features?.[0]?.properties?.index;
     const { button, shiftKey } = e.originalEvent;
     if (button !== 0 || shiftKey || isKeyedPress(e.originalEvent) || ctx.pan.isSpaceHeld) return;
-    if (typeof index !== 'number' || index === CLOSING || refs.area.current) return;
+    if (refs.area.current) return;
+    const index = drawnGap(ctx, e.point, e.features?.[0]);
+    if (index === null || index === CLOSING) return;
     const segment = refs.segments.current[index];
     if (segment?.snap !== 'freehand') return;
     // A point or a handle over the line is held by its own drag.

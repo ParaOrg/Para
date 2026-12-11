@@ -7,6 +7,7 @@ import { nearestSpot } from './borrow';
 import { fromFinger, isEcho, type DrawContext, type IndexedFeature } from './draw-context';
 import { featureIds } from './draw-gestures';
 import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
+import { drawnGap, drawnPoint } from './drawn-index';
 import { mapClickAction } from './map-click';
 import { isToggleKey } from './selection';
 import { insertedAt, placedAt } from './tap-point';
@@ -78,10 +79,9 @@ export function clickHandlers(ctx: DrawContext) {
     deselects(e);
     setFollowOffer(null);
     const under = (layers: string[]) => map.queryRenderedFeatures(e.point, { layers });
-    const index: unknown = under([POINT_LAYER])[0]?.properties?.index;
     const closeAt = closeTargetOf(map);
     const action = mapClickAction({
-      point: typeof index === 'number' ? index : null,
+      point: drawnPoint(ctx, e.point, under([POINT_LAYER])[0]),
       // A curve's handle is held, not clicked through (draw-handle-drag.ts).
       isOnLineOrHandle: under([HIT_LAYER, HANDLE_DOT_LAYER]).length > 0,
       isNearClose: !!closeAt && isNearClose(map, e.point, closeAt),
@@ -128,8 +128,8 @@ export function clickHandlers(ctx: DrawContext) {
       isNearClose(map, e.point, closeAt)
     )
       return;
-    const gap = e.features?.[0]?.properties?.index;
-    if (typeof gap !== 'number') return;
+    const gap = drawnGap(ctx, e.point, e.features?.[0]);
+    if (gap === null) return;
     // Clicking the closing edge of a hotspot appends a corner: the ring
     // re-closes through the new point, which is what "insert here" means
     // on that edge. Nothing to straighten — area edges are already straight.
@@ -144,8 +144,8 @@ export function clickHandlers(ctx: DrawContext) {
 
   const onPointContext = (e: MapMouseEvent & { features?: IndexedFeature[] }) => {
     e.preventDefault();
-    const idx = e.features?.[0]?.properties?.index;
-    if (typeof idx === 'number') void deletePoint(idx);
+    const idx = drawnPoint(ctx, e.point, e.features?.[0]);
+    if (idx !== null) void deletePoint(idx);
   };
 
   // A right-click on a saved line — not on one of the drawing's points,

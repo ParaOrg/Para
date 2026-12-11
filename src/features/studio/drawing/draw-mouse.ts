@@ -11,6 +11,7 @@ import {
   type IndexedFeature,
 } from './draw-context';
 import { gapsAround, isPastDrag, modesAround, rubberBand } from './draw-gestures';
+import { drawnPoint } from './drawn-index';
 import { isKeyedPress } from './selection';
 import { droppedAt } from './tap-point';
 
@@ -92,8 +93,8 @@ export function mouseHandlers(ctx: DrawContext) {
   };
 
   const onPointDown = (e: MapMouseEvent & { features?: IndexedFeature[] }) => {
-    const idx = e.features?.[0]?.properties?.index;
-    if (typeof idx !== 'number') return;
+    const idx = drawnPoint(ctx, e.point, e.features?.[0]);
+    if (idx === null) return;
     // Left button only. A right-click must reach the contextmenu handler;
     // starting a drag here would swallow it.
     if (e.originalEvent.button !== 0) return;
