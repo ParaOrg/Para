@@ -73,5 +73,12 @@ In this order. Each step is its own pull request.
 
 ## Notes
 
+2026-12-10: step 1 is on `chore/preview-db-ledger`. `contributions-db.sh` sources
+`supabase/verify/ledger.sh`, the list the schema snapshot also reads, and creates `supabase_auth_admin` first,
+which the signup hook migration grants to. On Postgres 17 the acceptance query gives 10. Step 2 is on the same branch: the suite
+passes 27 of 27 against the preview. Step 3 is the `contributions` job in `database.yml`. It has run
+only through actionlint here, so its first run in a pull request is the real check, and the red run
+the ticket asks for is still to show.
+
 Found on 2026-11-11 while preparing to add the job: reading the script against the app was enough to see
 the gap; the preview could not be run where it was found (no Docker there).

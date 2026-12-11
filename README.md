@@ -50,10 +50,10 @@ contribution on the phone, from Start to Save, and sends it to the studio,
 where only editors see it. It is a page of its own, so the public map carries
 none of it, and the contributor app is the same page inside an Android shell.
 
-**`/app/` is where the app is downloaded**, and what the QR codes on posters open, so their link
-holds while the app moves on. It is plain HTML in `public/app/`, outside Vite's entries: Android gets
-the newest APK from `releases/latest`, an iPhone the contributor page in the browser and a form
-that takes an email for when the iPhone app is out (the `waitlist` Edge Function, below).
+**The contributor app's APK is on GitHub Releases**:
+`https://github.com/ParaOrg/Para/releases/latest/download/para-contributor.apk` is always the newest, and
+the app's own update check reads `latest.json` beside it. There is no download page: `/app/`, which the
+posters' QR codes open, redirects to the map (the site Worker, `workers/site/`).
 
 Nothing from `src/app/studio/` or `src/features/studio/` reaches the public page: `npm run lint`
 checks the import boundaries (`eslint.config.js`) and `npm run build` the built page, and each
@@ -172,7 +172,6 @@ OFL 1.1. The map keeps "© OpenMapTiles" and "© OpenStreetMap contributors".
 | `src/design-system/` | the tokens, fonts and primitives (foundation ← primitives) |
 | `public/data/` | the published map, every version kept in history: `index.v6.json` (what the app reads), a line per direction in `lines/` (with its orange stretches, worked out as it is published), and for apps not yet updated `index.v5.json` (without the EDSA Carousel), `index.v4.json` (without loops either), `index.v3.json` (without the ferry either) and `index.json` (without any line); the studio also reads `osm-routes/` and `old-para-routes/`, the routes it can start from |
 | `supabase/migrations/` | the schema and its policies, in order |
-| `supabase/functions/` | Edge Functions, which hold the secrets a page must not: `waitlist` saves an email from `/app/` and sends its confirmation through Resend |
 | `scripts/` | tools: the build guards and the data check (`checks/`), the publish (`publish/`), Node's TypeScript hook (`node/`), the monthly map-tiles build (`tiles/`), the research screenshots and the cheap-phone timer, `phone-speed.mjs` with its parts, and the load test of the map and its tiles, `load-test.mjs`, run by hand only (`research/`), the icons' lossless PNG recompressor, `recompress-png.mjs` (`assets/`) |
 | `tests/unit/` | the unit checks, Node's own test runner (`npm run test:unit`) |
 | `tests/e2e/` | the headless suites, and their README |

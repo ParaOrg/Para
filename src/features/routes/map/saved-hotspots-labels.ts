@@ -21,7 +21,11 @@ export const HINTUAN_LABEL = LAYERS.hotspotsHintuanLabel;
  */
 export const SCALE_RULE_LAT = 14.6;
 
-/** The most ground the scale bar's width may cover with the names on. */
+/**
+ * The most ground the scale bar's width may cover with the hotspots shown: their names here, and
+ * from the same zoom the pins (PINS_FROM_ZOOM) and the commuter's terminal markers. The one number
+ * to change to bring them in sooner or later.
+ */
 const NAMES_WITHIN_M = 500;
 
 /**

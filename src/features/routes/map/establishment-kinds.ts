@@ -124,10 +124,11 @@ export const MALL_ZOOM = 14;
 export const TIER_ZOOM: Record<EstablishmentTier, number> = { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 };
 
 /**
- * Where a terminal's marker first shows, an everyday errand's (tier 2), and its name a zoom
- * closer: a terminal is transit, not an establishment, so it keeps its own step.
+ * Where a terminal's name joins its marker: a zoom past an everyday errand's (tier 2). The marker
+ * itself comes with the hotspots' names and pins (terminal-markers.ts, TERMINAL_MARKER_ZOOM): a
+ * terminal is transit, not an establishment, so it keeps its own step.
  */
-export const TERMINAL_ZOOM = { marker: TIER_ZOOM[2], name: TIER_ZOOM[2] + 1 } as const;
+export const TERMINAL_NAME_ZOOM = TIER_ZOOM[2] + 1;
 
 export function establishmentImageOf(glyph: EstablishmentGlyph): string {
   return `${ESTABLISHMENT_IMAGE_PREFIX}${glyph}`;

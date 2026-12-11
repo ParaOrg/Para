@@ -92,13 +92,13 @@ const pick = async (page, label) => {
 const sameIds = (a, b) => [...a].sort().join() === [...b].sort().join();
 
 /**
- * The map at city zoom, where it stood further out: the establishments' layers come only once a
- * map nears their zooms (establishment-loader.ts, ESTABLISHMENTS_NEAR_ZOOM), and the public map
- * opens at about 9.
+ * The map close enough for the places, where it stood further out: the establishments' layers come
+ * only once a map nears their zooms (establishment-loader.ts), the public map's from 500 m in
+ * (NAMES_FROM, zoom 13.89), closer than it opens.
  */
 const nearPlaces = (page) =>
   page.evaluate(() => {
-    if (window.__map.getZoom() < 11) window.__map.jumpTo({ zoom: 11 });
+    if (window.__map.getZoom() < 14) window.__map.jumpTo({ zoom: 14 });
   });
 
 /**

@@ -402,11 +402,13 @@ check(
   (await b.page.getByRole('button', { name: 'Discard…' }).count()) === 1 &&
     !(await body(b.page)).includes('You can discard this from'),
 );
-// Stale card: the draft is changed after the card opened, so the database refuses.
-db.tables.draft[0].updated_at = new Date().toISOString();
+// Stale card: the draft is changed after the card opened, so the database refuses. The change
+// lands while B's confirm is open, after the click: made before it, a refetch as the card settles
+// (staleTime 0) can read the fresh date first and rightly take Discard… away mid-click.
 let question = '';
 b.page.once('dialog', (dialog) => {
   question = dialog.message();
+  db.tables.draft[0].updated_at = new Date().toISOString();
   void dialog.accept();
 });
 await b.page.getByRole('button', { name: 'Discard…' }).click();

@@ -22,6 +22,9 @@ let n = 0;
 import * as contract from '../../src/features/routes/published/map-file.ts';
 import { cacheStorageMapFiles } from '../../src/features/routes/map/map-file-store.ts';
 
+/** The directions of the index the public map opens on (openingIndex), null with none. */
+const directionsOf = (index) => index?.directions ?? null;
+
 /** The two fetchers afresh (their module-level state with them), with the contract's names beside. */
 const fresh = async () => {
   const k = n++;
@@ -490,9 +493,9 @@ test("Q1: the framing is the map file's once its load has ended, and the kept co
   index({ ...base, variants: [direction] });
   const asked = store({ '/data/index.v6.json': kept });
   try {
-    const { fetchIndex, openingDirections } = await fresh();
+    const { fetchIndex, openingIndex } = await fresh();
     const file = await fetchIndex();
-    assert.deepEqual(await openingDirections(), file.directions);
+    assert.deepEqual(await openingIndex().then(directionsOf), file.directions);
     assert.deepEqual(asked, [], 'the store not asked');
   } finally {
     delete globalThis.caches;
@@ -506,17 +509,17 @@ test('Q1: while the file is on its way, the copy kept from an earlier visit fram
     const a = await fresh();
     void a.fetchIndex();
     assert.deepEqual(
-      (await a.openingDirections()).map((v) => v.id),
+      (await a.openingIndex().then(directionsOf)).map((v) => v.id),
       ['kept'],
     );
     assert.deepEqual(asked, ['/data/index.v6.json']);
     // Before any load at all, the same; with nothing kept and no load, nothing.
     assert.deepEqual(
-      (await (await fresh()).openingDirections()).map((v) => v.id),
+      (await (await fresh()).openingIndex().then(directionsOf)).map((v) => v.id),
       ['kept'],
     );
     store({});
-    assert.equal(await (await fresh()).openingDirections(), null);
+    assert.equal(await (await fresh()).openingIndex().then(directionsOf), null);
   } finally {
     delete globalThis.caches;
   }
@@ -533,7 +536,10 @@ test('Q1: with no copy kept, the file on its way once it comes (MapView waits a 
     const a = await fresh();
     void a.fetchIndex();
     let framing = null;
-    const opening = a.openingDirections().then((v) => (framing = v));
+    const opening = a
+      .openingIndex()
+      .then(directionsOf)
+      .then((v) => (framing = v));
     await new Promise((done) => setTimeout(done, 10));
     assert.equal(framing, null, 'still waiting for the file');
     arrive();
@@ -546,7 +552,7 @@ test('Q1: with no copy kept, the file on its way once it comes (MapView waits a 
     delete globalThis.caches;
     const b = await fresh();
     void b.fetchIndex();
-    const later = b.openingDirections();
+    const later = b.openingIndex().then(directionsOf);
     arrive();
     assert.deepEqual(
       (await later).map((v) => v.id),
@@ -558,7 +564,7 @@ test('Q1: with no copy kept, the file on its way once it comes (MapView waits a 
     };
     const c = await fresh();
     c.fetchIndex().catch(() => {});
-    assert.equal(await c.openingDirections(), null);
+    assert.equal(await c.openingIndex().then(directionsOf), null);
   } finally {
     delete globalThis.caches;
   }
@@ -573,9 +579,9 @@ test('Q1: a file that comes while the kept copy is read is the one opened on', a
   let open;
   store({ '/data/index.v6.json': kept }, new Promise((done) => (open = done)));
   try {
-    const { fetchIndex, openingDirections } = await fresh();
+    const { fetchIndex, openingIndex } = await fresh();
     const loading = fetchIndex();
-    const framing = openingDirections();
+    const framing = openingIndex().then(directionsOf);
     await new Promise((done) => setTimeout(done, 0));
     arrive();
     await loading;
@@ -593,13 +599,13 @@ test('Q1: a load that failed, with no copy kept, opens on nothing; the next load
   globalThis.fetch = async () => {
     throw new TypeError('Failed to fetch');
   };
-  const { fetchIndex, openingDirections } = await fresh();
+  const { fetchIndex, openingIndex } = await fresh();
   await assert.rejects(fetchIndex(), { message: 'Failed to fetch' });
-  assert.equal(await openingDirections(), null);
+  assert.equal(await openingIndex().then(directionsOf), null);
   index({ ...base, variants: [direction] });
   await fetchIndex();
   assert.deepEqual(
-    (await openingDirections()).map((v) => v.id),
+    (await openingIndex().then(directionsOf)).map((v) => v.id),
     ['d1'],
   );
 });

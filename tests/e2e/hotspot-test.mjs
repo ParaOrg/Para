@@ -12,7 +12,7 @@
 // fallback when there are none) before drawing, so clicks land on real streets instead of
 // wherever the saved-routes bounding box happens to fit right now.
 import { chromium } from 'playwright';
-import { BASE, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
+import { BASE, harness, nodeFetch, waitFor, waitForSource } from './lib/harness.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const { check, tally } = harness();
@@ -190,19 +190,32 @@ await page.getByRole('button', { name: 'Undo' }).click();
 await page.waitForTimeout(200);
 check('undo after redo takes them off again', (await page.evaluate(cornersNow)) === 2);
 
-// draft survives reload with kind: the reload waits for the third corner, as a fixed wait let a
-// slow runner reload before the click had landed.
+// draft survives reload with kind. The reload waits until the third corner is on the map and in
+// the stored draft: on a slow runner the click can land after a fixed wait. The wait polls from
+// Node, as page.waitForFunction takes an async predicate's promise for a truthy answer at once.
+const storedCorners = () =>
+  page.evaluate(() => {
+    try {
+      return (
+        JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null')?.controlPoints?.length ?? 0
+      );
+    } catch {
+      return -1;
+    }
+  });
 await page.mouse.click(cx + 80, cy + 60);
-const cornersBefore = await page
-  .waitForFunction(
-    async () => ((await window.__src('draw-points'))?.features?.length ?? 0) === 3,
-    null,
-    { timeout: 5000 },
-  )
-  .then(() => 3)
-  .catch(() => page.evaluate(cornersNow));
-check('the third corner is placed before the reload', cornersBefore === 3, `${cornersBefore}`);
+const isThirdKept = await waitFor(
+  async () => (await page.evaluate(cornersNow)) === 3 && (await storedCorners()) === 3,
+  5000,
+);
+check(
+  'the third corner is placed and kept in the draft before the reload',
+  isThirdKept,
+  `${await page.evaluate(cornersNow)} on the map, ${await storedCorners()} stored`,
+);
+const storedBefore = await storedCorners();
 await page.reload({ waitUntil: 'load' });
+const storedAfter = await storedCorners();
 await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
 await recentre();
 await page.waitForTimeout(500);
@@ -214,7 +227,7 @@ const afterReload = await page.evaluate(async () => ({
 check(
   'draft restores as a Hintuan after reload',
   afterReload.toolbarHintuan && afterReload.points === 3 && afterReload.polygons === 1,
-  JSON.stringify(afterReload),
+  JSON.stringify({ ...afterReload, storedBefore, storedAfter }),
 );
 
 await page.screenshot({ path: 'hotspot-trace.png' });

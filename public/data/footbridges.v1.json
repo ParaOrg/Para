@@ -4,7 +4,7 @@
   "attribution": "© OpenStreetMap contributors",
   "license_note": "Derived from OpenStreetMap data, which is available under the Open Database License (https://opendatacommons.org/licenses/odbl/1-0/). Keep the attribution with any copy or anything made from it. Built by scripts/landmarks/build.sh.",
   "source": "https://download.geofabrik.de/asia/philippines/philippines-latest.osm.pbf",
-  "extract_at": "2026-11-23T21:21:17Z",
+  "extract_at": "2026-12-06T21:21:20Z",
   "footbridges": [
     {"id":"w4174068","lines":[[[121.012878,14.538842],[121.012839,14.539003]]]},
     {"id":"w4174081","lines":[[[121.050067,14.575985],[121.050066,14.575986]],[[121.049781,14.576191],[121.04971,14.576246]],[[121.049988,14.576042],[121.049781,14.576191]],[[121.050066,14.575986],[121.049988,14.576042]]]},
@@ -554,7 +554,7 @@
     {"id":"w1331555264","lines":[[[120.994115,14.643789],[120.994185,14.643792],[120.994195,14.644022]]]},
     {"id":"w1341433226","lines":[[[120.966599,14.692732],[120.966598,14.692934]]]},
     {"id":"w1348158857","lines":[[[120.963359,14.697942],[120.963398,14.697962],[120.963514,14.698]]]},
-    {"id":"w1349704404","lines":[[[121.053354,14.622329],[121.053531,14.62241]]]},
+    {"id":"w1349704404","lines":[[[121.053354,14.622329],[121.053531,14.62241]]],"access":[{"kind":"elevator","point":[121.053233,14.622194]}]},
     {"id":"w1349704405","lines":[[[121.054984,14.619562],[121.054711,14.619423]]]},
     {"id":"w1364385006","lines":[[[120.99278,14.708215],[120.993067,14.708466]]]},
     {"id":"w1368616847","name":"Samson Road Footbridge","lines":[[[120.982736,14.657027],[120.982746,14.657219]]]},
