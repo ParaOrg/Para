@@ -9,7 +9,7 @@ import { isPlaceSearchShown } from '@/shared/config/env';
 const SHEET_TOP_UNDER = {
   map: '[--sheet-float-top:calc(env(safe-area-inset-top)+7.375rem)]',
   offlinePill: '[--sheet-float-top:calc(env(safe-area-inset-top)+9.875rem)]',
-  update: '[--sheet-float-top:calc(env(safe-area-inset-top)+11.125rem)]',
+  update: '[--sheet-float-top:calc(env(safe-area-inset-top)+13.375rem)]',
 } satisfies Record<'map' | 'offlinePill' | 'update', string>;
 
 /**

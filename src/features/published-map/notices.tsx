@@ -1,13 +1,25 @@
-import { Button } from '@/design-system/primitives/button';
+import { Suspense } from 'react';
+
+import { retryingLazy } from '@/shared/lib/retrying-lazy';
+import { retryingImport } from '@/shared/utils/retrying-import';
 
 import { shortDate } from './status';
+
+// Only once a version is waiting: the card, its notes' reader and their schema stay off the
+// page's first load. Precached with the page, so a missed fetch is asked again (retryingLazy).
+const WaitingUpdate = retryingLazy(() =>
+  retryingImport(() => import('./waiting-update'))().then((module) => module.WaitingUpdate),
+);
 
 interface NoticesProps {
   offline: boolean;
   age: { publishedAt: string | null; stale: boolean };
+  /** A new version waiting, and not put off with Later. */
   needRefresh: boolean;
-  /** The new version's "Update Para!". */
+  /** The new version's Update: it takes over and the page reloads. */
   onUpdate: () => void;
+  /** Later: the update card goes for this visit. */
+  onLater: () => void;
 }
 
 /**
@@ -15,7 +27,7 @@ interface NoticesProps {
  * so: how old the map is when it came from the phone's store, and a new
  * version waiting. A load that failed is a toast (loadProblemToast).
  */
-export function Notices({ offline, age, needRefresh, onUpdate }: NoticesProps) {
+export function Notices({ offline, age, needRefresh, onUpdate, onLater }: NoticesProps) {
   return (
     <>
       {/*
@@ -36,11 +48,15 @@ export function Notices({ offline, age, needRefresh, onUpdate }: NoticesProps) {
 
       {/*
         A new version never applies itself: a reload mid-ride would drop the
-        selected route. A Primary button, 24 below the top, centred (Figma 3732:2512).
+        selected route. The update card, 24 below the top, 16 in from the sides
+        and at most 384 wide (Figma "Proposal: Update dialog", option C). Its
+        folded height, 76, is summed in the search bar's and the toasts' tops.
       */}
       {needRefresh && (
-        <div className="pointer-events-none absolute top-[calc(1.5rem+env(safe-area-inset-top))] left-1/2 z-20 -translate-x-1/2 *:pointer-events-auto">
-          <Button variant="primary" label="Update Para!" data-testid="update" onClick={onUpdate} />
+        <div className="absolute inset-x-4 top-[calc(1.5rem+env(safe-area-inset-top))] z-20 mx-auto max-w-96">
+          <Suspense fallback={null}>
+            <WaitingUpdate onUpdate={onUpdate} onLater={onLater} />
+          </Suspense>
         </div>
       )}
     </>

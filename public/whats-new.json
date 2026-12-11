@@ -1,0 +1,17 @@
+{
+  "releases": [
+    {
+      "date": "2026-12-11",
+      "updates": [
+        "Para is open to everyone: the map is here, in place of Coming soon.",
+        "The map opens on the busiest hotspot, or on you if your browser already shares your location.",
+        "Pick which rides to see, like jeeps, buses or trains, with the filter button above locate me."
+      ],
+      "changes": [
+        "Each route is drawn one way round, the way that heads into the city from where you are. Tap it to see both ways.",
+        "Hintuans and terminals show up as soon as you zoom in close.",
+        "Old Para links and the posters' QR codes now open the map."
+      ]
+    }
+  ]
+}
