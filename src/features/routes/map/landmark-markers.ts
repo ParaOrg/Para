@@ -94,6 +94,19 @@ const namesNaia = new WeakSet<MapLibreMap>();
 const following = new WeakSet<MapLibreMap>();
 
 /**
+ * The landmarks from `fromZoom` in, not from their city zoom (LANDMARK_MIN_ZOOM): the public map's,
+ * where the places come with the hintuans, the 1 km view the routes alone. Set again as the layer
+ * is laid out again (a basemap switch, addEstablishmentLayers).
+ */
+export function startLandmarksAt(
+  map: Pick<MapLibreMap, 'getLayer' | 'setLayerZoomRange'>,
+  fromZoom: number,
+): void {
+  if (map.getLayer(LANDMARK_LAYER.id))
+    map.setLayerZoomRange(LANDMARK_LAYER.id, fromZoom, LANDMARK_LAYER.maxzoom ?? 24);
+}
+
+/**
  * The landmarks' layer under the design's town names, its markers on the map first; then the file
  * read (once a page) into it, and NAIA's name taken off the design's airport names when the file
  * has it. Carried over by a design switch to the top, the layer goes back down, and the new

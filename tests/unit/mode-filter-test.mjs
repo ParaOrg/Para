@@ -13,6 +13,7 @@ import {
   pickCount,
   picksEither,
   picksNamed,
+  picksForNewList,
   picksOf,
   togglePick,
 } from '../../src/features/routes/model/mode-filter.ts';
@@ -130,4 +131,13 @@ test('an empty list names the picks as either one', () => {
   assert.equal(picksEither(['jeep']), 'Jeepney');
   assert.equal(picksEither(['jeep', 'bus']), 'Jeepney or Bus');
   assert.equal(picksEither(['jeep', 'bus', 'train']), 'Jeepney, Bus or Train');
+});
+
+test('a new list keeps the picks only where asked and where some of its routes pass them', () => {
+  const jeepAndBus = [direction('j', 'jeepney'), direction('b', 'bus')];
+  const ferry = [direction('f', 'ferry')];
+  assert.deepEqual(picksForNewList(['jeep'], jeepAndBus, true), ['jeep'], 'kept on the public map');
+  assert.deepEqual(picksForNewList(['jeep'], jeepAndBus), [], 'the studio: All again');
+  assert.deepEqual(picksForNewList(['jeep'], ferry, true), [], 'none of its kind: All');
+  assert.deepEqual(picksForNewList([], ferry, true), [], 'All stays All');
 });

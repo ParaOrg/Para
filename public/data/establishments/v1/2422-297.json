@@ -3,6 +3,17 @@
   "cell": "2422-297",
   "attribution": "© OpenStreetMap contributors",
   "establishments": [
+    ["n14444265901","convenience",121.10254,14.86348,"Tinton store"],
+    ["n14444560501","convenience",121.10738,14.8635,"Vic and EdZ"],
+    ["n14444560601","convenience",121.11971,14.86918,"Rodelya Store ( Cely Farm)"],
+    ["n14444560602","convenience",121.12476,14.87212,"Maligay Store"],
+    ["n14444560603","convenience",121.12706,14.87278,"Maligaya Store"],
+    ["n14444560701","convenience",121.12384,14.87175,"Linda store for pull out"],
+    ["n14444560702","convenience",121.1248,14.87208,"flores stores"],
+    ["n14444560801","convenience",121.12783,14.87348,"medz center Store"],
+    ["n14444560901","convenience",121.12872,14.87453,"Dimple store"],
+    ["n14444560902","convenience",121.1313,14.8816,"Lizalyn Store ( Pahiraya)"],
+    ["n14444561001","convenience",121.12839,14.87637,"JNL STORE (San Mateo)"],
     ["n12847260002","supermarket",121.12743,14.8733,"San Mateo Alfamart"],
     ["n12847260003","restaurant",121.12792,14.87424,"lomigaw"]
   ]

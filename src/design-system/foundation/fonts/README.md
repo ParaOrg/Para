@@ -10,8 +10,7 @@ nothing in the app asks for it.
 **Wired** (fonts.css): those five, as woff2 subset to Latin from the .ttf
 sources beside them by `subset.sh`, which says what the subset holds and how
 to run it again. The build copies them and runs no Python, and holds them
-under check-build's font budget. The contributor app's download page
-(`public/app/`) keeps its own copies of Regular and SemiBold.
+under check-build's font budget.
 
 **Unwired:** Cubao Free's three .otf sources in `cubao/`, until a design
 uses one. Wiring a face is one @font-face

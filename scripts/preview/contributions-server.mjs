@@ -1,8 +1,9 @@
 // Loopback-only preview of contributor uploads: the contributor page and the
 // studio from one build, against the disposable PostgREST container (never
-// Supabase). It stands in for Supabase Auth with the two sign-ins the pages
-// use: a phone's anonymous one, which adds an anonymous auth user to the
-// disposable database, and the preview editor's password one. Tokens are
+// Supabase). It stands in for Supabase Auth with the sign-ins the pages use:
+// a phone's anonymous one, which adds an anonymous auth user to the
+// disposable database, a contributor account made by a sign-up with an email
+// and password, and the preview editor's password one. Tokens are
 // signed with the public demo key in review-fixture.mjs, which only the
 // disposable PostgREST trusts.
 //
@@ -33,6 +34,9 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(api))
   throw new Error('PREVIEW_API must be loopback');
 
 const EDITOR_EMAIL = 'preview@para.test';
+// Contributor accounts made through /signup, by id and by email. They last as long as the server.
+const accountEmails = new Map();
+const accountIds = new Map();
 const types = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -66,7 +70,7 @@ function userOf(id, isAnonymous) {
     id,
     aud: 'authenticated',
     role: 'authenticated',
-    email: isAnonymous ? '' : EDITOR_EMAIL,
+    email: isAnonymous ? '' : (accountEmails.get(id) ?? EDITOR_EMAIL),
     is_anonymous: isAnonymous,
     app_metadata: { provider: isAnonymous ? 'anonymous' : 'email' },
     user_metadata: {},
@@ -83,7 +87,7 @@ function sessionOf(id, isAnonymous) {
       is_anonymous: isAnonymous,
       exp,
     }),
-    refresh_token: `preview-${isAnonymous ? 'phone' : 'editor'}-${id}`,
+    refresh_token: `preview-${isAnonymous ? 'phone' : 'signed-in'}-${id}`,
     token_type: 'bearer',
     expires_in: 3600,
     expires_at: exp,
@@ -105,28 +109,38 @@ const sendJson = (res, status, body) => {
 
 async function auth(req, res, path, url) {
   if (path === '/signup' && req.method === 'POST') {
+    const { email } = JSON.parse((await readBody(req)).toString() || '{}');
+    const isAnonymous = typeof email !== 'string';
+    if (!isAnonymous && (accountIds.has(email) || email === EDITOR_EMAIL)) {
+      return sendJson(res, 422, { code: 'user_already_exists', msg: 'User already registered' });
+    }
     const id = randomUUID();
     await run(psql[0], [
       ...psql.slice(1),
       '-qc',
-      `insert into auth.users (id, is_anonymous) values ('${id}', true)`,
+      `insert into auth.users (id, is_anonymous) values ('${id}', ${isAnonymous})`,
     ]);
-    return sendJson(res, 200, sessionOf(id, true));
+    if (!isAnonymous) {
+      accountEmails.set(id, email);
+      accountIds.set(email, id);
+    }
+    return sendJson(res, 200, sessionOf(id, isAnonymous));
   }
   if (path === '/token' && req.method === 'POST') {
     const body = JSON.parse((await readBody(req)).toString() || '{}');
     const grant = url.searchParams.get('grant_type');
     if (grant === 'password') {
-      if (body.email !== EDITOR_EMAIL) {
+      const id = body.email === EDITOR_EMAIL ? PREVIEW_USER_ID : accountIds.get(body.email);
+      if (!id) {
         return sendJson(res, 400, {
           error: 'invalid_grant',
           error_description: 'Invalid login credentials',
         });
       }
-      return sendJson(res, 200, sessionOf(PREVIEW_USER_ID, false));
+      return sendJson(res, 200, sessionOf(id, false));
     }
     if (grant === 'refresh_token') {
-      const match = /^preview-(phone|editor)-(.+)$/.exec(body.refresh_token ?? '');
+      const match = /^preview-(phone|signed-in)-(.+)$/.exec(body.refresh_token ?? '');
       if (!match) return sendJson(res, 400, { error: 'invalid_grant' });
       return sendJson(res, 200, sessionOf(match[2], match[1] === 'phone'));
     }

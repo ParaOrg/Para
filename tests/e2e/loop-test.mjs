@@ -153,13 +153,18 @@ const serveFixture = async (context) => {
 // ---------------------------------------------------------------------- helpers
 const browser = await chromium.launch();
 
+/**
+ * A phone on the public map. With `geolocation`, location is allowed only once the map is up, so
+ * the locator waits for its tap (a browser allowing it from the start locates at once:
+ * useFirstLook, where-test).
+ */
 const phone = async ({ geolocation = null, init = null } = {}) => {
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 },
     deviceScaleFactor: 2,
     isMobile: true,
     hasTouch: true,
-    ...(geolocation ? { geolocation, permissions: ['geolocation'] } : {}),
+    ...(geolocation ? { geolocation } : {}),
   });
   await serveFixture(context);
   if (init) await context.addInitScript(init);
@@ -177,6 +182,7 @@ const phone = async ({ geolocation = null, init = null } = {}) => {
     null,
     { timeout: 30000 },
   );
+  if (geolocation) await context.grantPermissions(['geolocation']);
   return { context, page, errors };
 };
 

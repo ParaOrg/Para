@@ -1,0 +1,222 @@
+// How far a commuter is from their stop, and when the reminder speaks
+// (src/features/routes/model/get-off-countdown.ts).
+//
+//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/get-off-countdown-test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  GET_OFF_HERE_M,
+  GET_OFF_NEXT_M,
+  getOffCountdown,
+  nextReminder,
+} from '../../src/features/routes/model/get-off-countdown.ts';
+import { haversine } from '../../src/shared/utils/geo.ts';
+
+const M_PER_DEG_LAT = haversine([121, 14], [121, 15]);
+const M_PER_DEG_LNG = haversine([121, 14], [122, 14]);
+const pt = (eastM, northM) => [121 + eastM / M_PER_DEG_LNG, 14 + northM / M_PER_DEG_LAT];
+const north = (northM) => pt(0, northM);
+
+/** A road north for 3 km, the stop at 2000 m, hintuans at 500, 1000 and 1500 m. */
+const road = (hintuans = [500, 1000, 1500]) => ({
+  line: [north(0), north(3000)],
+  getOffAt: north(2000),
+  hintuans: [...hintuans, 2000].map(north),
+  isLoop: false,
+});
+
+/** Follows the fixes one after another, as a ride does. */
+function ride(trip, fixes) {
+  let progress = null;
+  return fixes.map((fix) => {
+    const step = getOffCountdown(trip, fix, progress);
+    progress = step.progress;
+    return step.status;
+  });
+}
+
+test('it counts down by hintuans, the stop itself not counted', () => {
+  const [far, two, one] = ride(road(), [north(100), north(600), north(1100)]);
+  assert.deepEqual(far, { kind: 'hintuans', left: 3 });
+  assert.deepEqual(two, { kind: 'hintuans', left: 2 });
+  assert.deepEqual(one, { kind: 'hintuans', left: 1 });
+});
+
+test('with no hintuan between it counts the metres to the stop', () => {
+  const [status] = ride(road(), [north(1600)]);
+  assert.equal(status.kind, 'distance');
+  assert.ok(Math.abs(status.metres - 400) < 2);
+  const [alone] = ride(road([]), [north(100)]);
+  assert.equal(alone.kind, 'distance');
+});
+
+test('a fix beside the road counts as on it', () => {
+  const [beside] = ride(road(), [pt(30, 1100)]);
+  assert.deepEqual(beside, { kind: 'hintuans', left: 1 });
+});
+
+test('a wobbling fix never counts back up', () => {
+  const statuses = ride(road(), [north(1100), north(900), north(1040), north(1100)]);
+  assert.deepEqual(
+    statuses.map((status) => status.left),
+    [1, 1, 1, 1],
+  );
+});
+
+test('at the stop it is here, and past it, past', () => {
+  const [near, at, past] = ride({ ...road(), line: [north(0), north(3000)] }, [
+    north(1960),
+    north(2000),
+    north(2500),
+  ]);
+  assert.deepEqual(near, { kind: 'here' });
+  assert.deepEqual(at, { kind: 'here' });
+  assert.deepEqual(past, { kind: 'past' });
+  assert.ok(GET_OFF_HERE_M > 0);
+});
+
+/** A square loop of 1 km a side, round its tip at the south west corner, going north first. */
+const loop = (hintuans) => ({
+  line: [pt(0, 0), pt(0, 1000), pt(1000, 1000), pt(1000, 0), pt(0, 0)],
+  getOffAt: pt(0, 500),
+  hintuans,
+  isLoop: true,
+});
+
+test('on a loop it counts round the tip', () => {
+  const [round, tipFirst] = ride(loop([pt(0, 0)]), [pt(1000, 500)]).concat(
+    ride(loop([]), [pt(1000, 500)]),
+  );
+  assert.deepEqual(round, { kind: 'hintuans', left: 1 });
+  assert.equal(tipFirst.kind, 'distance');
+  assert.ok(Math.abs(tipFirst.metres - 2000) < 5);
+});
+
+test('on a loop a fix a little back is a wobble, and one just past the stop is still here', () => {
+  // Down the east side, so the commuter is heading south: the second fix is 60 m back north.
+  const [first, wobble] = ride(loop([]), [pt(1000, 200), pt(1000, 260)]);
+  assert.equal(first.kind, 'distance');
+  assert.deepEqual(wobble, first);
+  const [just] = ride(loop([]), [pt(0, 530)]);
+  assert.deepEqual(just, { kind: 'here' });
+});
+
+test('on a loop a long gap is the way round, not a wobble', () => {
+  // Fix at 200 m up the west side, then, after the screen was off, down the east side to the stop.
+  const trip = { ...loop([]), getOffAt: pt(1000, 300) };
+  const statuses = ride(trip, [pt(0, 200), pt(1000, 600), pt(1000, 400), pt(1000, 300)]);
+  assert.equal(statuses[1].kind, 'distance');
+  assert.ok(Math.abs(statuses[1].metres - 300) < 5, `${statuses[1].metres} m`);
+  assert.deepEqual(statuses.at(-1), { kind: 'here' });
+});
+
+/** North 2 km, then back south on a street 40 m east: the stop is on the way back, 400 m up. */
+const outAndBack = () => ({
+  line: [north(0), north(2000), pt(40, 2000), pt(40, 0)],
+  getOffAt: pt(40, 400),
+  hintuans: [],
+  isLoop: false,
+});
+
+test('on a road run both ways, a fix nearer the way back still counts on the way out', () => {
+  const fixes = [north(100), pt(25, 350), north(600), north(850), north(1100), north(1350)]
+    .concat([north(1600), north(1850), pt(40, 1900), pt(40, 1700), pt(40, 1450), pt(40, 1200)])
+    .concat([pt(40, 950), pt(40, 700), pt(40, 420)]);
+  const statuses = ride(outAndBack(), fixes);
+  assert.ok(
+    statuses.slice(0, -1).every((status) => status.kind === 'distance'),
+    statuses.map((status) => status.kind).join(' '),
+  );
+  assert.ok(statuses[1].metres > 3000, `${statuses[1].metres} m left at the second fix`);
+  assert.deepEqual(statuses.at(-1), { kind: 'here' });
+});
+
+/** The out-and-back road with its two ways `apartM` apart, the stop on the way back 400 m up. */
+const bothWays = (apartM) => ({
+  line: [north(0), north(2000), pt(apartM, 2000), pt(apartM, 0)],
+  getOffAt: pt(apartM, 400),
+  hintuans: [],
+  isLoop: false,
+});
+const metresLeft = (statuses) => statuses.map((status) => Math.round(status.metres));
+
+test('a step back on a road run both ways holds the count, small or a GPS jump', () => {
+  // The way back is 10 m away: a step back must not move the commuter onto it.
+  const wobble = ride(bothWays(10), [north(380), north(395), north(391), north(600)]);
+  assert.deepEqual(metresLeft(wobble), [3230, 3215, 3215, 3010]);
+  const jump = ride(bothWays(10), [north(800), north(830), north(800), north(1000)]);
+  assert.deepEqual(metresLeft(jump), [2810, 2780, 2780, 2610]);
+});
+
+test('the first fix is the earliest place it could be on, not the way back beside it', () => {
+  const [first] = ride(bothWays(40), [pt(25, 350)]);
+  assert.equal(first.kind, 'distance');
+  assert.ok(first.metres > 3000, `${first.metres} m`);
+});
+
+test('boarding on the way back, the count finds the way back within 20 m', () => {
+  // Ways 20 m apart, the stop 1000 m down the way back; fixes every 10 m heading south from 1500.
+  const trip = { ...bothWays(20), getOffAt: pt(20, 1000) };
+  const statuses = ride(
+    trip,
+    Array.from({ length: 6 }, (_, i) => pt(20, 1500 - i * 10)),
+  );
+  assert.ok(statuses[2].metres < 520, `${Math.round(statuses[2].metres)} m at the third fix`);
+  assert.ok(Math.abs(statuses[5].metres - 450) < 5, `${Math.round(statuses[5].metres)} m`);
+});
+
+test('a short loop counts on, and a line drawn with many points counts down', () => {
+  const side = 70;
+  const small = {
+    line: [pt(0, 0), pt(0, side), pt(side, side), pt(side, 0), pt(0, 0)],
+    getOffAt: pt(side, side / 2),
+    hintuans: [],
+    isLoop: true,
+  };
+  const left = metresLeft(ride(small, [pt(0, 5), pt(0, 15), pt(0, 25), pt(0, 40)]));
+  assert.ok(
+    left.every((metres, i) => i === 0 || metres < left[i - 1]),
+    left.join(' '),
+  );
+  const dense = {
+    line: Array.from({ length: 201 }, (_, i) => north(i * 10)),
+    getOffAt: north(1500),
+    hintuans: [north(500), north(1000), north(1500)],
+    isLoop: false,
+  };
+  const statuses = ride(
+    dense,
+    Array.from({ length: 300 }, (_, i) => pt(1, i * 5)),
+  );
+  assert.deepEqual(statuses[0], { kind: 'hintuans', left: 2 });
+  assert.deepEqual(statuses[120], { kind: 'hintuans', left: 1 });
+  assert.deepEqual(statuses[299], { kind: 'here' });
+});
+
+test('with no line it says the straight distance, and here only at the stop', () => {
+  const trip = { ...road(), line: [] };
+  const [far, near] = [ride(trip, [north(500)])[0], ride(trip, [north(1980)])[0]];
+  assert.equal(far.kind, 'distance');
+  assert.ok(Math.abs(far.metres - 1500) < 2);
+  assert.deepEqual(near, { kind: 'here' });
+});
+
+test('the reminder says two to go, then next, then here, each once and never backwards', () => {
+  const say = (status, last) => nextReminder(status, last);
+  assert.equal(say({ kind: 'hintuans', left: 3 }, null), null);
+  assert.equal(say({ kind: 'hintuans', left: 2 }, null), 'two');
+  assert.equal(say({ kind: 'hintuans', left: 2 }, 'two'), null);
+  assert.equal(say({ kind: 'hintuans', left: 1 }, 'two'), 'next');
+  assert.equal(say({ kind: 'hintuans', left: 1 }, 'next'), null);
+  assert.equal(say({ kind: 'hintuans', left: 2 }, 'next'), null);
+  assert.equal(say({ kind: 'here' }, 'next'), 'here');
+  assert.equal(say({ kind: 'here' }, 'here'), null);
+  assert.equal(say({ kind: 'past' }, 'next'), null);
+});
+
+test('with no hintuans the reminder says next from the distance, and a jump skips two', () => {
+  assert.equal(nextReminder({ kind: 'distance', metres: GET_OFF_NEXT_M + 1 }, null), null);
+  assert.equal(nextReminder({ kind: 'distance', metres: GET_OFF_NEXT_M }, null), 'next');
+  assert.equal(nextReminder({ kind: 'hintuans', left: 1 }, null), 'next');
+});
