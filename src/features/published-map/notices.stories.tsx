@@ -85,3 +85,6 @@ export const AllAtOncePhone: Story = {
   args: { offline: true, needRefresh: true },
   parameters: { phone: true },
 };
+
+/** Offline with an update waiting on a wide map: the pill top left, the card centred. */
+export const AllAtOnceWide: Story = { args: { offline: true, needRefresh: true } };

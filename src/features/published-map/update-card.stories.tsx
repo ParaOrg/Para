@@ -128,3 +128,14 @@ export const WithoutNotes: Story = {
     await expect(args.onLater).toHaveBeenCalledOnce();
   },
 };
+
+/** On the narrowest phone, 320, the card 288 wide: the folded row must still be 76 tall. */
+export const NarrowPhone: Story = {
+  decorators: [
+    (Story) => (
+      <div className="w-72">
+        <Story />
+      </div>
+    ),
+  ],
+};

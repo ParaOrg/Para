@@ -17,8 +17,8 @@ function set(next: WhatsNewState): void {
 }
 
 /**
- * Read once, by the first screen that shows the notes; a failure is asked again by the next one
- * to mount. Started from `subscribe`, so no effect fetches. Like the published map's own reads,
+ * Read once, by the first screen that shows the notes; after a failure, the next screen to mount
+ * asks again. Started from `subscribe`, so no effect fetches. Like the published map's own reads,
  * the public page carries no TanStack Query for one small file.
  */
 function ask(): void {

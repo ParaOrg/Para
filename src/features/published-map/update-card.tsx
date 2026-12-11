@@ -24,7 +24,8 @@ interface UpdateCardProps {
  *
  * Not a dialog, so it keeps no focus: the toggle says whether it is open (aria-expanded), and
  * Escape folds it and puts the focus back on the toggle. Without notes, the row offers Later in
- * the toggle's place.
+ * the toggle's place. The folded row stays one line, 76 tall, as the page's offsets sum it: under
+ * 320 wide (a 320 phone's card) the icon gives way so the words fit.
  */
 export function UpdateCard({ notes, onUpdate, onLater }: UpdateCardProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -44,36 +45,40 @@ export function UpdateCard({ notes, onUpdate, onLater }: UpdateCardProps) {
       data-testid="update-card"
       aria-labelledby={titleId}
       onKeyDown={handleKeyDown}
-      className="flex w-full flex-col gap-4 rounded-3xl bg-surface p-3 font-sn-pro shadow-large"
+      className="@container flex w-full flex-col gap-4 rounded-3xl bg-surface p-3 font-sn-pro shadow-large"
     >
       <div className="flex items-center gap-3">
         <span
           aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-secondary text-brand-surface *:size-7"
+          className="hidden size-10 shrink-0 place-items-center rounded-full bg-surface-secondary text-brand-surface *:size-7 @xs:grid"
         >
           <ReloadIcon />
         </span>
         <div className="flex min-w-0 flex-1 flex-col items-start">
-          <h2 id={titleId} className="text-sm/5 font-semibold text-content-primary">
+          <h2
+            id={titleId}
+            className="text-sm/5 font-semibold whitespace-nowrap text-content-primary"
+          >
             A new Para is ready
           </h2>
           {notes ? (
             <Button
+              key="toggle"
               id={toggleId}
               variant="plain"
               size="small"
               label={isOpen ? 'Hide what’s new' : 'See what’s new'}
               lastIcon={
-                <span className={cn('block', isOpen && 'rotate-180')}>
+                <span className={cn('block size-full *:size-full', isOpen && 'rotate-180')}>
                   <ChevronDownIcon />
                 </span>
               }
               aria-expanded={isOpen}
-              aria-controls={panelId}
+              aria-controls={isOpen ? panelId : undefined}
               onClick={() => setIsOpen(!isOpen)}
             />
           ) : (
-            <Button variant="plain" size="small" label="Later" onClick={onLater} />
+            <Button key="later" variant="plain" size="small" label="Later" onClick={onLater} />
           )}
         </div>
         {!isOpen && (

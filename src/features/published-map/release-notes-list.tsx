@@ -27,8 +27,9 @@ export function ReleaseNotesList({ notes }: ReleaseNotesListProps) {
           <section key={key} className="flex flex-col gap-2">
             <h3 className="text-sm/5 font-semibold text-content-secondary">{heading}</h3>
             <ul className="flex flex-col gap-2">
-              {changes.map((change) => (
-                <li key={change} className="flex gap-2 text-sm/5 text-content-primary">
+              {changes.map((change, index) => (
+                // A release's list never changes order, and two changes may read alike.
+                <li key={`${key}-${index}`} className="flex gap-2 text-sm/5 text-content-primary">
                   <span
                     aria-hidden
                     className="mt-1.75 size-1.5 shrink-0 rounded-full bg-content-tertiary"
