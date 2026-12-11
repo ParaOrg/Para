@@ -28,6 +28,10 @@ export interface GetOffProgress {
   alongM: number;
   /** Where the commuter was when their way was last measured, WAY_MIN_M or more back. */
   at: LngLat;
+  /** On a loop: the progress has stepped forward on a move that told the commuter's way. */
+  isWaySettled?: boolean;
+  /** On a loop: the stop on alongM's scale, once a step has carried the commuter past it. */
+  stopAlongM?: number;
 }
 
 export type GetOffStatus =
@@ -35,8 +39,6 @@ export type GetOffStatus =
   | { kind: 'distance'; metres: number }
   | { kind: 'here' }
   | { kind: 'past' };
-
-export type Reminder = 'two' | 'next' | 'here';
 
 const mod = (value: number, whole: number): number => ((value % whole) + whole) % whole;
 
@@ -84,6 +86,30 @@ function progressAfter(
 }
 
 /**
+ * On a loop the count runs round till a step forward carries the commuter past the stop: beyond it,
+ * "past". Only once their way is settled: the step that settles it may cross a road run both ways.
+ */
+function onLoop(
+  trip: GetOffTrip,
+  whole: number,
+  fix: LngLat,
+  stepped: GetOffProgress,
+  previous: GetOffProgress | null,
+): Pick<GetOffProgress, 'isWaySettled' | 'stopAlongM'> {
+  if (!trip.isLoop || !previous) return {};
+  if (previous.stopAlongM !== undefined) return previous;
+  const stepM = stepped.alongM - previous.alongM;
+  const movedM = Math.hypot(...metresEastNorth(previous.at, fix));
+  const isWayStep = stepM > 0 && movedM >= WAY_MIN_M && movedM <= WAY_MAX_M;
+  const wasAheadM = mod(metresAlong(trip.line, trip.getOffAt) - previous.alongM, whole);
+  const isRiddenPast = previous.isWaySettled === true && stepM > wasAheadM;
+  return {
+    isWaySettled: previous.isWaySettled === true || isWayStep,
+    stopAlongM: isRiddenPast ? previous.alongM + wasAheadM : undefined,
+  };
+}
+
+/**
  * How far the commuter is from their stop (go-here ticket 06): the hintuans left before it, or the
  * metres when the line has none between. The fix counts by its projection onto the line, so one
  * beside the road is on it, and the count never goes back up when a fix wobbles, as `previous`, the
@@ -95,23 +121,24 @@ export function getOffCountdown(
   previous: GetOffProgress | null,
 ): { status: GetOffStatus; progress: GetOffProgress } {
   const whole = lineLength(trip.line);
-  const progress = progressAfter(trip, whole, fix, previous);
+  const stepped = progressAfter(trip, whole, fix, previous);
   if (whole === 0) {
     // No line to count along: the straight distance to the stop, and no hintuans.
     const metres = haversine(fix, trip.getOffAt);
     const status: GetOffStatus =
       metres <= GET_OFF_HERE_M ? { kind: 'here' } : { kind: 'distance', metres };
-    return { status, progress };
+    return { status, progress: stepped };
   }
   const ahead = (to: LngLat): number => {
-    const diff = metresAlong(trip.line, to) - progress.alongM;
+    const diff = metresAlong(trip.line, to) - stepped.alongM;
     return trip.isLoop ? mod(diff, whole) : diff;
   };
-  const remaining = ahead(trip.getOffAt);
-  if (remaining <= GET_OFF_HERE_M && remaining >= -GET_OFF_HERE_M) {
-    return { status: { kind: 'here' }, progress };
-  }
-  if (trip.isLoop && whole - remaining <= GET_OFF_HERE_M)
+  const aheadM = ahead(trip.getOffAt);
+  const { isWaySettled, stopAlongM } = onLoop(trip, whole, fix, stepped, previous);
+  const progress = trip.isLoop ? { ...stepped, isWaySettled, stopAlongM } : stepped;
+  const remaining = stopAlongM === undefined ? aheadM : stopAlongM - stepped.alongM;
+  if (Math.abs(remaining) <= GET_OFF_HERE_M) return { status: { kind: 'here' }, progress };
+  if (trip.isLoop && stopAlongM === undefined && whole - remaining <= GET_OFF_HERE_M)
     return { status: { kind: 'here' }, progress };
   if (remaining < 0) return { status: { kind: 'past' }, progress };
   const left = trip.hintuans
@@ -120,27 +147,4 @@ export function getOffCountdown(
   const status: GetOffStatus =
     left > 0 ? { kind: 'hintuans', left } : { kind: 'distance', metres: remaining };
   return { status, progress };
-}
-
-const ORDER: readonly Reminder[] = ['two', 'next', 'here'];
-
-/** What a status calls for, with no memory of what was said. */
-function reminderFor(status: GetOffStatus): Reminder | null {
-  if (status.kind === 'here') return 'here';
-  if (status.kind === 'hintuans') {
-    if (status.left === 2) return 'two';
-    return status.left === 1 ? 'next' : null;
-  }
-  if (status.kind === 'distance' && status.metres <= GET_OFF_NEXT_M) return 'next';
-  return null;
-}
-
-/**
- * What the reminder says now, or null for nothing: two hintuans to go, then the next one, then
- * here, each once and never an earlier one after a later one. `last` is what it said before.
- */
-export function nextReminder(status: GetOffStatus, last: Reminder | null): Reminder | null {
-  const now = reminderFor(status);
-  if (now === null) return null;
-  return last === null || ORDER.indexOf(now) > ORDER.indexOf(last) ? now : null;
 }
