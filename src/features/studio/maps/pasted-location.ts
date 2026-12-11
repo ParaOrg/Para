@@ -6,14 +6,16 @@ import * as z from 'zod/mini';
  */
 const PHILIPPINES = { south: 4, north: 22, west: 116, east: 127 } as const;
 
-const latitudeSchema = z.number().check(z.gte(-90), z.lte(90));
-const longitudeSchema = z.number().check(z.gte(-180), z.lte(180));
+// Ranges by refine and the answer by union, as the rest of Para's schemas write them: zod's chunk
+// is on the public page, and gte, lte or discriminatedUnion would bring more of it there.
+const latitudeSchema = z.number().check(z.refine((value) => Math.abs(value) <= 90));
+const longitudeSchema = z.number().check(z.refine((value) => Math.abs(value) <= 180));
 
 /**
  * What a pasted text says about where to look: a point in the Philippines, a short link that can't
  * be read without asking Google, a map link with no point in it, or a point outside the box.
  */
-export const pastedLocationSchema = z.discriminatedUnion('status', [
+export const pastedLocationSchema = z.union([
   z.object({ status: z.literal('found'), point: z.tuple([longitudeSchema, latitudeSchema]) }),
   z.object({ status: z.literal('short-link') }),
   z.object({ status: z.literal('no-point') }),
@@ -26,16 +28,8 @@ export type PastedLocation = z.infer<typeof pastedLocationSchema>;
 const SHORT_LINK_HOSTS = new Set(['maps.app.goo.gl', 'goo.gl']);
 
 const NUMBER = String.raw`[-+]?\d{1,3}(?:\.\d+)?`;
-const DECIMAL = String.raw`[-+]?\d{1,3}\.\d+`;
-const pairPattern = (number: string) =>
-  new RegExp(String.raw`^(${number})°?\s*(?:,\s*|\s+)(${number})°?$`);
-/** "14.5988,120.9844" in a link's parameter: latitude first. */
-const PAIR = pairPattern(NUMBER);
-/**
- * "14.5988, 120.9844" or "14.5988 120.9844" typed or pasted alone, with a degree sign or not. Both
- * need a decimal point, so a name of two numbers ("5 6") is still searched as words.
- */
-const TYPED_PAIR = pairPattern(DECIMAL);
+/** "14.5988,120.9844" or "14.5988 120.9844", with a degree sign or not: latitude first. */
+const PAIR = new RegExp(String.raw`^(${NUMBER})°?\s*(?:,\s*|\s+)(${NUMBER})°?$`);
 /** Google's own pin in a place link, "!3d14.5988!4d120.9844": the place, not the view's centre. */
 const GOOGLE_PIN = new RegExp(String.raw`!3d(${NUMBER})!4d(${NUMBER})`);
 /** The view's centre in a Google link, "@14.5988,120.9844,17z". */
@@ -51,13 +45,16 @@ interface LatLng {
 const latLng = (lat: string, lng: string): LatLng => ({ lat: Number(lat), lng: Number(lng) });
 
 /** "14.5988,120.9844" from a link's parameter, or null when it is a name or empty. */
-function pairOf(text: string | null, pattern = PAIR): LatLng | null {
-  const match = text?.trim().match(pattern);
+function pairOf(text: string | null): LatLng | null {
+  const match = text?.trim().match(PAIR);
   return match ? latLng(match[1], match[2]) : null;
 }
 
+/** google.com, google.com.ph, google.co.uk, with www. or maps. in front. */
+const GOOGLE_HOST = /^(?:www\.|maps\.)?google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$/;
+
 const isGoogleMaps = (url: URL): boolean =>
-  /(^|\.)google\.[a-z.]+$/.test(url.hostname) &&
+  GOOGLE_HOST.test(url.hostname) &&
   (url.hostname.startsWith('maps.') || url.pathname.startsWith('/maps'));
 
 /** The point a map link names, or null when it names none. */
@@ -67,7 +64,8 @@ function pointInLink(url: URL): LatLng | null {
     names.map((name) => pairOf(searchParams.get(name))).find((pair) => pair !== null) ?? null;
 
   if (isGoogleMaps(url)) {
-    const path = decodeURIComponent(url.pathname);
+    // Read as written: the pin and the view are never escaped, and a stray "%" would not decode.
+    const path = url.pathname;
     const pin = path.match(GOOGLE_PIN);
     if (pin) return latLng(pin[1], pin[2]);
     const view = path.match(GOOGLE_VIEW);
@@ -143,6 +141,7 @@ export function parsePastedLocation(input: string): PastedLocation | null {
     const pair = pointInLink(link);
     return pair ? located(pair) : { status: 'no-point' };
   }
-  const pair = pairOf(text, TYPED_PAIR);
+  // Typed alone, a pair needs a decimal point, so a name of two numbers ("5 6") is searched as words.
+  const pair = text.includes('.') ? pairOf(text) : null;
   return pair ? located(pair) : null;
 }

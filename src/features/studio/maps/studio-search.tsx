@@ -6,13 +6,13 @@ import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
 import { PlaceSearch } from '@/features/routes/search/place-search';
-import type { Spot } from '@/features/routes/search/spot-source';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { useWithPastedLocation } from './pasted-location-spot';
 import { SearchMark } from './search-mark';
 import { StoreCredit } from './store-credit';
-import { SubjectStatusList } from './subject-status-list';
+import { StudioSearchFooter } from './studio-search-footer';
 import { useStores, type LoadStores } from './use-stores';
 import type { DraftRow } from '../data/review-schema';
 import { searchableHotspots } from '../data/search-hotspots';
@@ -48,12 +48,12 @@ interface StudioSearchProps {
 
 /**
  * Place search in the studio (.scratch/place-search, ticket 05): the commuter's search over the
- * studio's own hotspots, drafts included, the OpenStreetMap landmarks, then the stores and
- * establishments of Overture and OpenStreetMap (useStores), at the top of the
- * workshop and the Contributors map, on a computer only. A saved hotspot opens its card in the
- * workshop; a draft, a landmark, anything on the Contributors map or found while a line is drawn
- * only moves the camera and leaves a dot until the search starts over or another result is
- * picked. It never touches the drawing or a draft, and offers no "make a hotspot here".
+ * studio's own hotspots, drafts included, the OpenStreetMap landmarks, then Overture's and
+ * OpenStreetMap's stores (useStores), and pasted coordinates or map links (StudioSearchFooter), at
+ * the top of the workshop and the Contributors map, on a computer only. A saved hotspot opens its
+ * card in the workshop; a draft, a landmark, anything on the Contributors map or found while a line
+ * is drawn only moves the camera and leaves a dot until the search starts over or another result
+ * is picked. It never touches the drawing or a draft, and offers no "make a hotspot here".
  */
 export function StudioSearch({
   map,
@@ -84,15 +84,15 @@ export function StudioSearch({
   // The stores and establishments, after the hotspots and landmarks: camera-only, as a landmark.
   const stores = useStores(loadStores);
   const { attribution } = stores;
-  const spots = {
+  const spots = useWithPastedLocation({
     ...stores.source,
-    credit: (listed: Parameters<typeof stores.sourcesOf>[0]) =>
+    credit: (listed) =>
       attribution && <StoreCredit sources={stores.sourcesOf(listed)} attribution={attribution} />,
-    onPick: (spot: Spot) => {
+    onPick: (spot) => {
       lookAt(map, spot.point);
       showMark(spot.point);
     },
-  };
+  });
 
   // Signed out, none: a disabled query still answers with what an earlier sign-in left cached.
   const draftsRead = useReviewQuery({ isEnabled: isSignedIn }).data;
@@ -136,11 +136,12 @@ export function StudioSearch({
           noteOf={(place) => (isDraftPlace(place) ? 'Draft' : null)}
           loadLandmarks={loadLandmarks}
           spots={spots}
-          renderAfterResults={
-            isSignedIn && onSubjectChanged
-              ? (query) => <SubjectStatusList query={query} onChanged={onSubjectChanged} />
-              : undefined
-          }
+          renderAfterResults={(query) => (
+            <StudioSearchFooter
+              query={query}
+              onSubjectChanged={isSignedIn ? onSubjectChanged : undefined}
+            />
+          )}
         />
       </div>
       {map && mark && <SearchMark key={mark.id} map={map} at={mark.at} />}

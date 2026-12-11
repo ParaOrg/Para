@@ -340,3 +340,83 @@ export const TheDotStays: Story = {
     await expect(dots()).toHaveLength(0);
   },
 };
+
+const paste = async (canvasElement: HTMLElement, text: string) => {
+  await userEvent.click(field(canvasElement));
+  await userEvent.paste(text);
+};
+
+/**
+ * Coordinates pasted: one "Go to this spot" row with the point under it. Choosing it only moves
+ * the camera: no card opens, and no store credit shows for it.
+ */
+export const PastedCoordinates: Story = {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await paste(canvasElement, '14.6535, 121.0335');
+    await waitFor(() =>
+      expect(canvas.getAllByRole('option')[0]).toHaveTextContent(
+        'Go to this spot14.65350, 121.03350',
+      ),
+    );
+    await expect(canvas.queryByText(/No place called/)).toBeNull();
+    await expect(canvas.queryByText('Look up in Google Maps')).toBeNull();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.onOpenHotspot).not.toHaveBeenCalled();
+    await expect(field(canvasElement)).toHaveValue('');
+  },
+};
+
+/** A full Google Maps link pasted: its pin is read on the device, and the row goes there. */
+export const PastedGoogleLink: Story = {
+  play: async ({ canvasElement }) => {
+    await paste(
+      canvasElement,
+      'https://www.google.com/maps/place/Trinoma/@14.6530,121.0320,17z/data=!3m1!4b1!4m6!3m5!8m2!3d14.6535!4d121.0335',
+    );
+    await waitFor(() =>
+      expect(within(canvasElement).getAllByRole('option')[0]).toHaveTextContent(
+        '14.65350, 121.03350',
+      ),
+    );
+  },
+};
+
+/** A short link can't be read without asking Google: the editor is asked for the full one. */
+export const PastedShortLink: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await paste(canvasElement, 'https://maps.app.goo.gl/AbCdEf123');
+    await expect(
+      await canvas.findByText(/Short links can’t be read here/, { selector: '[role="status"]' }),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('option')).toBeNull();
+    await expect(canvas.queryByText(/No place called/)).toBeNull();
+  },
+};
+
+/** A point outside the Philippines (here a swapped pair) goes nowhere, and says why. */
+export const PastedOutsideThePhilippines: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await paste(canvasElement, '121.0335, 14.6535');
+    await expect(
+      await canvas.findByText('That spot is outside the Philippines. Check the coordinates.'),
+    ).toBeVisible();
+    await expect(canvas.queryByRole('option')).toBeNull();
+  },
+};
+
+/** A name: under the results, a link to look it up in Google Maps, in a new tab. */
+export const LookUpInGoogleMaps: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.type(field(canvasElement), 'cubao expo');
+    const link = within(canvasElement).getByRole('link', { name: /Look up in Google Maps/ });
+    await expect(link).toHaveAttribute(
+      'href',
+      'https://www.google.com/maps/search/?api=1&query=cubao%20expo',
+    );
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  },
+};

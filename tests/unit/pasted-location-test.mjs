@@ -23,6 +23,16 @@ test('coordinates, with a comma, a space or degree signs, latitude first', () =>
   ]) {
     assert.deepEqual(parsePastedLocation(text), QUIAPO, text);
   }
+  assert.deepEqual(parsePastedLocation('14.6, 121'), { status: 'found', point: [121, 14.6] });
+});
+
+test('a stray "%" in a link never throws', () => {
+  for (const text of [
+    'https://www.google.com/maps/place/50%/@14.5988,120.9844,17z',
+    'https://www.google.com/maps/place/A%E0%A4/@14.5988,120.9844,17z',
+  ]) {
+    assert.deepEqual(parsePastedLocation(text), QUIAPO, text);
+  }
 });
 
 test('a Google Maps link: its pin, else its view, else its query', () => {
@@ -123,11 +133,13 @@ test('names, partial typing, other links and whole numbers are searched as words
     'https://example.com/?q=14.5988,120.9844',
     'https://www.google.com/search?q=14.5988,120.9844',
     'https://www.google.com/maps/@14.5988',
+    'https://google.com.evil.example/maps/@14.5988,120.9844,17z',
   ]) {
     const parsed = parsePastedLocation(text);
     assert.ok(parsed === null || parsed.status === 'no-point', text);
   }
   assert.equal(parsePastedLocation('Quiapo'), null);
+  assert.equal(parsePastedLocation('https://google.com.evil.example/maps/@14.5988,120.9844'), null);
   assert.equal(parsePastedLocation('https://example.com/?q=14.5988,120.9844'), null);
 });
 
