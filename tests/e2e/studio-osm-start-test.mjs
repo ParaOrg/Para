@@ -13,7 +13,7 @@
 // not depend on the streets.
 //
 //   node tests/e2e/studio-osm-start-test.mjs     against http://localhost:5173
-import { BASE, waitFor } from './lib/harness.mjs';
+import { BASE, waitFor, waitForMapSettled } from './lib/harness.mjs';
 import {
   approveAll,
   body,
@@ -427,12 +427,18 @@ check('  Back steps back to All', new URL(page.url()).searchParams.get('mode') =
 await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
 await table.waitFor({ state: 'detached' });
 const playgroundOption = page.getByRole('radio', { name: 'Playground' });
+// The map is "there" once it settles: while its chevrons flow, loaded() is true in almost no frame
+// (harness.mjs). The address, the switch and the focus change with the page, so they are read once.
+await waitForMapSettled(page);
+const playgroundShown = {
+  isMapInAddress: new URL(page.url()).searchParams.get('map') === 'playground',
+  isChecked: await playgroundOption.isChecked(),
+  isSwitchFocused: await playgroundOption.evaluate((el) => el === document.activeElement),
+};
 check(
   '  Playground on the switch leaves the page for the map, there under it all along, the focus on the map’s switch',
-  new URL(page.url()).searchParams.get('map') === 'playground' &&
-    (await page.evaluate(() => !!window.__map?.loaded())) &&
-    (await playgroundOption.isChecked()) &&
-    (await playgroundOption.evaluate((el) => el === document.activeElement)),
+  Object.values(playgroundShown).every(Boolean),
+  JSON.stringify(playgroundShown),
 );
 // Back and Forward between the map and the page: the focus, left nowhere by each move, goes to
 // the switch of the band that shows.

@@ -8,6 +8,12 @@ import {
 
 /** A fix this much farther from a stretch than from the nearest one can still be on it. */
 const ALSO_NEAR_M = 25;
+/** A move between fixes this long tells the way the commuter goes; a longer gap may turn corners. */
+export const WAY_MIN_M = 20;
+export const WAY_MAX_M = 300;
+
+/** `value` counted round a loop `whole` metres long, from 0 up to `whole`. */
+export const mod = (value: number, whole: number): number => ((value % whole) + whole) % whole;
 
 /** A place on a line near a point: how far along, and the way the line runs there (east, north). */
 export interface LinePlace {

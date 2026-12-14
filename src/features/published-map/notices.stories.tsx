@@ -29,6 +29,7 @@ const meta = {
     age: { publishedAt: '2026-10-11T09:00:00Z', stale: false },
     needRefresh: false,
     onUpdate: fn(),
+    onLater: fn(),
   },
 } satisfies Meta<typeof Notices>;
 
@@ -65,11 +66,14 @@ export const OfflineUndated: Story = {
 /** On a phone the age sits bottom left, above the scale. */
 export const OfflinePhone: Story = { args: { offline: true }, parameters: { phone: true } };
 
-/** A new version waiting: it never applies itself, the commuter taps it. */
+/**
+ * A new version waiting: the update card, folded. It never applies itself, the commuter taps it.
+ * Storybook serves no whats-new.json, so the card comes without notes, as when they fail.
+ */
 export const UpdateWaiting: Story = {
   args: { needRefresh: true },
   play: async ({ args, canvasElement }) => {
-    const update = within(canvasElement).getByTestId('update');
+    const update = await within(canvasElement).findByTestId('update');
     await userEvent.click(update);
     update.blur();
     await expect(args.onUpdate).toHaveBeenCalledOnce();
@@ -81,3 +85,6 @@ export const AllAtOncePhone: Story = {
   args: { offline: true, needRefresh: true },
   parameters: { phone: true },
 };
+
+/** Offline with an update waiting on a wide map: the pill top left, the card centred. */
+export const AllAtOnceWide: Story = { args: { offline: true, needRefresh: true } };
