@@ -427,12 +427,20 @@ check('  Back steps back to All', new URL(page.url()).searchParams.get('mode') =
 await page.getByRole('radio', { name: 'Playground' }).click({ force: true });
 await table.waitFor({ state: 'detached' });
 const playgroundOption = page.getByRole('radio', { name: 'Playground' });
+// The map reports loaded() false while any tile is still coming, and a slow runner can still be
+// fetching some as the page goes: wait for all four, then say which held.
+const playgroundState = async () => ({
+  isMapInAddress: new URL(page.url()).searchParams.get('map') === 'playground',
+  isMapLoaded: await page.evaluate(() => !!window.__map?.loaded()),
+  isChecked: await playgroundOption.isChecked(),
+  isFocused: await playgroundOption.evaluate((el) => el === document.activeElement),
+});
+await waitFor(async () => Object.values(await playgroundState()).every(Boolean));
+const playgroundShown = await playgroundState();
 check(
   '  Playground on the switch leaves the page for the map, there under it all along, the focus on the map’s switch',
-  new URL(page.url()).searchParams.get('map') === 'playground' &&
-    (await page.evaluate(() => !!window.__map?.loaded())) &&
-    (await playgroundOption.isChecked()) &&
-    (await playgroundOption.evaluate((el) => el === document.activeElement)),
+  Object.values(playgroundShown).every(Boolean),
+  JSON.stringify(playgroundShown),
 );
 // Back and Forward between the map and the page: the focus, left nowhere by each move, goes to
 // the switch of the band that shows.
