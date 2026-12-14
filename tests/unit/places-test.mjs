@@ -1,6 +1,7 @@
 // The save panel's places (src/features/studio/panels/places.ts): the hotspots a route
 // can end at, grouped by the name people say, the one box a picked place
-// stands on, and the panel's first guess at a new route's ends.
+// stands on, and the panel's first guess at a new route's ends (end-guess.ts). And its pickers' lines
+// (end-choices.ts): a place with several terminals lists each one.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/places-test.mjs
 import { test } from 'node:test';
@@ -9,13 +10,17 @@ import {
   boxFor,
   endsByHead,
   groupPlaces,
-  guessBox,
-  guessEnds,
   nearestHotspot,
   placeAlreadyNamed,
   placeOfBox,
   terminalAlreadyAt,
 } from '../../src/features/studio/panels/places.ts';
+import {
+  boxOfChoice,
+  choiceOfBox,
+  endChoices,
+} from '../../src/features/studio/panels/end-choices.ts';
+import { guessBox, guessEnds } from '../../src/features/studio/panels/end-guess.ts';
 
 let n = 0;
 /** A box at [lng, 14.7]: sample data, shaped like the stop rows. */
@@ -34,10 +39,10 @@ test('boxes that share the name people say are one place; a terminal names it an
   const c = box('Bestlink', 121.01);
   const places = groupPlaces([c, a, b]);
   assert.deepEqual(
-    places.map((p) => [p.label, p.boxes.length, p.terminal?.id ?? null]),
+    places.map((p) => [p.label, p.boxes.length, p.terminals.map((t) => t.id)]),
     [
-      ['SM Fairview', 2, b.id],
-      ['Bestlink', 1, null],
+      ['SM Fairview', 2, [b.id]],
+      ['Bestlink', 1, []],
     ],
   );
 });
@@ -159,4 +164,104 @@ test("a new name, a blank one, and the caller's own row are no match", () => {
   assert.equal(placeAlreadyNamed([tala], { name: 'Novaliches', informal: '' }), null);
   assert.equal(placeAlreadyNamed([tala], { name: '  ', informal: '' }), null);
   assert.equal(placeAlreadyNamed([tala], { name: 'Tala', informal: '' }, tala.id), null);
+});
+
+/**
+ * Cubao, with two terminals drawn far apart (the studio refuses the second
+ * one today; the database will not), the one drawn first the eastern.
+ */
+const cubao = () => {
+  const mercury = box('Cubao Mercury', 121.1, 'terminal', 'Cubao');
+  const ejeep = box('EJeep Cubao Terminal', 121.0, 'terminal', 'Cubao');
+  const ilalim = box('Cubao Ilalim', 121.05, 'hintuan', 'Cubao');
+  const tala = box('Tala', 121.3, 'terminal');
+  const stops = [mercury, ilalim, ejeep, tala];
+  return { mercury, ejeep, ilalim, tala, stops, places: groupPlaces(stops) };
+};
+
+test('a place keeps all its terminals, by ground name, whichever was drawn first', () => {
+  const { mercury, ejeep, places } = cubao();
+  const [place] = places;
+  assert.equal(place.label, 'Cubao');
+  assert.deepEqual(
+    place.terminals.map((t) => t.id),
+    [mercury.id, ejeep.id],
+  );
+  const again = groupPlaces([ejeep, mercury]);
+  assert.deepEqual(
+    again[0].terminals.map((t) => t.id),
+    [mercury.id, ejeep.id],
+  );
+});
+
+test('a place with several terminals is followed in the pickers by each, by its ground name', () => {
+  const { mercury, ejeep, places } = cubao();
+  assert.deepEqual(endChoices(places), [
+    { value: 'cubao', label: 'Cubao' },
+    { value: mercury.id, label: 'Cubao · Cubao Mercury' },
+    { value: ejeep.id, label: 'Cubao · EJeep Cubao Terminal' },
+    { value: 'tala', label: 'Tala' },
+  ]);
+  // A terminal picked stands on itself, wherever the line ends.
+  assert.equal(boxOfChoice(places, ejeep.id, [121.1, 14.7]), ejeep.id);
+  assert.equal(boxOfChoice(places, mercury.id, undefined), mercury.id);
+  // The place picked stands on its terminal nearest that end of the line.
+  assert.equal(boxOfChoice(places, 'cubao', [121.01, 14.7]), ejeep.id);
+  assert.equal(boxOfChoice(places, 'cubao', [121.09, 14.7]), mercury.id);
+  assert.equal(boxOfChoice(places, 'nowhere', [121.0, 14.7]), '');
+});
+
+test("a picked box shows as its own terminal's line, else as its place's", () => {
+  const { mercury, ilalim, tala, places } = cubao();
+  const [cubaoPlace, talaPlace] = places;
+  assert.equal(choiceOfBox(cubaoPlace, mercury.id), mercury.id);
+  // A saved route's end on a box that is no terminal keeps it, shown as the place.
+  assert.equal(choiceOfBox(cubaoPlace, ilalim.id), 'cubao');
+  assert.equal(choiceOfBox(talaPlace, tala.id), 'tala');
+  assert.equal(choiceOfBox(undefined, ''), '');
+});
+
+test("a new route's ends stand on the terminal nearest each end of its line", () => {
+  const { mercury, ejeep, tala, stops, places } = cubao();
+  assert.equal(boxFor(places[0], [121.001, 14.7]), ejeep.id);
+  assert.equal(boxFor(places[0], [121.099, 14.7]), mercury.id);
+  assert.equal(boxFor(places[0], undefined), mercury.id);
+  // Head at the western end of Cubao, tail at Tala; then the eastern end as tail.
+  const fromWest = [
+    [121.001, 14.7],
+    [121.299, 14.7],
+  ];
+  assert.deepEqual(guessEnds(places, stops, fromWest, []), [ejeep.id, tala.id]);
+  const toEast = [
+    [121.299, 14.7],
+    [121.099, 14.7],
+  ];
+  assert.deepEqual(guessEnds(places, stops, toEast, []), [tala.id, mercury.id]);
+  // The ilalim is the nearest box, yet the end stands on its place's nearest terminal.
+  assert.equal(guessBox(places, stops, [121.045, 14.7]), ejeep.id);
+  assert.equal(guessBox(places, stops, [121.055, 14.7]), mercury.id);
+});
+
+test('a place with one terminal lists once and stands on it, as before', () => {
+  const term = box('Tala Jeepney Terminal', 121.0, 'terminal', 'Tala');
+  const ilalim = box('Tala Ilalim', 121.05, 'hintuan', 'Tala');
+  const places = groupPlaces([ilalim, term]);
+  assert.deepEqual(endChoices(places), [{ value: 'tala', label: 'Tala' }]);
+  assert.equal(boxOfChoice(places, 'tala', [121.05, 14.7]), term.id);
+  assert.equal(choiceOfBox(places[0], term.id), 'tala');
+  // Its terminal's id is no line of its own.
+  assert.equal(boxOfChoice(places, term.id, [121.05, 14.7]), '');
+});
+
+test('a way back that starts at another terminal of the place is still the route the other way round', () => {
+  const { mercury, ejeep, tala, stops, places } = cubao();
+  // Tala → Cubao is saved ending at Cubao Mercury; the way back is drawn from beside EJeep.
+  const talaCubao = { route: { headHotspotId: tala.id, tailHotspotId: mercury.id } };
+  const wayBack = [
+    [121.001, 14.7],
+    [121.299, 14.7],
+  ];
+  assert.deepEqual(guessEnds(places, stops, wayBack, [talaCubao]), [tala.id, mercury.id]);
+  // Without that route, the line is a new one from EJeep.
+  assert.deepEqual(guessEnds(places, stops, wayBack, []), [ejeep.id, tala.id]);
 });
