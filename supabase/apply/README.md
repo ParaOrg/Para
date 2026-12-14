@@ -1138,3 +1138,38 @@ was applied live in November; adding it, then these two, needs a `--write` on Po
 - Writes must be opened again (the form is not coming back, so only for a reason of the owner's): run
   `20261210120000_stop_waitlist_writes_revert.sql`.
 - The drop cannot be undone: its revert makes an empty table.
+
+# Applying many_terminals_per_place to the live project
+
+**Not applied live.** The owner's decision of 2026-12-15: a place (every hotspot sharing one informal name, such
+as "Cubao") may have many terminals, each with its own ground name ("EJeep Cubao Terminal", "Cubao Mercury").
+`20261215090000_many_terminals_per_place` drops `stop_terminal_place_unique`, the index that held a place to one
+approved terminal (0014, partial since 0018), and replaces `private.refusal()` with 0022's definition less the one
+line that mapped that index to `terminal_place_taken` (same signature, grants and settings). No table, rule or row
+changes. The studio still refuses a second terminal at a place in the browser until its own change lifts that, so
+on its own this changes nothing an editor sees.
+
+| File | What it does |
+| --- | --- |
+| `20261215090000_many_terminals_per_place_apply.sql` | One transaction. Checks this is not in the ledger, `stop_terminal_place_unique` is there as 0018 made it, and `refusal()` maps it to `terminal_place_taken`. Applies `migrations/20261215090000_many_terminals_per_place.sql` (carried unchanged; `verify/many-terminals.sh` checks the copy). Checks `stop` has no unique index but its primary key, and `refusal()` is the old text less that one line, immutable, not a definer, its path pinned, run by no API role, and still maps every other constraint to its code. Writes the ledger row `many_terminals_per_place`. Any failed check raises and nothing is changed. A second run stops at the first check and changes nothing. |
+| `20261215090000_many_terminals_per_place_check.sql` | Part one adds a test editor and three approved terminals at one place (one saved directly, one named for the place alone, one published from a draft by the editor), takes the first down and puts it back beside the others, then rolls all of it back. Part two is read-only: 6 rows, all `ok` should be `t`. |
+| `20261215090000_many_terminals_per_place_revert.sql` | One transaction: the index comes back exactly as 0018 made it, `refusal()` as 0022 wrote it, and the ledger row goes. Refuses, changing nothing, while two approved terminals share a place, and names each such place with its terminals. Safe to run twice. |
+
+## Steps
+
+1. Run `20261215090000_many_terminals_per_place_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261215090000_many_terminals_per_place_check.sql`: part one ends with `ROLLBACK` and no error; part two
+   gives 6 rows, all `ok = t`.
+3. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'many_terminals_per_place';`) in
+   `migrations/README.md`, add `20261215090000_many_terminals_per_place` to `APPLIED` in `verify/ledger.sh` and
+   rewrite the snapshot (`--write`, on Postgres 17). No signature changes, so the generated types need no change.
+
+After it, `0018_check.sql`'s row 6 (three uniqueness indexes) reads false: expected, as its comment says.
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- Applied, and it must be withdrawn: while two approved terminals share a place the revert refuses and names
+  them. Take one of each down, or give it another informal name, then run
+  `20261215090000_many_terminals_per_place_revert.sql`.

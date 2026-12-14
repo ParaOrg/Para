@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The migrations the live project has, in the ledger's order (migrations/README.md). Sourced by
 # schema-snapshot.sh and scripts/preview/contributions-db.sh, so both build the same database.
-# 20261022100000_backup_reader is written but not applied, so it is left out.
+# 20261022100000_backup_reader is written but not applied, so it is left out, and so is
+# 20261215090000_many_terminals_per_place until the owner applies it.
 # When a migration is recorded as applied, add it here and rewrite the snapshot.
 APPLIED=(
   0001_init 0002_pin_function_search_path 0003_rls_performance 0004_stop_hotspot 0005_editor_role
