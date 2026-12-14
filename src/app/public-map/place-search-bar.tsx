@@ -21,7 +21,7 @@ interface PlaceSearchBarProps {
   onGoHere: (landmark: Landmark, near: readonly HintuanNearHere[], hintuan: Hotspot) => void;
   /** The search started over: a landmark's "Go here" is let go. */
   onSearchRestart: () => void;
-  /** "Update Para!" is up, 24 below the top and 40 tall (Notices): the bar goes 12 under it. */
+  /** The update card is up, 24 below the top and 76 tall folded (Notices): the bar goes 12 under it. */
   isUnderUpdate: boolean;
   /** The offline pill is up, top left on a wide map (Notices): the bar goes under it there. */
   isUnderOfflinePill: boolean;
@@ -60,7 +60,7 @@ export function PlaceSearchBar({
         // These tops and the padding above are summed in SHEET_TOP_UNDER (sheet-top-under-search.ts):
         // change them together.
         isUnderUpdate
-          ? 'top-[calc(env(safe-area-inset-top)+4.75rem)]'
+          ? 'top-[calc(env(safe-area-inset-top)+7rem)]'
           : 'top-[calc(env(safe-area-inset-top)+1rem)]',
         isUnderOfflinePill && !isUnderUpdate && '@wide:top-[calc(env(safe-area-inset-top)+3.5rem)]',
       )}
