@@ -45,7 +45,9 @@ _Avoid_: missing direction, placeholder
 A route's two ends, both places. The head is where the jeeps are based and
 wait; the name reads head first. Shared by both directions. Either end may
 be a hintuan — "Tala – Malaria" ends where the jeeps turn around, terminal
-or not. The studio's screens call them **Origin** / **Destination** (the
+or not. Each end is held as one box of its place, the route's own: where the
+place has several terminals the editor picks which, and the trip names the
+one it leaves from — `Cubao – Fairview`, from EJeep Cubao Terminal. The studio's screens call them **Origin** / **Destination** (the
 owner's, 2026-11-05: more formal and easier to understand); the concept stays
 Head / Tail in the code, the database and this glossary.
 _Avoid_: start/end, from/to (those belong to a direction); Origin and
@@ -117,7 +119,10 @@ _Avoid_: stop, box, area, polygon
 
 **Terminal**:
 A kind of hotspot: where a route's jeeps are based, stage and wait. A place
-has at most one.
+may have any number, each with its own name: Cubao's EJeep Cubao Terminal and
+Cubao Mercury (the owner, 2026-12-15, lifting "at most one"). The studio's
+pickers choose one within its place, and place search lists them all.
+[ADR 0015](docs/adr/0015-a-place-can-have-many-terminals.md)
 _Avoid_: using "terminal" to mean a route's end — that is head or tail, and
 a tail can be a hintuan
 
@@ -127,9 +132,10 @@ have any number.
 _Avoid_: stop, bus stop, pick-up point
 
 **Place**:
-Every hotspot that shares one informal name — SM Fairview's terminal and its
-hintuans are one place. Routes end at places; route names read places. A
-place is nothing but its name shared by its hotspots.
+Every hotspot that shares one informal name — Cubao's two terminals and its
+hintuans are one place, Cubao. Routes end at places; route names read places,
+so two routes between the same two places share a name, whichever terminals
+they leave from, until a via tells them apart. A place is nothing but its name shared by its hotspots.
 _Avoid_: cluster, group, general hotspot
 
 **Name** (of a hotspot):
@@ -237,14 +243,16 @@ map. Until a rider picks them, where the direction leaves and where it goes.
 A row tapped on the trip becomes the end; Set as start under it makes it the
 start, and × Remove as start puts the start back where the direction leaves.
 A start alone is no ride yet: the tiles and the map stay the whole trip's
-until an end is picked. Where the direction leaves is marked on the first box
-of its head's place that its line passes, and where it goes on the last box of
-its tail's place that it passes, whether or not the line passes its route's
-own head or tail box, not where the line starts and stops: a jeep that runs on
-past Philcoa to turn round by City Hall, a place of its own, is still marked
-at Philcoa, even when the Philcoa box it passes is not its route's own, and
-one that sets off from Phase 5 on its way to Kanlaon, a box of the same place,
-at Phase 5. The line beyond is drawn as the rest of it, each hotspot it passes
+until an end is picked. Where the direction leaves is marked on its route's
+own head box, and where it goes on its own tail box, not where the line
+starts and stops, nor on another box of the same place that the line passes
+first: a jeep that runs on past Philcoa to turn round by City Hall, a place of
+its own, is still marked at Philcoa, and one that sets off from Phase 5 on its
+way to Kanlaon, its own box of the same place, at Kanlaon (the owner,
+2026-12-15, [ADR 0015](docs/adr/0015-a-place-can-have-many-terminals.md); not
+yet built: until then the first box of the head's place that the line passes,
+and the last of the tail's). A line that passes another box of the place but
+never its own is still marked as before, on that box. The line beyond is drawn as the rest of it, each hotspot it passes
 there named on its box as a stop is (boxes of one written name passed one
 after another, once), and the line's own end bare. A line that passes no box
 of the place keeps the mark at its own end. The ride runs between the marks:
