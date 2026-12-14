@@ -24,12 +24,15 @@ export function FilterOverLocate({ saved, routeCards }: FilterOverLocateProps) {
   }
   // Nothing to narrow till the map's routes are in: no menu offering none.
   if (cards.open || saved.directions.length === 0) return null;
+  // `data-map-filter`: where it shows, the map-style pill stands over it (MapViewCorner).
   return (
-    <MapFilter
-      directions={saved.directions}
-      picks={saved.modePicks}
-      onFilter={camera.filterList}
-      tooltip="right"
-    />
+    <span data-map-filter className="contents">
+      <MapFilter
+        directions={saved.directions}
+        picks={saved.modePicks}
+        onFilter={camera.filterList}
+        tooltip="right"
+      />
+    </span>
   );
 }

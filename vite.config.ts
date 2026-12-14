@@ -41,7 +41,15 @@ const BASEMAP_HOST = parseBasemapHost(
   loadEnv('production', process.cwd(), 'VITE_').VITE_BASEMAP_HOST,
 );
 
+// The newest release in what's new as this build ships it (the file's first date: newest first).
+// The update card shows a waiting version's notes only when they are newer (WaitingUpdate).
+const NOTES_DATE =
+  /"date":\s*"(\d{4}-\d{2}-\d{2})"/.exec(
+    readFileSync(new URL('./public/whats-new.json', import.meta.url), 'utf8'),
+  )?.[1] ?? '';
+
 export default defineConfig({
+  define: { __PARA_NOTES_DATE__: JSON.stringify(NOTES_DATE) },
   plugins: [
     maplibreWorkerWithThePage(),
     react(),

@@ -14,7 +14,6 @@ import {
   reloadForNewerApp,
   reloadToUpdate,
   useFirstScreenDrawn,
-  useNeedRefresh,
   useInstallPrompt,
   Notices,
   useMapFreshness,
@@ -56,6 +55,7 @@ import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full
 import { useCommuterWhere } from './use-commuter-where';
 import type { ExploreRest } from './use-explore-sheet';
 import { useOpeningCamera } from './use-opening-camera';
+import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
 /**
  * The hotspots on the commuter map, the owner's calls for now: no pins zoomed in, no dots zoomed
@@ -145,7 +145,7 @@ export function PublicMapApp() {
   // The footbridges from street level in, fetched the first time it is reached (.scratch/footbridges).
   useFootbridges(map);
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
-  const needRefresh = useNeedRefresh();
+  const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 
   // The map's credits, the Map Data Source sheet, opened by the ⓘ: the map and the cards under it
   // are out of reach while it is open.
@@ -157,8 +157,7 @@ export function PublicMapApp() {
     // build (the index's count; isHotspotTapOn; isPlaceSearchShown). `data-scale-under-credits`:
     // the map's scale bar under the ⓘ, over the sheets (map-frame.css). `data-dock-host`: the open
     // card's sheet says where its top is here, and on what follows it (`data-dock-follower`) as a
-    // finger drags it (BottomSheet). While "Update Para!" waits, a toast sits 12 under it (Notices,
-    // `--toast-top`, ToastHost).
+    // finger drags it (BottomSheet). What moves under the update card: UNDER_UPDATE.
     <div
       ref={root}
       data-dock-host
@@ -168,10 +167,10 @@ export function PublicMapApp() {
       data-place-search={isPlaceSearchShown ? 'on' : 'off'}
       className={cn(
         'group/map @container relative h-full w-full overflow-clip',
-        needRefresh && '[--toast-top:calc(env(safe-area-inset-top)+--spacing(19))]',
+        update.isShown && UNDER_UPDATE,
         // 16 over a sheet or the explore cards, 16 in, 16 up floating: controls, locate-me (4885:44805)
         '[--dock-float-bottom:1rem] [--dock-gap:1rem] [--dock-right:1rem]',
-        sheetTopUnderSearch(needRefresh, offline || age.stale),
+        sheetTopUnderSearch(update.isShown, offline || age.stale),
       )}
     >
       {/* The page's one h1, for a screen reader to move to by heading; nothing is drawn. */}
@@ -253,7 +252,7 @@ export function PublicMapApp() {
                     onLookAt={(point) => lookAt(map, point)}
                     onGoHere={(landmark, near, hintuan) => goHere(landmark, near, hintuan.id)}
                     onSearchRestart={letGoalGo}
-                    isUnderUpdate={needRefresh}
+                    isUnderUpdate={update.isShown}
                     isUnderOfflinePill={offline || age.stale}
                     isCardOpen={cards.open}
                   />
@@ -263,8 +262,9 @@ export function PublicMapApp() {
               <Notices
                 offline={offline}
                 age={age}
-                needRefresh={needRefresh}
+                needRefresh={update.isShown}
                 onUpdate={reloadToUpdate}
+                onLater={update.putOff}
               />
               {/* What went wrong, at the top: the locator's note and a failed load. */}
               {hasToasts && (
