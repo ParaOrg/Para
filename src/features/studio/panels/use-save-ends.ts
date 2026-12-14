@@ -4,6 +4,7 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow, RouteRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { boxOfChoice, choiceOfBox } from './end-choices';
 import { NEW_PLACE_KEY } from './place-picker';
 import { boxFor, endsByHead, groupPlaces, guessEnds, placeOfBox } from './places';
 
@@ -66,15 +67,14 @@ export function useSaveEnds({
   const tail = hotspots.find((s) => s.id === tailId);
   const headPlace = head ? placeOfBox(places, head.id) : undefined;
   const tailPlace = tail ? placeOfBox(places, tail.id) : undefined;
+  // The picker lines the two ends show: a terminal's own, when its place has several.
+  const headChoice = choiceOfBox(headPlace, headId);
+  const tailChoice = choiceOfBox(tailPlace, tailId);
 
-  const pickPlace = (key: string, to: LngLat | undefined) => {
-    const place = places.find((p) => p.key === key);
-    return place ? boxFor(place, to) : '';
-  };
-  const pickHead = (key: string) =>
-    key === NEW_PLACE_KEY ? setMaking('Head') : setHeadId(pickPlace(key, nearHead));
-  const pickTail = (key: string) =>
-    key === NEW_PLACE_KEY ? setMaking('Tail') : setTailId(pickPlace(key, nearTail));
+  const pickHead = (choice: string) =>
+    choice === NEW_PLACE_KEY ? setMaking('Head') : setHeadId(boxOfChoice(places, choice, nearHead));
+  const pickTail = (choice: string) =>
+    choice === NEW_PLACE_KEY ? setMaking('Tail') : setTailId(boxOfChoice(places, choice, nearTail));
 
   /** Back to the picker that asked for the form. */
   const closeMaking = () => {
@@ -105,6 +105,8 @@ export function useSaveEnds({
     tail,
     headPlace,
     tailPlace,
+    headChoice,
+    tailChoice,
     nearHead,
     nearTail,
     making,
