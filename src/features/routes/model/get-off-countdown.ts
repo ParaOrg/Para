@@ -1,7 +1,14 @@
 import { haversine, lineLength, metresAlong, type LngLat } from '@/shared/utils/geo';
 
-import { metresEastNorth, placesNear } from './line-places';
-import { loopRiddenPast, mod, WAY_MAX_M, WAY_MIN_M } from './loop-ridden-past';
+import {
+  metresEastNorth,
+  mod,
+  placesNear,
+  WAY_MAX_M,
+  WAY_MIN_M,
+  type LinePlace,
+} from './line-places';
+import { loopRiddenPast } from './loop-ridden-past';
 
 /** Within this many metres of the stop, the commuter is at it. */
 export const GET_OFF_HERE_M = 50;
@@ -30,8 +37,16 @@ export interface GetOffProgress {
   isWaySettled?: boolean;
   /** On a loop: the stop on alongM's scale, once the commuter has ridden past it. */
   stopAlongM?: number;
-  /** On a loop: the progress short of the stop, while the steps since seem past it but don't show it. */
-  shortOfStop?: Pick<GetOffProgress, 'alongM' | 'at'>;
+  /** On a loop: the progress before a step past the stop, till fixes confirm it or not. */
+  shortOfStop?: ShortOfStop;
+}
+
+/** Where the commuter was before a step past the stop, while fixes have yet to show them past it. */
+export interface ShortOfStop extends Pick<GetOffProgress, 'alongM' | 'at'> {
+  /** The last fix showed them past it. */
+  isPastShown: boolean;
+  /** Where the count holds meanwhile, on alongM's scale. */
+  countedM: number;
 }
 
 export type GetOffStatus =
@@ -51,9 +66,9 @@ function progressAfter(
   trip: GetOffTrip,
   whole: number,
   fix: LngLat,
+  places: readonly LinePlace[],
   previous: GetOffProgress | null,
 ): GetOffProgress {
-  const places = placesNear(trip.line, fix);
   if (!previous)
     return { alongM: Math.min(...places.map((place) => place.alongM), whole), at: fix };
   const moved = metresEastNorth(previous.at, fix);
@@ -87,8 +102,8 @@ function progressAfter(
  * How far the commuter is from their stop (go-here ticket 06): the hintuans left before it, or the
  * metres when the line has none between. The fix counts by its projection onto the line, so one
  * beside the road is on it, and the count never goes back up when a fix wobbles, as `previous`, the
- * progress of the last call, holds it. A loop counts round its tip till the commuter rides past their
- * stop, then says past (`loopRiddenPast`). Pass the returned progress back.
+ * progress of the last call, holds it. A loop counts round its tip till two fixes in a row show the
+ * commuter has ridden past their stop, then says past (`loopRiddenPast`). Pass the progress back.
  */
 export function getOffCountdown(
   trip: GetOffTrip,
@@ -96,7 +111,8 @@ export function getOffCountdown(
   previous: GetOffProgress | null,
 ): { status: GetOffStatus; progress: GetOffProgress } {
   const whole = lineLength(trip.line);
-  const stepped = progressAfter(trip, whole, fix, previous);
+  const places = placesNear(trip.line, fix);
+  const stepped = progressAfter(trip, whole, fix, places, previous);
   if (whole === 0) {
     // No line to count along: the straight distance to the stop, and no hintuans.
     const metres = haversine(fix, trip.getOffAt);
@@ -104,14 +120,15 @@ export function getOffCountdown(
       metres <= GET_OFF_HERE_M ? { kind: 'here' } : { kind: 'distance', metres };
     return { status, progress: stepped };
   }
+  const loop = loopRiddenPast(trip, { whole, fix, places, stepped }, previous);
+  const progress = { ...stepped, ...loop.progress };
+  const { countedM } = loop;
+  const { stopAlongM } = loop.progress;
   const ahead = (to: LngLat): number => {
-    const diff = metresAlong(trip.line, to) - stepped.alongM;
+    const diff = metresAlong(trip.line, to) - countedM;
     return trip.isLoop ? mod(diff, whole) : diff;
   };
   const aheadM = ahead(trip.getOffAt);
-  const onLoop = loopRiddenPast(trip, whole, fix, stepped, previous);
-  const progress = { ...stepped, ...onLoop };
-  const { stopAlongM } = onLoop;
   const remaining = stopAlongM === undefined ? aheadM : stopAlongM - stepped.alongM;
   if (Math.abs(remaining) <= GET_OFF_HERE_M) return { status: { kind: 'here' }, progress };
   if (trip.isLoop && stopAlongM === undefined && whole - remaining <= GET_OFF_HERE_M)
