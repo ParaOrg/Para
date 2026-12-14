@@ -1,7 +1,6 @@
 import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { terminalAlreadyAt } from './places';
 import { ringCrossesItself } from '../data/hotspot-ring';
 import type { HotspotKind } from '../drawing/drawing-types';
 
@@ -93,32 +92,19 @@ export function tickedDirections(
   return t;
 }
 
-/** What the refusal reads from the form. */
+/** What the save reads from the form, beside what it writes. */
 export interface HotspotCheck {
   ring: LngLat[];
-  kind: HotspotKind;
   /** Every saved hotspot. */
   hotspots: HotspotRow[];
   /** The row this save writes, or null for a new one. */
   hotspotId: string | null;
-  name: string;
-  informal: string;
 }
 
 /** Why the panel refuses a save, before it writes anything; null to go ahead. */
 export function hotspotRefusal(check: HotspotCheck): string | null {
   if (ringCrossesItself(check.ring)) {
     return 'Two sides of this outline cross each other. Move a corner so the outline goes round the box once, then save.';
-  }
-  if (check.kind === 'terminal') {
-    const other = terminalAlreadyAt(check.hotspots, {
-      id: check.hotspotId,
-      name: check.name,
-      informal: check.informal,
-    });
-    if (other) {
-      return `${hotspotLabel(other)} already has a terminal ("${other.name}"). A place has one terminal; draw this one as a hintuan under the same name.`;
-    }
   }
   return null;
 }

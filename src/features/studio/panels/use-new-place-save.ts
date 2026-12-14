@@ -58,14 +58,7 @@ export function useNewPlaceSave({ ring, hotspots, directions, onSaved }: UseNewP
       );
       return;
     }
-    const refusal = hotspotRefusal({
-      ring,
-      kind,
-      hotspots,
-      hotspotId: null,
-      name,
-      informal,
-    });
+    const refusal = hotspotRefusal({ ring, hotspots, hotspotId: null });
     if (refusal) {
       setError(refusal);
       return;

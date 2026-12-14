@@ -168,7 +168,7 @@ export function HotspotPanel({
 
   const save = (intent: SaveIntent) =>
     void saveHotspot(
-      { ring, kind, hotspots, hotspotId, name, informal },
+      { ring, hotspots, hotspotId },
       {
         kind,
         name,
@@ -251,8 +251,7 @@ export function HotspotPanel({
             </datalist>
             <p id={stopNameHintId} className="mt-1 text-[11px] text-content-disabled">
               Boxes that share a hotspot name are one hotspot, whatever is written on each. Route
-              names read it
-              {kind === 'terminal' ? '; a hotspot has one terminal.' : '.'}
+              names read it.
             </p>
           </div>
         </section>

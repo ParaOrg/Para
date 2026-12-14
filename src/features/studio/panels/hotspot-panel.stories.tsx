@@ -102,7 +102,7 @@ type Story = StoryObj<typeof meta>;
 /** A new hintuan. The name is what is on the ground; the informal name is what people say, offered from the ones in use. */
 export const NewHintuan: Story = {};
 
-/** A new terminal: the same two names, and the note that a place has one terminal. */
+/** A new terminal: the same two names, and the routes that stage here to tick. */
 export const NewTerminal: Story = {
   args: { draw: outline('terminal') },
 };

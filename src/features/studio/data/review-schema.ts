@@ -22,7 +22,6 @@ const reviewCodeSchema = z.enum([
   'subject_gone',
   'ends_taken',
   'loop_taken',
-  'terminal_place_taken',
   'direction_clash',
   'direction_elsewhere',
   'payload_incomplete',
