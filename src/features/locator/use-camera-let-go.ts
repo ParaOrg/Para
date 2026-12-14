@@ -15,8 +15,10 @@ export function useCameraLetGo(map: MapLibreMap | null, setCamera: (camera: Came
     const letGo = (e: { originalEvent?: unknown }) => {
       if (e.originalEvent) setCamera('free');
     };
+    // A trackpad's swipe pans with no drag: its move carries the wheel (trackpad-wheel.ts).
     const appMoved = (e: object) => {
       if ('appMove' in e && e.appMove) setCamera('free');
+      if ('originalEvent' in e && e.originalEvent instanceof WheelEvent) setCamera('free');
     };
     map.on('dragstart', letGo);
     map.on('zoomstart', letGo);

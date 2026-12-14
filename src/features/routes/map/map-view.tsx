@@ -36,6 +36,7 @@ import { MapFailure } from './map-failure';
 import { NAMES_FROM } from './saved-hotspots-labels';
 import { routesDrawn } from './saved-routes-layers';
 import { noteTile, tilesFirstScreenIn } from './tiles-asked';
+import { followTrackpadWheel } from './trackpad-wheel';
 
 /**
  * MapLibre 6 spawns its tile-parsing worker from a sibling file whose URL it
@@ -208,6 +209,12 @@ interface Props {
   transformRequest?: RequestTransformFunction;
   /** OpenStreetMap's terminals among the places (terminal-markers.ts). Read once, as it is made. */
   hasTerminalMarkers?: boolean;
+  /**
+   * A trackpad as on Apple Maps: its two-finger swipe pans, its pinch zooms, and a mouse's wheel
+   * still zooms (trackpad-wheel.ts). The public map's; the studio has its own wheel
+   * (useWheelNavigation). Read once, as the map is made.
+   */
+  hasTrackpadGestures?: boolean;
 }
 
 /**
@@ -245,6 +252,7 @@ export function MapView({
   makeStyle = initialStyle,
   transformRequest,
   hasTerminalMarkers = true,
+  hasTrackpadGestures = false,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Kept from an effect declared before the map's own: the map hands itself
@@ -296,6 +304,7 @@ export function MapView({
     let map: MapLibreMap | null = null;
     let stopClock: () => void = noop;
     let stopLift: () => void = noop;
+    let stopWheel: () => void = noop;
 
     const startId = window.setTimeout(async () => {
       // A URL for the plain designs; for Monochrome and Colour the style is fetched
@@ -399,6 +408,7 @@ export function MapView({
       map.addControl(credits, coarse && !creditsAtBottom ? 'top-right' : 'bottom-right');
       // The public map's places come with its hintuans, from 500 m in: far out, the routes alone.
       drawEstablishments(map, { hasTerminalMarkers, fromZoom: openOn ? NAMES_FROM : undefined });
+      if (hasTrackpadGestures) stopWheel = followTrackpadWheel(map);
       // What MapLibre itself does to them on the first drag.
       if (foldCredits)
         map
@@ -466,10 +476,11 @@ export function MapView({
       window.clearTimeout(startId);
       stopClock();
       stopLift();
+      stopWheel();
       setReady(null);
       map?.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is made once: `basemap`, `isExposed`, `zoomButtons`, `maxBounds`, `foldCredits`, `openOn`, `makeStyle`, `transformRequest` and `hasTerminalMarkers` are read once, as it is made (each prop says so)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is made once: `basemap`, `isExposed`, `zoomButtons`, `maxBounds`, `foldCredits`, `openOn`, `makeStyle`, `transformRequest`, `hasTerminalMarkers` and `hasTrackpadGestures` are read once, as it is made (each prop says so)
   }, []);
 
   return (

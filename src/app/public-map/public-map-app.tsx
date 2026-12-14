@@ -180,8 +180,7 @@ export function PublicMapApp() {
         {/*
         No count of routes and hotspots, no +, − or compass: clutter for commuters (the owner).
         Opened on the busiest spot at about 1 km, drawn once its style is in (`openOn`), or on the
-        commuter once located. MapLibre's corner
-        credits step aside: the map's ⓘ (MapCreditsDock) opens them as the Map Data Source sheet.
+        commuter once located. Its corner credits step aside for the ⓘ's sheet (MapCreditsDock).
       */}
         <MapView
           onReady={setMap}
@@ -191,6 +190,7 @@ export function PublicMapApp() {
           openOn={openingView}
           areCreditsShown={credits.isSheetMissing}
           hasMapStyleButton={false}
+          hasTrackpadGestures
         />
         {!credits.isSheetMissing && (
           <div className={cn('contents', CREDITS_HIDDEN_AT_FULL)}>
