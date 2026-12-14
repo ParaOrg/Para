@@ -1641,7 +1641,7 @@ line each, the places with a terminal first. The terminal's spelling names
 the place. No box name is ever shown.
 
 `route.head_stop_id` still references one row, so a chosen place resolves to a
-box: its terminal when it has one (H4 holds that to one row), else the box
+box: its terminal when it has one (H4 holds that to one row; lifted 2026-12-15, ADR 0015), else the box
 nearest that end of the line — the one the jeep actually stops at. The guess
 runs the same way: nearest box → its place → the place's own box. Two ends
 that are the same *place* are refused, not just the same box.

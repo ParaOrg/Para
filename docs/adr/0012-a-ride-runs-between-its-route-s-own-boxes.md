@@ -7,7 +7,7 @@ date: 2026-11-30
 
 > Amended 2026-12-02: a row's ride ends at the last box of its own run, not of its place. See [the amendment](#amendment-2026-12-02).
 
-> Amended 2026-12-15: the Start and End sit on the route's own head and tail boxes, not on the first and last box of their places that the line passes. See [ADR 0015](0015-a-place-can-have-many-terminals.md).
+> Amended 2026-12-15: where a direction's own end box is a terminal, its Start or End sits on that terminal, not on the first or last box of its place that the line passes; an end whose own box is a hintuan keeps this ADR's rule. See [ADR 0015](0015-a-place-can-have-many-terminals.md).
 
 A direction's line does not always start and stop at its route's ends. A Novaliches → Philcoa jeep runs on 2 km past its Philcoa box to turn round by Quezon City Hall, and the four Bagong Silang Kanan 5 directions set off from Phase 5, a box of the same place, 450 m before their own Kanlaon box. Until now a direction's Start and End were where its line starts and stops, and the ride, its metres and its fare ran the whole line. When the owner renamed Quezon City Hall (no longer informally "Philcoa") and the NHA Interchange ("Quezon Memorial Circle"), City Hall became a stop the line passes after Philcoa, and the list no longer matched the map. The owner's answers of 2026-11-30 decide it, with the coordinator's calls where the owner left one to us; each is named below.
 

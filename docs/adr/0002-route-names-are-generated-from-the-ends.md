@@ -5,7 +5,7 @@ date: 2026-09-22
 
 # A route's name is generated from its ends, with no override
 
-> Amended 2026-12-15: a place may have several terminals, so the end pickers choose a terminal within a place. The name still reads places. See [ADR 0015](0015-a-place-can-have-many-terminals.md).
+> Amended 2026-12-15: a place may have several terminals, so the end pickers choose a terminal within a place. The name still reads places. Two routes that share both ends now get a warning, not a refusal, so two can carry the same name with no `via`; what the public map shows then is open. See [ADR 0015](0015-a-place-can-have-many-terminals.md).
 
 (A loop has no ends and is named by its signboard: ADR 0005.)
 
