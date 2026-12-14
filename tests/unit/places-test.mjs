@@ -191,6 +191,17 @@ test('a place with several terminals is followed in the pickers by each, by its 
   assert.equal(boxOfChoice(places, 'nowhere', [121.0, 14.7]), '');
 });
 
+test("a terminal made at the line's end of a place that has one is the end the route takes", () => {
+  // As the save panel's new-place form lands: the place read again, then its box nearest that end.
+  const mercury = box('Cubao Mercury', 121.09, 'terminal', 'Cubao');
+  const lineEnd = [121.0, 14.7];
+  const made = box('EJeep Cubao Terminal', 121.0, 'terminal', 'Cubao');
+  const places = groupPlaces([mercury, made]);
+  const place = placeOfBox(places, made.id);
+  assert.equal(place?.label, 'Cubao');
+  assert.equal(boxFor(place, lineEnd), made.id);
+});
+
 test("a picked box shows as its own terminal's line, else as its place's", () => {
   const { mercury, ilalim, tala, places } = cubao();
   const [cubaoPlace, talaPlace] = places;

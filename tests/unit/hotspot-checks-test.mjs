@@ -11,6 +11,7 @@ import {
   groupBySignboard,
   hotspotRefusal,
   knownInformalNames,
+  newPlaceRefusal,
   tickedDirections,
   ticksAtOpening,
 } from '../../src/features/studio/panels/hotspot-checks.ts';
@@ -126,4 +127,17 @@ test('a second terminal at a place is saved: a place may have many', () => {
   assert.equal(hotspotRefusal({ ring: SQUARE, hotspots, hotspotId: null }), null);
   // The terminal itself, saved again, goes ahead as before.
   assert.equal(hotspotRefusal({ ring: SQUARE, hotspots, hotspotId: mercury.id }), null);
+});
+
+test("the route's new-place form takes a terminal at a place that stands, not a hintuan", () => {
+  const hotspots = [box('Cubao Mercury', 121.053, 'terminal', 'Cubao')];
+  const ejeep = { name: 'EJeep Cubao Terminal', informal: 'Cubao' };
+  assert.equal(newPlaceRefusal(hotspots, { ...ejeep, kind: 'terminal' }), null);
+  assert.match(
+    newPlaceRefusal(hotspots, { ...ejeep, kind: 'hintuan' }),
+    /^Cubao is already a place: pick it from the list/,
+  );
+  // A name of its own is no place yet, whatever its kind.
+  const ilalim = { name: 'Aurora Ilalim', informal: '', kind: 'hintuan' };
+  assert.equal(newPlaceRefusal(hotspots, ilalim), null);
 });

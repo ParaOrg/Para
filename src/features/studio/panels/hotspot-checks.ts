@@ -1,6 +1,7 @@
 import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { placeAlreadyNamed } from './places';
 import { ringCrossesItself } from '../data/hotspot-ring';
 import type { HotspotKind } from '../drawing/drawing-types';
 
@@ -90,6 +91,23 @@ export function tickedDirections(
     else t.delete(id);
   }
   return t;
+}
+
+/**
+ * Why the save panel's new-place form refuses a name already standing as a place; null to go
+ * ahead. A terminal may join that place: the route ends on the place's terminal nearest the
+ * line's end, which is the one made there. A hintuan may not: where the place has a terminal, the
+ * route ends on that terminal, not on the box made here, so the editor picks the place from the
+ * list or names this one apart.
+ */
+export function newPlaceRefusal(
+  hotspots: HotspotRow[],
+  place: { kind: HotspotKind; name: string; informal: string },
+): string | null {
+  if (place.kind === 'terminal') return null;
+  const named = placeAlreadyNamed(hotspots, place);
+  if (!named) return null;
+  return `${hotspotLabel(named)} is already a place: pick it from the list, or give this one its own name.`;
 }
 
 /** What the save reads from the form, beside what it writes. */
