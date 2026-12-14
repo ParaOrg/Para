@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "date": "2026-12-15",
+      "updates": [
+        "When a new Para is ready, a card at the top of the map tells you, and shows what's new before you update."
+      ],
+      "fixes": [
+        "On a computer, the map's buttons sit in one neat stack above locate me, and none covers another."
+      ]
+    },
+    {
       "date": "2026-12-11",
       "updates": [
         "Para is open to everyone: the map is here, in place of Coming soon.",
