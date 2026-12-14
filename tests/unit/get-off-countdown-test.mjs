@@ -429,14 +429,22 @@ test("on a shared-road loop, two fixes beside the way back near the road's end a
   assert.deepEqual(statuses.at(-1), { kind: 'past' });
 });
 
-test('while a step past the stop waits for fixes to show it, the count moves on to the stop', () => {
-  // One fix beyond the road's end; the fixes after it reach the stop on the way out.
-  const statuses = ride(
+test('while a step past the stop waits for a second fix, a fix at the stop says here', () => {
+  // Fixes 100 m and 60 m apart: the first past the stop is within 50 m of it.
+  const far = ride(
+    loop([]),
+    [300, 400, 530, 630, 730].map((n) => pt(0, n)),
+  );
+  assert.equal(kindsOf(far), 'distance distance here past past');
+  const near = ride(
+    loop([]),
+    [380, 440, 520, 580, 640].map((n) => pt(0, n)),
+  );
+  assert.equal(kindsOf(near), 'distance distance here past past');
+  // One fix beyond the shared road's end lands within 50 m past the stop, as on staging.
+  const end = ride(
     sharedLoop(north(1980)),
     [1840, 1870, 1900].map(north).concat([pt(25, 2010)], [1920, 1940, 1960, 1980, 2000].map(north)),
   );
-  assert.equal(
-    kindsOf(statuses),
-    'distance distance distance distance distance here here here here',
-  );
+  assert.equal(kindsOf(end), 'distance distance distance here here here here here here');
 });

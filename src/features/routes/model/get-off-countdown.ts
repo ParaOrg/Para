@@ -42,11 +42,9 @@ export interface GetOffProgress {
 }
 
 /** Where the commuter was before a step past the stop, while fixes have yet to show them past it. */
-export interface ShortOfStop extends Pick<GetOffProgress, 'alongM' | 'at'> {
+interface ShortOfStop extends Pick<GetOffProgress, 'alongM' | 'at'> {
   /** The last fix showed them past it. */
   isPastShown: boolean;
-  /** Where the count holds meanwhile, on alongM's scale. */
-  countedM: number;
 }
 
 export type GetOffStatus =
@@ -131,7 +129,12 @@ export function getOffCountdown(
   const aheadM = ahead(trip.getOffAt);
   const remaining = stopAlongM === undefined ? aheadM : stopAlongM - stepped.alongM;
   if (Math.abs(remaining) <= GET_OFF_HERE_M) return { status: { kind: 'here' }, progress };
-  if (trip.isLoop && stopAlongM === undefined && whole - remaining <= GET_OFF_HERE_M)
+  // On a loop, at the stop either side of the count, or of the fix while the count holds short of it.
+  const isAtStop = (alongM: number): boolean => {
+    const toStopM = mod(metresAlong(trip.line, trip.getOffAt) - alongM, whole);
+    return Math.min(toStopM, whole - toStopM) <= GET_OFF_HERE_M;
+  };
+  if (trip.isLoop && stopAlongM === undefined && (isAtStop(countedM) || isAtStop(stepped.alongM)))
     return { status: { kind: 'here' }, progress };
   if (remaining < 0) return { status: { kind: 'past' }, progress };
   const left = trip.hintuans

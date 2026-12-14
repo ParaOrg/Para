@@ -36,9 +36,8 @@ const metresBetween = (a: LngLat, b: LngLat): number => Math.hypot(...metresEast
  *   crossed it. A fix shows it when it has no place from UNSURE_M behind there up to the stop, and
  *   the ride from there is at most WAY_MAX_M longer along the line than the move: riding round a
  *   road's end adds twice the way to the end, and a jump between its ways far from the end adds
- *   more. Till then the count holds short of the stop, moving on only to the farthest place a fix
- *   has that may still be short of it. After a jump it moves on as elsewhere, as the commuter may
- *   be where the jump put them.
+ *   more. Till then the count holds where the commuter was before the step; after a jump it moves on
+ *   as elsewhere, as the commuter may be where the jump put them.
  */
 export function loopRiddenPast(
   trip: GetOffTrip,
@@ -66,15 +65,11 @@ export function loopRiddenPast(
   const aheadM = aheadOf(from.alongM);
   if (rideM <= aheadM) return read({ isWaySettled });
   const isJump = rideM - metresBetween(from.at, fix) > WAY_MAX_M;
-  // How far on from `from` each place the fix has that may still be short of the stop is.
-  const shortOffsetsM = places
-    .map((place) => mod(place.alongM - from.alongM + UNSURE_M, whole) - UNSURE_M)
-    .filter((offsetM) => offsetM < aheadM);
-  const isPastShown = !isJump && shortOffsetsM.length === 0;
+  const isShort = (place: LinePlace): boolean =>
+    mod(place.alongM - from.alongM + UNSURE_M, whole) < aheadM + UNSURE_M;
+  const isPastShown = !isJump && !places.some(isShort);
   if (isPastShown && previous.shortOfStop?.isPastShown === true)
     return read({ isWaySettled, stopAlongM: stepped.alongM - (rideM - aheadM) });
-  const heldM = previous.shortOfStop?.countedM ?? from.alongM;
-  const countedM = isJump ? heldM : Math.max(heldM, from.alongM + Math.max(...shortOffsetsM));
-  const shortOfStop = { alongM: from.alongM, at: from.at, isPastShown, countedM };
-  return read({ isWaySettled, shortOfStop }, isJump ? stepped.alongM : countedM);
+  const shortOfStop = { alongM: from.alongM, at: from.at, isPastShown };
+  return read({ isWaySettled, shortOfStop }, isJump ? stepped.alongM : from.alongM);
 }
