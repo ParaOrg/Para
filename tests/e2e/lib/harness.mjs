@@ -11,7 +11,8 @@
 // studio-scale and save-studio. waitForSource: commuter, phone, hotspot,
 // regression-gestures, extend, group and studio-phone. takeHeldReload: phone.
 // mapIdle, cardsSettled and until, the waits on the state a check reads: commuter.
-// waitForMapSettled, the map loaded while chevrons flow: extend and regression-gestures.
+// waitForMapSettled, the map loaded while chevrons flow: extend, regression-gestures and
+// studio-osm-start.
 // waitFor: save-studio, save, save-ikot, save-edit, save-drafts and
 // studio-contributors.
 
