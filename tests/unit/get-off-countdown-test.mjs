@@ -9,8 +9,8 @@ import {
   GET_OFF_HERE_M,
   GET_OFF_NEXT_M,
   getOffCountdown,
-  nextReminder,
 } from '../../src/features/routes/model/get-off-countdown.ts';
+import { nextReminder } from '../../src/features/routes/model/get-off-reminder.ts';
 import { haversine } from '../../src/shared/utils/geo.ts';
 
 const M_PER_DEG_LAT = haversine([121, 14], [121, 15]);
