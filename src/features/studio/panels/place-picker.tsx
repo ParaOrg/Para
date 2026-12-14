@@ -24,7 +24,7 @@ interface PlacePickerProps {
 /**
  * One of the save panel's two ends: a place, not a box — the panel turns the
  * picked place into the box the route references. A place with several
- * terminals is followed by each of them, "Cubao ▸ Cubao Mercury", to end at that
+ * terminals is followed by each of them, "Cubao · Cubao Mercury", to end at that
  * one. Its last option, NEW_PLACE_KEY, asks the panel for a form to make a place
  * at that end of the line.
  */

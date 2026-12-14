@@ -1,11 +1,11 @@
 import { normaliseName, hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots';
 import { placeKey } from '@/features/routes/model/places';
-import type { DirectionRow } from '@/features/routes/model/routes';
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
 /**
- * The places a route can end at, for the save panel's two pickers, and the panel's
- * first guess at its ends: pure, so tests/unit/places-test.mjs can hold them.
+ * The places a route can end at, for the save panel's two pickers, and the line's ends
+ * those are looked for at (the guess itself is end-guess.ts): pure, so
+ * tests/unit/places-test.mjs can hold them.
  */
 
 /** The hotspot nearest a point, by centroid. Only a starting guess for the picker. */
@@ -130,33 +130,4 @@ export function endsByHead(
     !lineEnd ||
     haversine(lineStart, head.point.coordinates) <= haversine(lineEnd, head.point.coordinates);
   return startsAtHead ? [lineStart, lineEnd] : [lineEnd, lineStart];
-}
-
-/**
- * The box a line end is guessed to stand at: the nearest box, then that box's
- * place, then that place's box nearest the end (boxFor); '' when there is none.
- */
-export function guessBox(places: Place[], hotspots: HotspotRow[], to: LngLat | undefined): string {
-  const place = placeOfBox(places, nearestHotspot(hotspots, to));
-  return place ? boxFor(place, to) : '';
-}
-
-/**
- * A new route's two ends, [head, tail], guessed from its line. The guess reads
- * the line's own order: it starts at the head. A return trip starts at the
- * tail, so when the guessed pair is already a route the other way round, that
- * route is the one meant — the head is where its jeeps wait.
- */
-export function guessEnds(
-  places: Place[],
-  hotspots: HotspotRow[],
-  line: LngLat[],
-  directions: DirectionRow[],
-): [string, string] {
-  const h = guessBox(places, hotspots, line[0]);
-  const t = guessBox(places, hotspots, line[line.length - 1]);
-  const swapped = directions.some(
-    (v) => v.route.headHotspotId === t && v.route.tailHotspotId === h,
-  );
-  return swapped ? [t, h] : [h, t];
 }

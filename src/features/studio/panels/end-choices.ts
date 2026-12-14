@@ -15,8 +15,8 @@ export interface EndChoice {
   label: string;
 }
 
-/** Between a place and its terminal in a picker line: "Cubao ▸ Cubao Mercury". */
-const TERMINAL_MARK = ' ▸ ';
+/** Between a place and its terminal in a picker line: "Cubao · Cubao Mercury". */
+const TERMINAL_MARK = ' · ';
 
 /** A place's terminals a picker lists one by one: none when it has one or none. */
 function terminalsToPick(place: Place) {

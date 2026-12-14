@@ -5,8 +5,9 @@ import type { DirectionRow, RouteRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { boxOfChoice, choiceOfBox } from './end-choices';
+import { guessEnds } from './end-guess';
 import { NEW_PLACE_KEY } from './place-picker';
-import { boxFor, endsByHead, groupPlaces, guessEnds, placeOfBox } from './places';
+import { boxFor, endsByHead, groupPlaces, placeOfBox } from './places';
 
 interface UseSaveEndsOptions {
   /** Every saved hotspot. */

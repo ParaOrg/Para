@@ -129,8 +129,8 @@ export const TwoTerminals: Story = {
   },
   play: async ({ args, canvasElement }) => {
     const select = within(canvasElement).getByTestId('save-head');
-    await expect(select).toHaveDisplayValue('Cubao ▸ Cubao Mercury');
-    await userEvent.selectOptions(select, 'Cubao ▸ EJeep Cubao Terminal');
+    await expect(select).toHaveDisplayValue('Cubao · Cubao Mercury');
+    await userEvent.selectOptions(select, 'Cubao · EJeep Cubao Terminal');
     await expect(args.onChange).toHaveBeenCalledWith('sample-ejeep');
     await userEvent.selectOptions(select, 'Cubao');
     await expect(args.onChange).toHaveBeenCalledWith('cubao');
