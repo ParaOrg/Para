@@ -80,10 +80,11 @@ export function clickHandlers(ctx: DrawContext) {
     setFollowOffer(null);
     const under = (layers: string[]) => map.queryRenderedFeatures(e.point, { layers });
     const closeAt = closeTargetOf(map);
+    const isOnLine = drawnGap(ctx, e.point, under([HIT_LAYER])[0]) !== null;
     const action = mapClickAction({
       point: drawnPoint(ctx, e.point, under([POINT_LAYER])[0]),
-      // A curve's handle is held, not clicked through (draw-handle-drag.ts).
-      isOnLineOrHandle: under([HIT_LAYER, HANDLE_DOT_LAYER]).length > 0,
+      // A handle is held (draw-handle-drag.ts). A line only where onLineClick acts: not an undone one.
+      isOnLineOrHandle: isOnLine || under([HANDLE_DOT_LAYER]).length > 0,
       isNearClose: !!closeAt && isNearClose(map, e.point, closeAt),
       isFinger: fromFinger(ctx),
       isShift: e.originalEvent.shiftKey,
@@ -111,8 +112,7 @@ export function clickHandlers(ctx: DrawContext) {
   const onLineClick = (e: MapMouseEvent & { features?: IndexedFeature[] }) => {
     // With Ctrl/⌘ held a click selects (map-click.ts), and on the line inserts nothing.
     if (isEcho(ctx) || isToggleKey(e.originalEvent)) return;
-    // A click on a point's dot is a click on that point (onMapClick selects it), not on the line
-    // beneath it: inserting here would stack a second point on the first.
+    // A click on a point's dot selects it (onMapClick): inserting would stack a second point on it.
     if (map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER, HANDLE_DOT_LAYER] }).length > 0)
       return;
     if (closesBar()) return;
