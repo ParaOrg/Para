@@ -115,7 +115,8 @@ export function clickHandlers(ctx: DrawContext) {
     // A click on a point's dot selects it (onMapClick): inserting would stack a second point on it.
     if (map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER, HANDLE_DOT_LAYER] }).length > 0)
       return;
-    if (closesBar()) return;
+    const gap = drawnGap(ctx, e.point, e.features?.[0]);
+    if (gap === null || closesBar()) return;
     // Move inserts no point; a shift-click still straightens the stretch.
     if (refs.moving.current && !e.originalEvent.shiftKey) return;
     // The line's first stretch starts at its closing point: there, a mouse's
@@ -128,8 +129,6 @@ export function clickHandlers(ctx: DrawContext) {
       isNearClose(map, e.point, closeAt)
     )
       return;
-    const gap = drawnGap(ctx, e.point, e.features?.[0]);
-    if (gap === null) return;
     // Clicking the closing edge of a hotspot appends a corner: the ring
     // re-closes through the new point, which is what "insert here" means
     // on that edge. Nothing to straighten — area edges are already straight.
