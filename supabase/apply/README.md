@@ -1141,7 +1141,9 @@ was applied live in November; adding it, then these two, needs a `--write` on Po
 
 # Applying many_terminals_per_place to the live project
 
-**Not applied live.** The owner's decision of 2026-12-15: a place (every hotspot sharing one informal name, such
+**Applied on 2026-12-15** (ledger `20261214172816`); its check passed, 6 rows all `t`. Kept for the record; do not reapply.
+
+The owner's decision of 2026-12-15: a place (every hotspot sharing one informal name, such
 as "Cubao") may have many terminals, each with its own ground name ("EJeep Cubao Terminal", "Cubao Mercury").
 `20261215090000_many_terminals_per_place` drops `stop_terminal_place_unique`, the index that held a place to one
 approved terminal (0014, partial since 0018), and replaces `private.refusal()` with 0022's definition less the one
