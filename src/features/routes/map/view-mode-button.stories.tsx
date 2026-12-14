@@ -4,6 +4,8 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import { useEffect, useRef, useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
+import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
+
 import { MapStyleButton } from './map-style-button';
 import { useViewMode } from './use-view-mode';
 import { VIEW_MODE_KEY, VIEW_PITCH } from './view-mode';
@@ -127,5 +129,18 @@ export const OnAMapReturning: StoryObj<typeof OnAMap> = {
     await waitFor(() => expect(pitch()).toBe(VIEW_PITCH['3d']));
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Switch to 2D view' }));
     await waitFor(() => expect(pitch()).toBe(VIEW_PITCH['2d']));
+  },
+};
+
+/**
+ * The Special voice's hover and pressed shadows, the filter's own (SPECIAL_SHADOW_LAYER), on the
+ * layer drawn over what the button holds. A story's pointer events set no CSS :hover, so the
+ * look itself under a real mouse is where-test's.
+ */
+export const HoverLook: Story = {
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: 'Switch to 3D view' });
+    const layer = button.querySelector(':scope > span.absolute');
+    await expect(layer?.className).toContain(SPECIAL_SHADOW_LAYER);
   },
 };

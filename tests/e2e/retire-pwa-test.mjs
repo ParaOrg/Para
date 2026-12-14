@@ -17,7 +17,7 @@
 //     which takes the page, fills its stores again, and shows the map with no network
 //   - one with the editor open in a second tab while the map was retired, which keeps the retired
 //     registration alive in the browser: the map still shows from the network, and its real worker
-//     comes back by the page's own update check as "Update Para!", which one tap puts in place
+//     comes back by the page's own update check as the update card, whose Update one tap puts in place
 //   - no page errors, and never a blank page
 // It takes about three minutes: a retired phone opening the map is a first visit, which waits up
 // to a minute for the map's opening before it registers its worker.
@@ -146,7 +146,7 @@ const state = (page) =>
         caches: await caches.keys(),
         title: document.title,
         hasMap: Boolean(document.querySelector('[data-directions]')),
-        hasUpdateOffer: /Update Para/i.test(document.body?.innerText ?? ''),
+        hasUpdateOffer: Boolean(document.querySelector('[data-testid="update"]')),
       };
     })
     .catch(() => ({
@@ -211,7 +211,7 @@ async function installThenRetire(label, { isEditorOpen }) {
  * editor's tab open through the retirement, the browser kept the retired registration alive, and
  * the map's registration brings it back, retiring worker and all: it answers nothing (no fetch
  * handler), so the map shows from the network, and the real worker arrives as a new version
- * behind it, offered as "Update Para!".
+ * behind it, offered by the update card.
  */
 async function comesBack(label, { context, map, editor }) {
   mode = 'production';
@@ -231,7 +231,7 @@ async function comesBack(label, { context, map, editor }) {
   // Opened again, the page is a first visit: it registers its worker once the map's opening is
   // drawn, or after a minute (after-first-screen.ts), and here the basemap never answers. It also
   // asks for an update once an hour, which a phone that keeps the app open meets: asked here every
-  // ten seconds. "Update Para!", once offered, is tapped, as a commuter would; dispatched, as in
+  // ten seconds. The update card's Update, once offered, is tapped, as a commuter would; dispatched, as in
   // handover-test, since a map with no basemap never settles for a pointer's click.
   let askedAt = Date.now();
   let isOffered = false;
@@ -264,7 +264,7 @@ async function comesBack(label, { context, map, editor }) {
   );
   check(
     editor
-      ? `${label}: it came as "Update Para!", and one tap put it in place`
+      ? `${label}: it came as the update card, and one tap put it in place`
       : `${label}: it came with no prompt`,
     isOffered === Boolean(editor),
     `offered ${isOffered}`,

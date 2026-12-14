@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
+
 import { BASEMAPS } from './basemap';
 import { BASEMAP_THUMBNAILS } from './basemap-thumbnails';
 import { MapViewPill } from './map-view-pill';
@@ -72,5 +74,33 @@ export const CardOpen: Story = {
     const card = await waitFor(() => canvas.getByRole('dialog'));
     const pill = canvas.getByRole('button', { name: 'Map design' }).getBoundingClientRect();
     await expect(card.getBoundingClientRect().top).toBeGreaterThan(pill.bottom);
+  },
+};
+
+/** The class of the shadow layer drawn over what one of the pill's buttons holds. */
+const layerClassOf = (button: HTMLElement): string | undefined =>
+  button.querySelector(':scope > span.absolute')?.className;
+
+/**
+ * Both buttons carry the Special voice's hover and pressed shadows, the filter's own
+ * (SPECIAL_SHADOW_LAYER). A story's pointer events set no CSS :hover, so the look itself under a
+ * real mouse is where-test's.
+ */
+export const HoverLook: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const name of ['Map design', 'Switch to 3D view']) {
+      await expect(layerClassOf(canvas.getByRole('button', { name }))).toContain(
+        SPECIAL_SHADOW_LAYER,
+      );
+    }
+  },
+};
+
+/** While the map loads, the design button is disabled, which its hover waits on (group-enabled). */
+export const MapLoadingNoHover: Story = {
+  args: { isMapLoaded: false },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: 'Map design' })).toBeDisabled();
   },
 };

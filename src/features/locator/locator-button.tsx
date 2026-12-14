@@ -1,5 +1,7 @@
 import type { ComponentPropsWithoutRef } from 'react';
 
+import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
+
 /**
  * Figma's "Property 1" on LocatorButton (3870:5437), its values verbatim:
  * no location yet (LocationOff: a tap asks for it), the camera somewhere
@@ -43,7 +45,8 @@ type Props = Omit<
  * a black arrow when it follows them (TrackedLocation), a blue arrow when it
  * also turns with the phone (TracksTheMapBasedOnCompassFacing). Pressed is
  * InnerShadow/SpecialButtonPressed while touched, nothing else changing, as
- * drawn; no hover is drawn, so none.
+ * drawn; hovered, the Special voice's hover, as the map's other buttons
+ * (SPECIAL_SHADOW_LAYER).
  */
 export function LocatorButton({
   mode,
@@ -87,8 +90,7 @@ export function LocatorButton({
       <span
         aria-hidden
         className={
-          'pointer-events-none absolute inset-0 shadow-special-button-rest group-active:shadow-special-button-pressed ' +
-          CORNERS[corners]
+          'pointer-events-none absolute inset-0 ' + SPECIAL_SHADOW_LAYER + ' ' + CORNERS[corners]
         }
       />
     </button>
