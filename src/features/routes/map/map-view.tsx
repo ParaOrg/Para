@@ -35,6 +35,7 @@ import type { MapDiagnostics } from './map-diagnostics';
 import { watchMapErrors } from './map-errors';
 import { MapFailure } from './map-failure';
 import { MapFailureActions } from './map-failure-actions';
+import { glyphsAsHostsAnswer } from './map-fonts';
 import {
   FAIL_AFTER_MS,
   followMapLoad,
@@ -373,8 +374,8 @@ export function MapView({
           ...framing,
           // The public map notes the tiles it asks for, changing none, so the
           // service worker can keep a first visit's (tiles-asked.ts). The
-          // studio has no worker and notes nothing.
-          transformRequest: openOn ? noteTile : transformRequest,
+          // studio has no worker and notes nothing. Glyphs as each host answers (map-fonts.ts).
+          transformRequest: glyphsAsHostsAnswer(openOn ? noteTile : transformRequest),
         });
       } catch (err) {
         fail(`MapLibre could not start: ${err instanceof Error ? err.message : String(err)}.`);

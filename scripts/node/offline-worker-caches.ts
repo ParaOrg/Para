@@ -293,8 +293,8 @@ export function runtimeCaches(basemapRules: BasemapCacheRules): RuntimeCaching {
     },
     {
       // Style, TileJSON, sprites, glyphs: served from the cache at once,
-      // refreshed behind it. Glyphs are one entry per font and 256-glyph
-      // range, and Liberty uses three faces, so the cap is roomy.
+      // refreshed behind it. Glyphs are one entry per font stack and range:
+      // three Noto Sans faces and the names' three Livvic pairs, so it is roomy.
       urlPattern: basemapRules.meta,
       handler: 'StaleWhileRevalidate',
       options: {

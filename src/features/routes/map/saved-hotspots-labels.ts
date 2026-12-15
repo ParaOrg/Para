@@ -10,6 +10,7 @@ import { zoomForScale } from '@/shared/utils/geo';
 
 import { HOTSPOT_CONTENT } from './colours';
 import { LAYERS } from './layers';
+import { MAP_FONTS } from './map-fonts';
 import type { HotspotKind } from '../model/hotspots';
 
 export const LABEL = 'saved-stops-label';
@@ -91,14 +92,13 @@ export function addHotspotLabels(
         source,
         minzoom: NAMES_FROM,
         filter: labelsOf(kind),
-        // The same size at every zoom; Medium, as the map's other names
-        // (place-name-looks.ts): Regular one pixel larger, 13, as near as the
-        // map's fonts come. Two lines over some 92 px as drawn, a white halo
-        // round it (namePaint).
+        // The same size at every zoom; Livvic Medium, as the map's other names
+        // (map-fonts.ts), 13, a pixel larger than the design. Two lines over
+        // some 92 px as drawn, a white halo round it (namePaint).
         layout: {
           'text-field': ['get', 'name'],
           'text-size': 13,
-          'text-font': ['Noto Sans Regular'],
+          'text-font': MAP_FONTS.medium,
           'text-anchor': 'center',
           'text-justify': 'center',
           'text-max-width': 8,

@@ -65,11 +65,11 @@ test('every name layer the tiers name is in Positron, and the result reads as th
   assert.deepEqual(errors, []);
 });
 
-test('tier 1: the cities from z8 until z15, the important ones larger, all bold on the halo', () => {
+test('tier 1: the cities from z8 until z15, the important ones larger, all SemiBold on the halo', () => {
   const map = tiered();
   const city = layerOf(map, 'label_city');
   assert.deepEqual([city.minzoom, city.maxzoom], [8, 15]);
-  assert.deepEqual(city.layout['text-font'], ['Noto Sans Bold']);
+  assert.deepEqual(city.layout['text-font'], ['Livvic SemiBold', 'Noto Sans Bold']);
   assert.equal(valueOf(city, 'text-size', { class: 'city', rank: 7 }), 20, 'Quezon City');
   assert.equal(valueOf(city, 'text-size', { class: 'city', rank: 12 }), 17);
   assert.equal(city.paint['text-halo-color'], BASEMAP_COLOURS['Map/Label/halo']);
@@ -150,10 +150,13 @@ test('roads: motorways and trunks from z12, primary and secondary from z13, tert
   assert.ok(keeps(minor, 16, road('service'), 2));
   assert.equal(valueOf(major, 'text-size', road('trunk')), 12);
   assert.equal(valueOf(minor, 'text-size', road('minor')), 11);
-  // Medium, drawn Regular a pixel larger; the cities and the districts stay Bold, the top tier.
+  // Livvic Medium, a pixel larger; the cities and the districts in SemiBold, the top tier.
   for (const layer of [major, minor])
-    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Regular'], layer.id);
-  assert.deepEqual(layerOf(map, 'label_other').layout['text-font'], ['Noto Sans Bold']);
+    assert.deepEqual(layer.layout['text-font'], ['Livvic Medium', 'Noto Sans Regular'], layer.id);
+  assert.deepEqual(layerOf(map, 'label_other').layout['text-font'], [
+    'Livvic SemiBold',
+    'Noto Sans Bold',
+  ]);
   assert.equal(valueOf(major, 'symbol-sort-key', road('motorway')), 0, 'a motorway first');
   assert.equal(valueOf(major, 'symbol-sort-key', road('primary')), 1);
   assert.equal(major.paint['text-color'], BASEMAP_COLOURS['Map/Label/Street/content-major']);

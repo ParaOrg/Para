@@ -9,6 +9,7 @@ import type {
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { MONOCHROME_PAINT } from '@/design-system/foundation/monochrome-colours';
 
+import { MAP_FONTS } from './map-fonts';
 import { BUILDINGS_3D, monochromeBuildings } from './monochrome-buildings';
 import { inMonochromePalette } from './monochrome-palette';
 import { quietRoad, STREET_CLASSES, STREET_TURN_ZOOM } from './quiet-roads';
@@ -21,11 +22,10 @@ import { PARK_DOT_ZOOM } from './street-detail-zoom';
  * carry: no new request, no bigger cache. The routes and hotspots painted on
  * top keep all the colour.
  *
- * Places. The z14 tile over SM Fairview holds the `poi`, `building` and
- * `housenumber` layers: 19 of 22 names read off an openstreetmap.org screenshot
- * were in it. Rail stations first, then the landmarks a driver would name,
- * then, close in, every other place and the house numbers. Italic is the
- * basemap's voice; our own labels are upright. Taps are unaffected: `tapTargets`
+ * Places. The z14 tile over SM Fairview holds the `poi`, `building` and `housenumber` layers:
+ * 19 of 22 names read off an openstreetmap.org screenshot were in it. Rail stations first, then
+ * the landmarks a driver would name, then, close in, every other place and the house numbers.
+ * Italic is the basemap's voice; our own labels are upright. Taps are unaffected: `tapTargets`
  * queries our two hit layers by name and nothing else.
  *
  * No road transit of the basemap's own: its bus terminals and stops, its ferry
@@ -56,7 +56,7 @@ const SOURCE = 'openmaptiles';
 
 // ------------------------------------------------------------------ places
 
-const FONT = ['Noto Sans Italic'];
+const FONT = MAP_FONTS.mediumItalic;
 const NAME: ExpressionSpecification = ['get', 'name'];
 /**
  * The icons in OpenFreeMap's sprite are coloured pictures, which MapLibre
