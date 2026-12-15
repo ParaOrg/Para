@@ -1,7 +1,7 @@
 import type { EstablishmentFamily } from './establishment-families';
 import { TIER_ZOOM, establishmentImageOf, type EstablishmentGlyph } from './establishment-kinds';
 import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
-import { STREET_DETAIL_ZOOM } from './street-detail-zoom';
+import { PARK_DOT_ZOOM } from './street-detail-zoom';
 import type { MapLandmark } from '../published/map-landmark-file-schema';
 
 /*
@@ -19,9 +19,6 @@ export interface LandmarkLook {
 
 /** Where the airport's name gives way: it stays through z13, beside its terminals' names. */
 const AIRPORT_UNTIL_ZOOM = 14;
-
-/** Where Monochrome's own park dots start (monochrome.ts, its minor landmarks). */
-const PARK_DOT_ZOOM = STREET_DETAIL_ZOOM;
 
 /** Past every zoom: the airport's terminals have no marker of the basemap's to give way to. */
 export const NO_HANDOVER_ZOOM = 24;

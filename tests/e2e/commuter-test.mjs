@@ -1371,7 +1371,10 @@ if (RUNS_ONE_OFFS) {
   }
 }
 
-/** The GeoJSON sources drawn from Para's cell files after each move, from ESTABLISHMENT_FILL_ZOOM (16.21) in. */
+/**
+ * The GeoJSON sources drawn from Para's cell files after each move, from ESTABLISHMENT_FILL_ZOOM
+ * (establishment-cell-layer.ts) in.
+ */
 const CELL_PLACE_SOURCES = ['establishments-extra', 'establishments-overture'];
 
 // The GL programs a tap at `at`, at zoom 17, adds as the first tap of a page

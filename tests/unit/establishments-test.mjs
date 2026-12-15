@@ -168,7 +168,7 @@ test('a big place keeps its marker without its name; an everyday place gives way
   assert.deepEqual(EVERYDAY_PLACE_LAYOUT, { 'icon-padding': 30, 'text-optional': false });
 });
 
-test('the malls, the big places and the errands first show where they did; the rest once the scale bar reads 50 m', () => {
+test('the malls and the big places show from z14, the errands from z15, the rest once the scale bar reads 50 m', () => {
   assert.equal(MALL_ZOOM, 14);
   assert.deepEqual(TIER_ZOOM, { 0: MALL_ZOOM, 1: 14, 2: 15, 3: STREET_DETAIL_ZOOM });
   // Over Metro Manila the scale bar's 100 px cover 100 m there; closer in, less, and it reads 50 m.

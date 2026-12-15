@@ -13,7 +13,7 @@ import { BUILDINGS_3D, monochromeBuildings } from './monochrome-buildings';
 import { inMonochromePalette } from './monochrome-palette';
 import { quietRoad, STREET_CLASSES, STREET_TURN_ZOOM } from './quiet-roads';
 import { DECK_WIDTH, EDGE_WIDTH, wideRoad } from './road-widths';
-import { STREET_DETAIL_ZOOM } from './street-detail-zoom';
+import { PARK_DOT_ZOOM } from './street-detail-zoom';
 
 /*
  * Monochrome: Positron, as detailed as its tiles allow, and still only grays,
@@ -94,7 +94,7 @@ const IS_LANDMARK: ExpressionSpecification = [
   ],
 ];
 // Real landmarks, but hundreds under one z15 view: at z15 they crowded the
-// anchors out (measured over SM Fairview), so they wait for the street detail.
+// anchors out (measured over SM Fairview).
 const IS_MINOR_LANDMARK: ExpressionSpecification = [
   'match',
   ['get', 'class'],
@@ -170,7 +170,10 @@ const PLACE_LAYERS: readonly LayerSpecification[] = [
     '!',
     ['any', IS_TRANSIT, IS_RAIL_STOP, IS_LANDMARK, IS_MINOR_LANDMARK],
   ]),
-  place('detail-landmarks-minor', STREET_DETAIL_ZOOM, IS_MINOR_LANDMARK),
+  // What this layer draws beside the establishments (which take its schools and fuel stations
+  // from z15) is the churches, the small parks and the charging points: from the street detail's
+  // first whole zoom, where a big park's landmark name gives way to its dot.
+  place('detail-landmarks-minor', PARK_DOT_ZOOM, IS_MINOR_LANDMARK),
   place('detail-landmarks', 15, IS_LANDMARK),
   RAIL_STOPS,
 ];

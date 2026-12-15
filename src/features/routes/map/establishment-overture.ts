@@ -45,8 +45,12 @@ export const OVERTURE_KIND_GLYPH: Record<OvertureKind, EstablishmentGlyph> = {
   lodging: 'lodging',
 };
 
-/** The small places to stay (kind lodging, overture.mjs's lodgingKindOf): a zoom after the rest. */
-export const SMALL_LODGING_ZOOM = ESTABLISHMENT_FILL_ZOOM + 1;
+/**
+ * The small places to stay (kind lodging, overture.mjs's lodgingKindOf): from the first whole zoom
+ * after the rest. The layer's filter takes it, and MapLibre reads the zoom in a filter by its
+ * tiles' whole zooms, so a fraction would act as the whole zoom above it.
+ */
+export const SMALL_LODGING_ZOOM = Math.ceil(ESTABLISHMENT_FILL_ZOOM);
 
 /** A cell's places as map points, by kind and name. */
 export function overtureFeatures(cell: OvertureCell): CellFeature[] {

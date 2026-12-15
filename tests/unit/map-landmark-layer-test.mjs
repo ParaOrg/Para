@@ -16,7 +16,7 @@ import { MAP_LANDMARK_KINDS as SCRIPT_KINDS } from '../../scripts/map-landmarks/
 import { ESTABLISHMENT_COLOURS } from '../../src/design-system/foundation/establishment-colours.ts';
 import { FAMILY_COLOUR } from '../../src/features/routes/map/establishment-families.ts';
 import { familyOfGlyph } from '../../src/features/routes/map/establishment-kinds.ts';
-import { STREET_DETAIL_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
+import { PARK_DOT_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
 import {
   MAP_LANDMARK_KINDS,
   mapLandmarkFileSchema,
@@ -105,9 +105,10 @@ test('each kind has its marker, a park in its own green and the airport in trans
   assert.equal(FAMILY_COLOUR.park, '#57a700');
 });
 
+/** Whether the layer shows a place at `zoom`: MapLibre reads a filter's zoom by the tile's, whole. */
 const shownAt = (feature, zoom) =>
   featureFilter(LANDMARK_LAYER.filter, 'filter').filter(
-    { zoom },
+    { zoom: Math.floor(zoom) },
     { type: 1, properties: feature.properties },
   );
 
@@ -128,8 +129,8 @@ test('a place shows from its own zoom until its kind gives way', () => {
     [true, true, false],
   );
   assert.deepEqual(
-    [13, 15, 16, STREET_DETAIL_ZOOM].map((zoom) => shownAt(park, zoom)),
-    [true, true, true, false],
+    [13, 15, 16, 16.9, PARK_DOT_ZOOM].map((zoom) => shownAt(park, zoom)),
+    [true, true, true, true, false],
   );
   assert.equal(mall.properties.image, 'establishment-shop');
   assert.equal(park.properties.nameColour, ESTABLISHMENT_COLOURS['Map/Establishment/Park/content']);

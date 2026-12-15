@@ -11,7 +11,10 @@ import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-sp
 import { BASEMAPS, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { monochromeStyle } from '../../src/features/routes/map/monochrome.ts';
 import { quietRoad } from '../../src/features/routes/map/quiet-roads.ts';
-import { STREET_DETAIL_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
+import {
+  PARK_DOT_ZOOM,
+  STREET_DETAIL_ZOOM,
+} from '../../src/features/routes/map/street-detail-zoom.ts';
 import { MONOCHROME_LEAN } from '../../src/design-system/foundation/monochrome-colours.ts';
 
 const line = (id, cls, extra = {}) => ({
@@ -351,8 +354,11 @@ test('the buildings, flat or raised, come in once the scale bar reads 50 m, fadi
     near(at(0.5), full, `${id}: in`);
     near(fillPaintAt(layer, property, 20), full, `${id}: z20`);
   }
-  // The churches and the small parks with them; the anchors and the rail stations stay sooner.
-  assert.equal(layerOf('detail-landmarks-minor').minzoom, STREET_DETAIL_ZOOM);
+  // The churches, the small parks and the charging points (the schools and fuel stations are the
+  // establishments' from z15) from the street detail's first whole zoom, 17, where a big park's
+  // landmark name gives way; the anchors and the rail stations stay sooner.
+  assert.equal(layerOf('detail-landmarks-minor').minzoom, PARK_DOT_ZOOM);
+  assert.equal(PARK_DOT_ZOOM, 17);
   assert.equal(layerOf('detail-landmarks').minzoom, 15);
   assert.equal(layerOf('detail-rail-stops').minzoom, 13);
 });

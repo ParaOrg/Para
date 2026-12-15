@@ -21,5 +21,19 @@ const LAST_HUNDRED_METRE_SCALE_M = 100;
  */
 export const STREET_DETAIL_ZOOM = zoomForScale(LAST_HUNDRED_METRE_SCALE_M, SCALE_RULE_LAT);
 
+/**
+ * The street detail's first whole zoom, 17, for a step a layer's filter takes. MapLibre reads the
+ * zoom in a filter by its tiles' whole zooms (a z16 tile is drawn up to z17), so a filter's 16.21
+ * acts as 17 and its 17.21 as 18; a layer's minzoom takes the fraction as it is.
+ */
+const STREET_DETAIL_WHOLE_ZOOM = Math.ceil(STREET_DETAIL_ZOOM);
+
+/**
+ * Where a big park's landmark name (landmark-kinds.ts) gives way to Monochrome's park dots
+ * (monochrome.ts): the landmarks hand over in their filter, so on a whole zoom, the dots starting
+ * there too, so the two never show together.
+ */
+export const PARK_DOT_ZOOM = STREET_DETAIL_WHOLE_ZOOM;
+
 /** How far in past STREET_DETAIL_ZOOM a building comes in, so the shapes fade in, not pop. */
 export const STREET_DETAIL_FADE = 0.5;
