@@ -101,14 +101,14 @@ Board: black `#12110F` or cream. Letters, by code in a spec:
 | G    | green       | `#70E500` |
 | O    | orange      | `#FFA601` |
 | M    | red         | `#AC0003` |
-| R    | orange/8?   | `#FF6900` |
-| N    | pink/8?     | `#F6339A` |
+| R    | orange/8    | `#FF6900` |
+| N    | pink/8      | `#F6339A` |
 | K    | black       | `#000000` |
 | P    | placeholder | `#9A9A9A` |
 
 These live in Figma as the "Signboard (pilot)" variables (neutral/2, yellow, green, orange, red,
 orange/8, pink/8). The hex codes in the scripts are the values to match; after pasting, check each fill against the
-variable. Which variable `R` and `N` are is not recorded here, so confirm it in Figma. `N` exists in
+variable. `R` is the primitive orange/8 and `N` is pink/8 (the board colour `signboard/letter/pink` aliases it). `N` exists in
 `letter-stacked.ps1` only.
 
 ## Rules
