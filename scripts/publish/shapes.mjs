@@ -88,20 +88,25 @@ export function shapesOf(all) {
 
 /**
  * The index's rows: each line's overview in place of the line, under its own
- * key — the reader knows an overview when it sees one.
+ * key — the reader knows an overview when it sees one. A direction's lane
+ * side (lane-sides.mjs) goes last, and only on one off the centre lane: it is
+ * worked out across the whole map, as its length is from its whole line, and
+ * every other row stays byte for byte what it was.
  */
-export function indexRowsOf(rows, { overviews, boardsOf }) {
+export function indexRowsOf(rows, { overviews, boardsOf, laneSides }) {
   return {
     variants: rows.variants.map(({ shape, ...v }) => {
       const { route, ...rest } = v;
       // Its signboards only when it has some: a direction without keeps the shape it had.
       const signboards = boardsOf.get(v.id);
+      const laneSide = laneSides?.get(v.id);
       return {
         ...rest,
         overview: overviews.get(v.id) ?? null,
         metres: shape ? Math.round(lineLength(shape.coordinates) * 100) / 100 : null,
         ...(signboards ? { signboards } : {}),
         route,
+        ...(laneSide ? { lane_side: laneSide } : {}),
       };
     }),
     stops: rows.stops,

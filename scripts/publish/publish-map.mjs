@@ -80,6 +80,8 @@ import { boardsRefusal } from './board-guard.mjs';
 import { indexWeightWarning } from './index-weight.mjs';
 import { shrinkRefusals, takenDownSets } from './shrink-guard.mjs';
 import { AssembleError, assembleMap, publishedAtOf, sourceRevisionsOf } from './assemble.mjs';
+import { laneSides } from './lane-sides.mjs';
+import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { databaseConfig, databaseReader } from './read-database.mjs';
 import { boardsNamed, sortBoards } from './signboard-files.mjs';
 import { dataPaths, readPrevious, writeBoards, writeLines, writeMapFiles } from './write-files.mjs';
@@ -180,7 +182,10 @@ if (!FORCE) {
 }
 
 const sourceRevisions = sourceRevisionsOf(directionRows, hotspotRows);
-const indexContext = { overviews, boardsOf, sourceRevisions };
+// Every direction off the centre lane takes a side, agreed across the whole map (lane-sides.mjs),
+// so the older shapes carry the same sides as the index the app reads.
+const lanes = laneSides(variants.map(toDirection));
+const indexContext = { overviews, boardsOf, sourceRevisions, laneSides: lanes.sides };
 const published_at = publishedAtOf({
   prior: previous.v6 ?? previous.v5,
   rows: indexRowsOf(all, indexContext),
@@ -237,6 +242,11 @@ console.log(
   `${before.v6 === files.v6 ? 'Unchanged' : 'Wrote'} public/data/index.v6.json: ${variants.length} direction(s) (${loopCount} loop(s)), ` +
     `${stops.length} hotspot(s), ${links.length} link(s); ${files.v6.length} bytes, ${gz(files.v6)} gzipped; ` +
     `published_at ${published_at}; lines/: ${lines.files} file(s), ${lines.written} written, ${lines.removed} removed`,
+);
+console.log(
+  `Lane sides: ${lanes.sides.size} direction(s); ${Math.round(lanes.splitMetres)} m of ` +
+    `${(lanes.sharedMetres / 1000).toFixed(1)} km shared left split (` +
+    `${((100 * lanes.splitMetres) / (lanes.sharedMetres || 1)).toFixed(1)}%): the data check names them`,
 );
 const indexWarning = indexWeightWarning(gz(files.v6));
 if (indexWarning) console.log(indexWarning);

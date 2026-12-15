@@ -111,6 +111,7 @@ export const rawDirectionSchema = z.object({
   route: rawRouteSummarySchema,
   metres: z.optional(z.nullable(z.number())),
   signboards: z.optional(z.readonly(z.array(z.string()))),
+  lane_side: z.catch(z.optional(z.literal([1, -1])), undefined),
 });
 type RawDirection = z.infer<typeof rawDirectionSchema>;
 
@@ -126,9 +127,8 @@ export const toDirection = (raw: RawDirection) => ({
   originTerminal: raw.origin_terminal,
   destinationTerminal: raw.destination_terminal,
   /**
-   * Null until this direction is drawn. Saving one direction creates the other
-   * at once as an empty slot, so the card can always be flipped and the studio
-   * has a list of what is still undrawn. 0006.
+   * Null until this direction is drawn. Saving one direction creates the other at once as an
+   * empty slot, so the card can always be flipped and the studio lists what is still undrawn. 0006.
    */
   shape: raw.shape,
   /** false = head to tail, true = the way back. Exactly two per route. */
@@ -136,16 +136,16 @@ export const toDirection = (raw: RawDirection) => ({
   confidence: raw.confidence,
   route: toRouteSummary(raw.route),
   /**
-   * The ride's length in metres, measured on its full line: the published
-   * index carries it, so a trip's Distance and fare never read an overview.
-   * Absent from the studio's rows, whose lines are whole.
+   * The ride's length in metres, measured on its full line: the published index carries it, so a
+   * trip's Distance and fare never read an overview. Absent from the studio's whole-line rows.
    */
   ...(raw.metres === undefined ? {} : { metres: raw.metres }),
   /**
-   * Its signboards as pictures, in order (0010): file names — in the studio's
-   * bucket for the editor, beside the map (/data/signboards/) for the public.
-   * Absent when it has none.
+   * Its signboards as pictures, in order (0010): file names — in the studio's bucket for the
+   * editor, beside the map (/data/signboards/) for the public. Absent when it has none.
    */
   ...(raw.signboards === undefined ? {} : { signboards: raw.signboards }),
+  /** The side of the road its stripe takes, off the centre lane (lanes.ts); absent or bad, +1. */
+  ...(raw.lane_side === undefined ? {} : { laneSide: raw.lane_side }),
 });
 export type Direction = ReturnType<typeof toDirection>;
