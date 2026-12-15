@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { IconButton } from '@/design-system/primitives/icon-button';
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
@@ -12,6 +12,9 @@ import type { MapCredit } from './map-attribution';
 
 import './map-data-source-sheet.css';
 
+/** What a page puts in the sheet above its credits, given the sheet's own close (it slides down). */
+export type SheetChildren = (close: () => void) => ReactNode;
+
 interface MapDataSourceSheetProps {
   /** The map's credits, from mapCredits: one row each, in its order. */
   credits: readonly MapCredit[];
@@ -22,6 +25,8 @@ interface MapDataSourceSheetProps {
   onClose: () => void;
   /** Once the sheet has slid down and gone: the opener unmounts it. */
   onClosed: () => void;
+  /** What the sheet holds above the credits: the public map's What's new row. */
+  children?: SheetChildren;
 }
 
 /** If the slide down never ends (a hidden page), the sheet goes all the same. */
@@ -29,13 +34,18 @@ const SINK_GIVE_UP_MS = 1000;
 
 /**
  * The map's credits (Figma 4494:10177), on the public map and the contributor page: a
- * BottomSheetConfiguration, "Map Data Source", over the map dimmed in
- * Background/surface-transparent. Each row is a link out, in a new tab. It
- * holds the keyboard while open, as a dialog does: focus goes into it, Tab
- * goes round inside it, and focus goes back to the ⓘ when it closes. It slides up from below the
- * screen as it opens and back down as it closes (map-data-source-sheet.css).
+ * BottomSheetConfiguration, "Map Data Source", over the map dimmed in Background/surface-transparent.
+ * Each row is a link out, in a new tab; a page may put a row of its own above them (`children`), as
+ * the public map puts What's new. It holds the keyboard while open, as a dialog does: focus goes
+ * into it, Tab goes round inside it, and focus goes back to the ⓘ when it closes. It slides up from
+ * below the screen as it opens and back down as it closes (map-data-source-sheet.css).
  */
-export function MapDataSourceSheet({ credits, onClose, onClosed }: MapDataSourceSheetProps) {
+export function MapDataSourceSheet({
+  credits,
+  onClose,
+  onClosed,
+  children,
+}: MapDataSourceSheetProps) {
   const sheetRef = useRef<HTMLElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -137,6 +147,10 @@ export function MapDataSourceSheet({ credits, onClose, onClosed }: MapDataSource
             onClick={close}
           />
         </div>
+        {children && (
+          // eslint-disable-next-line react-hooks/refs -- close is handed over for a tap to call later, never called while the sheet renders
+          <div className="px-4 pt-2">{children(close)}</div>
+        )}
         <ul className="flex flex-col px-4 pt-2 pb-[max(2rem,env(safe-area-inset-bottom))]">
           {credits.map((credit) => (
             <li key={credit.href} className="border-border-primary not-last:border-b-0-6">

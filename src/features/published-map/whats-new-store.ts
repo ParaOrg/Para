@@ -40,6 +40,13 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** Try again, after a failed read: every screen shows the notes on their way again. */
+export function readWhatsNewAgain(): void {
+  if (state.status !== 'failed') return;
+  set({ status: 'loading' });
+  ask();
+}
+
 /** Every release's notes, newest first, read the first time a screen asks for them. */
 export function useWhatsNew(): WhatsNewState {
   return useSyncExternalStore(

@@ -1,0 +1,72 @@
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+
+import { IconButton } from '@/design-system/primitives/icon-button';
+import { ChevronLeftIcon } from '@/shared/ui/route-icons';
+
+interface WhatsNewPageProps {
+  /** Back, or Escape: to the map. */
+  onBack: () => void;
+  /** What opened the page, for the focus to go back to as it closes; null when a link opened it. */
+  opener: HTMLElement | null;
+  /** What the page lists: the versions, or what stands in for them. */
+  children: ReactNode;
+}
+
+/**
+ * The changelog page, "What's new" (Figma "Proposal: Update dialog", 5097:3287): over the whole
+ * map, which stays as it was under it (a ride, a selected route), so Back finds it unchanged. A
+ * page of its own, with an h1, a Back and its own address (whats-new-address.ts). It scrolls as a
+ * whole, so the keyboard scrolls it from the title; the title bar stays at its top.
+ *
+ * The focus goes to the title as it opens, so a screen reader starts at the top, and back to what
+ * opened it as it closes. Escape goes back, as Back does.
+ */
+export function WhatsNewPage({ onBack, opener, children }: WhatsNewPageProps) {
+  const titleId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titleRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [opener]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    // Taken here, so an open card under the page keeps it (useEscape skips a taken Escape).
+    event.preventDefault();
+    onBack();
+  };
+
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape is caught once on the page, wherever the focus is inside it; every control in it is a button
+    <section
+      data-testid="whats-new"
+      aria-labelledby={titleId}
+      onKeyDown={handleKeyDown}
+      className="absolute inset-0 z-60 overflow-y-auto overscroll-contain bg-bg-surface pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] font-sn-pro"
+    >
+      {/* The title bar stays as the list scrolls under it: Back is always in reach. */}
+      <div className="sticky top-0 mx-auto flex w-full max-w-xl items-center gap-2 bg-bg-surface pt-[calc(0.5rem+env(safe-area-inset-top))] pr-5 pb-2 pl-3">
+        <IconButton
+          icon={<ChevronLeftIcon />}
+          label="Back"
+          size="small"
+          tooltip="bottom"
+          onClick={onBack}
+        />
+        <h1
+          ref={titleRef}
+          id={titleId}
+          tabIndex={-1}
+          className="min-w-0 flex-1 text-xl/7 font-black text-text-primary"
+        >
+          What’s new
+        </h1>
+      </div>
+      <div className="mx-auto flex w-full max-w-xl flex-col px-5 pt-1 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        {children}
+      </div>
+    </section>
+  );
+}

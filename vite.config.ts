@@ -21,6 +21,7 @@ import { onlyTheMapHasAManifest } from './scripts/node/vite-plugins/only-the-map
 import { previewPolicies } from './scripts/node/vite-plugins/preview-policies.ts';
 import { servedSource } from './scripts/node/vite-plugins/served-source.ts';
 import { stylesheetsFirst } from './scripts/node/vite-plugins/stylesheets-first.ts';
+import { releaseDay } from './src/features/published-map/release-day.ts';
 import { parseBasemapHost } from './src/shared/config/basemap-host.ts';
 
 // The map file's address and the early request's name, read from map-file.ts's
@@ -52,7 +53,12 @@ const NOTES_DATE =
   )?.[1] ?? '';
 
 export default defineConfig({
-  define: { __PARA_NOTES_DATE__: JSON.stringify(NOTES_DATE) },
+  // The same day as the ⓘ sheet's What's new row says it ("Updated 11 Dec 2026"), spelled here so
+  // the page's opening code carries no date code: the changelog's, in its own chunk, is the only one.
+  define: {
+    __PARA_NOTES_DATE__: JSON.stringify(NOTES_DATE),
+    __PARA_NOTES_DAY__: JSON.stringify(releaseDay(NOTES_DATE)),
+  },
   plugins: [
     maplibreWorkerWithThePage(),
     react(),
@@ -190,6 +196,16 @@ export default defineConfig({
             {
               name: 'fields',
               test: /[\\/]src[\\/]design-system[\\/]primitives[\\/](field-frame|field-error|field-icons|text-field|text-area-field|password-field|phone-field|otp-field|select-field)\.tsx$/,
+              priority: 1,
+            },
+            //  - whats-new: what the public page fetches to show what changed, the update card
+            //    (once a version waits) and the changelog page's versions (once it is opened),
+            //    and the notes' reader, list and schema both read. Two lazy chunks importing
+            //    those would otherwise put them in `shared`, on the page's opening; as one chunk,
+            //    either way in fetches it all.
+            {
+              name: 'whats-new',
+              test: /[\\/]src[\\/]features[\\/]published-map[\\/](waiting-update|update-card|release-notes-list|whats-new-store|fetch-whats-new|whats-new-schema|whats-new-versions|whats-new-body|release-version|changelog-versions|release-day)\.tsx?$/,
               priority: 1,
             },
             //  - shared never takes the studio's or the contributor page's own

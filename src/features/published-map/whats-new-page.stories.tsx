@@ -1,0 +1,150 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
+
+import { WhatsNewBody } from './whats-new-body';
+import { WhatsNewPage } from './whats-new-page';
+import type { ReleaseNotes } from './whats-new-schema';
+import type { WhatsNewState } from './whats-new-store';
+
+const RELEASES: ReleaseNotes[] = [
+  { date: '2026-12-11', fixes: ['Tapping a route opens its card faster.'] },
+  {
+    date: '2026-12-10',
+    changes: ['Para asks to be installed only when you’re not busy with the map.'],
+  },
+  { date: '2026-12-03', fixes: ['Trip fares between Novaliches and Tala now add up right.'] },
+  {
+    date: '2026-12-01',
+    updates: [
+      'Big places like malls, parks and NAIA show their names when you zoom out.',
+      'The route card glides more smoothly when you flick it.',
+    ],
+    changes: ['Start and End now sit on the jeepney stop itself.', 'Map colours are brighter.'],
+  },
+];
+
+const LONG_RELEASES: ReleaseNotes[] = Array.from({ length: 12 }, (_, i) => ({
+  date: `2026-11-${String(28 - i * 2).padStart(2, '0')}`,
+  fixes: [
+    'A change described at length, so that it wraps over two or three lines on a phone and the page has to scroll to show every version of Para that came before this one.',
+  ],
+  updates: ['A shorter update.', 'And another, to fill the group.'],
+}));
+
+const meta = {
+  title: 'Features/PublishedMap/WhatsNewPage',
+  component: WhatsNewPage,
+  // A phone, the page over its map: absolute, so the box is what it covers.
+  decorators: [
+    (Story) => (
+      <div className="relative h-[852px] w-[393px] overflow-clip bg-surface-quaternary">
+        <Story />
+      </div>
+    ),
+  ],
+  parameters: { layout: 'fullscreen' },
+  args: { onBack: fn(), opener: null, children: null },
+} satisfies Meta<typeof WhatsNewPage>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** The page with the notes in the state given, the newest the build's own. */
+const withNotes = (state: WhatsNewState) => (
+  <WhatsNewBody state={state} yourDate="2026-12-11" onTryAgain={fn()} />
+);
+
+/** Every version, newest first, the running one marked "Your version" (Figma 5097:3287). */
+export const SeveralVersions: Story = {
+  args: { children: withNotes({ status: 'ready', releases: RELEASES }) },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 1, name: 'What’s new' })).toHaveFocus();
+    const versions = canvas.getAllByRole('heading', { level: 2 });
+    await expect(versions.map((heading) => heading.textContent)).toEqual([
+      '11 Dec 2026Your version',
+      '10 Dec 2026',
+      '3 Dec 2026',
+      '1 Dec 2026',
+    ]);
+    await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
+    await expect(args.onBack).toHaveBeenCalledOnce();
+  },
+};
+
+/** A version waiting above the commuter's own: the newest unmarked, theirs marked under it. */
+export const NewerWaiting: Story = {
+  args: {
+    children: (
+      <WhatsNewBody
+        state={{ status: 'ready', releases: RELEASES }}
+        yourDate="2026-12-10"
+        onTryAgain={fn()}
+      />
+    ),
+  },
+};
+
+/** Escape goes back, as Back does. */
+export const EscapeGoesBack: Story = {
+  args: { children: withNotes({ status: 'ready', releases: RELEASES }) },
+  play: async ({ args }) => {
+    await userEvent.keyboard('{Escape}');
+    await expect(args.onBack).toHaveBeenCalledOnce();
+  },
+};
+
+/** The notes on their way: the page says so. */
+export const Loading: Story = {
+  args: { children: withNotes({ status: 'loading' }) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Loading');
+  },
+};
+
+/** The notes could not be read: it says so, and offers to try again. */
+export const Failed: Story = {
+  args: {
+    children: <WhatsNewBody state={{ status: 'failed' }} yourDate="2026-12-11" onTryAgain={fn()} />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent('couldn’t be loaded');
+    await expect(canvas.getByRole('button', { name: 'Try again' })).toBeVisible();
+  },
+};
+
+/** A file with nothing in it yet: there is nothing to list, and it says so. */
+export const Empty: Story = {
+  args: { children: withNotes({ status: 'ready', releases: [] }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryAllByRole('heading', { level: 2 })).toHaveLength(0);
+    await expect(canvas.getByText(/Nothing here yet/)).toBeVisible();
+  },
+};
+
+/** Many versions and long changes: the page scrolls, the title bar staying at its top. */
+export const LongContent: Story = {
+  args: { children: withNotes({ status: 'ready', releases: LONG_RELEASES }) },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement).getByTestId('whats-new');
+    await expect(page.scrollHeight).toBeGreaterThan(page.clientHeight);
+  },
+};
+
+/** The narrowest phone, 320 wide: the changes wrap, nothing runs off the side. */
+export const NarrowPhone: Story = {
+  args: { children: withNotes({ status: 'ready', releases: RELEASES }) },
+  decorators: [
+    (Story) => (
+      <div className="relative h-[568px] w-80 overflow-clip">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement).getByTestId('whats-new');
+    await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
+  },
+};
