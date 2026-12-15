@@ -40,10 +40,26 @@ export function useIsWhatsNewOpen(): boolean {
  * A plain click on a link to the page, which opens it in place. With a key held, or another
  * button, the browser opens the link as it would, in a new tab or window.
  */
-export const isPlainClick = (
-  event: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>,
-): boolean =>
+export const isPlainClick = (event: ClickKeys): boolean =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+type ClickKeys = Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>;
+
+/** A click on a link to the page, as React hands it. */
+interface LinkClick extends ClickKeys {
+  currentTarget: HTMLElement;
+  preventDefault: () => void;
+}
+
+/**
+ * A click on a link to the page outside the ⓘ sheet (the update card's See all changes): a plain
+ * one opens the page in place, the focus back on the link as it closes; any other, the browser's.
+ */
+export function openWhatsNewFromLink(event: LinkClick): void {
+  if (!isPlainClick(event)) return;
+  event.preventDefault();
+  openWhatsNew(event.currentTarget);
+}
 
 /** Opens the page at its own address, a history entry of its own, so Back closes it. */
 export function openWhatsNew(from: HTMLElement | null): void {

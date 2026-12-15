@@ -4,7 +4,7 @@ import { retryingLazy } from '@/shared/lib/retrying-lazy';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
 import { shortDate } from './status';
-import { openWhatsNew } from './whats-new-address';
+import { openWhatsNewFromLink, WHATS_NEW_HREF } from './whats-new-address';
 
 // Only once a version is waiting: the card, its notes' reader and their schema stay off the
 // page's first load, in the chunk the changelog page's versions share (vite.config.ts,
@@ -57,7 +57,12 @@ export function Notices({ offline, age, needRefresh, onUpdate, onLater }: Notice
       {needRefresh && (
         <div className="absolute inset-x-4 top-[calc(1.5rem+env(safe-area-inset-top))] z-20 mx-auto max-w-96">
           <Suspense fallback={null}>
-            <WaitingUpdate onUpdate={onUpdate} onLater={onLater} onSeeAllChanges={openWhatsNew} />
+            <WaitingUpdate
+              onUpdate={onUpdate}
+              onLater={onLater}
+              allChangesHref={WHATS_NEW_HREF}
+              onSeeAllChanges={openWhatsNewFromLink}
+            />
           </Suspense>
         </div>
       )}

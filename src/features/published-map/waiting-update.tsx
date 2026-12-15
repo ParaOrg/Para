@@ -1,3 +1,5 @@
+import type { MouseEvent } from 'react';
+
 import { UpdateCard } from './update-card';
 import type { ReleaseNotes } from './whats-new-schema';
 import { useWhatsNew } from './whats-new-store';
@@ -15,8 +17,10 @@ const isNews = (notes: ReleaseNotes | undefined): notes is ReleaseNotes =>
 interface WaitingUpdateProps {
   onUpdate: () => void;
   onLater: () => void;
-  /** See all changes, in the card's opened notes: the changelog page opens. */
-  onSeeAllChanges: (link: HTMLElement) => void;
+  /** See all changes' address, in the card's opened notes: the changelog page's. */
+  allChangesHref: string;
+  /** A click on See all changes: a plain one opens the changelog page. */
+  onSeeAllChanges: (event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
 /**
@@ -25,7 +29,12 @@ interface WaitingUpdateProps {
  * (createWhatsNewStore). Until they come, if they never do, or if they are not news, the card
  * offers only Update and Later.
  */
-export function WaitingUpdate({ onUpdate, onLater, onSeeAllChanges }: WaitingUpdateProps) {
+export function WaitingUpdate({
+  onUpdate,
+  onLater,
+  allChangesHref,
+  onSeeAllChanges,
+}: WaitingUpdateProps) {
   const whatsNew = useWhatsNew({ isForWaitingVersion: true });
   const newest = whatsNew.status === 'ready' ? whatsNew.releases[0] : undefined;
   return (
@@ -33,6 +42,7 @@ export function WaitingUpdate({ onUpdate, onLater, onSeeAllChanges }: WaitingUpd
       notes={isNews(newest) ? newest : null}
       onUpdate={onUpdate}
       onLater={onLater}
+      allChangesHref={allChangesHref}
       onSeeAllChanges={onSeeAllChanges}
     />
   );

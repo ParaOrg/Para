@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { MouseEvent } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { UpdateCard } from './update-card';
@@ -55,7 +56,14 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { notes: DEFAULT_NOTES, onUpdate: fn(), onLater: fn(), onSeeAllChanges: fn() },
+  args: {
+    notes: DEFAULT_NOTES,
+    onUpdate: fn(),
+    onLater: fn(),
+    allChangesHref: '/?whats-new',
+    // As the page's own handler does on a plain tap, so the story's frame never follows the link.
+    onSeeAllChanges: fn((event: MouseEvent<HTMLAnchorElement>) => event.preventDefault()),
+  },
 } satisfies Meta<typeof UpdateCard>;
 
 export default meta;
@@ -91,7 +99,7 @@ export const Opened: Story = {
 
 /**
  * See all changes, under the notes: a link to the changelog page's address, so it opens in a new
- * tab too; a plain tap opens the page in place, handed the link for the focus.
+ * tab too; a tap is handed to the page's own code, which opens the page in place.
  */
 export const SeeAllChanges: Story = {
   play: async ({ args, canvasElement }) => {
@@ -99,7 +107,7 @@ export const SeeAllChanges: Story = {
     const link = within(canvasElement).getByRole('link', { name: 'See all changes' });
     await expect(link).toHaveAttribute('href', '/?whats-new');
     await userEvent.click(link);
-    await expect(args.onSeeAllChanges).toHaveBeenCalledWith(link);
+    await expect(args.onSeeAllChanges).toHaveBeenCalledOnce();
   },
 };
 

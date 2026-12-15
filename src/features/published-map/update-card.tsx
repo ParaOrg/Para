@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useState, type KeyboardEvent, type MouseEvent } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { ButtonLink } from '@/design-system/primitives/button-link';
@@ -6,7 +6,6 @@ import { ChevronDownIcon, ReloadIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
 import { ReleaseNotesList } from './release-notes-list';
-import { isPlainClick, WHATS_NEW_HREF } from './whats-new-address';
 import type { ReleaseNotes } from './whats-new-schema';
 
 interface UpdateCardProps {
@@ -16,8 +15,14 @@ interface UpdateCardProps {
   onUpdate: () => void;
   /** Later: the card goes for this visit. */
   onLater: () => void;
-  /** See all changes: the changelog page opens over the map, the focus back here as it closes. */
-  onSeeAllChanges: (link: HTMLElement) => void;
+  /**
+   * See all changes' address: the changelog page's. Handed in, as is the click, by the page's own
+   * code: this card's chunk importing the address's module would take it in, and the page would
+   * open with the card (vite.config.ts, `whats-new`).
+   */
+  allChangesHref: string;
+  /** A click on See all changes: a plain one opens the page over the map (openWhatsNewFromLink). */
+  onSeeAllChanges: (event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
 /**
@@ -32,7 +37,13 @@ interface UpdateCardProps {
  * the toggle's place. The folded row stays one line, 76 tall, as the page's offsets sum it: under
  * 320 wide (a 320 phone's card) the icon gives way so the words fit.
  */
-export function UpdateCard({ notes, onUpdate, onLater, onSeeAllChanges }: UpdateCardProps) {
+export function UpdateCard({
+  notes,
+  onUpdate,
+  onLater,
+  allChangesHref,
+  onSeeAllChanges,
+}: UpdateCardProps) {
   const [isOpen, setIsOpen] = useState(false);
   const titleId = useId();
   const toggleId = useId();
@@ -115,7 +126,7 @@ export function UpdateCard({ notes, onUpdate, onLater, onSeeAllChanges }: Update
           address, as the ⓘ sheet's row is, so it opens in a new tab too; a plain tap, in place. */}
           <div className="flex">
             <ButtonLink
-              href={WHATS_NEW_HREF}
+              href={allChangesHref}
               variant="plain"
               size="small"
               label="See all changes"
@@ -124,11 +135,7 @@ export function UpdateCard({ notes, onUpdate, onLater, onSeeAllChanges }: Update
                   <ChevronDownIcon />
                 </span>
               }
-              onClick={(event) => {
-                if (!isPlainClick(event)) return;
-                event.preventDefault();
-                onSeeAllChanges(event.currentTarget);
-              }}
+              onClick={onSeeAllChanges}
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
