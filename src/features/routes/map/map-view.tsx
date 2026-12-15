@@ -33,7 +33,6 @@ import { readLocationLabels, type LabelsPlace } from './location-labels';
 import { mapAttribution } from './map-attribution';
 import { watchMapErrors } from './map-errors';
 import { MapFailure } from './map-failure';
-import { NAMES_FROM } from './saved-hotspots-labels';
 import { routesDrawn } from './saved-routes-layers';
 import { noteTile, tilesFirstScreenIn } from './tiles-asked';
 
@@ -397,8 +396,7 @@ export function MapView({
         credits.options.customAttribution = mapAttribution(host);
       });
       map.addControl(credits, coarse && !creditsAtBottom ? 'top-right' : 'bottom-right');
-      // The public map's places come with its hintuans, from 500 m in: far out, the routes alone.
-      drawEstablishments(map, { hasTerminalMarkers, fromZoom: openOn ? NAMES_FROM : undefined });
+      drawEstablishments(map, { hasTerminalMarkers });
       // What MapLibre itself does to them on the first drag.
       if (foldCredits)
         map

@@ -31,8 +31,9 @@ registerHooks({
 });
 const { LANDMARK_LOOK, landmarkFeatures } =
   await import('../../src/features/routes/map/landmark-kinds.ts');
-const { LANDMARK_LAYER, LANDMARK_SOURCE, drawLandmarks, isTownNames } =
+const { LANDMARK_LAYER, LANDMARK_SOURCE, drawLandmarks } =
   await import('../../src/features/routes/map/landmark-markers.ts');
+const { isTownNames } = await import('../../src/features/routes/map/establishment-order.ts');
 const { isAirportNames } = await import('../../src/features/routes/map/naia-name.ts');
 
 const ROWS = [

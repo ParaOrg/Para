@@ -5,7 +5,7 @@ import { ESTABLISHMENT_IMAGE_PREFIX } from './establishment-loader';
  * The establishments the map draws from the basemap's own places (OpenMapTiles' `poi` layer, in
  * every design's tiles): which places, in which family, with which glyph, from which zoom. The
  * pattern is Apple Maps' (the owner's baseline, 2026-11-22): a round marker in the family's colour
- * with a white glyph, full size and named from the zoom it first shows (TIER_ZOOM), the big places
+ * with a white glyph, named from the zoom it first shows (TIER_ZOOM), the big places
  * before the small shops, and collisions thinning the rest: a big place keeps its marker where its
  * name does not fit, and an everyday place shows only named, with room around it
  * (establishment-spacing.ts). The look is a placeholder until the owner's Figma: the colours are
@@ -44,7 +44,11 @@ export type EstablishmentGlyph =
   | 'park'
   | 'airport';
 
-/** 0: the malls; 1: the other big places directions name; 2: the everyday errands; 3: the rest. */
+/**
+ * 0: the malls; 1: the other big places directions name; 2: the schools, markets and police; 3:
+ * the shops, banks, pharmacies, eateries and the rest. In the label tiers (place-name-looks.ts),
+ * 0 is tier 2, 1 and 2 are tier 4, and 3 is tier 5.
+ */
 export type EstablishmentTier = 0 | 1 | 2 | 3;
 
 export interface EstablishmentKind {
@@ -69,14 +73,14 @@ export const ESTABLISHMENT_KINDS: readonly EstablishmentKind[] = [
   { glyph: 'hospital', family: 'health', tier: 1, subclasses: ['hospital'] },
   { glyph: 'college', family: 'education', tier: 1, classes: ['college'] },
   { glyph: 'grocery', family: 'shopping', tier: 2, subclasses: ['supermarket'] },
-  { glyph: 'convenience', family: 'shopping', tier: 2, subclasses: ['convenience', 'general'] },
-  { glyph: 'atm', family: 'money', tier: 2, classes: ['atm'] },
-  { glyph: 'bank', family: 'money', tier: 2, classes: ['bank'] },
-  { glyph: 'pharmacy', family: 'health', tier: 2, classes: ['pharmacy'] },
-  { glyph: 'pharmacy', family: 'health', tier: 2, subclasses: ['chemist'] },
   { glyph: 'school', family: 'education', tier: 2, classes: ['school'] },
-  { glyph: 'fuel', family: 'transport', tier: 2, subclasses: ['fuel'] },
   { glyph: 'police', family: 'safety', tier: 2, classes: ['police'] },
+  { glyph: 'convenience', family: 'shopping', tier: 3, subclasses: ['convenience', 'general'] },
+  { glyph: 'atm', family: 'money', tier: 3, classes: ['atm'] },
+  { glyph: 'bank', family: 'money', tier: 3, classes: ['bank'] },
+  { glyph: 'pharmacy', family: 'health', tier: 3, classes: ['pharmacy'] },
+  { glyph: 'pharmacy', family: 'health', tier: 3, subclasses: ['chemist'] },
+  { glyph: 'fuel', family: 'transport', tier: 3, subclasses: ['fuel'] },
   { glyph: 'restaurant', family: 'food', tier: 3, classes: ['restaurant'] },
   { glyph: 'fast-food', family: 'food', tier: 3, classes: ['fast_food'] },
   { glyph: 'cafe', family: 'food', tier: 3, classes: ['cafe'] },

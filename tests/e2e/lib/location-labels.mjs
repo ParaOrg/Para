@@ -39,7 +39,8 @@ export const labelsNow = (page) =>
       // Where Monochrome's rail station names are, and the highest establishment layer, in
       // drawing order: MapLibre places the later layer's names first.
       railAt: style.layers.findIndex((l) => l.id === 'detail-rail-stops'),
-      lastEstablishmentAt: style.layers.findLastIndex(isEstablishment),
+      tierOneAt: style.layers.findIndex((l) => l.id === 'establishments-1'),
+      mallsAt: style.layers.findIndex((l) => l.id === 'establishments-0'),
       // The places' layers, the rail station names and the anchor, in drawing order (PLACE_ORDER).
       placeOrder: style.layers
         .map((l) => l.id)
@@ -115,28 +116,30 @@ const partsFailed = (parts) => {
 const listed = (ids) => ids.join(', ') || 'none';
 
 /**
- * Whether Monochrome's rail station names are drawn over every establishment (establishments.ts),
- * so placed before them. False when either is missing: it is read only on Monochrome, labels on.
+ * Whether Monochrome's rail station names are drawn over the establishments of label tiers 4 and 5
+ * and under the malls, tier 2 (establishment-order.ts), so placed between them. False when one is
+ * missing: it is read only on Monochrome, labels on.
  */
 const railStopsOver = (now) =>
-  now.railAt >= 0 && now.lastEstablishmentAt >= 0 && now.railAt > now.lastEstablishmentAt;
+  now.railAt >= 0 && now.tierOneAt >= 0 && now.tierOneAt < now.railAt && now.railAt < now.mallsAt;
 const railOrder = (now) =>
-  `rail names at ${now.railAt}, the last establishment at ${now.lastEstablishmentAt}`;
+  `rail names at ${now.railAt}, establishments-1 at ${now.tierOneAt}, the malls at ${now.mallsAt}`;
 
 /**
- * The places' layers as a map opened on a design draws them, bottom to top (establishments.ts,
- * TIERS): Overture's under the basemap's least, the pawnshops under the malls, the rail station
- * names and OpenStreetMap's terminals over them all, under the anchor. Coloured, which draws none
- * of the basemap's, has the rest in the same order.
+ * The places' layers as a map opened on a design draws them, bottom to top, by their label tiers
+ * (establishment-order.ts): Overture's under the basemap's least, the pawnshops over them, the rail
+ * station names over the schools and big places, the malls higher, among the town names, and
+ * OpenStreetMap's terminals over them all, under the anchor. Coloured, which draws none of the
+ * basemap's, has the rest in the same order.
  */
 const PLACE_ORDER = [
   'establishments-overture',
   'establishments-3',
+  'establishments-extra',
   'establishments-2',
   'establishments-1',
-  'establishments-extra',
-  'establishments-0',
   'detail-rail-stops',
+  'establishments-0',
   'osm-terminals',
   'establishments',
 ];
@@ -164,7 +167,7 @@ export async function checkLocationLabels(
   );
   await openCard(page);
   check(
-    `${prefix}: Location Labels is ${isOnByDefault ? 'on' : 'off'} by default, and the basemap's labels ${isOnByDefault ? 'show, with the establishments under the rail station names and the places in their order' : 'are hidden'}`,
+    `${prefix}: Location Labels is ${isOnByDefault ? 'on' : 'off'} by default, and the basemap's labels ${isOnByDefault ? 'show, with the rail station names among the establishments by label tier and the places in their order' : 'are hidden'}`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === String(isOnByDefault) &&
       atFirst.basemap.length > 0 &&
       (isOnByDefault
@@ -223,7 +226,7 @@ export async function checkLocationLabels(
     (now) => now.basemapShown.length > 0 && now.establishments.length > 0,
   );
   check(
-    `${prefix}: on, they show with the establishments under the rail station names; ours stay as they were, and the choice is kept on the phone`,
+    `${prefix}: on, they show with the rail station names among the establishments by label tier; ours stay as they were, and the choice is kept on the phone`,
     (await labelsSwitch(page).getAttribute('aria-checked')) === 'true' &&
       shown.basemapShown.length > 0 &&
       shown.establishments.length === 4 &&
@@ -346,7 +349,7 @@ export async function checkLocationLabels(
   await pick(page, 'Monochrome');
   const back = await labelsWhen(page, (now) => now.establishments.length === 4 && now.railAt >= 0);
   check(
-    `${prefix}: back on Monochrome, the establishments are drawn again under the rail station names, Overture's under the least, the pawnshops under the malls and the terminals under the anchor, as on a fresh map`,
+    `${prefix}: back on Monochrome, the establishments are drawn again in their label tiers, the rail station names among them, Overture's under the least and the terminals under the anchor, as on a fresh map`,
     railStopsOver(back) && inPlaceOrder(back) && back.extras === extras,
     `${railOrder(back)}; ${back.placeOrder.join(', ')}`,
   );

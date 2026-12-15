@@ -31,7 +31,7 @@ registerHooks({
 const { establishmentLayer } = await import('../../src/features/routes/map/establishments.ts');
 const { EXTRA_LAYER } = await import('../../src/features/routes/map/establishment-extra.ts');
 const { OVERTURE_LAYER } = await import('../../src/features/routes/map/establishment-overture.ts');
-const { LANDMARK_LAYER, startLandmarksAt } =
+const { LANDMARK_LAYER, LANDMARK_MIN_ZOOM } =
   await import('../../src/features/routes/map/landmark-markers.ts');
 const { NAMES_FROM } = await import('../../src/features/routes/map/saved-hotspots-labels.ts');
 const { TERMINAL_LAYER } = await import('../../src/features/routes/map/terminal-markers.ts');
@@ -157,20 +157,14 @@ test('a map that opens near (the studio, at 11) draws them as its style arrives'
   assert.equal(map.anchorAsks, 1);
 });
 
-test("the public map's places wait for their own zoom, the hintuans' (500 m): none at its 1 km opening", () => {
+test('the public map draws them as it opens at 1 km, for the landmarks it names from city zoom', () => {
   const map = fakeMap(12.89);
-  drawEstablishments(map, { hasTerminalMarkers: true, fromZoom: NAMES_FROM });
+  drawEstablishments(map, { hasTerminalMarkers: true });
   map.fire('styledata');
-  assert.equal(map.anchorAsks, 0, 'at the opening');
-  map.zoom = NAMES_FROM - 0.01;
-  map.fire('zoom');
-  assert.equal(map.anchorAsks, 0, 'not yet at 500 m');
-  map.zoom = NAMES_FROM;
-  map.fire('zoom');
-  assert.equal(map.anchorAsks, 1, 'from 500 m in');
+  assert.equal(map.anchorAsks, 1, 'at the opening');
 });
 
-test("from the public map's zoom, the landmarks alone would show farther out, and start there", () => {
+test("the landmarks alone show farther out than the hintuans' names, from city zoom on both maps", () => {
   for (const layer of [
     TERMINAL_LAYER,
     EXTRA_LAYER,
@@ -178,12 +172,6 @@ test("from the public map's zoom, the landmarks alone would show farther out, an
     ...[0, 1, 2, 3].map((tier) => establishmentLayer(tier)),
   ])
     assert.ok(NAMES_FROM <= layer.minzoom, `${layer.id} from ${layer.minzoom}`);
-  assert.ok(LANDMARK_LAYER.minzoom < NAMES_FROM, 'the landmarks from their city zoom');
-  const set = [];
-  const map = {
-    getLayer: (id) => (id === LANDMARK_LAYER.id ? LANDMARK_LAYER : undefined),
-    setLayerZoomRange: (...range) => set.push(range),
-  };
-  startLandmarksAt(map, NAMES_FROM);
-  assert.deepEqual(set, [[LANDMARK_LAYER.id, NAMES_FROM, LANDMARK_LAYER.maxzoom ?? 24]]);
+  assert.equal(LANDMARK_LAYER.minzoom, LANDMARK_MIN_ZOOM);
+  assert.ok(LANDMARK_MIN_ZOOM < NAMES_FROM, 'the landmarks from their city zoom');
 });

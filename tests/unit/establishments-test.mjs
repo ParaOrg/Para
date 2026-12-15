@@ -89,11 +89,15 @@ test('each place goes to its tier alone, with its marker and its family colour',
     [place('shop', 'mall'), 0, 'establishment-shop', 'shopping'],
     [place('grocery', 'department_store'), 1, 'establishment-shop', 'shopping'],
     [place('hospital', 'hospital'), 1, 'establishment-hospital', 'health'],
-    [place('atm'), 2, 'establishment-atm', 'money'],
-    [place('shop', 'chemist'), 2, 'establishment-pharmacy', 'health'],
-    [place('shop', 'general'), 2, 'establishment-convenience', 'shopping'],
-    [place('fuel', 'fuel'), 2, 'establishment-fuel', 'transport'],
+    [place('school'), 2, 'establishment-school', 'education'],
+    [place('grocery', 'supermarket'), 2, 'establishment-grocery', 'shopping'],
     [place('police'), 2, 'establishment-police', 'safety'],
+    // Label tier 5 from z16: the banks, pharmacies and convenience stores, and the rest.
+    [place('atm'), 3, 'establishment-atm', 'money'],
+    [place('bank'), 3, 'establishment-bank', 'money'],
+    [place('shop', 'chemist'), 3, 'establishment-pharmacy', 'health'],
+    [place('shop', 'general'), 3, 'establishment-convenience', 'shopping'],
+    [place('fuel', 'fuel'), 3, 'establishment-fuel', 'transport'],
     [place('hospital', 'clinic'), 3, 'establishment-doctor', 'health'],
     [place('fast_food', 'food_court'), 3, 'establishment-fast-food', 'food'],
     [place('toilets'), 3, 'establishment-toilet', 'services'],
@@ -125,20 +129,25 @@ test('not ours: a station, a bus stop, a hotel, a charging point, a nursing home
   }
 });
 
-test('every tier: the marker full size and its name together, from the tier’s zoom', () => {
+test('every tier: the marker and its name together, from the tier’s zoom, sized by its label tier', () => {
+  // [tier, a place of it, its label tier's name size, its marker's scale, either side of it]
   const places = [
-    [0, place('shop', 'mall')],
-    [1, place('grocery', 'department_store')],
-    [2, place('atm')],
-    [3, place('cafe')],
+    [0, place('shop', 'mall'), 14, 1.2, true],
+    [1, place('grocery', 'department_store'), 12, 1, false],
+    [2, place('school'), 12, 1, false],
+    [3, place('cafe'), 11, 0.8, false],
   ];
-  for (const [tier, feature] of places) {
+  for (const [tier, feature, textSize, iconSize, isEitherSide] of places) {
     const layer = establishmentLayer(tier);
     const at = TIER_ZOOM[tier];
     assert.equal(layer.minzoom, at);
     assert.equal(takes(tier, feature, at), true);
     assert.equal(evaluate(layer, 'layout', 'text-field', feature, at).toString(), 'A place');
-    assert.equal('icon-size' in layer.layout, false, `tier ${tier}: MapLibre's full size, 1`);
+    assert.equal(layer.layout['text-size'], textSize, `tier ${tier}`);
+    assert.equal(layer.layout['icon-size'], iconSize, `tier ${tier}`);
+    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Bold']);
+    assert.equal('text-variable-anchor' in layer.layout, isEitherSide, `tier ${tier}`);
+    assert.equal(layer.paint['text-halo-width'], 1.5);
   }
 });
 
@@ -204,7 +213,11 @@ const orderedMap = (style) => {
     getStyle: () => ({ version: 8, sources, layers }),
     getLayersOrder: () => map.ids,
     getSource: (id) => sources[id],
-    getLayer: (id) => layers.find((l) => l.id === id),
+    // As MapLibre's StyleLayer, which names its source layer `sourceLayer`.
+    getLayer: (id) => {
+      const layer = layers.find((l) => l.id === id);
+      return layer && { ...layer, sourceLayer: layer['source-layer'] };
+    },
     setFilter: () => {},
     addSource: (id, source) => {
       sources = { ...sources, [id]: source };
@@ -218,7 +231,7 @@ const orderedMap = (style) => {
     _update: () => map,
     moveLayer: (id, before) => {
       map.moves += 1;
-      const layer = map.getLayer(id);
+      const layer = layers.find((l) => l.id === id);
       layers = layers.filter((l) => l !== layer);
       layers.splice(at(before), 0, layer);
     },
@@ -291,69 +304,83 @@ test('after a design switch, and back, the layers are in the order of a map open
     [
       'establishments-overture',
       'establishments-3',
+      'establishments-extra',
       'establishments-2',
       'establishments-1',
-      'establishments-extra',
-      'establishments-0',
       RAIL_STOPS.id,
+      'establishments-0',
       TERMINAL_SOURCE,
       ESTABLISHMENT_ANCHOR.id,
     ],
-    'Monochrome to Dark and back: the rail station names over every place again, and the terminals',
+    'Monochrome to Dark and back: the places in their label tiers again, and the terminals over them',
   );
 });
 
-test('on the map, rail station names are placed before every establishment, and pawnshops after the malls', () => {
+/** A design's name layer, as Positron (Monochrome's) has it, enough to be found by. */
+const nameLayer = (id, sourceLayer, filter) => ({
+  id,
+  type: 'symbol',
+  source: 'openmaptiles',
+  'source-layer': sourceLayer,
+  ...(filter ? { filter } : {}),
+});
+const DETAIL_PLACES = {
+  ...nameLayer('detail-places', 'poi'),
+  filter: ['==', ['geometry-type'], 'Point'],
+};
+/** Monochrome's names and places, bottom to top as it draws them, its own places and stations last. */
+const MONOCHROME_NAMES = [
+  { id: 'background', type: 'background' },
+  nameLayer('highway-name-minor', 'transportation_name'),
+  nameLayer('highway-name-major', 'transportation_name'),
+  nameLayer('label_other', 'place'),
+  nameLayer('label_town', 'place', ['==', ['get', 'class'], 'town']),
+  nameLayer('label_city', 'place'),
+  DETAIL_PLACES,
+  RAIL_STOPS,
+];
+/** Where the places go among the names: MapLibre places the top layer's symbols first. */
+const IN_LABEL_TIERS = [
+  'background',
+  'highway-name-minor',
+  'detail-places',
+  'establishments-3',
+  'establishments-2',
+  'establishments-1',
+  RAIL_STOPS.id,
+  'highway-name-major',
+  'label_other',
+  'establishments-0',
+  'label_town',
+  'label_city',
+];
+
+test('on the map, the places go among the names by label tier: the malls under the towns, the rest under the main roads', () => {
   const map = orderedMap({
     version: 8,
     sources: { openmaptiles: { type: 'vector', url: 'https://tiles.example/planet' } },
-    layers: [{ id: 'background', type: 'background' }, RAIL_STOPS, ESTABLISHMENT_ANCHOR],
+    layers: [...MONOCHROME_NAMES, ESTABLISHMENT_ANCHOR],
   });
   addEstablishmentLayers(map);
   drawEstablishmentExtras(map);
-  // MapLibre places the top layer's symbols first: the later in this list, the sooner placed.
-  assert.deepEqual(map.ids, [
-    'background',
-    'establishments-3',
-    'establishments-2',
-    'establishments-1',
-    'establishments-extra',
-    'establishments-0',
-    RAIL_STOPS.id,
-    ESTABLISHMENT_ANCHOR.id,
-  ]);
+  const expected = [...IN_LABEL_TIERS, ESTABLISHMENT_ANCHOR.id];
+  // The pawnshops are tier 5: under the schools, markets and police, over the shops.
+  expected.splice(expected.indexOf('establishments-2'), 0, 'establishments-extra');
+  assert.deepEqual(map.ids, expected);
 });
 
-test("a design's place labels give the establishments up, and theirs are drawn last", () => {
+test("a design's place labels give the establishments up, and theirs go among its names by label tier", () => {
   const style = {
     version: 8,
     sources: { openmaptiles: { type: 'vector', url: 'https://tiles.example/planet' } },
-    layers: [
-      { id: 'background', type: 'background' },
-      {
-        id: 'detail-places',
-        type: 'symbol',
-        source: 'openmaptiles',
-        'source-layer': 'poi',
-        filter: ['==', ['geometry-type'], 'Point'],
-      },
-      RAIL_STOPS,
-    ],
+    layers: MONOCHROME_NAMES,
   };
   const drawn = withEstablishments(style);
   assert.deepEqual(
     drawn.layers.map((l) => l.id),
-    [
-      'background',
-      'detail-places',
-      'establishments-3',
-      'establishments-2',
-      'establishments-1',
-      'establishments-0',
-      RAIL_STOPS.id,
-    ],
+    IN_LABEL_TIERS,
   );
-  const places = featureFilter(drawn.layers[1].filter, 'filter');
+  const places = featureFilter(drawn.layers.find((l) => l.id === 'detail-places').filter, 'filter');
   assert.equal(places.filter({ zoom: 17 }, place('atm')), false, 'the ATM is ours now');
   assert.equal(places.filter({ zoom: 17 }, place('shop', 'mall')), false, 'so is the mall');
   assert.equal(places.filter({ zoom: 17 }, place('lodging', 'hotel')), true, 'the hotel is not');
