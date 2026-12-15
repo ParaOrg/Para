@@ -14,7 +14,6 @@ import {
   picksEither,
   picksNamed,
   picksForNewList,
-  picksOf,
   togglePick,
 } from '../../src/features/routes/model/mode-filter.ts';
 
@@ -42,7 +41,8 @@ const ROUTES = [
 ];
 
 const keptBy = (picks) => ROUTES.filter((d) => passesModePicks(d, picks)).map((d) => d.id);
-const kept = (filter) => keptBy(picksOf(filter));
+/** What a single option keeps: All picks nothing, any other option picks its one mode. */
+const kept = (filter) => keptBy(filter === 'all' ? [] : [filter]);
 
 test('All keeps every route', () => {
   assert.deepEqual(
@@ -94,11 +94,6 @@ test('none picked, or every mode picked, keeps every route: both read as All', (
 test('the count is how many modes are picked', () => {
   assert.equal(pickCount(['jeep']), 1);
   assert.equal(pickCount(['jeep', 'bus', 'train']), 3);
-});
-
-test('a single choice is the picks of that one mode', () => {
-  assert.deepEqual(picksOf('all'), []);
-  assert.deepEqual(picksOf('bus'), ['bus']);
 });
 
 test('a toggle picks or lets go, in the filter order; the last mode left out picked reads as All', () => {

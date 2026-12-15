@@ -13,7 +13,6 @@ const manifestChunkSchema = z.object({
 
 const manifestSchema = z.record(z.string(), manifestChunkSchema);
 
-export type ManifestChunk = z.infer<typeof manifestChunkSchema>;
 export type Manifest = z.infer<typeof manifestSchema>;
 
 /** Vite's build manifest at `path`, validated: a chunk shaped otherwise fails the build. */
