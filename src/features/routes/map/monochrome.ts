@@ -9,9 +9,11 @@ import type {
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { MONOCHROME_PAINT } from '@/design-system/foundation/monochrome-colours';
 
+import { BUILDINGS_3D, monochromeBuildings } from './monochrome-buildings';
 import { inMonochromePalette } from './monochrome-palette';
 import { quietRoad, STREET_CLASSES, STREET_TURN_ZOOM } from './quiet-roads';
 import { DECK_WIDTH, EDGE_WIDTH, wideRoad } from './road-widths';
+import { STREET_DETAIL_ZOOM } from './street-detail-zoom';
 
 /*
  * Monochrome: Positron, as detailed as its tiles allow, and still only grays,
@@ -39,10 +41,10 @@ import { DECK_WIDTH, EDGE_WIDTH, wideRoad } from './road-widths';
  * layers a level so the higher crosses the lower, edged firmer the higher
  * they are. The busway is left out, as Positron leaves it. Far out the
  * streets and the tertiary roads go quiet (quiet-roads.ts); close in the
- * main roads are wide (road-widths.ts).
+ * main roads are wide, the secondary and tertiary a step under (road-widths.ts).
  *
- * Buildings — firmer than Positron's whisper, and in 3D from z15 as Colour
- * has them: they stand up when the map is tilted (two fingers up or down).
+ * Buildings: firmer than Positron's whisper, flat or in 3D, and only once the
+ * street detail starts (monochrome-buildings.ts).
  *
  * Colours. Positron's own grays turn near-neutral, the ground, water and road
  * edges palette C's (monochrome-palette.ts), before anything is added; what is
@@ -92,7 +94,7 @@ const IS_LANDMARK: ExpressionSpecification = [
   ],
 ];
 // Real landmarks, but hundreds under one z15 view: at z15 they crowded the
-// anchors out (measured over SM Fairview).
+// anchors out (measured over SM Fairview), so they wait for the street detail.
 const IS_MINOR_LANDMARK: ExpressionSpecification = [
   'match',
   ['get', 'class'],
@@ -168,33 +170,10 @@ const PLACE_LAYERS: readonly LayerSpecification[] = [
     '!',
     ['any', IS_TRANSIT, IS_RAIL_STOP, IS_LANDMARK, IS_MINOR_LANDMARK],
   ]),
-  place('detail-landmarks-minor', 16, IS_MINOR_LANDMARK),
+  place('detail-landmarks-minor', STREET_DETAIL_ZOOM, IS_MINOR_LANDMARK),
   place('detail-landmarks', 15, IS_LANDMARK),
   RAIL_STOPS,
 ];
-
-// --------------------------------------------------------------- buildings
-
-/** Positron paints buildings rgb(234,234,229) on a rgb(245,245,241) ground — a whisper. Darker, and the one place the violet stays, reads as a block. */
-const BUILDING_PAINT = {
-  'fill-color': MONOCHROME_PAINT['Paint/basemap-building'],
-  'fill-outline-color': MONOCHROME_PAINT['Paint/basemap-building-edge'],
-};
-
-/** Colour's 3D buildings (Liberty's `building-3d`), in Monochrome's gray, from z15. */
-const BUILDINGS_3D: LayerSpecification = {
-  id: 'detail-buildings-3d',
-  type: 'fill-extrusion',
-  source: SOURCE,
-  'source-layer': 'building',
-  minzoom: 15,
-  paint: {
-    'fill-extrusion-color': MONOCHROME_PAINT['Paint/basemap-building'],
-    'fill-extrusion-height': ['get', 'render_height'],
-    'fill-extrusion-base': ['get', 'render_min_height'],
-    'fill-extrusion-opacity': 0.7,
-  },
-};
 
 // ------------------------------------------------------------------- roads
 
@@ -354,9 +333,7 @@ const MOTORWAY_BRIDGES = new Set([
 
 /** One of Positron's layers, as Monochrome draws it, with what goes beside it. */
 function dress(l: LayerSpecification): LayerSpecification[] {
-  if (l.id === 'building' && l.type === 'fill') {
-    return [{ ...l, paint: { ...l.paint, ...BUILDING_PAINT } }];
-  }
+  if (l.id === 'building' && l.type === 'fill') return [monochromeBuildings(l)];
   if (l.id === 'tunnel_motorway_casing') return [...TUNNEL_LAYERS, l];
   if (MOTORWAY_BRIDGES.has(l.id)) return l.id.endsWith('casing') ? [...BRIDGE_LAYERS] : [];
   const classes = GROUND_ROADS.get(l.id);
@@ -376,7 +353,7 @@ function dress(l: LayerSpecification): LayerSpecification[] {
  * leaves its addition out. The 3D buildings go over the roads, as Colour's
  * do; the one-way arrows are the first labels, so a street's name wins over
  * an arrow where they meet; the places come last; the roads go quiet far
- * out, and the main roads wide close in. A style without OpenFreeMap's tiles
+ * out, and the roads wide close in. A style without OpenFreeMap's tiles
  * to draw them from (the e2e suites' bare stand-in, a gray background alone)
  * is left as it is: every layer added here reads them.
  * Pure: the input is left alone.

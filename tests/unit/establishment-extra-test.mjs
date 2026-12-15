@@ -18,6 +18,7 @@ import {
   establishmentImageOf,
 } from '../../src/features/routes/map/establishment-kinds.ts';
 import { FAMILY_TEXT_COLOUR } from '../../src/features/routes/map/establishment-name-colour.ts';
+import { STREET_DETAIL_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
 
 test('a street-level view asks for the cells it touches, and a wide one for none', () => {
   // A phone at z16 over Cubao: about 0.007° across, inside one cell.
@@ -55,7 +56,7 @@ test('a cell gives its pawnshops and remittance centres, nothing else, a nameles
 
 test("the layer starts at street level, each marker with its name, in the label tiers' tier 5", () => {
   assert.equal(EXTRA_LAYER.minzoom, EXTRA_MIN_ZOOM);
-  assert.equal(EXTRA_MIN_ZOOM, 16);
+  assert.equal(EXTRA_MIN_ZOOM, STREET_DETAIL_ZOOM);
   assert.deepEqual(EXTRA_LAYER.layout['text-field'], ['get', 'name']);
   assert.equal(EXTRA_LAYER.layout['icon-size'], 0.8, 'a 16 px marker');
   assert.equal(EXTRA_LAYER.layout['text-size'], 12);

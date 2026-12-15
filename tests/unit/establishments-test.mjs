@@ -42,7 +42,10 @@ import {
   withEstablishments,
 } from '../../src/features/routes/map/establishments.ts';
 import { RAIL_STOPS } from '../../src/features/routes/map/monochrome.ts';
+import { SCALE_RULE_LAT } from '../../src/features/routes/map/saved-hotspots-labels.ts';
+import { STREET_DETAIL_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
 import { TERMINAL_SOURCE } from '../../src/features/routes/map/terminal-points.ts';
+import { metresPerPixel, SCALE_PX } from '../../src/shared/utils/geo.ts';
 
 // The establishments' chunk (establishment-drawing.ts) as the page loads it, the terminals with
 // it. Their markers' glyphs are imported as `.svg?raw`, which only Vite reads: here each is an empty
@@ -92,7 +95,7 @@ test('each place goes to its tier alone, with its marker and its family colour',
     [place('school'), 2, 'establishment-school', 'education'],
     [place('grocery', 'supermarket'), 2, 'establishment-grocery', 'shopping'],
     [place('police'), 2, 'establishment-police', 'safety'],
-    // Label tier 5 from z16: the banks, pharmacies and convenience stores, and the rest.
+    // Label tier 5 from the street detail: the banks, pharmacies and convenience stores, and the rest.
     [place('atm'), 3, 'establishment-atm', 'money'],
     [place('bank'), 3, 'establishment-bank', 'money'],
     [place('shop', 'chemist'), 3, 'establishment-pharmacy', 'health'],
@@ -165,9 +168,12 @@ test('a big place keeps its marker without its name; an everyday place gives way
   assert.deepEqual(EVERYDAY_PLACE_LAYOUT, { 'icon-padding': 30, 'text-optional': false });
 });
 
-test('the markers first show where they did: the malls and the big places, then the errands, then the rest', () => {
+test('the malls, the big places and the errands first show where they did; the rest once the scale bar reads 50 m', () => {
   assert.equal(MALL_ZOOM, 14);
-  assert.deepEqual(TIER_ZOOM, { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 });
+  assert.deepEqual(TIER_ZOOM, { 0: MALL_ZOOM, 1: 14, 2: 15, 3: STREET_DETAIL_ZOOM });
+  // Over Metro Manila the scale bar's 100 px cover 100 m there; closer in, less, and it reads 50 m.
+  assert.ok(Math.abs(STREET_DETAIL_ZOOM - 16.21) < 0.005, `${STREET_DETAIL_ZOOM}`);
+  assert.ok(Math.abs(metresPerPixel(SCALE_RULE_LAT, STREET_DETAIL_ZOOM) * SCALE_PX - 100) < 1e-6);
 });
 
 /**

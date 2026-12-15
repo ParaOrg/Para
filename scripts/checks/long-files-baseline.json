@@ -53,7 +53,7 @@
   "src/features/routes/map/map-data-source-sheet.tsx": 202,
   "src/features/routes/map/map-style.tsx": 179,
   "src/features/routes/map/map-view.tsx": 532,
-  "src/features/routes/map/monochrome.ts": 401,
+  "src/features/routes/map/monochrome.ts": 378,
   "src/features/routes/map/pass-stretches.ts": 179,
   "src/features/contribute/map/recording-trail.ts": 168,
   "src/features/routes/map/saved-hotspots-layers.ts": 270,

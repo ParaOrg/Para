@@ -1,75 +1,42 @@
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import * as z from 'zod/mini';
 
-import { STREET_CLASSES } from './quiet-roads';
+import { CLASS, oneCurve, widthAt, widthBefore, type Widths } from './road-width-curves';
 
 /*
- * Monochrome's road widths (monochrome.ts), with its main roads wide close in (Figma, "Proposal:
- * Wide roads and name weight", option 1). Manila's big avenues are motorway, trunk or primary in
- * the tiles; from z13 they widen toward about half their true width, as Google and Apple draw
- * them close in, so the avenue a route runs along reads as one. A ramp keeps its narrow width, and
- * a bridge or an underpass is as wide as its road, so a road never narrows over a flyover. Up to
- * z13, and every other road at every zoom, keeps the width it had: a width per class and zoom, and
- * nothing more to download.
+ * Monochrome's road widths (monochrome.ts), with its main roads wide close in and the secondary
+ * and tertiary roads a step under them (Figma, "Proposal: Wide roads and name weight", option 2).
+ * Manila's big avenues are motorway, trunk or primary in the tiles; from z13 they widen toward
+ * about half their true width, as Google and Apple draw them close in, so the avenue a route runs
+ * along reads as one, and the roads that feed them widen less, so they still read as smaller. A
+ * ramp keeps its narrow width, and a bridge or an underpass is as wide as its road, so a road
+ * never narrows over a flyover. Up to z13, and the streets and paths at every zoom, keep the width
+ * they had: a width per class and zoom, and nothing more to download.
  */
 
-/** Widths in screen pixels at `zooms`, along MapLibre's exponential curve of `base`. */
-interface Curve {
-  base: number;
-  zooms: readonly number[];
-  widths: readonly number[];
-}
-
-/** The kinds of road a width tells apart: the bridges' and underpasses' are Positron's, by kind. */
-type Kind = 'motorway' | 'road' | 'street' | 'path';
-const KINDS: readonly Kind[] = ['motorway', 'road', 'street', 'path'];
-
-/** A layer's widths before the widening: a curve for each kind of road, on the same zooms. */
-interface Widths {
-  base: number;
-  zooms: readonly number[];
-  byKind: Record<Kind, readonly number[]>;
-}
-
-const CLASS: ExpressionSpecification = ['get', 'class'];
-
-/** A motorway, a trunk or a primary road, not one of their ramps: the roads that widen. */
-const IS_WIDE_ROAD: ExpressionSpecification = [
+/** Not one of a road's ramps (OpenMapTiles' `ramp`), which keep their narrow width. */
+const NOT_A_RAMP: ExpressionSpecification = ['!=', ['get', 'ramp'], 1];
+const ofClasses = (classes: string[]): ExpressionSpecification => [
   'all',
-  ['match', CLASS, ['motorway', 'trunk', 'primary'], true, false],
-  ['!=', ['get', 'ramp'], 1],
+  ['match', CLASS, classes, true, false],
+  NOT_A_RAMP,
 ];
 
 /** Up to this zoom every road keeps its width. */
 const WIDE_FROM_ZOOM = 13;
 /** The page's table, and past z18 on as from z16 to z18. */
 const WIDE_ZOOMS = [14, 16, 18, 20];
-/** The main roads' white fill. */
-const WIDE_FILL = [7.5, 16, 44, 121];
-/** Their soft gray casing, both sides together, beyond the fill. */
+/** The widened roads' soft gray casing, both sides together, beyond the fill. */
 const WIDE_CASING = [2, 3, 4, 5];
 
-/** A curve's width at `zoom`, as MapLibre interpolates it; flat past either end. */
-function widthAt({ base, zooms, widths }: Curve, zoom: number): number {
-  const next = zooms.findIndex((at) => at >= zoom);
-  if (next < 0) return widths[widths.length - 1];
-  if (next === 0) return widths[0];
-  const [z0, z1, w0, w1] = [zooms[next - 1], zooms[next], widths[next - 1], widths[next]];
-  const progress =
-    base === 1 ? (zoom - z0) / (z1 - z0) : (base ** (zoom - z0) - 1) / (base ** (z1 - z0) - 1);
-  return w0 + (w1 - w0) * progress;
-}
-
-/** A road's width at `zoom` before the widening: one number, or one by its kind. */
-function widthBefore(before: Widths, zoom: number): number | ExpressionSpecification {
-  const curveOf = (kind: Kind) => ({ ...before, widths: before.byKind[kind] });
-  const [motorway, road, street, path] = KINDS.map((kind) => widthAt(curveOf(kind), zoom));
-  if (road === motorway && street === motorway && path === motorway) return motorway;
-  return ['match', CLASS, 'motorway', motorway, STREET_CLASSES, street, 'path', path, road];
-}
+/** The roads that widen, widest first: which they are, and their white fill at WIDE_ZOOMS. */
+const WIDE_ROADS: readonly { isOne: ExpressionSpecification; fill: readonly number[] }[] = [
+  { isOne: ofClasses(['motorway', 'trunk', 'primary']), fill: [7.5, 16, 44, 121] },
+  { isOne: ofClasses(['secondary', 'tertiary']), fill: [5.5, 10.5, 25, 59.5] },
+];
 
 /**
- * `before`, with the main roads wide from z13: their fill, or for a casing their fill and casing.
+ * `before`, with the wide roads wide from z13: their fill, or for a casing their fill and casing.
  * Every zoom `before` has a stop at keeps one, so every other road runs along its own curve
  * exactly: an exponential curve split at a point on it is the same curve.
  */
@@ -81,8 +48,12 @@ function widened(before: Widths, isCasing: boolean): ExpressionSpecification {
   const stops = zooms.flatMap((zoom): (number | ExpressionSpecification)[] => {
     const own = widthBefore(before, zoom);
     if (zoom <= WIDE_FROM_ZOOM) return [zoom, own];
-    const wide = wideAt(WIDE_FILL, zoom) + (isCasing ? wideAt(WIDE_CASING, zoom) : 0);
-    return [zoom, ['case', IS_WIDE_ROAD, wide, own]];
+    const casing = isCasing ? wideAt(WIDE_CASING, zoom) : 0;
+    const width = WIDE_ROADS.reduceRight<number | ExpressionSpecification>(
+      (otherwise, { isOne, fill }) => ['case', isOne, wideAt(fill, zoom) + casing, otherwise],
+      own,
+    );
+    return [zoom, width];
   });
   return ['interpolate', ['exponential', before.base], ['zoom'], ...stops];
 }
@@ -132,11 +103,11 @@ function positronWidths(width: unknown): Widths | undefined {
   const zooms = flat.filter((_, i) => i % 2 === 0);
   const widths = flat.filter((_, i) => i % 2 === 1);
   if (zooms.length !== widths.length) return undefined;
-  return { base, zooms, byKind: { motorway: widths, road: widths, street: widths, path: widths } };
+  return oneCurve(base, zooms, widths);
 }
 
 /**
- * One of Positron's main road layers with the main roads wide, a casing's corners rounded so a
+ * One of Positron's main road layers with the wide roads wide, a casing's corners rounded so a
  * wide bend does not notch; any other layer, or a width not read here, as it is. Pure.
  */
 export function wideRoad(l: LayerSpecification): LayerSpecification {
