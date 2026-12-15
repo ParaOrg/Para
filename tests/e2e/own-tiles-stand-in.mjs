@@ -4,49 +4,22 @@
 // fixtures (fixtures/basemap/), rewritten by the Worker's own rewriteStyle, so the page and the
 // offline worker see the addresses the real server hands out (tiles at the root, sprite and glyphs
 // under /assets). Every answer comes from those fixtures, through the basemap stand-in's
-// basemapAnswer, but for Para's own fonts, read from the files the tiles build uploads: nothing
-// here reaches the network, and an address none of them cover is named at the end of the run and
-// fails it. A real server rather than Playwright routes: a routed request held in the offline
-// worker keeps a new worker from taking over, and the update checks would fail for that alone.
-// Offline, the browser reaches it no more than any other host.
-import { existsSync, readFileSync } from 'node:fs';
+// basemapAnswer, but for a font stack, answered as the Worker does (lib/font-stack.mjs) from
+// Para's own fonts and those fixtures: nothing here reaches the network, and an address none of
+// them cover is named at the end of the run and fails it. A real server rather than Playwright
+// routes: a routed request held in the offline worker keeps a new worker from taking over, and
+// the update checks would fail for that alone. Offline, the browser reaches it no more than any
+// other host.
 import { createServer } from 'node:http';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { rewriteStyle } from '../../workers/tiles/src/styles.ts';
 
+import { glyphAnswer } from './lib/font-stack.mjs';
 import { basemapAnswer } from './lib/stand-ins.mjs';
 
 export const OPENFREEMAP_HOST = 'https://tiles.openfreemap.org';
 /** The address CI builds pwa-test's own-tiles run with. */
 export const STAND_IN_HOST = 'http://127.0.0.1:4390';
-
-/** The fonts the bucket holds: Para's own (scripts/tiles/fonts), then OpenFreeMap's copies. */
-const FONT_DIRS = [
-  fileURLToPath(new URL('../../scripts/tiles/fonts/', import.meta.url)),
-  fileURLToPath(new URL('fixtures/basemap/fonts/', import.meta.url)),
-];
-// As far as the Worker reads a stack (workers/tiles/src/assets.ts, which Node cannot import bare).
-const MAX_FONTSTACK = 3;
-
-/**
- * A glyph range as the Worker answers it: from the first font of the stack the bucket holds, or
- * null. OpenFreeMap answers no stack, so only the own host's stand-in reads one.
- */
-function glyphAnswer(path) {
-  const glyphs = /^\/assets\/fonts\/([^/]+)\/(\d+-\d+\.pbf)$/.exec(path);
-  if (!glyphs) return null;
-  for (const font of glyphs[1].split(',').slice(0, MAX_FONTSTACK)) {
-    for (const dir of FONT_DIRS) {
-      const file = join(dir, font.trim(), glyphs[2]);
-      if (existsSync(file)) {
-        return { contentType: 'application/x-protobuf', body: readFileSync(file) };
-      }
-    }
-  }
-  return null;
-}
 
 /** The basemap host a build was made for, read off its index.html's preconnect. */
 export function builtBasemapHost(indexHtml) {

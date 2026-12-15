@@ -21,6 +21,16 @@ const OWN_FONTS = fileURLToPath(new URL('./fonts/', import.meta.url));
 const [dir] = process.argv.slice(2);
 if (!dir) throw new Error('usage: fetch-assets.mjs <dir>');
 
+// An own font named like one of OpenFreeMap's would replace it in the bucket, every range of it:
+// checked before anything is downloaded.
+const ownFonts = readdirSync(OWN_FONTS, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+const clash = ownFonts.filter((font) => FONTS.includes(font));
+if (clash.length > 0) {
+  throw new Error(`scripts/tiles/fonts/ names OpenFreeMap's ${clash.join(', ')}`);
+}
+
 /** Saves the file under <dir>/<path> and returns its bytes. */
 async function download(url, path) {
   const response = await fetch(url);
@@ -87,14 +97,6 @@ console.log(
   `Fetched ${STYLES.length} styles, ${SPRITE_FILES.length} sprite files and ${FONTS.length * GLYPH_RANGES.length} glyph ranges (sprite ${spriteBase}).`,
 );
 
-// An own font named like one of OpenFreeMap's would replace it in the bucket, every range of it.
-const ownFonts = readdirSync(OWN_FONTS, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => entry.name);
-const clash = ownFonts.filter((font) => FONTS.includes(font));
-if (clash.length > 0) {
-  throw new Error(`scripts/tiles/fonts/ names OpenFreeMap's ${clash.join(', ')}`);
-}
 for (const font of ownFonts) {
   cpSync(join(OWN_FONTS, font), join(dir, 'fonts', font), { recursive: true });
 }
