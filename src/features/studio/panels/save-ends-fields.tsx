@@ -4,6 +4,7 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { BabaanGuide } from './babaan-guide';
 import { NewPlaceForm } from './new-place-form';
 import { PlacePicker } from './place-picker';
 import type { Place } from './places';
@@ -32,7 +33,8 @@ interface SaveEndsFieldsProps {
 
 /**
  * A route's two ends on the sidebar, labelled as the studio says them: Origin (the head) and
- * Destination (the tail). And the form that makes a new place for one.
+ * Destination (the tail). And the form that makes a new place for one, and, while the ends can
+ * change, the babaan guide: how the last stop, where riders get off, gets its box.
  */
 export function SaveEndsFields({
   places,
@@ -84,6 +86,8 @@ export function SaveEndsFields({
           onCancel={onPlaceCancel}
         />
       )}
+
+      {!isLocked && <BabaanGuide />}
     </>
   );
 }
