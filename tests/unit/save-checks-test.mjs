@@ -11,8 +11,8 @@ import {
   LOOP_TAKEN,
 } from '../../src/features/studio/data/route-save-input.ts';
 
-const tala = { key: 'tala', label: 'Tala', boxes: [], terminal: null };
-const fairview = { key: 'sm fairview', label: 'SM Fairview', boxes: [], terminal: null };
+const tala = { key: 'tala', label: 'Tala', boxes: [], terminals: [] };
+const fairview = { key: 'sm fairview', label: 'SM Fairview', boxes: [], terminals: [] };
 
 /** A form that may be saved: two ends at two places, nothing taken or turned. */
 const ok = {
