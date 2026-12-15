@@ -1,6 +1,7 @@
-// Monochrome's own place and road names in the label tiers (src/features/routes/map/basemap-names.ts):
-// each name layer's zooms, the places and roads its filter keeps at a zoom, its size and look, all
-// valid under the spec, and the other designs left alone.
+// Monochrome's own place and road names in the label tiers (src/features/routes/map/basemap-names.ts,
+// basemap-name-tiers.ts), in the style the map is made with once their chunk is in
+// (name-tiers-loader.ts): each name layer's zooms, the places and roads its filter keeps at a zoom,
+// its size and look, all valid under the spec, and the other designs left alone.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/basemap-names-test.mjs
 import { test } from 'node:test';
@@ -15,39 +16,24 @@ import {
 } from '@maplibre/maplibre-gl-style-spec';
 
 import { BASEMAP_COLOURS } from '../../src/design-system/foundation/basemap-colours.ts';
+import { BASEMAPS, MONOCHROME, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { NAME_TIERS } from '../../src/features/routes/map/basemap-name-tiers.ts';
-import { tierBasemapNames } from '../../src/features/routes/map/basemap-names.ts';
-import { monochromeStyle } from '../../src/features/routes/map/monochrome.ts';
+import { loadNameTiers } from '../../src/features/routes/map/name-tiers-loader.ts';
 
 const readStyle = (name) =>
   JSON.parse(
     readFileSync(new URL(`./fixtures/basemap-styles/${name}.json`, import.meta.url), 'utf8'),
   );
 
-/** A map holding `style`'s layers, its setters writing into them as MapLibre's do. */
-const standInMap = (style) => {
-  const layers = structuredClone(style.layers);
-  const byId = (id) => layers.find((l) => l.id === id);
-  return {
-    style: { ...style, layers },
-    getLayer: byId,
-    setLayerZoomRange: (id, minzoom, maxzoom) => Object.assign(byId(id), { minzoom, maxzoom }),
-    setFilter: (id, filter) => Object.assign(byId(id), { filter }),
-    setLayoutProperty: (id, name, value) => {
-      const layer = byId(id);
-      layer.layout = { ...layer.layout, [name]: value };
-    },
-    setPaintProperty: (id, name, value) => {
-      const layer = byId(id);
-      layer.paint = { ...layer.paint, [name]: value };
-    },
-  };
-};
+/** Each design's style as the map is made with it, its Location Labels shown. */
+const drawn = (b, name = b.id) => styleToDraw(b, readStyle(name), true);
+const untiered = Object.fromEntries(BASEMAPS.map((b) => [b.id, drawn(b)]));
+await loadNameTiers();
 
+/** Monochrome as the map is made with it, its names in their tiers. */
 const tiered = () => {
-  const map = standInMap(monochromeStyle(readStyle('positron')));
-  tierBasemapNames(map);
-  return map;
+  const style = drawn(MONOCHROME);
+  return { style, getLayer: (id) => style.layers.find((l) => l.id === id) };
 };
 
 const layerOf = (map, id) => map.getLayer(id);
@@ -64,6 +50,13 @@ const valueOf = (layer, name, properties, zoom = 14) =>
     { zoom },
     { type: 1, properties },
   );
+
+test('before their chunk is in, Monochrome keeps the names Positron gives it', () => {
+  assert.deepEqual(
+    untiered[MONOCHROME.id].layers.find((l) => l.id === 'label_city').layout['text-font'],
+    ['Noto Sans Regular'],
+  );
+});
 
 test('every name layer the tiers name is in Positron, and the result reads as the spec says', () => {
   const map = tiered();
@@ -103,10 +96,43 @@ test('tier 3: the biggest districts from z11, every one from z13, barangays from
   assert.ok(!keeps(areas, 15, purok));
   assert.ok(keeps(areas, 16, purok));
   assert.ok(!keeps(areas, 14, { class: 'town', rank: 10 }), 'a town is tier 1');
+  assert.ok(!keeps(areas, 14, { class: 'village', rank: 10 }), 'a village has its own layer');
   assert.equal(valueOf(areas, 'text-size', cubao), 13);
+  assert.equal(valueOf(areas, 'text-size', barangay), 13);
   assert.equal(valueOf(areas, 'text-size', purok), 11);
   assert.equal(areas.layout['text-transform'], 'uppercase');
   assert.equal(areas.paint['text-color'], BASEMAP_COLOURS['Map/Label/District/content']);
+});
+
+test('every other place the areas layer names is tier 5, from z16: a hamlet, a locality, an island', () => {
+  const areas = layerOf(tiered(), 'label_other');
+  for (const place of [
+    'hamlet',
+    'isolated_dwelling',
+    'locality',
+    'island',
+    'province',
+    'borough',
+  ]) {
+    const properties = { class: place, rank: 5 };
+    assert.ok(!keeps(areas, 15, properties), `no ${place} before z16`);
+    assert.ok(keeps(areas, 16, properties), place);
+    assert.equal(valueOf(areas, 'text-size', properties), 11, place);
+  }
+});
+
+test('a village is a barangay out of town: from z14, in the districts\u2019 look', () => {
+  const map = tiered();
+  const village = layerOf(map, 'label_village');
+  const areas = layerOf(map, 'label_other');
+  assert.equal(village.minzoom, 14);
+  assert.ok(keeps(village, 14, { class: 'village', rank: 10 }));
+  assert.ok(!keeps(village, 13, { class: 'village', rank: 10 }));
+  assert.equal(village.layout['text-size'], 13);
+  for (const name of ['text-font', 'text-transform', 'text-letter-spacing'])
+    assert.deepEqual(village.layout[name], areas.layout[name], name);
+  for (const name of ['text-color', 'text-halo-color', 'text-halo-width'])
+    assert.deepEqual(village.paint[name], areas.paint[name], name);
 });
 
 test('roads: motorways and trunks from z12, primary and secondary from z13, tertiary z15, streets z16', () => {
@@ -130,9 +156,24 @@ test('roads: motorways and trunks from z12, primary and secondary from z13, tert
   assert.equal(minor.paint['text-color'], BASEMAP_COLOURS['Map/Label/Street/content-minor']);
 });
 
-test('a design without Monochrome is left as it is: the photo labels Satellite paints keep theirs', () => {
-  const positron = readStyle('positron');
-  const map = standInMap(positron);
-  tierBasemapNames(map);
-  assert.deepEqual(map.style.layers, positron.layers);
+test('the other designs keep their names: Coloured, Dark, and the photo labels Satellite paints', () => {
+  for (const b of BASEMAPS.filter((b) => b !== MONOCHROME))
+    assert.deepEqual(drawn(b), untiered[b.id], b.label);
+  const fiord = drawn(BASEMAPS.find((b) => b.id === 'fiord'));
+  assert.ok(
+    fiord.layers.every((l) => !(l.id in NAME_TIERS)),
+    'Dark names its layers otherwise',
+  );
+  const satellite = {
+    id: 'satellite',
+    label: 'Satellite',
+    url: MONOCHROME.url,
+    imagery: { tiles: 'https://photo.example/{z}/{x}/{y}', attribution: '', isLabelled: true },
+  };
+  const photo = drawn(satellite, 'positron');
+  const city = photo.layers.find((l) => l.id === 'label_city');
+  assert.deepEqual(
+    city.layout,
+    readStyle('positron').layers.find((l) => l.id === 'label_city').layout,
+  );
 });

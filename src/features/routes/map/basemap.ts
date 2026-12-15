@@ -14,6 +14,7 @@ import { daylightStyle } from './daylight';
 import { BASEMAP_STORAGE_KEY, takeEarlyStyle } from './early-style';
 import { withLocationLabels } from './location-labels';
 import { monochromeStyle } from './monochrome';
+import { loadNameTiers, withLoadedNameTiers } from './name-tiers-loader';
 import { maskedStyle } from './station-mask';
 import { leaveTerrain, terrainStyle } from './terrain';
 
@@ -155,7 +156,7 @@ function satelliteStyle(style: StyleSpecification, imagery: Imagery): StyleSpeci
 }
 
 const DRESSINGS: Record<Dressing, (style: StyleSpecification) => StyleSpecification> = {
-  monochrome: monochromeStyle,
+  monochrome: (style) => withLoadedNameTiers(monochromeStyle(style)),
   daylight: daylightStyle,
 };
 
@@ -182,22 +183,23 @@ export function isStyle(raw: unknown): raw is StyleSpecification {
 }
 
 /**
- * What to build a map with. `Map` takes a style URL or a style object and has
- * no transform hook, so a design with something to add (`dressed`, or its
- * labels hidden: location-labels.ts) fetches its style here and is dressed
- * before the map exists — one request, the same one MapLibre would have made,
- * and no plain-gray flash first; on the public map, the one index.html made
- * (early-style.ts). If the fetch fails, or brings no style
- * (isStyle), the plain URL goes in instead, and MapLibre's own error path
- * reports what it can.
+ * What to build a map with. `Map` takes a style URL or a style object and has no transform hook,
+ * so a design with something to add (`dressed`, or its labels hidden: location-labels.ts) fetches
+ * its style here and is dressed before the map exists — one request, the same one MapLibre would
+ * have made, and no plain-gray flash first; on the public map, the one index.html made
+ * (early-style.ts). The names' tiers are fetched beside it (loadNameTiers). If the fetch fails, or
+ * brings no style (isStyle), the plain URL goes in instead, and MapLibre's own error path reports
+ * what it can.
  */
 export async function initialStyle(
   b: Basemap,
   areLabelsShown: boolean,
 ): Promise<StyleSpecification | string> {
   try {
-    const style: unknown = await (takeEarlyStyle(b.url) ??
-      fetch(b.url).then((r) => (r.ok ? r.json() : undefined)));
+    const [style]: unknown[] = await Promise.all([
+      takeEarlyStyle(b.url) ?? fetch(b.url).then((r) => (r.ok ? r.json() : undefined)),
+      loadNameTiers(),
+    ]);
     return isStyle(style) ? styleToDraw(b, style, areLabelsShown) : b.url;
   } catch {
     return b.url;
@@ -221,14 +223,12 @@ export function styleToDraw(
 /**
  * The hook MapLibre runs once a style has arrived and before it is committed.
  *
- * Two jobs. First, dress the design (`dressed`). Second, carry our
- * own drawing across: `setStyle` replaces the whole style, sources and layers
- * included, which would silently drop the routes, the hotspots and a
- * half-drawn line. Ours are exactly the GeoJSON sources (the basemaps use
- * vector and raster only) and the layers drawn from them. They go on top, in
- * the order they had, so casing-under-line and draw-above-saved still hold.
- * The route and hotspot hooks never notice. The places drawn among the
- * establishments (the pawnshops, Overture's, the terminals) go back to their
+ * Two jobs. First, dress the design (`dressed`). Second, carry our own drawing across: `setStyle`
+ * replaces the whole style, sources and layers included, which would silently drop the routes, the
+ * hotspots and a half-drawn line. Ours are exactly the GeoJSON sources (the basemaps use vector and
+ * raster only) and the layers drawn from them. They go on top, in the order they had, so
+ * casing-under-line and draw-above-saved still hold. The route and hotspot hooks never notice. The
+ * places drawn among the establishments (the pawnshops, Overture's, the terminals) go back to their
  * place among them once those are added again (establishments.ts, TIERS).
  */
 function styleTransform(b: Basemap, map: MapLibreMap, areLabelsShown: boolean) {

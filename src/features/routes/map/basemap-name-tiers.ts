@@ -13,7 +13,7 @@ import { BASEMAP_COLOURS } from '@/design-system/foundation/basemap-colours';
  * are the landmarks and the establishments (landmark-markers.ts, establishments.ts). Positron
  * already stacks these layers so the higher tier is placed first where two names meet; here each
  * gets its zooms, its look and, inside it, its order (`symbol-sort-key`: the lower goes first).
- * Done to the map by basemap-names.ts.
+ * Done to Monochrome's style by basemap-names.ts.
  *
  * Noto Sans, the one family the glyph server holds (Regular, Bold and Italic): the design's
  * SemiBold is drawn Bold, the nearer weight. The 13, 11 and 10 px sizes have no token; a map style
@@ -33,7 +33,7 @@ const LARGE_CITY_RANK = 10;
 const LARGE_CITY_SIZE = 20;
 const CITY_SIZE = 17;
 const AREA_SIZE = 13;
-const PUROK_SIZE = 11;
+const SMALL_PLACE_SIZE = 11;
 const MAIN_ROAD_SIZE = 11;
 const STREET_SIZE = 10;
 
@@ -45,6 +45,22 @@ export interface NameTier {
   layout: NonNullable<SymbolLayerSpecification['layout']>;
   paint: NonNullable<SymbolLayerSpecification['paint']>;
 }
+
+/** An area's name: bold spaced capitals on the map's halo, a district's or a barangay's 13 px. */
+const areaLook = (size: ExpressionSpecification | number): Pick<NameTier, 'layout' | 'paint'> => ({
+  layout: {
+    'text-font': BOLD,
+    'text-size': size,
+    'text-transform': 'uppercase',
+    'text-letter-spacing': 0.18,
+    'symbol-sort-key': RANK,
+  },
+  paint: {
+    'text-color': BASEMAP_COLOURS['Map/Label/District/content'],
+    'text-halo-color': HALO,
+    'text-halo-width': 1.5,
+  },
+});
 
 /** Tier 1: from z8, gone from z15, where the city is all around. */
 const CITY: NameTier = {
@@ -80,8 +96,10 @@ export const NAME_TIERS: Record<string, NameTier> = {
   label_city: CITY,
   label_city_capital: CITY,
   label_town: CITY,
-  // Tier 3, and the puroks in tier 5: a district from z11 if it is among the biggest (Cubao is
-  // 13, Diliman 14), every one from z13; a barangay (OSM's quarter) from z14; a purok from z16.
+  // Tier 3, and tier 5 below: a district from z11 if it is among the biggest (Cubao is 13,
+  // Diliman 14), every one from z13; a barangay (OSM's quarter) from z14. Every other place this
+  // layer names (a purok, a hamlet, a locality, an island, a province) is tier 5, from z16; the
+  // classes the other layers name, none.
   label_other: {
     minzoom: 11,
     filter: [
@@ -91,25 +109,14 @@ export const NAME_TIERS: Record<string, NameTier> = {
       ['any', fromZoom(13), ['<=', RANK, 14]],
       'quarter',
       fromZoom(14),
-      'neighbourhood',
-      fromZoom(16),
       ['city', 'continent', 'country', 'state', 'town', 'village'],
       false,
-      true,
+      fromZoom(16),
     ],
-    layout: {
-      'text-font': BOLD,
-      'text-size': ['match', CLASS, 'neighbourhood', PUROK_SIZE, AREA_SIZE],
-      'text-transform': 'uppercase',
-      'text-letter-spacing': 0.18,
-      'symbol-sort-key': RANK,
-    },
-    paint: {
-      'text-color': BASEMAP_COLOURS['Map/Label/District/content'],
-      'text-halo-color': HALO,
-      'text-halo-width': 1.5,
-    },
+    ...areaLook(['match', CLASS, ['suburb', 'quarter'], AREA_SIZE, SMALL_PLACE_SIZE]),
   },
+  // Tier 3: a village is a barangay out of town, so from z14 as one.
+  label_village: { minzoom: 14, ...areaLook(AREA_SIZE) },
   // Tier 3: motorways and trunks from z12, primary and secondary roads from z13.
   'highway-name-major': {
     minzoom: 12,

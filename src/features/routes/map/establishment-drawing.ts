@@ -1,6 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import { tierBasemapNames } from './basemap-names';
 import { drawEstablishmentExtras } from './establishment-extra';
 import { addEstablishmentImage } from './establishment-images';
 import { EXTRA_KIND_GLYPH, establishmentImageOf } from './establishment-kinds';
@@ -21,11 +20,9 @@ export { addEstablishmentImage };
  * (establishments.ts), the places its tiles lack, from Para's files (establishment-extra.ts), and
  * Overture's under them (establishment-overture.ts), and OpenStreetMap's terminals over them all
  * (terminal-markers.ts) where `drawn` asks for them; and the big places named from city zoom
- * (landmark-markers.ts). The cell layers' markers go on the map before their layers do. The
- * design's own place and road names are put in their tiers first (basemap-names.ts).
+ * (landmark-markers.ts). The cell layers' markers go on the map before their layers do.
  */
 export function addEstablishmentLayers(map: MapLibreMap, drawn: EstablishmentsDrawn): void {
-  tierBasemapNames(map);
   addBasemapEstablishments(map);
   for (const glyph of [...Object.values(EXTRA_KIND_GLYPH), ...OVERTURE_GLYPHS])
     addEstablishmentImage(map, establishmentImageOf(glyph));

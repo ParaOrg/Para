@@ -26,6 +26,7 @@ import {
   styleToDraw,
 } from '../../src/features/routes/map/basemap.ts';
 import { rememberLocationLabels } from '../../src/features/routes/map/location-labels.ts';
+import { loadNameTiers } from '../../src/features/routes/map/name-tiers-loader.ts';
 import {
   BASEMAP_STORAGE_KEY,
   EARLY_STYLE,
@@ -287,7 +288,9 @@ function openingFaces(b) {
   return [...faces].sort();
 }
 
-test("each design's opening faces are the ones its labels are drawn in at the opening zoom", () => {
+test("each design's opening faces are the ones its labels are drawn in at the opening zoom", async () => {
+  // Monochrome's names in their tiers, as initialStyle fetches them beside the opening style.
+  await loadNameTiers();
   for (const b of BASEMAPS) {
     assert.deepEqual([...OPENING_FONTS[b.id]].sort(), openingFaces(b), b.id);
   }
