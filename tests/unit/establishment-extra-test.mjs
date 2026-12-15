@@ -53,11 +53,12 @@ test('a cell gives its pawnshops and remittance centres, nothing else, a nameles
   );
 });
 
-test('the layer starts at street level, each marker full size with its name', () => {
+test("the layer starts at street level, each marker with its name, in the label tiers' tier 5", () => {
   assert.equal(EXTRA_LAYER.minzoom, EXTRA_MIN_ZOOM);
   assert.equal(EXTRA_MIN_ZOOM, 16);
   assert.deepEqual(EXTRA_LAYER.layout['text-field'], ['get', 'name']);
-  assert.equal('icon-size' in EXTRA_LAYER.layout, false, "MapLibre's full size, 1");
+  assert.equal(EXTRA_LAYER.layout['icon-size'], 0.8, 'a 16 px marker');
+  assert.equal(EXTRA_LAYER.layout['text-size'], 11);
 });
 
 test("each marker is its kind's, and its name in its family's content colour", () => {
