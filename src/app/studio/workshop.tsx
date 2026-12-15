@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import type { MapLibreMap } from 'maplibre-gl';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { useGazeHush } from '@/features/locator';
 import { isChoosing } from '@/features/routes/cards/card-stack';
@@ -44,12 +44,13 @@ import { isRidePickingOn } from '@/shared/config/env';
 import { useTurn } from '@/shared/hooks/commit-turn';
 
 import { AccountDialogs } from './account-dialogs';
-import { MemoizedMapCreditsDock, MemoizedMapView, MemoizedStudioTopBar } from './memoized-parts';
+import { MemoizedMapCreditsDock, MemoizedMapView } from './memoized-parts';
 import { OtherMaps } from './other-maps';
 import { PlaygroundCards } from './playground-cards';
 import { PlaygroundSaveSheets } from './playground-save-sheets';
 import { PlaygroundTools } from './playground-tools';
 import { HOTSPOT_MARKS, STUDIO_MAP_VIEW } from './studio-map-marks';
+import { WorkshopBar } from './workshop-bar';
 import { WorkshopLocation } from './workshop-location';
 
 /** A draft's dashed line is DraftLines' to open: a tap on it is not an empty one. */
@@ -76,18 +77,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // Which of the three maps is shown. Only the Playground has tools: the others
   // stay behind the one map and its state, so a switch keeps the camera, the
   // basemap and a half-drawn line.
-  const { studioMap, isCovered, chooseSwitchOption } = useStudioMap();
+  const studioView = useStudioMap();
+  const { studioMap, isCovered, chooseSwitchOption } = studioView;
   // On a computer the wheel pans and Ctrl/⌘+wheel zooms, as in Figma.
   useWheelNavigation(map);
   const isPlayground = studioMap === 'playground';
   // The Contributors map draws on the studio's own map, so it stays live there.
   const isContributors = CONTRIBUTIONS && studioMap === 'contributors';
-  const switchRef = useRef<HTMLDivElement>(null);
-  const handleOpenPlayground = () => {
-    chooseSwitchOption('playground');
-    // The button that was pressed leaves with the placeholder; focus goes to the switch.
-    switchRef.current?.querySelector<HTMLInputElement>('input[value="playground"]')?.focus();
-  };
   // Sign-in, the password change and a reset link's (useAuthFlow).
   const auth = useAuthFlow(session, recovery);
   const { isSignedIn, isAccountDialogOpen, openSignIn } = auth;
@@ -243,8 +239,15 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   return (
     <div className="relative flex h-full w-full flex-col">
       <div inert={credits.state === 'open'} className="contents">
-        <div className="flex min-h-0 flex-1">
-          {/* On a computer the left panel area, the full height, read first; outside the map's column, so a phone's full-screen panel covers the top bar too. */}
+        <WorkshopBar
+          session={session}
+          auth={auth}
+          directions={saved.directions}
+          hotspots={hotspots.hotspots}
+          studioView={studioView}
+        />
+        <div inert={isCovered} className={'flex min-h-0 flex-1' + (isCovered ? ' invisible' : '')}>
+          {/* On a computer the left panel area, under the bar, read first; outside the map's column, so a phone's full-screen panel covers the bar too. All of it out of sight and reach under the OSM routes page; the bar stays (StudioPages). */}
           <PlaygroundSaveSheets
             isPlayground={isPlayground}
             isBeside={isBeside}
@@ -258,122 +261,119 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             draftHotspots={draftOnly.hotspots}
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <MemoizedStudioTopBar ref={switchRef} value={studioMap} onChange={chooseSwitchOption} />
-            {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet); the New + says what it stands in the corner. */}
-            <div
-              ref={root}
-              data-map-box
-              data-dock-host
-              inert={isSheetOpen}
-              className={
-                'group/map @container relative min-h-0 min-w-0 flex-1 overflow-clip' +
-                (!draw.drawing && !cards.choosing ? ' ' + NEW_MENU_DOCK_FOOT : '')
-              }
-            >
-              {/* Inert on the other maps, so a keyboard cannot pan the camera that waits there. */}
-              <div inert={!isPlayground && !isContributors} className="contents">
-                <MemoizedMapView
-                  onReady={setMap}
-                  onLoadedChange={setIsMapLoaded}
-                  {...STUDIO_MAP_VIEW}
-                  basemaps={STUDIO_BASEMAPS}
-                  basemapThumbnails={STUDIO_BASEMAP_THUMBNAILS}
-                  areCreditsShown={credits.isSheetMissing}
-                />
-                {/* The public map's ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
-                {!credits.isSheetMissing && (
-                  <MemoizedMapCreditsDock
-                    isDocked={cards.open}
-                    onOpen={credits.open}
-                    buttonRef={credits.buttonRef}
-                  />
-                )}
-                <WorkshopLocation
-                  map={map}
-                  isMapLoaded={isMapLoaded}
-                  saved={saved}
-                  hotspots={hotspots}
-                  routeCards={routeCards}
-                  isPlayground={isPlayground}
-                  cameraTurn={locatorTurn}
-                  hushedAt={hushedAt}
-                />
-              </div>
-
-              {/* A config or load problem is a banner, never a blank page. */}
-              {(supabaseConfigError || saved.error || hotspots.error) && (
-                <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200">
-                  {supabaseConfigError ??
-                    `Couldn't load saved routes: ${saved.error ?? hotspots.error}`}
-                </div>
-              )}
-
-              <OtherMaps
-                studioMap={studioMap}
-                isContributors={isContributors}
-                map={map}
-                userId={session?.user.id}
-                isSignedIn={isSignedIn}
-                hasLine={draw.drawing}
-                onSignIn={openSignIn}
-                onOpenPlayground={handleOpenPlayground}
-                onContributionStart={handleContributionStart}
+          {/* `data-dock-host`: the open card's sheet says where its top is here at rest, and on what follows it (`data-dock-follower`) as a finger drags it (BottomSheet); the New + says what it stands in the corner. */}
+          <div
+            ref={root}
+            data-map-box
+            data-dock-host
+            inert={isSheetOpen}
+            className={
+              'group/map @container relative min-h-0 min-w-0 flex-1 overflow-clip' +
+              (!draw.drawing && !cards.choosing ? ' ' + NEW_MENU_DOCK_FOOT : '')
+            }
+          >
+            {/* Inert on the other maps, so a keyboard cannot pan the camera that waits there. */}
+            <div inert={!isPlayground && !isContributors} className="contents">
+              <MemoizedMapView
+                onReady={setMap}
+                onLoadedChange={setIsMapLoaded}
+                {...STUDIO_MAP_VIEW}
+                basemaps={STUDIO_BASEMAPS}
+                basemapThumbnails={STUDIO_BASEMAP_THUMBNAILS}
+                areCreditsShown={credits.isSheetMissing}
               />
+              {/* The public map's ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
+              {!credits.isSheetMissing && (
+                <MemoizedMapCreditsDock
+                  isDocked={cards.open}
+                  onOpen={credits.open}
+                  buttonRef={credits.buttonRef}
+                />
+              )}
+              <WorkshopLocation
+                map={map}
+                isMapLoaded={isMapLoaded}
+                saved={saved}
+                hotspots={hotspots}
+                routeCards={routeCards}
+                isPlayground={isPlayground}
+                cameraTurn={locatorTurn}
+                hushedAt={hushedAt}
+              />
+            </div>
 
-              {/*
+            {/* A config or load problem is a banner, never a blank page. */}
+            {(supabaseConfigError || saved.error || hotspots.error) && (
+              <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200">
+                {supabaseConfigError ??
+                  `Couldn't load saved routes: ${saved.error ?? hotspots.error}`}
+              </div>
+            )}
+
+            <OtherMaps
+              studioMap={studioMap}
+              isContributors={isContributors}
+              map={map}
+              userId={session?.user.id}
+              isSignedIn={isSignedIn}
+              hasLine={draw.drawing}
+              onSignIn={openSignIn}
+              chooseSwitchOption={chooseSwitchOption}
+              onContributionStart={handleContributionStart}
+            />
+
+            {/*
               Place search (ticket 05) on the workshop and the Contributors map; the Public map's
               own search serves that view. A card opens only in the workshop.
             */}
-              {(isPlayground || isContributors) && (
-                <StudioSearch
-                  map={map}
-                  hotspots={hotspots.hotspots}
-                  isSignedIn={isSignedIn}
-                  editorId={session?.user.id}
-                  directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
-                  isDrawing={draw.drawing}
-                  onOpenHotspot={isPlayground ? camera.openPlace : undefined}
-                  onSubjectChanged={isPlayground ? reloadMap : undefined}
-                />
-              )}
+            {(isPlayground || isContributors) && (
+              <StudioSearch
+                map={map}
+                hotspots={hotspots.hotspots}
+                isSignedIn={isSignedIn}
+                editorId={session?.user.id}
+                directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
+                isDrawing={draw.drawing}
+                onOpenHotspot={isPlayground ? camera.openPlace : undefined}
+                onSubjectChanged={isPlayground ? reloadMap : undefined}
+              />
+            )}
 
-              {/* Out of the page's reach, not unmounted, on the other maps. */}
-              <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
-                <PlaygroundCards
-                  map={map}
-                  draw={draw}
-                  saved={saved}
-                  hotspots={hotspots}
-                  routeCards={routeCards}
-                  canEdit={canEdit}
-                  isWideScreen={isWideScreen}
-                  leftPanel={leftPanel}
-                  draftTrip={draftTrip.trip}
-                  opening={opening}
-                  deletes={deletes}
-                  onAddOtherWay={starts.addOtherWay}
-                />
-                <PlaygroundTools
-                  map={map}
-                  onOpenDraft={openDraft}
-                  session={session}
-                  auth={auth}
-                  draw={draw}
-                  saved={saved}
-                  hotspots={hotspots}
-                  saveFlow={saveFlow}
-                  starts={starts}
-                  contribution={contribution}
-                  extendEnds={target.extendEnds}
-                  isPlayground={isPlayground}
-                  isChoosing={cards.choosing}
-                  isNewMenuOpen={isNewMenuOpen}
-                  onNewMenuOpenChange={setIsNewMenuOpen}
-                  onDone={isBeside ? undefined : onDone}
-                />
-                <DrawingEndFlags map={map} draw={draw} starts={starts} target={target} />
-              </div>
+            {/* Out of the page's reach, not unmounted, on the other maps. */}
+            <div inert={!isPlayground} className={isPlayground ? 'contents' : 'hidden'}>
+              <PlaygroundCards
+                map={map}
+                draw={draw}
+                saved={saved}
+                hotspots={hotspots}
+                routeCards={routeCards}
+                canEdit={canEdit}
+                isWideScreen={isWideScreen}
+                leftPanel={leftPanel}
+                draftTrip={draftTrip.trip}
+                opening={opening}
+                deletes={deletes}
+                onAddOtherWay={starts.addOtherWay}
+              />
+              <PlaygroundTools
+                map={map}
+                onOpenDraft={openDraft}
+                session={session}
+                auth={auth}
+                draw={draw}
+                saved={saved}
+                hotspots={hotspots}
+                saveFlow={saveFlow}
+                starts={starts}
+                contribution={contribution}
+                extendEnds={target.extendEnds}
+                isPlayground={isPlayground}
+                isChoosing={cards.choosing}
+                isNewMenuOpen={isNewMenuOpen}
+                onNewMenuOpenChange={setIsNewMenuOpen}
+                onDone={isBeside ? undefined : onDone}
+              />
+              <DrawingEndFlags map={map} draw={draw} starts={starts} target={target} />
             </div>
           </div>
         </div>

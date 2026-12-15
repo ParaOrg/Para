@@ -7,7 +7,7 @@ const meta = {
   title: 'Features/Studio/SaveToasts',
   component: SaveToasts,
   // Over the foot of the map, as the workshop shows it. The `phone` parameter
-  // puts it at a handset's width, as account-pill.stories.tsx does.
+  // puts it at a handset's width, as studio-top-bar.stories.tsx does.
   decorators: [
     (Story, ctx) => (
       <div

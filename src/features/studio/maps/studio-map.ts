@@ -8,6 +8,14 @@ export type StudioMapName = (typeof STUDIO_MAPS)[number];
 export const SWITCH_OPTIONS = [...STUDIO_MAPS, 'osm-routes'] as const;
 export type SwitchOption = (typeof SWITCH_OPTIONS)[number];
 
+/** Each option's name, as the switch and the phone's views menu write it. */
+export const SWITCH_LABELS: Record<SwitchOption, string> = {
+  contributors: 'Contributors',
+  playground: 'Playground',
+  public: 'Public',
+  'osm-routes': 'OSM routes',
+};
+
 /** Where editors work, so it is what opens when the address names nothing. */
 export const DEFAULT_STUDIO_MAP: StudioMapName = 'playground';
 

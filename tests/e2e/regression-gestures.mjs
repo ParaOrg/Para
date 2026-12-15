@@ -145,9 +145,10 @@ check(
   'map loads and the New + is enabled',
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).isEnabled(),
 );
+// The count itself is in the signed-in account menu (save-test); signed out, the bar offers Sign in.
 check(
-  'pill shows the saved route count',
-  /\d+ routes?/.test(await page.locator('body').innerText()),
+  'the saved routes are drawn',
+  (await page.evaluate(async () => (await window.__src('saved-routes'))?.features.length ?? 0)) > 0,
 );
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
 await page.getByRole('menuitem', { name: /Routes/ }).click();
