@@ -31,11 +31,15 @@ const point = (lng, lat) => ({
   distanceTo: (other) => Math.hypot(other.lng - lng, other.lat - lat) * 111_000,
 });
 
-/** A stand-in map: idle at once after the framing, and a frame never drawn when `isDrawing` is false. */
-function standInMap({ isDrawing }) {
+/**
+ * A stand-in map: idle at once after the framing, and a frame never drawn when `isDrawing` is false.
+ * With `glidesFrom`, the camera is still there, gliding to the rider, as the capture starts.
+ */
+function standInMap({ isDrawing, glidesFrom }) {
   const listeners = new Map();
-  let center = point(121.0056, 14.6);
-  let zoom = 17;
+  let center = glidesFrom ?? point(121.0056, 14.6);
+  let zoom = glidesFrom ? 12 : 17;
+  let isGliding = glidesFrom !== undefined;
   const jumps = [];
   const emit = (event) => [...(listeners.get(event) ?? [])].forEach((listener) => listener());
   const map = {
@@ -45,6 +49,7 @@ function standInMap({ isDrawing }) {
     getZoom: () => zoom,
     getBearing: () => 0,
     getPitch: () => 0,
+    isMoving: () => isGliding,
     on: (event, listener) => listeners.set(event, [...(listeners.get(event) ?? []), listener]),
     off: (event, listener) =>
       listeners.set(
@@ -58,6 +63,13 @@ function standInMap({ isDrawing }) {
       };
       map.on(event, once);
       if (event === 'idle') queueMicrotask(() => emit('idle'));
+      if (event === 'moveend' && isGliding)
+        queueMicrotask(() => {
+          center = point(121.0056, 14.6);
+          zoom = 17;
+          isGliding = false;
+          emit('moveend');
+        });
     },
     getLayer: () => undefined,
     getLayoutProperty: () => 'visible',
@@ -117,4 +129,19 @@ test('the form closing mid-capture says nothing: no failure to report', async ()
     console.warn = warn;
   }
   assert.equal(warnings.length, 0);
+});
+
+test('a camera still gliding to the rider is put back where the glide ends, not where it started', async () => {
+  // MapView's opening centre, where a map made late is still gliding from as the form opens.
+  const map = standInMap({ isDrawing: false, glidesFrom: point(121.0244, 14.5995) });
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    await captureTrailPicture(map, trail, new AbortController().signal);
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(map.jumps.length, 1);
+  assert.equal(map.jumps[0].center.lng, 121.0056);
+  assert.equal(map.jumps[0].zoom, 17);
 });
