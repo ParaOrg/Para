@@ -2,12 +2,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { Switch } from '@/design-system/primitives/switch';
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 
 import { rideSummaryPng } from './draw-ride-summary';
 import type { RideSummary } from './ride-summary';
 import { shareOrSave, summaryFileName, type ShareOutcome } from './share-ride-summary';
 import { useQuestionFocus } from '../account/use-question-focus';
+import type { RecordingTrail } from '../map/recording-trail';
 
 interface RideSummaryPreviewProps {
   summary: RideSummary;

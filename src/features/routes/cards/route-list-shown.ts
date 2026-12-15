@@ -1,4 +1,10 @@
-import { listedDepartures, routeCards, type Listing } from '../model/departures';
+import {
+  HEAD_FIRST,
+  listedDepartures,
+  routeCards,
+  type Listing,
+  type WayRule,
+} from '../model/departures';
 import type { Hotspot } from '../model/hotspots';
 import { isNarrowed, passesModePicks, type ModePicks } from '../model/mode-filter';
 import { hotspotCount } from '../model/places';
@@ -26,9 +32,10 @@ export function routeListShown(
   back: boolean,
   listing: Listing,
   picks: ModePicks,
+  way: WayRule = HEAD_FIRST,
 ): RouteListShown {
   const filtered = routes.filter((v) => passesModePicks(v, picks));
-  const cardTotal = routeCards(filtered, back, listing).length;
+  const cardTotal = routeCards(filtered, back, listing, way).length;
   const hotspotTotal = hotspotCount(hotspots);
   const label =
     cardTotal === 0 && hotspotTotal > 0
@@ -36,7 +43,8 @@ export function routeListShown(
       : `${cardTotal} ${cardTotal === 1 ? 'Route' : 'Routes'}`;
   return {
     routes: filtered,
-    isEmptyUnderPicks: isNarrowed(picks) && listedDepartures(filtered, back, listing).length === 0,
+    isEmptyUnderPicks:
+      isNarrowed(picks) && listedDepartures(filtered, back, listing, way).length === 0,
     cardTotal,
     label,
   };

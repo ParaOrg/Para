@@ -24,6 +24,7 @@
 @source '../../features/routes/map/map-style-button.tsx';
 @source '../../features/routes/map/layers-icon.tsx';
 @source '../../features/routes/map/map-failure.tsx';
+@source '../../features/routes/map/map-failure-actions.tsx';
 @source '../../features/routes/map/map-view.tsx';
 @source '../../features/routes/cards/livery-card.ts';
 @source '../../design-system/primitives/';

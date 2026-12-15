@@ -1,6 +1,6 @@
 import type { LngLat } from '@/shared/utils/geo';
 
-import type { CheckSpot } from './check-spots';
+import { numberedSpots, type CheckSpot } from './check-spots';
 
 interface CheckSpotListProps {
   spots: CheckSpot[];
@@ -17,26 +17,30 @@ const spotWords = (spot: CheckSpot, lineOwner: string) =>
 
 /**
  * How many places there are to check in a drawing seeded from a route's line (check-spots.ts),
- * and each as a button that takes the camera there. The OSM and old Para hints share it.
+ * and each as a button that takes the camera there, numbered in a dark dot as its dot on the map
+ * is (CheckSpotMarks; Figma 5134:2811). The OSM and old Para hints share it.
  */
 export function CheckSpotList({ spots, lineOwner, onLookAt }: CheckSpotListProps) {
   return (
     <>
-      <p>
+      <p className={spots.length > 0 ? 'font-semibold text-content-primary' : undefined}>
         {spots.length === 0
           ? `Nothing to check against ${lineOwner} line yet.`
           : `${spots.length} ${spots.length === 1 ? 'place' : 'places'} to check`}
       </p>
       {spots.length > 0 && (
-        <ol className="flex flex-col gap-1">
-          {spots.map((spot, index) => (
-            <li key={`${spot.kind}-${spot.at.join(',')}`}>
+        <ol className="flex flex-col gap-2">
+          {numberedSpots(spots).map((spot) => (
+            <li key={spot.key}>
               <button
                 type="button"
                 onClick={() => onLookAt(spot.at)}
-                className="w-full rounded-xl p-2 text-left hover:bg-surface-secondary focus-visible:bg-surface-secondary"
+                className="flex w-full items-start gap-2 rounded-lg text-left hover:bg-surface-secondary focus-visible:bg-surface-secondary"
               >
-                {index + 1}. {spotWords(spot, lineOwner)}
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-bg-fill-inverse text-xs/4 font-bold text-content-inverse">
+                  {spot.number}
+                </span>
+                <span className="min-w-0 flex-1">{spotWords(spot, lineOwner)}</span>
               </button>
             </li>
           ))}

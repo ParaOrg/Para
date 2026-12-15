@@ -1,9 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-
 import { whenMap } from './map-event-wait';
 import { PUBLISHED_LAYERS } from './published-routes-layers';
+import type { RecordingTrail } from './recording-trail';
 import { TRAIL_PICTURE, trailFit, type PictureBox } from './trail-picture-frame';
 
 /** How long the tiles for the trail's view may take to arrive before the picture is given up. */

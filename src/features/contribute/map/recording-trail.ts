@@ -1,12 +1,12 @@
 import type { FilterSpecification, GeoJSONSource, MapLibreMap } from 'maplibre-gl';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { CASING_EXTRA, litRadius, litWidth } from '@/features/routes/map/line-style';
+import type { Mode } from '@/features/routes/model/ride-recording';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { CASING_EXTRA, litRadius, litWidth } from './line-style';
 import { FLAG_IMAGE, FLAG_POINT_X, addFlagImage } from './trail-flag';
 import { FOOT_IMAGE, addFootImage } from './trail-foot';
-import type { Mode } from '../model/ride-recording';
 
 /** A run of the trail on one mode: walk is Lakad, ride is Sakay. */
 export interface TrailLine {

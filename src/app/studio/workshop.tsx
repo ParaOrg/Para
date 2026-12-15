@@ -13,6 +13,7 @@ import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import {
   CONTRIBUTIONS,
   DRAFT_LINES_HIT,
+  DrawingEndFlags,
   lineOf,
   listDirections,
   loadHotspotsFromSupabase,
@@ -173,7 +174,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     [...saved.directions, ...draftOnly.directions],
     hotspots.hotspots,
   );
-  const { extendEnds } = target;
   // A right-click on saved lines while drawing, and opening a direction's drawing.
   const { onFollow, opening } = useFollow({
     draw,
@@ -208,7 +208,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     hotspots.hotspots,
   );
   // The New +'s and "+ Add route"'s pickers: from an OSM route, or an old Para route.
-  const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip });
+  const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip, target });
 
   const onDone = () => {
     if (!isSignedIn) openSignIn();
@@ -277,7 +277,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   onReady={setMap}
                   onLoadedChange={setIsMapLoaded}
                   {...STUDIO_MAP_VIEW}
-                  showsDiagnostics
                   basemaps={STUDIO_BASEMAPS}
                   basemapThumbnails={STUDIO_BASEMAP_THUMBNAILS}
                   areCreditsShown={credits.isSheetMissing}
@@ -331,6 +330,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   map={map}
                   hotspots={hotspots.hotspots}
                   isSignedIn={isSignedIn}
+                  editorId={session?.user.id}
                   directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
                   isDrawing={draw.drawing}
                   onOpenHotspot={isPlayground ? camera.openPlace : undefined}
@@ -365,13 +365,14 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   saveFlow={saveFlow}
                   starts={starts}
                   contribution={contribution}
-                  extendEnds={extendEnds}
+                  extendEnds={target.extendEnds}
                   isPlayground={isPlayground}
                   isChoosing={cards.choosing}
                   isNewMenuOpen={isNewMenuOpen}
                   onNewMenuOpenChange={setIsNewMenuOpen}
                   onDone={isBeside ? undefined : onDone}
                 />
+                <DrawingEndFlags map={map} draw={draw} starts={starts} target={target} />
               </div>
             </div>
           </div>

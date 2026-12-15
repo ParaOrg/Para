@@ -1,6 +1,7 @@
-// Lightens a tiles build's far-out tiles (zoom 10 and below, what the map opens on): leaves out
-// every feature no basemap style can draw and every property no style reads, so the map downloads
-// and unpacks less and nothing on screen changes. Tiles above zoom 10 are copied as they are.
+// Lightens a tiles build's far-out tiles (zoom 12 and below, out to what the map opens on): leaves
+// out every feature no basemap style can draw and every property no style reads, so the map
+// downloads and unpacks less and nothing on screen changes. Tiles above zoom 12 are copied as they
+// are.
 //
 // "Can draw" is decided from the styles as the app draws them (app-styles.mjs) by MapLibre's own
 // filter code over every quarter zoom (drawn-data.mjs). A layer's zoom range is
@@ -15,8 +16,11 @@ import { lightenTile } from './lighten-tile.mjs';
 import { PmtilesFile, tileIdToZxy } from './pmtiles.mjs';
 import { writePmtiles } from './pmtiles-write.mjs';
 
-/** The deepest zoom lightened: what the map opens on and one step in. */
-const LIGHTEN_MAX_ZOOM = 10;
+/**
+ * The deepest zoom lightened: the public map opens at about zoom 12.89 (OPENING_ZOOM,
+ * opening-view.ts), which draws the zoom-12 tiles, so the opening downloads only lightened tiles.
+ */
+const LIGHTEN_MAX_ZOOM = 12;
 const COMPRESSION_GZIP = 2;
 
 const [inPath, outPath, stylesDir] = process.argv.slice(2);

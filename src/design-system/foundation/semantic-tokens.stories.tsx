@@ -87,6 +87,7 @@ export const Semantics: Story = {
         <Swatch figma="bg/surface/surface-secondary" kind="bg" cls="bg-bg-surface-secondary" />
         <Swatch figma="bg/fill/fill" kind="bg" cls="bg-bg-fill" />
         <Swatch figma="bg/fill/fill-secondary" kind="bg" cls="bg-bg-fill-secondary" />
+        <Swatch figma="bg/fill/fill-inverse" kind="bg" cls="bg-bg-fill-inverse" />
       </Group>
       <Group title="Border">
         <Swatch figma="border/border-light" kind="border" cls="border-stroke-light" />
@@ -307,9 +308,17 @@ export const Primitives: Story = {
         ]}
       />
       <Ramp
-        name="color/parabrand (2, 5, 11)"
-        boxes={['bg-parabrand-2', 'bg-parabrand-5', 'bg-parabrand-11']}
+        name="color/parabrand (2, 5, 6, 7, 11, 14)"
+        boxes={[
+          'bg-parabrand-2',
+          'bg-parabrand-5',
+          'bg-parabrand-6',
+          'bg-parabrand-7',
+          'bg-parabrand-11',
+          'bg-parabrand-14',
+        ]}
       />
+      <Ramp name="color/yellow (5, 7)" boxes={['bg-yellow-5', 'bg-yellow-7']} />
     </div>
   ),
 };

@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-
 import { RideSummaryPreview } from './ride-summary-preview';
+import type { RecordingTrail } from '../map/recording-trail';
 
 /** A walk to the stop, then a jeep east along Aurora Blvd and Marcos Highway. */
 const TRAIL: RecordingTrail = {

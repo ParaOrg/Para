@@ -12,6 +12,8 @@ sources beside them by `subset.sh`, which says what the subset holds and how
 to run it again. The build copies them and runs no Python, and holds them
 under check-build's font budget.
 
-**Unwired:** Cubao Free's three .otf sources in `cubao/`, until a design
-uses one. Wiring a face is one @font-face
+**Unwired:** Cubao Free's three .otf sources in `cubao/` and Quiapo Free's .ttf in `quiapo/`, until a
+design uses one. Both are under the SIL Open Font License 1.1, whose text sits beside each
+(`cubao/OFL.txt`, `quiapo/OFL.txt`). Nothing builds them; the signboard lettering tool in
+`scripts/signboards/` reads them to draw signboard letters. Wiring a face is one @font-face
 block and, if new to the scale, one token.

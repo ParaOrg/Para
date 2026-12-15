@@ -17,7 +17,7 @@
 // comes, unless a finger has moved the map first (or, at 1280×800, an
 // arrow key or a shift-drag box zoom), the map file asked for by the page
 // as it is read and that request taken by the app, and the page's own
-// gray "Loading map…" before the app runs, taken over unchanged, and gone
+// loader, "Loading the map…", before the app runs, taken over unchanged, and gone
 // with the first frame that draws the routes, or at the map's 'load' when
 // that comes first (the owner's answer to question A, 2026-10-06); the
 // forgiving ±20 px tap, with a negative control well outside the box; the
@@ -52,8 +52,8 @@ import {
 import { openingCamera } from './lib/framing.mjs';
 import { centroidOf, pointInPolygon } from './lib/geo.mjs';
 import {
-  PAPUNTA_ID,
-  PAPUNTA_TAP,
+  PABALIK_ID,
+  PABALIK_TAP,
   TWO_WAY_MAP,
   WEST_TERMINAL,
   serveTwoWayMap,
@@ -320,23 +320,20 @@ function openingRecorder() {
 await page.addInitScript(openingRecorder);
 
 /**
- * In the page, before the app starts: the moment MapView's own "Loading
- * map…" goes, and the map then (the owner's answer to question A of the
+ * In the page, before the app starts: the moment the map's loader (index.html's,
+ * which MapView takes over) goes, and the map then (the owner's answer to question A of the
  * cheap-phone report, 2026-10-06) — whether its 'load' had come
  * (window.__map, which MapView hands out at it) and how many of the routes
  * it drew on the screen (its resting line layer's rendered features).
  */
 function liftRecorder() {
   window.__lift = null;
-  let text = null;
+  let loader = null;
   const look = () => {
     if (window.__lift) return;
-    // MapView's own: index.html's, which has no class, goes as the app first renders.
-    text ??=
-      [...document.querySelectorAll('div.pointer-events-none > p')].find(
-        (e) => e.textContent === 'Loading map…',
-      ) ?? null;
-    if (!text || text.isConnected) return;
+    // index.html's loader: MapView marks it gone as the routes are drawn, then takes it away.
+    loader ??= document.getElementById('map-loader');
+    if (!loader || (loader.isConnected && loader.dataset.state !== 'gone')) return;
     const m = window.__mapEarly;
     let drawn = null;
     try {
@@ -350,7 +347,11 @@ function liftRecorder() {
     }
     window.__lift = { at: Math.round(performance.now()), loaded: !!window.__map, drawn };
   };
-  new MutationObserver(look).observe(document, { subtree: true, childList: true });
+  new MutationObserver(look).observe(document, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['data-state'],
+  });
 }
 
 /**
@@ -916,6 +917,64 @@ check(
   await keysPage.keyboard.press('Escape');
   await sheet.waitFor({ state: 'detached' });
 
+  // What's new, the sheet's first row (Figma "Proposal: Update dialog", way in 1): the changelog
+  // page at its own address, over the whole map, the focus on its title. Back, Escape and the
+  // browser's Back each close it, the focus back on the ⓘ and the address the map's again.
+  const whatsNew = keysPage.getByTestId('whats-new');
+  const whatsNewRow = sheet.getByRole('link', { name: /What’s new in Para/ });
+  const addressQuery = () => new URL(keysPage.url()).search;
+  const isFocusOnTitle = () =>
+    keysPage
+      .waitForFunction(
+        () =>
+          document.activeElement?.tagName === 'H1' &&
+          document.activeElement.textContent === 'What’s new',
+        null,
+        { timeout: 5000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+  const openWhatsNew = async () => {
+    await info.click();
+    await sheet.waitFor();
+    await whatsNewRow.click();
+    await whatsNew.waitFor();
+    await isFocusOnTitle();
+  };
+  await info.click();
+  await sheet.waitFor();
+  const firstRow = await sheet.getByRole('link').first().textContent();
+  await whatsNewRow.click();
+  await whatsNew.waitFor();
+  await sheet.waitFor({ state: 'detached' });
+  await whatsNew.getByRole('heading', { level: 2 }).first().waitFor();
+  check(
+    "  its first row, What's new in Para, opens the changelog at /?whats-new: the sheet gone, the map inert, the focus on its title, the versions listed",
+    !!firstRow?.startsWith('What’s new in Para') &&
+      addressQuery() === '?whats-new' &&
+      (await isMapInert()) &&
+      (await isFocusOnTitle()),
+    `${firstRow}; ${addressQuery()}`,
+  );
+  await whatsNew.getByRole('button', { name: 'Back' }).click();
+  await whatsNew.waitFor({ state: 'detached' });
+  check(
+    "  its Back goes back to the map: the address the map's, the focus on the ⓘ, the map live",
+    addressQuery() === '' && (await isFocusOnInfo()) && !(await isMapInert()),
+    addressQuery(),
+  );
+  await openWhatsNew();
+  await keysPage.keyboard.press('Escape');
+  await whatsNew.waitFor({ state: 'detached' });
+  const isBackOnEscape = addressQuery() === '' && (await isFocusOnInfo());
+  await openWhatsNew();
+  await keysPage.goBack();
+  await whatsNew.waitFor({ state: 'detached' });
+  check(
+    "  Escape closes it too, and so does the browser's Back, the focus on the ⓘ each time",
+    isBackOnEscape && addressQuery() === '' && (await isFocusOnInfo()),
+  );
+
   // Less motion asked for: no slide either way, shown and gone at once.
   await keysPage.emulateMedia({ reducedMotion: 'reduce' });
   await info.click();
@@ -934,6 +993,21 @@ check(
     isStill && isGoneAtOnce && (await isFocusOnInfo()),
   );
   await keysPage.emulateMedia({ reducedMotion: null });
+
+  // A link to the changelog opens it with the map; its Back stays in Para, on the map's address.
+  // Nothing on the map opened it, so the focus goes to the ⓘ, not to the body.
+  await keysPage.goto(`${BASE}/?whats-new`, { waitUntil: 'load' });
+  await whatsNew.waitFor();
+  await whatsNew.getByRole('button', { name: 'Back' }).click();
+  await whatsNew.waitFor({ state: 'detached' });
+  check(
+    "  a link to /?whats-new opens the changelog over the map, and its Back leaves the map's address, the focus on the ⓘ",
+    new URL(keysPage.url()).pathname === '/' &&
+      addressQuery() === '' &&
+      !(await isMapInert()) &&
+      (await isFocusOnInfo()),
+    keysPage.url(),
+  );
   await keysPhone.context.close();
 }
 const noHScroll = (p) =>
@@ -950,8 +1024,8 @@ check(
 // scale bar, so its first tiles are those of the view it keeps. With the
 // file still on its way it is made at the centre, zoom 11, and goes to that
 // view as the file comes, unless a finger has moved the map by then. And before the app's script has run, the page
-// itself shows the map's gray "Loading map…", which the app's own replaces
-// unchanged; that goes at the first frame that draws the routes, before
+// itself shows the map's loader, "Loading the map…" on the map's gray, which
+// the app takes over unchanged; that goes at the first frame that draws the routes, before
 // the map's 'load' while the basemap's tiles are on their way, or at the
 // 'load' when no route is drawn by then (the owner's answer to question A
 // of the cheap-phone report, 2026-10-06).
@@ -1048,14 +1122,14 @@ if (runsPart(3)) {
   {
     const { p, release } = await heldBack();
     const made = await p.evaluate(() => window.__opening.made);
-    // Its 'load' before any route to draw: "Loading map…" goes at it, as it
-    // always did (the owner's answer to question A, 2026-10-06).
+    // Its 'load' before any route to draw: the loader goes at it, as
+    // "Loading map…" always did (the owner's answer to question A, 2026-10-06).
     const lift = await p
       .waitForFunction(() => window.__lift, null, { timeout: 5000 })
       .then((h) => h.jsonValue())
       .catch(() => null);
     check(
-      "  the file still on its way, the map's 'load' first: \"Loading map…\" goes at the 'load', with no route on the screen",
+      "  the file still on its way, the map's 'load' first: the loader goes at the 'load', with no route on the screen",
       !!lift && lift.loaded && lift.drawn === 0,
       lift
         ? `gone at ${lift.at} ms, ${lift.loaded ? "after the map's 'load'" : "before the map's 'load'"}, ${lift.drawn} route(s) drawn`
@@ -1170,27 +1244,31 @@ if (runsPart(3)) {
     await wide.close();
   }
 
-  // The page before the app: its own gray "Loading map…", read with no
-  // script at all, against the app's own while the map waits for its style;
-  // then the app's, gone as the routes are drawn, the basemap's tiles held.
-  /** "Loading map…" on page `p`: how many, and the first's text and the gray under it, as drawn. */
+  // The page before the app: its loader, "Loading the map…" on the map's gray,
+  // read with no script at all, against the same loader the app has taken over
+  // while the map waits for its style; then gone as the routes are drawn, the
+  // basemap's tiles held.
+  /** The loader's line on page `p`: how many showing, and the first's text and the gray under it, as drawn. */
   // Measured once Livvic Regular, the face it is drawn in, has loaded on both sides: a width read
   // while the fallback still shows would compare two faces, not the page and the app.
   const loadingLook = (p) =>
     p.evaluate(async () => {
       await document.fonts.load("400 0.875rem 'Livvic'");
       await document.fonts.ready;
-      const ps = [...document.querySelectorAll('p')].filter(
-        (e) => e.textContent === 'Loading map…',
+      // A loader marked gone is fading out, about to be taken away. The line holds its slow words
+      // too, hidden till 8 s: its first words are their own span.
+      const ps = [...document.querySelectorAll('p, .map-loader-line > span')].filter(
+        (e) => e.textContent === 'Loading the map…' && !e.closest('[data-state="gone"]'),
       );
       const el = ps[0];
       if (!el) return { count: 0 };
       const s = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      // The gray: the page's own screen, or MapView's wrapper under its map.
-      const under = el.parentElement.style.backgroundColor
-        ? el.parentElement
-        : document.querySelector('.bg-surface-secondary');
+      // The gray: the page's own loader, or, once MapView has taken it over and cleared it,
+      // MapView's wrapper under its map.
+      const screen = document.getElementById('map-loader');
+      const under =
+        screen && !screen.dataset.state ? screen : document.querySelector('.bg-surface-secondary');
       const g = under ? under.getBoundingClientRect() : null;
       return {
         count: ps.length,
@@ -1214,9 +1292,9 @@ if (runsPart(3)) {
   const own = await loadingLook(sp);
   await still.close();
   check(
-    'before the app runs, the page shows the map\'s gray "Loading map…", with no data-directions or data-dock-host (the owner\'s Q4)',
+    'before the app runs, the page shows its loader, "Loading the map…" on the map\'s gray, with no data-directions or data-dock-host (the owner\'s Q4)',
     own.count === 1 && own.marks === 0 && own.gray.startsWith('oklch(0.97 0 none) 0,0,390,844'),
-    `${own.count} "Loading map…"; ${own.marks} marked; gray ${own.gray}`,
+    `${own.count} "Loading the map…"; ${own.marks} marked; gray ${own.gray}`,
   );
   const ap = await context.newPage();
   watch(ap);
@@ -1331,7 +1409,7 @@ const snapshot = await page.evaluate(async () => {
 for (const r of snapshot.routes) r.bbox = bboxOf(r.coords);
 /**
  * The directions the map draws at rest, and so the only ones a tap on a line finds: each route the
- * one way round, facing the middle of Para's routes (resting-map.ts), as the tap layer's
+ * one way round, the way its list shows it by default (resting-map.ts), as the tap layer's
  * filter names them. Every direction with no such filter.
  */
 const restingIds = new Set(
@@ -1375,10 +1453,26 @@ const farelessIds = new Set(
   ),
 );
 /**
+ * The directions a route list shows turned, with Vice Versa: on each route, the one that does not
+ * leave from its north end (its east end on a route mainly east–west). This suite shares no
+ * location, so the commuter's place never decides (compass-way.ts, backOf).
+ */
+const turnedIds = new Set(
+  await page.evaluate(
+    (directions) =>
+      import('/src/features/routes/model/compass-way.ts').then(({ compassWay }) =>
+        directions.filter((v) => compassWay(null)(v, directions)).map((v) => v.id),
+      ),
+    fileDirections,
+  ),
+);
+/** The `back` a list holds to show direction `d`. */
+const listBack = (d) => turnedIds.has(d.id);
+/**
  * What a trip on direction `id` lists behind its ‹ when it was opened on its
  * own (the owner's ask, 2026-09-29): the directions, drawn and the same way
- * round, of its route and of every route sharing its head or its tail — its
- * own included. The trip has ‹ when that is more than itself.
+ * round on a list, of its route and of every route sharing its head or its
+ * tail — its own included. The trip has ‹ when that is more than itself.
  */
 const fanOf = (id) => {
   const v = fileDirections.find((d) => d.id === id);
@@ -1389,7 +1483,7 @@ const fanOf = (id) => {
     (!!head && d.route.headHotspotId === head) ||
     (!!tail && d.route.tailHotspotId === tail);
   return fileDirections.filter(
-    (d) => d.reversed === v.reversed && (d.shape?.coordinates?.length ?? 0) > 1 && shares(d),
+    (d) => listBack(d) === listBack(v) && (d.shape?.coordinates?.length ?? 0) > 1 && shares(d),
   );
 };
 
@@ -4090,33 +4184,33 @@ if (runsPart(3)) {
     for (let i = 0; i < (await items.count()); i++) itemTexts.push(await items.nth(i).innerText());
     // Since 2026-09-25 the sheet lists the routes one way round under the
     // place they leave from — "Tala", then → SM Fairview — so a route's row is
-    // its far end, under a heading that is where it leaves from. Outbound where
-    // an outbound line was under the tap, the way back where only ways back
-    // were (the rule of 2026-09-25): the shared stretch found may be the two
-    // routes' ways back (their way home can take another road), as the
-    // owner's Bagong Silang Kanan 5 routes of 2026-09-29 are, both coming home
-    // from Philcoa and SM Fairview.
+    // its far end, under a heading that is where it leaves from. Each route its
+    // default way where a line on it was under the tap, turned where only
+    // turned ones were (listBack): the shared stretch found may be the two
+    // routes' turned ways (a way can take another road), as the owner's
+    // Bagong Silang Kanan 5 routes of 2026-09-29 are, both coming home from
+    // Philcoa and SM Fairview.
     const endsOf = (name) => name.replace(/ via .*$/, '').split(' – ');
-    const wayBack = [shared.a, shared.b].every(
-      (r) => fileDirections.find((d) => d.id === r.id)?.reversed === true,
+    const wayBack = [shared.a, shared.b].every((r) =>
+      listBack(fileDirections.find((d) => d.id === r.id) ?? {}),
     );
     // Every line under the tap is listed: a route with nothing drawn the way
     // round the list shows is listed by the line that was hit, under the place
     // that leaves from (chooserDepartures), as SM Fairview → Cubao's stretch
     // on Novaliches → Tala lists Novaliches → Tala on the outbound list.
     const isDrawnInFile = (d) => (d.shape?.coordinates?.length ?? 0) > 1;
-    /** Whether the list shows route `r` the way back: the list's way if drawn, else its line hit. */
-    const shownBack = (r) => {
+    /** The direction of route `r` the list shows: the one on the list's way if drawn, else its line hit. */
+    const shownDirection = (r) => {
       const hit = fileDirections.find((d) => d.id === r.id);
-      const drawnThatWay = fileDirections.some(
-        (d) => d.routeId === hit?.routeId && d.reversed === wayBack && isDrawnInFile(d),
+      const thatWay = fileDirections.find(
+        (d) => d.routeId === hit?.routeId && listBack(d) === wayBack && isDrawnInFile(d),
       );
-      return drawnThatWay ? wayBack : hit?.reversed === true;
+      return thatWay ?? hit;
     };
     /** Where a route leaves from and goes to, the way round the list shows it. */
     const shownWay = (r) => {
       const [head, tail] = endsOf(r.signboard);
-      return shownBack(r) ? { from: tail, to: head } : { from: head, to: tail };
+      return shownDirection(r)?.reversed ? { from: tail, to: head } : { from: head, to: tail };
     };
     // The route list counts its cards, one per place and mode the routes leave from: two jeeps
     // out of Tala are "1 Route", a jeep and a bus out of Tala "2 Routes". It draws no header, so
@@ -4140,7 +4234,7 @@ if (runsPart(3)) {
       String(named),
     );
     check(
-      `  it lists both routes ${wayBack ? 'the way back' : 'outbound'} where drawn so, else the way hit, one row each, under the place each leaves from`,
+      `  it lists both routes ${wayBack ? 'turned' : 'their default way'} where drawn so, else the way hit, one row each, under the place each leaves from`,
       itemTexts.length === 2 &&
         [shared.a, shared.b].every((r) => {
           const { from, to } = shownWay(r);
@@ -5696,10 +5790,14 @@ if (runsPart(2)) {
       const ends = fan.map((d) => (d.name ?? '').split(' → '));
       const cards = await page.evaluate(
         ({ directions, back }) =>
-          import('/src/features/routes/model/departures.ts').then(
-            ({ routeCards }) => routeCards(directions, back).length,
+          Promise.all([
+            import('/src/features/routes/model/departures.ts'),
+            import('/src/features/routes/model/compass-way.ts'),
+          ]).then(
+            ([{ routeCards }, { compassWay }]) =>
+              routeCards(directions, back, 'way-round', compassWay(null)).length,
           ),
-        { directions: fan, back: fannedOne.reversed },
+        { directions: fan, back: listBack(fannedOne) },
       );
       const title = `${cards} ${cards === 1 ? 'Route' : 'Routes'}`;
       const named = await chooser.first().getAttribute('aria-label');
@@ -5858,8 +5956,8 @@ if (runsPart(2)) {
   );
   await waitForSource(page, 'saved-routes');
   {
-    await jumpTo(page, PAPUNTA_TAP);
-    const [x, y] = await project(page, PAPUNTA_TAP);
+    await jumpTo(page, PABALIK_TAP);
+    const [x, y] = await project(page, PABALIK_TAP);
     const box = await canvasBox();
     await mapTap(box.x + x, box.y + y);
     await page
@@ -5873,8 +5971,8 @@ if (runsPart(2)) {
       .catch(() => {});
     const lit = (await litIds(page)) ?? [];
     check(
-      'on the made-up map, a tap on its line opens its trip, Papunta lit',
-      (await trip().count()) > 0 && lit.length === 1 && lit[0] === PAPUNTA_ID,
+      'on the made-up map, a tap on its resting line opens its trip, Pabalik lit',
+      (await trip().count()) > 0 && lit.length === 1 && lit[0] === PABALIK_ID,
       `"${await tripLabel()}"; lit ${JSON.stringify(lit)}`,
     );
     if ((await trip().count()) > 0) {

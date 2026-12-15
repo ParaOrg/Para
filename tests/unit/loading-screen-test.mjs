@@ -1,73 +1,101 @@
-// The page's own "Loading map…" (the owner's Q4, 2026-10-04): the root
-// index.html shows the map's gray loading state from its first paint, until
-// the app's first render replaces it with MapView's own. Written out in the
-// page, so this holds it to what MapView draws and to the tokens it draws
-// with; phone-test holds the two to each other as the browser draws them.
+// The map's loader (Figma 5158:2708): the jeepney and "Loading the map…", drawn by the root
+// index.html from its first paint, before any of the app's script, and taken over by MapView.
+// The page asks for it with a placeholder that the build and the dev server fill
+// (scripts/node/vite-plugins/map-loader.ts); this holds that to the page, its words to the
+// design's, and its stylesheet and drawing to the tokens. phone-test holds it to the page as the
+// browser draws it.
 //
-//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/loading-screen-test.mjs
+//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/loading-screen-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import {
+  MAP_LOADER_PLACEHOLDER,
+  mapLoaderInPage,
+} from '../../scripts/node/vite-plugins/map-loader.ts';
+import { SLOW_AFTER_MS } from '../../src/features/routes/map/map-load-state.ts';
+
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const page = read('../../index.html');
 const studio = read('../../studio/index.html');
+const contribute = read('../../contribute/index.html');
 const mapView = read('../../src/features/routes/map/map-view.tsx');
+const css = read('../../src/features/routes/map/map-loader.css');
+const jeepney = read('../../src/features/routes/map/jeepney.svg');
 const tokens = read('../../src/design-system/foundation/tokens.css');
 const tailwind = read('../../node_modules/tailwindcss/theme.css');
 const fonts = read('../../src/design-system/foundation/fonts.css');
 
-/** A Tailwind theme value as its theme.css writes it, spaces folded. */
-const theme = (name) => {
-  const m = new RegExp(`\\s${name}:\\s*([^;]+);`).exec(tailwind);
-  assert.ok(m, `${name} in tailwindcss/theme.css`);
+/** A custom property's value as `source` writes it, spaces folded. */
+const valueIn = (source, name) => {
+  const m = new RegExp(`\\s${name}:\\s*([^;]+);`).exec(source);
+  assert.ok(m, `${name}`);
   return m[1].replace(/\s+/g, ' ').trim();
 };
-/** The style attribute's declarations, in order: [property, value]. */
-const declarations = (style) =>
-  style
+/** The declarations of the stylesheet's first rule for `selector`, in order: [property, value]. */
+const rule = (selector) => {
+  const at = css.indexOf(`\n${selector} {`);
+  assert.ok(at >= 0, `map-loader.css has ${selector}`);
+  const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+  return body
     .split(';')
     .map((d) => d.trim())
     .filter(Boolean)
-    .map((d) => {
-      const at = d.indexOf(':');
-      // Spaces folded: Prettier breaks a long value, the font list, over lines.
-      return [
-        d.slice(0, at).trim(),
-        d
-          .slice(at + 1)
-          .trim()
-          .replace(/\s+/g, ' '),
-      ];
-    });
-/** The last value given to `property`: the one a browser that reads it all keeps. */
-const last = (decls, property) => decls.filter(([p]) => p === property).at(-1)?.[1];
+    .map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]);
+};
+const values = (decls, property) => decls.filter(([p]) => p === property).map(([, v]) => v);
 
-// Prettier breaks the tags and their style attributes over lines; the markup is the same.
-const root =
-  /<div id="root">\s*<div\s+style="([^"]+)"\s*>\s*<p\s+style="([^"]+)"\s*>\s*Loading map…\s*<\/p>\s*<\/div>\s*<\/div>/.exec(
-    page,
-  );
+/** The page as the build hands it out: the plugin's markup in place, its stylesheet in <head>. */
+const handler = mapLoaderInPage().transformIndexHtml.handler;
+const built = handler(page);
 
-test('the root page holds "Loading map…" inside #root, the only thing there, for React to replace', () => {
-  assert.ok(
-    root,
-    'index.html: <div id="root"><div style=…><p style=…>Loading map…</p></div></div>',
+test('the root page asks for the loader beside an empty #root, before its script', () => {
+  assert.match(page, /<div id="root"><\/div>/, 'React empties #root; the loader is not in it');
+  const at = page.indexOf(MAP_LOADER_PLACEHOLDER);
+  assert.ok(at > page.indexOf('<div id="root"></div>'));
+  assert.ok(at < page.indexOf('<script type="module" src="/src/app/public-map/main.tsx">'));
+  for (const [name, other] of [
+    ['studio', studio],
+    ['contributor', contribute],
+  ]) {
+    assert.equal(other.includes(MAP_LOADER_PLACEHOLDER), false, `the ${name} page has none`);
+    assert.equal(handler(other), other, `the ${name} page is left alone`);
+  }
+});
+
+test('the build fills it: the jeepney, the words and the failure, with the stylesheet inline', () => {
+  assert.equal(built.html.includes(MAP_LOADER_PLACEHOLDER), false);
+  assert.match(built.html, /<div id="map-loader">/);
+  assert.match(built.html, /<svg class="map-loader-jeepney"[^>]* aria-hidden="true"/);
+  assert.equal(/<!--[^>]*map-loader-cut/.test(built.html), false, "the drawing's notes left out");
+  assert.deepEqual(
+    built.tags.map((tag) => [tag.tag, tag.injectTo]),
+    [['style', 'head']],
   );
-  // The module script comes after it, as before: the app replaces it on its first render.
-  assert.ok(
-    page.indexOf('Loading map…') <
-      page.indexOf('<script type="module" src="/src/app/public-map/main.tsx">'),
+  assert.equal(built.tags[0].children.includes('/*'), false, 'the comments left out');
+  assert.match(built.tags[0].children, /#map-loader \{/);
+});
+
+test("its words are the design's, in English, a status line and an alert", () => {
+  assert.match(
+    built.html,
+    /<p class="map-loader-line" role="status"><span class="map-loader-loading">Loading the map…<\/span><span class="map-loader-slow">Still loading — your connection seems slow<\/span><\/p>/,
   );
-  assert.equal(
-    studio.includes('Loading map…'),
-    false,
-    "the studio's page opens on its sign-in and has none",
+  assert.match(built.html, /id="map-loader-failure" class="map-loader-failure" role="alert"/);
+  assert.match(
+    built.html,
+    /<h2>The map couldn’t load<\/h2>\s*<p>Check your connection, then try again\.<\/p>/,
   );
+  assert.match(
+    built.html,
+    /<h2>You’re offline<\/h2>\s*<p>Para needs the internet the first time it opens\. Connect to mobile data or Wi‑Fi, then try again\.<\/p>/,
+  );
+  assert.match(built.html, /<div class="map-loader-actions"><\/div>/, 'Try again goes in here');
 });
 
 test('it carries neither data-directions nor data-dock-host, nor a word of the registration', () => {
-  const body = page.slice(page.indexOf('<body>'));
+  const body = built.html.slice(built.html.indexOf('<body>'));
   assert.equal(/data-directions|data-dock-host/.test(body.replace(/<!--[\s\S]*?-->/g, '')), false);
   assert.equal(
     /registerSW|vite-plugin-pwa/.test(page),
@@ -76,39 +104,86 @@ test('it carries neither data-directions nor data-dock-host, nor a word of the r
   );
 });
 
-test("its gray is MapView's: bg-surface-secondary, Tailwind's neutral-100, over the whole screen", () => {
-  assert.match(mapView, /className="absolute inset-0 bg-surface-secondary"/);
-  assert.match(tokens, /--surface-secondary: var\(--color-neutral-100\);/);
-  const screen = declarations(root[1]);
-  assert.equal(last(screen, 'background-color'), theme('--color-neutral-100'));
-  assert.equal(
-    screen.find(([p]) => p === 'background-color')[1],
-    '#f5f5f5',
-    'the same gray in hex first, for a browser without oklch()',
-  );
-  for (const side of ['top', 'right', 'bottom', 'left']) assert.equal(last(screen, side), '0');
-  assert.equal(last(screen, 'position'), 'absolute');
-  assert.equal(last(screen, 'display'), 'grid');
-  assert.equal(last(screen, 'place-items'), 'center');
+test('the slow words come at 8 s by the stylesheet alone, before any script, as MapView says them', () => {
+  const seconds = `${SLOW_AFTER_MS / 1000}s`;
+  assert.deepEqual(values(rule('.map-loader-loading'), 'animation'), [
+    `map-loader-hide 0s ${seconds} forwards`,
+  ]);
+  assert.deepEqual(values(rule('.map-loader-slow'), 'visibility'), ['hidden']);
+  assert.deepEqual(values(rule('.map-loader-slow'), 'animation'), [
+    `map-loader-show 150ms ease-out ${seconds} forwards`,
+  ]);
+  // MapView's slow makes the words the line's own text (page-loader.ts), and fades it in.
+  assert.deepEqual(values(rule("#map-loader[data-state='slow'] .map-loader-line"), 'animation'), [
+    'map-loader-in 150ms ease-out',
+  ]);
 });
 
-/** The app's sans: the design system's own, which fonts.css sets over Tailwind's. */
-const appSans = () => {
-  const m = /\s--font-sans:\s*([^;]+);/.exec(fonts);
-  assert.ok(m, '--font-sans in src/design-system/foundation/fonts.css');
-  return m[1];
-};
+test('it never takes a tap over the page: only Try again and what is with it do', () => {
+  assert.deepEqual(values(rule('#map-loader'), 'pointer-events'), ['none']);
+  const taking = [...css.matchAll(/([^{}]+)\{[^}]*pointer-events: auto/g)].map((m) => m[1].trim());
+  assert.deepEqual(taking, [
+    "#map-loader:is([data-state='failed'], [data-state='offline']) .map-loader-actions",
+  ]);
+});
 
-test("its text is MapView's: text-sm, text-neutral-500, in the app's sans", () => {
-  assert.match(
-    mapView,
-    /<div className="pointer-events-none absolute inset-0 grid place-items-center">\s*<p className="text-sm text-neutral-500">Loading map…<\/p>/,
+test("its gray is the map's: bg-surface-secondary, Tailwind's neutral-100, over the whole screen", () => {
+  assert.match(mapView, /className="absolute inset-0 bg-surface-secondary"/);
+  assert.match(tokens, /--surface-secondary: var\(--color-neutral-100\);/);
+  const screen = rule('#map-loader');
+  assert.deepEqual(values(screen, 'background-color'), [
+    '#f5f5f5',
+    valueIn(tailwind, '--color-neutral-100'),
+  ]);
+  assert.deepEqual(values(screen, 'inset'), ['0']);
+  assert.deepEqual(values(screen, 'position'), ['absolute']);
+  assert.deepEqual(values(screen, 'font-family'), [valueIn(fonts, '--font-sans')]);
+});
+
+test('its words are in the tokens: text/secondary under, text/primary for the failure', () => {
+  assert.equal(valueIn(tokens, '--text-secondary'), 'var(--color-neutral-10)');
+  assert.equal(valueIn(tokens, '--text-primary'), 'var(--color-neutral-13)');
+  const secondary = valueIn(tokens, '--color-neutral-10');
+  const primary = valueIn(tokens, '--color-neutral-13');
+  assert.deepEqual(values(rule('.map-loader-line'), 'color'), [secondary]);
+  assert.deepEqual(values(rule('.map-loader-failure p'), 'color'), [secondary]);
+  assert.deepEqual(values(rule('.map-loader-failure h2'), 'color'), [primary]);
+});
+
+test("the jeepney's every colour is a token's, its parts the ones the stylesheet moves", () => {
+  const tokenHexes = new Set(
+    [...tokens.matchAll(/--color-[\w-]+:\s*(#[0-9a-f]{6});/gi)].map((m) => m[1].toLowerCase()),
   );
-  const text = declarations(root[2]);
-  assert.equal(last(text, 'color'), theme('--color-neutral-500'));
-  assert.equal(text.find(([p]) => p === 'color')[1], '#737373', 'the same gray in hex first');
-  assert.equal(last(text, 'font-size'), theme('--text-sm'));
-  assert.equal(last(text, 'line-height'), theme('--text-sm--line-height'));
-  assert.equal(last(text, 'font-family').replace(/'/g, '"'), appSans().replace(/'/g, '"'));
-  assert.equal(last(text, 'margin'), '0');
+  // White (the flag's) is Tailwind's own --color-white, which the semantic tokens build on
+  // (--surface, --content-inverse): its #fff, written out.
+  const white = valueIn(tailwind, '--color-white');
+  assert.equal(white, '#fff');
+  tokenHexes.add('#ffffff');
+  const colours = [...jeepney.matchAll(/(?:fill|stroke)="(#[0-9a-f]{3,8})"/gi)].map((m) =>
+    m[1].toLowerCase(),
+  );
+  assert.ok(colours.length > 0);
+  for (const colour of new Set(colours)) assert.ok(tokenHexes.has(colour), `${colour} is a token`);
+  assert.match(jeepney, /focusable="false"/);
+  assert.equal(jeepney.match(/class="map-loader-cut"/g)?.length, 3, 'three cuts for the boil');
+  assert.equal(jeepney.match(/class="map-loader-wheel"/g)?.length, 2, 'two wheels');
+  for (const part of ['map-loader-body', 'map-loader-dashes']) {
+    assert.match(jeepney, new RegExp(`class="${part}"`));
+    assert.match(css, new RegExp(`\\.${part} \\{`));
+  }
+});
+
+test('only transform and opacity move (visibility swaps the words), and none with reduced motion', () => {
+  for (const [, body] of css.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)) {
+    for (const [, property] of body.matchAll(/([\w-]+):/g)) {
+      // visibility flips once, discretely: nothing is laid out again.
+      assert.ok(['transform', 'opacity', 'visibility'].includes(property), `${property} animates`);
+    }
+  }
+  for (const [, transition] of css.matchAll(/transition:\s*([^;]+);/g)) {
+    assert.match(transition, /^(opacity \d+ms [\w-]+|none)$/);
+  }
+  const still = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
+  assert.match(still, /\.map-loader-jeepney \*,[^{]*\{\s*animation: none;/);
+  assert.match(still, /#map-loader \{\s*transition: none;/);
 });

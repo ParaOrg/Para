@@ -67,8 +67,8 @@ const isOwnTiles = basemapHost !== OPENFREEMAP_HOST;
 /**
  * The map's 'load' on page `p`, as a production build shows it (it keeps
  * its map to itself): MapView's `data-loaded`, set at the 'load'; no
- * failure banner;
- * and "Loading map…" gone. Not that the basemap's tiles are in: MapLibre
+ * failure in the loader (map-loader-markup.ts);
+ * and the loader gone. Not that the basemap's tiles are in: MapLibre
  * (6.7, tile_manager.ts, loaded()) counts a tile that failed as one that
  * came, so 'load' comes once every tile in view has come or failed, and
  * MapView's 'load' clears the banner a failed tile raised before it.
@@ -82,11 +82,10 @@ const isOwnTiles = basemapHost !== OPENFREEMAP_HOST;
 const mapLoad = (p) =>
   p.waitForFunction(
     () => {
-      const text = document.body.innerText;
+      const loader = document.getElementById('map-loader');
       return (
         !!document.querySelector('[data-testid="map-view"][data-loaded]') &&
-        !text.includes('The map failed to load') &&
-        !text.includes('Loading map…')
+        (!loader || loader.dataset.state === 'gone')
       );
     },
     null,
@@ -492,7 +491,7 @@ try {
     () => false,
   );
   check(
-    "offline: the map's 'load' comes: the design button up, no failure banner, no \"Loading map…\"",
+    "offline: the map's 'load' comes: the design button up, the loader gone with no failure",
     loaded,
   );
   await until(
@@ -521,8 +520,11 @@ try {
   await page.mouse.up();
   await page.waitForTimeout(3000);
   check(
-    'offline: panning into unseen tiles raises no failure banner',
-    !(await page.evaluate(() => document.body.innerText.includes('The map failed to load'))),
+    'offline: panning into unseen tiles raises no failure',
+    !(await page.evaluate(() => {
+      const text = document.body.innerText;
+      return text.includes('The map couldn’t load') || text.includes('You’re offline');
+    })),
   );
 
   await ctx.setOffline(false);

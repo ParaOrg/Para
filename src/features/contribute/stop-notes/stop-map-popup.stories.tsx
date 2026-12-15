@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { StopMapPopup } from './stop-map-popup';
+import type { RecordingTrail } from '../map/recording-trail';
 
 const AT: LngLat = [121.0567, 14.6539];
 const TRAIL: RecordingTrail = {

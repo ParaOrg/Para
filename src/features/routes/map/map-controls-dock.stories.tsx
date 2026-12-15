@@ -23,8 +23,8 @@ function Dock({ shows, ...props }: DockProps) {
     <MapControlsDock {...props}>
       {isList && (
         <ViceVersaButton
-          way="Papunta"
-          wayTo="Pabalik"
+          way="Vice Versa"
+          wayTo="Vice Versa"
           isSwitchable
           isBack={false}
           onSwitch={fn()}

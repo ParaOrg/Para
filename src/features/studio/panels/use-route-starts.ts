@@ -6,6 +6,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import type { AddWay } from './add-way';
 import { sameWayNotice } from './return-trip-notes';
+import type { SaveTarget } from './use-save-target';
 import { useOldParaRouteStart } from '../old-para-routes/use-old-para-route-start';
 import { useOsmRouteStart, type StartableDrawing } from '../osm-routes/use-osm-route-start';
 
@@ -19,6 +20,8 @@ interface UseRouteStartsOptions {
   hotspots: { hotspots: readonly Hotspot[] };
   /** Starts drawing a route's empty slot by hand (useLoopClosing's startReturnTrip). */
   startReturnTrip: (routeId: string) => void;
+  /** What the drawing saves into: a route's slot names a start's ends for it. */
+  target: Pick<SaveTarget, 'travelEnds'>;
 }
 
 /**
@@ -33,12 +36,19 @@ export function useRouteStarts({
   saved: { directions },
   hotspots: { hotspots },
   startReturnTrip,
+  target,
 }: UseRouteStartsOptions) {
   const onSlotStart = (routeId: string, line: readonly LngLat[]) => {
     const notice = sameWayNotice(directions, routeId, hotspots, line);
     if (notice) setNotice(notice);
   };
-  const osm = useOsmRouteStart({ map, draw, setNotice, onSlotStart });
+  const osm = useOsmRouteStart({
+    map,
+    draw,
+    setNotice,
+    onSlotStart,
+    travelEnds: target.travelEnds,
+  });
   const oldPara = useOldParaRouteStart({ map, draw, setNotice, onSlotStart });
 
   /** "+ Add route"'s choice for a route's undrawn direction. */

@@ -29,15 +29,17 @@ const text = (name) => readFileSync(dataPath(name), 'utf8');
 /**
  * The publish's own inputs, put back together from the committed index and
  * its line files: the rows as the publish holds them before it writes
- * (full lines as `shape`, the overviews and signboards beside).
+ * (full lines as `shape`, the overviews, signboards and lane sides beside).
  */
 function committedRows() {
   const index = JSON.parse(text('index.v6.json'));
   const overviews = new Map();
   const boardsOf = new Map();
-  const variants = index.variants.map(({ overview, signboards, metres, ...v }) => {
+  const laneSides = new Map();
+  const variants = index.variants.map(({ overview, signboards, metres, lane_side, ...v }) => {
     if (overview) overviews.set(v.id, overview);
     if (signboards) boardsOf.set(v.id, signboards);
+    if (lane_side) laneSides.set(v.id, lane_side);
     const shape = overview ? JSON.parse(text(`lines/${v.id}.json`)).shape : null;
     const { id, route_id, direction_name, origin_terminal, destination_terminal } = v;
     const { reversed, confidence, route } = v;
@@ -59,6 +61,7 @@ function committedRows() {
     context: {
       overviews,
       boardsOf,
+      laneSides,
       ...(index.source_revisions ? { sourceRevisions: index.source_revisions } : {}),
     },
   };
@@ -121,6 +124,22 @@ test('the committed map, put through the publish, is the committed files byte fo
   assert.equal(files.v4, text('index.v4.json'));
   assert.equal(files.v3, text('index.v3.json'));
   assert.equal(files.v2, text('index.json'));
+});
+
+test("a bus row ends with its lane side; a jeep row's text is what it was", () => {
+  const { index, all, context } = committedRows();
+  const jeep = all.variants.find((v) => v.route.mode === 'jeepney' && v.shape);
+  const bus = { ...jeep, id: 'bus-direction', route: { ...jeep.route, mode: 'bus' } };
+  const rows = { ...all, variants: [jeep, bus] };
+  const before = indexRowsOf(rows, { ...context, laneSides: new Map() });
+  const after = indexRowsOf(rows, { ...context, laneSides: new Map([[bus.id, -1]]) });
+  assert.equal(JSON.stringify(after.variants[0]), JSON.stringify(before.variants[0]));
+  assert.equal(
+    JSON.stringify(after.variants[1]),
+    JSON.stringify(before.variants[1]).replace(/}$/, ',"lane_side":-1}'),
+  );
+  // The app reads it: a file it would refuse is never written.
+  assert.doesNotThrow(() => stampFile(6, index.published_at, after));
 });
 
 test('a saved loop reaches shape 5 only: shapes 1 to 4 stay byte for byte what they were', () => {

@@ -23,7 +23,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <!--
-      Livvic Regular, the face "Loading map…" below is drawn in, declared here as fonts.css declares
+      Livvic Regular, the face the map's loader below is drawn in, declared here as fonts.css declares
       it, the same file and the same settings, so the page's own text is the app's from the first
       paint (in development the app's stylesheet comes with its script). The build rewrites both
       URLs to the one hashed file fonts.css uses: one download.
@@ -46,21 +46,19 @@
     </style>
   </head>
   <body>
+    <div id="root"></div>
     <!--
-      The map's own "Loading map…" (map-view.tsx), drawn by the page itself, so the first thing
-      painted is the map's gray and not a white page while the app's script downloads (the
-      owner's Q4, 2026-10-04): 355 kB on the wire then, about 3.3 s of a slow phone network, and
-      385 kB since the cheap-phone plan's step 14 (2026-10-05). React empties
-      #root as it first renders into it, and MapView's own takes its place in the same frame: the
-      same gray (bg-surface-secondary, Tailwind's neutral-100), the same text in the same face (the app's sans, Livvic),
-      size, line and colour (text-sm, text-neutral-500), in the same place, written out here
-      because in development the app's stylesheet comes with its script. The hex first, for a
-      browser without oklch(). No data-directions and no data-dock-host on it: the suites and the
-      cheap-phone timer read those off the app. tests/unit/loading-screen-test.mjs holds it to
-      MapView and the tokens; phone-test holds it to the page.
+      The map's loader: the jeepney and "Loading the map…" (map-loader-markup.ts, jeepney.svg,
+      map-loader.css), drawn by the page itself so the first thing painted is the map's gray, the
+      words and then the jeepney, not a white page while the app's script downloads. The build and
+      the dev server put it here (scripts/node/vite-plugins/map-loader.ts). Beside #root, not in
+      it: React empties #root as it first renders, and MapView takes this one over, marks it slow,
+      shows the failure in it and takes it away once the routes are drawn (page-loader.ts). Its
+      stylesheet brings the slow words at 8 s by itself, should the app's script come later. No data-directions and no data-dock-host on it: the suites and the
+      cheap-phone timer read those off the app. tests/unit/loading-screen-test.mjs holds it to the
+      tokens; phone-test holds it to the page.
     -->
-    <!-- prettier-ignore -->
-    <div id="root"><div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; background-color: #f5f5f5; background-color: oklch(97% 0 none)"><p style="margin: 0; font-family: 'Livvic', ui-sans-serif, system-ui, sans-serif; font-size: 0.875rem; line-height: calc(1.25 / 0.875); color: #737373; color: oklch(55.6% 0 none); -webkit-text-size-adjust: 100%">Loading map…</p></div></div>
+    <!-- map-loader -->
     <script type="module" src="/src/app/public-map/main.tsx"></script>
   </body>
 </html>

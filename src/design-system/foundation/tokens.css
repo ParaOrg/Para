@@ -290,9 +290,10 @@
   --brand-surface: var(--color-parabrand-900);
   --brand-surface-secondary: var(--color-parabrand-950);
   --brand-border: var(--color-parabrand-950);
+  --brand-surface-pale: var(--color-parabrand-100);
   /* The Add a stop note pill's ring (4707:9553): the time left in Brand/surface over this light
-     track. Figma draws the track in the palette's #ECECFF, with no variable of its own. */
-  --brand-ring-track: var(--color-parabrand-100);
+     track, Brand/surface-pale's #ECECFF. */
+  --brand-ring-track: var(--brand-surface-pale);
 
   /* Save on the Add a stop note card (4709:11002): Figma's card-(depreciated)/green, which the
      owner keeps off the route liveries, so it is named for what it does here. */
@@ -480,6 +481,7 @@
   --color-brand-surface: var(--brand-surface);
   --color-brand-surface-secondary: var(--brand-surface-secondary);
   --color-brand-border: var(--brand-border);
+  --color-brand-surface-pale: var(--brand-surface-pale);
   --color-brand-ring-track: var(--brand-ring-track);
   --color-save-surface: var(--save-surface);
   --color-save-border: var(--save-border);
@@ -783,6 +785,7 @@
  *   bg/surface/surface-secondary   --bg-surface-secondary
  *   bg/fill/fill                   --bg-fill
  *   bg/fill/fill-secondary         --bg-fill-secondary
+ *   bg/fill/fill-inverse           --bg-fill-inverse
  *   border/border                  --stroke-default
  *   border/border-light            --stroke-light
  *   border/border-secondary        --stroke-secondary
@@ -942,10 +945,18 @@
   --color-ferry-15: #040c1e;
 
   /* color/parabrand: only the steps a design binds yet (the studio's OSM routes page, 4995:2708,
-   * binds 2, 5 and 11 directly, with no semantic over them). The other steps join when used. */
+   * binds 2, 5 and 11 directly, with no semantic over them; the map's loader, jeepney.svg, binds
+   * 5, 6, 7, 11 and 14). The other steps join when used. */
   --color-parabrand-2: #f6f7ff;
   --color-parabrand-5: #dadaff;
+  --color-parabrand-6: #c1bfff;
+  --color-parabrand-7: #a39aff;
   --color-parabrand-11: #4900be;
+  --color-parabrand-14: #1c0058;
+
+  /* color/yellow: the steps the map's loader binds (jeepney.svg's stripe and headlight). */
+  --color-yellow-5: #fff085;
+  --color-yellow-7: #fcc800;
 }
 
 :root {
@@ -959,6 +970,7 @@
   --bg-surface-secondary: var(--color-neutral-4);
   --bg-fill: var(--bg-surface);
   --bg-fill-secondary: var(--color-neutral-4);
+  --bg-fill-inverse: var(--color-neutral-13);
   --stroke-light: var(--color-white);
   --stroke-default: var(--color-neutral-4);
   --stroke-secondary: var(--color-neutral-5);
@@ -995,6 +1007,7 @@
   --color-bg-surface-secondary: var(--bg-surface-secondary);
   --color-bg-fill: var(--bg-fill);
   --color-bg-fill-secondary: var(--bg-fill-secondary);
+  --color-bg-fill-inverse: var(--bg-fill-inverse);
   --color-stroke-light: var(--stroke-light);
   --color-stroke-default: var(--stroke-default);
   --color-stroke-secondary: var(--stroke-secondary);

@@ -15,7 +15,7 @@ interface TripEndsCardProps {
   via?: string;
   /** A loop's name, "UP – Ikot": its one place on the card, under the Ikot pill. Absent: not a loop. */
   loopName?: string;
-  /** The way ⇅ leads to, switchWord's (Pabalik, Papunta, a train's other bound): its name and tooltip. */
+  /** The way ⇅ leads to, switchWord's (a train's other bound, else VICE_VERSA): its name and tooltip. */
   way: string | null;
   /** False when the other way round has nothing drawn; ⇅ then rests disabled. */
   isSwitchable: boolean;
@@ -64,9 +64,9 @@ export function TripEndsCard({
               disabled={!isSwitchable}
               onClick={onSwitch}
             />
-            {/* The hint's words: the name says where a tap leads, this that it turns there. */}
+            {/* The hint's words: the name says where a tap leads, this what a tap does. */}
             <span id={hintId} className="sr-only">
-              turns to {way}
+              turns the trip round
             </span>
           </span>
         )}

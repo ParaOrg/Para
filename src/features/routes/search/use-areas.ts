@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { LngLat } from '@/shared/utils/geo';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
-import { MAX_AREA_RESULTS } from './search-rows';
 import { searchAreas, searchableAreas, type AreaMatch } from '../model/area-search';
 import type { Area, AreaOutlineGeometry } from '../published/area-file-schema';
 import type { AreaIndexRead } from '../published/fetch-areas';
@@ -32,7 +31,7 @@ export interface AreaSource {
   ask: () => void;
   /** Read it again after a failure. */
   retry: () => void;
-  /** The areas the query matches, best first, MAX_AREA_RESULTS at most; none until ready. */
+  /** Every area the query matches, best first (the rows list the first few); none until ready. */
   search: (query: string, from: LngLat | null) => AreaMatch[];
   /** The credit the data's licence asks for; empty until ready. */
   attribution: string;
@@ -63,7 +62,7 @@ export function useAreas(onPick: (area: Area) => void, load: AreaLoaders = AREA_
         const areas = searchableAreas(read.areas);
         setState({
           status: 'ready',
-          search: (query, from) => searchAreas(query, areas, from).slice(0, MAX_AREA_RESULTS),
+          search: (query, from) => searchAreas(query, areas, from),
           attribution: read.attribution,
           ids: new Set(read.areas.map((area) => area.id)),
         });
