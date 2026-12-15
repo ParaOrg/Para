@@ -11,7 +11,7 @@ import {
   STRIPE_TWINS,
   showModeStripes,
 } from '../../src/features/routes/map/mode-stripes.ts';
-import { LANE_MODES } from '../../src/features/routes/map/stripe-paint.ts';
+import { ACROSS, LANE_MODES } from '../../src/features/routes/map/stripe-paint.ts';
 import { LIVERY_LINE } from '../../src/features/routes/map/livery-line.ts';
 import { MAP_COLOURS } from '../../src/design-system/foundation/map-colours.ts';
 import { RESTING_LAYERS } from '../../src/features/routes/map/rail-rest-layers.ts';
@@ -33,32 +33,78 @@ const takes = (spec, f) => featureFilter(spec.filter, 'filter').filter({ zoom: 1
 
 const LIVERIES = ['jeep', 'uv-express', 'bus', 'ejeep', 'edsa-carousel'];
 
-test('one stripe layer a lane, its offset lane × width × the side, at 2.5, 3.5 and 5 px', () => {
+/** Equal to well under a thousandth of a pixel: the offsets are sums of decimals. */
+const near = (actual, expected, message) =>
+  assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual}, not ${expected}`);
+
+/** Each stop: zoom, a stripe's width, the gap, and each lane's centre for side +1. */
+const STOPS = [
+  {
+    zoom: 15,
+    width: 2.75,
+    gap: 0.9,
+    centre: { jeep: 0, 'uv-express': 4.65, bus: -3.65, ejeep: 10.3, 'edsa-carousel': -7.3 },
+  },
+  {
+    zoom: 16,
+    width: 3.85,
+    gap: 1.25,
+    centre: { jeep: 0, 'uv-express': 6.1, bus: -5.1, ejeep: 13.2, 'edsa-carousel': -10.2 },
+  },
+  {
+    zoom: 18,
+    width: 5.5,
+    gap: 1.8,
+    centre: { jeep: 0, 'uv-express': 8.3, bus: -7.3, ejeep: 17.6, 'edsa-carousel': -14.6 },
+  },
+];
+
+test('one stripe layer a lane: 2.75, 3.85 and 5.5 px wide, its lane centre times the side', () => {
   for (const livery of LIVERIES) {
     const stripe = layer(`mode-stripe-${livery}`);
     assert.ok(stripe, `a stripe for ${livery}`);
-    for (const [zoom, width] of [
-      [15, 2.5],
-      [16, 3.5],
-      [18, 5],
-    ]) {
-      assert.equal(at(stripe, 'line-width', zoom), width, `${livery} at ${zoom}`);
+    for (const { zoom, width, centre } of STOPS) {
+      near(at(stripe, 'line-width', zoom), width, `${livery}'s width at ${zoom}`);
       for (const side of [1, -1])
-        assert.equal(
-          at(stripe, 'line-offset', zoom, { side }) + 0,
-          LANE[livery] * width * side + 0,
+        near(
+          at(stripe, 'line-offset', zoom, { side }),
+          centre[livery] * side,
           `${livery} at ${zoom}, side ${side}`,
         );
     }
     // Flat outside the stops; a feature with no side reads +1.
-    assert.equal(at(stripe, 'line-width', 20), 5);
-    assert.equal(at(stripe, 'line-offset', 16, {}) + 0, LANE[livery] * 3.5 + 0);
+    near(at(stripe, 'line-width', 20), 5.5, `${livery} past 18`);
+    near(at(stripe, 'line-offset', 16, {}), STOPS[1].centre[livery], `${livery} with no side`);
   }
-  // Bus and UV Express either side of the jeep, E-Jeep and the Carousel outside them.
+});
+
+test('the lanes, fixed across the road, Carousel and bus left of the jeep, UV Express and E-Jeep right', () => {
   assert.deepEqual(
-    LIVERIES.map((l) => at(layer(`mode-stripe-${l}`), 'line-offset', 15) + 0),
-    [0, 2.5, -2.5, 5, -5],
+    ACROSS.map((l) => LANE[l]),
+    [-2, -1, 0, 1, 2],
   );
+});
+
+test('the gap shows between every two neighbouring lanes, a casing never covering one', () => {
+  const cased = new Set(['uv-express', 'ejeep']);
+  for (const { zoom, width, gap } of STOPS) {
+    // Each lane's left and right edge, its casing's where it has one, as the layers draw them.
+    const edges = ACROSS.map((livery) => {
+      const centre = at(layer(`mode-stripe-${livery}`), 'line-offset', zoom, { side: 1 });
+      const half = (width + (cased.has(livery) ? 2 : 0)) / 2;
+      return [centre - half, centre + half];
+    });
+    for (let i = 1; i < edges.length; i++)
+      near(
+        edges[i][0] - edges[i - 1][1],
+        gap,
+        `between ${ACROSS[i - 1]} and ${ACROSS[i]} at ${zoom}`,
+      );
+    // The whole bundle, the five lanes edge to edge: 5 widths, 4 gaps and the two casings.
+    near(edges[4][1] - edges[0][0], 5 * width + 4 * gap + 4, `the bundle at ${zoom}`);
+  }
+  // About 1–1.5 px of basemap between stripes at 16, the owner's ask.
+  assert.ok(STOPS[1].gap >= 1 && STOPS[1].gap <= 1.5);
 });
 
 test("each stripe wears its lit line's colour", () => {
@@ -76,7 +122,7 @@ test('casings for UV Express and E-Jeep alone, under their stripe; the dash for 
     const casing = layer(`mode-stripe-${livery}-casing`);
     assert.equal(ids.indexOf(casing.id) + 1, ids.indexOf(`mode-stripe-${livery}`));
     assert.equal(casing.paint['line-color'], MAP_COLOURS['Map/RouteLine/casing']);
-    assert.equal(at(casing, 'line-width', 16), 3.5 + 2, 'a pixel either side');
+    near(at(casing, 'line-width', 16), 3.85 + 2, 'a pixel either side');
     assert.deepEqual(
       casing.paint['line-offset'],
       layer(`mode-stripe-${livery}`).paint['line-offset'],
@@ -91,7 +137,7 @@ test('casings for UV Express and E-Jeep alone, under their stripe; the dash for 
   const carousel = layer('mode-stripe-edsa-carousel');
   assert.ok(ids.indexOf(dash.id) > ids.indexOf(carousel.id), 'over its stripe');
   assert.equal(dash.paint['line-color'], MAP_COLOURS['Map/RouteLine/Arrow/Rest']);
-  assert.equal(at(dash, 'line-width', 18), 5 * 0.4);
+  near(at(dash, 'line-width', 18), 5.5 * 0.4, 'the dash, 0.4 of the stripe');
   assert.deepEqual(dash.paint['line-dasharray'], [4, 5]);
   assert.deepEqual(dash.paint['line-offset'], carousel.paint['line-offset']);
 });

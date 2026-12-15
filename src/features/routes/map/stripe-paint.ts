@@ -2,7 +2,7 @@ import type { ExpressionSpecification } from 'maplibre-gl';
 
 import { MAP_COLOURS, MODE_COLOURS } from '@/design-system/foundation/map-colours';
 
-import type { LANE, Lane } from '../model/lanes';
+import type { LANE } from '../model/lanes';
 import type { TransportMode } from '../model/routes';
 
 /*
@@ -44,30 +44,73 @@ export const CASED: readonly StripeLivery[] = ['uv-express', 'ejeep'];
  */
 export const DASH_COLOUR = MAP_COLOURS['Map/RouteLine/Arrow/Rest'];
 
-/** A stripe's width, [zoom, px]: linear between, flat outside. Stripes touch, with no gap. */
-export const STRIPE_STOPS: readonly (readonly [number, number])[] = [
-  [15, 2.5],
-  [16, 3.5],
-  [18, 5],
+/**
+ * A stripe's width and the gap of basemap left between neighbouring stripes, [zoom, width px,
+ * gap px]: linear between, flat outside. The gap is about a third of the width at every zoom, so
+ * it scales as the stripes do.
+ */
+export const STRIPE_STOPS: readonly (readonly [number, number, number])[] = [
+  [15, 2.75, 0.9],
+  [16, 3.85, 1.25],
+  [18, 5.5, 1.8],
+];
+
+/** How far a casing shows past its stripe, each side. */
+export const CASING_PX = 1;
+
+/** The lanes across the road, left to right of a direction's drawing way: lane −2 to +2. */
+export const ACROSS: readonly StripeLivery[] = [
+  'edsa-carousel',
+  'bus',
+  'jeep',
+  'uv-express',
+  'ejeep',
 ];
 
 /** The stripes come in, and the violet line goes, across these zooms. */
 export const [FADE_FROM, FADE_TO] = [14.5, 15];
 
-/** A paint along STRIPE_STOPS, each stop's value worked out from the stripe's width there. */
+/** A paint along STRIPE_STOPS, each stop's value worked out from the width and gap there. */
 export function alongStops(
-  at: (width: number) => number | ExpressionSpecification,
+  at: (width: number, gap: number) => number | ExpressionSpecification,
 ): ExpressionSpecification {
-  return ['interpolate', ['linear'], ['zoom'], ...STRIPE_STOPS.flatMap(([z, w]) => [z, at(w)])];
+  return [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    ...STRIPE_STOPS.flatMap(([z, w, gap]) => [z, at(w, gap)]),
+  ];
+}
+
+/** What a stripe takes across the road: its width, and its casing's either side where it has one. */
+const footprint = (livery: StripeLivery, width: number): number =>
+  width + (CASED.includes(livery) ? 2 * CASING_PX : 0);
+
+/**
+ * How far a lane's centre sits from the road's centre, in px, to the right of the drawing way: the
+ * footprints of the stripes from the centre lane out to it, with a gap between each two. A casing
+ * is counted in its stripe's footprint, so it never covers a neighbour, and the lanes stay fixed
+ * whichever of them a road has.
+ */
+export function laneCentre(livery: StripeLivery, width: number, gap: number): number {
+  const centre = ACROSS.indexOf('jeep');
+  const at = ACROSS.indexOf(livery);
+  const between = at > centre ? ACROSS.slice(centre, at + 1) : ACROSS.slice(at, centre + 1);
+  const span =
+    between.reduce((sum, l) => sum + footprint(l, width), 0) -
+    footprint('jeep', width) / 2 -
+    footprint(livery, width) / 2 +
+    gap * (between.length - 1);
+  return Math.sign(at - centre) * span;
 }
 
 /**
- * Lane × width × the direction's lane side (+1 for a feature without one), to the right of its
- * drawing way. Data-driven in every lane, the centre's too, so all the stripe layers and their
- * casings are drawn by one GL program.
+ * The lane's centre times the direction's lane side (+1 for a feature without one). Data-driven in
+ * every lane, the centre's too, so all the stripe layers and their casings are drawn by one GL
+ * program.
  */
-export const offsetOf = (lane: Lane): ExpressionSpecification =>
-  alongStops((w) => ['*', lane * w, ['coalesce', ['get', 'side'], 1]]);
+export const offsetOf = (livery: StripeLivery): ExpressionSpecification =>
+  alongStops((w, gap) => ['*', laneCentre(livery, w, gap), ['coalesce', ['get', 'side'], 1]]);
 
 /** The stripes' opacity: in over FADE_FROM–FADE_TO. */
 export const FADE_IN: ExpressionSpecification = [

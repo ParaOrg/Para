@@ -6,6 +6,7 @@ import { SELECTED_CASING, SRC } from './saved-routes-layers';
 import {
   CASED,
   CASING_COLOUR,
+  CASING_PX,
   DASH_COLOUR,
   FADE_FROM,
   FADE_IN,
@@ -17,7 +18,6 @@ import {
   type StripeLivery,
 } from './stripe-paint';
 import type { Twin } from './warm-programs';
-import { LANE } from '../model/lanes';
 import type { TransportMode } from '../model/routes';
 
 /*
@@ -61,7 +61,7 @@ function stripeLayersOf(livery: StripeLivery): StripeLayer[] {
   const paint = (colour: string, width: ExpressionSpecification) => ({
     'line-color': colour,
     'line-width': width,
-    'line-offset': offsetOf(LANE[livery]),
+    'line-offset': offsetOf(livery),
     'line-opacity': FADE_IN,
   });
   const casing = CASED.includes(livery)
@@ -71,7 +71,7 @@ function stripeLayersOf(livery: StripeLivery): StripeLayer[] {
           filter,
           paint(
             CASING_COLOUR,
-            alongStops((w) => w + 2),
+            alongStops((w) => w + 2 * CASING_PX),
           ),
         ),
       ]
