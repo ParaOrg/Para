@@ -6,6 +6,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { LandmarkFileRead } from '@/features/routes/published/fetch-landmarks';
+import type { AreaLoaders } from '@/features/routes/search/use-areas';
 
 import { storesFrom, type Stores } from './store-search-data';
 import { StudioSearch } from './studio-search';
@@ -38,7 +39,56 @@ const LANDMARKS: LandmarkFileRead = {
       reach: [[121.0335, 14.6535]],
       aliases: ['TriNoma'],
     },
+    // The landmark file's barangay point: the area index's Tumana takes its place.
+    {
+      id: 'n9',
+      name: 'Tumana',
+      kind: 'barangay',
+      point: [121.0947, 14.6565],
+      reach: [[121.0947, 14.6565]],
+      aliases: [],
+    },
   ],
+};
+
+/** A city and one of its barangays, as the area index has them, and a square for any outline. */
+const AREAS: AreaLoaders = {
+  index: () =>
+    Promise.resolve({
+      attribution: '© OpenStreetMap contributors',
+      areas: [
+        {
+          id: 'r146949',
+          name: 'Marikina',
+          kind: 'city',
+          bbox: [121.07437, 14.61773, 121.13503, 14.67579],
+          label: [121.10558, 14.64096],
+        },
+        {
+          id: 'r1225795',
+          name: 'Tumana',
+          kind: 'barangay',
+          parent: 'r146949',
+          bbox: [121.0857, 14.65072, 121.1028, 14.66527],
+          label: [121.09472, 14.65654],
+        },
+      ],
+    }),
+  outline: () =>
+    Promise.resolve({
+      type: 'MultiPolygon',
+      coordinates: [
+        [
+          [
+            [121.08, 14.62],
+            [121.13, 14.62],
+            [121.13, 14.67],
+            [121.08, 14.67],
+            [121.08, 14.62],
+          ],
+        ],
+      ],
+    }),
 };
 
 /** Sample stores, one from each source, and a same-named twin Overture has 30 m away. */
@@ -158,6 +208,7 @@ const meta = {
     isDrawing: false,
     onOpenHotspot: fn(),
     loadLandmarks: () => Promise.resolve(LANDMARKS),
+    loadAreas: AREAS,
     loadStores: () => Promise.resolve(STORES),
   },
   // The studio's map box at a computer's size: the bar shows from @float up.
@@ -447,5 +498,64 @@ export const LookUpInGoogleMaps: Story = {
     );
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  },
+};
+
+const pick = async (canvasElement: HTMLElement, query: string, row: string) => {
+  await userEvent.type(field(canvasElement), query);
+  await waitFor(() =>
+    expect(within(canvasElement).getAllByRole('option')[0]).toHaveTextContent(row),
+  );
+  await userEvent.keyboard('{Enter}');
+};
+
+/**
+ * A city picked: listed after the studio's places with its kind, it is outlined, and "Hide
+ * boundary" under the field takes the outline away, focus back in the field.
+ */
+export const AreaCityOutlined: Story = {
+  render: (args) => <OnAnEmptyMap {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pick(canvasElement, 'marikina', 'MarikinaCity');
+    await expect(canvas.getByText('Showing Marikina’s boundary.')).toBeInTheDocument();
+    await expect(canvasElement.querySelectorAll('[data-testid="search-mark"]')).toHaveLength(0);
+    await userEvent.click(canvas.getByRole('button', { name: 'Hide boundary' }));
+    await expect(canvas.queryByRole('button', { name: 'Hide boundary' })).toBeNull();
+    await expect(canvas.getByText('Boundary hidden.')).toBeInTheDocument();
+    await expect(field(canvasElement)).toHaveFocus();
+  },
+};
+
+/**
+ * A barangay: one row, naming its city, in place of the landmark file's point of the same name.
+ * Picked, it gets the search's dot and no outline.
+ */
+export const AreaBarangayDot: Story = {
+  render: (args) => <OnAnEmptyMap {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'tumana');
+    await waitFor(() =>
+      expect(canvas.getAllByRole('option')[0]).toHaveTextContent('TumanaBarangay · Marikina'),
+    );
+    await expect(canvas.getAllByRole('option')).toHaveLength(1);
+    await expect(canvas.getByText(/^Areas ©/)).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('[data-testid="search-mark"]')).toHaveLength(1),
+    );
+    await expect(canvas.queryByRole('button', { name: 'Hide boundary' })).toBeNull();
+  },
+};
+
+/** The area index would not load: the studio's places still show, with a way to try again. */
+export const AreasFailed: Story = {
+  args: { loadAreas: { ...AREAS, index: () => Promise.reject(new Error('offline')) } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'cubao');
+    await expect(await canvas.findByText('Areas didn’t load.')).toBeVisible();
+    await expect(canvas.getAllByRole('option')[0]).toHaveTextContent('Cubao');
   },
 };
