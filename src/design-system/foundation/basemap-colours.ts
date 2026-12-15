@@ -10,10 +10,10 @@ export const BASEMAP_COLOURS = {
   'Map/Area/Commercial/surface': '#ece7df', // map-area/commercial
   'Map/Area/University/surface': '#efe3d6', // map-area/university
   'Map/Area/Hospital/surface': '#f6e4ea', // map-area/hospital
-  'Map/Label/Street/content-minor': '#7d7891', // map-label/street-minor
-  'Map/Label/Street/content-major': '#6f6a88', // map-label/street-major
-  'Map/Label/District/content': '#77738c', // map-label/district
-  'Map/Label/halo': '#f0eff4', // map-label/halo
+  'Map/Label/Street/content-minor': '#676572', // map-label/street-minor
+  'Map/Label/Street/content-major': '#5e5b67', // map-label/street-major
+  'Map/Label/District/content': '#65626f', // map-label/district
+  'Map/Label/halo': '#edecee', // map-label/halo
   'Map/Road/Band/surface': '#8f8aa3', // map-road/band
   'Map/Rail/MetroRailWayThree/Station/border': '#967906', // metro-rail-way-three/800
 } as const satisfies Record<`Map/${string}`, `#${string}`>;

@@ -164,10 +164,10 @@
   --color-map-area-commercial: #ece7df;
   --color-map-area-university: #efe3d6;
   --color-map-area-hospital: #f6e4ea;
-  --color-map-label-street-minor: #7d7891;
-  --color-map-label-street-major: #6f6a88;
-  --color-map-label-district: #77738c;
-  --color-map-halo: #f0eff4;
+  --color-map-label-street-minor: #676572;
+  --color-map-label-street-major: #5e5b67;
+  --color-map-label-district: #65626f;
+  --color-map-halo: #edecee;
   --color-map-road-band: #8f8aa3;
 
   /* Type: Figma's font/size, where it is not Tailwind's own. Base is base-upper, 17 (Tailwind's
