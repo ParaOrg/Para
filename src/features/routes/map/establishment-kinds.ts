@@ -45,9 +45,9 @@ export type EstablishmentGlyph =
   | 'airport';
 
 /**
- * 0: the malls; 1: the other big places directions name; 2: the schools, markets and police; 3:
- * the shops, banks, pharmacies, eateries and the rest. In the label tiers (place-name-looks.ts),
- * 0 is tier 2, 1 and 2 are tier 4, and 3 is tier 5.
+ * 0: the malls; 1: the other big places directions name; 2: schools, markets, police and fuel (a
+ * jeepney landmark); 3: the shops, banks, ATMs, pharmacies, eateries and the rest. In the label
+ * tiers (place-name-looks.ts), 0 is tier 2, 1 and 2 are tier 4, and 3 is tier 5.
  */
 export type EstablishmentTier = 0 | 1 | 2 | 3;
 
@@ -75,12 +75,12 @@ export const ESTABLISHMENT_KINDS: readonly EstablishmentKind[] = [
   { glyph: 'grocery', family: 'shopping', tier: 2, subclasses: ['supermarket'] },
   { glyph: 'school', family: 'education', tier: 2, classes: ['school'] },
   { glyph: 'police', family: 'safety', tier: 2, classes: ['police'] },
+  { glyph: 'fuel', family: 'transport', tier: 2, subclasses: ['fuel'] },
   { glyph: 'convenience', family: 'shopping', tier: 3, subclasses: ['convenience', 'general'] },
   { glyph: 'atm', family: 'money', tier: 3, classes: ['atm'] },
   { glyph: 'bank', family: 'money', tier: 3, classes: ['bank'] },
   { glyph: 'pharmacy', family: 'health', tier: 3, classes: ['pharmacy'] },
   { glyph: 'pharmacy', family: 'health', tier: 3, subclasses: ['chemist'] },
-  { glyph: 'fuel', family: 'transport', tier: 3, subclasses: ['fuel'] },
   { glyph: 'restaurant', family: 'food', tier: 3, classes: ['restaurant'] },
   { glyph: 'fast-food', family: 'food', tier: 3, classes: ['fast_food'] },
   { glyph: 'cafe', family: 'food', tier: 3, classes: ['cafe'] },

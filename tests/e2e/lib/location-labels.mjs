@@ -42,6 +42,8 @@ export const labelsNow = (page) =>
       tierOneAt: style.layers.findIndex((l) => l.id === 'establishments-1'),
       mallsAt: style.layers.findIndex((l) => l.id === 'establishments-0'),
       townsAt: style.layers.findIndex((l) => l.id === 'label_town'),
+      mainRoadsAt: style.layers.findIndex((l) => l.id === 'highway-name-major'),
+      districtsAt: style.layers.findIndex((l) => l.id === 'label_other'),
       // The places' layers, the rail station names and the anchor, in drawing order (PLACE_ORDER).
       placeOrder: style.layers
         .map((l) => l.id)
@@ -118,18 +120,21 @@ const listed = (ids) => ids.join(', ') || 'none';
 
 /**
  * Whether Monochrome's rail station names are drawn over the establishments of label tiers 4 and 5
- * and under the malls, tier 2, and the malls under the town names, tier 1 (establishment-order.ts),
- * so each placed before the one under it. False when one is missing: it is read only on
- * Monochrome, labels on.
+ * and over its main road and district names, and under the malls, tier 2, and the malls under the
+ * town names, tier 1 (establishment-order.ts), so each placed before the one under it. False when
+ * one is missing: it is read only on Monochrome, labels on.
  */
 const inLabelTiers = (now) =>
   now.railAt >= 0 &&
   now.tierOneAt >= 0 &&
   now.tierOneAt < now.railAt &&
+  now.mainRoadsAt >= 0 &&
+  now.mainRoadsAt < now.railAt &&
+  now.districtsAt < now.railAt &&
   now.railAt < now.mallsAt &&
   now.mallsAt < now.townsAt;
 const tierOrder = (now) =>
-  `rail names at ${now.railAt}, establishments-1 at ${now.tierOneAt}, the malls at ${now.mallsAt}, the town names at ${now.townsAt}`;
+  `rail names at ${now.railAt}, establishments-1 at ${now.tierOneAt}, main road names at ${now.mainRoadsAt}, district names at ${now.districtsAt}, the malls at ${now.mallsAt}, the town names at ${now.townsAt}`;
 
 /**
  * The places' layers as a map opened on a design draws them, bottom to top, by their label tiers

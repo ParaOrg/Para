@@ -97,7 +97,7 @@ test('each place goes to its tier alone, with its marker and its family colour',
     [place('bank'), 3, 'establishment-bank', 'money'],
     [place('shop', 'chemist'), 3, 'establishment-pharmacy', 'health'],
     [place('shop', 'general'), 3, 'establishment-convenience', 'shopping'],
-    [place('fuel', 'fuel'), 3, 'establishment-fuel', 'transport'],
+    [place('fuel', 'fuel'), 2, 'establishment-fuel', 'transport'],
     [place('hospital', 'clinic'), 3, 'establishment-doctor', 'health'],
     [place('fast_food', 'food_court'), 3, 'establishment-fast-food', 'food'],
     [place('toilets'), 3, 'establishment-toilet', 'services'],
@@ -349,7 +349,8 @@ const tierOrder = (ids) =>
 
 /**
  * Monochrome (Positron's names): the places of tiers 4 and 5 and its own places under its main road
- * names, its rail stations over them, the malls (tier 2) under its town names.
+ * names, its rail stations over those and its district names, under the malls (tier 2) under its
+ * town names.
  */
 const MONOCHROME_IN_TIERS = [
   'highway-name-minor',
@@ -360,10 +361,10 @@ const MONOCHROME_IN_TIERS = [
   'establishments-3',
   'establishments-2',
   'establishments-1',
-  RAIL_STOPS.id,
   'highway-name-major',
   'label_other',
   'label_village',
+  RAIL_STOPS.id,
   'establishments-0',
   'label_town',
   'label_city',

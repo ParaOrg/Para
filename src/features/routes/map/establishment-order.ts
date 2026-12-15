@@ -9,9 +9,9 @@ import { uncheckedAdds } from './unchecked-adds';
  * (place-name-looks.ts, basemap-name-tiers.ts): MapLibre places the top layer's symbols first, so
  * the higher tier is drawn higher and keeps its name where two meet. Bottom to top:
  *   - the establishments of label tiers 4 and 5, from tier 3 up to tier 1, over Monochrome's own
- *     places and house numbers and under its rail station names, all under the design's main road
- *     names (tier 3);
- *   - the malls (tier 2), beside the landmarks (landmark-markers.ts), under its town and city
+ *     places and house numbers, all under the design's main road names (tier 3);
+ *   - Monochrome's rail station names, over the main road, district and barangay names and under
+ *     the malls (tier 2), beside the landmarks (landmark-markers.ts), under its town and city
  *     names (tier 1).
  * A design without those names has them under `ESTABLISHMENT_ANCHOR`, the order kept, and Para's
  * own labels go over the anchor either way. A design switch keeps the order: the cell layers
@@ -93,7 +93,6 @@ export function placedAmongNames(
   const withOthers = insertedUnder(rest, roads, [
     ...layers.filter(isDesignPlace),
     ...[...others].reverse(),
-    ...layers.filter(isRailStops),
   ]);
   const towns = withOthers.find((layer) =>
     isTownNames({
@@ -102,7 +101,10 @@ export function placedAmongNames(
       filter: 'filter' in layer ? layer.filter : undefined,
     }),
   );
-  return insertedUnder(withOthers, towns?.id ?? ESTABLISHMENT_ANCHOR.id, [malls]);
+  return insertedUnder(withOthers, towns?.id ?? ESTABLISHMENT_ANCHOR.id, [
+    ...layers.filter(isRailStops),
+    malls,
+  ]);
 }
 
 /**
@@ -119,6 +121,7 @@ export function addAmongNames(
   for (const layer of layers) if (isDesignPlace(layer)) map.moveLayer(layer.id, roads);
   const adds = uncheckedAdds(map);
   for (const layer of [...others].reverse()) adds.addLayer(layer, roads);
-  for (const layer of layers) if (isRailStops(layer)) map.moveLayer(layer.id, roads);
-  adds.addLayer(malls, townNamesOrAnchor(map));
+  const towns = townNamesOrAnchor(map);
+  for (const layer of layers) if (isRailStops(layer)) map.moveLayer(layer.id, towns);
+  adds.addLayer(malls, towns);
 }
