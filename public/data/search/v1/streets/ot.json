@@ -1,6 +1,8 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"ot","places":["Antipolo","Banay-Banay","Batong Malake","Buguion","Burol","Cabuyao","Calumpit","Carmona","Dasmariñas","General Trias","Lantic","Los Baños","Makati","Manila","Mayamot","Pasong Camachile I","Pinagkaisahan","San Agustin 1","San Jose del Monte","San Juan","Taytay"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"ot","places":["Antipolo","Banay-Banay","Batong Malake","Buguion","Burol","Cabuyao","Calumpit","Carmona","Dasmariñas","General Trias","Lantic","Los Baños","Makati","Manila","Mayamot","Pasong Camachile I","Pinagkaisahan","San Agustin 1","San Jose del Monte","San Juan","Taytay","Teresa"],
 "streets":[
 ["w38415882","Mauricio Oteyza",2,11,2,121.23341,14.15517,121.23523,14.15668,121.23377,14.15598,["Ipil Drive"]],
+["w51768360","O. T. Cruz Street",2,21,-1,121.20393,14.5571,121.20549,14.56052,121.20478,14.55891],
+["w51768356","O. T. Cruz Street Extension",2,21,-1,121.20393,14.55681,121.20474,14.55711,121.20435,14.55695],
 ["w305900005","Otaru Street",2,7,10,121.04543,14.29096,121.04579,14.29117,121.04579,14.29117],
 ["w557479194","Oteiza Street",2,20,19,121.15732,14.55826,121.1575,14.55933,121.15742,14.55868],
 ["w28537131","Oton Street",2,12,16,121.04118,14.55583,121.04119,14.55711,121.04118,14.55667],

@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"aw","places":["Bagbag","Barangay 96","Caloocan","Nagkaisang Nayon","Naic","Quezon City"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"aw","places":["Bagbag","Barangay 96","Caloocan","Nagkaisang Nayon","Naic","Quezon City"],
 "streets":[
 ["w1213182212","Awit Street",2,4,-1,120.7996,14.32627,120.79984,14.32647,120.79983,14.32647],
 ["w10402264","Biglang Awa Street",2,2,1,120.99442,14.6531,120.99448,14.65719,120.99445,14.6549],

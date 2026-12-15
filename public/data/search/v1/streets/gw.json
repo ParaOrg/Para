@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"gw","places":["Antipolo","Calamba","Canlubang","San Isidro"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"gw","places":["Antipolo","Calamba","Canlubang","San Isidro"],
 "streets":[
 ["w1193843016","Gwapings Street",2,0,3,121.18808,14.58763,121.18902,14.58765,121.18876,14.58764],
 ["w1203397149","Gwen Street",2,1,2,121.08638,14.17896,121.08685,14.17942,121.08661,14.1793]

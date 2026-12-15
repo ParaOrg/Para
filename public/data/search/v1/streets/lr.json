@@ -1,7 +1,9 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"lr","places":["Caloocan","Manila","Taguig","Western Bicutan"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"lr","places":["BF Homes","Baesa","Caloocan","Manila","Parañaque","Quezon City","Taguig","Western Bicutan"],
 "streets":[
-["w582562306","LRB Road",2,0,-1,121.06415,14.77121,121.06652,14.77311,121.06506,14.7719],
-["w894249252","LRS Street",2,1,-1,121.00547,14.58439,121.00617,14.58531,121.00548,14.5847],
-["w1249999416","LRT Line 2 Legarda Station Path",2,1,-1,120.99263,14.60131,120.99265,14.6015,120.99263,14.60149],
-["w22988121","LRT Sunflower Street",2,2,3,121.04157,14.51197,121.04285,14.51428,121.04222,14.51311]
+["w23296950","L. R. Aguinaldo Street",2,4,0,121.02672,14.44907,121.02908,14.45128,121.02717,14.44977],
+["w582562306","LRB Road",2,2,-1,121.06415,14.77121,121.06652,14.77311,121.06506,14.7719],
+["w894249252","LRS Street",2,3,-1,121.00547,14.58439,121.00617,14.58531,121.00548,14.5847],
+["w1249999416","LRT Line 2 Legarda Station Path",2,3,-1,120.99263,14.60131,120.99265,14.6015,120.99263,14.60149],
+["w22988121","LRT Sunflower Street",2,6,7,121.04157,14.51197,121.04285,14.51428,121.04222,14.51311],
+["w79582154","Lucas R. Pascual Street",2,5,1,121.0087,14.66931,121.00965,14.67165,121.00912,14.67059,["L.R. Pascual Street"]]
 ]}

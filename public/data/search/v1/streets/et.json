@@ -1,16 +1,17 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"et","places":["Alangilan","Bacoor","Bagumbong","Batangas City","Binangonan","Cabuyao","Caloocan","Carmona","Don Bosco","Las Piñas","Malitlit","Malolos","Marikina","Milagrosa","Parañaque","Sala","San Roque","Santa Rosa","Talon Singko"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"et","places":["Alangilan","Bacoor","Bagumbong","Batangas City","Binangonan","Cabuyao","Caloocan","Carmona","Don Bosco","Las Piñas","Malitlit","Malolos","Manila","Marikina","Milagrosa","Parañaque","Sala","San Roque","Santa Rosa","Talon Singko"],
 "streets":[
 ["w158467716","Access Road to Angelus Eternal Garden Bacoor",2,1,-1,120.95,14.43901,120.95038,14.43921,120.95023,14.43911],
 ["w236522665","Eternity Street",2,3,0,121.06572,13.7842,121.06647,13.78424,121.06606,13.78422],
-["w29352478","Eternity Street",2,9,18,121.00141,14.4299,121.00184,14.43016,121.00141,14.43015],
+["w29352478","Eternity Street",2,9,19,121.00141,14.4299,121.00184,14.43016,121.00141,14.43015],
 ["w30036168","Ethan Street",2,11,-1,120.791,14.86852,120.79234,14.8695,120.79193,14.86919],
 ["w555594261","Ethan Street",2,6,2,121.0239,14.75817,121.02391,14.7584,121.02391,14.75839],
-["w145889437","Ethiopia Street",2,7,13,121.04465,14.30373,121.04538,14.30511,121.04488,14.30469],
-["w27423208","Ethiopia Street",2,14,8,121.03365,14.48126,121.03444,14.48328,121.03408,14.48238],
-["w32001115","Eton City Access Road",0,17,10,121.0977,14.25572,121.10679,14.26025,121.10203,14.25782],
-["w59264264","Eton City Exit",0,17,10,121.1069,14.25489,121.10897,14.26003,121.10837,14.25718],
-["w741157151","Malitlit - Eton Access Road",1,5,15,121.11328,14.26777,121.1196,14.27437,121.11606,14.27194],
-["w93722117","Malitlit - Eton Access Road",1,17,10,121.10555,14.26041,121.11329,14.26778,121.10888,14.26543],
+["w145889437","Ethiopia Street",2,7,14,121.04465,14.30373,121.04538,14.30511,121.04488,14.30469],
+["w27423208","Ethiopia Street",2,15,8,121.03365,14.48126,121.03444,14.48328,121.03408,14.48238],
+["w32001115","Eton City Access Road",0,18,10,121.0977,14.25572,121.10679,14.26025,121.10203,14.25782],
+["w59264264","Eton City Exit",0,18,10,121.1069,14.25489,121.10897,14.26003,121.10837,14.25718],
+["w741157151","Malitlit - Eton Access Road",1,5,16,121.11328,14.26777,121.1196,14.27437,121.11606,14.27194],
+["w93722117","Malitlit - Eton Access Road",1,18,10,121.10555,14.26041,121.11329,14.26778,121.10888,14.26543],
 ["w1211963982","Mount Etna Street",2,4,-1,121.20846,14.49656,121.20865,14.49672,121.20864,14.49672,["Mt. Etna"]],
-["w5019227","Mount Etna Street",2,12,16,121.10365,14.62763,121.10406,14.62959,121.10398,14.62846]
+["w5019227","Mount Etna Street",2,13,17,121.10365,14.62763,121.10406,14.62959,121.10398,14.62846],
+["w161306426","Yuchengco Street",2,12,-1,120.97455,14.59661,120.97759,14.60149,120.97641,14.59897,["E. T. Yuchengco Street","Calle Nueva"]]
 ]}

@@ -1,5 +1,12 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"ft","places":["Taguig","Western Bicutan"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"ft","places":["Bay","Buenavista","Magdalena","Malolos","Masaya","Narra","Pagsanjan","Pasong Tamo","Pateros","Quezon City","Sabang","San Pedro","Santo Rosario–Kanluran","Taguig","Western Bicutan"],
 "streets":[
-["w242554555","FTI Road",1,0,1,121.04663,14.50943,121.05025,14.5117,121.04888,14.51167],
-["w185737849","Langka Road",1,0,1,121.05024,14.50469,121.05277,14.50944,121.05154,14.50703,["FTI Road"]]
+["w1071817713","F. T. Angeles Street",2,8,12,121.06593,14.55146,121.0664,14.55149,121.06615,14.55148],
+["w1060875959","F. T. Benitez Street",2,9,7,121.05099,14.67373,121.05189,14.67631,121.05143,14.67464],
+["w47373394","F. T. Reyes Street",2,3,-1,120.81014,14.83783,120.81296,14.84256,120.81135,14.84034],
+["w1298761908","F. T. San Luis Avenue",0,2,1,121.42713,14.20659,121.43175,14.23096,121.42748,14.21902],
+["w145498196","F. T. San Luis Avenue",0,6,10,121.43174,14.23095,121.43748,14.26508,121.43498,14.25126],
+["w114102141","F. T. San Luis Road",0,0,4,121.23534,14.11145,121.27977,14.18094,121.27289,14.14515,["Bay-Santo Tomas Road"]],
+["w242554555","FTI Road",1,13,14,121.04663,14.50943,121.05025,14.5117,121.04888,14.51167],
+["w23435154","Governor F. T. San Luis Street",1,11,5,121.02208,14.32817,121.02899,14.3334,121.02533,14.33086],
+["w185737849","Langka Road",1,13,14,121.05024,14.50469,121.05277,14.50944,121.05154,14.50703,["FTI Road"]]
 ]}

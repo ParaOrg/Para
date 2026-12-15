@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"tc","places":["Kaligayahan","Maitim II Central","Patutong Malaki North","Quezon City","San Jose del Monte","Tagaytay"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"tc","places":["Kaligayahan","Maitim II Central","Patutong Malaki North","Quezon City","San Jose del Monte","Tagaytay"],
 "streets":[
 ["w95776711","Tagaytay Bypass Road",0,5,2,120.88693,14.10507,120.95708,14.1316,120.9205,14.11662,["TCI Road","Habang Buhok Road"]],
 ["w350044680","TC-5 Street",2,4,-1,121.06669,14.85172,121.06719,14.85179,121.06698,14.85177],

@@ -1,7 +1,9 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"bc","places":["Alangilan","Batangas City","Cainta","Gen. T. De Leon","Kumintang Ibaba","Valenzuela"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"bc","places":["Alangilan","Batangas City","Cainta","Gen. T. De Leon","General Trias","Kumintang Ibaba","San Francisco","Valenzuela"],
 "streets":[
-["w935573293","BCK Drive I",2,1,4,121.06782,13.76542,121.07256,13.76696,121.06972,13.7664],
-["w28809607","BCL Homes Street",2,5,3,120.99659,14.6859,120.9971,14.68642,120.99686,14.68603,["Belen Street"]],
+["w343547555","B. C. Rodriguez Avenue",1,4,6,120.91272,14.32286,120.92283,14.32403,120.91754,14.32325,["Mistral Avenue"]],
+["w935573293","BCK Drive I",2,1,5,121.06782,13.76542,121.07256,13.76696,121.06972,13.7664],
+["w28809607","BCL Homes Street",2,7,3,120.99659,14.6859,120.9971,14.68642,120.99686,14.68603,["Belen Street"]],
 ["w352038264","BCWD Access Road",2,1,0,121.06325,13.78791,121.06952,13.78811,121.06742,13.7881],
+["w27945896","Block B - C",2,2,-1,121.11174,14.57169,121.1118,14.57232,121.11175,14.57232],
 ["w35193928","Block-17 BC",2,2,-1,121.10662,14.56969,121.10721,14.57078,121.10663,14.57077]
 ]}

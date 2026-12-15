@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"ry","places":["Malolos","Matandang Balara","Quezon City","San Antonio","San Pedro"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"ry","places":["Malolos","Matandang Balara","Quezon City","San Antonio","San Pedro"],
 "streets":[
 ["w98720376","Ryder Loop",2,2,1,121.07993,14.66306,121.08197,14.664,121.08138,14.6633],
 ["w48349098","Ryegrass Street",2,0,-1,120.81794,14.86974,120.81814,14.87066,120.81795,14.87066],

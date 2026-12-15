@@ -1,4 +1,6 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"mj","places":["Manila"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"mj","places":["Don Bosco","Manila","Parañaque","Pasadena","San Juan"],
 "streets":[
-["w97191636","MJC Drive",2,0,-1,120.98479,14.61712,120.98693,14.61932,120.98691,14.61844]
+["w8598886","M. J. Paterno Street",0,4,3,121.02995,14.60592,121.03727,14.6098,121.03306,14.6076],
+["w27423445","M. J. S. Avenue",2,2,0,121.01642,14.48093,121.01774,14.48395,121.01715,14.48302],
+["w97191636","MJC Drive",2,1,-1,120.98479,14.61712,120.98693,14.61932,120.98691,14.61844]
 ]}

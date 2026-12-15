@@ -1,6 +1,8 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"ms","places":["Maragondon","Muntinlupa","Putatan","San Pedro","Tunasan"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"ms","places":["Kawit","Maragondon","Muntinlupa","Palasan","Putatan","San Pedro","Tabon II","Tunasan","Valenzuela"],
 "streets":[
-["w879560586","MSPP Access Road",2,0,-1,120.78575,14.21683,120.80471,14.24745,120.79246,14.22834],
-["w137620618","National Road",0,3,4,121.05043,14.369,121.05053,14.36919,121.05043,14.36919,["MSR - Muntinlupa"]],
-["w28740409","National Road",0,1,2,121.04423,14.36918,121.05044,14.42069,121.0449,14.3952,["MSR - Muntinlupa"]]
+["w105241196","Kapitan M.S. Victa Street",2,0,6,120.90359,14.44249,120.90593,14.4435,120.90464,14.44307],
+["w42488768","M. S. Bernardo Street",2,8,3,120.94442,14.70445,120.94692,14.70614,120.9457,14.70538],
+["w879560586","MSPP Access Road",2,1,-1,120.78575,14.21683,120.80471,14.24745,120.79246,14.22834],
+["w137620618","National Road",0,5,7,121.05043,14.369,121.05053,14.36919,121.05043,14.36919,["MSR - Muntinlupa"]],
+["w28740409","National Road",0,2,4,121.04423,14.36918,121.05044,14.42069,121.0449,14.3952,["MSR - Muntinlupa"]]
 ]}

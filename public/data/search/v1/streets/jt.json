@@ -1,4 +1,8 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"jt","places":["Quezon City","Talipapa"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"jt","places":["Batangas City","Manila","Parañaque","Pateros","Quezon City","San Antonio","Santa Ana","Santa Clara","Talipapa"],
 "streets":[
-["w254465705","Carreon Jt Drive",2,0,1,121.02008,14.6799,121.0205,14.68051,121.02012,14.68033]
+["w254465705","Carreon Jt Drive",2,4,8,121.02008,14.6799,121.0205,14.68051,121.02012,14.68033],
+["w418317017","J. T. Santos Street",2,1,-1,120.9808,14.63557,120.9814,14.63559,120.98111,14.63557],
+["w237323047","J.T. Gonzales Street",2,0,7,121.0478,13.75046,121.04992,13.75193,121.04847,13.75101],
+["w52098814","J.T. Vergara",2,2,5,121.02652,14.47011,121.0279,14.47047,121.02773,14.47015],
+["w27258662","Mayor J. T. Capco Jr. Street",1,3,6,121.06799,14.54321,121.06982,14.54446,121.06866,14.54402,["B. Morcilla Extension"]]
 ]}

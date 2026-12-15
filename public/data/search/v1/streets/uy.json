@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"uy","places":["Caloocan","Carmona","Mabuhay"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"uy","places":["Caloocan","Carmona","Mabuhay"],
 "streets":[
 ["w27299481","Doctor Uyguangco Street",0,0,-1,121.05987,14.76581,121.06767,14.76826,121.06362,14.76638,["Saint Vincent Ferrer Avenue","Santan Street","Quezon Park Drive","Quezon Dr. Park"]],
 ["w1095185524","Uyugan Road",2,1,2,121.01806,14.2985,121.01927,14.29961,121.01806,14.29961]

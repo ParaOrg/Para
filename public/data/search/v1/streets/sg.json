@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"sg","places":["Bagong Ilog","Calamba","Caniogan","Hulo","Mandaluyong","Masili","Pasig","Quezon City","South Triangle"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"sg","places":["Bagong Ilog","Calamba","Caniogan","Hulo","Mandaluyong","Masili","Pasig","Quezon City","South Triangle"],
 "streets":[
 ["w4934710","Sergeant Esguerra Avenue",1,7,8,121.0348,14.63347,121.04165,14.64404,121.03819,14.6388,["Bohol Avenue","Sgt. Esguerra"]],
 ["w121211584","Sergeant F. Santos Street",2,4,3,121.03281,14.56895,121.03374,14.5698,121.03318,14.56928,["Sgt. F. Santos"]],

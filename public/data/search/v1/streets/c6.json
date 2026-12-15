@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"c6","places":["New Lower Bicutan","Pasig","Pinagsama","San Mateo","Santa Ana","Taguig","Taytay"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"c6","places":["New Lower Bicutan","Pasig","Pinagsama","San Mateo","Santa Ana","Taguig","Taytay"],
 "streets":[
 ["w27905159","C-6 Extension",0,6,4,121.10427,14.5313,121.12064,14.5495,121.11373,14.53999,["C-6"]],
 ["w48121371","C-6 Extension",0,1,-1,121.103,14.5347,121.10428,14.53575,121.10368,14.53526,["C-6"]],

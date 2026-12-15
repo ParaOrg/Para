@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"ng","places":["Bagbag","Barangay 1","Barangay 10","Barangay 12","Barangay 4","Barangay 47","Barangay 8","Binangonan","Caloocan","Malabon","Manila","Oranbo","Parañaque","Pasay","Pasig","Quezon City","San Antonio"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"ng","places":["Bagbag","Barangay 1","Barangay 10","Barangay 12","Barangay 4","Barangay 47","Barangay 8","Binangonan","Caloocan","Malabon","Manila","Oranbo","Parañaque","Pasay","Pasig","Quezon City","San Antonio"],
 "streets":[
 ["w29134486","Bisig ng Kabataan Street",2,8,1,120.97271,14.65758,120.97308,14.66202,120.9729,14.65997],
 ["w1063700810","Bisig ng Nayon",2,8,4,120.96858,14.65842,120.9686,14.6585,120.9686,14.65849],

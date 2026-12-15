@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"c3","places":["Barangay 28","Barangay 53","Caloocan","Carmona","Lantic","Navotas","Pag-ibig sa Nayon","Quezon City"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"c3","places":["Barangay 28","Barangay 53","Caloocan","Carmona","Lantic","Navotas","Pag-ibig sa Nayon","Quezon City"],
 "streets":[
 ["w120412707","C-3 Road",0,7,6,120.99287,14.64369,120.99383,14.6439,120.99354,14.64389,["5th Avenue","Tagaytay Street"]],
 ["w1302319611","C-3 Road",0,2,0,120.9605,14.64314,120.96096,14.64354,120.96091,14.6435],

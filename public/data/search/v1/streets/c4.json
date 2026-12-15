@@ -1,4 +1,4 @@
-{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"c4","places":["Barangay 8","Barangay 80","Caloocan","Carmona","Lantic","Malabon","Navotas","San Juan","Taytay"],
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"c4","places":["Barangay 8","Barangay 80","Caloocan","Carmona","Lantic","Malabon","Navotas","San Juan","Taytay"],
 "streets":[
 ["w16279753","C-4 Road",0,2,0,120.96171,14.65755,120.96679,14.65887,120.96432,14.65861],
 ["w22741656","C-4 Road",0,5,-1,120.95222,14.65269,120.96172,14.65777,120.95723,14.65551],
