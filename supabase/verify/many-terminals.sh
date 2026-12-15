@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# The many_terminals_per_place migration on databases of its own, each built as live has it
-# (ledger.sh: every applied migration in the ledger's order, through its paste file where it has
-# one). On the first: before it, a second approved terminal at a place is refused; the apply
-# refuses, changing nothing, while the index is missing; then it runs twice (the second must stop
-# and change nothing), a second terminal at the place is let in, and the check's rolled-back part
-# raises nothing and its 6 read-only rows are all true. On the second: apply, two terminals at one
-# place; the revert refuses, naming the place and changing nothing; with one gone it runs twice,
-# the schema equals one the migration never touched, a second terminal is refused again (and
-# refusal() names it terminal_place_taken), and re-applying passes the check.
+# The many_terminals_per_place migration on databases of its own, each built as live had it before
+# it: ledger.sh's applied migrations up to this one, in the ledger's order, each through its paste
+# file where it has one. Not the whole list, which now holds this one too. On the first: before it,
+# a second approved terminal at a place is refused; the apply refuses, changing nothing, while the
+# index is missing; then it runs twice (the second must stop and change nothing), a second
+# terminal at the place is let in, and the check's rolled-back part raises nothing and its 6
+# read-only rows are all true. On the second: apply, two terminals at one place; the revert
+# refuses, naming the place and changing nothing; with one gone it runs twice, the schema equals
+# one the migration never touched, a second terminal is refused again (and refusal() names it
+# terminal_place_taken), and re-applying passes the check.
 #   PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/many-terminals.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -27,7 +28,7 @@ fresh() {
   else
     apply < bootstrap.sql
   fi
-  apply_ledger
+  apply_ledger "$NAME"
   apply -c "insert into auth.users (id, is_anonymous) values ('$OWNER', false)"
 }
 # The check: part one rolled back with no error, part two 6 rows, every one t.
