@@ -379,11 +379,7 @@ export function ContributePage({ locator }: ContributePageProps) {
           )}
           {layout.isCreditsDrawn && (
             <Suspense fallback={null}>
-              <MapDataSourceView
-                key={credits.openings}
-                onClose={credits.close}
-                onClosed={credits.handleGone}
-              />
+              <MapDataSourceView key={credits.openings} credits={credits} />
             </Suspense>
           )}
           {isProfileKept && (

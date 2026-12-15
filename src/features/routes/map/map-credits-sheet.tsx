@@ -7,10 +7,11 @@ import type { SheetChildren } from './map-data-source-sheet';
 import type { MapCredits } from './use-map-credits';
 
 interface SheetProps {
-  onClose: () => void;
-  onClosed: () => void;
-  /** The sheet's code could not be fetched: the page shows the credits another way. */
-  onUnavailable: () => void;
+  /**
+   * Whole, not one prop per callback: what the page's shared code hands on stays one prop. Its
+   * `handleSheetMissing` is called when the sheet's code could not be fetched.
+   */
+  credits: MapCredits;
   children?: SheetChildren;
 }
 
@@ -37,8 +38,8 @@ function CreditsOnTheirWay({ onCancel }: CreditsOnTheirWayProps) {
 }
 
 /** Stands in for the sheet when its code could not be fetched: it hands the credits back. */
-function CreditsUnavailable({ onUnavailable }: SheetProps) {
-  useEffect(onUnavailable, [onUnavailable]);
+function CreditsUnavailable({ credits: { handleSheetMissing } }: SheetProps) {
+  useEffect(handleSheetMissing, [handleSheetMissing]);
   return null;
 }
 
@@ -70,12 +71,7 @@ export function MapCreditsSheet({ credits, children }: MapCreditsSheetProps) {
   if (credits.state === 'shut') return null;
   return (
     <Suspense fallback={<CreditsOnTheirWay onCancel={credits.cancel} />}>
-      <MapDataSourceSheet
-        key={credits.openings}
-        onClose={credits.close}
-        onClosed={credits.handleGone}
-        onUnavailable={credits.handleSheetMissing}
-      >
+      <MapDataSourceSheet key={credits.openings} credits={credits}>
         {children}
       </MapDataSourceSheet>
     </Suspense>
