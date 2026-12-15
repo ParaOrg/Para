@@ -1136,9 +1136,7 @@ const buttons = (page) =>
   await page.waitForFunction(
     () => Math.abs(((window.__map.getBearing() + 360) % 360) - 270) < 5,
     null,
-    {
-      timeout: 30000,
-    },
+    { timeout: 30000 },
   );
   check(
     'a tap on the locator turns the map the way the phone faces: west, as the ride goes',
@@ -1886,6 +1884,15 @@ const buttons = (page) =>
           };
         }),
     );
+  // The map and its locator first: the stand-in GPS gives a watch opened later none of the fixes
+  // before it, where a phone gives it the last one, so the camera would never reach the rider.
+  await page.waitForFunction(
+    () => !!window.__map?.loaded() && window.__locatorWatchers() > 0,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   // The map's locator watching first: the stand-in GPS gives a watch opened later none of the
