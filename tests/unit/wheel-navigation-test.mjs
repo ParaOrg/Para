@@ -75,6 +75,8 @@ test("a Windows mouse's notch is a mouse at every browser zoom: r stays about 1.
   assert.equal(wheelDevice(wheel({ deltaY: 90.909, wheelDeltaY: -109 }), null), 'mouse');
   assert.equal(wheelDevice(wheel({ deltaY: 111.111, wheelDeltaY: -133 }), null), 'mouse');
   assert.equal(wheelDevice(wheel({ deltaY: 66.667, wheelDeltaY: -80 }), null), 'mouse');
+  // Windows set to four lines a notch: deltaY 133.333, wheelDeltaY −120, r 0.9, no touchpad's 1.
+  assert.equal(wheelDevice(wheel({ deltaY: 133.333, wheelDeltaY: -120 }), null), 'mouse');
   // Two notches at once, and a notch with Ctrl held: a mouse's still, MapLibre's zoom.
   assert.equal(wheelDevice(wheel({ deltaY: 200, wheelDeltaY: -240 }), null), 'mouse');
   assert.equal(
@@ -131,9 +133,9 @@ test("Chrome's pinch: Ctrl held, wheelDeltaY ±120, deltaY small: a trackpad's, 
 test('r overrides the run; a run holds only the wheels r cannot be read from', () => {
   const trackpad = { device: 'trackpad', timeStamp: 1000 };
   const mouse = { device: 'mouse', timeStamp: 1000 };
-  // A smooth-scrolling mouse after a swipe: raw 15 is deltaY 12.5 and wheelDeltaY −15, r 1.2.
+  // A smooth-scrolling mouse after a swipe: raw 25 is deltaY 20.833 and wheelDeltaY −25, r 1.2.
   assert.equal(
-    wheelDevice(wheel({ deltaY: 12.5, wheelDeltaY: -15, timeStamp: 1016 }), trackpad),
+    wheelDevice(wheel({ deltaY: 20.833, wheelDeltaY: -25, timeStamp: 1016 }), trackpad),
     'mouse',
   );
   // A touchpad's flick after a notch: r 1.

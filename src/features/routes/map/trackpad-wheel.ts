@@ -3,7 +3,11 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { pinchZoom, wheelDevice, type LastWheel } from './wheel-device';
 import { isZoomWheel, wheelPan, type PanPixels } from './wheel-navigation';
 
-/** Each frame's move carries this id, so the next takes over from it with no 'moveend' between. */
+/**
+ * Each frame's move carries this id, so the next takes over from it with no 'moveend' between.
+ * On a MapLibre upgrade: `easeId` is MapLibre's own and undocumented (camera.ts, _afterEase); lost,
+ * a swipe is only one move a frame again, each with its 'moveend', and still pans as it should.
+ */
 const EASE_ID = 'trackpad-wheel';
 
 /** How long after the last wheel the move ends: one 'moveend', as MapLibre's scroll zoom waits. */
