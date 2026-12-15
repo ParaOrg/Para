@@ -28,20 +28,18 @@ export function useRouteTaps<T extends Direction>(
     byId: RefObject<Map<string, T>>;
     shown: RefObject<readonly string[]>;
     back: RefObject<boolean>;
-    /** The list's rule from where the commuter is now, for a tap that opens one route. */
-    wayNow: () => WayRule;
   },
   set: {
     highlight: (h: Highlight | null) => void;
     selectedId: (id: string | null) => void;
-    /** Lists them, and gives the new list's rule for each route's default way. */
+    /** Lists them (none: closes the list), and gives the rule the new list holds (heldWay). */
     candidates: (c: T[]) => WayRule;
     back: (b: boolean) => void;
     listing: (l: Listing) => void;
   },
 ) {
   // Refs and setters: the same each render, so the click is bound once per map.
-  const { drawing, byId, shown, back, wayNow } = read;
+  const { drawing, byId, shown, back } = read;
   const {
     highlight: setHighlight,
     selectedId: setSelectedId,
@@ -75,7 +73,8 @@ export function useRouteTaps<T extends Direction>(
         // on different roads, tapping the other one must open it. Where both
         // overlap, the one already shown stays (a tap on the lit Novaliches →
         // Tala must not open Tala → Novaliches); with neither shown, the
-        // list's rule decides, from where the commuter is now (directionToOpen).
+        // rule the list now holds decides (directionToOpen), as the trip's ‹ will read it.
+        const rule = setCandidates([]);
         const under = out.routeIds.map((id) => byId.current.get(id)).filter((v) => !!v);
         const routeId = under[0]?.routeId;
         const open =
@@ -84,10 +83,9 @@ export function useRouteTaps<T extends Direction>(
             : (under.find((v) => shown.current.includes(v.id)) ??
               directionToOpen(
                 all.filter((v) => v.routeId === routeId),
-                wayNow(),
+                rule,
               ));
         setSelectedId(open?.id ?? null);
-        setCandidates([]);
       } else if (out.kind === 'several') {
         const keys = new Set(out.routeKeys);
         setSelectedId(null);
@@ -139,7 +137,6 @@ export function useRouteTaps<T extends Direction>(
     byId,
     shown,
     back,
-    wayNow,
     setHighlight,
     setSelectedId,
     setCandidates,

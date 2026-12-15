@@ -1,13 +1,14 @@
-// The route list's held way round (src/features/routes/map/use-list-way.ts): a fix of the
-// commuter's place is kept, not applied, so an open list never turns a card under the finger; the
-// next list built takes it. Real React in Node, as commit-turn-test.mjs renders it.
+// The public map's held way round for its route list (src/app/public-map/use-nearer-way.ts, read
+// by useSavedRoutes as heldWay): a fix of the commuter's place is kept, not applied, so an open
+// list never turns a card under the finger; the next list built takes it. Real React in Node, as
+// commit-turn-test.mjs renders it.
 //
-//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/use-list-way-test.mjs
+//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/use-nearer-way-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
-import { useListWay } from '../../src/features/routes/map/use-list-way.ts';
-import { compassWay } from '../../src/features/routes/model/compass-way.ts';
+import { useNearerWay } from '../../src/app/public-map/use-nearer-way.ts';
+import { HEAD_FIRST_HELD } from '../../src/features/routes/model/held-way.ts';
 
 // ------------------------------------------------------------ React in Node
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -35,11 +36,11 @@ container.ownerDocument = doc;
 globalThis.document ??= doc;
 const { createRoot } = await import('react-dom/client');
 
-/** Renders useListWay(wayFrom), and hands back a getter for its latest result. */
-async function mountListWay(wayFrom) {
+/** Renders useNearerWay, and hands back a getter for its latest result. */
+async function mountNearerWay() {
   let latest = null;
   function Probe() {
-    latest = useListWay(wayFrom);
+    latest = useNearerWay();
     return null;
   }
   const root = createRoot({ ...container });
@@ -62,30 +63,25 @@ const [out] = pitxPalay;
 const BY_PITX = [120.995, 14.515];
 
 test('a fix is kept for the next list; the list open keeps its rule', async () => {
-  const listWay = await mountListWay(compassWay);
-  const before = listWay().way;
+  const nearer = await mountNearerWay();
+  const before = nearer().way;
   assert.equal(
     before(out, pitxPalay),
     true,
     'no place yet: by the compass, PITX → S. Palay turned',
   );
-  await act(async () => listWay().locate(BY_PITX));
-  assert.equal(listWay().way, before, 'the open list holds its rule');
-  assert.equal(listWay().wayNow()(out, pitxPalay), false, 'a lone tap reads the latest place');
+  await act(async () => nearer().locate(BY_PITX));
+  assert.equal(nearer().way, before, 'the open list holds its rule');
   let rule = null;
   await act(async () => {
-    rule = listWay().startList();
+    rule = nearer().startList();
   });
   assert.equal(rule(out, pitxPalay), false, 'the new list starts by PITX');
-  assert.equal(listWay().way(out, pitxPalay), false, 'and holds it');
+  assert.equal(nearer().way, rule, 'and holds it');
 });
 
-test('a page with no rule of its own lists each route as it was drawn', async () => {
-  const listWay = await mountListWay(undefined);
-  let rule = null;
-  await act(async () => {
-    rule = listWay().startList();
-  });
-  assert.equal(rule(out, pitxPalay), false, 'PITX → S. Palay, as drawn, not by the compass');
-  assert.equal(rule(pitxPalay[1], pitxPalay), true);
+test('a page with no rule of its own lists each route as it was drawn', () => {
+  const { way, startList } = HEAD_FIRST_HELD;
+  assert.equal(way(out, pitxPalay), false, 'PITX → S. Palay, as drawn');
+  assert.equal(startList()(pitxPalay[1], pitxPalay), true, 'S. Palay → PITX, turned');
 });

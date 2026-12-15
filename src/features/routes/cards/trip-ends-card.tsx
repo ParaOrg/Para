@@ -5,7 +5,6 @@ import { SwitchVerticalIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
 import { RouteStopSign, type RouteStopSignKind } from './route-stop-sign';
-import { VICE_VERSA } from '../model/departures';
 
 interface TripEndsCardProps {
   /** Figma's Route Origin: where the trip leaves from, under Start. */
@@ -65,9 +64,9 @@ export function TripEndsCard({
               disabled={!isSwitchable}
               onClick={onSwitch}
             />
-            {/* The hint's words: the name says where a tap leads, this that it turns there. */}
+            {/* The hint's words: the name says where a tap leads, this what a tap does. */}
             <span id={hintId} className="sr-only">
-              {way === VICE_VERSA ? 'turns the trip round' : `turns to ${way}`}
+              turns the trip round
             </span>
           </span>
         )}

@@ -7,10 +7,10 @@ import { loadOnce } from './load-once';
 import { perFrame, type PerFrame } from './per-frame';
 import { RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers';
 import { litOf, shownOf, showingOf, steady } from './routes-shown';
-import { useListWay, type WayFrom } from './use-list-way';
 import { useRouteTaps } from './use-route-taps';
 import { useSavedRoutesLayers } from './use-saved-routes-layers';
 import type { Listing } from '../model/departures';
+import { HEAD_FIRST_HELD, type HeldWay } from '../model/held-way';
 import type { Livery } from '../model/liveries';
 import { NO_PICKS, passesModePicks, picksForNewList, type ModePicks } from '../model/mode-filter';
 import { directionLine, type LineStringGeoJSON, type Direction } from '../model/routes';
@@ -66,7 +66,7 @@ export function useSavedRoutes<T extends Direction>(
     hiddenDirectionId?: string | null;
     loadLine?: (id: string) => Promise<LineStringGeoJSON | null>;
     shouldKeepPicks?: boolean; // The public map's: a new list keeps the kinds picked (MapFilter).
-    wayFrom?: WayFrom; // The public map's way round for a list (useListWay).
+    heldWay?: HeldWay; // The public map's way round (use-nearer-way.ts); the studio's, as drawn.
   } = {},
 ) {
   // The rows as loaded, and the full lines read since, by direction.
@@ -101,7 +101,8 @@ export function useSavedRoutes<T extends Direction>(
    * chooser. Empty otherwise. The hotspots hook keeps the hotspot half of the same tap.
    */
   const [candidates, setCandidates] = useState<T[]>([]);
-  const { back, setBack, way, locate, startList, wayNow } = useListWay(opts.wayFrom);
+  const [back, setBack] = useState(false); // Vice Versa: every route turned at once.
+  const { way, startList } = opts.heldWay ?? HEAD_FIRST_HELD;
   /**
    * What the list lists: under a tap, every line under the finger, a route with nothing drawn the
    * way round shown by its other (the owner's call); behind a trip opened on its own, the routes
@@ -137,7 +138,7 @@ export function useSavedRoutes<T extends Direction>(
   const flip = useCallback(() => {
     setBack((b) => !b);
     setHighlight(null);
-  }, [setBack]);
+  }, []);
   /** The filter changed: a Selected card is let go, as a new list lets it go (the owner's call). */
   const filterModes = useCallback((picks: ModePicks) => {
     setModePicks(picks);
@@ -360,7 +361,7 @@ export function useSavedRoutes<T extends Direction>(
 
   const lineTaps = useRouteTaps(
     map,
-    { drawing: drawingRef, byId, shown: shownRef, back: backRef, wayNow },
+    { drawing: drawingRef, byId, shown: shownRef, back: backRef },
     {
       highlight: setHighlight,
       selectedId: setSelectedId,
@@ -384,8 +385,7 @@ export function useSavedRoutes<T extends Direction>(
     openList,
     candidates,
     back,
-    way, // The list's rule for each route's default way (useListWay).
-    locate,
+    way, // The list's rule for each route's default way.
     listing,
     flip,
     modePicks,

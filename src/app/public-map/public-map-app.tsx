@@ -35,7 +35,6 @@ import { useMapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
-import { compassWay } from '@/features/routes/model/compass-way';
 import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import { fetchLine } from '@/features/routes/published/fetch-line';
 import {
@@ -56,6 +55,7 @@ import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
 import { useCommuterWhere } from './use-commuter-where';
 import type { ExploreRest } from './use-explore-sheet';
+import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
@@ -87,12 +87,10 @@ export function PublicMapApp() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const nearer = useNearerWay(); // A list's routes from the commuter's nearer end, else by compass.
   // One index, fetched once, shared by both hooks; a line read as it is lit (fetch-line.ts).
-  const saved = useSavedRoutes(map, loadDirectionsFromFile, {
-    loadLine: fetchLine,
-    shouldKeepPicks: true,
-    wayFrom: compassWay, // A list's routes from the commuter's nearer end, else by the compass.
-  });
+  const savedOpts = { loadLine: fetchLine, shouldKeepPicks: true, heldWay: nearer };
+  const saved = useSavedRoutes(map, loadDirectionsFromFile, savedOpts);
   // While a trip is open, the map lights only the trip.
   const hotspots = useSavedHotspots(map, loadHotspotsFromFile, {
     muted: !!saved.selected,
@@ -122,7 +120,7 @@ export function PublicMapApp() {
   // At rest far out the routes alone, each facing the routes' middle from the commuter (resting-map).
   const facing = useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit);
   useHotspotBoxesCloseIn(map);
-  const { where, handleWhere } = useCommuterWhere(facing.handleWhere, saved.locate);
+  const { where, handleWhere } = useCommuterWhere(facing.handleWhere, nearer.locate);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
