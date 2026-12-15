@@ -509,6 +509,7 @@ test('other routes: Novaliches → Philcoa lists every route out of Novaliches',
     fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url)),
   );
   const trip = file.directions.find((v) => v.name === 'Novaliches → Philcoa');
+  assert.ok(trip, 'Novaliches → Philcoa is published');
   const names = otherRoutesFrom(file.directions, trip, file.hotspots).map((v) => v.name);
   for (const name of ['Novaliches → Blumentritt', 'Novaliches → Bagong Silang Kanan 5'])
     assert.ok(names.includes(name), `${name} in ${names.join(', ')}`);
