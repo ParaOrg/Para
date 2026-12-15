@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import { SaveError } from './save-error';
 
@@ -41,6 +41,7 @@ export const BelowTheFold: Story = {
   play: async ({ canvasElement }) => {
     const alert = within(canvasElement).getByRole('alert');
     const box = alert.closest('.overflow-y-auto');
-    await expect(box?.scrollTop ?? 0).toBeGreaterThan(0);
+    // The scroll is an effect's, which React runs after the paint: wait for it.
+    await waitFor(() => expect(box?.scrollTop ?? 0).toBeGreaterThan(0));
   },
 };
