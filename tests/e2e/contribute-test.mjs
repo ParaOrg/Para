@@ -1888,6 +1888,13 @@ const buttons = (page) =>
     );
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  // The map's locator watching first: the stand-in GPS gives a watch opened later none of the
+  // fixes before it, where a phone gives it the last one, so the camera would never reach the rider.
+  await page.waitForFunction(
+    () => !!window.__map?.loaded() && window.__locatorWatchers() > 0,
+    null,
+    { timeout: 30000 },
+  );
   await ride(page, 0, 600);
   await finishRecording(page);
   await page.getByLabel('Description').waitFor();
