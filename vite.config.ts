@@ -21,7 +21,7 @@ import { onlyTheMapHasAManifest } from './scripts/node/vite-plugins/only-the-map
 import { previewPolicies } from './scripts/node/vite-plugins/preview-policies.ts';
 import { servedSource } from './scripts/node/vite-plugins/served-source.ts';
 import { stylesheetsFirst } from './scripts/node/vite-plugins/stylesheets-first.ts';
-import { releaseDay } from './src/features/published-map/release-day.ts';
+import { releaseMoment } from './src/features/published-map/release-day.ts';
 import { whatsNewSchema } from './src/features/published-map/whats-new-schema.ts';
 import { parseBasemapHost } from './src/shared/config/basemap-host.ts';
 
@@ -61,12 +61,14 @@ const NEWEST_NOTES = whatsNewSchema.parse(
 ).releases[0];
 
 export default defineConfig({
-  // The release's day as the ⓘ sheet's What's new row says it ("Updated 11 Dec 2026"), spelled here
-  // so the page's opening code carries no date code: the changelog's, in its own chunk, is the only
-  // one.
+  // The release's day and time as the ⓘ sheet's What's new row says them ("Updated 11 Dec 2026,
+  // 2:08 PM"), spelled here so the page's opening code carries no date code: the changelog's, in its
+  // own chunk, is the only one.
   define: {
     __PARA_NOTES_RELEASE__: JSON.stringify(NEWEST_NOTES?.release ?? ''),
-    __PARA_NOTES_DAY__: JSON.stringify(releaseDay(NEWEST_NOTES?.date ?? '')),
+    __PARA_NOTES_UPDATED__: JSON.stringify(
+      releaseMoment(NEWEST_NOTES?.date ?? '', NEWEST_NOTES?.time ?? ''),
+    ),
   },
   plugins: [
     maplibreWorkerWithThePage(),

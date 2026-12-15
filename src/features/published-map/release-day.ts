@@ -11,3 +11,20 @@ export function releaseDay(date: string): string {
   if (!match || month === undefined) return date;
   return `${Number(match[3])} ${month} ${match[1]}`;
 }
+
+/**
+ * A release's time as a commuter reads it, "2:12 PM", from its 24-hour HH:MM. Already Manila's
+ * (whats-new-schema.ts), so read from the string, never through the phone's own zone. Anything
+ * else is shown as it is.
+ */
+export function releaseTime(time: string): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  const hour = Number(match?.[1]);
+  if (!match || hour > 23 || Number(match[2]) > 59) return time;
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${match[2]} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+/** A release's day and time, "15 Dec 2026, 2:12 PM"; the day alone when it has no time. */
+export function releaseMoment(date: string, time: string): string {
+  return time ? `${releaseDay(date)}, ${releaseTime(time)}` : releaseDay(date);
+}

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { WhatsNewBody } from './whats-new-body';
 import { WhatsNewPage } from './whats-new-page';
@@ -7,20 +7,28 @@ import type { ReleaseNotes } from './whats-new-schema';
 import type { WhatsNewState } from './whats-new-store';
 
 const RELEASES: ReleaseNotes[] = [
-  { release: '2026-12-11', date: '2026-12-11', fixes: ['Tapping a route opens its card faster.'] },
+  {
+    release: '2026-12-11',
+    date: '2026-12-11',
+    time: '14:08',
+    fixes: ['Tapping a route opens its card faster.'],
+  },
   {
     release: '2026-12-10',
     date: '2026-12-10',
+    time: '09:30',
     changes: ['Para asks to be installed only when you’re not busy with the map.'],
   },
   {
     release: '2026-12-03',
     date: '2026-12-03',
+    time: '16:45',
     fixes: ['Trip fares between Novaliches and Tala now add up right.'],
   },
   {
     release: '2026-12-01',
     date: '2026-12-01',
+    time: '00:15',
     updates: [
       'Big places like malls, parks and NAIA show their names when you zoom out.',
       'The route card glides more smoothly when you flick it.',
@@ -32,6 +40,7 @@ const RELEASES: ReleaseNotes[] = [
 const LONG_RELEASES: ReleaseNotes[] = Array.from({ length: 12 }, (_, i) => ({
   release: `2026-11-${String(28 - i * 2).padStart(2, '0')}`,
   date: `2026-11-${String(28 - i * 2).padStart(2, '0')}`,
+  time: '12:00',
   fixes: [
     'A change described at length, so that it wraps over two or three lines on a phone and the page has to scroll to show every version of Para that came before this one.',
   ],
@@ -66,13 +75,15 @@ export const SeveralVersions: Story = {
   args: { children: withNotes({ status: 'ready', releases: RELEASES }) },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 1, name: 'What’s new' })).toHaveFocus();
+    // The page focuses its title in an effect: a production build's play can start before it runs.
+    const title = canvas.getByRole('heading', { level: 1, name: 'What’s new' });
+    await waitFor(() => expect(title).toHaveFocus());
     const versions = canvas.getAllByRole('heading', { level: 2 });
     await expect(versions.map((heading) => heading.textContent)).toEqual([
-      '11 Dec 2026, Your version',
-      '10 Dec 2026',
-      '3 Dec 2026',
-      '1 Dec 2026',
+      '11 Dec 2026, 2:08 PM, Your version',
+      '10 Dec 2026, 9:30 AM',
+      '3 Dec 2026, 4:45 PM',
+      '1 Dec 2026, 12:15 AM',
     ]);
     await userEvent.click(canvas.getByRole('button', { name: 'Back' }));
     await expect(args.onBack).toHaveBeenCalledOnce();
@@ -92,7 +103,7 @@ export const NewerWaiting: Story = {
   },
 };
 
-/** Two releases on one day: each its own version, the commuter's told apart by its release. */
+/** Two releases on one day: each its own version, read apart by its time, the commuter's by its release. */
 export const TwoReleasesOneDay: Story = {
   args: {
     children: (
@@ -100,8 +111,18 @@ export const TwoReleasesOneDay: Story = {
         state={{
           status: 'ready',
           releases: [
-            { release: '2026-12-15b', date: '2026-12-15', fixes: ['Pinch to zoom on a laptop.'] },
-            { release: '2026-12-15', date: '2026-12-15', updates: ['A card says Para updated.'] },
+            {
+              release: '2026-12-15b',
+              date: '2026-12-15',
+              time: '10:56',
+              fixes: ['Pinch to zoom on a laptop.'],
+            },
+            {
+              release: '2026-12-15',
+              date: '2026-12-15',
+              time: '01:21',
+              updates: ['A card says Para updated.'],
+            },
           ],
         }}
         yourRelease="2026-12-15"
@@ -112,8 +133,8 @@ export const TwoReleasesOneDay: Story = {
   play: async ({ canvasElement }) => {
     const versions = within(canvasElement).getAllByRole('heading', { level: 2 });
     await expect(versions.map((heading) => heading.textContent)).toEqual([
-      '15 Dec 2026',
-      '15 Dec 2026, Your version',
+      '15 Dec 2026, 10:56 AM',
+      '15 Dec 2026, 1:21 AM, Your version',
     ]);
   },
 };
@@ -122,9 +143,13 @@ export const TwoReleasesOneDay: Story = {
 export const EscapeGoesBack: Story = {
   args: { children: withNotes({ status: 'ready', releases: RELEASES }) },
   play: async ({ args, canvasElement }) => {
+    // Escape is listened for in an effect, run with the one that focuses the title: once the title
+    // has the focus, the listener is there.
+    const title = within(canvasElement).getByRole('heading', { level: 1 });
+    await waitFor(() => expect(title).toHaveFocus());
     await userEvent.keyboard('{Escape}');
     await expect(args.onBack).toHaveBeenCalledTimes(1);
-    within(canvasElement).getByRole('heading', { level: 1 }).blur();
+    title.blur();
     await expect(document.body).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await expect(args.onBack).toHaveBeenCalledTimes(2);

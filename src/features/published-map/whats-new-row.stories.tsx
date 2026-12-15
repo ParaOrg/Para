@@ -18,7 +18,7 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { updatedOn: '11 Dec 2026', onOpen: fn() },
+  args: { updatedOn: '11 Dec 2026, 2:08 PM', onOpen: fn() },
 } satisfies Meta<typeof WhatsNewRow>;
 
 export default meta;
@@ -29,7 +29,7 @@ export const Default: Story = {
   play: async ({ args, canvasElement }) => {
     const link = within(canvasElement).getByRole('link', { name: /What’s new in Para/ });
     await expect(link).toHaveAttribute('href', '/?whats-new');
-    await expect(link).toHaveTextContent('Updated 11 Dec 2026');
+    await expect(link).toHaveTextContent('Updated 11 Dec 2026, 2:08 PM');
     await userEvent.click(link);
     await expect(args.onOpen).toHaveBeenCalledOnce();
   },

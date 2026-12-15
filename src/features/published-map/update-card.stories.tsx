@@ -8,6 +8,7 @@ import type { ReleaseNotes } from './whats-new-schema';
 const DEFAULT_NOTES: ReleaseNotes = {
   release: '2026-12-11',
   date: '2026-12-11',
+  time: '14:08',
   fixes: ['Trip fares between Novaliches and Tala now add up right.'],
   updates: [
     'Big places like malls, parks and NAIA show their names when you zoom out.',
@@ -19,6 +20,7 @@ const DEFAULT_NOTES: ReleaseNotes = {
 const LONG_NOTES: ReleaseNotes = {
   release: '2026-12-11',
   date: '2026-12-11',
+  time: '14:08',
   fixes: [
     'Trip fares between Novaliches and Tala now add up right.',
     'Your chosen route no longer jumps when the map loads.',
@@ -41,6 +43,7 @@ const LONG_NOTES: ReleaseNotes = {
 const SHORT_NOTES: ReleaseNotes = {
   release: '2026-12-11',
   date: '2026-12-11',
+  time: '14:08',
   fixes: ['Tapping a route opens its card faster.'],
 };
 

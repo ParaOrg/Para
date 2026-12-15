@@ -8,8 +8,8 @@ import * as z from 'zod/mini';
  *
  * Only the checks the public page's zod chunk already carries (a refine or an ISO date would add
  * to it). The file's own rules, newest first and something in every release, are the unit
- * check's (tests/unit/whats-new-test.mjs). Builds before `release` came read the file with no such
- * key; zod drops a key its schema does not name, so they still read it.
+ * check's (tests/unit/whats-new-test.mjs). Builds before `release` and `time` came read the file
+ * with no such keys; zod drops a key its schema does not name, so they still read it.
  */
 const changeListSchema = z.optional(z.array(z.string().check(z.regex(/\S/))));
 
@@ -22,6 +22,11 @@ export const releaseNotesSchema = z.object({
   release: z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}[a-z]?$/)),
   /** The day the release reached commuters, as YYYY-MM-DD: what the screens show. */
   date: z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/)),
+  /**
+   * The time of day it reached them, Manila time (UTC+8, as `date` is), 24-hour "HH:MM": shown
+   * beside the date, so a day's releases read apart. Never compared: `release` orders them.
+   */
+  time: z.string().check(z.regex(/^\d{2}:\d{2}$/)),
   fixes: changeListSchema,
   updates: changeListSchema,
   changes: changeListSchema,
