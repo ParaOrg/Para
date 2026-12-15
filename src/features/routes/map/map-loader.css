@@ -1,0 +1,198 @@
+/*
+ * The map's loader (map-loader-markup.ts, Figma 5158:2708): the jeepney drives in place over one
+ * line of words, and when nothing could load the failure's words take the line's place. Plain CSS,
+ * not Tailwind: the public map's index.html carries it inline (vite-plugins/map-loader.ts), so it
+ * draws before the app's stylesheet has come; the studio imports it. The colours and sizes are
+ * the tokens' values written out, the hex first for a browser without oklch(), and
+ * tests/unit/loading-screen-test.mjs holds them to tokens.css. Only transform and opacity animate,
+ * so the motion never competes with the map for layout on a cheap phone.
+ */
+
+/* Over the page, under its controls: the map's own gray until the app's map is there. */
+#map-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background-color: #f5f5f5;
+  background-color: oklch(97% 0 none);
+  font-family: 'Livvic', ui-sans-serif, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  transition: opacity 200ms ease-in;
+}
+
+/* Taken over by MapView (page-loader.ts): the map's gray is its own now, the page's controls over it. */
+#map-loader[data-state] {
+  background-color: transparent;
+}
+
+#map-loader[data-state='gone'] {
+  opacity: 0;
+}
+
+.map-loader-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 320px;
+  max-width: calc(100% - 32px);
+  text-align: center;
+}
+
+/* The words from the first paint; the jeepney only after half a second, so a quick visit never flashes it. */
+.map-loader-jeepney {
+  display: block;
+  overflow: hidden;
+  animation: map-loader-in 200ms ease-out 500ms both;
+}
+
+/* text-sm in text/secondary (neutral-10), 9.7 : 1 on the map's gray. */
+.map-loader-line {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: calc(1.25 / 0.875);
+  color: #404040;
+}
+
+#map-loader[data-state='slow'] .map-loader-line {
+  animation: map-loader-in 150ms ease-out;
+}
+
+.map-loader-body {
+  animation: map-loader-bob 300ms ease-in-out infinite;
+}
+
+/* The boil: three cuts of the body in turn, 150 ms each; the first alone when still. */
+.map-loader-cut {
+  animation: map-loader-boil 450ms linear infinite;
+}
+
+.map-loader-cut:nth-child(2) {
+  opacity: 0;
+  animation-delay: -300ms;
+}
+
+.map-loader-cut:nth-child(3) {
+  opacity: 0;
+  animation-delay: -150ms;
+}
+
+.map-loader-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: map-loader-roll 600ms linear infinite;
+}
+
+.map-loader-dashes {
+  animation: map-loader-road 600ms linear infinite;
+}
+
+/* The failure: the jeepney stopped and faded, the words and Try again in the line's place. */
+.map-loader-failure,
+.map-loader-offline,
+#map-loader[data-state='offline'] .map-loader-error,
+#map-loader:is([data-state='failed'], [data-state='offline']) .map-loader-line {
+  display: none;
+}
+
+#map-loader:is([data-state='failed'], [data-state='offline']) {
+  pointer-events: auto;
+}
+
+#map-loader:is([data-state='failed'], [data-state='offline']) .map-loader-jeepney {
+  opacity: 0.6;
+  animation: none;
+}
+
+#map-loader:is([data-state='failed'], [data-state='offline']) .map-loader-jeepney * {
+  animation: none;
+}
+
+#map-loader:is([data-state='failed'], [data-state='offline']) .map-loader-failure,
+#map-loader[data-state='offline'] .map-loader-offline {
+  display: block;
+}
+
+/* text-lg semibold in text/primary (neutral-13), then text-sm in text/secondary, 4 apart. */
+.map-loader-failure h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: calc(1.625 / 1.125);
+  color: #171717;
+}
+
+.map-loader-failure p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  line-height: calc(1.25 / 0.875);
+  color: #404040;
+}
+
+/* Try again 28 under the words: the box's 12 and 16 more, the design's gap. */
+.map-loader-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.map-loader-actions:empty {
+  display: none;
+}
+
+/* No motion at all: the first cut, still; the same half second before it shows; out at once. */
+@media (prefers-reduced-motion: reduce) {
+  #map-loader {
+    transition: none;
+  }
+
+  .map-loader-jeepney {
+    animation-duration: 0s;
+  }
+
+  .map-loader-jeepney *,
+  #map-loader[data-state='slow'] .map-loader-line {
+    animation: none;
+  }
+}
+
+@keyframes map-loader-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes map-loader-bob {
+  50% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes map-loader-boil {
+  0%,
+  33.333% {
+    opacity: 1;
+  }
+
+  33.334%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes map-loader-roll {
+  to {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes map-loader-road {
+  to {
+    transform: translateX(-24px);
+  }
+}

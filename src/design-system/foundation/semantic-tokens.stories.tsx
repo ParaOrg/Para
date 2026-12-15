@@ -308,9 +308,17 @@ export const Primitives: Story = {
         ]}
       />
       <Ramp
-        name="color/parabrand (2, 5, 11)"
-        boxes={['bg-parabrand-2', 'bg-parabrand-5', 'bg-parabrand-11']}
+        name="color/parabrand (2, 5, 6, 7, 11, 14)"
+        boxes={[
+          'bg-parabrand-2',
+          'bg-parabrand-5',
+          'bg-parabrand-6',
+          'bg-parabrand-7',
+          'bg-parabrand-11',
+          'bg-parabrand-14',
+        ]}
       />
+      <Ramp name="color/yellow (5, 7)" boxes={['bg-yellow-5', 'bg-yellow-7']} />
     </div>
   ),
 };

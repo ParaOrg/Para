@@ -86,6 +86,7 @@ export function PublicMapApp() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [isMapSlow, setIsMapSlow] = useState(false); // Routes drawn, streets still coming (drawn-slow).
   const nearer = useNearerWay(); // A list's routes from the commuter's nearer end, else by compass.
   // One index, fetched once, shared by both hooks; a line read as it is lit (fetch-line.ts).
   const savedOpts = { loadLine: fetchLine, shouldKeepPicks: true, heldWay: nearer };
@@ -107,14 +108,13 @@ export function PublicMapApp() {
   const handleLocatorNote = (note: LocatorNote | null) => {
     setLocatorNote((last) => note && { note, saying: (last?.saying ?? 0) + 1 });
   };
-  // The toasts' code comes with the first of them, and stays.
-  const [hasToasts, setHasToasts] = useState(false);
+  const [hasToasts, setHasToasts] = useState(false); // Their code: fetched with the first, kept.
   const loadToast = loadProblemToast(problems, {
     tries: loadTries,
     onTryAgain: handleTryAgain,
     onReloadNewer: handleReloadNewer,
   });
-  if ((locatorNote || loadToast) && !hasToasts) setHasToasts(true);
+  if ((locatorNote || loadToast || isMapSlow) && !hasToasts) setHasToasts(true);
 
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
@@ -189,6 +189,7 @@ export function PublicMapApp() {
           openOn={openingView}
           areCreditsShown={credits.isSheetMissing}
           hasMapStyleButton={false}
+          onLoadStateChange={(state) => setIsMapSlow(state === 'drawn-slow')}
         />
         {!credits.isSheetMissing && (
           <div className={cn('contents', CREDITS_HIDDEN_AT_FULL)}>
@@ -264,11 +265,11 @@ export function PublicMapApp() {
                 onUpdate={reloadToUpdate}
                 onLater={update.putOff}
               />
-              {/* What went wrong, at the top: the locator's note and a failed load. */}
+              {/* What went wrong, at the top: the locator's note, a failed load and a slow map. */}
               {hasToasts && (
                 <div className={cn('contents', TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP)}>
                   <Suspense fallback={null}>
-                    <PageToasts locatorNote={locatorNote} load={loadToast} />
+                    <PageToasts locatorNote={locatorNote} load={loadToast} isMapSlow={isMapSlow} />
                   </Suspense>
                 </div>
               )}

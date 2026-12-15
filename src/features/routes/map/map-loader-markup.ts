@@ -1,0 +1,33 @@
+import { MAP_LOADER_FAILURE_ID, MAP_LOADER_ID } from './page-loader';
+
+/**
+ * The map's loader as HTML, around `jeepney` (jeepney.svg, its drawing): the jeepney over one line
+ * of words, and the failure's words, which map-loader.css shows in the line's place when nothing
+ * could load. Option A of the design (Figma 5158:2708): words, no percentage, no steps.
+ *
+ * The public map's index.html draws it from its first paint, before any of the app's script
+ * (scripts/node/vite-plugins/map-loader.ts); the studio makes it as its map is made
+ * (make-map-loader.ts). MapView marks its state and takes it away (page-loader.ts).
+ *
+ * The line is a polite status region, so the slow words are read out once; the failure is an
+ * alert, and its heading and line describe Try again. The words are the design's own.
+ */
+export function mapLoaderMarkup(jeepney: string): string {
+  return `<div id="${MAP_LOADER_ID}">
+  <div class="map-loader-box">
+    ${jeepney.replace(/<!--[\s\S]*?-->/g, '').trim()}
+    <p class="map-loader-line" role="status" data-slow="Still loading — your connection seems slow">Loading the map…</p>
+    <div id="${MAP_LOADER_FAILURE_ID}" class="map-loader-failure" role="alert">
+      <div class="map-loader-error">
+        <h2>The map couldn’t load</h2>
+        <p>Check your connection, then try again.</p>
+      </div>
+      <div class="map-loader-offline">
+        <h2>You’re offline</h2>
+        <p>Para needs the internet the first time it opens. Connect to mobile data or Wi‑Fi, then try again.</p>
+      </div>
+    </div>
+    <div class="map-loader-actions"></div>
+  </div>
+</div>`;
+}

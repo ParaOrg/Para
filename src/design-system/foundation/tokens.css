@@ -943,10 +943,18 @@
   --color-ferry-15: #040c1e;
 
   /* color/parabrand: only the steps a design binds yet (the studio's OSM routes page, 4995:2708,
-   * binds 2, 5 and 11 directly, with no semantic over them). The other steps join when used. */
+   * binds 2, 5 and 11 directly, with no semantic over them; the map's loader, jeepney.svg, binds
+   * 5, 6, 7, 11 and 14). The other steps join when used. */
   --color-parabrand-2: #f6f7ff;
   --color-parabrand-5: #dadaff;
+  --color-parabrand-6: #c1bfff;
+  --color-parabrand-7: #a39aff;
   --color-parabrand-11: #4900be;
+  --color-parabrand-14: #1c0058;
+
+  /* color/yellow: the steps the map's loader binds (jeepney.svg's stripe and headlight). */
+  --color-yellow-5: #fff085;
+  --color-yellow-7: #fcc800;
 }
 
 :root {

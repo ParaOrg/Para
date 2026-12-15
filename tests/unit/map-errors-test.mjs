@@ -84,18 +84,23 @@ const mapViewProps = (path) => {
   return tags[0][0];
 };
 
-test("the studio's map shows the failure box with every diagnostic; the public map's and the contributor page's do not", () => {
-  assert.match(mapViewProps('app/studio/workshop.tsx'), /^\s*showsDiagnostics$/m);
+test("the studio's map shows the loader's failure with every diagnostic; the public map's and the contributor page's do not", () => {
+  // The studio hands its MapView a loader of its own and the diagnostics (studio-map-marks.ts).
+  assert.match(mapViewProps('app/studio/workshop.tsx'), /\{\.\.\.STUDIO_MAP_VIEW\}/);
+  const marks = source('app/studio/studio-map-marks.ts');
+  assert.match(marks, /loader: makeMapLoader,/);
+  assert.match(marks, /diagnostics: mapDiagnostics\(\),/);
   for (const path of [
     'app/public-map/public-map-app.tsx',
     'features/contribute/map/contribute-map.tsx',
   ]) {
-    assert.doesNotMatch(mapViewProps(path), /showsDiagnostics/, path);
+    assert.doesNotMatch(mapViewProps(path), /diagnostics|STUDIO_MAP_VIEW/, path);
   }
-  // Off unless a page asks, and MapView hands the box what it was told.
+  // None unless a page asks; MapView says a failure to the loader, which shows them under it.
   const mapView = source('features/routes/map/map-view.tsx');
-  assert.match(mapView, /showsDiagnostics = false,/);
-  assert.match(mapView, /showsDiagnostics=\{showsDiagnostics\}/);
-  // The routes' own test decides a late tile, the one "Loading map…" lifts on.
+  assert.match(mapView, /onFailure: fail,/);
+  assert.match(mapView, /diagnostics\.explain\(failure, basemap\.url\)\.then\(setDetails\)/);
+  assert.match(mapView, /<MapFailureActions details=\{details\} \/>/);
+  // The routes' own test decides a late tile, the one the loader lifts on.
   assert.match(mapView, /areRoutesDrawn: \(\) => routesDrawn\(made\)/);
 });

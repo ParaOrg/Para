@@ -1,7 +1,7 @@
 {
   "src/app/public-map/public-map-app.tsx": 343,
   "src/app/studio/playground-cards.tsx": 174,
-  "src/app/studio/workshop.tsx": 386,
+  "src/app/studio/workshop.tsx": 384,
   "src/design-system/primitives/otp-field.tsx": 185,
   "src/features/contribute/account/account-fields.ts": 162,
   "src/features/contribute/account/account-page.tsx": 164,
@@ -52,7 +52,7 @@
   "src/features/routes/map/layers.ts": 161,
   "src/features/routes/map/map-data-source-sheet.tsx": 202,
   "src/features/routes/map/map-style.tsx": 179,
-  "src/features/routes/map/map-view.tsx": 543,
+  "src/features/routes/map/map-view.tsx": 532,
   "src/features/routes/map/monochrome.ts": 465,
   "src/features/routes/map/pass-stretches.ts": 179,
   "src/features/routes/map/recording-trail.ts": 168,

@@ -277,7 +277,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   onReady={setMap}
                   onLoadedChange={setIsMapLoaded}
                   {...STUDIO_MAP_VIEW}
-                  showsDiagnostics
                   basemaps={STUDIO_BASEMAPS}
                   basemapThumbnails={STUDIO_BASEMAP_THUMBNAILS}
                   areCreditsShown={credits.isSheetMissing}

@@ -35,7 +35,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { locatorNote: null, load: null },
+  args: { locatorNote: null, load: null, isMapSlow: false },
   beforeEach: () => {
     onTryAgain.mockClear();
     onReloadNewer.mockClear();
@@ -106,5 +106,21 @@ export const Both: Story = {
     await waitFor(() =>
       expect(within(toast(canvasElement)).getByText('The routes could not load')).toBeVisible(),
     );
+  },
+};
+
+/**
+ * The routes are drawn but the map's streets are still coming after the load clock: a compact
+ * info toast, never a failure. The words follow the window: cut to fit on a phone's width, whole
+ * on a wider one. It goes by itself.
+ */
+export const SlowMap: Story = {
+  args: { isMapSlow: true },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(within(toast(canvasElement)).getByText(/^Still loading/)).toBeVisible(),
+    );
+    await expect(toast(canvasElement)).toHaveAttribute('data-size', 'compact');
+    await expect(within(toast(canvasElement)).queryByRole('button')).toBeNull();
   },
 };
