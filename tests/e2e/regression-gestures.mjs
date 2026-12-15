@@ -108,8 +108,9 @@ const centerOnLand = async () => {
 // The band's top is measured from the canvas centre and set by the router's
 // recorded answers, not by the search bar's height: a bar resized or moved
 // otherwise uncovers or hides the line's top vertices, and the first click
-// moves to a point with no recorded answer. 285 px up keeps the vertex 278 px
-// above the centre and drops the one at 292, as the answers were recorded.
+// moves to a point with no recorded answer. 260 px up keeps the vertex 244 px
+// above the centre and drops the ones at 278 and 292, as the answers (the
+// dragged point's among them) were recorded; hotspot-test's band is the same.
 const roadPixels = async (n, gap) =>
   page.evaluate(
     ([line, n, gap]) => {
@@ -120,7 +121,7 @@ const roadPixels = async (n, gap) =>
       const picked = [];
       for (const c of line) {
         const p = m.project(c);
-        if (p.x < 80 || p.x > w - 80 || p.y < h / 2 - 285 || p.y > h - 140) continue;
+        if (p.x < 80 || p.x > w - 80 || p.y < h / 2 - 260 || p.y > h - 140) continue;
         if (document.elementFromPoint(rect.left + p.x, rect.top + p.y) !== canvas) continue;
         if (picked.every(([x, y]) => Math.hypot(p.x - x, p.y - y) >= gap)) picked.push([p.x, p.y]);
         if (picked.length === n) break;
