@@ -66,11 +66,15 @@ export function areaDetail({ area, parentName }: AreaMatch): string {
 }
 
 /**
- * The landmarks listed beside the areas: the landmark file's barangay points left out, since the
- * area index lists the barangays, each with its city (the owner, 2026-12-11).
+ * The landmarks listed beside the areas: a landmark that is one of the areas, by its OpenStreetMap
+ * id, left out, as its area row names its city (the owner, 2026-12-11). Only by id: the landmark
+ * file's "barangay" kind also holds streets, creeks and barangays the index leaves out.
  */
-export function landmarksBesideAreas(landmarks: readonly SearchLandmark[]): SearchLandmark[] {
-  return landmarks.filter(({ landmark }) => landmark.kind !== 'barangay');
+export function landmarksBesideAreas(
+  landmarks: readonly SearchLandmark[],
+  areaIds: ReadonlySet<string>,
+): SearchLandmark[] {
+  return landmarks.filter(({ landmark }) => !areaIds.has(landmark.id));
 }
 
 /** The words before the OpenStreetMap credit under the results, or null when no row needs it. */

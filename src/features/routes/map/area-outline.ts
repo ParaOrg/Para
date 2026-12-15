@@ -71,12 +71,21 @@ function hideAreaOutline(map: MapLibreMap): void {
   if (map.getSource(AREA_SOURCE)) map.removeSource(AREA_SOURCE);
 }
 
-/** `outline` drawn on `map` while given; gone when null, or when the caller unmounts. */
+/**
+ * `outline` drawn on `map` while given; gone when null, or when the caller unmounts. A map whose
+ * style is still loading (a basemap switch) cannot take a source yet: it is drawn once the style
+ * has loaded, unless the outline is gone by then.
+ */
 export function useAreaOutline(map: MapLibreMap | null, outline: AreaOutlineGeometry | null): void {
   useEffect(() => {
     if (!map || !outline) return;
-    showAreaOutline(map, outline);
-    return () => hideAreaOutline(map);
+    const show = () => showAreaOutline(map, outline);
+    if (map.isStyleLoaded()) show();
+    else map.once('style.load', show);
+    return () => {
+      map.off('style.load', show);
+      hideAreaOutline(map);
+    };
   }, [map, outline]);
 }
 

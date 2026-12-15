@@ -33,7 +33,7 @@ export interface MoreSources {
  * Place search's rows for what is typed: Para's places first, then the caller's areas, then the
  * landmarks that are not one of them, MAX_RESULTS places and landmarks in all (decision 9), then
  * the caller's spots, MAX_RESULTS more of their own (the studio's stores): the list scrolls. With
- * the areas read, the landmark file's barangays are left out: the areas list them. The matching is
+ * the areas read, a landmark that is one of them is left out: its area row lists it. The matching is
  * memoised: over the landmarks it costs up to about 20 ms on a laptop and more on a phone
  * (tests/unit/landmark-search-test.mjs), and the public map renders far more often than the query
  * changes. It is worked out for the query a moment behind the typing (useDeferredValue): a key
@@ -50,12 +50,13 @@ export function useSearchRows(
   { areas, spots }: MoreSources = {},
 ): SearchRows {
   const places = useMemo(() => searchablePlaces(hotspots), [hotspots]);
-  const hasAreas = areas?.status === 'ready';
+  // The same set while the index stands (useAreas), so the memo below holds.
+  const areaIds = areas?.status === 'ready' ? areas.ids : null;
   const landmarkList = useMemo(() => {
     if (landmarks.status !== 'ready') return null;
     const all = landmarks.landmarks.landmarks;
-    return hasAreas ? landmarksBesideAreas(all) : all;
-  }, [landmarks, hasAreas]);
+    return areaIds ? landmarksBesideAreas(all, areaIds) : all;
+  }, [landmarks, areaIds]);
   const matchedQuery = useDeferredValue(query);
   const matched = useMemo(() => {
     if (matchedQuery.trim() === '') return null;

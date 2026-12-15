@@ -39,9 +39,9 @@ const LANDMARKS: LandmarkFileRead = {
       reach: [[121.0335, 14.6535]],
       aliases: ['TriNoma'],
     },
-    // The landmark file's barangay point: the area index's Tumana takes its place.
+    // The landmark file's barangay point, the same relation: the area index's Tumana takes its place.
     {
-      id: 'n9',
+      id: 'r1225795',
       name: 'Tumana',
       kind: 'barangay',
       point: [121.0947, 14.6565],

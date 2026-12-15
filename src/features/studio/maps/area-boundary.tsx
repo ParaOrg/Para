@@ -27,10 +27,11 @@ export function AreaBoundary({ map, boundary, announcement, onHide, onRetry }: A
   const outline = boundary && typeof boundary.outline === 'object' ? boundary.outline : null;
   useAreaOutline(map, outline);
 
-  // The button goes with the outline: focus goes back to the search field, not to the page.
-  const handleHide = (event: MouseEvent<HTMLButtonElement>) => {
+  // Each button goes once pressed (with the outline, or with the failure it answers): focus goes
+  // back to the search field, not to the page.
+  const thenFocusField = (act: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
     const search = event.currentTarget.closest('[role="search"]');
-    onHide();
+    act();
     search?.querySelector<HTMLInputElement>('[role="combobox"]')?.focus();
   };
 
@@ -41,7 +42,7 @@ export function AreaBoundary({ map, boundary, announcement, onHide, onRetry }: A
           {boundary.area.name}’s boundary didn’t load.
           <button
             type="button"
-            onClick={onRetry}
+            onClick={thenFocusField(onRetry)}
             className="font-semibold text-content-primary underline"
           >
             Try again
@@ -55,7 +56,7 @@ export function AreaBoundary({ map, boundary, announcement, onHide, onRetry }: A
             size="small"
             label="Hide boundary"
             lastIcon={<ClearIcon />}
-            onClick={handleHide}
+            onClick={thenFocusField(onHide)}
           />
         </div>
       )}

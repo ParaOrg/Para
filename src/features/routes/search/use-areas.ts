@@ -36,14 +36,17 @@ export interface AreaSource {
   search: (query: string, from: LngLat | null) => AreaMatch[];
   /** The credit the data's licence asks for; empty until ready. */
   attribution: string;
+  /** Every area's OpenStreetMap id, the landmark file's own kind of id; empty until ready. */
+  ids: ReadonlySet<string>;
   onPick: (area: Area) => void;
 }
 
 type AreasState =
   | { status: 'idle' | 'loading' | 'failed' }
-  | { status: 'ready'; search: AreaSource['search']; attribution: string };
+  | { status: 'ready'; search: AreaSource['search']; attribution: string; ids: Set<string> };
 
 const NONE = () => [];
+const NO_IDS: ReadonlySet<string> = new Set();
 
 /**
  * OpenStreetMap's cities, municipalities and barangays for place search: nothing until `ask`. The
@@ -62,6 +65,7 @@ export function useAreas(onPick: (area: Area) => void, load: AreaLoaders = AREA_
           status: 'ready',
           search: (query, from) => searchAreas(query, areas, from).slice(0, MAX_AREA_RESULTS),
           attribution: read.attribution,
+          ids: new Set(read.areas.map((area) => area.id)),
         });
       },
       (error: unknown) => {
@@ -81,6 +85,7 @@ export function useAreas(onPick: (area: Area) => void, load: AreaLoaders = AREA_
     },
     search: state.status === 'ready' ? state.search : NONE,
     attribution: state.status === 'ready' ? state.attribution : '',
+    ids: state.status === 'ready' ? state.ids : NO_IDS,
     onPick,
   };
 }

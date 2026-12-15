@@ -125,12 +125,23 @@ test('at one match, a city or municipality comes before a barangay, then the nea
   assert.deepEqual(searchAreas('  ', searchable), []);
 });
 
-test("the landmark file's barangays give way to the areas'", () => {
-  const landmark = (kind) => ({ landmark: { id: `n-${kind}`, kind }, terms: [] });
-  const kept = landmarksBesideAreas([landmark('mall'), landmark('barangay'), landmark('street')]);
+test("a landmark that is an area gives way to the area's row; any other stays", () => {
+  const landmark = (id, kind, name) => ({ landmark: { id, kind, name }, terms: [] });
+  const tumana = areas.find((area) => area.name === 'Tumana');
+  const kept = landmarksBesideAreas(
+    [
+      landmark(tumana.id, 'barangay', 'Tumana'),
+      // The landmark build calls a street on an admin_level=10 boundary a barangay too.
+      landmark('w22988196', 'barangay', '11th Avenue'),
+      // A barangay the area index leaves out.
+      landmark('r17951406', 'barangay', 'Anglas'),
+      landmark('w1', 'mall', 'Ayala Malls TriNoma'),
+    ],
+    new Set(areas.map((area) => area.id)),
+  );
   assert.deepEqual(
-    kept.map(({ landmark: { kind } }) => kind),
-    ['mall', 'street'],
+    kept.map(({ landmark: { name } }) => name),
+    ['11th Avenue', 'Anglas', 'Ayala Malls TriNoma'],
   );
 });
 
