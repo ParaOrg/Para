@@ -10,6 +10,7 @@ import type { AreaLoaders } from '@/features/routes/search/use-areas';
 
 import { recentSearchesKey, type RecentSearch } from './recent-searches';
 import { storesFrom, type Stores } from './store-search-data';
+import type { StreetLoaders } from './street-files';
 import { StudioSearch } from './studio-search';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
@@ -113,6 +114,27 @@ const STORES: Stores = storesFrom({
   },
 });
 
+/** Sample streets, all in the file for "au": a major road in Cubao, and a small street of a like name. */
+const STREETS: StreetLoaders = {
+  index: () =>
+    Promise.resolve({
+      schema: 1,
+      license: 'ODbL-1.0',
+      attribution: '© OpenStreetMap contributors',
+      keys: ['au'],
+    }),
+  file: () =>
+    Promise.resolve({
+      schema: 1,
+      attribution: '© OpenStreetMap contributors',
+      places: ['Cubao', 'Marikina', 'Quezon City'],
+      streets: [
+        ['w2', 'Aurora Street', 2, 1, -1, 121.1, 14.64, 121.101, 14.641, 121.1005, 14.6405],
+        ['w1', 'Aurora Blvd.', 0, 2, 0, 121.03, 14.61, 121.11, 14.63, 121.0566, 14.6218],
+      ],
+    }),
+};
+
 /** A new place still in a draft: not on the map, found by search and marked "Draft". */
 const NEW_PLACE_DRAFT: DraftRow = {
   id: 'draft-1',
@@ -211,6 +233,7 @@ const meta = {
     loadLandmarks: () => Promise.resolve(LANDMARKS),
     loadAreas: AREAS,
     loadStores: () => Promise.resolve(STORES),
+    loadStreets: STREETS,
   },
   // The studio's map box at a computer's size: the bar shows from @float up.
   decorators: [
@@ -314,6 +337,47 @@ export const StoresFailed: Story = {
     await userEvent.type(field(canvasElement), 'cubao');
     await expect(await canvas.findByText('The stores didn’t load.')).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(canvas.getAllByRole('option')[0]).toHaveTextContent('Cubao');
+  },
+};
+
+/**
+ * OpenStreetMap's named streets, in the Streets group: each with its barangay and city, the bigger
+ * road first among equal matches, short forms read as written out ("blvd"), and the credit.
+ * Choosing one only moves the camera, fitted to the street: no card opens.
+ */
+export const Streets: Story = {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'aurora');
+    const group = await canvas.findByRole('group', { name: 'Streets' });
+    const rows = within(group).getAllByRole('option');
+    await expect(rows).toHaveLength(2);
+    await expect(rows[0]).toHaveTextContent('Aurora Blvd.Cubao, Quezon City');
+    await expect(rows[1]).toHaveTextContent('Aurora StreetMarikina');
+    await expect(canvas.getByText('© OpenStreetMap contributors')).toBeVisible();
+    await userEvent.clear(field(canvasElement));
+    await userEvent.type(field(canvasElement), 'aurora boulevard');
+    await waitFor(() =>
+      expect(
+        within(canvas.getByRole('group', { name: 'Streets' })).getAllByRole('option'),
+      ).toHaveLength(1),
+    );
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(args.onOpenHotspot).not.toHaveBeenCalled();
+    await expect(field(canvasElement)).toHaveValue('Aurora Blvd.');
+  },
+};
+
+/** The street files would not load: everything else still shows, with a way to try again. */
+export const StreetsFailed: Story = {
+  args: {
+    loadStreets: { index: () => Promise.reject(new Error('offline')), file: STREETS.file },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'cubao');
+    await expect(await canvas.findByText('The streets didn’t load.')).toBeVisible();
     await expect(canvas.getAllByRole('option')[0]).toHaveTextContent('Cubao');
   },
 };

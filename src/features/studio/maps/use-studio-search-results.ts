@@ -11,6 +11,7 @@ import type { LngLat } from '@/shared/utils/geo';
 import { pastedProblem } from './pasted-problem';
 import type { RecentSearch } from './recent-searches';
 import { groupRows, listedRows, type SearchScope } from './search-groups';
+import { withoutRepeatedStreets } from './street-rows';
 
 /**
  * Every match, uncut: the groups count and cut their own (groupRows), so a chip lists its group's
@@ -48,7 +49,7 @@ export interface StudioPlaceSearchInputs extends StudioSearchSources {
 /**
  * The studio search's results for what is typed, in their groups under the chip on: place
  * search's own rows (useSearchRows), more of each than the public map lists, so a group can say
- * how many it found. `ask` starts reading every source not yet read, on the first letter.
+ * how many it found; a major street both the landmarks and the street files hold is listed once. `ask` starts reading every source not yet read, on the first letter.
  */
 export function useStudioSearchResults(
   query: string,
@@ -67,7 +68,7 @@ export function useStudioSearchResults(
     sources.noteOf,
     { areas, spots, limits: STUDIO_LIMITS },
   );
-  const groups = groupRows(rows, scope);
+  const groups = groupRows(withoutRepeatedStreets(rows), scope);
   const listed = listedRows(groups);
   return {
     landmarks,

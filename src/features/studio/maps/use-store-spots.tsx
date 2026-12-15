@@ -1,33 +1,45 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
+import { fitArea } from '@/features/routes/map/area-outline';
 import { lookAt } from '@/features/routes/map/look-at';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { useWithPastedLocation } from './pasted-location-spot';
 import { StoreCredit } from './store-credit';
+import type { StreetLoaders } from './street-files';
 import { useStores, type LoadStores } from './use-stores';
+import { useStreets } from './use-streets';
+import { useWithStreets } from './use-with-streets';
 
 /**
- * The studio search's spots: Overture's and OpenStreetMap's stores (useStores) and pasted
- * coordinates or links (useWithPastedLocation), after the hotspots and landmarks. Camera-only, as
- * a landmark: a pick moves the camera and leaves the search's dot. `askStores` starts reading the
- * stores before the first letter.
+ * The studio search's spots: Overture's and OpenStreetMap's stores (useStores), OpenStreetMap's
+ * named streets (useStreets) and pasted coordinates or links (useWithPastedLocation), after the
+ * hotspots and landmarks. Camera-only, as a landmark: a pick moves the camera, fitting a street's
+ * whole length, and leaves the search's dot. `askStores` starts reading the stores and the
+ * streets' index before the first letter.
  */
 export function useStoreSpots(
   map: MapLibreMap | null,
   onMark: (at: LngLat) => void,
   loadStores?: LoadStores,
+  loadStreets?: StreetLoaders,
 ) {
   const stores = useStores(loadStores);
+  const streets = useStreets(loadStreets);
   const { attribution } = stores;
-  const spots = useWithPastedLocation({
-    ...stores.source,
-    credit: (listed) =>
-      attribution && <StoreCredit sources={stores.sourcesOf(listed)} attribution={attribution} />,
-    onPick: (spot) => {
-      lookAt(map, spot.point);
-      onMark(spot.point);
+  const withStreets = useWithStreets(
+    {
+      ...stores.source,
+      credit: (listed) =>
+        attribution && <StoreCredit sources={stores.sourcesOf(listed)} attribution={attribution} />,
+      onPick: (spot) => {
+        if (spot.box) fitArea(map, spot.box);
+        else lookAt(map, spot.point);
+        onMark(spot.point);
+      },
     },
-  });
-  return { spots, askStores: stores.source.ask };
+    streets,
+  );
+  const spots = useWithPastedLocation(withStreets);
+  return { spots, askStores: withStreets.ask };
 }
