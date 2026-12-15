@@ -80,6 +80,7 @@ import { besideIndex, placesPassed } from '../../src/features/routes/model/stops
 import { readablePass } from '../../src/features/routes/model/published-pass.ts';
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
 import { isBusway } from '../../src/features/routes/model/busway.ts';
+import { laneSideNotes } from '../publish/lane-sides.mjs';
 
 /** The first shape whose readers take a loop (0021), and the first that take the EDSA Carousel. */
 const LOOP_SCHEMA = 5;
@@ -454,6 +455,9 @@ export function checkMapData(file) {
     }
   }
   if (unmapped) notes.push(`${unmapped} direction(s) not mapped yet`);
+  // Notes, not problems: the map draws a missing side as +1, and an index written by a publish
+  // from before lane sides, as a scheduled run on older code is, has none.
+  notes.push(...laneSideNotes(variants));
   if (passOther.length && file.schema === MAP_FILE_SCHEMA) {
     warnings.push(
       `${passOther.length} line file(s) carry orange stretches worked out against other hintuans than this index's, or unreadable, ` +
