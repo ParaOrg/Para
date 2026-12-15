@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { expect, waitFor, within } from 'storybook/test';
 
@@ -36,14 +36,20 @@ function MapLoaderPreview({
   isTyping = false,
 }: MapLoaderPreviewProps) {
   const [loader] = useState(makeMapLoader);
-  // Syncs the loader, a page's element outside React, with the story's state.
-  useEffect(() => {
+  const frame = useRef<HTMLDivElement>(null);
+  // Syncs the loader, a page's element outside React, with the story's state: marked as the
+  // story commits, as MapView marks it before Try again renders, so no play can run ahead of it.
+  useLayoutEffect(() => {
     if (state) showLoadState(loader, state);
   }, [loader, state]);
+  // Runs after every child's effects, Try again's focus among them: the plays wait for this mark.
+  useEffect(() => {
+    if (frame.current) frame.current.dataset.settled = 'true';
+  });
   const actions = loader.querySelector<HTMLElement>(MAP_LOADER_ACTIONS);
   const isFailure = state === 'failed' || state === 'offline';
   return (
-    <div className="relative h-180 w-97.5 overflow-clip bg-surface-secondary">
+    <div ref={frame} className="relative h-180 w-97.5 overflow-clip bg-surface-secondary">
       {/* One of the page's own controls, which the loader lies over: it must still take a tap. */}
       <button type="button" className="absolute top-4 left-4 text-sm">
         A control of the page
@@ -79,6 +85,12 @@ const takesTaps = (element: HTMLElement) => {
   return hit !== null && element.contains(hit);
 };
 
+/** The story drawn and every effect run, in a production Storybook too, where act() waits for none. */
+const settled = async (canvasElement: HTMLElement) => {
+  await waitFor(() => expect(canvasElement.querySelector('[data-settled]')).not.toBeNull());
+  return within(canvasElement);
+};
+
 const meta = {
   title: 'Features/Routes/MapLoader',
   component: MapLoaderPreview,
@@ -96,7 +108,7 @@ const SLOW_WORDS = 'Still loading — your connection seems slow';
  */
 export const BeforeTheApp: Story = {
   play: async ({ canvasElement }) => {
-    const box = within(canvasElement);
+    const box = await settled(canvasElement);
     await expect(box.getByText('Loading the map…')).toBeVisible();
     await expect(box.getByText(SLOW_WORDS)).not.toBeVisible();
   },
@@ -106,7 +118,7 @@ export const BeforeTheApp: Story = {
 export const Loading: Story = {
   args: { state: 'loading' },
   play: async ({ canvasElement }) => {
-    const box = within(canvasElement);
+    const box = await settled(canvasElement);
     await expect(box.getByText('Loading the map…')).toBeVisible();
     await expect(takesTaps(box.getByRole('button', { name: 'A control of the page' }))).toBe(true);
   },
@@ -116,9 +128,10 @@ export const Loading: Story = {
 export const Slow: Story = {
   args: { state: 'slow' },
   play: async ({ canvasElement }) => {
-    const box = within(canvasElement);
+    const box = await settled(canvasElement);
+    await expect(box.getByRole('status')).toHaveTextContent(SLOW_WORDS);
     await expect(box.getByText(SLOW_WORDS)).toBeVisible();
-    await expect(box.getByText('Loading the map…')).not.toBeVisible();
+    await expect(box.queryByText('Loading the map…')).toBeNull();
   },
 };
 
@@ -129,7 +142,7 @@ export const Slow: Story = {
 export const Failed: Story = {
   args: { state: 'failed' },
   play: async ({ canvasElement }) => {
-    const box = within(canvasElement);
+    const box = await settled(canvasElement);
     await expect(box.getByRole('heading', { name: 'The map couldn’t load' })).toBeVisible();
     await expect(box.getByText('Check your connection, then try again.')).toBeVisible();
     await expect(box.queryByText('Loading the map…')).not.toBeVisible();
@@ -144,7 +157,7 @@ export const Failed: Story = {
 export const FailedWhileTyping: Story = {
   args: { state: 'failed', isTyping: true },
   play: async ({ canvasElement }) => {
-    const box = within(canvasElement);
+    const box = await settled(canvasElement);
     await expect(box.getByRole('alert')).toBeVisible();
     await expect(box.getByRole('button', { name: 'Try again' })).not.toHaveFocus();
     await expect(box.getByRole('textbox', { name: 'Search' })).toHaveFocus();
@@ -155,7 +168,7 @@ export const FailedWhileTyping: Story = {
 export const Offline: Story = {
   args: { state: 'offline' },
   play: async ({ canvasElement }) => {
-    const box = within(canvasElement);
+    const box = await settled(canvasElement);
     await expect(box.getByRole('heading', { name: 'You’re offline' })).toBeVisible();
     await expect(box.queryByRole('heading', { name: 'The map couldn’t load' })).toBeNull();
     await waitFor(() => expect(box.getByRole('button', { name: 'Try again' })).toHaveFocus());
@@ -178,7 +191,8 @@ export const FailedInTheStudio: Story = {
     ),
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('HTTP 503 after 80ms')).toBeVisible();
+    const box = await settled(canvasElement);
+    await waitFor(() => expect(box.getByText('HTTP 503 after 80ms')).toBeVisible());
   },
 };
 

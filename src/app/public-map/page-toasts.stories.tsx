@@ -144,11 +144,19 @@ export const SlowMapOffline: Story = {
 
 /**
  * The routes' load failed while the map's loader shows its own failure: the loader's Try again is
- * the one on the screen, so the routes' toast waits until the map recovers.
+ * the one on the screen, so the routes' toast waits until the map recovers. The locator's note
+ * still shows; closed, nothing follows it (in Both, the failed load comes next).
  */
 export const LoadFailedUnderTheMapsFailure: Story = {
-  args: { load: FAILED, mapLoad: 'offline' },
+  args: { ...LocationOff.args, load: FAILED, mapLoad: 'offline' },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('toast')).toBeNull();
+    const page = within(canvasElement);
+    await waitFor(() =>
+      expect(within(toast(canvasElement)).getByText('Location is off for this site')).toBeVisible(),
+    );
+    await expect(page.queryByText('The routes could not load')).toBeNull();
+    await userEvent.click(within(toast(canvasElement)).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(page.queryByTestId('toast')).toBeNull());
+    await expect(page.queryByText('The routes could not load')).toBeNull();
   },
 };

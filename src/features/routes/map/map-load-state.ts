@@ -40,6 +40,13 @@ export interface MapLoadFacts {
   hasFailed: boolean;
   /** The browser says it is offline (navigator.onLine). */
   isOffline: boolean;
+  /**
+   * The slow words' timer fired: their time has come, even if the clock reads a fraction of a
+   * millisecond short (a timer's delay is rounded, and the clock jitters).
+   */
+  isSlowDue: boolean;
+  /** The failure's timer fired: its time has come, the same way. */
+  isFailDue: boolean;
 }
 
 /**
@@ -56,12 +63,15 @@ export function mapLoadState({
   hasClockRunOut,
   hasFailed,
   isOffline,
+  isSlowDue,
+  isFailDue,
 }: MapLoadFacts): MapLoadState {
   if (isLoaded) return 'loaded';
   if (isDrawn) return hasClockRunOut ? 'drawn-slow' : 'drawn';
-  const hasTimedOut = elapsedMs >= FAIL_AFTER_MS && sinceMakingMs >= FAIL_AFTER_MAKING_MS;
+  const hasTimedOut =
+    isFailDue || (elapsedMs >= FAIL_AFTER_MS && sinceMakingMs >= FAIL_AFTER_MAKING_MS);
   if (hasFailed || hasTimedOut) return isOffline ? 'offline' : 'failed';
-  return elapsedMs >= SLOW_AFTER_MS ? 'slow' : 'loading';
+  return isSlowDue || elapsedMs >= SLOW_AFTER_MS ? 'slow' : 'loading';
 }
 
 /** The facts the map's events set: each only ever turns true. */
@@ -83,7 +93,14 @@ export function followMapLoad(
   startedAt: number,
   onChange: (state: MapLoadState) => void,
 ): MapLoadFollower {
-  const facts = { isDrawn: false, isLoaded: false, hasClockRunOut: false, hasFailed: false };
+  const facts = {
+    isDrawn: false,
+    isLoaded: false,
+    hasClockRunOut: false,
+    hasFailed: false,
+    isSlowDue: false,
+    isFailDue: false,
+  };
   const makingAt = performance.now();
   let last: MapLoadState | null = null;
   let isStopped = false;
@@ -98,17 +115,20 @@ export function followMapLoad(
     });
     if (state !== last) onChange((last = state));
   };
+  const mark = (fact: keyof typeof facts) => {
+    facts[fact] = true;
+    update();
+  };
+  // Each timer marks its time come rather than reading the clock again, which may read it short.
   const elapsedAtMaking = makingAt - startedAt;
+  const failIn = Math.max(FAIL_AFTER_MS - elapsedAtMaking, FAIL_AFTER_MAKING_MS);
   const timers = [
-    SLOW_AFTER_MS - elapsedAtMaking,
-    Math.max(FAIL_AFTER_MS - elapsedAtMaking, FAIL_AFTER_MAKING_MS),
-  ].map((ms) => setTimeout(update, ms));
+    setTimeout(() => mark('isSlowDue'), SLOW_AFTER_MS - elapsedAtMaking),
+    setTimeout(() => mark('isFailDue'), failIn),
+  ];
   update();
   return {
-    note: (event) => {
-      facts[event] = true;
-      update();
-    },
+    note: mark,
     stop: () => {
       isStopped = true;
       timers.forEach(clearTimeout);

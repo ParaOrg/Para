@@ -24,6 +24,8 @@ const NOTHING = {
   hasClockRunOut: false,
   hasFailed: false,
   isOffline: false,
+  isSlowDue: false,
+  isFailDue: false,
 };
 // The studio's: the map's making and the loader's showing on one clock, unless a test says not.
 const state = (facts) =>
@@ -90,8 +92,9 @@ const follow = (t, { startedAt = 0, now: startNow = startedAt, isOnline = true }
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const states = [];
   const follower = followMapLoad(startedAt, (s) => states.push(s));
-  const tick = (ms) => {
-    now += ms;
+  // The clock may read `clockShortBy` short of the time the timers have run to: theirs is rounded.
+  const tick = (ms, { clockShortBy = 0 } = {}) => {
+    now += ms - clockShortBy;
     t.mock.timers.tick(ms);
   };
   return { states, follower, tick };
@@ -127,6 +130,21 @@ test('followed: the script 35 s late, slow at once, failed only 15 s after it be
   assert.deepEqual(states, ['slow', 'failed']);
 });
 
+test('followed: a timer that fires with the clock 0.5 ms short still brings its state', (t) => {
+  const { states, tick } = follow(t);
+  tick(SLOW_AFTER_MS, { clockShortBy: 0.5 });
+  assert.deepEqual(
+    states,
+    ['loading', 'slow'],
+    'the slow words, though the clock reads 7,999.5 ms',
+  );
+  tick(FAIL_AFTER_MS - SLOW_AFTER_MS, { clockShortBy: 0.5 });
+  assert.deepEqual(states, ['loading', 'slow', 'failed'], 'and Try again, never stuck on slow');
+  // The same in the pure rule: a timer's word counts, whatever the clock says.
+  assert.equal(state({ elapsedMs: SLOW_AFTER_MS - 0.5, isSlowDue: true }), 'slow');
+  assert.equal(state({ elapsedMs: FAIL_AFTER_MS - 0.5, isFailDue: true }), 'failed');
+});
+
 test('followed: drawn before 8 s, the slow words never come; the clock then brings the toast', (t) => {
   const { states, follower, tick } = follow(t);
   tick(2_000);
@@ -152,10 +170,19 @@ test('followed: stopped (the map gone), it says nothing more', (t) => {
   assert.deepEqual(states, ['loading']);
 });
 
-/** A loader as showLoadState meets it: its data-state, and what holds focus in it. */
+const SLOW_WORDS = 'Still loading — your connection seems slow';
+
+/** A loader as showLoadState meets it: its data-state, its status line, what holds focus in it. */
 const fakeLoader = (focusedInside = null) => {
+  const line = {
+    textContent: `Loading the map…${SLOW_WORDS}`,
+    querySelector: (selector) =>
+      selector === '.map-loader-slow' ? { textContent: SLOW_WORDS } : null,
+  };
   const loader = {
     dataset: {},
+    line,
+    querySelector: (selector) => (selector === '.map-loader-line' ? line : null),
     isRemoved: false,
     contains: (element) => element !== null && element === focusedInside,
     remove() {
@@ -173,6 +200,8 @@ test('shown: each state marked for the stylesheet (its slow words, its failure),
       showLoadState(loader, shown);
       assert.equal(loader.dataset.state, shown);
     }
+    // Slow, the status line's own text becomes its slow words, which a screen reader reads out.
+    assert.equal(loader.line.textContent, SLOW_WORDS);
     for (const drawn of ['drawn', 'drawn-slow', 'loaded']) {
       const gone = fakeLoader();
       showLoadState(gone, drawn);

@@ -113,8 +113,9 @@ test('the slow words come at 8 s by the stylesheet alone, before any script, as 
   assert.deepEqual(values(rule('.map-loader-slow'), 'animation'), [
     `map-loader-show 150ms ease-out ${seconds} forwards`,
   ]);
-  assert.deepEqual(values(rule("#map-loader[data-state='slow'] .map-loader-slow"), 'visibility'), [
-    'visible',
+  // MapView's slow makes the words the line's own text (page-loader.ts), and fades it in.
+  assert.deepEqual(values(rule("#map-loader[data-state='slow'] .map-loader-line"), 'animation'), [
+    'map-loader-in 150ms ease-out',
   ]);
 });
 

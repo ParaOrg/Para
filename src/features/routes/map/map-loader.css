@@ -68,7 +68,8 @@
 
 /*
  * The slow words at 8 s (SLOW_AFTER_MS) by the stylesheet's own clock, from the first paint, so
- * they come before the app's script on a slow first visit; MapView's `slow` shows them too.
+ * they come before the app's script on a slow first visit. MapView's `slow` then makes them the
+ * line's own text (page-loader.ts), which a screen reader reads out, and fades the line in.
  */
 .map-loader-loading {
   animation: map-loader-hide 0s 8s forwards;
@@ -79,13 +80,7 @@
   animation: map-loader-show 150ms ease-out 8s forwards;
 }
 
-#map-loader[data-state='slow'] .map-loader-loading {
-  visibility: hidden;
-  animation: none;
-}
-
-#map-loader[data-state='slow'] .map-loader-slow {
-  visibility: visible;
+#map-loader[data-state='slow'] .map-loader-line {
   animation: map-loader-in 150ms ease-out;
 }
 
@@ -185,7 +180,7 @@
   }
 
   .map-loader-jeepney *,
-  #map-loader[data-state='slow'] .map-loader-slow {
+  #map-loader[data-state='slow'] .map-loader-line {
     animation: none;
   }
 }
