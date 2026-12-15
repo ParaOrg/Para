@@ -7,14 +7,14 @@ import {
 } from '../../../src/features/routes/map/early-style.ts';
 
 /**
- * The faces each design's labels are drawn in at the opening zoom (about 9), as the map draws the
- * design (dressed, labels shown): its town, city and water names, Monochrome's in their label
- * tiers (basemap-names.ts). Para's own labels show only nearer in. Each face's first range, 0-255,
- * holds the Latin letters with their accents (ñ, é); MapLibre asks any other range it needs
- * itself. Held to the designs by a unit check.
+ * The faces each design's labels are drawn in at the public map's opening zoom (OPENING_ZOOM,
+ * 12.89), as the map draws the design (dressed, labels shown): its place, road and water names and
+ * its road shields, Monochrome's names in their label tiers (basemap-names.ts). Para's own labels
+ * show only nearer in. Each face's first range, 0-255, holds the Latin letters with their accents
+ * (ñ, é); MapLibre asks any other range it needs itself. Held to the designs by a unit check.
  */
 export const OPENING_FONTS: Record<(typeof PUBLIC_BASEMAP_IDS)[number], readonly string[]> = {
-  positron: ['Noto Sans Italic', 'Noto Sans Bold'],
+  positron: ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold'],
   liberty: ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold'],
   fiord: ['Noto Sans Regular'],
 };
@@ -74,6 +74,41 @@ export function basemapStyleEarly(): Plugin {
       handler(html, ctx) {
         if (ctx.path !== '/index.html') return html;
         return { html, tags: [{ tag: 'script', children: script, injectTo: 'head' }] };
+      },
+    },
+  };
+}
+
+/** The lazy dressings' module (src/features/routes/map/lazy-dressings.ts), its chunk's entry. */
+const LAZY_DRESSINGS = /[\\/]src[\\/]features[\\/]routes[\\/]map[\\/]lazy-dressings\.ts$/;
+
+/**
+ * A modulepreload for the dressings' chunk on each page that has it, so it downloads beside the
+ * page's own script rather than once the map asks for its style (dressings-loader.ts): the map
+ * waits for it, up to a cap, before it is made. Last in the head, after the stylesheets and
+ * Vite's own preloads. The build only: the dev server has no chunks.
+ */
+export function dressingsPreload(): Plugin {
+  return {
+    name: 'para:dressings-preload',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const chunk = Object.values(ctx.bundle ?? {}).find(
+          (file) => file.type === 'chunk' && LAZY_DRESSINGS.test(file.facadeModuleId ?? ''),
+        );
+        if (!chunk) return html;
+        return {
+          html,
+          tags: [
+            {
+              tag: 'link',
+              attrs: { rel: 'modulepreload', crossorigin: true, href: `/${chunk.fileName}` },
+              injectTo: 'head',
+            },
+          ],
+        };
       },
     },
   };

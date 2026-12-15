@@ -1,7 +1,7 @@
 import type { StyleSpecification } from 'maplibre-gl';
 
 import { isStyle, styleToDraw, type Basemap } from '@/features/routes/map/basemap';
-import { loadDressings } from '@/features/routes/map/dressings-loader';
+import { dressingsInTime } from '@/features/routes/map/dressings-loader';
 
 /**
  * What the contributor app's map is made with (MapView's `makeStyle`), in place of the public
@@ -14,7 +14,7 @@ export async function styleWithCopies(
   areLabelsShown: boolean,
 ): Promise<StyleSpecification> {
   // The dressings, fetched beside the style as the public map's are (initialStyle).
-  const dressings = loadDressings();
+  const dressings = dressingsInTime();
   let fetched: unknown = null;
   try {
     const response = await fetch(b.url);

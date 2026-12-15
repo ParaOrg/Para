@@ -27,6 +27,7 @@ import {
 } from '../../src/features/routes/map/basemap.ts';
 import { rememberLocationLabels } from '../../src/features/routes/map/location-labels.ts';
 import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
+import { OPENING_ZOOM } from '../../src/features/routes/map/opening-view.ts';
 import {
   BASEMAP_STORAGE_KEY,
   EARLY_STYLE,
@@ -281,8 +282,8 @@ function openingFaces(b) {
   for (const layer of styleToDraw(b, raw, true).layers) {
     if (layer.type !== 'symbol' || !layer.layout?.['text-field']) continue;
     if (layer.layout.visibility === 'none') continue;
-    // The opening zoom: about 9.1 on an Android phone, 8.8 on an iPhone (the load report).
-    if ((layer.minzoom ?? 0) > 9.1 || (layer.maxzoom ?? 24) <= 8.8) continue;
+    // The public map's opening zoom (opening-view.ts), where the first letters are asked for.
+    if ((layer.minzoom ?? 0) > OPENING_ZOOM || (layer.maxzoom ?? 24) <= OPENING_ZOOM) continue;
     for (const face of layer.layout['text-font'] ?? []) faces.add(face);
   }
   return [...faces].sort();
