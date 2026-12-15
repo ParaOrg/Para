@@ -5,7 +5,7 @@ import { ErrorBoundary } from '@/shared/ui/error-boundary';
 import { PageErrorScreen } from '@/shared/ui/page-error-screen';
 import { cn } from '@/shared/utils/cn';
 
-import { focusStudioView } from './focus-studio-view';
+import { focusStudioView, isFocusKept } from './focus-studio-view';
 import { MapBandContext } from './map-band-context';
 import { UNDER_STUDIO_BAR } from './studio-bar-size';
 
@@ -26,15 +26,16 @@ const PRELOAD_AFTER_MS = 3000;
  * there. It stands under the bar, which stays where it is, so moving between the maps and the page
  * reads as changing tabs; the page itself takes the whole width. The workshop's map stays mounted
  * under a page, out of sight and out of reach (inert, workshop.tsx), so its camera, its drawing
- * and its Undo are there on the way back. When a move between the map and a page leaves the focus
- * nowhere (on the body, or in the map that went inert), it goes to the bar's view control; left on
- * a radio of the switch that is no longer the current one (Back and Forward), it moves to the
- * current one. A reload, or a focus anywhere else, is left alone.
+ * and its Undo are there on the way back. A move between the map and a page puts the focus on the
+ * bar's control that shows the current view (the checked radio on a computer, the views menu on a
+ * phone), unless it is already on a control of the bar that shows, on the page, or in an open
+ * dialog (isFocusKept). A reload is left alone.
  */
 export function StudioPages({ children }: StudioPagesProps) {
   const view = useStudioView();
   const isPageOpen = view !== 'map';
   const barRef = useRef<HTMLElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const wasPageOpen = useRef(isPageOpen);
 
   useEffect(() => {
@@ -46,14 +47,8 @@ export function StudioPages({ children }: StudioPagesProps) {
   useEffect(() => {
     if (wasPageOpen.current === isPageOpen) return;
     wasPageOpen.current = isPageOpen;
-    const active = document.activeElement;
-    const isFocusLost = !active || active === document.body || active.closest('[inert]') !== null;
-    const isOnOtherView =
-      active instanceof HTMLInputElement &&
-      active.type === 'radio' &&
-      !active.checked &&
-      !!barRef.current?.contains(active);
-    if (isFocusLost || isOnOtherView) focusStudioView(barRef.current);
+    if (!isFocusKept(document.activeElement, barRef.current, pageRef.current))
+      focusStudioView(barRef.current);
   }, [isPageOpen]);
 
   return (
@@ -61,6 +56,7 @@ export function StudioPages({ children }: StudioPagesProps) {
       <MapBandContext value={barRef}>{children}</MapBandContext>
       {view === 'osm-routes' && (
         <div
+          ref={pageRef}
           className={cn(
             'fixed inset-x-0 bottom-0 z-20 flex flex-col bg-bg-surface',
             UNDER_STUDIO_BAR,
