@@ -101,6 +101,8 @@ export function mouseHandlers(ctx: DrawContext) {
     // Left button only. A right-click must reach the contextmenu handler;
     // starting a drag here would swallow it.
     if (e.originalEvent.button !== 0) return;
+    // A new press: a drag before it, which no click followed, is not this click's (map-click.ts).
+    drag.moved = false;
     // Ctrl/⌘ held, a press selects or draws a box, or is a Mac's right-click: never a drag.
     if (isKeyedPress(e.originalEvent)) return;
     e.preventDefault();
@@ -108,7 +110,6 @@ export function mouseHandlers(ctx: DrawContext) {
     // it to the selection or takes it out instead (map-click.ts): its handles wait for a drag.
     if (!e.originalEvent.shiftKey) showHandlesAt(idx);
     drag.idx = idx;
-    drag.moved = false;
     pressedAt = { x: e.point.x, y: e.point.y };
     drag.modes = modesAround(refs.segments.current, idx);
     canvas.style.cursor = 'grabbing';

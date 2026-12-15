@@ -1,10 +1,11 @@
-// What a click on the map means while drawing (src/features/studio/drawing/map-click.ts): a
-// mouse's click on a point selects it, by the closing point closes the line, after a drag is the
-// drag's, elsewhere adds a point; any other click or tap with the point bar open only closes it;
-// Move and picking keep their meanings; a mouse's Shift+click or Ctrl/⌘+click on a point adds it
-// to the selection or takes it out; elsewhere a Ctrl/⌘+click does nothing and a Shift+click is a
-// plain click's but for closing the line and selecting. The handler that reads the map
-// and acts on the answer is draw-clicks.ts; regression-gestures clicks it.
+// What a click on the map means while drawing (src/features/studio/drawing/map-click.ts): a mouse's
+// click on a point selects it, by the closing point closes the line, after a drag is the drag's,
+// elsewhere adds a point; any other click or tap with the point bar open only closes it; Move and
+// picking keep their meanings; a mouse's Shift+click or Ctrl/⌘+click on a point adds it to the
+// selection or takes it out; elsewhere a Ctrl/⌘+click does nothing, and so does a Shift+click with
+// points selected, keeping them; without, a Shift+click is a plain click's but for closing the line
+// and selecting. The handler that reads the map and acts on the answer is draw-clicks.ts;
+// regression-gestures clicks it.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/map-click-test.mjs
 import { test } from 'node:test';
@@ -78,14 +79,23 @@ test("a mouse's Shift+click on a point adds it to the selection or takes it out,
   assert.deepEqual(click({ isShift: true, point: 1, hasDragged: true }), none());
 });
 
-test('a Shift+click off a point keeps its meanings: adds a point, or leaves the line its own', () => {
+test('nothing selected, a Shift+click off a point adds a point, or leaves the line its own', () => {
   assert.deepEqual(click({ isShift: true }), add());
   // The line straightens its stretch (onLineClick); nothing added here.
   assert.deepEqual(click({ isShift: true, isOnLineOrHandle: true }), none());
   // By the closing point, off a point, it does not close.
   assert.deepEqual(click({ isShift: true, isNearClose: true }), add());
-  assert.deepEqual(click({ isShift: true, hasSelection: true }), none(true));
   assert.deepEqual(click({ isShift: true, isMoving: true }), none());
+});
+
+test('points selected, a Shift+click that misses every point keeps them, as Figma does', () => {
+  // On empty map, on the line (onLineClick straightens nothing), by the closing point, in Move.
+  assert.deepEqual(click({ isShift: true, hasSelection: true }), none());
+  assert.deepEqual(click({ isShift: true, hasSelection: true, isOnLineOrHandle: true }), none());
+  assert.deepEqual(click({ isShift: true, hasSelection: true, isNearClose: true }), none());
+  assert.deepEqual(click({ isShift: true, hasSelection: true, isMoving: true }), none());
+  // A plain miss still lets the selection go.
+  assert.deepEqual(click({ hasSelection: true }), none(true));
 });
 
 test("a finger's tap neither selects nor closes; with the bar open it only closes the bar", () => {

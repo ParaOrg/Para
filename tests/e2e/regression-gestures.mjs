@@ -572,12 +572,29 @@ check(
     (await snaps()) === snapsBefore,
   `selected ${JSON.stringify(await selectedPoints())}`,
 );
-await shiftClick(await proj(c[2]));
+// Inside its selected ring, 10 px below the dot, a Shift+click counts as the point.
+const p2 = await proj(c[2]);
+await shiftClick([p2[0], p2[1] + 10]);
 await page.waitForTimeout(150);
 check(
-  '…and Shift+click on one again takes it out',
+  "…and a Shift+click inside one's ring, off its dot, takes it out",
   JSON.stringify(await selectedPoints()) === '[0]',
   `selected ${JSON.stringify(await selectedPoints())}`,
+);
+// A near miss, 20 px below the first point and outside its ring, and a Shift+click on the line:
+// the selection is kept, no point added, no stretch straightened.
+const p0 = await proj(c[0]);
+await shiftClick([p0[0], p0[1] + 20]);
+await page.waitForTimeout(150);
+const [q3, q4] = await Promise.all([proj(c[3]), proj(c[4])]);
+await shiftClick([(q3[0] + q4[0]) / 2, (q3[1] + q4[1]) / 2]);
+await page.waitForTimeout(150);
+check(
+  'with a point selected, a Shift+click near it or on the line keeps it, changing nothing',
+  JSON.stringify(await selectedPoints()) === '[0]' &&
+    JSON.stringify(await cp()) === JSON.stringify(c) &&
+    (await snaps()) === snapsBefore,
+  `selected ${JSON.stringify(await selectedPoints())}, ${(await cp()).length} points`,
 );
 // A Shift+drag off the points draws the box, its points joining the one selected.
 await dragWith(withShift, boxFrom, boxTo);
@@ -589,8 +606,10 @@ check(
     Math.hypot(...(await proj(c[3])).map((v, k) => v - corner[0][k])) < 0.5,
   `selected ${JSON.stringify(await selectedPoints())}, ${(await cp()).length} points`,
 );
-await page.keyboard.press('Escape');
+// Shift still held from selecting, Escape lets them all go.
+await page.keyboard.press('Shift+Escape');
 await page.waitForTimeout(150);
+check('Shift+Escape deselects them all', (await selectedPoints()).length === 0);
 // The ghost dot: the middle of the first stretch, then a point, then empty map.
 const ghost = async () =>
   page.evaluate(async () => (await window.__src('draw-ghost'))?.features ?? []);
