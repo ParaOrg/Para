@@ -19,7 +19,7 @@ const GAZE_MS = 3000;
 
 /**
  * How far its eyes go from the middle toward what it gazes at, in px of the
- * dot's 24: as far as its glances go, the eyes still inside the dot.
+ * dot as drawn, 24 across and grown to 28 with it: as far as its glances go.
  */
 export const GAZE_PX = 3.5;
 

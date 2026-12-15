@@ -227,6 +227,25 @@
 }
 
 /*
+ * A mouse over the map, on a computer (cursor-gaze.ts): the eyes look toward
+ * the cursor, over the heading, as they look a heading's way; the marker's
+ * element around the dot holds where (`data-cursor`, `--cursor-x`,
+ * `--cursor-y`), so the cursor redraws no React. A gaze at a pick
+ * (`data-gaze`) wins while it lasts.
+ */
+[data-cursor] .locator-dot:not([data-gaze]) .locator-look {
+  translate: var(--cursor-x) var(--cursor-y);
+}
+[data-cursor] .locator-dot:not([data-gaze]) .locator-eyes {
+  animation: none;
+}
+[data-cursor]
+  .locator-dot:not([data-gaze]):is([data-face='glance'], [data-face='wink'])
+  .locator-eyes {
+  transform: translate(-4px, 0);
+}
+
+/*
  * A tap on the LocatorButton: glad, a boing — squashed, up with smiling
  * eyes, landing with a wobble — or, now and then, cross, a huff — puffed
  * up, scowling, shaking it off. Each plays once a tap (the dot is drawn

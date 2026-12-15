@@ -4,7 +4,9 @@ import type { Fix } from './locator-rules';
  * The commuter's dot has three moods, neutral, happy and angry: glad as the commuter
  * arrives or moves, a reaction to a tap, and left to itself its mood swings;
  * and neutral and happy have several faces each, so it never reads as one
- * loop. The faces are drawn in locator.css.
+ * loop. Left to itself its eyes stay open: the faces that shut or squeeze
+ * them (EYES_SHUT) are a tap's rare reaction, or a long doze. The faces are
+ * drawn in locator.css.
  */
 
 export type Mood = 'neutral' | 'happy' | 'angry';
@@ -35,6 +37,14 @@ export const ANGRY_FOR_MS = 3000;
  */
 export const REACT_FOR_MS = 2500;
 export const ANGRY_ODDS = 4;
+/**
+ * The faces whose eyes are shut or squeezed in locator.css: a wink shuts one,
+ * squee draws > <, a wink-smile squints one to a quarter, sleepy dozes at a
+ * third. Never worn left to itself, so it reads as awake.
+ */
+export const EYES_SHUT: readonly Face[] = ['wink', 'squee', 'wink-smile', 'sleepy'];
+/** A glad tap's face: a boing, but one in six a wink or a squeeze. */
+const GLAD_TAP: readonly Face[] = [...Array<Face>(15).fill('boing'), 'wink', 'squee', 'wink-smile'];
 
 /** How the dot takes a tap: the `count`th (from 1), with `roll` a random number in [0, 1). */
 export function reactionTo(count: number, roll: number): 'happy' | 'angry' {
@@ -45,8 +55,8 @@ export function reactionTo(count: number, roll: number): 'happy' | 'angry' {
 export const HAPPY_FOR_MS = 3000;
 /** Happy on the move from walking pace up, in metres a second. */
 const MOVING_FROM_MPS = 1;
-/** Sleepy, a neutral face, after standing still this long. */
-export const SLEEPY_AFTER_MS = 60_000;
+/** Sleepy, a neutral face, after standing still this long: rare, its eyes nearly shut. */
+export const SLEEPY_AFTER_MS = 5 * 60_000;
 
 /**
  * With nothing going on, the dot's mood swings: a face every AMBIENT_EVERY_MS
@@ -55,29 +65,16 @@ export const SLEEPY_AFTER_MS = 60_000;
  * lasts, so that one still reads as real.
  */
 const AMBIENT_EVERY_MS = 5000;
-const NEUTRAL_SWINGS = [
-  'glance',
-  'glance',
-  'glance',
-  'glance',
-  'glance',
-  'glance',
+const NEUTRAL_SWINGS: readonly Face[] = [
+  ...Array<Face>(7).fill('glance'),
   'curious',
   'curious',
-  'wink',
   'surprised',
-] as const;
-const HAPPY_SWINGS = [
-  'smile',
-  'smile',
-  'hop',
-  'hop',
-  'squee',
-  'wink-smile',
-  'wink-smile',
-  'smile',
-  'hop',
-] as const;
+];
+const HAPPY_SWINGS: readonly Face[] = [
+  ...Array<Face>(5).fill('smile'),
+  ...Array<Face>(4).fill('hop'),
+];
 const AMBIENT: readonly Face[] = [
   ...NEUTRAL_SWINGS,
   ...NEUTRAL_SWINGS,
@@ -103,7 +100,7 @@ export const MOOD_OF: Record<Face, Mood> = {
 };
 /** Happy changes face more often: it is short-lived, or the commuter is moving. */
 const HAPPY_EVERY_MS = 2500;
-const HAPPY: readonly Face[] = ['smile', 'hop', 'squee', 'wink-smile'];
+const HAPPY: readonly Face[] = ['smile', 'hop'];
 
 export interface Signals {
   now: number;
@@ -159,12 +156,13 @@ function pick<T>(list: readonly T[], slot: number): T {
 /**
  * The face for a mood at `now`. Neutral is the dot left to itself: its mood
  * swings (AMBIENT), and it dozes after `stillFor` ms standing still.
- * `tapped`: the mood is a tap's reaction — a boing, or a huff. `taps`: how
+ * `tapped`: the mood is a tap's reaction — a boing, now and then a wink or a
+ * squeeze (GLAD_TAP), or a huff. `taps`: how
  * many times it has been tapped; each tap rolls its swings afresh, so after
  * the reaction it comes back in another mood.
  */
 export function faceFor(mood: Mood, now: number, stillFor: number, tapped = false, taps = 0): Face {
-  if (tapped && mood === 'happy') return 'boing';
+  if (tapped && mood === 'happy') return pick(GLAD_TAP, taps);
   if (tapped && mood === 'angry') return 'huff';
   switch (mood) {
     case 'angry':

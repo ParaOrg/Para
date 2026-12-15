@@ -7,8 +7,13 @@ import type { Face, Mood } from './locator-mood';
 /** Where the beam points as drawn: due south, so it is turned by the heading less this. */
 export const BEAM_DRAWN_DEG = 180;
 
-/** The dot's own size, 24 px in 4 px of white: an accuracy circle smaller is hidden under it, so not drawn. */
-const DOT_PX = 32;
+/**
+ * The dot drawn at 24 px in 4 px of white, then grown as a whole, its ring,
+ * shadow and face with it, to 28: the same dot, bigger.
+ */
+const DOT_GROW = 28 / 24;
+/** The dot's size on the screen, its ring too: an accuracy circle smaller is hidden under it, so not drawn. */
+const DOT_PX = 32 * DOT_GROW;
 /** A circle past this is the whole screen anyway, and a DOM element that big costs. */
 const HALO_MAX_PX = 1600;
 
@@ -40,7 +45,7 @@ interface Props {
 
 /**
  * LocatorIndicatorOverlay (Figma 3870:5247): the commuter on the map
- * — a 24 px Brand/surface dot in white, lifted by LocatorDotShadow,
+ * — a 28 px Brand/surface dot in white, lifted by LocatorDotShadow,
  * breathing, its eyes looking the way the phone faces, or glancing about
  * with no heading (locator.css); a beam the way they face fading out from it; and the circle the fix is good to, in
  * Map/LocatorIndicatorOverlay/surface with its border's hairline. The circle
@@ -105,33 +110,36 @@ export function LocatorIndicatorOverlay({
             </svg>
           </div>
         )}
-        {/* A button when it can be poked: the only part of the overlay that takes a tap. */}
-        <Dot
-          key={beat}
-          {...(pokeable ? { type: 'button' as const, 'aria-label': 'You are here' } : {})}
-          data-mood={mood}
-          data-face={face}
-          data-gaze={gazeDeg ?? undefined}
-          data-look={lookDeg ?? undefined}
-          style={look ? { '--gaze-x': `${look.x}px`, '--gaze-y': `${look.y}px` } : undefined}
-          className={
-            'locator-dot absolute top-1/2 left-1/2 -translate-1/2 rounded-full bg-surface p-1 shadow-locator-dot-shadow' +
-            (pokeable
-              ? ' pointer-events-auto cursor-pointer [-webkit-tap-highlight-color:transparent]'
-              : '')
-          }
-        >
-          <div className="relative size-6 overflow-clip rounded-full bg-brand-surface">
-            {/* Its eyes (3878:6071, 3878:6072): where they look moves the outer group (data-look),
+        {/* A button when it can be poked: the only part of the overlay that takes a tap.
+            Grown in a group of its own, as its breathing scales the dot itself. */}
+        <div className="absolute inset-0" style={{ scale: DOT_GROW }}>
+          <Dot
+            key={beat}
+            {...(pokeable ? { type: 'button' as const, 'aria-label': 'You are here' } : {})}
+            data-mood={mood}
+            data-face={face}
+            data-gaze={gazeDeg ?? undefined}
+            data-look={lookDeg ?? undefined}
+            style={look ? { '--gaze-x': `${look.x}px`, '--gaze-y': `${look.y}px` } : undefined}
+            className={
+              'locator-dot absolute top-1/2 left-1/2 -translate-1/2 rounded-full bg-surface p-1 shadow-locator-dot-shadow' +
+              (pokeable
+                ? ' pointer-events-auto cursor-pointer [-webkit-tap-highlight-color:transparent]'
+                : '')
+            }
+          >
+            <div className="relative size-6 overflow-clip rounded-full bg-brand-surface">
+              {/* Its eyes (3878:6071, 3878:6072): where they look moves the outer group (data-look),
                 and every face places them within it (locator.css). */}
-            <div aria-hidden className="locator-look absolute inset-0">
-              <div className="locator-eyes absolute inset-0">
-                <span className="locator-eye absolute top-[6.33px] left-[10.48px] h-1.5 w-1 rounded-full bg-surface" />
-                <span className="locator-eye absolute top-[6.33px] left-[17.43px] h-1.5 w-1 rounded-full bg-surface" />
+              <div aria-hidden className="locator-look absolute inset-0">
+                <div className="locator-eyes absolute inset-0">
+                  <span className="locator-eye absolute top-[6.33px] left-[10.48px] h-1.5 w-1 rounded-full bg-surface" />
+                  <span className="locator-eye absolute top-[6.33px] left-[17.43px] h-1.5 w-1 rounded-full bg-surface" />
+                </div>
               </div>
             </div>
-          </div>
-        </Dot>
+          </Dot>
+        </div>
       </div>
     </div>
   );
