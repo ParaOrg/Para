@@ -23,7 +23,7 @@ import { DECK_WIDTH, EDGE_WIDTH, wideRoad } from './road-widths';
  * `housenumber` layers: 19 of 22 names read off an openstreetmap.org screenshot
  * were in it. Rail stations first, then the landmarks a driver would name,
  * then, close in, every other place and the house numbers. Italic is the
- * basemap's voice; our own labels are bold. Taps are unaffected: `tapTargets`
+ * basemap's voice; our own labels are upright. Taps are unaffected: `tapTargets`
  * queries our two hit layers by name and nothing else.
  *
  * No road transit of the basemap's own: its bus terminals and stops, its ferry
@@ -376,9 +376,9 @@ function dress(l: LayerSpecification): LayerSpecification[] {
  * leaves its addition out. The 3D buildings go over the roads, as Colour's
  * do; the one-way arrows are the first labels, so a street's name wins over
  * an arrow where they meet; the places come last; the roads go quiet far
- * out, and the main roads wide close in. A style without OpenFreeMap's tiles to draw them from (the e2e
- * suites' bare stand-in, a gray background alone) is left as it is: every
- * layer added here reads them.
+ * out, and the main roads wide close in. A style without OpenFreeMap's tiles
+ * to draw them from (the e2e suites' bare stand-in, a gray background alone)
+ * is left as it is: every layer added here reads them.
  * Pure: the input is left alone.
  */
 export function monochromeStyle(style: StyleSpecification): StyleSpecification {

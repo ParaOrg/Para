@@ -447,7 +447,7 @@ const contrast = (a, b) => {
 // and the terminals' too, is the one image markerImage draws (establishment-images.ts): the
 // family's disc inside a white rim, Paint/casing. So what is next to the disc is that rim, never
 // the ground under the marker, and the glyph sits on the disc. The rim and the glyph are both
-// Paint/casing, so one 3:1 against it holds the disc to both. A name is text, small at 11px, so
+// Paint/casing, so one 3:1 against it holds the disc to both. A name is text, small at 12px, so
 // WCAG's text contrast (1.4.3) asks 4.5:1 of it against what is behind it: its white halo, and
 // Map/Label/halo, the basemap names' own.
 
