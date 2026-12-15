@@ -1,5 +1,6 @@
-// Several points selected at once (src/features/studio/drawing/selection.ts): Ctrl/⌘+click adds a
-// point or takes it out, a Ctrl/⌘+drag box adds the points inside it, and which key does it. The
+// Several points selected at once (src/features/studio/drawing/selection.ts): Shift+click or
+// Ctrl/⌘+click adds a point or takes it out, a Shift or Ctrl/⌘+drag box adds the points inside it,
+// and which key does it. The
 // handlers that read the map are draw-clicks.ts and draw-select-box.ts; regression-gestures
 // clicks and drags them.
 //
@@ -8,7 +9,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  isBoxPress,
   isKeyedPress,
+  isModifiedPress,
   isToggleKey,
   pointsInBox,
   toggled,
@@ -29,6 +32,30 @@ test("a press with Ctrl or ⌘ is never a drag, on any keyboard: a selection, or
   assert.equal(isKeyedPress({ ctrlKey: true, metaKey: false }), true);
   assert.equal(isKeyedPress({ ctrlKey: false, metaKey: true }), true);
   assert.equal(isKeyedPress({ ctrlKey: false, metaKey: false }), false);
+});
+
+test("Shift, Ctrl or ⌘ held, a press is never a pen's point or a bend", () => {
+  const keys = (shiftKey, ctrlKey, metaKey) => ({ shiftKey, ctrlKey, metaKey });
+  assert.equal(isModifiedPress(keys(true, false, false)), true);
+  assert.equal(isModifiedPress(keys(false, true, false)), true);
+  assert.equal(isModifiedPress(keys(false, false, true)), true);
+  assert.equal(isModifiedPress(keys(false, false, false)), false);
+});
+
+test('a box is drawn with Shift alone, as in Figma, or with the key that adds to the selection', () => {
+  const keys = (shiftKey, ctrlKey, metaKey) => ({ shiftKey, ctrlKey, metaKey });
+  // Shift alone, on either keyboard.
+  assert.equal(isBoxPress(keys(true, false, false), false), true);
+  assert.equal(isBoxPress(keys(true, false, false), true), true);
+  // Ctrl, or ⌘ on a Mac, with Shift or without.
+  assert.equal(isBoxPress(keys(false, true, false), false), true);
+  assert.equal(isBoxPress(keys(true, true, false), false), true);
+  assert.equal(isBoxPress(keys(false, false, true), true), true);
+  assert.equal(isBoxPress(keys(true, false, true), true), true);
+  // A Mac's Ctrl, Shift with it or not, is its right-click; no key, the pen's or the pan's.
+  assert.equal(isBoxPress(keys(false, true, false), true), false);
+  assert.equal(isBoxPress(keys(true, true, false), true), false);
+  assert.equal(isBoxPress(keys(false, false, false), false), false);
 });
 
 test('a toggle adds a point in order, and takes out one already in', () => {

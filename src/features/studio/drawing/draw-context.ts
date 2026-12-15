@@ -41,7 +41,7 @@ export interface DrawRefs {
   follow: RefObject<((directionIds: string[], at: LngLat, offered?: LngLat) => void) | undefined>;
   /** The saved hotspots: a point a snapped stretch meets in a box goes to its centre. */
   hotspots: RefObject<ReadHotspots | undefined>;
-  /** The points selected, by index, ascending: one by a click or a tap, more by Ctrl/⌘. */
+  /** The points selected, by index, ascending: one by a click or a tap, more by Shift or Ctrl/⌘. */
   selected: RefObject<number[]>;
   /**
    * Draw (freehand) or Snap: whether a drag on empty map shapes a curve (draw-pen.ts), and whether
@@ -75,9 +75,9 @@ export interface DrawActions {
   isStandIn: (s: Segment) => boolean;
   /** Point `i` selected alone, or none (null). */
   select: (i: number | null) => void;
-  /** Point `i` added to the selection, or taken out (Ctrl/⌘+click). */
+  /** Point `i` added to the selection, or taken out (Shift+click or Ctrl/⌘+click). */
   toggleSelect: (i: number) => void;
-  /** Points added to the selection (a Ctrl/⌘+drag box, draw-select-box.ts). */
+  /** Points added to the selection (a Shift or Ctrl/⌘+drag box, draw-select-box.ts). */
   selectAlso: (indices: readonly number[]) => void;
   /** The drawing as it is now, for a drag to record once it has moved (use-history.ts). */
   snapshot: () => Snapshot;

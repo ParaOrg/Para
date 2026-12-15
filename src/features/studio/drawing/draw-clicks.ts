@@ -21,7 +21,8 @@ const PICK_PX = 40;
  * (shift: straightens that stretch), inside a box at its centre when the stretch to it is snapped
  * (tap-point.ts); a right-click on a point deletes it and on a saved line asks to follow it; while
  * picking where an Extend leaves a line, a tap near it picks the spot. A mouse's click on a point
- * selects it, for the point bar; with Ctrl/⌘ held, adds it to the selection or takes it out. A
+ * selects it, for the point bar; with Shift or Ctrl/⌘ held, adds it to the selection or takes it
+ * out, never straightening or inserting through the line under it. A
  * tap that adds a point on a saved line offers to follow that line instead, which is the
  * right-click's job on a desktop; with the point bar open, the next click or tap on the map only
  * closes it. A click by the closing point ends the line on it, whatever is under (map-click.ts).
@@ -112,7 +113,7 @@ export function clickHandlers(ctx: DrawContext) {
   const onLineClick = (e: MapMouseEvent & { features?: IndexedFeature[] }) => {
     // With Ctrl/⌘ held a click selects (map-click.ts), and on the line inserts nothing.
     if (isEcho(ctx) || isToggleKey(e.originalEvent)) return;
-    // A click on a point's dot selects it (onMapClick): inserting would stack a second point on it.
+    // A click on a point's dot, Shift's too, selects it (onMapClick): no insert, no straightening.
     if (map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER, HANDLE_DOT_LAYER] }).length > 0)
       return;
     const gap = drawnGap(ctx, e.point, e.features?.[0]);

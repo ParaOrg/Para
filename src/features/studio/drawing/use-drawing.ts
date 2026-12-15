@@ -85,7 +85,7 @@ export function useDrawing(
   const [borrow, setBorrow] = useState<Borrow | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
-  /** The points selected, ascending: one a finger tapped or a mouse clicked, more with Ctrl/⌘. */
+  /** The points selected, ascending: one tapped or clicked, more with Shift or Ctrl/⌘. */
   const [selected, setSelected] = useState<number[]>([]);
   /** The point whose handles show: the one the mouse pressed, as a pen tool selects it. */
   const [handlesAt, setHandlesAt] = useState<number | null>(null);
@@ -172,12 +172,12 @@ export function useDrawing(
     (i: number | null) => writeSelection(i === null ? [] : [i]),
     [writeSelection],
   );
-  /** Ctrl/⌘+click: point `i` added to the selection, or taken out. */
+  /** Shift+click or Ctrl/⌘+click: point `i` added to the selection, or taken out. */
   const toggleSelect = useCallback(
     (i: number) => writeSelection(toggled(selectedRef.current, i)),
     [writeSelection],
   );
-  /** A Ctrl/⌘+drag box: its points added to the selection. */
+  /** A Shift+drag or Ctrl/⌘+drag box: its points added to the selection. */
   const selectAlso = useCallback(
     (indices: readonly number[]) => writeSelection(withAdded(selectedRef.current, indices)),
     [writeSelection],
