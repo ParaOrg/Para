@@ -16,6 +16,7 @@ import {
 } from './scripts/node/vite-plugins/basemap-style-early.ts';
 import { chunkModules } from './scripts/node/vite-plugins/chunk-modules.ts';
 import { mapFileEarly } from './scripts/node/vite-plugins/map-file-early.ts';
+import { mapLoaderInPage } from './scripts/node/vite-plugins/map-loader.ts';
 import { maplibreWorkerWithThePage } from './scripts/node/vite-plugins/maplibre-worker.ts';
 import { onlyTheMapHasAManifest } from './scripts/node/vite-plugins/only-the-map-has-a-manifest.ts';
 import { previewPolicies } from './scripts/node/vite-plugins/preview-policies.ts';
@@ -76,6 +77,8 @@ export default defineConfig({
     tailwindcss(),
     chunkModules(),
     mapFileEarly(MAP_FILE_URL, EARLY_MAP_FILE),
+    // The public map's loader, the jeepney and its words, drawn by index.html from its first paint.
+    mapLoaderInPage(),
     basemapStyleEarly(),
     // The dressings' chunk, downloaded beside each page's script (dressings-loader.ts).
     dressingsPreload(),

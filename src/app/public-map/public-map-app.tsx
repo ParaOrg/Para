@@ -50,7 +50,7 @@ import { DonationCard } from './donation-card';
 import { FilterOverLocate } from './filter-over-locate';
 import { ExploreCards, PageToasts, PlaceSearchBar } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
-import type { SaidNote } from './page-toasts';
+import type { PageToastsProps, SaidNote } from './page-toasts';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
@@ -87,6 +87,7 @@ export function PublicMapApp() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [mapLoad, setMapLoad] = useState<PageToastsProps['mapLoad']>('loading'); // MapView's opening.
   const nearer = useNearerWay(); // A list's routes from the commuter's nearer end, else by compass.
   // One index, fetched once, shared by both hooks; a line read as it is lit (fetch-line.ts).
   const savedOpts = { loadLine: fetchLine, shouldKeepPicks: true, heldWay: nearer };
@@ -108,14 +109,13 @@ export function PublicMapApp() {
   const handleLocatorNote = (note: LocatorNote | null) => {
     setLocatorNote((last) => note && { note, saying: (last?.saying ?? 0) + 1 });
   };
-  // The toasts' code comes with the first of them, and stays.
-  const [hasToasts, setHasToasts] = useState(false);
+  const [hasToasts, setHasToasts] = useState(false); // Their code: fetched with the first, kept.
   const loadToast = loadProblemToast(problems, {
     tries: loadTries,
     onTryAgain: handleTryAgain,
     onReloadNewer: handleReloadNewer,
   });
-  if ((locatorNote || loadToast) && !hasToasts) setHasToasts(true);
+  if ((locatorNote || loadToast || mapLoad === 'drawn-slow') && !hasToasts) setHasToasts(true);
 
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
@@ -135,10 +135,9 @@ export function PublicMapApp() {
   const [exploreRest, setExploreRest] = useState<ExploreRest>('open'); // Whole, then Low once a card opened.
   if (cards.open && exploreRest === 'open') setExploreRest('low'); // Back from a card: Low (the owner).
 
-  // The commuter's own position, the dot and the camera with them live in CommuterLocation, so a
-  // fix, the phone's compass and the dot's moods render it alone. Its camera moves here, at this
-  // page's turn: after the cards' camera above, which a sheet set to another height moves in the
-  // same commit (commit-turn.ts).
+  // The commuter's position, dot and camera live in CommuterLocation, so a fix, the compass and
+  // the dot's moods render it alone. Its camera moves here, at this page's turn: after the cards'
+  // camera above, which a sheet set to another height moves in the same commit (commit-turn.ts).
   const locatorTurn = useTurn();
   const offline = useOffline();
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
@@ -190,6 +189,7 @@ export function PublicMapApp() {
           openOn={openingView}
           areCreditsShown={credits.isSheetMissing}
           hasMapStyleButton={false}
+          onLoadStateChange={setMapLoad}
         />
         {!credits.isSheetMissing && (
           <div className={cn('contents', CREDITS_HIDDEN_AT_FULL)}>
@@ -265,11 +265,11 @@ export function PublicMapApp() {
                 onUpdate={reloadToUpdate}
                 onLater={update.putOff}
               />
-              {/* What went wrong, at the top: the locator's note and a failed load. */}
+              {/* What went wrong, at the top: the locator's note, a failed load and a slow map. */}
               {hasToasts && (
                 <div className={cn('contents', TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP)}>
                   <Suspense fallback={null}>
-                    <PageToasts locatorNote={locatorNote} load={loadToast} />
+                    <PageToasts locatorNote={locatorNote} load={loadToast} mapLoad={mapLoad} />
                   </Suspense>
                 </div>
               )}

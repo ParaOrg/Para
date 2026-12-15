@@ -17,7 +17,7 @@
 // comes, unless a finger has moved the map first (or, at 1280×800, an
 // arrow key or a shift-drag box zoom), the map file asked for by the page
 // as it is read and that request taken by the app, and the page's own
-// gray "Loading map…" before the app runs, taken over unchanged, and gone
+// loader, "Loading the map…", before the app runs, taken over unchanged, and gone
 // with the first frame that draws the routes, or at the map's 'load' when
 // that comes first (the owner's answer to question A, 2026-10-06); the
 // forgiving ±20 px tap, with a negative control well outside the box; the
@@ -320,23 +320,20 @@ function openingRecorder() {
 await page.addInitScript(openingRecorder);
 
 /**
- * In the page, before the app starts: the moment MapView's own "Loading
- * map…" goes, and the map then (the owner's answer to question A of the
+ * In the page, before the app starts: the moment the map's loader (index.html's,
+ * which MapView takes over) goes, and the map then (the owner's answer to question A of the
  * cheap-phone report, 2026-10-06) — whether its 'load' had come
  * (window.__map, which MapView hands out at it) and how many of the routes
  * it drew on the screen (its resting line layer's rendered features).
  */
 function liftRecorder() {
   window.__lift = null;
-  let text = null;
+  let loader = null;
   const look = () => {
     if (window.__lift) return;
-    // MapView's own: index.html's, which has no class, goes as the app first renders.
-    text ??=
-      [...document.querySelectorAll('div.pointer-events-none > p')].find(
-        (e) => e.textContent === 'Loading map…',
-      ) ?? null;
-    if (!text || text.isConnected) return;
+    // index.html's loader: MapView marks it gone as the routes are drawn, then takes it away.
+    loader ??= document.getElementById('map-loader');
+    if (!loader || (loader.isConnected && loader.dataset.state !== 'gone')) return;
     const m = window.__mapEarly;
     let drawn = null;
     try {
@@ -350,7 +347,11 @@ function liftRecorder() {
     }
     window.__lift = { at: Math.round(performance.now()), loaded: !!window.__map, drawn };
   };
-  new MutationObserver(look).observe(document, { subtree: true, childList: true });
+  new MutationObserver(look).observe(document, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['data-state'],
+  });
 }
 
 /**
@@ -1023,8 +1024,8 @@ check(
 // scale bar, so its first tiles are those of the view it keeps. With the
 // file still on its way it is made at the centre, zoom 11, and goes to that
 // view as the file comes, unless a finger has moved the map by then. And before the app's script has run, the page
-// itself shows the map's gray "Loading map…", which the app's own replaces
-// unchanged; that goes at the first frame that draws the routes, before
+// itself shows the map's loader, "Loading the map…" on the map's gray, which
+// the app takes over unchanged; that goes at the first frame that draws the routes, before
 // the map's 'load' while the basemap's tiles are on their way, or at the
 // 'load' when no route is drawn by then (the owner's answer to question A
 // of the cheap-phone report, 2026-10-06).
@@ -1121,14 +1122,14 @@ if (runsPart(3)) {
   {
     const { p, release } = await heldBack();
     const made = await p.evaluate(() => window.__opening.made);
-    // Its 'load' before any route to draw: "Loading map…" goes at it, as it
-    // always did (the owner's answer to question A, 2026-10-06).
+    // Its 'load' before any route to draw: the loader goes at it, as
+    // "Loading map…" always did (the owner's answer to question A, 2026-10-06).
     const lift = await p
       .waitForFunction(() => window.__lift, null, { timeout: 5000 })
       .then((h) => h.jsonValue())
       .catch(() => null);
     check(
-      "  the file still on its way, the map's 'load' first: \"Loading map…\" goes at the 'load', with no route on the screen",
+      "  the file still on its way, the map's 'load' first: the loader goes at the 'load', with no route on the screen",
       !!lift && lift.loaded && lift.drawn === 0,
       lift
         ? `gone at ${lift.at} ms, ${lift.loaded ? "after the map's 'load'" : "before the map's 'load'"}, ${lift.drawn} route(s) drawn`
@@ -1243,27 +1244,31 @@ if (runsPart(3)) {
     await wide.close();
   }
 
-  // The page before the app: its own gray "Loading map…", read with no
-  // script at all, against the app's own while the map waits for its style;
-  // then the app's, gone as the routes are drawn, the basemap's tiles held.
-  /** "Loading map…" on page `p`: how many, and the first's text and the gray under it, as drawn. */
+  // The page before the app: its loader, "Loading the map…" on the map's gray,
+  // read with no script at all, against the same loader the app has taken over
+  // while the map waits for its style; then gone as the routes are drawn, the
+  // basemap's tiles held.
+  /** The loader's line on page `p`: how many showing, and the first's text and the gray under it, as drawn. */
   // Measured once Livvic Regular, the face it is drawn in, has loaded on both sides: a width read
   // while the fallback still shows would compare two faces, not the page and the app.
   const loadingLook = (p) =>
     p.evaluate(async () => {
       await document.fonts.load("400 0.875rem 'Livvic'");
       await document.fonts.ready;
-      const ps = [...document.querySelectorAll('p')].filter(
-        (e) => e.textContent === 'Loading map…',
+      // A loader marked gone is fading out, about to be taken away. The line holds its slow words
+      // too, hidden till 8 s: its first words are their own span.
+      const ps = [...document.querySelectorAll('p, .map-loader-line > span')].filter(
+        (e) => e.textContent === 'Loading the map…' && !e.closest('[data-state="gone"]'),
       );
       const el = ps[0];
       if (!el) return { count: 0 };
       const s = getComputedStyle(el);
       const r = el.getBoundingClientRect();
-      // The gray: the page's own screen, or MapView's wrapper under its map.
-      const under = el.parentElement.style.backgroundColor
-        ? el.parentElement
-        : document.querySelector('.bg-surface-secondary');
+      // The gray: the page's own loader, or, once MapView has taken it over and cleared it,
+      // MapView's wrapper under its map.
+      const screen = document.getElementById('map-loader');
+      const under =
+        screen && !screen.dataset.state ? screen : document.querySelector('.bg-surface-secondary');
       const g = under ? under.getBoundingClientRect() : null;
       return {
         count: ps.length,
@@ -1287,9 +1292,9 @@ if (runsPart(3)) {
   const own = await loadingLook(sp);
   await still.close();
   check(
-    'before the app runs, the page shows the map\'s gray "Loading map…", with no data-directions or data-dock-host (the owner\'s Q4)',
+    'before the app runs, the page shows its loader, "Loading the map…" on the map\'s gray, with no data-directions or data-dock-host (the owner\'s Q4)',
     own.count === 1 && own.marks === 0 && own.gray.startsWith('oklch(0.97 0 none) 0,0,390,844'),
-    `${own.count} "Loading map…"; ${own.marks} marked; gray ${own.gray}`,
+    `${own.count} "Loading the map…"; ${own.marks} marked; gray ${own.gray}`,
   );
   const ap = await context.newPage();
   watch(ap);

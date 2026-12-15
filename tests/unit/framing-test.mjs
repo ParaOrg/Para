@@ -361,14 +361,17 @@ test("the studio's map: \"Loading map…\" goes at its 'load', routes drawn or n
   );
   assert.match(
     view,
-    /stopLift = loadingLifts\(map, openOn \? routesDrawn : null, \(\) => setLifted\(true\)\)/,
+    /stopLift = loadingLifts\(map, openOn \? routesDrawn : null, \(\) => \{\s*setLifted\(true\);\s*follow\?\.note\('isDrawn'\);\s*\}\)/,
   );
   assert.match(view, /\n\s*stopLift\(\);?\n/);
   assert.match(
     view,
-    /\{!lifted && !error && \(\s*<div className="pointer-events-none absolute inset-0 grid place-items-center">\s*<p className="text-sm text-neutral-500">Loading map…<\/p>/,
+    /\{!loader && !lifted && !error && \(\s*<div className="pointer-events-none absolute inset-0 grid place-items-center">\s*<p className="text-sm text-neutral-500">Loading map…<\/p>/,
   );
-  assert.match(view, /map\.on\('load', \(\) => \{\s*isLoaded = true;?\s*setLoaded\(true\)/);
+  assert.match(
+    view,
+    /map\.on\('load', \(\) => \{\s*isLoaded = true;\s*setError\(null\);\s*follow\?\.note\('isLoaded'\);/,
+  );
   assert.equal((view.match(/setLifted\(/g) ?? []).length, 1, 'lifted by loadingLifts alone');
   // The design button still comes with the map's 'load', never with the
   // text, and so does `data-loaded`, which pwa-test reads on a production build.
