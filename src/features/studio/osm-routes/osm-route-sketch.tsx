@@ -2,6 +2,7 @@ import { RouteStopSign } from '@/features/routes/cards/route-stop-sign';
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { endRows, ROW_HEIGHT, type EndRow } from './osm-sketch-ends';
 import { sketchOf } from './osm-sketch-geometry';
 
 interface OsmRouteSketchProps {
@@ -15,36 +16,24 @@ interface OsmRouteSketchProps {
 
 const BOX = { width: 432, height: 190, padding: 28 };
 
-type Point = readonly [number, number];
-
-/** An end's row: the cards' Start or End pill, 24 tall, and the end's name. */
-const ROW_HEIGHT = 24;
-
 interface SketchEndProps {
-  at: Point;
+  row: EndRow;
   kind: 'start' | 'end';
   name: string;
-  isAbove: boolean;
 }
 
 /**
- * An end's pill and name (frame 5135:3141), so colour is never the only signal: right of the end
- * in the box's left half, else left of it, ending short of it; the name cut short when long.
+ * An end's pill and name (frame 5135:3141), so colour is never the only signal. The name stands
+ * on the box's own grey, so the line never runs through it, and is cut short when long.
  */
-function SketchEnd({ at: [x, y], kind, name, isAbove }: SketchEndProps) {
-  const isLeftHalf = x < BOX.width / 2;
-  const left = isLeftHalf ? x + 12 : 4;
-  const right = isLeftHalf ? BOX.width - 4 : x - 12;
+function SketchEnd({ row, kind, name }: SketchEndProps) {
   return (
-    <foreignObject
-      x={left}
-      y={isAbove ? y - 12 - ROW_HEIGHT / 2 : y + 4}
-      width={right - left}
-      height={ROW_HEIGHT}
-    >
-      <div className={cn('flex h-full items-center gap-1.5', !isLeftHalf && 'justify-end')}>
+    <foreignObject x={row.x} y={row.y} width={row.width} height={ROW_HEIGHT}>
+      <div className={cn('flex h-full items-center gap-1.5', !row.isLeftHalf && 'justify-end')}>
         <RouteStopSign kind={kind} />
-        <span className="min-w-0 truncate text-xs/4 font-semibold text-text-primary">{name}</span>
+        <span className="min-w-0 truncate rounded-sm bg-bg-fill-secondary px-0.5 text-xs/4 font-semibold text-text-primary">
+          {name}
+        </span>
       </div>
     </foreignObject>
   );
@@ -58,6 +47,7 @@ function SketchEnd({ at: [x, y], kind, name, isAbove }: SketchEndProps) {
  */
 export function OsmRouteSketch({ line, gaps, stops, startName, endName }: OsmRouteSketchProps) {
   const sketch = sketchOf(line, gaps, stops, BOX);
+  const [startRow, endRow] = endRows(sketch.start, sketch.end, BOX);
   const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
   const label = `Sketch of the line. Start: ${startName || 'not named'}. End: ${endName || 'not named'}. ${counted(stops.length, 'stop')}, ${counted(gaps.length, 'gap')}.`;
   return (
@@ -125,13 +115,8 @@ export function OsmRouteSketch({ line, gaps, stops, startName, endName }: OsmRou
         strokeWidth={2}
         className="fill-direction-end-fill stroke-stroke-light"
       />
-      <SketchEnd at={sketch.start} kind="start" name={startName} isAbove={sketch.start[1] > 40} />
-      <SketchEnd
-        at={sketch.end}
-        kind="end"
-        name={endName}
-        isAbove={sketch.end[1] > BOX.height - 40}
-      />
+      <SketchEnd row={startRow} kind="start" name={startName} />
+      <SketchEnd row={endRow} kind="end" name={endName} />
     </svg>
   );
 }

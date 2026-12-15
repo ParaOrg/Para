@@ -108,6 +108,20 @@ export const NamesFromTheRelation: Story = {
   args: { route: { ...ROUTE, stops: ROUTE.stops.map((stop) => ({ ...stop, name: '' })) } },
 };
 
+/** A relation that nearly comes back on itself: its ends' rows stand apart, never over each other. */
+export const EndsCloseTogether: Story = {
+  args: {
+    route: {
+      ...ROUTE,
+      line: [...LINE, [121.07, 14.765], [121.05, 14.772], [121.036, 14.7705]],
+      stops: [
+        ...ROUTE.stops.slice(0, -1),
+        { role: 'stop', point: [121.036, 14.7705], name: 'Bagong Silang Ph. 5 Loop' },
+      ],
+    },
+  },
+};
+
 /** The route's file on its way: the box waits, grey. */
 export const Loading: Story = { args: { route: null } };
 

@@ -28,11 +28,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Open, as it first shows: the points stay, the last stop's steps, a stop along the way. */
+/** Open, as it first shows: the points stay, the last stop's steps, a hintuan along the way. */
 export const Open: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const fold = canvas.getByRole('button', { name: 'Drawing a babaan' });
+    const fold = canvas.getByRole('button', { name: 'Drawing the last stop (babaan)' });
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
     await expect(canvas.getByText('Your route’s points stay.')).toBeVisible();
     await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
@@ -47,7 +47,7 @@ export const Folded: Story = {
   beforeEach: keepFold(true),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const fold = canvas.getByRole('button', { name: 'Drawing a babaan' });
+    const fold = canvas.getByRole('button', { name: 'Drawing the last stop (babaan)' });
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(fold);
     await expect(canvas.getByText('Your route’s points stay.')).toBeVisible();
@@ -61,7 +61,9 @@ export const KeptFoldUnreadable: Story = {
     return () => localStorage.removeItem(FOLD_KEY);
   },
   play: async ({ canvasElement }) => {
-    const fold = within(canvasElement).getByRole('button', { name: 'Drawing a babaan' });
+    const fold = within(canvasElement).getByRole('button', {
+      name: 'Drawing the last stop (babaan)',
+    });
     await expect(fold).toHaveAttribute('aria-expanded', 'true');
   },
 };

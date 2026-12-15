@@ -7,8 +7,8 @@ import { useBabaanGuideFold } from './babaan-guide-fold';
 import { BabaanGuideSteps } from './babaan-guide-steps';
 
 /**
- * How to draw a babaan (Figma 5135:2890), under the save panel's Destination, open until the
- * editor folds it: its heading is the fold, a disclosure button, and the fold is kept per browser
+ * How to draw a new route's last stop, its babaan (Figma 5135:2890), under the save panel's
+ * Destination, open until the editor folds it: its heading is the fold, a disclosure button, and the fold is kept per browser
  * (babaan-guide-fold.ts).
  */
 export function BabaanGuide() {
@@ -25,7 +25,7 @@ export function BabaanGuide() {
           onClick={() => setFolded(!isFolded)}
           className="flex w-full items-center justify-between gap-2 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stroke-dark"
         >
-          Drawing a babaan
+          Drawing the last stop (babaan)
           <span
             aria-hidden
             className={cn(
