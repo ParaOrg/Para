@@ -77,6 +77,16 @@ const labelsWhen = async (page, holds, ms = 15000) => {
   return now;
 };
 
+/**
+ * Whether the labels are all off: the basemap's hidden, the establishments' layers gone and the
+ * GeoJSON place layers gone. A switch hides the basemap's labels and drops the establishments in
+ * setStyle's diff, but the GeoJSON place layers ride across with Para's own (basemap.ts,
+ * styleTransform) until their `styledata` listeners take them away, which MapLibre calls in its
+ * next frame, before it draws: a read between the two sees them still there.
+ */
+const areAllOff = (now) =>
+  now.basemapShown.length === 0 && now.establishments.length === 0 && now.extras === 0;
+
 const card = (page) => page.getByRole('dialog', { name: 'Map Style' });
 const labelsSwitch = (page) => card(page).getByRole('switch', { name: 'Location Labels' });
 
@@ -196,7 +206,7 @@ export async function checkLocationLabels(
   );
   if (isOnByDefault) {
     await labelsSwitch(page).click();
-    const offFirst = await labelsWhen(page, (now) => now.basemapShown.length === 0);
+    const offFirst = await labelsWhen(page, areAllOff);
     const offFirstStored = await stored();
     const offFirstParts = [
       [
@@ -276,7 +286,7 @@ export async function checkLocationLabels(
   );
 
   await labelsSwitch(page).click();
-  const off = await labelsWhen(page, (now) => now.basemapShown.length === 0);
+  const off = await labelsWhen(page, areAllOff);
   const stationParts = [
     [
       'labels on: station layers exist (expected at least 1)',
