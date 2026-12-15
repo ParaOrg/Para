@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 import { IconButton } from '@/design-system/primitives/icon-button';
 import { ChevronLeftIcon } from '@/shared/ui/route-icons';
@@ -31,19 +31,23 @@ export function WhatsNewPage({ onBack, opener, children }: WhatsNewPageProps) {
     };
   }, [opener]);
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    // Taken here, so an open card under the page keeps it (useEscape skips a taken Escape).
-    event.preventDefault();
-    onBack();
-  };
+  // Escape goes back wherever the focus is, on the page or dropped to the body by a tap on its
+  // text. Caught on the way down and taken, so an open card under the page keeps it: the cards
+  // listen on the document too, inert or not, and skip a taken Escape (useEscape).
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      onBack();
+    };
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => document.removeEventListener('keydown', handleKeyDown, true);
+  }, [onBack]);
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape is caught once on the page, wherever the focus is inside it; every control in it is a button
     <section
       data-testid="whats-new"
       aria-labelledby={titleId}
-      onKeyDown={handleKeyDown}
       className="absolute inset-0 z-60 overflow-y-auto overscroll-contain bg-bg-surface pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] font-sn-pro"
     >
       {/* The title bar stays as the list scrolls under it: Back is always in reach. */}

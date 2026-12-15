@@ -85,12 +85,16 @@ export const NewerWaiting: Story = {
   },
 };
 
-/** Escape goes back, as Back does. */
+/** Escape goes back, as Back does: from the title, and with the focus dropped to the body. */
 export const EscapeGoesBack: Story = {
   args: { children: withNotes({ status: 'ready', releases: RELEASES }) },
-  play: async ({ args }) => {
+  play: async ({ args, canvasElement }) => {
     await userEvent.keyboard('{Escape}');
-    await expect(args.onBack).toHaveBeenCalledOnce();
+    await expect(args.onBack).toHaveBeenCalledTimes(1);
+    within(canvasElement).getByRole('heading', { level: 1 }).blur();
+    await expect(document.body).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await expect(args.onBack).toHaveBeenCalledTimes(2);
   },
 };
 

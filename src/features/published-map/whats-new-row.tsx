@@ -5,7 +5,10 @@ import { ChevronDownIcon, ReloadIcon } from '@/shared/ui/route-icons';
 import { WHATS_NEW_HREF } from './whats-new-address';
 
 interface WhatsNewRowProps {
-  /** The newest release's day, "11 Dec 2026": by default the newest this build shipped. */
+  /**
+   * The newest release's day, "11 Dec 2026": by default the newest this build shipped. Empty when
+   * the file gave no date, and the row says only what it is.
+   */
   updatedOn?: string;
   /** A plain tap: the page opens over the map. */
   onOpen: () => void;
@@ -42,9 +45,10 @@ export function WhatsNewRow({ updatedOn = __PARA_NOTES_DAY__, onOpen }: WhatsNew
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm/5">
         <span className="font-semibold text-text-primary">What’s new in Para</span>
-        <span className="text-text-tertiary">Updated {updatedOn}</span>
+        {updatedOn && <span className="text-text-tertiary">Updated {updatedOn}</span>}
       </span>
-      {/* The sheet's own rows' chevron, 20 across: the chevron-down drawing turned to point on. */}
+      {/* As the credit rows' chevron under it, 20 across in Content/quaternary: the sprite's
+      chevron-down, the same drawing, turned to point on, as the opening code has no chevron-right. */}
       <span aria-hidden className="size-5 shrink-0 -rotate-90 text-content-quaternary *:size-full">
         <ChevronDownIcon />
       </span>
