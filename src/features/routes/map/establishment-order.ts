@@ -19,8 +19,11 @@ import { uncheckedAdds } from './unchecked-adds';
  * (keepLayerUnder).
  */
 
-/** The design's main road names: Monochrome's (Positron's), and Dark's, which names every road in one layer. */
-const MAIN_ROAD_NAMES = ['highway-name-major', 'highway_name_other'];
+/**
+ * The design's main road names: Monochrome's (Positron's). Dark's (Fiord's) name every road but the
+ * motorways in one layer, the side streets with the main roads, so its places go under the anchor.
+ */
+const MAIN_ROAD_NAMES = 'highway-name-major';
 
 /** The establishments' layers: the malls', and the others' from establishment tier 1 down. */
 export interface TierLayers {
@@ -67,10 +70,10 @@ function isDesignPlace(layer: LayerSpecification): boolean {
   return layer['source-layer'] === 'poi' || layer['source-layer'] === 'housenumber';
 }
 
-/** `added` inserted under the layer `id`, or last when there is none. */
+/** `added` inserted under the layer `id`, or last when the style has none (no anchor yet). */
 function insertedUnder(
   layers: readonly LayerSpecification[],
-  id: string | undefined,
+  id: string,
   added: readonly LayerSpecification[],
 ): LayerSpecification[] {
   const found = layers.findIndex((layer) => layer.id === id);
@@ -84,7 +87,9 @@ export function placedAmongNames(
   { malls, others }: TierLayers,
 ): LayerSpecification[] {
   const rest = layers.filter((layer) => !isDesignPlace(layer) && !isRailStops(layer));
-  const roads = MAIN_ROAD_NAMES.find((id) => rest.some((layer) => layer.id === id));
+  const roads = rest.some((layer) => layer.id === MAIN_ROAD_NAMES)
+    ? MAIN_ROAD_NAMES
+    : ESTABLISHMENT_ANCHOR.id;
   const withOthers = insertedUnder(rest, roads, [
     ...layers.filter(isDesignPlace),
     ...[...others].reverse(),
@@ -97,7 +102,7 @@ export function placedAmongNames(
       filter: 'filter' in layer ? layer.filter : undefined,
     }),
   );
-  return insertedUnder(withOthers, towns?.id, [malls]);
+  return insertedUnder(withOthers, towns?.id ?? ESTABLISHMENT_ANCHOR.id, [malls]);
 }
 
 /**
@@ -110,7 +115,7 @@ export function addAmongNames(
   { malls, others }: TierLayers,
 ): void {
   const order = map.getLayersOrder();
-  const roads = MAIN_ROAD_NAMES.find((id) => order.includes(id)) ?? ESTABLISHMENT_ANCHOR.id;
+  const roads = order.includes(MAIN_ROAD_NAMES) ? MAIN_ROAD_NAMES : ESTABLISHMENT_ANCHOR.id;
   for (const layer of layers) if (isDesignPlace(layer)) map.moveLayer(layer.id, roads);
   const adds = uncheckedAdds(map);
   for (const layer of [...others].reverse()) adds.addLayer(layer, roads);

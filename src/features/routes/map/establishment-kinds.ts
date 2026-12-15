@@ -124,12 +124,12 @@ export const LANDMARK_ONLY_GLYPH_FAMILY: Partial<Record<EstablishmentGlyph, Esta
  */
 export const MALL_ZOOM = 14;
 
-/** Where a tier's marker first shows, full size, with its name beside it. */
+/** Where a tier's marker first shows, with its name beside it, sized by its label tier. */
 export const TIER_ZOOM: Record<EstablishmentTier, number> = { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 };
 
 /**
- * Where a terminal's name joins its marker: a zoom past an everyday errand's (tier 2). The marker
- * itself comes with the hotspots' names and pins (terminal-markers.ts, TERMINAL_MARKER_ZOOM): a
+ * Where a terminal's name joins its marker: a zoom past a school's or a market's (tier 2). Its
+ * marker comes with the hotspots' names and pins (terminal-markers.ts, TERMINAL_MARKER_ZOOM): a
  * terminal is transit, not an establishment, so it keeps its own step.
  */
 export const TERMINAL_NAME_ZOOM = TIER_ZOOM[2] + 1;

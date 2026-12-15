@@ -7,7 +7,7 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/establishments-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 import {
@@ -316,92 +316,107 @@ test('after a design switch, and back, the layers are in the order of a map open
   );
 });
 
-/** A design's name layer, as Positron (Monochrome's) has it, enough to be found by. */
-const nameLayer = (id, sourceLayer, filter) => ({
-  id,
-  type: 'symbol',
-  source: 'openmaptiles',
-  'source-layer': sourceLayer,
-  ...(filter ? { filter } : {}),
-});
-const DETAIL_PLACES = {
-  ...nameLayer('detail-places', 'poi'),
-  filter: ['==', ['geometry-type'], 'Point'],
-};
-/** Monochrome's names and places, bottom to top as it draws them, its own places and stations last. */
-const MONOCHROME_NAMES = [
-  { id: 'background', type: 'background' },
-  nameLayer('highway-name-minor', 'transportation_name'),
-  nameLayer('highway-name-major', 'transportation_name'),
-  nameLayer('label_other', 'place'),
-  nameLayer('label_town', 'place', ['==', ['get', 'class'], 'town']),
-  nameLayer('label_city', 'place'),
-  DETAIL_PLACES,
-  RAIL_STOPS,
-];
-/** Where the places go among the names: MapLibre places the top layer's symbols first. */
-const IN_LABEL_TIERS = [
-  'background',
+/** The served styles, as the tiles server has them (tests/unit/fixtures/basemap-styles). */
+const servedStyle = (name) =>
+  JSON.parse(
+    readFileSync(new URL(`fixtures/basemap-styles/${name}.json`, import.meta.url), 'utf8'),
+  );
+/** A design as the app draws it, its Location Labels shown: the anchor last. */
+const drawnStyle = (b, name) => styleToDraw(b, servedStyle(name), true);
+
+/** The layers the label tiers place: the design's names and its own places (Monochrome's). */
+const TIER_NAMES = new Set([
   'highway-name-minor',
+  'highway-name-major',
+  'label_other',
+  'label_village',
+  'label_town',
+  'label_city',
+  'highway_name_other',
+  'place_suburb',
+  'place_village',
+  'place_town',
+  'place_city',
+  'detail-house-numbers',
   'detail-places',
+  'detail-landmarks-minor',
+  'detail-landmarks',
+  RAIL_STOPS.id,
+]);
+/** `ids` in order, kept to the design's names and places, the establishments and the anchor. */
+const tierOrder = (ids) =>
+  ids.filter((id) => id.startsWith('establishments') || TIER_NAMES.has(id));
+
+/**
+ * Monochrome (Positron's names): the places of tiers 4 and 5 and its own places under its main road
+ * names, its rail stations over them, the malls (tier 2) under its town names.
+ */
+const MONOCHROME_IN_TIERS = [
+  'highway-name-minor',
+  'detail-house-numbers',
+  'detail-places',
+  'detail-landmarks-minor',
+  'detail-landmarks',
   'establishments-3',
   'establishments-2',
   'establishments-1',
   RAIL_STOPS.id,
   'highway-name-major',
   'label_other',
+  'label_village',
   'establishments-0',
   'label_town',
   'label_city',
+  ESTABLISHMENT_ANCHOR.id,
+];
+/**
+ * Dark (Fiord's names), whose one road names layer names the side streets too: the places of tiers
+ * 4 and 5 at the anchor, the malls under its town names.
+ */
+const DARK_IN_TIERS = [
+  'highway_name_other',
+  'place_suburb',
+  'place_village',
+  'establishments-0',
+  'place_town',
+  'place_city',
+  'establishments-3',
+  'establishments-2',
+  'establishments-1',
+  ESTABLISHMENT_ANCHOR.id,
 ];
 
 test('on the map, the places go among the names by label tier: the malls under the towns, the rest under the main roads', () => {
-  const map = orderedMap({
-    version: 8,
-    sources: { openmaptiles: { type: 'vector', url: 'https://tiles.example/planet' } },
-    layers: [...MONOCHROME_NAMES, ESTABLISHMENT_ANCHOR],
-  });
-  addEstablishmentLayers(map);
-  drawEstablishmentExtras(map);
-  const expected = [...IN_LABEL_TIERS, ESTABLISHMENT_ANCHOR.id];
-  // The pawnshops are tier 5: under the schools, markets and police, over the shops.
-  expected.splice(expected.indexOf('establishments-2'), 0, 'establishments-extra');
-  assert.deepEqual(map.ids, expected);
+  for (const [b, name, expected] of [
+    [MONOCHROME, 'positron', MONOCHROME_IN_TIERS],
+    [DARK, 'fiord', DARK_IN_TIERS],
+  ]) {
+    const map = orderedMap(drawnStyle(b, name));
+    addEstablishmentLayers(map);
+    drawEstablishmentExtras(map);
+    const withExtras = [...expected];
+    // The pawnshops are tier 5: under the schools, markets and police, over the shops.
+    withExtras.splice(withExtras.indexOf('establishments-2'), 0, 'establishments-extra');
+    assert.deepEqual(tierOrder(map.ids), withExtras, b.label);
+  }
 });
 
 test("a design's place labels give the establishments up, and theirs go among its names by label tier", () => {
-  const style = {
-    version: 8,
-    sources: { openmaptiles: { type: 'vector', url: 'https://tiles.example/planet' } },
-    layers: MONOCHROME_NAMES,
-  };
-  const drawn = withEstablishments(style);
-  assert.deepEqual(
-    drawn.layers.map((l) => l.id),
-    IN_LABEL_TIERS,
-  );
+  for (const [b, name, expected] of [
+    [MONOCHROME, 'positron', MONOCHROME_IN_TIERS],
+    [DARK, 'fiord', DARK_IN_TIERS],
+  ]) {
+    const drawn = withEstablishments(drawnStyle(b, name));
+    assert.deepEqual(tierOrder(drawn.layers.map((l) => l.id)), expected, b.label);
+  }
+  const drawn = withEstablishments(drawnStyle(MONOCHROME, 'positron'));
   const places = featureFilter(drawn.layers.find((l) => l.id === 'detail-places').filter, 'filter');
   assert.equal(places.filter({ zoom: 17 }, place('atm')), false, 'the ATM is ours now');
   assert.equal(places.filter({ zoom: 17 }, place('shop', 'mall')), false, 'so is the mall');
   assert.equal(places.filter({ zoom: 17 }, place('lodging', 'hotel')), true, 'the hotel is not');
   const photo = { version: 8, sources: {}, layers: [] };
   assert.equal(withEstablishments(photo), photo, 'a style without the tiles is left alone');
-  // Coloured's ranked place layer, as Liberty has it: an icon by the place's class.
-  const liberty = {
-    ...style,
-    layers: [
-      ...style.layers,
-      {
-        id: 'poi_r1',
-        type: 'symbol',
-        source: 'openmaptiles',
-        'source-layer': 'poi',
-        layout: {
-          'icon-image': ['match', ['get', 'subclass'], ['florist'], 'x', ['get', 'class']],
-        },
-      },
-    ],
-  };
+  const liberty = drawnStyle(COLOUR, 'liberty');
   assert.equal(withEstablishments(liberty), liberty, 'Coloured keeps its own place icons');
 });
 

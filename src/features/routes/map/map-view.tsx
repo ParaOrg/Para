@@ -396,7 +396,7 @@ export function MapView({
         credits.options.customAttribution = mapAttribution(host);
       });
       map.addControl(credits, coarse && !creditsAtBottom ? 'top-right' : 'bottom-right');
-      drawEstablishments(map, { hasTerminalMarkers });
+      drawEstablishments(map, { hasTerminalMarkers, shouldWaitForIdle: openOn !== undefined });
       // What MapLibre itself does to them on the first drag.
       if (foldCredits)
         map
