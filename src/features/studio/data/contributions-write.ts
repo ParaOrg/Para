@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import * as z from 'zod/mini';
 
 import { requireSupabase } from './supabase';
@@ -53,10 +52,6 @@ export async function showContribution(id: string): Promise<void> {
   }
 }
 
-// TODO: switch these calls to the typed client and drop `untyped`: database.types.ts now has
-// contribution_use, block_contributor and unblock_contributor.
-const untyped = (): SupabaseClient => requireSupabase();
-
 export interface ContributionUse {
   contributionId: string;
   kind: 'direction' | 'hintuan';
@@ -70,7 +65,7 @@ export interface ContributionUse {
  */
 export async function recordContributionUses(uses: readonly ContributionUse[]): Promise<void> {
   if (uses.length === 0) return;
-  const { error } = await untyped()
+  const { error } = await requireSupabase()
     .from('contribution_use')
     .upsert(
       uses.map((u) => ({
@@ -85,15 +80,16 @@ export async function recordContributionUses(uses: readonly ContributionUse[]): 
 
 /** Blocks a phone, with an optional note: the database refuses its next uploads. */
 export async function blockContributor(contributorId: string, note: string): Promise<void> {
-  const { error } = await untyped().rpc('block_contributor', {
+  const { error } = await requireSupabase().rpc('block_contributor', {
     target: contributorId,
-    note: note.trim().slice(0, 500) || null,
+    // An empty note is left out: the function's own default is null.
+    note: note.trim().slice(0, 500) || undefined,
   });
   if (error) throw new Error(`The phone was not blocked: ${error.message}`);
 }
 
 /** Lets a blocked phone upload again; who blocked it, when and why are cleared. */
 export async function unblockContributor(contributorId: string): Promise<void> {
-  const { error } = await untyped().rpc('unblock_contributor', { target: contributorId });
+  const { error } = await requireSupabase().rpc('unblock_contributor', { target: contributorId });
   if (error) throw new Error(`The phone was not unblocked: ${error.message}`);
 }
