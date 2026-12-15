@@ -627,6 +627,10 @@ check(
   `${await pointsShown()} points, focus on the views menu ${isOnSwitch}`,
 );
 await page.setViewportSize({ width: 1280, height: 800 });
+// The studio learns of the wider window a frame later (a media query's change), so until the
+// sidebar stands beside the map the phone's toolbar, its Done included, is still on the page:
+// done() reads the layout, and would press that Done just as it goes.
+await page.getByTestId('sidebar').waitFor();
 
 // ---- 11. The drawing begun from the drawer, saved: a new route, linked under its draft's id to
 // the relation it was drawn from, at the version drawn. Its ends are the approved route's: a via
