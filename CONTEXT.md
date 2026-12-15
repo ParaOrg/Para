@@ -355,6 +355,22 @@ on a route running mainly east–west. Vice Versa turns every route at once.
 A hintuan's card goes by the compass alone. The studio shows each route as
 drawn, outbound first.
 
+**Stripe** (on the public map):
+A road mode's line on a road from zoom 15, in its card's colour, beside the
+stripes of the other modes that run there: jeep, bus, UV Express, E-Jeep and
+the EDSA Carousel. Below zoom 15 every road route is one pale-violet line.
+Trains and the ferry have no stripe; they keep their own line. Planned,
+decided, not built (`.scratch/route-lines-by-mode/`).
+_Avoid_: band, track (a train's)
+
+**Lane** (of a stripe):
+Where a mode's stripe sits across the road, fixed for each mode: jeep in the
+centre, UV Express and bus either side, E-Jeep and the EDSA Carousel outside
+them. A mode missing from a road leaves its lane empty. Which side is which
+is agreed when the map is published, so a route's two directions, and every
+route sharing the road, put their stripes on the same side (the **lane side**
+of a direction).
+
 **Map design**:
 The map drawn under the routes: Monochrome (the default, gray), Colour
 (the Liberty style in Apple Maps' light palette, since 2026-10-16) and
