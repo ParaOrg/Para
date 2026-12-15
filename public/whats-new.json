@@ -1,6 +1,13 @@
 {
   "releases": [
     {
+      "date": "2026-12-17",
+      "changes": [
+        "Place names come in sizes: cities and big landmarks like malls and hospitals stand out from far away, and smaller places appear as you zoom in.",
+        "Under a trip, more destinations lists every route with an end in the same place, whichever box of it the route uses."
+      ]
+    },
+    {
       "date": "2026-12-16",
       "fixes": ["On a laptop, swipe with two fingers to move the map and pinch to zoom."]
     },

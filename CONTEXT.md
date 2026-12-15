@@ -168,6 +168,13 @@ search's landmarks are a wider list, its own file, with the streets,
 barangays and schools a search can match.
 _Avoid_: POI, point of interest
 
+**Area** (in search):
+A city, municipality or barangay, from OpenStreetMap's boundaries
+(`public/data/areas/v1/`): what area search finds. Picked in the studio, a
+city or municipality is outlined (its **boundary**) and a barangay gets the
+search's dot. Not a place: no route ends at one. Where the area index is
+read, its barangays take the place of the landmark file's barangay points.
+
 ### A direction and its places
 
 **Passes** (a direction passes a hotspot):

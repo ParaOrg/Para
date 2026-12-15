@@ -11,10 +11,10 @@ import { byKind, isEstablishment } from './establishment-expressions';
 import { TIER_ZOOM, establishmentImageOf, type EstablishmentTier } from './establishment-kinds';
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
 import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
+import { addAmongNames, placedAmongNames, type TierLayers } from './establishment-order';
 import { EVERYDAY_PLACE_LAYOUT, isEverydayTier } from './establishment-spacing';
-import { RAIL_STOPS } from './monochrome';
+import { PLACE_NAME_HALO, placeNameLayout, type PlaceNameTier } from './place-name-looks';
 import { isExpressionFilter } from './station-mask';
-import { uncheckedAdds } from './unchecked-adds';
 
 /*
  * The establishments' layers (establishment-kinds.ts): one per tier, read from the basemap's own
@@ -27,21 +27,13 @@ const SOURCE = 'openmaptiles';
 const SOURCE_LAYER = 'poi';
 export const ESTABLISHMENT_LAYER_PREFIX = 'establishments-';
 
-/**
- * In drawing order, the malls last: MapLibre places the top layer's symbols first, so where two
- * establishments meet, the lower tier's is kept. A design's rail station names go over them all
- * (isRailStopLabel), so do OpenStreetMap's terminals, and Para's own routes and hotspots go over
- * `ESTABLISHMENT_ANCHOR`: no establishment hides one of those. A design switch keeps the order: it
- * carries the pawnshops', Overture's and the terminals' layers to the top (basemap.ts'
- * styleTransform), and each goes back under its neighbour once these are added again
- * (keepLayerUnder).
- */
-const TIERS: readonly EstablishmentTier[] = [3, 2, 1, 0];
+/** The label tier each establishment tier is drawn in (place-name-looks.ts): the malls are 2. */
+const NAME_TIER: Record<EstablishmentTier, PlaceNameTier> = { 0: 2, 1: 4, 2: 4, 3: 5 };
 
 /**
- * A tier's layer: from its zoom, the marker full size and its name beside it. Where its name does
- * not fit, a big place (tiers 0 and 1) keeps its marker; an everyday place gives way, marker and
- * all, and keeps room around its marker (establishment-spacing.ts).
+ * A tier's layer: from its zoom, the marker and its name beside it, sized by its label tier. Where
+ * its name does not fit, a big place (tiers 0 and 1) keeps its marker; an everyday place gives
+ * way, marker and all, and keeps room around its marker (establishment-spacing.ts).
  */
 export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecification {
   return {
@@ -52,16 +44,12 @@ export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecific
     minzoom: TIER_ZOOM[tier],
     filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'name'], isEstablishment(tier)],
     layout: {
+      ...placeNameLayout(NAME_TIER[tier]),
       'icon-image': byKind((kind) => establishmentImageOf(kind.glyph), ''),
       'icon-allow-overlap': false,
       // The most important place in a tile's grid first (OpenMapTiles' rank: 1 is the most).
       'symbol-sort-key': ['get', 'rank'],
       'text-field': ['get', 'name'],
-      'text-font': ['Noto Sans Italic'],
-      'text-size': 11,
-      'text-anchor': 'left',
-      'text-offset': [0.9, 0],
-      'text-max-width': 8,
       ...(isEverydayTier(tier) ? EVERYDAY_PLACE_LAYOUT : { 'text-optional': true }),
     },
     paint: {
@@ -70,11 +58,16 @@ export function establishmentLayer(tier: EstablishmentTier): SymbolLayerSpecific
         (kind) => FAMILY_TEXT_COLOUR[kind.family],
         MAP_PAINT['Paint/basemap-landmark'],
       ),
-      'text-halo-color': MAP_PAINT['Paint/casing'],
-      'text-halo-width': 1.2,
+      ...PLACE_NAME_HALO,
     },
   };
 }
+
+/** The malls' layer, and the others' from tier 1 down, as establishment-order.ts places them. */
+const tierLayers = (): TierLayers => ({
+  malls: establishmentLayer(0),
+  others: [establishmentLayer(1), establishmentLayer(2), establishmentLayer(3)],
+});
 
 /** A design's own place label, giving up the places the establishments draw; a legacy filter as it is. */
 function withoutEstablishments(layer: LayerSpecification): LayerSpecification {
@@ -98,41 +91,25 @@ export function drawsItsOwnPlaceIcons(layers: readonly LayerSpecification[]): bo
 }
 
 /**
- * A design's rail station names, which go over the establishments: a commuter looks for the
- * station before the mall beside it. Monochrome's are the only ones: Dark and the studio's
- * Satellite name no station, and Coloured and the studio's Terrain draw no establishments.
- */
-export function isRailStopLabel(layer: LayerSpecification): boolean {
-  return layer.id === RAIL_STOPS.id;
-}
-
-/**
- * A design with its establishments drawn over its own labels, and under its rail station names.
- * Pure; a style without the tiles, or with place icons of its own, as it is.
+ * A design with its establishments drawn among its own names by their label tiers
+ * (establishment-order.ts). Pure; a style without the tiles, or with place icons of its own, as
+ * it is.
  */
 export function withEstablishments(style: StyleSpecification): StyleSpecification {
   if (!(SOURCE in style.sources) || drawsItsOwnPlaceIcons(style.layers)) return style;
   const layers = style.layers.map(withoutEstablishments);
-  return {
-    ...style,
-    layers: [
-      ...layers.filter((layer) => !isRailStopLabel(layer)),
-      ...TIERS.map(establishmentLayer),
-      ...layers.filter(isRailStopLabel),
-    ],
-  };
+  return { ...style, layers: placedAmongNames(layers, tierLayers()) };
 }
 
 /**
- * The map's style as withEstablishments makes it, done to the map: its place labels' filters, the
- * layers under `ESTABLISHMENT_ANCHOR`, so under Para's own labels, and its rail station names moved
- * over them. Nothing when the style does not want them, has no tiles, draws its own place icons,
- * or has them already.
+ * The map's style as withEstablishments makes it, done to the map: its place labels' filters, and
+ * the layers among the design's names, all under `ESTABLISHMENT_ANCHOR`, so under Para's own
+ * labels. Nothing when the style does not want them, has no tiles, draws its own place icons, or
+ * has them already.
  */
 export function addEstablishmentLayers(map: MapLibreMap): void {
-  const anchor = ESTABLISHMENT_ANCHOR.id;
-  if (!map.getLayer(anchor) || !map.getSource(SOURCE) || map.getLayer(establishmentLayer(1).id))
-    return;
+  if (!map.getLayer(ESTABLISHMENT_ANCHOR.id) || !map.getSource(SOURCE)) return;
+  if (map.getLayer(establishmentLayer(1).id)) return;
   const { layers } = map.getStyle();
   if (drawsItsOwnPlaceIcons(layers)) return;
   // Unchecked, as the routes' are (unchecked-adds.ts); the unit checks check them.
@@ -142,7 +119,5 @@ export function addEstablishmentLayers(map: MapLibreMap): void {
       map.setFilter(layer.id, given.filter, { validate: false });
     }
   }
-  const adds = uncheckedAdds(map);
-  for (const tier of TIERS) adds.addLayer(establishmentLayer(tier), anchor);
-  for (const layer of layers) if (isRailStopLabel(layer)) map.moveLayer(layer.id, anchor);
+  addAmongNames(map, layers, tierLayers());
 }

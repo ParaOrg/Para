@@ -73,10 +73,9 @@ const CREDITS_HIDDEN_AT_FULL =
 const handleReloadNewer = () => void reloadForNewerApp();
 
 /**
- * The public map at /. Everything published so far and a card for whatever is
- * tapped — nothing else. No sign-in, no drawing, no database: the map comes
- * from the published map (an index and its line files), and this page's
- * bundle carries neither editor code nor a Supabase client
+ * The public map at /. Everything published so far and a card for whatever is tapped — nothing
+ * else. No sign-in, no drawing, no database: the map comes from the published map (an index and
+ * its line files), and this page's bundle carries neither editor code nor a Supabase client
  * (scripts/checks/check-build.mjs proves both).
  *
  * On a phone the tap is the whole interface: the cards are bottom sheets, a
@@ -284,6 +283,7 @@ export function PublicMapApp() {
             <TripCard
               direction={trip.direction}
               directions={trip.directions}
+              hotspots={hotspots.hotspots}
               timeline={trip.timeline}
               livery={trip.livery}
               onSwitch={trip.switchTrip}

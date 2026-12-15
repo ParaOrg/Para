@@ -10,7 +10,10 @@ import { contributeWorker } from './scripts/node/contribute-worker.ts';
 import { mapFileConstants } from './scripts/node/map-file-constants.ts';
 import { offlineWorker } from './scripts/node/offline-worker.ts';
 import { basemapPreconnect } from './scripts/node/vite-plugins/basemap-preconnect.ts';
-import { basemapStyleEarly } from './scripts/node/vite-plugins/basemap-style-early.ts';
+import {
+  basemapStyleEarly,
+  dressingsPreload,
+} from './scripts/node/vite-plugins/basemap-style-early.ts';
 import { chunkModules } from './scripts/node/vite-plugins/chunk-modules.ts';
 import { mapFileEarly } from './scripts/node/vite-plugins/map-file-early.ts';
 import { maplibreWorkerWithThePage } from './scripts/node/vite-plugins/maplibre-worker.ts';
@@ -57,6 +60,8 @@ export default defineConfig({
     chunkModules(),
     mapFileEarly(MAP_FILE_URL, EARLY_MAP_FILE),
     basemapStyleEarly(),
+    // The dressings' chunk, downloaded beside each page's script (dressings-loader.ts).
+    dressingsPreload(),
     basemapPreconnect(),
     // The public map's manifest and offline worker: dist/sw.js.
     offlineWorker(basemapCacheRules(BASEMAP_HOST)),

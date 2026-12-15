@@ -18,7 +18,8 @@ import { travelEndsOf } from '../../src/features/routes/model/beside-source.ts';
 import { directionLine } from '../../src/features/routes/model/routes.ts';
 import { rideCut, routeTimeline } from '../../src/features/routes/model/ride.ts';
 import { rowBeyond, rowStops } from '../../src/features/routes/model/row-stops.ts';
-import { otherRoutesFrom, sharingAnEnd } from '../../src/features/routes/model/departures.ts';
+import { sharingAnEnd } from '../../src/features/routes/model/departures.ts';
+import { otherRoutesFrom } from '../../src/features/routes/model/other-routes.ts';
 import { haversine, lineLength } from '../../src/shared/utils/geo.ts';
 import { fileURLToPath } from 'node:url';
 import { readPublished } from '../../scripts/checks/check-map-data.mjs';
@@ -427,7 +428,7 @@ test("a place's boxes on its HintuanCard: terminals first, then hintuans, in dra
   );
 });
 
-// "Other routes" under a trip (src/features/routes/model/departures.ts, otherRoutesFrom).
+// "Other routes" under a trip (src/features/routes/model/other-routes.ts, otherRoutesFrom).
 /** As `both`, drawn: a line of two points each way. */
 const drawn = (id, head, tail) =>
   both(id, head, tail).map((v) => ({
@@ -449,9 +450,9 @@ const OUT = [
 ];
 
 test('other routes: one direction of each other drawn route leaving where the trip starts', () => {
-  assert.deepEqual(idsOf(otherRoutesFrom(OUT, OUT[0])), ['smTala-back', 'talaNova2', 'talaSm']);
+  assert.deepEqual(idsOf(otherRoutesFrom(OUT, OUT[0], [])), ['smTala-back', 'talaNova2', 'talaSm']);
   assert.deepEqual(
-    idsOf(otherRoutesFrom(OUT, OUT[1])),
+    idsOf(otherRoutesFrom(OUT, OUT[1], [])),
     ['novaBs', 'talaNova2-back'],
     'the way back starts at Novaliches',
   );
@@ -459,9 +460,59 @@ test('other routes: one direction of each other drawn route leaving where the tr
 
 test('other routes: none where none leave, or the file carries no ends', () => {
   const far = [...OUT, ...drawn('far', 'x', 'y')];
-  assert.deepEqual(idsOf(otherRoutesFrom(far, far.at(-2))), []);
+  assert.deepEqual(idsOf(otherRoutesFrom(far, far.at(-2), [])), []);
   const old = [...drawn('a', undefined, undefined), ...drawn('b', undefined, undefined)];
-  assert.deepEqual(idsOf(otherRoutesFrom(old, old[0])), []);
+  assert.deepEqual(idsOf(otherRoutesFrom(old, old[0], [])), []);
+});
+
+// Novaliches is one place of several boxes, each written "Novaliches" on the ground (placeKey).
+const NOVALICHES = [
+  { id: 'jordan', name: 'Novaliches Jordan Plains', informal: 'Novaliches' },
+  { id: 'bayan', name: 'Bayan 7/11', informal: 'Novaliches' },
+  { id: 'palengke', name: 'Novaliches Palengke', informal: 'Novaliches' },
+  { id: 'smNova', name: 'SM City Novaliches', informal: null }, // another place
+];
+/** As `drawn`, with its way back still a slot. */
+const drawnOut = (id, head, tail) =>
+  drawn(id, head, tail).map((v) => (v.reversed ? { ...v, shape: null } : v));
+const AT_NOVA = [
+  ...drawn('novaPhilcoa', 'jordan', 'philcoa'), // the trip
+  ...drawn('novaBlum', 'jordan', 'blum'), // out of the same box
+  ...drawn('bskNova', 'bsk', 'bayan'), // drawn into another box of the place
+  ...drawn('talaNova', 'tala', 'palengke'), // into a third
+  ...drawnOut('xNova', 'x', 'palengke'), // its way out of Novaliches still a slot
+  ...drawn('within', 'jordan', 'bayan'), // both ends in Novaliches
+  ...drawn('cubaoFairview', 'cubao', 'fairview'), // passes Novaliches, ends elsewhere
+  ...drawn('smNovaCubao', 'smNova', 'cubao'), // another place of a like name
+];
+const atNova = (id) => AT_NOVA.find((v) => v.id === id);
+
+test('other routes: every other route with an end at any box of the place, leaving it, once', () => {
+  assert.deepEqual(
+    otherRoutesFrom(AT_NOVA, atNova('novaPhilcoa'), NOVALICHES).map((v) => v.id),
+    ['novaBlum', 'bskNova-back', 'talaNova-back', 'within'],
+  );
+  assert.deepEqual(
+    otherRoutesFrom(AT_NOVA, atNova('novaPhilcoa-back'), NOVALICHES).map((v) => v.id),
+    [],
+    'the way back leaves Philcoa: none there',
+  );
+  assert.deepEqual(
+    idsOf(otherRoutesFrom(AT_NOVA, atNova('bskNova-back'), NOVALICHES)),
+    ['novaBlum', 'novaPhilcoa', 'talaNova-back', 'within'],
+    'from another box of the place, the same rows, its own route left out',
+  );
+});
+
+test('other routes: Novaliches → Philcoa lists every route out of Novaliches', () => {
+  const { file } = readPublished(
+    fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url)),
+  );
+  const trip = file.directions.find((v) => v.name === 'Novaliches → Philcoa');
+  assert.ok(trip, 'Novaliches → Philcoa is published');
+  const names = otherRoutesFrom(file.directions, trip, file.hotspots).map((v) => v.name);
+  for (const name of ['Novaliches → Blumentritt', 'Novaliches → Bagong Silang Kanan 5'])
+    assert.ok(names.includes(name), `${name} in ${names.join(', ')}`);
 });
 
 // Review of 2026-10-03, finding 17: two hintuans met on one segment tied on

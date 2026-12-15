@@ -6,14 +6,16 @@ import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
 import { PlaceSearch } from '@/features/routes/search/place-search';
+import type { AreaLoaders } from '@/features/routes/search/use-areas';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { useWithPastedLocation } from './pasted-location-spot';
+import { AreaBoundary } from './area-boundary';
 import { SearchMark } from './search-mark';
-import { StoreCredit } from './store-credit';
 import { StudioSearchFooter } from './studio-search-footer';
-import { useStores, type LoadStores } from './use-stores';
+import { useAreaBoundary } from './use-area-boundary';
+import { useStoreSpots } from './use-store-spots';
+import type { LoadStores } from './use-stores';
 import type { DraftRow } from '../data/review-schema';
 import { searchableHotspots } from '../data/search-hotspots';
 import { useReviewQuery } from '../data/use-review-query';
@@ -35,9 +37,9 @@ interface StudioSearchProps {
    * out on the Contributors map, which has no cards: there a hotspot only moves the camera.
    */
   onOpenHotspot?: (hotspotId: string) => void;
-  /** Where the landmarks come from: the file unless given (stories). */
+  /** Where the landmarks, the areas and the stores come from: the files unless given (stories). */
   loadLandmarks?: LoadLandmarks;
-  /** Where the stores come from: the files unless given (stories). */
+  loadAreas?: AreaLoaders;
   loadStores?: LoadStores;
   /**
    * A route or place taken down or put back from the search (SubjectStatusList): the map reads
@@ -48,12 +50,13 @@ interface StudioSearchProps {
 
 /**
  * Place search in the studio (.scratch/place-search, ticket 05): the commuter's search over the
- * studio's own hotspots, drafts included, the OpenStreetMap landmarks, then Overture's and
- * OpenStreetMap's stores (useStores) and pasted coordinates or links (useWithPastedLocation), atop
- * the workshop and the Contributors map, on a computer only. A saved hotspot opens its card in the
- * workshop; a draft, a landmark, anything on the Contributors map or found while a line is drawn
- * only moves the camera and leaves a dot until the search starts over or another result is picked.
- * It never touches the drawing or a draft, and offers no "make a hotspot here".
+ * studio's own hotspots, drafts included, OpenStreetMap's areas (useAreaBoundary) and landmarks,
+ * then the stores and pasted coordinates or links (useStoreSpots), atop the workshop and the
+ * Contributors map, on a computer only. A saved hotspot opens its card in the workshop; a draft, a
+ * landmark, a barangay, anything on the Contributors map or found while a line is drawn only moves
+ * the camera and leaves a dot until the search starts over or another result is picked. A city or
+ * municipality is outlined until "Hide boundary" or another area. It never touches the drawing or
+ * a draft, and offers no "make a hotspot here".
  */
 export function StudioSearch({
   map,
@@ -63,6 +66,7 @@ export function StudioSearch({
   isDrawing,
   onOpenHotspot,
   loadLandmarks,
+  loadAreas,
   loadStores,
   onSubjectChanged,
 }: StudioSearchProps) {
@@ -72,6 +76,7 @@ export function StudioSearch({
   const [mark, setMark] = useState<{ at: LngLat; id: number } | null>(null);
 
   const showMark = (at: LngLat) => setMark((last) => ({ at, id: (last?.id ?? 0) + 1 }));
+  const area = useAreaBoundary({ map, onMark: showMark, load: loadAreas });
 
   // Equal matches list nearest the map's centre, read as the editor types: a chain's nearest
   // branches first, and a category word's nearest places.
@@ -81,18 +86,7 @@ export function StudioSearch({
     return [lng, lat];
   };
 
-  // The stores and establishments, after the hotspots and landmarks: camera-only, as a landmark.
-  const stores = useStores(loadStores);
-  const { attribution } = stores;
-  const spots = useWithPastedLocation({
-    ...stores.source,
-    credit: (listed) =>
-      attribution && <StoreCredit sources={stores.sourcesOf(listed)} attribution={attribution} />,
-    onPick: (spot) => {
-      lookAt(map, spot.point);
-      showMark(spot.point);
-    },
-  });
+  const { spots, askStores } = useStoreSpots(map, showMark, loadStores);
 
   // Signed out, none: a disabled query still answers with what an earlier sign-in left cached.
   const draftsRead = useReviewQuery({ isEnabled: isSignedIn }).data;
@@ -102,6 +96,8 @@ export function StudioSearch({
   const searchable = useMemo(() => searchableHotspots(hotspots, drafts), [hotspots, drafts]);
   const isDraftPlace = (place: SearchPlace) =>
     place.hotspots.every((hotspot) => searchable.draftIds.has(hotspot.id));
+
+  const subjectChanged = isSignedIn ? onSubjectChanged : undefined;
 
   // A draft is not on the map and has no card yet; while drawing, nothing opens (decision 46).
   const handlePick = (hotspot: Hotspot) => {
@@ -119,7 +115,7 @@ export function StudioSearch({
       {/* Focus in the field starts reading the stores, so they are often ready by the first letter. */}
       <div
         data-testid="studio-search"
-        onFocus={stores.source.ask}
+        onFocus={askStores}
         // Centred, but never over the Contributors panel at the map's left (16 in, 384 wide) or the
         // hotspot card: its left edge stays 8 past the panel's on a narrow computer. Under the route
         // list's controls (MapControlsDock's z-[5]), which share its top row beside the list.
@@ -135,12 +131,13 @@ export function StudioSearch({
           onSearchRestart={() => setMark(null)}
           noteOf={(place) => (isDraftPlace(place) ? 'Draft' : null)}
           loadLandmarks={loadLandmarks}
+          areas={area.areas}
           spots={spots}
           renderAfterResults={(query) => (
-            <StudioSearchFooter
-              query={query}
-              onSubjectChanged={isSignedIn ? onSubjectChanged : undefined}
-            />
+            <>
+              <AreaBoundary map={map} {...area.control} />
+              <StudioSearchFooter query={query} onSubjectChanged={subjectChanged} />
+            </>
           )}
         />
       </div>

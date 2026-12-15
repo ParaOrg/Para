@@ -5739,16 +5739,29 @@ if (runsPart(2)) {
   }
 
   // ------------------------------------------- 5c. "Other routes" under a trip
-  // The other drawn routes out of where a trip starts, one row each by where it
-  // goes; a tap opens that route's trip in the card's place, its line alone
-  // lit (the owner's TimelineRouteDetailCard, 3778:3183, 2026-10-01).
-  const startOf = (d) => (d.reversed ? d.route?.tailHotspotId : d.route?.headHotspotId) ?? null;
+  // The other drawn routes out of the place a trip starts at (any box of it, placeKey: the label
+  // case-folded), one row per route, by its direction leaving the place; a tap opens that route's
+  // trip in the card's place, its line alone lit (the owner's TimelineRouteDetailCard, 3778:3183).
+  const placeKeys = new Map(
+    (published?.hotspots ?? []).map((s) => [
+      s.id,
+      (s.informal?.trim() || s.name).trim().toLowerCase(),
+    ]),
+  );
+  const startOf = (d) => {
+    const id = (d.reversed ? d.route?.tailHotspotId : d.route?.headHotspotId) ?? null;
+    return id ? (placeKeys.get(id) ?? `box:${id}`) : null;
+  };
   const drawnDirection = (d) => (d.shape?.coordinates?.length ?? 0) > 1;
-  const othersOf = (d) =>
-    fileDirections.filter(
-      (o) =>
-        o.routeId !== d.routeId && drawnDirection(o) && !!startOf(d) && startOf(o) === startOf(d),
-    );
+  const othersOf = (d) => {
+    const listed = new Set([d.routeId]);
+    return fileDirections.filter((o) => {
+      if (listed.has(o.routeId) || !drawnDirection(o) || !startOf(d)) return false;
+      if (startOf(o) !== startOf(d)) return false;
+      listed.add(o.routeId);
+      return true;
+    });
+  };
   // Opened by a tap on its own line: the first of up to ten that a tap can open alone.
   const othersCandidates = fileDirections.filter(
     (d) => drawnDirection(d) && othersOf(d).length > 0,

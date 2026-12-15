@@ -2,7 +2,8 @@ import { TRANSPORT_MODE_LABEL } from '@/features/routes/cards/route-modes';
 import { fareFor, tripFacts } from '@/features/routes/cards/trip-facts';
 import { farePesos } from '@/features/routes/cards/trip-fare';
 import type { OtherRoute } from '@/features/routes/cards/trip-more-routes';
-import { otherRoutesFrom } from '@/features/routes/model/departures';
+import type { Hotspot } from '@/features/routes/model/hotspots';
+import { otherRoutesFrom } from '@/features/routes/model/other-routes';
 import { isLoop, railLineOf, type Direction } from '@/features/routes/model/routes';
 import { directionRowParts, rowName } from '@/features/routes/model/row-name';
 import type { TimelineRow } from '@/features/routes/model/timeline';
@@ -101,10 +102,14 @@ function modeLabel(direction: Direction): string | undefined {
   return MODES.find((m) => m.value === direction.route?.mode)?.label;
 }
 
-/** The other routes out of where `direction` starts, as Other destinations lists them. */
+/** The other routes out of the place `direction` starts at, as Other destinations lists them. */
 export function otherDestinations(
   direction: Direction,
   directions: readonly Direction[],
+  hotspots: readonly Hotspot[],
 ): OtherRoute[] {
-  return otherRoutesFrom(directions, direction).map((v) => ({ id: v.id, ...directionRowParts(v) }));
+  return otherRoutesFrom(directions, direction, hotspots).map((v) => ({
+    id: v.id,
+    ...directionRowParts(v),
+  }));
 }

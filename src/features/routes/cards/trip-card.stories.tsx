@@ -143,6 +143,7 @@ const meta = {
   args: {
     direction: talaToNovaliches,
     directions: [talaToNovaliches, novalichesToTala],
+    hotspots: [],
     timeline: talaTimeline,
     livery: 'jeep',
     onSwitch: fn(),

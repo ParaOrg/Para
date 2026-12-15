@@ -1,0 +1,102 @@
+import type { MapLibreMap } from 'maplibre-gl';
+import { useEffect } from 'react';
+
+import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
+import type { BBox } from '@/shared/utils/geo';
+
+import { APP_MOVE } from './map-view';
+import type { AreaOutlineGeometry } from '../published/area-file-schema';
+
+const AREA_SOURCE = 'area-outline';
+const HALO = 'area-outline-halo';
+const DOTS = 'area-outline-dots';
+/** The dots' size and the white halo's under them, and the step from one dot to the next, in px. */
+const DOT_PX = 3;
+const HALO_PX = 6;
+const STEP_PX = 8;
+/** How close a fit comes: a barangay of a few streets still shows the streets around it. */
+const FIT_MAX_ZOOM = 16;
+/** Room at the fit's edges, so the outline clears the search and the map's controls. */
+const FIT_PADDING = 80;
+
+/**
+ * Round dots along the line, `width` across and STEP_PX apart: a dash of nothing with round caps
+ * is a dot, and the dash pattern is counted in line widths.
+ */
+const dotted = (width: number) => ({
+  'line-width': width,
+  'line-dasharray': [0, STEP_PX / width],
+});
+
+/**
+ * An area's outline on the map (the Area search proposal, approved 2026-12-11): purple dots on a
+ * white halo, no fill, so the streets, labels and routes inside read through. It never takes a tap,
+ * so drawing goes through it. Put under the basemap's first label, so street names read over it;
+ * that is under the routes and hotspots too, which were added above every label before it.
+ */
+function showAreaOutline(map: MapLibreMap, outline: AreaOutlineGeometry): void {
+  map.addSource(AREA_SOURCE, {
+    type: 'geojson',
+    data: { type: 'Feature', properties: {}, geometry: outline },
+  });
+  const firstLabel = map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id;
+  const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+  map.addLayer(
+    {
+      id: HALO,
+      type: 'line',
+      source: AREA_SOURCE,
+      layout,
+      paint: { 'line-color': MAP_PAINT['Paint/casing'], ...dotted(HALO_PX) },
+    },
+    firstLabel,
+  );
+  // The proposal's colour/purple/10, already the trail's mark (Map/Trail/mark).
+  map.addLayer(
+    {
+      id: DOTS,
+      type: 'line',
+      source: AREA_SOURCE,
+      layout,
+      paint: { 'line-color': MAP_COLOURS['Map/Trail/mark'], ...dotted(DOT_PX) },
+    },
+    firstLabel,
+  );
+}
+
+function hideAreaOutline(map: MapLibreMap): void {
+  for (const id of [DOTS, HALO]) {
+    if (map.getLayer(id)) map.removeLayer(id);
+  }
+  if (map.getSource(AREA_SOURCE)) map.removeSource(AREA_SOURCE);
+}
+
+/**
+ * `outline` drawn on `map` while given; gone when null, or when the caller unmounts. A map whose
+ * style is still loading (a basemap switch) cannot take a source yet: it is drawn once the style
+ * has loaded, unless the outline is gone by then.
+ */
+export function useAreaOutline(map: MapLibreMap | null, outline: AreaOutlineGeometry | null): void {
+  useEffect(() => {
+    if (!map || !outline) return;
+    const show = () => showAreaOutline(map, outline);
+    if (map.isStyleLoaded()) show();
+    else map.once('style.load', show);
+    return () => {
+      map.off('style.load', show);
+      hideAreaOutline(map);
+    };
+  }, [map, outline]);
+}
+
+/** The camera to an area's box, the whole of it in view, before its outline has loaded. */
+export function fitArea(map: MapLibreMap | null, [west, south, east, north]: BBox): void {
+  map?.fitBounds(
+    [
+      [west, south],
+      [east, north],
+    ],
+    { padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM },
+    APP_MOVE,
+  );
+}
