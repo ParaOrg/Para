@@ -5,7 +5,7 @@ import type {
   LineLayerSpecification,
 } from 'maplibre-gl';
 
-import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { MONOCHROME_PAINT } from '@/design-system/foundation/monochrome-colours';
 
 /*
  * Quiet roads far out, Monochrome's (monochrome.ts): at city and district zoom only the
@@ -56,8 +56,8 @@ const STREET_WIDTH = byZoom(
 /** Positron's gray far out, white from z14. */
 const STREET_COLOUR = byZoom(
   LINEAR,
-  [STREET_TURN_ZOOM, MAP_PAINT['Paint/basemap-street-far']],
-  [FULL_ZOOM, MAP_PAINT['Paint/basemap-street']],
+  [STREET_TURN_ZOOM, MONOCHROME_PAINT['Paint/basemap-street-far']],
+  [FULL_ZOOM, MONOCHROME_PAINT['Paint/basemap-street']],
 );
 
 /** A street's edge comes in with its white. */

@@ -11,7 +11,7 @@ import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-sp
 import { BASEMAPS, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { monochromeStyle } from '../../src/features/routes/map/monochrome.ts';
 import { quietRoad } from '../../src/features/routes/map/quiet-roads.ts';
-import { MONOCHROME_LEAN } from '../../src/design-system/foundation/map-colours.ts';
+import { MONOCHROME_LEAN } from '../../src/design-system/foundation/monochrome-colours.ts';
 
 const line = (id, cls, extra = {}) => ({
   id,

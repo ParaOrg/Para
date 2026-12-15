@@ -6,10 +6,12 @@ import type {
   SymbolLayerSpecification,
 } from 'maplibre-gl';
 
-import { MAP_PAINT, MONOCHROME_LEAN } from '@/design-system/foundation/map-colours';
+import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { MONOCHROME_PAINT } from '@/design-system/foundation/monochrome-colours';
 
+import { toBrandGray } from './monochrome-palette';
 import { quietRoad, STREET_CLASSES, STREET_TURN_ZOOM } from './quiet-roads';
-import { hueOf, recolouredStyle, type Recolour } from './recolour';
+import { recolouredStyle } from './recolour';
 
 /*
  * Monochrome: Positron, as detailed as its tiles allow, and still only grays,
@@ -41,7 +43,7 @@ import { hueOf, recolouredStyle, type Recolour } from './recolour';
  * Buildings — firmer than Positron's whisper, and in 3D from z15 as Colour
  * has them: they stand up when the map is tilted (two fingers up or down).
  *
- * And all of it in a gray leaning toward the brand's violet, last (see `toBrandGray`).
+ * And all of it in a gray leaning toward the brand's violet, last (monochrome-palette.ts).
  */
 
 const SOURCE = 'openmaptiles';
@@ -130,7 +132,7 @@ export const RAIL_STOPS: SymbolLayerSpecification = {
   minzoom: 13,
   filter: ['all', ['==', ['geometry-type'], 'Point'], IS_RAIL_STOP],
   layout: { 'text-field': NAME, 'text-font': FONT, 'text-size': 11, 'text-max-width': 8 },
-  paint: namePaint(MAP_PAINT['Paint/basemap-transit']),
+  paint: namePaint(MONOCHROME_PAINT['Paint/basemap-transit']),
 };
 
 /**
@@ -151,7 +153,7 @@ const PLACE_LAYERS: readonly LayerSpecification[] = [
       'text-size': 10,
     },
     paint: {
-      'text-color': MAP_PAINT['Paint/basemap-house-number'],
+      'text-color': MONOCHROME_PAINT['Paint/basemap-house-number'],
       'text-halo-color': MAP_PAINT['Paint/casing'],
       'text-halo-width': 1,
     },
@@ -171,8 +173,8 @@ const PLACE_LAYERS: readonly LayerSpecification[] = [
 
 /** Positron paints buildings rgb(234,234,229) on a rgb(245,245,241) ground — a whisper. A shade darker reads as a block. */
 const BUILDING_PAINT = {
-  'fill-color': MAP_PAINT['Paint/basemap-building'],
-  'fill-outline-color': MAP_PAINT['Paint/basemap-building-edge'],
+  'fill-color': MONOCHROME_PAINT['Paint/basemap-building'],
+  'fill-outline-color': MONOCHROME_PAINT['Paint/basemap-building-edge'],
 };
 
 /** Colour's 3D buildings (Liberty's `building-3d`), in Monochrome's gray, from z15. */
@@ -183,7 +185,7 @@ const BUILDINGS_3D: LayerSpecification = {
   'source-layer': 'building',
   minzoom: 15,
   paint: {
-    'fill-extrusion-color': MAP_PAINT['Paint/basemap-building'],
+    'fill-extrusion-color': MONOCHROME_PAINT['Paint/basemap-building'],
     'fill-extrusion-height': ['get', 'render_height'],
     'fill-extrusion-base': ['get', 'render_min_height'],
     'fill-extrusion-opacity': 0.7,
@@ -275,7 +277,7 @@ const STREET_EDGE = roadLine(
   STREET_TURN_ZOOM,
   ['all', IS_STREET, ON_GROUND],
   {
-    'line-color': MAP_PAINT['Paint/basemap-street-edge'],
+    'line-color': MONOCHROME_PAINT['Paint/basemap-street-edge'],
     'line-width': ['interpolate', ['exponential', 1.55], ['zoom'], 14, 4, 20, 23],
   },
   'round',
@@ -283,7 +285,7 @@ const STREET_EDGE = roadLine(
 
 /** Paths and footbridges dashed, a shade firmer than Positron's, which hardly showed. */
 const PATH_PAINT: LineLayerSpecification['paint'] = {
-  'line-color': MAP_PAINT['Paint/basemap-path'],
+  'line-color': MONOCHROME_PAINT['Paint/basemap-path'],
   'line-dasharray': [2, 1.5],
   'line-width': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 20, 4],
 };
@@ -298,12 +300,12 @@ const IS_TUNNEL: ExpressionSpecification = [
 /** Under everything: a dashed edge and a pale inside, as maps draw what runs underneath. */
 const TUNNEL_LAYERS: readonly LayerSpecification[] = [
   roadLine('detail-tunnel-edge', 13, IS_TUNNEL, {
-    'line-color': MAP_PAINT['Paint/basemap-bridge-edge'],
+    'line-color': MONOCHROME_PAINT['Paint/basemap-bridge-edge'],
     'line-dasharray': [1.5, 1],
     'line-width': EDGE_WIDTH,
   }),
   roadLine('detail-tunnel', 8, IS_TUNNEL, {
-    'line-color': MAP_PAINT['Paint/basemap-tunnel'],
+    'line-color': MONOCHROME_PAINT['Paint/basemap-tunnel'],
     'line-width': DECK_WIDTH,
   }),
 ];
@@ -326,7 +328,7 @@ const bridges = (
       'line-width': EDGE_WIDTH,
     }),
     roadLine(`detail-bridge-${name}`, 6, filter, {
-      'line-color': MAP_PAINT['Paint/basemap-street'],
+      'line-color': MONOCHROME_PAINT['Paint/basemap-street'],
       'line-width': DECK_WIDTH,
     }),
   ];
@@ -334,10 +336,10 @@ const bridges = (
 
 /** Lowest first, so a flyover crosses a bridge and the Skyway crosses both. */
 const BRIDGE_LAYERS: readonly LayerSpecification[] = [
-  ...bridges('1', ['<=', LEVEL, 1], MAP_PAINT['Paint/basemap-bridge-edge']),
-  ...bridges('2', ['==', LEVEL, 2], MAP_PAINT['Paint/basemap-bridge-edge']),
-  ...bridges('3', ['==', LEVEL, 3], MAP_PAINT['Paint/basemap-skyway-edge']),
-  ...bridges('4', ['>=', LEVEL, 4], MAP_PAINT['Paint/basemap-skyway-edge']),
+  ...bridges('1', ['<=', LEVEL, 1], MONOCHROME_PAINT['Paint/basemap-bridge-edge']),
+  ...bridges('2', ['==', LEVEL, 2], MONOCHROME_PAINT['Paint/basemap-bridge-edge']),
+  ...bridges('3', ['==', LEVEL, 3], MONOCHROME_PAINT['Paint/basemap-skyway-edge']),
+  ...bridges('4', ['>=', LEVEL, 4], MONOCHROME_PAINT['Paint/basemap-skyway-edge']),
 ];
 
 /** Dark's one-way arrows: `oneway` is in OpenFreeMap's sprite, which every design shares. */
@@ -431,28 +433,3 @@ export function monochromeStyle(style: StyleSpecification): StyleSpecification {
   };
   return recolouredStyle(detailed, toBrandGray);
 }
-
-// ------------------------------------------------------------- violet gray
-
-/*
- * Violet gray. Positron's grays lean warm, toward beige; here every gray
- * Monochrome draws, Positron's and ours, turns to the brand's hue at the same
- * small saturation (MONOCHROME_LEAN) and keeps its lightness, so nothing gets
- * lighter or darker and white stays white. A colour with a hue of its own
- * (today the rail stations' and the water's blue names) is not a gray, and is
- * left as it is.
- */
-const LEAN_HUE = hueOf(MONOCHROME_LEAN.brand);
-/**
- * Above this chroma, a colour is a colour, not a gray. Chroma, not HSL's
- * saturation, which runs high near white: Positron's warm halo #f8f4f0 is 36
- * saturated but 3 in chroma. Positron's grays reach 8, the blue names 21.
- */
-const GRAY_CHROMA = 10;
-
-/** HSL's chroma, 0 to 100: how far a colour is from a gray of its lightness. */
-const chroma = (c: { saturation: number; lightness: number }): number =>
-  c.saturation * (1 - Math.abs((2 * c.lightness) / 100 - 1));
-
-const toBrandGray: Recolour = (c) =>
-  chroma(c) > GRAY_CHROMA ? c : { ...c, hue: LEAN_HUE, saturation: MONOCHROME_LEAN.saturation };
