@@ -15,9 +15,13 @@ interface DrawingEndFlagProps {
 
 const WORD = { start: 'Start', end: 'End' } satisfies Record<DrawingEndKind, string>;
 
-/** The note's bubble, to the flag's right: the gap is padding, so the pointer can cross to it. */
+/**
+ * The note's bubble, to the flag's right: the gap is padding, so the pointer can cross to it.
+ * Its pointer-events change with the fade (`transition-discrete`), so while the hover waits
+ * delay/tooltip the unseen bubble takes no press meant for the map.
+ */
 const BUBBLE =
-  'absolute top-1/2 left-full z-20 -translate-y-1/2 pl-2.75 transition-[opacity,translate] ';
+  'absolute top-1/2 left-full z-20 -translate-y-1/2 pl-2.75 transition-[opacity,translate,pointer-events] transition-discrete ';
 const BUBBLE_SHOWN = 'pointer-events-auto translate-x-0 opacity-100 duration-base ease-enter';
 const BUBBLE_HIDDEN = 'pointer-events-none -translate-x-1 opacity-0 duration-quick ease-exit';
 
@@ -32,7 +36,7 @@ const BUBBLE_HIDDEN = 'pointer-events-none -translate-x-1 opacity-0 duration-qui
  * without takes no taps, which reach the map beneath.
  */
 export function DrawingEndFlag({ kind, name, note = null }: DrawingEndFlagProps) {
-  const { rootRef, rootProps, isOpen, isShown, isByPointer, toggle } = useToggletip();
+  const { rootRef, rootProps, buttonProps, isOpen, isShown, isByPointer } = useToggletip();
   const label = (
     <RouteLineEndingsLabel variant={kind === 'start' ? 'head' : 'tail'} name={name} livery={null} />
   );
@@ -53,7 +57,7 @@ export function DrawingEndFlag({ kind, name, note = null }: DrawingEndFlagProps)
       <button
         type="button"
         aria-label={`${WORD[kind]}${name ? `: ${name}` : ''}, about this end`}
-        onClick={toggle}
+        {...buttonProps}
         className="pointer-events-auto flex max-w-full cursor-pointer flex-col items-center rounded-full"
       >
         {label}

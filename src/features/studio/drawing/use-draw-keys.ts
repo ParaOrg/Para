@@ -46,6 +46,8 @@ export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: Use
         // The letters below are plain keys only: Ctrl+S or Ctrl+D stay the browser's.
         return;
       } else if (event.key === 'Escape') {
+        // Not an Escape something over the map already answered (a toggletip's note closing).
+        if (event.defaultPrevented) return;
         // Deselects, as a pen tool's Escape does: the handles hide, the bar closes.
         draw.hideHandles();
         draw.select(null);

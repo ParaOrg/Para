@@ -84,7 +84,35 @@ export const LikelyStart: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent(NOTE);
     await expect(noteOf(canvasElement)).toHaveTextContent(NOTE);
     await waitFor(() => expect(getComputedStyle(noteOf(canvasElement)).opacity).toBe('1'));
+    // The Escape is the note's: what listens under it (a card, the drawing's keys) sees it taken.
+    let isTaken = false;
+    const hear = (event: KeyboardEvent) => {
+      isTaken = event.defaultPrevented;
+    };
+    window.addEventListener('keydown', hear);
     await userEvent.keyboard('{Escape}');
+    window.removeEventListener('keydown', hear);
+    await expect(isTaken).toBe(true);
+    await expect(canvas.getByRole('status')).toHaveTextContent('');
+    await waitFor(() => expect(getComputedStyle(noteOf(canvasElement)).opacity).toBe('0'));
+    // Closed by the keyboard with the pointer elsewhere: the next hover shows it again.
+    await userEvent.hover(flag);
+    await waitFor(() => expect(getComputedStyle(noteOf(canvasElement)).opacity).toBe('1'), {
+      timeout: 2000,
+    });
+    await userEvent.unhover(flag);
+  },
+};
+
+/** Opened by the keyboard, the note closes when the focus leaves the flag. */
+export const LikelyStartBlurred: Story = {
+  args: { note: NOTE },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('status')).toHaveTextContent(NOTE);
+    await userEvent.tab();
     await expect(canvas.getByRole('status')).toHaveTextContent('');
     await waitFor(() => expect(getComputedStyle(noteOf(canvasElement)).opacity).toBe('0'));
   },

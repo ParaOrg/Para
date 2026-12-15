@@ -6,8 +6,10 @@ type ToggletipState = 'closed' | 'open' | 'dismissed';
 /**
  * A toggletip's state, after the APG's toggletip (a button that shows a note): a press, Enter or
  * Space opens or closes it, and so does the pointer resting on the button or the note. Escape
- * closes it, a press outside too. Whatever shows it, it stays while the pointer is over it, and
- * Escape hides it (WCAG 1.4.13). `rootRef` takes the element holding the button and the note.
+ * closes it, and so do a press outside and the focus leaving the button. Whatever shows it, it
+ * stays while the pointer is over it, and Escape hides it (WCAG 1.4.13). The Escape is taken
+ * (`preventDefault`), as usePopover takes its own, so a card under it stays open and the
+ * drawing's points stay selected. `rootRef` takes the element holding the button and the note.
  */
 export function useToggletip() {
   const [state, setState] = useState<ToggletipState>('closed');
@@ -20,7 +22,10 @@ export function useToggletip() {
   useEffect(() => {
     if (!isShown) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setState('dismissed');
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      // Under the pointer it stays hidden until the pointer leaves; else the next hover shows it.
+      setState(isHovered ? 'dismissed' : 'closed');
     };
     const handlePointerDown = (event: PointerEvent) => {
       if (event.target instanceof Node && root?.contains(event.target)) return;
@@ -32,7 +37,7 @@ export function useToggletip() {
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('pointerdown', handlePointerDown);
     };
-  }, [isShown, root]);
+  }, [isShown, isHovered, root]);
 
   return {
     rootRef: setRoot,
@@ -42,7 +47,10 @@ export function useToggletip() {
     isShown,
     /** Whether the pointer showed it, which waits delay/tooltip first. */
     isByPointer: isShown && !isOpen,
-    toggle: () => setState((now) => (now === 'open' ? 'closed' : 'open')),
+    buttonProps: {
+      onClick: () => setState((now) => (now === 'open' ? 'closed' : 'open')),
+      onBlur: () => setState((now) => (now === 'open' ? 'closed' : now)),
+    },
     rootProps: {
       onPointerEnter: () => setIsHovered(true),
       onPointerLeave: () => {
