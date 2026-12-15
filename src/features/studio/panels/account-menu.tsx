@@ -52,6 +52,10 @@ export function AccountMenu({
     signInRef.current?.focus();
   }, [email]);
 
+  // A menu open when the session ended stays shut for the next one: set in the render, as React
+  // asks of state that follows a prop.
+  if (email === null && isOpen) setIsOpen(false);
+
   if (email === null) {
     return (
       <button

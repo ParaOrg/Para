@@ -23,7 +23,7 @@ export { FootbridgesSwitch } from './maps/footbridges-switch';
 export { MapPlaceholder } from './maps/map-placeholder';
 export { MapSwitch } from './maps/map-switch';
 export { ViewsMenu } from './maps/views-menu';
-export type { StudioMapName, SwitchOption } from './maps/studio-map';
+export type { SwitchOption } from './maps/studio-map';
 export { StudioDrafts } from './maps/studio-drafts';
 export { StudioSearch } from './maps/studio-search';
 export { useStudioMap } from './maps/use-studio-map';
