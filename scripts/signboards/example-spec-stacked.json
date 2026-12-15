@@ -1,0 +1,29 @@
+﻿{
+  "stacked": [
+    {
+      "id": "Board 4",
+      "font": "cubao",
+      "big": [{ "t": "EDSA", "c": "G" }],
+      "l1": [{ "t": "HERITAGE", "c": "Y" }],
+      "l2": [{ "t": "TULAY", "c": "R" }]
+    },
+    {
+      "id": "Board 5",
+      "font": "cubao",
+      "big": [{ "t": "TAFT", "c": "G" }],
+      "l1": [{ "t": "PEDRO GIL", "c": "G" }],
+      "l2": [
+        { "t": "UN", "c": "R" },
+        { "t": "NBI", "c": "G" },
+        { "t": "PGH", "c": "R" }
+      ]
+    },
+    {
+      "id": "Board 6",
+      "font": "cubao",
+      "big": [{ "t": "MRT", "c": "G" }],
+      "l1": [{ "t": "PASAY TAFT", "c": "G" }],
+      "l2": [{ "t": "ROTONDA", "c": "R" }]
+    }
+  ]
+}

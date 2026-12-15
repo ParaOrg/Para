@@ -1,0 +1,31 @@
+﻿{
+  "slots": {
+    "1": { "w": 89.65, "h": 30 },
+    "2a": { "w": 89.65, "h": 17 },
+    "2b": { "w": 89.65, "h": 12 },
+    "3a": { "w": 89.65, "h": 13 },
+    "3b": { "w": 89.65, "h": 9 },
+    "3c": { "w": 89.65, "h": 9 }
+  },
+  "letterings": [
+    { "id": "Board 1 L1", "slot": "2a", "font": "cubao", "row": [{ "t": "MABINI", "c": "Y" }] },
+    { "id": "Board 1 L2", "slot": "2b", "font": "cubao", "row": [{ "t": "HARRISON", "c": "R" }] },
+    {
+      "id": "Board 2 L1",
+      "slot": "1",
+      "font": "cubao",
+      "row": [
+        { "t": "EDSA", "c": "G" },
+        { "stack": [[{ "t": "HERITAGE", "c": "Y" }], [{ "t": "TULAY", "c": "R" }]] }
+      ]
+    },
+    {
+      "id": "Board 3 L1",
+      "slot": "3a",
+      "font": "quiapo",
+      "row": [{ "t": "MARKET MARKET", "c": "M" }]
+    },
+    { "id": "Board 3 L2", "slot": "3b", "font": "cubao", "row": [{ "t": "LUZON", "c": "M" }] },
+    { "id": "Board 3 L3", "slot": "3c", "font": "cubao", "row": [{ "t": "VENICE", "c": "M" }] }
+  ]
+}
