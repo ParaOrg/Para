@@ -2,6 +2,7 @@ import type { GeoJSONSource, MapLibreMap, SymbolLayerSpecification } from 'mapli
 
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
 import { keepLayerUnder } from './layer-order';
+import { STREET_DETAIL_ZOOM } from './street-detail-zoom';
 import { ESTABLISHMENT_CELL_DEG, establishmentCellOf } from '../published/establishment-cells';
 import type { CellFiles } from '../published/fetch-establishments';
 
@@ -15,9 +16,9 @@ import type { CellFiles } from '../published/fetch-establishments';
 
 /**
  * Where the places from Para's own cell files first show (the pawnshops, Overture's places): the
- * cells are read only from here in, each place with its name.
+ * cells are read only from here in, each place with its name, with the street detail.
  */
-export const ESTABLISHMENT_FILL_ZOOM = 16;
+export const ESTABLISHMENT_FILL_ZOOM = STREET_DETAIL_ZOOM;
 
 /** How many cells one view may ask for: a phone at ESTABLISHMENT_FILL_ZOOM sees one to four. */
 const MOST_CELLS = 9;

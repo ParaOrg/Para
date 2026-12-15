@@ -11,6 +11,10 @@ import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-sp
 import { BASEMAPS, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { monochromeStyle } from '../../src/features/routes/map/monochrome.ts';
 import { quietRoad } from '../../src/features/routes/map/quiet-roads.ts';
+import {
+  PARK_DOT_ZOOM,
+  STREET_DETAIL_ZOOM,
+} from '../../src/features/routes/map/street-detail-zoom.ts';
 import { MONOCHROME_LEAN } from '../../src/design-system/foundation/monochrome-colours.ts';
 
 const line = (id, cls, extra = {}) => ({
@@ -241,6 +245,122 @@ test('a bridge or an underpass fades with its road, and is whole from z14', () =
       assert.equal(paintAt(deck, 'line-opacity', 14, roadClass), 1, `${deck.id} z14 ${roadClass}`);
     }
   }
+});
+
+// ------------------------------------------------------------- wide roads
+
+/** A line layer's width at `zoom` on a road with these `properties`. */
+const widthAt = (layer, zoom, properties) => {
+  const spec = latest.paint_line['line-width'];
+  const made = createPropertyExpression(layer.paint['line-width'], 'paint', spec);
+  assert.equal(made.result, 'success', `${layer.id}: ${JSON.stringify(made.value)}`);
+  return made.value.evaluate({ zoom }, { type: 2, properties });
+};
+
+// Figma, "Proposal: Wide roads and name weight" (5265:2708), option 2's widths table: the white
+// fill, and the casing both sides together beyond it. The main roads, as option 1 has them:
+const WIDE = [
+  [14, 7.5, 2],
+  [16, 16, 3],
+  [18, 44, 4],
+];
+// and the secondary and tertiary roads a step under them, with the same casing.
+const SECOND = [
+  [14, 5.5, 2],
+  [16, 10.5, 3],
+  [18, 25, 4],
+];
+
+test('close in, the main roads are wide and the secondary and tertiary a step under, bridges and underpasses too', () => {
+  const served = servedPositron();
+  const styled = monochromeStyle(served);
+  const layerOf = (style, id) => style.layers.find((l) => l.id === id);
+  const pairs = [
+    ['highway_motorway_inner', 'highway_motorway_casing', 'motorway', WIDE],
+    ['tunnel_motorway_inner', 'tunnel_motorway_casing', 'motorway', WIDE],
+    ['highway_major_inner', 'highway_major_casing', 'trunk', WIDE],
+    ['highway_major_inner', 'highway_major_casing', 'primary', WIDE],
+    ['highway_major_inner', 'highway_major_casing', 'secondary', SECOND],
+    ['highway_major_inner', 'highway_major_casing', 'tertiary', SECOND],
+    ['detail-bridge-1', 'detail-bridge-1-edge', 'primary', WIDE],
+    ['detail-bridge-2', 'detail-bridge-2-edge', 'secondary', SECOND],
+    ['detail-bridge-4', 'detail-bridge-4-edge', 'motorway', WIDE],
+    ['detail-tunnel', 'detail-tunnel-edge', 'trunk', WIDE],
+    ['detail-tunnel', 'detail-tunnel-edge', 'tertiary', SECOND],
+  ];
+  for (const [fillId, casingId, roadClass, table] of pairs) {
+    const fill = layerOf(styled, fillId);
+    const casing = layerOf(styled, casingId);
+    for (const [zoom, wide, edge] of table) {
+      const at = `${fillId} ${roadClass} z${zoom}`;
+      near(widthAt(fill, zoom, { class: roadClass }), wide, at);
+      near(widthAt(casing, zoom, { class: roadClass }), wide + edge, `${at} casing`);
+    }
+  }
+  // Up to z13, and a ramp at every zoom, are as they were.
+  const before = {
+    highway_major_inner: layerOf(served, 'highway_major_inner'),
+    highway_major_casing: layerOf(served, 'highway_major_casing'),
+    highway_motorway_inner: layerOf(served, 'highway_motorway_inner'),
+    highway_motorway_casing: layerOf(served, 'highway_motorway_casing'),
+  };
+  for (const [id, layer] of Object.entries(before)) {
+    const now = layerOf(styled, id);
+    const roads = id.includes('motorway')
+      ? [{ class: 'motorway', ramp: 1 }]
+      : [
+          { class: 'trunk', ramp: 1 },
+          { class: 'secondary', ramp: 1 },
+          { class: 'tertiary', ramp: 1 },
+        ];
+    for (const zoom of [8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]) {
+      for (const road of roads) {
+        const at = `${id} ${JSON.stringify(road)} z${zoom}`;
+        near(widthAt(now, zoom, road), widthAt(layer, zoom, road), at);
+      }
+    }
+    const wides = id.includes('motorway') ? ['motorway'] : ['primary', 'secondary', 'tertiary'];
+    for (const zoom of [8, 11, 12, 13]) {
+      for (const roadClass of wides) {
+        const road = { class: roadClass };
+        near(widthAt(now, zoom, road), widthAt(layer, zoom, road), `${id} ${roadClass} z${zoom}`);
+      }
+    }
+  }
+  // A casing's corners are rounded, so a wide bend does not notch.
+  assert.equal(layerOf(styled, 'highway_major_casing').layout['line-join'], 'round');
+});
+
+/** A paint property of a fill or an extrusion layer at `zoom`. */
+const fillPaintAt = (layer, property, zoom) => {
+  const spec = latest[`paint_${layer.type}`][property];
+  const made = createPropertyExpression(layer.paint[property], 'paint', spec);
+  assert.equal(made.result, 'success', `${layer.id} ${property}: ${JSON.stringify(made.value)}`);
+  return made.value.evaluate({ zoom });
+};
+
+test('the buildings, flat or raised, come in once the scale bar reads 50 m, fading in over half a zoom', () => {
+  const styled = monochromeStyle(servedPositron());
+  const layerOf = (id) => styled.layers.find((l) => l.id === id);
+  for (const [id, property, full] of [
+    ['building', 'fill-opacity', 1],
+    ['detail-buildings-3d', 'fill-extrusion-opacity', 0.7],
+  ]) {
+    const layer = layerOf(id);
+    assert.equal(layer.minzoom, STREET_DETAIL_ZOOM, id);
+    const at = (zoom) => fillPaintAt(layer, property, STREET_DETAIL_ZOOM + zoom);
+    near(at(0), 0, `${id}: none as they start`);
+    near(at(0.25), full / 2, `${id}: halfway`);
+    near(at(0.5), full, `${id}: in`);
+    near(fillPaintAt(layer, property, 20), full, `${id}: z20`);
+  }
+  // The churches, the small parks and the charging points (the schools and fuel stations are the
+  // establishments' from z15) from the street detail's first whole zoom, 17, where a big park's
+  // landmark name gives way; the anchors and the rail stations stay sooner.
+  assert.equal(layerOf('detail-landmarks-minor').minzoom, PARK_DOT_ZOOM);
+  assert.equal(PARK_DOT_ZOOM, 17);
+  assert.equal(layerOf('detail-landmarks').minzoom, 15);
+  assert.equal(layerOf('detail-rail-stops').minzoom, 13);
 });
 
 test('quietRoad changes paint alone: every layer stays, in its place, with all else as it was', () => {
