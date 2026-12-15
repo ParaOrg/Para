@@ -9,14 +9,16 @@ import { MAP_LOADER_FAILURE_ID, MAP_LOADER_ID } from './page-loader';
  * (scripts/node/vite-plugins/map-loader.ts); the studio makes it as its map is made
  * (make-map-loader.ts). MapView marks its state and takes it away (page-loader.ts).
  *
- * The line is a polite status region, so the slow words are read out once; the failure is an
- * alert, and its heading and line describe Try again. The words are the design's own.
+ * The line holds both its words, and map-loader.css shows the slow ones in its place at 8 s by its
+ * own clock, so they come even while the app's script is still on its way; MapView's `slow` marks
+ * the same. The line is a polite status region, so the slow words are read out once; the failure
+ * is an alert, and its heading and line describe Try again. The words are the design's own.
  */
 export function mapLoaderMarkup(jeepney: string): string {
   return `<div id="${MAP_LOADER_ID}">
   <div class="map-loader-box">
     ${jeepney.slice(jeepney.indexOf('<svg')).trim()}
-    <p class="map-loader-line" role="status" data-slow="Still loading — your connection seems slow">Loading the map…</p>
+    <p class="map-loader-line" role="status"><span class="map-loader-loading">Loading the map…</span><span class="map-loader-slow">Still loading — your connection seems slow</span></p>
     <div id="${MAP_LOADER_FAILURE_ID}" class="map-loader-failure" role="alert">
       <div class="map-loader-error">
         <h2>The map couldn’t load</h2>

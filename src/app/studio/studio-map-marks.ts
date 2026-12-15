@@ -24,7 +24,7 @@ export const HAS_POSSIBLE_TERMINALS = false;
  * MapView's fixed props: no +, − or compass (`zoomButtons`), and no commuter's terminal markers
  * (`hasTerminalMarkers`); a pinch, Ctrl or ⌘ and the wheel, the keys and a double click zoom.
  * The map's loader, the public map's jeepney and words, made as the map is (its page draws none,
- * opening on its sign-in), with an editor's diagnostics under its failure.
+ * opening on its sign-in), with an editor's diagnostics under its failure, made for each map.
  */
 export const STUDIO_MAP_VIEW = {
   zoomButtons: false,
@@ -33,5 +33,5 @@ export const STUDIO_MAP_VIEW = {
   hasMapStyleButton: false,
   labelsPlace: 'studio',
   loader: makeMapLoader,
-  diagnostics: mapDiagnostics(),
+  diagnostics: mapDiagnostics,
 } as const;

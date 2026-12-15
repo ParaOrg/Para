@@ -14,6 +14,7 @@ import {
   MAP_LOADER_PLACEHOLDER,
   mapLoaderInPage,
 } from '../../scripts/node/vite-plugins/map-loader.ts';
+import { SLOW_AFTER_MS } from '../../src/features/routes/map/map-load-state.ts';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const page = read('../../index.html');
@@ -79,7 +80,7 @@ test('the build fills it: the jeepney, the words and the failure, with the style
 test("its words are the design's, in English, a status line and an alert", () => {
   assert.match(
     built.html,
-    /<p class="map-loader-line" role="status" data-slow="Still loading — your connection seems slow">Loading the map…<\/p>/,
+    /<p class="map-loader-line" role="status"><span class="map-loader-loading">Loading the map…<\/span><span class="map-loader-slow">Still loading — your connection seems slow<\/span><\/p>/,
   );
   assert.match(built.html, /id="map-loader-failure" class="map-loader-failure" role="alert"/);
   assert.match(
@@ -101,6 +102,28 @@ test('it carries neither data-directions nor data-dock-host, nor a word of the r
     false,
     'check-build.mjs fails a page that carries one',
   );
+});
+
+test('the slow words come at 8 s by the stylesheet alone, before any script, as MapView says them', () => {
+  const seconds = `${SLOW_AFTER_MS / 1000}s`;
+  assert.deepEqual(values(rule('.map-loader-loading'), 'animation'), [
+    `map-loader-hide 0s ${seconds} forwards`,
+  ]);
+  assert.deepEqual(values(rule('.map-loader-slow'), 'visibility'), ['hidden']);
+  assert.deepEqual(values(rule('.map-loader-slow'), 'animation'), [
+    `map-loader-show 150ms ease-out ${seconds} forwards`,
+  ]);
+  assert.deepEqual(values(rule("#map-loader[data-state='slow'] .map-loader-slow"), 'visibility'), [
+    'visible',
+  ]);
+});
+
+test('it never takes a tap over the page: only Try again and what is with it do', () => {
+  assert.deepEqual(values(rule('#map-loader'), 'pointer-events'), ['none']);
+  const taking = [...css.matchAll(/([^{}]+)\{[^}]*pointer-events: auto/g)].map((m) => m[1].trim());
+  assert.deepEqual(taking, [
+    "#map-loader:is([data-state='failed'], [data-state='offline']) .map-loader-actions",
+  ]);
 });
 
 test("its gray is the map's: bg-surface-secondary, Tailwind's neutral-100, over the whole screen", () => {
@@ -144,10 +167,11 @@ test("the jeepney's every colour is a token's, its parts the ones the stylesheet
   }
 });
 
-test('only transform and opacity move, and none at all with reduced motion', () => {
+test('only transform and opacity move (visibility swaps the words), and none with reduced motion', () => {
   for (const [, body] of css.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)) {
     for (const [, property] of body.matchAll(/([\w-]+):/g)) {
-      assert.ok(['transform', 'opacity'].includes(property), `${property} animates`);
+      // visibility flips once, discretely: nothing is laid out again.
+      assert.ok(['transform', 'opacity', 'visibility'].includes(property), `${property} animates`);
     }
   }
   for (const [, transition] of css.matchAll(/transition:\s*([^;]+);/g)) {

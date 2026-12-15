@@ -1,6 +1,7 @@
 // The map's loader and its timings (Figma 5158:2708, its notes column): the words from the first
-// paint, "Still loading" at 8 s with nothing drawn, the failure at once on a real error or at 30 s
-// with nothing drawn, never once the routes are drawn, and the slow toast when the routes are
+// paint, "Still loading" at 8 s with nothing drawn, the failure at once when the style fails or at
+// 30 s with nothing drawn (and 15 s since the map's making, for a script that came late), never
+// once the routes are drawn, and the slow toast when the routes are
 // drawn but the map's 'load' has not come by the load clock.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/map-load-state-test.mjs
@@ -8,6 +9,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  FAIL_AFTER_MAKING_MS,
   FAIL_AFTER_MS,
   SLOW_AFTER_MS,
   followMapLoad,
@@ -23,11 +25,24 @@ const NOTHING = {
   hasFailed: false,
   isOffline: false,
 };
-const state = (facts) => mapLoadState({ ...NOTHING, ...facts });
+// The studio's: the map's making and the loader's showing on one clock, unless a test says not.
+const state = (facts) =>
+  mapLoadState({ ...NOTHING, sinceMakingMs: facts.elapsedMs ?? 0, ...facts });
 
 test('the design: 8 s to "Still loading", 30 s to the failure', () => {
   assert.equal(SLOW_AFTER_MS, 8_000);
   assert.equal(FAIL_AFTER_MS, 30_000);
+  assert.ok(FAIL_AFTER_MAKING_MS >= 10_000 && FAIL_AFTER_MAKING_MS <= FAIL_AFTER_MS);
+});
+
+test("the app's script late: past 30 s from the first paint, the map still gets its 15 s", () => {
+  assert.equal(state({ elapsedMs: 40_000, sinceMakingMs: 0 }), 'slow');
+  assert.equal(state({ elapsedMs: 40_000, sinceMakingMs: FAIL_AFTER_MAKING_MS - 1 }), 'slow');
+  assert.equal(state({ elapsedMs: 40_000, sinceMakingMs: FAIL_AFTER_MAKING_MS }), 'failed');
+  // Made early, the 30 s from the first paint still decide.
+  assert.equal(state({ elapsedMs: FAIL_AFTER_MS - 1, sinceMakingMs: 25_000 }), 'slow');
+  // A style that failed fails at once, however new the map.
+  assert.equal(state({ elapsedMs: 40_000, sinceMakingMs: 10, hasFailed: true }), 'failed');
 });
 
 test('nothing drawn: loading, then slow at 8 s, then failed at 30 s', () => {
@@ -103,6 +118,15 @@ test("followed: timed from the page's first paint, not from when MapView starts"
   assert.deepEqual(states, ['slow', 'failed']);
 });
 
+test('followed: the script 35 s late, slow at once, failed only 15 s after it began the map', (t) => {
+  const { states, tick } = follow(t, { startedAt: 0, now: 35_000 });
+  assert.deepEqual(states, ['slow'], 'past 30 s from the first paint, but no failure yet');
+  tick(FAIL_AFTER_MAKING_MS - 1);
+  assert.deepEqual(states, ['slow']);
+  tick(1);
+  assert.deepEqual(states, ['slow', 'failed']);
+});
+
 test('followed: drawn before 8 s, the slow words never come; the clock then brings the toast', (t) => {
   const { states, follower, tick } = follow(t);
   tick(2_000);
@@ -128,37 +152,29 @@ test('followed: stopped (the map gone), it says nothing more', (t) => {
   assert.deepEqual(states, ['loading']);
 });
 
-/** A loader as showLoadState meets it: its data-state and its one line. */
-const fakeLoader = () => {
-  const line = {
-    dataset: { slow: 'Still loading — your connection seems slow' },
-    textContent: 'Loading the map…',
-  };
+/** A loader as showLoadState meets it: its data-state, and what holds focus in it. */
+const fakeLoader = (focusedInside = null) => {
   const loader = {
     dataset: {},
     isRemoved: false,
-    querySelector: () => line,
+    contains: (element) => element !== null && element === focusedInside,
     remove() {
       this.isRemoved = true;
     },
   };
-  return { loader, line };
+  return loader;
 };
 
-test("shown: the slow words in the line's place, the failure as a state, gone faded then removed", () => {
+test('shown: each state marked for the stylesheet (its slow words, its failure), gone faded then removed', () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
-    const { loader, line } = fakeLoader();
-    showLoadState(loader, 'loading');
-    assert.equal(loader.dataset.state, 'loading');
-    assert.equal(line.textContent, 'Loading the map…');
-    showLoadState(loader, 'slow');
-    assert.equal(loader.dataset.state, 'slow');
-    assert.equal(line.textContent, 'Still loading — your connection seems slow');
-    showLoadState(loader, 'offline');
-    assert.equal(loader.dataset.state, 'offline');
+    const loader = fakeLoader();
+    for (const shown of ['loading', 'slow', 'failed', 'offline']) {
+      showLoadState(loader, shown);
+      assert.equal(loader.dataset.state, shown);
+    }
     for (const drawn of ['drawn', 'drawn-slow', 'loaded']) {
-      const gone = fakeLoader().loader;
+      const gone = fakeLoader();
       showLoadState(gone, drawn);
       assert.equal(gone.dataset.state, 'gone');
       assert.equal(gone.isRemoved, false, 'faded out first');
@@ -168,4 +184,37 @@ test("shown: the slow words in the line's place, the failure as a state, gone fa
   } finally {
     mock.timers.reset();
   }
+});
+
+test('recovered with Try again focused: focus moves to the map, never dropped to the body', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const tryAgain = { name: 'Try again' };
+  const search = { name: 'Search' };
+  const documentWas = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const page = { activeElement: tryAgain };
+  Object.defineProperty(globalThis, 'document', { value: page, configurable: true });
+  t.after(() => {
+    if (documentWas) Object.defineProperty(globalThis, 'document', documentWas);
+    else delete globalThis.document;
+  });
+  const canvas = (tabIndex) => ({
+    tabIndex,
+    focus() {
+      page.activeElement = this;
+    },
+  });
+
+  const map = canvas(0);
+  showLoadState(fakeLoader(tryAgain), 'drawn', map);
+  assert.equal(page.activeElement, map);
+
+  // Focus elsewhere on the page stays where it is.
+  page.activeElement = search;
+  showLoadState(fakeLoader(tryAgain), 'drawn', canvas(0));
+  assert.equal(page.activeElement, search);
+
+  // A map that takes no focus: left as it is, nothing better to give it to.
+  page.activeElement = tryAgain;
+  showLoadState(fakeLoader(tryAgain), 'loaded', canvas(-1));
+  assert.equal(page.activeElement, tryAgain);
 });

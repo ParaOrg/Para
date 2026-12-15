@@ -49,7 +49,7 @@ import { DonationCard } from './donation-card';
 import { FilterOverLocate } from './filter-over-locate';
 import { ExploreCards, PageToasts, PlaceSearchBar } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
-import type { SaidNote } from './page-toasts';
+import type { PageToastsProps, SaidNote } from './page-toasts';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
@@ -86,7 +86,7 @@ export function PublicMapApp() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
-  const [isMapSlow, setIsMapSlow] = useState(false); // Routes drawn, streets still coming (drawn-slow).
+  const [mapLoad, setMapLoad] = useState<PageToastsProps['mapLoad']>('loading'); // MapView's opening.
   const nearer = useNearerWay(); // A list's routes from the commuter's nearer end, else by compass.
   // One index, fetched once, shared by both hooks; a line read as it is lit (fetch-line.ts).
   const savedOpts = { loadLine: fetchLine, shouldKeepPicks: true, heldWay: nearer };
@@ -114,7 +114,7 @@ export function PublicMapApp() {
     onTryAgain: handleTryAgain,
     onReloadNewer: handleReloadNewer,
   });
-  if ((locatorNote || loadToast || isMapSlow) && !hasToasts) setHasToasts(true);
+  if ((locatorNote || loadToast || mapLoad === 'drawn-slow') && !hasToasts) setHasToasts(true);
 
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
@@ -189,7 +189,7 @@ export function PublicMapApp() {
           openOn={openingView}
           areCreditsShown={credits.isSheetMissing}
           hasMapStyleButton={false}
-          onLoadStateChange={(state) => setIsMapSlow(state === 'drawn-slow')}
+          onLoadStateChange={setMapLoad}
         />
         {!credits.isSheetMissing && (
           <div className={cn('contents', CREDITS_HIDDEN_AT_FULL)}>
@@ -269,7 +269,7 @@ export function PublicMapApp() {
               {hasToasts && (
                 <div className={cn('contents', TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP)}>
                   <Suspense fallback={null}>
-                    <PageToasts locatorNote={locatorNote} load={loadToast} isMapSlow={isMapSlow} />
+                    <PageToasts locatorNote={locatorNote} load={loadToast} mapLoad={mapLoad} />
                   </Suspense>
                 </div>
               )}

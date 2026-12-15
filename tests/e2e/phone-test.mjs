@@ -1182,8 +1182,9 @@ if (runsPart(3)) {
     p.evaluate(async () => {
       await document.fonts.load("400 0.875rem 'Livvic'");
       await document.fonts.ready;
-      // A loader marked gone is fading out, about to be taken away.
-      const ps = [...document.querySelectorAll('p')].filter(
+      // A loader marked gone is fading out, about to be taken away. The line holds its slow words
+      // too, hidden till 8 s: its first words are their own span.
+      const ps = [...document.querySelectorAll('p, .map-loader-line > span')].filter(
         (e) => e.textContent === 'Loading the map…' && !e.closest('[data-state="gone"]'),
       );
       const el = ps[0];

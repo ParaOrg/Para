@@ -21,13 +21,20 @@ interface MapLoaderPreviewProps {
   isStill?: boolean;
   /** The studio's diagnostics under Try again. */
   details?: ReactNode;
+  /** Someone typing in a field of the page as the failure comes. */
+  isTyping?: boolean;
 }
 
 /**
  * The loader as a page has it (makeMapLoader, the same markup index.html draws), over a phone's
  * map, with its state marked and Try again put in as MapView does.
  */
-function MapLoaderPreview({ state, isStill = false, details }: MapLoaderPreviewProps) {
+function MapLoaderPreview({
+  state,
+  isStill = false,
+  details,
+  isTyping = false,
+}: MapLoaderPreviewProps) {
   const [loader] = useState(makeMapLoader);
   // Syncs the loader, a page's element outside React, with the story's state.
   useEffect(() => {
@@ -36,22 +43,41 @@ function MapLoaderPreview({ state, isStill = false, details }: MapLoaderPreviewP
   const actions = loader.querySelector<HTMLElement>(MAP_LOADER_ACTIONS);
   const isFailure = state === 'failed' || state === 'offline';
   return (
-    <>
+    <div className="relative h-180 w-97.5 overflow-clip bg-surface-secondary">
+      {/* One of the page's own controls, which the loader lies over: it must still take a tap. */}
+      <button type="button" className="absolute top-4 left-4 text-sm">
+        A control of the page
+      </button>
+      {isTyping && (
+        <input
+          aria-label="Search"
+          className="absolute top-4 right-4 w-30 rounded-sm bg-surface px-2 text-sm"
+          // Focused as it is drawn, before Try again comes (an effect, which runs after).
+          ref={(field) => field?.focus()}
+        />
+      )}
       <div
         ref={(host) => {
           host?.replaceChildren(loader);
         }}
         className={cn(
-          'relative h-180 w-97.5 overflow-clip bg-surface-secondary',
+          'absolute inset-0',
           // Important: the loader's own stylesheet is unlayered, and beats a utility's layer otherwise.
           isStill &&
             '[&_.map-loader-jeepney]:animate-none! [&_.map-loader-jeepney_*]:animate-none!',
         )}
       />
       {actions && isFailure && createPortal(<MapFailureActions details={details} />, actions)}
-    </>
+    </div>
   );
 }
+
+/** Whether a tap at the middle of `element` lands on it, rather than on something over it. */
+const takesTaps = (element: HTMLElement) => {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+  return hit !== null && element.contains(hit);
+};
 
 const meta = {
   title: 'Features/Routes/MapLoader',
@@ -62,11 +88,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The page's own, from its first paint: the map's gray, the words, the jeepney after 0.5 s. */
+const SLOW_WORDS = 'Still loading — your connection seems slow';
+
+/**
+ * The page's own, from its first paint: the map's gray, the words, the jeepney after 0.5 s, and
+ * the slow words at 8 s by the stylesheet's own clock, before any of the app's script.
+ */
 export const BeforeTheApp: Story = {
   play: async ({ canvasElement }) => {
-    const status = within(canvasElement).getByRole('status');
-    await expect(status).toHaveTextContent('Loading the map…');
+    const box = within(canvasElement);
+    await expect(box.getByText('Loading the map…')).toBeVisible();
+    await expect(box.getByText(SLOW_WORDS)).not.toBeVisible();
   },
 };
 
@@ -74,7 +106,9 @@ export const BeforeTheApp: Story = {
 export const Loading: Story = {
   args: { state: 'loading' },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('Loading the map…')).toBeVisible();
+    const box = within(canvasElement);
+    await expect(box.getByText('Loading the map…')).toBeVisible();
+    await expect(takesTaps(box.getByRole('button', { name: 'A control of the page' }))).toBe(true);
   },
 };
 
@@ -82,12 +116,16 @@ export const Loading: Story = {
 export const Slow: Story = {
   args: { state: 'slow' },
   play: async ({ canvasElement }) => {
-    const status = within(canvasElement).getByRole('status');
-    await expect(status).toHaveTextContent('Still loading — your connection seems slow');
+    const box = within(canvasElement);
+    await expect(box.getByText(SLOW_WORDS)).toBeVisible();
+    await expect(box.getByText('Loading the map…')).not.toBeVisible();
   },
 };
 
-/** Nothing could load: the jeepney stopped and faded, what happened, what to do, Try again. */
+/**
+ * Nothing could load: the jeepney stopped and faded, what happened, what to do, Try again. Only
+ * Try again takes a tap: the page's own controls around it still do.
+ */
 export const Failed: Story = {
   args: { state: 'failed' },
   play: async ({ canvasElement }) => {
@@ -95,7 +133,21 @@ export const Failed: Story = {
     await expect(box.getByRole('heading', { name: 'The map couldn’t load' })).toBeVisible();
     await expect(box.getByText('Check your connection, then try again.')).toBeVisible();
     await expect(box.queryByText('Loading the map…')).not.toBeVisible();
-    await waitFor(() => expect(box.getByRole('button', { name: 'Try again' })).toHaveFocus());
+    const tryAgain = box.getByRole('button', { name: 'Try again' });
+    await waitFor(() => expect(tryAgain).toHaveFocus());
+    await expect(takesTaps(tryAgain)).toBe(true);
+    await expect(takesTaps(box.getByRole('button', { name: 'A control of the page' }))).toBe(true);
+  },
+};
+
+/** The failure comes while someone types in the page's search: focus stays in their field. */
+export const FailedWhileTyping: Story = {
+  args: { state: 'failed', isTyping: true },
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement);
+    await expect(box.getByRole('alert')).toBeVisible();
+    await expect(box.getByRole('button', { name: 'Try again' })).not.toHaveFocus();
+    await expect(box.getByRole('textbox', { name: 'Search' })).toHaveFocus();
   },
 };
 
@@ -107,6 +159,7 @@ export const Offline: Story = {
     await expect(box.getByRole('heading', { name: 'You’re offline' })).toBeVisible();
     await expect(box.queryByRole('heading', { name: 'The map couldn’t load' })).toBeNull();
     await waitFor(() => expect(box.getByRole('button', { name: 'Try again' })).toHaveFocus());
+    await expect(takesTaps(box.getByRole('button', { name: 'A control of the page' }))).toBe(true);
   },
 };
 

@@ -52,9 +52,9 @@
       map-loader.css), drawn by the page itself so the first thing painted is the map's gray, the
       words and then the jeepney, not a white page while the app's script downloads. The build and
       the dev server put it here (scripts/node/vite-plugins/map-loader.ts). Beside #root, not in
-      it: React empties #root as it first renders, and MapView takes this one over, swaps its line
-      when the map is slow, shows the failure in it and takes it away once the routes are drawn
-      (page-loader.ts). No data-directions and no data-dock-host on it: the suites and the
+      it: React empties #root as it first renders, and MapView takes this one over, marks it slow,
+      shows the failure in it and takes it away once the routes are drawn (page-loader.ts). Its
+      stylesheet brings the slow words at 8 s by itself, should the app's script come later. No data-directions and no data-dock-host on it: the suites and the
       cheap-phone timer read those off the app. tests/unit/loading-screen-test.mjs holds it to the
       tokens; phone-test holds it to the page.
     -->

@@ -208,8 +208,8 @@ interface Props {
    * once, as MapView first renders.
    */
   loader?: () => HTMLElement | null;
-  /** The studio's: an editor's diagnostics under the loader's failure (mapDiagnostics). Read once. */
-  diagnostics?: MapDiagnostics;
+  /** The studio's: an editor's diagnostics under the loader's failure, made for each map made. */
+  diagnostics?: () => MapDiagnostics;
   /** Told each change of the opening's state (MapLoadState): the public map's slow toast. */
   onLoadStateChange?: (state: MapLoadState) => void;
   /**
@@ -329,17 +329,18 @@ export function MapView({
     };
     // One made for this map (the studio's) is put over it, and goes with it.
     const isMadeLoader = loader !== null && !loader.isConnected;
+    const watcher = diagnostics?.(); // This map's own, so a remount's never tells of the last.
 
     const startId = window.setTimeout(async () => {
       // Timed from the page's first paint for the page's loader, from now for one made for the map.
       if (loader) {
         if (isMadeLoader) containerRef.current?.parentElement?.append(loader);
         follow = followMapLoad(isMadeLoader ? performance.now() : 0, (state) => {
-          showLoadState(loader, state);
+          showLoadState(loader, state, map?.getCanvas());
           setLoadState(state);
           onLoadStateChangeRef.current?.(state);
-          if ((state === 'failed' || state === 'offline') && diagnostics)
-            void diagnostics.explain(failure, basemap.url).then(setDetails);
+          if ((state === 'failed' || state === 'offline') && watcher)
+            void watcher.explain(failure, basemap.url).then(setDetails);
         });
       }
       // A URL for the plain designs; for Monochrome and Colour the style is fetched
@@ -385,7 +386,7 @@ export function MapView({
 
       // From its making, for the builds that hand it out (expose-map.ts).
       if (isExposed) exposeMapEarly(map);
-      diagnostics?.watch(map);
+      watcher?.watch(map);
 
       // The public map: opened on a view of its own, never the routes' fit, or on its way to one
       // that comes late (framing.ts, useOpeningCamera). And the map is handed over as soon as its style is in, for the
@@ -448,12 +449,7 @@ export function MapView({
         makeStyle: (url) => makeStyle({ ...basemap, url }, areLabelsShown),
         isGone: () => cancelled,
       });
-      watchMapErrors(map, {
-        isLoaded: () => isLoaded,
-        areRoutesDrawn: () => routesDrawn(made),
-        fallBack,
-        onFailure: fail,
-      });
+      watchMapErrors(map, { fallBack, onFailure: fail });
 
       // From the map's making; on the public map (`openOn`) again from its
       // style's load, when its routes go on, if it has not run by then.

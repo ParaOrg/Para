@@ -5,6 +5,12 @@ export const SLOW_AFTER_MS = 8_000;
 export const FAIL_AFTER_MS = 30_000;
 
 /**
+ * Nor called failed before this long since MapView began making the map: on a slow first visit
+ * the app's script itself may come after FAIL_AFTER_MS, and its map still gets this long to draw.
+ */
+export const FAIL_AFTER_MAKING_MS = 15_000;
+
+/**
  * Where the map's opening stands, as the loader and the page show it:
  * - `loading`: nothing drawn yet: the jeepney and "Loading the map…".
  * - `slow`: nothing drawn after SLOW_AFTER_MS: "Still loading — your connection seems slow".
@@ -22,13 +28,15 @@ export type MapLoadState =
 export interface MapLoadFacts {
   /** Since the loader first showed: the page's first paint, or the map's making in the studio. */
   elapsedMs: number;
+  /** Since MapView began making the map: its script running, the style on its way. */
+  sinceMakingMs: number;
   /** The loader lifted (framing.ts, loadingLifts): the routes drawn, or the map's 'load'. */
   isDrawn: boolean;
   /** The map's 'load' came. */
   isLoaded: boolean;
   /** The load clock ran out (framing.ts, loadClock): 12 s from the map's style. */
   hasClockRunOut: boolean;
-  /** An error before anything drew, which the opening's fallback did not take (map-errors.ts). */
+  /** The map's style failed, and the opening's fallback did not take it on (map-errors.ts). */
   hasFailed: boolean;
   /** The browser says it is offline (navigator.onLine). */
   isOffline: boolean;
@@ -36,11 +44,13 @@ export interface MapLoadFacts {
 
 /**
  * The state the loader shows. A map that has drawn its routes is never a failure, however long its
- * basemap's tiles take; one with nothing drawn fails at once on a real error, or after
- * FAIL_AFTER_MS. Offline with nothing kept shows as an error while the device is offline.
+ * basemap's tiles take; one with nothing drawn fails at once when its style fails, or once both
+ * FAIL_AFTER_MS and FAIL_AFTER_MAKING_MS have passed. Offline with nothing kept shows as an error
+ * while the device is offline.
  */
 export function mapLoadState({
   elapsedMs,
+  sinceMakingMs,
   isDrawn,
   isLoaded,
   hasClockRunOut,
@@ -49,7 +59,8 @@ export function mapLoadState({
 }: MapLoadFacts): MapLoadState {
   if (isLoaded) return 'loaded';
   if (isDrawn) return hasClockRunOut ? 'drawn-slow' : 'drawn';
-  if (hasFailed || elapsedMs >= FAIL_AFTER_MS) return isOffline ? 'offline' : 'failed';
+  const hasTimedOut = elapsedMs >= FAIL_AFTER_MS && sinceMakingMs >= FAIL_AFTER_MAKING_MS;
+  if (hasFailed || hasTimedOut) return isOffline ? 'offline' : 'failed';
   return elapsedMs >= SLOW_AFTER_MS ? 'slow' : 'loading';
 }
 
@@ -64,26 +75,34 @@ export interface MapLoadFollower {
 }
 
 /**
- * Follows the map's opening from `startedAt` (performance.now()'s clock): `onChange` hears the
- * first state at once, then each change, as the map's events are noted and at SLOW_AFTER_MS and
- * FAIL_AFTER_MS.
+ * Follows the map's opening from `startedAt` (performance.now()'s clock), called as MapView
+ * begins making the map: `onChange` hears the first state at once, then each change, as the
+ * map's events are noted, at SLOW_AFTER_MS and when the failure's time comes.
  */
 export function followMapLoad(
   startedAt: number,
   onChange: (state: MapLoadState) => void,
 ): MapLoadFollower {
   const facts = { isDrawn: false, isLoaded: false, hasClockRunOut: false, hasFailed: false };
+  const makingAt = performance.now();
   let last: MapLoadState | null = null;
   let isStopped = false;
   const update = () => {
     if (isStopped) return;
-    const elapsedMs = performance.now() - startedAt;
-    const state = mapLoadState({ ...facts, elapsedMs, isOffline: !navigator.onLine });
+    const now = performance.now();
+    const state = mapLoadState({
+      ...facts,
+      elapsedMs: now - startedAt,
+      sinceMakingMs: now - makingAt,
+      isOffline: !navigator.onLine,
+    });
     if (state !== last) onChange((last = state));
   };
-  const timers = [SLOW_AFTER_MS, FAIL_AFTER_MS].map((ms) =>
-    setTimeout(update, ms - (performance.now() - startedAt)),
-  );
+  const elapsedAtMaking = makingAt - startedAt;
+  const timers = [
+    SLOW_AFTER_MS - elapsedAtMaking,
+    Math.max(FAIL_AFTER_MS - elapsedAtMaking, FAIL_AFTER_MAKING_MS),
+  ].map((ms) => setTimeout(update, ms));
   update();
   return {
     note: (event) => {

@@ -4,11 +4,15 @@
  * not Tailwind: the public map's index.html carries it inline (vite-plugins/map-loader.ts), so it
  * draws before the app's stylesheet has come; the studio imports it. The colours and sizes are
  * the tokens' values written out, the hex first for a browser without oklch(), and
- * tests/unit/loading-screen-test.mjs holds them to tokens.css. Only transform and opacity animate,
- * so the motion never competes with the map for layout on a cheap phone.
+ * tests/unit/loading-screen-test.mjs holds them to tokens.css. Only transform and opacity animate
+ * (and visibility, which swaps the line's words), so the motion never competes with the map for
+ * layout on a cheap phone.
  */
 
-/* Over the page, under its controls: the map's own gray until the app's map is there. */
+/*
+ * Over the page, under its controls: the map's own gray until the app's map is there. It takes no
+ * tap, ever, failed or not: it covers the whole screen above the app, so only its Try again does.
+ */
 #map-loader {
   position: absolute;
   inset: 0;
@@ -49,15 +53,39 @@
   animation: map-loader-in 200ms ease-out 500ms both;
 }
 
-/* text-sm in text/secondary (neutral-10), 9.7 : 1 on the map's gray. */
+/* text-sm in text/secondary (neutral-10), 9.7 : 1 on the map's gray. Its two words in one place. */
 .map-loader-line {
+  display: grid;
   margin: 0;
   font-size: 0.875rem;
   line-height: calc(1.25 / 0.875);
   color: #404040;
 }
 
-#map-loader[data-state='slow'] .map-loader-line {
+.map-loader-line > span {
+  grid-area: 1 / 1;
+}
+
+/*
+ * The slow words at 8 s (SLOW_AFTER_MS) by the stylesheet's own clock, from the first paint, so
+ * they come before the app's script on a slow first visit; MapView's `slow` shows them too.
+ */
+.map-loader-loading {
+  animation: map-loader-hide 0s 8s forwards;
+}
+
+.map-loader-slow {
+  visibility: hidden;
+  animation: map-loader-show 150ms ease-out 8s forwards;
+}
+
+#map-loader[data-state='slow'] .map-loader-loading {
+  visibility: hidden;
+  animation: none;
+}
+
+#map-loader[data-state='slow'] .map-loader-slow {
+  visibility: visible;
   animation: map-loader-in 150ms ease-out;
 }
 
@@ -98,7 +126,7 @@
   display: none;
 }
 
-#map-loader:is([data-state='failed'], [data-state='offline']) {
+#map-loader:is([data-state='failed'], [data-state='offline']) .map-loader-actions {
   pointer-events: auto;
 }
 
@@ -151,12 +179,13 @@
     transition: none;
   }
 
-  .map-loader-jeepney {
+  .map-loader-jeepney,
+  .map-loader-slow {
     animation-duration: 0s;
   }
 
   .map-loader-jeepney *,
-  #map-loader[data-state='slow'] .map-loader-line {
+  #map-loader[data-state='slow'] .map-loader-slow {
     animation: none;
   }
 }
@@ -164,6 +193,23 @@
 @keyframes map-loader-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes map-loader-hide {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes map-loader-show {
+  from {
+    visibility: visible;
+    opacity: 0;
+  }
+
+  to {
+    visibility: visible;
   }
 }
 
