@@ -5,9 +5,8 @@ import type { LngLat } from '@/shared/utils/geo';
 import { resultId } from './place-search-results';
 import { announce } from './search-announcement';
 import { boxToOpen, type SearchRow } from './search-rows';
-import type { SpotSource } from './spot-source';
 import { useLandmarks, type LoadLandmarks } from './use-landmarks';
-import { useSearchRows } from './use-search-rows';
+import { useSearchRows, type MoreSources } from './use-search-rows';
 import type { Hotspot } from '../model/hotspots';
 import type { HintuanNearHere } from '../model/landmark-goal';
 import { routesNearHere } from '../model/landmark-search';
@@ -15,7 +14,8 @@ import type { SearchPlace } from '../model/place-search';
 import type { Direction } from '../model/routes';
 import type { Landmark } from '../published/landmark-file-schema';
 
-export interface PlaceSearchInputs {
+/** With the caller's areas, after Para's places, and spots, after the landmarks (the studio's). */
+export interface PlaceSearchInputs extends MoreSources {
   hotspots: readonly Hotspot[];
   directionsAt: (hotspotId: string) => readonly Direction[];
   whereNow: () => LngLat | null;
@@ -26,8 +26,6 @@ export interface PlaceSearchInputs {
   onGoHere?: (landmark: Landmark, near: readonly HintuanNearHere[], hintuan: Hotspot) => void;
   noteOf?: (place: SearchPlace) => string | null;
   loadLandmarks?: LoadLandmarks;
-  /** More results after the landmarks, camera-only (the studio's stores). */
-  spots?: SpotSource;
 }
 
 const NO_NOTE = () => null;
@@ -47,7 +45,7 @@ export function usePlaceSearch({
   onGoHere,
   noteOf = NO_NOTE,
   loadLandmarks,
-  spots,
+  ...more
 }: PlaceSearchInputs) {
   const listId = useId();
   const [query, setQuery] = useState('');
@@ -57,7 +55,7 @@ export function usePlaceSearch({
   // The landmark whose routes near here are open, after it was chosen.
   const [landmark, setLandmark] = useState<Landmark | null>(null);
   const landmarks = useLandmarks(loadLandmarks);
-  const found = useSearchRows(query, hotspots, landmarks.state, from, directionsAt, noteOf, spots);
+  const found = useSearchRows(query, hotspots, landmarks.state, from, directionsAt, noteOf, more);
   const { rows } = found;
   const isOpen = query.trim() !== '';
   const hasActive = activeIndex >= 0 && activeIndex < rows.length;
@@ -86,14 +84,16 @@ export function usePlaceSearch({
       setLandmark(null);
       onSearchRestart?.();
       landmarks.ask();
-      spots?.ask();
+      more.areas?.ask();
+      more.spots?.ask();
     }
   };
 
   const handlePick = (row: SearchRow) => {
     handleQueryChange('');
     if (row.type === 'place') onPick(boxToOpen(row.match));
-    else if (row.type === 'spot') spots?.onPick(row.match.spot);
+    else if (row.type === 'area') more.areas?.onPick(row.match.area);
+    else if (row.type === 'spot') more.spots?.onPick(row.match.spot);
     else {
       onLookAt(row.match.landmark.point);
       if (onPickLandmark) onPickLandmark(row.match.landmark);

@@ -2,8 +2,9 @@ import { cn } from '@/shared/utils/cn';
 import { kmLabel } from '@/shared/utils/geo';
 
 import { SearchRowContent } from './search-row-content';
-import { rowKey, type SearchRow } from './search-rows';
+import { osmCreditWords, rowKey, type SearchRow } from './search-rows';
 import type { SpotSource } from './spot-source';
+import type { AreaSource } from './use-areas';
 import type { LandmarksState } from './use-landmarks';
 
 interface PlaceSearchResultsProps {
@@ -14,6 +15,8 @@ interface PlaceSearchResultsProps {
   activeIndex: number;
   /** Whether the landmarks are in, on their way or failed: a line under the rows says so. */
   landmarks: LandmarksState;
+  /** The caller's areas, as they load: a line under the rows says when they are not in. */
+  areas?: AreaSource;
   /** The caller's spots, as they load, and the credit for those listed. */
   spots?: SpotSource;
   onPick: (row: SearchRow) => void;
@@ -25,19 +28,26 @@ export const resultId = (listId: string, index: number) => `${listId}-${index}`;
 
 /**
  * Place search's results under the field (.scratch/place-search, decisions 4 and 9): Para's
- * places first, each with what rides from it, then the OpenStreetMap landmarks, marked so, and
- * their credit while any is listed. A look for now, from the tokens; the owner designs it.
+ * places first, each with what rides from it, then the caller's areas and the OpenStreetMap
+ * landmarks, marked so, and their credit while any is listed (the landmark file's and the area
+ * index's are the same words). A look for now, from the tokens; the owner designs it.
  */
 export function PlaceSearchResults({
   id,
   rows,
   activeIndex,
   landmarks,
+  areas,
   spots,
   onPick,
   onRetry,
 }: PlaceSearchResultsProps) {
-  const hasLandmarkRow = rows.some((row) => row.type === 'landmark');
+  const osmCredit = osmCreditWords(
+    landmarks.status === 'ready' && rows.some((row) => row.type === 'landmark'),
+    rows.some((row) => row.type === 'area'),
+  );
+  const osmAttribution =
+    landmarks.status === 'ready' ? landmarks.landmarks.attribution : areas?.attribution;
   const listedSpots = rows.flatMap((row) => (row.type === 'spot' ? [row.match.spot] : []));
 
   return (
@@ -90,6 +100,21 @@ export function PlaceSearchResults({
             </button>
           </p>
         )}
+        {areas?.status === 'loading' && (
+          <p className="px-4 py-2 text-sm text-content-secondary">Looking through areas…</p>
+        )}
+        {areas?.status === 'failed' && (
+          <p className="flex items-baseline gap-2 px-4 py-2 text-sm text-content-secondary">
+            Areas didn’t load.
+            <button
+              type="button"
+              onClick={areas.retry}
+              className="font-semibold text-content-primary underline"
+            >
+              Try again
+            </button>
+          </p>
+        )}
         {spots?.status === 'loading' && (
           <p className="px-4 py-2 text-sm text-content-secondary">Looking through {spots.name}…</p>
         )}
@@ -105,16 +130,16 @@ export function PlaceSearchResults({
             </button>
           </p>
         )}
-        {hasLandmarkRow && landmarks.status === 'ready' && (
+        {osmCredit && (
           <p className="px-4 pt-1 pb-2 text-xs text-content-tertiary">
-            Landmarks{' '}
+            {osmCredit}{' '}
             <a
               href="https://www.openstreetmap.org/copyright"
               target="_blank"
               rel="noreferrer"
               className="underline"
             >
-              {landmarks.landmarks.attribution}
+              {osmAttribution}
             </a>
           </p>
         )}

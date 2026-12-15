@@ -6,6 +6,7 @@ import type { LngLat } from '@/shared/utils/geo';
 import { PlaceSearchResults, resultId } from './place-search-results';
 import { RoutesNearHere } from './routes-near-here';
 import type { SpotSource } from './spot-source';
+import type { AreaSource } from './use-areas';
 import type { LoadLandmarks } from './use-landmarks';
 import { usePlaceSearch } from './use-place-search';
 import type { Hotspot } from '../model/hotspots';
@@ -53,6 +54,8 @@ interface PlaceSearchProps {
   renderLandmarkPin?: (landmark: Landmark) => ReactNode;
   /** Rendered under the results, from what is typed. */
   renderAfterResults?: (query: string) => ReactNode;
+  /** Cities, municipalities and barangays, after Para's places: the studio's. */
+  areas?: AreaSource;
   /** More results after the landmarks, camera-only: the studio's stores. */
   spots?: SpotSource;
 }
@@ -61,9 +64,10 @@ const NOWHERE = () => null;
 
 /**
  * Place search (.scratch/place-search): a field, and under it Para's places the text matches,
- * then OpenStreetMap landmarks, read on the first keystroke. A combobox: the arrows move through
- * the results, Enter opens the one on, Escape empties the field. A place opens as a tap on the
- * map does; a landmark takes the camera there and lists the Para routes near it.
+ * then the caller's areas (the studio's) and OpenStreetMap landmarks, read on the first keystroke.
+ * A combobox: the arrows move through the results, Enter opens the one on, Escape empties the
+ * field. A place opens as a tap on the map does; a landmark takes the camera there and lists the
+ * Para routes near it; an area is the caller's to show.
  */
 export function PlaceSearch({
   whereNow = NOWHERE,
@@ -72,9 +76,13 @@ export function PlaceSearch({
   ...inputs
 }: PlaceSearchProps) {
   const search = usePlaceSearch({ ...inputs, whereNow });
-  const { directionsAt, spots } = inputs;
+  const { directionsAt, areas, spots } = inputs;
   const { listId, query, rows, landmarks, landmark, near, isOpen, hasList, activeIndex } = search;
   const hasActive = activeIndex >= 0;
+  // A source still loading or failed says so under the rows, even with none listed yet.
+  const isSourcePending = [landmarks.state, areas, spots].some(
+    (source) => source && source.status !== 'ready',
+  );
 
   return (
     <div role="search" className="flex flex-col gap-2">
@@ -93,18 +101,18 @@ export function PlaceSearch({
         enterKeyHint="search"
         spellCheck={false}
       />
-      {isOpen &&
-        (hasList || landmarks.state.status !== 'ready' || (spots && spots.status !== 'ready')) && (
-          <PlaceSearchResults
-            id={listId}
-            rows={rows}
-            activeIndex={activeIndex}
-            landmarks={landmarks.state}
-            spots={spots}
-            onPick={search.handlePick}
-            onRetry={landmarks.retry}
-          />
-        )}
+      {isOpen && (hasList || isSourcePending) && (
+        <PlaceSearchResults
+          id={listId}
+          rows={rows}
+          activeIndex={activeIndex}
+          landmarks={landmarks.state}
+          areas={areas}
+          spots={spots}
+          onPick={search.handlePick}
+          onRetry={landmarks.retry}
+        />
+      )}
       {!isOpen && landmark && renderLandmarkPin?.(landmark)}
       {!isOpen && landmark && (
         <RoutesNearHere

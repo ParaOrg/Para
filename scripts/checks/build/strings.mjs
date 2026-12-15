@@ -6,8 +6,9 @@
 //      Draw the return trip
 //      .supabase.co              the database's address: commuters read the
 //                                published map and never call it
-//    and the studio's search files (/data/search/), OSM route files (/data/osm-routes/) and
-//    old Para route files (/data/old-para-routes/), which only the studio fetches.
+//    and the studio's search files (/data/search/), OSM route files (/data/osm-routes/),
+//    old Para route files (/data/old-para-routes/) and area files (/data/areas/), which only the
+//    studio fetches.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -65,6 +66,16 @@ export function proveStrings(build, check) {
     !commuter.includes(OLD_PARA_ROUTE_FILES) &&
       !contribute.includes(OLD_PARA_ROUTE_FILES) &&
       studio.includes(OLD_PARA_ROUTE_FILES),
+  );
+
+  // The area files (scripts/areas/): read only by the studio's area search for now, never by the
+  // public page or the contributor page (the owner, 2026-12-15: commuters see nothing new yet).
+  const AREA_FILES = '/data/areas/';
+  check(
+    'public page and contribute page name no area file; the studio names them — the string search works',
+    !commuter.includes(AREA_FILES) &&
+      !contribute.includes(AREA_FILES) &&
+      studio.includes(AREA_FILES),
   );
 
   // Its own chunks, not the ones it shares with the public page, whose map reader
