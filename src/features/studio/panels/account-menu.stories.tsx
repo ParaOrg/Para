@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { AccountMenu } from './account-menu';
 
@@ -14,7 +14,8 @@ const meta = {
   decorators: [
     (Story, ctx) => (
       <div className={ctx.parameters.phone ? 'h-80 w-97.5' : 'h-80'}>
-        <div className="@container relative flex h-14 items-center justify-end border-b border-border-primary bg-surface px-4">
+        <div className="@container relative flex h-14 items-center justify-end bg-surface px-4">
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border-primary" />
           <Story />
         </div>
       </div>
@@ -51,7 +52,7 @@ export const Open: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: ACCOUNT }));
-    const menu = canvas.getByRole('menu', {
+    const menu = await canvas.findByRole('menu', {
       name: /^Signed in as\s*villaralvorovic2@gmail\.com\s*39 routes · 194 hotspots$/,
     });
     await expect(
@@ -59,7 +60,9 @@ export const Open: Story = {
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
     ).toEqual(['Change password', 'Sign out']);
-    await expect(within(menu).getByRole('menuitem', { name: 'Change password' })).toHaveFocus();
+    await waitFor(() =>
+      expect(within(menu).getByRole('menuitem', { name: 'Change password' })).toHaveFocus(),
+    );
     await expect(canvas.getByRole('button', { name: ACCOUNT })).toHaveAttribute(
       'aria-expanded',
       'true',
@@ -74,12 +77,14 @@ export const Keyboard: Story = {
     const button = canvas.getByRole('button', { name: ACCOUNT });
     button.focus();
     await userEvent.keyboard('{ArrowUp}');
-    await expect(canvas.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus();
+    await waitFor(() => expect(canvas.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus());
     await userEvent.keyboard('{ArrowDown}');
-    await expect(canvas.getByRole('menuitem', { name: 'Change password' })).toHaveFocus();
+    await waitFor(() =>
+      expect(canvas.getByRole('menuitem', { name: 'Change password' })).toHaveFocus(),
+    );
     await userEvent.keyboard('{Escape}');
     await expect(canvas.queryByRole('menu')).toBeNull();
-    await expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toHaveFocus());
   },
 };
 
@@ -88,10 +93,10 @@ export const ChangePassword: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: ACCOUNT }));
-    await userEvent.click(canvas.getByRole('menuitem', { name: 'Change password' }));
+    await userEvent.click(await canvas.findByRole('menuitem', { name: 'Change password' }));
     await expect(args.onChangePassword).toHaveBeenCalledOnce();
     await expect(canvas.queryByRole('menu')).toBeNull();
-    await expect(canvas.getByRole('button', { name: ACCOUNT })).toHaveFocus();
+    await waitFor(() => expect(canvas.getByRole('button', { name: ACCOUNT })).toHaveFocus());
   },
 };
 
@@ -104,8 +109,8 @@ export const SignOut: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: ACCOUNT }));
-    await userEvent.click(canvas.getByRole('menuitem', { name: 'Sign out' }));
-    await expect(canvas.getByRole('button', { name: 'Sign in' })).toHaveFocus();
+    await userEvent.click(await canvas.findByRole('menuitem', { name: 'Sign out' }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Sign in' })).toHaveFocus());
   },
 };
 
@@ -124,7 +129,7 @@ export const LongEmail: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /^Account, maria/ }));
-    const menu = canvas.getByRole('menu');
+    const menu = await canvas.findByRole('menu');
     await expect(menu.scrollWidth).toBeLessThanOrEqual(menu.clientWidth);
   },
 };
@@ -146,7 +151,7 @@ export const PhoneOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: ACCOUNT }));
-    const menu = canvas.getByRole('menu').getBoundingClientRect();
+    const menu = (await canvas.findByRole('menu')).getBoundingClientRect();
     const bar = canvasElement.querySelector('.relative')?.getBoundingClientRect();
     await expect(Math.round(menu.left - (bar?.left ?? 0))).toBe(16);
     await expect(Math.round((bar?.right ?? 0) - menu.right)).toBe(16);

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { AccountMenu } from '@/features/studio';
+import { cn } from '@/shared/utils/cn';
 
 import { StudioTopBar } from './studio-top-bar';
 
@@ -16,14 +17,15 @@ const ACCOUNT_ARGS = {
 
 /**
  * The Studio bar, across the whole window over the map (the grey). Its phone layout reads its own
- * width, so a phone story is a 390 px box; the viewport is set too, for a look in the browser.
+ * width, so a phone story is a box of the phone's width (the `phone` parameter, its width class),
+ * the viewport set too, for a look in the browser.
  */
 const meta = {
   title: 'App/Studio/StudioTopBar',
   component: StudioTopBar,
   decorators: [
     (Story, ctx) => (
-      <div className={ctx.parameters.phone ? 'flex h-160 w-97.5 flex-col' : 'flex h-160 flex-col'}>
+      <div className={cn('flex h-160 flex-col', ctx.parameters.phone)}>
         <Story />
         <div className="flex-1 bg-surface-quaternary" />
       </div>
@@ -72,7 +74,7 @@ export const AccountMenuOpen: Story = {
     const canvas = within(canvasElement);
     const button = canvas.getByRole('button', { name: 'Account, villaralvorovic2@gmail.com' });
     await userEvent.click(button);
-    const menu = canvas.getByRole('menu').getBoundingClientRect();
+    const menu = (await canvas.findByRole('menu')).getBoundingClientRect();
     const bar = canvas.getByRole('banner').getBoundingClientRect();
     await expect(Math.round(menu.top - bar.bottom)).toBe(8);
     await expect(Math.round(menu.right)).toBe(Math.round(button.getBoundingClientRect().right));
@@ -102,7 +104,7 @@ export const SignedOut: Story = {
 
 /** A 390 px phone: "Studio", the views menu beside it, the account; 52 under the status bar. */
 export const Phone: Story = {
-  parameters: { phone: true },
+  parameters: { phone: 'w-97.5' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -114,27 +116,61 @@ export const Phone: Story = {
 
 /** On a phone the views menu open, under the bar. */
 export const PhoneViewsMenuOpen: Story = {
-  parameters: { phone: true },
+  parameters: { phone: 'w-97.5' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Studio view, Playground' }));
-    await expect(canvas.getByRole('menu', { name: 'Studio view' })).toBeVisible();
+    await expect(await canvas.findByRole('menu', { name: 'Studio view' })).toBeVisible();
   },
 };
 
 /** On a phone the account menu open: the screen's width less 16 each side. */
 export const PhoneAccountMenuOpen: Story = {
-  parameters: { phone: true },
+  parameters: { phone: 'w-97.5' },
   globals: { viewport: { value: 'mobile2', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole('button', { name: 'Account, villaralvorovic2@gmail.com' }),
     );
-    const menu = canvas.getByRole('menu').getBoundingClientRect();
+    const menu = (await canvas.findByRole('menu')).getBoundingClientRect();
     const bar = canvas.getByRole('banner').getBoundingClientRect();
     await expect(Math.round(menu.left - bar.left)).toBe(16);
     await expect(Math.round(bar.right - menu.right)).toBe(16);
   },
+};
+
+/**
+ * The narrowest phones, Contributors current, the longest label: the views button's label gives
+ * way to an ellipsis, so the brand and the account stay whole inside the bar.
+ */
+async function playFitsTheBar(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const bar = canvas.getByRole('banner').getBoundingClientRect();
+  const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
+  const views = canvas
+    .getByRole('button', { name: 'Studio view, Contributors' })
+    .getBoundingClientRect();
+  const account = canvas
+    .getByRole('button', { name: 'Account, villaralvorovic2@gmail.com' })
+    .getBoundingClientRect();
+  await expect(brand.left).toBeGreaterThanOrEqual(bar.left + 16);
+  await expect(views.left).toBeGreaterThanOrEqual(brand.right);
+  await expect(account.left).toBeGreaterThanOrEqual(views.right);
+  await expect(account.right).toBeLessThanOrEqual(bar.right - 16);
+}
+
+export const Phone360: Story = {
+  args: { value: 'contributors' },
+  parameters: { phone: 'w-90' },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvasElement }) => playFitsTheBar(canvasElement),
+};
+
+export const Phone320: Story = {
+  args: { value: 'contributors' },
+  parameters: { phone: 'w-80' },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvasElement }) => playFitsTheBar(canvasElement),
 };
