@@ -61,7 +61,10 @@ export const OutlineFailed: Story = {
   },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Marikina’s boundary didn’t load.')).toBeVisible();
+    // The live region says it too, for a screen reader: the visible line is the one not a status.
+    await expect(
+      canvas.getByText('Marikina’s boundary didn’t load.', { selector: 'p:not([role])' }),
+    ).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     await expect(args.onRetry).toHaveBeenCalled();
     await expect(canvas.getByRole('button', { name: 'Hide boundary' })).toBeVisible();

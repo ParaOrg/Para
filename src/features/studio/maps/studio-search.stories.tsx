@@ -540,7 +540,8 @@ export const AreaBarangayDot: Story = {
       expect(canvas.getAllByRole('option')[0]).toHaveTextContent('TumanaBarangay · Marikina'),
     );
     await expect(canvas.getAllByRole('option')).toHaveLength(1);
-    await expect(canvas.getByText(/^Areas ©/)).toBeVisible();
+    // The credit's words, then its link: the words are the line's own text.
+    await expect(canvas.getByText('Areas', { selector: 'p' })).toBeVisible();
     await userEvent.keyboard('{Enter}');
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-testid="search-mark"]')).toHaveLength(1),
