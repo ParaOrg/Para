@@ -4,6 +4,7 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { BabaanGuide } from './babaan-guide';
 import { NewPlaceForm } from './new-place-form';
 import { PlacePicker } from './place-picker';
 import type { Place } from './places';
@@ -22,6 +23,12 @@ interface SaveEndsFieldsProps {
   directions: DirectionRow[];
   /** The ends belong to the route, so a return trip and a retried new route keep them. */
   isLocked: boolean;
+  /**
+   * A new route, not Edit route nor a return trip: only there is the last stop picked afresh, so
+   * only there does the babaan guide show. Elsewhere a Destination changed is the route's, for both
+   * directions, and a new place's box would stand at the line's start on the way back.
+   */
+  isNewRoute: boolean;
   headRef: Ref<HTMLSelectElement>;
   tailRef: Ref<HTMLSelectElement>;
   onHeadChange: (choice: string) => void;
@@ -32,7 +39,8 @@ interface SaveEndsFieldsProps {
 
 /**
  * A route's two ends on the sidebar, labelled as the studio says them: Origin (the head) and
- * Destination (the tail). And the form that makes a new place for one.
+ * Destination (the tail). And the form that makes a new place for one, and, for a new route,
+ * the babaan guide: how the last stop, where riders get off, gets its box.
  */
 export function SaveEndsFields({
   places,
@@ -44,6 +52,7 @@ export function SaveEndsFields({
   hotspots,
   directions,
   isLocked,
+  isNewRoute,
   headRef,
   tailRef,
   onHeadChange,
@@ -84,6 +93,8 @@ export function SaveEndsFields({
           onCancel={onPlaceCancel}
         />
       )}
+
+      {isNewRoute && <BabaanGuide />}
     </>
   );
 }
