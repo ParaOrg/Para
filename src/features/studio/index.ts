@@ -13,6 +13,7 @@ export { loadHotspotsFromSupabase } from './data/hotspots-read';
 export { lineOf, listDirections } from './data/live';
 export { getSupabase, setSupabase, supabaseConfig, supabaseConfigError } from './data/supabase';
 export { DrawToolbar } from './drawing/draw-toolbar';
+export { DrawingEndFlags } from './drawing/drawing-end-flags';
 export { STUDIO_BASEMAPS, STUDIO_BASEMAP_THUMBNAILS } from './drawing/studio-basemaps';
 export { useDrawing } from './drawing/use-drawing';
 export { useFollow } from './drawing/use-follow';

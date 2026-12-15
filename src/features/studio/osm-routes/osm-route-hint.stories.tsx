@@ -40,6 +40,11 @@ const meta = {
   parameters: { layout: 'padded' },
   args: {
     route: CAROUSEL,
+    ends: {
+      start: 'Monumento',
+      end: 'PITX',
+      startNote: 'Likely start, from the OSM route. You choose Origin at Done.',
+    },
     spots: [
       { kind: 'gap', at: [120.9908, 14.5121], metres: 32 },
       { kind: 'stray', at: [121.0435, 14.6372], metres: 64 },
@@ -52,11 +57,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A gap and a stray stretch, in the order the line passes them; each takes the camera there. */
+/**
+ * A gap and a stray stretch, in the order the line passes them, each numbered in a dark dot as on
+ * the map; each takes the camera there.
+ */
 export const PlacesToCheck: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('2 places to check')).toBeVisible();
+    const rows = canvas.getAllByRole('listitem');
+    await expect(rows.map((row) => row.textContent?.at(0))).toEqual(['1', '2']);
     await userEvent.click(canvas.getByRole('button', { name: /strays up to 64 m/ }));
     await expect(args.onLookAt).toHaveBeenCalledWith([121.0435, 14.6372]);
   },
@@ -70,5 +80,36 @@ export const NothingToCheck: Story = {
     await expect(canvas.getByText('Nothing to check against OSM’s line yet.')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Not from OSM' }));
     await expect(args.onForget).toHaveBeenCalled();
+  },
+};
+
+/** The legend for the drawing's flags: Start and End, likely ends, their names said to a screen reader. */
+export const EndsLegend: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/Likely ends, from OSM’s first and last stop/)).toBeVisible();
+    await expect(canvas.getByText('Likely start: Monumento. Likely end: PITX.')).toHaveClass(
+      'sr-only',
+    );
+  },
+};
+
+/** A relation with no stops and no From or To: the ends are said as not named. */
+export const EndsNotNamed: Story = {
+  args: { ends: { start: '', end: '', startNote: '' } },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText('Likely start: not named. Likely end: not named.'),
+    ).toBeInTheDocument();
+  },
+};
+
+/** A drawing into a route's empty slot: the flags carry the route's own ends, so no legend. */
+export const KnownEnds: Story = {
+  args: { ends: { start: 'Monumento Terminal', end: 'PITX', startNote: null } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText(/Likely ends/)).toBeNull();
+    await expect(canvas.getByText('Start: Monumento Terminal. End: PITX.')).toHaveClass('sr-only');
   },
 };

@@ -66,9 +66,12 @@ export function RouteLineEndingsLabel({
         </span>
       )}
       {kind && <EndSign kind={kind} />}
-      <span data-part="words" className="min-w-0 truncate">
-        {name}
-      </span>
+      {/* The studio's flag on an end not named yet: the sign alone. */}
+      {name && (
+        <span data-part="words" className="min-w-0 truncate">
+          {name}
+        </span>
+      )}
       {/* Figma's Arrow, turned to point down at the circle: 2 into the pill, its tip 11 past it. */}
       <svg
         aria-hidden
