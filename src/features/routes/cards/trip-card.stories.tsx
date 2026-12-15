@@ -292,7 +292,7 @@ export const TrainMrt3: Story = {
 
 /**
  * A train whose end the line's table does not know: no bound, so no Direction row,
- * and the way word falls back to Pabalik and Papunta, as over a mixed list (wayWord). TODO: what
+ * and the way word falls back to Vice Versa, as over a mixed list (wayWord). TODO: what
  * it should say for a train with no known bound is not designed yet.
  */
 export const TrainNoBound: Story = {

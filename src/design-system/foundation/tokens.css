@@ -785,6 +785,7 @@
  *   bg/surface/surface-secondary   --bg-surface-secondary
  *   bg/fill/fill                   --bg-fill
  *   bg/fill/fill-secondary         --bg-fill-secondary
+ *   bg/fill/fill-inverse           --bg-fill-inverse
  *   border/border                  --stroke-default
  *   border/border-light            --stroke-light
  *   border/border-secondary        --stroke-secondary
@@ -961,6 +962,7 @@
   --bg-surface-secondary: var(--color-neutral-4);
   --bg-fill: var(--bg-surface);
   --bg-fill-secondary: var(--color-neutral-4);
+  --bg-fill-inverse: var(--color-neutral-13);
   --stroke-light: var(--color-white);
   --stroke-default: var(--color-neutral-4);
   --stroke-secondary: var(--color-neutral-5);
@@ -997,6 +999,7 @@
   --color-bg-surface-secondary: var(--bg-surface-secondary);
   --color-bg-fill: var(--bg-fill);
   --color-bg-fill-secondary: var(--bg-fill-secondary);
+  --color-bg-fill-inverse: var(--bg-fill-inverse);
   --color-stroke-light: var(--stroke-light);
   --color-stroke-default: var(--stroke-default);
   --color-stroke-secondary: var(--stroke-secondary);

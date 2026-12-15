@@ -11,7 +11,7 @@ const meta = {
   title: 'Features/Routes/ListTopBar',
   component: ListTopBar,
   args: {
-    way: { way: 'Papunta', wayTo: 'Pabalik', isSwitchable: true },
+    way: { way: 'Vice Versa', wayTo: 'Vice Versa', isSwitchable: true },
     isBack: false,
     onFlip: fn(),
     onMiddle: fn(),

@@ -438,16 +438,16 @@ test('the header says Ikot when only loops show, and SWITCH needs a two-ended ro
     },
     route: { id: 'r1', headHotspotId: 'h', tailHotspotId: 't', name: 'Tala – Novaliches' },
   });
-  assert.equal(wayWord(false, [IKOT]), 'Ikot');
-  assert.equal(wayWord(true, [IKOT, IKOT]), 'Ikot');
-  assert.equal(wayWord(false, [two(false)]), 'Papunta');
+  assert.equal(wayWord([IKOT]), 'Ikot');
+  assert.equal(wayWord([IKOT, IKOT]), 'Ikot');
+  assert.equal(wayWord([two(false)]), 'Vice Versa');
   assert.equal(
-    wayWord(false, [IKOT, two(false)]),
-    'Papunta',
+    wayWord([IKOT, two(false)]),
+    'Vice Versa',
     'a loop beside a route keeps the route’s word',
   );
-  assert.equal(wayWord(false, []), 'Papunta');
-  assert.equal(switchWord(false, [two(false)]), 'Pabalik');
+  assert.equal(wayWord([]), 'Vice Versa');
+  assert.equal(switchWord([two(false)]), 'Vice Versa');
   assert.equal(otherWayHasRoutes([IKOT], false), false, 'loops alone have no other way');
   assert.equal(otherWayHasRoutes([IKOT, two(false), two(true)], false), true);
   assert.equal(otherWayHasRoutes([IKOT, two(false)], false), false, 'the other way is undrawn');

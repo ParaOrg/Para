@@ -69,14 +69,13 @@ export function HotspotCard({
   const siblings = siblingsOf(hotspot, hotspots);
   const byId = new Map(directions.map((v) => [v.id, v]));
   const linked = linkedDirectionIds.map((id) => byId.get(id)).filter((v): v is Direction => !!v);
-  // The routes through here as RouteCards, one way round, by the place each
-  // leaves from, ⇄ for the way back. Both directions of a route are linked to a
-  // box on a two-way road, so each route shows once either way round; a route
-  // linked one way only is a slot the other way, which the RouteCards leave out.
-  // A box on a one-way street, or beside one carriageway, is passed one way
-  // only: then that way is the one shown, and there is nothing to flip to. The
-  // RouteCards list drawn directions only, so for them a way round with nothing
-  // drawn is no way round at all.
+  // The routes through here as RouteCards, one way round, by the place each leaves from: outbound
+  // as drawn (HEAD_FIRST: editors think in drawn directions, not the public map's compass), ⇄ for
+  // the way back. Both directions of a route are linked to a box on a two-way road, so each route
+  // shows once either way round; a route linked one way only is a slot the other way, which the
+  // RouteCards leave out. A box on a one-way street, or beside one carriageway, is passed one way
+  // only: then that way is the one shown, and there is nothing to flip to. The RouteCards list drawn
+  // directions only, so for them a way round with nothing drawn is no way round at all.
   const [flipped, setFlipped] = useState(false);
   const there = drawnDepartures(linked, false).length > 0;
   const backToo = drawnDepartures(linked, true).length > 0;

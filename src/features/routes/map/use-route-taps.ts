@@ -4,7 +4,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import { ROUTES_HIT_LAYER, bindHover, resolveTap, tapTargets } from './tap';
 import { isEmptyTapAnswered } from './use-empty-map-tap';
 import type { Highlight } from './use-saved-routes';
-import { directionToOpen, type Listing } from '../model/departures';
+import { directionToOpen, type Listing, type WayRule } from '../model/departures';
 import { isLoop, type Direction } from '../model/routes';
 
 /*
@@ -32,7 +32,8 @@ export function useRouteTaps<T extends Direction>(
   set: {
     highlight: (h: Highlight | null) => void;
     selectedId: (id: string | null) => void;
-    candidates: (c: T[]) => void;
+    /** Lists them (none: closes the list), and gives the rule the new list holds (heldWay). */
+    candidates: (c: T[]) => WayRule;
     back: (b: boolean) => void;
     listing: (l: Listing) => void;
   },
@@ -72,26 +73,30 @@ export function useRouteTaps<T extends Direction>(
         // on different roads, tapping the other one must open it. Where both
         // overlap, the one already shown stays (a tap on the lit Novaliches →
         // Tala must not open Tala → Novaliches); with neither shown, the
-        // outbound rule decides.
+        // rule the list now holds decides (directionToOpen), as the trip's ‹ will read it.
+        const rule = setCandidates([]);
         const under = out.routeIds.map((id) => byId.current.get(id)).filter((v) => !!v);
         const routeId = under[0]?.routeId;
         const open =
           under.length === 1
             ? under[0]
             : (under.find((v) => shown.current.includes(v.id)) ??
-              directionToOpen(all.filter((v) => v.routeId === routeId)));
+              directionToOpen(
+                all.filter((v) => v.routeId === routeId),
+                rule,
+              ));
         setSelectedId(open?.id ?? null);
-        setCandidates([]);
       } else if (out.kind === 'several') {
         const keys = new Set(out.routeKeys);
         setSelectedId(null);
-        setCandidates(all.filter((v) => keys.has(v.routeId)));
+        const rule = setCandidates(all.filter((v) => keys.has(v.routeId)));
         // Every line under the finger is listed, whichever way round it runs.
         setListing('every-line');
-        // The way round under the finger, as for one route: outbound where an
-        // outbound line was hit, the way back where only ways back were — so
-        // a tap on the light-blue way back switches to it — and, where a line
-        // shown was hit, the way round already shown.
+        // The way round under the finger: each route's default way where one
+        // on it was hit, turned where only turned ones were — so a tap on a
+        // line the other way round turns to it — and, where a line shown was
+        // hit, the way round already shown.
+        const way = (v: T) => rule(v, all);
         // A loop has no way back to be under the finger: only the two-ended routes decide it.
         const hit = out.routeIds
           .map((id) => byId.current.get(id))
@@ -101,8 +106,8 @@ export function useRouteTaps<T extends Direction>(
         // go both ways round: then the list's own way round holds.
         if (hit.length > 0) {
           const shownHits = hit.filter((v) => shown.current.includes(v.id));
-          const shownHit = shownHits.find((v) => v.reversed === back.current) ?? shownHits[0];
-          setBack(shownHit ? shownHit.reversed : hit.every((v) => v.reversed));
+          const shownHit = shownHits.find((v) => way(v) === back.current) ?? shownHits[0];
+          setBack(shownHit ? way(shownHit) : hit.every(way));
         }
       } else if (!isEmptyTapAnswered(map)) {
         setSelectedId(null);

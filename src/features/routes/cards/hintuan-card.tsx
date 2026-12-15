@@ -7,12 +7,15 @@ import { HintuanCardCounter } from './hintuan-card-counter';
 import { HintuanCardHeader } from './hintuan-card-header';
 import { RouteCardStack } from './route-card-stack';
 import { useTellShown } from './use-tell-shown';
-import { switchWord } from '../model/departures';
+import { compassWay } from '../model/compass-way';
+import { switchWord, wayWord } from '../model/departures';
 import { hintuanCardShows } from '../model/hintuan-card-shows';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
-import { isLoop } from '../model/routes';
-import type { Direction } from '../model/routes';
+import { isLoop, type Direction } from '../model/routes';
+
+/** A place's routes go by the compass alone: the card is not a list built where the commuter is. */
+const PLACE_WAY = compassWay(null);
 
 interface Props {
   /** The box picked: the one tapped on the map, or a row since. Its row is Selected. */
@@ -109,13 +112,13 @@ export function HintuanCard({
     directions,
     deselected,
     flipped,
+    way: PLACE_WAY,
   });
 
   const shownKey = shown.join('\n');
   useTellShown(routeCards.onShown, shownKey);
 
-  // Figma's "2 routes passes here", its verb agreeing with the count. It
-  // counts the head routes, a card each, not their tails.
+  // Figma's "2 routes passes here", its verb agreeing; it counts head routes, a card each, not tails.
   const count = `${heads} ${heads === 1 ? 'route passes' : 'routes pass'} here`;
 
   return (
@@ -152,10 +155,18 @@ export function HintuanCard({
         // The first RouteCard makes room at its top for the counter: 36 over
         // its title's own 8 (Figma 3854:12526).
         <div className="relative [&>:first-child]:pt-9">
-          <RouteCardStack routes={routes} back={back} onRoute={onSelectDirection} testId="card" />
+          <RouteCardStack
+            routes={routes}
+            back={back}
+            way={PLACE_WAY}
+            onRoute={onSelectDirection}
+            testId="card"
+          />
           <HintuanCardCounter
             count={count}
-            word={showing.every(isLoop) ? null : switchWord(back, showing)}
+            words={
+              showing.every(isLoop) ? null : { way: wayWord(showing), wayTo: switchWord(showing) }
+            }
             isBack={back}
             canSwitch={!!switchTo}
             onFlip={() => {

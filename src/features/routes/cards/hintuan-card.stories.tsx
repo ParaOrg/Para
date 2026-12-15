@@ -34,8 +34,8 @@ const direction = (id: string, r: RouteSummary, name: string, reversed: boolean)
   shape: {
     type: 'LineString',
     coordinates: [
-      [121.04, 14.7],
       [121.06, 14.73],
+      [121.04, 14.7],
     ],
   },
   reversed,

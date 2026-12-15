@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 
-import { wayWord } from '@/features/routes/model/departures';
+import { VICE_VERSA, wayWord } from '@/features/routes/model/departures';
 import type { Direction } from '@/features/routes/model/routes';
 
 import * as live from '../data/signboards';
@@ -12,11 +12,10 @@ export type SignboardCalls = Pick<
 >;
 
 /**
- * The editor's Signboard for one direction, uploaded as SVG. Under the trip
- * card's facts, for the direction on show — SWITCH brings up the other way's.
- * Its look is the studio's own; there is no Figma design for it. Each board as
- * the public card shows it, 40 tall at its own width, with ‹ to move it earlier
- * and ✕ to take it off; "Add SVG" sends one or more, each cleaned first.
+ * The editor's Signboard for one direction, uploaded as SVG. Under the trip card's facts, for the
+ * direction on show — SWITCH brings up the other way's. Its look is the studio's own; there is no
+ * Figma design for it. Each board as the public card shows it, 40 tall at its own width, with ‹ to
+ * move it earlier and ✕ to take it off; "Add SVG" sends one or more, each cleaned first.
  * `onChanged` reloads the directions, so the card above shows the new list.
  */
 export function SignboardEditor({
@@ -34,7 +33,8 @@ export function SignboardEditor({
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const heading = useId();
-  const way = wayWord(direction.reversed, [direction]);
+  const word = wayWord([direction]); // A loop's or a train's word, else the glossary's for the way.
+  const way = word !== VICE_VERSA ? word : direction.reversed ? 'Pabalik' : 'Papunta';
 
   // Another direction, or the list read again: the boards as they stand, set
   // during render against the ones last shown.
