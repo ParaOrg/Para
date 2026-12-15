@@ -135,10 +135,9 @@ export function PublicMapApp() {
   const [exploreRest, setExploreRest] = useState<ExploreRest>('open'); // Whole, then Low once a card opened.
   if (cards.open && exploreRest === 'open') setExploreRest('low'); // Back from a card: Low (the owner).
 
-  // The commuter's own position, the dot and the camera with them live in CommuterLocation, so a
-  // fix, the phone's compass and the dot's moods render it alone. Its camera moves here, at this
-  // page's turn: after the cards' camera above, which a sheet set to another height moves in the
-  // same commit (commit-turn.ts).
+  // The commuter's position, dot and camera live in CommuterLocation, so a fix, the compass and
+  // the dot's moods render it alone. Its camera moves here, at this page's turn: after the cards'
+  // camera above, which a sheet set to another height moves in the same commit (commit-turn.ts).
   const locatorTurn = useTurn();
   const offline = useOffline();
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
