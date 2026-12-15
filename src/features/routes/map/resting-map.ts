@@ -1,29 +1,13 @@
 import type { ExpressionSpecification, MapLibreMap } from 'maplibre-gl';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 
-import type { LngLat } from '@/shared/utils/geo';
-
-import { routesBounds } from './framing';
-import { middleOf } from './opening-view';
 import { RESTING_FILTER, RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers';
 import { NAMES_FROM } from './saved-hotspots-labels';
 import { HIT } from './saved-routes-layers';
-import { NO_PLACE_BOUND, boundToward, facingDirections } from '../model/facing-bound';
+import { restingDirections } from '../model/compass-way';
+import type { WayRule } from '../model/departures';
 import { passesModePicks, type ModePicks } from '../model/mode-filter';
 import type { Direction } from '../model/routes';
-
-/**
- * The middle of each list of directions' box, worked out once per list: it walks every point of
- * every line, and the page renders far more often than the list changes.
- */
-const middles = new WeakMap<readonly Direction[], LngLat | null>();
-function middleOfRoutes(directions: readonly Direction[]): LngLat | null {
-  if (!middles.has(directions)) {
-    const box = routesBounds(directions);
-    middles.set(directions, box && middleOf(box));
-  }
-  return middles.get(directions) ?? null;
-}
 
 /** A filter keeping the directions named. */
 const keeping = (ids: readonly string[]): ExpressionSpecification => [
@@ -34,31 +18,28 @@ const keeping = (ids: readonly string[]): ExpressionSpecification => [
 
 /**
  * The public map's routes at rest: the kinds of ride the map's filter picks (`picks`, none being
- * all), each drawn the one way round, toward the middle of Para's routes from the commuter
- * (facingDirections; southbound with no place). A tap finds those and
+ * all), each drawn the one way round its route list would show it by default (`way`, the rule the
+ * lists hold: restingDirections), so the map and the cards never disagree. A tap finds those and
  * whatever is lit (`lit`: a list's, a trip's, a hotspot card's, drawn by the lit layers whichever
  * way they run), and still lists every direction of the routes under it (useRouteTaps). The filters
  * are set on the resting layers and the tap target, which a basemap switch carries over with them
- * (styleTransform). `handleWhere` takes each place the commuter is told at, and renders only when
- * that turns which way round the routes face.
+ * (styleTransform).
  */
 export function useFacingRoutes(
   map: MapLibreMap | null,
   directions: readonly Direction[],
   picks: ModePicks,
   lit: readonly string[],
+  way: WayRule,
 ) {
-  const centre = middleOfRoutes(directions);
-  const [at, setAt] = useState<LngLat | null>(null);
-  const bound = centre ? boundToward(at, centre) : NO_PLACE_BOUND;
   // Memoised: a stable list for the effects below, each of which lays the routes' tiles out again.
   const facingIds = useMemo(
     () =>
-      facingDirections(
+      restingDirections(
         directions.filter((direction) => passesModePicks(direction, picks)),
-        bound,
+        way,
       ).map((direction) => direction.id),
-    [directions, picks, bound],
+    [directions, picks, way],
   );
 
   // The layers are there already: useSavedRoutes, called before this on the page, adds them in an
@@ -73,11 +54,6 @@ export function useFacingRoutes(
     if (!map || !map.getLayer(HIT)) return;
     map.setFilter(HIT, keeping([...facingIds, ...lit]));
   }, [map, facingIds, lit]);
-
-  const handleWhere = (next: LngLat | null) => {
-    if (!centre || boundToward(next, centre) !== boundToward(at, centre)) setAt(next);
-  };
-  return { handleWhere };
 }
 
 /**

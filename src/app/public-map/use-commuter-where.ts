@@ -7,7 +7,7 @@ import type { LngLat } from '@/shared/utils/geo';
  * Where the commuter is, as CommuterLocation tells it (the first fix, then each 50 m), kept in
  * memory only, for the tip of a loop's trip: where its timeline leaves from, chosen once as the
  * trip opens (useLoopTip). A ref, not state: a fix renders nothing here, and only the trip's
- * opening reads it. Each place is handed on to `onPlace` too (useFacingRoutes' handleWhere).
+ * opening reads it. Each place is handed on to `onPlace` too (useNearerWay's locate).
  */
 export function useCommuterWhere(onPlace: (at: LngLat | null) => void) {
   const where = useRef<CommuterWhere | null>(null);

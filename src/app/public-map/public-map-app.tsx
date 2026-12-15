@@ -55,6 +55,7 @@ import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
 import { useCommuterWhere } from './use-commuter-where';
 import type { ExploreRest } from './use-explore-sheet';
+import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
@@ -85,12 +86,10 @@ export function PublicMapApp() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
-  // One index, fetched once, shared by both hooks; a direction's full line
-  // read as it is lit (fetch-line.ts).
-  const saved = useSavedRoutes(map, loadDirectionsFromFile, {
-    loadLine: fetchLine,
-    shouldKeepPicks: true,
-  });
+  const nearer = useNearerWay(); // A list's routes from the commuter's nearer end, else by compass.
+  // One index, fetched once, shared by both hooks; a line read as it is lit (fetch-line.ts).
+  const savedOpts = { loadLine: fetchLine, shouldKeepPicks: true, heldWay: nearer };
+  const saved = useSavedRoutes(map, loadDirectionsFromFile, savedOpts);
   // While a trip is open, the map lights only the trip.
   const hotspots = useSavedHotspots(map, loadHotspotsFromFile, {
     muted: !!saved.selected,
@@ -117,10 +116,10 @@ export function PublicMapApp() {
   });
   if ((locatorNote || loadToast) && !hasToasts) setHasToasts(true);
 
-  // At rest far out the routes alone, each facing the routes' middle from the commuter (resting-map).
-  const facing = useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit);
+  // At rest far out the routes alone, each the way round its list shows it (resting-map).
+  useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  const { where, handleWhere } = useCommuterWhere(facing.handleWhere);
+  const { where, handleWhere } = useCommuterWhere(nearer.locate);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
@@ -130,6 +129,7 @@ export function PublicMapApp() {
   // what the lit routes wear (useRouteCards); RouteCards draws them.
   const routeCards = useRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
   const { cards, camera } = routeCards;
+  nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
   const [exploreRest, setExploreRest] = useState<ExploreRest>('open'); // Whole, then Low once a card opened.
   if (cards.open && exploreRest === 'open') setExploreRest('low'); // Back from a card: Low (the owner).
@@ -143,8 +143,7 @@ export function PublicMapApp() {
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
   useEffect(() => (map ? followTrackpadWheel(map) : undefined), [map]); // Apple Maps' trackpad.
   const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
-  // The footbridges from street level in, fetched the first time it is reached (.scratch/footbridges).
-  useFootbridges(map);
+  useFootbridges(map); // From street level in, fetched when first reached (.scratch/footbridges).
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
   const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 

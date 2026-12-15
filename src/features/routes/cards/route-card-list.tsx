@@ -6,7 +6,7 @@ import type { RouteCardStack } from './route-card-stack';
 import { RouteListCards } from './route-list-cards';
 import { routeListShown } from './route-list-shown';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
-import type { Listing } from '../model/departures';
+import type { Listing, WayRule } from '../model/departures';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
 import type { ModeFilterControl } from '../model/mode-filter';
@@ -17,8 +17,10 @@ interface Props {
   routes: readonly Direction[];
   /** The hotspots under the tap, listed first. */
   hotspots?: readonly Hotspot[];
-  /** Whether the way back is showing rather than the way there. */
+  /** Whether the routes are turned (Vice Versa) rather than each its default way, by `way`. */
   back: boolean;
+  /** Which way round each route goes by default (WayRule): the page's; without one, head first. */
+  way?: WayRule;
   /**
    * Under a tap, `every-line`: a route with nothing drawn the way round
    * showing is listed by its drawn direction (chooserDepartures). Behind a
@@ -75,6 +77,7 @@ export function RouteCardList({
   routes,
   hotspots = [],
   back,
+  way,
   listing,
   selection,
   onRoute,
@@ -86,7 +89,7 @@ export function RouteCardList({
   end,
 }: Props) {
   const picks = modeFilter?.picks ?? [];
-  const shown = routeListShown(routes, hotspots, back, listing, picks);
+  const shown = routeListShown(routes, hotspots, back, listing, picks, way);
 
   return (
     <BottomSheet
@@ -110,6 +113,7 @@ export function RouteCardList({
           hotspots={hotspots}
           back={back}
           listing={listing}
+          way={way}
           modeFilter={modeFilter}
           selection={selection}
           onRoute={onRoute}

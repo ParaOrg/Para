@@ -13,8 +13,8 @@ export const ROUTES_FRAMING = { padding: 100, maxZoom: 13 } as const;
 
 /**
  * The box round every point of `directions`' lines (directionLine: the
- * overviews the map draws first): the studio's fit, and the middle of Para's
- * routes the public map's directions face. Null with fewer than two points.
+ * overviews the map draws first): the studio's fit, and where the public map
+ * opens with no hotspot linked (opening-view.ts). Null with fewer than two points.
  */
 export function routesBounds(directions: readonly Direction[]): Bounds | null {
   const coords = directions.flatMap(directionLine);

@@ -337,13 +337,23 @@ means the return direction
 
 **SWITCH**:
 The button that turns a trip, a route list or a hintuan's card to the
-route's other direction. It names the way a tap leads to: Pabalik on a
-Papunta card, Papunta on a Pabalik card, and on a train the other bound
-(Southbound on a Northbound card). A list with jeeps and trains together, and
-the ferry, keep Papunta and Pabalik. Not a toggle. On a jeep or the ferry it
+route's other direction. It says Vice Versa (the owner, 2026-12-15), and on
+a list or a hintuan's card it is pressed while the routes are turned. On a
+train it names the bound a tap leads to (Southbound on a Northbound card)
+and is not pressed, its word turning as it does. A list with jeeps and
+trains together, and the ferry, say Vice Versa. On a jeep or the ferry it
 keeps a picked start and end, each found on the other direction: the same
 hintuan, else the nearest box of the same place, else let go. On a train it
 lets them go, and the card shows the whole ride.
+_Avoid_: Papunta / Pabalik (on the public map's SWITCH)
+
+**Way round** (of a route on the public map):
+Which of a route's two directions the public map shows by default, in its
+lists and on the idle map alike: the one leaving from the end nearer the
+commuter, when it is 500 m nearer; else from its north end, or its east end
+on a route running mainly east–west. Vice Versa turns every route at once.
+A hintuan's card goes by the compass alone. The studio shows each route as
+drawn, outbound first.
 
 **Map design**:
 The map drawn under the routes: Monochrome (the default, gray), Colour

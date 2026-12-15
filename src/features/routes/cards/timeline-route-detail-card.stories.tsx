@@ -122,8 +122,8 @@ const meta = {
     hintuans: talaToNovaliches,
     routeDirection: 'Novaliches',
     switchable: true,
-    // Papunta showing: ⇅ says Pabalik, the way a tap leads.
-    wayTo: 'Pabalik',
+    // A jeep: ⇅ says Vice Versa; a train's says the other bound.
+    wayTo: 'Vice Versa',
     onSwitch: fn(),
     onClose: fn(),
     picked: null,
@@ -283,17 +283,17 @@ export const Ejeep: Story = { args: { livery: 'ejeep' } };
 /** UV Express: its rail in Text/primary, as E-Jeep's. */
 export const UvExpress: Story = { args: { livery: 'uv-express' } };
 
-/** Turned round: the way back, so ⇅ on the ends card leads to Papunta, and turns it there. */
+/** Turned round: the way back, ⇅ on the ends card still Vice Versa, and it turns it there. */
 export const TheWayBack: Story = {
   args: {
     routeOrigin: 'Novaliches',
     hintuans: [...talaToNovaliches].reverse(),
     routeDirection: 'Tala',
-    wayTo: 'Papunta',
+    wayTo: 'Vice Versa',
   },
   play: async ({ args, canvasElement }) => {
     const turn = within(canvasElement).getByTestId('trip-ends-switch');
-    await expect(turn).toHaveAccessibleName('Papunta');
+    await expect(turn).toHaveAccessibleName('Vice Versa');
     await userEvent.click(turn);
     await expect(args.onSwitch).toHaveBeenCalledTimes(1);
   },
