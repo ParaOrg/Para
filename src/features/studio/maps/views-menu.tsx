@@ -14,17 +14,19 @@ interface ViewsMenuProps {
   onChange: (next: SwitchOption) => void;
 }
 
-const ROW = 'flex items-center gap-1 rounded-full font-sn-pro text-sm/5 font-medium';
+const ROW = 'flex items-center gap-1 rounded-full font-sn-pro text-sm/5';
 
-const CURRENT = 'bg-brand-surface-pale text-brand-surface';
+// The current view: pale purple and semibold, the others regular, so the weight marks it too.
+const CURRENT = 'bg-brand-surface-pale font-semibold text-brand-surface';
 
 /**
  * The map switch folded into one button on a phone, where its four options don't fit beside
  * "Studio" and the account (Figma 5246:3164): the current view, pale purple as the switch's
  * current option is, and ▾. It opens a menu of the four views under the bar, each a
- * menuitemradio, the current one checked and pale purple. Its keyboard is the studio's menus'
- * (useNewMenu): ↓ or ↑ open it, the arrows, Home and End move, Escape closes and hands the
- * focus back; a choice closes it and hands the focus back too.
+ * menuitemradio, the current one checked, pale purple and semibold; a hover outlines a row rather
+ * than filling it. On the narrowest phones the button's label gives way to an ellipsis first. Its
+ * keyboard is the studio's menus' (useNewMenu): ↓ or ↑ open it, the arrows, Home and End move,
+ * Escape closes and hands the focus back; a choice closes it and hands the focus back too.
  */
 export function ViewsMenu({ value, onChange }: ViewsMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -54,11 +56,11 @@ export function ViewsMenu({ value, onChange }: ViewsMenuProps) {
         className={cn(
           ROW,
           CURRENT,
-          'py-1.5 pr-2 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-content-primary',
+          'max-w-full py-1.5 pr-2 pl-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-content-primary',
         )}
       >
         <StudioViewIcon option={value} />
-        {SWITCH_LABELS[value]}
+        <span className="min-w-0 truncate">{SWITCH_LABELS[value]}</span>
         <span className="size-4 shrink-0 text-content-primary *:size-full">
           <ChevronDownIcon />
         </span>
@@ -85,7 +87,9 @@ export function ViewsMenu({ value, onChange }: ViewsMenuProps) {
                 className={cn(
                   ROW,
                   'w-full py-2.5 pr-2 pl-3 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-content-primary',
-                  isCurrent ? CURRENT : 'text-content-primary hover:bg-surface-secondary',
+                  isCurrent
+                    ? CURRENT
+                    : 'font-normal text-content-primary hover:inset-ring hover:inset-ring-border-primary',
                 )}
               >
                 <StudioViewIcon option={option} />

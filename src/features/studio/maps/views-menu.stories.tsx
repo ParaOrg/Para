@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { SwitchOption } from './studio-map';
 import { ViewsMenu } from './views-menu';
@@ -13,7 +13,8 @@ const meta = {
   decorators: [
     (Story) => (
       <div className="h-80 w-97.5 bg-surface-quaternary">
-        <div className="flex h-13 items-center border-b border-border-primary bg-surface px-4">
+        <div className="relative flex h-13 items-center bg-surface px-4">
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border-primary" />
           <Story />
         </div>
       </div>
@@ -51,7 +52,7 @@ export const Open: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Studio view, Playground' }));
-    const menu = canvas.getByRole('menu', { name: 'Studio view' });
+    const menu = await canvas.findByRole('menu', { name: 'Studio view' });
     const items = within(menu).getAllByRole('menuitemradio');
     await expect(items.map((item) => item.textContent)).toEqual([
       'Contributors',
@@ -63,7 +64,14 @@ export const Open: Story = {
       'aria-checked',
       'true',
     );
-    await expect(items[0]).toHaveFocus();
+    // Not by colour alone: the current view in semibold, the others regular.
+    await expect(items.map((item) => getComputedStyle(item).fontWeight)).toEqual([
+      '400',
+      '600',
+      '400',
+      '400',
+    ]);
+    await waitFor(() => expect(items[0]).toHaveFocus());
   },
 };
 
@@ -74,10 +82,12 @@ export const Keyboard: Story = {
     const button = canvas.getByRole('button', { name: 'Studio view, Playground' });
     button.focus();
     await userEvent.keyboard('{ArrowUp}');
-    await expect(canvas.getByRole('menuitemradio', { name: 'OSM routes' })).toHaveFocus();
+    await waitFor(() =>
+      expect(canvas.getByRole('menuitemradio', { name: 'OSM routes' })).toHaveFocus(),
+    );
     await userEvent.keyboard('{Escape}');
     await expect(canvas.queryByRole('menu')).toBeNull();
-    await expect(button).toHaveFocus();
+    await waitFor(() => expect(button).toHaveFocus());
   },
 };
 
@@ -90,8 +100,10 @@ export const Choosing: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Studio view, Playground' }));
-    await userEvent.click(canvas.getByRole('menuitemradio', { name: 'Public' }));
+    await userEvent.click(await canvas.findByRole('menuitemradio', { name: 'Public' }));
     await expect(canvas.queryByRole('menu')).toBeNull();
-    await expect(canvas.getByRole('button', { name: 'Studio view, Public' })).toHaveFocus();
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Studio view, Public' })).toHaveFocus(),
+    );
   },
 };

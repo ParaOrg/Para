@@ -25,17 +25,21 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * The Playground, where editors work: the owner's Active pill, pale purple with its words in
- * Brand/surface, and no check; the other three left plain, each with its own mark.
+ * Brand/surface and semibold, and no check; the other three left plain and regular, each with its
+ * own mark.
  */
 export const Playground: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('radio', { name: 'Playground' })).toBeChecked();
     await expect(canvas.getByRole('radio', { name: 'Public' })).not.toBeChecked();
-    const fill = (name: string) =>
-      getComputedStyle(canvas.getByText(name).closest('label') ?? canvasElement).backgroundColor;
-    await expect(fill('Playground')).not.toBe('rgba(0, 0, 0, 0)');
-    await expect(fill('Public')).toBe('rgba(0, 0, 0, 0)');
+    const look = (name: string) =>
+      getComputedStyle(canvas.getByRole('radio', { name }).closest('label') ?? canvasElement);
+    await expect(look('Playground').backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    await expect(look('Public').backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    // Not by colour alone: the current one's words are semibold, the others regular.
+    await expect(look('Playground').fontWeight).toBe('600');
+    await expect(look('Public').fontWeight).toBe('400');
     // One mark each, the current one too: no check beside it.
     for (const label of canvasElement.querySelectorAll('label')) {
       await expect(label.querySelectorAll('svg')).toHaveLength(1);

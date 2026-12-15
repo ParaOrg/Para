@@ -354,7 +354,7 @@ check(
       pointsBefore === 2,
   );
   check(
-    '  and the current one is marked by more than colour: a pill of its own, no check',
+    '  and the current one is marked by more than colour: a pill of its own in semibold, no check',
     await page.evaluate(() => {
       const labels = [...document.querySelectorAll('[role=radiogroup] label')];
       const filled = (l) => getComputedStyle(l).backgroundColor !== 'rgba(0, 0, 0, 0)';
@@ -363,6 +363,8 @@ check(
         current.length === 1 &&
         filled(current[0]) &&
         labels.filter(filled).length === 1 &&
+        getComputedStyle(current[0]).fontWeight === '600' &&
+        labels.filter((l) => getComputedStyle(l).fontWeight === '600').length === 1 &&
         labels.every((l) => l.querySelectorAll('svg').length === 1)
       );
     }),

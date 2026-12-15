@@ -13,7 +13,26 @@ interface MapSwitchProps {
 }
 
 const OPTION =
-  'flex cursor-pointer items-center gap-1 rounded-full px-2 py-1.5 font-sn-pro text-sm/5 font-medium whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-content-primary';
+  'flex cursor-pointer items-center gap-1 rounded-full px-2 py-1.5 font-sn-pro text-sm/5 whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-content-primary';
+
+interface OptionLabelProps {
+  label: string;
+}
+
+/**
+ * An option's words, as wide as they are in semibold whatever weight they wear, so the switch keeps
+ * its width and its place as the current option moves.
+ */
+function OptionLabel({ label }: OptionLabelProps) {
+  return (
+    <span className="grid">
+      <span className="col-start-1 row-start-1">{label}</span>
+      <span aria-hidden className="invisible col-start-1 row-start-1 font-semibold">
+        {label}
+      </span>
+    </span>
+  );
+}
 
 /**
  * The studio's map switch, in the Studio bar on a computer (StudioViewSwitch, Figma 5245:2722):
@@ -21,8 +40,9 @@ const OPTION =
  * the arrow keys move across all four. The three maps change what the map shows; OSM routes opens
  * the page under the bar (studio-view.ts). The switch only says what was chosen; it moves nothing
  * itself. The current option wears the owner's Active look, Brand/surface-pale with its words in
- * Brand/surface: a pill's shape as well as a colour, so it needs no check. On a phone the bar
- * shows ViewsMenu in its place.
+ * Brand/surface, and is the only one in semibold: a pill's shape and a weight as well as a colour,
+ * so it needs no check. A hover outlines an option rather than filling it, so it never looks
+ * current. On a phone the bar shows ViewsMenu in its place.
  */
 export function MapSwitch({ value, onChange }: MapSwitchProps) {
   const name = useId();
@@ -40,8 +60,8 @@ export function MapSwitch({ value, onChange }: MapSwitchProps) {
             className={cn(
               OPTION,
               isCurrent
-                ? 'bg-brand-surface-pale text-brand-surface'
-                : 'text-content-primary hover:bg-surface-secondary',
+                ? 'bg-brand-surface-pale font-semibold text-brand-surface'
+                : 'font-normal text-content-primary hover:inset-ring hover:inset-ring-border-primary',
             )}
           >
             <input
@@ -53,7 +73,7 @@ export function MapSwitch({ value, onChange }: MapSwitchProps) {
               className="sr-only"
             />
             <StudioViewIcon option={option} />
-            {SWITCH_LABELS[option]}
+            <OptionLabel label={SWITCH_LABELS[option]} />
           </label>
         );
       })}
