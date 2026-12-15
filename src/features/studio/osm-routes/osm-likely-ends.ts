@@ -35,7 +35,8 @@ function stopNear(stops: EndsSource['stops'], at: LngLat | undefined): string {
  * The likely ends of the part of `route` a drawing was seeded with: the whole route, or one half
  * of one that goes out and back (splitAtTurnaround). An end where the route itself starts or ends
  * takes OSM's first or last stop; a turnaround takes the stop nearest it. With no stop named, the
- * route's own start is its From, and every other end its To.
+ * relation's From and To: the route's own start is its From, and its turnaround its To; the
+ * route's own end is its To, or, ending the way back, its From again.
  */
 export function osmLikelyEnds(
   route: EndsSource,
@@ -50,7 +51,7 @@ export function osmLikelyEnds(
   const from = startStop ? 'OSM’s first stop' : 'the OSM route';
   return {
     start: startStop || (isRouteStart ? route.from : route.to),
-    end: endStop || route.to,
+    end: endStop || (isRouteEnd && !isRouteStart ? route.from : route.to),
     startNote: `Likely start, from ${from}. You choose Origin at Done.`,
   };
 }

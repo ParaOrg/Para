@@ -272,3 +272,13 @@ export const LongNameRailway: Story = {
     await expect(pill.querySelector('[data-part="code"]')?.textContent).toBe('YL06');
   },
 };
+
+/** No name yet (the studio's flag on a drawing's end): the sign alone, no empty words after it. */
+export const HeadRouteNoName: Story = {
+  args: { variant: 'head', name: '' },
+  play: async ({ canvasElement }) => {
+    const pill = pillOf(canvasElement);
+    await expect(signOf(pill)).toBe('Start');
+    await expect(pill.querySelector('[data-part="words"]')).toBeNull();
+  },
+};

@@ -43,32 +43,74 @@ export const End: Story = {
   },
 };
 
-/** A drawing by hand, its ends not named yet: the word alone. */
+/** A drawing by hand, its ends not named yet: the word alone, no empty name after it. */
 export const StartNotNamed: Story = {
   args: { name: '' },
   play: async ({ canvasElement }) => {
     await expect(signOf(canvasElement)).toBe('Start');
+    await expect(canvasElement.querySelector('[data-part="words"]')).toBeNull();
   },
 };
 
 /** End not named yet. */
-export const EndNotNamed: Story = { args: { kind: 'end', name: '' } };
+export const EndNotNamed: Story = {
+  args: { kind: 'end', name: '' },
+  play: async ({ canvasElement }) => {
+    await expect(signOf(canvasElement)).toBe('End');
+    await expect(canvasElement.querySelector('[data-part="words"]')).toBeNull();
+  },
+};
+
+/** The note's bubble, beside the flag. */
+const noteOf = (root: HTMLElement): HTMLElement => {
+  const note = root.querySelector<HTMLElement>('[data-part="note"]');
+  if (!note) throw new Error('no note rendered');
+  return note;
+};
 
 /**
- * A likely start, from an OSM route: a button a keyboard reaches, its tooltip shown on focus and
- * read as its description.
+ * A likely start, from an OSM route: a toggletip. Enter shows the note and says it in the live
+ * region; Escape closes it.
  */
 export const LikelyStart: Story = {
   args: { note: NOTE },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const flag = canvas.getByRole('button', { name: /Start.*Cubao/ });
-    await expect(flag).toHaveAccessibleDescription(NOTE);
+    const flag = canvas.getByRole('button', { name: 'Start: Cubao, about this end' });
+    await expect(canvas.getByRole('status')).toHaveTextContent('');
     await userEvent.tab();
     await expect(flag).toHaveFocus();
-    const bubble = canvas.getByRole('tooltip');
-    await expect(bubble).toHaveTextContent(NOTE);
-    await waitFor(() => expect(getComputedStyle(bubble.parentElement ?? bubble).opacity).toBe('1'));
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('status')).toHaveTextContent(NOTE);
+    await expect(noteOf(canvasElement)).toHaveTextContent(NOTE);
+    await waitFor(() => expect(getComputedStyle(noteOf(canvasElement)).opacity).toBe('1'));
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.getByRole('status')).toHaveTextContent('');
+    await waitFor(() => expect(getComputedStyle(noteOf(canvasElement)).opacity).toBe('0'));
+  },
+};
+
+/** The pointer on the flag shows the note, and it stays while the pointer moves onto it. */
+export const LikelyStartHovered: Story = {
+  args: { note: NOTE },
+  play: async ({ canvasElement }) => {
+    await userEvent.hover(within(canvasElement).getByRole('button'));
+    // After delay/tooltip (800 ms) and the fade.
+    await waitFor(() => expect(getComputedStyle(noteOf(canvasElement)).opacity).toBe('1'), {
+      timeout: 2000,
+    });
+    await userEvent.hover(noteOf(canvasElement));
+    await expect(getComputedStyle(noteOf(canvasElement)).opacity).toBe('1');
+  },
+};
+
+/** An unnamed likely start: the button still says which end it is. */
+export const LikelyStartNotNamed: Story = {
+  args: { name: '', note: NOTE },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole('button', { name: 'Start, about this end' }),
+    ).toBeVisible();
   },
 };
 

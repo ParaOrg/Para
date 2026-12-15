@@ -9,6 +9,7 @@ import { osmLikelyEnds } from './osm-likely-ends';
 import type { OsmRoute } from './osm-route-schema';
 import { seedPoints, type RouteLine } from './seed-points';
 import { useLinkOsmRouteMutation } from '../data/use-link-osm-route-mutation';
+import { endNames, type TravelEnds } from '../drawing/drawing-ends';
 import type { Drawing } from '../drawing/use-drawing';
 
 /** The part of a drawing the start needs. */
@@ -26,6 +27,8 @@ interface UseOsmRouteStartOptions {
   setNotice: (text: string | null) => void;
   /** Hears a drawing begun into a slot, with the line it was seeded from. */
   onSlotStart?: (routeId: string, line: readonly LngLat[]) => void;
+  /** The route's own ends, once the drawing fills a route's slot (useSaveTarget): no guess then. */
+  travelEnds?: TravelEnds | null;
 }
 
 /** The route a drawing came from, and the part of its line it was seeded with. */
@@ -40,11 +43,18 @@ interface OsmStart {
  * upload's are (useContributionStart). Held only while that drawing lasts; its save records which
  * relation the route was drawn from (recordSaved).
  */
-export function useOsmRouteStart({ map, draw, setNotice, onSlotStart }: UseOsmRouteStartOptions) {
+export function useOsmRouteStart({
+  map,
+  draw,
+  setNotice,
+  onSlotStart,
+  travelEnds = null,
+}: UseOsmRouteStartOptions) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [slot, setSlot] = useState<StartSlot | null>(null);
   const [start, setStart] = useState<OsmStart | null>(null);
   const link = useLinkOsmRouteMutation();
+  const likelyEnds = start ? osmLikelyEnds(start.route, start.part) : null;
   // The drawing ended (saved, cancelled): so did where it came from.
   if (!draw.drawing && start) setStart(null);
   // A drawing begun elsewhere while a slot's picker was open leaves that slot: the picker must not
@@ -99,7 +109,9 @@ export function useOsmRouteStart({ map, draw, setNotice, onSlotStart }: UseOsmRo
     /** The places to check in the drawing as it stands (check-spots.ts). */
     spots: start ? checkSpots(draw.line, start.part) : [],
     /** The drawing's likely ends, named from OSM's stops (osm-likely-ends.ts); null for none. */
-    likelyEnds: start ? osmLikelyEnds(start.route, start.part) : null,
+    likelyEnds,
+    /** The names the drawing's flags carry (endNames): the route's own, else OSM's likely ones. */
+    ends: start ? endNames(travelEnds, likelyEnds) : null,
     begin,
     forget: () => setStart(null),
     recordSaved,

@@ -183,8 +183,10 @@ check(
   (await endFlag('start').count()) === 1 && (await endFlag('end').count()) === 1,
 );
 check(
-  '  the Start flag says its name is only likely, to a keyboard too',
-  (await endFlag('start').getByRole('button').getAttribute('aria-describedby')) !== null,
+  '  the Start flag is a toggletip a keyboard reaches, saying its name is only likely',
+  /^Start.*, about this end$/.test(
+    (await endFlag('start').getByRole('button').getAttribute('aria-label')) ?? '',
+  ),
 );
 check(
   '  nothing is written while drawing',

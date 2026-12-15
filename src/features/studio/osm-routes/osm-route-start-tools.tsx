@@ -45,12 +45,12 @@ export function OsmRouteStartTools({
         onClose={osmStart.closePicker}
       />
     );
-  if (!isDrawing || !osmStart.route || !osmStart.likelyEnds) return null;
+  if (!isDrawing || !osmStart.route || !osmStart.ends) return null;
   return (
     <>
       <OsmRouteHint
         route={osmStart.route}
-        ends={osmStart.likelyEnds}
+        ends={osmStart.ends}
         spots={osmStart.spots}
         onLookAt={(at) => lookAt(map, at)}
         onForget={osmStart.forget}

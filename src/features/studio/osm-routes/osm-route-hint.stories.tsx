@@ -103,3 +103,13 @@ export const EndsNotNamed: Story = {
     ).toBeInTheDocument();
   },
 };
+
+/** A drawing into a route's empty slot: the flags carry the route's own ends, so no legend. */
+export const KnownEnds: Story = {
+  args: { ends: { start: 'Monumento Terminal', end: 'PITX', startNote: null } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText(/Likely ends/)).toBeNull();
+    await expect(canvas.getByText('Start: Monumento Terminal. End: PITX.')).toHaveClass('sr-only');
+  },
+};

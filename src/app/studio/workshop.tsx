@@ -208,7 +208,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     hotspots.hotspots,
   );
   // The New +'s and "+ Add route"'s pickers: from an OSM route, or an old Para route.
-  const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip });
+  const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip, target });
 
   const onDone = () => {
     if (!isSignedIn) openSignIn();
