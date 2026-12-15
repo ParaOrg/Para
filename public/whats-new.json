@@ -1,6 +1,21 @@
 {
   "releases": [
     {
+      "release": "2026-12-15d",
+      "date": "2026-12-15",
+      "time": "21:00",
+      "updates": [
+        "Every update to Para is listed in What's new, with its date and time. Open it from the ⓘ button, or from See all changes on the update card.",
+        "A purple jeepney rides along while the map opens."
+      ],
+      "changes": [
+        "Routes are listed from the end nearer you, or from the north or east end when Para doesn't know where you are. The button that turns them round now says Vice Versa."
+      ],
+      "fixes": [
+        "On a slow connection, the map says it's still loading instead of saying it failed. If it really can't open, Try again reloads it."
+      ]
+    },
+    {
       "release": "2026-12-15c",
       "date": "2026-12-15",
       "time": "14:12",
