@@ -24,7 +24,7 @@ function route(id: string, name: string): Direction['route'] {
 }
 
 /**
- * One direction, its line `km` long straight south; `drawn` false leaves it
+ * One direction, its line `km` long straight north; `drawn` false leaves it
  * a slot.
  */
 function direction(
@@ -45,8 +45,8 @@ function direction(
       ? {
           type: 'LineString',
           coordinates: [
-            [121.04, 14.7 + km / 111.2],
             [121.04, 14.7],
+            [121.04, 14.7 + km / 111.2],
           ],
         }
       : null,
@@ -188,7 +188,6 @@ const meta = {
     routes: talaRoutes,
     back: false,
     listing: 'every-line',
-    near: null,
     onRoute: fn(),
     onHotspot: fn(),
     onClose: fn(),

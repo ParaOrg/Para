@@ -1,8 +1,7 @@
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { backOf } from '../model/compass-way';
-import { sharingAnEnd } from '../model/departures';
+import { HEAD_FIRST, sharingAnEnd, type WayRule } from '../model/departures';
 import { isDrawn, directionLine, type Direction } from '../model/routes';
 
 /*
@@ -21,20 +20,20 @@ export function isChoosing(routes: readonly unknown[], hotspots: readonly unknow
  * What a trip's ‹ goes back to: the card it was picked from, kept behind it —
  * the route list, a hotspot's card (`behind`); opened with nothing behind it,
  * its route listed with those sharing its head or its tail, its way round
- * from `near` (compass-way.ts), when another of them is drawn that way
+ * by `way`, the list's rule, when another of them is drawn that way
  * (`fan`); else nothing, and no ‹.
  */
 export function tripBack(
   trip: Direction | null,
   directions: readonly Direction[],
   behind: boolean,
-  near: LngLat | null,
+  way: WayRule = HEAD_FIRST,
 ): 'behind' | 'fan' | null {
   if (behind) return 'behind';
   if (!trip) return null;
-  const way = backOf(trip, directions, near);
+  const tripWay = way(trip, directions);
   const sameWay = sharingAnEnd(directions, trip).filter(
-    (v) => isDrawn(v) && backOf(v, directions, near) === way,
+    (v) => isDrawn(v) && way(v, directions) === tripWay,
   );
   return sameWay.length > 1 ? 'fan' : null;
 }

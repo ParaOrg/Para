@@ -1,12 +1,12 @@
-import type { LngLat } from '@/shared/utils/geo';
-
 import {
+  HEAD_FIRST,
   listedDepartures,
   otherWayHasRoutes,
   routeCards,
   switchWord,
   wayWord,
   type Listing,
+  type WayRule,
 } from '../model/departures';
 import { passesModePicks, type ModePicks } from '../model/mode-filter';
 import { isLoop, type Direction } from '../model/routes';
@@ -27,34 +27,34 @@ export function listedRouteCount(
   back: boolean,
   listing: Listing,
   picks: ModePicks,
-  near: LngLat | null,
+  way: WayRule = HEAD_FIRST,
 ): number {
   return routeCards(
     routes.filter((v) => passesModePicks(v, picks)),
     back,
     listing,
-    near,
+    way,
   ).length;
 }
 
 /**
  * The way round of the routes a list shows, the filter applied, as RouteCardList lists them from
- * `near` (compass-way.ts), for Vice Versa on the map (MapSheetControls).
+ * `way`, the list's rule, for Vice Versa on the map (MapSheetControls).
  */
 export function listWay(
   routes: readonly Direction[],
   back: boolean,
   listing: Listing,
   picks: ModePicks,
-  near: LngLat | null,
+  way: WayRule = HEAD_FIRST,
 ): ListWay {
   const filtered = routes.filter((v) => passesModePicks(v, picks));
-  const shown = listedDepartures(filtered, back, listing, near).flatMap((p) =>
+  const shown = listedDepartures(filtered, back, listing, way).flatMap((p) =>
     p.directions.map((d) => d.v),
   );
   return {
-    way: shown.length > 0 && shown.every(isLoop) ? null : wayWord(back, shown),
-    wayTo: switchWord(back, shown),
-    isSwitchable: otherWayHasRoutes(filtered, back, near),
+    way: shown.length > 0 && shown.every(isLoop) ? null : wayWord(shown),
+    wayTo: switchWord(shown),
+    isSwitchable: otherWayHasRoutes(filtered, back, way),
   };
 }

@@ -88,7 +88,7 @@ export function RouteCardLayer<V extends Direction, S extends Hotspot>({
           routes={saved.candidates}
           hotspots={hotspots.candidates}
           back={saved.back}
-          near={saved.near}
+          way={saved.way}
           listing={saved.listing}
           modeFilter={{ picks: saved.modePicks, onPicks: camera.filterList }}
           selection={options.isCardSelectable ? listSelection(saved) : undefined}

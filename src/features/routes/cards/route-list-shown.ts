@@ -1,6 +1,10 @@
-import type { LngLat } from '@/shared/utils/geo';
-
-import { listedDepartures, routeCards, type Listing } from '../model/departures';
+import {
+  HEAD_FIRST,
+  listedDepartures,
+  routeCards,
+  type Listing,
+  type WayRule,
+} from '../model/departures';
 import type { Hotspot } from '../model/hotspots';
 import { isNarrowed, passesModePicks, type ModePicks } from '../model/mode-filter';
 import { hotspotCount } from '../model/places';
@@ -28,10 +32,10 @@ export function routeListShown(
   back: boolean,
   listing: Listing,
   picks: ModePicks,
-  near: LngLat | null,
+  way: WayRule = HEAD_FIRST,
 ): RouteListShown {
   const filtered = routes.filter((v) => passesModePicks(v, picks));
-  const cardTotal = routeCards(filtered, back, listing, near).length;
+  const cardTotal = routeCards(filtered, back, listing, way).length;
   const hotspotTotal = hotspotCount(hotspots);
   const label =
     cardTotal === 0 && hotspotTotal > 0
@@ -40,7 +44,7 @@ export function routeListShown(
   return {
     routes: filtered,
     isEmptyUnderPicks:
-      isNarrowed(picks) && listedDepartures(filtered, back, listing, near).length === 0,
+      isNarrowed(picks) && listedDepartures(filtered, back, listing, way).length === 0,
     cardTotal,
     label,
   };

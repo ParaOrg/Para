@@ -123,7 +123,7 @@ export function TripCard({
       label={loop ? `${direction.name ?? from} (${LOOP_WORD})` : undefined}
       loopName={loop ? (direction.name ?? from) : undefined}
       switchable={trip.isSwitchable || canDrawOtherWay}
-      wayTo={loop ? null : switchWord(direction.reversed, [direction])}
+      wayTo={loop ? null : switchWord([direction])}
       onSwitch={() => {
         if (sibling && trip.isSwitchable) onSwitch(sibling);
         else if (canDrawOtherWay) onDrawOtherWay?.();

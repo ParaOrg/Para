@@ -37,7 +37,7 @@ const meta = {
         routeOrigin={ORIGIN}
         routeDirection="SM Fairview"
         via="Maligaya"
-        way="Pabalik"
+        way="Vice Versa"
         isSwitchable
         onSwitch={fn()}
       />

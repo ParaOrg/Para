@@ -1,6 +1,3 @@
-import type { LngLat } from '@/shared/utils/geo';
-
-import { isOnWay } from './compass-way';
 import { liveryOf, ROAD_LIVERIES, type Livery } from './liveries';
 import { otherBound, railBound, type Bound } from './rail-codes';
 import {
@@ -16,10 +13,17 @@ import { directionRowParts } from './row-name';
 import { railwayOf, vehicleOf, type RailwayVehicle, type Vehicle } from './vehicles';
 
 /*
- * Choosing among directions: a route's two, those under a tap grouped by
- * where each leaves, the one a tap opens, the other way round, and those
- * sharing an end.
+ * Choosing among directions: a route's two, those under a tap grouped by where each leaves, the
+ * one a tap opens, the other way round, and those sharing an end.
  */
+
+/**
+ * Which way round a list shows each route: the `back` a list holds to show `direction`, its route's
+ * other directions in `all`. The public map gives its own (compass-way.ts); the editor keeps
+ * HEAD_FIRST, a route as it was drawn.
+ */
+export type WayRule = (direction: Direction, all: readonly Direction[]) => boolean;
+export const HEAD_FIRST: WayRule = (direction) => direction.reversed;
 
 /** One route with its directions, for a sheet that lists routes, not directions. */
 interface RouteGroup<V extends Direction> {
@@ -47,21 +51,21 @@ export interface Departures<V extends Direction> {
 }
 
 /**
- * The routes under a tap one way round — each its default way from `near`, the commuter's place
- * as the list was built, or with `back` turned (compass-way.ts) — gathered by the place each
- * leaves from, in the order met. S. Palay → PITX and S. Palay → GMA Kamuning read as S. Palay,
- * then its two ends; turned, PITX, then S. Palay, and GMA Kamuning, then S. Palay. The owner's
- * layout. A direction still a slot is listed, marked undrawn. A loop is listed whichever way
- * round, as its own place under its name, going to the word for a loop (LOOP_WORD).
+ * The routes under a tap one way round — each its default way by `way`, or with `back` turned —
+ * gathered by the place each leaves from, in the order met: S. Palay → PITX and → GMA Kamuning
+ * read as S. Palay, then its two ends; turned, PITX, then S. Palay, and GMA Kamuning, then S.
+ * Palay. The owner's layout. A direction still a slot is listed, marked undrawn. A loop is listed
+ * whichever way round, as its own place under its name, going to its word (LOOP_WORD).
  */
 export function departures<V extends Direction>(
   directions: readonly V[],
   back: boolean,
-  near: LngLat | null,
+  way: WayRule = HEAD_FIRST,
 ): Departures<V>[] {
   return byPlace(
     groupByRoute(directions).flatMap((g) => {
-      const v = g.directions.find((d) => isOnWay(d, g.directions, back, near));
+      // A loop has one direction and no way back: it is listed both ways round.
+      const v = g.directions.find((d) => isLoop(d) || way(d, g.directions) === back);
       return v ? [v] : [];
     }),
   );
@@ -74,33 +78,30 @@ export function departures<V extends Direction>(
 export function drawnDepartures<V extends Direction>(
   directions: readonly V[],
   back: boolean,
-  near: LngLat | null,
+  way: WayRule = HEAD_FIRST,
 ): Departures<V>[] {
-  return departures(directions, back, near)
+  return departures(directions, back, way)
     .map((p) => ({ ...p, directions: p.directions.filter((d) => d.drawn) }))
     .filter((p) => p.directions.length > 0);
 }
 
 /**
- * What the route list under a tap lists: `drawnDepartures`, and besides, a
- * route with nothing drawn the way round shown by its drawn direction, under
- * the place that one leaves from. Every line under the finger is a row: where
- * SM Fairview → Cubao runs on Novaliches → Tala, whose Tala → Novaliches is
- * still a slot, the list the way round Tala → Novaliches would show holds
- * Novaliches → Tala under Novaliches (the owner's call). A route with nothing
- * drawn either way is no row. A place's card lists the way round alone
- * (drawnDepartures).
+ * What the route list under a tap lists: `drawnDepartures`, and besides, a route with nothing
+ * drawn the way round shown by its drawn direction, under the place that one leaves from. Every
+ * line under the finger is a row: where SM Fairview → Cubao runs on Novaliches → Tala, whose Tala →
+ * Novaliches is still a slot, the list the way round Tala → Novaliches would show holds Novaliches
+ * → Tala under Novaliches (the owner's call). A route with nothing drawn either way is no row. A
+ * place's card lists the way round alone (drawnDepartures).
  */
 export function chooserDepartures<V extends Direction>(
   directions: readonly V[],
   back: boolean,
-  near: LngLat | null,
+  way: WayRule = HEAD_FIRST,
 ): Departures<V>[] {
   return byPlace(
     groupByRoute(directions).flatMap((g) => {
-      const v =
-        g.directions.find((d) => isDrawn(d) && isOnWay(d, g.directions, back, near)) ??
-        g.directions.find(isDrawn);
+      const onWay = (d: V) => isLoop(d) || way(d, g.directions) === back;
+      const v = g.directions.find((d) => isDrawn(d) && onWay(d)) ?? g.directions.find(isDrawn);
       return v ? [v] : [];
     }),
   );
@@ -132,11 +133,11 @@ export function listedDepartures<V extends Direction>(
   directions: readonly V[],
   back: boolean,
   listing: Listing,
-  near: LngLat | null,
+  way: WayRule = HEAD_FIRST,
 ): Departures<V>[] {
   return listing === 'every-line'
-    ? chooserDepartures(directions, back, near)
-    : drawnDepartures(directions, back, near);
+    ? chooserDepartures(directions, back, way)
+    : drawnDepartures(directions, back, way);
 }
 
 /** One RouteCard: a place, and the drawn directions it lists. */
@@ -164,10 +165,10 @@ export interface RouteCardGroup<V extends Direction> extends Departures<V> {
 export function routeCards<V extends Direction>(
   directions: readonly V[],
   back: boolean,
-  listing: Listing,
-  near: LngLat | null,
+  listing: Listing = 'way-round',
+  way: WayRule = HEAD_FIRST,
 ): RouteCardGroup<V>[] {
-  const cards = listedDepartures(directions, back, listing, near).flatMap((place) => {
+  const cards = listedDepartures(directions, back, listing, way).flatMap((place) => {
     const byCard = new Map<string, RouteCardGroup<V>>();
     for (const d of place.directions) {
       const railway = railwayOf(d.v);
@@ -201,17 +202,16 @@ function cardRank(card: { railway: RailwayVehicle | null; livery: Livery }): num
 }
 
 /**
- * The direction a route opens with when it is picked as a whole: the outbound when it has a line,
- * else the return — predictable, and ⇄ is one tap away (the owner's call). Null only for a route
- * with nothing drawn, which no tap can reach.
+ * The direction a route opens with when it is picked as a whole: its default way by `way` when it
+ * has a line, else the other — predictable, and ⇄ is one tap away (the owner's call). Null only
+ * for a route with nothing drawn, which no tap can reach.
  */
-export function directionToOpen<V extends Direction>(directions: readonly V[]): V | null {
-  return (
-    directions.find((v) => !v.reversed && isDrawn(v)) ??
-    directions.find(isDrawn) ??
-    directions[0] ??
-    null
-  );
+export function directionToOpen<V extends Direction>(
+  directions: readonly V[],
+  way: WayRule = HEAD_FIRST,
+): V | null {
+  const drawn = directions.filter(isDrawn);
+  return drawn.find((v) => !way(v, directions)) ?? drawn[0] ?? directions[0] ?? null;
 }
 
 /**
@@ -260,32 +260,33 @@ export function otherRoutesFrom<V extends Direction>(all: readonly V[], of: V): 
   );
 }
 
+/** The way control's word where no bound names a way: what commuters call it (the owner's call). */
+export const VICE_VERSA = 'Vice Versa';
+
 /**
- * The word for the way that is showing, a list's and a trip's: Papunta, there, or Pabalik, back —
- * on a list its default way (compass-way.ts) or turned. Where a tap leads is switchWord's. On a
- * train, the bound riders and operators say (railBound; the owner's call), when one fits every
- * direction on show: jeeps beside trains, two bounds, or the ferry, which has none, keep Papunta
- * and Pabalik. Only loops showing, it is LOOP_WORD.
+ * The word for the way that is showing, a list's and a trip's. On a train, the bound riders and
+ * operators say (railBound; the owner's call), when one fits every direction on show; jeeps, jeeps
+ * beside trains, two bounds, or the ferry, which has none, show VICE_VERSA: on a list each route
+ * goes its own way round (compass-way.ts), so no "there" or "back" fits them all. Only loops
+ * showing, it is LOOP_WORD. Where a tap leads is switchWord's.
  */
-export function wayWord(back: boolean, showing: readonly Direction[]): string {
+export function wayWord(showing: readonly Direction[]): string {
   // Loops go neither there nor back: when only loops show, the word is theirs.
   if (showing.length > 0 && showing.every(isLoop)) return LOOP_WORD;
   const bounds = new Set(showing.map(railBound));
   const [bound] = bounds;
-  if (bounds.size === 1 && bound) return bound;
-  return back ? 'Pabalik' : 'Papunta';
+  return bounds.size === 1 && bound ? bound : VICE_VERSA;
 }
 
 /**
  * The way a tap leads to, not the way showing: what the way control says after its name, and the
- * hintuan card's SWITCH. Pabalik on a Papunta trip, Papunta on a Pabalik one; on a train the other
- * bound, Southbound on a Northbound card, by wayWord's one-word-fits-all rule.
+ * hintuan card's SWITCH. On a train the other bound, Southbound on a Northbound card, by
+ * wayWord's one-word-fits-all rule; else VICE_VERSA.
  */
-export function switchWord(back: boolean, showing: readonly Direction[]): string {
+export function switchWord(showing: readonly Direction[]): string {
   const bounds = new Set(showing.map(railBound));
   const [bound] = bounds;
-  if (bounds.size === 1 && bound) return otherBound(bound);
-  return back ? 'Papunta' : 'Pabalik';
+  return bounds.size === 1 && bound ? otherBound(bound) : VICE_VERSA;
 }
 
 /**
@@ -296,8 +297,8 @@ export function switchWord(back: boolean, showing: readonly Direction[]): string
 export function otherWayHasRoutes<V extends Direction>(
   directions: readonly V[],
   back: boolean,
-  near: LngLat | null,
+  way: WayRule = HEAD_FIRST,
 ): boolean {
   const twoEnded = directions.filter((v) => !isLoop(v));
-  return drawnDepartures(twoEnded, !back, near).length > 0;
+  return drawnDepartures(twoEnded, !back, way).length > 0;
 }

@@ -18,8 +18,8 @@ const dir = (id, route, reversed = false, drawn = true) => ({
     ? {
         type: 'LineString',
         coordinates: [
-          [121.0, 14.71],
           [121.0, 14.7],
+          [121.0, 14.71],
         ],
       }
     : null,

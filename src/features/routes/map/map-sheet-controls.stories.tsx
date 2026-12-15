@@ -4,7 +4,7 @@ import { expect, fn, within } from 'storybook/test';
 import { MapSheetControls } from './map-sheet-controls';
 import type { Direction } from '../model/routes';
 
-/** Sample data only, shaped like the published map: a jeep's two ways, 8 km straight south. */
+/** Sample data only, shaped like the published map: a jeep's two ways, 8 km straight north. */
 function direction(key: string, name: string, reversed: boolean): Direction {
   return {
     id: key + (reversed ? '-back' : '-out'),
@@ -15,8 +15,8 @@ function direction(key: string, name: string, reversed: boolean): Direction {
     shape: {
       type: 'LineString',
       coordinates: [
-        [121.04, 14.77],
         [121.04, 14.7],
+        [121.04, 14.77],
       ],
     },
     reversed,
@@ -56,7 +56,6 @@ const listOf = (candidates: readonly Direction[]) => ({
   back: false,
   listing: 'every-line' as const,
   modePicks: [],
-  near: null,
 });
 
 /**

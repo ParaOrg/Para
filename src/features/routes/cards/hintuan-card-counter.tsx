@@ -6,7 +6,7 @@ interface HintuanCardCounterProps {
   count: string;
   /** The word on SWITCH (switchWord); null with only loops showing, which have no way back: no SWITCH. */
   word: string | null;
-  /** Whether the other way round is showing, for the suites (`data-back`). */
+  /** Whether the other way round is showing: pressed for a screen reader, `data-back` for the suites. */
   isBack: boolean;
   /** False when there is no box passed the other way; SWITCH then rests disabled. */
   canSwitch: boolean;
@@ -43,6 +43,7 @@ export function HintuanCardCounter({
             size="small"
             label={word}
             data-testid="card-flip"
+            aria-pressed={isBack}
             data-back={isBack}
             disabled={!canSwitch}
             onClick={onFlip}

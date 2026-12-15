@@ -1,13 +1,12 @@
 import type { ComponentProps, ReactNode } from 'react';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
-import type { LngLat } from '@/shared/utils/geo';
 
 import type { RouteCardStack } from './route-card-stack';
 import { RouteListCards } from './route-list-cards';
 import { routeListShown } from './route-list-shown';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
-import type { Listing } from '../model/departures';
+import type { Listing, WayRule } from '../model/departures';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
 import type { ModeFilterControl } from '../model/mode-filter';
@@ -18,10 +17,10 @@ interface Props {
   routes: readonly Direction[];
   /** The hotspots under the tap, listed first. */
   hotspots?: readonly Hotspot[];
-  /** Whether the routes are turned (Vice Versa) rather than each its default way (compass-way.ts). */
+  /** Whether the routes are turned (Vice Versa) rather than each its default way, by `way`. */
   back: boolean;
-  /** Where the commuter was as the list was built, which decides each route's default way; null: none known. */
-  near: LngLat | null;
+  /** Which way round each route goes by default (WayRule): the page's; without one, head first. */
+  way?: WayRule;
   /**
    * Under a tap, `every-line`: a route with nothing drawn the way round
    * showing is listed by its drawn direction (chooserDepartures). Behind a
@@ -78,7 +77,7 @@ export function RouteCardList({
   routes,
   hotspots = [],
   back,
-  near,
+  way,
   listing,
   selection,
   onRoute,
@@ -90,7 +89,7 @@ export function RouteCardList({
   end,
 }: Props) {
   const picks = modeFilter?.picks ?? [];
-  const shown = routeListShown(routes, hotspots, back, listing, picks, near);
+  const shown = routeListShown(routes, hotspots, back, listing, picks, way);
 
   return (
     <BottomSheet
@@ -114,7 +113,7 @@ export function RouteCardList({
           hotspots={hotspots}
           back={back}
           listing={listing}
-          near={near}
+          way={way}
           modeFilter={modeFilter}
           selection={selection}
           onRoute={onRoute}

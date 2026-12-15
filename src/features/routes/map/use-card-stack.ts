@@ -1,8 +1,6 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useState, type RefObject } from 'react';
 
-import type { LngLat } from '@/shared/utils/geo';
-
 import { useRideColours } from './direction-arrows';
 import { useLitLineColour } from './lighting';
 import { LIT_LINE, LIVERY_LINE, type LineLook } from './livery-line';
@@ -11,7 +9,7 @@ import type { Highlight } from './use-saved-routes';
 import { useSharedHeight } from './use-shared-height';
 import { isChoosing, tripBack, tripBehindHolds } from '../cards/card-stack';
 import { useTripLivery } from '../cards/use-trip-livery';
-import { routeCards, sharingAnEnd, type Listing } from '../model/departures';
+import { routeCards, sharingAnEnd, type Listing, type WayRule } from '../model/departures';
 import type { Livery } from '../model/liveries';
 import type { Direction } from '../model/routes';
 
@@ -19,9 +17,9 @@ interface Routes<V extends Direction> {
   directions: readonly V[];
   selected: V | null;
   candidates: readonly V[];
-  /** Which way round the list shows them, and where the commuter was as it was built. */
+  /** Which way round the list shows them, and its rule for each route's default way. */
   back: boolean;
-  near: LngLat | null;
+  way: WayRule;
   /** Whether the list lists every line, or the way round alone. */
   listing: Listing;
   highlight: Highlight | null;
@@ -79,7 +77,7 @@ export function useCardStack<V extends Direction, S extends { id: string }>(
   // camera (the owner's call). Only while the list is up: behind a place's card, none (showingOf).
   const onlyPlace =
     choosing && !hotspots.selected
-      ? routeCards(saved.candidates, saved.back, saved.listing, saved.near)
+      ? routeCards(saved.candidates, saved.back, saved.listing, saved.way)
       : [];
   const onlyLivery = onlyPlace.length === 1 ? onlyPlace[0].livery : null;
   // What is lit wears the colour of the card it answers: the open trip's, the
@@ -101,7 +99,7 @@ export function useCardStack<V extends Direction, S extends { id: string }>(
   if (tripBehind && !tripBehindHolds(!!saved.selected, !!hotspots.selected)) setTripBehind(null);
 
   const trip = saved.selected;
-  const back = tripBack(trip, saved.directions, !!hotspots.selected || choosing, saved.near);
+  const back = tripBack(trip, saved.directions, !!hotspots.selected || choosing, saved.way);
 
   return {
     /** What the route list lists, and whether it is up. */

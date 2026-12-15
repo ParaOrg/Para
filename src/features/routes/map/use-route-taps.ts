@@ -1,13 +1,10 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useState, type RefObject } from 'react';
 
-import type { LngLat } from '@/shared/utils/geo';
-
 import { ROUTES_HIT_LAYER, bindHover, resolveTap, tapTargets } from './tap';
 import { isEmptyTapAnswered } from './use-empty-map-tap';
 import type { Highlight } from './use-saved-routes';
-import { backOf } from '../model/compass-way';
-import { directionToOpen, type Listing } from '../model/departures';
+import { directionToOpen, type Listing, type WayRule } from '../model/departures';
 import { isLoop, type Direction } from '../model/routes';
 
 /*
@@ -31,18 +28,20 @@ export function useRouteTaps<T extends Direction>(
     byId: RefObject<Map<string, T>>;
     shown: RefObject<readonly string[]>;
     back: RefObject<boolean>;
+    /** The list's rule from where the commuter is now, for a tap that opens one route. */
+    wayNow: () => WayRule;
   },
   set: {
     highlight: (h: Highlight | null) => void;
     selectedId: (id: string | null) => void;
-    /** Lists them, and gives where the commuter is, from which the list goes (compass-way.ts). */
-    candidates: (c: T[]) => LngLat | null;
+    /** Lists them, and gives the new list's rule for each route's default way. */
+    candidates: (c: T[]) => WayRule;
     back: (b: boolean) => void;
     listing: (l: Listing) => void;
   },
 ) {
   // Refs and setters: the same each render, so the click is bound once per map.
-  const { drawing, byId, shown, back } = read;
+  const { drawing, byId, shown, back, wayNow } = read;
   const {
     highlight: setHighlight,
     selectedId: setSelectedId,
@@ -76,27 +75,30 @@ export function useRouteTaps<T extends Direction>(
         // on different roads, tapping the other one must open it. Where both
         // overlap, the one already shown stays (a tap on the lit Novaliches →
         // Tala must not open Tala → Novaliches); with neither shown, the
-        // outbound rule decides.
+        // list's rule decides, from where the commuter is now (directionToOpen).
         const under = out.routeIds.map((id) => byId.current.get(id)).filter((v) => !!v);
         const routeId = under[0]?.routeId;
         const open =
           under.length === 1
             ? under[0]
             : (under.find((v) => shown.current.includes(v.id)) ??
-              directionToOpen(all.filter((v) => v.routeId === routeId)));
+              directionToOpen(
+                all.filter((v) => v.routeId === routeId),
+                wayNow(),
+              ));
         setSelectedId(open?.id ?? null);
         setCandidates([]);
       } else if (out.kind === 'several') {
         const keys = new Set(out.routeKeys);
         setSelectedId(null);
-        const near = setCandidates(all.filter((v) => keys.has(v.routeId)));
+        const rule = setCandidates(all.filter((v) => keys.has(v.routeId)));
         // Every line under the finger is listed, whichever way round it runs.
         setListing('every-line');
         // The way round under the finger: each route's default way where one
         // on it was hit, turned where only turned ones were — so a tap on a
         // line the other way round turns to it — and, where a line shown was
         // hit, the way round already shown.
-        const way = (v: T) => backOf(v, all, near);
+        const way = (v: T) => rule(v, all);
         // A loop has no way back to be under the finger: only the two-ended routes decide it.
         const hit = out.routeIds
           .map((id) => byId.current.get(id))
@@ -137,6 +139,7 @@ export function useRouteTaps<T extends Direction>(
     byId,
     shown,
     back,
+    wayNow,
     setHighlight,
     setSelectedId,
     setCandidates,

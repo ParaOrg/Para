@@ -9,7 +9,7 @@ const meta = {
   component: HintuanCardCounter,
   args: {
     count: '2 routes pass here',
-    word: 'Pabalik',
+    word: 'Vice Versa',
     isBack: false,
     canSwitch: true,
     onFlip: fn(),
@@ -26,7 +26,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The way there showing: SWITCH names where a tap leads. */
+/** Each route its default way showing: SWITCH says Vice Versa, as the map's control does. */
 export const Default: Story = {};
 
 /** One route: the verb agrees with the count. */
@@ -35,8 +35,8 @@ export const OneRoute: Story = { args: { count: '1 route passes here' } };
 /** No box is passed the other way: SWITCH rests disabled. */
 export const NothingTheOtherWay: Story = { args: { canSwitch: false } };
 
-/** The way back showing. */
-export const TheWayBack: Story = { args: { isBack: true, word: 'Papunta' } };
+/** The other way round showing: the same word, pressed for a screen reader. */
+export const TheWayBack: Story = { args: { isBack: true } };
 
 /** Only loops pass here: they have no way back, so no SWITCH at all. */
 export const OnlyLoops: Story = {

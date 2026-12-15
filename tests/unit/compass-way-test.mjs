@@ -1,31 +1,54 @@
-// Which way round a route list shows each route (src/features/routes/model/compass-way.ts, and
-// departures in departures.ts): from the end nearer the commuter; with no place for them, or
-// neither end clearly nearer, from the north end, or the east end on a route mainly east–west.
-// Vice Versa turns every route.
+// Which way round the public map's route list shows each route (src/features/routes/model/
+// compass-way.ts, the WayRule handed to departures.ts): from the end nearer the commuter; with no
+// place for them, or neither end clearly nearer, from the north end, or the east end on a route
+// mainly east–west. Vice Versa turns every route. The ‹ fan (card-stack.ts, tripBack) and Vice
+// Versa's words (list-way.ts, listWay) read the same rule.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/compass-way-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { tripBack } from '../../src/features/routes/cards/card-stack.ts';
+import { listWay } from '../../src/features/routes/cards/list-way.ts';
 import {
   backOf,
-  isOnWay,
+  compassWay,
   NEARER_BY_M,
   routeEnds,
   startsAtTail,
 } from '../../src/features/routes/model/compass-way.ts';
-import { departures, otherWayHasRoutes } from '../../src/features/routes/model/departures.ts';
+import {
+  departures,
+  directionToOpen,
+  HEAD_FIRST,
+  otherWayHasRoutes,
+} from '../../src/features/routes/model/departures.ts';
+import { NO_PICKS } from '../../src/features/routes/model/mode-filter.ts';
 import { railBound } from '../../src/features/routes/model/rail-codes.ts';
 
-/** A route's two directions between `head` and `tail`, straight, named `Head → Tail`. Sample data. */
-const route = (id, [headName, head], [tailName, tail]) =>
+const COMPASS = compassWay(null);
+
+/**
+ * A route's two directions between `head` and `tail`, straight, named `Head → Tail`; its way back
+ * a slot, with no line, when `isBackDrawn` is false. Sample data.
+ */
+const route = (id, [headName, head], [tailName, tail], isBackDrawn = true) =>
   [false, true].map((reversed) => ({
     id: `${id}-${reversed ? 'back' : 'out'}`,
     routeId: id,
     name: reversed ? `${tailName} → ${headName}` : `${headName} → ${tailName}`,
     reversed,
-    shape: { type: 'LineString', coordinates: reversed ? [tail, head] : [head, tail] },
-    route: { id, name: `${headName} – ${tailName}`, mode: 'bus' },
+    shape:
+      reversed && !isBackDrawn
+        ? null
+        : { type: 'LineString', coordinates: reversed ? [tail, head] : [head, tail] },
+    route: {
+      id,
+      name: `${headName} – ${tailName}`,
+      mode: 'bus',
+      headHotspotId: headName,
+      tailHotspotId: tailName,
+    },
   }));
 
 // The owner's example, its ends where the published map has them.
@@ -79,8 +102,10 @@ test('the commuter about as far from both ends, or not located, goes by the comp
 test('a loop has no ends, and is on both ways round', () => {
   const loop = { ...pitxPalay[0], route: { ...pitxPalay[0].route, isLoop: true } };
   assert.equal(routeEnds([loop]), null);
-  assert.equal(isOnWay(loop, [loop], false, null), true);
-  assert.equal(isOnWay(loop, [loop], true, null), true);
+  for (const back of [false, true]) {
+    const shown = departures([loop], back, COMPASS).flatMap((p) => p.directions.map((d) => d.v));
+    assert.deepEqual(shown, [loop]);
+  }
 });
 
 test('a slot is decided by its drawn direction’s line, the same way round as its route', () => {
@@ -92,23 +117,70 @@ test('a slot is decided by its drawn direction’s line, the same way round as i
 
 test('routes sharing a place leave from it together, and Vice Versa turns them all', () => {
   const all = [...pitxPalay, ...palayKamuning];
-  assert.deepEqual(listed(departures(all, false, null)), [['S. Palay', ['PITX', 'GMA Kamuning']]]);
-  assert.deepEqual(listed(departures(all, true, null)), [
+  assert.deepEqual(listed(departures(all, false, COMPASS)), [
+    ['S. Palay', ['PITX', 'GMA Kamuning']],
+  ]);
+  assert.deepEqual(listed(departures(all, true, COMPASS)), [
     ['PITX', ['S. Palay']],
     ['GMA Kamuning', ['S. Palay']],
   ]);
-  assert.equal(otherWayHasRoutes(all, false, null), true);
+  assert.equal(otherWayHasRoutes(all, false, COMPASS), true);
 });
 
 test('by PITX, the list starts there; Vice Versa still turns every route', () => {
   const all = [...pitxPalay, ...palayKamuning];
   const byPitx = [120.995, 14.515];
   // GMA Kamuning is nearer PITX than S. Palay is: that route leaves from it, northbound too.
-  assert.deepEqual(listed(departures(all, false, byPitx)), [
+  assert.deepEqual(listed(departures(all, false, compassWay(byPitx))), [
     ['PITX', ['S. Palay']],
     ['GMA Kamuning', ['S. Palay']],
   ]);
-  assert.deepEqual(listed(departures(all, true, byPitx)), [['S. Palay', ['PITX', 'GMA Kamuning']]]);
+  assert.deepEqual(listed(departures(all, true, compassWay(byPitx))), [
+    ['S. Palay', ['PITX', 'GMA Kamuning']],
+  ]);
+});
+
+test('a route drawn northward shows its way back by default, and so does its ‹ and Vice Versa', () => {
+  // PITX – S. Palay, drawn from PITX; Novaliches – S. Palay, mainly east–west from its east end,
+  // drawn one way only. They share a tail, S. Palay, so drawn as they are they would fan together.
+  const novaliches = route('nova', ['Novaliches', [121.2, 14.85]], PALAY, false);
+  const all = [...pitxPalay, ...novaliches];
+  const [pitxOut, pitxBack] = pitxPalay;
+  assert.equal(COMPASS(pitxOut, all), true, 'PITX → S. Palay is the turned way');
+  assert.equal(COMPASS(pitxBack, all), false, 'S. Palay → PITX is the default');
+  // As drawn, PITX → S. Palay fans with Novaliches → S. Palay; by the compass it is listed turned
+  // and Novaliches → S. Palay not, so S. Palay → PITX is the one that fans with it.
+  assert.equal(tripBack(pitxOut, all, false, HEAD_FIRST), 'fan');
+  assert.equal(tripBack(pitxBack, all, false, HEAD_FIRST), null);
+  assert.equal(tripBack(pitxOut, all, false, COMPASS), null);
+  assert.equal(tripBack(pitxBack, all, false, COMPASS), 'fan');
+  assert.deepEqual(listed(departures(all, false, COMPASS)), [
+    ['S. Palay', ['PITX']],
+    ['Novaliches', ['S. Palay']],
+  ]);
+  assert.deepEqual(listWay(all, false, 'way-round', NO_PICKS, COMPASS), {
+    way: 'Vice Versa',
+    wayTo: 'Vice Versa',
+    isSwitchable: true,
+  });
+  // A lone tap on the route opens it the way the list would show it.
+  assert.equal(directionToOpen(pitxPalay, COMPASS), pitxBack);
+  assert.equal(directionToOpen(pitxPalay, HEAD_FIRST), pitxOut);
+});
+
+test('a trip’s ‹ opens the list at the back that shows it, by the rule that offered the ‹', () => {
+  // useSavedRoutes' openList sets back = way(showing, all), the rule tripBack read: under it the
+  // list always holds the trip.
+  const all = [...pitxPalay, ...palayKamuning];
+  for (const way of [COMPASS, compassWay([120.995, 14.515]), HEAD_FIRST]) {
+    for (const trip of all) {
+      const shown = departures(all, way(trip, all), way).flatMap((p) => p.directions);
+      assert.ok(
+        shown.some((d) => d.v === trip),
+        trip.name,
+      );
+    }
+  }
 });
 
 test('every train on the committed map shows Southbound or Westbound by default, as its bound says', () => {
@@ -127,7 +199,7 @@ test('every train on the committed map shows Southbound or Westbound by default,
     }));
   assert.equal(new Set(trains.map((v) => v.routeId)).size, 3, 'LRT-1, LRT-2 and MRT-3');
   for (const back of [false, true]) {
-    const shown = departures(trains, back, null).flatMap((p) => p.directions.map((d) => d.v));
+    const shown = departures(trains, back, COMPASS).flatMap((p) => p.directions.map((d) => d.v));
     const want = back ? ['Northbound', 'Eastbound'] : ['Southbound', 'Westbound'];
     for (const v of shown) assert.ok(want.includes(railBound(v)), `${v.name}: ${railBound(v)}`);
     assert.equal(shown.length, 3);

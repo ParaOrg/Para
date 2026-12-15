@@ -7,10 +7,9 @@ import { loadOnce } from './load-once';
 import { perFrame, type PerFrame } from './per-frame';
 import { RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers';
 import { litOf, shownOf, showingOf, steady } from './routes-shown';
-import { useListWay } from './use-list-way';
+import { useListWay, type WayFrom } from './use-list-way';
 import { useRouteTaps } from './use-route-taps';
 import { useSavedRoutesLayers } from './use-saved-routes-layers';
-import { backOf } from '../model/compass-way';
 import type { Listing } from '../model/departures';
 import type { Livery } from '../model/liveries';
 import { NO_PICKS, passesModePicks, picksForNewList, type ModePicks } from '../model/mode-filter';
@@ -67,6 +66,7 @@ export function useSavedRoutes<T extends Direction>(
     hiddenDirectionId?: string | null;
     loadLine?: (id: string) => Promise<LineStringGeoJSON | null>;
     shouldKeepPicks?: boolean; // The public map's: a new list keeps the kinds picked (MapFilter).
+    wayFrom?: WayFrom; // The public map's way round for a list (useListWay).
   } = {},
 ) {
   // The rows as loaded, and the full lines read since, by direction.
@@ -101,7 +101,7 @@ export function useSavedRoutes<T extends Direction>(
    * chooser. Empty otherwise. The hotspots hook keeps the hotspot half of the same tap.
    */
   const [candidates, setCandidates] = useState<T[]>([]);
-  const { back, setBack, near, locate, startList } = useListWay(); // The list's way round.
+  const { back, setBack, way, locate, startList, wayNow } = useListWay(opts.wayFrom);
   /**
    * What the list lists: under a tap, every line under the finger, a route with nothing drawn the
    * way round shown by its other (the owner's call); behind a trip opened on its own, the routes
@@ -168,11 +168,11 @@ export function useSavedRoutes<T extends Direction>(
       setSelectedId(null);
       setCandidates([...directions]);
       setModePicks(NO_PICKS);
-      setBack(backOf(showing, directions, startList()));
+      setBack(way(showing, directions)); // By the rule held, as the ‹ that offered it (tripBack).
       setListing('way-round');
       setHighlight(null);
     },
-    [setBack, startList],
+    [setBack, way],
   );
 
   // The full lines asked for, and those whose read failed.
@@ -256,9 +256,9 @@ export function useSavedRoutes<T extends Direction>(
         listing,
         directions,
         cardShows,
-        near,
+        way,
       ),
-    [candidates, modePicks, back, listing, directions, cardShows, near],
+    [candidates, modePicks, back, listing, directions, cardShows, way],
   );
   // Each kept one array while it holds the same (steady): an unrelated
   // line's arrival lights nothing new, and the chevrons flow on.
@@ -360,7 +360,7 @@ export function useSavedRoutes<T extends Direction>(
 
   const lineTaps = useRouteTaps(
     map,
-    { drawing: drawingRef, byId, shown: shownRef, back: backRef },
+    { drawing: drawingRef, byId, shown: shownRef, back: backRef, wayNow },
     {
       highlight: setHighlight,
       selectedId: setSelectedId,
@@ -384,7 +384,7 @@ export function useSavedRoutes<T extends Direction>(
     openList,
     candidates,
     back,
-    near, // Where the commuter was as the list was built (useListWay).
+    way, // The list's rule for each route's default way (useListWay).
     locate,
     listing,
     flip,

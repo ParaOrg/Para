@@ -1,12 +1,10 @@
 import type { ComponentProps, ReactNode } from 'react';
 
-import type { LngLat } from '@/shared/utils/geo';
-
 import { ModeFilterEmpty } from './mode-filter-empty';
 import { RouteCardStack } from './route-card-stack';
 import { RouteListHotspotRows } from './route-list-hotspot-rows';
 import type { RouteListShown } from './route-list-shown';
-import type { Listing } from '../model/departures';
+import type { Listing, WayRule } from '../model/departures';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
 import type { ModeFilterControl } from '../model/mode-filter';
@@ -19,8 +17,8 @@ interface RouteListCardsProps {
   hotspots: readonly Hotspot[];
   back: boolean;
   listing: Listing;
-  /** Where the commuter was as the list was built (RouteCardStack's `near`). */
-  near: LngLat | null;
+  /** The list's way rule (RouteCardStack's `way`). */
+  way?: WayRule;
   /** The filter, for ModeFilterEmpty's way back to All. */
   modeFilter?: ModeFilterControl;
   /** The Selected card and what picks or lets one go: the studio's alone (RouteCardStack). */
@@ -43,7 +41,7 @@ export function RouteListCards({
   hotspots,
   back,
   listing,
-  near,
+  way,
   modeFilter,
   selection,
   onRoute,
@@ -62,7 +60,7 @@ export function RouteListCards({
         routes={shown.routes}
         back={back}
         listing={listing}
-        near={near}
+        way={way}
         selection={selection}
         onRoute={onRoute}
         testId="chooser"

@@ -1382,8 +1382,8 @@ const farelessIds = new Set(
 const turnedIds = new Set(
   await page.evaluate(
     (directions) =>
-      import('/src/features/routes/model/compass-way.ts').then(({ backOf }) =>
-        directions.filter((v) => backOf(v, directions, null)).map((v) => v.id),
+      import('/src/features/routes/model/compass-way.ts').then(({ compassWay }) =>
+        directions.filter((v) => compassWay(null)(v, directions)).map((v) => v.id),
       ),
     fileDirections,
   ),
@@ -5712,8 +5712,12 @@ if (runsPart(2)) {
       const ends = fan.map((d) => (d.name ?? '').split(' → '));
       const cards = await page.evaluate(
         ({ directions, back }) =>
-          import('/src/features/routes/model/departures.ts').then(
-            ({ routeCards }) => routeCards(directions, back, 'way-round', null).length,
+          Promise.all([
+            import('/src/features/routes/model/departures.ts'),
+            import('/src/features/routes/model/compass-way.ts'),
+          ]).then(
+            ([{ routeCards }, { compassWay }]) =>
+              routeCards(directions, back, 'way-round', compassWay(null)).length,
           ),
         { directions: fan, back: listBack(fannedOne) },
       );

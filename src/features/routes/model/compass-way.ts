@@ -1,14 +1,17 @@
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
+import type { WayRule } from './departures';
 import { boundOfStep, stepBetween } from './facing-bound';
 import { directionLine, isDrawn, isLoop, type Direction } from './routes';
 
 /*
- * Which way round a route list shows each route: one rule for the cards, the list under a tap,
- * Vice Versa's words and whether it can turn. By default a route leaves from the end nearer the
- * commuter; with no place for them, or neither end clearly nearer, from its north end, or its east
- * end on a route that runs mainly east–west. Vice Versa (`back`) turns every route. Routes that
- * share a place so read from it together: S. Palay → PITX beside S. Palay → GMA Kamuning.
+ * Which way round the public map's route list shows each route: one rule (compassWay) for the
+ * cards, the list under a tap, the lines it lights, Vice Versa, the ‹ fan and a lone route's tap,
+ * handed to them as a WayRule, so only this page carries it (the studio keeps HEAD_FIRST). By
+ * default a route leaves from the end nearer the commuter; with no place for them, or neither end
+ * clearly nearer, from its north end, or its east end on a route that runs mainly east–west. Vice
+ * Versa (`back`) turns every route. Routes that share a place so read from it together: S. Palay
+ * → PITX beside S. Palay → GMA Kamuning.
  */
 
 /**
@@ -65,12 +68,7 @@ export function backOf(
   return direction.reversed !== (ends ? startsAtTail(ends, near) : false);
 }
 
-/** Whether a list shows `direction` the way round `back` has it. A loop is on both. */
-export function isOnWay(
-  direction: Direction,
-  all: readonly Direction[],
-  back: boolean,
-  near: LngLat | null,
-): boolean {
-  return isLoop(direction) || backOf(direction, all, near) === back;
+/** The public map's WayRule from `near`, where the commuter was as the list was built. */
+export function compassWay(near: LngLat | null): WayRule {
+  return (direction, all) => backOf(direction, all, near);
 }

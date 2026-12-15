@@ -35,6 +35,7 @@ import { useMapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
+import { compassWay } from '@/features/routes/model/compass-way';
 import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import { fetchLine } from '@/features/routes/published/fetch-line';
 import {
@@ -86,11 +87,11 @@ export function PublicMapApp() {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
-  // One index, fetched once, shared by both hooks; a direction's full line
-  // read as it is lit (fetch-line.ts).
+  // One index, fetched once, shared by both hooks; a line read as it is lit (fetch-line.ts).
   const saved = useSavedRoutes(map, loadDirectionsFromFile, {
     loadLine: fetchLine,
     shouldKeepPicks: true,
+    wayFrom: compassWay, // A list's routes from the commuter's nearer end, else by the compass.
   });
   // While a trip is open, the map lights only the trip.
   const hotspots = useSavedHotspots(map, loadHotspotsFromFile, {
@@ -144,8 +145,7 @@ export function PublicMapApp() {
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
   useEffect(() => (map ? followTrackpadWheel(map) : undefined), [map]); // Apple Maps' trackpad.
   const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
-  // The footbridges from street level in, fetched the first time it is reached (.scratch/footbridges).
-  useFootbridges(map);
+  useFootbridges(map); // From street level in, fetched when first reached (.scratch/footbridges).
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
   const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 

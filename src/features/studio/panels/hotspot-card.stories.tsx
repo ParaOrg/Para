@@ -181,8 +181,8 @@ const drawn = (
   shape: {
     type: 'LineString',
     coordinates: [
-      [121.04, 14.7 + km / 111.2],
       [121.04, 14.7],
+      [121.04, 14.7 + km / 111.2],
     ],
   },
   reversed,
