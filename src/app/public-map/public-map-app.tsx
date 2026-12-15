@@ -119,8 +119,6 @@ export function PublicMapApp() {
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  // At rest (no list, trip or place card open), the routes face from where the commuter is now.
-  nearer.settle(saved.candidates.length === 0 && !saved.selected && !hotspots.selected);
   const { where, handleWhere } = useCommuterWhere(nearer.locate);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
@@ -131,6 +129,7 @@ export function PublicMapApp() {
   // what the lit routes wear (useRouteCards); RouteCards draws them.
   const routeCards = useRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
   const { cards, camera } = routeCards;
+  nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
   const [exploreRest, setExploreRest] = useState<ExploreRest>('open'); // Whole, then Low once a card opened.
   if (cards.open && exploreRest === 'open') setExploreRest('low'); // Back from a card: Low (the owner).

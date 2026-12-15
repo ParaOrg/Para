@@ -116,8 +116,11 @@ test('a fix while something is open waits, and the map coming to rest takes it',
   await act(async () => nearer().locate(BY_PITX));
   await act(async () => nearer().startList());
   const byPitx = nearer().way;
+  const { startList } = nearer();
+  await act(async () => nearer().locate([121.0, 14.7]));
   await act(async () => nearer().locate([121.05, 14.85]));
   assert.equal(nearer().way, byPitx, 'the trip open: the held place waits');
+  assert.equal(nearer().startList, startList, 'and the tap bound with startList stays bound');
   await nearer.setIdle(true);
   assert.notEqual(nearer().way, byPitx, 'closed: the idle map takes where the commuter is');
   assert.equal(nearer().way(out, pitxPalay), true, 'by S. Palay: S. Palay → PITX');
