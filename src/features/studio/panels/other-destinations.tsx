@@ -4,7 +4,7 @@ import type { OtherRoute } from '@/features/routes/cards/trip-more-routes';
 import { CircleArrowRightIcon } from '@/shared/ui/route-icons';
 
 interface OtherDestinationsProps {
-  /** The other routes out of where this direction starts (otherRoutesFrom). None: no section. */
+  /** The other routes with an end at this direction's start place, leaving it (otherRoutesFrom). None: no section. */
   destinations: readonly OtherRoute[];
   /** A row tapped: that route opens in this one's place. */
   onOpen: (id: string) => void;
