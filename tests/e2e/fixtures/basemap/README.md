@@ -19,6 +19,13 @@ The styles are copied as they are; the stand-in puts `tiles.openfreemap.org` in 
 request for any other fails the suite, naming the range, and the range is then copied in from
 the same demotiles commit.
 
+Para's own fonts (Livvic) are not kept here: OpenFreeMap holds none, and it answers no font stack
+(`Livvic SemiBold,Noto Sans Bold`), so this stand-in answers neither. The own tiles server's
+stand-in (`../../own-tiles-stand-in.mjs`) answers a stack as the Worker does, from the files the
+tiles build uploads (`scripts/tiles/fonts/`), then from the fonts here. A stack's range that
+fails a suite is one Livvic does not hold: copy that range of the stack's Noto Sans in here, the
+same way as above.
+
 `stand-in.pbf` is the one tile served for every z/x/y: a `water` polygon over the whole tile
 (class `ocean`) and a `transportation` line across it (class `primary`), so the map draws a fill
 and a line as it does live, and MapLibre compiles those programs at load. Shaded relief
