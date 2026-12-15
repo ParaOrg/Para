@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import type { Fix } from '@/features/routes/model/ride-recording';
 
+import type { RecordingTrail } from './recording-trail';
 import { trailOf } from '../recorder/recording-rules';
 import type { MarkRow, ModeRow } from '../storage/recording-schema';
 

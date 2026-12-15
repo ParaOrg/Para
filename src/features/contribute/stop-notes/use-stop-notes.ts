@@ -1,10 +1,9 @@
 import { useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-
 import type { StopNotesData, StopNotesViewKind } from './stop-notes-view';
 import { makeStopNotesViewAgain } from '../lazy-screens';
+import type { RecordingTrail } from '../map/recording-trail';
 import { keptNote, markFixIndexes } from '../recorder/recording-marks';
 import type { RecordingState } from '../recorder/recording-state';
 

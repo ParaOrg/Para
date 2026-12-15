@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
 
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { useDialogFocus } from '@/shared/hooks/use-dialog-focus';
 import { useEscape } from '@/shared/hooks/use-escape';
@@ -13,6 +12,7 @@ import { StopMap } from './stop-map';
 import { LocationIcon } from './stop-note-icons';
 import { FlagStopIcon } from '../common/flag-stop-icon';
 import { DeleteIcon } from '../common/history-icons';
+import type { RecordingTrail } from '../map/recording-trail';
 
 interface StopMapPopupProps {
   trail: RecordingTrail | null;

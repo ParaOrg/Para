@@ -1,12 +1,12 @@
-// What the map is handed of a recording (src/features/routes/map/recording-trail.ts):
+// What the map is handed of a recording (src/features/contribute/map/recording-trail.ts):
 // a line per walked or ridden run that has somewhere to go, and a dot per switch.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/recording-trail-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { addRecordingTrail, trailData } from '../../src/features/routes/map/recording-trail.ts';
-import { FLAG_IMAGE, FLAG_POINT_X } from '../../src/features/routes/map/trail-flag.ts';
+import { addRecordingTrail, trailData } from '../../src/features/contribute/map/recording-trail.ts';
+import { FLAG_IMAGE, FLAG_POINT_X } from '../../src/features/contribute/map/trail-flag.ts';
 
 const OUT = [
   [121.0, 14.6],

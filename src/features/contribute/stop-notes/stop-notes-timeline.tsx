@@ -1,13 +1,13 @@
 import { useEffect, useId, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { StopMapPopup } from './stop-map-popup';
 import { StopNoteRow } from './stop-note-row';
 import type { RailPlace } from './stop-timeline-rail';
 import { HandQuestion } from '../account/hand-question';
+import type { RecordingTrail } from '../map/recording-trail';
 import type { MarkRow } from '../storage/recording-schema';
 
 export interface StopNotesTimelineProps {
