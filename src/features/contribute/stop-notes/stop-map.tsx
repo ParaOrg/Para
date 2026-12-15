@@ -8,6 +8,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { STOP_MAP_SPAN_M, zoomForSpan } from './map-span';
 import { BASEMAP_REQUESTS, MAKE_STYLE } from '../map/basemap-options';
+import { useLateDressings } from '../map/use-late-dressings';
 
 const NO_TRAIL: RecordingTrail = { lines: [], markers: [], marks: [] };
 
@@ -27,6 +28,7 @@ interface StopMapProps {
 export function StopMap({ trail, at }: StopMapProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   useRecordingTrail(map, trail ?? NO_TRAIL);
+  useLateDressings(map, map !== null);
 
   const handleReady = (made: MapLibreMap) => {
     for (const gesture of [
