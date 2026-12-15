@@ -427,8 +427,8 @@ export function flowChevrons(
   };
   const onEnd = () => {
     // Back to the view itself once it stops, as the steps draw them: two frames on, and only if
-    // nothing has drawn them since. A trackpad's wheel pans in steps a frame apart, each a move
-    // of its own (wheel-navigation.ts): the next step comes first and finds them still held.
+    // nothing has drawn them since. The studio's wheel pans in steps a frame apart, each a move
+    // of its own (use-wheel-navigation.ts): the next step comes first and finds them still held.
     cancelAnimationFrame(settle);
     settle = 0;
     if (held)

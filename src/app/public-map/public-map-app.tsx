@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 
 import {
   CommuterLocation,
@@ -29,6 +29,7 @@ import { METRO_MANILA, MapView } from '@/features/routes/map/map-view';
 import { openingView } from '@/features/routes/map/opening-view';
 import { useFacingRoutes, useHotspotBoxesCloseIn } from '@/features/routes/map/resting-map';
 import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
+import { followTrackpadWheel } from '@/features/routes/map/trackpad-wheel';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
 import { useMapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
@@ -141,6 +142,7 @@ export function PublicMapApp() {
   const locatorTurn = useTurn();
   const offline = useOffline();
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
+  useEffect(() => (map ? followTrackpadWheel(map) : undefined), [map]); // Apple Maps' trackpad.
   const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
   // The footbridges from street level in, fetched the first time it is reached (.scratch/footbridges).
   useFootbridges(map);
@@ -177,11 +179,10 @@ export function PublicMapApp() {
       <h1 className="sr-only">Para</h1>
       {/* Out of reach under the credits, the map and every card alike. */}
       <div inert={credits.state === 'open'} className="contents">
-        {/*
-        No count of routes and hotspots, no +, − or compass: clutter for commuters (the owner).
+        {/* No count of routes and hotspots, no +, − or compass: clutter for commuters (the owner).
         Opened on the busiest spot at about 1 km, drawn once its style is in (`openOn`), or on the
-        commuter once located. Its corner credits step aside for the ⓘ's sheet (MapCreditsDock).
-      */}
+        commuter once located. MapLibre's corner credits step aside: the map's ⓘ (MapCreditsDock)
+        opens them as the Map Data Source sheet. */}
         <MapView
           onReady={setMap}
           onLoadedChange={setIsMapLoaded}
@@ -190,7 +191,6 @@ export function PublicMapApp() {
           openOn={openingView}
           areCreditsShown={credits.isSheetMissing}
           hasMapStyleButton={false}
-          hasTrackpadGestures
         />
         {!credits.isSheetMissing && (
           <div className={cn('contents', CREDITS_HIDDEN_AT_FULL)}>
