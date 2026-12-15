@@ -1,6 +1,10 @@
 {
   "releases": [
     {
+      "date": "2026-12-16",
+      "fixes": ["On a laptop, swipe with two fingers to move the map and pinch to zoom."]
+    },
+    {
       "date": "2026-12-15",
       "updates": [
         "When a new Para is ready, a card at the top of the map tells you, and shows what's new before you update."
