@@ -45,8 +45,8 @@ export function OsmDrawerSketch({ summary, route, isError, onRetry }: OsmDrawerS
         )}
       </div>
       <p className="text-xs/4 text-text-tertiary">
-        Sketch of the OSM relation, not to scale. Dashed = a gap between its ways. Start green, end
-        red; dots are its stops.
+        Sketch of the OSM relation, not to scale. Dashed = a gap between its ways. Dots are its
+        stops; Start and End are its first and last stop.
       </p>
     </div>
   );

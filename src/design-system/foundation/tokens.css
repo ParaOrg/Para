@@ -290,9 +290,10 @@
   --brand-surface: var(--color-parabrand-900);
   --brand-surface-secondary: var(--color-parabrand-950);
   --brand-border: var(--color-parabrand-950);
+  --brand-surface-pale: var(--color-parabrand-100);
   /* The Add a stop note pill's ring (4707:9553): the time left in Brand/surface over this light
-     track. Figma draws the track in the palette's #ECECFF, with no variable of its own. */
-  --brand-ring-track: var(--color-parabrand-100);
+     track, Brand/surface-pale's #ECECFF. */
+  --brand-ring-track: var(--brand-surface-pale);
 
   /* Save on the Add a stop note card (4709:11002): Figma's card-(depreciated)/green, which the
      owner keeps off the route liveries, so it is named for what it does here. */
@@ -480,6 +481,7 @@
   --color-brand-surface: var(--brand-surface);
   --color-brand-surface-secondary: var(--brand-surface-secondary);
   --color-brand-border: var(--brand-border);
+  --color-brand-surface-pale: var(--brand-surface-pale);
   --color-brand-ring-track: var(--brand-ring-track);
   --color-save-surface: var(--save-surface);
   --color-save-border: var(--save-border);

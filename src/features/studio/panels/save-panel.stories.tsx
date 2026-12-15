@@ -101,6 +101,10 @@ function clientWith(draft: DraftRow | undefined, noDraftOf: string | undefined) 
 }
 
 /** The footer's save, the form's submit. */
+/** The babaan guide's fold: under Destination for a new route only. */
+const babaanGuide = (canvas: ReturnType<typeof within>) =>
+  canvas.queryByRole('button', { name: 'Drawing the last stop (babaan)' });
+
 const saveButton = (canvas: ReturnType<typeof within>) =>
   canvas.getByRole('button', { name: 'Save as draft' });
 
@@ -154,8 +158,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A new route, every stretch routed since street names were recorded. */
-export const WithStreetNames: Story = {};
+/** A new route, every stretch routed since street names were recorded; the babaan guide under Destination. */
+export const WithStreetNames: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(babaanGuide(within(canvasElement))).toBeVisible();
+  },
+};
 
 /** One stretch drawn straight: the list says so rather than running across it. */
 export const WithAStraightStretch: Story = {
@@ -244,6 +252,10 @@ function drawingBack(): SampleDrawing {
  */
 export const TheReturnTrip: Story = {
   args: { route: talaFairview, slotReversed: true, draw: drawingBack() },
+  play: async ({ canvasElement }) => {
+    // The ends are the route's: no last stop to pick, so no babaan guide.
+    await expect(babaanGuide(within(canvasElement))).toBeNull();
+  },
 };
 
 /** The same slot, but the line was started from Tala again: warned, not blocked. */
@@ -352,6 +364,10 @@ export const EditRoute: Story = {
     existing: talaFairviewOut,
     hotspots: [...hotspots, lagro],
     directions: [talaFairviewOut, lagroFairviewOut],
+  },
+  play: async ({ canvasElement }) => {
+    // A Destination changed here is the route's, for both directions: no babaan guide.
+    await expect(babaanGuide(within(canvasElement))).toBeNull();
   },
 };
 
