@@ -10,7 +10,7 @@ export function WhatsNewVersions() {
   return (
     <WhatsNewBody
       state={useWhatsNew()}
-      yourDate={__PARA_NOTES_DATE__}
+      yourRelease={__PARA_NOTES_RELEASE__}
       onTryAgain={readWhatsNewAgain}
     />
   );

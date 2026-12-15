@@ -11,17 +11,17 @@ const hasChanges = (notes: ReleaseNotes): boolean =>
 
 /**
  * The changelog page's versions: newest first, whatever order the file came in, and a release
- * with nothing in it left off, as the update card leaves it. `yourDate` is the newest date this
- * build shipped with (__PARA_NOTES_DATE__); the release of that day is the commuter's own. A
- * newer one above it is a version still waiting.
+ * with nothing in it left off, as the update card leaves it. `yourRelease` is the newest release
+ * this build shipped with (__PARA_NOTES_RELEASE__): the commuter's own. A newer one above it is a
+ * version still waiting. By release, not by date: two releases can share a day.
  */
 export function changelogVersions(
   releases: readonly ReleaseNotes[],
-  yourDate: string,
+  yourRelease: string,
 ): ChangelogVersion[] {
   // `filter` makes a new list, so the sort never reorders the store's own.
   return releases
     .filter(hasChanges)
-    .sort((newer, older) => older.date.localeCompare(newer.date))
-    .map((notes) => ({ notes, isYours: notes.date === yourDate }));
+    .sort((newer, older) => older.release.localeCompare(newer.release))
+    .map((notes) => ({ notes, isYours: notes.release === yourRelease }));
 }

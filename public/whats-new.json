@@ -1,17 +1,20 @@
 {
   "releases": [
     {
-      "date": "2026-12-17",
+      "release": "2026-12-15c",
+      "date": "2026-12-15",
       "changes": [
         "Place names come in sizes: cities and big landmarks like malls and hospitals stand out from far away, and smaller places appear as you zoom in.",
         "Under a trip, more destinations lists every route with an end in the same place, whichever box of it the route uses."
       ]
     },
     {
-      "date": "2026-12-16",
+      "release": "2026-12-15b",
+      "date": "2026-12-15",
       "fixes": ["On a laptop, swipe with two fingers to move the map and pinch to zoom."]
     },
     {
+      "release": "2026-12-15",
       "date": "2026-12-15",
       "updates": [
         "When a new Para is ready, a card at the top of the map tells you, and shows what's new before you update."
@@ -21,6 +24,7 @@
       ]
     },
     {
+      "release": "2026-12-11",
       "date": "2026-12-11",
       "updates": [
         "Para is open to everyone: the map is here, in place of Coming soon.",

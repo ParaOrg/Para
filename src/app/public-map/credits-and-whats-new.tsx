@@ -26,7 +26,7 @@ export function CreditsAndWhatsNew({ credits, isWhatsNewOpen }: CreditsAndWhatsN
           />
         )}
       </MapCreditsSheet>
-      <WhatsNewLayer isOpen={isWhatsNewOpen} />
+      <WhatsNewLayer isOpen={isWhatsNewOpen} fallbackOpener={credits.buttonRef} />
     </>
   );
 }

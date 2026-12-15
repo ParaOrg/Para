@@ -18,9 +18,13 @@ export function ReleaseVersion({ version }: ReleaseVersionProps) {
       <h2 className="flex flex-wrap items-center gap-2 text-base-lower/6 font-semibold text-text-primary">
         {releaseDay(notes.date)}
         {isYours && (
-          <span className="rounded-full bg-bg-fill-secondary px-2 py-0.5 text-xs/4 font-medium text-text-secondary">
-            Your version
-          </span>
+          <>
+            {/* Read as "11 Dec 2026, Your version", not run together; out of the row's flow. */}
+            <span className="sr-only">, </span>
+            <span className="rounded-full bg-bg-fill-secondary px-2 py-0.5 text-xs/4 font-medium text-text-secondary">
+              Your version
+            </span>
+          </>
         )}
       </h2>
       <ReleaseNotesList notes={notes} />

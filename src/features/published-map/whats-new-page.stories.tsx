@@ -7,13 +7,19 @@ import type { ReleaseNotes } from './whats-new-schema';
 import type { WhatsNewState } from './whats-new-store';
 
 const RELEASES: ReleaseNotes[] = [
-  { date: '2026-12-11', fixes: ['Tapping a route opens its card faster.'] },
+  { release: '2026-12-11', date: '2026-12-11', fixes: ['Tapping a route opens its card faster.'] },
   {
+    release: '2026-12-10',
     date: '2026-12-10',
     changes: ['Para asks to be installed only when you’re not busy with the map.'],
   },
-  { date: '2026-12-03', fixes: ['Trip fares between Novaliches and Tala now add up right.'] },
   {
+    release: '2026-12-03',
+    date: '2026-12-03',
+    fixes: ['Trip fares between Novaliches and Tala now add up right.'],
+  },
+  {
+    release: '2026-12-01',
     date: '2026-12-01',
     updates: [
       'Big places like malls, parks and NAIA show their names when you zoom out.',
@@ -24,6 +30,7 @@ const RELEASES: ReleaseNotes[] = [
 ];
 
 const LONG_RELEASES: ReleaseNotes[] = Array.from({ length: 12 }, (_, i) => ({
+  release: `2026-11-${String(28 - i * 2).padStart(2, '0')}`,
   date: `2026-11-${String(28 - i * 2).padStart(2, '0')}`,
   fixes: [
     'A change described at length, so that it wraps over two or three lines on a phone and the page has to scroll to show every version of Para that came before this one.',
@@ -51,7 +58,7 @@ type Story = StoryObj<typeof meta>;
 
 /** The page with the notes in the state given, the newest the build's own. */
 const withNotes = (state: WhatsNewState) => (
-  <WhatsNewBody state={state} yourDate="2026-12-11" onTryAgain={fn()} />
+  <WhatsNewBody state={state} yourRelease="2026-12-11" onTryAgain={fn()} />
 );
 
 /** Every version, newest first, the running one marked "Your version" (Figma 5097:3287). */
@@ -62,7 +69,7 @@ export const SeveralVersions: Story = {
     await expect(canvas.getByRole('heading', { level: 1, name: 'What’s new' })).toHaveFocus();
     const versions = canvas.getAllByRole('heading', { level: 2 });
     await expect(versions.map((heading) => heading.textContent)).toEqual([
-      '11 Dec 2026Your version',
+      '11 Dec 2026, Your version',
       '10 Dec 2026',
       '3 Dec 2026',
       '1 Dec 2026',
@@ -78,10 +85,36 @@ export const NewerWaiting: Story = {
     children: (
       <WhatsNewBody
         state={{ status: 'ready', releases: RELEASES }}
-        yourDate="2026-12-10"
+        yourRelease="2026-12-10"
         onTryAgain={fn()}
       />
     ),
+  },
+};
+
+/** Two releases on one day: each its own version, the commuter's told apart by its release. */
+export const TwoReleasesOneDay: Story = {
+  args: {
+    children: (
+      <WhatsNewBody
+        state={{
+          status: 'ready',
+          releases: [
+            { release: '2026-12-15b', date: '2026-12-15', fixes: ['Pinch to zoom on a laptop.'] },
+            { release: '2026-12-15', date: '2026-12-15', updates: ['A card says Para updated.'] },
+          ],
+        }}
+        yourRelease="2026-12-15"
+        onTryAgain={fn()}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const versions = within(canvasElement).getAllByRole('heading', { level: 2 });
+    await expect(versions.map((heading) => heading.textContent)).toEqual([
+      '15 Dec 2026',
+      '15 Dec 2026, Your version',
+    ]);
   },
 };
 
@@ -106,15 +139,24 @@ export const Loading: Story = {
   },
 };
 
+const handleTryAgain = fn();
+
 /** The notes could not be read: it says so, and offers to try again. */
 export const Failed: Story = {
   args: {
-    children: <WhatsNewBody state={{ status: 'failed' }} yourDate="2026-12-11" onTryAgain={fn()} />,
+    children: (
+      <WhatsNewBody
+        state={{ status: 'failed' }}
+        yourRelease="2026-12-11"
+        onTryAgain={handleTryAgain}
+      />
+    ),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent('couldn’t be loaded');
-    await expect(canvas.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(handleTryAgain).toHaveBeenCalledOnce();
   },
 };
 

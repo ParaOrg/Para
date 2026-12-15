@@ -22,6 +22,7 @@ import { previewPolicies } from './scripts/node/vite-plugins/preview-policies.ts
 import { servedSource } from './scripts/node/vite-plugins/served-source.ts';
 import { stylesheetsFirst } from './scripts/node/vite-plugins/stylesheets-first.ts';
 import { releaseDay } from './src/features/published-map/release-day.ts';
+import { whatsNewSchema } from './src/features/published-map/whats-new-schema.ts';
 import { parseBasemapHost } from './src/shared/config/basemap-host.ts';
 
 // The map file's address and the early request's name, read from map-file.ts's
@@ -52,19 +53,20 @@ const BASEMAP_HOST = parseBasemapHost(
   loadEnv('production', process.cwd(), 'VITE_').VITE_BASEMAP_HOST,
 );
 
-// The newest release in what's new as this build ships it (the file's first date: newest first).
-// The update card shows a waiting version's notes only when they are newer (WaitingUpdate).
-const NOTES_DATE =
-  /"date":\s*"(\d{4}-\d{2}-\d{2})"/.exec(
-    readFileSync(new URL('./public/whats-new.json', import.meta.url), 'utf8'),
-  )?.[1] ?? '';
+// The newest release in what's new as this build ships it (the file's first: newest first), read
+// as the app reads it, so a file the app would refuse fails the build. The update card shows a
+// waiting version's notes only when its release is newer (WaitingUpdate).
+const NEWEST_NOTES = whatsNewSchema.parse(
+  JSON.parse(readFileSync(new URL('./public/whats-new.json', import.meta.url), 'utf8')),
+).releases[0];
 
 export default defineConfig({
-  // The same day as the ⓘ sheet's What's new row says it ("Updated 11 Dec 2026"), spelled here so
-  // the page's opening code carries no date code: the changelog's, in its own chunk, is the only one.
+  // The release's day as the ⓘ sheet's What's new row says it ("Updated 11 Dec 2026"), spelled here
+  // so the page's opening code carries no date code: the changelog's, in its own chunk, is the only
+  // one.
   define: {
-    __PARA_NOTES_DATE__: JSON.stringify(NOTES_DATE),
-    __PARA_NOTES_DAY__: JSON.stringify(releaseDay(NOTES_DATE)),
+    __PARA_NOTES_RELEASE__: JSON.stringify(NEWEST_NOTES?.release ?? ''),
+    __PARA_NOTES_DAY__: JSON.stringify(releaseDay(NEWEST_NOTES?.date ?? '')),
   },
   plugins: [
     maplibreWorkerWithThePage(),

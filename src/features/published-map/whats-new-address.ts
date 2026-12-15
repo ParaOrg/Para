@@ -36,6 +36,15 @@ export function useIsWhatsNewOpen(): boolean {
   return useSyncExternalStore(subscribe, isAtWhatsNew, () => false);
 }
 
+/**
+ * A plain click on a link to the page, which opens it in place. With a key held, or another
+ * button, the browser opens the link as it would, in a new tab or window.
+ */
+export const isPlainClick = (
+  event: Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>,
+): boolean =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
 /** Opens the page at its own address, a history entry of its own, so Back closes it. */
 export function openWhatsNew(from: HTMLElement | null): void {
   opener = from;

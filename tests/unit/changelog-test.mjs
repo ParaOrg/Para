@@ -1,5 +1,6 @@
 // The changelog page, "What's new": the order its versions come in, which one is the commuter's,
-// and the day each is headed with.
+// and the day each is headed with. Ordered and matched by release, so two releases on one day are
+// told apart.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/changelog-test.mjs
 import { test } from 'node:test';
@@ -8,59 +9,62 @@ import assert from 'node:assert/strict';
 import { changelogVersions } from '../../src/features/published-map/changelog-versions.ts';
 import { releaseDay } from '../../src/features/published-map/release-day.ts';
 
-const dec11 = { date: '2026-12-11', updates: ['Para is open to everyone.'] };
-const dec15 = { date: '2026-12-15', fixes: ['The buttons sit in one neat stack.'] };
-const dec17 = { date: '2026-12-17', changes: ['Place names come in sizes.'] };
+const dec11 = { release: '2026-12-11', date: '2026-12-11', updates: ['Para is open to everyone.'] };
+const dec15 = { release: '2026-12-15', date: '2026-12-15', fixes: ['One neat stack.'] };
+const dec15b = { release: '2026-12-15b', date: '2026-12-15', fixes: ['Pinch to zoom.'] };
+const dec15c = { release: '2026-12-15c', date: '2026-12-15', changes: ['Place names in sizes.'] };
 
-const datesOf = (versions) => versions.map((version) => version.notes.date);
+const releasesOf = (versions) => versions.map((version) => version.notes.release);
 
 test('the versions come newest first, whatever order the file has them in', () => {
-  assert.deepEqual(datesOf(changelogVersions([dec11, dec17, dec15], '2026-12-17')), [
-    '2026-12-17',
+  assert.deepEqual(releasesOf(changelogVersions([dec11, dec15c, dec15, dec15b], '2026-12-15c')), [
+    '2026-12-15c',
+    '2026-12-15b',
     '2026-12-15',
     '2026-12-11',
   ]);
 });
 
 test("the store's own list is left in its order", () => {
-  const releases = [dec11, dec17, dec15];
-  changelogVersions(releases, '2026-12-17');
-  assert.deepEqual(releases, [dec11, dec17, dec15]);
+  const releases = [dec11, dec15c, dec15];
+  changelogVersions(releases, '2026-12-15c');
+  assert.deepEqual(releases, [dec11, dec15c, dec15]);
 });
 
 test('the release this build shipped as its newest is the commuter’s own, and only that one', () => {
-  const versions = changelogVersions([dec17, dec15, dec11], '2026-12-17');
+  const versions = changelogVersions([dec15c, dec15b, dec15, dec11], '2026-12-15c');
   assert.deepEqual(
     versions.map((version) => version.isYours),
-    [true, false, false],
+    [true, false, false, false],
   );
 });
 
-test('a newer version waiting sits above the commuter’s own, not marked', () => {
-  const versions = changelogVersions([dec17, dec15, dec11], '2026-12-15');
+test('a newer version waiting sits above the commuter’s own, not marked, on the same day too', () => {
+  const versions = changelogVersions([dec15c, dec15b, dec15, dec11], '2026-12-15b');
   assert.deepEqual(
-    versions.map((version) => [version.notes.date, version.isYours]),
+    versions.map((version) => [version.notes.release, version.isYours]),
     [
-      ['2026-12-17', false],
-      ['2026-12-15', true],
+      ['2026-12-15c', false],
+      ['2026-12-15b', true],
+      ['2026-12-15', false],
       ['2026-12-11', false],
     ],
   );
 });
 
 test('a build with no notes of its own marks none', () => {
-  const versions = changelogVersions([dec17, dec15], '');
+  const versions = changelogVersions([dec15c, dec15], '');
   assert.ok(versions.every((version) => !version.isYours));
 });
 
 test('a release with nothing in it is left off, as the update card leaves it', () => {
-  const empty = { date: '2026-12-16', fixes: [], updates: [] };
-  assert.deepEqual(datesOf(changelogVersions([dec17, empty, dec15], '2026-12-17')), [
-    '2026-12-17',
+  const empty = { release: '2026-12-15a', date: '2026-12-15', fixes: [], updates: [] };
+  assert.deepEqual(releasesOf(changelogVersions([dec15b, empty, dec15], '2026-12-15b')), [
+    '2026-12-15b',
     '2026-12-15',
   ]);
-  assert.deepEqual(changelogVersions([empty], '2026-12-16'), []);
-  assert.deepEqual(changelogVersions([], '2026-12-16'), []);
+  assert.deepEqual(changelogVersions([empty], '2026-12-15a'), []);
+  assert.deepEqual(changelogVersions([], '2026-12-15a'), []);
 });
 
 test('a release is headed with its day as a commuter reads it, from the string itself', () => {

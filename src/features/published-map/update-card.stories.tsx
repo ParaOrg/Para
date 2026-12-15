@@ -5,6 +5,7 @@ import { UpdateCard } from './update-card';
 import type { ReleaseNotes } from './whats-new-schema';
 
 const DEFAULT_NOTES: ReleaseNotes = {
+  release: '2026-12-11',
   date: '2026-12-11',
   fixes: ['Trip fares between Novaliches and Tala now add up right.'],
   updates: [
@@ -15,6 +16,7 @@ const DEFAULT_NOTES: ReleaseNotes = {
 };
 
 const LONG_NOTES: ReleaseNotes = {
+  release: '2026-12-11',
   date: '2026-12-11',
   fixes: [
     'Trip fares between Novaliches and Tala now add up right.',
@@ -36,6 +38,7 @@ const LONG_NOTES: ReleaseNotes = {
 };
 
 const SHORT_NOTES: ReleaseNotes = {
+  release: '2026-12-11',
   date: '2026-12-11',
   fixes: ['Tapping a route opens its card faster.'],
 };
@@ -86,11 +89,15 @@ export const Opened: Story = {
   },
 };
 
-/** See all changes, under the notes: the changelog page opens, handed the link for the focus. */
+/**
+ * See all changes, under the notes: a link to the changelog page's address, so it opens in a new
+ * tab too; a plain tap opens the page in place, handed the link for the focus.
+ */
 export const SeeAllChanges: Story = {
   play: async ({ args, canvasElement }) => {
     await open(canvasElement);
-    const link = within(canvasElement).getByRole('button', { name: 'See all changes' });
+    const link = within(canvasElement).getByRole('link', { name: 'See all changes' });
+    await expect(link).toHaveAttribute('href', '/?whats-new');
     await userEvent.click(link);
     await expect(args.onSeeAllChanges).toHaveBeenCalledWith(link);
   },

@@ -22,11 +22,16 @@ the map the editor and the suites see on `staging`, and the bigger the merge at 
   suite, as `how-we-work.md` says), and opens `staging` → `main`. The owner merges it. A contributor
   app release (`app-v*` tag) follows when the batch changed the app.
 - **What's new, beside the summary.** When the release changes what a commuter sees, the hub adds
-  its entry at the top of `public/whats-new.json`, in the same pull request as the summary: the
-  release's date, and its `fixes`, `updates` and `changes`, each one short sentence a commuter
+  its entry at the top of `public/whats-new.json`, in the same pull request as the summary: its
+  `release`, the summary's name in `.scratch/releases/` without `.md` (`2026-12-15`, or
+  `2026-12-15b` for the day's second release); its `date`, the real day it reaches commuters, as
+  YYYY-MM-DD; and its `fixes`, `updates` and `changes`, each one short sentence a commuter
   understands. No pull request numbers, zoom levels, file names or studio work; a group with
   nothing in it is left out. The public map's update card shows the newest entry, and the
-  changelog page shows them all. A release with nothing for commuters adds no entry.
+  changelog page shows them all, each headed with its date. A release with nothing for commuters
+  adds no entry. Which entry is newer, and which one a build is ("Your version"), goes by
+  `release`, never by `date`: two releases on one day share a date, so never move a date to make
+  an entry count as newer.
   `whatsNewSchema` (`src/features/published-map/whats-new-schema.ts`) is the shape, and the unit
   check `tests/unit/whats-new-test.mjs` fails a file that breaks it.
 - **Before tagging: run the Contributor app workflow from `main` with `sign_dry_run` ticked, and

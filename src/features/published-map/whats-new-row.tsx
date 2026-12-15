@@ -2,7 +2,7 @@ import type { MouseEvent } from 'react';
 
 import { ChevronDownIcon, ReloadIcon } from '@/shared/ui/route-icons';
 
-import { WHATS_NEW_HREF } from './whats-new-address';
+import { isPlainClick, WHATS_NEW_HREF } from './whats-new-address';
 
 interface WhatsNewRowProps {
   /**
@@ -24,9 +24,7 @@ interface WhatsNewRowProps {
  */
 export function WhatsNewRow({ updatedOn = __PARA_NOTES_DAY__, onOpen }: WhatsNewRowProps) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
+    if (!isPlainClick(event)) return;
     event.preventDefault();
     onOpen();
   };

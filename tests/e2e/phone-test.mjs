@@ -994,13 +994,17 @@ check(
   await keysPage.emulateMedia({ reducedMotion: null });
 
   // A link to the changelog opens it with the map; its Back stays in Para, on the map's address.
+  // Nothing on the map opened it, so the focus goes to the ⓘ, not to the body.
   await keysPage.goto(`${BASE}/?whats-new`, { waitUntil: 'load' });
   await whatsNew.waitFor();
   await whatsNew.getByRole('button', { name: 'Back' }).click();
   await whatsNew.waitFor({ state: 'detached' });
   check(
-    "  a link to /?whats-new opens the changelog over the map, and its Back leaves the map's address",
-    new URL(keysPage.url()).pathname === '/' && addressQuery() === '' && !(await isMapInert()),
+    "  a link to /?whats-new opens the changelog over the map, and its Back leaves the map's address, the focus on the ⓘ",
+    new URL(keysPage.url()).pathname === '/' &&
+      addressQuery() === '' &&
+      !(await isMapInert()) &&
+      (await isFocusOnInfo()),
     keysPage.url(),
   );
   await keysPhone.context.close();

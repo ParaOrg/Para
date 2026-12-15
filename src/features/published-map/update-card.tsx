@@ -1,10 +1,12 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
+import { ButtonLink } from '@/design-system/primitives/button-link';
 import { ChevronDownIcon, ReloadIcon } from '@/shared/ui/route-icons';
 import { cn } from '@/shared/utils/cn';
 
 import { ReleaseNotesList } from './release-notes-list';
+import { isPlainClick, WHATS_NEW_HREF } from './whats-new-address';
 import type { ReleaseNotes } from './whats-new-schema';
 
 interface UpdateCardProps {
@@ -43,7 +45,7 @@ export function UpdateCard({ notes, onUpdate, onLater, onSeeAllChanges }: Update
   };
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape is caught once on the card, wherever the focus is inside it; every control in it is a button
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape is caught once on the card, wherever the focus is inside it; every control in it is a button or a link
     <section
       data-testid="update-card"
       aria-labelledby={titleId}
@@ -109,9 +111,11 @@ export function UpdateCard({ notes, onUpdate, onLater, onSeeAllChanges }: Update
           >
             <ReleaseNotesList notes={notes} />
           </div>
-          {/* Every version, the newest's among them (Figma 5097:3266). */}
+          {/* Every version, the newest's among them (Figma 5097:3266): a link to the page's
+          address, as the ⓘ sheet's row is, so it opens in a new tab too; a plain tap, in place. */}
           <div className="flex">
-            <Button
+            <ButtonLink
+              href={WHATS_NEW_HREF}
               variant="plain"
               size="small"
               label="See all changes"
@@ -120,7 +124,11 @@ export function UpdateCard({ notes, onUpdate, onLater, onSeeAllChanges }: Update
                   <ChevronDownIcon />
                 </span>
               }
-              onClick={(event) => onSeeAllChanges(event.currentTarget)}
+              onClick={(event) => {
+                if (!isPlainClick(event)) return;
+                event.preventDefault();
+                onSeeAllChanges(event.currentTarget);
+              }}
             />
           </div>
           <div className="grid grid-cols-2 gap-2">
