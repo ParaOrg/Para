@@ -22,9 +22,9 @@ import { touchHandlers } from './draw-touch';
  * mouse's press and drag places a smooth point (draw-pen.ts), and a curve's
  * handle is dragged, or a point double-clicked between corner and smooth
  * (draw-handle-drag.ts), and a Draw stretch bent by its line
- * (draw-line-bend.ts). With Ctrl/⌘ held, a mouse's click on a point adds it to the selection
- * or takes it out, and its drag draws a box to select by (draw-select-box.ts). The arithmetic
- * they share is draw-gestures.ts.
+ * (draw-line-bend.ts). With Shift or Ctrl/⌘ held, as in Figma, a mouse's click on a point adds
+ * it to the selection or takes it out, and its drag draws a box to select by (draw-select-box.ts),
+ * Shift's only off a point. The arithmetic they share is draw-gestures.ts.
  *
  * The handlers are bound once per drawing and read the drawing through its
  * refs, which every mutator keeps current. They share one context, `ctx`:
@@ -47,9 +47,9 @@ export function useDrawEvents(
     // A finger held on the map is a long-press, not a call for iOS's callout.
     canvas.style.setProperty('-webkit-touch-callout', 'none');
 
-    // Shift+drag is MapLibre's box zoom and it swallows shift+click, which is
-    // our "straighten this segment" gesture. Double-click zoom would fire on a
-    // quick pair of route clicks. Neither belongs in drawing mode.
+    // Shift+drag is MapLibre's box zoom, here a selection's box (draw-select-box.ts), and it
+    // swallows a shift-click, which straightens a stretch or selects a point. Double-click zoom
+    // would fire on a quick pair of route clicks. Neither belongs in drawing mode.
     map.boxZoom.disable();
     map.doubleClickZoom.disable();
 

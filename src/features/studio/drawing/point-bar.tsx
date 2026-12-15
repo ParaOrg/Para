@@ -3,7 +3,7 @@ import type { Drawing } from './use-drawing';
 
 /**
  * The bar of the selected point, which a finger's tap or a mouse's click
- * selects (use-draw-events.ts), or of the points Ctrl/⌘ selected, and the
+ * selects (use-draw-events.ts), or of the points Shift or Ctrl/⌘ selected, and the
  * Put back after that bar's Delete. A finger's instead of a right-click and a
  * shift-click; a mouse keeps those, and has Delete or Backspace for the bar's
  * Delete (use-draw-keys.ts). The offer to follow a saved line shows only

@@ -59,7 +59,10 @@ export function mouseHandlers(ctx: DrawContext) {
 
   // A wobble under DRAG_PX is a click, which selects the point (map-click.ts), and moves nothing.
   const onDragMove = (e: MapMouseEvent) => {
-    if (drag.moved || isPastDrag(pressedAt, e.point, DRAG_PX)) dragTo([e.lngLat.lng, e.lngLat.lat]);
+    if (!drag.moved && !isPastDrag(pressedAt, e.point, DRAG_PX)) return;
+    // Shift's press showed none (onPointDown): dragged, the point's handles show.
+    if (!drag.moved) showHandlesAt(drag.idx);
+    dragTo([e.lngLat.lng, e.lngLat.lat]);
   };
 
   /** A drag let go, by mouse or finger: point `i` has moved, or not. */
@@ -98,13 +101,15 @@ export function mouseHandlers(ctx: DrawContext) {
     // Left button only. A right-click must reach the contextmenu handler;
     // starting a drag here would swallow it.
     if (e.originalEvent.button !== 0) return;
+    // A new press: a drag before it, which no click followed, is not this click's (map-click.ts).
+    drag.moved = false;
     // Ctrl/⌘ held, a press selects or draws a box, or is a Mac's right-click: never a drag.
     if (isKeyedPress(e.originalEvent)) return;
     e.preventDefault();
-    // Pressed, it is the point selected: its handles show, as a pen tool's do.
-    showHandlesAt(idx);
+    // Pressed, it is the point selected: its handles show, as a pen tool's do. A Shift+click adds
+    // it to the selection or takes it out instead (map-click.ts): its handles wait for a drag.
+    if (!e.originalEvent.shiftKey) showHandlesAt(idx);
     drag.idx = idx;
-    drag.moved = false;
     pressedAt = { x: e.point.x, y: e.point.y };
     drag.modes = modesAround(refs.segments.current, idx);
     canvas.style.cursor = 'grabbing';

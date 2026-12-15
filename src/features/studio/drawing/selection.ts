@@ -1,15 +1,22 @@
 import { isMacKeyboard } from './toolbar-text';
 
 /**
- * Several points selected at once, pure: Ctrl/⌘+click adds a point to the selection or takes it
- * out (map-click.ts), and Ctrl/⌘+drag draws a box whose points join it (draw-select-box.ts). A
- * selection is the points' indices, ascending, each once.
+ * Several points selected at once, pure, as in Figma: Shift+click or Ctrl/⌘+click adds a point to
+ * the selection or takes it out (map-click.ts), and Shift+drag or Ctrl/⌘+drag draws a box whose
+ * points join it (draw-select-box.ts). A selection is the points' indices, ascending, each once.
  */
 
 /** A pixel on the map. */
 interface Pixel {
   x: number;
   y: number;
+}
+
+/** The keys a mouse's press or click reports. */
+interface Keys {
+  shiftKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
 }
 
 /**
@@ -21,13 +28,27 @@ export const isKeyedPress = (e: { ctrlKey: boolean; metaKey: boolean }): boolean
   e.ctrlKey || e.metaKey;
 
 /**
- * Whether the key that adds to the selection is held: Ctrl, or ⌘ on a Mac, where Ctrl+click is the
- * system's right-click (a point's delete) and stays so.
+ * Whether a mouse's press comes with Shift, Ctrl or ⌘: never a pen's point or a bend, which let it
+ * go by for a selection's box (isBoxPress) or a Mac's right-click.
+ */
+export const isModifiedPress = (e: Keys): boolean => e.shiftKey || isKeyedPress(e);
+
+/**
+ * Whether the key that adds to the selection anywhere is held: Ctrl, or ⌘ on a Mac, where
+ * Ctrl+click is the system's right-click (a point's delete) and stays so. Shift adds too, but
+ * only on a point: elsewhere its click straightens or adds (map-click.ts).
  */
 export const isToggleKey = (
   e: { ctrlKey: boolean; metaKey: boolean },
   isMac: boolean = isMacKeyboard(),
 ): boolean => (isMac ? e.metaKey : e.ctrlKey);
+
+/**
+ * Whether a mouse's press may draw a selection's box (draw-select-box.ts): with the key that adds
+ * to the selection, or with Shift alone, as in Figma. Not a Mac's Ctrl+Shift, its right-click.
+ */
+export const isBoxPress = (e: Keys, isMac: boolean = isMacKeyboard()): boolean =>
+  isToggleKey(e, isMac) || (e.shiftKey && !isKeyedPress(e));
 
 /** The selection with point `i` added, or taken out when it was in. */
 export function toggled(selection: readonly number[], i: number): number[] {
