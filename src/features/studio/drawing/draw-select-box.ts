@@ -4,15 +4,23 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, type DrawContext } from './draw-context';
 import { isPastDrag } from './draw-gestures';
-import { EMPTY, HANDLE_ARM_WIDTH, HANDLE_DOT_LAYER, ROUTE_COLOUR, isGeoJSON } from './draw-layers';
-import { isToggleKey, pointsInBox } from './selection';
+import {
+  EMPTY,
+  HANDLE_ARM_WIDTH,
+  HANDLE_DOT_LAYER,
+  POINT_LAYER,
+  ROUTE_COLOUR,
+  isGeoJSON,
+} from './draw-layers';
+import { isBoxPress, isToggleKey, pointsInBox } from './selection';
 
 /**
- * A box to select by: a mouse's press with Ctrl (⌘ on a Mac) held and a drag draws it, and every
- * point inside it when let go joins the selection (selection.ts). A press let go without a drag
- * is a click, which adds the point under it or takes it out (map-click.ts). The box is drawn in
- * the line's colour, thin, as the handles' arms are, over a faint fill. A mouse's: a finger has
- * the point bar.
+ * A box to select by: a mouse's press with Shift or Ctrl (⌘ on a Mac) held and a drag draws it,
+ * as in Figma, and every point inside it when let go joins the selection (selection.ts). With
+ * Shift alone a press on a point drags the point instead (draw-mouse.ts). A press let go without
+ * a drag is a click, which adds the point under it or takes it out (map-click.ts). The box is
+ * drawn in the line's colour, thin, as the handles' arms are, over a faint fill. A mouse's: a
+ * finger has the point bar.
  */
 
 /** The box's source; its two layers, the fill and the edge, are named after it. */
@@ -93,10 +101,12 @@ export function selectBoxHandlers(ctx: DrawContext) {
   };
 
   const onDown = (e: MapMouseEvent) => {
-    if (e.originalEvent.button !== 0 || !isToggleKey(e.originalEvent)) return;
-    if (refs.picking.current || ctx.pan.isSpaceHeld) return;
-    // A curve's handle is held by its own drag (draw-handle-drag.ts).
-    if (map.queryRenderedFeatures(e.point, { layers: [HANDLE_DOT_LAYER] }).length > 0) return;
+    const keys = e.originalEvent;
+    if (keys.button !== 0 || !isBoxPress(keys) || refs.picking.current || ctx.pan.isSpaceHeld)
+      return;
+    // A curve's handle is held by its own drag (draw-handle-drag.ts), and without Ctrl/⌘ a point.
+    const held = isToggleKey(keys) ? [HANDLE_DOT_LAYER] : [HANDLE_DOT_LAYER, POINT_LAYER];
+    if (map.queryRenderedFeatures(e.point, { layers: held }).length > 0) return;
     // Not the map's own Ctrl+drag, which turns it.
     e.preventDefault();
     box = { from: [e.lngLat.lng, e.lngLat.lat], to: { x: e.point.x, y: e.point.y } };
