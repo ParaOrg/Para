@@ -16,8 +16,11 @@ import {
   MAP_COLOURS as MAP_COLOURS_ALONE,
   MAP_PAINT,
   MODE_COLOURS,
-  MONOCHROME_LEAN,
 } from '../../src/design-system/foundation/map-colours.ts';
+import {
+  MONOCHROME_LEAN,
+  MONOCHROME_PAINT,
+} from '../../src/design-system/foundation/monochrome-colours.ts';
 
 /** Every Map/… hex: map-colours.ts's, and the establishments' and the basemap's, each in a file of its own. */
 const MAP_COLOURS = { ...MAP_COLOURS_ALONE, ...ESTABLISHMENT_COLOURS, ...BASEMAP_COLOURS };
@@ -185,8 +188,8 @@ test("Monochrome's lean is parabrand/600, as tokens.css has it", () => {
   assert.equal(MONOCHROME_LEAN.brand, primitiveHex('parabrand-600'));
 });
 
-test('every MAP_PAINT colour is one MapLibre reads: a hex, or rgb()', () => {
-  for (const [name, colour] of Object.entries(MAP_PAINT)) {
+test('every MAP_PAINT and MONOCHROME_PAINT colour is one MapLibre reads: a hex, or rgb()', () => {
+  for (const [name, colour] of Object.entries({ ...MAP_PAINT, ...MONOCHROME_PAINT })) {
     assert.match(colour, /^(#[0-9a-f]{6}|rgb\(\d{1,3}, \d{1,3}, \d{1,3}\))$/i, name);
   }
 });

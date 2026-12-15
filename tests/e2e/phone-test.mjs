@@ -3863,7 +3863,7 @@ if (runsPart(1)) {
         JSON.stringify(atFull),
       );
       // The scale bar stands 4 under the ⓘ's place (16 in, its top 56 down: the ⓘ's 24 and 28),
-      // drawn over every sheet: at full height, the card filling the screen, nothing covers it.
+      // under every card and sheet: at full height, the card filling the screen covers it.
       const scaleAtFull = await page.evaluate(() => {
         const scale = document.querySelector('.maplibregl-ctrl-scale');
         const box = scale?.getBoundingClientRect();
@@ -3876,11 +3876,11 @@ if (runsPart(1)) {
         };
       });
       check(
-        "  the scale bar stands under the ⓘ's place, 16 in and 56 down, over the full card",
+        "  the scale bar stands under the ⓘ's place, 16 in and 56 down, under the full card",
         scaleAtFull !== null &&
           Math.abs(scaleAtFull.x - 16) < 2 &&
           Math.abs(scaleAtFull.y - 56) < 2 &&
-          scaleAtFull.isOnTop,
+          !scaleAtFull.isOnTop,
         JSON.stringify(scaleAtFull),
       );
       await toRaised();
