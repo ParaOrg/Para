@@ -12,13 +12,16 @@ import {
   routeCards,
 } from '../../src/features/routes/model/departures.ts';
 
+// Head to tail southward, so a list's default way is the outbound (compass-way.ts); the way back
+// runs the same road north.
 const LINE = {
   type: 'LineString',
   coordinates: [
-    [121, 14],
     [121.01, 14.01],
+    [121, 14],
   ],
 };
+const BACK = { ...LINE, coordinates: [...LINE.coordinates].reverse() };
 
 /** A direction of route `routeId` from `from` to `to`; `drawn` false leaves it a slot. Sample data only. */
 const direction = (routeId, from, to, reversed, drawn = true) => ({
@@ -27,7 +30,7 @@ const direction = (routeId, from, to, reversed, drawn = true) => ({
   name: `${from} → ${to}`,
   reversed,
   confidence: 'drawn',
-  shape: drawn ? LINE : null,
+  shape: drawn ? (reversed ? BACK : LINE) : null,
   route: { name: reversed ? `${to} – ${from}` : `${from} – ${to}`, mode: 'jeepney' },
 });
 

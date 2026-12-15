@@ -78,8 +78,8 @@ export function HotspotCard({
   // RouteCards list drawn directions only, so for them a way round with nothing
   // drawn is no way round at all.
   const [flipped, setFlipped] = useState(false);
-  const there = drawnDepartures(linked, false).length > 0;
-  const backToo = drawnDepartures(linked, true).length > 0;
+  const there = drawnDepartures(linked, false, null).length > 0;
+  const backToo = drawnDepartures(linked, true, null).length > 0;
   const back = there && backToo ? flipped : backToo;
   const flipLabel = back ? 'Show the way there' : 'Show the way back';
   const none = !there && !backToo;
@@ -87,7 +87,7 @@ export function HotspotCard({
   // What the RouteCards show, for the map to light; nothing once the card
   // closes. Told only when that changes: the caller's function is read from a
   // ref, so one made afresh each render cannot set the lights going in a loop.
-  const showsKey = drawnDepartures(linked, back)
+  const showsKey = drawnDepartures(linked, back, null)
     .flatMap((p) => p.directions.map((d) => d.v.id))
     .join('\n');
   const onShown = useRef(routeCards.onShown);

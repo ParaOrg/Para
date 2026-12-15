@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
+import type { LngLat } from '@/shared/utils/geo';
 
 import type { RouteCardStack } from './route-card-stack';
 import { RouteListCards } from './route-list-cards';
@@ -17,8 +18,10 @@ interface Props {
   routes: readonly Direction[];
   /** The hotspots under the tap, listed first. */
   hotspots?: readonly Hotspot[];
-  /** Whether the way back is showing rather than the way there. */
+  /** Whether the routes are turned (Vice Versa) rather than each its default way (compass-way.ts). */
   back: boolean;
+  /** Where the commuter was as the list was built, which decides each route's default way; null: none known. */
+  near: LngLat | null;
   /**
    * Under a tap, `every-line`: a route with nothing drawn the way round
    * showing is listed by its drawn direction (chooserDepartures). Behind a
@@ -75,6 +78,7 @@ export function RouteCardList({
   routes,
   hotspots = [],
   back,
+  near,
   listing,
   selection,
   onRoute,
@@ -86,7 +90,7 @@ export function RouteCardList({
   end,
 }: Props) {
   const picks = modeFilter?.picks ?? [];
-  const shown = routeListShown(routes, hotspots, back, listing, picks);
+  const shown = routeListShown(routes, hotspots, back, listing, picks, near);
 
   return (
     <BottomSheet
@@ -110,6 +114,7 @@ export function RouteCardList({
           hotspots={hotspots}
           back={back}
           listing={listing}
+          near={near}
           modeFilter={modeFilter}
           selection={selection}
           onRoute={onRoute}

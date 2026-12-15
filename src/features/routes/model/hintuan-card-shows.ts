@@ -42,7 +42,8 @@ export interface HintuanCardShows<V extends Direction> {
  * show one way round: the way asked for (`flipped`) when they run both ways,
  * else the one way they run. SWITCH turns them here when these routes run both
  * ways, else at the nearest box of the place passed the other way, and with no
- * row Selected, where the whole place already shows, nowhere.
+ * row Selected, where the whole place already shows, nowhere. Each route's way
+ * round is the compass's (compass-way.ts, with no place for the commuter).
  */
 export function hintuanCardShows<V extends Direction>({
   hotspot,
@@ -66,6 +67,7 @@ export function hintuanCardShows<V extends Direction>({
     drawnDepartures(
       linked(id).filter((v) => !isLoop(v)),
       isBack,
+      null,
     ).length > 0;
 
   const routes = deselected
@@ -73,10 +75,10 @@ export function hintuanCardShows<V extends Direction>({
     : linked(hotspot.id);
 
   const twoEnded = routes.filter((v) => !isLoop(v));
-  const there = drawnDepartures(twoEnded, false).length > 0;
-  const backToo = drawnDepartures(twoEnded, true).length > 0;
+  const there = drawnDepartures(twoEnded, false, null).length > 0;
+  const backToo = drawnDepartures(twoEnded, true, null).length > 0;
   const back = there && backToo ? flipped : backToo;
-  const departing = drawnDepartures(routes, back);
+  const departing = drawnDepartures(routes, back, null);
   const showing = departing.flatMap((p) => p.directions.map((d) => d.v));
 
   const switchTo =
@@ -96,7 +98,7 @@ export function hintuanCardShows<V extends Direction>({
     back,
     showing,
     shown: showing.map((v) => v.id),
-    heads: routeCards(routes, back).length,
+    heads: routeCards(routes, back, 'way-round', null).length,
     switchTo,
   };
 }

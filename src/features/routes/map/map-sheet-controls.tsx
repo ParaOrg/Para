@@ -47,7 +47,7 @@ export function MapSheetControls({
   onFilter,
   place,
 }: MapSheetControlsProps) {
-  const way = list && listWay(list.candidates, list.back, list.listing, list.modePicks);
+  const way = list && listWay(list.candidates, list.back, list.listing, list.modePicks, list.near);
   return (
     <>
       {list && way && (

@@ -25,7 +25,7 @@ const HEADING: Record<Bound, LngLat> = {
  * middle latitude, so a degree east weighs what it covers on the ground and a step and its reverse
  * are each other's mirror.
  */
-function stepBetween(from: LngLat, to: LngLat): LngLat {
+export function stepBetween(from: LngLat, to: LngLat): LngLat {
   const shrink = Math.cos(((from[1] + to[1]) * Math.PI) / 360);
   return [(to[0] - from[0]) * shrink, to[1] - from[1]];
 }
@@ -34,7 +34,7 @@ function stepBetween(from: LngLat, to: LngLat): LngLat {
  * The bound a step runs on: its larger part, east–west or north–south. An exactly diagonal step
  * goes north–south, Manila's routes and its trains running mostly that way. Null for no step.
  */
-function boundOfStep([east, north]: LngLat): Bound | null {
+export function boundOfStep([east, north]: LngLat): Bound | null {
   if (east === 0 && north === 0) return null;
   if (Math.abs(north) >= Math.abs(east)) return north > 0 ? 'Northbound' : 'Southbound';
   return east > 0 ? 'Eastbound' : 'Westbound';

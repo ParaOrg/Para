@@ -1,3 +1,6 @@
+import type { LngLat } from '@/shared/utils/geo';
+
+import { isOnWay } from './compass-way';
 import { liveryOf, ROAD_LIVERIES, type Livery } from './liveries';
 import { otherBound, railBound, type Bound } from './rail-codes';
 import {
@@ -44,22 +47,21 @@ export interface Departures<V extends Direction> {
 }
 
 /**
- * The routes under a tap one way round — outbound, or with `back` the way
- * back — gathered by the place each leaves from, in the order met. Tala → SM
- * Fairview and Tala → Novaliches read as Tala, then its two ends; the way
- * back reads SM Fairview, then Tala, and Novaliches, then Tala. The owner's
- * layout. A direction still a slot is listed, marked undrawn. A loop is
- * listed whichever way round, as its own place under its name, going to the
- * word for a loop (LOOP_WORD).
+ * The routes under a tap one way round — each its default way from `near`, the commuter's place
+ * as the list was built, or with `back` turned (compass-way.ts) — gathered by the place each
+ * leaves from, in the order met. S. Palay → PITX and S. Palay → GMA Kamuning read as S. Palay,
+ * then its two ends; turned, PITX, then S. Palay, and GMA Kamuning, then S. Palay. The owner's
+ * layout. A direction still a slot is listed, marked undrawn. A loop is listed whichever way
+ * round, as its own place under its name, going to the word for a loop (LOOP_WORD).
  */
 export function departures<V extends Direction>(
   directions: readonly V[],
   back: boolean,
+  near: LngLat | null,
 ): Departures<V>[] {
   return byPlace(
     groupByRoute(directions).flatMap((g) => {
-      // A loop has one direction and no way back: it is listed both ways round.
-      const v = g.directions.find((d) => isLoop(d) || d.reversed === back);
+      const v = g.directions.find((d) => isOnWay(d, g.directions, back, near));
       return v ? [v] : [];
     }),
   );
@@ -72,8 +74,9 @@ export function departures<V extends Direction>(
 export function drawnDepartures<V extends Direction>(
   directions: readonly V[],
   back: boolean,
+  near: LngLat | null,
 ): Departures<V>[] {
-  return departures(directions, back)
+  return departures(directions, back, near)
     .map((p) => ({ ...p, directions: p.directions.filter((d) => d.drawn) }))
     .filter((p) => p.directions.length > 0);
 }
@@ -83,18 +86,20 @@ export function drawnDepartures<V extends Direction>(
  * route with nothing drawn the way round shown by its drawn direction, under
  * the place that one leaves from. Every line under the finger is a row: where
  * SM Fairview → Cubao runs on Novaliches → Tala, whose Tala → Novaliches is
- * still a slot, the outbound list holds Novaliches → Tala under Novaliches
- * (the owner's call). A route with nothing drawn either way is no row. A
- * place's card lists the way round alone (drawnDepartures).
+ * still a slot, the list the way round Tala → Novaliches would show holds
+ * Novaliches → Tala under Novaliches (the owner's call). A route with nothing
+ * drawn either way is no row. A place's card lists the way round alone
+ * (drawnDepartures).
  */
 export function chooserDepartures<V extends Direction>(
   directions: readonly V[],
   back: boolean,
+  near: LngLat | null,
 ): Departures<V>[] {
   return byPlace(
     groupByRoute(directions).flatMap((g) => {
       const v =
-        g.directions.find((d) => isDrawn(d) && (isLoop(d) || d.reversed === back)) ??
+        g.directions.find((d) => isDrawn(d) && isOnWay(d, g.directions, back, near)) ??
         g.directions.find(isDrawn);
       return v ? [v] : [];
     }),
@@ -127,10 +132,11 @@ export function listedDepartures<V extends Direction>(
   directions: readonly V[],
   back: boolean,
   listing: Listing,
+  near: LngLat | null,
 ): Departures<V>[] {
   return listing === 'every-line'
-    ? chooserDepartures(directions, back)
-    : drawnDepartures(directions, back);
+    ? chooserDepartures(directions, back, near)
+    : drawnDepartures(directions, back, near);
 }
 
 /** One RouteCard: a place, and the drawn directions it lists. */
@@ -158,9 +164,10 @@ export interface RouteCardGroup<V extends Direction> extends Departures<V> {
 export function routeCards<V extends Direction>(
   directions: readonly V[],
   back: boolean,
-  listing: Listing = 'way-round',
+  listing: Listing,
+  near: LngLat | null,
 ): RouteCardGroup<V>[] {
-  const cards = listedDepartures(directions, back, listing).flatMap((place) => {
+  const cards = listedDepartures(directions, back, listing, near).flatMap((place) => {
     const byCard = new Map<string, RouteCardGroup<V>>();
     for (const d of place.directions) {
       const railway = railwayOf(d.v);
@@ -254,15 +261,11 @@ export function otherRoutesFrom<V extends Direction>(all: readonly V[], of: V): 
 }
 
 /**
- * The word for the way that is showing — Papunta, there; Pabalik, the way
- * back — a list's and a trip's. Where a tap on it leads is the other way's
- * word (switchWord).
- *
- * On a train it is the bound the riders and the operators say, Northbound or
- * Southbound, Eastbound or Westbound on LRT-2 (railBound; the owner's call).
- * One word fits every direction on show: a list with jeeps and trains, or two
- * lines bound different ways, keeps Papunta and Pabalik, and so does the
- * ferry, which has no bound. Only loops showing, it is LOOP_WORD.
+ * The word for the way that is showing, a list's and a trip's: Papunta, there, or Pabalik, back —
+ * on a list its default way (compass-way.ts) or turned. Where a tap leads is switchWord's. On a
+ * train, the bound riders and operators say (railBound; the owner's call), when one fits every
+ * direction on show: jeeps beside trains, two bounds, or the ferry, which has none, keep Papunta
+ * and Pabalik. Only loops showing, it is LOOP_WORD.
  */
 export function wayWord(back: boolean, showing: readonly Direction[]): string {
   // Loops go neither there nor back: when only loops show, the word is theirs.
@@ -274,11 +277,9 @@ export function wayWord(back: boolean, showing: readonly Direction[]): string {
 }
 
 /**
- * The way a tap leads to, not the way showing: what the way control says after
- * its name, and the hintuan card's SWITCH. On a Papunta trip it is Pabalik,
- * on a Pabalik one Papunta. The showing way's word is wayWord's.
- * On a train it is the other bound, Southbound on a
- * Northbound card, by the same one-word-fits-all rule as wayWord's.
+ * The way a tap leads to, not the way showing: what the way control says after its name, and the
+ * hintuan card's SWITCH. Pabalik on a Papunta trip, Papunta on a Pabalik one; on a train the other
+ * bound, Southbound on a Northbound card, by wayWord's one-word-fits-all rule.
  */
 export function switchWord(back: boolean, showing: readonly Direction[]): string {
   const bounds = new Set(showing.map(railBound));
@@ -295,11 +296,8 @@ export function switchWord(back: boolean, showing: readonly Direction[]): string
 export function otherWayHasRoutes<V extends Direction>(
   directions: readonly V[],
   back: boolean,
+  near: LngLat | null,
 ): boolean {
-  return (
-    drawnDepartures(
-      directions.filter((v) => !isLoop(v)),
-      !back,
-    ).length > 0
-  );
+  const twoEnded = directions.filter((v) => !isLoop(v));
+  return drawnDepartures(twoEnded, !back, near).length > 0;
 }

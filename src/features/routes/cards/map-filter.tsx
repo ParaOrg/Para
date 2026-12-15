@@ -29,7 +29,13 @@ function routesLeft(directions: readonly Direction[], picks: ModePicks): number 
 export function MapFilter({ directions, picks, onFilter, tooltip }: MapFilterProps) {
   return (
     <ListFilter
-      list={{ candidates: directions, back: false, listing: 'every-line', modePicks: picks }}
+      list={{
+        candidates: directions,
+        back: false,
+        listing: 'every-line',
+        modePicks: picks,
+        near: null,
+      }}
       onFilter={onFilter}
       tooltip={tooltip}
       routeCount={routesLeft(directions, picks)}

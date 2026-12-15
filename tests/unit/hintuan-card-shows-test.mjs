@@ -7,13 +7,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hintuanCardShows } from '../../src/features/routes/model/hintuan-card-shows.ts';
 
+// Head to tail southward, so a list's default way is the outbound (compass-way.ts); the way back
+// runs the same road north.
 const LINE = {
   type: 'LineString',
   coordinates: [
-    [121, 14],
     [121.01, 14.01],
+    [121, 14],
   ],
 };
+const NORTH = { ...LINE, coordinates: [...LINE.coordinates].reverse() };
 
 /** A drawn direction from `from` to `to`, `reversed` for the way back. */
 const direction = (id, from, to, reversed, { isLoop = false, drawn = true } = {}) => ({
@@ -21,7 +24,7 @@ const direction = (id, from, to, reversed, { isLoop = false, drawn = true } = {}
   routeId: `route-${id}`,
   name: `${from} → ${to}`,
   reversed,
-  shape: drawn ? LINE : { type: 'LineString', coordinates: [] },
+  shape: drawn ? (reversed ? NORTH : LINE) : { type: 'LineString', coordinates: [] },
   route: { name: `${from} – ${to}`, mode: 'jeepney', isLoop },
 });
 

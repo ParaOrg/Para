@@ -11,8 +11,8 @@ import { routeCards } from '../../src/features/routes/model/departures.ts';
 const LINE = {
   type: 'LineString',
   coordinates: [
-    [121, 14],
     [121.01, 14.01],
+    [121, 14],
   ],
 };
 

@@ -1,6 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useState, type RefObject } from 'react';
 
+import type { LngLat } from '@/shared/utils/geo';
+
 import { useRideColours } from './direction-arrows';
 import { useLitLineColour } from './lighting';
 import { LIT_LINE, LIVERY_LINE, type LineLook } from './livery-line';
@@ -17,15 +19,16 @@ interface Routes<V extends Direction> {
   directions: readonly V[];
   selected: V | null;
   candidates: readonly V[];
-  /** Which way round the list shows them. */
+  /** Which way round the list shows them, and where the commuter was as it was built. */
   back: boolean;
+  near: LngLat | null;
   /** Whether the list lists every line, or the way round alone. */
   listing: Listing;
   highlight: Highlight | null;
   /** How many times a route's line has been tapped (useRouteTaps). */
   lineTaps: number;
   select: (id: string | null, opts?: { keepList?: boolean }) => void;
-  openList: (directions: readonly V[], way: boolean) => void;
+  openList: (directions: readonly V[], showing: V) => void;
   highlightCard: (h: Highlight | null) => void;
 }
 
@@ -64,21 +67,20 @@ export function useCardStack<V extends Direction, S extends { id: string }>(
   const clearOf = (dock: RefObject<HTMLElement | null>) => (): [number, number] =>
     map ? clearOfSheet(map.getContainer(), dock.current, snap) : [0, 0];
 
-  // The colour a card wore — in the list, or in a hotspot's card — for the
-  // trip picked from it. Read only as the trip opens, and only while that
-  // card stands behind it: a card of several routes wears one of them
-  // (its first row's mode's), so the same trip opened again any other way wears its own
-  // route's. Once open, the trip keeps what it opened in until it
-  // closes — through SWITCH, and even when a tap on its own line closes the
-  // list behind it: a card never changes colour while it is open (the owner's
-  // call).
+  // The colour a card wore — in the list, or in a hotspot's card — for the trip picked from it.
+  // Read only as the trip opens, and only while that card stands behind it: a card of several
+  // routes wears one of them (its first row's mode's), so the same trip opened again any other way
+  // wears its own route's. Once open, the trip keeps what it opened in until it closes — through
+  // SWITCH, and even when a tap on its own line closes the list behind it: a card never changes
+  // colour while it is open (the owner's call).
   const [worn, setWorn] = useState<{ id: string; livery: Livery } | null>(null);
   const tripLivery = useTripLivery(saved.selected, worn, choosing || !!hotspots.selected);
-  // A list of one RouteCard: its routes wear that card's colour, picked or not, a pick only
-  // bringing the camera to them (the owner's call). Only while the list is what is up: behind a
-  // place's card it decides nothing (showingOf).
+  // A list of one RouteCard: its routes wear its colour, picked or not, a pick only moving the
+  // camera (the owner's call). Only while the list is up: behind a place's card, none (showingOf).
   const onlyPlace =
-    choosing && !hotspots.selected ? routeCards(saved.candidates, saved.back, saved.listing) : [];
+    choosing && !hotspots.selected
+      ? routeCards(saved.candidates, saved.back, saved.listing, saved.near)
+      : [];
   const onlyLivery = onlyPlace.length === 1 ? onlyPlace[0].livery : null;
   // What is lit wears the colour of the card it answers: the open trip's, the
   // picked RouteCard's, or a list's only card's; a list of several with none
@@ -99,7 +101,7 @@ export function useCardStack<V extends Direction, S extends { id: string }>(
   if (tripBehind && !tripBehindHolds(!!saved.selected, !!hotspots.selected)) setTripBehind(null);
 
   const trip = saved.selected;
-  const back = tripBack(trip, saved.directions, !!hotspots.selected || choosing);
+  const back = tripBack(trip, saved.directions, !!hotspots.selected || choosing, saved.near);
 
   return {
     /** What the route list lists, and whether it is up. */
@@ -161,7 +163,7 @@ export function useCardStack<V extends Direction, S extends { id: string }>(
         : back === 'fan' && trip
           ? () => {
               hotspots.select(null);
-              saved.openList(sharingAnEnd(saved.directions, trip), trip.reversed);
+              saved.openList(sharingAnEnd(saved.directions, trip), trip);
             }
           : null,
 

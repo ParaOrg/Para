@@ -7,8 +7,10 @@ import { loadOnce } from './load-once';
 import { perFrame, type PerFrame } from './per-frame';
 import { RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers';
 import { litOf, shownOf, showingOf, steady } from './routes-shown';
+import { useListWay } from './use-list-way';
 import { useRouteTaps } from './use-route-taps';
 import { useSavedRoutesLayers } from './use-saved-routes-layers';
+import { backOf } from '../model/compass-way';
 import type { Listing } from '../model/departures';
 import type { Livery } from '../model/liveries';
 import { NO_PICKS, passesModePicks, picksForNewList, type ModePicks } from '../model/mode-filter';
@@ -95,22 +97,15 @@ export function useSavedRoutes<T extends Direction>(
   const [loading, setLoading] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /**
-   * The directions under a tap that landed on several things (routes, hotspots
-   * or both), for a chooser. Empty otherwise. The hotspots hook keeps the
-   * hotspot half of the same tap.
+   * The directions under a tap that landed on several things (routes, hotspots or both), for a
+   * chooser. Empty otherwise. The hotspots hook keeps the hotspot half of the same tap.
    */
   const [candidates, setCandidates] = useState<T[]>([]);
+  const { back, setBack, near, locate, startList } = useListWay(); // The list's way round.
   /**
-   * Which way round the sheet shows the routes under a tap: outbound, or the
-   * way back. One way at a time; ⇄ flips all of them together (the owner's
-   * call).
-   */
-  const [back, setBack] = useState(false);
-  /**
-   * What the list lists: under a tap, every line under the finger, a route
-   * with nothing drawn the way round shown by its other (the owner's call);
-   * behind a trip opened on its own, the routes sharing its end its way round
-   * alone (openList).
+   * What the list lists: under a tap, every line under the finger, a route with nothing drawn the
+   * way round shown by its other (the owner's call); behind a trip opened on its own, the routes
+   * sharing its end its way round alone (openList).
    */
   const [listing, setListing] = useState<Listing>('every-line');
   /**
@@ -123,14 +118,14 @@ export function useSavedRoutes<T extends Direction>(
     (c: T[]) => {
       setCandidates(c);
       setModePicks((picks) => picksForNewList(picks, c, opts.shouldKeepPicks));
+      return startList();
     },
-    [opts.shouldKeepPicks],
+    [opts.shouldKeepPicks, startList],
   );
   /**
-   * The Selected RouteCard, whose directions alone are lit while no trip is
-   * open; with none picked, a list lights every direction it shows, so it
-   * never lights nothing (the owner's call). A new list, a map tap,
-   * opening a trip and closing let it go.
+   * The Selected RouteCard, whose directions alone are lit while no trip is open; with none picked,
+   * a list lights every direction it shows, so it never lights nothing (the owner's call). A new
+   * list, a map tap, opening a trip and closing let it go.
    */
   const [highlight, setHighlight] = useState<Highlight | null>(null);
   /**
@@ -142,7 +137,7 @@ export function useSavedRoutes<T extends Direction>(
   const flip = useCallback(() => {
     setBack((b) => !b);
     setHighlight(null);
-  }, []);
+  }, [setBack]);
   /** The filter changed: a Selected card is let go, as a new list lets it go (the owner's call). */
   const filterModes = useCallback((picks: ModePicks) => {
     setModePicks(picks);
@@ -164,19 +159,21 @@ export function useSavedRoutes<T extends Direction>(
   }, []);
 
   /**
-   * Lists `directions` as a tap where they all run would, the way round
-   * `way`, with nothing chosen: the ‹ of a trip opened on its own, whose
-   * route shares its head or its tail with others (the public map's, by the
-   * owner's call; PublicMapApp says which).
+   * Lists `directions` as a tap where they all run would, the way round `showing` goes, with
+   * nothing chosen: the ‹ of a trip opened on its own, whose route shares its head or its tail with
+   * others (the public map's, by the owner's call; PublicMapApp says which).
    */
-  const openList = useCallback((directions: readonly T[], way: boolean) => {
-    setSelectedId(null);
-    setCandidates([...directions]);
-    setModePicks(NO_PICKS);
-    setBack(way);
-    setListing('way-round');
-    setHighlight(null);
-  }, []);
+  const openList = useCallback(
+    (directions: readonly T[], showing: T) => {
+      setSelectedId(null);
+      setCandidates([...directions]);
+      setModePicks(NO_PICKS);
+      setBack(backOf(showing, directions, startList()));
+      setListing('way-round');
+      setHighlight(null);
+    },
+    [setBack, startList],
+  );
 
   // The full lines asked for, and those whose read failed.
   const requestedRef = useRef(new Set<string>());
@@ -259,8 +256,9 @@ export function useSavedRoutes<T extends Direction>(
         listing,
         directions,
         cardShows,
+        near,
       ),
-    [candidates, modePicks, back, listing, directions, cardShows],
+    [candidates, modePicks, back, listing, directions, cardShows, near],
   );
   // Each kept one array while it holds the same (steady): an unrelated
   // line's arrival lights nothing new, and the chevrons flow on.
@@ -386,6 +384,8 @@ export function useSavedRoutes<T extends Direction>(
     openList,
     candidates,
     back,
+    near, // Where the commuter was as the list was built (useListWay).
+    locate,
     listing,
     flip,
     modePicks,

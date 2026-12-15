@@ -1,9 +1,12 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useState, type RefObject } from 'react';
 
+import type { LngLat } from '@/shared/utils/geo';
+
 import { ROUTES_HIT_LAYER, bindHover, resolveTap, tapTargets } from './tap';
 import { isEmptyTapAnswered } from './use-empty-map-tap';
 import type { Highlight } from './use-saved-routes';
+import { backOf } from '../model/compass-way';
 import { directionToOpen, type Listing } from '../model/departures';
 import { isLoop, type Direction } from '../model/routes';
 
@@ -32,7 +35,8 @@ export function useRouteTaps<T extends Direction>(
   set: {
     highlight: (h: Highlight | null) => void;
     selectedId: (id: string | null) => void;
-    candidates: (c: T[]) => void;
+    /** Lists them, and gives where the commuter is, from which the list goes (compass-way.ts). */
+    candidates: (c: T[]) => LngLat | null;
     back: (b: boolean) => void;
     listing: (l: Listing) => void;
   },
@@ -85,13 +89,14 @@ export function useRouteTaps<T extends Direction>(
       } else if (out.kind === 'several') {
         const keys = new Set(out.routeKeys);
         setSelectedId(null);
-        setCandidates(all.filter((v) => keys.has(v.routeId)));
+        const near = setCandidates(all.filter((v) => keys.has(v.routeId)));
         // Every line under the finger is listed, whichever way round it runs.
         setListing('every-line');
-        // The way round under the finger, as for one route: outbound where an
-        // outbound line was hit, the way back where only ways back were — so
-        // a tap on the light-blue way back switches to it — and, where a line
-        // shown was hit, the way round already shown.
+        // The way round under the finger: each route's default way where one
+        // on it was hit, turned where only turned ones were — so a tap on a
+        // line the other way round turns to it — and, where a line shown was
+        // hit, the way round already shown.
+        const way = (v: T) => backOf(v, all, near);
         // A loop has no way back to be under the finger: only the two-ended routes decide it.
         const hit = out.routeIds
           .map((id) => byId.current.get(id))
@@ -101,8 +106,8 @@ export function useRouteTaps<T extends Direction>(
         // go both ways round: then the list's own way round holds.
         if (hit.length > 0) {
           const shownHits = hit.filter((v) => shown.current.includes(v.id));
-          const shownHit = shownHits.find((v) => v.reversed === back.current) ?? shownHits[0];
-          setBack(shownHit ? shownHit.reversed : hit.every((v) => v.reversed));
+          const shownHit = shownHits.find((v) => way(v) === back.current) ?? shownHits[0];
+          setBack(shownHit ? way(shownHit) : hit.every(way));
         }
       } else if (!isEmptyTapAnswered(map)) {
         setSelectedId(null);

@@ -400,9 +400,10 @@ test('a loop is listed both ways round, under its own name, going to Ikot', () =
     name: 'Tala → Novaliches',
     shape: {
       type: 'LineString',
+      // Head to tail westward: the default way is the outbound (compass-way.ts).
       coordinates: [
-        [0, 0],
         [0.1, 0],
+        [0, 0],
       ],
     },
     route: { id: 'r1', headHotspotId: 'h', tailHotspotId: 't', name: 'Tala – Novaliches' },
@@ -431,9 +432,10 @@ test('the header says Ikot when only loops show, and SWITCH needs a two-ended ro
     name: reversed ? 'Novaliches → Tala' : 'Tala → Novaliches',
     shape: {
       type: 'LineString',
+      // Head to tail westward: the default way is the outbound (compass-way.ts).
       coordinates: [
-        [0, 0],
         [0.1, 0],
+        [0, 0],
       ],
     },
     route: { id: 'r1', headHotspotId: 'h', tailHotspotId: 't', name: 'Tala – Novaliches' },
@@ -497,9 +499,10 @@ test('a loop named like a place is not listed under that place', () => {
     name: 'Tala → Novaliches',
     shape: {
       type: 'LineString',
+      // Head to tail westward: the default way is the outbound (compass-way.ts).
       coordinates: [
-        [0, 0],
         [0.1, 0],
+        [0, 0],
       ],
     },
     route: { id: 'r1', headHotspotId: 'h', tailHotspotId: 't', name: 'Tala – Novaliches' },

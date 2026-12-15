@@ -1,5 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 
+import type { LngLat } from '@/shared/utils/geo';
+
 import { ModeFilterEmpty } from './mode-filter-empty';
 import { RouteCardStack } from './route-card-stack';
 import { RouteListHotspotRows } from './route-list-hotspot-rows';
@@ -17,6 +19,8 @@ interface RouteListCardsProps {
   hotspots: readonly Hotspot[];
   back: boolean;
   listing: Listing;
+  /** Where the commuter was as the list was built (RouteCardStack's `near`). */
+  near: LngLat | null;
   /** The filter, for ModeFilterEmpty's way back to All. */
   modeFilter?: ModeFilterControl;
   /** The Selected card and what picks or lets one go: the studio's alone (RouteCardStack). */
@@ -39,6 +43,7 @@ export function RouteListCards({
   hotspots,
   back,
   listing,
+  near,
   modeFilter,
   selection,
   onRoute,
@@ -57,6 +62,7 @@ export function RouteListCards({
         routes={shown.routes}
         back={back}
         listing={listing}
+        near={near}
         selection={selection}
         onRoute={onRoute}
         testId="chooser"

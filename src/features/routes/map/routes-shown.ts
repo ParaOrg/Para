@@ -1,3 +1,5 @@
+import type { LngLat } from '@/shared/utils/geo';
+
 import { listedDepartures, type Listing } from '../model/departures';
 import { isDrawn, type Direction } from '../model/routes';
 
@@ -9,8 +11,8 @@ import { isDrawn, type Direction } from '../model/routes';
 /**
  * What is shown: what a hotspot's card shows, while one is open — else the
  * routes the list holds, every direction it shows: the way round it is
- * showing them, and with `every-line`, a route with none drawn that way by
- * its other (chooserDepartures).
+ * showing them from `near` (compass-way.ts), and with `every-line`, a
+ * route with none drawn that way by its other (chooserDepartures).
  *
  * The card first: a place opened from a trip's end keeps the list the trip
  * came from behind both, for ‹ (openPlace, keepList), and the hidden list
@@ -24,10 +26,13 @@ export function showingOf<T extends Direction>(
   listing: Listing,
   directions: readonly T[],
   cardShows: readonly string[] | null,
+  near: LngLat | null,
 ): T[] {
   if (cardShows) return directions.filter((v) => cardShows.includes(v.id) && isDrawn(v));
   const listed = new Set(
-    listedDepartures(candidates, back, listing).flatMap((p) => p.directions.map((d) => d.v.id)),
+    listedDepartures(candidates, back, listing, near).flatMap((p) =>
+      p.directions.map((d) => d.v.id),
+    ),
   );
   return candidates.filter((v) => listed.has(v.id));
 }

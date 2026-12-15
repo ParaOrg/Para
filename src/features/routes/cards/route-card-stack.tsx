@@ -1,3 +1,5 @@
+import type { LngLat } from '@/shared/utils/geo';
+
 import { RouteCard } from './route-card';
 import { routeCards, type Listing } from '../model/departures';
 import { isRoadLivery, type Livery } from '../model/liveries';
@@ -17,10 +19,12 @@ export interface PickedPlace {
 interface Props {
   /** Every direction of every route to show, slots included, as the hooks hand them over. */
   routes: readonly Direction[];
-  /** Whether they are shown the way back rather than outbound. */
+  /** Whether they are shown turned (Vice Versa) rather than each its default way (compass-way.ts). */
   back: boolean;
   /** The way round alone, or every line, a route with none drawn that way by its other: the route list's (routeCards). */
   listing?: Listing;
+  /** The commuter's place as the route list was built, which decides each route's default way; a place's card has none. */
+  near?: LngLat | null;
   /**
    * The card that is Selected, by its key (PickedPlace's card), and what picks one or lets it go
    * (null): the studio's alone, its editors keep Selected. Without them a card opens on a tap.
@@ -61,11 +65,12 @@ export function RouteCardStack({
   routes,
   back,
   listing = 'way-round',
+  near = null,
   selection,
   onRoute,
   testId,
 }: Props) {
-  const places = routeCards(routes, back, listing);
+  const places = routeCards(routes, back, listing, near);
 
   const byId = new Map(places.flatMap((p) => p.directions.map((d) => [d.v.id, d.v] as const)));
 

@@ -1,5 +1,6 @@
 import type { TooltipPosition } from '@/design-system/primitives/icon-button';
 import { FilterIcon } from '@/shared/ui/map-control-icons';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { listedRouteCount } from './list-way';
 import { ModeFilterButton } from './mode-filter-button';
@@ -13,6 +14,7 @@ export interface FilteredList {
   back: boolean;
   listing: Listing;
   modePicks: ModePicks;
+  near: LngLat | null;
 }
 
 interface ListFilterProps {
@@ -45,7 +47,7 @@ export function ListFilter({
           onPicks: onFilter,
           routeCount:
             routeCount ??
-            listedRouteCount(list.candidates, list.back, list.listing, list.modePicks),
+            listedRouteCount(list.candidates, list.back, list.listing, list.modePicks, list.near),
         }}
         icon={<FilterIcon />}
         tooltip={tooltip}

@@ -1375,10 +1375,26 @@ const farelessIds = new Set(
   ),
 );
 /**
+ * The directions a route list shows turned, with Vice Versa: on each route, the one that does not
+ * leave from its north end (its east end on a route mainly east–west). This suite shares no
+ * location, so the commuter's place never decides (compass-way.ts, backOf).
+ */
+const turnedIds = new Set(
+  await page.evaluate(
+    (directions) =>
+      import('/src/features/routes/model/compass-way.ts').then(({ backOf }) =>
+        directions.filter((v) => backOf(v, directions, null)).map((v) => v.id),
+      ),
+    fileDirections,
+  ),
+);
+/** The `back` a list holds to show direction `d`. */
+const listBack = (d) => turnedIds.has(d.id);
+/**
  * What a trip on direction `id` lists behind its ‹ when it was opened on its
  * own (the owner's ask, 2026-09-29): the directions, drawn and the same way
- * round, of its route and of every route sharing its head or its tail — its
- * own included. The trip has ‹ when that is more than itself.
+ * round on a list, of its route and of every route sharing its head or its
+ * tail — its own included. The trip has ‹ when that is more than itself.
  */
 const fanOf = (id) => {
   const v = fileDirections.find((d) => d.id === id);
@@ -1389,7 +1405,7 @@ const fanOf = (id) => {
     (!!head && d.route.headHotspotId === head) ||
     (!!tail && d.route.tailHotspotId === tail);
   return fileDirections.filter(
-    (d) => d.reversed === v.reversed && (d.shape?.coordinates?.length ?? 0) > 1 && shares(d),
+    (d) => listBack(d) === listBack(v) && (d.shape?.coordinates?.length ?? 0) > 1 && shares(d),
   );
 };
 
@@ -4090,33 +4106,33 @@ if (runsPart(3)) {
     for (let i = 0; i < (await items.count()); i++) itemTexts.push(await items.nth(i).innerText());
     // Since 2026-09-25 the sheet lists the routes one way round under the
     // place they leave from — "Tala", then → SM Fairview — so a route's row is
-    // its far end, under a heading that is where it leaves from. Outbound where
-    // an outbound line was under the tap, the way back where only ways back
-    // were (the rule of 2026-09-25): the shared stretch found may be the two
-    // routes' ways back (their way home can take another road), as the
-    // owner's Bagong Silang Kanan 5 routes of 2026-09-29 are, both coming home
-    // from Philcoa and SM Fairview.
+    // its far end, under a heading that is where it leaves from. Each route its
+    // default way where a line on it was under the tap, turned where only
+    // turned ones were (listBack): the shared stretch found may be the two
+    // routes' turned ways (a way can take another road), as the owner's
+    // Bagong Silang Kanan 5 routes of 2026-09-29 are, both coming home from
+    // Philcoa and SM Fairview.
     const endsOf = (name) => name.replace(/ via .*$/, '').split(' – ');
-    const wayBack = [shared.a, shared.b].every(
-      (r) => fileDirections.find((d) => d.id === r.id)?.reversed === true,
+    const wayBack = [shared.a, shared.b].every((r) =>
+      listBack(fileDirections.find((d) => d.id === r.id) ?? {}),
     );
     // Every line under the tap is listed: a route with nothing drawn the way
     // round the list shows is listed by the line that was hit, under the place
     // that leaves from (chooserDepartures), as SM Fairview → Cubao's stretch
     // on Novaliches → Tala lists Novaliches → Tala on the outbound list.
     const isDrawnInFile = (d) => (d.shape?.coordinates?.length ?? 0) > 1;
-    /** Whether the list shows route `r` the way back: the list's way if drawn, else its line hit. */
-    const shownBack = (r) => {
+    /** The direction of route `r` the list shows: the one on the list's way if drawn, else its line hit. */
+    const shownDirection = (r) => {
       const hit = fileDirections.find((d) => d.id === r.id);
-      const drawnThatWay = fileDirections.some(
-        (d) => d.routeId === hit?.routeId && d.reversed === wayBack && isDrawnInFile(d),
+      const thatWay = fileDirections.find(
+        (d) => d.routeId === hit?.routeId && listBack(d) === wayBack && isDrawnInFile(d),
       );
-      return drawnThatWay ? wayBack : hit?.reversed === true;
+      return thatWay ?? hit;
     };
     /** Where a route leaves from and goes to, the way round the list shows it. */
     const shownWay = (r) => {
       const [head, tail] = endsOf(r.signboard);
-      return shownBack(r) ? { from: tail, to: head } : { from: head, to: tail };
+      return shownDirection(r)?.reversed ? { from: tail, to: head } : { from: head, to: tail };
     };
     // The route list counts its cards, one per place and mode the routes leave from: two jeeps
     // out of Tala are "1 Route", a jeep and a bus out of Tala "2 Routes". It draws no header, so
@@ -4140,7 +4156,7 @@ if (runsPart(3)) {
       String(named),
     );
     check(
-      `  it lists both routes ${wayBack ? 'the way back' : 'outbound'} where drawn so, else the way hit, one row each, under the place each leaves from`,
+      `  it lists both routes ${wayBack ? 'turned' : 'their default way'} where drawn so, else the way hit, one row each, under the place each leaves from`,
       itemTexts.length === 2 &&
         [shared.a, shared.b].every((r) => {
           const { from, to } = shownWay(r);
@@ -5697,9 +5713,9 @@ if (runsPart(2)) {
       const cards = await page.evaluate(
         ({ directions, back }) =>
           import('/src/features/routes/model/departures.ts').then(
-            ({ routeCards }) => routeCards(directions, back).length,
+            ({ routeCards }) => routeCards(directions, back, 'way-round', null).length,
           ),
-        { directions: fan, back: fannedOne.reversed },
+        { directions: fan, back: listBack(fannedOne) },
       );
       const title = `${cards} ${cards === 1 ? 'Route' : 'Routes'}`;
       const named = await chooser.first().getAttribute('aria-label');

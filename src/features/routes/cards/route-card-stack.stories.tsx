@@ -8,7 +8,7 @@ import type { Direction } from '../model/routes';
 
 /**
  * Sample data only, shaped like the published map: two routes out of Tala,
- * each line `km` long straight north. Not the real map.
+ * each line `km` long straight south. Not the real map.
  */
 function direction(
   route: string,
@@ -26,8 +26,8 @@ function direction(
     shape: {
       type: 'LineString',
       coordinates: [
-        [121.04, 14.7],
         [121.04, 14.7 + km / 111.2],
+        [121.04, 14.7],
       ],
     },
     reversed,

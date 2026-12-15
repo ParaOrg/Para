@@ -121,7 +121,7 @@ export function PublicMapApp() {
   // At rest far out the routes alone, each facing the routes' middle from the commuter (resting-map).
   const facing = useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit);
   useHotspotBoxesCloseIn(map);
-  const { where, handleWhere } = useCommuterWhere(facing.handleWhere);
+  const { where, handleWhere } = useCommuterWhere(facing.handleWhere, saved.locate);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
