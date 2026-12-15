@@ -124,8 +124,8 @@ const paintAt = (layer, property, zoom, roadClass = 'minor') => {
   return made.value.evaluate({ zoom }, { type: 2, properties: { class: roadClass } });
 };
 
-// Figma, "Proposal: Monochrome map colours" (5249:2708), palette C's colour table, as the owner
-// approved it: written out here from the page, so a change to MONOCHROME_PAINT is a change to it.
+// Figma, "Proposal: Monochrome map colours" (5249:2708), palette C's colour table, written out
+// from the page: this holds what Monochrome draws to it, so MONOCHROME_PAINT cannot drift from it.
 const PALETTE_C = [
   ['background', 'background-color', '#edecee'],
   ['landuse_residential', 'fill-color', '#edecee'],
