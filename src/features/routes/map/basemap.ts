@@ -10,7 +10,7 @@ import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { basemapStyleUrl } from '@/shared/config/basemap-host';
 import { basemapHost } from '@/shared/config/env';
 
-import { dressingsInTime, withLazyDressing } from './dressings-loader';
+import { dressingsInTime, loadDressings, withLazyDressing } from './dressings-loader';
 import { BASEMAP_STORAGE_KEY, takeEarlyStyle } from './early-style';
 import { withLocationLabels } from './location-labels';
 import { monochromeStyle } from './monochrome';
@@ -186,18 +186,19 @@ export function isStyle(raw: unknown): raw is StyleSpecification {
  * so a design with something to add (`dressed`, or its labels hidden: location-labels.ts) fetches
  * its style here and is dressed before the map exists — one request, the same one MapLibre would
  * have made, and no plain-gray flash first; on the public map, the one index.html made
- * (early-style.ts), the dressings waited for beside it (dressingsInTime). If the fetch fails, or
- * brings no style (isStyle), the plain URL goes in instead, and MapLibre's own error path reports
- * what it can.
+ * (early-style.ts). The dressings are waited for beside it (dressingsInTime); the contributor page
+ * only starts them (`shouldWaitForDressings`). If the fetch fails, or brings no style (isStyle),
+ * the plain URL goes in instead, and MapLibre's own error path reports what it can.
  */
 export async function initialStyle(
   b: Basemap,
   areLabelsShown: boolean,
+  shouldWaitForDressings = true,
 ): Promise<StyleSpecification | string> {
   try {
     const [style]: unknown[] = await Promise.all([
       takeEarlyStyle(b.url) ?? fetch(b.url).then((r) => (r.ok ? r.json() : undefined)),
-      dressingsInTime(),
+      shouldWaitForDressings ? dressingsInTime() : void loadDressings(),
     ]);
     return isStyle(style) ? styleToDraw(b, style, areLabelsShown) : b.url;
   } catch {

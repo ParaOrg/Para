@@ -85,8 +85,8 @@ const LAZY_DRESSINGS = /[\\/]src[\\/]features[\\/]routes[\\/]map[\\/]lazy-dressi
 /**
  * A modulepreload for the dressings' chunk on each page that has it, so it downloads beside the
  * page's own script rather than once the map asks for its style (dressings-loader.ts): the map
- * waits for it, up to a cap, before it is made. Last in the head, after the stylesheets and
- * Vite's own preloads. The build only: the dev server has no chunks.
+ * waits for it, up to a cap, before it is made (the contributor page's does not wait). Last in the
+ * head, after the stylesheets and Vite's own preloads. The build only: the dev server has no chunks.
  */
 export function dressingsPreload(): Plugin {
   return {
