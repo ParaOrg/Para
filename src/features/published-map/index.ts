@@ -10,3 +10,6 @@ export { Notices } from './notices';
 export { registerServiceWorker, reloadForNewerApp, reloadToUpdate, useNeedRefresh } from './pwa';
 export { useMapFreshness, useOffline } from './status';
 export { useInstallPrompt } from './use-install-prompt';
+export { openWhatsNew, useIsWhatsNewOpen } from './whats-new-address';
+export { WhatsNewLayer } from './whats-new-layer';
+export { WhatsNewRow } from './whats-new-row';

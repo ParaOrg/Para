@@ -21,6 +21,8 @@ import { onlyTheMapHasAManifest } from './scripts/node/vite-plugins/only-the-map
 import { previewPolicies } from './scripts/node/vite-plugins/preview-policies.ts';
 import { servedSource } from './scripts/node/vite-plugins/served-source.ts';
 import { stylesheetsFirst } from './scripts/node/vite-plugins/stylesheets-first.ts';
+import { releaseMoment } from './src/features/published-map/release-day.ts';
+import { whatsNewSchema } from './src/features/published-map/whats-new-schema.ts';
 import { parseBasemapHost } from './src/shared/config/basemap-host.ts';
 
 // The map file's address and the early request's name, read from map-file.ts's
@@ -37,6 +39,13 @@ const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
 const ROUTE_CARDS =
   /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-timeline-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
 
+// What the public page fetches to show what changed: the update card (once a version waits), the
+// changelog page's versions (once it is opened), and the notes' reader, list and schema both read.
+// A chunk of their own, `whats-new`, out of `shared` (see the groups below): two lazy chunks
+// importing those would otherwise put them in `shared`, on the page's opening.
+const WHATS_NEW =
+  /[\\/]src[\\/]features[\\/]published-map[\\/](waiting-update|update-card|release-notes-list|whats-new-store|fetch-whats-new|whats-new-schema|whats-new-versions|whats-new-body|release-version|changelog-versions|release-day)\.tsx?$/;
+
 // The basemap host the offline worker caches from, read the way the app reads it
 // (shared/config/env.ts). A worker is only built by `vite build`, so its mode is
 // production; the same value reaches scripts/checks/check-build.mjs.
@@ -44,15 +53,23 @@ const BASEMAP_HOST = parseBasemapHost(
   loadEnv('production', process.cwd(), 'VITE_').VITE_BASEMAP_HOST,
 );
 
-// The newest release in what's new as this build ships it (the file's first date: newest first).
-// The update card shows a waiting version's notes only when they are newer (WaitingUpdate).
-const NOTES_DATE =
-  /"date":\s*"(\d{4}-\d{2}-\d{2})"/.exec(
-    readFileSync(new URL('./public/whats-new.json', import.meta.url), 'utf8'),
-  )?.[1] ?? '';
+// The newest release in what's new as this build ships it (the file's first: newest first), read
+// as the app reads it, so a file the app would refuse fails the build. The update card shows a
+// waiting version's notes only when its release is newer (WaitingUpdate).
+const NEWEST_NOTES = whatsNewSchema.parse(
+  JSON.parse(readFileSync(new URL('./public/whats-new.json', import.meta.url), 'utf8')),
+).releases[0];
 
 export default defineConfig({
-  define: { __PARA_NOTES_DATE__: JSON.stringify(NOTES_DATE) },
+  // The release's day and time as the ⓘ sheet's What's new row says them ("Updated 11 Dec 2026,
+  // 2:08 PM"), spelled here so the page's opening code carries no date code: the changelog's, in its
+  // own chunk, is the only one.
+  define: {
+    __PARA_NOTES_RELEASE__: JSON.stringify(NEWEST_NOTES?.release ?? ''),
+    __PARA_NOTES_UPDATED__: JSON.stringify(
+      releaseMoment(NEWEST_NOTES?.date ?? '', NEWEST_NOTES?.time ?? ''),
+    ),
+  },
   plugins: [
     maplibreWorkerWithThePage(),
     react(),
@@ -253,6 +270,7 @@ export default defineConfig({
               minShareCount: 2,
               test: (id: string) =>
                 !ROUTE_CARDS.test(id) &&
+                !WHATS_NEW.test(id) &&
                 !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|typo-table|landmark-search|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
@@ -265,6 +283,11 @@ export default defineConfig({
             //    what they import that both pages share stays there: a group takes the
             //    modules its own import too.
             { name: 'route-cards', test: ROUTE_CARDS, priority: 0 },
+            //  - whats-new: the update card and the changelog page's versions (WHATS_NEW), one
+            //    lazy chunk either way in fetches. Below `shared` as route-cards is, so what they
+            //    import that the page already shares (Button, the icons) stays there: above it,
+            //    the group would take those too, and the page would open with this chunk.
+            { name: 'whats-new', test: WHATS_NEW, priority: 0 },
           ],
         },
       },

@@ -462,7 +462,7 @@ A feature's `index.ts` is the only door into it for code outside the feature. Wh
 
 ### `features/published-map`
 
-`useFirstScreenDrawn`, `listenForInstallOffer`, `InstallPrompt`, `loadProblemToast`, `LoadProblemToast`, `loadProblems`, `LoadProblems`, `Notices`, `registerServiceWorker`, `reloadForNewerApp`, `reloadToUpdate`, `useNeedRefresh`, `useMapFreshness`, `useOffline`, `useInstallPrompt`
+`useFirstScreenDrawn`, `listenForInstallOffer`, `InstallPrompt`, `loadProblemToast`, `LoadProblemToast`, `loadProblems`, `LoadProblems`, `Notices`, `registerServiceWorker`, `reloadForNewerApp`, `reloadToUpdate`, `useNeedRefresh`, `useMapFreshness`, `useOffline`, `useInstallPrompt`, `openWhatsNew`, `useIsWhatsNewOpen`, `WhatsNewLayer`, `WhatsNewRow`
 
 ### `features/studio`
 

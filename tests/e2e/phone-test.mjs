@@ -916,6 +916,64 @@ check(
   await keysPage.keyboard.press('Escape');
   await sheet.waitFor({ state: 'detached' });
 
+  // What's new, the sheet's first row (Figma "Proposal: Update dialog", way in 1): the changelog
+  // page at its own address, over the whole map, the focus on its title. Back, Escape and the
+  // browser's Back each close it, the focus back on the ⓘ and the address the map's again.
+  const whatsNew = keysPage.getByTestId('whats-new');
+  const whatsNewRow = sheet.getByRole('link', { name: /What’s new in Para/ });
+  const addressQuery = () => new URL(keysPage.url()).search;
+  const isFocusOnTitle = () =>
+    keysPage
+      .waitForFunction(
+        () =>
+          document.activeElement?.tagName === 'H1' &&
+          document.activeElement.textContent === 'What’s new',
+        null,
+        { timeout: 5000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+  const openWhatsNew = async () => {
+    await info.click();
+    await sheet.waitFor();
+    await whatsNewRow.click();
+    await whatsNew.waitFor();
+    await isFocusOnTitle();
+  };
+  await info.click();
+  await sheet.waitFor();
+  const firstRow = await sheet.getByRole('link').first().textContent();
+  await whatsNewRow.click();
+  await whatsNew.waitFor();
+  await sheet.waitFor({ state: 'detached' });
+  await whatsNew.getByRole('heading', { level: 2 }).first().waitFor();
+  check(
+    "  its first row, What's new in Para, opens the changelog at /?whats-new: the sheet gone, the map inert, the focus on its title, the versions listed",
+    !!firstRow?.startsWith('What’s new in Para') &&
+      addressQuery() === '?whats-new' &&
+      (await isMapInert()) &&
+      (await isFocusOnTitle()),
+    `${firstRow}; ${addressQuery()}`,
+  );
+  await whatsNew.getByRole('button', { name: 'Back' }).click();
+  await whatsNew.waitFor({ state: 'detached' });
+  check(
+    "  its Back goes back to the map: the address the map's, the focus on the ⓘ, the map live",
+    addressQuery() === '' && (await isFocusOnInfo()) && !(await isMapInert()),
+    addressQuery(),
+  );
+  await openWhatsNew();
+  await keysPage.keyboard.press('Escape');
+  await whatsNew.waitFor({ state: 'detached' });
+  const isBackOnEscape = addressQuery() === '' && (await isFocusOnInfo());
+  await openWhatsNew();
+  await keysPage.goBack();
+  await whatsNew.waitFor({ state: 'detached' });
+  check(
+    "  Escape closes it too, and so does the browser's Back, the focus on the ⓘ each time",
+    isBackOnEscape && addressQuery() === '' && (await isFocusOnInfo()),
+  );
+
   // Less motion asked for: no slide either way, shown and gone at once.
   await keysPage.emulateMedia({ reducedMotion: 'reduce' });
   await info.click();
@@ -934,6 +992,21 @@ check(
     isStill && isGoneAtOnce && (await isFocusOnInfo()),
   );
   await keysPage.emulateMedia({ reducedMotion: null });
+
+  // A link to the changelog opens it with the map; its Back stays in Para, on the map's address.
+  // Nothing on the map opened it, so the focus goes to the ⓘ, not to the body.
+  await keysPage.goto(`${BASE}/?whats-new`, { waitUntil: 'load' });
+  await whatsNew.waitFor();
+  await whatsNew.getByRole('button', { name: 'Back' }).click();
+  await whatsNew.waitFor({ state: 'detached' });
+  check(
+    "  a link to /?whats-new opens the changelog over the map, and its Back leaves the map's address, the focus on the ⓘ",
+    new URL(keysPage.url()).pathname === '/' &&
+      addressQuery() === '' &&
+      !(await isMapInert()) &&
+      (await isFocusOnInfo()),
+    keysPage.url(),
+  );
   await keysPhone.context.close();
 }
 const noHScroll = (p) =>
