@@ -372,7 +372,7 @@ stop's revert refuses; reverted twice the table is back, empty and closed, and s
 
     PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/many-terminals.sh
 
-Each database is built as live has it, from `ledger.sh`. Before the migration a second approved terminal at a
+Each database is built as live had it before the migration, from `ledger.sh`'s list up to it. Then a second approved terminal at a
 place is refused by `stop_terminal_place_unique`, and the apply refuses, changing nothing, while that index is
 missing. The apply runs twice (the second run must stop and change nothing); a second terminal at the place is
 then let in, `refusal()` answers `refused` for the old index, and `…_check.sql`'s rolled-back part (three
