@@ -8,11 +8,11 @@ import { join } from 'node:path';
 
 import { BASEMAPS, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { withEstablishments } from '../../src/features/routes/map/establishments.ts';
-import { loadNameTiers } from '../../src/features/routes/map/name-tiers-loader.ts';
+import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
 
-// The names' tiers are a chunk of their own the page fetches beside its style: in, they dress
-// Monochrome here as they do on the map (styleToDraw).
-await loadNameTiers();
+// The dressings the page fetches beside its style (dressings-loader.ts): in, they dress Monochrome
+// and Coloured here as they do on the map (styleToDraw).
+await loadDressings();
 
 /** Every style the app can draw from the served styles in `stylesDir` (`<id>.json`), by name. */
 export function appStyles(stylesDir) {

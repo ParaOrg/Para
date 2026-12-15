@@ -10,11 +10,10 @@ import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { basemapStyleUrl } from '@/shared/config/basemap-host';
 import { basemapHost } from '@/shared/config/env';
 
-import { daylightStyle } from './daylight';
+import { loadDressings, withLazyDressing } from './dressings-loader';
 import { BASEMAP_STORAGE_KEY, takeEarlyStyle } from './early-style';
 import { withLocationLabels } from './location-labels';
 import { monochromeStyle } from './monochrome';
-import { loadNameTiers, withLoadedNameTiers } from './name-tiers-loader';
 import { maskedStyle } from './station-mask';
 import { leaveTerrain, terrainStyle } from './terrain';
 
@@ -156,8 +155,8 @@ function satelliteStyle(style: StyleSpecification, imagery: Imagery): StyleSpeci
 }
 
 const DRESSINGS: Record<Dressing, (style: StyleSpecification) => StyleSpecification> = {
-  monochrome: (style) => withLoadedNameTiers(monochromeStyle(style)),
-  daylight: daylightStyle,
+  monochrome: (style) => withLazyDressing('monochromeNames', monochromeStyle(style)),
+  daylight: (style) => withLazyDressing('daylight', style),
 };
 
 /** What a design does to the style it fetches: the photo, Monochrome's detail, Colour's palette, or Terrain's hills. */
@@ -187,7 +186,7 @@ export function isStyle(raw: unknown): raw is StyleSpecification {
  * so a design with something to add (`dressed`, or its labels hidden: location-labels.ts) fetches
  * its style here and is dressed before the map exists — one request, the same one MapLibre would
  * have made, and no plain-gray flash first; on the public map, the one index.html made
- * (early-style.ts). The names' tiers are fetched beside it (loadNameTiers). If the fetch fails, or
+ * (early-style.ts). The dressings are fetched beside it (loadDressings). If the fetch fails, or
  * brings no style (isStyle), the plain URL goes in instead, and MapLibre's own error path reports
  * what it can.
  */
@@ -198,7 +197,7 @@ export async function initialStyle(
   try {
     const [style]: unknown[] = await Promise.all([
       takeEarlyStyle(b.url) ?? fetch(b.url).then((r) => (r.ok ? r.json() : undefined)),
-      loadNameTiers(),
+      loadDressings(),
     ]);
     return isStyle(style) ? styleToDraw(b, style, areLabelsShown) : b.url;
   } catch {

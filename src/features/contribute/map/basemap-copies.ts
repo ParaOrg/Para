@@ -1,7 +1,7 @@
 import type { StyleSpecification } from 'maplibre-gl';
 
 import { isStyle, styleToDraw, type Basemap } from '@/features/routes/map/basemap';
-import { loadNameTiers } from '@/features/routes/map/name-tiers-loader';
+import { loadDressings } from '@/features/routes/map/dressings-loader';
 
 /**
  * What the contributor app's map is made with (MapView's `makeStyle`), in place of the public
@@ -13,8 +13,8 @@ export async function styleWithCopies(
   b: Basemap,
   areLabelsShown: boolean,
 ): Promise<StyleSpecification> {
-  // The names' tiers, fetched beside the style as the public map's are (initialStyle).
-  const nameTiers = loadNameTiers();
+  // The dressings, fetched beside the style as the public map's are (initialStyle).
+  const dressings = loadDressings();
   let fetched: unknown = null;
   try {
     const response = await fetch(b.url);
@@ -24,7 +24,7 @@ export async function styleWithCopies(
   }
   if (isStyle(fetched)) BASEMAP_COPIES.keep(b, fetched);
   const style = isStyle(fetched) ? fetched : await BASEMAP_COPIES.offline(b);
-  await nameTiers;
+  await dressings;
   return styleToDraw(b, style, areLabelsShown);
 }
 

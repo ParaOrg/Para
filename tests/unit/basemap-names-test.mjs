@@ -1,6 +1,6 @@
 // Monochrome's own place and road names in the label tiers (src/features/routes/map/basemap-names.ts,
 // basemap-name-tiers.ts), in the style the map is made with once their chunk is in
-// (name-tiers-loader.ts): each name layer's zooms, the places and roads its filter keeps at a zoom,
+// (dressings-loader.ts): each name layer's zooms, the places and roads its filter keeps at a zoom,
 // its size and look, all valid under the spec, and the other designs left alone.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/basemap-names-test.mjs
@@ -18,7 +18,7 @@ import {
 import { BASEMAP_COLOURS } from '../../src/design-system/foundation/basemap-colours.ts';
 import { BASEMAPS, MONOCHROME, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { NAME_TIERS } from '../../src/features/routes/map/basemap-name-tiers.ts';
-import { loadNameTiers } from '../../src/features/routes/map/name-tiers-loader.ts';
+import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
 
 const readStyle = (name) =>
   JSON.parse(
@@ -28,7 +28,7 @@ const readStyle = (name) =>
 /** Each design's style as the map is made with it, its Location Labels shown. */
 const drawn = (b, name = b.id) => styleToDraw(b, readStyle(name), true);
 const untiered = Object.fromEntries(BASEMAPS.map((b) => [b.id, drawn(b)]));
-await loadNameTiers();
+await loadDressings();
 
 /** Monochrome as the map is made with it, its names in their tiers. */
 const tiered = () => {
@@ -157,8 +157,19 @@ test('roads: motorways and trunks from z12, primary and secondary from z13, tert
 });
 
 test('the other designs keep their names: Coloured, Dark, and the photo labels Satellite paints', () => {
+  // Their names as they were before the chunk came in: Coloured's palette only recolours them.
+  const names = (style) =>
+    style.layers
+      .filter((l) => l.type === 'symbol')
+      .map(({ id, minzoom, maxzoom, filter, layout }) => ({
+        id,
+        minzoom,
+        maxzoom,
+        filter,
+        layout,
+      }));
   for (const b of BASEMAPS.filter((b) => b !== MONOCHROME))
-    assert.deepEqual(drawn(b), untiered[b.id], b.label);
+    assert.deepEqual(names(drawn(b)), names(untiered[b.id]), b.label);
   const fiord = drawn(BASEMAPS.find((b) => b.id === 'fiord'));
   assert.ok(
     fiord.layers.every((l) => !(l.id in NAME_TIERS)),
