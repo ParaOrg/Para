@@ -130,7 +130,8 @@ export const Slow: Story = {
   play: async ({ canvasElement }) => {
     const box = await settled(canvasElement);
     await expect(box.getByRole('status')).toHaveTextContent(SLOW_WORDS);
-    await expect(box.getByText(SLOW_WORDS)).toBeVisible();
+    // The line fades in (map-loader-in): wait out its first frame at opacity 0.
+    await waitFor(() => expect(box.getByText(SLOW_WORDS)).toBeVisible());
     await expect(box.queryByText('Loading the map…')).toBeNull();
   },
 };
