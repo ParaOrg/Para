@@ -74,15 +74,18 @@ body,
 
 /*
  * The public map's scale bar stands directly under its ⓘ (MapCreditsDock's top-left corner: 16 in,
- * 24 down, 28 across; at the top right where the card floats) and is drawn over every sheet, so
- * none ever covers it: the map's own corner is in the page's stacking, under no layer of its own.
+ * 24 down, 28 across; at the top right where the card floats). It is part of the map, so every
+ * card and sheet drawn over the map covers it (z 10 and up), so a raised route
+ * card is never read through it. Over the bare map it stays in sight, at the z 5 of the map's
+ * other controls (the locator's dock, MapViewCorner): the map's own corner is in the page's
+ * stacking, under no layer of its own.
  */
 [data-scale-under-credits] .maplibregl-ctrl-bottom-left {
   /* The ⓘ's 24 down and 28 across, and 4 under it. */
   top: calc(var(--map-safe-top, env(safe-area-inset-top)) + var(--spacing) * 14);
   bottom: auto;
   left: calc(env(safe-area-inset-left) + var(--spacing) * 4);
-  z-index: 30;
+  z-index: 5;
 }
 [data-scale-under-credits] .maplibregl-ctrl-bottom-left .maplibregl-ctrl {
   margin: 0;
