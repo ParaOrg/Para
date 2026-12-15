@@ -1,0 +1,5 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"ft","places":["Taguig","Western Bicutan"],
+"streets":[
+["w242554555","FTI Road",1,0,1,121.04663,14.50943,121.05025,14.5117,121.04888,14.51167],
+["w185737849","Langka Road",1,0,1,121.05024,14.50469,121.05277,14.50944,121.05154,14.50703,["FTI Road"]]
+]}

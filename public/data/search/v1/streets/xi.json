@@ -1,0 +1,8 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"xi","places":["Antipolo","Calamba","General Trias","Mambugan","Navarro","Pasadena","Punta","San Juan","Santa Rosa"],
+"streets":[
+["w8643370","Alfonso XIII Street",2,7,5,121.03088,14.60639,121.0336,14.60905,121.03185,14.60755],
+["w7978422","Louis XIV Street",2,0,3,121.12031,14.61834,121.12041,14.62037,121.12037,14.61917],
+["w93701979","Louis XIV Street",2,8,-1,121.10324,14.28186,121.10519,14.28209,121.10388,14.28206],
+["w358667198","Xiamen",2,2,4,120.88467,14.39108,120.88485,14.39173,120.88467,14.39172],
+["w562017714","Xilin Street",2,1,6,121.12562,14.1817,121.12654,14.18309,121.12604,14.18231]
+]}

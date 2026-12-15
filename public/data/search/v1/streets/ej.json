@@ -1,0 +1,7 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"ej","places":["Barangay 16","Cavite City","Pedro Cruz","San Juan","Santa Ana","Taytay","Tibagan"],
+"streets":[
+["w176475067","Doctor A. Ejercito Street",2,3,2,121.02853,14.60307,121.0293,14.60488,121.02874,14.60422],
+["w150867925","Don E. Ejercito Street",2,3,6,121.0289,14.59866,121.03079,14.60162,121.02984,14.60041,["E. Ejercito"]],
+["w27905639","Ejercito Avenue",0,5,4,121.10653,14.54207,121.11437,14.54357,121.10988,14.54233],
+["w211239437","Ejercito Street",2,1,0,120.88969,14.47106,120.89124,14.47439,120.89035,14.47253]
+]}

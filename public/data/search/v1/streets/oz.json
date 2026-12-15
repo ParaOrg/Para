@@ -1,0 +1,8 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"oz","places":["Biñan","Cupang","Las Piñas","Muntinlupa","Poblacion","Quezon City","Santa Cruz","Talon Dos"],
+"streets":[
+["w9219774","Antonio H. Ozaeta Street",2,2,7,120.98571,14.43029,120.98901,14.43191,120.98708,14.43109],
+["w255492383","Captain Paredes",2,5,6,121.01903,14.6358,121.01962,14.63593,121.01962,14.63592,["Colonel Ozamis Street"]],
+["w32974337","Ozamis Street",2,3,1,121.03177,14.43338,121.03413,14.43352,121.03298,14.43338],
+["w93686752","Ozamis Street",2,0,-1,121.079,14.32377,121.07987,14.32495,121.07944,14.32437],
+["w152178441","R. Ozaeta Street",2,3,4,121.01118,14.3869,121.01148,14.38891,121.01133,14.3879]
+]}

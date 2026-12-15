@@ -1,0 +1,8 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"lt","places":["Alaminos","Barangay 3","Calamba","General Mariano Alvarez","Pasadena","Pasong Tamo","Poblacion 1","Quezon City","Real","San Juan"],
+"streets":[
+["w92632852","2nd Lt. J. Prologo Sr. Street",2,3,6,121.0048,14.29256,121.00558,14.29303,121.00549,14.29262],
+["w8598882","Lieutenant Artiaga Street",1,9,4,121.02946,14.60555,121.03646,14.60944,121.03359,14.60639,["Lt. Artiaga"]],
+["w23911279","Liutenant A. Frammel Street",2,7,5,121.06825,14.68223,121.06833,14.68463,121.06828,14.68337,["Lt. A. Frammel"]],
+["w114799956","Lt. Edison de Villa Jr. Street",2,0,1,121.24495,14.0632,121.24549,14.06438,121.24516,14.06392],
+["w107854723","LTO Road",2,2,8,121.15127,14.1993,121.15859,14.20214,121.15455,14.19988]
+]}

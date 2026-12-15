@@ -1,0 +1,6 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"nh","places":["Antipolo","Caloocan","Dela Paz","Kaybagal South","Tagaytay"],
+"streets":[
+["w23212280","NHA Avenue",1,0,2,121.1696,14.61669,121.18767,14.62099,121.17998,14.62027],
+["w27421930","NHA Homes Road",1,1,-1,121.0778,14.77016,121.07814,14.77112,121.07794,14.77054],
+["w34614811","NHA Metrico Street",2,4,3,120.93766,14.10295,120.93803,14.10623,120.93802,14.10448]
+]}

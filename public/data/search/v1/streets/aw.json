@@ -1,0 +1,10 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"aw","places":["Bagbag","Barangay 96","Caloocan","Nagkaisang Nayon","Naic","Quezon City"],
+"streets":[
+["w1213182212","Awit Street",2,4,-1,120.7996,14.32627,120.79984,14.32647,120.79983,14.32647],
+["w10402264","Biglang Awa Street",2,2,1,120.99442,14.6531,120.99448,14.65719,120.99445,14.6549],
+["w158193875","Biglang Awa Street",2,5,3,121.0304,14.71653,121.03175,14.71678,121.03108,14.7166,["Pasacola D","Area D"]],
+["w553774741","Biglang Awa Street",1,5,0,121.02996,14.69615,121.03004,14.69665,121.02998,14.69648],
+["w24053726","Friendly Avenue",2,5,3,121.02998,14.71541,121.03172,14.71637,121.03052,14.71609,["Biglang Awa"]],
+["w24053798","Sinforosa Extension Street",2,5,0,121.03107,14.69822,121.03298,14.69911,121.03199,14.69825,["Biglang Awa Street"]],
+["w1282721277","Sinforosa Street",2,5,0,121.03052,14.69824,121.03108,14.69825,121.03066,14.69824,["Biglang Awa Street"]]
+]}

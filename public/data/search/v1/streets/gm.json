@@ -1,0 +1,6 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"gm","places":["Almanza Uno","Carsadang Bago I","Imus","Las Piñas","Quezon City","South Triangle"],
+"streets":[
+["w288911504","GM Homes Road",2,3,0,121.01302,14.43318,121.01361,14.43382,121.01307,14.43323],
+["w8591582","GMA Network Drive",2,4,5,121.04164,14.63347,121.04352,14.63463,121.04259,14.63406,["11th Jamboree Street"]],
+["w169627425","GMM",2,2,1,120.92614,14.42365,120.92722,14.42372,120.92695,14.42371]
+]}

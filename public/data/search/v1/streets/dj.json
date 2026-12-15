@@ -1,0 +1,9 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"dj","places":["BF Homes","Batangas City","Cuta","Parañaque","Santa Clara"],
+"streets":[
+["w347304293","Corazon C. Aquino Avenue",0,1,4,121.05105,13.75524,121.05204,13.7619,121.05173,13.75825,["New Access Road","DJPMM Access Road 2"]],
+["w1162116090","D. Jakarta Street",2,3,0,121.00725,14.45924,121.0081,14.45948,121.00775,14.45936,["Djakarta Street"]],
+["w52867062","DJPMM Access Road 1",2,1,2,121.05529,13.75061,121.05684,13.75253,121.05633,13.7515,["Pastor Road"]],
+["w51480547","DJPMM Access Road 2",1,1,2,121.05196,13.74962,121.05684,13.75525,121.05293,13.75083,["Pastor Road"]],
+["w25052729","Jakarta B Street",2,3,0,121.00809,14.45924,121.00937,14.46192,121.00847,14.45996,["Djakarta Street"]],
+["w29196903","Jakarta Street",2,3,0,121.0043,14.45947,121.00726,14.45995,121.0054,14.45991,["Djakarta Street"]]
+]}

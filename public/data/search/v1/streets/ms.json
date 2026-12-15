@@ -1,0 +1,6 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"ms","places":["Maragondon","Muntinlupa","Putatan","San Pedro","Tunasan"],
+"streets":[
+["w879560586","MSPP Access Road",2,0,-1,120.78575,14.21683,120.80471,14.24745,120.79246,14.22834],
+["w137620618","National Road",0,3,4,121.05043,14.369,121.05053,14.36919,121.05043,14.36919,["MSR - Muntinlupa"]],
+["w28740409","National Road",0,1,2,121.04423,14.36918,121.05044,14.42069,121.0449,14.3952,["MSR - Muntinlupa"]]
+]}

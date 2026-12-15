@@ -1,0 +1,8 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","extract_at":"2026-12-13T00:33:21Z","key":"gy","places":["Almanza Dos","Bay","Cabuyao","Diezmo","Las Piñas","Meycauayan","Muntinlupa","Poblacion","Saluysoy","Santo Domingo"],
+"streets":[
+["w1485009863","Gypsum Street",2,5,8,120.95101,14.74307,120.95207,14.74363,120.95207,14.74362],
+["w337001990","Gypsum Street",2,1,9,121.26958,14.17662,121.26959,14.17781,121.26958,14.1778],
+["w93864161","Gyro",2,2,3,121.10553,14.23163,121.10616,14.23557,121.10564,14.23444],
+["w158972097","Villar Gyratory",0,6,7,121.01233,14.37312,121.01414,14.37619,121.01413,14.37459],
+["w33551250","Villar Gyratory",0,4,0,121.01237,14.3738,121.01279,14.37597,121.01253,14.37494]
+]}
