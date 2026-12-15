@@ -1,9 +1,9 @@
 // The ride's trail on the summary card (draw-ride-summary.ts), drawn as History's sketch draws it.
 import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import type { Mode } from '@/features/routes/model/ride-recording';
 
 import { sketchLines } from './trail-sketch-paths';
+import type { RecordingTrail } from '../map/recording-trail';
 
 const GROUND = '#f5f5f5'; // neutral/100
 const END_DOT = '#171717'; // neutral/900, the card's ink

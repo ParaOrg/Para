@@ -1,11 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { MouseEvent } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { UpdateCard } from './update-card';
 import type { ReleaseNotes } from './whats-new-schema';
 
 const DEFAULT_NOTES: ReleaseNotes = {
+  release: '2026-12-11',
   date: '2026-12-11',
+  time: '14:08',
   fixes: ['Trip fares between Novaliches and Tala now add up right.'],
   updates: [
     'Big places like malls, parks and NAIA show their names when you zoom out.',
@@ -15,7 +18,9 @@ const DEFAULT_NOTES: ReleaseNotes = {
 };
 
 const LONG_NOTES: ReleaseNotes = {
+  release: '2026-12-11',
   date: '2026-12-11',
+  time: '14:08',
   fixes: [
     'Trip fares between Novaliches and Tala now add up right.',
     'Your chosen route no longer jumps when the map loads.',
@@ -36,7 +41,9 @@ const LONG_NOTES: ReleaseNotes = {
 };
 
 const SHORT_NOTES: ReleaseNotes = {
+  release: '2026-12-11',
   date: '2026-12-11',
+  time: '14:08',
   fixes: ['Tapping a route opens its card faster.'],
 };
 
@@ -52,7 +59,14 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { notes: DEFAULT_NOTES, onUpdate: fn(), onLater: fn() },
+  args: {
+    notes: DEFAULT_NOTES,
+    onUpdate: fn(),
+    onLater: fn(),
+    allChangesHref: '/?whats-new',
+    // As the page's own handler does on a plain tap, so the story's frame never follows the link.
+    onSeeAllChanges: fn((event: MouseEvent<HTMLAnchorElement>) => event.preventDefault()),
+  },
 } satisfies Meta<typeof UpdateCard>;
 
 export default meta;
@@ -83,6 +97,20 @@ export const Opened: Story = {
     await expect(canvas.getByRole('heading', { name: 'Fixes' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Later' }));
     await expect(args.onLater).toHaveBeenCalledOnce();
+  },
+};
+
+/**
+ * See all changes, under the notes: a link to the changelog page's address, so it opens in a new
+ * tab too; a tap is handed to the page's own code, which opens the page in place.
+ */
+export const SeeAllChanges: Story = {
+  play: async ({ args, canvasElement }) => {
+    await open(canvasElement);
+    const link = within(canvasElement).getByRole('link', { name: 'See all changes' });
+    await expect(link).toHaveAttribute('href', '/?whats-new');
+    await userEvent.click(link);
+    await expect(args.onSeeAllChanges).toHaveBeenCalledOnce();
   },
 };
 

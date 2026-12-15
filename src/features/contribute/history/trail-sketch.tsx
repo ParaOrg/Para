@@ -1,8 +1,8 @@
 import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import type { Mode } from '@/features/routes/model/ride-recording';
 
 import { sketchLines } from './trail-sketch-paths';
+import type { RecordingTrail } from '../map/recording-trail';
 
 /** The card's picture box, in CSS pixels: Figma's 91 by 120. */
 const WIDTH = 91;

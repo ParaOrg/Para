@@ -1,9 +1,8 @@
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-
 import { LOGO, loadSummaryFonts, loadWhiteLogo } from './card-assets';
 import { drawTrail } from './draw-summary-trail';
 import type { RideSummary } from './ride-summary';
 import { wrapLines } from './wrap-lines';
+import type { RecordingTrail } from '../map/recording-trail';
 
 /** A portrait 4:5 picture, the size feeds and stories crop least. */
 export const CARD_WIDTH = 1080;

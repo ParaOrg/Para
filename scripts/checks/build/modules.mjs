@@ -59,6 +59,23 @@ export function proveModules(build, check) {
     'studio chunks hold the beside rule, which the studio registers — the search finds it',
     studioModules.includes('src/features/routes/model/stops-along.ts'),
   );
+  // What's new (vite.config.ts, `whats-new`): the update card comes once a version waits and the
+  // changelog page's versions once it opens, with the notes' list both draw. A chunk group that
+  // took a module the opening shares would make the page open with all of it.
+  const WHATS_NEW_ON_NEED = [
+    'src/features/published-map/update-card.tsx',
+    'src/features/published-map/whats-new-versions.tsx',
+    'src/features/published-map/release-notes-list.tsx',
+  ];
+  const commuterFirstLoad = build.sourceModules(
+    build.chunksOf('index.html', { isStaticOnly: true }),
+  );
+  check(
+    "the update card and the changelog page's versions are fetched on need, never in the public page's first load",
+    WHATS_NEW_ON_NEED.every((m) => commuterModules.includes(m)) &&
+      !WHATS_NEW_ON_NEED.some((m) => commuterFirstLoad.includes(m)),
+    WHATS_NEW_ON_NEED.filter((m) => commuterFirstLoad.includes(m)).join(', '),
+  );
 
   // The OSM routes page (.scratch/osm-routes-page) is a chunk of its own: the studio fetches it
   // ahead 3 s after it opens (StudioPages) or when the address asks for it, never in its first load.

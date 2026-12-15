@@ -15,6 +15,7 @@ import {
   reloadToUpdate,
   useFirstScreenDrawn,
   useInstallPrompt,
+  useIsWhatsNewOpen,
   Notices,
   useMapFreshness,
   useOffline,
@@ -24,7 +25,6 @@ import { TripCard } from '@/features/routes/cards/trip-card';
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
 import { lookAt } from '@/features/routes/map/look-at';
 import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
-import { MapCreditsSheet } from '@/features/routes/map/map-credits-sheet';
 import { METRO_MANILA, MapView } from '@/features/routes/map/map-view';
 import { openingView } from '@/features/routes/map/opening-view';
 import { useFacingRoutes, useHotspotBoxesCloseIn } from '@/features/routes/map/resting-map';
@@ -45,6 +45,7 @@ import { isHotspotTapOn, isPlaceSearchShown, isRidePickingOn } from '@/shared/co
 import { useTurn } from '@/shared/hooks/commit-turn';
 import { cn } from '@/shared/utils/cn';
 
+import { CreditsAndWhatsNew } from './credits-and-whats-new';
 import { DonationCard } from './donation-card';
 import { FilterOverLocate } from './filter-over-locate';
 import { ExploreCards, PageToasts, PlaceSearchBar } from './lazy-parts';
@@ -147,9 +148,9 @@ export function PublicMapApp() {
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
   const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 
-  // The map's credits, the Map Data Source sheet, opened by the ⓘ: the map and the cards under it
-  // are out of reach while it is open.
+  // The ⓘ's sheet, the map's credits, and the What's new page: the map and its cards out of reach.
   const credits = useMapCredits(root);
+  const isWhatsNewOpen = useIsWhatsNewOpen();
   const install = useInstallPrompt(isFirstScreenDrawn && !cards.open && credits.state === 'shut');
 
   return (
@@ -175,8 +176,8 @@ export function PublicMapApp() {
     >
       {/* The page's one h1, for a screen reader to move to by heading; nothing is drawn. */}
       <h1 className="sr-only">Para</h1>
-      {/* Out of reach under the credits, the map and every card alike. */}
-      <div inert={credits.state === 'open'} className="contents">
+      {/* Out of reach under the credits and What's new, the map and every card alike. */}
+      <div inert={credits.state === 'open' || isWhatsNewOpen} className="contents">
         {/* No count of routes and hotspots, no +, − or compass: clutter for commuters (the owner).
         Opened on the busiest spot at about 1 km, drawn once its style is in (`openOn`), or on the
         commuter once located. MapLibre's corner credits step aside: the map's ⓘ (MapCreditsDock)
@@ -337,7 +338,7 @@ export function PublicMapApp() {
           </Suspense>
         )}
       </div>
-      <MapCreditsSheet credits={credits} />
+      <CreditsAndWhatsNew credits={credits} isWhatsNewOpen={isWhatsNewOpen} />
     </div>
   );
 }

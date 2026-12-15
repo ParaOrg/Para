@@ -7,7 +7,7 @@ type RuntimeCaching = NonNullable<NonNullable<VitePWAOptions['workbox']>['runtim
 /**
  * What the public map's offline worker keeps as it is used: the published map's
  * index, its lines and signboards, place search's landmarks, the footbridges, the terminals,
- * the landmarks the map names at city zoom, and the basemap's files and tiles. Workbox
+ * the landmarks the map names at city zoom, what's new, and the basemap's files and tiles. Workbox
  * copies each `urlPattern` function into the worker as text, so none of them may
  * reach a value outside itself; the basemap's host travels in its rules' regular
  * expressions instead.
@@ -252,6 +252,32 @@ export function runtimeCaches(basemapRules: BasemapCacheRules): RuntimeCaching {
       handler: 'StaleWhileRevalidate',
       options: {
         cacheName: 'map-landmarks',
+        cacheableResponse: { statuses: [200] },
+        expiration: { maxEntries: 1, purgeOnQuotaError: true },
+        plugins: [
+          {
+            // Only JSON: a file not there is the map's page, 200.
+            cacheWillUpdate: async ({ response }) =>
+              (response.headers.get('content-type') ?? '').startsWith('application/json')
+                ? response
+                : null,
+          },
+        ],
+      },
+    },
+    {
+      // What's new (public/whats-new.json): fresh when the network answers in time, so a waiting
+      // version's notes are the ones served; the last copy otherwise, so the changelog page lists
+      // the versions offline. Not precached: its name has no hash, and the page reads it fresh.
+      // A few kB; one copy.
+      urlPattern: ({ url, request }) =>
+        request.method === 'GET' &&
+        url.origin === self.location.origin &&
+        url.pathname === '/whats-new.json',
+      handler: 'NetworkFirst',
+      options: {
+        cacheName: 'whats-new',
+        networkTimeoutSeconds: 3,
         cacheableResponse: { statuses: [200] },
         expiration: { maxEntries: 1, purgeOnQuotaError: true },
         plugins: [
