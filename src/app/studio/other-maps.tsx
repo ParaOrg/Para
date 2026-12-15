@@ -1,4 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
+import { useContext } from 'react';
 
 import {
   MapPlaceholder,
@@ -7,6 +8,9 @@ import {
   type ContributionStart,
   type useStudioMap,
 } from '@/features/studio';
+
+import { focusStudioView } from './focus-studio-view';
+import { MapBandContext } from './map-band-context';
 
 interface OtherMapsProps {
   studioMap: ReturnType<typeof useStudioMap>['studioMap'];
@@ -19,7 +23,8 @@ interface OtherMapsProps {
   /** A line is being drawn in the Playground. */
   hasLine: boolean;
   onSignIn: () => void;
-  onOpenPlayground: () => void;
+  /** The Studio bar's choice of a map (useStudioMap). */
+  chooseSwitchOption: ReturnType<typeof useStudioMap>['chooseSwitchOption'];
   onContributionStart: (start: ContributionStart) => void;
 }
 
@@ -35,9 +40,15 @@ export function OtherMaps({
   isSignedIn,
   hasLine,
   onSignIn,
-  onOpenPlayground,
+  chooseSwitchOption,
   onContributionStart,
 }: OtherMapsProps) {
+  const bar = useContext(MapBandContext);
+  const handleOpenPlayground = () => {
+    chooseSwitchOption('playground');
+    // The button that was pressed leaves with the placeholder; focus goes to the bar's switch.
+    focusStudioView(bar?.current ?? null, 'playground');
+  };
   return (
     <>
       {isContributors && (
@@ -46,7 +57,7 @@ export function OtherMaps({
           map={map}
           isSignedIn={isSignedIn}
           onSignIn={onSignIn}
-          onOpenPlayground={onOpenPlayground}
+          onOpenPlayground={handleOpenPlayground}
           onStart={onContributionStart}
         />
       )}
@@ -55,7 +66,11 @@ export function OtherMaps({
       ) : (
         !isContributors &&
         studioMap !== 'playground' && (
-          <MapPlaceholder map={studioMap} hasLine={hasLine} onOpenPlayground={onOpenPlayground} />
+          <MapPlaceholder
+            map={studioMap}
+            hasLine={hasLine}
+            onOpenPlayground={handleOpenPlayground}
+          />
         )
       )}
     </>
