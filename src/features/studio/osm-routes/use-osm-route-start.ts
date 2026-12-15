@@ -5,6 +5,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { checkSpots } from './check-spots';
 import { fitToLine } from './fit-to-line';
+import { osmLikelyEnds } from './osm-likely-ends';
 import type { OsmRoute } from './osm-route-schema';
 import { seedPoints, type RouteLine } from './seed-points';
 import { useLinkOsmRouteMutation } from '../data/use-link-osm-route-mutation';
@@ -97,6 +98,8 @@ export function useOsmRouteStart({ map, draw, setNotice, onSlotStart }: UseOsmRo
     route: start?.route ?? null,
     /** The places to check in the drawing as it stands (check-spots.ts). */
     spots: start ? checkSpots(draw.line, start.part) : [],
+    /** The drawing's likely ends, named from OSM's stops (osm-likely-ends.ts); null for none. */
+    likelyEnds: start ? osmLikelyEnds(start.route, start.part) : null,
     begin,
     forget: () => setStart(null),
     recordSaved,

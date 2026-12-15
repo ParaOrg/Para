@@ -342,6 +342,7 @@ flowchart TD
   features_studio_data --> shared_types
   features_studio_data --> shared_utils
   features_studio_drawing --> design_system_foundation
+  features_studio_drawing --> design_system_primitives
   features_studio_drawing --> features_routes_geo
   features_studio_drawing --> features_routes_map
   features_studio_drawing --> features_routes_model
@@ -362,6 +363,7 @@ flowchart TD
   features_studio_old_para_routes --> features_studio_osm_routes
   features_studio_old_para_routes --> shared_utils
   features_studio_osm_routes --> design_system_primitives
+  features_studio_osm_routes --> features_routes_cards
   features_studio_osm_routes --> features_routes_map
   features_studio_osm_routes --> features_routes_model
   features_studio_osm_routes --> features_studio_data
@@ -432,10 +434,10 @@ flowchart TD
 | `features/studio/auth` | `design-system/primitives`, `features/routes/map`, `features/studio/data`, `shared/lib`, `shared/ui` |
 | `features/studio/contributors` | `design-system/foundation`, `design-system/primitives`, `features/studio/data`, `features/studio/drawing`, `shared/lib`, `shared/utils` |
 | `features/studio/data` | `features/routes/geo`, `features/routes/model`, `features/routes/published`, `features/studio/auth`, `shared/types`, `shared/utils` |
-| `features/studio/drawing` | `design-system/foundation`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/data`, `shared/utils` |
+| `features/studio/drawing` | `design-system/foundation`, `design-system/primitives`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/data`, `shared/utils` |
 | `features/studio/maps` | `design-system/foundation`, `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/routes/published`, `features/routes/search`, `features/studio/data`, `features/studio/panels`, `shared/utils` |
 | `features/studio/old-para-routes` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/studio/osm-routes`, `shared/utils` |
-| `features/studio/osm-routes` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
+| `features/studio/osm-routes` | `design-system/primitives`, `features/routes/cards`, `features/routes/map`, `features/routes/model`, `features/studio/data`, `features/studio/drawing`, `features/studio/maps`, `shared/hooks`, `shared/lib`, `shared/ui`, `shared/utils` |
 | `features/studio/panels` | `design-system/primitives`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `features/studio/auth`, `features/studio/data`, `features/studio/drawing`, `features/studio/old-para-routes`, `features/studio/osm-routes`, `shared/ui`, `shared/utils` |
 | `features/studio/public-view` | `design-system/primitives`, `features/studio/data` |
 | `shared/config` | — |
@@ -464,7 +466,7 @@ A feature's `index.ts` is the only door into it for code outside the feature. Wh
 
 ### `features/studio`
 
-`AuthDialogs`, `NotEditor`, `SignIn`, `skipSignInForTests`, `useAuthFlow`, `usePasswordRecovery`, `StudioSessionProvider`, `useEditorSession`, `loadHotspotsFromSupabase`, `lineOf`, `listDirections`, `getSupabase`, `setSupabase`, `supabaseConfig`, `supabaseConfigError`, `DrawToolbar`, `STUDIO_BASEMAPS`, `STUDIO_BASEMAP_THUMBNAILS`, `useDrawing`, `useFollow`, `useLoopClosing`, `DRAFT_LINES_HIT`, `FootbridgesSwitch`, `MapPlaceholder`, `MapSwitch`, `StudioDrafts`, `StudioSearch`, `useStudioMap`, `useStudioView`, `useWheelNavigation`, `AccountPill`, `NEW_MENU_DOCK_FOOT`, `NewMenu`, `SaveToasts`, `StudioHotspotCard`, `StudioSaveSheets`, `StudioRouteLineDetail`, `isPanelReachable`, `StudioTripCard`, `useDeleteActions`, `useDraftOnly`, `useOpenDraft`, `useDraftTrip`, `DraftTrip`, `useSaveFlow`, `useSaveTarget`, `useIsWideScreen`, `AddWay`, `useRouteStarts`, `RouteStarts`, `StudioPublicView`, `StudioContributors`, `ContributionHint`, `useContributionStart`, `ContributionStart`, `CONTRIBUTIONS`, `OsmRouteStartTools`, `useOsmRouteStart`, `OsmRouteStart`, `OsmRoutesPage`, `preloadOsmRoutesPage`, `goToStudioAddress`, `mapAddress`, `OldParaRouteStartTools`, `useOldParaRouteStart`
+`AuthDialogs`, `NotEditor`, `SignIn`, `skipSignInForTests`, `useAuthFlow`, `usePasswordRecovery`, `StudioSessionProvider`, `useEditorSession`, `loadHotspotsFromSupabase`, `lineOf`, `listDirections`, `getSupabase`, `setSupabase`, `supabaseConfig`, `supabaseConfigError`, `DrawToolbar`, `DrawingEndFlags`, `STUDIO_BASEMAPS`, `STUDIO_BASEMAP_THUMBNAILS`, `useDrawing`, `useFollow`, `useLoopClosing`, `DRAFT_LINES_HIT`, `FootbridgesSwitch`, `MapPlaceholder`, `MapSwitch`, `StudioDrafts`, `StudioSearch`, `useStudioMap`, `useStudioView`, `useWheelNavigation`, `AccountPill`, `NEW_MENU_DOCK_FOOT`, `NewMenu`, `SaveToasts`, `StudioHotspotCard`, `StudioSaveSheets`, `StudioRouteLineDetail`, `isPanelReachable`, `StudioTripCard`, `useDeleteActions`, `useDraftOnly`, `useOpenDraft`, `useDraftTrip`, `DraftTrip`, `useSaveFlow`, `useSaveTarget`, `useIsWideScreen`, `AddWay`, `useRouteStarts`, `RouteStarts`, `StudioPublicView`, `StudioContributors`, `ContributionHint`, `useContributionStart`, `ContributionStart`, `CONTRIBUTIONS`, `OsmRouteStartTools`, `useOsmRouteStart`, `OsmRouteStart`, `OsmRoutesPage`, `preloadOsmRoutesPage`, `goToStudioAddress`, `mapAddress`, `OldParaRouteStartTools`, `useOldParaRouteStart`
 
 ## Entry points
 

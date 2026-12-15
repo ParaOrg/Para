@@ -1,12 +1,16 @@
 import { Button } from '@/design-system/primitives/button';
+import { RouteStopSign } from '@/features/routes/cards/route-stop-sign';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { CheckSpotList } from './check-spot-list';
 import type { CheckSpot } from './check-spots';
 import type { OsmRoute } from './osm-route-schema';
+import type { LikelyEnds } from '../drawing/drawing-ends';
 
 interface OsmRouteHintProps {
   route: OsmRoute;
+  /** The names on the drawing's Start and End flags (osm-likely-ends.ts). */
+  ends: LikelyEnds;
   spots: CheckSpot[];
   /** Takes the camera to a place to check. */
   onLookAt: (at: LngLat) => void;
@@ -14,11 +18,12 @@ interface OsmRouteHintProps {
 }
 
 /**
- * Over the Playground while a drawing came from an OSM route: which, and the places to check
- * (check-spots.ts), each a button that takes the camera there. A placeholder look, as the
- * upload's hint beside it, until the owner designs it.
+ * Over the Playground while a drawing came from an OSM route (Figma 5134:2797): which, a legend
+ * for the Start and End flags on the drawing's ends, saying they are only likely ends, and the
+ * places to check (check-spots.ts), each a button that takes the camera there. The flags' names
+ * are said here too, for a screen reader, since the flags are only on the map.
  */
-export function OsmRouteHint({ route, spots, onLookAt, onForget }: OsmRouteHintProps) {
+export function OsmRouteHint({ route, ends, spots, onLookAt, onForget }: OsmRouteHintProps) {
   return (
     <section
       aria-label="From an OSM route"
@@ -27,7 +32,19 @@ export function OsmRouteHint({ route, spots, onLookAt, onForget }: OsmRouteHintP
       <h2 className="text-base font-bold text-content-primary">
         From OSM: {route.name || `relation ${route.id}`}
       </h2>
-      <p className="text-xs text-content-tertiary">Placeholder look</p>
+      <div className="flex flex-col gap-1.5">
+        <div aria-hidden className="flex gap-1.5">
+          <RouteStopSign kind="start" />
+          <RouteStopSign kind="end" />
+        </div>
+        <p>
+          Likely ends, from OSM’s first and last stop. You choose the real ones, Origin and
+          Destination, at Done.
+        </p>
+        <p className="sr-only">
+          Likely start: {ends.start || 'not named'}. Likely end: {ends.end || 'not named'}.
+        </p>
+      </div>
       <CheckSpotList spots={spots} lineOwner="OSM’s" onLookAt={onLookAt} />
       <p>Fix the line, then press Done and choose its route, direction, ends and boxes.</p>
       <p className="text-xs text-content-tertiary">

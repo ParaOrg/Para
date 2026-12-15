@@ -13,6 +13,7 @@ import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import {
   CONTRIBUTIONS,
   DRAFT_LINES_HIT,
+  DrawingEndFlags,
   lineOf,
   listDirections,
   loadHotspotsFromSupabase,
@@ -173,7 +174,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     [...saved.directions, ...draftOnly.directions],
     hotspots.hotspots,
   );
-  const { extendEnds } = target;
   // A right-click on saved lines while drawing, and opening a direction's drawing.
   const { onFollow, opening } = useFollow({
     draw,
@@ -365,13 +365,14 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                   saveFlow={saveFlow}
                   starts={starts}
                   contribution={contribution}
-                  extendEnds={extendEnds}
+                  extendEnds={target.extendEnds}
                   isPlayground={isPlayground}
                   isChoosing={cards.choosing}
                   isNewMenuOpen={isNewMenuOpen}
                   onNewMenuOpenChange={setIsNewMenuOpen}
                   onDone={isBeside ? undefined : onDone}
                 />
+                <DrawingEndFlags map={map} draw={draw} starts={starts} target={target} />
               </div>
             </div>
           </div>

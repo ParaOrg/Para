@@ -87,6 +87,7 @@ export const Semantics: Story = {
         <Swatch figma="bg/surface/surface-secondary" kind="bg" cls="bg-bg-surface-secondary" />
         <Swatch figma="bg/fill/fill" kind="bg" cls="bg-bg-fill" />
         <Swatch figma="bg/fill/fill-secondary" kind="bg" cls="bg-bg-fill-secondary" />
+        <Swatch figma="bg/fill/fill-inverse" kind="bg" cls="bg-bg-fill-inverse" />
       </Group>
       <Group title="Border">
         <Swatch figma="border/border-light" kind="border" cls="border-stroke-light" />

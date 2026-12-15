@@ -172,7 +172,20 @@ check(
   (await hint.innerText()).includes('1 place to check') &&
     (await hint.innerText()).includes('A 82 m gap in OSM’s line'),
 );
-check('  and a dot marks it on the map', (await page.getByTestId('osm-check-spot').count()) === 1);
+check(
+  '  and a dot marks it on the map, numbered 1 as its row is',
+  (await page.getByTestId('osm-check-spot').count()) === 1 &&
+    (await page.getByTestId('osm-check-spot').innerText()).trim() === '1',
+);
+const endFlag = (end) => page.locator(`[data-testid="drawing-end-flag"][data-end="${end}"]`);
+check(
+  '  a Start flag and an End flag stand on the line’s two ends',
+  (await endFlag('start').count()) === 1 && (await endFlag('end').count()) === 1,
+);
+check(
+  '  the Start flag says its name is only likely, to a keyboard too',
+  (await endFlag('start').getByRole('button').getAttribute('aria-describedby')) !== null,
+);
 check(
   '  nothing is written while drawing',
   writesSince(beforeDrawing).length === 0,
