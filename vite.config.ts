@@ -198,9 +198,10 @@ export default defineConfig({
             //  - shared never takes the studio's or the contributor page's own
             //    modules, nor Turnstile, which only those two load: two of
             //    their chunks importing one would otherwise put it on the
-            //    public page. Nor the beside stops' reader (beside-source.ts):
-            //    the studio loads it at its start and the public page with a
-            //    trip's timeline, never on its opening. Nor the published map's fetchers: the contributor
+            //    public page. Nor the beside stops' reader (beside-source.ts and
+            //    the answers it keeps, beside-kept.ts): the studio loads it at its
+            //    start and the public page with a trip's timeline, never on its
+            //    opening. Nor the published map's fetchers: the contributor
             //    page reads them only once its map has settled (its faint
             //    routes), so in `shared` they would ride along on its opening.
             //    Left out, they are a chunk of their own that the public page
@@ -219,7 +220,7 @@ export default defineConfig({
             //    and the studio fetch once the boxes are drawn and the
             //    contributor page with its hotspots: no opening view shows a
             //    pin. Nor place search (routes/search, the place, landmark and
-            //    directions-at models, look-at): the studio imports it too, and
+            //    directions-at models, the typo count, look-at): the studio imports it too, and
             //    in `shared` it would count against the public page's opening
             //    budget for code it already carried in its own chunk; apart, it
             //    is one chunk both pages load. Nor the footbridge layer and its
@@ -227,7 +228,11 @@ export default defineConfig({
             //    public map and, behind its switch, by the studio; nor the
             //    terminals' reader and their points and layers' names (.scratch/terminals),
             //    which the establishments' chunk and the studio's dots share; nor the Map
-            //    Style card's rows, which the studio's switch joins. Nor the wheel's
+            //    Style card's rows, which the studio's switch joins, nor the Map Data
+            //    Source sheet's rows (data-source-credits.ts), which the studio's
+            //    store credit shares, nor the focus loop and Back's layers
+            //    (use-tab-loop.ts, use-back-layer.ts) that the contributor page and
+            //    those two lazy cards hold. Nor the wheel's
             //    pan rules (wheel-navigation.ts), the public map's trackpad and the
             //    studio's wheel both: a small chunk both pages load. Nor the
             //    editor's own route names and rows (route-names.ts,
@@ -251,7 +256,7 @@ export default defineConfig({
               minShareCount: 2,
               test: (id: string) =>
                 !ROUTE_CARDS.test(id) &&
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-source\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|landmark-search|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|footbridge-layer|terminal-points|wheel-navigation)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|typo-table|landmark-search|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },

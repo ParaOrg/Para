@@ -2,7 +2,8 @@ import { cn } from '@/shared/utils/cn';
 import { kmLabel } from '@/shared/utils/geo';
 
 import { SearchRowContent } from './search-row-content';
-import { osmCreditWords, rowKey, type SearchRow } from './search-rows';
+import { rowKey, type SearchRow } from './search-rows';
+import { SearchSourceNotes } from './search-source-notes';
 import type { SpotSource } from './spot-source';
 import type { AreaSource } from './use-areas';
 import type { LandmarksState } from './use-landmarks';
@@ -42,14 +43,6 @@ export function PlaceSearchResults({
   onPick,
   onRetry,
 }: PlaceSearchResultsProps) {
-  const osmCredit = osmCreditWords(
-    landmarks.status === 'ready' && rows.some((row) => row.type === 'landmark'),
-    rows.some((row) => row.type === 'area'),
-  );
-  const osmAttribution =
-    landmarks.status === 'ready' ? landmarks.landmarks.attribution : areas?.attribution;
-  const listedSpots = rows.flatMap((row) => (row.type === 'spot' ? [row.match.spot] : []));
-
   return (
     <div className="rounded-xl bg-surface shadow-large">
       {/*
@@ -85,65 +78,13 @@ export function PlaceSearchResults({
             ))}
           </ul>
         )}
-        {landmarks.status === 'loading' && (
-          <p className="px-4 py-2 text-sm text-content-secondary">Looking through landmarks…</p>
-        )}
-        {landmarks.status === 'failed' && (
-          <p className="flex items-baseline gap-2 px-4 py-2 text-sm text-content-secondary">
-            Landmarks didn’t load. Para’s own places still show.
-            <button
-              type="button"
-              onClick={onRetry}
-              className="font-semibold text-content-primary underline"
-            >
-              Try again
-            </button>
-          </p>
-        )}
-        {areas?.status === 'loading' && (
-          <p className="px-4 py-2 text-sm text-content-secondary">Looking through areas…</p>
-        )}
-        {areas?.status === 'failed' && (
-          <p className="flex items-baseline gap-2 px-4 py-2 text-sm text-content-secondary">
-            Areas didn’t load.
-            <button
-              type="button"
-              onClick={areas.retry}
-              className="font-semibold text-content-primary underline"
-            >
-              Try again
-            </button>
-          </p>
-        )}
-        {spots?.status === 'loading' && (
-          <p className="px-4 py-2 text-sm text-content-secondary">Looking through {spots.name}…</p>
-        )}
-        {spots?.status === 'failed' && (
-          <p className="flex items-baseline gap-2 px-4 py-2 text-sm text-content-secondary">
-            The {spots.name} didn’t load.
-            <button
-              type="button"
-              onClick={spots.retry}
-              className="font-semibold text-content-primary underline"
-            >
-              Try again
-            </button>
-          </p>
-        )}
-        {osmCredit && (
-          <p className="px-4 pt-1 pb-2 text-xs text-content-tertiary">
-            {osmCredit}{' '}
-            <a
-              href="https://www.openstreetmap.org/copyright"
-              target="_blank"
-              rel="noreferrer"
-              className="underline"
-            >
-              {osmAttribution}
-            </a>
-          </p>
-        )}
-        {listedSpots.length > 0 && spots?.credit(listedSpots)}
+        <SearchSourceNotes
+          rows={rows}
+          landmarks={landmarks}
+          areas={areas}
+          spots={spots}
+          onRetry={onRetry}
+        />
       </div>
     </div>
   );
