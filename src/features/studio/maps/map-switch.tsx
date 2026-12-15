@@ -21,15 +21,16 @@ interface OptionLabelProps {
 
 /**
  * An option's words, as wide as they are in semibold whatever weight they wear, so the switch keeps
- * its width and its place as the current option moves.
+ * its width and its place as the current option moves. The semibold width is held by a zero-height
+ * pseudo-element reading the words from an attribute, so they are in the page, and read out, once.
  */
 function OptionLabel({ label }: OptionLabelProps) {
   return (
-    <span className="grid">
-      <span className="col-start-1 row-start-1">{label}</span>
-      <span aria-hidden className="invisible col-start-1 row-start-1 font-semibold">
-        {label}
-      </span>
+    <span
+      data-label={label}
+      className="flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-semibold after:content-[attr(data-label)]"
+    >
+      {label}
     </span>
   );
 }
