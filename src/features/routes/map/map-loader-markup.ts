@@ -1,9 +1,9 @@
 import { MAP_LOADER_FAILURE_ID, MAP_LOADER_ID } from './page-loader';
 
 /**
- * The map's loader as HTML, around `jeepney` (jeepney.svg, its drawing): the jeepney over one line
- * of words, and the failure's words, which map-loader.css shows in the line's place when nothing
- * could load. Option A of the design (Figma 5158:2708): words, no percentage, no steps.
+ * The map's loader as HTML, around `jeepney` (jeepney.svg, its drawing, from its <svg> on: the note
+ * above it is for its readers): the jeepney over one line of words, and the failure's words,
+ * which map-loader.css shows in the line's place when nothing could load. Option A of the design (Figma 5158:2708): words, no percentage, no steps.
  *
  * The public map's index.html draws it from its first paint, before any of the app's script
  * (scripts/node/vite-plugins/map-loader.ts); the studio makes it as its map is made
@@ -15,7 +15,7 @@ import { MAP_LOADER_FAILURE_ID, MAP_LOADER_ID } from './page-loader';
 export function mapLoaderMarkup(jeepney: string): string {
   return `<div id="${MAP_LOADER_ID}">
   <div class="map-loader-box">
-    ${jeepney.replace(/<!--[\s\S]*?-->/g, '').trim()}
+    ${jeepney.slice(jeepney.indexOf('<svg')).trim()}
     <p class="map-loader-line" role="status" data-slow="Still loading — your connection seems slow">Loading the map…</p>
     <div id="${MAP_LOADER_FAILURE_ID}" class="map-loader-failure" role="alert">
       <div class="map-loader-error">
