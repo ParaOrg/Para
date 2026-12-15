@@ -5,7 +5,7 @@ import type { SpotMatch, SpotSource } from '@/features/routes/search/spot-source
 import { parsePastedLocation } from './pasted-location';
 
 /** The id of the "Go to this spot" row, apart from every store's, so no credit is asked for it. */
-const PASTED_SPOT_ID = 'pasted-location';
+export const PASTED_SPOT_ID = 'pasted-location';
 
 /** "14.59880, 120.98440": latitude first, as it was pasted, to about a metre. */
 const coordinatesLabel = ([lng, lat]: readonly [number, number]): string =>
