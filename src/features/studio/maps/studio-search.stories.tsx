@@ -649,16 +649,26 @@ export const RecentSearches: Story = {
   },
 };
 
-/** Delete takes the recent search the arrows are on off the list; Clear all takes the rest. */
+/**
+ * Delete or Backspace takes the recent search the arrows are on off the list, as the list's
+ * description and the Del key under it say; Clear all takes the rest.
+ */
 export const ForgetRecentSearches: Story = {
   args: { isSignedIn: true, editorId: EDITOR_ID },
   beforeEach: withRecents(RECENTS),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(field(canvasElement));
+    await expect(canvas.getByRole('listbox', { name: 'Recent' })).toHaveAccessibleDescription(
+      'Press Delete to remove a recent search.',
+    );
+    await expect(canvas.getByText('remove')).toBeVisible();
     await userEvent.keyboard('{ArrowDown}{Delete}');
     await expect(canvas.getAllByRole('option')).toHaveLength(2);
     await expect(canvas.getByText('Removed Cubao from recent searches')).toBeInTheDocument();
+    await userEvent.keyboard('{ArrowDown}{Backspace}');
+    await expect(canvas.getAllByRole('option')).toHaveLength(1);
+    await expect(canvas.getAllByRole('option')[0]).toHaveTextContent('Marikina');
     await userEvent.click(canvas.getByRole('button', { name: 'Clear all recent searches' }));
     await expect(canvas.queryByRole('option')).toBeNull();
     await expect(canvas.getByText('Recent searches cleared')).toBeInTheDocument();
@@ -700,6 +710,8 @@ export const GroupedResults: Story = {
     await expect(transit.compareDocumentPosition(places)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     await expect(within(transit).getByText('Cubao', { selector: 'strong' })).toBeVisible();
     await expect(within(places).getByRole('option')).toHaveTextContent('Mercury Drug Cubao Expo');
+    // The field keeps focus, so the count is said in the search's status.
+    await waitFor(() => expect(canvas.getByText('2 results')).toBeInTheDocument());
     await expect(canvas.getByRole('radio', { name: 'All' })).toBeChecked();
   },
 };
@@ -742,6 +754,31 @@ export const ScopeChipOn: Story = {
     await expect(canvas.queryByRole('group', { name: 'Transit' })).toBeNull();
     await expect(canvas.getAllByRole('option')).toHaveLength(1);
     await expect(field(canvasElement)).toHaveFocus();
+  },
+};
+
+/** Under a chip with none of its kind: it says so, not "check the spelling". */
+export const ScopeChipNothingFound: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'cubao');
+    await canvas.findByRole('group', { name: 'Places' });
+    await userEvent.click(canvas.getByText('Streets', { selector: 'label' }));
+    await expect(canvas.getByText(/No streets for/, { selector: 'p:not([role])' })).toBeVisible();
+    await expect(canvas.queryByText('• Check the spelling.')).toBeNull();
+  },
+};
+
+/** Esc with nothing typed and nothing listed (signed out) is not the search's: it goes on. */
+export const EscapeLetThrough: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(field(canvasElement));
+    const seen: boolean[] = [];
+    const note = (event: KeyboardEvent) => seen.push(event.defaultPrevented);
+    document.addEventListener('keydown', note);
+    await userEvent.keyboard('{Escape}');
+    document.removeEventListener('keydown', note);
+    await expect(seen).toEqual([false]);
   },
 };
 

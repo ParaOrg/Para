@@ -10,7 +10,8 @@ import { searchIconKindSchema, searchRowFacts } from './search-row-facts';
 export const MAX_RECENT_SEARCHES = 8;
 
 /** What a recent search does when picked again: a hotspot's own pick, an area's, or the camera. */
-const recentTargetSchema = z.discriminatedUnion('type', [
+// A plain union: TypeScript still narrows on `type`, and the zod the public page loads stays as it is.
+const recentTargetSchema = z.union([
   z.object({ type: z.literal('hotspot'), hotspotId: z.string() }),
   z.object({ type: z.literal('area'), area: areaSchema }),
   z.object({ type: z.literal('point') }),
@@ -32,6 +33,12 @@ export type RecentSearch = z.infer<typeof recentSearchSchema>;
 /** The browser's storage as this module uses it: localStorage, or a stand-in in a check. */
 export type RecentStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+/**
+ * How the storage is reached: a function, as reading `localStorage` itself throws where the
+ * browser blocks site data, and that must be caught here, not during a render.
+ */
+export type GetRecentStorage = () => RecentStorage;
+
 /** Each editor's list under a key of their own: editors sharing a computer keep theirs apart. */
 export const recentSearchesKey = (editorId: string): string =>
   `para-studio-recent-searches:${editorId}`;
@@ -40,28 +47,37 @@ export const recentSearchesKey = (editorId: string): string =>
  * An editor's recent searches, newest first. What cannot be read, or is not a list of recent
  * searches, reads as none: a list from an older Para, or one changed by hand, is started afresh.
  */
-export function readRecentSearches(storage: RecentStorage, editorId: string): RecentSearch[] {
+export function readRecentSearches(storage: GetRecentStorage, editorId: string): RecentSearch[] {
+  let stored: string | null;
   try {
-    const stored = storage.getItem(recentSearchesKey(editorId));
-    if (stored === null) return [];
+    stored = storage().getItem(recentSearchesKey(editorId));
+  } catch (error) {
+    console.warn('The browser would not give back the recent searches.', error);
+    return [];
+  }
+  if (stored === null) return [];
+  try {
     const parsed = z.array(recentSearchSchema).safeParse(JSON.parse(stored));
     return parsed.success ? parsed.data.slice(0, MAX_RECENT_SEARCHES) : [];
   } catch (error) {
-    console.warn('The browser would not give back the recent searches.', error);
+    console.warn(
+      'The recent searches kept in this browser are not JSON; they start afresh.',
+      error,
+    );
     return [];
   }
 }
 
 /** Keeps an editor's list; an empty one is taken away. */
 export function writeRecentSearches(
-  storage: RecentStorage,
+  storage: GetRecentStorage,
   editorId: string,
   recents: readonly RecentSearch[],
 ): void {
   const key = recentSearchesKey(editorId);
   try {
-    if (recents.length === 0) storage.removeItem(key);
-    else storage.setItem(key, JSON.stringify(recents));
+    if (recents.length === 0) storage().removeItem(key);
+    else storage().setItem(key, JSON.stringify(recents));
   } catch (error) {
     // The list still shows until the page is left; it is only not kept.
     console.warn('The browser would not keep the recent searches.', error);

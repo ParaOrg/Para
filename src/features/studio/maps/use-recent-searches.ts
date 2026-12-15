@@ -11,6 +11,9 @@ import { ICON_GROUP, type SearchScope } from './search-groups';
 
 const NONE: readonly RecentSearch[] = [];
 
+// Read only inside the module's own try: where site data is blocked, the getter throws.
+const browserStorage = () => localStorage;
+
 /** The list as read for one editor: read again when another editor signs in. */
 interface ReadList {
   editorId: string | undefined;
@@ -19,7 +22,7 @@ interface ReadList {
 
 const readFor = (editorId: string | undefined): ReadList => ({
   editorId,
-  recents: editorId ? readRecentSearches(localStorage, editorId) : NONE,
+  recents: editorId ? readRecentSearches(browserStorage, editorId) : NONE,
 });
 
 /**
@@ -36,7 +39,7 @@ export function useRecentSearches(editorId: string | undefined) {
 
   const change = (recents: readonly RecentSearch[], said: string) => {
     if (!editorId) return;
-    writeRecentSearches(localStorage, editorId, recents);
+    writeRecentSearches(browserStorage, editorId, recents);
     setRead({ editorId, recents });
     setNotice(said);
   };

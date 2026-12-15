@@ -8,6 +8,7 @@ import { parsePastedLocation } from './pasted-location';
 import type { RecentSearch } from './recent-searches';
 import {
   listedRows,
+  scopeNoun,
   type SearchGroup,
   type SearchGroupKind,
   type SearchScope,
@@ -85,13 +86,17 @@ export function StudioSearchPanel(props: StudioSearchPanelProps) {
         {isEmpty && (
           <div className="flex flex-col gap-1.5 px-4 pt-3 pb-2 text-sm/5">
             <p className="text-text-primary">
-              No results for <strong className="font-bold">“{query.trim()}”</strong>
+              No {scopeNoun(props.scope)} for{' '}
+              <strong className="font-bold">“{query.trim()}”</strong>
             </p>
-            <ul className="flex flex-col gap-1.5 text-text-secondary">
-              <li>• Check the spelling.</li>
-              <li>• Try a street, a barangay or a city.</li>
-              <li>• Paste coordinates, or a Google Maps or OpenStreetMap link.</li>
-            </ul>
+            {/* Under a chip, other kinds may hold it: the spelling is not the thing to check. */}
+            {props.scope === 'all' && (
+              <ul className="flex flex-col gap-1.5 text-text-secondary">
+                <li>• Check the spelling.</li>
+                <li>• Try a street, a barangay or a city.</li>
+                <li>• Paste coordinates, or a Google Maps or OpenStreetMap link.</li>
+              </ul>
+            )}
           </div>
         )}
         {isTyping && (
@@ -105,7 +110,7 @@ export function StudioSearchPanel(props: StudioSearchPanelProps) {
         )}
         {isTyping && <SearchLookUp query={query} />}
       </div>
-      <SearchKeyHints />
+      <SearchKeyHints canForget={!isTyping && props.recents.length > 0} />
     </div>
   );
 }

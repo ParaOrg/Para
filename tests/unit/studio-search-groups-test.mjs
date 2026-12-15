@@ -11,10 +11,13 @@ import {
   groupRows,
   listedRows,
   ROWS_PER_GROUP,
+  ROWS_PER_SCOPE,
+  scopeNoun,
 } from '../../src/features/studio/maps/search-groups.ts';
 import { searchRowFacts } from '../../src/features/studio/maps/search-row-facts.ts';
 import { nameParts } from '../../src/features/studio/maps/search-match.ts';
 import { searchKeyAction } from '../../src/features/studio/maps/search-keys.ts';
+import { studioSearchAnnouncement } from '../../src/features/studio/maps/studio-search-announcement.ts';
 
 const hotspot = (id, name, extra = {}) => ({
   id,
@@ -102,8 +105,15 @@ test('under All a group lists ROWS_PER_GROUP rows and counts them all', () => {
   assert.equal(places.total, 7);
 });
 
-test('a chip lists its own group whole, and nothing else', () => {
+test('a chip lists its own group, up to ROWS_PER_SCOPE, and counts it all', () => {
   const malls = Array.from({ length: 7 }, (_, n) => landmark(`w${n}`, `Mall ${n}`, 'mall'));
+  const streets = Array.from({ length: ROWS_PER_SCOPE + 5 }, (_, n) =>
+    landmark(`s${n}`, `Street ${n}`, 'street'),
+  );
+  const [onlyStreets] = groupRows([...malls, ...streets], 'streets');
+  assert.equal(onlyStreets.rows.length, ROWS_PER_SCOPE);
+  assert.equal(onlyStreets.total, ROWS_PER_SCOPE + 5);
+
   const groups = groupRows([station, barangay, ...malls, street], 'places');
   assert.deepEqual(
     groups.map((group) => group.kind),
@@ -218,4 +228,33 @@ test('Esc closes the list, then clears the field; Delete forgets a recent search
   });
   assert.equal(keys('Delete', { activeIndex: 2 }), null, 'a result is no recent search');
   assert.equal(keys('a', {}), null);
+});
+
+test('Backspace forgets a recent search too, but never with text or with no row chosen', () => {
+  const recents = { canForget: true, hasText: false };
+  assert.deepEqual(keys('Backspace', { ...recents, activeIndex: 0 }), { type: 'forget', index: 0 });
+  assert.equal(keys('Backspace', recents), null, 'no row chosen: the key is the field’s');
+  assert.equal(keys('Backspace', { activeIndex: 0 }), null, 'typed text: Backspace deletes it');
+});
+
+test('Esc with nothing typed and nothing listed is let through', () => {
+  assert.equal(keys('Escape', { hasText: false, count: 0 }), null);
+  assert.deepEqual(keys('Escape', { hasText: false, count: 2 }), { type: 'close' });
+  assert.deepEqual(keys('Escape', { count: 0 }), { type: 'close' }, '“No results” closes');
+});
+
+test('under a chip, nothing found names the chip’s group, not every kind', () => {
+  assert.equal(scopeNoun('all'), 'results');
+  assert.equal(scopeNoun('streets'), 'streets');
+  assert.equal(scopeNoun('transit'), 'transit');
+});
+
+test('the announcement counts the results, or says nothing was found under the chip', () => {
+  const facts = { query: 'ortigas ', scope: 'all', isEmpty: false, resultCount: 0 };
+  const said = (more) =>
+    studioSearchAnnouncement({ ...facts, hasLandmarksFailed: false, notice: '', ...more });
+  assert.equal(said({ resultCount: 1 }), '1 result');
+  assert.equal(said({ resultCount: 12 }), '12 results');
+  assert.equal(said({ scope: 'streets', isEmpty: true }), 'No streets for “ortigas”');
+  assert.equal(said({}), '');
 });

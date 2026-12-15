@@ -18,12 +18,16 @@ import {
 /** localStorage as a map, as the module reads and writes it. */
 function memoryStorage() {
   const items = new Map();
-  return {
-    items,
+  const storage = {
     getItem: (key) => items.get(key) ?? null,
     setItem: (key, value) => items.set(key, String(value)),
     removeItem: (key) => items.delete(key),
   };
+  // The module is given a way to reach the storage, as it reaches localStorage.
+  const get = () => storage;
+  get.items = items;
+  get.setItem = storage.setItem;
+  return get;
 }
 
 /** Runs a check whose storage warns, without the warning in the output. */
@@ -77,7 +81,7 @@ test('what is not Para’s list reads as none', () => {
 });
 
 test('a storage that throws reads as none, and a write to it is let go', () => {
-  const broken = {
+  const broken = () => ({
     getItem: () => {
       throw new Error('denied');
     },
@@ -85,10 +89,20 @@ test('a storage that throws reads as none, and a write to it is let go', () => {
       throw new Error('full');
     },
     removeItem: () => undefined,
-  };
+  });
   quietly(() => {
     assert.deepEqual(readRecentSearches(broken, 'editor-a'), []);
     assert.doesNotThrow(() => writeRecentSearches(broken, 'editor-a', [recent('x')]));
+  });
+});
+
+test('site data blocked: reaching the storage throws, and reads as none', () => {
+  const blocked = () => {
+    throw Object.assign(new Error('The operation is insecure.'), { name: 'SecurityError' });
+  };
+  quietly(() => {
+    assert.deepEqual(readRecentSearches(blocked, 'editor-a'), []);
+    assert.doesNotThrow(() => writeRecentSearches(blocked, 'editor-a', [recent('x')]));
   });
 });
 

@@ -27,17 +27,24 @@ export const GROUP_TITLE = {
   streets: 'Streets',
 } satisfies Record<SearchGroupKind, string | null>;
 
+/** What "No … for “q”" says nothing was found of: under a chip, its own group, not every kind. */
+export const scopeNoun = (scope: SearchScope): string =>
+  scope === 'all' ? 'results' : GROUP_TITLE[scope].toLowerCase();
+
 /** The groups in the order they are listed: Para's own transit first (Studio search proposal). */
 const GROUP_ORDER: readonly SearchGroupKind[] = ['go-to', 'transit', 'areas', 'places', 'streets'];
 
 /** The most rows a group lists under All: "4 or 5 a group, about 10 rows in all". */
 export const ROWS_PER_GROUP = 4;
 
+/** The most rows a chip lists of its group: a list to scroll, not every street with the word. */
+export const ROWS_PER_SCOPE = 40;
+
 export interface SearchGroup {
   kind: SearchGroupKind;
   /** The rows listed, best first. */
   rows: SearchRow[];
-  /** How many the group found: more than it lists under All, then "View all (N)". */
+  /** How many the group found, before any cut: more than it lists, then "View all (N)". */
   total: number;
 }
 
@@ -56,7 +63,7 @@ export function groupOf(row: SearchRow): SearchGroupKind {
 
 /**
  * The rows in their groups, in GROUP_ORDER, each group keeping the rows' own order (best first).
- * Under All each lists ROWS_PER_GROUP at most; a chip lists its own group whole. The pasted
+ * Under All each lists ROWS_PER_GROUP at most; a chip lists ROWS_PER_SCOPE of its own. The pasted
  * spot's row shows under every chip: it is what the text was. Groups with no rows are left out.
  */
 export function groupRows(
@@ -73,7 +80,7 @@ export function groupRows(
     const found = byKind.get(kind) ?? [];
     const isShown = scope === 'all' || kind === scope || kind === 'go-to';
     if (!isShown || found.length === 0) return [];
-    const listed = scope === 'all' ? found.slice(0, rowsPerGroup) : found;
+    const listed = found.slice(0, scope === 'all' ? rowsPerGroup : ROWS_PER_SCOPE);
     return [{ kind, rows: listed, total: found.length }];
   });
 }

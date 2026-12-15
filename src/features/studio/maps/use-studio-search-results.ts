@@ -1,17 +1,23 @@
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
+import type { SearchRow } from '@/features/routes/search/search-rows';
 import type { SpotSource } from '@/features/routes/search/spot-source';
 import type { AreaSource } from '@/features/routes/search/use-areas';
 import { useLandmarks, type LoadLandmarks } from '@/features/routes/search/use-landmarks';
 import { useSearchRows, type SearchLimits } from '@/features/routes/search/use-search-rows';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { pastedProblem } from './pasted-problem';
+import type { RecentSearch } from './recent-searches';
 import { groupRows, listedRows, type SearchScope } from './search-groups';
-import { pastedProblem } from './search-look-up';
 
-/** Enough of each source for "View all (N)" to count and a chip to list a group whole. */
-const STUDIO_LIMITS: SearchLimits = { results: 40, areas: 20 };
+/**
+ * Every match, uncut: the groups count and cut their own (groupRows), so a chip lists its group's
+ * best even for a common word, and "View all (N)" counts them all. Place search has matched
+ * every landmark and area already; the cut was only its lists'. The stores' search cuts its own.
+ */
+const STUDIO_LIMITS: SearchLimits = { results: Infinity, areas: Infinity };
 
 /** What the studio search looks through. */
 export interface StudioSearchSources {
@@ -23,6 +29,20 @@ export interface StudioSearchSources {
   loadLandmarks?: LoadLandmarks;
   areas: AreaSource;
   spots: SpotSource;
+}
+
+/** What useStudioPlaceSearch is given: the sources, and what to do as the editor picks. */
+export interface StudioPlaceSearchInputs extends StudioSearchSources {
+  /** The map's centre as the editor types: equal matches list nearest it first. */
+  whereNow: () => LngLat | null;
+  /** The signed-in editor, whose recent searches these are; none while signed out. */
+  editorId: string | undefined;
+  /** A result or a recent search picked: the caller takes the camera there, or opens a card. */
+  onPickRow: (row: SearchRow) => void;
+  onPickRecent: (recent: RecentSearch) => void;
+  /** Typing starts over (the last pick's dot and card go), or ✕ or a second Esc clears it all. */
+  onRestart: () => void;
+  onClear: () => void;
 }
 
 /**

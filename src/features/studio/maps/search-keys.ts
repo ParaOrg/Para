@@ -25,7 +25,8 @@ export interface SearchKeyState {
  * The combobox's keys (Studio search proposal, Searching): ↑ and ↓ go through the rows, round
  * from the last to the first, and open the list again once closed; ↵ picks the row they are on,
  * or the first result when none is (a recent search needs choosing); Esc closes the list, and a
- * second Esc clears the field; Delete takes the recent search the arrows are on off the list.
+ * second Esc clears the field (with nothing typed or listed, Esc is not the search's); Delete or
+ * Backspace takes the recent search the arrows are on off the list.
  * Null: the key is the field's own (a letter, ← and →), and the search leaves it be.
  */
 export function searchKeyAction(key: string, state: SearchKeyState): SearchKeyAction | null {
@@ -45,9 +46,12 @@ export function searchKeyAction(key: string, state: SearchKeyState): SearchKeyAc
       if (hasActive) return { type: 'pick', index: activeIndex };
       return hasText ? { type: 'pick', index: 0 } : null;
     case 'Escape':
-      if (isOpen) return { type: 'close' };
+      // Nothing typed and nothing listed: the key is let through, for whatever is behind the field.
+      if (isOpen && (hasText || count > 0)) return { type: 'close' };
       return hasText ? { type: 'clear' } : null;
     case 'Delete':
+    case 'Backspace':
+      // Only with recent searches listed, so nothing is typed for Backspace to take back.
       return isOpen && canForget && hasActive ? { type: 'forget', index: activeIndex } : null;
     default:
       return null;

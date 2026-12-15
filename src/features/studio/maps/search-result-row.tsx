@@ -1,5 +1,3 @@
-import type { ReactNode } from 'react';
-
 import { cn } from '@/shared/utils/cn';
 
 import { nameParts } from './search-match';
@@ -23,8 +21,8 @@ interface SearchResultRowProps {
   typed: string;
   isActive: boolean;
   onPick: () => void;
-  /** After the words: a recent search's ✕. */
-  trailing?: ReactNode;
+  /** Room at the end for a button laid over the row beside it (a recent search's ✕). */
+  hasEndButton?: boolean;
 }
 
 /**
@@ -38,7 +36,7 @@ export function SearchResultRow({
   typed,
   isActive,
   onPick,
-  trailing,
+  hasEndButton = false,
 }: SearchResultRowProps) {
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a combobox's keys stay on its field (useStudioPlaceSearch's arrows and Enter); the row only takes the pointer
@@ -52,7 +50,8 @@ export function SearchResultRow({
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPick}
       className={cn(
-        'flex cursor-pointer items-center gap-3 py-2 pr-3 pl-4 text-text-primary',
+        'flex cursor-pointer items-center gap-3 py-2 pl-4 text-text-primary',
+        hasEndButton ? 'pr-11' : 'pr-3',
         isActive && 'bg-bg-surface-secondary',
       )}
     >
@@ -89,7 +88,6 @@ export function SearchResultRow({
         </span>
         <span className="truncate text-sm/5 text-text-secondary">{facts.detail}</span>
       </span>
-      {trailing}
     </div>
   );
 }

@@ -11,20 +11,7 @@ import { studioSearchAnnouncement } from './studio-search-announcement';
 import { optionId } from './studio-search-results';
 import { useFocusWithin } from './use-focus-within';
 import { useRecentSearches } from './use-recent-searches';
-import { useStudioSearchResults, type StudioSearchSources } from './use-studio-search-results';
-
-export interface StudioPlaceSearchInputs extends StudioSearchSources {
-  /** The map's centre as the editor types: equal matches list nearest it first. */
-  whereNow: () => LngLat | null;
-  /** The signed-in editor, whose recent searches these are; none while signed out. */
-  editorId: string | undefined;
-  /** A result or a recent search picked: the caller takes the camera there, or opens a card. */
-  onPickRow: (row: SearchRow) => void;
-  onPickRecent: (recent: RecentSearch) => void;
-  /** Typing starts over (the last pick's dot and card go), or ✕ or a second Esc clears it all. */
-  onRestart: () => void;
-  onClear: () => void;
-}
+import { useStudioSearchResults, type StudioPlaceSearchInputs } from './use-studio-search-results';
 
 /**
  * The studio search's state and keys, drawn by StudioSearchView. A pick keeps its name in the
@@ -128,7 +115,9 @@ export function useStudioPlaceSearch({
     landmarks: results.landmarks,
     announcement: studioSearchAnnouncement({
       query,
+      scope,
       isEmpty,
+      resultCount: isTyping ? count : 0,
       hasLandmarksFailed: isTyping && results.landmarks.state.status === 'failed',
       notice: recent.notice,
     }),
