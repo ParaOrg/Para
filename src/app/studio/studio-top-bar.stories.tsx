@@ -161,10 +161,15 @@ async function playFitsTheBar(canvasElement: HTMLElement) {
   await expect(account.right).toBeLessThanOrEqual(bar.right - 16);
 }
 
+// Storybook's own phones are 320 and 414 wide: a 360 one for this story.
+const PHONE_360 = {
+  phone360: { name: 'Phone 360', styles: { width: '360px', height: '800px' }, type: 'mobile' },
+};
+
 export const Phone360: Story = {
   args: { value: 'contributors' },
-  parameters: { phone: 'w-90' },
-  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  parameters: { phone: 'w-90', viewport: { options: PHONE_360 } },
+  globals: { viewport: { value: 'phone360', isRotated: false } },
   play: async ({ canvasElement }) => playFitsTheBar(canvasElement),
 };
 

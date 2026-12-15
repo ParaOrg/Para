@@ -546,8 +546,7 @@ await page.goForward();
 await table.waitFor({ state: 'detached' });
 
 // ---- 10. The map's keys rest while the page covers it. Each key would act on the map: a point
-// added gives Ctrl+Z an edit, a point selected gives Delete one, Snap gives D a change, and a
-// phone's width gives Ctrl+Enter the toolbar's Done (beside the map on a computer it has none).
+// added gives Ctrl+Z an edit, a point selected gives Delete one, and Snap gives D a change.
 const tool = (name) =>
   page.getByTestId('snap-draw').getByRole('button', { name }).getAttribute('aria-pressed');
 const selectedPoints = async () =>
