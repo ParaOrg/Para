@@ -52,8 +52,8 @@ import {
 import { openingCamera } from './lib/framing.mjs';
 import { centroidOf, pointInPolygon } from './lib/geo.mjs';
 import {
-  PAPUNTA_ID,
-  PAPUNTA_TAP,
+  PABALIK_ID,
+  PABALIK_TAP,
   TWO_WAY_MAP,
   WEST_TERMINAL,
   serveTwoWayMap,
@@ -5878,8 +5878,8 @@ if (runsPart(2)) {
   );
   await waitForSource(page, 'saved-routes');
   {
-    await jumpTo(page, PAPUNTA_TAP);
-    const [x, y] = await project(page, PAPUNTA_TAP);
+    await jumpTo(page, PABALIK_TAP);
+    const [x, y] = await project(page, PABALIK_TAP);
     const box = await canvasBox();
     await mapTap(box.x + x, box.y + y);
     await page
@@ -5893,8 +5893,8 @@ if (runsPart(2)) {
       .catch(() => {});
     const lit = (await litIds(page)) ?? [];
     check(
-      'on the made-up map, a tap on its line opens its trip, Papunta lit',
-      (await trip().count()) > 0 && lit.length === 1 && lit[0] === PAPUNTA_ID,
+      'on the made-up map, a tap on its resting line opens its trip, Pabalik lit',
+      (await trip().count()) > 0 && lit.length === 1 && lit[0] === PABALIK_ID,
       `"${await tripLabel()}"; lit ${JSON.stringify(lit)}`,
     );
     if ((await trip().count()) > 0) {

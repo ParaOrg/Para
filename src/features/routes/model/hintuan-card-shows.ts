@@ -53,8 +53,11 @@ export function hintuanCardShows<V extends Direction>({
   directions,
   deselected,
   flipped,
-  way = HEAD_FIRST,
+  way: wayOf = HEAD_FIRST,
 }: HintuanCardInputs<V>): HintuanCardShows<V> {
+  // Each route's way read from all its directions, not only those at a box: a box passed one way
+  // holds one direction, and the rule reads a route's ends from its outbound line where there is one.
+  const way: WayRule = (v) => wayOf(v, directions);
   const rows = placeBoxes(
     hotspot,
     hotspots.some((s) => s.id === hotspot.id) ? hotspots : [hotspot, ...hotspots],
