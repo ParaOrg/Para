@@ -13,7 +13,6 @@ import {
   REACT_FOR_MS,
   HAPPY_FOR_MS,
   SLEEPY_AFTER_MS,
-  EYES_SHUT,
   faceFor,
   moodAt,
   reactionTo,
@@ -90,6 +89,8 @@ test("a tap's reaction shows for a while, over arriving, under a run of taps; it
   assert.equal(at(T + 100, { reaction: glad, fix: { ...good, speed: 0 } }), 'happy');
   assert.equal(at(T + REACT_FOR_MS + 1, { reaction: cross }), 'neutral');
   assert.equal(faceFor('angry', T, 0, true), 'huff');
+  // Every glad tap a boing: the first, the one that turns the location on, too.
+  for (let taps = 0; taps < 50; taps++) assert.equal(faceFor('happy', T, 0, true, taps), 'boing');
   assert.equal(faceFor('angry', T, 0), 'glare');
 });
 
@@ -103,32 +104,28 @@ test('a tap rolls its mood swings afresh: after the reaction, often another face
   assert.equal(faceFor('neutral', now, 0, false, 3), faceFor('neutral', now + 10, 0, false, 3));
 });
 
-test('left to itself its eyes stay open: no shut or squeezed face in its swings, glad or not', () => {
+/** The faces locator.css draws with the eyes open: every one but sleepy's doze. */
+const OPEN_EYED = ['glance', 'curious', 'surprised', 'smile', 'hop', 'glare', 'boing', 'huff'];
+
+test('its eyes stay open: no reachable face is shut-eyed but sleepy, and that only when long still', () => {
   const worn = new Set();
   for (let i = 0; i < 5000; i++) {
     for (const taps of [0, 1, 7]) {
-      worn.add(faceFor('neutral', i * 2500, SLEEPY_AFTER_MS - 1, false, taps));
-      worn.add(faceFor('happy', i * 2500, SLEEPY_AFTER_MS - 1, false, taps));
+      for (const mood of ['neutral', 'happy', 'angry']) {
+        for (const tapped of [false, true]) {
+          worn.add(faceFor(mood, i * 2500, SLEEPY_AFTER_MS - 1, tapped, taps));
+        }
+      }
     }
   }
-  for (const f of worn) assert.ok(!EYES_SHUT.includes(f), `${f} worn left to itself`);
-  assert.deepEqual([...EYES_SHUT].sort(), ['sleepy', 'squee', 'wink', 'wink-smile']);
+  for (const f of worn) assert.ok(OPEN_EYED.includes(f), `${f} worn awake`);
+  assert.equal(faceFor('neutral', T, SLEEPY_AFTER_MS), 'sleepy');
+  // Every face there is: the open-eyed ones and the doze, nothing else to reach.
+  assert.deepEqual(Object.keys(MOOD_OF).sort(), [...OPEN_EYED, 'sleepy'].sort());
 });
 
 test('it dozes only after five minutes standing still', () => {
   assert.equal(SLEEPY_AFTER_MS, 5 * 60_000);
   assert.notEqual(faceFor('neutral', T, 5 * 60_000 - 1), 'sleepy');
   assert.equal(faceFor('neutral', T, 5 * 60_000), 'sleepy');
-});
-
-test('a glad tap: mostly a boing, now and then a wink or a squeeze, the same for the same tap', () => {
-  const faces = Array.from({ length: 1800 }, (_, i) => faceFor('happy', T, 0, true, i + 1));
-  const shut = faces.filter((f) => EYES_SHUT.includes(f));
-  for (const f of faces) assert.ok(f === 'boing' || ['wink', 'squee', 'wink-smile'].includes(f), f);
-  assert.ok(
-    shut.length / faces.length > 0.08 && shut.length / faces.length < 0.25,
-    `${shut.length}`,
-  );
-  assert.equal(new Set(shut).size, 3);
-  assert.equal(faceFor('happy', T, 0, true, 4), faceFor('happy', T + 900, 0, true, 4));
 });

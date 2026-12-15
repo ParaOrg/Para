@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type PointerEvent } from 'react';
 
 import { cursorDeg, cursorOffset } from './cursor-gaze';
-import { BEAM_DRAWN_DEG, LocatorIndicatorOverlay } from './locator-indicator-overlay';
+import { BEAM_DRAWN_DEG, DOT_PX, LocatorIndicatorOverlay } from './locator-indicator-overlay';
 import type { Face, Mood } from './locator-mood';
 
 const meta = {
@@ -61,27 +61,14 @@ export const AngryGlare = face('angry', 'glare');
 export const TapBoing = face('happy', 'boing');
 /** A tap on the button, now and then cross: puffed up, scowling, shaking it off. */
 export const TapHuff = face('angry', 'huff');
-/*
- * A glad tap, one in six: the faces that shut or squeeze its eyes, never worn
- * left to itself (EYES_SHUT), so it reads as awake.
- */
-/** A glad tap, rarely: a wink. */
-export const TapWink = face('neutral', 'wink');
-/** A glad tap, rarely: squeezed > <. */
-export const TapSquee = face('happy', 'squee');
-/** A glad tap, rarely: a smile and a wink. */
-export const TapWinkSmile = face('happy', 'wink-smile');
 
 const ALL: [Mood, Face][] = [
   ['neutral', 'glance'],
   ['neutral', 'curious'],
-  ['neutral', 'wink'],
   ['neutral', 'surprised'],
   ['neutral', 'sleepy'],
   ['happy', 'smile'],
   ['happy', 'hop'],
-  ['happy', 'squee'],
-  ['happy', 'wink-smile'],
   ['angry', 'glare'],
   ['happy', 'boing'],
   ['angry', 'huff'],
@@ -263,7 +250,7 @@ function FollowingTheCursor() {
     const box = e.currentTarget.getBoundingClientRect();
     const middle = { x: box.width / 2, y: box.height / 2 };
     const cursor = { x: e.clientX - box.left, y: e.clientY - box.top };
-    setLook(cursorOffset(cursorDeg(middle, cursor, 0, 0)));
+    setLook(cursorOffset(cursorDeg(middle, cursor, 0, 0, DOT_PX / 2)));
   };
   return (
     <div

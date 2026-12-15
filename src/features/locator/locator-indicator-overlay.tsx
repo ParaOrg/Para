@@ -13,7 +13,7 @@ export const BEAM_DRAWN_DEG = 180;
  */
 const DOT_GROW = 28 / 24;
 /** The dot's size on the screen, its ring too: an accuracy circle smaller is hidden under it, so not drawn. */
-const DOT_PX = 32 * DOT_GROW;
+export const DOT_PX = 32 * DOT_GROW;
 /** A circle past this is the whole screen anyway, and a DOM element that big costs. */
 const HALO_MAX_PX = 1600;
 
