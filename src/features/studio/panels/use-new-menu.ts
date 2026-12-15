@@ -5,16 +5,23 @@ import type { KeyboardEvent } from 'react';
  * The New menu's keyboard and outside-click behaviour, the WAI-ARIA menu
  * button pattern: opening moves focus to the first choice, the arrows, Home
  * and End move between choices, Escape closes and hands focus back to the +,
- * Tab closes and lets focus move on, and a press anywhere else closes.
+ * Tab closes and lets focus move on, and a press anywhere else closes. A
+ * button that also hands its own keys here (handleTriggerKeyDown) opens on ↓
+ * at the first choice and on ↑ at the last.
  */
 export function useNewMenu(isOpen: boolean, onOpenChange: (isOpen: boolean) => void) {
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  // Which choice an opening focuses: the last one only when ↑ opened the menu.
+  const isOpeningAtLastRef = useRef(false);
 
   // Focus is the DOM's, so moving it on opening is an effect's job.
   useEffect(() => {
-    if (isOpen) menuItems(menuRef.current)[0]?.focus();
+    if (!isOpen) return;
+    const items = menuItems(menuRef.current);
+    items[isOpeningAtLastRef.current ? items.length - 1 : 0]?.focus();
+    isOpeningAtLastRef.current = false;
   }, [isOpen]);
 
   useEffect(() => {
@@ -28,6 +35,13 @@ export function useNewMenu(isOpen: boolean, onOpenChange: (isOpen: boolean) => v
     document.addEventListener('pointerdown', handlePointerDown);
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [isOpen, onOpenChange]);
+
+  const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (isOpen || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+    event.preventDefault();
+    isOpeningAtLastRef.current = event.key === 'ArrowUp';
+    onOpenChange(true);
+  };
 
   const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const items = menuItems(menuRef.current);
@@ -52,9 +66,11 @@ export function useNewMenu(isOpen: boolean, onOpenChange: (isOpen: boolean) => v
     }
   };
 
-  return { rootRef, triggerRef, menuRef, handleMenuKeyDown };
+  return { rootRef, triggerRef, menuRef, handleMenuKeyDown, handleTriggerKeyDown };
 }
 
 function menuItems(menu: HTMLElement | null): HTMLElement[] {
-  return menu ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
+  return menu
+    ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]'))
+    : [];
 }
