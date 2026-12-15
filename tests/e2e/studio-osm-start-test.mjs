@@ -577,39 +577,31 @@ check(
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goBack();
 await table.waitFor();
-// Back is the page again, the bar's views menu on OSM routes (a phone's width); the map waits
-// under the page, out of reach.
-const isOsmCheckedOnBack =
-  (await page.getByRole('button', { name: 'Studio view, OSM routes' }).count()) === 1;
-// The keys go to the page itself, not to the bar's button the focus was given (a Space there
-// would open its menu): what is asked is only that none reaches the map.
-await page.evaluate(() => document.activeElement?.blur?.());
-// Whether the pen took Space from the page: read once the press has gone through every listener.
-await page.evaluate(() => {
-  window.__spaceTaken = null;
-  window.addEventListener('keydown', (event) => {
-    if (event.code === 'Space') setTimeout(() => (window.__spaceTaken = event.defaultPrevented));
-  });
-});
-for (const key of ['Control+z', 'Delete', 'd', 'Space', 'Control+Enter']) {
+// Back is the page again, the bar's views menu on OSM routes (a phone's width), the focus on it;
+// the map waits under the page, out of reach.
+const viewsOnBack = page.getByRole('button', { name: 'Studio view, OSM routes' });
+const isOsmCheckedOnBack = (await viewsOnBack.count()) === 1;
+const isFocusOnBarOnBack = await waitFor(() => isFocused(viewsOnBack));
+// The shortcuts pressed where Back left the focus, on the bar's button. Space and Enter are left
+// out: on a menu button they open its menu, as they should.
+for (const key of ['Control+z', 'Delete', 'd']) {
   await page.keyboard.press(key);
 }
 await page.waitForTimeout(300);
-const spaceTaken = await page.evaluate(() => window.__spaceTaken);
 await page.goForward();
 await table.waitFor({ state: 'detached' });
 await page.waitForTimeout(800);
 check(
-  'back on the page, Ctrl+Z, Delete, D, Space and Ctrl+Enter leave the map under it as it was',
+  'back on the page, the focus on the bar, Ctrl+Z, Delete and D leave the map under it as it was',
   isOsmCheckedOnBack &&
+    isFocusOnBarOnBack &&
     (await page.getByRole('button', { name: 'Studio view, Playground' }).count()) === 1 &&
     (await pointsShown()) === pointsBefore &&
     (await selectedPoints()) === selectedBefore &&
     (await tool('Snap')) === 'true' &&
-    spaceTaken === false &&
     !(await saveButton().isVisible()) &&
     (await page.locator('dialog[open]').count()) === 0,
-  `${await pointsShown()} points, selected ${await selectedPoints()}, Space taken ${spaceTaken}`,
+  `${await pointsShown()} points, selected ${await selectedPoints()}, focus on the bar ${isFocusOnBarOnBack}`,
 );
 // Forward leaves the focus on the bar's view control, at a phone's width its views menu: the
 // shortcuts work there at once.
