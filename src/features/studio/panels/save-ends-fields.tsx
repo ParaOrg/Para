@@ -10,9 +10,9 @@ import type { Place } from './places';
 
 interface SaveEndsFieldsProps {
   places: Place[];
-  /** The place picked at each end, if any. */
-  headPlace: Place | undefined;
-  tailPlace: Place | undefined;
+  /** The picker line each end shows (`choiceOfBox`), '' for none. */
+  headChoice: string;
+  tailChoice: string;
   /** The end a new place is being made for, if any. */
   making: 'Head' | 'Tail' | null;
   /** The line's end nearer the route's head, and the other. */
@@ -24,8 +24,8 @@ interface SaveEndsFieldsProps {
   isLocked: boolean;
   headRef: Ref<HTMLSelectElement>;
   tailRef: Ref<HTMLSelectElement>;
-  onHeadChange: (placeKey: string) => void;
-  onTailChange: (placeKey: string) => void;
+  onHeadChange: (choice: string) => void;
+  onTailChange: (choice: string) => void;
   onPlaceSaved: (place: HotspotRow) => void;
   onPlaceCancel: () => void;
 }
@@ -36,8 +36,8 @@ interface SaveEndsFieldsProps {
  */
 export function SaveEndsFields({
   places,
-  headPlace,
-  tailPlace,
+  headChoice,
+  tailChoice,
   making,
   nearHead,
   nearTail,
@@ -56,7 +56,7 @@ export function SaveEndsFields({
       <PlacePicker
         label="Origin"
         places={places}
-        value={headPlace?.key ?? ''}
+        value={headChoice}
         isDisabled={isLocked}
         onChange={onHeadChange}
         ref={headRef}
@@ -65,7 +65,7 @@ export function SaveEndsFields({
       <PlacePicker
         label="Destination"
         places={places}
-        value={tailPlace?.key ?? ''}
+        value={tailChoice}
         isDisabled={isLocked}
         onChange={onTailChange}
         ref={tailRef}

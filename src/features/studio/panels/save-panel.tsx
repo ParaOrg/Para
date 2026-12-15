@@ -147,8 +147,8 @@ export function SavePanel({
           ) : (
             <SaveEndsFields
               places={ends.places}
-              headPlace={ends.headPlace}
-              tailPlace={ends.tailPlace}
+              headChoice={ends.headChoice}
+              tailChoice={ends.tailChoice}
               making={ends.making}
               nearHead={ends.nearHead}
               nearTail={ends.nearTail}
