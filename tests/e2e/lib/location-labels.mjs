@@ -122,17 +122,18 @@ const listed = (ids) => ids.join(', ') || 'none';
  * Whether Monochrome's rail station names are drawn over the establishments of label tiers 4 and 5
  * and over its main road and district names, and under the malls, tier 2, and the malls under the
  * town names, tier 1 (establishment-order.ts), so each placed before the one under it. False when
- * one is missing: it is read only on Monochrome, labels on.
+ * the rail names or an establishment layer is missing: it is read only on Monochrome, labels on.
+ * The design's names are compared where its style has them: the contributor page's stand-in
+ * Positron has none.
  */
 const inLabelTiers = (now) =>
   now.railAt >= 0 &&
   now.tierOneAt >= 0 &&
   now.tierOneAt < now.railAt &&
-  now.mainRoadsAt >= 0 &&
   now.mainRoadsAt < now.railAt &&
   now.districtsAt < now.railAt &&
   now.railAt < now.mallsAt &&
-  now.mallsAt < now.townsAt;
+  (now.townsAt < 0 || now.mallsAt < now.townsAt);
 const tierOrder = (now) =>
   `rail names at ${now.railAt}, establishments-1 at ${now.tierOneAt}, main road names at ${now.mainRoadsAt}, district names at ${now.districtsAt}, the malls at ${now.mallsAt}, the town names at ${now.townsAt}`;
 
