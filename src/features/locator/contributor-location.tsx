@@ -153,8 +153,8 @@ export function ContributorLocation({
     };
   }, [map]);
 
-  // A recording starts, or is under way as this is first drawn (the map came after Start): follow.
-  const wasRecording = useRef(false);
+  // A recording starts: follow the contributor, unless the camera is on them already.
+  const wasRecording = useRef(isRecording);
   useEffect(() => {
     const hasStarted = isRecording && !wasRecording.current;
     wasRecording.current = isRecording;
