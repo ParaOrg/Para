@@ -132,10 +132,10 @@ test('not ours: a station, a bus stop, a hotel, a charging point, a nursing home
 test('every tier: the marker and its name together, from the tier’s zoom, sized by its label tier', () => {
   // [tier, a place of it, its label tier's name size, its marker's scale, either side of it]
   const places = [
-    [0, place('shop', 'mall'), 14, 1.2, true],
-    [1, place('grocery', 'department_store'), 12, 1, false],
-    [2, place('school'), 12, 1, false],
-    [3, place('cafe'), 11, 0.8, false],
+    [0, place('shop', 'mall'), 15, 1.2, true],
+    [1, place('grocery', 'department_store'), 13, 1, false],
+    [2, place('school'), 13, 1, false],
+    [3, place('cafe'), 12, 0.8, false],
   ];
   for (const [tier, feature, textSize, iconSize, isEitherSide] of places) {
     const layer = establishmentLayer(tier);
@@ -145,7 +145,7 @@ test('every tier: the marker and its name together, from the tier’s zoom, size
     assert.equal(evaluate(layer, 'layout', 'text-field', feature, at).toString(), 'A place');
     assert.equal(layer.layout['text-size'], textSize, `tier ${tier}`);
     assert.equal(layer.layout['icon-size'], iconSize, `tier ${tier}`);
-    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Bold']);
+    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Regular']);
     assert.equal('text-variable-anchor' in layer.layout, isEitherSide, `tier ${tier}`);
     assert.equal(layer.paint['text-halo-width'], 1.5);
   }

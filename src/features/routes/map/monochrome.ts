@@ -11,6 +11,7 @@ import { MONOCHROME_PAINT } from '@/design-system/foundation/monochrome-colours'
 
 import { inMonochromePalette } from './monochrome-palette';
 import { quietRoad, STREET_CLASSES, STREET_TURN_ZOOM } from './quiet-roads';
+import { DECK_WIDTH, EDGE_WIDTH, wideRoad } from './road-widths';
 
 /*
  * Monochrome: Positron, as detailed as its tiles allow, and still only grays,
@@ -37,7 +38,8 @@ import { quietRoad, STREET_CLASSES, STREET_TURN_ZOOM } from './quiet-roads';
  * underpasses go under everything, dashed; the bridges go over, one pair of
  * layers a level so the higher crosses the lower, edged firmer the higher
  * they are. The busway is left out, as Positron leaves it. Far out the
- * streets and the tertiary roads go quiet (quiet-roads.ts).
+ * streets and the tertiary roads go quiet (quiet-roads.ts); close in the
+ * main roads are wide (road-widths.ts).
  *
  * Buildings — firmer than Positron's whisper, and in 3D from z15 as Colour
  * has them: they stand up when the map is tilted (two fingers up or down).
@@ -217,45 +219,6 @@ const ON_GROUND: ExpressionSpecification = [
 /** OSM's `layer`: how many levels up a bridge is. A bridge without one is one up. */
 const LEVEL: ExpressionSpecification = ['coalesce', ['get', 'layer'], 1];
 
-/** A width by the kind of road: Positron's own sizes, the motorway's widest. */
-const byKind = (
-  motorway: number,
-  road: number,
-  street: number,
-  path: number,
-): ExpressionSpecification => [
-  'match',
-  ['get', 'class'],
-  'motorway',
-  motorway,
-  STREET_CLASSES,
-  street,
-  'path',
-  path,
-  road,
-];
-
-const DECK_WIDTH: ExpressionSpecification = [
-  'interpolate',
-  ['exponential', 1.4],
-  ['zoom'],
-  6,
-  byKind(1.3, 0.6, 0.3, 0),
-  13,
-  byKind(5, 4, 1.8, 1),
-  20,
-  byKind(30, 20, 20, 8),
-];
-const EDGE_WIDTH: ExpressionSpecification = [
-  'interpolate',
-  ['exponential', 1.4],
-  ['zoom'],
-  13,
-  byKind(7, 6, 3.5, 2.5),
-  20,
-  byKind(40, 25, 24, 12),
-];
-
 const roadLine = (
   id: string,
   minzoom: number,
@@ -413,14 +376,16 @@ function dress(l: LayerSpecification): LayerSpecification[] {
  * leaves its addition out. The 3D buildings go over the roads, as Colour's
  * do; the one-way arrows are the first labels, so a street's name wins over
  * an arrow where they meet; the places come last; the roads go quiet far
- * out. A style without OpenFreeMap's tiles to draw them from (the e2e
+ * out, and the main roads wide close in. A style without OpenFreeMap's tiles to draw them from (the e2e
  * suites' bare stand-in, a gray background alone) is left as it is: every
  * layer added here reads them.
  * Pure: the input is left alone.
  */
 export function monochromeStyle(style: StyleSpecification): StyleSpecification {
   if (!(SOURCE in style.sources)) return style;
-  const layers = style.layers.flatMap((l) => dress(inMonochromePalette(l)).map(quietRoad));
+  const layers = style.layers.flatMap((l) =>
+    dress(inMonochromePalette(l)).map(quietRoad).map(wideRoad),
+  );
   const firstLabel = layers.findIndex((l) => l.type === 'symbol');
   const cut = firstLabel < 0 ? layers.length : firstLabel;
   return {

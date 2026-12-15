@@ -58,7 +58,7 @@ test("the layer starts at street level, each marker with its name, in the label 
   assert.equal(EXTRA_MIN_ZOOM, 16);
   assert.deepEqual(EXTRA_LAYER.layout['text-field'], ['get', 'name']);
   assert.equal(EXTRA_LAYER.layout['icon-size'], 0.8, 'a 16 px marker');
-  assert.equal(EXTRA_LAYER.layout['text-size'], 11);
+  assert.equal(EXTRA_LAYER.layout['text-size'], 12);
 });
 
 test("each marker is its kind's, and its name in its family's content colour", () => {

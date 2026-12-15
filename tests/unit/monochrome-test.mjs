@@ -243,6 +243,73 @@ test('a bridge or an underpass fades with its road, and is whole from z14', () =
   }
 });
 
+// ------------------------------------------------------------- wide roads
+
+/** A line layer's width at `zoom` on a road with these `properties`. */
+const widthAt = (layer, zoom, properties) => {
+  const spec = latest.paint_line['line-width'];
+  const made = createPropertyExpression(layer.paint['line-width'], 'paint', spec);
+  assert.equal(made.result, 'success', `${layer.id}: ${JSON.stringify(made.value)}`);
+  return made.value.evaluate({ zoom }, { type: 2, properties });
+};
+
+// Figma, "Proposal: Wide roads and name weight" (5265:2708), option 1's widths table: the white
+// fill, and the casing both sides together beyond it.
+const WIDE = [
+  [14, 7.5, 2],
+  [16, 16, 3],
+  [18, 44, 4],
+];
+
+test('close in, motorway, trunk and primary roads are wide, bridges and underpasses too', () => {
+  const served = servedPositron();
+  const styled = monochromeStyle(served);
+  const layerOf = (style, id) => style.layers.find((l) => l.id === id);
+  const pairs = [
+    ['highway_motorway_inner', 'highway_motorway_casing', 'motorway'],
+    ['tunnel_motorway_inner', 'tunnel_motorway_casing', 'motorway'],
+    ['highway_major_inner', 'highway_major_casing', 'trunk'],
+    ['highway_major_inner', 'highway_major_casing', 'primary'],
+    ['detail-bridge-1', 'detail-bridge-1-edge', 'primary'],
+    ['detail-bridge-4', 'detail-bridge-4-edge', 'motorway'],
+    ['detail-tunnel', 'detail-tunnel-edge', 'trunk'],
+  ];
+  for (const [fillId, casingId, roadClass] of pairs) {
+    const fill = layerOf(styled, fillId);
+    const casing = layerOf(styled, casingId);
+    for (const [zoom, wide, edge] of WIDE) {
+      const at = `${fillId} ${roadClass} z${zoom}`;
+      near(widthAt(fill, zoom, { class: roadClass }), wide, at);
+      near(widthAt(casing, zoom, { class: roadClass }), wide + edge, `${at} casing`);
+    }
+  }
+  // Up to z13, and a ramp, a secondary road or a street at every zoom, are as they were.
+  const before = {
+    highway_major_inner: layerOf(served, 'highway_major_inner'),
+    highway_major_casing: layerOf(served, 'highway_major_casing'),
+    highway_motorway_inner: layerOf(served, 'highway_motorway_inner'),
+    highway_motorway_casing: layerOf(served, 'highway_motorway_casing'),
+  };
+  for (const [id, layer] of Object.entries(before)) {
+    const now = layerOf(styled, id);
+    const roads = id.includes('motorway')
+      ? [{ class: 'motorway', ramp: 1 }]
+      : [{ class: 'trunk', ramp: 1 }, { class: 'secondary' }, { class: 'tertiary' }];
+    for (const zoom of [8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]) {
+      for (const road of roads) {
+        const at = `${id} ${JSON.stringify(road)} z${zoom}`;
+        near(widthAt(now, zoom, road), widthAt(layer, zoom, road), at);
+      }
+    }
+    for (const zoom of [8, 11, 12, 13]) {
+      const main = { class: id.includes('motorway') ? 'motorway' : 'primary' };
+      near(widthAt(now, zoom, main), widthAt(layer, zoom, main), `${id} z${zoom}`);
+    }
+  }
+  // A casing's corners are rounded, so a wide bend does not notch.
+  assert.equal(layerOf(styled, 'highway_major_casing').layout['line-join'], 'round');
+});
+
 test('quietRoad changes paint alone: every layer stays, in its place, with all else as it was', () => {
   // One layer out for each in, with its id: monochromeStyle's `.map(quietRoad)` keeps the order
   // and the count of the layers dress() gives it.

@@ -148,8 +148,12 @@ test('roads: motorways and trunks from z12, primary and secondary from z13, tert
   assert.ok(keeps(minor, 15, road('tertiary'), 2));
   assert.ok(!keeps(minor, 15, road('minor'), 2));
   assert.ok(keeps(minor, 16, road('service'), 2));
-  assert.equal(valueOf(major, 'text-size', road('trunk')), 11);
-  assert.equal(valueOf(minor, 'text-size', road('minor')), 10);
+  assert.equal(valueOf(major, 'text-size', road('trunk')), 12);
+  assert.equal(valueOf(minor, 'text-size', road('minor')), 11);
+  // Medium, drawn Regular a pixel larger; the cities and the districts stay Bold, the top tier.
+  for (const layer of [major, minor])
+    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Regular'], layer.id);
+  assert.deepEqual(layerOf(map, 'label_other').layout['text-font'], ['Noto Sans Bold']);
   assert.equal(valueOf(major, 'symbol-sort-key', road('motorway')), 0, 'a motorway first');
   assert.equal(valueOf(major, 'symbol-sort-key', road('primary')), 1);
   assert.equal(major.paint['text-color'], BASEMAP_COLOURS['Map/Label/Street/content-major']);

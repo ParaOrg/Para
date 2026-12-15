@@ -15,12 +15,15 @@ import { BASEMAP_COLOURS } from '@/design-system/foundation/basemap-colours';
  * gets its zooms, its look and, inside it, its order (`symbol-sort-key`: the lower goes first).
  * Done to Monochrome's style by basemap-names.ts.
  *
- * Noto Sans, the one family the glyph server holds (Regular, Bold and Italic): the design's
- * SemiBold is drawn Bold, the nearer weight. The 13, 11 and 10 px sizes have no token; a map style
- * value is not CSS, so they are named here.
+ * Noto Sans, the one family the glyph server holds (Regular, Bold and Italic): the cities' and the
+ * areas' SemiBold is drawn Bold, the nearer weight, so they stay the top tier. The roads' names are
+ * in Medium (Figma, "Proposal: Wide roads and name weight"), drawn Regular one pixel larger, which
+ * reads as near to Medium as the glyph server comes. The sizes have no token; a map style value is
+ * not CSS, so they are named here.
  */
 
 const BOLD = ['Noto Sans Bold'];
+const MEDIUM_STAND_IN = ['Noto Sans Regular'];
 const HALO = BASEMAP_COLOURS['Map/Label/halo'];
 
 /** OpenMapTiles' rank, 1 the most important; a place without one goes last. */
@@ -34,8 +37,8 @@ const LARGE_CITY_SIZE = 20;
 const CITY_SIZE = 17;
 const AREA_SIZE = 13;
 const SMALL_PLACE_SIZE = 11;
-const MAIN_ROAD_SIZE = 11;
-const STREET_SIZE = 10;
+const MAIN_ROAD_SIZE = 12;
+const STREET_SIZE = 11;
 
 /** What a design's name layer becomes: its zooms, a filter in place of its own, its look. */
 export interface NameTier {
@@ -74,7 +77,7 @@ const CITY: NameTier = {
   paint: { 'text-halo-color': HALO, 'text-halo-width': 2 },
 };
 
-/** A road name's look: bold spaced capitals on the map's halo, the `first` classes placed first. */
+/** A road name's look: spaced capitals on the map's halo, the `first` classes placed first. */
 const roadLook = (
   size: number,
   spacing: number,
@@ -82,7 +85,7 @@ const roadLook = (
   first: string[],
 ): Pick<NameTier, 'layout' | 'paint'> => ({
   layout: {
-    'text-font': BOLD,
+    'text-font': MEDIUM_STAND_IN,
     'text-size': size,
     'text-transform': 'uppercase',
     'text-letter-spacing': spacing,
