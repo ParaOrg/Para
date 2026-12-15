@@ -73,7 +73,7 @@ test('Positron gets the detail where its layers are, the input untouched', () =>
   assert.ok(!ids.includes('detail-busway'));
 });
 
-test("every gray leans to parabrand/600's hue, keeping its lightness; a blue name keeps its own", () => {
+test("a gray the palette does not name leans to parabrand/600's hue, keeping its lightness", () => {
   const input = positron();
   // Positron's warm halo on path names: 36 saturated in HSL, yet a gray.
   input.layers.push({
@@ -83,6 +83,14 @@ test("every gray leans to parabrand/600's hue, keeping its lightness; a blue nam
     'source-layer': 'transportation_name',
     paint: { 'text-halo-color': '#f8f4f0' },
   });
+  // Positron's blue water names: a colour, not a gray.
+  input.layers.push({
+    id: 'water_name_point_label',
+    type: 'symbol',
+    source: 'openmaptiles',
+    'source-layer': 'water_name',
+    paint: { 'text-color': '#495e91' },
+  });
   const styled = monochromeStyle(input);
   const paintOf = (id, property) =>
     styled.layers
@@ -90,23 +98,16 @@ test("every gray leans to parabrand/600's hue, keeping its lightness; a blue nam
       .paint[property].match(/[\d.]+/g)
       .map(Number);
 
-  const [hue, saturation, lightness] = paintOf('background', 'background-color');
-  assert.ok(Math.abs(hue - 252.5) < 0.1, `${hue}`);
-  assert.equal(saturation, MONOCHROME_LEAN.saturation);
-  assert.ok(saturation > 0 && saturation <= 30, 'a gray, not a violet');
-  assert.ok(Math.abs(lightness - 94.7) < 0.2, `${lightness}`);
-
-  const [haloHue, haloSaturation] = paintOf('highway-name-path', 'text-halo-color');
+  const [haloHue, haloSaturation, haloLightness] = paintOf('highway-name-path', 'text-halo-color');
   assert.ok(Math.abs(haloHue - 252.5) < 0.1, `${haloHue}`);
   assert.equal(haloSaturation, MONOCHROME_LEAN.saturation);
+  assert.ok(haloSaturation > 0 && haloSaturation <= 10, 'near-neutral, not a violet');
+  assert.ok(Math.abs(haloLightness - 95.7) < 0.2, `${haloLightness}`);
 
-  // The rail stations' names, MAP_PAINT's basemap-transit #3d5a73: blue, kept.
-  const [railHue, railSaturation] = paintOf('detail-rail-stops', 'text-color');
-  assert.ok(Math.abs(railHue - 207.8) < 0.2, `${railHue}`);
-  assert.ok(railSaturation > 30, `${railSaturation}`);
+  const [waterHue, waterSaturation] = paintOf('water_name_point_label', 'text-color');
+  assert.ok(Math.abs(waterHue - 222.5) < 0.2, `${waterHue}`);
+  assert.ok(waterSaturation > 30, `${waterSaturation}`);
 });
-
-// ------------------------------------------------------------ quiet roads
 
 /** OpenFreeMap's Positron as it is served, so the street's own width and opacity are Positron's. */
 const servedPositron = () =>
@@ -123,10 +124,52 @@ const paintAt = (layer, property, zoom, roadClass = 'minor') => {
   return made.value.evaluate({ zoom }, { type: 2, properties: { class: roadClass } });
 };
 
+// Figma, "Proposal: Monochrome map colours" (5249:2708), palette C's colour table, as the owner
+// approved it: written out here from the page, so a change to MONOCHROME_PAINT is a change to it.
+const PALETTE_C = [
+  ['background', 'background-color', '#edecee'],
+  ['landuse_residential', 'fill-color', '#edecee'],
+  ['park', 'fill-color', '#e6e5e8'],
+  ['landcover_wood', 'fill-color', '#dfdfe2'],
+  ['water', 'fill-color', '#c4c1cd'],
+  ['waterway', 'line-color', '#c4c1cd'],
+  ['building', 'fill-color', '#cfcdd8'],
+  ['detail-buildings-3d', 'fill-extrusion-color', '#cfcdd8'],
+  ['building', 'fill-outline-color', '#bbb8c7'],
+  ['highway_minor', 'line-color', '#ffffff'],
+  ['detail-street-edge', 'line-color', '#dddce0'],
+  ['highway_major_inner', 'line-color', 'hsla(252.5, 6.0%, 100.0%, 1)'],
+  ['highway_major_casing', 'line-color', '#dad9dd'],
+  ['highway_motorway_casing', 'line-color', '#dad9dd'],
+  ['detail-bridge-1-edge', 'line-color', '#aba9b2'],
+  ['detail-bridge-1', 'line-color', '#ffffff'],
+  ['detail-bridge-4-edge', 'line-color', '#908d9a'],
+  ['detail-tunnel', 'line-color', '#e5e4e7'],
+  ['tunnel_motorway_inner', 'line-color', '#e5e4e7'],
+  ['highway_path', 'line-color', '#bab9c1'],
+  ['railway', 'line-color', '#d7d6db'],
+  ['railway_transit', 'line-color', '#d7d6db'],
+  ['detail-landmarks', 'text-color', '#5e5b67'],
+  ['detail-places', 'text-color', '#5e5b67'],
+  ['detail-house-numbers', 'text-color', '#868391'],
+  ['detail-rail-stops', 'text-color', '#3d5a73'],
+];
+
+test("Positron as Monochrome draws palette C's colours: white streets, violet-gray buildings", () => {
+  const styled = monochromeStyle(servedPositron());
+  for (const [id, property, colour] of PALETTE_C) {
+    const layer = styled.layers.find((l) => l.id === id);
+    assert.ok(layer, id);
+    assert.equal(layer.paint[property], colour, `${id} ${property}`);
+  }
+});
+
+// ------------------------------------------------------------ quiet roads
+
 const near = (actual, expected, why) =>
   assert.ok(Math.abs(actual - expected) < 0.02, `${why}: ${actual}, not ${expected}`);
 
-test("far out the streets are thinner and fainter; from z14 they are Positron's, white and edged", () => {
+test("far out the streets are thinner and fainter, and white at every zoom; from z14 Positron's, edged", () => {
   const served = servedPositron();
   const layerOf = (style, id) => style.layers.find((l) => l.id === id);
   const styled = monochromeStyle(served);
@@ -144,10 +187,11 @@ test("far out the streets are thinner and fainter; from z14 they are Positron's,
     assert.ok(paintAt(street, 'line-width', zoom) < paintAt(positron, 'line-width', zoom), at);
     assert.ok(paintAt(street, 'line-opacity', zoom) < paintAt(positron, 'line-opacity', zoom), at);
   }
-  // Gray up to z13.5, white by z14, and on its way between; the edge comes in over the same half zoom.
-  const red = (zoom) => paintAt(street, 'line-color', zoom).r;
-  assert.ok(red(13.5) < 0.9, 'z13.5: gray');
-  assert.ok(red(13.5) < red(13.75) && red(13.75) < red(14), 'z13.75: between gray and white');
+  for (const zoom of [8, 11, 12, 13, 13.5, 13.75]) {
+    const { r, g, b } = paintAt(street, 'line-color', zoom);
+    assert.deepEqual([r, g, b], [1, 1, 1], `z${zoom}: white, not gray`);
+  }
+  // The edge comes in over z13.5 to z14.
   const edge = layerOf(styled, 'detail-street-edge');
   assert.equal(edge.minzoom, 13.5);
   assert.equal(paintAt(edge, 'line-opacity', 13.5), 0);

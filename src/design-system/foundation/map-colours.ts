@@ -95,7 +95,7 @@ export const MODE_COLOURS = {
 export const MAP_PAINT = {
   'Paint/casing': '#ffffff', // white: the rim under every line, circles' fill, text halos
   'Paint/hit': '#000000', // the tap area, drawn at opacity 0
-  'Paint/basemap-landmark': '#6b6b6b', // Monochrome: the other landmarks' names
+  'Paint/basemap-landmark': '#6b6b6b', // a place's name the establishments' kinds do not match
   'Paint/terrain-shadow': 'rgb(96, 90, 80)', // Terrain: a slope away from the light, a warm gray
   'Paint/terrain-highlight': '#ffffff', // a slope toward it
   'Paint/terrain-accent': 'rgb(122, 116, 104)', // the steepest ground

@@ -9,9 +9,8 @@ import type {
 import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { MONOCHROME_PAINT } from '@/design-system/foundation/monochrome-colours';
 
-import { toBrandGray } from './monochrome-palette';
+import { inMonochromePalette } from './monochrome-palette';
 import { quietRoad, STREET_CLASSES, STREET_TURN_ZOOM } from './quiet-roads';
-import { recolouredStyle } from './recolour';
 
 /*
  * Monochrome: Positron, as detailed as its tiles allow, and still only grays,
@@ -43,7 +42,10 @@ import { recolouredStyle } from './recolour';
  * Buildings — firmer than Positron's whisper, and in 3D from z15 as Colour
  * has them: they stand up when the map is tilted (two fingers up or down).
  *
- * And all of it in a gray leaning toward the brand's violet, last (monochrome-palette.ts).
+ * Colours. Positron's own grays turn near-neutral, the ground, water and road
+ * edges palette C's (monochrome-palette.ts), before anything is added; what is
+ * added here is drawn in MONOCHROME_PAINT, white streets and violet-gray
+ * buildings, as it is.
  */
 
 const SOURCE = 'openmaptiles';
@@ -120,7 +122,7 @@ const place = (
     'text-max-width': 8,
     'text-optional': true,
   },
-  paint: { ...namePaint(MAP_PAINT['Paint/basemap-landmark']), 'icon-opacity': 0.75 },
+  paint: { ...namePaint(MONOCHROME_PAINT['Paint/basemap-place-name']), 'icon-opacity': 0.75 },
 });
 
 /** A rail station by its name alone, blue-gray, on the station: no train icon. */
@@ -171,7 +173,7 @@ const PLACE_LAYERS: readonly LayerSpecification[] = [
 
 // --------------------------------------------------------------- buildings
 
-/** Positron paints buildings rgb(234,234,229) on a rgb(245,245,241) ground — a whisper. A shade darker reads as a block. */
+/** Positron paints buildings rgb(234,234,229) on a rgb(245,245,241) ground — a whisper. Darker, and the one place the violet stays, reads as a block. */
 const BUILDING_PAINT = {
   'fill-color': MONOCHROME_PAINT['Paint/basemap-building'],
   'fill-outline-color': MONOCHROME_PAINT['Paint/basemap-building-edge'],
@@ -418,10 +420,10 @@ function dress(l: LayerSpecification): LayerSpecification[] {
  */
 export function monochromeStyle(style: StyleSpecification): StyleSpecification {
   if (!(SOURCE in style.sources)) return style;
-  const layers = style.layers.flatMap((l) => dress(l).map(quietRoad));
+  const layers = style.layers.flatMap((l) => dress(inMonochromePalette(l)).map(quietRoad));
   const firstLabel = layers.findIndex((l) => l.type === 'symbol');
   const cut = firstLabel < 0 ? layers.length : firstLabel;
-  const detailed = {
+  return {
     ...style,
     layers: [
       ...layers.slice(0, cut),
@@ -431,5 +433,4 @@ export function monochromeStyle(style: StyleSpecification): StyleSpecification {
       ...PLACE_LAYERS,
     ],
   };
-  return recolouredStyle(detailed, toBrandGray);
 }
