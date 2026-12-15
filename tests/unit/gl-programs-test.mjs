@@ -773,7 +773,7 @@ test('the stripes and their casings are drawn by one program, and the twins comp
   const { STRIPE_LAYERS, STRIPE_TWINS } =
     await import('../../src/features/routes/map/mode-stripes.ts');
   const dash = STRIPE_LAYERS.find((l) => l.id.endsWith('-dash'));
-  const stripes = STRIPE_LAYERS.filter((l) => l !== dash && l.id !== 'mode-stripe-ferry');
+  const stripes = STRIPE_LAYERS.filter((l) => l !== dash && l.id !== 'mode-stripe-violet');
   const stripe = programOf(stripes[0]);
   for (const l of stripes) assert.equal(programOf(l), stripe, l.id);
   assert.match(stripe, /(^|\/)z_line-offset(\/|$)/, 'the offset is by feature and zoom');
@@ -806,6 +806,6 @@ test("the violet line keeps its program as it fades, and the ferry's street-zoom
   const resting = map.getLayer('saved-routes-line');
   const faded = { ...resting, paint: { ...resting.paint, 'line-opacity': VIOLET_FADE } };
   assert.equal(programOf(faded), programOf(resting));
-  const ferry = STRIPE_LAYERS.find((l) => l.id === 'mode-stripe-ferry');
+  const ferry = STRIPE_LAYERS.find((l) => l.id === 'mode-stripe-violet');
   assert.equal(programOf(ferry), programOf(resting));
 });

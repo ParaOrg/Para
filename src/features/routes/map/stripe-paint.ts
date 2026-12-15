@@ -39,8 +39,8 @@ export const CASING_COLOUR = MAP_COLOURS['Map/RouteLine/casing'];
 export const CASED: readonly StripeLivery[] = ['uv-express', 'ejeep'];
 
 /**
- * The Carousel's dash. The design's white has no Map/… variable yet (README, question 7), so it is
- * the chevrons' white until the design names one.
+ * The Carousel's dash, white in the design, which has no Map/… variable for it yet: the chevrons'
+ * white until it names one.
  */
 export const DASH_COLOUR = MAP_COLOURS['Map/RouteLine/Arrow/Rest'];
 
@@ -83,7 +83,7 @@ export function alongStops(
 }
 
 /** What a stripe takes across the road: its width, and its casing's either side where it has one. */
-const footprint = (livery: StripeLivery, width: number): number =>
+export const footprint = (livery: StripeLivery, width: number): number =>
   width + (CASED.includes(livery) ? 2 * CASING_PX : 0);
 
 /**

@@ -12,6 +12,30 @@ interface Point {
   y: number;
 }
 
+/**
+ * How far a route's feature is drawn off its centreline on a map, in px to the right of its drawing
+ * way, by its properties and the zoom: set by the public map's stripes (stripe-reach.ts), so a tap
+ * is measured to the stripe it lands on. A map with none set draws every line on its centreline.
+ */
+type DrawnOffset = (properties: Record<string, unknown>, zoom: number) => number;
+const drawnOffsets = new WeakMap<object, DrawnOffset>();
+
+/** Measure taps on `map` to its features as `offset` draws them. */
+export function setDrawnOffset(map: object, offset: DrawnOffset): void {
+  drawnOffsets.set(map, offset);
+}
+
+/** `a` moved `px` to the right of the way from `a` to `b` (on the screen, y down). */
+function shifted(a: Point, b: Point, px: number): [Point, Point] {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  if (px === 0 || length === 0) return [a, b];
+  const [nx, ny] = [(-(b.y - a.y) / length) * px, ((b.x - a.x) / length) * px];
+  return [
+    { x: a.x + nx, y: a.y + ny },
+    { x: b.x + nx, y: b.y + ny },
+  ];
+}
+
 /** How far `p` is from the segment a–b, in px. */
 function toSegment(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
@@ -34,7 +58,10 @@ export function clearlyNearest(
   features: MapGeoJSONFeature[],
 ): MapGeoJSONFeature[] {
   const near: Record<string, number> = {};
+  const offset = drawnOffsets.get(map);
+  const zoom = offset ? map.getZoom() : 0;
   for (const f of features) {
+    const px = offset?.(f.properties ?? {}, zoom) ?? 0;
     const routeId: unknown = f.properties?.routeId;
     const g = f.geometry;
     const lines =
@@ -48,7 +75,8 @@ export function clearlyNearest(
       let a: Point | null = null;
       for (const [lng = 0, lat = 0] of line) {
         const b = map.project([lng, lat]);
-        if (a) near[routeId] = Math.min(near[routeId] ?? Infinity, toSegment(p, a, b));
+        if (a)
+          near[routeId] = Math.min(near[routeId] ?? Infinity, toSegment(p, ...shifted(a, b, px)));
         a = b;
       }
     }

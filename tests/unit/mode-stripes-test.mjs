@@ -12,6 +12,7 @@ import {
   showModeStripes,
 } from '../../src/features/routes/map/mode-stripes.ts';
 import { ACROSS, LANE_MODES } from '../../src/features/routes/map/stripe-paint.ts';
+import { HIT_WIDTH } from '../../src/features/routes/map/stripe-reach.ts';
 import { LIVERY_LINE } from '../../src/features/routes/map/livery-line.ts';
 import { MAP_COLOURS } from '../../src/design-system/foundation/map-colours.ts';
 import { RESTING_LAYERS } from '../../src/features/routes/map/rail-rest-layers.ts';
@@ -147,7 +148,7 @@ test('the lanes draw the modes laneOf gives them; no stripe takes a train or the
     const lane = laneOf({ id: mode, routeId: mode, route: { id: mode, mode } });
     const stripes = STRIPE_LAYERS.filter(
       (l) =>
-        l.id !== 'mode-stripe-ferry' && !/-(casing|dash)$/.test(l.id) && takes(l, feature(mode)),
+        l.id !== 'mode-stripe-violet' && !/-(casing|dash)$/.test(l.id) && takes(l, feature(mode)),
     ).map((l) => l.id);
     if (lane === null) assert.deepEqual(stripes, [], `${mode} has no stripe`);
     else {
@@ -157,16 +158,27 @@ test('the lanes draw the modes laneOf gives them; no stripe takes a train or the
     }
   }
   // A train is never in a lane, whatever its mode says.
-  for (const l of STRIPE_LAYERS.filter((l) => l.id !== 'mode-stripe-ferry'))
+  for (const l of STRIPE_LAYERS.filter((l) => l.id !== 'mode-stripe-violet'))
     assert.equal(takes(l, feature('jeepney', 'LRT-1')), false, l.id);
 });
 
-test('the ferry keeps the violet line from street zoom, in a layer of its own', () => {
-  const ferry = layer('mode-stripe-ferry');
-  assert.equal(ferry.paint['line-color'], MAP_COLOURS['Map/RouteLine/surface-default']);
-  assert.equal(takes(ferry, feature('ferry')), true);
-  for (const mode of ['jeepney', 'bus', 'busway', 'lrt'])
-    assert.equal(takes(ferry, feature(mode)), false, mode);
+test('the ferry, and a train whose line is not named, keep the violet line from street zoom', () => {
+  const violet = layer('mode-stripe-violet');
+  assert.equal(violet.paint['line-color'], MAP_COLOURS['Map/RouteLine/surface-default']);
+  // A ferry, and a train row whose routeCode names no line (`line` ''), still drawn from 15.
+  for (const mode of ['ferry', 'lrt', 'mrt'])
+    assert.equal(takes(violet, feature(mode)), true, mode);
+  // Every striped mode is a stripe's, and a named train its pale line's.
+  for (const mode of ['jeepney', 'tricycle', 'bus', 'busway', 'uv_express', 'p2p', 'e_jeepney'])
+    assert.equal(takes(violet, feature(mode)), false, mode);
+  assert.equal(takes(violet, feature('lrt', 'LRT-1')), false, 'a named train');
+  // Every mode is drawn from 15 by one layer or another: a stripe, or the violet.
+  for (const mode of transportModeSchema.options)
+    assert.equal(
+      STRIPE_LAYERS.filter((l) => !/-(casing|dash)$/.test(l.id) && takes(l, feature(mode))).length,
+      1,
+      mode,
+    );
 });
 
 test('from 14.5: the stripes fade in as the violet line fades out', () => {
@@ -208,10 +220,16 @@ test('showModeStripes adds the stripes once, under the lit lines, each keeping t
     'saved-routes-selected-casing',
     'saved-routes-selected',
   ]);
-  // The violet line fades out from 14.5, gone at 15.
-  assert.equal(map.paints.length, 1);
-  const [id, name, fade] = map.paints[0];
-  assert.deepEqual([id, name], ['saved-routes-line', 'line-opacity']);
+  // The violet line fades out from 14.5, gone at 15; the tap target is widened over the lanes.
+  assert.deepEqual(
+    map.paints.map(([id, name]) => [id, name]),
+    [
+      ['saved-routes-line', 'line-opacity'],
+      ['saved-routes-hit', 'line-width'],
+    ],
+  );
+  assert.equal(map.paints[1][2], HIT_WIDTH);
+  const [, , fade] = map.paints[0];
   assert.equal(at({ paint: { 'line-opacity': fade } }, 'line-opacity', 14.5), 1);
   assert.equal(at({ paint: { 'line-opacity': fade } }, 'line-opacity', 15), 0);
   // The facing filter reaches every stripe: the bus facing is drawn, the other way is not.
@@ -221,11 +239,11 @@ test('showModeStripes adds the stripes once, under the lit lines, each keeping t
   const back = { type: 2, properties: { id: 'bus-back', mode: 'bus', line: '', side: -1 } };
   assert.equal(busFilter().filter({ zoom: 16 }, back), false);
   for (const s of stripes) assert.deepEqual(map.filters.get(s)[2], facing, s);
-  // Again with a new facing: the filters change, nothing is added, the fade is not set again.
+  // Again with a new facing: the filters change, nothing is added, no paint is set again.
   const turned = ['in', ['get', 'id'], ['literal', ['bus-back']]];
   showModeStripes(map, turned);
   assert.equal(map.order.length, stripes.length + 3);
-  assert.equal(map.paints.length, 1);
+  assert.equal(map.paints.length, 2);
   assert.equal(busFilter().filter({ zoom: 16 }, back), true);
 });
 
