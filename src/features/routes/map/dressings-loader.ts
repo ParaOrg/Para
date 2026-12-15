@@ -28,6 +28,11 @@ export function loadDressings(): Promise<void> {
   return read;
 }
 
+/** Whether the dressings are here: a style dressed now has them. */
+export function areDressingsLoaded(): boolean {
+  return loaded !== undefined;
+}
+
 /** The dressings fetched, or DRESSINGS_WAIT_MS gone by, whichever comes first. Never rejects. */
 export function dressingsInTime(): Promise<void> {
   return Promise.race([

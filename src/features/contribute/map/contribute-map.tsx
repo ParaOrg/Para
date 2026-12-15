@@ -12,6 +12,7 @@ import type { MapWhere } from './map-where';
 import type { PausedFrostProps } from './paused-frost';
 import { RIDE_FRAME_PADDING, trailBounds } from './trail-picture-frame';
 import { useKeepRideTiles } from './use-keep-ride-tiles';
+import { useLateDressings } from './use-late-dressings';
 import { useMapReconnect } from './use-map-reconnect';
 import { usePublishedHotspots } from './use-published-hotspots';
 import { usePublishedRoutes } from './use-published-routes';
@@ -113,6 +114,7 @@ export function ContributeMap({
   // A map made with no signal is made again once there is one (use-map-reconnect.ts).
   const mapAttempt = useMapReconnect(map, isMapLoaded);
 
+  useLateDressings(map, isMapLoaded);
   usePublishedRoutes(map, isMapLoaded);
   usePublishedHotspots(map, isMapLoaded);
   useKeepRideTiles(map, isMapLoaded, isRecording, where?.at);
