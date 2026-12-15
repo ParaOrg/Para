@@ -576,20 +576,27 @@ check(
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goBack();
 await table.waitFor();
-// Back is the page again, the bar's views menu on OSM routes (a phone's width), the focus on it;
-// the map waits under the page, out of reach.
+// Back is the page again, the bar's views menu on OSM routes (a phone's width); the page reopens
+// the route's drawer and the focus goes there (or, with no drawer, to the views menu), never to
+// the map waiting under the page, out of reach.
 const viewsOnBack = page.getByRole('button', { name: 'Studio view, OSM routes' });
 const isOsmCheckedOnBack = (await viewsOnBack.count()) === 1;
-const isFocusOnBarOnBack = await waitFor(() => isFocused(viewsOnBack));
-// Where the focus is, named, for the check's detail when it fails.
+const isFocusOffTheMap = await waitFor(() =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body || el.closest('[inert]')) return false;
+    return el.closest('[data-testid="studio-top-bar"]') !== null || el.closest('aside') !== null;
+  }),
+);
+// Where the focus is, named, for the check's detail.
 const focusOnBack = await page.evaluate(() => {
   const el = document.activeElement;
   if (!el || el === document.body) return 'body';
   const label = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40) ?? '';
   return `${el.tagName.toLowerCase()} "${label}" inert:${el.closest('[inert]') !== null}`;
 });
-// The shortcuts pressed where Back left the focus, on the bar's button. Space and Enter are left
-// out: on a menu button they open its menu, as they should.
+// The shortcuts pressed where Back left the focus. Space and Enter are left out: on the views
+// menu's button they open its menu, as they should.
 for (const key of ['Control+z', 'Delete', 'd']) {
   await page.keyboard.press(key);
 }
@@ -598,16 +605,16 @@ await page.goForward();
 await table.waitFor({ state: 'detached' });
 await page.waitForTimeout(800);
 check(
-  'back on the page, the focus on the bar, Ctrl+Z, Delete and D leave the map under it as it was',
+  'back on the page, the focus off the map (the drawer or the bar), Ctrl+Z, Delete and D leave the map as it was',
   isOsmCheckedOnBack &&
-    isFocusOnBarOnBack &&
+    isFocusOffTheMap &&
     (await page.getByRole('button', { name: 'Studio view, Playground' }).count()) === 1 &&
     (await pointsShown()) === pointsBefore &&
     (await selectedPoints()) === selectedBefore &&
     (await tool('Snap')) === 'true' &&
     !(await saveButton().isVisible()) &&
     (await page.locator('dialog[open]').count()) === 0,
-  `${await pointsShown()} points, selected ${await selectedPoints()}, focus on the bar ${isFocusOnBarOnBack} (${focusOnBack})`,
+  `${await pointsShown()} points, selected ${await selectedPoints()}, focus off the map ${isFocusOffTheMap} (${focusOnBack})`,
 );
 // Forward leaves the focus on the bar's view control, at a phone's width its views menu: the
 // shortcuts work there at once.
