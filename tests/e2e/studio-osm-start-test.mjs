@@ -581,6 +581,13 @@ await table.waitFor();
 const viewsOnBack = page.getByRole('button', { name: 'Studio view, OSM routes' });
 const isOsmCheckedOnBack = (await viewsOnBack.count()) === 1;
 const isFocusOnBarOnBack = await waitFor(() => isFocused(viewsOnBack));
+// Where the focus is, named, for the check's detail when it fails.
+const focusOnBack = await page.evaluate(() => {
+  const el = document.activeElement;
+  if (!el || el === document.body) return 'body';
+  const label = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40) ?? '';
+  return `${el.tagName.toLowerCase()} "${label}" inert:${el.closest('[inert]') !== null}`;
+});
 // The shortcuts pressed where Back left the focus, on the bar's button. Space and Enter are left
 // out: on a menu button they open its menu, as they should.
 for (const key of ['Control+z', 'Delete', 'd']) {
@@ -600,7 +607,7 @@ check(
     (await tool('Snap')) === 'true' &&
     !(await saveButton().isVisible()) &&
     (await page.locator('dialog[open]').count()) === 0,
-  `${await pointsShown()} points, selected ${await selectedPoints()}, focus on the bar ${isFocusOnBarOnBack}`,
+  `${await pointsShown()} points, selected ${await selectedPoints()}, focus on the bar ${isFocusOnBarOnBack} (${focusOnBack})`,
 );
 // Forward leaves the focus on the bar's view control, at a phone's width its views menu: the
 // shortcuts work there at once.
