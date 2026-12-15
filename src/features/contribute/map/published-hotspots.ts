@@ -2,7 +2,6 @@ import type { MapLibreMap, MapStyleImageMissingEvent } from 'maplibre-gl';
 
 import { addPinImages, addPinLayer } from '@/features/routes/map/hotspot-pin-images';
 import { isPinImage } from '@/features/routes/map/hotspot-pins';
-import { TRAIL_SRC } from '@/features/routes/map/recording-trail';
 import {
   SRC,
   addSavedHotspots,
@@ -13,6 +12,7 @@ import type { HotspotKind } from '@/features/routes/model/hotspots';
 
 import { PUBLISHED_CASING, layerToGoUnder } from './published-routes-layers';
 import { readPublishedIndex } from './published-source';
+import { TRAIL_SRC } from './recording-trail';
 
 /*
  * The published hotspots behind a recording: every box on the published map and its name (its

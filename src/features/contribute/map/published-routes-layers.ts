@@ -2,7 +2,8 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import { firstLayerOfType } from '@/features/routes/map/layers';
 import { RAIL_AT_REST } from '@/features/routes/map/rail-rest-layers';
-import { TRAIL_SRC } from '@/features/routes/map/recording-trail';
+
+import { TRAIL_SRC } from './recording-trail';
 
 /*
  * The faint published routes' source and layer ids (published-routes.ts), apart so what only

@@ -1,4 +1,3 @@
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import { displayFixes } from '@/features/routes/model/display-path';
 import {
   modeFixIndexes,
@@ -9,6 +8,7 @@ import {
 } from '@/features/routes/model/ride-recording';
 
 import { markFixIndexes } from './recording-marks';
+import type { RecordingTrail } from '../map/recording-trail';
 import type { MarkRow } from '../storage/recording-schema';
 
 /*

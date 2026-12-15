@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
 import { IconButton } from '@/design-system/primitives/icon-button';
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import { BottomSheet } from '@/shared/ui/bottom-sheet';
 import { CloseIcon } from '@/shared/ui/route-icons';
 import { DOCK_TOP_CSS, type Snap } from '@/shared/ui/sheet-gesture';
@@ -17,6 +16,7 @@ import { useRideStopNotes } from './use-ride-stop-notes';
 import { useRideSummary } from './use-ride-summary';
 import { ArrowLeftIcon } from '../account/arrow-left-icon';
 import { SCREEN_HASH_ATTR } from '../common/data-attributes';
+import type { RecordingTrail } from '../map/recording-trail';
 import { SCREENS } from '../navigation/screen-routes';
 import type { Recording } from '../storage/recording-schema';
 

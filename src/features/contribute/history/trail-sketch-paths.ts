@@ -1,5 +1,6 @@
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import type { Mode } from '@/features/routes/model/ride-recording';
+
+import type { RecordingTrail } from '../map/recording-trail';
 
 /** A run of the trail as an SVG path in the sketch's own pixels. */
 export interface SketchLine {
