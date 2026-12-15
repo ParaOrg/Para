@@ -1,6 +1,6 @@
 # Route lines by mode
 
-Status: planned. The owner approved the design and every recommendation on 2026-12-15. Nothing is built yet.
+Status: in progress. The owner approved the design and every recommendation on 2026-12-15. 01 is merged (#1499); 02 is open as #1517, with fixed lanes. On 2026-12-16 the owner changed the lanes to packed (below); how to build that is not decided yet.
 
 The owner's idea (15 Dec 2026): "Instead of showing only the violet route line, what if multiple lines instead that correspond to its transport mode colour? If that transport mode is not on the route line, don't show it." On the resting public map, a road that carries jeeps and buses shows a blue stripe and an orange stripe side by side, like a transit map's parallel lines. It shows only the modes that run on that stretch. Words as in `CONTEXT.md`: a **stripe** is one road mode's line on a road, and its **lane** is where it sits across the road.
 
@@ -29,6 +29,18 @@ Figma `MGPQFPjemLbzjNqAI5Ny4D`, page "Proposal: Route lines by mode" (`5178:2964
 | Picked card | the other stripes at 25% |
 | Open trip | the other stripes hidden |
 | Most stripes | five road stripes (12.5 px at z15); no merge rule |
+
+## Decision, 2026-12-16: packed, not fixed lanes
+
+The owner, after trying 02's preview at North Fairview: "pack the stripes towards the centre". On a road where only some modes run, their stripes sit side by side around the road's centre, with no empty lanes: an E-Jeep beside a bus sits right next to it. The order across the road stays Carousel, bus, jeep, UV Express, E-Jeep, each times its direction's lane side. The same day the owner asked for each stripe to be 11/10 as wide (2.75, 3.85 and 5.5 px at z15, 16 and 18), with a gap of basemap between neighbours (0.9, 1.25 and 1.8 px). UV Express's and E-Jeep's casing stays 1 px each side, outside the stripe.
+
+What packing needs: MapLibre's `line-offset` is one value per feature, so a stripe's place across the road can't change along a line. Packed, a direction's place depends on which modes share each stretch of its road, so each direction must be cut where that set of modes changes, and each piece offset by its place in the set. Ticket 01's publish works out metres per pair of directions (`shared-stretches.mjs`), not the stretches themselves. One offset per direction would overlap two modes wherever a route's companions change along it.
+
+| Way | What it is | Cost | Risk |
+| --- | --- | --- | --- |
+| A. Stretch breaks in the line files (recommended) | The publish cuts each road direction's full line into stretches by the set of modes running with it (from `shared-stretches.mjs`'s 10 m pieces and grid, runs of 100 m or more), and writes each break, with its packed place, into that direction's line file. The map already reads the line file from z15; the stripes' chunk cuts the line at the breaks into a source of its own. | Publish: about 150–250 lines and tests. Line-file schema: one optional field. Map: a source and a cutter in the stripes' chunk; taps measured to the pieces. About a day. | A feed into the stripes' source without growing `use-saved-routes.ts` (held at its length). Main's publish overwrites staging's data until the release, as with 01. |
+| B. Cut on the phone | The stripes' chunk works out the stretches from the full lines on screen, as the publish does. | No publish change; about 3–5 kB gz more in the lazy chunk. | Work on the phone at each arrival of lines, and a second copy of the shared-stretches rule. |
+| C. One place per direction | The publish gives each direction one packed place, from the companions it shares the most road with. | Small. | Wrong wherever companions change: modes overlap and hide each other. Not recommended. |
 
 ## What the code does today
 
