@@ -1,7 +1,6 @@
 import { liveryOf, ROAD_LIVERIES, type Livery } from './liveries';
 import { otherBound, railBound, type Bound } from './rail-codes';
 import {
-  directionEndHotspots,
   directionEnds,
   isDrawn,
   isLoop,
@@ -242,22 +241,6 @@ export function sharingAnEnd<V extends Direction>(all: readonly V[], of: V): V[]
       ((!!head && v.route.headHotspotId === head) || (!!tail && v.route.tailHotspotId === tail)),
   );
   return [...own, ...shares];
-}
-
-/**
- * The other routes out of where `of` starts — the "Other routes" under a trip
- * (TimelineRouteDetailCard, Figma 3778:3183): on Tala → Novaliches, Tala → SM
- * Fairview, and another route making the same trip, if there is one. One
- * direction each, drawn, leaving from the same hotspot as `of` does; its own
- * route's way back is PAPUNTA, not another route. An old file's route may
- * carry no ends; it then has none.
- */
-export function otherRoutesFrom<V extends Direction>(all: readonly V[], of: V): V[] {
-  const start = directionEndHotspots(of).fromHotspot;
-  if (!start) return [];
-  return all.filter(
-    (v) => v.routeId !== of.routeId && isDrawn(v) && directionEndHotspots(v).fromHotspot === start,
-  );
 }
 
 /** The way control's word where no bound names a way: what commuters call it (the owner's call). */

@@ -58,6 +58,7 @@ export function StudioTripCard({
     <TripCard
       direction={direction}
       directions={trip.directions}
+      hotspots={hotspots.hotspots}
       timeline={timeline}
       livery={trip.livery}
       onSwitch={trip.switchTrip}

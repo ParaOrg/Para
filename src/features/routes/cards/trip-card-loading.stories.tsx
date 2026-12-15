@@ -83,6 +83,7 @@ const meta = {
   args: {
     direction: tala,
     directions: [tala],
+    hotspots: [],
     timeline,
     livery: 'jeep',
     onSwitch: fn(),

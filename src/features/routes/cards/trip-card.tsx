@@ -6,8 +6,10 @@ import { rideFactsOf } from './ride-facts-of';
 import { TimelineRouteDetailCard } from './timeline-route-detail-card';
 import { fareFor, pickedFareFor, publishedSignboard, tripFacts } from './trip-facts';
 import { useFareKind } from './use-fare-kind';
-import { otherRoutesFrom, switchWord } from '../model/departures';
+import { switchWord } from '../model/departures';
+import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
+import { otherRoutesFrom } from '../model/other-routes';
 import { stationCode } from '../model/rail-codes';
 import { LINE_NOTES, LOOP_WORD, type Direction } from '../model/routes';
 import { directionRowParts } from '../model/row-name';
@@ -22,6 +24,7 @@ import type { TripTimeline } from '../model/trip-timeline';
 export function TripCard({
   direction,
   directions,
+  hotspots,
   timeline,
   livery,
   onSwitch,
@@ -46,6 +49,8 @@ export function TripCard({
 }: {
   direction: Direction;
   directions: readonly Direction[];
+  /** Every hotspot, for the places "View N more destinations" reads (otherRoutesFrom). */
+  hotspots: readonly Hotspot[];
   timeline: TripTimeline;
   /** The colour it opened in, kept through SWITCH; its line wears it too. */
   livery: Livery;
@@ -90,7 +95,7 @@ export function TripCard({
   const ride = rideFactsOf(direction, metres, timeline.between.length);
   const canDrawOtherWay = trip.isOtherWayUndrawn && !!onDrawOtherWay;
   const [fareKind, setFareKind] = useFareKind();
-  const others = onOtherRoute ? otherRoutesFrom(directions, direction) : [];
+  const others = onOtherRoute ? otherRoutesFrom(directions, direction, hotspots) : [];
   return (
     <TimelineRouteDetailCard
       livery={livery}

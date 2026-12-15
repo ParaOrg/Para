@@ -140,7 +140,7 @@ export function StudioRouteLineDetail({
       }
       summary={routeSummaryFacts(direction, saved.directions, timeline, status)}
       facts={transitLineFacts(direction, saved.directions, timeline)}
-      destinations={otherDestinations(direction, saved.directions)}
+      destinations={otherDestinations(direction, saved.directions, hotspots.hotspots)}
       onOpenDestination={show}
       signboards={(direction.signboards ?? []).map(signboardUrl)}
       stops={routeStops(timeline, isLoop(direction))}

@@ -71,8 +71,29 @@ export const TERMINAL_LAYER: SymbolLayerSpecification = {
 const following = new WeakSet<MapLibreMap>();
 
 /**
+ * The file read into the layer once the map is in as far as the markers show: the public map opens
+ * farther out and draws this chunk for its landmarks, and its opening asks for no terminals' file
+ * (.scratch/commuter-load/report.md, fix 3).
+ */
+function readFromMarkerZoom(map: MapLibreMap): void {
+  const handleZoom = () => {
+    if (map.getZoom() < TERMINAL_MARKER_ZOOM) return;
+    map.off('zoom', handleZoom);
+    fetchTerminals()
+      .then(({ terminals }) =>
+        map
+          .getSource<GeoJSONSource>(TERMINAL_SOURCE)
+          ?.setData(terminalFeatures(terminals, COMMUTER_TERMINAL_KINDS)),
+      )
+      .catch((error: unknown) => console.warn('The map could not draw its terminals.', error));
+  };
+  map.on('zoom', handleZoom);
+  handleZoom();
+}
+
+/**
  * The terminals' layer, at the anchor under Para's own labels, its marker on the map first; then
- * the file read (once a page) into it, unless the map draws the studio's dots. Carried over by a
+ * the file read (once a page) into it from the markers' zoom, unless the map draws the studio's dots. Carried over by a
  * design switch, it goes back under the anchor; with a style without the anchor (Location Labels
  * off), it is taken away. A failed read leaves it empty until the next style asks again.
  */
@@ -88,13 +109,7 @@ export function drawTerminals(map: MapLibreMap): void {
       data: terminalFeatures([], COMMUTER_TERMINAL_KINDS),
     });
     map.addLayer(TERMINAL_LAYER, ESTABLISHMENT_ANCHOR.id);
-    fetchTerminals()
-      .then(({ terminals }) =>
-        map
-          .getSource<GeoJSONSource>(TERMINAL_SOURCE)
-          ?.setData(terminalFeatures(terminals, COMMUTER_TERMINAL_KINDS)),
-      )
-      .catch((error: unknown) => console.warn('The map could not draw its terminals.', error));
+    readFromMarkerZoom(map);
   }
   if (following.has(map)) return;
   following.add(map);

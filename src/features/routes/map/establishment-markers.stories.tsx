@@ -189,7 +189,7 @@ export const Legend: Story = {
     await expect(mall).toHaveTextContent(`together from zoom ${TIER_ZOOM[0]}`);
     await expect(within(canvasElement).getByText(/^shop \(department store\)/)).toBeVisible();
     await expect(within(canvasElement).getByText(/^pharmacy: health/)).toHaveTextContent(
-      `the marker and its name together from zoom ${TIER_ZOOM[2]}`,
+      `the marker and its name together from zoom ${TIER_ZOOM[3]}`,
     );
     await expect(within(canvasElement).getByText(/^park: park, a landmark/)).toBeVisible();
   },
