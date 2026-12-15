@@ -11,6 +11,7 @@ import { LoopToggle } from './loop-toggle';
 import { ModeField } from './mode-field';
 import { RouteInfoHeading } from './route-info-heading';
 import { SaveEndsFields } from './save-ends-fields';
+import { SaveError } from './save-error';
 import { SaveFooter } from './save-footer';
 import { SaveNotices } from './save-notices';
 import { SaveTimeline } from './save-timeline';
@@ -155,6 +156,7 @@ export function SavePanel({
               hotspots={hotspots}
               directions={directions}
               isLocked={routeLocked}
+              isNewRoute={!panel.parent}
               headRef={ends.headSelect}
               tailRef={ends.tailSelect}
               onHeadChange={ends.pickHead}
@@ -214,11 +216,7 @@ export function SavePanel({
           direction={direction}
         />
 
-        {panel.error && (
-          <p role="alert" className="text-sm text-content-error">
-            {panel.error}
-          </p>
-        )}
+        {panel.error && <SaveError message={panel.error} />}
         <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
 
         {saveBlocked && <p className="text-sm text-content-quaternary">{saveBlocked}</p>}
