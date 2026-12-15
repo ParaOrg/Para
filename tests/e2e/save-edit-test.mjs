@@ -312,19 +312,22 @@ await page.waitForTimeout(300);
   );
 
   await page.getByTestId('save-head').selectOption(NEW);
-  // A place that already has a terminal, in the name people say it by.
+  // A hintuan at a place that stands, in the name people say it by. A terminal there would be
+  // taken (a place may have many; tests/unit/hotspot-checks-test.mjs holds that).
   const taken = tables.stop.find((r) => r.kind === 'terminal');
+  await form('head').getByLabel('Hintuan').check();
   await form('head')
     .getByLabel(/Ground name/)
     .fill(taken.informal ?? taken.name);
   await form('head').getByRole('button', { name: 'Save place' }).click();
   await page.waitForTimeout(500);
   check(
-    '  a name that is already a place is refused in words, with nothing written',
+    '  a hintuan named as a place that stands is refused in words, with nothing written',
     /is already a place/.test(await form('head').innerText()) &&
       placeDrafts().length === placesBefore,
     (await form('head').innerText()).slice(-160),
   );
+  await form('head').getByLabel('Terminal').check();
 
   let n = log.length;
   await form('head')
@@ -449,8 +452,10 @@ await page.waitForTimeout(300);
   };
   const taken = tables.stop.find((r) => r.kind === 'terminal');
 
-  // 4. A name that is already a place is refused, case and spacing as the pickers group it.
+  // 4. A hintuan named as a place that stands is refused, case and spacing as the pickers group
+  // it. A terminal there would be taken: a place may have many.
   await open('Head');
+  await form('Head').getByLabel('Hintuan').check();
   await form('Head')
     .getByLabel(/Ground name/)
     .fill(` ${(taken.informal ?? taken.name).toUpperCase()} `);
@@ -461,7 +466,7 @@ await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
   await form('Head').getByRole('alert').waitFor();
   check(
-    'a ground name that is already a place is refused, however it is cased, and nothing is written',
+    'a hintuan whose ground name is already a place is refused, however it is cased, and nothing is written',
     /is already a place: pick it from the list/.test(await form('Head').innerText()) &&
       stopWrites(n).length === 0,
     (await form('Head').innerText()).slice(-140),

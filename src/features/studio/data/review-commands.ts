@@ -39,8 +39,6 @@ export function reviewMessage(result: ReviewResult): string {
       return 'Another approved route already uses these ends and via. Change them in the sidebar and save, or discard this draft.';
     case 'loop_taken':
       return 'An approved loop already uses this signboard and via. Change them in the sidebar and save, or discard this draft.';
-    case 'terminal_place_taken':
-      return 'An approved terminal already uses this place. Check that terminal before trying again.';
     case 'bad_payload':
     case 'payload_incomplete':
       return 'The draft is incomplete. Nothing was published. Discard it and draw it again.';

@@ -13,7 +13,6 @@ import {
   nearestHotspot,
   placeAlreadyNamed,
   placeOfBox,
-  terminalAlreadyAt,
 } from '../../src/features/studio/panels/places.ts';
 import {
   boxOfChoice,
@@ -72,25 +71,6 @@ test('the nearest box to a point, and nothing without a point or boxes', () => {
   assert.equal(nearestHotspot([a, b], [121.09, 14.7]), b.id);
   assert.equal(nearestHotspot([a, b], undefined), '');
   assert.equal(nearestHotspot([], [121.0, 14.7]), '');
-});
-
-test('a place has one terminal: a second is found by the name people say, or the ground name when that is blank', () => {
-  const tala = box('Tala', 121.0, 'terminal');
-  const fairview = box('SM Fairview Terminal A', 121.1, 'terminal', 'SM Fairview');
-  const stops = [tala, fairview, box('Tala Ilalim', 121.0, 'hintuan', 'Tala')];
-  // Two terminals both named "Tala", nothing informal: the gap the review of 2026-10-03 found.
-  assert.equal(terminalAlreadyAt(stops, { id: null, name: 'Tala', informal: '' }), tala);
-  assert.equal(
-    terminalAlreadyAt(stops, { id: null, name: 'Tala Terminal B', informal: ' tala ' }),
-    tala,
-  );
-  assert.equal(
-    terminalAlreadyAt(stops, { id: null, name: 'sm  fairview', informal: '' }),
-    fairview,
-  );
-  // The terminal itself, saved again, is no clash; a new place is none either.
-  assert.equal(terminalAlreadyAt(stops, { id: tala.id, name: 'Tala', informal: '' }), null);
-  assert.equal(terminalAlreadyAt(stops, { id: null, name: 'Novaliches', informal: '' }), null);
 });
 
 test('a box belongs to its place; an unknown or empty id to none', () => {
@@ -209,6 +189,17 @@ test('a place with several terminals is followed in the pickers by each, by its 
   assert.equal(boxOfChoice(places, 'cubao', [121.01, 14.7]), ejeep.id);
   assert.equal(boxOfChoice(places, 'cubao', [121.09, 14.7]), mercury.id);
   assert.equal(boxOfChoice(places, 'nowhere', [121.0, 14.7]), '');
+});
+
+test("a terminal made at the line's end of a place that has one is the end the route takes", () => {
+  // As the save panel's new-place form lands: the place read again, then its box nearest that end.
+  const mercury = box('Cubao Mercury', 121.09, 'terminal', 'Cubao');
+  const lineEnd = [121.0, 14.7];
+  const made = box('EJeep Cubao Terminal', 121.0, 'terminal', 'Cubao');
+  const places = groupPlaces([mercury, made]);
+  const place = placeOfBox(places, made.id);
+  assert.equal(place?.label, 'Cubao');
+  assert.equal(boxFor(place, lineEnd), made.id);
 });
 
 test("a picked box shows as its own terminal's line, else as its place's", () => {
