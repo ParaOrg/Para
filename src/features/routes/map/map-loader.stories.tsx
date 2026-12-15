@@ -67,7 +67,8 @@ function MapLoaderPreview({
           host?.replaceChildren(loader);
         }}
         className={cn(
-          'absolute inset-0',
+          // Takes no tap itself, as the page has no wrapper here: only the loader's Try again does.
+          'pointer-events-none absolute inset-0',
           // Important: the loader's own stylesheet is unlayered, and beats a utility's layer otherwise.
           isStill &&
             '[&_.map-loader-jeepney]:animate-none! [&_.map-loader-jeepney_*]:animate-none!',
