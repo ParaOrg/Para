@@ -258,7 +258,10 @@ for (let attempt = 0; attempt < 5; attempt++) {
   if (settled) break;
 }
 // Only where the canvas itself is the topmost element: the place search bar sits over the
-// top of the map.
+// top of the map. The band's top is set by the router's recorded answers, not by the bar's
+// height: a bar resized or moved otherwise uncovers or hides the line's top vertices, and the
+// first click moves to a point with no recorded answer. 260 px up keeps the vertex 244 px above
+// the centre and drops the ones at 278 and 292, as the answers were recorded.
 const onRoad = await page.evaluate((line) => {
   const m = window.__map,
     canvas = m.getCanvas(),
@@ -267,7 +270,7 @@ const onRoad = await page.evaluate((line) => {
   const picked = [];
   for (const c of line) {
     const p = m.project(c);
-    if (p.x < 80 || p.x > w - 80 || p.y < h / 2 - 320 || p.y > h / 2 + 260) continue;
+    if (p.x < 80 || p.x > w - 80 || p.y < h / 2 - 260 || p.y > h / 2 + 260) continue;
     if (document.elementFromPoint(rect.left + p.x, rect.top + p.y) !== canvas) continue;
     if (picked.every(([x, y]) => Math.hypot(p.x - x, p.y - y) >= 120)) picked.push([p.x, p.y]);
     if (picked.length === 2) break;

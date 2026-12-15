@@ -1,21 +1,18 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef } from 'react';
 
-import { lookAt } from '@/features/routes/map/look-at';
 import type { Hotspot } from '@/features/routes/model/hotspots';
-import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
-import { PlaceSearch } from '@/features/routes/search/place-search';
 import type { AreaLoaders } from '@/features/routes/search/use-areas';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
-import type { LngLat } from '@/shared/utils/geo';
 
-import { AreaBoundary } from './area-boundary';
-import { SearchMark } from './search-mark';
-import { StudioSearchFooter } from './studio-search-footer';
+import { StudioSearchView } from './studio-search-view';
 import { useAreaBoundary } from './use-area-boundary';
+import { useSearchPicks } from './use-search-picks';
+import { useSlashToFocus } from './use-slash-to-focus';
 import { useStoreSpots } from './use-store-spots';
 import type { LoadStores } from './use-stores';
+import { useStudioPlaceSearch } from './use-studio-place-search';
 import type { DraftRow } from '../data/review-schema';
 import { searchableHotspots } from '../data/search-hotspots';
 import { useReviewQuery } from '../data/use-review-query';
@@ -29,6 +26,8 @@ interface StudioSearchProps {
   hotspots: readonly Hotspot[];
   /** Signed in: the drafts are read too, new places among them marked "Draft". */
   isSignedIn: boolean;
+  /** The signed-in editor: their recent searches, kept in this browser. None while signed out. */
+  editorId?: string;
   directionsAt: (hotspotId: string) => readonly Direction[];
   /** A line is being drawn: a search then only moves the camera (decision 46). */
   isDrawing: boolean;
@@ -49,44 +48,16 @@ interface StudioSearchProps {
 }
 
 /**
- * Place search in the studio (.scratch/place-search, ticket 05): the commuter's search over the
- * studio's own hotspots, drafts included, OpenStreetMap's areas (useAreaBoundary) and landmarks,
- * then the stores and pasted coordinates or links (useStoreSpots), atop the workshop and the
- * Contributors map, on a computer only. A saved hotspot opens its card in the workshop; a draft, a
- * landmark, a barangay, anything on the Contributors map or found while a line is drawn only moves
- * the camera and leaves a dot until the search starts over or another result is picked. A city or
- * municipality is outlined until "Hide boundary" or another area. It never touches the drawing or
- * a draft, and offers no "make a hotspot here".
+ * Place search in the studio (Studio search proposal, Figma 5114:2707), on the workshop and the
+ * Contributors map, on a computer: results in groups, Transit, Areas, Places, Streets, narrowed by
+ * the scope chips, and the editor's recent searches before anything is typed. A saved hotspot
+ * opens its card in the workshop; anything else, or anything found while a line is drawn, only
+ * moves the camera and says under the field what was picked, with the search's dot (or a city's
+ * outline) until the search starts over. It never touches the drawing or a draft.
  */
-export function StudioSearch({
-  map,
-  hotspots,
-  isSignedIn,
-  directionsAt,
-  isDrawing,
-  onOpenHotspot,
-  loadLandmarks,
-  loadAreas,
-  loadStores,
-  onSubjectChanged,
-}: StudioSearchProps) {
-  // Where the dot is, and which search put it there, so a second search on the same point shows
-  // anew. It stays until the search starts over or another result is picked, as the commuter's
-  // landmark pin does.
-  const [mark, setMark] = useState<{ at: LngLat; id: number } | null>(null);
-
-  const showMark = (at: LngLat) => setMark((last) => ({ at, id: (last?.id ?? 0) + 1 }));
-  const area = useAreaBoundary({ map, onMark: showMark, load: loadAreas });
-
-  // Equal matches list nearest the map's centre, read as the editor types: a chain's nearest
-  // branches first, and a category word's nearest places.
-  const mapCentre = (): LngLat | null => {
-    if (!map) return null;
-    const { lng, lat } = map.getCenter();
-    return [lng, lat];
-  };
-
-  const { spots, askStores } = useStoreSpots(map, showMark, loadStores);
+export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: StudioSearchProps) {
+  const fieldRef = useRef<HTMLInputElement>(null);
+  useSlashToFocus(fieldRef);
 
   // Signed out, none: a disabled query still answers with what an earlier sign-in left cached.
   const draftsRead = useReviewQuery({ isEnabled: isSignedIn }).data;
@@ -94,54 +65,42 @@ export function StudioSearch({
   // Memoised for a stable list: the search's own memo (useSearchRows) keys on it, and its landmark
   // match costs up to some 20 ms, while the workshop renders far more often than this changes.
   const searchable = useMemo(() => searchableHotspots(hotspots, drafts), [hotspots, drafts]);
-  const isDraftPlace = (place: SearchPlace) =>
-    place.hotspots.every((hotspot) => searchable.draftIds.has(hotspot.id));
 
-  const subjectChanged = isSignedIn ? onSubjectChanged : undefined;
+  const picks = useSearchPicks({ map, searchable, ...props });
+  const area = useAreaBoundary({ map, onMark: picks.showMark, load: props.loadAreas });
+  const { spots, askStores } = useStoreSpots(map, picks.showMark, props.loadStores);
 
-  // A draft is not on the map and has no card yet; while drawing, nothing opens (decision 46).
-  const handlePick = (hotspot: Hotspot) => {
-    if (onOpenHotspot && !isDrawing && !searchable.draftIds.has(hotspot.id)) {
-      setMark(null);
-      onOpenHotspot(hotspot.id);
-      return;
-    }
-    lookAt(map, hotspot.point.coordinates);
-    showMark(hotspot.point.coordinates);
-  };
+  const search = useStudioPlaceSearch({
+    hotspots: searchable.hotspots,
+    directionsAt: props.directionsAt,
+    // Equal matches list nearest the map's centre: a chain's nearest branches first.
+    whereNow: () => (map ? [map.getCenter().lng, map.getCenter().lat] : null),
+    noteOf: (place) =>
+      place.hotspots.every((hotspot) => searchable.draftIds.has(hotspot.id)) ? 'Draft' : null,
+    loadLandmarks: props.loadLandmarks,
+    areas: area.areas,
+    spots,
+    editorId: isSignedIn ? editorId : undefined,
+    onPickRow: (row) => picks.pickRow(row, area.areas, spots),
+    onPickRecent: (recent) => picks.pickRecent(recent, area.areas),
+    onRestart: picks.forget,
+    onClear: () => {
+      picks.forget();
+      if (area.control.boundary) area.control.onHide();
+    },
+  });
 
   return (
-    <>
-      {/* Focus in the field starts reading the stores, so they are often ready by the first letter. */}
-      <div
-        data-testid="studio-search"
-        onFocus={askStores}
-        // Centred, but never over the Contributors panel at the map's left (16 in, 384 wide) or the
-        // hotspot card: its left edge stays 8 past the panel's on a narrow computer. Under the route
-        // list's controls (MapControlsDock's z-[5]), which share its top row beside the list.
-        className="absolute top-4 left-[max(calc(50%-10rem),25.5rem)] z-[4] hidden w-80 rounded-xl bg-surface p-3 shadow-large @float:block"
-      >
-        <PlaceSearch
-          hotspots={searchable.hotspots}
-          directionsAt={directionsAt}
-          whereNow={mapCentre}
-          onPick={handlePick}
-          onLookAt={(point) => lookAt(map, point)}
-          onPickLandmark={(landmark) => showMark(landmark.point)}
-          onSearchRestart={() => setMark(null)}
-          noteOf={(place) => (isDraftPlace(place) ? 'Draft' : null)}
-          loadLandmarks={loadLandmarks}
-          areas={area.areas}
-          spots={spots}
-          renderAfterResults={(query) => (
-            <>
-              <AreaBoundary map={map} {...area.control} />
-              <StudioSearchFooter query={query} onSubjectChanged={subjectChanged} />
-            </>
-          )}
-        />
-      </div>
-      {map && mark && <SearchMark key={mark.id} map={map} at={mark.at} />}
-    </>
+    <StudioSearchView
+      map={map}
+      search={search}
+      fieldRef={fieldRef}
+      area={area}
+      spots={spots}
+      picked={picks.picked}
+      mark={picks.mark}
+      onFocus={askStores}
+      onSubjectChanged={isSignedIn ? props.onSubjectChanged : undefined}
+    />
   );
 }
