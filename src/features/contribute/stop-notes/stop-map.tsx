@@ -8,7 +8,7 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { STOP_MAP_SPAN_M, zoomForSpan } from './map-span';
 import { BASEMAP_REQUESTS, MAKE_STYLE } from '../map/basemap-options';
-import { useLateDressings } from '../map/use-late-dressings';
+import { useLateDressings } from '../map/late-dressings';
 
 const NO_TRAIL: RecordingTrail = { lines: [], markers: [], marks: [] };
 

@@ -8,11 +8,11 @@ import { prefersReducedMotion } from '@/shared/utils/motion';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
 import { BASEMAP_REQUESTS, MAKE_STYLE } from './basemap-options';
+import { useLateDressings } from './late-dressings';
 import type { MapWhere } from './map-where';
 import type { PausedFrostProps } from './paused-frost';
 import { RIDE_FRAME_PADDING, trailBounds } from './trail-picture-frame';
 import { useKeepRideTiles } from './use-keep-ride-tiles';
-import { useLateDressings } from './use-late-dressings';
 import { useMapReconnect } from './use-map-reconnect';
 import { usePublishedHotspots } from './use-published-hotspots';
 import { usePublishedRoutes } from './use-published-routes';
