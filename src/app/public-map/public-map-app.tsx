@@ -119,9 +119,9 @@ export function PublicMapApp() {
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  const { where, handleWhere } = useCommuterWhere((at) =>
-    nearer.locate(at, saved.lit.length === 0),
-  );
+  // At rest (no list, trip or place card open), the routes face from where the commuter is now.
+  nearer.settle(saved.candidates.length === 0 && !saved.selected && !hotspots.selected);
+  const { where, handleWhere } = useCommuterWhere(nearer.locate);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).

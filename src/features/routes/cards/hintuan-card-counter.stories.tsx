@@ -39,13 +39,14 @@ export const Default: Story = {
 /** One route: the verb agrees with the count. */
 export const OneRoute: Story = { args: { count: '1 route passes here' } };
 
-/** No box is passed the other way: SWITCH rests disabled, and not pressed, the way round shown or not. */
+/** No box is passed the other way: SWITCH rests disabled, neither pressed nor described. */
 export const NothingTheOtherWay: Story = {
   args: { canSwitch: false, isBack: true },
   play: async ({ canvasElement }) => {
     const flip = within(canvasElement).getByTestId('card-flip');
     await expect(flip).toBeDisabled();
     await expect(flip).not.toHaveAttribute('aria-pressed');
+    await expect(flip).not.toHaveAttribute('aria-describedby');
   },
 };
 

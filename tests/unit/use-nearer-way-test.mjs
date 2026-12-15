@@ -1,7 +1,8 @@
-// The public map's held way round for its route list (src/app/public-map/use-nearer-way.ts, read
-// by useSavedRoutes as heldWay): a fix of the commuter's place is kept, not applied, so an open
-// list never turns a card under the finger; the next list built takes it. Real React in Node, as
-// commit-turn-test.mjs renders it.
+// The public map's held way round for its route lists and its idle map
+// (src/app/public-map/use-nearer-way.ts, read by useSavedRoutes as heldWay): while anything is
+// open, a fix of the commuter's place waits, so an open list never turns a card under the finger;
+// the next list built takes it, and so does the map coming to rest. At rest, a fix 500 m on
+// re-faces the map at once. Real React in Node, as commit-turn-test.mjs renders it.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/use-nearer-way-test.mjs
 import { test } from 'node:test';
@@ -36,16 +37,26 @@ container.ownerDocument = doc;
 globalThis.document ??= doc;
 const { createRoot } = await import('react-dom/client');
 
-/** Renders useNearerWay, and hands back a getter for its latest result. */
+/**
+ * Renders useNearerWay, settled as the page settles it with the map at rest or not (`setIdle`, false
+ * to begin with: something open), and hands back a getter for its latest result.
+ */
 async function mountNearerWay() {
   let latest = null;
+  let isIdle = false;
   function Probe() {
     latest = useNearerWay();
+    latest.settle(isIdle);
     return null;
   }
   const root = createRoot({ ...container });
   await act(async () => root.render(h(Probe)));
-  return () => latest;
+  const nearer = () => latest;
+  nearer.setIdle = async (idle) => {
+    isIdle = idle;
+    await act(async () => root.render(h(Probe)));
+  };
+  return nearer;
 }
 
 // PITX – S. Palay, drawn from PITX in the south: by the compass, S. Palay → PITX.
@@ -70,7 +81,7 @@ test('a fix is kept for the next list; the list open keeps its rule', async () =
     true,
     'no place yet: by the compass, PITX → S. Palay turned',
   );
-  await act(async () => nearer().locate(BY_PITX, false));
+  await act(async () => nearer().locate(BY_PITX));
   assert.equal(nearer().way, before, 'the open list holds its rule');
   let rule = null;
   await act(async () => {
@@ -82,11 +93,12 @@ test('a fix is kept for the next list; the list open keeps its rule', async () =
 
 test('while the map is idle, a fix re-faces it, but only once the commuter has moved 500 m', async () => {
   const nearer = await mountNearerWay();
-  await act(async () => nearer().locate(BY_PITX, true));
+  await nearer.setIdle(true);
+  await act(async () => nearer().locate(BY_PITX));
   const byPitx = nearer().way;
   assert.equal(byPitx(out, pitxPalay), false, 'idle: the routes face from PITX at once');
   // About 300 m on: the held place stays, and with it the rule (the same one, nothing renders).
-  await act(async () => nearer().locate([BY_PITX[0], BY_PITX[1] + 0.0027], true));
+  await act(async () => nearer().locate([BY_PITX[0], BY_PITX[1] + 0.0027]));
   assert.equal(nearer().way, byPitx);
   let rule = null;
   await act(async () => {
@@ -94,8 +106,21 @@ test('while the map is idle, a fix re-faces it, but only once the commuter has m
   });
   assert.equal(rule, byPitx, 'a list built there holds the same rule as the idle map');
   // Location off: back to the compass.
-  await act(async () => nearer().locate(null, true));
+  await act(async () => nearer().locate(null));
   assert.equal(nearer().way(out, pitxPalay), true);
+});
+
+test('a fix while something is open waits, and the map coming to rest takes it', async () => {
+  // A trip open by PITX, the commuter rides to S. Palay and stops: no fix comes as they close it.
+  const nearer = await mountNearerWay();
+  await act(async () => nearer().locate(BY_PITX));
+  await act(async () => nearer().startList());
+  const byPitx = nearer().way;
+  await act(async () => nearer().locate([121.05, 14.85]));
+  assert.equal(nearer().way, byPitx, 'the trip open: the held place waits');
+  await nearer.setIdle(true);
+  assert.notEqual(nearer().way, byPitx, 'closed: the idle map takes where the commuter is');
+  assert.equal(nearer().way(out, pitxPalay), true, 'by S. Palay: S. Palay → PITX');
 });
 
 test('a page with no rule of its own lists each route as it was drawn', () => {

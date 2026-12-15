@@ -26,7 +26,7 @@ interface HintuanCardCounterProps {
  * SWITCH says Vice Versa, as the map's control does: a screen reader hears it pressed while the
  * routes are turned, and after its name what a tap does. On a train its word is the other bound,
  * which changes as it turns, so it is not pressed: its hint says which bound shows and where a tap
- * leads. Disabled, with nothing to turn to, it is never pressed.
+ * leads. Disabled, with nothing to turn to, it is neither pressed nor described.
  */
 export function HintuanCardCounter({
   count,
@@ -58,7 +58,7 @@ export function HintuanCardCounter({
               size="small"
               label={words.wayTo}
               data-testid="card-flip"
-              aria-describedby={hintId}
+              aria-describedby={canSwitch ? hintId : undefined}
               aria-pressed={isViceVersa && canSwitch ? isBack : undefined}
               data-back={isBack}
               disabled={!canSwitch}
