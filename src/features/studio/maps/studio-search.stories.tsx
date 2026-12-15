@@ -785,8 +785,13 @@ export const EscapeLetThrough: Story = {
 /** "/" anywhere but another field puts the caret in the search. */
 export const SlashFocuses: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.keyboard('/');
-    await expect(field(canvasElement)).toHaveFocus();
+    // The page's "/" is heard from an effect. A built Storybook counts the story drawn at layout
+    // time and can start the play before effects run, so a first "/" may come before anyone
+    // listens: pressed again until the field has the caret. Nothing on the page types the "/".
+    await waitFor(async () => {
+      await userEvent.keyboard('/');
+      await expect(field(canvasElement)).toHaveFocus();
+    });
     await expect(field(canvasElement)).toHaveValue('');
   },
 };

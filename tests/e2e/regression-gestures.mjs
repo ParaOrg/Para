@@ -105,6 +105,11 @@ const centerOnLand = async () => {
 // the cards and the toolbar, and of anything else over the map (the place search
 // bar at the top): a pixel counts only where the canvas itself is the topmost
 // element. They are on a road, so the router routes a gap between any two.
+// The band's top is measured from the canvas centre and set by the router's
+// recorded answers, not by the search bar's height: a bar resized or moved
+// otherwise uncovers or hides the line's top vertices, and the first click
+// moves to a point with no recorded answer. 285 px up keeps the vertex 278 px
+// above the centre and drops the one at 292, as the answers were recorded.
 const roadPixels = async (n, gap) =>
   page.evaluate(
     ([line, n, gap]) => {
@@ -115,7 +120,7 @@ const roadPixels = async (n, gap) =>
       const picked = [];
       for (const c of line) {
         const p = m.project(c);
-        if (p.x < 80 || p.x > w - 80 || p.y < 80 || p.y > h - 140) continue;
+        if (p.x < 80 || p.x > w - 80 || p.y < h / 2 - 285 || p.y > h - 140) continue;
         if (document.elementFromPoint(rect.left + p.x, rect.top + p.y) !== canvas) continue;
         if (picked.every(([x, y]) => Math.hypot(p.x - x, p.y - y) >= gap)) picked.push([p.x, p.y]);
         if (picked.length === n) break;
