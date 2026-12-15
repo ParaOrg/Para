@@ -15,6 +15,8 @@ const isNews = (notes: ReleaseNotes | undefined): notes is ReleaseNotes =>
 interface WaitingUpdateProps {
   onUpdate: () => void;
   onLater: () => void;
+  /** See all changes, in the card's opened notes: the changelog page opens. */
+  onSeeAllChanges: (link: HTMLElement) => void;
 }
 
 /**
@@ -22,10 +24,15 @@ interface WaitingUpdateProps {
  * already serves that version's whats-new.json. Until they come, if they never do, or if they are
  * not news, the card offers only Update and Later.
  */
-export function WaitingUpdate({ onUpdate, onLater }: WaitingUpdateProps) {
+export function WaitingUpdate({ onUpdate, onLater, onSeeAllChanges }: WaitingUpdateProps) {
   const whatsNew = useWhatsNew();
   const newest = whatsNew.status === 'ready' ? whatsNew.releases[0] : undefined;
   return (
-    <UpdateCard notes={isNews(newest) ? newest : null} onUpdate={onUpdate} onLater={onLater} />
+    <UpdateCard
+      notes={isNews(newest) ? newest : null}
+      onUpdate={onUpdate}
+      onLater={onLater}
+      onSeeAllChanges={onSeeAllChanges}
+    />
   );
 }

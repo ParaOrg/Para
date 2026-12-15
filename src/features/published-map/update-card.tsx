@@ -14,20 +14,23 @@ interface UpdateCardProps {
   onUpdate: () => void;
   /** Later: the card goes for this visit. */
   onLater: () => void;
+  /** See all changes: the changelog page opens over the map, the focus back here as it closes. */
+  onSeeAllChanges: (link: HTMLElement) => void;
 }
 
 /**
  * A new version waiting (Figma "Proposal: Update dialog", option C): one row over the map, the
  * Reload icon, "A new Para is ready" and Update. "See what's new" opens the newest release's
- * changes in place, with Later beside Update Para. It never covers the map unless it is opened,
- * and it never updates on its own: a reload mid-ride would drop the selected route.
+ * changes in place, with See all changes (the changelog page, every version) and Later beside
+ * Update Para. It never covers the map unless it is opened, and it never updates on its own: a
+ * reload mid-ride would drop the selected route.
  *
  * Not a dialog, so it keeps no focus: the toggle says whether it is open (aria-expanded), and
  * Escape folds it and puts the focus back on the toggle. Without notes, the row offers Later in
  * the toggle's place. The folded row stays one line, 76 tall, as the page's offsets sum it: under
  * 320 wide (a 320 phone's card) the icon gives way so the words fit.
  */
-export function UpdateCard({ notes, onUpdate, onLater }: UpdateCardProps) {
+export function UpdateCard({ notes, onUpdate, onLater, onSeeAllChanges }: UpdateCardProps) {
   const [isOpen, setIsOpen] = useState(false);
   const titleId = useId();
   const toggleId = useId();
@@ -105,6 +108,20 @@ export function UpdateCard({ notes, onUpdate, onLater }: UpdateCardProps) {
             className="max-h-75 overflow-y-auto overscroll-contain"
           >
             <ReleaseNotesList notes={notes} />
+          </div>
+          {/* Every version, the newest's among them (Figma 5097:3266). */}
+          <div className="flex">
+            <Button
+              variant="plain"
+              size="small"
+              label="See all changes"
+              lastIcon={
+                <span className="block size-full -rotate-90 *:size-full">
+                  <ChevronDownIcon />
+                </span>
+              }
+              onClick={(event) => onSeeAllChanges(event.currentTarget)}
+            />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" label="Later" onClick={onLater} />

@@ -52,7 +52,7 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { notes: DEFAULT_NOTES, onUpdate: fn(), onLater: fn() },
+  args: { notes: DEFAULT_NOTES, onUpdate: fn(), onLater: fn(), onSeeAllChanges: fn() },
 } satisfies Meta<typeof UpdateCard>;
 
 export default meta;
@@ -83,6 +83,16 @@ export const Opened: Story = {
     await expect(canvas.getByRole('heading', { name: 'Fixes' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Later' }));
     await expect(args.onLater).toHaveBeenCalledOnce();
+  },
+};
+
+/** See all changes, under the notes: the changelog page opens, handed the link for the focus. */
+export const SeeAllChanges: Story = {
+  play: async ({ args, canvasElement }) => {
+    await open(canvasElement);
+    const link = within(canvasElement).getByRole('button', { name: 'See all changes' });
+    await userEvent.click(link);
+    await expect(args.onSeeAllChanges).toHaveBeenCalledWith(link);
   },
 };
 
