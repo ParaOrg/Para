@@ -84,7 +84,7 @@ function Place-Row($items, [double]$x0, [double]$y0, [double]$W, [double]$H, [st
   }
 }
 
-$COLORS = @{ Y = '#E5E500'; G = '#70E500'; O = '#FFA601'; R = '#FF6900'; M = '#AC0003'; K = '#000000'; P = '#9A9A9A' }
+$COLORS = @{ Y = '#E5E500'; G = '#70E500'; O = '#FFA601'; R = '#FF6900'; M = '#AC0003'; K = '#000000'; P = '#9A9A9A'; N = '#F6339A' }
 
 function Fmt([double]$v) { return $v.ToString('0.###', $inv) }
 

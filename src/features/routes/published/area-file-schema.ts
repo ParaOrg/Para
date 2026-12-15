@@ -13,7 +13,7 @@ import { lngLatSchema } from '../model/geojson-schema';
 export const areaKindSchema = z.enum(['city', 'municipality', 'barangay']);
 export type AreaKind = z.infer<typeof areaKindSchema>;
 
-const areaSchema = z.object({
+export const areaSchema = z.object({
   /** The OpenStreetMap relation or closed way (`r…` or `w…`): also the outline file's name. */
   id: z.string().check(z.regex(/^[rw]\d+$/)),
   name: z.string().check(z.minLength(1)),

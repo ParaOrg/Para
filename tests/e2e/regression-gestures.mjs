@@ -105,6 +105,12 @@ const centerOnLand = async () => {
 // the cards and the toolbar, and of anything else over the map (the place search
 // bar at the top): a pixel counts only where the canvas itself is the topmost
 // element. They are on a road, so the router routes a gap between any two.
+// The band's top is measured from the canvas centre and set by the router's
+// recorded answers, not by the search bar's height: a bar resized or moved
+// otherwise uncovers or hides the line's top vertices, and the first click
+// moves to a point with no recorded answer. 260 px up keeps the vertex 244 px
+// above the centre and drops the ones at 278 and 292, as the answers (the
+// dragged point's among them) were recorded; hotspot-test's band is the same.
 const roadPixels = async (n, gap) =>
   page.evaluate(
     ([line, n, gap]) => {
@@ -115,7 +121,7 @@ const roadPixels = async (n, gap) =>
       const picked = [];
       for (const c of line) {
         const p = m.project(c);
-        if (p.x < 80 || p.x > w - 80 || p.y < 80 || p.y > h - 140) continue;
+        if (p.x < 80 || p.x > w - 80 || p.y < h / 2 - 260 || p.y > h - 140) continue;
         if (document.elementFromPoint(rect.left + p.x, rect.top + p.y) !== canvas) continue;
         if (picked.every(([x, y]) => Math.hypot(p.x - x, p.y - y) >= gap)) picked.push([p.x, p.y]);
         if (picked.length === n) break;
@@ -416,29 +422,46 @@ check(
 await page.getByRole('button', { name: /^Discard this/ }).click();
 await page.waitForTimeout(200);
 
-// Ctrl+click and Ctrl+drag, as DOM events: this headless Chromium drops a held modifier on its own
-// synthesized mouse input (see the shift-click above).
+// Ctrl+click and Ctrl+drag, Shift+click and Shift+drag, as DOM events: this headless Chromium
+// drops a held modifier on its own synthesized mouse input (see the shift-click above).
 console.log('== Selecting several points with the mouse');
-const withCtrl = (type, [x, y]) =>
-  page.evaluate(
-    ([type, x, y]) => {
-      const el = window.__map.getCanvas();
-      const r = el.getBoundingClientRect();
-      const o = {
-        bubbles: true,
-        cancelable: true,
-        clientX: r.left + x,
-        clientY: r.top + y,
-        ctrlKey: true,
-        button: 0,
-        buttons: type === 'mouseup' || type === 'click' ? 0 : 1,
-      };
-      el.dispatchEvent(new MouseEvent(type, o));
-    },
-    [type, x, y],
-  );
-const ctrlClick = async (at) => {
-  for (const type of ['mousedown', 'mouseup', 'click']) await withCtrl(type, at);
+/** A mouse event of `type` at a map pixel, with the modifier `key` (ctrlKey, shiftKey) held. */
+const withKey =
+  (key) =>
+  (type, [x, y]) =>
+    page.evaluate(
+      ([type, x, y, key]) => {
+        const el = window.__map.getCanvas();
+        const r = el.getBoundingClientRect();
+        const o = {
+          bubbles: true,
+          cancelable: true,
+          clientX: r.left + x,
+          clientY: r.top + y,
+          [key]: true,
+          button: 0,
+          buttons: type === 'mouseup' || type === 'click' ? 0 : 1,
+        };
+        el.dispatchEvent(new MouseEvent(type, o));
+      },
+      [type, x, y, key],
+    );
+const withCtrl = withKey('ctrlKey');
+const withShift = withKey('shiftKey');
+const clickWith = async (send, at) => {
+  for (const type of ['mousedown', 'mouseup', 'click']) await send(type, at);
+};
+const ctrlClick = (at) => clickWith(withCtrl, at);
+const shiftClick = (at) => clickWith(withShift, at);
+/** A drag from `from` to `to` in six steps, its events sent by `send`. */
+const dragWith = async (send, from, to) => {
+  await send('mousedown', from);
+  for (let i = 1; i <= 6; i++)
+    await send('mousemove', [
+      from[0] + ((to[0] - from[0]) * i) / 6,
+      from[1] + ((to[1] - from[1]) * i) / 6,
+    ]);
+  await send('mouseup', to);
 };
 const beforeSeveral = routerCalls;
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -517,13 +540,7 @@ await page.waitForTimeout(300);
 const corner = await Promise.all([3, 4, 5].map((i) => proj(c[i])));
 const boxFrom = [corner[0][0] - 20, Math.min(...corner.map((q) => q[1])) - 20];
 const boxTo = [corner[2][0] + 20, Math.max(...corner.map((q) => q[1])) + 20];
-await withCtrl('mousedown', boxFrom);
-for (let i = 1; i <= 6; i++)
-  await withCtrl('mousemove', [
-    boxFrom[0] + ((boxTo[0] - boxFrom[0]) * i) / 6,
-    boxFrom[1] + ((boxTo[1] - boxFrom[1]) * i) / 6,
-  ]);
-await withCtrl('mouseup', boxTo);
+await dragWith(withCtrl, boxFrom, boxTo);
 await page.waitForTimeout(200);
 check(
   'a Ctrl+drag box selects the points inside it',
@@ -538,6 +555,67 @@ check(
 );
 await page.keyboard.press('Escape');
 await page.waitForTimeout(150);
+// The same with Shift, as in Figma: a click on a point adds it or takes it out, never straightening
+// the stretch under it (Draw's are straight: one turned would ask the router, counted below).
+const snaps = async () =>
+  JSON.stringify(
+    (await segs())
+      .sort((f, g) => f.properties.index - g.properties.index)
+      .map((f) => f.properties.snap),
+  );
+const snapsBefore = await snaps();
+for (const i of [0, 2]) {
+  const at = await proj(c[i]);
+  await renderedAt(at);
+  await shiftClick(at);
+  await page.waitForTimeout(150);
+}
+check(
+  'Shift+click on two points selects both, the line kept as it was',
+  JSON.stringify(await selectedPoints()) === '[0,2]' &&
+    /2 points selected/.test(await bar.innerText({ timeout: 2000 }).catch(() => '')) &&
+    JSON.stringify(await cp()) === JSON.stringify(c) &&
+    (await snaps()) === snapsBefore,
+  `selected ${JSON.stringify(await selectedPoints())}`,
+);
+// Inside its selected ring, 10 px below the dot, a Shift+click counts as the point.
+const p2 = await proj(c[2]);
+await shiftClick([p2[0], p2[1] + 10]);
+await page.waitForTimeout(150);
+check(
+  "…and a Shift+click inside one's ring, off its dot, takes it out",
+  JSON.stringify(await selectedPoints()) === '[0]',
+  `selected ${JSON.stringify(await selectedPoints())}`,
+);
+// A near miss, 20 px below the first point and outside its ring, and a Shift+click on the line:
+// the selection is kept, no point added, no stretch straightened.
+const p0 = await proj(c[0]);
+await shiftClick([p0[0], p0[1] + 20]);
+await page.waitForTimeout(150);
+const [q3, q4] = await Promise.all([proj(c[3]), proj(c[4])]);
+await shiftClick([(q3[0] + q4[0]) / 2, (q3[1] + q4[1]) / 2]);
+await page.waitForTimeout(150);
+check(
+  'with a point selected, a Shift+click near it or on the line keeps it, changing nothing',
+  JSON.stringify(await selectedPoints()) === '[0]' &&
+    JSON.stringify(await cp()) === JSON.stringify(c) &&
+    (await snaps()) === snapsBefore,
+  `selected ${JSON.stringify(await selectedPoints())}, ${(await cp()).length} points`,
+);
+// A Shift+drag off the points draws the box, its points joining the one selected.
+await dragWith(withShift, boxFrom, boxTo);
+await page.waitForTimeout(200);
+check(
+  'a Shift+drag box adds the points inside it, placing no curve and panning nothing',
+  JSON.stringify(await selectedPoints()) === '[0,3,4,5]' &&
+    JSON.stringify(await cp()) === JSON.stringify(c) &&
+    Math.hypot(...(await proj(c[3])).map((v, k) => v - corner[0][k])) < 0.5,
+  `selected ${JSON.stringify(await selectedPoints())}, ${(await cp()).length} points`,
+);
+// Shift still held from selecting, Escape lets them all go.
+await page.keyboard.press('Shift+Escape');
+await page.waitForTimeout(150);
+check('Shift+Escape deselects them all', (await selectedPoints()).length === 0);
 // The ghost dot: the middle of the first stretch, then a point, then empty map.
 const ghost = async () =>
   page.evaluate(async () => (await window.__src('draw-ghost'))?.features ?? []);
@@ -640,6 +718,17 @@ check(
   'clicking a corner selects it, its bar saying so',
   /Corner 3 of 5/.test(await bar.innerText({ timeout: 2000 }).catch(() => '')),
 );
+const fourth = await proj(c[3]);
+await renderedAt(fourth);
+await shiftClick(fourth);
+await page.waitForTimeout(200);
+check(
+  'Shift+click on another corner adds it: two selected, no corner added',
+  /2 corners selected/.test(await bar.innerText({ timeout: 2000 }).catch(() => '')) &&
+    (await pts()) === 5,
+);
+await shiftClick(fourth);
+await page.waitForTimeout(200);
 await page.keyboard.press('Backspace');
 await page.waitForTimeout(250);
 check('Backspace deletes the selected corner', (await pts()) === 4);

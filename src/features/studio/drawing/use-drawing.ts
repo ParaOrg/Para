@@ -85,7 +85,7 @@ export function useDrawing(
   const [borrow, setBorrow] = useState<Borrow | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
-  /** The points selected, ascending: one a finger tapped or a mouse clicked, more with Ctrl/⌘. */
+  /** The points selected, ascending: one tapped or clicked, more with Shift or Ctrl/⌘. */
   const [selected, setSelected] = useState<number[]>([]);
   /** The point whose handles show: the one the mouse pressed, as a pen tool selects it. */
   const [handlesAt, setHandlesAt] = useState<number | null>(null);
@@ -163,23 +163,25 @@ export function useDrawing(
   /** Move, where clicks select and drag but never add a point; or back to Snap | Draw. */
   const setMoving = useCallback((isMoving: boolean) => setMovingState(isMoving), []);
 
-  const writeSelection = useCallback((next: number[]) => {
+  /** With Shift or Ctrl/⌘ (`isAdding`), the handles stay only on a point selected alone. */
+  const writeSelection = useCallback((next: number[], isAdding = false) => {
     selectedRef.current = next;
     setSelected(next);
+    if (isAdding) setHandlesAt((at) => (next.length === 1 && next[0] === at ? at : null));
   }, []);
   /** Point `i` selected alone, or (null) none. */
   const select = useCallback(
     (i: number | null) => writeSelection(i === null ? [] : [i]),
     [writeSelection],
   );
-  /** Ctrl/⌘+click: point `i` added to the selection, or taken out. */
+  /** Shift+click or Ctrl/⌘+click: point `i` added to the selection, or taken out. */
   const toggleSelect = useCallback(
-    (i: number) => writeSelection(toggled(selectedRef.current, i)),
+    (i: number) => writeSelection(toggled(selectedRef.current, i), true),
     [writeSelection],
   );
-  /** A Ctrl/⌘+drag box: its points added to the selection. */
+  /** A Shift+drag or Ctrl/⌘+drag box: its points added to the selection. */
   const selectAlso = useCallback(
-    (indices: readonly number[]) => writeSelection(withAdded(selectedRef.current, indices)),
+    (indices: readonly number[]) => writeSelection(withAdded(selectedRef.current, indices), true),
     [writeSelection],
   );
 

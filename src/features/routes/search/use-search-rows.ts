@@ -2,7 +2,13 @@ import { useDeferredValue, useMemo } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { MAX_RESULTS, landmarksBesideAreas, searchRowsOf, type SearchRow } from './search-rows';
+import {
+  MAX_AREA_RESULTS,
+  MAX_RESULTS,
+  landmarksBesideAreas,
+  searchRowsOf,
+  type SearchRow,
+} from './search-rows';
 import type { SpotSource } from './spot-source';
 import type { AreaSource } from './use-areas';
 import type { LandmarksState } from './use-landmarks';
@@ -23,16 +29,27 @@ export interface SearchRows {
   isStillLooking: boolean;
 }
 
-/** More results from the caller: the studio's areas and stores. */
+/** How many rows each part lists. */
+export interface SearchLimits {
+  /** Places and landmarks together; and the spots, on their own. */
+  results: number;
+  areas: number;
+}
+
+const LIMITS: SearchLimits = { results: MAX_RESULTS, areas: MAX_AREA_RESULTS };
+
+/** More results from the caller (the studio's areas and stores), and longer lists (its groups). */
 export interface MoreSources {
   areas?: AreaSource;
   spots?: SpotSource;
+  limits?: SearchLimits;
 }
 
 /**
  * Place search's rows for what is typed: Para's places first, then the caller's areas, then the
  * landmarks that are not one of them, MAX_RESULTS places and landmarks in all (decision 9), then
- * the caller's spots, MAX_RESULTS more of their own (the studio's stores): the list scrolls. With
+ * the caller's spots, MAX_RESULTS more of their own (the studio's stores): the list scrolls. The
+ * studio asks for more of each (`limits`), as it lists them in groups. With
  * the areas read, a landmark that is one of them is left out: its area row lists it. The matching is
  * memoised: over the landmarks it costs up to about 20 ms on a laptop and more on a phone
  * (tests/unit/landmark-search-test.mjs), and the public map renders far more often than the query
@@ -47,7 +64,7 @@ export function useSearchRows(
   from: LngLat | null,
   directionsAt: (hotspotId: string) => readonly Direction[],
   noteOf: (place: SearchPlace) => string | null,
-  { areas, spots }: MoreSources = {},
+  { areas, spots, limits = LIMITS }: MoreSources = {},
 ): SearchRows {
   const places = useMemo(() => searchablePlaces(hotspots), [hotspots]);
   // The same set while the index stands (useAreas), so the memo below holds.
@@ -64,22 +81,25 @@ export function useSearchRows(
       searchPlaces(matchedQuery, places, from),
       landmarkList ? searchLandmarks(matchedQuery, landmarkList, from) : [],
       places,
-      MAX_RESULTS,
+      limits.results,
     );
-  }, [matchedQuery, places, landmarkList, from]);
+  }, [matchedQuery, places, landmarkList, from, limits.results]);
   // The sources' own searches, each a new function once read: the memos key on them.
   const searchAreas = areas?.search;
   const areaMatches = useMemo(
-    () => (searchAreas && matchedQuery.trim() !== '' ? searchAreas(matchedQuery, from) : []),
-    [searchAreas, matchedQuery, from],
+    () =>
+      searchAreas && matchedQuery.trim() !== ''
+        ? searchAreas(matchedQuery, from).slice(0, limits.areas)
+        : [],
+    [searchAreas, matchedQuery, from, limits.areas],
   );
   const searchSpots = spots?.search;
   const spotMatches = useMemo(
     () =>
       searchSpots && matchedQuery.trim() !== ''
-        ? (searchSpots(matchedQuery, from)?.slice(0, MAX_RESULTS) ?? null)
+        ? (searchSpots(matchedQuery, from)?.slice(0, limits.results) ?? null)
         : [],
-    [searchSpots, matchedQuery, from],
+    [searchSpots, matchedQuery, from, limits.results],
   );
   const isStillLooking =
     spotMatches === null || [landmarks.status, areas?.status, spots?.status].includes('loading');
