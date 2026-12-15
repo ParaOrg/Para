@@ -154,6 +154,11 @@ test("the jeepney's every colour is a token's, its parts the ones the stylesheet
   const tokenHexes = new Set(
     [...tokens.matchAll(/--color-[\w-]+:\s*(#[0-9a-f]{6});/gi)].map((m) => m[1].toLowerCase()),
   );
+  // White (the flag's) is Tailwind's own --color-white, which the semantic tokens build on
+  // (--surface, --content-inverse): its #fff, written out.
+  const white = valueIn(tailwind, '--color-white');
+  assert.equal(white, '#fff');
+  tokenHexes.add('#ffffff');
   const colours = [...jeepney.matchAll(/(?:fill|stroke)="(#[0-9a-f]{3,8})"/gi)].map((m) =>
     m[1].toLowerCase(),
   );
