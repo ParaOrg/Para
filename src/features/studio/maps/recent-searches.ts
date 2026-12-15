@@ -1,0 +1,101 @@
+import * as z from 'zod/mini';
+
+import { lngLatSchema } from '@/features/routes/model/geojson-schema';
+import { areaSchema } from '@/features/routes/published/area-file-schema';
+import { boxToOpen, rowKey, type SearchRow } from '@/features/routes/search/search-rows';
+
+import { searchIconKindSchema, searchRowFacts } from './search-row-facts';
+
+/** The most recent searches kept for an editor: a short list, the newest first. */
+export const MAX_RECENT_SEARCHES = 8;
+
+/** What a recent search does when picked again: a hotspot's own pick, an area's, or the camera. */
+const recentTargetSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('hotspot'), hotspotId: z.string() }),
+  z.object({ type: z.literal('area'), area: areaSchema }),
+  z.object({ type: z.literal('point') }),
+]);
+
+/** One result an editor picked, as its row showed it, and where it is. */
+const recentSearchSchema = z.object({
+  /** The row's key: the same result picked again takes the old entry's place. */
+  key: z.string(),
+  icon: searchIconKindSchema,
+  label: z.string(),
+  detail: z.string(),
+  line: z.nullable(z.string()),
+  point: lngLatSchema,
+  target: recentTargetSchema,
+});
+export type RecentSearch = z.infer<typeof recentSearchSchema>;
+
+/** The browser's storage as this module uses it: localStorage, or a stand-in in a check. */
+export type RecentStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+
+/** Each editor's list under a key of their own: editors sharing a computer keep theirs apart. */
+export const recentSearchesKey = (editorId: string): string =>
+  `para-studio-recent-searches:${editorId}`;
+
+/**
+ * An editor's recent searches, newest first. What cannot be read, or is not a list of recent
+ * searches, reads as none: a list from an older Para, or one changed by hand, is started afresh.
+ */
+export function readRecentSearches(storage: RecentStorage, editorId: string): RecentSearch[] {
+  try {
+    const stored = storage.getItem(recentSearchesKey(editorId));
+    if (stored === null) return [];
+    const parsed = z.array(recentSearchSchema).safeParse(JSON.parse(stored));
+    return parsed.success ? parsed.data.slice(0, MAX_RECENT_SEARCHES) : [];
+  } catch (error) {
+    console.warn('The browser would not give back the recent searches.', error);
+    return [];
+  }
+}
+
+/** Keeps an editor's list; an empty one is taken away. */
+export function writeRecentSearches(
+  storage: RecentStorage,
+  editorId: string,
+  recents: readonly RecentSearch[],
+): void {
+  const key = recentSearchesKey(editorId);
+  try {
+    if (recents.length === 0) storage.removeItem(key);
+    else storage.setItem(key, JSON.stringify(recents));
+  } catch (error) {
+    // The list still shows until the page is left; it is only not kept.
+    console.warn('The browser would not keep the recent searches.', error);
+  }
+}
+
+/** The list with a pick put first: once, however often it was picked, MAX_RECENT_SEARCHES at most. */
+export function withRecentSearch(
+  recents: readonly RecentSearch[],
+  picked: RecentSearch,
+): RecentSearch[] {
+  const others = recents.filter((recent) => recent.key !== picked.key);
+  return [picked, ...others].slice(0, MAX_RECENT_SEARCHES);
+}
+
+/** The list without one search. */
+export function withoutRecentSearch(recents: readonly RecentSearch[], key: string): RecentSearch[] {
+  return recents.filter((recent) => recent.key !== key);
+}
+
+/** A picked row as a recent search; null for pasted coordinates, which are not searched again. */
+export function recentSearchOf(row: SearchRow): RecentSearch | null {
+  const { icon, label, detail, line } = searchRowFacts(row);
+  if (icon === 'pin') return null;
+  const facts = { key: rowKey(row), icon, label, detail, line };
+  if (row.type === 'place') {
+    const box = boxToOpen(row.match);
+    const target = { type: 'hotspot', hotspotId: box.id } as const;
+    return { ...facts, point: box.point.coordinates, target };
+  }
+  if (row.type === 'area') {
+    const { area } = row.match;
+    return { ...facts, point: area.label, target: { type: 'area', area } };
+  }
+  const point = row.type === 'spot' ? row.match.spot.point : row.match.landmark.point;
+  return { ...facts, point, target: { type: 'point' } };
+}

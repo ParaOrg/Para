@@ -8,6 +8,7 @@ import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { LandmarkFileRead } from '@/features/routes/published/fetch-landmarks';
 import type { AreaLoaders } from '@/features/routes/search/use-areas';
 
+import { recentSearchesKey, type RecentSearch } from './recent-searches';
 import { storesFrom, type Stores } from './store-search-data';
 import { StudioSearch } from './studio-search';
 import { reviewKeys } from '../data/review-keys';
@@ -245,14 +246,21 @@ export const OpensItsCard: Story = {
   },
 };
 
-/** While a line is drawn: a hotspot chosen only moves the camera; no card opens (decision 46). */
+/**
+ * While a line is drawn: a hotspot chosen only moves the camera; no card opens (decision 46). Its
+ * name stays in the field, and a card under it says what was picked.
+ */
 export const WhileDrawing: Story = {
   args: { isDrawing: true },
   play: async ({ args, canvasElement }) => {
     await userEvent.type(field(canvasElement), 'cubao');
     await userEvent.keyboard('{Enter}');
     await expect(args.onOpenHotspot).not.toHaveBeenCalled();
-    await expect(field(canvasElement)).toHaveValue('');
+    await expect(field(canvasElement)).toHaveValue('Cubao');
+    await expect(field(canvasElement)).toHaveAttribute('aria-expanded', 'false');
+    await expect(
+      within(canvasElement).getByText('Cubao', { selector: '[role="status"] span' }),
+    ).toBeVisible();
   },
 };
 
@@ -294,7 +302,7 @@ export const StoresAndEstablishments: Story = {
     await expect(canvas.getByText('© Overture Maps Foundation')).toBeVisible();
     await userEvent.keyboard('{Enter}');
     await expect(args.onOpenHotspot).not.toHaveBeenCalled();
-    await expect(field(canvasElement)).toHaveValue('');
+    await expect(field(canvasElement)).toHaveValue('Red Planet Hotel Aurora');
   },
 };
 
@@ -344,15 +352,20 @@ export const Draft: Story = {
   },
 };
 
-/** Signed out: no drafts are read, so the draft place is not found. */
+/**
+ * Signed out: no drafts are read, so the draft place is not found. "No results", with what to try
+ * and the link to look it up in Google Maps kept under it.
+ */
 export const SignedOutNoDrafts: Story = {
   play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     await userEvent.type(field(canvasElement), 'litex');
     await expect(
-      await within(canvasElement).findByText('No place called ‘litex’ yet', {
-        selector: 'p:not([role])',
-      }),
+      await canvas.findByText(/No results for/, { selector: 'p:not([role])' }),
     ).toBeVisible();
+    await expect(canvas.getByText('“litex”', { selector: 'strong' })).toBeVisible();
+    await expect(canvas.getByText('• Check the spelling.')).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /Look up in Google Maps/ })).toBeVisible();
   },
 };
 
@@ -362,13 +375,13 @@ export const ContributorsMap: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.type(field(canvasElement), 'cubao');
     await userEvent.keyboard('{Enter}');
-    await expect(field(canvasElement)).toHaveValue('');
+    await expect(field(canvasElement)).toHaveValue('Cubao');
   },
 };
 
 /**
  * The dot a landmark leaves stays: no timer takes it. Typing again takes it away, and so does
- * Escape with nothing typed; another pick puts it back.
+ * Escape after a pick (the list is closed, so Esc clears the field); another pick puts it back.
  */
 export const TheDotStays: Story = {
   render: (args) => <OnAnEmptyMap {...args} />,
@@ -387,8 +400,10 @@ export const TheDotStays: Story = {
     await expect(dots()).toHaveLength(0);
     await userEvent.clear(field(canvasElement));
     await pickTrinoma();
+    await expect(field(canvasElement)).toHaveValue('Ayala Malls TriNoma');
     await userEvent.keyboard('{Escape}');
     await expect(dots()).toHaveLength(0);
+    await expect(field(canvasElement)).toHaveValue('');
   },
 };
 
@@ -410,12 +425,13 @@ export const PastedCoordinates: Story = {
         'Go to this spot14.65350, 121.03350',
       ),
     );
-    await expect(canvas.queryByText(/No place called/)).toBeNull();
+    await expect(canvas.queryByText(/No results for/)).toBeNull();
     await expect(canvas.queryByText('Look up in Google Maps')).toBeNull();
     await expect(canvas.queryByText(/^Stores/)).toBeNull();
     await userEvent.keyboard('{Enter}');
     await expect(args.onOpenHotspot).not.toHaveBeenCalled();
-    await expect(field(canvasElement)).toHaveValue('');
+    // Pasted text stays as pasted.
+    await expect(field(canvasElement)).toHaveValue('14.6535, 121.0335');
   },
 };
 
@@ -458,7 +474,7 @@ export const PastedShortLink: Story = {
       await canvas.findByText(/Short links can’t be read here/, { selector: '[role="status"]' }),
     ).toBeVisible();
     await expect(canvas.queryByRole('option')).toBeNull();
-    await expect(canvas.queryByText(/No place called/)).toBeNull();
+    await expect(canvas.queryByText(/No results for/)).toBeNull();
   },
 };
 
@@ -468,10 +484,12 @@ export const PastedLinkWithNoSpot: Story = {
     const canvas = within(canvasElement);
     await paste(canvasElement, 'https://www.google.com/maps/place/Quiapo+Church');
     await expect(
-      await canvas.findByText('This link has no spot in it. Paste the coordinates instead.'),
+      await canvas.findByText('This link has no spot in it. Paste the coordinates instead.', {
+        selector: 'p:not([role])',
+      }),
     ).toBeVisible();
     await expect(canvas.queryByRole('option')).toBeNull();
-    await expect(canvas.queryByText(/No place called/)).toBeNull();
+    await expect(canvas.queryByText(/No results for/)).toBeNull();
   },
 };
 
@@ -481,7 +499,9 @@ export const PastedOutsideThePhilippines: Story = {
     const canvas = within(canvasElement);
     await paste(canvasElement, '121.0335, 14.6535');
     await expect(
-      await canvas.findByText('That spot is outside the Philippines. Check the coordinates.'),
+      await canvas.findByText('That spot is outside the Philippines. Check the coordinates.', {
+        selector: 'p:not([role])',
+      }),
     ).toBeVisible();
     await expect(canvas.queryByRole('option')).toBeNull();
   },
@@ -558,5 +578,206 @@ export const AreasFailed: Story = {
     await userEvent.type(field(canvasElement), 'cubao');
     await expect(await canvas.findByText('Areas didn’t load.')).toBeVisible();
     await expect(canvas.getAllByRole('option')[0]).toHaveTextContent('Cubao');
+  },
+};
+
+const EDITOR_ID = 'editor-1';
+
+/** Three earlier picks, newest first: a hintuan, a city and a landmark. */
+const RECENTS: RecentSearch[] = [
+  {
+    key: 'place:cubao',
+    icon: 'hintuan',
+    label: 'Cubao',
+    detail: 'Hintuan',
+    line: null,
+    point: [121.054, 14.619],
+    target: { type: 'hotspot', hotspotId: 'h1' },
+  },
+  {
+    key: 'area:r146949',
+    icon: 'city',
+    label: 'Marikina',
+    detail: 'City',
+    line: null,
+    point: [121.10558, 14.64096],
+    target: {
+      type: 'area',
+      area: {
+        id: 'r146949',
+        name: 'Marikina',
+        kind: 'city',
+        bbox: [121.07437, 14.61773, 121.13503, 14.67579],
+        label: [121.10558, 14.64096],
+      },
+    },
+  },
+  {
+    key: 'landmark:w1',
+    icon: 'place',
+    label: 'Ayala Malls TriNoma',
+    detail: 'Mall',
+    line: null,
+    point: [121.0335, 14.6535],
+    target: { type: 'point' },
+  },
+];
+
+/** The signed-in editor's recent searches as the story starts, taken away after it. */
+const withRecents = (recents: readonly RecentSearch[]) => () => {
+  localStorage.setItem(recentSearchesKey(EDITOR_ID), JSON.stringify(recents));
+  return () => localStorage.removeItem(recentSearchesKey(EDITOR_ID));
+};
+
+/**
+ * Focused with nothing typed (state 2): the editor's recent searches, newest first, then the tip.
+ * ↓ and ↵ pick one again: a hotspot's card opens, and its name goes in the field.
+ */
+export const RecentSearches: Story = {
+  args: { isSignedIn: true, editorId: EDITOR_ID },
+  beforeEach: withRecents(RECENTS),
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(field(canvasElement));
+    const list = canvas.getByRole('listbox', { name: 'Recent' });
+    await expect(within(list).getAllByRole('option')).toHaveLength(3);
+    await expect(canvas.getByRole('button', { name: 'Clear all recent searches' })).toBeVisible();
+    await expect(canvas.getByText(/Paste coordinates, or a Google Maps/)).toBeVisible();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(args.onOpenHotspot).toHaveBeenCalledWith('h1');
+    await expect(field(canvasElement)).toHaveValue('Cubao');
+  },
+};
+
+/** Delete takes the recent search the arrows are on off the list; Clear all takes the rest. */
+export const ForgetRecentSearches: Story = {
+  args: { isSignedIn: true, editorId: EDITOR_ID },
+  beforeEach: withRecents(RECENTS),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(field(canvasElement));
+    await userEvent.keyboard('{ArrowDown}{Delete}');
+    await expect(canvas.getAllByRole('option')).toHaveLength(2);
+    await expect(canvas.getByText('Removed Cubao from recent searches')).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear all recent searches' }));
+    await expect(canvas.queryByRole('option')).toBeNull();
+    await expect(canvas.getByText('Recent searches cleared')).toBeInTheDocument();
+    await expect(localStorage.getItem(recentSearchesKey(EDITOR_ID))).toBeNull();
+    await expect(field(canvasElement)).toHaveFocus();
+  },
+};
+
+/** A pick is remembered for the editor: the field cleared, it is the first recent search. */
+export const RemembersAPick: Story = {
+  args: { isSignedIn: true, editorId: EDITOR_ID },
+  beforeEach: withRecents([]),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pick(canvasElement, 'trinoma', 'Ayala Malls');
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear search' }));
+    await expect(field(canvasElement)).toHaveFocus();
+    const list = canvas.getByRole('listbox', { name: 'Recent' });
+    await expect(within(list).getAllByRole('option')[0]).toHaveTextContent('Ayala Malls TriNoma');
+  },
+};
+
+/** Signed out: no recent searches are kept, so none show before typing. */
+export const SignedOutNoRecents: Story = {
+  beforeEach: withRecents(RECENTS),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(field(canvasElement));
+    await expect(within(canvasElement).queryByRole('listbox', { name: 'Recent' })).toBeNull();
+  },
+};
+
+/** Typing (state 3): the results in their groups, Para's own transit first, the match in bold. */
+export const GroupedResults: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'cubao');
+    const places = await canvas.findByRole('group', { name: 'Places' });
+    const transit = canvas.getByRole('group', { name: 'Transit' });
+    await expect(transit.compareDocumentPosition(places)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await expect(within(transit).getByText('Cubao', { selector: 'strong' })).toBeVisible();
+    await expect(within(places).getByRole('option')).toHaveTextContent('Mercury Drug Cubao Expo');
+    await expect(canvas.getByRole('radio', { name: 'All' })).toBeChecked();
+  },
+};
+
+/**
+ * The arrows go through every group's rows in turn, round from the last to the first; ↵ picks
+ * the row they are on. Esc closes the list, and a second Esc clears the field.
+ */
+export const KeyboardThroughGroups: Story = {
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = field(canvasElement);
+    await userEvent.type(input, 'cubao');
+    await canvas.findByRole('group', { name: 'Places' });
+    const [first, second] = canvas.getAllByRole('option');
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(input).toHaveAttribute('aria-activedescendant', first.id);
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    await expect(input).toHaveAttribute('aria-activedescendant', first.id);
+    await userEvent.keyboard('{ArrowUp}');
+    await expect(second).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Escape}');
+    await expect(input).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}');
+    await expect(input).toHaveValue('Mercury Drug Cubao Expo');
+    await expect(args.onOpenHotspot).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    await expect(input).toHaveValue('');
+  },
+};
+
+/** A scope chip on (state 4): only its group is listed; the caret stays in the field. */
+export const ScopeChipOn: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'cubao');
+    await canvas.findByRole('group', { name: 'Places' });
+    await userEvent.click(canvas.getByText('Places', { selector: 'label' }));
+    await expect(canvas.getByRole('radio', { name: 'Places' })).toBeChecked();
+    await expect(canvas.queryByRole('group', { name: 'Transit' })).toBeNull();
+    await expect(canvas.getAllByRole('option')).toHaveLength(1);
+    await expect(field(canvasElement)).toHaveFocus();
+  },
+};
+
+/** "/" anywhere but another field puts the caret in the search. */
+export const SlashFocuses: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.keyboard('/');
+    await expect(field(canvasElement)).toHaveFocus();
+    await expect(field(canvasElement)).toHaveValue('');
+  },
+};
+
+const LONG_NAMES = [
+  'Araneta City Cyberpark Integrated Bus Terminal, Gate 2 near the Gateway Mall 2 entrance',
+  'Cubao Terminal for Jeepneys to Cainta, Taytay and Antipolo by way of Ortigas Extension',
+  'Kamuning Terminal',
+  'Farmers Plaza Terminal',
+  'New Frontier Terminal',
+].map((name, at) => ({
+  ...hotspot(`long-${at}`, name, '', [121.05 + at / 1000, 14.62]),
+  kind: 'terminal' as const,
+}));
+
+/**
+ * Long names cut short on one line, the kind under them; a group with more than it lists says
+ * "View all (N)", which turns its chip on.
+ */
+export const LongNames: Story = {
+  args: { hotspots: LONG_NAMES },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'terminal');
+    await expect(await canvas.findByText('View all (5)')).toBeVisible();
+    await expect(canvas.getAllByRole('option')).toHaveLength(4);
+    await userEvent.click(canvas.getByText('View all (5)'));
+    await expect(canvas.getByRole('radio', { name: 'Transit' })).toBeChecked();
+    await expect(canvas.getAllByRole('option')).toHaveLength(5);
   },
 };
