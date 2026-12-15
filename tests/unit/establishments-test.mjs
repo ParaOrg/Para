@@ -448,12 +448,8 @@ const contrast = (a, b) => {
 // family's disc inside a white rim, Paint/casing. So what is next to the disc is that rim, never
 // the ground under the marker, and the glyph sits on the disc. The rim and the glyph are both
 // Paint/casing, so one 3:1 against it holds the disc to both. A name is text, small at 11px, so
-// WCAG's text contrast (1.4.3) asks 4.5:1 of it against what is behind it: its white halo.
-// Map/Label/halo, the basemap names' own and Monochrome's ground, is the colour round that halo.
-// The family colours were set at 4.50 to 4.56 on its earlier #f0eff4; on the darker, grayer
-// #edecee of Monochrome's palette C they measure 4.37 to 4.43, held here so they slip no further
-// while the owner decides whether they darken to 4.5 on it.
-const ON_GROUND_FLOOR = 4.35;
+// WCAG's text contrast (1.4.3) asks 4.5:1 of it against what is behind it: its white halo, and
+// Map/Label/halo, the basemap names' own.
 
 test('each family marker holds 3:1 against its white rim and under its white glyph', () => {
   for (const [family, colour] of Object.entries(FAMILY_COLOUR)) {
@@ -461,11 +457,11 @@ test('each family marker holds 3:1 against its white rim and under its white gly
   }
 });
 
-test("each family's name holds 4.5:1 on its white halo, and its floor on the basemap names' halo", () => {
+test("each family's name holds 4.5:1 on its white halo and on the basemap names' halo", () => {
   for (const [family, colour] of Object.entries(FAMILY_TEXT_COLOUR)) {
     assert.ok(contrast(colour, MAP_PAINT['Paint/casing']) >= 4.5, `${family}'s name on white`);
     assert.ok(
-      contrast(colour, BASEMAP_COLOURS['Map/Label/halo']) >= ON_GROUND_FLOOR,
+      contrast(colour, BASEMAP_COLOURS['Map/Label/halo']) >= 4.5,
       `${family}'s name on Map/Label/halo`,
     );
   }
