@@ -8,12 +8,13 @@ import {
 
 /**
  * The faces each design's labels are drawn in at the opening zoom (about 9), as the map draws the
- * design (dressed, labels shown): its town, city and water names. Para's own labels show only
- * nearer in. Each face's first range, 0-255, holds the Latin letters with their accents (ñ, é);
- * MapLibre asks any other range it needs itself. Held to the designs by a unit check.
+ * design (dressed, labels shown): its town, city and water names, Monochrome's in their label
+ * tiers (basemap-names.ts). Para's own labels show only nearer in. Each face's first range, 0-255,
+ * holds the Latin letters with their accents (ñ, é); MapLibre asks any other range it needs
+ * itself. Held to the designs by a unit check.
  */
 export const OPENING_FONTS: Record<(typeof PUBLIC_BASEMAP_IDS)[number], readonly string[]> = {
-  positron: ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold'],
+  positron: ['Noto Sans Italic', 'Noto Sans Bold'],
   liberty: ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold'],
   fiord: ['Noto Sans Regular'],
 };
