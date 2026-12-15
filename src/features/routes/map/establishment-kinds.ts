@@ -1,16 +1,16 @@
 import type { EstablishmentFamily } from './establishment-families';
 import { ESTABLISHMENT_IMAGE_PREFIX } from './establishment-loader';
+import { STREET_DETAIL_ZOOM } from './street-detail-zoom';
 
 /*
  * The establishments the map draws from the basemap's own places (OpenMapTiles' `poi` layer, in
  * every design's tiles): which places, in which family, with which glyph, from which zoom. The
  * pattern is Apple Maps' (the owner's baseline, 2026-11-22): a round marker in the family's colour
- * with a white glyph, named from the zoom it first shows (TIER_ZOOM), the big places
- * before the small shops, and collisions thinning the rest: a big place keeps its marker where its
- * name does not fit, and an everyday place shows only named, with room around it
- * (establishment-spacing.ts). The look is a placeholder until the owner's Figma: the colours are
- * tokens (Map/Establishment/…, establishment-families.ts), the glyphs Maki's and Temaki's
- * (establishment-icons/, both CC0).
+ * with a white glyph, named from the zoom it first shows (TIER_ZOOM), the big places before the
+ * small shops, and collisions thinning the rest: a big place keeps its marker where its name does
+ * not fit, and an everyday place shows only named, with room around it (establishment-spacing.ts).
+ * The look is a placeholder until the owner's Figma: the colours are tokens (Map/Establishment/…,
+ * establishment-families.ts), the glyphs Maki's and Temaki's (establishment-icons/, both CC0).
  * Like the layers, this is in the establishments' own chunk: none of it is in the opening code.
  *
  * Pawnshops, remittance and bayad centers are not in the basemap's tiles (OpenMapTiles has no
@@ -46,8 +46,8 @@ export type EstablishmentGlyph =
 
 /**
  * 0: the malls; 1: the other big places directions name; 2: schools, markets, police and fuel (a
- * jeepney landmark); 3: the shops, banks, ATMs, pharmacies, eateries and the rest. In the label
- * tiers (place-name-looks.ts), 0 is tier 2, 1 and 2 are tier 4, and 3 is tier 5.
+ * jeepney landmark); 3: the street detail, the shops, banks, ATMs, pharmacies, eateries and the
+ * rest. In the label tiers (place-name-looks.ts), 0 is tier 2, 1 and 2 are tier 4, and 3 is tier 5.
  */
 export type EstablishmentTier = 0 | 1 | 2 | 3;
 
@@ -118,14 +118,14 @@ export const LANDMARK_ONLY_GLYPH_FAMILY: Partial<Record<EstablishmentGlyph, Esta
     airport: 'transport',
   };
 
-/**
- * Where a mall first shows, with its name: a district's landmark, from as far out as the
- * basemap's tiles allow, since they hold no mall below z14.
- */
+/** Where a mall, a district's landmark, first shows: the basemap's tiles hold none below z14. */
 export const MALL_ZOOM = 14;
 
-/** Where a tier's marker first shows, with its name beside it, sized by its label tier. */
-export const TIER_ZOOM: Record<EstablishmentTier, number> = { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 };
+/** Where a tier's marker first shows, with its name beside it; tier 3 with the street detail. */
+export const TIER_ZOOM = { 0: MALL_ZOOM, 1: 14, 2: 15, 3: STREET_DETAIL_ZOOM } satisfies Record<
+  EstablishmentTier,
+  number
+>;
 
 /**
  * Where a terminal's name joins its marker: a zoom past a school's or a market's (tier 2). Its

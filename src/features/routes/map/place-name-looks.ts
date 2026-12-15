@@ -7,8 +7,9 @@ import { MAP_PAINT } from '@/design-system/foundation/map-colours';
  * named beside its marker. Tier 2: the landmarks and the malls, the name either side of the marker.
  * Tier 4: the hospitals, colleges, department stores, schools, markets and police. Tier 5: the
  * shops, banks, eateries and the rest. The cities, districts and roads are tiers 1, 3 and 5 of the
- * design's own names. Noto Sans Bold, the nearer of the glyph server's faces to the design's
- * SemiBold; the marker scaled from its 20 px (establishment-images.ts, MARKER) to 24, 20 or 16.
+ * design's own names. The name in Medium (Figma, "Proposal: Wide roads and name weight"), drawn
+ * Noto Sans Regular one pixel larger, as near to Medium as the glyph server's faces come; the
+ * marker scaled from its 20 px (establishment-images.ts, MARKER) to 24, 20 or 16.
  */
 
 /** The label tiers a place named beside its marker is in. */
@@ -20,9 +21,9 @@ interface PlaceNameSize {
 }
 
 const SIZES: Record<PlaceNameTier, PlaceNameSize> = {
-  2: { textSize: 14, iconSize: 1.2 },
-  4: { textSize: 12, iconSize: 1 },
-  5: { textSize: 11, iconSize: 0.8 },
+  2: { textSize: 15, iconSize: 1.2 },
+  4: { textSize: 13, iconSize: 1 },
+  5: { textSize: 12, iconSize: 0.8 },
 };
 
 type SymbolLayout = NonNullable<SymbolLayerSpecification['layout']>;
@@ -31,7 +32,7 @@ type SymbolLayout = NonNullable<SymbolLayerSpecification['layout']>;
 export function placeNameLayout(tier: PlaceNameTier): SymbolLayout {
   const layout: SymbolLayout = {
     'icon-size': SIZES[tier].iconSize,
-    'text-font': ['Noto Sans Bold'],
+    'text-font': ['Noto Sans Regular'],
     'text-size': SIZES[tier].textSize,
     'text-offset': [0.9, 0],
     'text-max-width': 8,
