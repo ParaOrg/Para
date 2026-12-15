@@ -294,6 +294,11 @@ function TokensPage() {
           token="Brand/border"
           cls="border-brand-border"
         />
+        <Swatch
+          box="bg-brand-surface-pale"
+          token="Brand/surface-pale"
+          cls="bg-brand-surface-pale"
+        />
       </Group>
 
       <Group title="Components">
