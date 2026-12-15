@@ -116,10 +116,12 @@ export function PublicMapApp() {
   });
   if ((locatorNote || loadToast) && !hasToasts) setHasToasts(true);
 
-  // At rest far out the routes alone, each facing the routes' middle from the commuter (resting-map).
-  const facing = useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit);
+  // At rest far out the routes alone, each the way round its list shows it (resting-map).
+  useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  const { where, handleWhere } = useCommuterWhere(facing.handleWhere, nearer.locate);
+  const { where, handleWhere } = useCommuterWhere((at) =>
+    nearer.locate(at, saved.lit.length === 0),
+  );
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).

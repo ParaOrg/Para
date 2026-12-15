@@ -14,6 +14,7 @@ import {
   backOf,
   compassWay,
   NEARER_BY_M,
+  restingDirections,
   routeEnds,
   startsAtTail,
 } from '../../src/features/routes/model/compass-way.ts';
@@ -181,6 +182,29 @@ test('a trip’s ‹ opens the list at the back that shows it, by the rule that 
       );
     }
   }
+});
+
+test('the idle map draws each route the way its list shows it by default', () => {
+  const novaliches = route('nova', ['Novaliches', [121.2, 14.85]], PALAY, false);
+  const loop = { ...route('ikot', PITX, PITX)[0], route: { ...pitxPalay[0].route, isLoop: true } };
+  const all = [...pitxPalay, ...palayKamuning, ...novaliches, loop];
+  const ids = (list) => list.map((v) => v.id);
+  // S. Palay → PITX, S. Palay → GMA Kamuning, Novaliches → S. Palay, the loop: in the order given.
+  assert.deepEqual(ids(restingDirections(all, COMPASS)), [
+    'pitx-back',
+    'kamuning-out',
+    'nova-out',
+    'ikot-out',
+  ]);
+  const listed = departures(all, false, COMPASS).flatMap((p) => p.directions.map((d) => d.v.id));
+  assert.deepEqual(new Set(ids(restingDirections(all, COMPASS))), new Set(listed));
+  // From beside PITX, PITX – S. Palay rests from PITX, as its list would show it.
+  assert.ok(ids(restingDirections(all, compassWay([120.995, 14.515]))).includes('pitx-out'));
+  // A route drawn only the way its rule turns still rests on that one line.
+  const drawnBackOnly = route('back', PALAY, PITX).map((v) =>
+    v.reversed ? v : { ...v, shape: null },
+  );
+  assert.deepEqual(ids(restingDirections(drawnBackOnly, COMPASS)), ['back-back']);
 });
 
 test('every train on the committed map shows Southbound or Westbound by default, as its bound says', () => {

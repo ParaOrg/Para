@@ -1331,7 +1331,7 @@ const snapshot = await page.evaluate(async () => {
 for (const r of snapshot.routes) r.bbox = bboxOf(r.coords);
 /**
  * The directions the map draws at rest, and so the only ones a tap on a line finds: each route the
- * one way round, facing the middle of Para's routes (resting-map.ts), as the tap layer's
+ * one way round, the way its list shows it by default (resting-map.ts), as the tap layer's
  * filter names them. Every direction with no such filter.
  */
 const restingIds = new Set(

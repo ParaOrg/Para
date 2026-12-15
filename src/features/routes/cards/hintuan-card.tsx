@@ -8,12 +8,11 @@ import { HintuanCardHeader } from './hintuan-card-header';
 import { RouteCardStack } from './route-card-stack';
 import { useTellShown } from './use-tell-shown';
 import { compassWay } from '../model/compass-way';
-import { switchWord } from '../model/departures';
+import { switchWord, wayWord } from '../model/departures';
 import { hintuanCardShows } from '../model/hintuan-card-shows';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
-import { isLoop } from '../model/routes';
-import type { Direction } from '../model/routes';
+import { isLoop, type Direction } from '../model/routes';
 
 /** A place's routes go by the compass alone: the card is not a list built where the commuter is. */
 const PLACE_WAY = compassWay(null);
@@ -119,8 +118,7 @@ export function HintuanCard({
   const shownKey = shown.join('\n');
   useTellShown(routeCards.onShown, shownKey);
 
-  // Figma's "2 routes passes here", its verb agreeing with the count. It
-  // counts the head routes, a card each, not their tails.
+  // Figma's "2 routes passes here", its verb agreeing; it counts head routes, a card each, not tails.
   const count = `${heads} ${heads === 1 ? 'route passes' : 'routes pass'} here`;
 
   return (
@@ -166,7 +164,9 @@ export function HintuanCard({
           />
           <HintuanCardCounter
             count={count}
-            word={showing.every(isLoop) ? null : switchWord(showing)}
+            words={
+              showing.every(isLoop) ? null : { way: wayWord(showing), wayTo: switchWord(showing) }
+            }
             isBack={back}
             canSwitch={!!switchTo}
             onFlip={() => {

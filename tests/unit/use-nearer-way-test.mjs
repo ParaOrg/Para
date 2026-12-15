@@ -70,7 +70,7 @@ test('a fix is kept for the next list; the list open keeps its rule', async () =
     true,
     'no place yet: by the compass, PITX → S. Palay turned',
   );
-  await act(async () => nearer().locate(BY_PITX));
+  await act(async () => nearer().locate(BY_PITX, false));
   assert.equal(nearer().way, before, 'the open list holds its rule');
   let rule = null;
   await act(async () => {
@@ -78,6 +78,24 @@ test('a fix is kept for the next list; the list open keeps its rule', async () =
   });
   assert.equal(rule(out, pitxPalay), false, 'the new list starts by PITX');
   assert.equal(nearer().way, rule, 'and holds it');
+});
+
+test('while the map is idle, a fix re-faces it, but only once the commuter has moved 500 m', async () => {
+  const nearer = await mountNearerWay();
+  await act(async () => nearer().locate(BY_PITX, true));
+  const byPitx = nearer().way;
+  assert.equal(byPitx(out, pitxPalay), false, 'idle: the routes face from PITX at once');
+  // About 300 m on: the held place stays, and with it the rule (the same one, nothing renders).
+  await act(async () => nearer().locate([BY_PITX[0], BY_PITX[1] + 0.0027], true));
+  assert.equal(nearer().way, byPitx);
+  let rule = null;
+  await act(async () => {
+    rule = nearer().startList();
+  });
+  assert.equal(rule, byPitx, 'a list built there holds the same rule as the idle map');
+  // Location off: back to the compass.
+  await act(async () => nearer().locate(null, true));
+  assert.equal(nearer().way(out, pitxPalay), true);
 });
 
 test('a page with no rule of its own lists each route as it was drawn', () => {

@@ -1,12 +1,19 @@
+import { useId } from 'react';
+
 import { Button } from '@/design-system/primitives/button';
 import { JeepIcon } from '@/shared/ui/route-icons';
+
+import { VICE_VERSA } from '../model/departures';
 
 interface HintuanCardCounterProps {
   /** "2 routes pass here". */
   count: string;
-  /** The word on SWITCH (switchWord); null with only loops showing, which have no way back: no SWITCH. */
-  word: string | null;
-  /** Whether the other way round is showing: pressed for a screen reader, `data-back` for the suites. */
+  /**
+   * The way showing (wayWord) and where SWITCH leads (switchWord, its word); null with only loops
+   * showing, which have no way back: no SWITCH.
+   */
+  words: { way: string; wayTo: string } | null;
+  /** Whether the other way round is showing: `data-back` for the suites, and see HintuanCardCounter. */
   isBack: boolean;
   /** False when there is no box passed the other way; SWITCH then rests disabled. */
   canSwitch: boolean;
@@ -15,14 +22,21 @@ interface HintuanCardCounterProps {
 
 /**
  * HintuanCardRouteCounter (3851:12206), across the join of the rows and the cards, 24 in.
+ *
+ * SWITCH says Vice Versa, as the map's control does: a screen reader hears it pressed while the
+ * routes are turned, and after its name what a tap does. On a train its word is the other bound,
+ * which changes as it turns, so it is not pressed: its hint says which bound shows and where a tap
+ * leads. Disabled, with nothing to turn to, it is never pressed.
  */
 export function HintuanCardCounter({
   count,
-  word,
+  words,
   isBack,
   canSwitch,
   onFlip,
 }: HintuanCardCounterProps) {
+  const hintId = useId();
+  const isViceVersa = words?.wayTo === VICE_VERSA;
   return (
     <div className="absolute inset-x-0 -top-6 z-10 px-6">
       <div className="flex w-full items-center gap-2 rounded-full bg-surface py-3 pr-3 pl-4">
@@ -37,17 +51,25 @@ export function HintuanCardCounter({
             {count}
           </p>
         </div>
-        {word !== null && (
-          <Button
-            variant="special"
-            size="small"
-            label={word}
-            data-testid="card-flip"
-            aria-pressed={isBack}
-            data-back={isBack}
-            disabled={!canSwitch}
-            onClick={onFlip}
-          />
+        {words !== null && (
+          <>
+            <Button
+              variant="special"
+              size="small"
+              label={words.wayTo}
+              data-testid="card-flip"
+              aria-describedby={hintId}
+              aria-pressed={isViceVersa && canSwitch ? isBack : undefined}
+              data-back={isBack}
+              disabled={!canSwitch}
+              onClick={onFlip}
+            />
+            <span id={hintId} className="sr-only">
+              {isViceVersa
+                ? 'turns every route round'
+                : `${words.way} showing, turns to ${words.wayTo}`}
+            </span>
+          </>
         )}
       </div>
     </div>
