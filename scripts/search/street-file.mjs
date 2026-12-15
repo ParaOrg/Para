@@ -11,7 +11,7 @@ import { ATTRIBUTION, LICENSE } from '../establishments/establishment-file.mjs';
 export const STREET_DIRECTORY = 'public/data/search/v1/streets';
 export const STREET_FILE_SCHEMA = 1;
 /** Fewer streets than this means a filter or an extract broke, not that the streets went. */
-export const FEWEST_STREETS = 20_000;
+export const FEWEST_STREETS = 50_000;
 /** A file the build says is big (a search reads it whole): past this, split the keys finer. */
 export const BIG_FILE_GZIP_BYTES = 400 * 1024;
 /** A file past this fails the build: something went wrong, not a big file. */
@@ -55,8 +55,11 @@ function rowOf(street, placeIndex) {
   return street.otherNames.length > 0 ? [...row, street.otherNames] : row;
 }
 
-/** One key's file: the credit, the places its streets name, and a street per line. */
-export function streetFileText(key, streets, extractAt) {
+/**
+ * One key's file: the credit, the places its streets name, and a street per line. The extract's date
+ * is the index's alone, so a file whose streets did not change stays the same, byte for byte.
+ */
+export function streetFileText(key, streets) {
   const places = [
     ...new Set(streets.flatMap(({ city, barangay }) => [city, barangay]).filter(Boolean)),
   ].sort();
@@ -68,7 +71,6 @@ export function streetFileText(key, streets, extractAt) {
     schema: STREET_FILE_SCHEMA,
     license: LICENSE,
     attribution: ATTRIBUTION,
-    extract_at: extractAt,
     key,
     places,
   });
@@ -94,7 +96,7 @@ export function streetFiles(streets, extractAt) {
   // The keys on one line: hundreds of them, each a file's name.
   const head = JSON.stringify(index, null, 2).slice(0, -2);
   const files = new Map([['index.json', `${head},\n  "keys": ${JSON.stringify(keys)}\n}\n`]]);
-  for (const key of keys) files.set(`${key}.json`, streetFileText(key, byKey.get(key), extractAt));
+  for (const key of keys) files.set(`${key}.json`, streetFileText(key, byKey.get(key)));
   return files;
 }
 

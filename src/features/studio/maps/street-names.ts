@@ -57,12 +57,29 @@ const longForm = (word: string, isFirst: boolean): string => {
   return LONG_FORMS[word] ?? word;
 };
 
-/** The folded words, a lone letter joined to the number after it ("c 5" is "c5"). */
-const wordsOf = (text: string): string[] =>
-  foldForSearch(text)
+/**
+ * The folded words, a lone letter joined to the number after it ("c 5" is "c5") and initials in a
+ * row joined ("J. P. Rizal" is "jp rizal"), as an editor types them either way.
+ */
+function wordsOf(text: string): string[] {
+  const words = foldForSearch(text)
     .replace(/(^| )([a-z]) (\d+)(?= |$)/g, '$1$2$3')
     .split(' ')
     .filter((word) => word !== '');
+  const joined: string[] = [];
+  let isAfterInitial = false;
+  for (const word of words) {
+    const isInitial = /^[a-z]$/.test(word);
+    if (isInitial && isAfterInitial) joined[joined.length - 1] += word;
+    else joined.push(word);
+    isAfterInitial = isInitial;
+  }
+  return joined;
+}
+
+/** A key from the whole fold, its spaces taken out: for a name no word of which gives one. */
+const wholeKey = (folded: string): string | null =>
+  KEY.exec(folded.replaceAll(' ', ''))?.[0] ?? null;
 
 /** A street's name as the street search compares it: folded, its short forms written out. */
 export function foldStreetName(name: string): string {
@@ -89,20 +106,25 @@ const keysOf = (words: readonly string[]): string[] =>
 
 /**
  * The files a folded name is kept in: each of its words' first two letters, its road words left
- * out unless no other word has two letters ("Road 1").
+ * out unless no other word has two letters ("Road 1"); with no word of two, the whole name's first
+ * two ("1 2" is "12"). None at all when it has no two letters or digits.
  */
 export function streetNameKeys(folded: string): string[] {
   const words = folded.split(' ');
   const keys = keysOf(words.filter((word) => !ROAD_WORDS.has(word)));
-  return [...new Set(keys.length > 0 ? keys : keysOf(words))];
+  const found = keys.length > 0 ? keys : keysOf(words);
+  const whole = wholeKey(folded);
+  if (found.length === 0) return whole ? [whole] : [];
+  return [...new Set(found)];
 }
 
 /**
- * The one file a query form is looked for in, or null when it has no word of two letters: its first
- * word a name would be kept under. A name the form matches from a word's start holds every word of
+ * The one file a query form is looked for in, as streetNameKeys picks a name's, or null when it has
+ * no two letters: its first word a name would be kept under. A name the form matches from a word's start holds every word of
  * the form, the last perhaps half typed, so it is in that word's file.
  */
 export function streetQueryKey(form: string): string | null {
   const words = form.split(' ');
-  return keysOf(words.filter((word) => !ROAD_WORDS.has(word)))[0] ?? keysOf(words)[0] ?? null;
+  const key = keysOf(words.filter((word) => !ROAD_WORDS.has(word)))[0] ?? keysOf(words)[0];
+  return key ?? wholeKey(form);
 }

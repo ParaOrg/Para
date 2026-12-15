@@ -49,6 +49,16 @@ export function streetReader(load: StreetLoaders['file'], onRead: (read: StreetF
  * one is still being read, so place search does not call the query empty meanwhile. A file that
  * failed lists none; the source says it failed, with Try again.
  */
+/** The files a query needs, of those the index lists: one, or two while a short form is half typed. */
+export function neededKeys(query: string, keys: ReadonlySet<string>): Set<string> {
+  return new Set(
+    streetQueryForms(query).flatMap((form) => {
+      const key = streetQueryKey(form);
+      return key !== null && keys.has(key) ? [key] : [];
+    }),
+  );
+}
+
 export function streetsFor(
   query: string,
   from: LngLat | null,
@@ -56,16 +66,9 @@ export function streetsFor(
   files: StreetFilesRead,
   request: (key: string) => void,
 ): SpotMatch[] | null {
-  const forms = streetQueryForms(query);
-  const needed = new Set(
-    forms.flatMap((form) => {
-      const key = streetQueryKey(form);
-      return key !== null && keys.has(key) ? [key] : [];
-    }),
-  );
   const byId = new Map<string, SearchStreet>();
   let isReading = false;
-  for (const key of needed) {
+  for (const key of neededKeys(query, keys)) {
     const streets = files.get(key);
     if (streets === undefined) {
       request(key);
@@ -75,5 +78,5 @@ export function streetsFor(
       for (const street of streets) byId.set(street.spot.id, street);
     }
   }
-  return isReading ? null : searchStreets(forms, [...byId.values()], from);
+  return isReading ? null : searchStreets(streetQueryForms(query), [...byId.values()], from);
 }

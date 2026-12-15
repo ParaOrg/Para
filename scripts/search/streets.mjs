@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 import { streetFilesProblems, streetSizeLines } from './street-check.mjs';
-import { STREET_DIRECTORY, streetFiles } from './street-file.mjs';
+import { STREET_DIRECTORY, keysOfStreet, streetFiles } from './street-file.mjs';
 import { placeFinder, readAreas } from './street-places.mjs';
 import { otherNamesOf, positionsOf, roadSizeOf, streetsOf } from './street-ways.mjs';
 
@@ -59,16 +59,20 @@ const streets = streetsOf(ways, cityOf).map((street) => ({
 }));
 const files = streetFiles(streets, extractAt);
 const problems = streetFilesProblems(files);
-for (const problem of problems) console.error(`Street files: ${problem}`);
-
-// The folder is written afresh: a key no street has any more leaves no file behind.
-rmSync(outDir, { recursive: true, force: true });
-mkdirSync(outDir, { recursive: true });
-for (const [name, text] of files) writeFileSync(join(outDir, name), text);
+const keyless = streets.filter((street) => keysOfStreet(street).length === 0);
 const withCity = streets.filter((street) => street.city).length;
 console.error(`${ways.length} named street ways joined into ${streets.length} streets.`);
 console.error(
   `${withCity} name their city; ${streets.filter((s) => s.barangay).length} their barangay.`,
 );
+// A name with no two letters or digits ("5", "中山路") is in no file: no query can find it.
+console.error(`${keyless.length} have no key: ${keyless.map((s) => `“${s.name}”`).join(', ')}`);
 for (const line of streetSizeLines(files)) console.error(line);
+for (const problem of problems) console.error(`Street files: ${problem}`);
+// Nothing is written over the last good files when these are not sound.
 if (problems.length > 0) process.exit(1);
+
+// The folder is written afresh: a key no street has any more leaves no file behind.
+rmSync(outDir, { recursive: true, force: true });
+mkdirSync(outDir, { recursive: true });
+for (const [name, text] of files) writeFileSync(join(outDir, name), text);

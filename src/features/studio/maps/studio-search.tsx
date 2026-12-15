@@ -70,7 +70,7 @@ export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: 
 
   const picks = useSearchPicks({ map, searchable, ...props });
   const area = useAreaBoundary({ map, onMark: picks.showMark, load: props.loadAreas });
-  const { spots, askStores } = useStoreSpots(
+  const { spots, askStores, statusFor } = useStoreSpots(
     map,
     picks.showMark,
     props.loadStores,
@@ -103,7 +103,7 @@ export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: 
       search={search}
       fieldRef={fieldRef}
       area={area}
-      spots={spots}
+      spots={{ ...spots, ...statusFor(search.query) }}
       picked={picks.picked}
       mark={picks.mark}
       onFocus={askStores}

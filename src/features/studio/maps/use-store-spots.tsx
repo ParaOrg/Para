@@ -16,7 +16,7 @@ import { useWithStreets } from './use-with-streets';
  * named streets (useStreets) and pasted coordinates or links (useWithPastedLocation), after the
  * hotspots and landmarks. Camera-only, as a landmark: a pick moves the camera, fitting a street's
  * whole length, and leaves the search's dot. `askStores` starts reading the stores and the
- * streets' index before the first letter.
+ * streets' index before the first letter; `statusFor` is the line under a query's results.
  */
 export function useStoreSpots(
   map: MapLibreMap | null,
@@ -27,7 +27,7 @@ export function useStoreSpots(
   const stores = useStores(loadStores);
   const streets = useStreets(loadStreets);
   const { attribution } = stores;
-  const withStreets = useWithStreets(
+  const { spots: withStreets, statusFor } = useWithStreets(
     {
       ...stores.source,
       credit: (listed) =>
@@ -41,5 +41,5 @@ export function useStoreSpots(
     streets,
   );
   const spots = useWithPastedLocation(withStreets);
-  return { spots, askStores: withStreets.ask };
+  return { spots, askStores: withStreets.ask, statusFor };
 }

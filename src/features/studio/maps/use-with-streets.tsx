@@ -7,7 +7,12 @@ import { searchWithStreets, spotsStatus } from './street-spots';
 import type { StreetSearch } from './use-streets';
 
 /** The OpenStreetMap credit while a street is listed, in the stores' credit line's look. */
-function StreetCredit({ attribution }: { attribution: string }) {
+interface StreetCreditProps {
+  /** "© OpenStreetMap contributors", from the street index. */
+  attribution: string;
+}
+
+function StreetCredit({ attribution }: StreetCreditProps) {
   return (
     <p className="px-4 pt-1 pb-2 text-xs text-content-tertiary">
       Streets{' '}
@@ -28,13 +33,13 @@ function StreetCredit({ attribution }: { attribution: string }) {
  * each with its own credit. The search stays the same function while both parts' do (place
  * search's rows memo keys on it).
  */
-export function useWithStreets(stores: SpotSource, streets: StreetSearch): SpotSource {
+export function useWithStreets(stores: SpotSource, streets: StreetSearch) {
   const search = useMemo(
     () => searchWithStreets(stores.search, streets.search),
     [stores.search, streets.search],
   );
   const { attribution } = streets;
-  return {
+  const spots: SpotSource = {
     ...stores,
     ...spotsStatus(stores.status, streets.status),
     ask: () => {
@@ -52,5 +57,10 @@ export function useWithStreets(stores: SpotSource, streets: StreetSearch): SpotS
         {attribution && listed.some(isStreetSpot) && <StreetCredit attribution={attribution} />}
       </>
     ),
+  };
+  return {
+    spots,
+    /** The line under the results for this query: a street file it needs failing, not another's. */
+    statusFor: (query: string) => spotsStatus(stores.status, streets.statusFor(query)),
   };
 }

@@ -11,7 +11,7 @@ const { foldStreetName, streetQueryForms, streetNameKeys, streetQueryKey } =
   await import('../../src/features/studio/maps/street-names.ts');
 const { searchableStreets, searchStreets } =
   await import('../../src/features/studio/maps/street-search.ts');
-const { streetsFor } = await import('../../src/features/studio/maps/street-reader.ts');
+const { neededKeys, streetsFor } = await import('../../src/features/studio/maps/street-reader.ts');
 const { searchWithStreets, spotsStatus } =
   await import('../../src/features/studio/maps/street-spots.ts');
 const { withoutRepeatedStreets } = await import('../../src/features/studio/maps/street-rows.ts');
@@ -26,6 +26,9 @@ test('short forms are written out, by where they stand, accents and dots dropped
   assert.equal(foldStreetName('Dr. A. Santos Ave.'), 'doctor a santos avenue');
   assert.equal(foldStreetName('Sunset Dr'), 'sunset drive');
   assert.equal(foldStreetName('C-5 Road'), 'c5 road');
+  assert.equal(foldStreetName('J. P. Rizal Ave.'), 'jp rizal avenue');
+  assert.equal(foldStreetName('M.H. del Pilar'), 'mh del pilar');
+  assert.equal(foldStreetName('Dr. A. Santos'), 'doctor a santos');
 });
 
 test('a query is tried written out, and as typed when its last word may be half a word', () => {
@@ -47,16 +50,29 @@ test('a name is kept under each word’s first two letters, road words only when
 });
 
 test('every query that matches a name from a word’s start reads a file the name is in', () => {
-  const names = ['Gen. Luna St.', 'P. Burgos Street', 'Epifanio de los Santos Avenue', 'Road 1'];
-  const queries = ['luna', 'gen luna', 'gen. luna st', 'burgos', 'p burgos', 'de los', 'santos av'];
+  const names = [
+    'Gen. Luna St.',
+    'P. Burgos Street',
+    'Epifanio de los Santos Avenue',
+    'Road 1',
+    'J. P. Rizal Avenue',
+    'M. H. del Pilar Street',
+  ];
+  const queries = [
+    ...['luna', 'gen luna', 'gen. luna st', 'burgos', 'p burgos', 'de los', 'santos av'],
+    ...['jp rizal', 'j.p. rizal', 'j p rizal', 'mh del pilar', 'm.h. del pilar', 'rizal'],
+  ];
+  let matched = 0;
   for (const name of names) {
     const folded = foldStreetName(name);
     const keys = streetNameKeys(folded);
     for (const form of queries.flatMap(streetQueryForms)) {
       if (!` ${folded}`.includes(` ${form}`)) continue;
+      matched++;
       assert.ok(keys.includes(streetQueryKey(form)), `“${form}” reads a file “${name}” is in`);
     }
   }
+  assert.ok(matched >= 14, `${matched} query and name pairs matched`);
 });
 
 /** A street file's row: [id, name, road size, city, barangay, box, point, other names]. */
@@ -114,6 +130,14 @@ test('a street found by another name says it; a short form finds the long one', 
   assert.deepEqual(labels(searchStreets(streetQueryForms('aurora blvd'), STREETS, null)), [
     'Aurora Boulevard',
   ]);
+});
+
+test('a query needs the file of its first word, and of its half-typed short form too', () => {
+  const keys = new Set(['ge', 'jp', 'ri']);
+  assert.deepEqual([...neededKeys('gen', keys)], ['ge']);
+  assert.deepEqual([...neededKeys('st', new Set(['sa', 'st']))], ['sa', 'st']);
+  assert.deepEqual([...neededKeys('j.p. rizal', keys)], ['jp']);
+  assert.deepEqual([...neededKeys('zz', keys)], []);
 });
 
 test('a file is read once, and the query is still looking until it is in', () => {

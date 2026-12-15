@@ -37,17 +37,25 @@ index, lng, lat]`, the categories listed once at the top.
 
 ## The street files
 
-`streets/index.json` holds the credit, the number of streets and the keys; each key's file,
-`streets/<key>.json`, holds every street with a word in its names that starts with those two
-letters or digits, after short forms are written out ("Gen. Luna St." is "general luna street", so
-it is in `ge.json` and `lu.json`). Words that only say what kind of road it is ("street",
-"avenue", "road") give no key. A search reads the one file its query's first such word needs.
+`streets/index.json` holds the credit, the extract's date, the number of streets and the keys;
+each key's file, `streets/<key>.json`, holds every street with a word in its names that starts
+with those two letters or digits, after short forms are written out and initials in a row joined
+("Gen. Luna St." is "general luna street", so it is in `ge.json` and `lu.json`; "J. P. Rizal" is
+"jp rizal", in `jp.json` and `ri.json`). Words that only say what kind of road it is ("street",
+"avenue", "road") give no key. A search reads the file its query's first such word needs, or two
+while its last word is a short form half typed ("gen" for "General" or "Geneva"). The key files
+carry no date, so a file whose streets did not change stays the same from one refresh to the next.
+
+Matching goes by the start of a word, so a search never finds a street by letters in the middle of
+a word ("wealth" for Commonwealth), nor with a typo in the first two letters of the word it reads
+the file by.
 
 A street is the ways of one name (as folded) in one city or municipality that meet, an end of one
-within 150 m of the other: a road through four cities is four streets, each naming its city. Each
-row is `[way id, name, road size, city, barangay, west, south, east, north, lng, lat, other
-names?]`: the road size is 0 for a motorway to a secondary road, 1 a tertiary, 2 any other; the
-city and barangay are indices into the file's `places` (-1 for none), found from the area files
-(`../../areas/v1/`); the box rounds outwards; the point is the street's vertex nearest its
-middle; the other names are its `alt_name`, `old_name` and `short_name` and its ways' other
-spellings, four at most.
+within 150 m of any segment of the other: a road through four cities is four streets, each naming
+its city. Each row is `[way id, name, road size, city, barangay, west, south, east, north, lng,
+lat, other names?]`: the road size is 0 for a motorway to a secondary road, 1 a tertiary, 2 any
+other; the city and barangay are indices into the file's `places` (-1 for none), found from the
+area files (`../../areas/v1/`); the box rounds outwards; the point is the street's vertex nearest
+its middle; the other names are its ways' `alt_name`, `old_name` and `short_name`, and its
+ways' names that read differently once folded ("Gen. Luna St." and "General Luna Street" read
+alike, so only one is kept), four at most.

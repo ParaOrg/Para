@@ -5,6 +5,8 @@
 import { haversine } from '../../src/shared/utils/geo.ts';
 import { foldStreetName } from '../../src/features/studio/maps/street-names.ts';
 
+import { joinedWays } from './street-join.mjs';
+
 /** How big a road each kind of highway is, 0 the biggest: the search lists the bigger first. */
 const ROAD_SIZE = {
   motorway: 0,
@@ -30,10 +32,6 @@ const ROAD_SIZE = {
 const OTHER_NAME_TAGS = ['alt_name', 'old_name', 'short_name'];
 /** The most other names a street keeps: a few spellings, not every one a mapper tried. */
 const MOST_OTHER_NAMES = 4;
-/** Two ways of one name and city this close, an end of one to any point of the other, are one street. */
-export const SAME_STREET_M = 150;
-const CELL_DEG = SAME_STREET_M / 111_000;
-
 /** A way's road size, or null when it is not a street: a footway, a path, steps, a road being built. */
 export function roadSizeOf(tags) {
   if (!tags.name?.trim()) return null;
@@ -55,39 +53,6 @@ export function positionsOf(geometry) {
 }
 
 const wayNumber = (id) => Number(id.slice(1));
-
-/** The ways of one group joined where an end of one lies within SAME_STREET_M of the other. */
-function joinedWays(ways) {
-  const parent = ways.map((_, i) => i);
-  const root = (i) => (parent[i] === i ? i : (parent[i] = root(parent[i])));
-  const cells = new Map();
-  const cellOf = ([lng, lat]) => [Math.floor(lng / CELL_DEG), Math.floor(lat / CELL_DEG)];
-  ways.forEach(({ line }, i) => {
-    for (const point of line) {
-      const key = cellOf(point).join(',');
-      const held = cells.get(key);
-      if (held) held.push([i, point]);
-      else cells.set(key, [[i, point]]);
-    }
-  });
-  ways.forEach(({ line }, i) => {
-    for (const end of [line[0], line[line.length - 1]]) {
-      const [x, y] = cellOf(end);
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dy = -1; dy <= 1; dy++)
-          for (const [j, point] of cells.get(`${x + dx},${y + dy}`) ?? [])
-            if (root(j) !== root(i) && haversine(end, point) <= SAME_STREET_M)
-              parent[root(j)] = root(i);
-    }
-  });
-  const joined = new Map();
-  ways.forEach((way, i) => {
-    const held = joined.get(root(i));
-    if (held) held.push(way);
-    else joined.set(root(i), [way]);
-  });
-  return [...joined.values()];
-}
 
 /** The name most of a street's ways carry; the first way's among equals. */
 function commonName(ways) {

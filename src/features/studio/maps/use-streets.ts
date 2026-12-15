@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { SpotSource } from '@/features/routes/search/spot-source';
 
 import { STREET_FILES, type StreetIndex, type StreetLoaders } from './street-files';
-import { streetReader, streetsFor, type StreetFilesRead } from './street-reader';
+import { neededKeys, streetReader, streetsFor, type StreetFilesRead } from './street-reader';
 
 type IndexState =
   | { status: 'idle' }
@@ -13,7 +13,10 @@ type IndexState =
 
 /** The streets as the studio search reads them: a part of its spots (useWithStreets). */
 export interface StreetSearch {
+  /** The index's: whether the streets can be searched at all. */
   status: SpotSource['status'];
+  /** For the line under the results: failed only when this query needs a file that failed. */
+  statusFor: (query: string) => SpotSource['status'];
   ask: () => void;
   retry: () => void;
   search: SpotSource['search'];
@@ -55,15 +58,20 @@ export function useStreets(load: StreetLoaders = STREET_FILES): StreetSearch {
     [keys, files, reader],
   );
 
-  const hasFileFailed = [...files.values()].includes('failed');
   return {
-    status: index.status === 'ready' && hasFileFailed ? 'failed' : index.status,
+    status: index.status,
+    statusFor: (query) => {
+      if (!keys) return index.status;
+      const needed = [...neededKeys(query, keys)];
+      return needed.some((key) => files.get(key) === 'failed') ? 'failed' : 'ready';
+    },
     ask: () => {
       if (index.status === 'idle') start();
     },
+    // The index too: a file that failed may be one a newer index no longer lists.
     retry: () => {
-      if (index.status === 'failed') start();
-      if (hasFileFailed) reader.forgetFailures();
+      if (index.status !== 'loading') start();
+      reader.forgetFailures();
     },
     search,
     attribution: index.status === 'ready' ? index.index.attribution : null,
