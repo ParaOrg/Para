@@ -225,8 +225,8 @@ const clickAt = async (c) => {
   await page.mouse.click(box0.x + x, box0.y + y);
 };
 // Once the camera is at rest: its centre the same over REST_FRAMES frames running. The studio's
-// wheel pan glides on in panBy steps of no duration (use-wheel-navigation.ts), which isMoving()
-// never reports, and a jump made while it glides is carried off by its last steps.
+// wheel pans in panBy steps of no duration, one a frame (use-wheel-navigation.ts), which
+// isMoving() never reports.
 const REST_FRAMES = 5;
 const cameraAtRest = async (ms = 10000) => {
   const moving = await page.evaluate(
@@ -367,24 +367,27 @@ box0.y = box.y;
 const zoomNow = async () => (await page.evaluate(() => window.__map.getZoom())).toFixed(1);
 
 console.log('== The wheel, as Figma');
-// On a computer the studio's wheel pans, gliding, Shift+wheel pans sideways,
-// and Ctrl+wheel is MapLibre's own eased zoom (features/studio/maps/use-wheel-navigation.ts).
+// On a computer the studio's wheel pans, all of a wheel in the frame after it, with no glide,
+// Shift+wheel pans sideways, and Ctrl+wheel is MapLibre's own eased zoom
+// (features/studio/maps/use-wheel-navigation.ts).
 const camera = () =>
   page.evaluate(() => {
     const c = window.__map.getCenter();
     return { lng: c.lng, lat: c.lat, zoom: window.__map.getZoom() };
   });
+const twoFrames = () =>
+  page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 let cameraBefore = await camera();
 await page.mouse.wheel(0, 200);
-await page.waitForTimeout(40);
-const midGlide = await camera();
+await twoFrames();
+const nextFrame = await camera();
 await page.waitForTimeout(700);
 let cameraAfter = await camera();
 check(
-  'wheel: the pan glides, part of the way a frame later',
-  midGlide.lat < cameraBefore.lat && midGlide.lat > cameraAfter.lat,
-  JSON.stringify([cameraBefore.lat, midGlide.lat, cameraAfter.lat]),
+  'wheel: the whole pan lands at once, no glide after it',
+  nextFrame.lat < cameraBefore.lat && Math.abs(nextFrame.lat - cameraAfter.lat) < 1e-9,
+  JSON.stringify([cameraBefore.lat, nextFrame.lat, cameraAfter.lat]),
 );
 check(
   'wheel: the wheel pans down, the zoom kept',
@@ -416,7 +419,7 @@ check(
   cameraAfter.zoom > cameraBefore.zoom + 0.1,
   JSON.stringify([cameraBefore, cameraAfter]),
 );
-// A camera move made while the pan still glides lands where it was sent: the glide stops.
+// A camera move made before the pan's frame lands where it was sent: the pan waiting is dropped.
 await page.mouse.wheel(0, 300);
 const sentTo = { lng: cameraAfter.lng + 0.01, lat: cameraAfter.lat + 0.01, zoom: cameraAfter.zoom };
 await page.evaluate((c) => {
@@ -425,7 +428,7 @@ await page.evaluate((c) => {
 await page.waitForTimeout(1000);
 const landed = await camera();
 check(
-  'wheel: a jump while the pan glides lands where it was sent',
+  "wheel: a jump before the pan's frame lands where it was sent",
   Math.abs(landed.lng - sentTo.lng) < 1e-9 &&
     Math.abs(landed.lat - sentTo.lat) < 1e-9 &&
     Math.abs(landed.zoom - sentTo.zoom) < 1e-9,

@@ -1077,7 +1077,6 @@ begin
   return jsonb_build_object('code', case c
     when 'route_ends_unique' then 'ends_taken'
     when 'route_loop_unique' then 'loop_taken'
-    when 'stop_terminal_place_unique' then 'terminal_place_taken'
     when 'route_variant_one_per_direction' then 'direction_clash'
     when 'route_approved_ends' then 'blocked'
     when 'stop_takedown_guard' then 'blocked'
@@ -4117,13 +4116,6 @@ CREATE INDEX stop_owner_id_idx ON public.stop USING btree (owner_id);
 --
 
 CREATE INDEX stop_published_by_idx ON public.stop USING btree (published_by) WHERE (published_by IS NOT NULL);
-
-
---
--- Name: stop_terminal_place_unique; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX stop_terminal_place_unique ON public.stop USING btree (lower(COALESCE(NULLIF(btrim(informal), ''::text), name))) WHERE ((kind = 'terminal'::public.stop_kind) AND (status = 'approved'::text));
 
 
 --
