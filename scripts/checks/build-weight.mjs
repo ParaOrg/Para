@@ -28,7 +28,10 @@ export const WORKER_MAX_GZ_KB = 20;
 // one column next (about 414.33), and for a fitted route list that shows long place names whole
 // (415.02 kB gz). Place search stays out of it: the card camera's "Go here" helpers live apart
 // from search's matching (model/landmark-goal.ts), 1.28 kB gz lighter than with them inside.
-export const SHARED_MAX_GZ_KB = 416;
+// Raised to 420 by the owner for the published map's lane sides, the What's new page's way in from
+// the ⓘ sheet and the route lines by mode (.scratch/route-lines-by-mode/), which staging's 416.0
+// left no room for; a separate tidy looks for bytes to win back.
+export const SHARED_MAX_GZ_KB = 420;
 export const MAPLIBRE_FILE = (name) => new RegExp(`/node_modules/maplibre-gl/dist/${name}\\.mjs$`);
 export const GROUPS = [
   {
