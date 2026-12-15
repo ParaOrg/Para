@@ -345,6 +345,11 @@ console.log(
 const drawn = variants.filter((v) => v.shape).length;
 check('every drawn direction reached the map', routes === drawn, `${routes} of ${drawn}`);
 check('every hotspot reached the map', boxes === stops.length, `${boxes} of ${stops.length}`);
+// The road routes' stripes from street zoom are the public map's alone (mode-stripes.ts).
+const stripeLayers = await page.evaluate(() =>
+  window.__map.getLayersOrder().filter((id) => id.startsWith('mode-stripe-')),
+);
+check('the studio map has no stripe layer', stripeLayers.length === 0, stripeLayers.join(', '));
 check(
   'no orange stretch is worked out at load: none is lit',
   stretchesAtLoad === 0,
