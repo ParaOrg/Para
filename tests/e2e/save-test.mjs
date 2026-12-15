@@ -38,6 +38,7 @@ import { readFileSync } from 'node:fs';
 import { routeFitted } from './lib/framing.mjs';
 import { waitFor } from './lib/harness.mjs';
 import {
+  accountMenuText,
   addReturnTrip,
   holdAnswers,
   pressDelete,
@@ -83,7 +84,7 @@ import {
   writesSince,
 } from './lib/save-studio.mjs';
 
-// ---- 1. The load: the pill and the reads
+// ---- 1. The load: the account menu's counts and the reads
 const loadReads = [...log];
 const listReads = loadReads.filter(
   (w) => w.method === 'GET' && w.table === 'route_variant' && /route:route/.test(w.query),
@@ -98,10 +99,11 @@ check(
   `${hotspotReads} stop read(s), ${listReads} list read(s)`,
 );
 const routesToday = tables.route.length;
+const menuAtLoad = await accountMenuText();
 check(
-  'the pill counts routes, not directions (7)',
-  (await body()).includes(`${routesToday} routes`),
-  `want "${routesToday} routes"; ${(await body()).match(/\d+ routes?/)?.[0]}`,
+  'the account menu counts routes, not directions (7)',
+  menuAtLoad.includes(`${routesToday} routes`),
+  `want "${routesToday} routes"; ${menuAtLoad.match(/\d+ routes?/)?.[0]}`,
 );
 
 // ---- 2. Two hintuans, traced and saved as drafts
@@ -352,13 +354,16 @@ check(
       pointsBefore === 2,
   );
   check(
-    '  and the current one is marked by more than colour: a check beside it',
+    '  and the current one is marked by more than colour: a pill of its own, no check',
     await page.evaluate(() => {
-      const count = (sel) =>
-        [...document.querySelectorAll(sel)].map((l) => l.querySelectorAll('svg').length);
+      const labels = [...document.querySelectorAll('[role=radiogroup] label')];
+      const filled = (l) => getComputedStyle(l).backgroundColor !== 'rgba(0, 0, 0, 0)';
+      const current = labels.filter((l) => l.querySelector('input:checked'));
       return (
-        Math.min(...count('label:has(input:checked)')) >
-        Math.max(...count('label:has(input:not(:checked))'))
+        current.length === 1 &&
+        filled(current[0]) &&
+        labels.filter(filled).length === 1 &&
+        labels.every((l) => l.querySelectorAll('svg').length === 1)
       );
     }),
   );
@@ -520,8 +525,14 @@ check(
     page.getByTestId('studio-top-bar').boundingBox(),
   ]);
   check(
-    '  the left panel runs the full height, and the top bar starts at its right edge, over the map only',
-    !!side && !!bar && side.y === 0 && Math.abs(bar.x - (side.x + side.width)) < 1 && bar.y === 0,
+    '  the Studio bar runs across the whole window, and the left panel starts under it',
+    !!side &&
+      !!bar &&
+      bar.x === 0 &&
+      bar.y === 0 &&
+      bar.width === 1280 &&
+      side.x === 0 &&
+      Math.abs(side.y - (bar.y + bar.height)) < 1,
     JSON.stringify({ side, bar }),
   );
   check(
@@ -689,10 +700,11 @@ check(
     directionsOf(outRoute.id).filter((v) => v.shape === null).length === 1,
 );
 const outV = outRoute && directionsOf(outRoute.id).find((v) => v.shape);
+const menuAfter = await accountMenuText();
 check(
-  '  the pill counts one route more (7)',
-  (await body()).includes(`${routesToday + 1} routes`),
-  (await body()).match(/\d+ routes?/)?.[0],
+  '  the account menu counts one route more (7)',
+  menuAfter.includes(`${routesToday + 1} routes`),
+  menuAfter.match(/\d+ routes?/)?.[0],
 );
 
 // ---- 4. The return trip, into the slot
