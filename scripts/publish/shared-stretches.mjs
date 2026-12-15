@@ -6,7 +6,8 @@
 // or the opposite way within SHARE_HEADING_DEG, for SHARE_AT_LEAST_M or more without a break. A
 // line is read in pieces of PIECE_M at most, each judged at its middle against the nearest piece
 // of every other line near it, found through a grid, so a thousand lines stay fast. Lines that only
-// cross are too short together, or too far off each other's heading, to count.
+// cross are too short together, or too far off each other's heading, to count. A line that doubles
+// back along its own street runs together with itself, opposite ways: no one side fits it there.
 import { haversine, pointToSegmentM } from '../../src/shared/utils/geo.ts';
 import { stepBetween } from '../../src/features/routes/model/compass-way.ts';
 
@@ -30,9 +31,13 @@ const between = ([lng1, lat1], [lng2, lat2], t) => [
 ];
 const cellOf = ([lng, lat]) => [Math.floor(lng / CELL_DEG), Math.floor(lat / CELL_DEG)];
 
-/** A line in pieces of PIECE_M at most: each its two ends, its middle, its length and its heading. */
+/**
+ * A line in pieces of PIECE_M at most: each its two ends, its middle, its length, its heading and
+ * how far along the line its middle lies.
+ */
 function piecesOf(line) {
   const pieces = [];
+  let walked = 0;
   for (let i = 1; i < line.length; i++) {
     const [a, b] = [line[i - 1], line[i]];
     const length = haversine(a, b);
@@ -47,8 +52,10 @@ function piecesOf(line) {
         middle: between(a, b, (k + 0.5) / count),
         length: length / count,
         heading,
+        along: walked + (length * (k + 0.5)) / count,
       });
     }
+    walked += length;
   }
   return pieces;
 }
@@ -66,14 +73,17 @@ function gridOf(piecesByLine) {
   return grid;
 }
 
-/** Each other line `piece` runs together with, at its middle: line → true the same way, false opposite. */
+/**
+ * Each line `piece` runs together with, at its middle: line → true the same way, false opposite.
+ * Its own line counts only where it comes back the other way, away from the piece's own stretch.
+ */
 function alongside(piece, own, grid) {
   const [x, y] = cellOf(piece.middle);
   const nearest = new Map();
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
       for (const { line, piece: other } of grid.get([x + dx, y + dy].join()) ?? []) {
-        if (line === own) continue;
+        if (line === own && Math.abs(other.along - piece.along) <= 2 * SHARE_WITHIN_M) continue;
         const metres = pointToSegmentM(piece.middle, other.from, other.to);
         if (metres <= SHARE_WITHIN_M && metres < (nearest.get(line)?.metres ?? Infinity)) {
           nearest.set(line, { metres, heading: other.heading });
@@ -84,7 +94,7 @@ function alongside(piece, own, grid) {
   const together = new Map();
   for (const [line, { heading }] of nearest) {
     const cos = piece.heading[0] * heading[0] + piece.heading[1] * heading[1];
-    if (Math.abs(cos) >= MIN_COS) together.set(line, cos > 0);
+    if (Math.abs(cos) >= MIN_COS && !(line === own && cos > 0)) together.set(line, cos > 0);
   }
   return together;
 }
@@ -92,7 +102,8 @@ function alongside(piece, own, grid) {
 /**
  * The stretches `lines` (each an array of [lng, lat]) share, by their indexes: for each two, `a`
  * below `b`, the metres they run together the same way (`isSameWay` true) and opposite ways, each
- * the mean of what either line measures along the other. Pairs that share nothing are left out.
+ * the mean of what either line measures along the other; and a line that doubles back, `a` and
+ * `b` both its own, the metres it runs back along itself. Pairs that share nothing are left out.
  */
 export function sharedStretches(lines) {
   const piecesByLine = lines.map(piecesOf);

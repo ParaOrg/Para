@@ -8,9 +8,11 @@
 //
 // The heaviest pairs are settled first (a union–find that carries which side each joins on: a
 // maximum spanning forest), so where a group can't all agree, the lightest stretches are the ones
-// left split, and reported. Each group is then turned so its longest direction takes +1 when it
-// runs north, or east on a line that runs mainly east–west, its first point to its last. The rows
-// are read in id order, so the same rows always give the same sides.
+// left split, and reported. A direction that doubles back along its own street is split there
+// whatever its side. Each group is then turned so its longest direction takes +1 when it runs
+// north, or east on a line that runs mainly east–west, its first point to its last. The rows are
+// read in id order, so the same rows always give the same sides. A new route that becomes a
+// group's longest can turn the whole group, routes nobody touched among them.
 import { lineLength } from '../../src/shared/utils/geo.ts';
 import { boundOfStep, stepBetween } from '../../src/features/routes/model/compass-way.ts';
 import { laneOf } from '../../src/features/routes/model/lanes.ts';
@@ -105,9 +107,10 @@ export function laneSideNotes(directions) {
       : []),
     ...split
       .filter((pair) => pair.metres > SPLIT_NOTE_M)
-      .map(
-        (pair) =>
-          `${nameOf.get(pair.a)} and ${nameOf.get(pair.b)} share ${Math.round(pair.metres)} m their lane sides can't agree on, so their stripes sit on opposite sides of the road there`,
+      .map((pair) =>
+        pair.a === pair.b
+          ? `${nameOf.get(pair.a)} doubles back along its own street for ${Math.round(pair.metres)} m, so its stripe sits on both sides of the road there`
+          : `${nameOf.get(pair.a)} and ${nameOf.get(pair.b)} share ${Math.round(pair.metres)} m their lane sides can't agree on, so their stripes sit on opposite sides of the road there`,
       ),
   ];
 }

@@ -180,6 +180,33 @@ test('a jeep, a tricycle, a train, the ferry and a slot take no side; P2P and th
   assert.deepEqual(sides, { carousel: 1, p2p: 1 });
 });
 
+test('a direction that doubles back along its own street is split there, and noted', () => {
+  const there = [
+    [0, 0],
+    [0, 500],
+    [0, 1000],
+  ];
+  const back = [
+    [6, 1000],
+    [6, 500],
+  ];
+  const uTurn = direction('U', 'bus', [...there, ...back]);
+  const { split, sharedMetres } = laneSides([uTurn]);
+  assert.equal(split.length, 1);
+  assert.deepEqual([split[0].a, split[0].b], ['U', 'U']);
+  assert.ok(split[0].metres > 450 && split[0].metres <= 510, `${split[0].metres} m`);
+  assert.equal(sharedMetres, split[0].metres);
+  const [note] = laneSideNotes([{ ...uTurn, laneSide: 1 }]);
+  assert.match(note, /^Route U · U way doubles back along its own street for \d+ m/);
+  // A bend is not a doubling back, nor a line that runs on without turning.
+  const bend = direction('L', 'bus', [
+    [0, 0],
+    [0, 1000],
+    [1000, 1000],
+  ]);
+  assert.deepEqual(laneSides([bend]).split, []);
+});
+
 test('the notes name a direction with no side, and a pair split over 200 m', () => {
   const notes = laneSideNotes([
     ...TRIANGLE.map((v) => ({ ...v, laneSide: 1 })),
