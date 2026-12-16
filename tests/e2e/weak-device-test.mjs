@@ -42,6 +42,13 @@ const open = async (options, { cpuSlowdown = 1 } = {}) => {
   return { context, page, errors };
 };
 
+/** Whether the map comes to rest: what was not, when it does not, for a check to name. */
+const rests = (page) =>
+  mapIdle(page, 30_000).then(
+    () => null,
+    (e) => e.message,
+  );
+
 const errorChecks = (name, errors) => {
   check(`${name}: nothing names NaN`, !errors.some((e) => /NaN/.test(e)), errors.join(' | '));
   check(`${name}: no page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
@@ -89,7 +96,8 @@ const errorChecks = (name, errors) => {
   await page.keyboard.down('Control');
   for (let i = 0; i < PINCH_WHEELS; i++) await page.mouse.wheel(0, PINCH_STEP_PX);
   await page.keyboard.up('Control');
-  await mapIdle(page, 30_000);
+  const unrest = await rests(page);
+  check('laptop: the camera comes to rest after the pinch', !unrest, unrest ?? '');
   const pinched = await camera(page);
   const zoomed = pinched.zoom - before.zoom;
   check(
@@ -103,7 +111,7 @@ const errorChecks = (name, errors) => {
   );
   check('laptop: the centre stays finite', isFiniteCamera(pinched), JSON.stringify(pinched));
   for (let i = 0; i < 10; i++) await page.mouse.wheel(4, 6);
-  await mapIdle(page, 30_000);
+  await rests(page);
   const swiped = await camera(page);
   check(
     'laptop: a swipe after it still pans',
