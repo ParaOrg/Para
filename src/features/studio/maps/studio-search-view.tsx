@@ -33,11 +33,12 @@ interface StudioSearchViewProps {
 
 /**
  * What StudioSearch draws: in the Studio bar, the field and its list (StudioBarSearch); on the map,
- * the search's dot, and in its top-left corner a city's "Hide boundary" and, on a wide map, the
- * card for the last pick. There they stay in sight while the list is closed, and from @float they
- * stand 16 right of the panels at the map's left (the route list, a hotspot's card, the
- * Contributors panel: 16 in, 384 wide), so they never cover one; hung from the field in the bar,
- * they would.
+ * the search's dot, a city's "Hide boundary" and, on a wide map, the card for the last pick. There
+ * they stay in sight while the list is closed. From @float they stand at the map's top, 16 right
+ * of the panels at its left (the route list, a hotspot's card, the Contributors panel: 16 in, 384
+ * wide); on a narrower map at its top right, where nothing else stands, the top left being the
+ * route list's controls' (MapControlsDock) and the drawing hints'. Hung from the field in the bar,
+ * they would cover one.
  */
 export function StudioSearchView({
   map,
@@ -74,8 +75,11 @@ export function StudioSearchView({
           />,
           barSlot,
         )}
-      {/* Under the route list's controls (MapControlsDock's z-[5]). */}
-      <div className="absolute top-4 left-4 z-[4] flex w-96 max-w-[calc(100%-2rem)] flex-col items-start gap-2 @float:left-104">
+      {/* Presses through its empty part reach the map; under the route list's controls' z-[5]. */}
+      <div
+        data-testid="search-corner"
+        className="pointer-events-none absolute top-4 right-4 z-[4] flex w-96 max-w-[calc(100%-2rem)] flex-col items-end gap-2 *:pointer-events-auto @float:right-auto @float:left-104 @float:items-start"
+      >
         {!isOpen && picked && (
           <div className="hidden w-full @float:block">
             <SearchPickedCard facts={picked} />
