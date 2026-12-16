@@ -105,6 +105,26 @@ export function busWays(variants) {
 /** The share of a route's opposite-way road its sides may split: ticket 01 left 2.1% overall. */
 export const SPLIT_ALLOWED = 0.1;
 
+/** A line layer's width at `zoom`, a number or an expression of the zoom, as MapLibre works it out. */
+export function widthAt(width, zoom) {
+  if (typeof width === 'number') return width;
+  return createPropertyExpression(width, 'paint', latest.paint_line['line-width']).value.evaluate({
+    zoom,
+  });
+}
+
+/**
+ * Half the routes' tap target's width on `page`'s map now, in px: wider from street zoom once the
+ * stripes are in (stripe-reach.ts, HIT_WIDTH).
+ */
+export async function hitHalfPx(page) {
+  const [width, zoom] = await page.evaluate(() => [
+    window.__map.getPaintProperty('saved-routes-hit', 'line-width'),
+    window.__map.getZoom(),
+  ]);
+  return widthAt(width, zoom) / 2;
+}
+
 /** The stripe layer's offset for a feature at `zoom`, as MapLibre works it out. */
 export function offsetFor(expression, zoom, properties) {
   return createPropertyExpression(

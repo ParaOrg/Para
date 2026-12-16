@@ -51,6 +51,7 @@ import {
 } from './lib/harness.mjs';
 import { openingCamera } from './lib/framing.mjs';
 import { centroidOf, pointInPolygon } from './lib/geo.mjs';
+import { hitHalfPx } from './lib/mode-stripes.mjs';
 import {
   PABALIK_ID,
   PABALIK_TAP,
@@ -3397,8 +3398,17 @@ const M_PER_PX = await page.evaluate(() => {
 });
 /** How far the coarse ±20 px tap box reaches on the ground, in metres. */
 const BOX_M = 20 * M_PER_PX;
-/** Where the negative control taps: 40 px off the line. */
-const FAR_M = 40 * M_PER_PX;
+// The tap target, once the stripes are in: as wide as every lane from zoom 15, so its reach is read
+// off the map rather than assumed.
+await page
+  .waitForFunction(() => !!window.__map.getLayer('mode-stripe-bus'), null, { timeout: 15000 })
+  .catch(() => {});
+const HIT_HALF_PX = await hitHalfPx(page);
+/** How far a finger's tap finds a line: the box's corner, square to the line, and the target's half. */
+const REACH_M = (20 * Math.SQRT2 + HIT_HALF_PX) * M_PER_PX;
+/** Where the negative control taps: past that reach, with a few px to spare. */
+const FAR_PX = Math.ceil(20 * Math.SQRT2 + HIT_HALF_PX) + 4;
+const FAR_M = FAR_PX * M_PER_PX;
 console.log(
   `(at zoom ${ZOOM} a pixel is ${M_PER_PX.toFixed(2)} m, so the ±20 px tap box reaches ${Math.round(BOX_M)} m)\n`,
 );
@@ -3511,7 +3521,7 @@ if (runsPart(1)) {
             ...snapshot.routes.map((o) => distToLine(off, o.coords, ko)),
             distToHotspots(off, snapshot.polys, ko),
           );
-          return clearThere > BOX_M + 10;
+          return clearThere > REACH_M;
         });
         const score = clear + (straight ? 1e6 : 0);
         if (!best || score > best.score)
@@ -3922,7 +3932,7 @@ if (runsPart(1)) {
       left && (await isListUp()) === fanned,
       `left ${left}; list ${await isListUp()}`,
     );
-    // Negative control: 40 px out is twice as far as the box reaches — but only
+    // Negative control: FAR_PX out is past where the box and the tap target reach — but only
     // where the line does not curve back and no hotspot sits on that side, so
     // both sides of the line are measured and the clearer one is tapped.
     await closeCard();
@@ -3931,7 +3941,7 @@ if (runsPart(1)) {
     await jumpTo(page, routeA.point);
     let far = null;
     for (const side of [1, -1]) {
-      const [fx, fy] = at(40 * side);
+      const [fx, fy] = at(FAR_PX * side);
       const at40 = await unproject(page, [fx - box.x, fy - box.y]);
       const kFar = mPerDegLng(at40[1]);
       const clear = Math.min(
@@ -3940,18 +3950,18 @@ if (runsPart(1)) {
       );
       if (!far || clear > far.clear) far = { x: fx, y: fy, clear };
     }
-    if (far.clear <= BOX_M) {
+    if (far.clear <= REACH_M) {
       skip(
-        'a tap 40 px away from every line selects nothing',
-        `neither side of the line is clear 40 px out — the nearest thing is ${Math.round(far.clear)} m away, inside the ${Math.round(BOX_M)} m box`,
+        "a tap past the tap target's reach from every line selects nothing",
+        `neither side of the line is clear ${FAR_PX} px out — the nearest thing is ${Math.round(far.clear)} m away, inside the tap's ${Math.round(REACH_M)} m reach`,
       );
     } else {
       await mapTap(far.x, far.y);
       await cardsSettled(page);
       check(
-        'a tap 40 px away from every line selects nothing',
+        "a tap past the tap target's reach from every line selects nothing",
         (await card().count()) === 0,
-        `${Math.round(far.clear)} m clear`,
+        `${FAR_PX} px out, ${Math.round(far.clear)} m clear; the tap reaches ${Math.round(REACH_M)} m`,
       );
       const after = (await litIds(page)) ?? [];
       check('  nothing stays lit', after.length === 0, JSON.stringify(after));
@@ -6113,25 +6123,31 @@ if (runsPart(1)) {
       .then(() => true)
       .catch(() => false);
 
-    // The box and the hit line add up: a ±5 px box around a line drawn 18 px wide
-    // reaches 5 + 9 = 14 px from the centre — the mouse tolerance the map always
-    // had, plus the box. 20 px must be outside it.
-    const hitWidth = await dpage.evaluate(() =>
-      window.__map.getLayer('saved-routes-hit')
-        ? window.__map.getPaintProperty('saved-routes-hit', 'line-width')
-        : null,
-    );
     // The trip the first click opened moved the camera to take it in: back to
-    // the vertex, measured again, so the 20 px are 20 px from the line.
+    // the vertex, measured again, so the click's px are px from the line.
     await jumpTo(dpage, routeA.point);
+    // The box and the hit line add up: a ±5 px box around the hit line reaches 5 px past its
+    // half, read off the map (as wide as every lane from zoom 15). A click a few px past that must
+    // find nothing.
+    const hitHalf = await hitHalfPx(dpage);
+    const clickOff = Math.ceil(5 + hitHalf) + 6;
     const anchor2 = await project(dpage, routeA.point);
-    const perp2 = await perpendicular(dpage, routeA.point, neighbour, routeA.route.coords, 20);
-    await dpage.mouse.click(box.x + anchor2[0] + perp2[0] * 20, box.y + anchor2[1] + perp2[1] * 20);
+    const perp2 = await perpendicular(
+      dpage,
+      routeA.point,
+      neighbour,
+      routeA.route.coords,
+      clickOff,
+    );
+    await dpage.mouse.click(
+      box.x + anchor2[0] + perp2[0] * clickOff,
+      box.y + anchor2[1] + perp2[1] * clickOff,
+    );
     await cardsSettled(dpage);
     check(
-      'a mouse click 20 px away does not — the fine box is ±5 px on an 18 px hit line',
+      "a mouse click past the hit line's reach does not — the fine box is ±5 px on the hit line",
       (await dCard.count()) === 0,
-      `card count ${await dCard.count()} (the first one closed: ${closed}); saved-routes-hit is ${hitWidth} px wide, so a ±5 px box reaches ${5 + Number(hitWidth) / 2} px`,
+      `card count ${await dCard.count()} (the first one closed: ${closed}); saved-routes-hit is ${(2 * hitHalf).toFixed(1)} px wide, so a ±5 px box reaches ${(5 + hitHalf).toFixed(1)} px; clicked ${clickOff} px out`,
     );
 
     // A mouse can hover: over the line the pointer is a hand, and off it, where
@@ -6140,14 +6156,16 @@ if (runsPart(1)) {
     const cursor = () => dpage.evaluate(() => window.__map.getCanvas().style.cursor);
     await dpage.mouse.move(box.x + anchor2[0], box.y + anchor2[1], { steps: 4 });
     const over = await until(cursor, (c) => c === 'pointer', 2000);
-    await dpage.mouse.move(box.x + anchor2[0] + perp2[0] * 20, box.y + anchor2[1] + perp2[1] * 20, {
-      steps: 4,
-    });
+    await dpage.mouse.move(
+      box.x + anchor2[0] + perp2[0] * clickOff,
+      box.y + anchor2[1] + perp2[1] * clickOff,
+      { steps: 4 },
+    );
     const off = await until(cursor, (c) => c === '', 2000);
     check(
       'a mouse over the line turns the pointer to a hand, and off it back',
       over === 'pointer' && off === '',
-      `over "${over}", 20 px off "${off}"`,
+      `over "${over}", ${clickOff} px off "${off}"`,
     );
   }
 }
