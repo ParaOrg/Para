@@ -237,8 +237,9 @@ function BarWithSearch(props: ComponentProps<typeof StudioTopBar>) {
 // Found shown or not, for a story to say which.
 const field = (canvasElement: HTMLElement) =>
   within(canvasElement).getByRole('combobox', { name: 'Search places', hidden: true });
+// By its title: a button hidden itself has no accessible name to be found by.
 const magnifierOf = (canvasElement: HTMLElement) =>
-  within(canvasElement).getByRole('button', { name: 'Search places', hidden: true });
+  within(canvasElement).getByTitle('Search places');
 
 /**
  * The search in the bar at rest (option A, Figma 5300:3191): a grey pill 40 tall, 24 after
