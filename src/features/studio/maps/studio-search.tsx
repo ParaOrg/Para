@@ -6,6 +6,7 @@ import type { Direction } from '@/features/routes/model/routes';
 import type { AreaLoaders } from '@/features/routes/search/use-areas';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
 
+import type { StreetLoaders } from './street-files';
 import { StudioSearchView } from './studio-search-view';
 import { useAreaBoundary } from './use-area-boundary';
 import { useSearchPicks } from './use-search-picks';
@@ -36,10 +37,11 @@ interface StudioSearchProps {
    * out on the Contributors map, which has no cards: there a hotspot only moves the camera.
    */
   onOpenHotspot?: (hotspotId: string) => void;
-  /** Where the landmarks, the areas and the stores come from: the files unless given (stories). */
+  /** Where the landmarks, areas, stores and streets come from: the files unless given (stories). */
   loadLandmarks?: LoadLandmarks;
   loadAreas?: AreaLoaders;
   loadStores?: LoadStores;
+  loadStreets?: StreetLoaders;
   /**
    * A route or place taken down or put back from the search (SubjectStatusList): the map reads
    * them again. Given on the workshop, signed in; without it the search lists none.
@@ -68,7 +70,12 @@ export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: 
 
   const picks = useSearchPicks({ map, searchable, ...props });
   const area = useAreaBoundary({ map, onMark: picks.showMark, load: props.loadAreas });
-  const { spots, askStores } = useStoreSpots(map, picks.showMark, props.loadStores);
+  const { spots, askStores, statusFor } = useStoreSpots(
+    map,
+    picks.showMark,
+    props.loadStores,
+    props.loadStreets,
+  );
 
   const search = useStudioPlaceSearch({
     hotspots: searchable.hotspots,
@@ -96,7 +103,7 @@ export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: 
       search={search}
       fieldRef={fieldRef}
       area={area}
-      spots={spots}
+      spots={{ ...spots, ...statusFor(search.query) }}
       picked={picks.picked}
       mark={picks.mark}
       onFocus={askStores}

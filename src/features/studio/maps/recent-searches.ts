@@ -14,7 +14,12 @@ export const MAX_RECENT_SEARCHES = 8;
 const recentTargetSchema = z.union([
   z.object({ type: z.literal('hotspot'), hotspotId: z.string() }),
   z.object({ type: z.literal('area'), area: areaSchema }),
-  z.object({ type: z.literal('point') }),
+  // A street's box, so picking it again fits the camera to it as the first pick did; older lists
+  // have none, and read as before.
+  z.object({
+    type: z.literal('point'),
+    box: z.optional(z.tuple([z.number(), z.number(), z.number(), z.number()])),
+  }),
 ]);
 
 /** One result an editor picked, as its row showed it, and where it is. */
@@ -112,6 +117,9 @@ export function recentSearchOf(row: SearchRow): RecentSearch | null {
     const { area } = row.match;
     return { ...facts, point: area.label, target: { type: 'area', area } };
   }
-  const point = row.type === 'spot' ? row.match.spot.point : row.match.landmark.point;
-  return { ...facts, point, target: { type: 'point' } };
+  if (row.type === 'spot') {
+    const { point, box } = row.match.spot;
+    return { ...facts, point, target: box ? { type: 'point', box } : { type: 'point' } };
+  }
+  return { ...facts, point: row.match.landmark.point, target: { type: 'point' } };
 }

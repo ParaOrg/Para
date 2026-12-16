@@ -1,0 +1,10 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"ey","places":["Antipolo","Fortune","General Trias","Kristong Hari","Marcelo Green Village","Marikina","Meycauayan","Parañaque","Pasong Camachile II","Perez","Quezon City"],
+"streets":[
+["w32725524","Birds Eyeview Street",2,5,1,121.12991,14.65491,121.13196,14.65534,121.13099,14.65494],
+["w28120883","Cat's Eye Extension",2,7,4,121.03795,14.46284,121.03951,14.46605,121.03877,14.46497],
+["w666005386","Cat's Eye Street",2,7,4,121.03795,14.46517,121.03801,14.46671,121.03797,14.46569],
+["w51758361","Eyebright Drive",2,0,-1,121.19007,14.57848,121.19009,14.58074,121.19008,14.58073],
+["w5545666","Eymard Drive",2,10,3,121.02547,14.62296,121.02806,14.62419,121.02685,14.62412,["Sunnyside Drive"]],
+["w595035732","Golden Eye Street",2,2,8,120.88883,14.35689,120.88887,14.35885,120.88884,14.35885],
+["w24822940","Saint Julian Eymard Street",2,6,9,120.99264,14.76355,120.99953,14.76465,120.99518,14.76445]
+]}

@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useState } from 'react';
 
+import { fitArea } from '@/features/routes/map/area-outline';
 import { lookAt } from '@/features/routes/map/look-at';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import { boxToOpen, type SearchRow } from '@/features/routes/search/search-rows';
@@ -30,8 +31,9 @@ export interface SearchMarkAt {
 /**
  * What a studio search pick does on the map. A saved hotspot opens its card, as a tap on its box
  * does; a draft (no card yet), anything found while a line is drawn, a landmark, a store or a
- * recent point takes the camera there and leaves the search's dot; an area is the area source's
- * (an outline, or a barangay's dot). Whatever opens no card is `picked`, said under the field.
+ * recent point takes the camera there (fitted to a street's length) and leaves the search's dot;
+ * an area is the area source's (an outline, or a barangay's dot). Whatever opens no card is
+ * `picked`, said under the field.
  * `showMark` is the areas' and the spots' way to the dot, so it is given before the sources.
  */
 export function useSearchPicks({ map, searchable, isDrawing, onOpenHotspot }: SearchPicksInputs) {
@@ -73,7 +75,10 @@ export function useSearchPicks({ map, searchable, isDrawing, onOpenHotspot }: Se
     let isCardOpen = false;
     if (hotspot) isCardOpen = openOrLook(hotspot);
     else if (target.type === 'area') areas.onPick(target.area);
-    else lookAndMark(recent.point);
+    else if (target.type === 'point' && target.box) {
+      fitArea(map, target.box);
+      showMark(recent.point);
+    } else lookAndMark(recent.point);
     setPicked(isCardOpen ? null : { ...recent, note: null });
   };
 
