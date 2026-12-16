@@ -153,8 +153,8 @@ const PALETTE_C = [
   ['highway_path', 'line-color', '#bab9c1'],
   ['railway', 'line-color', '#d7d6db'],
   ['railway_transit', 'line-color', '#d7d6db'],
-  ['detail-landmarks', 'text-color', '#5e5b67'],
-  ['detail-places', 'text-color', '#5e5b67'],
+  ['detail-landmarks', 'text-color', '#4f4c57'],
+  ['detail-places', 'text-color', '#4f4c57'],
   ['detail-house-numbers', 'text-color', '#868391'],
   ['detail-rail-stops', 'text-color', '#3d5a73'],
 ];

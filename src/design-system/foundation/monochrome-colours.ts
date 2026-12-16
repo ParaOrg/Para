@@ -21,7 +21,7 @@ export const MONOCHROME_PAINT = {
   'Paint/basemap-tunnel': '#e5e4e7', // an underpass, under a dashed edge
   'Paint/basemap-path': '#bab9c1', // a path or footbridge, dashed
   'Paint/basemap-rail': '#d7d6db', // the railways
-  'Paint/basemap-place-name': '#5e5b67', // the landmarks' and other places' names
+  'Paint/basemap-place-name': '#4f4c57', // the landmarks' and other places' names
   'Paint/basemap-house-number': '#868391', // house numbers from z17
   'Paint/basemap-transit': '#3d5a73', // rail station names: blue, not a gray
 } as const satisfies Record<`Paint/${string}`, `#${string}`>;
