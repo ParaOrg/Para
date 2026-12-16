@@ -1,13 +1,14 @@
 // The map's container is marked while Satellite's photo is its ground
-// (src/features/routes/map/photo-ground.ts), so the labels beside the line write in white there and
-// their circles are dark inside, and only there.
+// (src/features/routes/map/photo-ground.ts), and the trip's labels and circles change their look
+// there alone (photo-looks.ts): every drawn design keeps its own.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/photo-ground-test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DEFAULT_BASEMAP, styleToDraw } from '../../src/features/routes/map/basemap.ts';
-import { PHOTO_DOT, PHOTO_WORDS } from '../../src/features/routes/map/livery-line.ts';
+import { LINE_SURFACE } from '../../src/features/routes/map/livery-line.ts';
+import * as PHOTO_LOOKS from '../../src/features/routes/map/photo-looks.ts';
 import {
   PHOTO_GROUND,
   PHOTO_LAYER,
@@ -81,10 +82,33 @@ test('the container is marked while the photo is drawn, from the opening through
   assert.equal(map.attributes.has(PHOTO_GROUND), false, 'a drawn design takes the mark off');
 });
 
-test("the labels' and circles' photo looks read the attribute the container is marked with", () => {
-  for (const classes of [PHOTO_WORDS, PHOTO_DOT]) {
-    assert.match(classes, new RegExp(`(^| )in-${PHOTO_GROUND}:`));
+test('every photo look is a variant of the attribute the container is marked with, and nothing else', () => {
+  const { PHOTO_DOT, PHOTO_LINE_RING, PHOTO_PILL, PHOTO_POINTER, PHOTO_RAIL } = PHOTO_LOOKS;
+  const classes = [
+    PHOTO_PILL,
+    PHOTO_POINTER,
+    ...Object.values(PHOTO_LINE_RING),
+    ...Object.values(PHOTO_RAIL),
+  ]
+    .join(' ')
+    .split(' ');
+  for (const name of classes) assert.ok(name.startsWith(`in-${PHOTO_GROUND}:`), name);
+  // The circle's white is its one look off the photo: Content/inverse, as before.
+  assert.deepEqual(PHOTO_DOT.split(' '), [
+    'bg-content-inverse',
+    `in-${PHOTO_GROUND}:bg-surface-inverse`,
+  ]);
+});
+
+test("on the photo a circle rings in the line's own colour, LINE_SURFACE's", () => {
+  for (const [livery, rail] of Object.entries(PHOTO_LOOKS.PHOTO_RAIL)) {
+    assert.equal(rail, `in-${PHOTO_GROUND}:${LINE_SURFACE[livery]}`, livery);
   }
-  assert.match(PHOTO_WORDS, /:text-content-inverse$/);
-  assert.match(PHOTO_DOT, /^bg-content-inverse in-data-photo-ground:bg-surface-inverse$/);
+  for (const [colour, ring] of Object.entries(PHOTO_LOOKS.PHOTO_LINE_RING)) {
+    assert.equal(
+      ring,
+      `in-${PHOTO_GROUND}:${LINE_SURFACE[colour].replace(/^bg-/, 'ring-')}`,
+      colour,
+    );
+  }
 });

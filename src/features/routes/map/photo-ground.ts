@@ -2,8 +2,8 @@
 export const PHOTO_LAYER = 'imagery';
 
 /**
- * The attribute on the map's container while its ground is the photo. The labels drawn in the
- * line's colour read it to write in white there (PHOTO_WORDS in livery-line.ts, whose Tailwind
+ * The attribute on the map's container while its ground is the photo. The trip's labels and
+ * circles beside the line read it to change their look there (photo-looks.ts, whose Tailwind
  * variant spells the same name).
  */
 export const PHOTO_GROUND = 'data-photo-ground';

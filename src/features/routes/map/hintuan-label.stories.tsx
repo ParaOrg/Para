@@ -211,23 +211,30 @@ export const MetroRailWayThreePaled: Story = {
 };
 
 /**
- * Over Satellite's photo (the map's container marked by photo-ground.ts): the dot ringed in the
- * line's colour, an E-Jeep's grey, and dark inside; the name in white on the line's pill.
+ * Over Satellite's photo (the map's container marked by photo-ground.ts), an E-Jeep's: the dot
+ * ringed in the line's own grey, not the card's lighter one, and dark inside; the name a dark pill
+ * with white words, ringed in the line's grey. Off the photo, the drawn designs' look.
  */
 export const OnThePhoto: Story = {
   args: { variant: 'hintuan', livery: 'ejeep' },
   play: async ({ canvasElement }) => {
-    canvasElement.setAttribute('data-photo-ground', '');
     const dot = dotOf(canvasElement);
-    await expect(getComputedStyle(dot).backgroundColor).toBe(
-      wornBy('bg-card-ejeep-surface-border'),
-    );
     const centre = dot.firstElementChild;
     if (!centre) throw new Error('no centre rendered');
-    await expect(getComputedStyle(centre).backgroundColor).toBe(wornBy('bg-surface-inverse'));
-    // Content/inverse, the white the label's words take there.
-    await expect(getComputedStyle(partOf(canvasElement, 'label')).color).toBe(
-      wornBy('bg-content-inverse'),
+    const pill = partOf(canvasElement, 'name');
+    await expect(getComputedStyle(dot).backgroundColor).toBe(wornBy('bg-card-ejeep-surface'));
+    await expect(getComputedStyle(centre).backgroundColor).toBe(wornBy('bg-content-inverse'));
+    await expect(getComputedStyle(pill).backgroundColor).toBe(
+      wornBy('bg-card-ejeep-surface-border'),
     );
+
+    canvasElement.setAttribute('data-photo-ground', '');
+    const line = wornBy('bg-card-ejeep-surface-border');
+    await expect(getComputedStyle(dot).backgroundColor).toBe(line);
+    await expect(getComputedStyle(centre).backgroundColor).toBe(wornBy('bg-surface-inverse'));
+    await expect(getComputedStyle(pill).backgroundColor).toBe(wornBy('bg-surface-inverse'));
+    // Content/inverse, the white the words take on the dark pill.
+    await expect(getComputedStyle(pill).color).toBe(wornBy('bg-content-inverse'));
+    await expect(getComputedStyle(pill).boxShadow).toContain(line);
   },
 };

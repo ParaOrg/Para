@@ -1815,10 +1815,10 @@ if (RUNS_ONE_OFFS) {
           document.body.append(probe);
           const cardPale = getComputedStyle(probe).backgroundColor;
           // The line's colour is a card's surface in the trip's livery (livery-line.ts): read off
-          // LINE_SURFACE's classes, the colour the map draws the trip's line in.
-          const { LINE_SURFACE } = await import('/src/features/routes/map/livery-line.ts');
+          // CARD_SURFACE's classes, the colour the map draws the trip's line in.
+          const { CARD_SURFACE } = await import('/src/features/routes/cards/livery-card.ts');
           probe.style.backgroundColor = '';
-          probe.className = LINE_SURFACE[livery] ?? '';
+          probe.className = CARD_SURFACE[livery] ?? '';
           const lineColour = getComputedStyle(probe).backgroundColor;
           probe.remove();
           return {

@@ -6,9 +6,8 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { LINE_SURFACE } from './livery-line';
 import { StationLabels } from './station-labels';
-import { CARD_SURFACE_PALE } from '../cards/livery-card';
+import { CARD_SURFACE, CARD_SURFACE_PALE } from '../cards/livery-card';
 import type { Hotspot } from '../model/hotspots';
 import type { Direction } from '../model/routes';
 import type { TimelineRow } from '../model/timeline';
@@ -184,7 +183,7 @@ export const AtRest: Story = {
       await expect(station).not.toHaveAttribute('data-far');
       await expect(labelOpacity(station)).toBe('1');
       await expect(getComputedStyle(dotOf(station)).backgroundColor).toBe(
-        wornBy(LINE_SURFACE['uv-express']),
+        wornBy(CARD_SURFACE['uv-express']),
       );
     }
     // Given `onPick`, as the studio does: each dot and its name are one button, named for the row.
@@ -244,7 +243,7 @@ export const WithARide: Story = {
     await expect(inside).not.toHaveAttribute('data-paled');
     await expect(labelOpacity(inside)).toBe('1');
     await expect(getComputedStyle(dotOf(inside)).backgroundColor).toBe(
-      wornBy(LINE_SURFACE['uv-express']),
+      wornBy(CARD_SURFACE['uv-express']),
     );
   },
 };
