@@ -569,10 +569,11 @@ check(
   });
   for (let i = 0; i < 8; i++) {
     let slow = false;
+    let seen = 0;
     const held = /routing\.openstreetmap\.de|route\/v1\/driving/;
     const handler = async (route) => {
       probe.push(`${ms()} handler slow=${slow} ${short(route.request().url())}`);
-      if (slow) await new Promise((r) => setTimeout(r, 2500));
+      if (slow) await new Promise((r) => setTimeout(r, i >= 5 && seen++ === 1 ? 5000 : 2500));
       await route
         .fallback()
         .catch((e) => probe.push(`${ms()} fallback threw ${e.message.slice(0, 80)}`));
@@ -594,6 +595,9 @@ check(
     await page.getByRole('button', { name: 'Put back' }).tap();
     slow = false;
     probe.push(`${ms()} put back`);
+    probe.push(
+      `${ms()} snapping in innerText: ${await page.evaluate(() => document.body.innerText.includes('snapping…'))}`,
+    );
     await page.waitForTimeout(3000);
     await settle();
     const last = (await segs()).sort((a, z) => a.properties.index - z.properties.index).at(-1);
