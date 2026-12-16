@@ -14,7 +14,11 @@
 // stops at a hintuan beside it (ADR 0013) also lists those boxes, `beside`,
 // each with where its stretch lies along the file's line, the stretches last
 // in `pass`, one each; its key counts them. The field is left out when there
-// are none, so the file and its key stay what an app from before reads.
+// are none, so the file and its key stay what an app from before reads. A
+// road direction's file ends with its stripe's breaks, `stripes`
+// (stripe-breaks.mjs): where its stripe steps sideways, and to where. An app
+// from before ignores them, and one without them draws the stripes in fixed
+// lanes.
 import {
   LINE_FILE_SCHEMA,
   lineFileSchema,
@@ -31,11 +35,17 @@ export { LINE_FILE_SCHEMA };
  * stops in every shape; the app reads shape 5), so the key is the one the app works out — and
  * beside the boxes of `hotspots` (the index's, every one) it stops at beside its line,
  * judged on `fullLine`, its line as stored, as the studio links them (the line
- * as published when none is given; besideForFile). No date in it: a file changes only when its line does, or a
- * hintuan near it (its stretches and their key). Key order is the file's
- * contract; keep it fixed.
+ * as published when none is given; besideForFile), and its stripe's breaks, `stripes`, when it has a
+ * stripe. No date in it: a file changes only when its line does, a hintuan near it (its stretches
+ * and their key), or the modes alongside it. Key order is the file's contract; keep it fixed.
  */
-export function lineFileText(v, boxes, hotspots = [], fullLine = v.shape?.coordinates ?? []) {
+export function lineFileText(
+  v,
+  boxes,
+  hotspots = [],
+  fullLine = v.shape?.coordinates ?? [],
+  stripes = undefined,
+) {
   const beside = besideForFile(v, hotspots, fullLine);
   const { pass, passKey, beside: listed } = linePass(v, boxes, beside);
   const file = {
@@ -45,10 +55,15 @@ export function lineFileText(v, boxes, hotspots = [], fullLine = v.shape?.coordi
     pass,
     passKey,
     ...(listed.length > 0 ? { beside: listed } : {}),
+    ...(stripes ? { stripes } : {}),
   };
   const read = lineFileSchema.safeParse(file);
   if (!read.success) {
     throw new Error(`${v.id}: not a line file the app reads: ${read.error.issues[0]?.message}`);
+  }
+  // The reader drops breaks it can't read rather than refuse the line: here they must all read.
+  if (stripes && read.data.stripes?.length !== stripes.length) {
+    throw new Error(`${v.id}: stripe breaks the app would not read`);
   }
   return JSON.stringify(file) + '\n';
 }

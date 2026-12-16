@@ -306,9 +306,9 @@ const stops = index.stops;
 
 /**
  * What the routes' effect laid out before 2026-10-04, word for word, with
- * the two properties added since: `line`, the train line a route runs on, ''
+ * the one property added since: `line`, the train line a route runs on, ''
  * for every other, which picks the resting layer that draws it (a train's
- * pale); and `side`, the side of the road its stripe takes, +1 where the row has none.
+ * pale).
  */
 const routesBefore = (rows) => ({
   type: 'FeatureCollection',
@@ -323,7 +323,6 @@ const routesBefore = (rows) => ({
         name: v.route?.name ?? '',
         mode: v.route?.mode ?? 'jeepney',
         line: isRailLine(v.route?.routeCode) ? v.route.routeCode : '',
-        side: v.laneSide ?? 1,
       },
       geometry: { type: 'LineString', coordinates: line },
     })),

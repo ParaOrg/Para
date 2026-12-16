@@ -32,10 +32,11 @@ const between = ([lng1, lat1], [lng2, lat2], t) => [
 const cellOf = ([lng, lat]) => [Math.floor(lng / CELL_DEG), Math.floor(lat / CELL_DEG)];
 
 /**
- * A line in pieces of PIECE_M at most: each its two ends, its middle, its length, its heading and
- * how far along the line its middle lies.
+ * A line in pieces of PIECE_M at most: each its two ends, its middle, its length, its heading, how
+ * far along the line its middle lies, and where it starts: the index of the line's point before
+ * it plus the share of the way on to the next (`at`).
  */
-function piecesOf(line) {
+export function piecesOf(line) {
   const pieces = [];
   let walked = 0;
   for (let i = 1; i < line.length; i++) {
@@ -53,6 +54,7 @@ function piecesOf(line) {
         length: length / count,
         heading,
         along: walked + (length * (k + 0.5)) / count,
+        at: i - 1 + k / count,
       });
     }
     walked += length;
@@ -61,7 +63,7 @@ function piecesOf(line) {
 }
 
 /** Every line's pieces, filed by the cell their middle falls in. */
-function gridOf(piecesByLine) {
+export function gridOf(piecesByLine) {
   const grid = new Map();
   piecesByLine.forEach((pieces, line) => {
     for (const piece of pieces) {
@@ -77,7 +79,7 @@ function gridOf(piecesByLine) {
  * Each line `piece` runs together with, at its middle: line → true the same way, false opposite.
  * Its own line counts only where it comes back the other way, away from the piece's own stretch.
  */
-function alongside(piece, own, grid) {
+export function alongside(piece, own, grid) {
   const [x, y] = cellOf(piece.middle);
   const nearest = new Map();
   for (let dx = -1; dx <= 1; dx++) {

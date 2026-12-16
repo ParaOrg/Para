@@ -2,6 +2,7 @@ import { lineFileSchema } from './line-file-schema';
 import { LINES_URL } from './map-file';
 import type { LineStringGeoJSON } from '../model/geojson-schema';
 import { keepLinePass } from '../model/published-pass';
+import { keepStripeBreaks } from '../model/stripe-breaks';
 
 const lines = new Map<string, Promise<LineStringGeoJSON | null>>();
 
@@ -13,7 +14,8 @@ const lines = new Map<string, Promise<LineStringGeoJSON | null>>();
  * The orange stretches the file brings with the line are kept under the line
  * itself (published-pass.ts), and painted only if they were worked out against the
  * index's own hintuans; otherwise, and for a file without them, the map works
- * them out itself (pass-stretches.ts, stretchesPast).
+ * them out itself (pass-stretches.ts, stretchesPast). So are its stripe's
+ * breaks (stripe-breaks.ts), for the public map's stripes.
  */
 export function fetchLine(id: string): Promise<LineStringGeoJSON | null> {
   let line = lines.get(id);
@@ -45,5 +47,6 @@ export function readLineFile(raw: unknown, id: string): LineStringGeoJSON | null
   const file = parsed.data;
   if (!file.shape) return null;
   keepLinePass(file.shape, file);
+  keepStripeBreaks(file.shape, file.stripes);
   return file.shape;
 }
