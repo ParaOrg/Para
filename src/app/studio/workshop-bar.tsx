@@ -25,6 +25,8 @@ interface WorkshopBarProps {
   studioView: ReturnType<typeof useStudioMap>;
   /** Where the place search draws its field (StudioTopBar). */
   searchSlotRef: Ref<HTMLDivElement>;
+  /** A sheet is open over the map: the search is out of reach, as the map is. */
+  isSearchInert: boolean;
 }
 
 /**
@@ -38,6 +40,7 @@ export function WorkshopBar({
   hotspots,
   studioView,
   searchSlotRef,
+  isSearchInert,
 }: WorkshopBarProps) {
   const { studioMap, isCovered, chooseSwitchOption } = studioView;
   // Routes, not directions: a route is two rows, one of them perhaps an empty slot, so counting
@@ -53,6 +56,7 @@ export function WorkshopBar({
       value={isCovered ? 'osm-routes' : studioMap}
       onChange={handleChange}
       searchSlotRef={searchSlotRef}
+      isSearchInert={isSearchInert}
       account={
         <AccountMenu
           email={session ? (session.user.email ?? '') : null}

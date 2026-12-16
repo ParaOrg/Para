@@ -386,3 +386,121 @@ export const PhoneSearchOpen: Story = {
     await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
   },
 };
+
+/** The folded field opened from the magnifier: "/" until the caret is in it (SlashFocuses). */
+async function openWithSlash(canvasElement: HTMLElement) {
+  await waitFor(async () => {
+    await userEvent.keyboard('/');
+    await expect(field(canvasElement)).toHaveFocus();
+  });
+}
+
+/**
+ * Folded by a press outside it (on the map), the field opened again lists again: the list the
+ * press closed comes back with it, here the results for what is still typed.
+ */
+export const SearchFoldedReopens: Story = {
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await openWithSlash(canvasElement);
+    await userEvent.keyboard('cubao');
+    await expect(await canvas.findByRole('listbox', { name: 'Search results' })).toBeVisible();
+    await userEvent.click(document.body);
+    await expect(magnifierOf(canvasElement)).toBeVisible();
+    await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
+    await openWithSlash(canvasElement);
+    await expect(await canvas.findByRole('listbox', { name: 'Search results' })).toBeVisible();
+  },
+};
+
+/**
+ * Opened from the magnifier, Esc never clears what is typed (the ✕ does): with the list showing
+ * the first Esc closes it, the next folds the field, the text kept for the next time.
+ */
+export const SearchFoldedEscape: Story = {
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await openWithSlash(canvasElement);
+    await userEvent.keyboard('cubao');
+    await expect(await canvas.findByRole('listbox', { name: 'Search results' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
+    await expect(field(canvasElement)).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await expect(magnifierOf(canvasElement)).toHaveFocus();
+    await expect(field(canvasElement)).toHaveDisplayValue('cubao');
+  },
+};
+
+/** A pick, then Esc: the field folds with the pick's name left in it, the pick left on the map. */
+export const SearchFoldedPickThenEscape: Story = {
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await openWithSlash(canvasElement);
+    await userEvent.keyboard('cubao');
+    const results = await canvas.findByRole('listbox', { name: 'Search results' });
+    await waitFor(() =>
+      expect(within(results).getAllByRole('option')[0]).toHaveTextContent('Cubao'),
+    );
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
+    await expect(field(canvasElement)).toHaveDisplayValue(/Cubao/);
+    await userEvent.keyboard('{Escape}');
+    await expect(magnifierOf(canvasElement)).toHaveFocus();
+    await expect(field(canvasElement)).toHaveDisplayValue(/Cubao/);
+  },
+};
+
+/** A save sheet open over the workshop: the search is out of reach, "/" opening nothing. */
+export const SearchUnderASheet: Story = {
+  args: { isSearchInert: true },
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.keyboard('/');
+    await expect(field(canvasElement)).not.toHaveFocus();
+    await expect(magnifierOf(canvasElement)).not.toHaveFocus();
+    await expect(field(canvasElement)).not.toBeVisible();
+  },
+};
+
+/**
+ * A 768 window: too narrow for the switch beside the name and the magnifier, so the bar keeps its
+ * phone layout (the views menu, the magnifier by the account) until 832 (`--container-bar-wide`).
+ */
+export const SearchAt768: Story = {
+  parameters: { phone: 'w-192' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
+    const views = canvas.getByRole('button', { name: 'Studio view, Playground' });
+    const magnifier = magnifierOf(canvasElement).getBoundingClientRect();
+    const account = canvas.getByRole('button', { name: /^Account, / }).getBoundingClientRect();
+    await expect(canvas.queryByRole('radiogroup')).toBeNull();
+    await expect(views).toBeVisible();
+    await expect(views.getBoundingClientRect().left).toBeGreaterThanOrEqual(brand.right);
+    await expect(magnifier.left).toBeGreaterThanOrEqual(views.getBoundingClientRect().right);
+    await expect(Math.round(account.left - magnifier.right)).toBe(8);
+  },
+};
+
+/** An 832 window, the narrowest with the switch: the magnifier 24 or more before it. */
+export const SearchAt832: Story = {
+  parameters: { phone: 'w-208' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
+    const magnifier = magnifierOf(canvasElement).getBoundingClientRect();
+    const group = canvas.getByRole('radiogroup', { name: 'Studio view' }).getBoundingClientRect();
+    await expect(Math.round(magnifier.left - brand.right)).toBe(24);
+    await expect(magnifier.right + 24).toBeLessThanOrEqual(group.left);
+  },
+};

@@ -6,7 +6,7 @@ import type { AreaSource } from '@/features/routes/search/use-areas';
 import { ArrowLeftIcon } from '@/shared/ui/arrow-left-icon';
 import { cn } from '@/shared/utils/cn';
 
-import { MagnifierIcon } from './search-icons';
+import { SearchOpener } from './search-opener';
 import { StudioSearchDrop } from './studio-search-drop';
 import { StudioSearchField } from './studio-search-field';
 import { optionId } from './studio-search-results';
@@ -30,8 +30,8 @@ interface StudioBarSearchProps {
  * 5300:3087): the field 24 after "Para Studio", filling the room up to the view switch, at most
  * 360. With under 240 of room (`--container-bar-search`, a window under about 1230) or on a phone,
  * it folds into a magnifier; pressed, or "/", the field spreads across the bar (useSearchFold),
- * on a phone with a back arrow in front. It reads two widths: the bar's own (`bar`, a phone
- * under 768) and the room the bar leaves it (`search`). Its list hangs from it (StudioSearchDrop).
+ * on a phone with a back arrow in front. It reads two widths: the bar's own (`bar`, a phone under
+ * `@bar-wide`) and the room the bar leaves it (`search`). Its list hangs from it (StudioSearchDrop).
  */
 export function StudioBarSearch({
   search,
@@ -43,6 +43,7 @@ export function StudioBarSearch({
   const { rootRef, isSpread, spread, foldBack, handleBlur } = useSearchFold({
     fieldRef,
     openerRef,
+    onSpread: search.handleFieldClick,
     onFold: search.handleClose,
   });
   const isOpen = search.isTyping || search.isRecent;
@@ -65,12 +66,12 @@ export function StudioBarSearch({
         handleBlur(event);
       }}
       className={cn(
-        'flex min-w-0 flex-1 items-center gap-2 @3xl/bar:relative',
-        isSpread && '-ml-1 @3xl/bar:ml-0',
+        'flex min-w-0 flex-1 items-center gap-2 @bar-wide/bar:relative',
+        isSpread && '-ml-1 @bar-wide/bar:ml-0',
       )}
     >
       {isSpread && (
-        <span className="flex @3xl/bar:hidden">
+        <span className="flex @bar-wide/bar:hidden">
           <IconButton
             variant="plain"
             size="small"
@@ -81,26 +82,12 @@ export function StudioBarSearch({
           />
         </span>
       )}
-      <div className="@container/search flex min-w-8 flex-1 items-center justify-end @3xl/bar:min-w-0 @3xl/bar:justify-start">
-        <button
-          ref={openerRef}
-          type="button"
-          aria-label="Search places"
-          aria-expanded={isSpread}
-          title="Search places"
-          onClick={spread}
-          className={cn(
-            'size-8 shrink-0 rounded-full bg-surface-secondary p-1.5 text-content-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface',
-            // On a phone 8 from the account, which the bar sets 12 from what comes before it.
-            isSpread ? 'hidden' : '-mr-1 block @3xl/bar:mr-0 @3xl/bar:@bar-search/search:hidden',
-          )}
-        >
-          <MagnifierIcon />
-        </button>
+      <div className="@container/search flex min-w-8 flex-1 items-center justify-end @bar-wide/bar:min-w-0 @bar-wide/bar:justify-start">
+        <SearchOpener ref={openerRef} isSpread={isSpread} onOpen={spread} />
         <div
           className={cn(
             'min-w-0 flex-1',
-            isSpread ? 'block' : 'hidden max-w-90 @3xl/bar:@bar-search/search:block',
+            isSpread ? 'block' : 'hidden max-w-90 @bar-wide/bar:@bar-search/search:block',
           )}
         >
           <StudioSearchField
@@ -113,9 +100,11 @@ export function StudioBarSearch({
               fieldRef.current?.focus();
             }}
             onKeyDown={(event) => {
-              search.handleKeyDown(event);
-              // An Esc the search has no use for folds the spread field away.
-              if (!isSpread || event.key !== 'Escape' || event.defaultPrevented) return;
+              // Opened from the magnifier, Esc never clears (✕ does): it closes the list, then
+              // folds the field, the last pick left as it is.
+              const isFoldingEscape = isSpread && event.key === 'Escape';
+              if (!isFoldingEscape || isOpen) search.handleKeyDown(event);
+              if (!isFoldingEscape || event.defaultPrevented) return;
               event.preventDefault();
               foldBack();
             }}

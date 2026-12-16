@@ -18,8 +18,8 @@ interface AreaBoundaryProps {
 
 /**
  * The outline of the city or municipality area search picked, and the chip that hides it (the
- * Studio search proposal's HideBoundaryChip, 5114:2772) in the map's corner where it stood under
- * the search field. The live region is always mounted, so a screen reader hears its text change.
+ * Studio search proposal's HideBoundaryChip, 5114:2772), in the map's corner (StudioSearchView).
+ * The live region is always mounted, so a screen reader hears its text change.
  */
 export function AreaBoundary({
   map,

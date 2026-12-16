@@ -5,6 +5,8 @@ interface SearchFoldInputs {
   fieldRef: RefObject<HTMLInputElement | null>;
   /** The magnifier the field folds into. */
   openerRef: RefObject<HTMLButtonElement | null>;
+  /** The field spread: its list may open again, as a press on the field opens it. */
+  onSpread: () => void;
   /** The field folded away: its list closes, so it never hangs from the magnifier. */
   onFold: () => void;
 }
@@ -15,32 +17,33 @@ interface SearchFoldInputs {
  * in it. Esc and a phone's back arrow fold it again, the focus back on the magnifier; so does a
  * press anywhere outside the search, or the focus going elsewhere, which leave the focus be.
  */
-export function useSearchFold({ fieldRef, openerRef, onFold }: SearchFoldInputs) {
+export function useSearchFold({ fieldRef, openerRef, onSpread, onFold }: SearchFoldInputs) {
   const [isSpread, setIsSpread] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-
-  const foldAway = () => {
-    setIsSpread(false);
-    onFold();
-  };
+  // The caller's newest, read when a press comes: the listener below stays the one while spread.
+  const onFoldRef = useRef(onFold);
+  useEffect(() => {
+    onFoldRef.current = onFold;
+  });
 
   useEffect(() => {
     if (!isSpread) return;
     const handlePointerDown = (event: PointerEvent) => {
       if (event.target instanceof Node && rootRef.current?.contains(event.target)) return;
       setIsSpread(false);
-      onFold();
+      onFoldRef.current();
     };
     // Captured: the map takes its own presses before they could bubble here.
     document.addEventListener('pointerdown', handlePointerDown, true);
     return () => document.removeEventListener('pointerdown', handlePointerDown, true);
-  }, [isSpread, onFold]);
+  }, [isSpread]);
 
   return {
     rootRef,
     isSpread,
     /** The magnifier pressed: drawn at once, so the field shows before it takes the caret. */
     spread: () => {
+      onSpread();
       flushSync(() => setIsSpread(true));
       fieldRef.current?.focus();
     },
@@ -56,7 +59,9 @@ export function useSearchFold({ fieldRef, openerRef, onFold }: SearchFoldInputs)
      */
     handleBlur: (event: FocusEvent<HTMLElement>) => {
       const next = event.relatedTarget;
-      if (isSpread && next instanceof Node && !event.currentTarget.contains(next)) foldAway();
+      if (!isSpread || !(next instanceof Node) || event.currentTarget.contains(next)) return;
+      setIsSpread(false);
+      onFold();
     },
   };
 }

@@ -33,9 +33,11 @@ interface StudioSearchViewProps {
 
 /**
  * What StudioSearch draws: in the Studio bar, the field and its list (StudioBarSearch); on the map,
- * the search's dot, and in the map's top-left corner, 16 right of the panels there (the route list,
- * a hotspot's card, the Contributors panel: 16 in, 384 wide), the card for the last pick and a
- * city's "Hide boundary", where they stood under the field when it floated on the map.
+ * the search's dot, and in its top-left corner a city's "Hide boundary" and, on a wide map, the
+ * card for the last pick. There they stay in sight while the list is closed, and from @float they
+ * stand 16 right of the panels at the map's left (the route list, a hotspot's card, the
+ * Contributors panel: 16 in, 384 wide), so they never cover one; hung from the field in the bar,
+ * they would.
  */
 export function StudioSearchView({
   map,
@@ -73,8 +75,12 @@ export function StudioSearchView({
           barSlot,
         )}
       {/* Under the route list's controls (MapControlsDock's z-[5]). */}
-      <div className="absolute top-4 left-104 z-[4] hidden w-96 flex-col items-start gap-2 @float:flex">
-        {!isOpen && picked && <SearchPickedCard facts={picked} />}
+      <div className="absolute top-4 left-4 z-[4] flex w-96 max-w-[calc(100%-2rem)] flex-col items-start gap-2 @float:left-104">
+        {!isOpen && picked && (
+          <div className="hidden w-full @float:block">
+            <SearchPickedCard facts={picked} />
+          </div>
+        )}
         <AreaBoundary map={map} {...area.control} onReturnFocus={focusSearch} />
       </div>
       {map && mark && <SearchMark key={mark.id} map={map} at={mark.at} />}

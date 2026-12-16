@@ -56,10 +56,10 @@ export function StudioSearchPanel(props: StudioSearchPanelProps) {
   const rows = listedRows(groups);
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col bg-bg-surface pt-1 @3xl/bar:flex-none @3xl/bar:rounded-xl @3xl/bar:shadow-large">
+    <div className="flex min-h-0 w-full flex-1 flex-col bg-bg-surface pt-1 @bar-wide/bar:flex-none @bar-wide/bar:rounded-xl @bar-wide/bar:shadow-large">
       {!isPasted && <SearchScopeChips scope={props.scope} onScopeChange={props.onScopeChange} />}
       {/* The list scrolls within the window; the chips and the keys stay put. */}
-      <div className="min-h-0 flex-1 overflow-y-auto @3xl/bar:max-h-[calc(100dvh-14rem)] @3xl/bar:flex-none">
+      <div className="min-h-0 flex-1 overflow-y-auto @bar-wide/bar:max-h-[calc(100dvh-14rem)] @bar-wide/bar:flex-none">
         {!isTyping && props.recents.length > 0 && (
           <StudioSearchRecents
             id={listId}
@@ -112,7 +112,7 @@ export function StudioSearchPanel(props: StudioSearchPanelProps) {
         )}
         {isTyping && <SearchLookUp query={query} />}
       </div>
-      <div className="hidden @3xl/bar:block">
+      <div className="hidden @bar-wide/bar:block">
         <SearchKeyHints canForget={!isTyping && props.recents.length > 0} />
       </div>
     </div>

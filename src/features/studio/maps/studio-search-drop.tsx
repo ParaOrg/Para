@@ -29,7 +29,7 @@ export function StudioSearchDrop({
   onSubjectChanged,
 }: StudioSearchDropProps) {
   return (
-    <div className="absolute inset-x-0 top-full z-10 flex h-[calc(100dvh-3.25rem-env(safe-area-inset-top))] flex-col bg-bg-surface @3xl/bar:right-auto @3xl/bar:mt-2 @3xl/bar:h-auto @3xl/bar:w-96 @3xl/bar:gap-2 @3xl/bar:bg-transparent">
+    <div className="absolute inset-x-0 top-full z-10 flex h-[calc(100dvh-3.25rem-env(safe-area-inset-top))] flex-col bg-bg-surface @bar-wide/bar:right-auto @bar-wide/bar:mt-2 @bar-wide/bar:h-auto @bar-wide/bar:w-96 @bar-wide/bar:gap-2 @bar-wide/bar:bg-transparent">
       <StudioSearchPanel
         listId={search.listId}
         query={search.query}

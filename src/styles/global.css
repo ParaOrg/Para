@@ -28,6 +28,13 @@
    * a magnifier (StudioBarSearch; "Proposal: Search in the top bar", Figma 5300:3087).
    */
   --container-bar-search: 15rem;
+  /*
+   * Where the Studio bar takes its computer layout (StudioTopBar): the centred view switch, with
+   * "Para Studio" and the search's magnifier (32, 24 clear each side) beside it, fits from 832.
+   * The same width as a window breakpoint, for what stands under the bar (studio-bar-size.ts).
+   */
+  --container-bar-wide: 52rem;
+  --breakpoint-bar-wide: 52rem;
 }
 
 /*

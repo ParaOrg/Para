@@ -16,10 +16,15 @@ interface StudioTopBarProps {
    * page, which has no map for a result to land on.
    */
   searchSlotRef?: Ref<HTMLDivElement>;
+  /**
+   * A sheet is open over the map: the search is out of reach, as the map under the sheet is, so
+   * it cannot act on what the sheet is saving, and "/" finds nothing to focus.
+   */
+  isSearchInert?: boolean;
 }
 
 // Opened on a phone, the search takes the whole bar: what else is in it steps aside.
-const STEPS_ASIDE_ON_A_PHONE = '@max-3xl:group-has-[[data-search-spread]]/bar:hidden';
+const STEPS_ASIDE_ON_A_PHONE = '@max-bar-wide:group-has-[[data-search-spread]]/bar:hidden';
 
 /**
  * The Studio bar (option A of "Proposal: Studio top navigation", Figma 5244:2707): the page's
@@ -30,9 +35,16 @@ const STEPS_ASIDE_ON_A_PHONE = '@max-3xl:group-has-[[data-search-spread]]/bar:hi
  * phone, where the switch's four options don't fit, they fold into a views menu beside "Studio",
  * whose label gives way first on the narrowest, and the search's magnifier stands by the account.
  * A drawing's sidebar starts under it. Its breakpoint is its own width (a container query named
- * `bar`, 768 px), which on the page is the window's.
+ * `bar`, `@bar-wide`: 832, where the switch has room beside the name and the search's
+ * magnifier), which on the page is the window's.
  */
-export function StudioTopBar({ value, onChange, account, searchSlotRef }: StudioTopBarProps) {
+export function StudioTopBar({
+  value,
+  onChange,
+  account,
+  searchSlotRef,
+  isSearchInert = false,
+}: StudioTopBarProps) {
   const barRef = useContext(MapBandContext);
   return (
     <header
@@ -41,30 +53,31 @@ export function StudioTopBar({ value, onChange, account, searchSlotRef }: Studio
       className="group/bar @container/bar relative z-30 shrink-0 bg-surface pt-[env(safe-area-inset-top)]"
     >
       {/* On a computer three columns, the outer two alike, so the switch stays centred. */}
-      <div className="relative flex h-13 items-center gap-3 pr-[calc(1rem+env(safe-area-inset-right))] pl-[calc(1rem+env(safe-area-inset-left))] @3xl:grid @3xl:h-14 @3xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @3xl:gap-0 @3xl:group-has-[[data-search-spread]]/bar:grid-cols-[minmax(0,1fr)_auto]!">
+      <div className="relative flex h-13 items-center gap-3 pr-[calc(1rem+env(safe-area-inset-right))] pl-[calc(1rem+env(safe-area-inset-left))] @bar-wide:grid @bar-wide:h-14 @bar-wide:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @bar-wide:gap-0 @bar-wide:group-has-[[data-search-spread]]/bar:grid-cols-[minmax(0,1fr)_auto]!">
         {/* The bar's foot line, drawn inside it rather than as a border, so the menus hung from
             the bar's foot (top: 100%) start at its very edge. */}
         <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-border-primary" />
-        <div className="contents @3xl:flex @3xl:min-w-0 @3xl:items-center @3xl:gap-6 @3xl:self-stretch">
+        <div className="contents @bar-wide:flex @bar-wide:min-w-0 @bar-wide:items-center @bar-wide:gap-6 @bar-wide:self-stretch">
           <div className={cn('flex shrink-0', STEPS_ASIDE_ON_A_PHONE)}>
             <StudioBrand />
           </div>
-          <div className={cn('min-w-0 @3xl:hidden', STEPS_ASIDE_ON_A_PHONE)}>
+          <div className={cn('min-w-0 @bar-wide:hidden', STEPS_ASIDE_ON_A_PHONE)}>
             <ViewsMenu value={value} onChange={onChange} />
           </div>
           {/* 24 clear of the switch, or of the account while the switch steps aside. */}
           <div
             ref={searchSlotRef}
+            inert={isSearchInert}
             className={cn(
-              'flex min-w-0 flex-1 self-stretch @3xl:pr-6',
+              'flex min-w-0 flex-1 self-stretch @bar-wide:pr-6',
               value === 'osm-routes' && 'hidden',
             )}
           />
         </div>
-        <div className="hidden group-has-[[data-search-spread]]/bar:hidden! @3xl:block">
+        <div className="hidden group-has-[[data-search-spread]]/bar:hidden! @bar-wide:block">
           <MapSwitch value={value} onChange={onChange} />
         </div>
-        <div className={cn('ml-auto shrink-0 @3xl:justify-self-end', STEPS_ASIDE_ON_A_PHONE)}>
+        <div className={cn('ml-auto shrink-0 @bar-wide:justify-self-end', STEPS_ASIDE_ON_A_PHONE)}>
           {account}
         </div>
       </div>
