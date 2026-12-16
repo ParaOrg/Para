@@ -14,7 +14,7 @@ interface TripSignboardsProps {
 
 /**
  * The direction's signboards on their own card (Signboard, 4827:49356): "Signboard", Bold 16/24,
- * over where the boards say the jeep is going, Regular 12/16; then the boards in a grid of three
+ * over where the boards say the jeep is going, Regular 14/20; then the boards in a grid of three
  * equal columns, 12 apart both ways, whatever their number. Each board fills its column's width and
  * takes its height from its own proportions, so every board on the card is the same width and a
  * fourth starts a new row on the left; a lone board keeps to one column. Boards of different
@@ -36,7 +36,7 @@ export function TripSignboards({ signboards, routeDirection, via }: TripSignboar
           Signboard
         </h3>
         {routeDirection !== undefined && (
-          <p className="text-xs/4 text-text-secondary">
+          <p className="text-sm/5 text-text-secondary">
             Going to {routeDirection}
             {via !== undefined && ` via ${via}`}
           </p>
