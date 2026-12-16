@@ -155,7 +155,7 @@ const PLACE_LAYERS: readonly LayerSpecification[] = [
     minzoom: 17,
     layout: {
       'text-field': ['get', 'housenumber'],
-      'text-font': ['Noto Sans Regular'],
+      'text-font': MAP_FONTS.medium,
       'text-size': 10,
     },
     paint: {

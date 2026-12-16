@@ -51,10 +51,10 @@ const valueOf = (layer, name, properties, zoom = 14) =>
     { type: 1, properties },
   );
 
-test('before their chunk is in, Monochrome keeps the names Positron gives it', () => {
+test('before their chunk is in, Monochrome keeps the names Positron gives it, in Livvic', () => {
   assert.deepEqual(
     untiered[MONOCHROME.id].layers.find((l) => l.id === 'label_city').layout['text-font'],
-    ['Noto Sans Regular'],
+    ['Livvic Medium', 'Noto Sans Regular'],
   );
 });
 
@@ -164,7 +164,8 @@ test('roads: motorways and trunks from z12, primary and secondary from z13, tert
 });
 
 test('the other designs keep their names: Coloured, Dark, and the photo labels Satellite paints', () => {
-  // Their names as they were before the chunk came in: Coloured's palette only recolours them.
+  // Their names as they were before the chunk came in (in Livvic, as every design's are):
+  // Coloured's palette only recolours them.
   const names = (style) =>
     style.layers
       .filter((l) => l.type === 'symbol')
@@ -190,8 +191,8 @@ test('the other designs keep their names: Coloured, Dark, and the photo labels S
   };
   const photo = drawn(satellite, 'positron');
   const city = photo.layers.find((l) => l.id === 'label_city');
-  assert.deepEqual(
-    city.layout,
-    readStyle('positron').layers.find((l) => l.id === 'label_city').layout,
-  );
+  assert.deepEqual(city.layout, {
+    ...readStyle('positron').layers.find((l) => l.id === 'label_city').layout,
+    'text-font': ['Livvic Medium', 'Noto Sans Regular'],
+  });
 });

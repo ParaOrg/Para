@@ -10,20 +10,23 @@ import { OPENFREEMAP_GLYPHS } from '../../../src/shared/config/basemap-glyphs.ts
 /**
  * The font stacks each design's labels are drawn in at the public map's opening zoom (OPENING_ZOOM,
  * 12.89), as the map draws the design (dressed, labels shown): its place, road and water names and
- * its road shields, Monochrome's names in their label tiers (basemap-names.ts), in Livvic beside
- * its Noto Sans (map-fonts.ts). Para's own labels show only nearer in. Each stack's first range,
+ * its road shields, Monochrome's names in their label tiers (basemap-names.ts), every one in a
+ * Livvic stack (map-fonts.ts). Para's own labels show only nearer in. Each stack's first range,
  * 0-255, holds the Latin letters with their accents (ñ, é); MapLibre asks any other range it needs
  * itself. Held to the designs by a unit check.
  */
 export const OPENING_FONTS: Record<(typeof PUBLIC_BASEMAP_IDS)[number], readonly string[]> = {
   positron: [
-    'Noto Sans Regular',
-    'Noto Sans Italic',
-    'Livvic SemiBold,Noto Sans Bold',
     'Livvic Medium,Noto Sans Regular',
+    'Livvic Medium Italic,Noto Sans Italic',
+    'Livvic SemiBold,Noto Sans Bold',
   ],
-  liberty: ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold'],
-  fiord: ['Noto Sans Regular'],
+  liberty: [
+    'Livvic Medium,Noto Sans Regular',
+    'Livvic Medium Italic,Noto Sans Italic',
+    'Livvic SemiBold,Noto Sans Bold',
+  ],
+  fiord: ['Livvic Medium,Noto Sans Regular'],
 };
 
 /**
