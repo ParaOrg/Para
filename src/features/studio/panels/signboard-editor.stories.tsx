@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { Direction } from '@/features/routes/model/routes';
 import { noop } from '@/shared/utils/noop';
@@ -129,5 +129,30 @@ export const Refused: Story = {
       new File(['hello'], 'note.svg', { type: 'image/svg+xml' }),
     );
     await expect(await canvas.findByRole('alert')).toHaveTextContent('note.svg: Not an SVG file');
+  },
+};
+
+const dragOf = (...files: File[]) => {
+  const data = new DataTransfer();
+  files.forEach((f) => data.items.add(f));
+  return data;
+};
+
+/** Files dragged over the section: it shows the drop state, and a drop adds only the SVGs. */
+export const DroppingFiles: Story = {
+  args: { direction: direction([]), calls: standIn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const section = canvas.getByTestId('signboard-editor');
+    const svgFile = new File(['<svg/>'], 'c.svg', { type: 'image/svg+xml' });
+    const photo = new File(['x'], 'photo.png', { type: 'image/png' });
+    const dataTransfer = dragOf(svgFile, photo);
+    fireEvent.dragEnter(section, { dataTransfer });
+    await expect(canvas.getByRole('heading')).toHaveTextContent('Drop SVG to add');
+    fireEvent.drop(section, { dataTransfer });
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('skipped photo.png');
+    await waitFor(() => expect(args.onChanged).toHaveBeenCalled());
+    await expect(canvas.getAllByTestId('signboard-item')).toHaveLength(1);
+    await expect(canvas.queryByText(/Drop SVG to add/)).toBeNull();
   },
 };
