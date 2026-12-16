@@ -364,13 +364,11 @@ export function MapView({
           zoom: ZOOM,
           maxBounds,
           attributionControl: false,
-          // No check of the whole style against the spec before it is used:
-          // (profiled: 82-91 ms of main thread at 4x CPU on every load),
-          // before the first tile is asked for. The basemaps are
-          // OpenFreeMap's own and ours is built in code, so it found nothing.
-          // A basemap switch skips it too: setStyle takes this as its default
-          // (MapLibre 6.7, map.ts). A style that fails still says so, by
-          // 'error' or the 12 s timeout below, each with `diagnose`.
+          // No check of the whole style against the spec before the first tile is asked
+          // for: it cost 82-91 ms of main thread at 4x CPU on every load, and found nothing,
+          // as the basemaps are OpenFreeMap's own and ours is built in code. A basemap switch
+          // skips it too (setStyle's default, MapLibre 6.7 map.ts). A style that fails still
+          // says so, by 'error' or the 12 s timeout below, each with `diagnose`.
           validateStyle: false,
           pixelRatio: drawingPixelRatio(window.devicePixelRatio), // At most 2×: drawing-sharpness.ts.
           // On its opening view from its making, on the public map (`openOn`).
