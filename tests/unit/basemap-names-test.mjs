@@ -16,6 +16,7 @@ import {
 } from '@maplibre/maplibre-gl-style-spec';
 
 import { BASEMAP_COLOURS } from '../../src/design-system/foundation/basemap-colours.ts';
+import { MONOCHROME_PAINT } from '../../src/design-system/foundation/monochrome-colours.ts';
 import { BASEMAPS, MONOCHROME, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { NAME_TIERS } from '../../src/features/routes/map/basemap-name-tiers.ts';
 import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
@@ -162,6 +163,38 @@ test('roads: motorways and trunks from z12, primary and secondary from z13, tert
   assert.equal(valueOf(major, 'symbol-sort-key', road('primary')), 1);
   assert.equal(major.paint['text-color'], BASEMAP_COLOURS['Map/Label/Street/content-major']);
   assert.equal(minor.paint['text-color'], BASEMAP_COLOURS['Map/Label/Street/content-minor']);
+});
+
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+
+// The names are small (11 to 13 px) and the gray ground took them in, so each holds WCAG's
+// enhanced 7:1 on the ground and on a white street, darkest first: the main roads, the streets,
+// the districts and barangays, then the italic places (monochrome.ts) the lightest.
+test('every Monochrome name holds 7:1 on the ground and on a white street, in its tier order', () => {
+  const ground = MONOCHROME_PAINT['Paint/basemap-land'];
+  const street = MONOCHROME_PAINT['Paint/basemap-street'];
+  const names = [
+    BASEMAP_COLOURS['Map/Label/Street/content-major'],
+    BASEMAP_COLOURS['Map/Label/Street/content-minor'],
+    BASEMAP_COLOURS['Map/Label/District/content'],
+    MONOCHROME_PAINT['Paint/basemap-place-name'],
+  ];
+  assert.equal(BASEMAP_COLOURS['Map/Label/halo'], ground, 'the halo is the ground');
+  for (const name of names) {
+    assert.ok(contrast(name, ground) >= 7, `${name} on the ground`);
+    assert.ok(contrast(name, street) >= 7, `${name} on a white street`);
+  }
+  for (let i = 1; i < names.length; i += 1)
+    assert.ok(luminance(names[i - 1]) < luminance(names[i]), `${names[i - 1]} before ${names[i]}`);
 });
 
 test('the other designs keep their names: Coloured, Dark, and the photo labels Satellite paints', () => {
