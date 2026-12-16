@@ -98,11 +98,15 @@ export function followTrackpadWheel(map: MapLibreMap): () => void {
     event.stopPropagation();
     const pagePx = container.clientHeight;
     if (isZoomWheel(event)) {
-      pending.zoom += pinchZoom(event, pagePx);
+      const zoom = pinchZoom(event, pagePx);
+      // One wheel the reading gets wrong must not leave the camera at NaN for every step after.
+      if (![zoom, event.clientX, event.clientY].every(Number.isFinite)) return;
+      pending.zoom += zoom;
       const box = container.getBoundingClientRect();
       pending.around = [event.clientX - box.left, event.clientY - box.top];
     } else {
       const by = wheelPan(event, pagePx);
+      if (!Number.isFinite(by.x) || !Number.isFinite(by.y)) return;
       pending.pan = { x: pending.pan.x + by.x, y: pending.pan.y + by.y };
     }
     wheel = event;

@@ -110,6 +110,11 @@ export function wheelDevice(input: DeviceInput, last: LastWheel | null): WheelDe
 
 /** How far a trackpad's pinch (or its swipe with Ctrl/⌘) zooms, in zoom levels: in for a spread. */
 export function pinchZoom(input: WheelInput, pagePx: number): number {
-  const { y } = wheelPan({ ...input, deltaX: 0, shiftKey: false }, pagePx);
+  // Field by field: a WheelEvent's deltas are getters on its prototype, which a spread leaves out.
+  const { deltaY, deltaMode, ctrlKey, metaKey } = input;
+  const { y } = wheelPan(
+    { deltaX: 0, deltaY, deltaMode, ctrlKey, metaKey, shiftKey: false },
+    pagePx,
+  );
   return -y * PINCH_ZOOM_PER_PX;
 }
