@@ -2,6 +2,7 @@ import type { GeoJSONSource, MapLibreMap } from 'maplibre-gl';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 
+import { MAP_FONTS } from './map-fonts';
 import {
   TERMINAL_DOTS,
   TERMINAL_DOTS_MIN_ZOOM,
@@ -70,7 +71,7 @@ export function addTerminalDots(map: MapLibreMap, terminals: readonly Terminal[]
       minzoom: TERMINAL_DOTS_NAME_ZOOM,
       layout: {
         'text-field': ['get', 'name'],
-        'text-font': ['Noto Sans Italic'],
+        'text-font': MAP_FONTS.mediumItalic,
         'text-size': 11,
         'text-anchor': 'left',
         'text-offset': [0.6, 0],

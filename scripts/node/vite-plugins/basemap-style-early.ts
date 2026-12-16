@@ -5,18 +5,28 @@ import {
   EARLY_STYLE,
   PUBLIC_BASEMAP_IDS,
 } from '../../../src/features/routes/map/early-style.ts';
+import { OPENFREEMAP_GLYPHS } from '../../../src/shared/config/basemap-glyphs.ts';
 
 /**
- * The faces each design's labels are drawn in at the public map's opening zoom (OPENING_ZOOM,
+ * The font stacks each design's labels are drawn in at the public map's opening zoom (OPENING_ZOOM,
  * 12.89), as the map draws the design (dressed, labels shown): its place, road and water names and
- * its road shields, Monochrome's names in their label tiers (basemap-names.ts). Para's own labels
- * show only nearer in. Each face's first range, 0-255, holds the Latin letters with their accents
- * (ñ, é); MapLibre asks any other range it needs itself. Held to the designs by a unit check.
+ * its road shields, Monochrome's names in their label tiers (basemap-names.ts), every one in a
+ * Livvic stack (map-fonts.ts). Para's own labels show only nearer in. Each stack's first range,
+ * 0-255, holds the Latin letters with their accents (ñ, é); MapLibre asks any other range it needs
+ * itself. Held to the designs by a unit check.
  */
 export const OPENING_FONTS: Record<(typeof PUBLIC_BASEMAP_IDS)[number], readonly string[]> = {
-  positron: ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold'],
-  liberty: ['Noto Sans Regular', 'Noto Sans Italic', 'Noto Sans Bold'],
-  fiord: ['Noto Sans Regular'],
+  positron: [
+    'Livvic Medium,Noto Sans Regular',
+    'Livvic Medium Italic,Noto Sans Italic',
+    'Livvic SemiBold,Noto Sans Bold',
+  ],
+  liberty: [
+    'Livvic Medium,Noto Sans Regular',
+    'Livvic Medium Italic,Noto Sans Italic',
+    'Livvic SemiBold,Noto Sans Bold',
+  ],
+  fiord: ['Livvic Medium,Noto Sans Regular', 'Livvic SemiBold,Noto Sans Bold'],
 };
 
 /**
@@ -38,7 +48,9 @@ export const MAP_LABELS_STORAGE_KEY = 'para.location-labels.v2';
  *
  * With the style in, and the labels not hidden, the first range of each of the design's
  * OPENING_FONTS is asked for from its `glyphs`, as MapLibre's glyph manager asks, so its own
- * request, made once a tile is unpacked, is answered by the browser's cache; each answer is read to its end, so the cache holds all of it. Not
+ * request, made once a tile is unpacked, is answered by the browser's cache; each answer is read to
+ * its end, so the cache holds all of it. From OpenFreeMap, which answers no stack, a stack's last
+ * font alone, as the map asks there (basemap-glyphs.ts's glyphsAddress), each address once. Not
  * before the page's `load`: by then the app's script and stylesheets are in, and the letters
  * share the link with the tiles rather than with the app's code. Plain ES5, for any browser that
  * reads the page.
@@ -53,8 +65,10 @@ export function basemapStyleEarlyScript(): string {
     `var s=fetch(u).then(function(r){return r.ok?r.json():void 0});` +
     `s.catch(function(){});window.${EARLY_STYLE}={url:u,style:s};` +
     `s.then(function(j){if(h||!j||typeof j.glyphs!='string')return;` +
-    `var g=function(){(${JSON.stringify(OPENING_FONTS)})[k].forEach(function(f){` +
-    `fetch(j.glyphs.replace('{fontstack}',f).replace('{range}','0-255'))` +
+    `var g=function(){var a={};(${JSON.stringify(OPENING_FONTS)})[k].forEach(function(f){` +
+    `if(j.glyphs.indexOf(${JSON.stringify(OPENFREEMAP_GLYPHS)})==0)f=f.split(',').pop();` +
+    `var x=j.glyphs.replace('{fontstack}',f).replace('{range}','0-255');if(a[x])return;a[x]=1;` +
+    `fetch(x)` +
     `.then(function(r){return r.arrayBuffer()}).catch(function(){})})};` +
     `document.readyState=='complete'?g():addEventListener('load',g)}).catch(function(){})})()`
   );

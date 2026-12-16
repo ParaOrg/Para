@@ -19,6 +19,7 @@ import { BasemapControl, type MapButtonStyle } from './basemap-control';
 import { openingFallback } from './basemap-failover';
 import { followHostDrawing } from './basemap-host-drawing';
 import { BASEMAP_THUMBNAILS } from './basemap-thumbnails';
+import { drawingPixelRatio, followDrawingPixelRatio } from './drawing-sharpness';
 import { drawEstablishments } from './establishment-loader';
 import { exposeMap, exposeMapEarly } from './expose-map';
 import {
@@ -35,6 +36,7 @@ import type { MapDiagnostics } from './map-diagnostics';
 import { watchMapErrors } from './map-errors';
 import { MapFailure } from './map-failure';
 import { MapFailureActions } from './map-failure-actions';
+import { glyphsAsHostsAnswer } from './map-fonts';
 import {
   FAIL_AFTER_MS,
   followMapLoad,
@@ -369,12 +371,13 @@ export function MapView({
           // (MapLibre 6.7, map.ts). A style that fails still says so, by
           // 'error' or the 12 s timeout below, each with `diagnose`.
           validateStyle: false,
+          pixelRatio: drawingPixelRatio(window.devicePixelRatio), // At most 2×: drawing-sharpness.ts.
           // On its opening view from its making, on the public map (`openOn`).
           ...framing,
           // The public map notes the tiles it asks for, changing none, so the
           // service worker can keep a first visit's (tiles-asked.ts). The
-          // studio has no worker and notes nothing.
-          transformRequest: openOn ? noteTile : transformRequest,
+          // studio has no worker and notes nothing. Glyphs as each host answers (map-fonts.ts).
+          transformRequest: glyphsAsHostsAnswer(openOn ? noteTile : transformRequest),
         });
       } catch (err) {
         fail(`MapLibre could not start: ${err instanceof Error ? err.message : String(err)}.`);
@@ -387,6 +390,7 @@ export function MapView({
       // From its making, for the builds that hand it out (expose-map.ts).
       if (isExposed) exposeMapEarly(map);
       watcher?.watch(map);
+      followDrawingPixelRatio(map);
 
       // The public map: opened on a view of its own, never the routes' fit, or on its way to one
       // that comes late (framing.ts, useOpeningCamera). And the map is handed over as soon as its style is in, for the

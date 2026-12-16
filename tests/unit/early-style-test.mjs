@@ -34,6 +34,7 @@ import {
   PUBLIC_BASEMAP_IDS,
   takeEarlyStyle,
 } from '../../src/features/routes/map/early-style.ts';
+import { OPENFREEMAP_GLYPHS, glyphsAddress } from '../../src/shared/config/basemap-glyphs.ts';
 
 const HOST = DEFAULT_BASEMAP.url.slice(0, DEFAULT_BASEMAP.url.indexOf('/styles/'));
 const STYLE = { version: 8, sources: {}, layers: [] };
@@ -118,7 +119,9 @@ test('the early script asks nothing in a browser without fetch, or on a page wit
 });
 
 test('the script is the same text whatever the host, so its hash in the content policy holds', () => {
-  assert.doesNotMatch(basemapStyleEarlyScript(), /https?:/);
+  // OpenFreeMap's glyph address is the one it names: the same in every build, whatever the host.
+  const script = basemapStyleEarlyScript().replaceAll(OPENFREEMAP_GLYPHS, '');
+  assert.doesNotMatch(script, /https?:/);
 });
 
 test('the early answer is taken once, and only for the design it asked for', async () => {
@@ -221,6 +224,24 @@ test("each design's own faces, for the design the device remembers", async () =>
   }
 });
 
+test("from OpenFreeMap, which answers no stack, each stack's last font alone, once, as the map asks there", async () => {
+  const glyphs = `${OPENFREEMAP_GLYPHS}{fontstack}/{range}.pbf`;
+  const { asked } = runWithLetters({ ...STYLE, glyphs }, 'complete');
+  await settle();
+  const asMapAsks = OPENING_FONTS[DEFAULT_BASEMAP.id].map((f) =>
+    glyphsAddress(glyphs.replace('{fontstack}', f).replace('{range}', '0-255')),
+  );
+  assert.deepEqual(asked.slice(1), [...new Set(asMapAsks)]);
+  assert.ok(
+    OPENING_FONTS[DEFAULT_BASEMAP.id].some((f) => f.includes(',')),
+    'the default has a pair',
+  );
+  assert.ok(
+    asked.slice(1).every((url) => !url.includes(',')),
+    asked.join(' '),
+  );
+});
+
 test("the letters wait for the page's load: the app's code keeps the link until then", async () => {
   const { asked, load } = runWithLetters(WITH_GLYPHS, 'interactive');
   await settle();
@@ -284,7 +305,8 @@ function openingFaces(b) {
     if (layer.layout.visibility === 'none') continue;
     // The public map's opening zoom (opening-view.ts), where the first letters are asked for.
     if ((layer.minzoom ?? 0) > OPENING_ZOOM || (layer.maxzoom ?? 24) <= OPENING_ZOOM) continue;
-    for (const face of layer.layout['text-font'] ?? []) faces.add(face);
+    // One stack, as MapLibre names it: a pair is one file to ask for, not two.
+    if (layer.layout['text-font']) faces.add(layer.layout['text-font'].join(','));
   }
   return [...faces].sort();
 }

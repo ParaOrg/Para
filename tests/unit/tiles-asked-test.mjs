@@ -85,8 +85,12 @@ test('the public map notes its tiles, the studio none, and the worker asks for t
   );
   assert.match(view, /import \{ noteTile, tilesFirstScreenIn \} from '\.\/tiles-asked'/);
   // Only with `openOn`, which only the public map passes; otherwise the page's own transform, which
-  // only the contributor app passes (its basemap cache), and the studio none.
-  assert.match(view, /transformRequest: openOn \? noteTile : transformRequest,/);
+  // only the contributor app passes (its basemap cache), and the studio none. Each has its glyph
+  // addresses set as their host answers first (map-fonts.ts), which changes no tile's.
+  assert.match(
+    view,
+    /transformRequest: glyphsAsHostsAnswer\(openOn \? noteTile : transformRequest\),/,
+  );
   const studio = readFileSync(
     new URL('../../src/app/studio/workshop.tsx', import.meta.url),
     'utf8',
