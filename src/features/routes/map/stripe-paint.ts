@@ -108,14 +108,18 @@ export function laneCentre(livery: StripeLivery, width: number, gap: number): nu
 export const offsetKey = (zoom: number): string => `o${zoom}`;
 
 /**
- * A stripe's offset: its piece's own at each stop (stripe-source.ts), linear between. Data-driven
- * in every lane alike, so all the stripe layers and their casings are drawn by one GL program.
+ * A stripe's offset: its piece's own at each stop (stripe-source.ts), linear between; 0 for a
+ * feature without them, the warm-up's speck. Data-driven in every lane alike, so all the stripe
+ * layers and their casings are drawn by one GL program.
  */
 export const STRIPE_OFFSET: ExpressionSpecification = [
   'interpolate',
   ['linear'],
   ['zoom'],
-  ...STRIPE_STOPS.flatMap(([z]): [number, ExpressionSpecification] => [z, ['get', offsetKey(z)]]),
+  ...STRIPE_STOPS.flatMap(([z]): [number, ExpressionSpecification] => [
+    z,
+    ['coalesce', ['get', offsetKey(z)], 0],
+  ]),
 ];
 
 /** The stripes' opacity: in over FADE_FROM–FADE_TO. */

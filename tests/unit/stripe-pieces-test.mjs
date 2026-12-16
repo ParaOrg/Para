@@ -83,6 +83,7 @@ test('a piece is drawn at its offsets: the layer reads them, linear between the 
   ).value;
   for (const zoom of [14, 14.5, 15, 15.3, 16, 16.7, 18, 19])
     near(expression.evaluate({ zoom }, { properties }), offsetAt(offsets, zoom), `at ${zoom}`);
+  near(expression.evaluate({ zoom: 16 }, { properties: {} }), 0, "the warm-up's speck, with none");
   // With no place, the fixed lane times the side.
   assert.deepEqual(
     offsetsAtStops('ejeep', null, -1),
