@@ -203,7 +203,7 @@ await backToMap();
 await page.getByTitle('Discard this route').click();
 await page.waitForTimeout(300);
 
-// ---- 10b. The switch's top band, and a card left open under another map
+// ---- 10b. The Studio bar, and a card left open under another map
 {
   const mapOf = () => new URL(page.url()).searchParams.get('map');
   /** The text of the button under the middle of the named button, or null if something else is. */
@@ -213,23 +213,32 @@ await page.waitForTimeout(300);
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       return hit?.closest('button') === el;
     });
-  const band = await page.locator('[role=radiogroup]').evaluate((el) => {
-    const b = el.parentElement.getBoundingClientRect();
+  const band = await page.getByTestId('studio-top-bar').evaluate((el) => {
+    const b = el.getBoundingClientRect();
     return { top: b.top, bottom: b.bottom, width: b.width };
   });
   check(
-    "the switch has a band of its own, 48 px high, at the page's top edge",
-    band.top === 0 && band.bottom === 48 && band.width === 1280,
+    "the switch is in the Studio bar, 56 px high, across the page's top edge",
+    band.top === 0 &&
+      band.bottom === 56 &&
+      band.width === 1280 &&
+      (await page.getByTestId('studio-top-bar').getByRole('radiogroup').isVisible()),
     JSON.stringify(band),
   );
+  const account = page.getByRole('button', { name: /^Account, / });
   for (const width of [768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForTimeout(400);
+    const isAccountReachable = await reachable(account);
+    await account.click();
     check(
-      `at ${width} px the pill's buttons are clickable, clear of the switch`,
-      (await reachable(page.getByRole('button', { name: 'Password' }))) &&
-        (await reachable(page.getByRole('button', { name: 'Sign out' }))),
+      `at ${width} px the account button is clickable, clear of the switch, and so are its menu's Change password and Sign out`,
+      isAccountReachable &&
+        (await reachable(page.getByRole('menuitem', { name: 'Change password' }))) &&
+        (await reachable(page.getByRole('menuitem', { name: 'Sign out' }))),
     );
+    await account.click();
+    await page.getByRole('menu').waitFor({ state: 'detached' });
   }
   await page.setViewportSize({ width: 1024, height: 800 });
   await openCard(OUT[1]);
@@ -711,23 +720,29 @@ check(
     !(await phone.locator('.maplibregl-ctrl-attrib').isVisible()),
   JSON.stringify(phoneInfo),
 );
-const pill = await rect(phone.getByRole('button', { name: 'Sign out' }));
-check('phone: the account pill is below the notch', !!pill && pill.y >= 47, JSON.stringify(pill));
-// The band clears the notch itself, so the map's own offsets must not add it again.
-const bandBox = await rect(phone.locator('[role=radiogroup]').locator('..'));
-const pillBox = await rect(phone.getByRole('button', { name: 'Sign out' }).locator('..'));
+// The Studio bar clears the notch itself, 52 under it, so the map's own offsets must not add it
+// again; on a phone its views fold into one menu button beside "Studio".
+const bandBox = await rect(phone.getByTestId('studio-top-bar'));
+const accountBox = await rect(phone.getByRole('button', { name: /^Account, / }));
 const ctrlBox = await rect(phone.locator('.maplibregl-ctrl-top-right'));
 check(
-  'phone: the notch is paid once — the pill and the map controls start within 16 px of the band',
+  'phone: the account button is in the Studio bar, below the notch',
+  !!accountBox && accountBox.y >= 47 && accountBox.y + accountBox.height <= 99,
+  JSON.stringify(accountBox),
+);
+check(
+  'phone: the views are one menu button, the switch hidden',
+  (await phone.getByRole('button', { name: 'Studio view, Playground' }).isVisible()) &&
+    (await phone.getByRole('radiogroup', { name: 'Studio view' }).count()) === 0,
+);
+check(
+  'phone: the notch is paid once — the bar ends 52 under it, the map controls within 16 px of it',
   !!bandBox &&
-    !!pillBox &&
     !!ctrlBox &&
-    bandBox.y + bandBox.height === 95 &&
-    pillBox.y - 95 >= 0 &&
-    pillBox.y - 95 <= 16 &&
-    ctrlBox.y - 95 >= 0 &&
-    ctrlBox.y - 95 <= 16,
-  JSON.stringify({ bandBox, pillBox, ctrlBox }),
+    bandBox.y + bandBox.height === 99 &&
+    ctrlBox.y - 99 >= 0 &&
+    ctrlBox.y - 99 <= 16,
+  JSON.stringify({ bandBox, ctrlBox }),
 );
 const newPlus = await rect(phone.getByRole('button', { name: 'New route, terminal or hintuan' }));
 check(

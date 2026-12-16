@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { LngLat } from '@/shared/utils/geo';
+import type { BBox, LngLat } from '@/shared/utils/geo';
 
 /** A result from another source, listed after the places and landmarks: camera-only. */
 export interface Spot {
@@ -10,6 +10,8 @@ export interface Spot {
   /** What it is and where it comes from, under its name: "Restaurant · Overture". */
   detail: string;
   point: LngLat;
+  /** What a pick fits the camera to (a street's length); without one, the camera looks at `point`. */
+  box?: BBox;
 }
 
 export interface SpotMatch {

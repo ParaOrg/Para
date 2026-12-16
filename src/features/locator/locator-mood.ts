@@ -4,25 +4,15 @@ import type { Fix } from './locator-rules';
  * The commuter's dot has three moods, neutral, happy and angry: glad as the commuter
  * arrives or moves, a reaction to a tap, and left to itself its mood swings;
  * and neutral and happy have several faces each, so it never reads as one
- * loop. The faces are drawn in locator.css.
+ * loop. Its eyes stay open in every face but one, a doze after long
+ * standing still. The faces are drawn in locator.css.
  */
 
 export type Mood = 'neutral' | 'happy' | 'angry';
 
 /** One face of a mood: what locator.css draws for `data-face`. */
 export type Face =
-  | 'glance'
-  | 'curious'
-  | 'wink'
-  | 'surprised'
-  | 'sleepy'
-  | 'smile'
-  | 'hop'
-  | 'squee'
-  | 'wink-smile'
-  | 'glare'
-  | 'boing'
-  | 'huff';
+  'glance' | 'curious' | 'surprised' | 'sleepy' | 'smile' | 'hop' | 'glare' | 'boing' | 'huff';
 
 /** Taps on the LocatorButton this close together, three of them, make it cross. */
 const ANGRY_TAPS = 3;
@@ -45,8 +35,8 @@ export function reactionTo(count: number, roll: number): 'happy' | 'angry' {
 export const HAPPY_FOR_MS = 3000;
 /** Happy on the move from walking pace up, in metres a second. */
 const MOVING_FROM_MPS = 1;
-/** Sleepy, a neutral face, after standing still this long. */
-export const SLEEPY_AFTER_MS = 60_000;
+/** Sleepy, a neutral face, after standing still this long: rare, its eyes nearly shut. */
+export const SLEEPY_AFTER_MS = 5 * 60_000;
 
 /**
  * With nothing going on, the dot's mood swings: a face every AMBIENT_EVERY_MS
@@ -55,29 +45,16 @@ export const SLEEPY_AFTER_MS = 60_000;
  * lasts, so that one still reads as real.
  */
 const AMBIENT_EVERY_MS = 5000;
-const NEUTRAL_SWINGS = [
-  'glance',
-  'glance',
-  'glance',
-  'glance',
-  'glance',
-  'glance',
+const NEUTRAL_SWINGS: readonly Face[] = [
+  ...Array<Face>(7).fill('glance'),
   'curious',
   'curious',
-  'wink',
   'surprised',
-] as const;
-const HAPPY_SWINGS = [
-  'smile',
-  'smile',
-  'hop',
-  'hop',
-  'squee',
-  'wink-smile',
-  'wink-smile',
-  'smile',
-  'hop',
-] as const;
+];
+const HAPPY_SWINGS: readonly Face[] = [
+  ...Array<Face>(5).fill('smile'),
+  ...Array<Face>(4).fill('hop'),
+];
 const AMBIENT: readonly Face[] = [
   ...NEUTRAL_SWINGS,
   ...NEUTRAL_SWINGS,
@@ -90,20 +67,17 @@ const AMBIENT: readonly Face[] = [
 export const MOOD_OF: Record<Face, Mood> = {
   glance: 'neutral',
   curious: 'neutral',
-  wink: 'neutral',
   surprised: 'neutral',
   sleepy: 'neutral',
   smile: 'happy',
   hop: 'happy',
-  squee: 'happy',
-  'wink-smile': 'happy',
   boing: 'happy',
   glare: 'angry',
   huff: 'angry',
 };
 /** Happy changes face more often: it is short-lived, or the commuter is moving. */
 const HAPPY_EVERY_MS = 2500;
-const HAPPY: readonly Face[] = ['smile', 'hop', 'squee', 'wink-smile'];
+const HAPPY: readonly Face[] = ['smile', 'hop'];
 
 export interface Signals {
   now: number;

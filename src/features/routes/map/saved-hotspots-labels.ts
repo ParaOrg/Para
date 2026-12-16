@@ -91,13 +91,14 @@ export function addHotspotLabels(
         source,
         minzoom: NAMES_FROM,
         filter: labelsOf(kind),
-        // The same size at every zoom; 12, SemiBold as near as the map's fonts
-        // come, two lines over some 92 px as drawn, a white halo round it
-        // (namePaint).
+        // The same size at every zoom; Medium, as the map's other names
+        // (place-name-looks.ts): Regular one pixel larger, 13, as near as the
+        // map's fonts come. Two lines over some 92 px as drawn, a white halo
+        // round it (namePaint).
         layout: {
           'text-field': ['get', 'name'],
-          'text-size': 12,
-          'text-font': ['Noto Sans Bold'],
+          'text-size': 13,
+          'text-font': ['Noto Sans Regular'],
           'text-anchor': 'center',
           'text-justify': 'center',
           'text-max-width': 8,

@@ -8,6 +8,7 @@ import {
 } from '@/features/routes/search/search-rows';
 
 import { PASTED_SPOT_ID } from './pasted-location-spot';
+import { isStreetSpot } from './street-search';
 
 /** The plain glyph before a row's name: what kind of thing it is (Studio search proposal, Parts). */
 export const searchIconKindSchema = z.enum([
@@ -69,7 +70,9 @@ export function searchRowFacts(row: SearchRow): SearchRowFacts {
   }
   if (row.type === 'spot') {
     const { spot } = row.match;
-    const icon = spot.id === PASTED_SPOT_ID ? 'pin' : 'place';
+    let icon: SearchIconKind = 'place';
+    if (spot.id === PASTED_SPOT_ID) icon = 'pin';
+    else if (isStreetSpot(spot)) icon = 'street';
     return { icon, label: spot.label, detail: spot.detail, line: null, note: null };
   }
   const { landmark, matchedTerm } = row.match;

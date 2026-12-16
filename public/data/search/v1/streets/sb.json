@@ -1,0 +1,13 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"sb","places":["Antipolo","Baesa","Bagbag","Cainta","Dasmariñas","Greater Lagro","Quezon City","Sampaloc 3","Santa Cruz","Talipapa"],
+"streets":[
+["w1550328746","CoSB-R Service Road",2,3,-1,121.10604,14.62168,121.10627,14.6227,121.10614,14.62221,["SBIS Service Road","CoSB-R Serv Rd"]],
+["w357028102","CoSB-R Service Road",2,0,8,121.14697,14.61938,121.14834,14.62034,121.14753,14.62006,["SBIS Service Road","CoSB-R Serv Rd"]],
+["w28600144","Katipunan Avenue",0,6,9,121.02665,14.69154,121.02721,14.69446,121.02692,14.69269,["SB Diversion Road"]],
+["w22979738","King Alexander Street",0,6,2,121.02395,14.69292,121.02988,14.69532,121.0263,14.69446,["Kingspoint Street","SB Diversion Road"]],
+["w23213775","King Christian Street",0,6,2,121.02296,14.69446,121.02603,14.69867,121.02452,14.69598,["SB Diversion Road"]],
+["w46990747","King Christopher Street",0,6,2,121.02178,14.69501,121.02603,14.69758,121.02388,14.69582,["SB Diversion Road"]],
+["w36968881","King Ferdinand Street",0,6,2,121.02178,14.69757,121.02676,14.70055,121.02409,14.69913,["SB Diversion Road"]],
+["w551564532","S. B. Loop",2,6,5,121.06743,14.73372,121.06792,14.73476,121.06787,14.7347],
+["w50507229","SB Road",2,6,1,121.01425,14.66016,121.01537,14.66327,121.01467,14.66148],
+["w90118754","SBM Eliserio G. Tagle Avenue",1,4,7,120.9751,14.27542,120.98147,14.29063,120.97991,14.28127]
+]}

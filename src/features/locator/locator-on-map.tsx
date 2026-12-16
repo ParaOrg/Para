@@ -5,8 +5,9 @@ import { createPortal } from 'react-dom';
 import { useMapMarker, useMarkerElement } from '@/features/routes/map/use-map-marker';
 import { metresPerPixel } from '@/shared/utils/geo';
 
+import { useCursorGaze } from './cursor-gaze';
 import { useDotGaze, type Subject } from './dot-gaze';
-import { LocatorIndicatorOverlay, haloFor } from './locator-indicator-overlay';
+import { DOT_PX, LocatorIndicatorOverlay, haloFor } from './locator-indicator-overlay';
 import type { Face, Mood } from './locator-mood';
 import { circleRadius, indicatorScale, type Fix } from './locator-rules';
 
@@ -66,6 +67,7 @@ export function LocatorOnMap({
   const gazeDeg = useDotGaze(fix.at, gazeAt, hushedAt);
   const haloPx = (2 * circleRadius(fix.accuracy)) / metresPerPixel(fix.at[1], zoom);
   const scale = indicatorScale(zoom);
+  useCursorGaze(map, el, fix.at, (DOT_PX / 2) * scale);
   // For the suites (where-test): what the overlay was drawn from.
   useEffect(() => {
     el.setAttribute('data-accuracy-m', String(Math.round(fix.accuracy)));

@@ -2,10 +2,12 @@
 // sprite and the glyph ranges of the fonts the styles use. Fails on any missing file.
 // Layout under <dir>: styles/<name>.json, sprites/<file>, fonts/<font>/<range>.pbf — the
 // paths the upload puts under `assets/`. The styles are copied as they are; pointing them at our
-// host is the Worker ticket's job.
+// host is the Worker ticket's job. Then it adds Para's own fonts from scripts/tiles/fonts/ (their
+// README), which OpenFreeMap does not hold, under the same fonts/.
 // Usage: node scripts/tiles/fetch-assets.mjs <dir>
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const HOST = 'https://tiles.openfreemap.org';
 const STYLES = ['positron', 'liberty', 'fiord'];
@@ -14,9 +16,20 @@ const GLYPHS_TEMPLATE = `${HOST}/fonts/{fontstack}/{range}.pbf`;
 const SPRITE_FILES = ['.json', '.png', '@2x.json', '@2x.png'];
 const GLYPH_RANGES = Array.from({ length: 256 }, (_, i) => `${i * 256}-${i * 256 + 255}`);
 const PARALLEL = 16;
+const OWN_FONTS = fileURLToPath(new URL('./fonts/', import.meta.url));
 
 const [dir] = process.argv.slice(2);
 if (!dir) throw new Error('usage: fetch-assets.mjs <dir>');
+
+// An own font named like one of OpenFreeMap's would replace it in the bucket, every range of it:
+// checked before anything is downloaded.
+const ownFonts = readdirSync(OWN_FONTS, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+const clash = ownFonts.filter((font) => FONTS.includes(font));
+if (clash.length > 0) {
+  throw new Error(`scripts/tiles/fonts/ names OpenFreeMap's ${clash.join(', ')}`);
+}
 
 /** Saves the file under <dir>/<path> and returns its bytes. */
 async function download(url, path) {
@@ -83,3 +96,8 @@ await runAll(jobs);
 console.log(
   `Fetched ${STYLES.length} styles, ${SPRITE_FILES.length} sprite files and ${FONTS.length * GLYPH_RANGES.length} glyph ranges (sprite ${spriteBase}).`,
 );
+
+for (const font of ownFonts) {
+  cpSync(join(OWN_FONTS, font), join(dir, 'fonts', font), { recursive: true });
+}
+console.log(`Added Para's own fonts: ${ownFonts.join(', ')}.`);

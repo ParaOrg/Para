@@ -1,0 +1,7 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"dv","places":["Guadalupe Nuevo","Makati","Pitogo","Quezon City","Taguig","Ugong Norte"],
+"streets":[
+["w1289152450","D. V. Laurilla Street",2,1,0,121.04591,14.55689,121.04655,14.55747,121.04645,14.55738,["Samar Street"]],
+["w28539012","D. V. Laurilla Street",2,4,2,121.04207,14.55578,121.04592,14.5569,121.04365,14.55607,["Samar Street"]],
+["w10349340","D. V. Madrigal Avenue",2,3,5,121.05942,14.59522,121.06863,14.59649,121.06161,14.59537],
+["w10349420","D. V. Rufino Street",2,3,5,121.06351,14.59284,121.06459,14.59983,121.06453,14.59531]
+]}

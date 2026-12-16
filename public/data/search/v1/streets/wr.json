@@ -1,0 +1,11 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"wr","places":["Antipolo","Barangay 697","Batis","Calamba","Canlubang","Concepcion Dos","Las Piñas","Manila","Marikina","Pilar","Pulanglupa Uno","San Jose del Monte","San Juan","San Roque"],
+"streets":[
+["w630379146","Antonio Vasquez Street",2,7,1,120.98679,14.57005,120.98988,14.57545,120.98894,14.57168,["Wright Street"]],
+["w8652903","J. Wright Street",2,12,2,121.02469,14.59912,121.02718,14.60017,121.02583,14.59936],
+["w212272171","Wrangler Street",2,3,4,121.07055,14.20972,121.07084,14.20984,121.07083,14.20983],
+["w5051068","Wrangler Street",2,8,5,121.12611,14.6404,121.12894,14.64461,121.1275,14.64183],
+["w51758334","Wright Avenue",2,0,13,121.17775,14.5672,121.17856,14.56867,121.17814,14.56805],
+["w153521623","Wright Park Street",2,6,9,121.00409,14.42067,121.00411,14.42283,121.00409,14.42188],
+["w1153929678","Wright Street",2,6,10,120.98316,14.47125,120.98355,14.47145,120.98316,14.47144],
+["w28887840","Wright Street",2,11,-1,121.06715,14.77589,121.06927,14.77676,121.06808,14.77636]
+]}

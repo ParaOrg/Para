@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "release": "2026-12-16",
+      "date": "2026-12-16",
+      "time": "12:00",
+      "updates": [
+        "On a computer, your location dot's eyes follow your mouse. The dot is a little bigger too, and stays awake."
+      ],
+      "changes": [
+        "The map has a cleaner look: white streets on a soft gray ground, wider main roads and darker street names.",
+        "Buildings and small places like shops, banks and eateries appear once you zoom in close, so the map stays calm further out."
+      ],
+      "fixes": [
+        "The map's scale now sits under the route cards instead of covering them.",
+        "On a laptop trackpad, pinching zooms the map again, and the map no longer goes blank afterwards."
+      ]
+    },
+    {
       "release": "2026-12-15d",
       "date": "2026-12-15",
       "time": "21:00",

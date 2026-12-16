@@ -153,7 +153,7 @@ await page.waitForFunction(() => !document.querySelector('button[type="submit"]'
 isPasswordRight = true;
 await page.getByLabel('Password', { exact: true }).fill('right');
 await signIn.click();
-await page.getByRole('button', { name: 'Password', exact: true }).waitFor({ timeout: 20000 });
+await page.getByRole('button', { name: /^Account, / }).waitFor({ timeout: 20000 });
 const passwordGrants = auth.filter((a) => a.path.includes('grant_type=password'));
 check(
   '  the next try carried a new token, never the spent one, and signed in',
@@ -166,7 +166,8 @@ check(
   JSON.stringify(asked),
 );
 
-await page.getByRole('button', { name: 'Password', exact: true }).click();
+await page.getByRole('button', { name: /^Account, / }).click();
+await page.getByRole('menuitem', { name: 'Change password' }).click();
 await page.getByText('Change password').waitFor();
 await page
   .locator('form')
@@ -247,10 +248,10 @@ check(
 const editingTools = () =>
   Promise.all([
     page.getByRole('button', { name: 'New route, terminal or hintuan' }).count(),
-    page.getByRole('button', { name: 'Password', exact: true }).count(),
+    page.getByRole('button', { name: /^Account, / }).count(),
     page.locator('canvas.maplibregl-canvas').count(),
   ]).then((counts) => counts.reduce((a, b) => a + b, 0));
-check('  and sees no editing tool, no account pill and no map', (await editingTools()) === 0);
+check('  and sees no editing tool, no account menu and no map', (await editingTools()) === 0);
 const stored = () =>
   page.evaluate(
     ([a, b]) => [localStorage.getItem(a), localStorage.getItem(b)],
@@ -307,7 +308,8 @@ await page.evaluate(
   [STUDIO_KEY, session(EDITOR_ID)],
 );
 await page.reload({ waitUntil: 'load' });
-await page.getByRole('button', { name: 'Sign out' }).click({ timeout: 20000 });
+await page.getByRole('button', { name: /^Account, / }).click({ timeout: 20000 });
+await page.getByRole('menuitem', { name: 'Sign out' }).click();
 await page.getByRole('button', { name: 'Sign in', exact: true }).click({ timeout: 20000 });
 const dialogSubmit = page.locator('form button[type="submit"]');
 await page.getByRole('textbox', { name: 'Email', exact: true }).fill(CONTRIBUTOR_EMAIL);
@@ -334,7 +336,7 @@ check(
 );
 await page.getByRole('textbox', { name: 'Email', exact: true }).fill(EMAIL);
 await dialogSubmit.click();
-await page.getByRole('button', { name: 'Sign out' }).waitFor({ timeout: 20000 });
+await page.getByRole('button', { name: /^Account, / }).waitFor({ timeout: 20000 });
 check(
   '  where an editor then signs in, and the dialog closes',
   (await page.getByRole('textbox', { name: 'Email', exact: true }).count()) === 0,
