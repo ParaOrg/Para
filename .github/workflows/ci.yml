@@ -334,11 +334,11 @@ jobs:
   # The public map's pages against the dev server. Each needs only the published map file and
   # OpenFreeMap's tiles; gate-test opens /studio/'s sign-in door. A job runs its `suites` one after
   # another, so the short ones share a runner's setup and a place in the queue (the free plan runs
-  # about 20 jobs at once, across every run): gate, scale, map-pins, back, where and loop take
-  # about 4 minutes together. commuter-test runs in two parts (COMMUTER_PART, see its top): with
-  # hotspot taps off (VITE_HOTSPOT_TAPS unset) the whole suite is about 4 minutes, and each part
-  # repeats the opening sections, so more parts cost runners and setup for no time. phone-test
-  # runs in three (PHONE_PART, see its top).
+  # about 20 jobs at once, across every run): gate, scale, map-pins, back, where, loop and
+  # weak-device take about 5 minutes together. commuter-test runs in two parts (COMMUTER_PART, see
+  # its top): with hotspot taps off (VITE_HOTSPOT_TAPS unset) the whole suite is about 4 minutes,
+  # and each part repeats the opening sections, so more parts cost runners and setup for no time.
+  # phone-test runs in three (PHONE_PART, see its top).
   public-suite:
     name: ${{ matrix.name }}
     needs: changes
