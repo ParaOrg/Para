@@ -221,7 +221,7 @@ const before = writeMapFiles(paths, files);
 // Where each road direction's stripe steps sideways, read from the same lines and sides
 // (stripe-breaks.mjs), into its line file.
 const stripes = stripeBreaks(variants.map(toDirection), lanes.sides);
-const lines = writeLines(paths, variants, stops, fullLines, stripes);
+const lines = writeLines(paths, variants, stops, fullLines, stripes.breaks);
 const boards = writeBoards(paths, boardText, boardsOf);
 
 // ------------------------------------------------------------------ report
@@ -252,9 +252,16 @@ console.log(
     `${(lanes.sharedMetres / 1000).toFixed(1)} km shared left split (` +
     `${((100 * lanes.splitMetres) / (lanes.sharedMetres || 1)).toFixed(1)}%): the data check names them`,
 );
+// Beside the lane sides' split, the stripes' own: metres where lines alongside each other for
+// 100 m or more draw different sets (0 unless the packing is broken), and where they read one set from opposite sides, the
+// lane sides' split carried on to the jeeps beside it (stripe-breaks.mjs).
+const km = (metres) => `${(metres / 1000).toFixed(1)} km`;
 console.log(
-  `Stripe breaks: ${stripes.size} road direction(s), ` +
-    `${[...stripes.values()].reduce((n, breaks) => n + breaks.length - 1, 0)} step(s) sideways`,
+  `Stripe breaks: ${stripes.breaks.size} road direction(s), ` +
+    `${[...stripes.breaks.values()].reduce((n, breaks) => n + breaks.length - 1, 0)} step(s) sideways; ` +
+    `of ${km(stripes.linkedMetres)} beside another line, each line counting its own, ` +
+    `${Math.round(stripes.disagreeMetres)} m draw different sets, ` +
+    `${km(stripes.sideSplitMetres)} one set from opposite sides (${km(stripes.jeepSideSplitMetres)} with a jeep)`,
 );
 const indexWarning = indexWeightWarning(gz(files.v6));
 if (indexWarning) console.log(indexWarning);

@@ -35,7 +35,7 @@ const direction = (id, mode, points) => ({
 
 /** The breaks of every direction, by id, with their lane sides worked out as the publish does. */
 const breaksOf = (directions) =>
-  Object.fromEntries(stripeBreaks(directions, laneSides(directions).sides));
+  Object.fromEntries(stripeBreaks(directions, laneSides(directions).sides).breaks);
 
 const [CAROUSEL, BUS, JEEP, UV, EJEEP] = [-2, -1, 0, 1, 2].map(laneBit);
 const NORTH = [
@@ -139,6 +139,65 @@ test("a route's two directions on one road, with an E-Jeep: the same set, read f
   const [[, back]] = breaks['bus-back'];
   assert.equal(Math.abs(out), BUS | EJEEP);
   assert.equal(back, -out, 'one route, one stripe, on the same side of the road either way');
+});
+
+test('three lines across a wide road, the middle one alone within 12 m of both others, draw one set', () => {
+  const road = (east) => [
+    [east, 0],
+    [east, 2000],
+  ];
+  const rows = [
+    direction('bus-out', 'bus', road(0)),
+    direction('jeep-out', 'jeepney', road(8)),
+    direction('uv-out', 'uv_express', road(16)),
+  ];
+  const result = stripeBreaks(rows, laneSides(rows).sides);
+  const breaks = Object.fromEntries(result.breaks);
+  // The bus and the UV Express, 16 m apart, are not alongside each other: each still draws the
+  // UV Express's, or the bus's, stripe beside its own, as the jeep between them does.
+  for (const id of ['bus-out', 'jeep-out', 'uv-out']) {
+    assert.equal(breaks[id].length, 1, `${id}: ${JSON.stringify(breaks[id])}`);
+    assert.equal(Math.abs(breaks[id][0][1]), BUS | JEEP | UV, id);
+  }
+  assert.equal(result.disagreeMetres, 0);
+  assert.ok(result.linkedMetres > 4 * 1900, 'the bus and the UV Express each beside the jeep');
+  // Read from one side, so three stripes in order: bus, jeep, UV Express.
+  const across = [
+    px(breaks['bus-out'][0][1], 'bus'),
+    px(breaks['jeep-out'][0][1], 'jeep'),
+    px(breaks['uv-out'][0][1], 'uv-express'),
+  ].map((offset) => offset * Math.sign(breaks['bus-out'][0][1]));
+  assert.deepEqual(
+    [...across].sort((a, b) => a - b),
+    across,
+  );
+});
+
+test('a stretch under 100 m that one line smooths away comes back where the lines beside it keep it', () => {
+  // The jeep runs with the bus to 1000 m and turns off; the UV Express joins at 950 m. On the bus,
+  // all three for 50 m: its own smoothing gives that the jeep's set, but the jeep and the UV
+  // Express are both beside it there, so the 50 m comes back, and every line draws one set.
+  const rows = [
+    direction('bus-out', 'bus', NORTH),
+    direction('jeep-out', 'jeepney', [
+      [-3, 0],
+      [-3, 1000],
+      [-500, 1000],
+    ]),
+    direction('uv-out', 'uv_express', [
+      [500, 950],
+      [3, 950],
+      [3, 2000],
+    ]),
+  ];
+  const result = stripeBreaks(rows, laneSides(rows).sides);
+  assert.equal(result.disagreeMetres, 0);
+  const breaks = Object.fromEntries(result.breaks);
+  assert.deepEqual(
+    breaks['bus-out'].map(([, place]) => Math.abs(place)),
+    [BUS | JEEP, BUS | JEEP | UV, BUS | UV],
+  );
+  assert.ok(Math.abs(breaks['bus-out'][2][0] - breaks['bus-out'][1][0] - 0.025) < 0.01);
 });
 
 test('a companion under 100 m is ignored, and a gap under 100 m in a shared run keeps the packing', () => {

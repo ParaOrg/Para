@@ -33,8 +33,8 @@ const cellOf = ([lng, lat]) => [Math.floor(lng / CELL_DEG), Math.floor(lat / CEL
 
 /**
  * A line in pieces of PIECE_M at most: each its two ends, its middle, its length, its heading, how
- * far along the line its middle lies, and where it starts: the index of the line's point before
- * it plus the share of the way on to the next (`at`).
+ * far along the line its middle lies, where it starts (`at`: the index of the line's point before
+ * it plus the share of the way on to the next), and which piece of the line it is (`index`).
  */
 export function piecesOf(line) {
   const pieces = [];
@@ -55,6 +55,7 @@ export function piecesOf(line) {
         heading,
         along: walked + (length * (k + 0.5)) / count,
         at: i - 1 + k / count,
+        index: pieces.length,
       });
     }
     walked += length;
@@ -76,8 +77,9 @@ export function gridOf(piecesByLine) {
 }
 
 /**
- * Each line `piece` runs together with, at its middle: line → true the same way, false opposite.
- * Its own line counts only where it comes back the other way, away from the piece's own stretch.
+ * Each line `piece` runs together with, at its middle: line → whether the same way (`isSameWay`)
+ * and the index of that line's piece nearest it (`index`). Its own line counts only where it comes
+ * back the other way, away from the piece's own stretch.
  */
 export function alongside(piece, own, grid) {
   const [x, y] = cellOf(piece.middle);
@@ -88,15 +90,16 @@ export function alongside(piece, own, grid) {
         if (line === own && Math.abs(other.along - piece.along) <= 2 * SHARE_WITHIN_M) continue;
         const metres = pointToSegmentM(piece.middle, other.from, other.to);
         if (metres <= SHARE_WITHIN_M && metres < (nearest.get(line)?.metres ?? Infinity)) {
-          nearest.set(line, { metres, heading: other.heading });
+          nearest.set(line, { metres, heading: other.heading, index: other.index });
         }
       }
     }
   }
   const together = new Map();
-  for (const [line, { heading }] of nearest) {
+  for (const [line, { heading, index }] of nearest) {
     const cos = piece.heading[0] * heading[0] + piece.heading[1] * heading[1];
-    if (Math.abs(cos) >= MIN_COS && !(line === own && cos > 0)) together.set(line, cos > 0);
+    if (Math.abs(cos) >= MIN_COS && !(line === own && cos > 0))
+      together.set(line, { isSameWay: cos > 0, index });
   }
   return together;
 }
@@ -121,7 +124,7 @@ export function sharedStretches(lines) {
       if (run.metres >= SHARE_AT_LEAST_M) add(own, line, run.isSameWay, run.metres);
     };
     pieces.forEach((piece, at) => {
-      for (const [line, isSameWay] of alongside(piece, own, grid)) {
+      for (const [line, { isSameWay }] of alongside(piece, own, grid)) {
         const run = runs.get(line);
         if (run && run.isSameWay === isSameWay && run.last === at - 1) {
           run.metres += piece.length;
