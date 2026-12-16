@@ -100,7 +100,7 @@ export function followTrackpadWheel(map: MapLibreMap): () => void {
     if (isZoomWheel(event)) {
       const zoom = pinchZoom(event, pagePx);
       // One wheel the reading gets wrong must not leave the camera at NaN for every step after.
-      if (!Number.isFinite(zoom)) return;
+      if (![zoom, event.clientX, event.clientY].every(Number.isFinite)) return;
       pending.zoom += zoom;
       const box = container.getBoundingClientRect();
       pending.around = [event.clientX - box.left, event.clientY - box.top];
