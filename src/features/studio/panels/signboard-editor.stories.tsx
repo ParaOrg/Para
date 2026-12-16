@@ -131,3 +131,29 @@ export const Refused: Story = {
     await expect(await canvas.findByRole('alert')).toHaveTextContent('note.svg: Not an SVG file');
   },
 };
+
+// fireEvent rebuilds `dataTransfer` from its own properties and so loses the files; a DragEvent
+// built here keeps the real DataTransfer.
+const dragEvent = (type: string, ...files: File[]) => {
+  const dataTransfer = new DataTransfer();
+  files.forEach((f) => dataTransfer.items.add(f));
+  return new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+};
+
+/** Files dragged over the section: it shows the drop state, and a drop adds only the SVGs. */
+export const DroppingFiles: Story = {
+  args: { direction: direction([]), calls: standIn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const section = canvas.getByTestId('signboard-editor');
+    const svgFile = new File(['<svg/>'], 'c.svg', { type: 'image/svg+xml' });
+    const photo = new File(['x'], 'photo.png', { type: 'image/png' });
+    section.dispatchEvent(dragEvent('dragenter', svgFile, photo));
+    await waitFor(() => expect(canvas.getByRole('heading')).toHaveTextContent('Drop SVG to add'));
+    section.dispatchEvent(dragEvent('drop', svgFile, photo));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('skipped photo.png');
+    await waitFor(() => expect(args.onChanged).toHaveBeenCalled());
+    await expect(canvas.getAllByTestId('signboard-item')).toHaveLength(1);
+    await expect(canvas.queryByText(/Drop SVG to add/)).toBeNull();
+  },
+};
