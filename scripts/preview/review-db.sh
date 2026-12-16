@@ -2,7 +2,8 @@
 # The isolated review preview's database (README.md, step 2): para_preview on
 # the disposable server supabase/verify/run.sh has just checked, with every
 # migration through 0022 in ledger order, the review rules through Draft and
-# Published (20261105160000_draft_published), the auth.uid()
+# Published (20261105160000_draft_published), many terminals at a place
+# (20261215090000_many_terminals_per_place, as the published data has), the auth.uid()
 # stand-in PostgREST needs, a login role for PostgREST and the fixture editor.
 # Refuses anything but a local Docker container.
 #   PSQL="docker exec -i para-review-db psql -U postgres" bash scripts/preview/review-db.sh
@@ -26,6 +27,7 @@ apply < ../migrations/20261026090000_draft_update_own.sql
 apply < ../migrations/20261105120000_review_rules.sql
 apply < ../migrations/20261105130000_draft_update_makerless.sql
 apply < ../migrations/20261105160000_draft_published.sql
+apply < ../migrations/20261215090000_many_terminals_per_place.sql
 apply <<'SQL'
 -- PostgREST hands the claims over as one JSON setting; the verification
 -- scripts set the subject alone. auth.uid() reads either.
@@ -45,4 +47,4 @@ grant anon, authenticated to authenticator;
 insert into auth.users (id, is_anonymous) values ('00000000-0000-0000-0000-0000000000e1', false);
 insert into private.editor (user_id) values ('00000000-0000-0000-0000-0000000000e1');
 SQL
-echo 'review preview database: para_preview through draft_published, editor e1'
+echo 'review preview database: para_preview through draft_published and many_terminals_per_place, editor e1'
