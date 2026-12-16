@@ -193,3 +193,19 @@ export const LongName: Story = {
     await expect(partOf(canvasElement, 'end').textContent).toBe('End');
   },
 };
+
+/**
+ * Over Satellite's photo (the map's container marked by photo-ground.ts): the pill still the
+ * line's colour, the words white whatever the line, as the photo's own names are.
+ */
+export const OnThePhoto: Story = {
+  args: { variant: 'default', livery: 'ejeep' },
+  play: async ({ canvasElement }) => {
+    canvasElement.setAttribute('data-photo-ground', '');
+    const pill = partOf(canvasElement, 'name');
+    await expect(getComputedStyle(pill).backgroundColor).toBe(
+      wornBy('bg-card-ejeep-surface-border'),
+    );
+    await expect(getComputedStyle(pill).color).toBe(wornBy('text-content-inverse', 'color'));
+  },
+};

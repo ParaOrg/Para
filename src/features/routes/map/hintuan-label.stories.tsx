@@ -209,3 +209,25 @@ export const MetroRailWayThreeHintuan: Story = {
 export const MetroRailWayThreePaled: Story = {
   args: { variant: 'hintuan', livery: 'metro-rail-way-three', isPaled: true },
 };
+
+/**
+ * Over Satellite's photo (the map's container marked by photo-ground.ts): the dot ringed in the
+ * line's colour, an E-Jeep's grey, and dark inside; the name in white on the line's pill.
+ */
+export const OnThePhoto: Story = {
+  args: { variant: 'hintuan', livery: 'ejeep' },
+  play: async ({ canvasElement }) => {
+    canvasElement.setAttribute('data-photo-ground', '');
+    const dot = dotOf(canvasElement);
+    await expect(getComputedStyle(dot).backgroundColor).toBe(
+      wornBy('bg-card-ejeep-surface-border'),
+    );
+    const centre = dot.firstElementChild;
+    if (!centre) throw new Error('no centre rendered');
+    await expect(getComputedStyle(centre).backgroundColor).toBe(wornBy('bg-surface-inverse'));
+    // Content/inverse, the white the label's words take there.
+    await expect(getComputedStyle(partOf(canvasElement, 'label')).color).toBe(
+      wornBy('bg-content-inverse'),
+    );
+  },
+};

@@ -42,6 +42,7 @@ import {
   type MapLoadState,
 } from './map-load-state';
 import { MAP_LOADER_ACTIONS, pageLoader, showLoadState } from './page-loader';
+import { followPhotoGround } from './photo-ground';
 import { routesDrawn } from './saved-routes-layers';
 import { noteTile, tilesFirstScreenIn } from './tiles-asked';
 
@@ -420,6 +421,7 @@ export function MapView({
         credits.options.customAttribution = mapAttribution(host);
       });
       map.addControl(credits, coarse && !creditsAtBottom ? 'top-right' : 'bottom-right');
+      followPhotoGround(map);
       drawEstablishments(map, { hasTerminalMarkers, shouldWaitForIdle: openOn !== undefined });
       // What MapLibre itself does to them on the first drag.
       if (foldCredits)

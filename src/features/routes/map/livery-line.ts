@@ -4,8 +4,8 @@ import type { Livery } from '../model/liveries';
 
 /**
  * How a lit route line is painted: the line, the chevrons flowing inside it,
- * and the rest of the line past a picked hintuan. The end circles ring in
- * the line's colour by the card's own classes (EndTitles).
+ * and the rest of the line past a picked hintuan. The circles beside it ring
+ * in the line's colour by LINE_SURFACE (HintuanLabel, EndTitles).
  */
 export interface LineLook {
   line: string;
@@ -84,7 +84,7 @@ export const LIT_LINE: LineLook = {
  */
 type LineColour = Livery | 'selected';
 
-/** A label's fill in the line's colour (the owner's call). */
+/** A label's fill, and its circle's ring, in the line's colour (the owner's call). */
 export const LINE_SURFACE = {
   jeep: 'bg-card-jeep-surface',
   'uv-express': 'bg-card-uv-express-surface-border',
@@ -129,3 +129,12 @@ export const LINE_WORDS = {
   'edsa-carousel': 'text-content-inverse',
   selected: 'text-content-inverse',
 } satisfies Record<LineColour, string>;
+
+/*
+ * Over Satellite's photo, whatever the line: a line-coloured label writes in white, as the photo's
+ * own names are (basemap.ts, onPhoto), and the circle beside it is dark inside, its ring still the
+ * line's (the owner's call). The variant reads PHOTO_GROUND (photo-ground.ts) on the map's
+ * container, which holds every DOM marker; off the photo the words and the white are the usual.
+ */
+export const PHOTO_WORDS = 'in-data-photo-ground:text-content-inverse';
+export const PHOTO_DOT = 'bg-content-inverse in-data-photo-ground:bg-surface-inverse';

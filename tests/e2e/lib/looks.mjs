@@ -156,17 +156,19 @@ export const endRings = (page) =>
 export const colourOf = (page, background) => page.evaluate((b) => window.__colour(b), background);
 
 /**
- * The variable the end circles' ring reads for `livery` (livery-card.ts):
- * a jeepney card's Card/<livery>/surface, a train's its line's
- * Map/Rail/<line>/surface (2026-10-13), or the selected blue's for null
- * (EndTitles).
+ * The variable the end circles' ring reads for `livery`, the line's colour
+ * (LINE_SURFACE, livery-line.ts): a jeepney card's Card/<livery>/surface, UV
+ * Express's and the E-Jeep's surface-border, a train's its line's
+ * Map/Rail/<line>/surface, or the selected blue's for null (EndTitles).
  */
 export const ringVar = (livery) =>
   !livery
     ? 'var(--map-route-line-surface-selected)'
     : /rail-way/.test(livery)
       ? `var(--map-rail-${livery}-surface)`
-      : `var(--card-${livery}-surface)`;
+      : /uv-express|ejeep/.test(livery)
+        ? `var(--card-${livery}-surface-border)`
+        : `var(--card-${livery}-surface)`;
 
 /**
  * Whether the end circles (endRings) are lit as asked: every signed one in its

@@ -1,4 +1,4 @@
-import { LINE_SURFACE, LINE_WORDS } from './livery-line';
+import { LINE_SURFACE, LINE_WORDS, PHOTO_WORDS } from './livery-line';
 import { END_SIGN_LOOK, EndSign, SignCode } from '../cards/end-sign';
 import type { Livery } from '../model/liveries';
 
@@ -51,7 +51,7 @@ export function RouteLineLabel({ variant, name, livery, codeSign = null }: Route
   const sign = kind ? END_SIGN_LOOK[kind] : null;
   const code = kind ? codeSign : null;
   const surface = sign ? sign.surface : LINE_SURFACE[livery];
-  const words = sign ? 'text-content-inverse' : LINE_WORDS[livery];
+  const words = sign ? 'text-content-inverse' : LINE_WORDS[livery] + ' ' + PHOTO_WORDS;
   return (
     <span
       data-part="label"

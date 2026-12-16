@@ -1,4 +1,4 @@
-import { LINE_FILL, LINE_SURFACE, LINE_WORDS } from './livery-line';
+import { LINE_FILL, LINE_SURFACE, LINE_WORDS, PHOTO_WORDS } from './livery-line';
 import { END_SIGN_LOOK, EndSign, SignCode } from '../cards/end-sign';
 import type { Livery } from '../model/liveries';
 
@@ -56,7 +56,7 @@ export function RouteLineEndingsLabel({
         'relative flex max-w-full min-w-0 items-center gap-1 rounded-full font-sn-pro font-medium whitespace-nowrap ' +
         (sign
           ? 'py-0.5 pr-2 pl-1 text-base-lower/6 text-content-inverse ' + sign.surface
-          : 'px-2 py-1 text-sm/5 ' + LINE_WORDS[colour] + ' ' + LINE_SURFACE[colour]) +
+          : `px-2 py-1 text-sm/5 ${LINE_WORDS[colour]} ${PHOTO_WORDS} ${LINE_SURFACE[colour]}`) +
         (variant === 'unselected' ? ' opacity-60' : '')
       }
     >
