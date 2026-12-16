@@ -14,6 +14,7 @@ import {
   STRIPES_SRC,
   addStripeSource,
   drawnPiecesOn,
+  setFacing,
   syncStripes,
 } from '../../src/features/routes/map/stripe-source.ts';
 import {
@@ -226,7 +227,12 @@ test('a tap is measured to the piece of stripe it lands on, where the stripes ar
     [200, 0],
   ];
   const place = placeOf(['bus', 'jeep', 'ejeep']);
-  const map = { ...stripesMap(), project: ([x, y]) => ({ x, y }), getZoom: () => 18 };
+  const map = {
+    ...stripesMap(),
+    project: ([x, y]) => ({ x, y }),
+    unproject: ([x, y]) => ({ lng: x, lat: y }),
+    getZoom: () => 18,
+  };
   syncStripes(map, [direction('ejeep', 'e_jeepney', ejeepLine, [[0, place]])]);
   near(packedCentre(place, 'ejeep', 5.5, 1.8), 7.3, 'the E-Jeep at 18');
   const feature = (id, routeId, y) => ({
@@ -244,6 +250,7 @@ test('a tap is measured to the piece of stripe it lands on, where the stripes ar
   const onStripe = { x: 100, y: 7.3 };
   assert.equal(clearlyNearest(map, onStripe, features).length, 2, 'to centrelines: a question');
   setDrawnPieces(map, drawnPiecesOn(map));
+  setFacing(map, ['ejeep']);
   assert.deepEqual(
     clearlyNearest(map, onStripe, features).map((f) => f.properties.routeId),
     ['ejeep'],
@@ -255,8 +262,59 @@ test('a tap is measured to the piece of stripe it lands on, where the stripes ar
     ),
     ['ejeep', 'ejeep'],
   );
+  // Lit but not facing, the E-Jeep's stripe isn't drawn: the lit layers draw it on its centreline.
+  setFacing(map, ['other']);
+  assert.equal(clearlyNearest(map, onStripe, features).length, 2);
+  setFacing(map, ['ejeep']);
   // Below the stripes, every line on its centreline.
   const far = { ...map, getZoom: () => 14 };
   setDrawnPieces(far, drawnPiecesOn(map));
   assert.equal(clearlyNearest(far, onStripe, features).length, 2);
+});
+
+test('a tap projects only the part of a drawn line near it, and a route with none near is not nearest', () => {
+  // On the screen, the map's coordinates; at 18. A bus whose line runs 2 km of screen away and
+  // back, and the E-Jeep beside the tap: the far points are never projected.
+  let projected = 0;
+  const map = {
+    ...stripesMap(),
+    project: ([x, y]) => (projected++, { x, y }),
+    unproject: ([x, y]) => ({ lng: x, lat: y }),
+    getZoom: () => 18,
+  };
+  const away = Array.from({ length: 50 }, (_, k) => [100 + 40 * k, 0]);
+  const bus = direction(
+    'bus',
+    'bus',
+    [[0, 0], ...away, [2100, 300], [0, 300]],
+    [[0, placeOf(['bus'])]],
+  );
+  const ejeep = direction('ejeep', 'e_jeepney', [
+    [0, 40],
+    [200, 40],
+  ]);
+  syncStripes(map, [bus, ejeep]);
+  setDrawnPieces(map, drawnPiecesOn(map));
+  setFacing(map, ['bus', 'ejeep']);
+  const feature = (id, y) => ({
+    properties: { id, routeId: id },
+    geometry: {
+      type: 'LineString',
+      coordinates: [
+        [0, y],
+        [200, y],
+      ],
+    },
+  });
+  const onBus = { x: 100, y: 0 };
+  assert.deepEqual(
+    clearlyNearest(map, onBus, [feature('bus', 0), feature('ejeep', 40)]).map(
+      (f) => f.properties.id,
+    ),
+    ['bus'],
+  );
+  assert.ok(projected < 12, `${projected} points projected`);
+  // The tap far from both: neither measured, so neither is clearly nearest.
+  const offBoth = { x: 1000, y: 1000 };
+  assert.equal(clearlyNearest(map, offBoth, [feature('bus', 0), feature('ejeep', 40)]).length, 2);
 });

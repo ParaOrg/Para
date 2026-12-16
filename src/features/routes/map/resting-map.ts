@@ -42,7 +42,8 @@ export function useFacingRoutes(
       ).map((direction) => direction.id),
     [directions, picks, way],
   );
-  // One filter for the resting layers and the stripes: a stable reference for the effects.
+  // One filter for the resting layers, the one the stripes build from the same ids: a stable
+  // reference for the effect.
   const facing = useMemo(() => keeping(facingIds), [facingIds]);
 
   // The layers are there already: useSavedRoutes, called before this on the page, adds them in an
@@ -52,7 +53,7 @@ export function useFacingRoutes(
     if (!map || !map.getLayer(ROUTES_LINE)) return;
     for (const id of RESTING_LAYERS) map.setFilter(id, ['all', RESTING_FILTER[id], facing]);
   }, [map, facing]);
-  useModeStripes(map, directions, facing);
+  useModeStripes(map, directions, facingIds);
   useEffect(() => {
     if (!map || !map.getLayer(HIT)) return;
     map.setFilter(HIT, keeping([...facingIds, ...lit]));

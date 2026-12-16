@@ -19,7 +19,7 @@ import {
   type StripeLivery,
 } from './stripe-paint';
 import { HIT_WIDTH } from './stripe-reach';
-import { STRIPES_SRC, addStripeSource, drawnPiecesOn } from './stripe-source';
+import { STRIPES_SRC, addStripeSource, drawnPiecesOn, setFacing } from './stripe-source';
 import type { Twin } from './warm-programs';
 import type { TransportMode } from '../model/routes';
 
@@ -112,15 +112,17 @@ export const STRIPE_LAYERS: readonly StripeLayer[] = [
 ];
 
 /**
- * The stripes on `map`, each keeping the `facing` directions alone, as the resting layers do
- * (useFacingRoutes); added the first time, with their source, over the trains' pale lines and
+ * The stripes on `map`, each keeping the directions `facingIds` names alone, as the resting layers
+ * do (useFacingRoutes); added the first time, with their source, over the trains' pale lines and
  * under the lit lines, with the violet road line fading out as they come in, the tap target
  * widened over every lane, and a tap measured to the piece of stripe it lands on. A basemap switch
  * carries the source and layers across with their filters and paint (basemap.ts, styleTransform).
  */
-export function showModeStripes(map: MapLibreMap, facing: ExpressionSpecification): void {
+export function showModeStripes(map: MapLibreMap, facingIds: readonly string[]): void {
   const isNew = !map.getLayer(JEEP_STRIPE);
   if (isNew) addStripeSource(map);
+  setFacing(map, facingIds);
+  const facing: ExpressionSpecification = ['in', ['get', 'id'], ['literal', facingIds]];
   for (const layer of STRIPE_LAYERS) {
     const filter: ExpressionSpecification = ['all', layer.filter, facing];
     if (isNew) map.addLayer({ ...layer, filter }, SELECTED_CASING);

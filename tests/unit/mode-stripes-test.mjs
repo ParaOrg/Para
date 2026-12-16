@@ -222,7 +222,7 @@ function routesMap() {
 test('showModeStripes adds the stripes once, under the lit lines, each keeping the facing directions', () => {
   const map = routesMap();
   const facing = ['in', ['get', 'id'], ['literal', ['bus-out']]];
-  showModeStripes(map, facing);
+  showModeStripes(map, ['bus-out']);
   const stripes = STRIPE_LAYERS.map((l) => l.id);
   assert.deepEqual(map.sources, ['mode-stripes'], 'their source, once');
   assert.deepEqual(map.order, [
@@ -251,8 +251,7 @@ test('showModeStripes adds the stripes once, under the lit lines, each keeping t
   assert.equal(busFilter().filter({ zoom: 16 }, back), false);
   for (const s of stripes) assert.deepEqual(map.filters.get(s)[2], facing, s);
   // Again with a new facing: the filters change, nothing is added, no paint is set again.
-  const turned = ['in', ['get', 'id'], ['literal', ['bus-back']]];
-  showModeStripes(map, turned);
+  showModeStripes(map, ['bus-back']);
   assert.equal(map.order.length, stripes.length + 3);
   assert.equal(map.sources.length, 1);
   assert.equal(map.paints.length, 2);

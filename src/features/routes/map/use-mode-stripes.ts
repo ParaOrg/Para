@@ -1,4 +1,4 @@
-import type { ExpressionSpecification, MapLibreMap } from 'maplibre-gl';
+import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useState } from 'react';
 
 import type * as ModeStripes from './mode-stripes';
@@ -8,7 +8,8 @@ import type { Direction } from '../model/routes';
 
 /**
  * The public map's mode stripes from street zoom (mode-stripes.ts), cut from `directions` as they
- * are drawn (each its full line once read), keeping the `facing` ones as the resting layers do.
+ * are drawn (each its full line once read), keeping those `facingIds` names, as the resting layers
+ * do.
  * Their chunk is fetched once the map is made, beside the opening's own requests rather than in
  * its code: in by the map's first idle, its twins join that idle's warm-up (warmSoon), so no later
  * frame compiles them, a tap's least of all. Until it is in, the violet line is drawn from zoom 15
@@ -19,7 +20,7 @@ import type { Direction } from '../model/routes';
 export function useModeStripes(
   map: MapLibreMap | null,
   directions: readonly Direction[],
-  facing: ExpressionSpecification,
+  facingIds: readonly string[],
 ) {
   const [stripes, setStripes] = useState<typeof ModeStripes | null>(null);
 
@@ -39,11 +40,11 @@ export function useModeStripes(
   }, [map]);
 
   // Shown once the routes' layers are in: useSavedRoutes adds them when the map is made, and this
-  // runs again with each new `facing`.
+  // runs again with each new `facingIds`.
   useEffect(() => {
     if (!map || !stripes || !map.getLayer(ROUTES_LINE)) return;
-    stripes.showModeStripes(map, facing);
-  }, [map, stripes, facing]);
+    stripes.showModeStripes(map, facingIds);
+  }, [map, stripes, facingIds]);
 
   // Each direction's line as it arrives: its pieces patched into the stripes' source alone.
   useEffect(() => {

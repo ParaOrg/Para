@@ -1,67 +1,47 @@
 import type { GeoJSONSource, MapLibreMap } from 'maplibre-gl';
 
-import type { LngLat } from '@/shared/utils/geo';
-
 import { offsetAt } from './packing';
-import { FADE_FROM, STRIPE_STOPS, offsetKey } from './stripe-paint';
-import { stripeLiveryOf, stripePieces, type StripePiece } from './stripe-pieces';
-import { directionLine, railLineOf, type Direction } from '../model/routes';
-import { stripeBreaksOf } from '../model/stripe-breaks';
+import { featuresOf, stripeOf, type Sent } from './stripe-features';
+import { FADE_FROM } from './stripe-paint';
+import { directionLine, type Direction } from '../model/routes';
 
 /*
- * The stripes' own source (mode-stripes.ts): each road direction's line cut at its breaks into
- * pieces, each carrying its offset at the stops. Patched as lines arrive, a direction at a time,
- * so a line's arrival lays out only the tiles it crosses. Loaded only by the stripes' chunk.
+ * The stripes' own source (mode-stripes.ts): each road direction's pieces (stripe-features.ts).
+ * Patched as lines arrive, a direction at a time, so a line's arrival lays out only the tiles it
+ * crosses. Loaded only by the stripes' chunk.
  */
 
 export const STRIPES_SRC = 'mode-stripes';
 
-/** What a map's source holds of a direction: from which line and side, its pieces and their ids. */
-interface Sent {
-  line: readonly LngLat[];
-  side: number;
-  pieces: StripePiece[];
-  keys: string[];
-}
-
+/** A map's stripes: its directions, what its source holds of them and which are drawn (facing). */
 interface Kept {
   directions: readonly Direction[];
   sent: Map<string, Sent>;
+  facing: ReadonlySet<string>;
+  isLaidOut: boolean;
 }
 
 const keptByMap = new WeakMap<object, Kept>();
 
-/**
- * A road direction's stripe as it is now: its pieces from its line, breaks and side. A train has
- * none, whatever its mode.
- */
-function stripeOf(v: Direction): Sent | null {
-  const livery = railLineOf(v) ? null : stripeLiveryOf(v.route?.mode);
-  const line = directionLine(v);
-  if (!livery || line.length < 2) return null;
-  const side = v.laneSide ?? 1;
-  const pieces = stripePieces(line, livery, v.shape ? stripeBreaksOf(v.shape) : undefined, side);
-  return { line, side, pieces, keys: pieces.map((_, k) => `${v.id}/${k}`) };
+function keptOn(map: object): Kept {
+  const kept = keptByMap.get(map) ?? {
+    directions: [],
+    sent: new Map<string, Sent>(),
+    facing: new Set<string>(),
+    isLaidOut: false,
+  };
+  keptByMap.set(map, kept);
+  return kept;
 }
 
-function featuresOf(v: Direction, { pieces, keys }: Sent) {
-  return pieces.map((piece, k) => ({
-    type: 'Feature' as const,
-    properties: {
-      key: keys[k] ?? '',
-      id: v.id,
-      routeId: v.routeId,
-      mode: v.route?.mode ?? '',
-      place: piece.place,
-      ...Object.fromEntries(STRIPE_STOPS.map(([z], i) => [offsetKey(z), piece.offsets[i] ?? 0])),
-    },
-    geometry: { type: 'LineString' as const, coordinates: piece.line },
-  }));
+/** The directions `map`'s stripe layers keep (showModeStripes): the only stripes a tap meets. */
+export function setFacing(map: object, ids: readonly string[]): void {
+  keptOn(map).facing = new Set(ids);
 }
 
 /** Every road direction's pieces on `map`'s stripes source, laid out afresh. */
 function layOut(map: Pick<MapLibreMap, 'getSource'>, kept: Kept): void {
-  kept.sent = new Map();
+  [kept.sent, kept.isLaidOut] = [new Map(), true];
   const features = kept.directions.flatMap((v) => {
     const stripe = stripeOf(v);
     if (!stripe) return [];
@@ -85,7 +65,7 @@ export function addStripeSource(map: Pick<MapLibreMap, 'getSource' | 'addSource'
   });
   map.on('style.load', () => {
     const kept = keptByMap.get(map);
-    if (kept) layOut(map, kept);
+    if (kept?.isLaidOut) layOut(map, kept);
   });
 }
 
@@ -99,14 +79,10 @@ export function syncStripes(
 ): void {
   const src = map.getSource<GeoJSONSource>(STRIPES_SRC);
   if (!src) return;
-  const kept = keptByMap.get(map);
-  if (!kept) {
-    const fresh = { directions, sent: new Map<string, Sent>() };
-    keptByMap.set(map, fresh);
-    layOut(map, fresh);
-    return;
-  }
+  const kept = keptOn(map);
+  const isFirst = !kept.isLaidOut;
   kept.directions = directions;
+  if (isFirst) return layOut(map, kept);
   const [remove, add] = [new Array<string>(), new Array<ReturnType<typeof featuresOf>[number]>()];
   const now = new Set<string>();
   for (const v of directions) {
@@ -130,14 +106,16 @@ export function syncStripes(
 
 /**
  * The pieces of a direction's stripe on `map`, as drawn at `zoom`: each its line and its offset in
- * px. Null below the stripes, or for a feature with none (a train, the ferry): what a tap measures
- * to (clearly-nearest.ts).
+ * px. Null below the stripes, or for a feature with none drawn (a train, the ferry, a direction lit
+ * but not facing, drawn by the lit layers on its own line): what a tap measures to
+ * (clearly-nearest.ts).
  */
 export function drawnPiecesOn(map: object) {
   return (properties: Record<string, unknown>, zoom: number) => {
-    const id = properties.id;
-    const stripe = typeof id === 'string' ? keptByMap.get(map)?.sent.get(id) : undefined;
-    if (!stripe || zoom < FADE_FROM) return null;
+    const [id, kept] = [properties.id, keptByMap.get(map)];
+    if (typeof id !== 'string' || !kept?.facing.has(id) || zoom < FADE_FROM) return null;
+    const stripe = kept.sent.get(id);
+    if (!stripe) return null;
     return stripe.pieces.map((piece) => ({ line: piece.line, px: offsetAt(piece.offsets, zoom) }));
   };
 }

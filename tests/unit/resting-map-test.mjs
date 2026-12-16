@@ -35,5 +35,7 @@ test('the facing filter the resting layers keep is the one the stripes keep', ()
   );
   assert.match(source, /const facing = useMemo\(\(\) => keeping\(facingIds\), \[facingIds\]\);/);
   assert.match(source, /\['all', RESTING_FILTER\[id\], facing\]/);
-  assert.match(source, /useModeStripes\(map, directions, facing\);/);
+  // The stripes build theirs from the same ids, as `keeping` does (mode-stripes-test holds them to it).
+  assert.match(source, /\[\s*'in',\s*\['get', 'id'\],\s*\['literal', ids\],?\s*\]/);
+  assert.match(source, /useModeStripes\(map, directions, facingIds\);/);
 });
