@@ -3996,10 +3996,14 @@ if (runsPart(3)) {
   // A tap clearly nearest one line is that line's, even with another route's line inside the
   // finger's box; midway between the two, the list asks which (the owner, 2026-11-23: a tap on one
   // route sometimes brought up the list). Found: a route's vertex with one other route's line
-  // 13–18 px off at this zoom, inside the ±20 px box, and no third route near. Out of every
+  // 13–18 px off at Z_BESIDE, inside the ±20 px box, and no third route near. Out of every
   // hotspot's reach too, as the forgiving tap's spots are: with hotspot taps on, a box there takes
-  // the tap.
-  const besideReach = (20 * Math.SQRT2 + 9) * M_PER_PX;
+  // the tap. Below the stripes, where a line is drawn on its own centreline, so the vertex is on
+  // the line as drawn; from zoom 15 a tap is measured to the stripe, off the centreline by its
+  // lane (stripe-pieces-test, and the stripes' own click in lib/mode-stripes.mjs).
+  const Z_BESIDE = 14;
+  const M_BESIDE = M_PER_PX * 2 ** (ZOOM - Z_BESIDE);
+  const besideReach = (20 * Math.SQRT2 + 9) * M_BESIDE;
   let beside = null;
   for (const r of restingRoutes) {
     if (beside) break;
@@ -4007,11 +4011,11 @@ if (runsPart(3)) {
       const p = r.coords[vi];
       const k = mPerDegLng(p[1]);
       if (distToHotspots(p, snapshot.polys, k) < besideReach) continue;
-      const near = routesNear(p, restingRoutes, BOX_M + 20, k);
+      const near = routesNear(p, restingRoutes, besideReach + 10 * M_BESIDE, k);
       const others = near.filter((o) => o.routeId !== r.routeId);
       if (others.length === 0 || new Set(others.map((o) => o.routeId)).size !== 1) continue;
       const d = Math.min(...others.map((o) => distToLine(p, o.coords, k)));
-      if (d < 13 * M_PER_PX || d > 18 * M_PER_PX) continue;
+      if (d < 13 * M_BESIDE || d > 18 * M_BESIDE) continue;
       beside = { route: r, other: others[0], point: p };
       break;
     }
@@ -4023,7 +4027,7 @@ if (runsPart(3)) {
     );
   } else {
     // Where the tap lands, and the nearest point of the other route's line, in screen px.
-    await jumpTo(page, beside.point);
+    await jumpTo(page, beside.point, Z_BESIDE);
     const anchor = await project(page, beside.point);
     const other = await page.evaluate(
       ([q, lines]) => {
