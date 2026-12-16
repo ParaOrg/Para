@@ -35,8 +35,8 @@ export { LINE_FILE_SCHEMA };
  * stops in every shape; the app reads shape 5), so the key is the one the app works out — and
  * beside the boxes of `hotspots` (the index's, every one) it stops at beside its line,
  * judged on `fullLine`, its line as stored, as the studio links them (the line
- * as published when none is given; besideForFile), and its stripe's breaks, `stripes`, when it has a
- * stripe. No date in it: a file changes only when its line does, a hintuan near it (its stretches
+ * as published when none is given; besideForFile), and its stripe's breaks,
+ * `stripes`, when it has a stripe. No date in it: a file changes only when its line does, a hintuan near it (its stretches
  * and their key), or the modes alongside it. Key order is the file's contract; keep it fixed.
  */
 export function lineFileText(

@@ -31,7 +31,10 @@ interface Kept {
 
 const keptByMap = new WeakMap<object, Kept>();
 
-/** A road direction's stripe as it is now: its pieces from its line, breaks and side. A train has none, whatever its mode. */
+/**
+ * A road direction's stripe as it is now: its pieces from its line, breaks and side. A train has
+ * none, whatever its mode.
+ */
 function stripeOf(v: Direction): Sent | null {
   const livery = railLineOf(v) ? null : stripeLiveryOf(v.route?.mode);
   const line = directionLine(v);

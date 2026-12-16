@@ -10,7 +10,7 @@ import type { StripeBreak } from '../model/stripe-breaks';
  * Pure. Loaded only by the stripes' chunk.
  */
 
-/** A stretch of a direction's line between two breaks: its points, its place, its offset at each stop. */
+/** A stretch of a direction's line between two breaks: its points, place and offset at each stop. */
 export interface StripePiece {
   line: LngLat[];
   /** 0 where the line brought no breaks: the stripe in its fixed lane. */
@@ -31,7 +31,7 @@ function pointAt(line: readonly LngLat[], at: number): LngLat | undefined {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 
-/** Breaks `line` can be cut at: the first at its start, each further on, all within it, each a place. */
+/** Breaks `line` can be cut at: the first at its start, each further on, within it, each a place. */
 const isCuttable = (breaks: readonly StripeBreak[], line: readonly LngLat[]): boolean =>
   breaks[0]?.[0] === 0 &&
   breaks.every(
