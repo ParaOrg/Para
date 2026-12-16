@@ -68,9 +68,9 @@ export function useStreets(load: StreetLoaders = STREET_FILES): StreetSearch {
     ask: () => {
       if (index.status === 'idle') start();
     },
-    // The index too: a file that failed may be one a newer index no longer lists.
+    // The index only if it failed: reloading a good one would empty the rows meanwhile.
     retry: () => {
-      if (index.status !== 'loading') start();
+      if (index.status === 'failed') start();
       reader.forgetFailures();
     },
     search,

@@ -31,6 +31,17 @@ test('short forms are written out, by where they stand, accents and dots dropped
   assert.equal(foldStreetName('Dr. A. Santos'), 'doctor a santos');
 });
 
+test('initials joined into one word are not a short form: "A. V." is "av", not "avenue"', () => {
+  assert.equal(foldStreetName('A. V. Cruz'), 'av cruz');
+  assert.equal(foldStreetName('a v cruz'), 'av cruz');
+  assert.equal(foldStreetName('M. T. Halili'), 'mt halili');
+  assert.equal(foldStreetName('S. T. Cruz'), 'st cruz');
+  assert.equal(foldStreetName('J. P. Rizal'), 'jp rizal');
+  assert.equal(foldStreetName('St. Paul'), 'saint paul');
+  assert.equal(foldStreetName('Av. Cruz'), 'avenue cruz');
+  assert.deepEqual(streetQueryForms('a v cruz'), ['av cruz']);
+});
+
 test('a query is tried written out, and as typed when its last word may be half a word', () => {
   assert.deepEqual(streetQueryForms('gen'), ['general', 'gen']);
   assert.deepEqual(streetQueryForms('Gen. Luna'), ['general luna']);

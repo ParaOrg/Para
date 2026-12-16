@@ -44,12 +44,7 @@ export function streetReader(load: StreetLoaders['file'], onRead: (read: StreetF
   };
 }
 
-/**
- * The streets a query matches, over the files its forms need (those the index lists): null while
- * one is still being read, so place search does not call the query empty meanwhile. A file that
- * failed lists none; the source says it failed, with Try again.
- */
-/** The files a query needs, of those the index lists: one, or two while a short form is half typed. */
+/** The files a query needs of those the index lists: two while a short form is half typed. */
 export function neededKeys(query: string, keys: ReadonlySet<string>): Set<string> {
   return new Set(
     streetQueryForms(query).flatMap((form) => {
@@ -59,6 +54,11 @@ export function neededKeys(query: string, keys: ReadonlySet<string>): Set<string
   );
 }
 
+/**
+ * The streets a query matches, over the files its forms need (those the index lists): null while
+ * one is still being read, so place search does not call the query empty meanwhile. A file that
+ * failed lists none; the source says it failed, with Try again.
+ */
 export function streetsFor(
   query: string,
   from: LngLat | null,

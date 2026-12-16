@@ -8,10 +8,10 @@
 # public/data/map-landmarks.v1.json (scripts/map-landmarks/), and the studio's OSM route files,
 # public/data/osm-routes/v1/ (.scratch/osm-route-start), from the same extract, and
 # public/data/overture/v1/ from Overture's latest Places release, with the studio's search files,
-# public/data/search/v1/ (scripts/search/), its named streets among them (streets/). The extract comes from Para's own
-# copy at osm.para-commute.org (osm-mirror.yml fills it weekly), or from Geofabrik or
-# openstreetmap.fr when the copy fails (scripts/osm-mirror/fetch-extract.sh). When any file
-# changed, the run opens one pull request into staging with the count of each kind, and of
+# public/data/search/v1/ (scripts/search/), its named streets among them (streets/). The extract
+# comes from Para's own copy at osm.para-commute.org (osm-mirror.yml fills it weekly), or from
+# Geofabrik or openstreetmap.fr when the copy fails (scripts/osm-mirror/fetch-extract.sh). When any
+# file changed, the run opens one pull request into staging with the count of each kind, and of
 # footbridges, before and after. Nothing merges by itself: a person, or the session that owns
 # place search, merges it like any other pull request, and only the owner merges into main.
 #

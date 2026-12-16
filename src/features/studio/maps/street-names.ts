@@ -51,27 +51,37 @@ const ROAD_WORDS: ReadonlySet<string> = new Set([
 /** A file's key: a word's first two letters or digits. */
 const KEY = /^[a-z0-9]{2}/;
 
-const longForm = (word: string, isFirst: boolean): string => {
-  const placed = PLACED_FORMS[word];
+interface NameWord {
+  text: string;
+  /** Written as a word: initials joined into one ("A. V." is "av") are not, so never expanded. */
+  isWritten: boolean;
+}
+
+const longForm = ({ text, isWritten }: NameWord, isFirst: boolean): string => {
+  if (!isWritten) return text;
+  const placed = PLACED_FORMS[text];
   if (placed) return isFirst ? placed.first : placed.later;
-  return LONG_FORMS[word] ?? word;
+  return LONG_FORMS[text] ?? text;
 };
 
 /**
  * The folded words, a lone letter joined to the number after it ("c 5" is "c5") and initials in a
  * row joined ("J. P. Rizal" is "jp rizal"), as an editor types them either way.
  */
-function wordsOf(text: string): string[] {
+function wordsOf(text: string): NameWord[] {
   const words = foldForSearch(text)
     .replace(/(^| )([a-z]) (\d+)(?= |$)/g, '$1$2$3')
     .split(' ')
     .filter((word) => word !== '');
-  const joined: string[] = [];
+  const joined: NameWord[] = [];
   let isAfterInitial = false;
   for (const word of words) {
     const isInitial = /^[a-z]$/.test(word);
-    if (isInitial && isAfterInitial) joined[joined.length - 1] += word;
-    else joined.push(word);
+    const last = joined[joined.length - 1];
+    if (isInitial && isAfterInitial && last) {
+      last.text += word;
+      last.isWritten = false;
+    } else joined.push({ text: word, isWritten: true });
     isAfterInitial = isInitial;
   }
   return joined;
@@ -96,7 +106,7 @@ export function streetQueryForms(query: string): string[] {
   const words = wordsOf(query);
   if (words.length === 0) return [];
   const full = words.map((word, index) => longForm(word, index === 0));
-  const typed = [...full.slice(0, -1), words[words.length - 1]];
+  const typed = [...full.slice(0, -1), words[words.length - 1].text];
   const forms = [full.join(' '), typed.join(' ')];
   return forms[0] === forms[1] ? [forms[0]] : forms;
 }
@@ -120,8 +130,8 @@ export function streetNameKeys(folded: string): string[] {
 
 /**
  * The one file a query form is looked for in, as streetNameKeys picks a name's, or null when it has
- * no two letters: its first word a name would be kept under. A name the form matches from a word's start holds every word of
- * the form, the last perhaps half typed, so it is in that word's file.
+ * no two letters: its first word a name would be kept under. A name the form matches from a word's
+ * start holds every word of the form, the last perhaps half typed, so it is in that word's file.
  */
 export function streetQueryKey(form: string): string | null {
   const words = form.split(' ');
