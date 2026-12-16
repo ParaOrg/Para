@@ -60,9 +60,9 @@ test('an answer of another shape draws every gap straight, and does not throw', 
 });
 
 test('called off while the answer is read, it throws the abort: the gap is not drawn straight', async () => {
-  let isSent = () => {};
+  let markSent = () => {};
   const sent = new Promise((resolve) => {
-    isSent = resolve;
+    markSent = resolve;
   });
   // The answer's head has come and its body is still on its way; a call-off then errors the body,
   // as a browser's fetch does.
@@ -72,7 +72,7 @@ test('called off while the answer is read, it throws the abort: the gap is not d
         signal.addEventListener('abort', () => controller.error(signal.reason), { once: true });
       },
     });
-    isSent();
+    markSent();
     return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
   };
   const click = new AbortController();
