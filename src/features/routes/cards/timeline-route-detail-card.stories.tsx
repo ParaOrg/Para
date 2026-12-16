@@ -773,8 +773,9 @@ const board = (top: string, under: string) =>
   );
 
 /**
- * The direction's boards on their own card, "Signboard" over them (4822:43834), 40 tall, 12 apart,
- * right above the tiles, whose first row pads itself 20 (BottomContent, 4821:40538).
+ * The direction's boards on their own card, "Signboard" over them (4827:49356), in a grid of three
+ * equal columns 12 apart, right above the tiles, whose first row pads itself 20 (BottomContent,
+ * 4821:40538).
  */
 export const Signboards: Story = {
   args: { signboards: [board('BAYAN', 'SIMBAHAN'), board('SM', 'FAIRVIEW')] },
@@ -782,7 +783,9 @@ export const Signboards: Story = {
     const canvas = within(canvasElement);
     const boards = canvas.getAllByTestId('trip-signboard');
     await expect(boards).toHaveLength(2);
-    await waitFor(() => expect(boards[0].getBoundingClientRect().height).toBe(40));
+    const grid = within(canvas.getByTestId('trip-signboards')).getByRole('list');
+    const third = (grid.getBoundingClientRect().width - 2 * 12) / 3;
+    await waitFor(() => expect(boards[0].getBoundingClientRect().width).toBeCloseTo(third, 0));
     // On their own card, "Signboard" over them, right above the tiles.
     const section = canvas.getByRole('region', { name: 'Signboard' });
     const tiles = canvas.getByTestId('trip-tiles');
@@ -804,7 +807,7 @@ export const NoSignboards: Story = {
   },
 };
 
-/** Five boards, one far wider than the rest: the row wraps on a phone, and no board runs past the card. */
+/** Five boards, one far wider than the rest: they take two rows of three, and none runs past the card. */
 export const ManySignboards: Story = {
   args: {
     signboards: [

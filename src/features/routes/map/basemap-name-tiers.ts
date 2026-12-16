@@ -6,6 +6,8 @@ import type {
 
 import { BASEMAP_COLOURS } from '@/design-system/foundation/basemap-colours';
 
+import { MAP_FONTS } from './map-fonts';
+
 /*
  * Monochrome's own place and road names in the map's label tiers (Figma, "Proposal: Label
  * hierarchy", its tier table). Tier 1 is the cities, sized by rank; tier 3 the districts,
@@ -15,15 +17,11 @@ import { BASEMAP_COLOURS } from '@/design-system/foundation/basemap-colours';
  * gets its zooms, its look and, inside it, its order (`symbol-sort-key`: the lower goes first).
  * Done to Monochrome's style by basemap-names.ts.
  *
- * Noto Sans, the one family the glyph server holds (Regular, Bold and Italic): the cities' and the
- * areas' SemiBold is drawn Bold, the nearer weight, so they stay the top tier. The roads' names are
- * in Medium (Figma, "Proposal: Wide roads and name weight"), drawn Regular one pixel larger, which
- * reads as near to Medium as the glyph server comes. The sizes have no token; a map style value is
- * not CSS, so they are named here.
+ * In Livvic (map-fonts.ts): the cities and the areas in SemiBold, the top tiers; the roads in
+ * Medium (Figma, "Proposal: Wide roads and name weight"), a pixel larger than the design. The
+ * sizes have no token; a map style value is not CSS, so they are named here.
  */
 
-const BOLD = ['Noto Sans Bold'];
-const MEDIUM_STAND_IN = ['Noto Sans Regular'];
 const HALO = BASEMAP_COLOURS['Map/Label/halo'];
 
 /** OpenMapTiles' rank, 1 the most important; a place without one goes last. */
@@ -52,7 +50,7 @@ export interface NameTier {
 /** An area's name: bold spaced capitals on the map's halo, a district's or a barangay's 13 px. */
 const areaLook = (size: ExpressionSpecification | number): Pick<NameTier, 'layout' | 'paint'> => ({
   layout: {
-    'text-font': BOLD,
+    'text-font': MAP_FONTS.semiBold,
     'text-size': size,
     'text-transform': 'uppercase',
     'text-letter-spacing': 0.18,
@@ -70,7 +68,7 @@ const CITY: NameTier = {
   minzoom: 8,
   maxzoom: 15,
   layout: {
-    'text-font': BOLD,
+    'text-font': MAP_FONTS.semiBold,
     'text-size': ['case', ['<=', RANK, LARGE_CITY_RANK], LARGE_CITY_SIZE, CITY_SIZE],
     'symbol-sort-key': RANK,
   },
@@ -85,7 +83,7 @@ const roadLook = (
   first: string[],
 ): Pick<NameTier, 'layout' | 'paint'> => ({
   layout: {
-    'text-font': MEDIUM_STAND_IN,
+    'text-font': MAP_FONTS.medium,
     'text-size': size,
     'text-transform': 'uppercase',
     'text-letter-spacing': spacing,

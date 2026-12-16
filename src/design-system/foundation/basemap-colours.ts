@@ -10,9 +10,9 @@ export const BASEMAP_COLOURS = {
   'Map/Area/Commercial/surface': '#ece7df', // map-area/commercial
   'Map/Area/University/surface': '#efe3d6', // map-area/university
   'Map/Area/Hospital/surface': '#f6e4ea', // map-area/hospital
-  'Map/Label/Street/content-minor': '#585762', // map-label/street-minor
-  'Map/Label/Street/content-major': '#4f4d57', // map-label/street-major
-  'Map/Label/District/content': '#65626f', // map-label/district
+  'Map/Label/Street/content-minor': '#45434c', // map-label/street-minor
+  'Map/Label/Street/content-major': '#3c3a43', // map-label/street-major
+  'Map/Label/District/content': '#4c4a54', // map-label/district
   'Map/Label/halo': '#edecee', // map-label/halo
   'Map/Road/Band/surface': '#8f8aa3', // map-road/band
   'Map/Rail/MetroRailWayThree/Station/border': '#967906', // metro-rail-way-three/800

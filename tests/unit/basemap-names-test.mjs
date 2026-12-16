@@ -16,6 +16,7 @@ import {
 } from '@maplibre/maplibre-gl-style-spec';
 
 import { BASEMAP_COLOURS } from '../../src/design-system/foundation/basemap-colours.ts';
+import { MONOCHROME_PAINT } from '../../src/design-system/foundation/monochrome-colours.ts';
 import { BASEMAPS, MONOCHROME, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { NAME_TIERS } from '../../src/features/routes/map/basemap-name-tiers.ts';
 import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
@@ -51,10 +52,11 @@ const valueOf = (layer, name, properties, zoom = 14) =>
     { type: 1, properties },
   );
 
-test('before their chunk is in, Monochrome keeps the names Positron gives it', () => {
+test('before their chunk is in, Monochrome keeps the names Positron gives it, in Livvic', () => {
+  // A city in SemiBold, as on every design (map-fonts.ts).
   assert.deepEqual(
     untiered[MONOCHROME.id].layers.find((l) => l.id === 'label_city').layout['text-font'],
-    ['Noto Sans Regular'],
+    ['Livvic SemiBold', 'Noto Sans Bold'],
   );
 });
 
@@ -65,11 +67,11 @@ test('every name layer the tiers name is in Positron, and the result reads as th
   assert.deepEqual(errors, []);
 });
 
-test('tier 1: the cities from z8 until z15, the important ones larger, all bold on the halo', () => {
+test('tier 1: the cities from z8 until z15, the important ones larger, all SemiBold on the halo', () => {
   const map = tiered();
   const city = layerOf(map, 'label_city');
   assert.deepEqual([city.minzoom, city.maxzoom], [8, 15]);
-  assert.deepEqual(city.layout['text-font'], ['Noto Sans Bold']);
+  assert.deepEqual(city.layout['text-font'], ['Livvic SemiBold', 'Noto Sans Bold']);
   assert.equal(valueOf(city, 'text-size', { class: 'city', rank: 7 }), 20, 'Quezon City');
   assert.equal(valueOf(city, 'text-size', { class: 'city', rank: 12 }), 17);
   assert.equal(city.paint['text-halo-color'], BASEMAP_COLOURS['Map/Label/halo']);
@@ -150,18 +152,54 @@ test('roads: motorways and trunks from z12, primary and secondary from z13, tert
   assert.ok(keeps(minor, 16, road('service'), 2));
   assert.equal(valueOf(major, 'text-size', road('trunk')), 12);
   assert.equal(valueOf(minor, 'text-size', road('minor')), 11);
-  // Medium, drawn Regular a pixel larger; the cities and the districts stay Bold, the top tier.
+  // Livvic Medium, a pixel larger; the cities and the districts in SemiBold, the top tier.
   for (const layer of [major, minor])
-    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Regular'], layer.id);
-  assert.deepEqual(layerOf(map, 'label_other').layout['text-font'], ['Noto Sans Bold']);
+    assert.deepEqual(layer.layout['text-font'], ['Livvic Medium', 'Noto Sans Regular'], layer.id);
+  assert.deepEqual(layerOf(map, 'label_other').layout['text-font'], [
+    'Livvic SemiBold',
+    'Noto Sans Bold',
+  ]);
   assert.equal(valueOf(major, 'symbol-sort-key', road('motorway')), 0, 'a motorway first');
   assert.equal(valueOf(major, 'symbol-sort-key', road('primary')), 1);
   assert.equal(major.paint['text-color'], BASEMAP_COLOURS['Map/Label/Street/content-major']);
   assert.equal(minor.paint['text-color'], BASEMAP_COLOURS['Map/Label/Street/content-minor']);
 });
 
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+
+// The names are small (11 to 13 px) and the gray ground took them in, so each holds WCAG's
+// enhanced 7:1 on the ground and on a white street, darkest first: the main roads, the streets,
+// the districts and barangays, then the italic places (monochrome.ts) the lightest.
+test('every Monochrome name holds 7:1 on the ground and on a white street, in its tier order', () => {
+  const ground = MONOCHROME_PAINT['Paint/basemap-land'];
+  const street = MONOCHROME_PAINT['Paint/basemap-street'];
+  const names = [
+    BASEMAP_COLOURS['Map/Label/Street/content-major'],
+    BASEMAP_COLOURS['Map/Label/Street/content-minor'],
+    BASEMAP_COLOURS['Map/Label/District/content'],
+    MONOCHROME_PAINT['Paint/basemap-place-name'],
+  ];
+  assert.equal(BASEMAP_COLOURS['Map/Label/halo'], ground, 'the halo is the ground');
+  for (const name of names) {
+    assert.ok(contrast(name, ground) >= 7, `${name} on the ground`);
+    assert.ok(contrast(name, street) >= 7, `${name} on a white street`);
+  }
+  for (let i = 1; i < names.length; i += 1)
+    assert.ok(luminance(names[i - 1]) < luminance(names[i]), `${names[i - 1]} before ${names[i]}`);
+});
+
 test('the other designs keep their names: Coloured, Dark, and the photo labels Satellite paints', () => {
-  // Their names as they were before the chunk came in: Coloured's palette only recolours them.
+  // Their names as they were before the chunk came in (in Livvic, as every design's are):
+  // Coloured's palette only recolours them.
   const names = (style) =>
     style.layers
       .filter((l) => l.type === 'symbol')
@@ -187,8 +225,8 @@ test('the other designs keep their names: Coloured, Dark, and the photo labels S
   };
   const photo = drawn(satellite, 'positron');
   const city = photo.layers.find((l) => l.id === 'label_city');
-  assert.deepEqual(
-    city.layout,
-    readStyle('positron').layers.find((l) => l.id === 'label_city').layout,
-  );
+  assert.deepEqual(city.layout, {
+    ...readStyle('positron').layers.find((l) => l.id === 'label_city').layout,
+    'text-font': ['Livvic SemiBold', 'Noto Sans Bold'],
+  });
 });

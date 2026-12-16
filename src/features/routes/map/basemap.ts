@@ -13,6 +13,7 @@ import { basemapHost } from '@/shared/config/env';
 import { dressingsInTime, loadDressings, withLazyDressing } from './dressings-loader';
 import { BASEMAP_STORAGE_KEY, takeEarlyStyle } from './early-style';
 import { withLocationLabels } from './location-labels';
+import { inMapFonts } from './map-fonts';
 import { monochromeStyle } from './monochrome';
 import { PHOTO_LAYER } from './photo-ground';
 import { maskedStyle } from './station-mask';
@@ -159,17 +160,16 @@ const DRESSINGS: Record<Dressing, (style: StyleSpecification) => StyleSpecificat
   daylight: (style) => withLazyDressing('daylight', style),
 };
 
-/** What a design does to the style it fetches: the photo, Monochrome's detail, Colour's palette, or Terrain's hills. */
+/** What a design does to the style it fetches (the photo, Monochrome's detail, Colour's palette, Terrain's hills), every name in Livvic. */
 function dressed(b: Basemap, style: StyleSpecification): StyleSpecification {
-  if (b.imagery) return satelliteStyle(style, b.imagery);
-  const drawn = b.dressing ? DRESSINGS[b.dressing](style) : style;
+  if (b.imagery) return satelliteStyle(inMapFonts(style), b.imagery);
+  const drawn = inMapFonts(b.dressing ? DRESSINGS[b.dressing](style) : style);
   return b.elevation ? terrainStyle(drawn, b.elevation) : drawn;
 }
 
 /**
- * What makes a fetched file a style worth dressing: MapLibre's version 8,
- * with its sources and its layers. The dressings read and rewrite the layers,
- * so anything else goes to MapLibre by its URL, as a failed fetch does.
+ * What makes a fetched file a style worth dressing: MapLibre's version 8, with its sources and
+ * layers. The dressings rewrite its layers; anything else goes by its URL, as a failed fetch does.
  */
 const styleOutlineSchema = z.looseObject({
   version: z.literal(8),

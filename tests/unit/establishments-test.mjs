@@ -148,7 +148,7 @@ test('every tier: the marker and its name together, from the tier’s zoom, size
     assert.equal(evaluate(layer, 'layout', 'text-field', feature, at).toString(), 'A place');
     assert.equal(layer.layout['text-size'], textSize, `tier ${tier}`);
     assert.equal(layer.layout['icon-size'], iconSize, `tier ${tier}`);
-    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Regular']);
+    assert.deepEqual(layer.layout['text-font'], ['Livvic Medium', 'Noto Sans Regular']);
     assert.equal('text-variable-anchor' in layer.layout, isEitherSide, `tier ${tier}`);
     assert.equal(layer.paint['text-halo-width'], 1.5);
   }
