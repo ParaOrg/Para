@@ -209,16 +209,20 @@ const savedFeatures = await page.evaluate(
   async () => (await window.__src('saved-routes')).features,
 );
 const saved = savedFeatures.map((f) => ({ id: f.properties.id, coords: f.geometry.coordinates }));
-const followedLine = subjectLine(savedFeatures, overviews, SUBJECT_LINES.followed);
-const toFollow = followedLine.geometry.coordinates;
-assertNoOverview(overviews, followedLine.properties.id, "extend's point-for-point follow check");
-await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
-await page.waitForTimeout(300);
 // B, the right-click, falls on a stretch of the followed line that no other saved line comes
 // within ALONE_M of, so the click can only take that line (a shared road would let the
 // studio follow whichever line it found first there). A, the first point, is before it.
+// Where no line has such a stretch, as on a live run, whose lines copy one another's roads
+// (Extend), B may share its road with lines the click cannot wrongly take: one running the other
+// way (the studio takes the line running the drawing's way, lineToFollow in
+// studio/drawing/borrow.ts), or one drawn in full too, since the checks below compare the drawing
+// with whichever line the click borrowed.
 const ALONE_M = 40;
+/** Least turn, in degrees, from one line's way to another's for the click to pass it over. */
+const OTHER_WAY_DEG = 135;
+const bearing = ([aLng, aLat], [bLng, bLat]) =>
+  (Math.atan2((bLng - aLng) * Math.cos((aLat * Math.PI) / 180), bLat - aLat) * 180) / Math.PI;
+const turn = (from, to) => Math.abs(((((to - from) % 360) + 540) % 360) - 180);
 const M_PER_DEG = 111_320;
 const metresTo = ([lng, lat], [aLng, aLat], [bLng, bLat]) => {
   const k = Math.cos((lat * Math.PI) / 180);
@@ -227,16 +231,43 @@ const metresTo = ([lng, lat], [aLng, aLat], [bLng, bLat]) => {
   const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(ax + t * dx, ay + t * dy) * M_PER_DEG;
 };
-const others = saved.filter((s) => s.id !== followedLine.properties.id);
-const isAlone = (p) =>
-  others.every((o) =>
-    o.coords.every((c, i) => i === 0 || metresTo(p, o.coords[i - 1], c) > ALONE_M),
-  );
-const firstB = Math.floor(toFollow.length * 0.3);
-const iB = toFollow.findIndex((p, i) => i >= firstB && i < toFollow.length * 0.9 && isAlone(p));
+// B's index on a line: its first point from 30% to 90% of the way along that is ALONE_M from
+// every other saved line, else the first whose road only lines the click cannot wrongly take
+// share, or -1. A live run follows a line that has one (lib/subject-line.mjs).
+const aloneIndex = (feature) => {
+  const coords = feature.geometry.coordinates;
+  const others = saved.filter((s) => s.id !== feature.properties.id);
+  const passes = (p, way, o) =>
+    o.coords.every(
+      (c, j) =>
+        j === 0 ||
+        metresTo(p, o.coords[j - 1], c) > ALONE_M ||
+        (way !== null && turn(way, bearing(o.coords[j - 1], c)) >= OTHER_WAY_DEG),
+    );
+  const isAlone = (p) => others.every((o) => passes(p, null, o));
+  const isUnmistaken = (p, i) =>
+    i + 1 < coords.length &&
+    others.every((o) => overviews.get(o.id) === null || passes(p, bearing(p, coords[i + 1]), o));
+  const first = Math.floor(coords.length * 0.3);
+  const within = (i) => i >= first && i < coords.length * 0.9;
+  const alone = coords.findIndex((p, i) => within(i) && isAlone(p));
+  return alone >= 0 ? alone : coords.findIndex((p, i) => within(i) && isUnmistaken(p, i));
+};
+const followedLine = subjectLine(
+  savedFeatures,
+  overviews,
+  SUBJECT_LINES.followed,
+  (f) => aloneIndex(f) >= 0,
+);
+const toFollow = followedLine.geometry.coordinates;
+assertNoOverview(overviews, followedLine.properties.id, "extend's point-for-point follow check");
+await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.waitForTimeout(300);
+const iB = aloneIndex(followedLine);
 if (iB < 0)
   throw new Error(
-    `no stretch of ${followedLine.properties.id} is ${ALONE_M} m from every other line`,
+    `no stretch of ${followedLine.properties.id} is ${ALONE_M} m from every other line the click could take`,
   );
 const A = toFollow[Math.max(0, iB - Math.floor(toFollow.length * 0.2))];
 const B = toFollow[iB];
