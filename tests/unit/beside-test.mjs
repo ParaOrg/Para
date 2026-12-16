@@ -172,7 +172,7 @@ test('a place the line already passes a box of gains nothing beside', () => {
       'Ortigas Ave. → Quezon City Hall',
       'Philcoa underpass to Memorial Circle',
     ],
-    ['9c8e6422-0faa-4a1a-87bb-d0305125671c', 'Novaliches → Tala', 'Malaria'],
+    ['e1b4eef9-7ee0-40cd-93a9-9e148f21c7bc', 'Novaliches → Tala', 'Malaria'],
   ];
   for (const [id, name, box] of cases) {
     const v = directionById(id, name);
