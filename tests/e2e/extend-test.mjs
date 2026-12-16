@@ -209,12 +209,6 @@ const savedFeatures = await page.evaluate(
   async () => (await window.__src('saved-routes')).features,
 );
 const saved = savedFeatures.map((f) => ({ id: f.properties.id, coords: f.geometry.coordinates }));
-const followedLine = subjectLine(savedFeatures, overviews, SUBJECT_LINES.followed);
-const toFollow = followedLine.geometry.coordinates;
-assertNoOverview(overviews, followedLine.properties.id, "extend's point-for-point follow check");
-await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
-await page.getByRole('menuitem', { name: /Routes/ }).click();
-await page.waitForTimeout(300);
 // B, the right-click, falls on a stretch of the followed line that no other saved line comes
 // within ALONE_M of, so the click can only take that line (a shared road would let the
 // studio follow whichever line it found first there). A, the first point, is before it.
@@ -227,13 +221,30 @@ const metresTo = ([lng, lat], [aLng, aLat], [bLng, bLat]) => {
   const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(ax + t * dx, ay + t * dy) * M_PER_DEG;
 };
-const others = saved.filter((s) => s.id !== followedLine.properties.id);
-const isAlone = (p) =>
-  others.every((o) =>
-    o.coords.every((c, i) => i === 0 || metresTo(p, o.coords[i - 1], c) > ALONE_M),
-  );
-const firstB = Math.floor(toFollow.length * 0.3);
-const iB = toFollow.findIndex((p, i) => i >= firstB && i < toFollow.length * 0.9 && isAlone(p));
+// B's index on a line: its first point from 30% to 90% of the way along that is ALONE_M from
+// every other saved line, or -1. A live run follows a line that has one (lib/subject-line.mjs).
+const aloneIndex = (feature) => {
+  const coords = feature.geometry.coordinates;
+  const others = saved.filter((s) => s.id !== feature.properties.id);
+  const isAlone = (p) =>
+    others.every((o) =>
+      o.coords.every((c, i) => i === 0 || metresTo(p, o.coords[i - 1], c) > ALONE_M),
+    );
+  const first = Math.floor(coords.length * 0.3);
+  return coords.findIndex((p, i) => i >= first && i < coords.length * 0.9 && isAlone(p));
+};
+const followedLine = subjectLine(
+  savedFeatures,
+  overviews,
+  SUBJECT_LINES.followed,
+  (f) => aloneIndex(f) >= 0,
+);
+const toFollow = followedLine.geometry.coordinates;
+assertNoOverview(overviews, followedLine.properties.id, "extend's point-for-point follow check");
+await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
+await page.getByRole('menuitem', { name: /Routes/ }).click();
+await page.waitForTimeout(300);
+const iB = aloneIndex(followedLine);
 if (iB < 0)
   throw new Error(
     `no stretch of ${followedLine.properties.id} is ${ALONE_M} m from every other line`,
