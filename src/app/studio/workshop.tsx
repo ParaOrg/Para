@@ -74,6 +74,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [isNewMenuOpen, setIsNewMenuOpen] = useState(false);
   const [leftPanel, setLeftPanel] = useState<HTMLDivElement | null>(null);
+  const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
   // Which of the three maps is shown. Only the Playground has tools: the others
   // stay behind the one map and its state, so a switch keeps the camera, the
   // basemap and a half-drawn line.
@@ -245,6 +246,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
           directions={saved.directions}
           hotspots={hotspots.hotspots}
           studioView={studioView}
+          searchSlotRef={setSearchSlot}
         />
         <div inert={isCovered} className={'flex min-h-0 flex-1' + (isCovered ? ' invisible' : '')}>
           {/* On a computer the left panel area, under the bar, read first; outside the map's column, so a phone's full-screen panel covers the bar too. All of it out of sight and reach under the OSM routes page; the bar stays (StudioPages). */}
@@ -322,13 +324,11 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               onContributionStart={handleContributionStart}
             />
 
-            {/*
-              Place search (ticket 05) on the workshop and the Contributors map; the Public map's
-              own search serves that view. A card opens only in the workshop.
-            */}
+            {/* Place search, its field in the bar; the Public map has its own. Cards: workshop only. */}
             {(isPlayground || isContributors) && (
               <StudioSearch
                 map={map}
+                barSlot={searchSlot}
                 hotspots={hotspots.hotspots}
                 isSignedIn={isSignedIn}
                 editorId={session?.user.id}

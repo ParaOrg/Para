@@ -23,6 +23,11 @@
 @theme {
   --container-wide: 40rem;
   --container-float: 64rem;
+  /*
+   * The least room the Studio bar's search field has beside the view switch before it folds into
+   * a magnifier (StudioBarSearch; "Proposal: Search in the top bar", Figma 5300:3087).
+   */
+  --container-bar-search: 15rem;
 }
 
 /*

@@ -187,11 +187,33 @@ function WithDrafts({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
+interface InTheStudioProps {
+  children: (barSlot: HTMLElement | null) => ReactNode;
+}
+
+/**
+ * The search where the studio puts it: its field in the Studio bar (the bar's `bar` container at a
+ * computer's width, StudioTopBar, with the field's slot after a stand-in for "Para Studio"), over
+ * the map's box (the `@container` its corner cards read, from @float up).
+ */
+function InTheStudio({ children }: InTheStudioProps) {
+  const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
+  return (
+    <div className="flex w-275 flex-col">
+      <div className="group/bar @container/bar relative z-30 flex h-14 items-center gap-6 bg-surface px-4">
+        <span className="font-semibold text-content-primary">Studio</span>
+        <div ref={setBarSlot} className="flex min-w-0 flex-1 self-stretch pr-6" />
+      </div>
+      <div className="@container relative h-120 bg-surface-tertiary">{children(barSlot)}</div>
+    </div>
+  );
+}
+
 /**
  * The search on a real map, so its dot can be seen: an empty inline style stands in for the
  * basemap, so the story fetches no tiles (as LandmarkPin's do).
  */
-function OnAnEmptyMap(props: Omit<ComponentProps<typeof StudioSearch>, 'map'>) {
+function OnAnEmptyMap(props: Omit<ComponentProps<typeof StudioSearch>, 'map' | 'barSlot'>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   useEffect(() => {
@@ -210,10 +232,14 @@ function OnAnEmptyMap(props: Omit<ComponentProps<typeof StudioSearch>, 'map'>) {
     };
   }, []);
   return (
-    <>
-      <div ref={containerRef} className="absolute inset-0" />
-      <StudioSearch {...props} map={map} />
-    </>
+    <InTheStudio>
+      {(barSlot) => (
+        <>
+          <div ref={containerRef} className="absolute inset-0" />
+          <StudioSearch {...props} map={map} barSlot={barSlot} />
+        </>
+      )}
+    </InTheStudio>
   );
 }
 
@@ -222,6 +248,7 @@ const meta = {
   component: StudioSearch,
   args: {
     map: null,
+    barSlot: null,
     hotspots: [
       hotspot('h1', 'Cubao Farmers', 'Cubao', [121.054, 14.619]),
       hotspot('h2', 'MRT-3 North Avenue Station', 'North Avenue', [121.032, 14.652]),
@@ -235,13 +262,13 @@ const meta = {
     loadStores: () => Promise.resolve(STORES),
     loadStreets: STREETS,
   },
-  // The studio's map box at a computer's size: the bar shows from @float up.
+  render: (args) => (
+    <InTheStudio>{(barSlot) => <StudioSearch {...args} barSlot={barSlot} />}</InTheStudio>
+  ),
   decorators: [
     (Story) => (
       <WithDrafts>
-        <div className="@container relative h-120 w-275 bg-surface-tertiary">
-          <Story />
-        </div>
+        <Story />
       </WithDrafts>
     ),
   ],
@@ -253,7 +280,7 @@ type Story = StoryObj<typeof meta>;
 const field = (canvasElement: HTMLElement) =>
   within(canvasElement).getByRole('combobox', { name: 'Search places' });
 
-/** At rest: the field at the top of the map. */
+/** At rest: the field in the Studio bar. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await expect(field(canvasElement)).toBeVisible();
