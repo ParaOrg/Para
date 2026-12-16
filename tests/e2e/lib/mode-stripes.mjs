@@ -1,8 +1,9 @@
 // The public map's mode stripes from street zoom (src/features/routes/map/mode-stripes.ts), checked
 // on the map the page draws: none below 14.5; at 16, where a bus and a jeep share a road, each in
-// its own lane's layer, the bus off to the side its lane_side gives; Vice Versa on a list leaving
-// them where they are; a route's two directions putting their stripe on the same side of the road;
-// and at 18 a mouse click on an outer stripe opening that route. The geometry is pure, so it can be
+// its own lane's layer, packed towards the centre by the place its line file gives the stretch, the
+// bus to the side its lane_side gives; Vice Versa on a list leaving them where they are; a route's
+// two directions putting their stripe on the same side of the road; and at 18 a mouse click on an
+// outer lane's stripe opening that route. The geometry is pure, so it can be
 // tried against the published index without a browser.
 import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-spec';
 
@@ -105,6 +106,23 @@ export function busWays(variants) {
 /** The share of a route's opposite-way road its sides may split: ticket 01 left 2.1% overall. */
 export const SPLIT_ALLOWED = 0.1;
 
+/** A place's bits (scripts/publish/stripe-breaks.mjs): the Carousel 1, bus 2, jeep 4. */
+const [CAROUSEL, BUS, JEEP] = [1, 2, 4];
+
+/**
+ * Whether a bus piece is packed as its place says, from its offset at 16 (`offset`) and its row's
+ * lane_side: read from that side; alone, centred; beside a jeep with no Carousel left of it, on the
+ * left of the road. A piece with no place (0) is in its fixed lane, the bus lane being −1.
+ */
+export function busPacked(place, offset, laneSide) {
+  const bits = Math.abs(place);
+  if (place === 0) return Math.sign(offset) === -laneSide;
+  if (bits === BUS) return Math.abs(offset) < 1e-9;
+  if (Math.sign(place) !== laneSide) return false;
+  if (bits & CAROUSEL || !(bits & JEEP)) return true;
+  return Math.sign(offset) === -laneSide;
+}
+
 /** The stripe layer's offset for a feature at `zoom`, as MapLibre works it out. */
 export function offsetFor(expression, zoom, properties) {
   return createPropertyExpression(
@@ -190,15 +208,22 @@ export async function checkModeStripes({ page, check, mapIdle, closeCard, varian
   const offset = await page.evaluate(() =>
     window.__map.getPaintProperty('mode-stripe-bus', 'line-offset'),
   );
-  const sides = near['mode-stripe-bus'].map((f) => {
+  const pieces = near['mode-stripe-bus'].map((f) => {
     const row = variants.find((v) => v.id === f.id);
-    return { side: f.side, laneSide: row?.lane_side ?? 1, offset: offsetFor(offset, 16, f) };
+    return { place: f.place, laneSide: row?.lane_side ?? 1, offset: offsetFor(offset, 16, f) };
   });
   check(
-    "  the bus stripe's offset has its lane_side's sign, the bus lane being −1",
-    sides.length > 0 &&
-      sides.every((s) => s.side === s.laneSide && Math.sign(s.offset) === -s.laneSide),
-    JSON.stringify(sides),
+    "  the bus stripe is packed as its line file's place says, from its lane_side's side",
+    pieces.length > 0 && pieces.every((s) => busPacked(s.place, s.offset, s.laneSide)),
+    JSON.stringify(pieces),
+  );
+  // Where the bus's place names the jeep, a jeep there whose place names the bus sits off the
+  // centre too: packed beside the bus, not under it.
+  const jeeps = near['mode-stripe-jeep'].filter((f) => Math.abs(f.place) & BUS);
+  check(
+    '  a jeep packed with the bus is off the centre',
+    jeeps.every((f) => Math.abs(offsetFor(offset, 16, f)) > 0.5),
+    JSON.stringify(jeeps.map((f) => [f.id, f.place])),
   );
 
   // A mouse click where they share the road lists both; Vice Versa turns the list's lit routes,
@@ -223,7 +248,7 @@ export async function checkModeStripes({ page, check, mapIdle, closeCard, varian
     await mapIdle(page);
     after = (await drawnMid(page, ['mode-stripe-bus']))['mode-stripe-bus'];
   }
-  const key = (features) => JSON.stringify(features.map((f) => [f.id, f.side]).sort());
+  const key = (features) => JSON.stringify(features.map((f) => [f.key, f.place]).sort());
   check(
     '  Vice Versa on the list there leaves the stripes where they were',
     canFlip && !!after && key(after) === key(near['mode-stripe-bus']),
@@ -252,8 +277,8 @@ const OUTER_LAYERS = {
 
 /**
  * At 18, a mouse click on the outermost lane drawn, the E-Jeep's (or failing that UV Express's or
- * the bus's), where no other route runs within 60 m: on the stripe, off its centreline, the card
- * opened is that route's.
+ * the bus's), where no other route runs within 60 m: on the stripe, at the offset its piece is
+ * drawn at (alone on its road, packed to the centre), the card opened is that route's.
  */
 async function checkOuterClick({ page, check, mapIdle, closeCard, variants, drawn, rings }) {
   const others = (v) => variants.filter((o) => o.route_id !== v.route_id && o.overview);

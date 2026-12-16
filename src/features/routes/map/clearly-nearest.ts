@@ -13,16 +13,20 @@ interface Point {
 }
 
 /**
- * How far a route's feature is drawn off its centreline on a map, in px to the right of its drawing
- * way, by its properties and the zoom: set by the public map's stripes (stripe-reach.ts), so a tap
- * is measured to the stripe it lands on. A map with none set draws every line on its centreline.
+ * How a route's feature is drawn on a map, by its properties and the zoom: the pieces of its line,
+ * each offset px to the right of its drawing way. Set by the public map's stripes
+ * (stripe-source.ts), so a tap is measured to the piece of stripe it lands on. Null, or a map with
+ * none set, draws the feature on its centreline.
  */
-type DrawnOffset = (properties: Record<string, unknown>, zoom: number) => number;
-const drawnOffsets = new WeakMap<object, DrawnOffset>();
+type DrawnPieces = (
+  properties: Record<string, unknown>,
+  zoom: number,
+) => readonly { line: readonly (readonly number[])[]; px: number }[] | null;
+const drawnPieces = new WeakMap<object, DrawnPieces>();
 
-/** Measure taps on `map` to its features as `offset` draws them. */
-export function setDrawnOffset(map: object, offset: DrawnOffset): void {
-  drawnOffsets.set(map, offset);
+/** Measure taps on `map` to its features as `drawn` draws them. */
+export function setDrawnPieces(map: object, drawn: DrawnPieces): void {
+  drawnPieces.set(map, drawn);
 }
 
 /** `a` moved `px` to the right of the way from `a` to `b` (on the screen, y down). */
@@ -58,20 +62,26 @@ export function clearlyNearest(
   features: MapGeoJSONFeature[],
 ): MapGeoJSONFeature[] {
   const near: Record<string, number> = {};
-  const offset = drawnOffsets.get(map);
-  const zoom = offset ? map.getZoom() : 0;
+  const drawn = drawnPieces.get(map);
+  const zoom = drawn ? map.getZoom() : 0;
+  // A line the tiles cut is one feature a tile: its pieces are measured once.
+  const measured = new Set<unknown>();
   for (const f of features) {
-    const px = offset?.(f.properties ?? {}, zoom) ?? 0;
     const routeId: unknown = f.properties?.routeId;
     const g = f.geometry;
-    const lines =
+    const lines: readonly (readonly number[])[][] | null =
       g?.type === 'LineString'
         ? [g.coordinates]
         : g?.type === 'MultiLineString'
           ? g.coordinates
           : null;
     if (typeof routeId !== 'string' || !lines) return features;
-    for (const line of lines) {
+    const pieces = drawn?.(f.properties, zoom);
+    if (pieces) {
+      if (measured.has(f.properties.id)) continue;
+      measured.add(f.properties.id);
+    }
+    for (const { line, px } of pieces ?? lines.map((line) => ({ line, px: 0 }))) {
       let a: Point | null = null;
       for (const [lng = 0, lat = 0] of line) {
         const b = map.project([lng, lat]);

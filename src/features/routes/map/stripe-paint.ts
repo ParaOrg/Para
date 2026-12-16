@@ -89,8 +89,8 @@ export const footprint = (livery: StripeLivery, width: number): number =>
 /**
  * How far a lane's centre sits from the road's centre, in px, to the right of the drawing way: the
  * footprints of the stripes from the centre lane out to it, with a gap between each two. A casing
- * is counted in its stripe's footprint, so it never covers a neighbour, and the lanes stay fixed
- * whichever of them a road has.
+ * is counted in its stripe's footprint, so it never covers a neighbour. Where a line brought no
+ * breaks to pack it by (packing.ts), its stripe keeps this fixed lane.
  */
 export function laneCentre(livery: StripeLivery, width: number, gap: number): number {
   const centre = ACROSS.indexOf('jeep');
@@ -104,13 +104,19 @@ export function laneCentre(livery: StripeLivery, width: number, gap: number): nu
   return Math.sign(at - centre) * span;
 }
 
+/** The property a stripe's piece carries its offset at stop `zoom` in: `o15`, `o16`, `o18`. */
+export const offsetKey = (zoom: number): string => `o${zoom}`;
+
 /**
- * The lane's centre times the direction's lane side (+1 for a feature without one). Data-driven in
- * every lane, the centre's too, so all the stripe layers and their casings are drawn by one GL
- * program.
+ * A stripe's offset: its piece's own at each stop (stripe-source.ts), linear between. Data-driven
+ * in every lane alike, so all the stripe layers and their casings are drawn by one GL program.
  */
-export const offsetOf = (livery: StripeLivery): ExpressionSpecification =>
-  alongStops((w, gap) => ['*', laneCentre(livery, w, gap), ['coalesce', ['get', 'side'], 1]]);
+export const STRIPE_OFFSET: ExpressionSpecification = [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  ...STRIPE_STOPS.flatMap(([z]): [number, ExpressionSpecification] => [z, ['get', offsetKey(z)]]),
+];
 
 /** The stripes' opacity: in over FADE_FROM–FADE_TO. */
 export const FADE_IN: ExpressionSpecification = [

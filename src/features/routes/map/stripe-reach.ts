@@ -1,20 +1,12 @@
 import type { ExpressionSpecification } from 'maplibre-gl';
 
 import { HIT_EXTRA, roadWidthAt } from './line-style';
-import {
-  ACROSS,
-  FADE_FROM,
-  LANE_MODES,
-  STRIPE_STOPS,
-  footprint,
-  laneCentre,
-  type StripeLivery,
-} from './stripe-paint';
+import { ACROSS, FADE_FROM, STRIPE_STOPS, footprint, laneCentre } from './stripe-paint';
 
 /*
- * Where a tap finds the stripes (mode-stripes.ts): how far off its centreline a feature's stripe
- * is drawn at a zoom, and a tap target wide enough for every lane. Loaded only by the stripes'
- * chunk.
+ * Where a tap finds the stripes (mode-stripes.ts): a tap target wide enough for every lane. Its
+ * reach is the fixed lanes' wider side, the E-Jeep's, which no packed set of stripes, centred on
+ * the road, reaches past. Loaded only by the stripes' chunk.
  */
 
 /** A stripe's width and the gap at `zoom`, as the layers have them: linear between the stops, flat outside. */
@@ -29,26 +21,6 @@ export function stopsAt(zoom: number): { width: number; gap: number } {
     [lowZoom, lowWidth, lowGap] = [z, width, gap];
   }
   return { width: lowWidth, gap: lowGap };
-}
-
-/** The lane a route's feature is striped in: by its mode, a named train never. */
-function liveryOfFeature(properties: Record<string, unknown>): StripeLivery | null {
-  if (properties.line !== '') return null;
-  const { mode } = properties;
-  return ACROSS.find((livery) => LANE_MODES[livery].some((m) => m === mode)) ?? null;
-}
-
-/**
- * How far a route's feature is drawn off its centreline at `zoom`, in px to the right of its
- * drawing way: its lane's centre times its side from where its stripe is laid out, else 0. What a
- * tap measures to, so a tap on a stripe is that route's (clearly-nearest.ts).
- */
-export function stripeOffsetAt(properties: Record<string, unknown>, zoom: number): number {
-  const livery = zoom < FADE_FROM ? null : liveryOfFeature(properties);
-  if (!livery) return 0;
-  const { width, gap } = stopsAt(zoom);
-  const side = properties.side === -1 ? -1 : 1;
-  return laneCentre(livery, width, gap) * side;
 }
 
 /** How far the tap target reaches past the outermost stripe's edge, each side, in px. */

@@ -1,6 +1,7 @@
 // The public map's road routes from street zoom (src/features/routes/map/mode-stripes.ts): a
-// stripe per road mode in its fixed lane, in its card's colour; the violet line gone, the ferry's
-// kept. Read from the layer specs, evaluated as MapLibre evaluates them.
+// stripe per road mode in its card's colour, each piece at its own offset (packed:
+// stripe-pieces-test), or in its fixed lane where its line brought no breaks; the violet line gone,
+// the ferry's kept. Read from the layer specs, evaluated as MapLibre evaluates them.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/mode-stripes-test.mjs
 import { test } from 'node:test';
@@ -11,7 +12,12 @@ import {
   STRIPE_TWINS,
   showModeStripes,
 } from '../../src/features/routes/map/mode-stripes.ts';
-import { ACROSS, LANE_MODES } from '../../src/features/routes/map/stripe-paint.ts';
+import {
+  ACROSS,
+  LANE_MODES,
+  STRIPE_OFFSET,
+  laneCentre,
+} from '../../src/features/routes/map/stripe-paint.ts';
 import { HIT_WIDTH } from '../../src/features/routes/map/stripe-reach.ts';
 import { LIVERY_LINE } from '../../src/features/routes/map/livery-line.ts';
 import { MAP_COLOURS } from '../../src/design-system/foundation/map-colours.ts';
@@ -38,7 +44,7 @@ const LIVERIES = ['jeep', 'uv-express', 'bus', 'ejeep', 'edsa-carousel'];
 const near = (actual, expected, message) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${message}: ${actual}, not ${expected}`);
 
-/** Each stop: zoom, a stripe's width, the gap, and each lane's centre for side +1. */
+/** Each stop: zoom, a stripe's width, the gap, and each fixed lane's centre for side +1. */
 const STOPS = [
   {
     zoom: 15,
@@ -60,23 +66,23 @@ const STOPS = [
   },
 ];
 
-test('one stripe layer a lane: 2.75, 3.85 and 5.5 px wide, its lane centre times the side', () => {
+test('one stripe layer a lane: 2.75, 3.85 and 5.5 px wide, each piece at its own offset', () => {
   for (const livery of LIVERIES) {
     const stripe = layer(`mode-stripe-${livery}`);
     assert.ok(stripe, `a stripe for ${livery}`);
-    for (const { zoom, width, centre } of STOPS) {
+    assert.equal(stripe.source, 'mode-stripes', 'drawn from its pieces');
+    for (const { zoom, width } of STOPS)
       near(at(stripe, 'line-width', zoom), width, `${livery}'s width at ${zoom}`);
-      for (const side of [1, -1])
-        near(
-          at(stripe, 'line-offset', zoom, { side }),
-          centre[livery] * side,
-          `${livery} at ${zoom}, side ${side}`,
-        );
-    }
-    // Flat outside the stops; a feature with no side reads +1.
     near(at(stripe, 'line-width', 20), 5.5, `${livery} past 18`);
-    near(at(stripe, 'line-offset', 16, {}), STOPS[1].centre[livery], `${livery} with no side`);
+    assert.deepEqual(stripe.paint['line-offset'], STRIPE_OFFSET);
+    near(at(stripe, 'line-offset', 16, { o15: 1, o16: -2.5, o18: 4 }), -2.5, `${livery} at 16`);
   }
+});
+
+test("the fixed lanes, a stripe's where its line brought no breaks: centre out, a gap apart", () => {
+  for (const { width, gap, centre } of STOPS)
+    for (const livery of LIVERIES)
+      near(laneCentre(livery, width, gap), centre[livery], `${livery} at ${width}`);
 });
 
 test('the lanes, fixed across the road, Carousel and bus left of the jeep, UV Express and E-Jeep right', () => {
@@ -89,9 +95,9 @@ test('the lanes, fixed across the road, Carousel and bus left of the jeep, UV Ex
 test('the gap shows between every two neighbouring lanes, a casing never covering one', () => {
   const cased = new Set(['uv-express', 'ejeep']);
   for (const { zoom, width, gap } of STOPS) {
-    // Each lane's left and right edge, its casing's where it has one, as the layers draw them.
+    // Each fixed lane's left and right edge, its casing's where it has one.
     const edges = ACROSS.map((livery) => {
-      const centre = at(layer(`mode-stripe-${livery}`), 'line-offset', zoom, { side: 1 });
+      const centre = laneCentre(livery, width, gap);
       const half = (width + (cased.has(livery) ? 2 : 0)) / 2;
       return [centre - half, centre + half];
     });
@@ -144,6 +150,8 @@ test('casings for UV Express and E-Jeep alone, under their stripe; the dash for 
 });
 
 test('the lanes draw the modes laneOf gives them; no stripe takes a train or the ferry', () => {
+  // A train whose mode says jeep has no pieces to draw (stripe-pieces-test): a stripe's filter
+  // goes by the mode alone.
   for (const mode of transportModeSchema.options) {
     const lane = laneOf({ id: mode, routeId: mode, route: { id: mode, mode } });
     const stripes = STRIPE_LAYERS.filter(
@@ -157,9 +165,6 @@ test('the lanes draw the modes laneOf gives them; no stripe takes a train or the
       assert.deepEqual(stripes, [`mode-stripe-${livery}`], `${mode} in one stripe`);
     }
   }
-  // A train is never in a lane, whatever its mode says.
-  for (const l of STRIPE_LAYERS.filter((l) => l.id !== 'mode-stripe-violet'))
-    assert.equal(takes(l, feature('jeepney', 'LRT-1')), false, l.id);
 });
 
 test('the ferry, and a train whose line is not named, keep the violet line from street zoom', () => {
@@ -195,11 +200,16 @@ function routesMap() {
   const order = ['saved-routes-line', 'saved-routes-selected-casing', 'saved-routes-selected'];
   const filters = new Map();
   const paints = [];
+  const sources = [];
   return {
     order,
     filters,
     paints,
+    sources,
     getLayer: (id) => (order.includes(id) ? { id } : undefined),
+    getSource: (id) => (sources.includes(id) ? { id } : undefined),
+    addSource: (id) => sources.push(id),
+    on: () => {},
     addLayer: (spec, before) => {
       order.splice(order.indexOf(before), 0, spec.id);
       filters.set(spec.id, spec.filter);
@@ -214,6 +224,7 @@ test('showModeStripes adds the stripes once, under the lit lines, each keeping t
   const facing = ['in', ['get', 'id'], ['literal', ['bus-out']]];
   showModeStripes(map, facing);
   const stripes = STRIPE_LAYERS.map((l) => l.id);
+  assert.deepEqual(map.sources, ['mode-stripes'], 'their source, once');
   assert.deepEqual(map.order, [
     'saved-routes-line',
     ...stripes,
@@ -243,6 +254,7 @@ test('showModeStripes adds the stripes once, under the lit lines, each keeping t
   const turned = ['in', ['get', 'id'], ['literal', ['bus-back']]];
   showModeStripes(map, turned);
   assert.equal(map.order.length, stripes.length + 3);
+  assert.equal(map.sources.length, 1);
   assert.equal(map.paints.length, 2);
   assert.equal(busFilter().filter({ zoom: 16 }, back), true);
 });

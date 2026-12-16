@@ -19,8 +19,6 @@ export function routesData(rows: readonly Direction[]) {
           mode: v.route?.mode ?? 'jeepney',
           // The train line it runs on, '' for every other route: which resting layer draws it.
           line: railLineOf(v) ?? '',
-          // The side of the road its stripe takes off the centre lane (the public map's, mode-stripes.ts).
-          side: v.laneSide ?? 1,
         },
         geometry: { type: 'LineString' as const, coordinates: line },
       })),

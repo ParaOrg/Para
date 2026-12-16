@@ -1,6 +1,6 @@
 import type { ExpressionSpecification, LineLayerSpecification, MapLibreMap } from 'maplibre-gl';
 
-import { setDrawnOffset } from './clearly-nearest';
+import { setDrawnPieces } from './clearly-nearest';
 import { roadWidth } from './line-style';
 import { ROUTES_LINE, ROUTES_LINE_COLOUR } from './rail-rest-layers';
 import { HIT, SELECTED_CASING, SRC } from './saved-routes-layers';
@@ -13,20 +13,22 @@ import {
   FADE_IN,
   LANE_MODES,
   STRIPE_COLOUR,
+  STRIPE_OFFSET,
   VIOLET_FADE,
   alongStops,
-  offsetOf,
   type StripeLivery,
 } from './stripe-paint';
-import { HIT_WIDTH, stripeOffsetAt } from './stripe-reach';
+import { HIT_WIDTH } from './stripe-reach';
+import { STRIPES_SRC, addStripeSource, drawnPiecesOn } from './stripe-source';
 import type { Twin } from './warm-programs';
 import type { TransportMode } from '../model/routes';
 
 /*
- * The public map's road routes from street zoom: a stripe per road mode in its lane (CONTEXT.md,
- * Stripe and Lane), where the violet line is below it. A chunk of its own, fetched as the map is
- * made (use-mode-stripes.ts), so none of it weighs on the page's opening code. Its imports are new
- * modules or ones the studio loads too, already in `shared`: one that only the public page and
+ * The public map's road routes from street zoom: a stripe per road mode, packed towards the road's
+ * centre with the others running there (CONTEXT.md, Stripe and Lane), drawn from a source of its
+ * own (stripe-source.ts), where the violet line is below it. A chunk of its own, fetched as the map
+ * is made (use-mode-stripes.ts), so none of it weighs on the page's opening code. Its imports are
+ * new modules or ones the studio loads too, already in `shared`: one that only the public page and
  * this chunk imported would move into `shared` (vite.config.ts), against the page's budget.
  */
 
@@ -35,22 +37,17 @@ interface StripeLayer extends LineLayerSpecification {
   filter: ExpressionSpecification;
 }
 
-/** No named train (its `line` names it), of `modes`, or of none of them with `isNone`. */
-const routesOf = (modes: readonly TransportMode[], isNone = false): ExpressionSpecification => {
-  const isOf: ExpressionSpecification = ['in', ['get', 'mode'], ['literal', modes]];
-  return ['all', ['==', ['get', 'line'], ''], isNone ? ['!', isOf] : isOf];
-};
-
-/** A layer on the routes' source from FADE_FROM, so below it a query finds none of them. */
+/** A layer on `source` from FADE_FROM, so below it a query finds none of them. */
 const layerOf = (
   id: string,
+  source: string,
   filter: ExpressionSpecification,
   paint: LineLayerSpecification['paint'],
   cap: 'round' | 'butt' = 'round',
 ): StripeLayer => ({
   id,
   type: 'line',
-  source: SRC,
+  source,
   minzoom: FADE_FROM,
   filter,
   layout: { 'line-cap': cap, 'line-join': 'round' },
@@ -59,20 +56,21 @@ const layerOf = (
 
 /** A lane's casing (UV Express's and E-Jeep's) under its stripe, and the Carousel's dash over it. */
 function stripeLayersOf(livery: StripeLivery): StripeLayer[] {
-  const filter = routesOf(LANE_MODES[livery]);
+  const filter: ExpressionSpecification = ['in', ['get', 'mode'], ['literal', LANE_MODES[livery]]];
   const id = `mode-stripe-${livery}`;
   const paint = (colour: string, width: ExpressionSpecification) => ({
     'line-color': colour,
     'line-width': width,
-    'line-offset': offsetOf(livery),
+    'line-offset': STRIPE_OFFSET,
     'line-opacity': FADE_IN,
   });
   const casingWidth = alongStops((w) => w + 2 * CASING_PX);
   const casing = CASED.includes(livery)
-    ? [layerOf(`${id}-casing`, filter, paint(CASING_COLOUR, casingWidth))]
+    ? [layerOf(`${id}-casing`, STRIPES_SRC, filter, paint(CASING_COLOUR, casingWidth))]
     : [];
   const stripe = layerOf(
     id,
+    STRIPES_SRC,
     filter,
     paint(
       STRIPE_COLOUR[livery],
@@ -83,7 +81,7 @@ function stripeLayersOf(livery: StripeLivery): StripeLayer[] {
   // In the dash's own widths: the legend's 16 on, 20 off at 4 px.
   const dashWidth = alongStops((w) => w * 0.4);
   const dashPaint = { ...paint(DASH_COLOUR, dashWidth), 'line-dasharray': [4, 5] };
-  return [...casing, stripe, layerOf(`${id}-dash`, filter, dashPaint, 'butt')];
+  return [...casing, stripe, layerOf(`${id}-dash`, STRIPES_SRC, filter, dashPaint, 'butt')];
 }
 
 /**
@@ -92,9 +90,12 @@ function stripeLayersOf(livery: StripeLivery): StripeLayer[] {
  * Painted as the violet line is, so that line's opacity stays the zoom's alone and it keeps the GL
  * program the trains' pale lines share with it.
  */
+const STRIPED: readonly TransportMode[] = Object.values(LANE_MODES).flat();
 const VIOLET_KEPT = layerOf(
   'mode-stripe-violet',
-  routesOf(Object.values(LANE_MODES).flat(), true),
+  SRC,
+  // No named train (its `line` names it), and none of the striped modes.
+  ['all', ['==', ['get', 'line'], ''], ['!', ['in', ['get', 'mode'], ['literal', STRIPED]]]],
   {
     'line-color': ROUTES_LINE_COLOUR,
     'line-width': roadWidth(0),
@@ -112,16 +113,14 @@ export const STRIPE_LAYERS: readonly StripeLayer[] = [
 
 /**
  * The stripes on `map`, each keeping the `facing` directions alone, as the resting layers do
- * (useFacingRoutes); added the first time, over the trains' pale lines and under the lit lines,
- * with the violet road line fading out as they come in, the tap target widened over every lane,
- * and a tap measured to the stripe it lands on. A basemap switch carries the layers across with
- * their filters and paint (basemap.ts, styleTransform).
+ * (useFacingRoutes); added the first time, with their source, over the trains' pale lines and
+ * under the lit lines, with the violet road line fading out as they come in, the tap target
+ * widened over every lane, and a tap measured to the piece of stripe it lands on. A basemap switch
+ * carries the source and layers across with their filters and paint (basemap.ts, styleTransform).
  */
-export function showModeStripes(
-  map: Pick<MapLibreMap, 'getLayer' | 'addLayer' | 'setFilter' | 'setPaintProperty'>,
-  facing: ExpressionSpecification,
-): void {
+export function showModeStripes(map: MapLibreMap, facing: ExpressionSpecification): void {
   const isNew = !map.getLayer(JEEP_STRIPE);
+  if (isNew) addStripeSource(map);
   for (const layer of STRIPE_LAYERS) {
     const filter: ExpressionSpecification = ['all', layer.filter, facing];
     if (isNew) map.addLayer({ ...layer, filter }, SELECTED_CASING);
@@ -130,8 +129,10 @@ export function showModeStripes(
   if (!isNew) return;
   map.setPaintProperty(ROUTES_LINE, 'line-opacity', VIOLET_FADE);
   map.setPaintProperty(HIT, 'line-width', HIT_WIDTH);
-  setDrawnOffset(map, stripeOffsetAt);
+  setDrawnPieces(map, drawnPiecesOn(map));
 }
+
+export { syncStripes } from './stripe-source';
 
 /**
  * Twins for the stripes' program and the dash's (warm-programs.ts), so the first zoom past 15
