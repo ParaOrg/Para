@@ -52,9 +52,10 @@ const valueOf = (layer, name, properties, zoom = 14) =>
   );
 
 test('before their chunk is in, Monochrome keeps the names Positron gives it, in Livvic', () => {
+  // A city in SemiBold, as on every design (map-fonts.ts).
   assert.deepEqual(
     untiered[MONOCHROME.id].layers.find((l) => l.id === 'label_city').layout['text-font'],
-    ['Livvic Medium', 'Noto Sans Regular'],
+    ['Livvic SemiBold', 'Noto Sans Bold'],
   );
 });
 
@@ -193,6 +194,6 @@ test('the other designs keep their names: Coloured, Dark, and the photo labels S
   const city = photo.layers.find((l) => l.id === 'label_city');
   assert.deepEqual(city.layout, {
     ...readStyle('positron').layers.find((l) => l.id === 'label_city').layout,
-    'text-font': ['Livvic Medium', 'Noto Sans Regular'],
+    'text-font': ['Livvic SemiBold', 'Noto Sans Bold'],
   });
 });

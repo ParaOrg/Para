@@ -74,6 +74,16 @@ test('each stack is a Livvic face our host holds, then a Noto Sans both hosts ho
   }
 });
 
+/** Every design's city and town layers, by the ids Positron, Liberty and Fiord give them. */
+const CITY_IDS = [
+  'label_city',
+  'label_city_capital',
+  'label_town',
+  'place_city',
+  'place_city_large',
+  'place_town',
+];
+
 /** A served style, as tests/unit/fixtures/basemap-styles keeps it. */
 const served = (id) =>
   JSON.parse(
@@ -107,6 +117,12 @@ test('every name on every design, public and studio, is in Livvic: none is left 
         const [first] = layer.layout['text-font'];
         assert.ok(String(first).startsWith('Livvic '), `${b.id} ${layer.id}: ${first}`);
       }
+      // The cities and towns SemiBold on every design: Monochrome's tiers, the others' own layers.
+      const cities = fonts.filter((l) => CITY_IDS.includes(l.id));
+      assert.ok(cities.length >= 2, `${b.id} names its cities`);
+      for (const layer of cities) {
+        assert.deepEqual(layer.layout['text-font'], MAP_FONTS.semiBold, `${b.id} ${layer.id}`);
+      }
     }
   }
 });
@@ -126,6 +142,7 @@ test('the Noto Sans faces become their Livvic stacks; anything else is left as i
       layer('italic', ['Noto Sans Italic']),
       layer('bold', ['Noto Sans Bold']),
       layer('ours', MAP_FONTS.semiBold),
+      layer('label_city', ['Noto Sans Regular']),
       layer('expression', ['literal', ['Noto Sans Regular']]),
     ],
   };
@@ -133,6 +150,7 @@ test('the Noto Sans faces become their Livvic stacks; anything else is left as i
   assert.deepEqual(fonts, [
     MAP_FONTS.medium,
     MAP_FONTS.mediumItalic,
+    MAP_FONTS.semiBold,
     MAP_FONTS.semiBold,
     MAP_FONTS.semiBold,
     ['literal', ['Noto Sans Regular']],

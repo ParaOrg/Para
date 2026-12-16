@@ -26,7 +26,7 @@ export const OPENING_FONTS: Record<(typeof PUBLIC_BASEMAP_IDS)[number], readonly
     'Livvic Medium Italic,Noto Sans Italic',
     'Livvic SemiBold,Noto Sans Bold',
   ],
-  fiord: ['Livvic Medium,Noto Sans Regular'],
+  fiord: ['Livvic Medium,Noto Sans Regular', 'Livvic SemiBold,Noto Sans Bold'],
 };
 
 /**
