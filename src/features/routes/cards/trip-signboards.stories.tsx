@@ -20,13 +20,22 @@ const boards = (count: number) => Array.from({ length: count }, (_, n) => board(
 
 const box = (element: Element) => element.getBoundingClientRect();
 
-/** Every board is a third of the grid, less its two 12 gaps, however many there are. */
+/**
+ * Every board is a third of the grid, less its two 12 gaps, however many there are. Waits for each
+ * picture to load too: its width is set before then, but its height, which the other checks read,
+ * is not.
+ */
 async function expectThirdWidths(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const grid = canvas.getByRole('list');
   const third = (box(grid).width - 2 * 12) / 3;
   for (const image of canvas.getAllByTestId('trip-signboard')) {
-    await waitFor(() => expect(box(image).width).toBeCloseTo(third, 0));
+    await waitFor(() => {
+      const isLoaded =
+        image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
+      expect(isLoaded).toBe(true);
+      expect(box(image).width).toBeCloseTo(third, 0);
+    });
   }
 }
 
@@ -136,7 +145,7 @@ export const LongPlace: Story = {
   },
   decorators: [
     (Story) => (
-      <div className="w-80">
+      <div className="@container w-80">
         <Story />
       </div>
     ),
