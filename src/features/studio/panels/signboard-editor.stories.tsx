@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { Direction } from '@/features/routes/model/routes';
 import { noop } from '@/shared/utils/noop';
@@ -132,9 +132,13 @@ export const Refused: Story = {
   },
 };
 
-// A plain object, not a DataTransfer: fireEvent rebuilds `dataTransfer` from the own properties of
-// what it is given, and a real DataTransfer has none, so the component would see no files.
-const dragOf = (...files: File[]) => ({ types: ['Files'], files });
+// fireEvent rebuilds `dataTransfer` from its own properties and so loses the files; a DragEvent
+// built here keeps the real DataTransfer.
+const dragEvent = (type: string, ...files: File[]) => {
+  const dataTransfer = new DataTransfer();
+  files.forEach((f) => dataTransfer.items.add(f));
+  return new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+};
 
 /** Files dragged over the section: it shows the drop state, and a drop adds only the SVGs. */
 export const DroppingFiles: Story = {
@@ -144,10 +148,9 @@ export const DroppingFiles: Story = {
     const section = canvas.getByTestId('signboard-editor');
     const svgFile = new File(['<svg/>'], 'c.svg', { type: 'image/svg+xml' });
     const photo = new File(['x'], 'photo.png', { type: 'image/png' });
-    const dataTransfer = dragOf(svgFile, photo);
-    fireEvent.dragEnter(section, { dataTransfer });
+    section.dispatchEvent(dragEvent('dragenter', svgFile, photo));
     await waitFor(() => expect(canvas.getByRole('heading')).toHaveTextContent('Drop SVG to add'));
-    fireEvent.drop(section, { dataTransfer });
+    section.dispatchEvent(dragEvent('drop', svgFile, photo));
     await expect(await canvas.findByRole('alert')).toHaveTextContent('skipped photo.png');
     await waitFor(() => expect(args.onChanged).toHaveBeenCalled());
     await expect(canvas.getAllByTestId('signboard-item')).toHaveLength(1);
