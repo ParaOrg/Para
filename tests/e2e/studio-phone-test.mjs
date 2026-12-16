@@ -529,41 +529,95 @@ check(
   `bar ${await bar.count()}, ${(await cp()).length} points`,
 );
 
-// Put back while the router is slow: the stretch it brings back is asked for again.
+// PROBE (throwaway): the put-back block eight times, every router request's fate logged.
 {
-  let slow = false;
-  const held = /routing\.openstreetmap\.de|route\/v1\/driving/;
-  const handler = async (route) => {
-    if (slow) await new Promise((r) => setTimeout(r, 2500));
-    await route.fallback();
-  };
-  await page.route(held, handler);
-  slow = true;
-  const [qx, qy] = (await roadPixels(6, 70))[3] ?? [W / 2, 250];
-  await tap(qx, qy);
-  await page.waitForTimeout(200);
-  const n = (await cp()).length;
-  await tap(...(await proj((await cp())[n - 1])));
-  await page.waitForTimeout(300);
-  await bar.getByRole('button', { name: 'Delete' }).tap();
-  await page.waitForTimeout(200);
-  await page.getByRole('button', { name: 'Put back' }).tap();
-  slow = false;
-  await page.waitForTimeout(3000);
-  await settle();
-  const lastLen =
-    (await segs()).sort((a, z) => a.properties.index - z.properties.index).at(-1)?.geometry
-      .coordinates.length ?? 0;
-  check(
-    'Put back while the router works asks for the stretch again',
-    (await cp()).length === n &&
-      lastLen > 2 &&
-      (await page.getByRole('button', { name: /Done/ }).isEnabled()),
-    `${(await cp()).length} points, last stretch ${lastLen} coordinates`,
+  const t0 = Date.now();
+  const probe = [];
+  const ms = () => Date.now() - t0;
+  const isR = (u) => /route\/v1\/driving/.test(u);
+  const short = (u) => (u.split('/driving/')[1] ?? '').slice(0, 48);
+  page.on('request', (r) => isR(r.url()) && probe.push(`${ms()} req ${short(r.url())}`));
+  page.on(
+    'requestfailed',
+    (r) =>
+      isR(r.url()) && probe.push(`${ms()} reqfailed ${r.failure()?.errorText} ${short(r.url())}`),
   );
-  await page.unroute(held, handler);
-  await page.getByRole('button', { name: /Undo/ }).tap();
-  await settle();
+  page.on(
+    'response',
+    (r) => isR(r.url()) && probe.push(`${ms()} resp ${r.status()} ${short(r.url())}`),
+  );
+  await page.evaluate(() => {
+    window.__probe = [];
+    const orig = window.fetch;
+    window.fetch = async (input, init) => {
+      const url = String(input?.url ?? input);
+      if (!/route\/v1\/driving/.test(url)) return orig(input, init);
+      window.__probe.push(
+        `${Math.round(performance.now())} fetch ${url.split('/driving/')[1].slice(0, 48)}`,
+      );
+      try {
+        const res = await orig(input, init);
+        window.__probe.push(`${Math.round(performance.now())} fetched ${res.status}`);
+        return res;
+      } catch (e) {
+        window.__probe.push(
+          `${Math.round(performance.now())} fetch threw ${e?.name} ${e?.message}`,
+        );
+        throw e;
+      }
+    };
+  });
+  for (let i = 0; i < 8; i++) {
+    let slow = false;
+    const held = /routing\.openstreetmap\.de|route\/v1\/driving/;
+    const handler = async (route) => {
+      probe.push(`${ms()} handler slow=${slow} ${short(route.request().url())}`);
+      if (slow) await new Promise((r) => setTimeout(r, 2500));
+      await route
+        .fallback()
+        .catch((e) => probe.push(`${ms()} fallback threw ${e.message.slice(0, 80)}`));
+    };
+    await page.route(held, handler);
+    probe.push(`${ms()} -- iteration ${i}`);
+    slow = true;
+    const [qx, qy] = (await roadPixels(6, 70))[3] ?? [W / 2, 250];
+    await tap(qx, qy);
+    probe.push(`${ms()} tapped new point`);
+    await page.waitForTimeout(200);
+    const n = (await cp()).length;
+    await tap(...(await proj((await cp())[n - 1])));
+    probe.push(`${ms()} tapped last point`);
+    await page.waitForTimeout(300);
+    await bar.getByRole('button', { name: 'Delete' }).tap();
+    probe.push(`${ms()} deleted`);
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: 'Put back' }).tap();
+    slow = false;
+    probe.push(`${ms()} put back`);
+    await page.waitForTimeout(3000);
+    await settle();
+    const last = (await segs()).sort((a, z) => a.properties.index - z.properties.index).at(-1);
+    const lastLen = last?.geometry.coordinates.length ?? 0;
+    const status = await page
+      .getByRole('status')
+      .allInnerTexts()
+      .catch(() => []);
+    probe.push(
+      `${ms()} checked: ${(await cp()).length}/${n} points, last ${last?.properties.snap} ${lastLen}, status ${JSON.stringify(status)}`,
+    );
+    check(
+      `Put back while the router works asks for the stretch again (probe ${i})`,
+      (await cp()).length === n &&
+        lastLen > 2 &&
+        (await page.getByRole('button', { name: /Done/ }).isEnabled()),
+      `${(await cp()).length} points, last stretch ${lastLen} coordinates`,
+    );
+    await page.unroute(held, handler);
+    await page.getByRole('button', { name: /Undo/ }).tap();
+    await settle();
+  }
+  console.log('PROBE node:\n  ' + probe.join('\n  '));
+  console.log('PROBE page:\n  ' + (await page.evaluate(() => window.__probe)).join('\n  '));
 }
 
 // A mouse click on a dot opens the same bar a tap does.
