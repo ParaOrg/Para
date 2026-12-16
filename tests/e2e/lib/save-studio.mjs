@@ -693,6 +693,19 @@ process.on('uncaughtException', (error) => {
     .finally(() => process.exit(1));
 });
 export const body = async () => (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+/**
+ * The account menu's words (who is signed in, and the routes and hotspots counted), read by
+ * opening it from the Studio bar and closed again by its button, so no Escape reaches the page.
+ */
+export async function accountMenuText() {
+  const account = page.getByRole('button', { name: /^Account, / });
+  await account.click();
+  const menu = page.getByRole('menu');
+  const text = (await menu.innerText()).replace(/\s+/g, ' ');
+  await account.click();
+  await menu.waitFor({ state: 'detached' });
+  return text;
+}
 export const since = (n) => log.slice(n);
 export const writesSince = (n) => since(n).filter((w) => w.method !== 'GET' && w.method !== 'HEAD');
 export const said = (ws) =>

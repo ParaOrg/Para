@@ -155,7 +155,7 @@ export function PublicMapApp() {
   return (
     // `data-directions`, `data-hotspot-taps`, `data-place-search`: for the suites on a production
     // build (the index's count; isHotspotTapOn; isPlaceSearchShown). `data-scale-under-credits`:
-    // the map's scale bar under the ⓘ, over the sheets (map-frame.css). `data-dock-host`: the open
+    // the scale bar under the ⓘ, cards and sheets (map-frame.css). `data-dock-host`: the open
     // card's sheet says where its top is here, and on what follows it (`data-dock-follower`) as a
     // finger drags it (BottomSheet). What moves under the update card: UNDER_UPDATE.
     <div

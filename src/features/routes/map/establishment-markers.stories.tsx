@@ -76,9 +76,11 @@ const LANDMARK_NAMES = {
   park: 'Quezon Memorial Circle',
 } satisfies Record<keyof typeof LANDMARK_LOOK, string>;
 const LANDMARK_NAME_OF: Record<string, string | undefined> = LANDMARK_NAMES;
+/** A zoom as the legend writes it, to a hundredth at most. */
+const zoomText = (zoom: number) => String(Number(zoom.toFixed(2)));
 /** Where a landmark gives way, in words. */
 const untilText = (zoom: number) =>
-  zoom === NO_HANDOVER_ZOOM ? 'at every zoom closer' : `until zoom ${zoom}`;
+  zoom === NO_HANDOVER_ZOOM ? 'at every zoom closer' : `until zoom ${zoomText(zoom)}`;
 
 interface MarkerProps {
   glyph: EstablishmentGlyph;
@@ -112,7 +114,7 @@ function EstablishmentLegend() {
           <span className={cn(FAMILY_TEXT[kind.family], 'italic')}>{MALL_NAME}</span>
           <span>
             a mall: {kind.family}, a district&apos;s landmark, the marker and its name together from
-            zoom {TIER_ZOOM[kind.tier]}
+            zoom {zoomText(TIER_ZOOM[kind.tier])}
           </span>
         </li>
       ))}
@@ -126,7 +128,7 @@ function EstablishmentLegend() {
             <span>
               {glyph}
               {shared && ` (${shared})`}: {kind.family}, the marker and its name together from zoom{' '}
-              {TIER_ZOOM[kind.tier]}
+              {zoomText(TIER_ZOOM[kind.tier])}
             </span>
           </li>
         );
@@ -136,7 +138,7 @@ function EstablishmentLegend() {
           <Marker glyph={glyph} />
           <span>
             {glyph}: {kind}, {EXTRA_FAMILY}, from Para&apos;s own files, the marker and its name
-            together from zoom {EXTRA_MIN_ZOOM}
+            together from zoom {zoomText(EXTRA_MIN_ZOOM)}
           </span>
         </li>
       ))}
@@ -144,8 +146,8 @@ function EstablishmentLegend() {
         <li key={glyph} className="flex items-center gap-3">
           <Marker glyph={glyph} />
           <span>
-            {glyph}: {family}, Overture&apos;s hotels from zoom {EXTRA_MIN_ZOOM}, its smaller places
-            to stay from {SMALL_LODGING_ZOOM}, each with its name
+            {glyph}: {family}, Overture&apos;s hotels from zoom {zoomText(EXTRA_MIN_ZOOM)}, its
+            smaller places to stay from {zoomText(SMALL_LODGING_ZOOM)}, each with its name
           </span>
         </li>
       ))}
@@ -186,10 +188,10 @@ export const Legend: Story = {
     await expect(canvasElement.querySelectorAll('li')).toHaveLength(count);
     await expect(canvasElement.querySelectorAll('canvas')).toHaveLength(count);
     const mall = within(canvasElement).getByText(MALL_NAME).closest('li');
-    await expect(mall).toHaveTextContent(`together from zoom ${TIER_ZOOM[0]}`);
+    await expect(mall).toHaveTextContent(`together from zoom ${zoomText(TIER_ZOOM[0])}`);
     await expect(within(canvasElement).getByText(/^shop \(department store\)/)).toBeVisible();
     await expect(within(canvasElement).getByText(/^pharmacy: health/)).toHaveTextContent(
-      `the marker and its name together from zoom ${TIER_ZOOM[3]}`,
+      `the marker and its name together from zoom ${zoomText(TIER_ZOOM[3])}`,
     );
     await expect(within(canvasElement).getByText(/^park: park, a landmark/)).toBeVisible();
   },

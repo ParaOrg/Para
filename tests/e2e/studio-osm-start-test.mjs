@@ -374,8 +374,8 @@ check(
 );
 
 // ---- 8. The OSM routes page (.scratch/osm-routes-page): the same files, as a table
-// The switch's radio is held by React, so a click asks for the page; the band that then shows is
-// the page's own copy, its OSM routes checked and focused.
+// The switch's radio is held by React, so a click asks for the page; it opens under the Studio
+// bar, which stays, its OSM routes checked and focused.
 await page.getByRole('radio', { name: 'OSM routes' }).click({ force: true });
 await page.getByRole('heading', { name: 'OSM routes', level: 1 }).waitFor();
 const osmOption = page.getByRole('radio', { name: 'OSM routes' });
@@ -546,8 +546,7 @@ await page.goForward();
 await table.waitFor({ state: 'detached' });
 
 // ---- 10. The map's keys rest while the page covers it. Each key would act on the map: a point
-// added gives Ctrl+Z an edit, a point selected gives Delete one, Snap gives D a change, and a
-// phone's width gives Ctrl+Enter the toolbar's Done (beside the map on a computer it has none).
+// added gives Ctrl+Z an edit, a point selected gives Delete one, and Snap gives D a change.
 const tool = (name) =>
   page.getByTestId('snap-draw').getByRole('button', { name }).getAttribute('aria-pressed');
 const selectedPoints = async () =>
@@ -577,45 +576,61 @@ check(
 await page.setViewportSize({ width: 390, height: 844 });
 await page.goBack();
 await table.waitFor();
-// Back is the page again, its switch on OSM routes; the map's own band waits, out of reach.
-const isOsmCheckedOnBack = await page.getByRole('radio', { name: 'OSM routes' }).isChecked();
-// Whether the pen took Space from the page: read once the press has gone through every listener.
-await page.evaluate(() => {
-  window.__spaceTaken = null;
-  window.addEventListener('keydown', (event) => {
-    if (event.code === 'Space') setTimeout(() => (window.__spaceTaken = event.defaultPrevented));
-  });
+// Back is the page again, the bar's views menu on OSM routes (a phone's width); the page reopens
+// the route's drawer and the focus goes there (or, with no drawer, to the views menu), never to
+// the map waiting under the page, out of reach.
+const viewsOnBack = page.getByRole('button', { name: 'Studio view, OSM routes' });
+const isOsmCheckedOnBack = (await viewsOnBack.count()) === 1;
+const isFocusOffTheMap = await waitFor(() =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body || el.closest('[inert]')) return false;
+    return el.closest('[data-testid="studio-top-bar"]') !== null || el.closest('aside') !== null;
+  }),
+);
+// Where the focus is, named, for the check's detail.
+const focusOnBack = await page.evaluate(() => {
+  const el = document.activeElement;
+  if (!el || el === document.body) return 'body';
+  const label = el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 40) ?? '';
+  return `${el.tagName.toLowerCase()} "${label}" inert:${el.closest('[inert]') !== null}`;
 });
-for (const key of ['Control+z', 'Delete', 'd', 'Space', 'Control+Enter']) {
+// The shortcuts pressed where Back left the focus. Space and Enter are left out: on the views
+// menu's button they open its menu, as they should.
+for (const key of ['Control+z', 'Delete', 'd']) {
   await page.keyboard.press(key);
 }
 await page.waitForTimeout(300);
-const spaceTaken = await page.evaluate(() => window.__spaceTaken);
 await page.goForward();
 await table.waitFor({ state: 'detached' });
 await page.waitForTimeout(800);
 check(
-  'back on the page, Ctrl+Z, Delete, D, Space and Ctrl+Enter leave the map under it as it was',
+  'back on the page, the focus off the map (the drawer or the bar), Ctrl+Z, Delete and D leave the map as it was',
   isOsmCheckedOnBack &&
-    (await page.getByRole('radio', { name: 'Playground' }).isChecked()) &&
+    isFocusOffTheMap &&
+    (await page.getByRole('button', { name: 'Studio view, Playground' }).count()) === 1 &&
     (await pointsShown()) === pointsBefore &&
     (await selectedPoints()) === selectedBefore &&
     (await tool('Snap')) === 'true' &&
-    spaceTaken === false &&
     !(await saveButton().isVisible()) &&
     (await page.locator('dialog[open]').count()) === 0,
-  `${await pointsShown()} points, selected ${await selectedPoints()}, Space taken ${spaceTaken}`,
+  `${await pointsShown()} points, selected ${await selectedPoints()}, focus off the map ${isFocusOffTheMap} (${focusOnBack})`,
 );
-await page.setViewportSize({ width: 1280, height: 800 });
-// Forward leaves the focus on the map's switch, a radio: the shortcuts work there at once.
-const isOnSwitch = await isFocused(playgroundOption);
+// Forward leaves the focus on the bar's view control, at a phone's width its views menu: the
+// shortcuts work there at once.
+const isOnSwitch = await isFocused(page.getByRole('button', { name: 'Studio view, Playground' }));
 await page.keyboard.press('Control+z');
 await page.waitForTimeout(600);
 check(
-  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the switch: the keys rested',
+  '  on the map again, Ctrl+Z undoes the added point at once, the focus on the views menu: the keys rested',
   isOnSwitch && (await pointsShown()) === pointsBefore - 1,
-  `${await pointsShown()} points, focus on the switch ${isOnSwitch}`,
+  `${await pointsShown()} points, focus on the views menu ${isOnSwitch}`,
 );
+await page.setViewportSize({ width: 1280, height: 800 });
+// The studio learns of the wider window a frame later (a media query's change), so until the
+// sidebar stands beside the map the phone's toolbar, its Done included, is still on the page:
+// done() reads the layout, and would press that Done just as it goes.
+await page.getByTestId('sidebar').waitFor();
 
 // ---- 11. The drawing begun from the drawer, saved: a new route, linked under its draft's id to
 // the relation it was drawn from, at the version drawn. Its ends are the approved route's: a via

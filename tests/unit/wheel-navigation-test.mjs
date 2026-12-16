@@ -152,3 +152,24 @@ test('r overrides the run; a run holds only the wheels r cannot be read from', (
     'trackpad',
   );
 });
+
+test("a real WheelEvent's pinch zooms: its deltas are prototype getters, not own fields", () => {
+  // As a browser's WheelEvent: deltaY and deltaMode live on the prototype, so a spread drops them.
+  const proto = {
+    get deltaY() {
+      return -69.3;
+    },
+    get deltaMode() {
+      return 0;
+    },
+  };
+  const event = Object.assign(Object.create(proto), {
+    deltaX: 0,
+    ctrlKey: true,
+    metaKey: false,
+    shiftKey: false,
+  });
+  const zoom = pinchZoom(event, 800);
+  assert.ok(Number.isFinite(zoom), `${zoom}`);
+  assert.ok(Math.abs(zoom - 69.3 / (100 * Math.LN2)) < 1e-12, `${zoom}`);
+});

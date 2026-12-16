@@ -58,22 +58,33 @@ await waitForMapSettled(page);
 const readDraft = () =>
   page.evaluate(() => JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null'));
 const same = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+// The map's height when the router's answers (fixtures/osrm/answers.json) were recorded: the
+// window's 800 less a 48 px bar above it.
+const RECORDED_MAP_HEIGHT = 752;
 // Frame some points. fitBounds reads a pair as [south-west, north-east]; two
-// points the other way round make a box around the whole planet.
+// points the other way round make a box around the whole planet. Its zoom
+// follows the map's height, and a click a fraction of a pixel off a recorded
+// one asks the router for a point it has no answer for. So the box the points
+// are fitted into stays as tall as it was then, whatever the bar above the map
+// takes: the same zoom, the same clicks.
 const frame = (pts, padding) =>
   page.evaluate(
-    ([pts, padding]) => {
+    ([pts, padding, recordedHeight]) => {
       const xs = pts.map((p) => p[0]),
         ys = pts.map((p) => p[1]);
+      const vertical = padding - (recordedHeight - window.__map.getCanvas().clientHeight) / 2;
       window.__map.fitBounds(
         [
           [Math.min(...xs), Math.min(...ys)],
           [Math.max(...xs), Math.max(...ys)],
         ],
-        { padding, duration: 0 },
+        {
+          padding: { top: vertical, bottom: vertical, left: padding, right: padding },
+          duration: 0,
+        },
       );
     },
-    [pts, padding],
+    [pts, padding, RECORDED_MAP_HEIGHT],
   );
 // The toolbar's count; the draft is removed when the last point goes.
 const pointsShown = async () =>

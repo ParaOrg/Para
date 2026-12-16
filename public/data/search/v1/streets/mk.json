@@ -1,0 +1,7 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"mk","places":["Lipa","Pasig","Poblacion Barangay 1","Poblacion Barangay 7","San Vicente","Santo Tomas"],
+"streets":[
+["w28953018","M. K. Lina Street",0,0,2,121.15402,13.93867,121.16042,13.94059,121.15722,13.9396],
+["w242576740","M. K. Manalo Street",2,0,3,121.1598,13.93378,121.16258,13.93511,121.16224,13.93467,["Dahlia Street"]],
+["w647753288","MK Fernandez Street",2,1,-1,121.09631,14.55855,121.09713,14.55931,121.09683,14.55906],
+["w885367500","MKU",2,5,4,121.16442,14.0896,121.16578,14.09107,121.16525,14.09055]
+]}

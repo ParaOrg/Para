@@ -4,14 +4,17 @@
 // fixtures (fixtures/basemap/), rewritten by the Worker's own rewriteStyle, so the page and the
 // offline worker see the addresses the real server hands out (tiles at the root, sprite and glyphs
 // under /assets). Every answer comes from those fixtures, through the basemap stand-in's
-// basemapAnswer: nothing here reaches the network, and an address the fixtures do not cover is
-// named at the end of the run and fails it. A real server rather than Playwright routes: a routed
-// request held in the offline worker keeps a new worker from taking over, and the update checks
-// would fail for that alone. Offline, the browser reaches it no more than any other host.
+// basemapAnswer, but for a font stack, answered as the Worker does (lib/font-stack.mjs) from
+// Para's own fonts and those fixtures: nothing here reaches the network, and an address none of
+// them cover is named at the end of the run and fails it. A real server rather than Playwright
+// routes: a routed request held in the offline worker keeps a new worker from taking over, and
+// the update checks would fail for that alone. Offline, the browser reaches it no more than any
+// other host.
 import { createServer } from 'node:http';
 
 import { rewriteStyle } from '../../workers/tiles/src/styles.ts';
 
+import { glyphAnswer } from './lib/font-stack.mjs';
 import { basemapAnswer } from './lib/stand-ins.mjs';
 
 export const OPENFREEMAP_HOST = 'https://tiles.openfreemap.org';
@@ -39,6 +42,8 @@ function upstreamOf(path) {
 
 /** The fixtures' answer for one of the host's addresses, as the host would give it. */
 function answerOf(path, host, header) {
+  const glyphs = glyphAnswer(path);
+  if (glyphs) return glyphs;
   const upstream = upstreamOf(path);
   // An address the real server does not have: the fixtures have no answer, and the run names it.
   if (!upstream) return basemapAnswer(`${host}${path}`);

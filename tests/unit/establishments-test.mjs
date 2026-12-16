@@ -42,7 +42,10 @@ import {
   withEstablishments,
 } from '../../src/features/routes/map/establishments.ts';
 import { RAIL_STOPS } from '../../src/features/routes/map/monochrome.ts';
+import { SCALE_RULE_LAT } from '../../src/features/routes/map/saved-hotspots-labels.ts';
+import { STREET_DETAIL_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
 import { TERMINAL_SOURCE } from '../../src/features/routes/map/terminal-points.ts';
+import { metresPerPixel, SCALE_PX } from '../../src/shared/utils/geo.ts';
 
 // The establishments' chunk (establishment-drawing.ts) as the page loads it, the terminals with
 // it. Their markers' glyphs are imported as `.svg?raw`, which only Vite reads: here each is an empty
@@ -92,7 +95,7 @@ test('each place goes to its tier alone, with its marker and its family colour',
     [place('school'), 2, 'establishment-school', 'education'],
     [place('grocery', 'supermarket'), 2, 'establishment-grocery', 'shopping'],
     [place('police'), 2, 'establishment-police', 'safety'],
-    // Label tier 5 from z16: the banks, pharmacies and convenience stores, and the rest.
+    // Label tier 5 from the street detail: the banks, pharmacies and convenience stores, and the rest.
     [place('atm'), 3, 'establishment-atm', 'money'],
     [place('bank'), 3, 'establishment-bank', 'money'],
     [place('shop', 'chemist'), 3, 'establishment-pharmacy', 'health'],
@@ -132,10 +135,10 @@ test('not ours: a station, a bus stop, a hotel, a charging point, a nursing home
 test('every tier: the marker and its name together, from the tier’s zoom, sized by its label tier', () => {
   // [tier, a place of it, its label tier's name size, its marker's scale, either side of it]
   const places = [
-    [0, place('shop', 'mall'), 14, 1.2, true],
-    [1, place('grocery', 'department_store'), 12, 1, false],
-    [2, place('school'), 12, 1, false],
-    [3, place('cafe'), 11, 0.8, false],
+    [0, place('shop', 'mall'), 15, 1.2, true],
+    [1, place('grocery', 'department_store'), 13, 1, false],
+    [2, place('school'), 13, 1, false],
+    [3, place('cafe'), 12, 0.8, false],
   ];
   for (const [tier, feature, textSize, iconSize, isEitherSide] of places) {
     const layer = establishmentLayer(tier);
@@ -145,7 +148,7 @@ test('every tier: the marker and its name together, from the tier’s zoom, size
     assert.equal(evaluate(layer, 'layout', 'text-field', feature, at).toString(), 'A place');
     assert.equal(layer.layout['text-size'], textSize, `tier ${tier}`);
     assert.equal(layer.layout['icon-size'], iconSize, `tier ${tier}`);
-    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Bold']);
+    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Regular']);
     assert.equal('text-variable-anchor' in layer.layout, isEitherSide, `tier ${tier}`);
     assert.equal(layer.paint['text-halo-width'], 1.5);
   }
@@ -165,9 +168,12 @@ test('a big place keeps its marker without its name; an everyday place gives way
   assert.deepEqual(EVERYDAY_PLACE_LAYOUT, { 'icon-padding': 30, 'text-optional': false });
 });
 
-test('the markers first show where they did: the malls and the big places, then the errands, then the rest', () => {
+test('the malls and the big places show from z14, the errands from z15, the rest once the scale bar reads 50 m', () => {
   assert.equal(MALL_ZOOM, 14);
-  assert.deepEqual(TIER_ZOOM, { 0: MALL_ZOOM, 1: 14, 2: 15, 3: 16 });
+  assert.deepEqual(TIER_ZOOM, { 0: MALL_ZOOM, 1: 14, 2: 15, 3: STREET_DETAIL_ZOOM });
+  // Over Metro Manila the scale bar's 100 px cover 100 m there; closer in, less, and it reads 50 m.
+  assert.ok(Math.abs(STREET_DETAIL_ZOOM - 16.21) < 0.005, `${STREET_DETAIL_ZOOM}`);
+  assert.ok(Math.abs(metresPerPixel(SCALE_RULE_LAT, STREET_DETAIL_ZOOM) * SCALE_PX - 100) < 1e-6);
 });
 
 /**
@@ -447,7 +453,7 @@ const contrast = (a, b) => {
 // and the terminals' too, is the one image markerImage draws (establishment-images.ts): the
 // family's disc inside a white rim, Paint/casing. So what is next to the disc is that rim, never
 // the ground under the marker, and the glyph sits on the disc. The rim and the glyph are both
-// Paint/casing, so one 3:1 against it holds the disc to both. A name is text, small at 11px, so
+// Paint/casing, so one 3:1 against it holds the disc to both. A name is text, small at 12px, so
 // WCAG's text contrast (1.4.3) asks 4.5:1 of it against what is behind it: its white halo, and
 // Map/Label/halo, the basemap names' own.
 

@@ -1,8 +1,8 @@
 import { createContext, type RefObject } from 'react';
 
 /**
- * Where the map's band (StudioTopBar, inside the workshop) hands its element to StudioPages, which
- * stands a page's copy of the band in the same place and puts the focus back on its switch. A
- * context, not a prop through Workshop: the workshop has no use for it.
+ * Where the Studio bar (StudioTopBar, inside the workshop) hands its element to StudioPages,
+ * which puts the focus back on its view control when a move between the map and a page leaves
+ * it nowhere. A context, not a prop through Workshop, which has no use for it beyond the same.
  */
-export const MapBandContext = createContext<RefObject<HTMLDivElement | null> | null>(null);
+export const MapBandContext = createContext<RefObject<HTMLElement | null> | null>(null);

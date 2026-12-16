@@ -2,6 +2,7 @@ import type { SearchRow } from '@/features/routes/search/search-rows';
 
 import { PASTED_SPOT_ID } from './pasted-location-spot';
 import type { SearchIconKind } from './search-row-facts';
+import { isStreetSpot } from './street-search';
 
 /** What the scope chips narrow the search to ("Search in"): every group, or one of them. */
 export type SearchScope = 'all' | 'transit' | 'areas' | 'places' | 'streets';
@@ -50,13 +51,16 @@ export interface SearchGroup {
 
 /**
  * Which group a row is listed in: Para's own places are Transit; the area index's areas and the
- * landmark file's barangays are Areas; its streets are Streets; every other landmark (a mall, a
- * school, a station OpenStreetMap knows) and every store is a Place.
+ * landmark file's barangays are Areas; its streets and the street files' are Streets; every other
+ * landmark (a mall, a school, a station OpenStreetMap knows) and every store is a Place.
  */
 export function groupOf(row: SearchRow): SearchGroupKind {
   if (row.type === 'place') return 'transit';
   if (row.type === 'area') return 'areas';
-  if (row.type === 'spot') return row.match.spot.id === PASTED_SPOT_ID ? 'go-to' : 'places';
+  if (row.type === 'spot') {
+    if (row.match.spot.id === PASTED_SPOT_ID) return 'go-to';
+    return isStreetSpot(row.match.spot) ? 'streets' : 'places';
+  }
   if (row.match.landmark.kind === 'barangay') return 'areas';
   return row.match.landmark.kind === 'street' ? 'streets' : 'places';
 }
@@ -74,7 +78,10 @@ export function groupRows(
   const byKind = new Map<SearchGroupKind, SearchRow[]>();
   for (const row of rows) {
     const kind = groupOf(row);
-    byKind.set(kind, [...(byKind.get(kind) ?? []), row]);
+    const found = byKind.get(kind);
+    // Pushed, not copied: a two-letter query can match thousands of streets.
+    if (found) found.push(row);
+    else byKind.set(kind, [row]);
   }
   return GROUP_ORDER.flatMap((kind) => {
     const found = byKind.get(kind) ?? [];

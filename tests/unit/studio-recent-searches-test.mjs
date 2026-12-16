@@ -193,3 +193,16 @@ test('a kept area reads back whole, so picking it outlines it again', () => {
   writeRecentSearches(storage, 'editor-a', [kept]);
   assert.deepEqual(readRecentSearches(storage, 'editor-a'), [kept]);
 });
+
+test('a street picked keeps its box, so picking it again fits the camera to it', () => {
+  const spot = {
+    id: 'street:w1',
+    label: 'Aurora Boulevard',
+    detail: 'Cubao, Quezon City',
+    point: [121.05, 14.62],
+    box: [121.03, 14.61, 121.11, 14.63],
+  };
+  const recent = recentSearchOf({ type: 'spot', match: { spot, distanceM: null } });
+  assert.equal(recent.icon, 'street');
+  assert.deepEqual(recent.target, { type: 'point', box: spot.box });
+});

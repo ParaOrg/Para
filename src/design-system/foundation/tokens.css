@@ -151,23 +151,23 @@
   --color-map-establishment-services: #7a8494;
   --color-map-establishment-safety: #344a7a;
   --color-map-establishment-park: #57a700;
-  --color-map-food-content: #ca3800;
-  --color-map-shopping-content: #a85701;
+  --color-map-food-content: #c63700;
+  --color-map-shopping-content: #a65601;
   --color-map-mall-content: #aa5701;
-  --color-map-money-content: #027b71;
-  --color-map-health-content: #d8015a;
-  --color-map-education-content: #926243;
-  --color-map-transport-content: #1169dc;
-  --color-map-services-content: #646e7d;
-  --color-map-park-content: #3e7b00;
+  --color-map-money-content: #02786f;
+  --color-map-health-content: #d40159;
+  --color-map-education-content: #906042;
+  --color-map-transport-content: #1167d8;
+  --color-map-services-content: #636c7b;
+  --color-map-park-content: #3d7900;
   --color-map-area-mall: #f6ead3;
   --color-map-area-commercial: #ece7df;
   --color-map-area-university: #efe3d6;
   --color-map-area-hospital: #f6e4ea;
-  --color-map-label-street-minor: #7d7891;
-  --color-map-label-street-major: #6f6a88;
-  --color-map-label-district: #77738c;
-  --color-map-halo: #f0eff4;
+  --color-map-label-street-minor: #585762;
+  --color-map-label-street-major: #4f4d57;
+  --color-map-label-district: #65626f;
+  --color-map-halo: #edecee;
   --color-map-road-band: #8f8aa3;
 
   /* Type: Figma's font/size, where it is not Tailwind's own. Base is base-upper, 17 (Tailwind's

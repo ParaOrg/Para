@@ -166,7 +166,7 @@ const eyesOnScreen = (page) =>
     look.style.transition = '';
     const off = Math.hypot(ex - dx, ey - dy);
     // The face's own place for the eyes, looking and not: the same but for
-    // the glance and the wink, whose eyes come to the middle to look.
+    // the glance, whose eyes come to the middle to look.
     const faceTransform = getComputedStyle(eyes).transform;
     const lookAttr = dot.getAttribute('data-look');
     eyes.style.transition = 'none';
@@ -181,16 +181,15 @@ const eyesOnScreen = (page) =>
         off < 0.5 ? null : Math.round(((Math.atan2(ex - dx, dy - ey) * 180) / Math.PI + 360) % 360),
       animation: getComputedStyle(eyes).animationName,
       face: dot.dataset.face,
-      faceKept: ['glance', 'wink'].includes(dot.dataset.face) || faceTransform === restingTransform,
+      faceKept: dot.dataset.face === 'glance' || faceTransform === restingTransform,
       at: [Math.round((ex - dx) * 10) / 10, Math.round((ey - dy) * 10) / 10],
     };
   });
 
 /**
- * The faces that hold the eyes still of their own (locator.css): dozing, squeezed > <, and
- * glaring. Their eyes have no animation whether or not anything is looked at.
+ * The faces that hold the eyes still of their own (locator.css): dozing and glaring. Their eyes have no animation whether or not anything is looked at.
  */
-const STILL_EYED_FACES = new Set(['sleepy', 'squee', 'glare', 'huff']);
+const STILL_EYED_FACES = new Set(['sleepy', 'glare', 'huff']);
 /**
  * The eyes left to the face, as with no heading and no pick: nothing looked at, so not moved,
  * and looking about as the face does, still only on a face that holds them still.

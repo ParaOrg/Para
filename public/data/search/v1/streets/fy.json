@@ -1,0 +1,6 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"fy","places":["Cainta","General Trias","Manila","Navarro"],
+"streets":[
+["w96780633","F. Y. Manalo Road",1,1,3,120.88408,14.37746,120.89594,14.3822,120.88862,14.37974,["F. Manalo Street"]],
+["w303412427","Felix Manalo Street",1,2,-1,121.01285,14.5867,121.02073,14.58772,121.01643,14.58753,["A. Bautista Street","F. Y. Manalo Street"]],
+["w22770730","Felix V. Manalo Street",1,0,-1,121.10786,14.62789,121.10892,14.63356,121.10821,14.63063,["FYM Avenue"]]
+]}

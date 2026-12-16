@@ -359,7 +359,11 @@ if (await bar.count()) {
 }
 
 c = await cp();
-const empty = [W / 2, H / 2 - 120];
+// Measured from the canvas centre, which recentre() put on the saved vertex, not from the
+// window: the tap 60 px below `empty` adds a point, and the router's answer for it was recorded
+// 36 px above that vertex. From the window's middle, a bar of another height above the map
+// would move it, and the stand-in would have no answer for it.
+const empty = [box.width / 2, box.height / 2 - 96];
 await touch('touchStart', [finger(...empty)]);
 await page.waitForTimeout(900);
 await touch('touchEnd', []);

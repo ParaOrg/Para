@@ -1,0 +1,7 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"lp","places":["Bel-Air","Bocaue","Bundukan","Don Bosco","Lipa","Makati","Parañaque"],
+"streets":[
+["w99458383","L. P. Gonzales Road",2,1,2,120.94081,14.78451,120.94254,14.79101,120.94223,14.7875],
+["w54379352","L. P. Leviste Road",0,4,-1,121.16778,13.97826,121.18759,14.02318,121.1792,14.00264],
+["w144850880","L. P. Leviste Street",2,5,0,121.0189,14.5593,121.02545,14.56109,121.02177,14.55932,["Alfaro Street"]],
+["w27423518","LPL Avenue",2,6,3,121.01514,14.47892,121.01674,14.48329,121.01593,14.4811]
+]}

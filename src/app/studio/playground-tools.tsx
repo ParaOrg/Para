@@ -5,11 +5,8 @@ import type { ComponentProps } from 'react';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import { hotspotCount } from '@/features/routes/model/places';
 import type { DirectionRow } from '@/features/routes/model/routes';
 import {
-  getSupabase,
-  AccountPill,
   NewMenu,
   DrawToolbar,
   SaveToasts,
@@ -49,8 +46,8 @@ interface PlaygroundToolsProps {
 }
 
 /**
- * The Playground's tools over the map: the account pill, the drafts on the map, an
- * upload's hint, the toast, and the drawing's toolbar or the New +.
+ * The Playground's tools over the map: the drafts on the map, an upload's hint, the toast, and
+ * the drawing's toolbar or the New +.
  */
 export function PlaygroundTools({
   map,
@@ -70,28 +67,14 @@ export function PlaygroundTools({
   onDone,
   onOpenDraft,
 }: PlaygroundToolsProps) {
-  const { isSignedIn, isAccountDialogOpen, openSignIn, openPasswordChange } = auth;
+  const { isSignedIn, isAccountDialogOpen } = auth;
   const { isSaving, toast, setToast } = saveFlow;
   const { osm: osmStart, oldPara: oldParaStart } = starts;
-  // The pill counts routes, not directions: a route is two rows, one of them perhaps an empty
-  // slot, so counting rows would read five routes as "10 routes".
-  const routeCount = new Set(saved.directions.map((v) => v.routeId)).size;
   // A page over the map (the OSM routes page) takes the keys: the drawing under it must not.
   const isCovered = useStudioView() !== 'map';
 
   return (
     <>
-      {!draw.drawing && !saved.selected && !hotspots.selected && !isChoosing && (
-        <AccountPill
-          routes={routeCount}
-          hotspots={hotspots.hotspots.length > 0 ? hotspotCount(hotspots.hotspots) : 0}
-          email={session ? (session.user.email ?? '') : null}
-          onSignIn={openSignIn}
-          onPassword={openPasswordChange}
-          onSignOut={() => void getSupabase()?.auth.signOut()}
-        />
-      )}
-
       {isSignedIn && !draw.drawing && !isSaving && !isAccountDialogOpen && (
         <StudioDrafts
           key={session?.user.id}
@@ -125,9 +108,8 @@ export function PlaygroundTools({
       ) : isChoosing ? null : (
         /*
           Drawing needs no account; saving does, and asks for it at Done. Not
-          while the route list is open, as the account pill is not: under
-          1024 px wide the list docks along the bottom, and these would stand
-          on its corner.
+          while the route list is open: under 1024 px wide the list docks
+          along the bottom, and these would stand on its corner.
         */
         <NewMenu
           isReady={!!map}
