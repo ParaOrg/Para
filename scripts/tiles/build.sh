@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds the tiles: fetches Planetiler and Geofabrik's Philippines extract, each checked against its
-# checksum, then runs Planetiler's OpenMapTiles profile over the box, then lightens the far-out
-# tiles by the styles (lighten.mjs: what no style draws is left out). Runs in GitHub Actions
+# Builds the tiles: fetches Planetiler and the Philippines extract (Para's copy, Geofabrik or
+# openstreetmap.fr: scripts/osm-mirror/fetch-extract.sh), each checked against its checksum, then
+# runs Planetiler's OpenMapTiles profile over the box, then lightens the far-out tiles by the
+# styles (lighten.mjs: what no style draws is left out). Runs in GitHub Actions
 # (Geofabrik and Maven are not reachable from the agents' containers), after `npm ci`.
 # Usage: scripts/tiles/build.sh <work dir> <bounds> <build date YYYY-MM-DD> <styles dir>
 # Environment: PLANETILER_VERSION, PLANETILER_SHA256.
@@ -30,12 +31,15 @@ curl -fsSL -o planetiler.jar \
   "https://github.com/onthegomap/planetiler/releases/download/v${PLANETILER_VERSION}/planetiler.jar"
 echo "${PLANETILER_SHA256}  planetiler.jar" | sha256sum -c -
 
-# The checksum first, so it cannot be newer than the extract it is checked against.
-curl -fsSL -o philippines-latest.osm.pbf.md5 https://download.geofabrik.de/asia/philippines-latest.osm.pbf.md5
-curl -fsSL -D extract-headers.txt -o philippines-latest.osm.pbf \
-  https://download.geofabrik.de/asia/philippines-latest.osm.pbf
-md5sum -c philippines-latest.osm.pbf.md5
-last_modified="$(grep -i '^last-modified:' extract-headers.txt | cut -d' ' -f2- | tr -d '\r')"
+# Para's copy first, since Geofabrik can refuse GitHub's runners. Its Last-Modified goes to its own
+# file: fetch-extract.sh writes extract-headers.txt for each download it tries.
+"$repo/scripts/osm-mirror/fetch-extract.sh" philippines-latest.osm.pbf extract-modified.txt \
+  >/dev/null
+if ! grep -qi '^last-modified:' extract-modified.txt; then
+  echo '::error::The extract came with no Last-Modified, so its date is unknown. Nothing was built.'
+  exit 1
+fi
+last_modified="$(grep -i '^last-modified:' extract-modified.txt | cut -d' ' -f2- | tr -d '\r')"
 date -u -d "$last_modified" +%F > extract-date.txt
 echo "Extract: $(cat extract-date.txt), $(stat -c %s philippines-latest.osm.pbf) bytes"
 
