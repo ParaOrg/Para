@@ -132,11 +132,9 @@ export const Refused: Story = {
   },
 };
 
-const dragOf = (...files: File[]) => {
-  const data = new DataTransfer();
-  files.forEach((f) => data.items.add(f));
-  return data;
-};
+// A plain object, not a DataTransfer: fireEvent rebuilds `dataTransfer` from the own properties of
+// what it is given, and a real DataTransfer has none, so the component would see no files.
+const dragOf = (...files: File[]) => ({ types: ['Files'], files });
 
 /** Files dragged over the section: it shows the drop state, and a drop adds only the SVGs. */
 export const DroppingFiles: Story = {
