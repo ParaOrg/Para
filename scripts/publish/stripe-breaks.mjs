@@ -21,7 +21,8 @@
 // shortest first (smooth). Smoothing is a line's own, so the sets are spread once more after it: a
 // stretch smoothed away that a line beside it keeps comes back. An off-centre direction reads
 // the set from its own lane side. A jeep, in the centre lane, has none: it sits beside them, on the
-// side its companions read from, taken from its links (sidesOf).
+// side its companions read from, taken from its links piece by piece (sidesOf), so it changes
+// side where they do; a change of side shorter than SHORTEST_STRETCH_M is smoothed away.
 import { laneOf } from '../../src/features/routes/model/lanes.ts';
 import { alongside, gridOf, piecesOf } from './shared-stretches.mjs';
 
@@ -37,7 +38,8 @@ const isStriped = (v) => (v.shape?.coordinates?.length ?? 0) > 1 && laneOf(v) !=
 /**
  * Every piece's links, by line and piece: [line, piece, isSameWay] for each piece alongside it,
  * either way round (a piece another links to is linked back), its own line's doubling back aside,
- * and none where either line's run beside the other is under SHORTEST_STRETCH_M (shortRuns).
+ * and none where either line's run beside the other is under SHORTEST_STRETCH_M (shortRuns): those
+ * are `unlinked`, in the same shape.
  */
 function linksOf(piecesByLine, grid) {
   const links = piecesByLine.map((pieces) => pieces.map(() => new Map()));
@@ -51,14 +53,13 @@ function linksOf(piecesByLine, grid) {
     }),
   );
   const short = shortRuns(links, piecesByLine);
-  return links.map((byPiece, own) =>
-    byPiece.map((linked, i) =>
-      [...linked.values()].filter(
-        ([line, index]) =>
-          !short.has(`${own},${i},${line}`) && !short.has(`${line},${index},${own}`),
-      ),
-    ),
-  );
+  const isShort = (own, i, [line, index]) =>
+    short.has(`${own},${i},${line}`) || short.has(`${line},${index},${own}`);
+  const kept = (isKept) =>
+    links.map((byPiece, own) =>
+      byPiece.map((linked, i) => [...linked.values()].filter((l) => isShort(own, i, l) !== isKept)),
+    );
+  return { links: kept(true), unlinked: kept(false) };
 }
 
 /**
@@ -82,9 +83,13 @@ function shortRuns(links, piecesByLine) {
           run.gap += length;
           return;
         }
-        if (run.gap >= SHORTEST_STRETCH_M) [close(), (run = { pieces: [], metres: 0, gap: 0 })];
+        if (run.gap >= SHORTEST_STRETCH_M) {
+          close();
+          run = { pieces: [], metres: 0, gap: 0 };
+        }
         run.pieces.push(i);
-        [run.metres, run.gap] = [run.metres + length, 0];
+        run.metres += length;
+        run.gap = 0;
       });
       close();
     }
@@ -100,7 +105,9 @@ function spread(masks, links) {
       byPiece.forEach((linked, i) => {
         let mask = masks[own][i];
         for (const [line, index] of linked) mask |= masks[line][index];
-        if (mask !== masks[own][i]) [masks[own][i], changed] = [mask, true];
+        if (mask === masks[own][i]) return;
+        masks[own][i] = mask;
+        changed = true;
       }),
     );
   }
@@ -122,7 +129,9 @@ function sidesOf(links, { lanes, sides, ids }) {
       byPiece.forEach((linked, i) => {
         if (side[line][i] !== 0) return;
         const vote = linked.reduce((sum, [l, k, same]) => sum + side[l][k] * (same ? 1 : -1), 0);
-        if (vote !== 0) [side[line][i], changed] = [Math.sign(vote), true];
+        if (vote === 0) return;
+        side[line][i] = Math.sign(vote);
+        changed = true;
       });
     });
   }
@@ -130,35 +139,48 @@ function sidesOf(links, { lanes, sides, ids }) {
 }
 
 /**
- * `masks`, a line's pieces' sets, with each run shorter than SHORTEST_STRETCH_M given the set
- * before it (the first, the one after it), the shortest first, joined to its neighbours where they
- * then agree.
+ * `values`, a value a piece of a line, with each run of one value shorter than SHORTEST_STRETCH_M
+ * given the value of the run beside it that `from` names (-1 for none: the run stays), the
+ * shortest first, joined to its neighbours where they then agree.
  */
-function smooth(masks, pieces) {
+function smooth(values, pieces, from) {
   const runs = [];
   pieces.forEach((piece, i) => {
     const last = runs.at(-1);
-    if (last && last.mask === masks[i]) [last.metres, last.end] = [last.metres + piece.length, i];
-    else runs.push({ mask: masks[i], metres: piece.length, start: i, end: i });
+    if (last && last.value === values[i]) {
+      last.metres += piece.length;
+      last.end = i;
+    } else runs.push({ value: values[i], metres: piece.length, start: i, end: i });
   });
   for (;;) {
-    let shortest = -1;
+    let [shortest, source] = [-1, -1];
     runs.forEach((run, i) => {
-      if (run.metres < SHORTEST_STRETCH_M && (shortest < 0 || run.metres < runs[shortest].metres))
-        shortest = i;
+      if (run.metres >= SHORTEST_STRETCH_M) return;
+      if (shortest >= 0 && run.metres >= runs[shortest].metres) return;
+      const k = from(runs, i);
+      if (k < 0) return;
+      shortest = i;
+      source = k;
     });
-    if (shortest < 0 || runs.length < 2) return;
+    if (shortest < 0) return;
     const run = runs[shortest];
-    run.mask = runs[shortest > 0 ? shortest - 1 : 1].mask;
-    for (let i = run.start; i <= run.end; i++) masks[i] = run.mask;
+    run.value = runs[source].value;
+    for (let i = run.start; i <= run.end; i++) values[i] = run.value;
     for (let i = runs.length - 1; i > 0; i--) {
-      if (runs[i].mask !== runs[i - 1].mask) continue;
+      if (runs[i].value !== runs[i - 1].value) continue;
       runs[i - 1].metres += runs[i].metres;
       runs[i - 1].end = runs[i].end;
       runs.splice(i, 1);
     }
   }
 }
+
+/** A short run of sets takes the set before it (the first, the one after it). */
+const setBefore = (runs, i) => (runs.length < 2 ? -1 : i > 0 ? i - 1 : 1);
+
+/** A short run of places takes the side of a run of the same set beside it, the one before first. */
+const sameSetBeside = (runs, i) =>
+  [i - 1, i + 1].find((k) => Math.abs(runs[k]?.value ?? 0) === Math.abs(runs[i].value)) ?? -1;
 
 /** `at` to a thousandth of the way between two points: within a few metres on the longest. */
 const rounded = (at) => Math.round(at * 1000) / 1000;
@@ -169,26 +191,17 @@ const isSingle = (mask) => (mask & (mask - 1)) === 0;
 /** A set of one is the same either side, so it is read from +1. */
 const placeOf = (mask, side) => (isSingle(mask) ? mask : side * mask);
 
-/** A line's pieces' places, as runs of one set: [the first piece of the run, its place]. */
-function runsOf(masks, sides) {
-  const runs = [];
-  let start = 0;
-  masks.forEach((mask, i) => {
-    if (masks[i + 1] === mask) return;
-    // A jeep's side is its run's, the side most of its pieces read from: it never flips within one.
-    const vote = sides.slice(start, i + 1).reduce((sum, side) => sum + side, 0);
-    runs.push([start, placeOf(mask, vote < 0 ? -1 : 1)]);
-    start = i + 1;
-  });
-  return runs;
-}
+/** A line's pieces' places as runs of one place: [the first piece of the run, its place]. */
+const runsOf = (places) =>
+  places.flatMap((place, i) => (i > 0 && places[i - 1] === place ? [] : [[i, place]]));
 
 /**
  * Every striped direction's breaks, by id (`breaks`), and how well the lines on a road agree, in
  * metres of a piece beside a piece of another line, each line counting its own: `linkedMetres`,
  * all of them; `disagreeMetres`, where the two draw different sets; `sideSplitMetres`, where they
  * draw the same set read from opposite sides of the road, and `jeepSideSplitMetres`, those of them
- * with a jeep on either side. `directions` in the app's shape, each with its full line as its line
+ * with a jeep on either side; and, of lines beside each other too briefly to be linked,
+ * `unlinkedDisagreeMetres` and `longestUnlinkedDisagreeMetres` (unlinkedDisagreement). `directions` in the app's shape, each with its full line as its line
  * file carries it; `sides`, the lane sides by id (lane-sides.mjs). The rows are read in id order,
  * so the same rows always give the same breaks.
  */
@@ -198,27 +211,36 @@ export function stripeBreaks(directions, sides) {
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const of = { lanes: striped.map(laneOf), sides, ids: striped.map((v) => v.id) };
   const piecesByLine = striped.map((v) => piecesOf(v.shape.coordinates));
-  const links = linksOf(piecesByLine, gridOf(piecesByLine));
+  const { links, unlinked } = linksOf(piecesByLine, gridOf(piecesByLine));
   const masks = piecesByLine.map((pieces, own) => pieces.map(() => laneBit(of.lanes[own])));
   spread(masks, links);
-  piecesByLine.forEach((pieces, own) => smooth(masks[own], pieces));
+  piecesByLine.forEach((pieces, own) => smooth(masks[own], pieces, setBefore));
   spread(masks, links);
+  // A jeep's side follows its companions' piece by piece, so it changes where they do, even within
+  // one set; a change of side shorter than SHORTEST_STRETCH_M is smoothed away as a set's is.
   const sideOf = sidesOf(links, of);
-  const breaks = new Map();
-  const places = piecesByLine.map((pieces, own) => {
-    const runs = runsOf(masks[own], sideOf[own]);
-    if (runs.length > 0)
-      breaks.set(
-        of.ids[own],
-        runs.map(([first, place], i) => [i === 0 ? 0 : rounded(pieces[first].at), place]),
-      );
-    const placed = new Array(pieces.length);
-    runs.forEach(([first, place], i) =>
-      placed.fill(place, first, runs[i + 1]?.[0] ?? pieces.length),
-    );
+  const places = masks.map((byPiece, own) => {
+    const placed = byPiece.map((mask, i) => placeOf(mask, sideOf[own][i]));
+    smooth(placed, piecesByLine[own], sameSetBeside);
     return placed;
   });
-  const metres = { linkedMetres: 0, disagreeMetres: 0, sideSplitMetres: 0, jeepSideSplitMetres: 0 };
+  const breaks = new Map();
+  places.forEach((placed, own) => {
+    const runs = runsOf(placed);
+    if (runs.length === 0) return;
+    const at = (first, i) => (i === 0 ? 0 : rounded(piecesByLine[own][first].at));
+    breaks.set(
+      of.ids[own],
+      runs.map(([first, place], i) => [at(first, i), place]),
+    );
+  });
+  const metres = {
+    linkedMetres: 0,
+    disagreeMetres: 0,
+    sideSplitMetres: 0,
+    jeepSideSplitMetres: 0,
+    ...unlinkedDisagreement(unlinked, masks, piecesByLine),
+  };
   links.forEach((byPiece, own) =>
     byPiece.forEach((linked, i) => {
       const { length } = piecesByLine[own][i];
@@ -234,4 +256,30 @@ export function stripeBreaks(directions, sides) {
     }),
   );
   return { breaks, ...metres };
+}
+
+/**
+ * Where lines beside each other for under SHORTEST_STRETCH_M, so not linked, draw different sets:
+ * metres, each line counting its own, and the longest run of it between two lines.
+ */
+function unlinkedDisagreement(unlinked, masks, piecesByLine) {
+  let [unlinkedDisagreeMetres, longestUnlinkedDisagreeMetres] = [0, 0];
+  unlinked.forEach((byPiece, own) => {
+    let runs = new Map();
+    byPiece.forEach((linked, i) => {
+      const { length } = piecesByLine[own][i];
+      const now = new Map();
+      for (const [line, index] of linked) {
+        if (masks[line][index] === masks[own][i] || now.has(line)) continue;
+        unlinkedDisagreeMetres += length;
+        now.set(line, (runs.get(line) ?? 0) + length);
+      }
+      for (const metres of runs.values())
+        longestUnlinkedDisagreeMetres = Math.max(longestUnlinkedDisagreeMetres, metres);
+      runs = now;
+    });
+    for (const metres of runs.values())
+      longestUnlinkedDisagreeMetres = Math.max(longestUnlinkedDisagreeMetres, metres);
+  });
+  return { unlinkedDisagreeMetres, longestUnlinkedDisagreeMetres };
 }

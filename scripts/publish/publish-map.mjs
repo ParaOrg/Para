@@ -252,16 +252,17 @@ console.log(
     `${(lanes.sharedMetres / 1000).toFixed(1)} km shared left split (` +
     `${((100 * lanes.splitMetres) / (lanes.sharedMetres || 1)).toFixed(1)}%): the data check names them`,
 );
-// Beside the lane sides' split, the stripes' own: metres where lines alongside each other for
-// 100 m or more draw different sets (0 unless the packing is broken), and where they read one set from opposite sides, the
-// lane sides' split carried on to the jeeps beside it (stripe-breaks.mjs).
+// Beside the lane sides' split, the stripes' own (stripe-breaks.mjs): where lines beside each other
+// too briefly to be linked (under 100 m) draw different sets, which linked lines never do; and where
+// linked lines read one set from opposite sides, the lane sides' split carried on to the jeeps.
 const km = (metres) => `${(metres / 1000).toFixed(1)} km`;
 console.log(
   `Stripe breaks: ${stripes.breaks.size} road direction(s), ` +
     `${[...stripes.breaks.values()].reduce((n, breaks) => n + breaks.length - 1, 0)} step(s) sideways; ` +
-    `of ${km(stripes.linkedMetres)} beside another line, each line counting its own, ` +
-    `${Math.round(stripes.disagreeMetres)} m draw different sets, ` +
-    `${km(stripes.sideSplitMetres)} one set from opposite sides (${km(stripes.jeepSideSplitMetres)} with a jeep)`,
+    `lines beside each other under 100 m draw different sets for ${km(stripes.unlinkedDisagreeMetres)} ` +
+    `(longest ${Math.round(stripes.longestUnlinkedDisagreeMetres)} m); of ${km(stripes.linkedMetres)} linked, ` +
+    `each line counting its own, ${km(stripes.sideSplitMetres)} read one set from opposite sides ` +
+    `(${km(stripes.jeepSideSplitMetres)} with a jeep)`,
 );
 const indexWarning = indexWeightWarning(gz(files.v6));
 if (indexWarning) console.log(indexWarning);

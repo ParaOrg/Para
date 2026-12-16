@@ -13,11 +13,15 @@ import { directionLine, type Direction } from '../model/routes';
 
 export const STRIPES_SRC = 'mode-stripes';
 
-/** A map's stripes: its directions, what its source holds of them and which are drawn (facing). */
+/**
+ * A map's stripes: its directions, what its source holds of them, which are drawn (facing) and
+ * which the lit layers draw over them on their own lines (lit).
+ */
 interface Kept {
   directions: readonly Direction[];
   sent: Map<string, Sent>;
   facing: ReadonlySet<string>;
+  lit: ReadonlySet<string>;
   isLaidOut: boolean;
 }
 
@@ -28,6 +32,7 @@ function keptOn(map: object): Kept {
     directions: [],
     sent: new Map<string, Sent>(),
     facing: new Set<string>(),
+    lit: new Set<string>(),
     isLaidOut: false,
   };
   keptByMap.set(map, kept);
@@ -37,6 +42,11 @@ function keptOn(map: object): Kept {
 /** The directions `map`'s stripe layers keep (showModeStripes): the only stripes a tap meets. */
 export function setFacing(map: object, ids: readonly string[]): void {
   keptOn(map).facing = new Set(ids);
+}
+
+/** The directions lit on `map`: a tap measures to their lines as well as to their stripes. */
+export function setLitStripes(map: object, ids: readonly string[]): void {
+  keptOn(map).lit = new Set(ids);
 }
 
 /** Every road direction's pieces on `map`'s stripes source, laid out afresh. */
@@ -106,9 +116,9 @@ export function syncStripes(
 
 /**
  * The pieces of a direction's stripe on `map`, as drawn at `zoom`: each its line and its offset in
- * px. Null below the stripes, or for a feature with none drawn (a train, the ferry, a direction lit
- * but not facing, drawn by the lit layers on its own line): what a tap measures to
- * (clearly-nearest.ts).
+ * px, and a lit one's own line too, which the lit layers draw over its stripe. Null below the
+ * stripes, or for a feature with none drawn (a train, the ferry, a direction lit but not facing,
+ * drawn by the lit layers on its own line alone): what a tap measures to (clearly-nearest.ts).
  */
 export function drawnPiecesOn(map: object) {
   return (properties: Record<string, unknown>, zoom: number) => {
@@ -116,6 +126,10 @@ export function drawnPiecesOn(map: object) {
     if (typeof id !== 'string' || !kept?.facing.has(id) || zoom < FADE_FROM) return null;
     const stripe = kept.sent.get(id);
     if (!stripe) return null;
-    return stripe.pieces.map((piece) => ({ line: piece.line, px: offsetAt(piece.offsets, zoom) }));
+    const pieces = stripe.pieces.map((piece) => ({
+      line: piece.line,
+      px: offsetAt(piece.offsets, zoom),
+    }));
+    return kept.lit.has(id) ? [...pieces, { line: stripe.line, px: 0 }] : pieces;
   };
 }

@@ -53,7 +53,7 @@ export function useFacingRoutes(
     if (!map || !map.getLayer(ROUTES_LINE)) return;
     for (const id of RESTING_LAYERS) map.setFilter(id, ['all', RESTING_FILTER[id], facing]);
   }, [map, facing]);
-  useModeStripes(map, directions, facingIds);
+  useModeStripes(map, directions, facingIds, lit);
   useEffect(() => {
     if (!map || !map.getLayer(HIT)) return;
     map.setFilter(HIT, keeping([...facingIds, ...lit]));

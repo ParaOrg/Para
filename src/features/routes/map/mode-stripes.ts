@@ -134,7 +134,7 @@ export function showModeStripes(map: MapLibreMap, facingIds: readonly string[]):
   setDrawnPieces(map, drawnPiecesOn(map));
 }
 
-export { syncStripes } from './stripe-source';
+export { setLitStripes, syncStripes } from './stripe-source';
 
 /**
  * Twins for the stripes' program and the dash's (warm-programs.ts), so the first zoom past 15

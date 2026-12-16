@@ -15,6 +15,7 @@ import {
   addStripeSource,
   drawnPiecesOn,
   setFacing,
+  setLitStripes,
   syncStripes,
 } from '../../src/features/routes/map/stripe-source.ts';
 import {
@@ -262,6 +263,17 @@ test('a tap is measured to the piece of stripe it lands on, where the stripes ar
     ),
     ['ejeep', 'ejeep'],
   );
+  // Lit and facing: the lit line drawn over the stripe, on the centreline, is measured too. A tap
+  // on it, with another route 12 px off, is the E-Jeep's; to the stripe alone, 7.3 px off, it isn't.
+  const onLine = { x: 100, y: 0 };
+  const beside = [feature('ejeep', 'ejeep', 0), feature('other', 'other', 12)];
+  assert.equal(clearlyNearest(map, onLine, beside).length, 2, 'to the stripe alone: a question');
+  setLitStripes(map, ['ejeep']);
+  assert.deepEqual(
+    clearlyNearest(map, onLine, beside).map((f) => f.properties.routeId),
+    ['ejeep'],
+  );
+  setLitStripes(map, []);
   // Lit but not facing, the E-Jeep's stripe isn't drawn: the lit layers draw it on its centreline.
   setFacing(map, ['other']);
   assert.equal(clearlyNearest(map, onStripe, features).length, 2);

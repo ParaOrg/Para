@@ -42,9 +42,10 @@ function shifted(a: Point, b: Point, px: number): [Point, Point] {
 
 /**
  * How far from a tap a drawn piece's segment is measured, in px: past the finger's box's corner
- * (28 px), the widest tap target's half (about 21 px at 18), the widest stripe's offset (about
- * 18 px) and CLEAR_PX, with room to spare. A piece is a direction's whole line, so the rest of it
- * is never projected; a route left with none of its segments this near is clearly not nearest.
+ * (28 px), the widest tap target's half (24.35 px at 18: the lanes' widest reach, 21.35 px, and
+ * 3 px of padding), the widest stripe's offset (about 18 px) and CLEAR_PX, with room to spare. A
+ * piece is a direction's whole line, so the rest of it is never projected; a route left with none
+ * of its segments this near is clearly not nearest.
  */
 const MEASURED_PX = 100;
 

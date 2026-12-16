@@ -200,6 +200,36 @@ test('a stretch under 100 m that one line smooths away comes back where the line
   assert.ok(Math.abs(breaks['bus-out'][2][0] - breaks['bus-out'][1][0] - 0.025) < 0.01);
 });
 
+test('a jeep beside one bus and then another on the other side steps across with them', () => {
+  // Two buses each 1 km of the jeep's road, their lane sides opposite: the jeep sits across the
+  // road from each in turn, so it never covers either's stripe.
+  const rows = [
+    direction('jeep-out', 'jeepney', NORTH),
+    direction('first-out', 'bus', [
+      [3, 0],
+      [3, 1000],
+      [500, 1000],
+    ]),
+    direction('second-out', 'bus', [
+      [-500, 1000],
+      [-3, 1000],
+      [-3, 2000],
+    ]),
+  ];
+  const sides = new Map([
+    ['first-out', 1],
+    ['second-out', -1],
+  ]);
+  const breaks = Object.fromEntries(stripeBreaks(rows, sides).breaks);
+  assert.deepEqual(
+    breaks['jeep-out'].map(([, place]) => place),
+    [BUS | JEEP, -(BUS | JEEP)],
+  );
+  assert.ok(Math.abs(breaks['jeep-out'][1][0] - 0.5) < 0.01, JSON.stringify(breaks['jeep-out']));
+  assert.deepEqual(breaks['first-out'][0], [0, BUS | JEEP]);
+  assert.equal(breaks['second-out'].at(-1)[1], -(BUS | JEEP));
+});
+
 test('a companion under 100 m is ignored, and a gap under 100 m in a shared run keeps the packing', () => {
   const briefly = breaksOf([
     direction('bus-out', 'bus', NORTH),
