@@ -35,7 +35,8 @@ const LIVVIC_FOR: Readonly<Record<string, string[]>> = {
 /**
  * `style` with each name in Livvic: every symbol layer whose font is one of the Noto Sans faces
  * takes its stack (LIVVIC_FOR). Run on every style as it is dressed (basemap.ts), so a layer a
- * design adds upstream is in Livvic too, without a change here.
+ * design adds upstream is in Livvic too, without a change here. A style the map could not fetch
+ * and dress is drawn as served, in its Noto Sans: names still show.
  */
 export function inMapFonts(style: StyleSpecification): StyleSpecification {
   return {
@@ -43,7 +44,10 @@ export function inMapFonts(style: StyleSpecification): StyleSpecification {
     layers: style.layers.map((layer) => {
       if (layer.type !== 'symbol' || !Array.isArray(layer.layout?.['text-font'])) return layer;
       const [first] = layer.layout['text-font'];
-      const livvic = typeof first === 'string' ? LIVVIC_FOR[first] : undefined;
+      const livvic =
+        typeof first === 'string' && Object.hasOwn(LIVVIC_FOR, first)
+          ? LIVVIC_FOR[first]
+          : undefined;
       return livvic ? { ...layer, layout: { ...layer.layout, 'text-font': livvic } } : layer;
     }),
   };
