@@ -148,7 +148,7 @@ export const DroppingFiles: Story = {
     const photo = new File(['x'], 'photo.png', { type: 'image/png' });
     const dataTransfer = dragOf(svgFile, photo);
     fireEvent.dragEnter(section, { dataTransfer });
-    await expect(canvas.getByRole('heading')).toHaveTextContent('Drop SVG to add');
+    await waitFor(() => expect(canvas.getByRole('heading')).toHaveTextContent('Drop SVG to add'));
     fireEvent.drop(section, { dataTransfer });
     await expect(await canvas.findByRole('alert')).toHaveTextContent('skipped photo.png');
     await waitFor(() => expect(args.onChanged).toHaveBeenCalled());
