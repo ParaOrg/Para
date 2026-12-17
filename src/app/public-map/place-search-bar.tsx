@@ -15,6 +15,15 @@ import { useStreetSpots } from '@/features/routes/search/use-street-spots';
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { barPlace, type BarPlace } from './sheet-top-under-search';
+
+/** "Hide boundary" from @float, level with the bar's top as the notices place it. */
+const BOUNDARY_FLOAT_TOP = {
+  map: '@float:top-[calc(env(safe-area-inset-top)+1rem)]',
+  offlinePill: '@float:top-[calc(env(safe-area-inset-top)+3.5rem)]',
+  update: '@float:top-[calc(env(safe-area-inset-top)+7rem)]',
+} satisfies Record<BarPlace, string>;
+
 interface PlaceSearchBarProps {
   /** The map a landmark's pin goes on; none yet, no pin. */
   map: MapLibreMap | null;
@@ -42,8 +51,8 @@ interface PlaceSearchBarProps {
  * Where place search sits on the public map (.scratch/place-search, decision 2): across the top
  * of a phone's map; on a wide map, in the top-left corner, over the cards that float there.
  * Stepped down under the page's notices rather than over them. Beside Para's places and the
- * landmarks it lists the studio's areas (a city outlined, with "Hide boundary" under the field)
- * and OpenStreetMap's streets (the camera fitted to the street).
+ * landmarks it lists OpenStreetMap's areas (a city outlined, with "Hide boundary" under the bar)
+ * and streets (the camera fitted to the street).
  */
 export function PlaceSearchBar({
   map,
@@ -68,40 +77,57 @@ export function PlaceSearchBar({
   const focusField = () => barRef.current?.querySelector('input')?.focus();
 
   return (
-    <div
-      ref={barRef}
-      data-testid="place-search"
-      className={cn(
-        // From @float the bar ends where the docked route list does: 16 in, 352 wide, 368.
-        'absolute inset-x-4 z-10 rounded-xl bg-surface p-3 shadow-large @wide:right-auto @wide:w-80 @float:w-88',
-        isCardOpen && 'hidden @float:block',
-        // These tops and the padding above are summed in SHEET_TOP_UNDER (sheet-top-under-search.ts):
-        // change them together.
-        isUnderUpdate
-          ? 'top-[calc(env(safe-area-inset-top)+7rem)]'
-          : 'top-[calc(env(safe-area-inset-top)+1rem)]',
-        isUnderOfflinePill && !isUnderUpdate && '@wide:top-[calc(env(safe-area-inset-top)+3.5rem)]',
-      )}
-    >
-      <PlaceSearch
-        hotspots={hotspots}
-        directionsAt={directionsAt}
-        whereNow={whereNow}
-        onPick={onPick}
-        onLookAt={onLookAt}
-        onGoHere={onGoHere}
-        onSearchRestart={onSearchRestart}
-        areas={area.areas}
-        spots={streets}
-        // Keyed on the landmark: another pick pops a fresh circle where it landed.
-        renderLandmarkPin={(landmark) =>
-          map && <LandmarkPin key={landmark.id} map={map} at={landmark.point} />
-        }
-      />
-      {/* Its status line is always mounted: the room above only once there is a chip to show. */}
-      <div className="flex flex-col items-start gap-2 has-[button]:pt-2">
+    <>
+      <div
+        ref={barRef}
+        data-testid="place-search"
+        className={cn(
+          // From @float the bar ends where the docked route list does: 16 in, 352 wide, 368.
+          'absolute inset-x-4 z-10 rounded-xl bg-surface p-3 shadow-large @wide:right-auto @wide:w-80 @float:w-88',
+          isCardOpen && 'hidden @float:block',
+          // These tops and the bar's height at rest are summed in sheet-top-under-search.ts, for
+          // the cards and the controls under the bar: change them together.
+          isUnderUpdate
+            ? 'top-[calc(env(safe-area-inset-top)+7rem)]'
+            : 'top-[calc(env(safe-area-inset-top)+1rem)]',
+          isUnderOfflinePill &&
+            !isUnderUpdate &&
+            '@wide:top-[calc(env(safe-area-inset-top)+3.5rem)]',
+        )}
+      >
+        <PlaceSearch
+          hotspots={hotspots}
+          directionsAt={directionsAt}
+          whereNow={whereNow}
+          onPick={onPick}
+          onLookAt={onLookAt}
+          onGoHere={onGoHere}
+          onSearchRestart={onSearchRestart}
+          areas={area.areas}
+          spots={streets}
+          // Keyed on the landmark: another pick pops a fresh circle where it landed.
+          renderLandmarkPin={(landmark) =>
+            map && <LandmarkPin key={landmark.id} map={map} at={landmark.point} />
+          }
+        />
+      </div>
+      {/*
+        Apart from the bar, so the bar keeps its height and they stay in sight with a card open,
+        when a phone hides the bar. Under the bar, between the ⓘ and the map-style pill, dropped
+        as they are (`--search-drop`), or in their row with the bar hidden; from @float, right of
+        the bar and the cards under it, level with the bar. Under an open card's sheet, as the
+        pill is; presses through the empty part reach the map.
+      */}
+      <div
+        className={cn(
+          'pointer-events-none absolute inset-x-18 z-[5] flex flex-col items-center gap-2 *:pointer-events-auto',
+          'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem+var(--search-drop,var(--update-drop,0rem)))]',
+          '@float:inset-x-auto @float:left-100 @float:items-start',
+          BOUNDARY_FLOAT_TOP[barPlace(isUnderUpdate, isUnderOfflinePill)],
+        )}
+      >
         <AreaBoundary map={map} {...area.control} onReturnFocus={focusField} />
       </div>
-    </div>
+    </>
   );
 }

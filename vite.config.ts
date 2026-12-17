@@ -237,9 +237,9 @@ export default defineConfig({
             //    and the studio fetch once the boxes are drawn and the
             //    contributor page with its hotspots: no opening view shows a
             //    pin. Nor place search (routes/search, the place, area, landmark and
-            //    directions-at models, the typo count, look-at, the area outline): the studio
-            //    imports it too, and
-            //    in `shared` it would count against the public page's opening
+            //    directions-at models, the typo count, look-at, the area outline):
+            //    the studio imports it too, and in `shared` it would count against
+            //    the public page's opening
             //    budget for code it already carried in its own chunk; apart, it
             //    is one chunk both pages load. Nor the footbridge layer and its
             //    reader (.scratch/footbridges), fetched at street level by the

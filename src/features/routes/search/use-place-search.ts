@@ -14,7 +14,7 @@ import type { SearchPlace } from '../model/place-search';
 import type { Direction } from '../model/routes';
 import type { Landmark } from '../published/landmark-file-schema';
 
-/** With the caller's areas, after Para's places, and spots, after the landmarks (the studio's). */
+/** With the caller's areas, after Para's places, and spots, after the landmarks. */
 export interface PlaceSearchInputs extends MoreSources {
   hotspots: readonly Hotspot[];
   directionsAt: (hotspotId: string) => readonly Direction[];

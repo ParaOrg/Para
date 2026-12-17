@@ -19,8 +19,6 @@ export interface StreetSearch {
   status: SpotSource['status'];
   /** For the line under the results: failed only when this query needs a file that failed. */
   statusFor: (query: string) => SpotSource['status'];
-  /** Any street file failed to read, whatever the query: "Try again" reads it again. */
-  hasFailedFile: boolean;
   ask: () => void;
   retry: () => void;
   search: SpotSource['search'];
@@ -69,7 +67,6 @@ export function useStreets(load: StreetLoaders = STREET_FILES): StreetSearch {
       const needed = [...neededKeys(query, keys)];
       return needed.some((key) => files.get(key) === 'failed') ? 'failed' : 'ready';
     },
-    hasFailedFile: [...files.values()].includes('failed'),
     ask: () => {
       if (index.status === 'idle') start();
     },

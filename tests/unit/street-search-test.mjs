@@ -1,7 +1,8 @@
 // The streets place search lists (src/features/routes/search/street-*.ts; the studio's
 // street-spots.ts and street-rows.ts): short forms written out the same in a name and a query,
-// the file a query reads holding every street it matches from a word's start, the ranking (whole, start, word, inside, typo; own name; bigger road; nearest), the files
-// read once and "still looking" meanwhile, and a major street the landmarks hold listed once.
+// the file a query reads holding every street it matches from a word's start, the ranking
+// (whole, start, word, inside, typo; own name; bigger road; nearest), the files read once and
+// "still looking" meanwhile, and a major street the landmarks hold listed once.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/street-search-test.mjs
 import { test } from 'node:test';

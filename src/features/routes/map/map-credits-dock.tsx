@@ -7,7 +7,8 @@ interface MapCreditsDockProps {
   isDocked: boolean;
   /**
    * Where it stands on a phone: at the bottom left over the sheet (the studio), or in the map's
-   * top-left corner, 28 across, 16 in and 24 down (the public map, 4885:44809). Where the card
+   * top-left corner, 28 across, 16 in and 24 down (the public map, 4885:44809), under the place
+   * search bar while it shows. Where the card
    * floats on a wide map (`@float:`), the studio's stands at the map's bottom left and the public
    * map's at its top right, 16 in and 24 down (4886:47571).
    */
@@ -39,9 +40,9 @@ export function MapCreditsDock({
 }: MapCreditsDockProps) {
   // In the corner it stays put, over the sheet (z-20 to its z-10): a card at full height leaves
   // only a strip of 24 under the status bar, and the ⓘ, the licences' credit, must stay
-  // reachable; it then stands over the sheet's corner, left of its handle. The place search,
-  // hidden for now, would start there: if it comes back, it starts right of the ⓘ, or the ⓘ
-  // moves under it.
+  // reachable; it then stands over the sheet's corner, left of its handle. The public map's
+  // place search bar starts in that corner too, so while it shows the ⓘ drops under it
+  // (`--search-drop`, 0 unless the page sets it); from @float the ⓘ is at the top right, clear.
   const isInCorner = corner === 'top-left';
   const y = isInCorner ? '0' : isDocked ? `max(var(--dock-y, 100%), ${HIGHEST})` : '100%';
   return (
@@ -59,8 +60,8 @@ export function MapCreditsDock({
         className={
           'pointer-events-auto absolute flex ' +
           (isInCorner
-            ? 'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem)] left-[calc(1rem+env(safe-area-inset-left))] ' +
-              '@float:right-[calc(1rem+env(safe-area-inset-right))] @float:left-auto'
+            ? 'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem+var(--search-drop,0rem))] left-[calc(1rem+env(safe-area-inset-left))] ' +
+              '@float:top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem)] @float:right-[calc(1rem+env(safe-area-inset-right))] @float:left-auto'
             : 'bottom-full left-[calc(0.75rem+env(safe-area-inset-left))] @float:top-auto @float:bottom-[max(0.75rem,env(safe-area-inset-bottom))] @float:mb-0 ' +
               (isDocked ? 'mb-3' : 'mb-[max(0.75rem,env(safe-area-inset-bottom))]'))
         }

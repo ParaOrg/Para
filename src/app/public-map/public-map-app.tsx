@@ -170,7 +170,7 @@ export function PublicMapApp() {
         update.isShown && UNDER_UPDATE,
         // 16 over a sheet or the explore cards, 16 in, 16 up floating: controls, locate-me (4885:44805)
         '[--dock-float-bottom:1rem] [--dock-gap:1rem] [--dock-right:1rem]',
-        sheetTopUnderSearch(update.isShown, offline || age.stale),
+        sheetTopUnderSearch(update.isShown, offline || age.stale, cards.open),
       )}
     >
       {/* The page's one h1, for a screen reader to move to by heading; nothing is drawn. */}
