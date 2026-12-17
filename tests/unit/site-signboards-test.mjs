@@ -10,6 +10,8 @@ import assert from 'node:assert/strict';
 
 import site from '../../workers/site/src/index.ts';
 
+import { readWranglerConfig, runsWorkerFirst } from './fixtures/run-worker-first.mjs';
+
 const BOARD = '0c8363a6-9803-46d6-9370-482996709e2e.svg';
 const OTHER_BOARD = '26026e7d-b962-49e9-9649-470bb99b7ace.svg';
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"/>';
@@ -189,12 +191,10 @@ test('the folder licence is the site file; other names never reach the bucket', 
 });
 
 test('wrangler.jsonc sends the folder to the script, and binds the bucket for production only', () => {
-  const config = JSON.parse(
-    readFileSync('wrangler.jsonc', 'utf8')
-      .replace(/^\s*\/\/.*$/gm, '')
-      .replace(/,(\s*[}\]])/g, '$1'),
-  );
-  assert.ok(config.assets.run_worker_first.includes('/data/signboards/*'));
+  const config = readWranglerConfig();
+  for (const path of [`/data/signboards/${BOARD}`, '/data/signboards/LICENSE.md']) {
+    assert.ok(runsWorkerFirst(config.assets.run_worker_first, path), path);
+  }
   assert.deepEqual(config.r2_buckets, [{ binding: 'SIGNBOARDS', bucket_name: 'para-signboards' }]);
   assert.equal(config.previews.r2_buckets, undefined);
 });

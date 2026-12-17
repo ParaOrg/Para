@@ -22,7 +22,7 @@ Written 2026-10-28 from the repo and from what the hub checked live that day. An
 
 The addresses (checked live 2026-10-28):
 
-- `www.para-commute.org`: the `para` Worker, through a Workers route on the zone.
+- `www.para-commute.org`: the `para` Worker, through a Workers route on the zone. Para is not out yet, so it shows Coming soon in the map's place, and its `/sw.js` retires a map a phone installed earlier; `/studio/` and `/contribute/` work as ever, and staging and every Preview show the map (`workers/site/README.md`, Coming soon). `public/robots.txt` disallows nothing, so crawlers can read Coming soon's `noindex` and drop the map's old listings.
 - `tiles.para-commute.org`: the `para-tiles` Worker, through a Workers route.
 - `para-commute.org`: a redirect rule to `www`, 301, with Always Use HTTPS on.
 - Staging: `staging-para.para-ph-info.workers.dev`, the `para` Worker's Preview named `staging` (`wrangler preview`), deployed by `deploy.yml` on every push to `staging`. The old account's `staging-parapo.villaralvorovic2.workers.dev` is gone: the owner deleted its Worker on 2026-11-23, and the address answers 404.
@@ -31,7 +31,7 @@ The addresses (checked live 2026-10-28):
 
 | Service | Plan | Free allowance, and what happens at the limit | Source and date |
 | --- | --- | --- | --- |
-| Cloudflare Workers | Free (owner to confirm; ticket ready-for-100k 07 moves it to Paid) | Free: 100,000 requests a day across the account's Workers, 10 ms CPU a request; past the daily cap a Worker answers with an error until the next day. Paid: $5 a month, 10 million requests a month included, then $0.30 a million. Static assets (the site's `dist/`) are free and unlimited on both, so the cap lands on the tiles Worker | Cloudflare's Workers pricing page, read by the hub the week of 2026-10-28 |
+| Cloudflare Workers | Free (owner to confirm; ticket ready-for-100k 07 moves it to Paid) | Free: 100,000 requests a day across the account's Workers, 10 ms CPU a request; past the daily cap a Worker answers with an error until the next day. Paid: $5 a month, 10 million requests a month included, then $0.30 a million. Static assets (the site's `dist/`) are free and unlimited on both, except that the `para` Worker runs first for every address (`wrangler.jsonc`, `"run_worker_first": true`, for Coming soon), so every file of the site is a Worker request too. On Free, the 100,000 a day are shared between the site Worker and the tiles Worker | Cloudflare's Workers pricing page, read by the hub the week of 2026-10-28 |
 | Cloudflare R2 | Free allowance | 10 GB-month storage, 1 million Class A (writes) and 10 million Class B (reads) a month, egress free. Past it: $0.015 a GB-month, $4.50 a million Class A, $0.36 a million Class B. Each tile on a cache miss is a Class B read | developers.cloudflare.com/r2/pricing, last updated 2026-10-26, read 2026-10-28 |
 | Cloudflare zone, Turnstile | Free | DNS, the redirect rule and Workers routes are on the Free plan (the zone is Free and they run today). Turnstile is free (owner to confirm the widget's plan) | The zone's plan, `.scratch/custom-domain/issues/02` |
 | Supabase | Free (backup.yml and publish-map.yml call it "Free Supabase"; owner to confirm in ticket ready-for-100k 01) | 500 MB database (then read-only: writes fail), 50,000 monthly active users, 5 GB egress, 1 GB Storage. A Free project with too little activity in 7 days is paused; the nightly publish counts as activity. No downloadable backups, hence the R2 backup | supabase.com/docs, "About billing on Supabase", "Database size" and "Project pausing", read 2026-10-28 |
@@ -58,7 +58,7 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 
 ### The map is blank
 
-- **You'd see:** `www.para-commute.org` loads with no map, or no page at all.
+- **You'd see:** staging or a Preview loads with no map, or `www.para-commute.org` with no page at all (it shows Coming soon, not the map, until Para is out).
 - **First check:** the latest **Deploy** run on `main` in GitHub Actions: a failed build or guard stops there. Then the `para` Worker in Cloudflare (Workers & Pages → `para` → Deployments). Then open `https://www.para-commute.org/data/index.v6.json`: JSON, or the page's HTML?
 - **Fix:** a bad deploy: roll back to the previous version under Deployments. A missing or broken index: see "A publish failed". A Workers route gone: the zone's Workers Routes must list `www.para-commute.org/*` → `para`.
 
