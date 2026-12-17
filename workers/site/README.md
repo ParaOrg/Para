@@ -14,11 +14,15 @@ The signboards the commuter's card shows (`src/features/routes/cards/trip-facts.
 in `src/signboards.ts`:
 
 - **A board** (`<uuid>.svg`, a GET or HEAD) is read from the R2 bucket `para-signboards`, bound as
-  `SIGNBOARDS` in `wrangler.jsonc` for production and, again, in its `previews` block, since a Preview
-  inherits no binding. All of them read the same bucket: a board never changes under its uuid.
-- **Not in the bucket**, or with no binding, it is the file in `dist/data/signboards/`, while boards are still
+  `SIGNBOARDS` in `wrangler.jsonc` for production only. A 304 answers only an `If-None-Match` that names the
+  stored board.
+- **Not in the bucket**, or R2 can't be read, it is the file in `dist/data/signboards/`, while boards are still
   there.
-- **In neither**, it is a 404, never the map's page: the offline worker must not keep that page as a board.
+- **A Preview has no binding**, on purpose: a binding can write, and a Preview runs unreviewed code. It serves
+  the file in `dist/`, and a board it lacks is fetched from production (`www.para-commute.org`, a plain GET
+  with no cookie). Only a 200 SVG is passed on.
+- **In none of these**, it is a 404, never the map's page: the offline worker must not keep that page as a
+  board.
 - **Anything else in the folder** (its `LICENSE.md`) is the site's file. A name that isn't there is a 404.
 
 Cloudflare applies `public/_headers` only to the files it serves itself, never to an answer this script makes,
