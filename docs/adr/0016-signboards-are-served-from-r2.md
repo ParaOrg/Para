@@ -16,11 +16,11 @@ The publish copies every signboard a direction names into `public/data/signboard
 
 ## Decision
 
-- **The bucket is `para-signboards`** in Para's Cloudflare account. The site Worker `para` binds it as `SIGNBOARDS` (`wrangler.jsonc`). Its `previews` block binds it again, because a Preview inherits no binding. Production and every Preview read the same bucket: a board never changes under its uuid, so there is nothing to keep apart.
+- **The bucket is `para-signboards`** in Para's Cloudflare account. The site Worker `para` binds it as `SIGNBOARDS` (`wrangler.jsonc`), for production only. A binding can write, and a Preview runs code no one has reviewed yet, so Previews have none. A Preview serves the boards in its own files, and fetches any other from production with a plain GET and no cookie; it passes on only a 200 SVG.
 - **The site Worker runs first for `/data/signboards/*`** (`workers/site/src/signboards.ts`).
-  - A uuid-named board is read from R2. When R2 hasn't got it, the board comes from the site's own files. In neither place, the answer is a 404, never the map's page.
+  - A uuid-named board is read from R2. When R2 hasn't got it, or can't be read, the board comes from the site's own files. Where no place has it, the answer is a 404, never the map's page.
   - Cloudflare doesn't apply `_headers` to a Worker's own responses, so the Worker sets the folder's headers itself: the sandbox content policy, `nosniff` and `immutable`. A unit test holds them equal to `public/_headers`.
-- **The publish uploads the boards it wrote** with `scripts/publish/upload-boards.sh`. The upload comes before the map is committed, and a failed upload stops the run, so a map is never committed that names a board the site can't serve. The script writes with a token scoped to the bucket: the `publish` environment's `SIGNBOARDS_R2_*` secrets.
+- **The publish uploads the boards it wrote** with `scripts/publish/upload-boards.sh`. The upload comes before the map is committed, and a failed upload stops the run, so a map is never committed that names a board the site can't serve. The script writes with a token scoped to the bucket: the `publish` environment's three secrets `SIGNBOARDS_R2_ENDPOINT`, `SIGNBOARDS_R2_ACCESS_KEY_ID` and `SIGNBOARDS_R2_SECRET_ACCESS_KEY`. The bucket's name is not a secret; the script holds it, as `wrangler.jsonc` does.
 - **The upload never deletes.** An installed app or a cached page may still ask for a board the map no longer names. A board costs a few kB.
 - **The publish's board guard counts against the last published index**, not the files on disk (`scripts/publish/board-guard.mjs`, `boardsPublishedIn`). The guard refuses the publish when many named boards are gone from the studio's bucket at once. Once the boards' folder is out of git, a checkout holds no boards, and counting files would read as nothing to lose.
 
