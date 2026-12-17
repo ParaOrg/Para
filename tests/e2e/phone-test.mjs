@@ -1660,14 +1660,19 @@ const tripChecks = async () => {
   // Pulled to full by the handle when a stop is below the screen (a trip opened from the list at
   // 95% shows them all already), then let down again as it opened when the trip is done with.
   const openedAt = await sheetState();
+  // The map's foot, not the screen's: the app's tabs stand in a strip under the map, and the map
+  // cuts off what its sheets hold below it.
   const isAStopBelowTheScreen = () =>
     card()
       .first()
-      .evaluate((c) =>
-        [...c.querySelectorAll('[data-testid="trip-hintuan"]')].some(
-          (e) => e.getBoundingClientRect().bottom > innerHeight,
-        ),
-      );
+      .evaluate((c) => {
+        const foot =
+          document.querySelector('canvas.maplibregl-canvas')?.getBoundingClientRect().bottom ??
+          innerHeight;
+        return [...c.querySelectorAll('[data-testid="trip-hintuan"]')].some(
+          (e) => e.getBoundingClientRect().bottom > foot,
+        );
+      });
   if ((await isAStopBelowTheScreen()) && !(await handleTo('full')))
     check(
       '  the card rises to full by its handle, to reach its stops',
@@ -4315,10 +4320,12 @@ if (runsPart(3)) {
     // brought into reach as a person does, a finger raising the list until it shows, held, no throw.
     const reachInList = async (target) => {
       const box = await target.first().boundingBox();
-      const vh = page.viewportSize()?.height ?? 844;
+      // The map's foot, where the list is cut off: the app's tabs stand in a strip under it.
+      const map = await canvasBox();
+      const foot = map ? map.y + map.height : (page.viewportSize()?.height ?? 844);
       const list = await chooser.first().boundingBox();
-      if (!box || !list || box.y + box.height <= vh - 8) return;
-      await fingerPan(list.x + 24, list.y + 24, 0, -(box.y + box.height - vh + 120));
+      if (!box || !list || box.y + box.height <= foot - 8) return;
+      await fingerPan(list.x + 24, list.y + 24, 0, -(box.y + box.height - foot + 120));
       await cardsSettled(page);
     };
     // At Low a tap on a card opens its trip straight away, as it would higher up (the owner,
