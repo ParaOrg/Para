@@ -1,11 +1,11 @@
-// The studio's street files (scripts/search/streets.mjs writes them, the studio's search reads them:
-// src/features/studio/maps/street-files.ts): an index, and one file per key, the first two letters
+// The street files (scripts/search/streets.mjs writes them, place search reads them:
+// src/features/routes/search/street-files.ts): an index, and one file per key, the first two letters
 // of a word of a street's name (street-names.ts), holding every street with such a word. A search
 // reads the one file its query needs, so no read is more than a small part of the whole.
 
 import { gzipSync } from 'node:zlib';
 
-import { foldStreetName, streetNameKeys } from '../../src/features/studio/maps/street-names.ts';
+import { foldStreetName, streetNameKeys } from '../../src/features/routes/search/street-names.ts';
 import { ATTRIBUTION, LICENSE } from '../establishments/establishment-file.mjs';
 
 export const STREET_DIRECTORY = 'public/data/search/v1/streets';
@@ -24,7 +24,7 @@ export const streetHeader = (extractAt) => ({
   attribution: ATTRIBUTION,
   license_note:
     'Derived from OpenStreetMap data, which is available under the Open Database License ' +
-    '(https://opendatacommons.org/licenses/odbl/1-0/), for the studio’s search only. Keep the ' +
+    '(https://opendatacommons.org/licenses/odbl/1-0/), for Para’s place search. Keep the ' +
     'attribution with any copy or anything made from it.',
   source: 'https://www.openstreetmap.org',
   extract_at: extractAt,

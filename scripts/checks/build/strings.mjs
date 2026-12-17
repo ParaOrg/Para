@@ -6,9 +6,10 @@
 //      Draw the return trip
 //      .supabase.co              the database's address: commuters read the
 //                                published map and never call it
-//    and the studio's search files (/data/search/), OSM route files (/data/osm-routes/),
-//    old Para route files (/data/old-para-routes/) and area files (/data/areas/), which only the
-//    studio fetches.
+//    and the studio's store files (/data/search/v1/overture.json, osm.json), OSM route files
+//    (/data/osm-routes/) and old Para route files (/data/old-para-routes/), which only the studio
+//    fetches. The street files (/data/search/v1/streets) and the area files (/data/areas/) are
+//    place search's on both maps, and the contributor page names neither.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,14 +39,22 @@ export function proveStrings(build, check) {
   const leaked = EDITOR_ONLY.filter((s) => commuter.includes(s));
   check('public page contains no editor-only string', leaked.length === 0, leaked.join(', '));
 
-  // The studio's search files (scripts/search/search-file.mjs, about 1.7 MB gzipped together):
+  // The studio's store files (scripts/search/search-file.mjs, about 1.7 MB gzipped together):
   // fetched only by the studio's search, never by the public page or the contributor page.
-  const SEARCH_FILES = '/data/search/';
+  const STORE_FILES = ['/data/search/v1/overture.json', '/data/search/v1/osm.json'];
   check(
-    'public page and contribute page name no studio search file; the studio names them — the string search works',
-    !commuter.includes(SEARCH_FILES) &&
-      !contribute.includes(SEARCH_FILES) &&
-      studio.includes(SEARCH_FILES),
+    'public page and contribute page name no studio store file; the studio names them — the string search works',
+    STORE_FILES.every(
+      (file) => !commuter.includes(file) && !contribute.includes(file) && studio.includes(file),
+    ),
+  );
+
+  // The street files (scripts/search/streets.mjs): read by place search on the public map and in
+  // the studio, a file at a time as a query needs it; never by the contributor page.
+  const STREET_FILES = '/data/search/v1/streets';
+  check(
+    'contribute page names no street file; the studio names them — the string search works',
+    !contribute.includes(STREET_FILES) && studio.includes(STREET_FILES),
   );
 
   // The studio's OSM route files (scripts/osm-routes/, .scratch/osm-route-start): read only by
@@ -68,14 +77,12 @@ export function proveStrings(build, check) {
       studio.includes(OLD_PARA_ROUTE_FILES),
   );
 
-  // The area files (scripts/areas/): read only by the studio's area search for now, never by the
-  // public page or the contributor page (the owner, 2026-12-15: commuters see nothing new yet).
+  // The area files (scripts/areas/): read by area search on the public map and in the studio,
+  // never by the contributor page.
   const AREA_FILES = '/data/areas/';
   check(
-    'public page and contribute page name no area file; the studio names them — the string search works',
-    !commuter.includes(AREA_FILES) &&
-      !contribute.includes(AREA_FILES) &&
-      studio.includes(AREA_FILES),
+    'contribute page names no area file; the studio names them — the string search works',
+    !contribute.includes(AREA_FILES) && studio.includes(AREA_FILES),
   );
 
   // Its own chunks, not the ones it shares with the public page, whose map reader

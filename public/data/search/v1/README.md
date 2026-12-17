@@ -4,8 +4,9 @@ What the studio's place search looks through besides its hotspots and the landma
 Overture store and eatery, drawn on the map or not, every named OpenStreetMap establishment, and
 every named OpenStreetMap street.
 Built monthly by `scripts/landmarks/build.sh` (`scripts/search/`); never edited by hand. Only the
-studio reads them, when its search opens: the public page never names them, and the public map's
-offline copy does not keep them.
+studio reads the stores (`overture.json`, `osm.json`), when its search opens. The street files are
+read by the studio's search and the public map's, each file only when a query needs it. The public
+map's offline copy keeps none of them.
 
 | File | From | Licence |
 | --- | --- | --- |

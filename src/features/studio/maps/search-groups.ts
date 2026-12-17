@@ -1,8 +1,8 @@
 import type { SearchRow } from '@/features/routes/search/search-rows';
+import { isStreetSpot } from '@/features/routes/search/street-search';
 
 import { PASTED_SPOT_ID } from './pasted-location-spot';
 import type { SearchIconKind } from './search-row-facts';
-import { isStreetSpot } from './street-search';
 
 /** What the scope chips narrow the search to ("Search in"): every group, or one of them. */
 export type SearchScope = 'all' | 'transit' | 'areas' | 'places' | 'streets';

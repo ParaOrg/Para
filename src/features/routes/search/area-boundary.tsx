@@ -1,9 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import { useAreaOutline } from '@/features/routes/map/area-outline';
-
-import { CrossIcon } from './search-icons';
+import { CrossIcon } from './cross-icon';
 import type { Boundary } from './use-area-boundary';
+import { useAreaOutline } from '../map/area-outline';
 
 interface AreaBoundaryProps {
   map: MapLibreMap | null;
@@ -18,8 +17,9 @@ interface AreaBoundaryProps {
 
 /**
  * The outline of the city or municipality area search picked, and the chip that hides it (the
- * Studio search proposal's HideBoundaryChip, 5114:2772), in the map's corner (StudioSearchView).
- * The live region is always mounted, so a screen reader hears its text change.
+ * Studio search proposal's HideBoundaryChip, 5114:2772): in the studio map's corner
+ * (StudioSearchView), and under the public map's search bar. The live region is always mounted,
+ * so a screen reader hears its text change.
  */
 export function AreaBoundary({
   map,

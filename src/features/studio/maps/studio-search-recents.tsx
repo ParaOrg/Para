@@ -1,5 +1,6 @@
+import { CrossIcon } from '@/features/routes/search/cross-icon';
+
 import type { RecentSearch } from './recent-searches';
-import { CrossIcon } from './search-icons';
 import { SearchResultRow } from './search-result-row';
 import { optionId } from './studio-search-results';
 

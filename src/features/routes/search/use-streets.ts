@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import type { SpotSource } from '@/features/routes/search/spot-source';
-
+import type { SpotSource } from './spot-source';
 import { STREET_FILES, type StreetIndex, type StreetLoaders } from './street-files';
 import { neededKeys, streetReader, streetsFor, type StreetFilesRead } from './street-reader';
 
@@ -11,12 +10,17 @@ type IndexState =
   | { status: 'ready'; index: StreetIndex }
   | { status: 'failed' };
 
-/** The streets as the studio search reads them: a part of its spots (useWithStreets). */
+/**
+ * The streets as place search reads them: among the studio's spots (useWithStreets), and the
+ * public map's spots on their own (useStreetSpots).
+ */
 export interface StreetSearch {
   /** The index's: whether the streets can be searched at all. */
   status: SpotSource['status'];
   /** For the line under the results: failed only when this query needs a file that failed. */
   statusFor: (query: string) => SpotSource['status'];
+  /** Any street file failed to read, whatever the query: "Try again" reads it again. */
+  hasFailedFile: boolean;
   ask: () => void;
   retry: () => void;
   search: SpotSource['search'];
@@ -27,7 +31,7 @@ export interface StreetSearch {
 const NO_FILES: StreetFilesRead = new Map();
 
 /**
- * The studio search's streets: nothing until asked (the field's focus or the first letter), then
+ * Place search's streets: nothing until asked (the field's focus or the first letter), then
  * the small index, and each street file only when a query first needs it (street-reader.ts). A
  * failure stays one until "Try again". Given `load` (stories, checks), a stand-in is read instead.
  */
@@ -41,7 +45,7 @@ export function useStreets(load: StreetLoaders = STREET_FILES): StreetSearch {
     load.index().then(
       (read) => setIndex({ status: 'ready', index: read }),
       (error: unknown) => {
-        console.warn('Studio search could not read the street index.', error);
+        console.warn('Street search could not read the street index.', error);
         setIndex({ status: 'failed' });
       },
     );
@@ -65,6 +69,7 @@ export function useStreets(load: StreetLoaders = STREET_FILES): StreetSearch {
       const needed = [...neededKeys(query, keys)];
       return needed.some((key) => files.get(key) === 'failed') ? 'failed' : 'ready';
     },
+    hasFailedFile: [...files.values()].includes('failed'),
     ask: () => {
       if (index.status === 'idle') start();
     },
