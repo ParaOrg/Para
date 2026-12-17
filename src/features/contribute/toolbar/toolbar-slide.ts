@@ -1,6 +1,6 @@
 import { motionOf, prefersReducedMotion } from '@/shared/utils/motion';
 
-import type { ToolbarTab } from './bottom-toolbar';
+import { TOOLBAR_TABS, type ToolbarTab } from './toolbar-tabs';
 import { notePillAt } from './use-sliding-pill';
 import { TOOLBAR_TAB_ATTR } from '../common/data-attributes';
 import { PILL, SHIFT } from '../motion/motion';
@@ -57,7 +57,7 @@ export function attachToolbarSlide({
   const tabs = () => [...bar.querySelectorAll<HTMLElement>(`[${TOOLBAR_TAB_ATTR}]`)];
   const tabName = (tab: HTMLElement): ToolbarTab | null => {
     const name = tab.getAttribute(TOOLBAR_TAB_ATTR);
-    return name === 'record' || name === 'history' || name === 'account' ? name : null;
+    return TOOLBAR_TABS.find((each) => each === name) ?? null;
   };
   const currentTab = tabs().find((tab) => tabName(tab) === current);
   // No tab marked (not drawn yet): nothing to slide, and nothing to take off.

@@ -2,6 +2,7 @@ import { retryingImport } from '@/shared/utils/retrying-import';
 
 import type * as AccountViewChunk from './account/account-view';
 import type * as HistoryViewChunk from './history/history-view';
+import type { ToolbarTab } from './toolbar/toolbar-tabs';
 
 /*
  * The toolbar's screens over the map, History and Account (with its settings), each its own chunk
@@ -56,8 +57,8 @@ export const accountChunk = screenChunk<typeof AccountViewChunk>(
 );
 
 /** Fetches a tab's screen ahead of its move: on a finger landing on the tab, and once Start is idle. */
-export function warmScreen(tab: 'record' | 'history' | 'account'): void {
-  if (tab === 'record') return;
+export function warmScreen(tab: ToolbarTab): void {
+  if (tab === 'record' || tab === 'map') return;
   const chunk = tab === 'history' ? historyChunk : accountChunk;
   chunk.load().catch((error: unknown) => {
     console.warn(

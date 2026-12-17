@@ -285,8 +285,8 @@ _Avoid_: admin, user
 
 **Commuter**:
 Anyone who opens the public map. Asks nothing of anyone: no account, no
-permission, no tracking. On the contributor page the same person may become a
-contributor, by choice
+permission, no tracking. On the contributor page, a tab away (App tabs), the
+same person may become a contributor, by choice
 ([ADR 0004](docs/adr/0004-location-leaves-the-phone-only-by-choice.md)).
 _Avoid_: user, visitor
 
@@ -454,9 +454,19 @@ The page at `/contribute/` where a contribution is recorded: Start, Recording
 inside it). A page of its own, so the public map carries none of it.
 _Avoid_: driver app, driver link, tracker
 
+**App tabs**:
+The bar of three tabs at the foot of the public map and of the contributor
+page, the same bar on both (`shared/ui/tab-bar.tsx`): **Map**, the public map;
+**Record**, the contributor page's Start; and **Account**, its profile, or Sign
+in, Create an account and Forgot password for someone with no account. On the
+contributor page History is inside Account (Your recordings); a build with no
+accounts has History in Account's place. In the Android app Map opens the site
+in the phone's browser, until the app carries the public map itself.
+_Avoid_: navbar, bottom nav, menu
+
 **Contributor button**:
-The button at the public map's top left: a plain link to the contributor page.
-Shown once the test period ends.
+Retired: the Record tab is the way from the public map to the contributor
+page now (App tabs).
 
 ### Planned, decided, not built
 

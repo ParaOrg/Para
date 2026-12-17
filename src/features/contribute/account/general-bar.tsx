@@ -5,7 +5,7 @@ import { cn } from '@/shared/utils/cn';
 import './account-icons.css';
 
 /** The row's icon: one of Figma's, by its name. */
-export type GeneralBarIcon = 'settings' | 'logout';
+export type GeneralBarIcon = 'history' | 'settings' | 'logout';
 
 /** Default for a place to go, Error for an act that ends something (Logout). */
 export type GeneralBarTone = 'default' | 'error';
@@ -22,6 +22,7 @@ interface GeneralBarProps {
 }
 
 const ICON_CLASSES = {
+  history: 'account-icon-history',
   settings: 'account-icon-settings',
   logout: 'account-icon-logout',
 } satisfies Record<GeneralBarIcon, string>;

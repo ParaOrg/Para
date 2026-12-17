@@ -24,6 +24,8 @@ interface AccountScreenProps {
   isLoggingOut: boolean;
   /** One line about the last Logout, or null. */
   error: string | null;
+  /** Your recordings: History, inside Account. */
+  onOpenHistory: () => void;
   onOpenSettings: () => void;
   onLogout: () => void;
   /** The Logout question opens: a last Logout's error is not carried into it. */
@@ -31,9 +33,9 @@ interface AccountScreenProps {
 }
 
 /**
- * Account (Figma 4496:10455): the profile card, the Commute Statistics, and General: Account
- * settings and Logout, which asks first, under the page's toolbar (contribute-page.tsx) with
- * Account marked.
+ * Account (Figma 4496:10455): the profile card, the Commute Statistics, and General: Your
+ * recordings (History), Account settings and Logout, which asks first, under the page's toolbar
+ * (contribute-page.tsx) with Account marked.
  */
 export function AccountScreen({
   name,
@@ -42,6 +44,7 @@ export function AccountScreen({
   unsentCount,
   isLoggingOut,
   error,
+  onOpenHistory,
   onOpenSettings,
   onLogout,
   onLogoutAsked,
@@ -76,6 +79,12 @@ export function AccountScreen({
               General
             </h2>
             <div className="flex flex-col">
+              <GeneralBar
+                icon="history"
+                label="Your recordings"
+                hasChevron
+                onClick={onOpenHistory}
+              />
               <GeneralBar
                 icon="settings"
                 label="Account settings"

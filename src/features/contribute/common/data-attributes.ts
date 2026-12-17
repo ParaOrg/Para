@@ -10,7 +10,7 @@ export const OPENABLE_SCREENS_ATTR = 'data-screens';
 /** The hash of the screen a section is (screen-routes.ts): what a move waits to see drawn. */
 export const SCREEN_HASH_ATTR = 'data-screen-hash';
 
-/** The toolbar tab a tab is (bottom-toolbar.tsx), its ToolbarTab as its value. */
+/** The toolbar tab a tab is (TabBar's TAB_ATTR), its ToolbarTab as its value. */
 export const TOOLBAR_TAB_ATTR = 'data-tab';
 
 /** The attribute Start tracking carries (start-bar.tsx): where the morph begins. */

@@ -17,3 +17,15 @@ The commuter app is a React Native app built with Expo, with MapLibre React Nati
 - The contributor app stays a Capacitor Android app (ADR 0006); the studio and the website stay on the web.
 - Expo, React Native and MapLibre React Native are new dependencies, approved by the owner with this choice; they live in the app's own folder and never reach the web bundle.
 - A Capacitor wrapper of the web app stays the fallback if the native app cannot meet a store date (`.scratch/commuter-app/issues/09`).
+
+## Amendment, 2026-12-17 (proposed: the owner to accept or reject)
+
+On 2026-12-17 the owner described Para as one app with three tabs: "the app now has commuter map, record (which is the contribute), then account", and opened accounts to everyone. What is built so far is web only:
+
+- **Both web pages draw the same three tabs** (CONTEXT.md, App tabs): Map, Record and Account. The public map links to the contributor page for Record and Account and still carries no contributor code and no database client (ADR 0001, ADR 0004; `scripts/checks/check-build.mjs`).
+- **The Android app (ADR 0006) draws them too.** Its Map tab opens the site's public map in the phone's browser, because the app carries the contributor page alone. Carrying the public map inside the app is a ticket of its own (`.scratch/commuter-accounts/issues/01-android-map-tab.md`).
+
+What this asks the owner to decide, since it changes this record's premise of two apps:
+
+1. **One store app, or two.** If the app in the stores is to be the one with three tabs, either the Capacitor app grows to carry the public map (this record's fallback, `.scratch/commuter-app/issues/09`, with its App Store risk under guideline 4.2), or the React Native app grows Record and Account, which means the recorder and its foreground service rebuilt in React Native (ADR 0006 rejected that rewrite).
+2. **Until then** this record stands as written: the React Native app is the commuter side, and the contributor app stays the Capacitor Android app.
