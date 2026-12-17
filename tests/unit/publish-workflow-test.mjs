@@ -57,15 +57,25 @@ test('the commit step deletes the key however the step ends', () => {
 
 test('the signboards go up to R2 before the commit, and only that step reads their secrets', () => {
   const names = STEPS.map((step) => step.match(/name: (.+)/)?.[1]);
+  const checks = names.indexOf('Check the older indexes');
   const upload = names.indexOf('Upload the signboards to R2');
-  assert.ok(upload > names.indexOf('Check the older indexes'), 'the upload follows the checks');
-  assert.ok(upload < names.indexOf('Commit if the map changed'), 'the upload precedes the commit');
+  const commit = names.indexOf('Commit if the map changed');
+  assert.ok(checks >= 0 && upload >= 0 && commit >= 0, 'the three steps are there');
+  assert.ok(
+    checks < upload && upload < commit,
+    'the upload sits between the checks and the commit',
+  );
   assert.match(STEPS[upload], /scripts\/publish\/upload-boards\.sh/);
   assert.doesNotMatch(STEPS[upload], /continue-on-error|\bif:/);
+  // The upload's exit code reaches the step through its pipe only with pipefail, which GitHub
+  // sets when the shell is declared as bash.
+  assert.match(WORKFLOW, /\ndefaults:\n {2}run:\n {4}shell: bash\n/);
+  assert.doesNotMatch(STEPS[upload], /shell:/);
   const readers = STEPS.filter((step) => step.includes('secrets.SIGNBOARDS_R2_')).map(
     (step) => step.match(/name: (.+)/)?.[1],
   );
   assert.deepEqual(readers, ['Upload the signboards to R2']);
+  assert.doesNotMatch(WORKFLOW, /toJSON\(secrets\)|secrets\[/);
 });
 
 test('staging is given the files the publish writes but the signboards, and no other data', async () => {
