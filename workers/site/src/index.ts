@@ -1,3 +1,4 @@
+import { servePage } from './coming-soon';
 import { handleReport } from './report';
 import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
 import type { BoardBucket } from './signboards';
@@ -5,10 +6,11 @@ import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
 
 /**
- * The site's Worker, `para`. wrangler.jsonc sends /api/*, /app, /app/* and /data/signboards/* here
- * (run_worker_first): /api/report is the route report, /app/ redirects to the map, and the
- * signboards are read from R2 (signboards.ts). Every other address is served from dist/ without
- * this script running; one that still reaches it is passed to the same files.
+ * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first) but
+ * the hashed bundles, the icons and the published map's JSON: /api/report is the route report,
+ * /app/ redirects to the map, the signboards are read from R2 (signboards.ts), and any other
+ * address is the built file, with Coming soon in the map's place on the production site
+ * (coming-soon.ts).
  */
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
@@ -53,7 +55,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
   if (pathname.startsWith(SIGNBOARDS_PATH)) {
     return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);
   }
-  if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+  if (!pathname.startsWith('/api/')) return servePage(request, env.ASSETS);
   if (pathname !== '/api/report') return notFound();
   const databaseUrl = env.REPORT_DATABASE_URL;
   const turnstileSecret = env.TURNSTILE_SECRET_KEY;

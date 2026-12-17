@@ -1,0 +1,5 @@
+# Para is not out yet: the production site shows Coming soon in the map's place
+# (workers/site/src/coming-soon.ts), and no crawler, search engine or AI, is asked in.
+# Staging and every Preview serve this same file. Open it up when the map is out.
+User-agent: *
+Disallow: /

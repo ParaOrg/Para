@@ -64,3 +64,13 @@
 /data/signboards/*
   Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox
   Cache-Control: public, max-age=31536000, immutable
+
+# Coming soon, which the production site answers / and its other pages with
+# (workers/site/src/coming-soon.ts): out of search results and other sites'
+# frames. It loads nothing but its favicon: no script at all, and its one
+# inline stylesheet by hash.
+/coming-soon/*
+  X-Robots-Tag: noindex
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy-Report-Only: default-src 'none'; img-src 'self'; style-src 'sha256-PjC+CxYCKw2sVyTuWmSG+BRrwaUrUXnienAcm0YW2Gg='

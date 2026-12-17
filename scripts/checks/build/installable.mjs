@@ -21,6 +21,10 @@ export function proveInstallable(build, check) {
     !/rel="manifest"/.test(html('contribute/index.html')),
   );
   check(
+    "coming-soon/index.html links no manifest and runs no script — the production site's Coming soon offers no install",
+    !/rel="manifest"|<script/.test(html('coming-soon/index.html')),
+  );
+  check(
     'no page but the map carries a registration script',
     !/registerSW|vite-plugin-pwa:/.test(
       html('index.html') + html('studio/index.html') + html('contribute/index.html'),
