@@ -7,19 +7,17 @@ import type {
 import { BASEMAP_COLOURS } from '@/design-system/foundation/basemap-colours';
 
 import { MAP_FONTS } from './map-fonts';
+import { withoutNumberedBarangays } from './numbered-barangays';
 
 /*
  * Monochrome's own place and road names in the map's label tiers (Figma, "Proposal: Label
- * hierarchy", its tier table). Tier 1 is the cities, sized by rank; tier 3 the districts,
- * barangays and main roads, in spaced capitals; tier 5 the streets and the puroks. Tiers 2 and 4
- * are the landmarks and the establishments (landmark-markers.ts, establishments.ts). Positron
- * already stacks these layers so the higher tier is placed first where two names meet; here each
- * gets its zooms, its look and, inside it, its order (`symbol-sort-key`: the lower goes first).
- * Done to Monochrome's style by basemap-names.ts.
- *
- * In Livvic (map-fonts.ts): the cities and the areas in SemiBold, the top tiers; the roads in
- * Medium (Figma, "Proposal: Wide roads and name weight"), a pixel larger than the design. The
- * sizes have no token; a map style value is not CSS, so they are named here.
+ * hierarchy", its tier table): tier 1 the cities, by rank; tier 3 the districts, barangays and
+ * main roads, in spaced capitals; tier 5 the streets and the puroks. Tiers 2 and 4 are the
+ * landmarks and the establishments (landmark-markers.ts, establishments.ts). Each gets its zooms,
+ * its look and its order within (`symbol-sort-key`, the lower first); basemap-names.ts applies them
+ * and puts the road names over the areas'. In Livvic (map-fonts.ts): the cities and areas
+ * SemiBold, the top tiers; the roads Medium (Figma, "Proposal: Wide roads and name weight"), a
+ * pixel larger than the design. A map style value is not CSS, so the sizes are named here.
  */
 
 const HALO = BASEMAP_COLOURS['Map/Label/halo'];
@@ -98,26 +96,30 @@ export const NAME_TIERS: Record<string, NameTier> = {
   label_city_capital: CITY,
   label_town: CITY,
   // Tier 3, and tier 5 below: a district from z11 if it is among the biggest (Cubao is 13,
-  // Diliman 14), every one from z13; a barangay (OSM's quarter) from z14. Every other place this
-  // layer names (a purok, a hamlet, a locality, an island, a province) is tier 5, from z16; the
-  // classes the other layers name, none.
+  // Diliman 14), every one from z13; a barangay (OSM's quarter) from z15, unless it is only a
+  // number (numbered-barangays.ts). Every other place this layer names (a purok, a hamlet, an
+  // island) is tier 5, from z16; the classes the other layers name, none.
   label_other: {
     minzoom: 11,
-    filter: [
+    filter: withoutNumberedBarangays([
       'match',
       CLASS,
       'suburb',
       ['any', fromZoom(13), ['<=', RANK, 14]],
       'quarter',
-      fromZoom(14),
+      fromZoom(15),
       ['city', 'continent', 'country', 'state', 'town', 'village'],
       false,
       fromZoom(16),
-    ],
+    ]),
     ...areaLook(['match', CLASS, ['suburb', 'quarter'], AREA_SIZE, SMALL_PLACE_SIZE]),
   },
-  // Tier 3: a village is a barangay out of town, so from z14 as one.
-  label_village: { minzoom: 14, ...areaLook(AREA_SIZE) },
+  // Tier 3: a village is a barangay out of town, so from z15 as one.
+  label_village: {
+    minzoom: 15,
+    filter: withoutNumberedBarangays(['==', CLASS, 'village']),
+    ...areaLook(AREA_SIZE),
+  },
   // Tier 3: motorways and trunks from z12, primary and secondary roads from z13.
   'highway-name-major': {
     minzoom: 12,
@@ -135,13 +137,13 @@ export const NAME_TIERS: Record<string, NameTier> = {
       'trunk',
     ]),
   },
-  // Tier 5: tertiary roads from z15, the streets from z16.
+  // Tier 5: tertiary roads from z14, the streets from z15.
   'highway-name-minor': {
-    minzoom: 15,
+    minzoom: 14,
     filter: [
       'all',
       ['match', ['geometry-type'], ['LineString', 'MultiLineString'], true, false],
-      ['match', CLASS, 'tertiary', true, ['minor', 'service', 'track'], fromZoom(16), false],
+      ['match', CLASS, 'tertiary', true, ['minor', 'service', 'track'], fromZoom(15), false],
     ],
     ...roadLook(STREET_SIZE, 0.08, BASEMAP_COLOURS['Map/Label/Street/content-minor'], ['tertiary']),
   },

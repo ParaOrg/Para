@@ -1,7 +1,8 @@
 // Monochrome's own place and road names in the label tiers (src/features/routes/map/basemap-names.ts,
 // basemap-name-tiers.ts), in the style the map is made with once their chunk is in
 // (dressings-loader.ts): each name layer's zooms, the places and roads its filter keeps at a zoom,
-// its size and look, all valid under the spec, and the other designs left alone.
+// its size and look, the numbered barangays left unnamed, the road names placed before the area
+// names, all valid under the spec, and the other designs left alone.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/basemap-names-test.mjs
 import { test } from 'node:test';
@@ -83,18 +84,18 @@ test('tier 1: the cities from z8 until z15, the important ones larger, all SemiB
   }
 });
 
-test('tier 3: the biggest districts from z11, every one from z13, barangays from z14, puroks from z16', () => {
+test('tier 3: the biggest districts from z11, every one from z13, barangays from z15, puroks from z16', () => {
   const areas = layerOf(tiered(), 'label_other');
   const cubao = { class: 'suburb', rank: 13 };
   const smaller = { class: 'suburb', rank: 20 };
-  const barangay = { class: 'quarter', rank: 40 };
+  const barangay = { class: 'quarter', rank: 40, name: 'Gagalangin' };
   const purok = { class: 'neighbourhood', rank: 60 };
   assert.ok(!keeps(areas, 10, cubao), 'not before z11');
   assert.ok(keeps(areas, 11, cubao));
   assert.ok(!keeps(areas, 12, smaller));
   assert.ok(keeps(areas, 13, smaller));
-  assert.ok(!keeps(areas, 13, barangay));
-  assert.ok(keeps(areas, 14, barangay));
+  assert.ok(!keeps(areas, 14, barangay));
+  assert.ok(keeps(areas, 15, barangay));
   assert.ok(!keeps(areas, 15, purok));
   assert.ok(keeps(areas, 16, purok));
   assert.ok(!keeps(areas, 14, { class: 'town', rank: 10 }), 'a town is tier 1');
@@ -123,13 +124,14 @@ test('every other place the areas layer names is tier 5, from z16: a hamlet, a l
   }
 });
 
-test('a village is a barangay out of town: from z14, in the districts\u2019 look', () => {
+test('a village is a barangay out of town: from z15, in the districts\u2019 look', () => {
   const map = tiered();
   const village = layerOf(map, 'label_village');
   const areas = layerOf(map, 'label_other');
-  assert.equal(village.minzoom, 14);
-  assert.ok(keeps(village, 14, { class: 'village', rank: 10 }));
-  assert.ok(!keeps(village, 13, { class: 'village', rank: 10 }));
+  assert.equal(village.minzoom, 15);
+  assert.ok(keeps(village, 15, { class: 'village', rank: 10, name: 'Pulo' }));
+  assert.ok(!keeps(village, 14, { class: 'village', rank: 10, name: 'Pulo' }));
+  assert.ok(!keeps(village, 15, { class: 'town', rank: 10, name: 'Pulo' }), 'a village alone');
   assert.equal(village.layout['text-size'], 13);
   for (const name of ['text-font', 'text-transform', 'text-letter-spacing'])
     assert.deepEqual(village.layout[name], areas.layout[name], name);
@@ -137,7 +139,7 @@ test('a village is a barangay out of town: from z14, in the districts\u2019 look
     assert.deepEqual(village.paint[name], areas.paint[name], name);
 });
 
-test('roads: motorways and trunks from z12, primary and secondary from z13, tertiary z15, streets z16', () => {
+test('roads: motorways and trunks from z12, primary and secondary from z13, tertiary z14, streets z15', () => {
   const map = tiered();
   const major = layerOf(map, 'highway-name-major');
   const minor = layerOf(map, 'highway-name-minor');
@@ -146,10 +148,11 @@ test('roads: motorways and trunks from z12, primary and secondary from z13, tert
   assert.ok(!keeps(major, 12, road('primary'), 2));
   assert.ok(keeps(major, 13, road('secondary'), 2));
   assert.ok(!keeps(major, 15, road('tertiary'), 2), 'tertiary is a street name now');
-  assert.ok(!keeps(minor, 14, road('tertiary'), 2));
-  assert.ok(keeps(minor, 15, road('tertiary'), 2));
-  assert.ok(!keeps(minor, 15, road('minor'), 2));
-  assert.ok(keeps(minor, 16, road('service'), 2));
+  assert.ok(!keeps(minor, 13, road('tertiary'), 2));
+  assert.ok(keeps(minor, 14, road('tertiary'), 2));
+  assert.ok(!keeps(minor, 14, road('minor'), 2));
+  assert.ok(keeps(minor, 15, road('minor'), 2));
+  assert.ok(keeps(minor, 15, road('service'), 2));
   assert.equal(valueOf(major, 'text-size', road('trunk')), 12);
   assert.equal(valueOf(minor, 'text-size', road('minor')), 11);
   // Livvic Medium, a pixel larger; the cities and the districts in SemiBold, the top tier.
@@ -163,6 +166,63 @@ test('roads: motorways and trunks from z12, primary and secondary from z13, tert
   assert.equal(valueOf(major, 'symbol-sort-key', road('primary')), 1);
   assert.equal(major.paint['text-color'], BASEMAP_COLOURS['Map/Label/Street/content-major']);
   assert.equal(minor.paint['text-color'], BASEMAP_COLOURS['Map/Label/Street/content-minor']);
+});
+
+test('a barangay named only by its number is not named; one with a name of its own is', () => {
+  const map = tiered();
+  const areas = layerOf(map, 'label_other');
+  const village = layerOf(map, 'label_village');
+  const place = (name, cls = 'quarter', more = {}) => ({ class: cls, rank: 40, name, ...more });
+  for (const name of ['Barangay 165', 'Barangay 663-A', 'Barangay 1']) {
+    assert.ok(!keeps(areas, 16, place(name)), name);
+    assert.ok(!keeps(areas, 16, place(name, 'neighbourhood')), `${name}, a neighbourhood`);
+    assert.ok(!keeps(village, 16, place(name, 'village')), `${name}, a village`);
+  }
+  // As the label writes it: the English name first.
+  assert.ok(!keeps(areas, 16, place('Barangay 1', 'quarter', { name_en: 'Barangay 20' })));
+  assert.ok(keeps(areas, 16, place('Barangay 20', 'quarter', { name_en: 'Gagalangin' })));
+  for (const name of ['Gagalangin', 'Intramuros', 'Barangay', 'Barangay ', 'Barangay San Jose']) {
+    assert.ok(keeps(areas, 16, place(name)), name);
+    assert.ok(keeps(village, 16, place(name, 'village')), `${name}, a village`);
+  }
+  assert.ok(keeps(areas, 16, { class: 'quarter', rank: 40 }), 'a place without a name');
+  // The districts keep theirs.
+  for (const name of ['Tondo', 'Sampaloc'])
+    assert.ok(keeps(areas, 13, place(name, 'suburb')), name);
+});
+
+test('the road names are placed before the area names, and the cities before both', () => {
+  const ids = tiered().style.layers.map((l) => l.id);
+  const at = (id) => ids.indexOf(id);
+  // MapLibre places the top layer's names first: the later in the style, the sooner placed.
+  for (const area of ['label_other', 'label_village']) {
+    assert.ok(at(area) < at('highway-name-minor'), `${area} under the streets`);
+    assert.ok(at(area) < at('highway-name-major'), `${area} under the main roads`);
+    assert.ok(at(area) > at('highway-name-path'), `${area} over the footpaths`);
+    for (const city of ['label_town', 'label_city', 'label_city_capital'])
+      assert.ok(at(city) > at('highway-name-major'), city);
+  }
+  assert.deepEqual(
+    ids.filter((id) => id.startsWith('label_') || id.startsWith('highway-name-')),
+    [
+      'highway-name-path',
+      'label_other',
+      'label_village',
+      'highway-name-minor',
+      'highway-name-major',
+      'label_town',
+      'label_state',
+      'label_city',
+      'label_city_capital',
+      'label_country_3',
+      'label_country_2',
+      'label_country_1',
+    ],
+  );
+  // Every other design keeps its names in its own order.
+  const nameOrder = (style) => style.layers.filter((l) => l.type === 'symbol').map((l) => l.id);
+  for (const b of BASEMAPS.filter((b) => b !== MONOCHROME))
+    assert.deepEqual(nameOrder(drawn(b)), nameOrder(untiered[b.id]), b.label);
 });
 
 const luminance = (hex) => {
