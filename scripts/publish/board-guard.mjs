@@ -8,13 +8,26 @@
 // gone. A board the owner took off in the studio is unlisted first
 // (signboards.ts), so it is not named and never counts: removing boards on
 // purpose publishes as before, however many.
+//
+// What the map holds now is what its last index named, not the files on
+// disk: the boards are served from R2 (ADR 0016), so a checkout need not
+// hold them, and an empty folder would read as nothing to lose.
+
+/**
+ * The boards the last published index (shape 6) named, by file name. None
+ * when there was no index yet.
+ */
+export function boardsPublishedIn(previousIndex) {
+  const variants = Array.isArray(previousIndex?.variants) ? previousIndex.variants : [];
+  return new Set(variants.flatMap((v) => (Array.isArray(v.signboards) ? v.signboards : [])));
+}
 
 /**
  * Why these boards must not be published, or null when they may.
  * `named`: how many boards the directions name; `gone`: how many of those
  * the bucket answered as missing; `published`: how many of the gone ones
- * the map holds now, and would lose; `maxShrink`: the share the map's own
- * rule lets a collection lose.
+ * the last published map named, and would lose; `maxShrink`: the share the
+ * map's own rule lets a collection lose.
  */
 export function boardsRefusal({ named, gone, published, maxShrink }) {
   // One board gone is a file deleted by hand: a warning, and the map goes on.
