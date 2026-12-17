@@ -156,6 +156,20 @@ jobs:
             node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/checks/check-map-data.mjs "$f" 2>&1 | tee -a "$RUNNER_TEMP/check.log"
           done
 
+      # The site Worker serves the signboards from R2 (ADR 0016), so every board
+      # the publish wrote goes up before anything is committed: a failed upload,
+      # or a board the bucket doesn't list afterwards, stops the run here and the
+      # map that would name it is never pushed. Every run, unchanged ones too, so
+      # a board a failed run missed goes up on the next. The bucket's three
+      # secrets are the `publish` environment's and live only in this step. The
+      # AWS CLI comes with the runner, as in tiles.yml and backup.yml.
+      - name: Upload the signboards to R2
+        env:
+          SIGNBOARDS_R2_ENDPOINT: ${{ secrets.SIGNBOARDS_R2_ENDPOINT }}
+          SIGNBOARDS_R2_ACCESS_KEY_ID: ${{ secrets.SIGNBOARDS_R2_ACCESS_KEY_ID }}
+          SIGNBOARDS_R2_SECRET_ACCESS_KEY: ${{ secrets.SIGNBOARDS_R2_SECRET_ACCESS_KEY }}
+        run: scripts/publish/upload-boards.sh 2>&1 | tee -a "$RUNNER_TEMP/publish.log"
+
       # `git add` first: `git diff` alone cannot see a file git does not track
       # yet, and would report "unchanged" for a brand-new one forever. `-A`
       # for lines/ and signboards/, where the file of a direction gone is
@@ -203,7 +217,9 @@ jobs:
           # main: main carries release code staging may not have yet. Never
           # the rest of public/data/ either: the landmark, footbridge,
           # establishment and Overture files reach staging before main, and a
-          # copy of main's would undo them every night. It runs on an
+          # copy of main's would undo them every night. Nor the signboards:
+          # staging, a Preview, serves the boards in its own files and asks
+          # production, which reads R2, for any other (ADR 0016). It runs on an
           # unchanged day too, so a missed push (staging was being pushed to,
           # or the key failed once) heals on the next run. Files are copied
           # whole from main's tree; only the files this publish removed are
@@ -212,7 +228,7 @@ jobs:
           # Staging's ruleset (docs/agents/staging-protection.md), once on,
           # must list the deploy key as a bypass actor, as main's does, or
           # this push is refused.
-          published_paths=(public/data/index.json public/data/index.v3.json public/data/index.v4.json public/data/index.v5.json public/data/index.v6.json public/data/lines public/data/signboards)
+          published_paths=(public/data/index.json public/data/index.v3.json public/data/index.v4.json public/data/index.v5.json public/data/index.v6.json public/data/lines)
           published="$(git rev-parse HEAD)"
           removed="$(git diff --name-only --diff-filter=D HEAD~1 HEAD -- "${published_paths[@]}" 2>/dev/null || true)"
           [ "$is_changed" = true ] || removed=""
