@@ -139,7 +139,13 @@ jobs:
       - name: Install the runtime dependencies
         run: npm ci --omit=dev --ignore-scripts
 
+      # VOTE_COUNTS_DATABASE_URL: the login role vote_counter's pooler string,
+      # which may read each route's vote counts and nothing else (ADR 0017,
+      # workers/site/README.md). Unset, the publish keeps the last file's votes
+      # and says so; the map is published either way.
       - name: Publish the map
+        env:
+          VOTE_COUNTS_DATABASE_URL: ${{ secrets.VOTE_COUNTS_DATABASE_URL }}
         run: node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/publish/publish-map.mjs ${{ inputs.force && '--force' || '' }} 2>&1 | tee "$RUNNER_TEMP/publish.log"
 
       # The check reads the file back against the same rules. The report
