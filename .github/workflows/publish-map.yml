@@ -12,10 +12,13 @@
 # whose end hotspot is missing) fails the run before the commit; a warning
 # (a line that ends far from its terminal, a hintuan the line passes without
 # being linked to it) lets the map go out and is written up for the owner.
-# If the file changed, the change is committed to main and the push deploys
+# The signboards the publish wrote are then uploaded to the R2 bucket the site
+# serves them from (ADR 0016); a failed upload, too, stops the run before the
+# commit. If the file changed, the change is committed to main and the push deploys
 # as any other: Cloudflare's GitHub App gets the push like any other. The files
-# the publish writes, and nothing else, are then committed onto staging, so its
-# preview serves the live map too: never the rest of public/data/, the
+# the publish writes, but the signboards, and nothing else, are then committed
+# onto staging, so its preview serves the live map too: never the rest of
+# public/data/, the
 # landmark, footbridge, establishment and Overture files, which the Landmarks
 # workflow refreshes into staging first and main gets only at a release. If
 # nothing changed, nothing is committed: the script writes a byte-identical
@@ -23,7 +26,8 @@
 #
 # The push goes over SSH with a repository deploy key (the secret
 # PUBLISH_DEPLOY_KEY, write access, kept in the Environment `publish`, which
-# only `main` may use), because main is protected: pull requests
+# only `main` may use, beside the bucket's three SIGNBOARDS_R2_* secrets),
+# because main is protected: pull requests
 # only, and the ruleset lets the deploy key, and nothing else, push straight
 # to it (docs/agents/main-protection.md). GITHUB_TOKEN cannot be a bypass
 # actor and is never a fallback here. A push made with a deploy key, unlike
@@ -156,6 +160,42 @@ jobs:
             node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/checks/check-map-data.mjs "$f" 2>&1 | tee -a "$RUNNER_TEMP/check.log"
           done
 
+      # The site Worker serves the signboards from R2 (ADR 0016), so every board
+      # the publish wrote goes up before anything is committed: a failed upload,
+      # or a board the bucket doesn't list afterwards, stops the run here and the
+      # map that would name it is never pushed. Every run, unchanged ones too, so
+      # a board a failed run missed goes up on the next. The bucket's three
+      # secrets are the `publish` environment's and live only in this step. The
+      # AWS CLI comes with the runner, as in tiles.yml and backup.yml.
+      #
+      # The endpoint's shape is checked without printing it, as tiles.yml does.
+      # The log goes into a public issue, where GitHub masks no secret, and the
+      # CLI quotes the endpoint's host in its connection errors, so the account
+      # id is blanked from the output before it reaches publish.log.
+      - name: Upload the signboards to R2
+        env:
+          SIGNBOARDS_R2_ENDPOINT: ${{ secrets.SIGNBOARDS_R2_ENDPOINT }}
+          SIGNBOARDS_R2_ACCESS_KEY_ID: ${{ secrets.SIGNBOARDS_R2_ACCESS_KEY_ID }}
+          SIGNBOARDS_R2_SECRET_ACCESS_KEY: ${{ secrets.SIGNBOARDS_R2_SECRET_ACCESS_KEY }}
+        run: |
+          for name in SIGNBOARDS_R2_ENDPOINT SIGNBOARDS_R2_ACCESS_KEY_ID SIGNBOARDS_R2_SECRET_ACCESS_KEY; do
+            if [ -z "${!name}" ]; then
+              msg="The secret $name is not set, so the signboards cannot be uploaded and the map is not published. Add it in the 'publish' environment (docs/operations.md, ADR 0016)."
+              echo "::error::$msg"
+              echo "$msg" >> "$RUNNER_TEMP/publish.log"
+              exit 1
+            fi
+          done
+          endpoint_pattern='^https://([0-9a-f]{32})(\.(eu|fedramp))?\.r2\.cloudflarestorage\.com$'
+          if ! [[ "$SIGNBOARDS_R2_ENDPOINT" =~ $endpoint_pattern ]]; then
+            msg="SIGNBOARDS_R2_ENDPOINT is not an R2 endpoint. It must be exactly https://<32-character account id>.r2.cloudflarestorage.com (or .eu. / .fedramp. before r2), with no path, quotes, spaces or line break. Nothing was uploaded."
+            echo "::error::$msg"
+            echo "$msg" >> "$RUNNER_TEMP/publish.log"
+            exit 1
+          fi
+          account="${BASH_REMATCH[1]}"
+          scripts/publish/upload-boards.sh 2>&1 | sed "s/$account/<account>/g" | tee -a "$RUNNER_TEMP/publish.log"
+
       # `git add` first: `git diff` alone cannot see a file git does not track
       # yet, and would report "unchanged" for a brand-new one forever. `-A`
       # for lines/ and signboards/, where the file of a direction gone is
@@ -203,7 +243,9 @@ jobs:
           # main: main carries release code staging may not have yet. Never
           # the rest of public/data/ either: the landmark, footbridge,
           # establishment and Overture files reach staging before main, and a
-          # copy of main's would undo them every night. It runs on an
+          # copy of main's would undo them every night. Nor the signboards:
+          # staging, a Preview, serves the boards in its own files and asks
+          # production, which reads R2, for any other (ADR 0016). It runs on an
           # unchanged day too, so a missed push (staging was being pushed to,
           # or the key failed once) heals on the next run. Files are copied
           # whole from main's tree; only the files this publish removed are
@@ -212,7 +254,7 @@ jobs:
           # Staging's ruleset (docs/agents/staging-protection.md), once on,
           # must list the deploy key as a bypass actor, as main's does, or
           # this push is refused.
-          published_paths=(public/data/index.json public/data/index.v3.json public/data/index.v4.json public/data/index.v5.json public/data/index.v6.json public/data/lines public/data/signboards)
+          published_paths=(public/data/index.json public/data/index.v3.json public/data/index.v4.json public/data/index.v5.json public/data/index.v6.json public/data/lines)
           published="$(git rev-parse HEAD)"
           removed="$(git diff --name-only --diff-filter=D HEAD~1 HEAD -- "${published_paths[@]}" 2>/dev/null || true)"
           [ "$is_changed" = true ] || removed=""

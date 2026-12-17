@@ -78,12 +78,7 @@ export function RouteCard({
       )}
     >
       {ROUTE_CARD_HAS_BLOB[livery] && (
-        <img
-          src={CARD_BLOB[livery].src}
-          alt=""
-          aria-hidden
-          className={cn(ROUTE_CARD_BLOB_PLACE, CARD_BLOB[livery].className)}
-        />
+        <img src={CARD_BLOB[livery]} alt="" aria-hidden className={ROUTE_CARD_BLOB_PLACE} />
       )}
       {vehicle === 'EDSA Carousel' && (
         <div className="flex px-3">

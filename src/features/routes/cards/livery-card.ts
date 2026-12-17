@@ -1,7 +1,7 @@
 import type { CardFill } from '@/design-system/primitives/button-look';
 
-import blobInverse from './route-card-blob-inverse.svg';
-import blobPrimary from './route-card-blob-primary.svg';
+import blobInverse from './route-card-blob-inverse.webp';
+import blobPrimary from './route-card-blob-primary.webp';
 import type { Livery } from '../model/liveries';
 
 /**
@@ -89,22 +89,22 @@ export const CARD_SHADOW_SELECTED = {
 // `isolate`), so nothing above it needs `relative` — which would trap a card's name, stretched over
 // the card, inside that element instead.
 //
-// The Blob's "image 13" layer is left out: it sits some 840px below the card, where nothing shows.
-// One correction to Figma's export of the Primary Blob: its outer 2px blur came out with a region
-// only 4px round the shape, which cut the 64px glow into hard edges on any card wider than 547px
-// (the docked list at 640, a tablet) — widened to the whole image, as the inner blur and the
-// Inverse file already are.
+// Shown as WebPs Chrome drew from the SVGs (make-card-blobs.mjs), the Inverse's 2px softening in:
+// an SVG's blur is redrawn for every strip the page rasters. Fetched as this module loads (an SVG
+// came inlined), so a first visit's first card has its glow; not in Node, where unit checks load it.
 export const CARD_BLOB = {
-  jeep: { src: blobPrimary, className: '' },
-  'uv-express': { src: blobInverse, className: 'blur-[2px]' },
-  ejeep: { src: blobInverse, className: 'blur-[2px]' },
-  bus: { src: blobPrimary, className: '' },
-  'light-rail-way-one': { src: blobPrimary, className: '' },
-  'light-rail-way-two': { src: blobPrimary, className: '' },
-  'metro-rail-way-three': { src: blobPrimary, className: '' },
-  ferry: { src: blobPrimary, className: '' },
-  'edsa-carousel': { src: blobPrimary, className: '' },
-} satisfies Record<Livery, { src: string; className: string }>;
+  jeep: blobPrimary,
+  'uv-express': blobInverse,
+  ejeep: blobInverse,
+  bus: blobPrimary,
+  'light-rail-way-one': blobPrimary,
+  'light-rail-way-two': blobPrimary,
+  'metro-rail-way-three': blobPrimary,
+  ferry: blobPrimary,
+  'edsa-carousel': blobPrimary,
+} satisfies Record<Livery, string>;
+if (typeof Image === 'function')
+  for (const src of [blobPrimary, blobInverse]) new Image().src = src;
 
 // Pixels, all three, like the glow inside the file: the rem scale (-top-50.25) would drift from the
 // image at a larger default text size.
