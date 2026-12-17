@@ -93,11 +93,8 @@ export const CARD_SHADOW_SELECTED = {
 // One correction to Figma's export of the Primary Blob: its outer 2px blur came out with a region
 // only 4px round the shape, which cut the 64px glow into hard edges on any card wider than 547px
 // (the docked list at 640, a tablet) — widened to the whole image, as the inner blur and the
-// Inverse file already are.
-//
-// The cards show each SVG as Chrome draws it, saved as a WebP (scripts/assets/make-card-blobs.mjs),
-// the Inverse Blob's 2px softening drawn in: an SVG's 64px blur is drawn again for every strip of
-// the page rastered, and a press on a card in the route list redrew it for every card near.
+// Inverse file already are. Shown as WebPs Chrome drew from the SVGs, the Inverse's 2px softening
+// in (make-card-blobs.mjs): an SVG's blur is drawn again for every strip the page rasters.
 export const CARD_BLOB = {
   jeep: blobPrimary,
   'uv-express': blobInverse,
