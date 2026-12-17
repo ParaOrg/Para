@@ -15,15 +15,6 @@ import { useStreetSpots } from '@/features/routes/search/use-street-spots';
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { barPlace, type BarPlace } from './sheet-top-under-search';
-
-/** "Hide boundary" from @float, level with the bar's top as the notices place it. */
-const BOUNDARY_FLOAT_TOP = {
-  map: '@float:top-[calc(env(safe-area-inset-top)+1rem)]',
-  offlinePill: '@float:top-[calc(env(safe-area-inset-top)+3.5rem)]',
-  update: '@float:top-[calc(env(safe-area-inset-top)+7rem)]',
-} satisfies Record<BarPlace, string>;
-
 interface PlaceSearchBarProps {
   /** The map a landmark's pin goes on; none yet, no pin. */
   map: MapLibreMap | null;
@@ -115,16 +106,20 @@ export function PlaceSearchBar({
         "Hide boundary" and a boundary that didn't load, apart from the bar: the bar keeps its
         height, and they stay in sight with a card open, when a phone hides the bar. Under the
         bar, between the ⓘ and the map-style pill, dropped as they are (`--search-drop`), or in
-        their row with the bar hidden; from @float, right of the bar and the cards under it, level
-        with the bar. Under an open card's sheet, as the pill is; presses through the empty part
-        reach the map.
+        their row with the bar hidden. From @float the top left is the bar's and the route list's
+        controls' (MapControlsDock, right of the cards), so they stand at the top right, 12 left
+        of the ⓘ (16 in, 28 across) and centred on it, or under the update card while it is up
+        (its 24 down and folded 76, and 12). Under an open card's sheet, as the pill is; presses
+        through the empty part reach the map.
       */}
       <div
         className={cn(
           'pointer-events-none absolute inset-x-18 z-[5] flex flex-col items-center gap-2 *:pointer-events-auto',
           'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem+var(--search-drop,var(--update-drop,0rem)))]',
-          '@float:inset-x-auto @float:left-100 @float:items-start',
-          BOUNDARY_FLOAT_TOP[barPlace(isUnderUpdate, isUnderOfflinePill)],
+          '@float:inset-x-auto @float:right-[calc(3.5rem+env(safe-area-inset-right))] @float:items-end',
+          isUnderUpdate
+            ? '@float:top-[calc(var(--map-safe-top,env(safe-area-inset-top))+7rem)]'
+            : '@float:top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.375rem)]',
         )}
       >
         <AreaBoundary map={map} {...area.control} onReturnFocus={focusField} />

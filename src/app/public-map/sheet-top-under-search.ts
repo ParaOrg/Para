@@ -1,10 +1,10 @@
 import { isPlaceSearchShown } from '@/shared/config/env';
 
 /** Where the bar stands, as the notices place it: at the map's top, or under one of them. */
-export type BarPlace = 'map' | 'offlinePill' | 'update';
+type BarPlace = 'map' | 'offlinePill' | 'update';
 
 /** The bar under the update card if it is up, else under the offline pill if that is. */
-export function barPlace(isUnderUpdate: boolean, isUnderOfflinePill: boolean): BarPlace {
+function barPlace(isUnderUpdate: boolean, isUnderOfflinePill: boolean): BarPlace {
   if (isUnderUpdate) return 'update';
   return isUnderOfflinePill ? 'offlinePill' : 'map';
 }
@@ -30,12 +30,13 @@ const SHEET_TOP_UNDER = {
  * How far the controls of the map's top corners drop from their 24 down, to stand 8 under the bar
  * (`--search-drop`): the ⓘ (MapCreditsDock), the map-style pill (MapViewCorner), the scale bar
  * under the ⓘ (map-frame.css) and "Hide boundary" (PlaceSearchBar). The bar's top, its 94 and 8,
- * less their 24. The offline pill moves the bar down on a wide map only, but the root cannot read
- * the map's width, so a phone offline drops them as far: 40 lower than it must.
+ * less their 24. The offline pill moves the bar down only from `@wide` (40rem). The root is that
+ * container itself and cannot query its own width, but it fills the window, so the window's width
+ * (`min-[40rem]:`) stands in for it.
  */
 const CONTROLS_UNDER = {
   map: '[--search-drop:5.875rem]',
-  offlinePill: '[--search-drop:8.375rem]',
+  offlinePill: '[--search-drop:5.875rem] min-[40rem]:[--search-drop:8.375rem]',
   update: '[--search-drop:11.875rem]',
 } satisfies Record<BarPlace, string>;
 
