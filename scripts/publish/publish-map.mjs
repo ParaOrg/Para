@@ -71,12 +71,11 @@
 // copies of a rule would. TypeScript, which Node strips; ts-resolve.mjs finds
 // the .ts behind an extensionless import. Node's own fetch, zlib and fs, and
 // zod through the app's schemas: the workflow runs `npm ci --omit=dev` first.
-import { existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ShapeError, buildFiles, indexRowsOf } from './shapes.mjs';
-import { boardsRefusal } from './board-guard.mjs';
+import { boardsPublishedIn, boardsRefusal } from './board-guard.mjs';
 import { indexWeightWarning } from './index-weight.mjs';
 import { shrinkRefusals, takenDownSets } from './shrink-guard.mjs';
 import { AssembleError, assembleMap, publishedAtOf, sourceRevisionsOf } from './assemble.mjs';
@@ -141,11 +140,16 @@ for (const n of gone)
   console.warn(
     `::warning::signboards/${n} is named by a direction but gone from the bucket; left out`,
   );
+// What the map published last time, read before anything is written: the
+// board guard below and the shrink guard after the assembly both hold the new
+// map against it.
+const previous = readPrevious(paths);
 if (!FORCE) {
+  const publishedBefore = boardsPublishedIn(previous.v6);
   const refusal = boardsRefusal({
     named: boardText.size,
     gone: gone.length,
-    published: gone.filter((n) => existsSync(join(paths.signboards, n))).length,
+    published: gone.filter((n) => publishedBefore.has(n)).length,
     maxShrink: MAX_SHRINK,
   });
   if (refusal) fail(`FAIL  ${refusal}`);
@@ -168,7 +172,6 @@ const { variants, stops, links, overviews, fullLines, stats } = assembled;
 // hintuan under its track; one reading shape 3 takes the ferry for a jeep;
 // one reading shape 4 refuses the whole index for a route with no ends.
 const all = { variants, stops, links };
-const previous = readPrevious(paths);
 
 // A map that shrank suddenly is far more likely a read that went wrong than
 // a clear-out (shrink-guard.mjs): refused unless told, less what editors took
