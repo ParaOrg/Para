@@ -191,8 +191,12 @@ not need to write code.
 **The code** is under the [MIT licence](LICENSE): use it for anything, keep
 the copyright notice.
 
-**The route and hotspot data** — `public/data/`, and the database it
-is published from — is under the
+**The signboard drawings** in `public/data/signboards/` are © Para, under
+[CC BY-NC-ND 4.0](public/data/signboards/LICENSE.md): share them unchanged,
+with credit, and not commercially. They are not part of the route data below.
+
+**The route and hotspot data** (the rest of `public/data/`, and the
+database it is published from) is under the
 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
 (ODbL). You may copy, use and adapt it, including commercially, as long as
 you:
