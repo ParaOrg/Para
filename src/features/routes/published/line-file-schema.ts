@@ -18,4 +18,9 @@ export const lineFileSchema = z.looseObject({
   shape: z.catch(z.nullable(lineStringSchema), null),
   pass: z.optional(z.unknown()),
   passKey: z.optional(z.unknown()),
+  /**
+   * A road direction's stripe breaks, each [where along the line, its place]
+   * (model/stripe-breaks.ts). Unreadable reads as none: the stripes keep fixed lanes.
+   */
+  stripes: z.catch(z.optional(z.array(z.tuple([z.number(), z.number()]))), undefined),
 });

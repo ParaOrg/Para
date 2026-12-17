@@ -64,7 +64,9 @@ function programOf(layer, only = () => true) {
     .map(([name, p]) => {
       const value = layer.paint?.[name];
       if (value === undefined) return `u_${name}`;
-      const e = createPropertyExpression(value, 'paint', p);
+      // A constant array (a dash's) is a literal to MapLibre, not an expression.
+      const isConstantArray = Array.isArray(value) && typeof value[0] !== 'string';
+      const e = createPropertyExpression(isConstantArray ? ['literal', value] : value, 'paint', p);
       assert.equal(e.result, 'success', `${layer.id ?? layer.type}: ${name}`);
       const kind = e.value.kind;
       const crossFaded = p['property-type'] === 'cross-faded-data-driven';
@@ -763,4 +765,47 @@ test("hotspot names are one colour a layer: the basemap's names' program, the sa
     }
     assert.deepEqual(paint['text-halo-width'], 1);
   }
+});
+
+// ------------------------------------------------------------ the mode stripes (route lines by mode, 02)
+
+test('the stripes and their casings are drawn by one program, and the twins compile it and the dash', async () => {
+  const { STRIPE_LAYERS, STRIPE_TWINS } =
+    await import('../../src/features/routes/map/mode-stripes.ts');
+  const dash = STRIPE_LAYERS.find((l) => l.id.endsWith('-dash'));
+  const stripes = STRIPE_LAYERS.filter((l) => l !== dash && l.id !== 'mode-stripe-violet');
+  const stripe = programOf(stripes[0]);
+  for (const l of stripes) assert.equal(programOf(l), stripe, l.id);
+  assert.match(stripe, /(^|\/)z_line-offset(\/|$)/, 'the offset is by feature and zoom');
+  assert.deepEqual(
+    STRIPE_TWINS.map((twin) => programOf(twin)),
+    [stripe, programOf(dash)],
+  );
+  // A dashed line is drawn by MapLibre's dash program (lineSDF), which programOf does not tell
+  // apart: its twin carries the dash, the stripe's none.
+  const [stripeTwin, dashTwin] = STRIPE_TWINS;
+  assert.equal(stripeTwin.paint['line-dasharray'], undefined);
+  assert.deepEqual(dashTwin.paint['line-dasharray'], dash.paint['line-dasharray']);
+});
+
+test("the violet line keeps its program as it fades, and the ferry's street-zoom line shares it", async () => {
+  const { STRIPE_LAYERS } = await import('../../src/features/routes/map/mode-stripes.ts');
+  const { VIOLET_FADE } = await import('../../src/features/routes/map/stripe-paint.ts');
+  const layers = [
+    { id: 'background', type: 'background' },
+    { id: 'road-label', type: 'symbol' },
+  ];
+  const map = {
+    addSource: () => {},
+    addLayer: (spec, before) =>
+      layers.splice(before ? layers.findIndex((l) => l.id === before) : layers.length, 0, spec),
+    getLayer: (id) => layers.find((l) => l.id === id),
+    getLayersOrder: () => layers.map((l) => l.id),
+  };
+  addSavedRoutes(map);
+  const resting = map.getLayer('saved-routes-line');
+  const faded = { ...resting, paint: { ...resting.paint, 'line-opacity': VIOLET_FADE } };
+  assert.equal(programOf(faded), programOf(resting));
+  const ferry = STRIPE_LAYERS.find((l) => l.id === 'mode-stripe-violet');
+  assert.equal(programOf(ferry), programOf(resting));
 });

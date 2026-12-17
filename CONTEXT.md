@@ -364,10 +364,12 @@ decided, not built (`.scratch/route-lines-by-mode/`).
 _Avoid_: band, track (a train's)
 
 **Lane** (of a stripe):
-Where a mode's stripe sits across the road, fixed for each mode: jeep in the
-centre, UV Express and bus either side, E-Jeep and the EDSA Carousel outside
-them. A mode missing from a road leaves its lane empty. Which side is which
-is agreed when the map is published, so a route's two directions, and every
+Where a mode's stripe sits across the road. The modes running a stretch are
+packed side by side, centred on the road, in one order across it: the EDSA
+Carousel, bus, jeep, UV Express, E-Jeep. No lane is left empty: an E-Jeep
+beside a bus sits right next to it. Where the modes change, the stripe steps
+sideways; a change shorter than 100 m is ignored. Which side is which is
+agreed when the map is published, so a route's two directions, and every
 route sharing the road, put their stripes on the same side (the **lane side**
 of a direction).
 

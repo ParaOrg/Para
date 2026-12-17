@@ -80,6 +80,7 @@ import { indexWeightWarning } from './index-weight.mjs';
 import { shrinkRefusals, takenDownSets } from './shrink-guard.mjs';
 import { AssembleError, assembleMap, publishedAtOf, sourceRevisionsOf } from './assemble.mjs';
 import { laneSides } from './lane-sides.mjs';
+import { stripeBreaks } from './stripe-breaks.mjs';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { databaseConfig, databaseReader } from './read-database.mjs';
 import { boardsNamed, sortBoards } from './signboard-files.mjs';
@@ -220,7 +221,10 @@ for (const [name, cut] of [
 // ------------------------------------------------------------------ write
 
 const before = writeMapFiles(paths, files);
-const lines = writeLines(paths, variants, stops, fullLines);
+// Where each road direction's stripe steps sideways, read from the same lines and sides
+// (stripe-breaks.mjs), into its line file.
+const stripes = stripeBreaks(variants.map(toDirection), lanes.sides);
+const lines = writeLines(paths, variants, stops, fullLines, stripes.breaks);
 const boards = writeBoards(paths, boardText, boardsOf);
 
 // ------------------------------------------------------------------ report
@@ -250,6 +254,18 @@ console.log(
   `Lane sides: ${lanes.sides.size} direction(s); ${Math.round(lanes.splitMetres)} m of ` +
     `${(lanes.sharedMetres / 1000).toFixed(1)} km shared left split (` +
     `${((100 * lanes.splitMetres) / (lanes.sharedMetres || 1)).toFixed(1)}%): the data check names them`,
+);
+// Beside the lane sides' split, the stripes' own (stripe-breaks.mjs): where lines beside each other
+// too briefly to be linked (under 100 m) draw different sets, which linked lines never do; and where
+// linked lines read one set from opposite sides, the lane sides' split carried on to the jeeps.
+const km = (metres) => `${(metres / 1000).toFixed(1)} km`;
+console.log(
+  `Stripe breaks: ${stripes.breaks.size} road direction(s), ` +
+    `${[...stripes.breaks.values()].reduce((n, breaks) => n + breaks.length - 1, 0)} step(s) sideways; ` +
+    `lines beside each other under 100 m draw different sets for ${km(stripes.unlinkedDisagreeMetres)} ` +
+    `(longest ${Math.round(stripes.longestUnlinkedDisagreeMetres)} m); of ${km(stripes.linkedMetres)} linked, ` +
+    `each line counting its own, ${km(stripes.sideSplitMetres)} read one set from opposite sides ` +
+    `(${km(stripes.jeepSideSplitMetres)} with a jeep)`,
 );
 const indexWarning = indexWeightWarning(gz(files.v6));
 if (indexWarning) console.log(indexWarning);

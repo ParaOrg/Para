@@ -38,6 +38,7 @@ import {
 } from './lib/harness.mjs';
 import { openingCamera, routeFitted } from './lib/framing.mjs';
 import { checkLocationLabels } from './lib/location-labels.mjs';
+import { checkModeStripes } from './lib/mode-stripes.mjs';
 import { centroidOf, pointInPolygon } from './lib/geo.mjs';
 import {
   colourOf,
@@ -2081,6 +2082,17 @@ if (RUNS_ONE_OFFS) {
       }
     }
   }
+}
+
+// 4c. The road routes from street zoom, a stripe per mode in its lane (route lines by mode, 02):
+// none below 14.5, a bus and a jeep in their own lanes where they share a road, the bus to the side
+// its lane_side gives, Vice Versa leaving them be, a route's two ways on the same side, and a mouse
+// click on an outer stripe opening its route. At rest, every kind drawn.
+if (RUNS_ONE_OFFS) {
+  await closeCard();
+  const { variants } = JSON.parse(readFileSync('public/data/index.v6.json', 'utf8'));
+  const rings = snapshot.polys.map((poly) => poly.ring);
+  await checkModeStripes({ page, check, mapIdle, closeCard, variants, rings });
 }
 
 // 5. Housekeeping: no storage, no OSRM calls, no errors.

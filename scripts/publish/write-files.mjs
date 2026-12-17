@@ -86,9 +86,11 @@ export function writeMapFiles(paths, files) {
  * The rows are the file's (the database's names); the app's rules read the
  * glossary's, so each is handed over translated (toHotspot, toDirection:
  * the same functions the reader uses). `fullLines`, each direction's line as
- * stored by id, is what its beside stops are judged on (line-file.mjs).
+ * stored by id, is what its beside stops are judged on (line-file.mjs), and
+ * `stripes`, each road direction's stripe breaks by id (stripe-breaks.mjs),
+ * go in its file.
  */
-export function writeLines(paths, variants, stops, fullLines = new Map()) {
+export function writeLines(paths, variants, stops, fullLines = new Map(), stripes = new Map()) {
   const hotspotsOfIndex = stops.map(toHotspot);
   const passBoxesOfIndex = passBoxes(hotspotsOfIndex);
   mkdirSync(paths.lines, { recursive: true });
@@ -99,7 +101,13 @@ export function writeLines(paths, variants, stops, fullLines = new Map()) {
     const path = join(paths.lines, `${v.id}.json`);
     const direction = toDirection(v);
     const fullLine = fullLines.get(v.id) ?? v.shape.coordinates;
-    const text = lineFileText(direction, passBoxesOfIndex, hotspotsOfIndex, fullLine);
+    const text = lineFileText(
+      direction,
+      passBoxesOfIndex,
+      hotspotsOfIndex,
+      fullLine,
+      stripes.get(v.id),
+    );
     lineFiles.add(`${v.id}.json`);
     if (existsSync(path) && readFileSync(path, 'utf8') === text) continue;
     writeFileSync(path, text);

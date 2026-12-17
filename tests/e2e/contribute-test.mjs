@@ -3625,6 +3625,7 @@ const FIRST_IDLE = () => {
       colours: Object.keys(paint).map((id) => map.getPaintProperty(id, 'line-color')),
       routes: map.getSource('published-routes').serialize().data.features.length,
       hit: order.filter((id) => id.startsWith('published') && /hit|selected/.test(id)),
+      stripes: order.filter((id) => id.startsWith('mode-stripe-')),
     };
   }, PUBLISHED_PAINT);
   check(
@@ -3646,6 +3647,11 @@ const FIRST_IDLE = () => {
       (layers.firstLabel < 0 || layers.firstLabel > Math.max(...layers.at)) &&
       layers.hit.length === 0,
     JSON.stringify(layers),
+  );
+  check(
+    "  no stripe layer: the road routes' stripes are the public map's alone",
+    layers.stripes.length === 0,
+    layers.stripes.join(', '),
   );
   const asked = await page.evaluate(() => ({
     firstIdle: window.__firstIdle ?? null,

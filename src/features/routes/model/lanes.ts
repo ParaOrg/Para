@@ -2,10 +2,11 @@ import { liveryOf, type Livery } from './liveries';
 import { isFerry, isRail, type Direction } from './routes';
 
 /*
- * Where each road mode's stripe sits across the road (CONTEXT.md, Lane), counted in stripe widths
- * from the centre: positive to the right of a direction's drawing way, times its lane side. The
- * publish reads it to know which directions need a side (scripts/publish/lane-sides.mjs), and the
- * map to offset each stripe. Trains and the ferry run on their own line and have no lane.
+ * Where each road mode's stripe sits across the road (CONTEXT.md, Lane): its order from the centre,
+ * positive to the right of a direction's drawing way, times its lane side. How far off the centre
+ * each lane is drawn is the map's (stripe-paint.ts, laneCentre). The publish reads it to know which
+ * directions need a side (scripts/publish/lane-sides.mjs). Trains and the ferry run on their own
+ * line and have no lane.
  */
 
 /** A lane, centre out: 0 the centre, ±1 either side of it, ±2 outside those. */
