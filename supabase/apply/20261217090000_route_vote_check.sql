@@ -50,52 +50,52 @@ declare
   e1 constant uuid := '7e7e7e86-0000-4000-8000-0000000000e1';
   n1 constant uuid := '7e7e7e86-0000-4000-8000-0000000000f1';
   nf constant uuid := '7e7e7e86-0000-4000-8000-0000000000bf';
-  route constant uuid := '7e7e7e86-0000-4000-8000-0000000000c1';
+  the_route constant uuid := '7e7e7e86-0000-4000-8000-0000000000c1';
   counted record;
 begin
-  perform pg_temp.check(vote.cast_route_vote(a[1], s[1], route, 'yes') = 'saved', 'a signed-in account votes');
-  perform pg_temp.check(vote.cast_route_vote(a[1], s[1], route, 'no') = 'saved', 'a second vote is taken');
-  perform pg_temp.check((select array_agg(answer) from public.route_vote where route_id = route) = array['no'],
+  perform pg_temp.check(vote.cast_route_vote(a[1], s[1], the_route, 'yes') = 'saved', 'a signed-in account votes');
+  perform pg_temp.check(vote.cast_route_vote(a[1], s[1], the_route, 'no') = 'saved', 'a second vote is taken');
+  perform pg_temp.check((select array_agg(answer) from public.route_vote where route_id = the_route) = array['no'],
                         'the second vote replaces the first');
 
-  perform pg_temp.check(vote.cast_route_vote(n1, nf, route, 'yes') = 'not_signed_in', 'an anonymous phone votes nothing');
-  perform pg_temp.check(vote.cast_route_vote(a[2], gen_random_uuid(), route, 'yes') = 'not_signed_in',
+  perform pg_temp.check(vote.cast_route_vote(n1, nf, the_route, 'yes') = 'not_signed_in', 'an anonymous phone votes nothing');
+  perform pg_temp.check(vote.cast_route_vote(a[2], gen_random_uuid(), the_route, 'yes') = 'not_signed_in',
                         'a sign-in that is not there votes nothing');
-  perform pg_temp.check(vote.cast_route_vote(a[2], s[1], route, 'yes') = 'not_signed_in',
+  perform pg_temp.check(vote.cast_route_vote(a[2], s[1], the_route, 'yes') = 'not_signed_in',
                         'another account''s sign-in votes nothing');
-  perform pg_temp.check(vote.cast_route_vote(a[2], null, route, 'yes') = 'not_signed_in', 'no sign-in votes nothing');
+  perform pg_temp.check(vote.cast_route_vote(a[2], null, the_route, 'yes') = 'not_signed_in', 'no sign-in votes nothing');
   perform pg_temp.check(vote.cast_route_vote(a[1], s[1], gen_random_uuid(), 'yes') = 'unknown_route',
                         'a route that is not there');
-  perform pg_temp.check(vote.cast_route_vote(a[1], s[1], route, 'sure') = 'bad_answer', 'an answer not in the three');
-  perform pg_temp.check(vote.cast_route_vote(a[1], s[1], route, null) = 'bad_answer', 'no answer');
+  perform pg_temp.check(vote.cast_route_vote(a[1], s[1], the_route, 'sure') = 'bad_answer', 'an answer not in the three');
+  perform pg_temp.check(vote.cast_route_vote(a[1], s[1], the_route, null) = 'bad_answer', 'no answer');
 
   -- Four more accounts vote: five votes, the route shows. Before the fifth it does not.
-  perform vote.cast_route_vote(a[2], s[2], route, 'yes');
-  perform vote.cast_route_vote(a[3], s[3], route, 'yes');
-  perform vote.cast_route_vote(a[4], s[4], route, 'maybe');
-  perform pg_temp.check(not exists (select 1 from public.route_vote_counts() c where c.route_id = route),
+  perform vote.cast_route_vote(a[2], s[2], the_route, 'yes');
+  perform vote.cast_route_vote(a[3], s[3], the_route, 'yes');
+  perform vote.cast_route_vote(a[4], s[4], the_route, 'maybe');
+  perform pg_temp.check(not exists (select 1 from public.route_vote_counts() c where c.route_id = the_route),
                         'four votes do not show');
-  perform pg_temp.check(vote.cast_route_vote(a[5], s[5], route, 'yes') = 'saved', 'the fifth account votes');
-  select * into counted from public.route_vote_counts() c where c.route_id = route;
+  perform pg_temp.check(vote.cast_route_vote(a[5], s[5], the_route, 'yes') = 'saved', 'the fifth account votes');
+  select * into counted from public.route_vote_counts() c where c.route_id = the_route;
   perform pg_temp.check(counted.yes_count = 3 and counted.maybe_count = 1 and counted.no_count = 1,
                         'five votes show as 3 yes, 1 maybe, 1 no');
 
   -- Signed out (the sign-in gone), past its time box, or banned: no more votes.
   delete from auth.sessions where id = s[5];
-  perform pg_temp.check(vote.cast_route_vote(a[5], s[5], route, 'no') = 'not_signed_in', 'a signed-out sign-in votes nothing');
+  perform pg_temp.check(vote.cast_route_vote(a[5], s[5], the_route, 'no') = 'not_signed_in', 'a signed-out sign-in votes nothing');
   update auth.sessions set not_after = now() - interval '1 second' where id = s[4];
-  perform pg_temp.check(vote.cast_route_vote(a[4], s[4], route, 'no') = 'not_signed_in', 'a sign-in past its time box votes nothing');
+  perform pg_temp.check(vote.cast_route_vote(a[4], s[4], the_route, 'no') = 'not_signed_in', 'a sign-in past its time box votes nothing');
   update auth.users set banned_until = now() + interval '1 day' where id = a[3];
-  perform pg_temp.check(vote.cast_route_vote(a[3], s[3], route, 'no') = 'not_signed_in', 'a banned account votes nothing');
+  perform pg_temp.check(vote.cast_route_vote(a[3], s[3], the_route, 'no') = 'not_signed_in', 'a banned account votes nothing');
 
   -- Who reads what, and that nobody writes, through the API roles.
   perform set_config('request.jwt.claim.sub', a[1]::text, true);
   set local role authenticated;
-  perform pg_temp.check((select count(*) from public.route_vote where route_id = route) = 1
-                        and (select user_id from public.route_vote where route_id = route) = a[1],
+  perform pg_temp.check((select count(*) from public.route_vote where route_id = the_route) = 1
+                        and (select user_id from public.route_vote where route_id = the_route) = a[1],
                         'an account reads its own vote and no one else''s');
   begin
-    insert into public.route_vote (user_id, route_id, answer) values (a[1], route, 'yes');
+    insert into public.route_vote (user_id, route_id, answer) values (a[1], the_route, 'yes');
     raise exception 'FAILED: an account wrote a vote through the API';
   exception when insufficient_privilege then null;
   end;
@@ -105,7 +105,7 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
-    perform vote.cast_route_vote(a[1], s[1], route, 'yes');
+    perform vote.cast_route_vote(a[1], s[1], the_route, 'yes');
     raise exception 'FAILED: an account ran vote.cast_route_vote';
   exception when insufficient_privilege then null;
   end;
@@ -113,7 +113,7 @@ begin
 
   perform set_config('request.jwt.claim.sub', e1::text, true);
   set local role authenticated;
-  perform pg_temp.check((select count(*) from public.route_vote where route_id = route) = 5, 'an editor reads every vote');
+  perform pg_temp.check((select count(*) from public.route_vote where route_id = the_route) = 5, 'an editor reads every vote');
   reset role;
 
   perform set_config('request.jwt.claim.sub', '', true);
@@ -123,15 +123,15 @@ begin
     raise exception 'FAILED: anon read the votes';
   exception when insufficient_privilege then null;
   end;
-  perform pg_temp.check((select yes_count from public.route_vote_counts() c where c.route_id = route) = 3,
+  perform pg_temp.check((select yes_count from public.route_vote_counts() c where c.route_id = the_route) = 3,
                         'anon reads the counts');
   reset role;
 
   -- Taken down, the route's counts go; deleting an account deletes its votes.
-  update public.route set status = 'taken_down' where id = route;
-  perform pg_temp.check(not exists (select 1 from public.route_vote_counts() c where c.route_id = route),
+  update public.route set status = 'taken_down' where id = the_route;
+  perform pg_temp.check(not exists (select 1 from public.route_vote_counts() c where c.route_id = the_route),
                         'a route taken down shows no counts');
-  perform pg_temp.check(vote.cast_route_vote(a[2], s[2], route, 'no') = 'unknown_route', 'a route taken down takes no vote');
+  perform pg_temp.check(vote.cast_route_vote(a[2], s[2], the_route, 'no') = 'unknown_route', 'a route taken down takes no vote');
   delete from auth.users where id = a[1];
   perform pg_temp.check(not exists (select 1 from public.route_vote where user_id = a[1]),
                         'deleting an account deletes its votes');
