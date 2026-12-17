@@ -112,11 +112,12 @@ export function PlaceSearchBar({
         />
       </div>
       {/*
-        Apart from the bar, so the bar keeps its height and they stay in sight with a card open,
-        when a phone hides the bar. Under the bar, between the ⓘ and the map-style pill, dropped
-        as they are (`--search-drop`), or in their row with the bar hidden; from @float, right of
-        the bar and the cards under it, level with the bar. Under an open card's sheet, as the
-        pill is; presses through the empty part reach the map.
+        "Hide boundary" and a boundary that didn't load, apart from the bar: the bar keeps its
+        height, and they stay in sight with a card open, when a phone hides the bar. Under the
+        bar, between the ⓘ and the map-style pill, dropped as they are (`--search-drop`), or in
+        their row with the bar hidden; from @float, right of the bar and the cards under it, level
+        with the bar. Under an open card's sheet, as the pill is; presses through the empty part
+        reach the map.
       */}
       <div
         className={cn(
