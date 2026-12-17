@@ -1,7 +1,7 @@
 import type { Ref } from 'react';
 
+import { APP_TAB_LABEL } from '@/shared/config/app-tabs';
 import { AppTabIcon } from '@/shared/ui/app-tab-icon';
-import { APP_TAB_LABEL } from '@/shared/ui/app-tabs';
 import { TabBar, type TabBarItem } from '@/shared/ui/tab-bar';
 
 import { mapPageHref } from './map-page';
@@ -29,11 +29,11 @@ interface BottomToolbarProps {
 }
 
 /**
- * The app's tabs on the contributor page (TabBar): Map, the public map, another page; Record; and
- * Account. History lives inside Account, which stays marked over it and takes it back there; a
- * build with no accounts has History in Account's place. The page draws one, over Record, History
- * and Account alike, and never draws it again between them: the screens slide under it, and only
- * its pill moves, to the tab marked.
+ * The app's tabs on the contributor page (TabBar): Map, the public map, another page, where the
+ * map is on show (map-page.ts); Record; and Account. History lives inside Account, which stays
+ * marked over it and takes it back there; a build with no accounts has History in Account's place.
+ * The page draws one, over Record, History and Account alike, and never draws it again between
+ * them: the screens slide under it, and only its pill moves, to the tab marked.
  */
 export function BottomToolbar({
   current = 'record',
@@ -50,7 +50,7 @@ export function BottomToolbar({
   const mapHref = mapPageHref();
   // Hold and slide the pill along the bar to another tab (use-toolbar-slide.ts).
   const openers: Record<ToolbarTab, (() => void) | undefined> = {
-    map: () => window.location.assign(mapHref),
+    map: mapHref === null ? undefined : () => window.location.assign(mapHref),
     record: onOpenRecord,
     history: onOpenHistory,
     account: onOpenAccount,
@@ -59,7 +59,8 @@ export function BottomToolbar({
     barRef,
     pillRef,
     current: marked,
-    onPick: (tab) => openers[tab]?.(),
+    // Let go on the screen's own tab, nothing; on Account over History, back to Account.
+    onPick: (tab) => (tab === current ? undefined : openers[tab]?.()),
     onTabReached: onTabPointerDown,
   });
   // The screen showing has nowhere to go: its tab is words, not a button.
@@ -69,8 +70,12 @@ export function BottomToolbar({
     onPointerDown: () => onTabPointerDown?.(tab),
     ref,
   });
-  const items: TabBarItem[] = [
-    { name: 'map', label: APP_TAB_LABEL.map, icon: <AppTabIcon tab="map" />, href: mapHref },
+  const mapItem: TabBarItem<ToolbarTab> | null =
+    mapHref === null
+      ? null
+      : { name: 'map', label: APP_TAB_LABEL.map, icon: <AppTabIcon tab="map" />, href: mapHref };
+  const items: TabBarItem<ToolbarTab>[] = [
+    ...(mapItem ? [mapItem] : []),
     { ...tabItem('record'), label: APP_TAB_LABEL.record, icon: <AppTabIcon tab="record" /> },
     hasAccount
       ? {

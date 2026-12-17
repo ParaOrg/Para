@@ -262,6 +262,7 @@ flowchart TD
   features_contribute_toolbar --> features_contribute_motion
   features_contribute_toolbar --> features_contribute_native_bridge
   features_contribute_toolbar --> features_contribute_screens
+  features_contribute_toolbar --> shared_config
   features_contribute_toolbar --> shared_ui
   features_contribute_toolbar --> shared_utils
   features_contribute_tutorial --> design_system_primitives
@@ -389,6 +390,7 @@ flowchart TD
   features_studio_public_view --> design_system_primitives
   features_studio_public_view --> features_studio_data
   shared_ui --> design_system_primitives
+  shared_ui --> shared_config
   shared_ui --> shared_hooks
   shared_ui --> shared_utils
   styles --> design_system_foundation
@@ -420,7 +422,7 @@ flowchart TD
 | `features/contribute/screens` | `design-system/primitives`, `features/contribute/api`, `features/contribute/app-update`, `features/contribute/common`, `features/contribute/consent`, `features/contribute/native`, `features/contribute/navigation`, `features/contribute/recorder`, `features/contribute/stop-notes`, `features/contribute/storage`, `features/contribute/toolbar`, `features/routes/cards`, `features/routes/map`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/contribute/stop-notes` | `design-system/primitives`, `features/contribute`, `features/contribute/account`, `features/contribute/common`, `features/contribute/map`, `features/contribute/recorder`, `features/contribute/storage`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/contribute/storage` | `features/routes/model` |
-| `features/contribute/toolbar` | `features/contribute/common`, `features/contribute/motion`, `features/contribute/native-bridge`, `features/contribute/screens`, `shared/ui`, `shared/utils` |
+| `features/contribute/toolbar` | `features/contribute/common`, `features/contribute/motion`, `features/contribute/native-bridge`, `features/contribute/screens`, `shared/config`, `shared/ui`, `shared/utils` |
 | `features/contribute/tutorial` | `design-system/primitives`, `features/contribute/common`, `features/contribute/screens`, `shared/hooks`, `shared/utils` |
 | `features/contribute/uploads` | `features/contribute/api`, `features/contribute/consent`, `features/contribute/recorder`, `features/contribute/storage`, `features/routes/model`, `shared/ui`, `shared/utils` |
 | `features/locator` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
@@ -445,7 +447,7 @@ flowchart TD
 | `shared/hooks` | — |
 | `shared/lib` | — |
 | `shared/types` | — |
-| `shared/ui` | `design-system/primitives`, `shared/hooks`, `shared/utils` |
+| `shared/ui` | `design-system/primitives`, `shared/config`, `shared/hooks`, `shared/utils` |
 | `shared/utils` | — |
 | `styles` | `design-system/foundation` |
 

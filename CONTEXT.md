@@ -460,8 +460,10 @@ page, the same bar on both (`shared/ui/tab-bar.tsx`): **Map**, the public map;
 **Record**, the contributor page's Start; and **Account**, its profile, or Sign
 in, Create an account and Forgot password for someone with no account. On the
 contributor page History is inside Account (Your recordings); a build with no
-accounts has History in Account's place. In the Android app Map opens the site
-in the phone's browser, until the app carries the public map itself.
+accounts has History in Account's place. Map is there only where the public
+map is on show: not where the site shows Coming soon, and not in the Android
+app until the app carries the public map itself; there the bar has two tabs.
+The studio's Public map panel draws the map with no tabs.
 _Avoid_: navbar, bottom nav, menu
 
 **Contributor button**:

@@ -1,6 +1,5 @@
+import type { AppTab } from '@/shared/config/app-tabs';
 import { cn } from '@/shared/utils/cn';
-
-import type { AppTab } from './app-tabs';
 
 import './app-tab-icons.css';
 

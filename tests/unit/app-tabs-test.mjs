@@ -1,10 +1,10 @@
-// The app's three tabs (src/shared/ui/app-tabs.ts), which the public map and the contributor page
+// The app's three tabs (src/shared/config/app-tabs.ts), which the public map and the contributor page
 // both draw: their order, and that each link lands where the contributor page shows that tab.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/app-tabs-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { APP_TAB_HREF, APP_TABS } from '../../src/shared/ui/app-tabs.ts';
+import { APP_TAB_HREF, APP_TABS } from '../../src/shared/config/app-tabs.ts';
 import { SCREENS } from '../../src/features/contribute/navigation/screen-routes.ts';
 import { TOOLBAR_TABS } from '../../src/features/contribute/toolbar/toolbar-tabs.ts';
 

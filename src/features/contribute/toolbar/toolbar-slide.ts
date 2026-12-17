@@ -42,8 +42,8 @@ interface ToolbarSlide {
  * Press and hold the toolbar (or drag along it) to pick its pill up and slide it along the bar;
  * the tab under the finger takes the marked colours as the pill reaches it. Let go, and the pill
  * settles on the nearest tab and that tab's screen opens, with the usual move between screens.
- * Let go on the tab it started on, or slide off far above the bar, and nothing changes. A plain
- * tap is left to the tab's own click. Screens change on release only, never on the way past.
+ * Let go on the tab it started on and the page decides; slide off far above it, nothing changes. A
+ * plain tap is left to the tab's own click. Screens change on release only, never on the way past.
  * Returns what takes its listeners off again.
  */
 export function attachToolbarSlide({
@@ -136,8 +136,7 @@ export function attachToolbarSlide({
   };
   const slideTo = (clientX: number, isTicked = true) => {
     if (!press) return;
-    const barLeft = bar.getBoundingClientRect().left;
-    const x = clientX - barLeft;
+    const x = clientX - bar.getBoundingClientRect().left;
     const all = tabs();
     const first = all[0] ?? currentTab;
     const last = all[all.length - 1] ?? currentTab;
@@ -188,6 +187,7 @@ export function attachToolbarSlide({
     settle(target);
     if (!name || name === current) {
       unpaint();
+      if (name) onPick(name);
       return;
     }
     // The picked tab keeps its colours until its screen takes over (the toolbar's `current`

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import { APP_TAB_HREF, APP_TAB_LABEL, APP_TABS, type AppTab } from '@/shared/config/app-tabs';
+
 import { AppTabIcon } from './app-tab-icon';
-import { APP_TAB_HREF, APP_TAB_LABEL, APP_TABS, type AppTab } from './app-tabs';
 import { TabBar, type TabBarItem } from './tab-bar';
 
 /** The app's tabs as a page draws them with `marked` showing: the others link to their pages. */
@@ -66,5 +67,15 @@ export const WithButtons: Story = {
   play: async ({ args, canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Record' }));
     await expect(args.items[1]?.onClick).toHaveBeenCalledOnce();
+  },
+};
+
+/** Where the map is not on show (map-hosts.ts) and in the Android app: Record and Account alone. */
+export const WithoutMap: Story = {
+  args: { items: appTabs('record').filter((item) => item.name !== 'map'), marked: 'record' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText('Map')).toBeNull();
+    await expect(canvas.getByRole('link', { name: 'Account' })).toBeVisible();
   },
 };

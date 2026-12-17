@@ -7,7 +7,7 @@ import { ErrorBoundary } from '@/shared/ui/error-boundary';
 import { useAccountGate } from './account/use-account-gate';
 import { canUpload } from './api/contribute-config';
 import { isAccountConfirmed, useAccountQuery } from './api/use-account-query';
-import { OPENABLE_SCREENS_ATTR } from './common/data-attributes';
+import { OPENABLE_SCREENS_ATTR, YOUR_RECORDINGS_ATTR } from './common/data-attributes';
 import { useLatch } from './common/use-latch';
 import { useEarlierQuestion } from './consent/use-earlier-question';
 import { FlagStopMark } from './flag-stop-mark';
@@ -36,6 +36,7 @@ import { isNativeApp } from './native-bridge/native-app';
 import { hasSeenPermissionsScreen } from './native-bridge/permissions-screen-flag';
 import { SCREENS } from './navigation/screen-routes';
 import { useAndroidBack } from './navigation/use-android-back';
+import { useReturnFocus } from './navigation/use-return-focus';
 import { useRideView, useScreenView } from './navigation/use-screen-view';
 import { pageLayout, pageScreens } from './page-layout';
 import { useRecording } from './recorder/use-recording';
@@ -255,6 +256,7 @@ export function ContributePage({ locator }: ContributePageProps) {
   useBackLayer(ride.rideId !== null, () => ride.closeTo(SCREENS.history.hash));
   useBackLayer(history.isOpen, closeHistory);
   useBackLayer(profile.isOpen, profile.close);
+  useReturnFocus(layout.isHistoryShown, layout.isProfileShown, `[${YOUR_RECORDINGS_ATTR}] button`);
 
   const historyTabRef = useRef<HTMLButtonElement>(null);
   const accountTabRef = useRef<HTMLButtonElement>(null);

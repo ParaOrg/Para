@@ -23,7 +23,7 @@ The commuter app is a React Native app built with Expo, with MapLibre React Nati
 On 2026-12-17 the owner described Para as one app with three tabs: "the app now has commuter map, record (which is the contribute), then account", and opened accounts to everyone. What is built so far is web only:
 
 - **Both web pages draw the same three tabs** (CONTEXT.md, App tabs): Map, Record and Account. The public map links to the contributor page for Record and Account and still carries no contributor code and no database client (ADR 0001, ADR 0004; `scripts/checks/check-build.mjs`).
-- **The Android app (ADR 0006) draws them too.** Its Map tab opens the site's public map in the phone's browser, because the app carries the contributor page alone. Carrying the public map inside the app is a ticket of its own (`.scratch/commuter-accounts/issues/01-android-map-tab.md`).
+- **The Android app (ADR 0006) draws Record and Account only.** It carries the contributor page alone, so it has no Map tab yet; nor has the site where it shows Coming soon. Carrying the public map inside the app is a ticket of its own (`.scratch/commuter-accounts/issues/01-android-map-tab.md`).
 
 What this asks the owner to decide, since it changes this record's premise of two apps:
 

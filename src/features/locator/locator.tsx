@@ -100,7 +100,7 @@ export function Locator({
   // map's foot: 2.5rem, clear of the studio's credit line, unless the page sets it.
   const y = docked
     ? `max(var(--dock-y, 100%), ${dockCap === 'top' ? DOCK_TOP_CSS : slide(FRAMED_SHARE)})`
-    : 'calc(100% - max(env(safe-area-inset-bottom), var(--dock-foot, 0px)))';
+    : 'calc(100% - max(var(--map-safe-bottom,env(safe-area-inset-bottom)), var(--dock-foot, 0px)))';
   const button = (
     <LocatorButton
       mode={mode}

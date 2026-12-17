@@ -539,9 +539,25 @@ await mapIdle(page);
 // serves every phone this suite opens.
 const isHotspotTapOn = (await page.locator('[data-hotspot-taps="on"]').count()) > 0;
 
+// The App tabs under the map, on a host where the map is on show (map-hosts.ts): Map marked, and
+// Record and Account the contributor page's.
+const appTabs = await page.evaluate(() => {
+  const nav = document.querySelector('nav[aria-label="Screens"]');
+  const tab = (name) => nav?.querySelector(`[data-tab="${name}"]`);
+  return {
+    marked: nav?.querySelector('[aria-current="page"]')?.getAttribute('data-tab') ?? null,
+    mapHref: tab('map')?.getAttribute('href') ?? null,
+    record: tab('record')?.getAttribute('href') ?? null,
+    account: tab('account')?.getAttribute('href') ?? null,
+  };
+});
 check(
-  'no Contributor button is on the public map',
-  (await page.getByTestId('contributor-button').count()) === 0,
+  'the App tabs stand under the public map: Map marked, Record and Account to the contributor page',
+  appTabs.marked === 'map' &&
+    appTabs.mapHref === null &&
+    appTabs.record === '/contribute/' &&
+    appTabs.account === '/contribute/#profile',
+  JSON.stringify(appTabs),
 );
 
 /**
@@ -6596,6 +6612,27 @@ if (runsPart(3)) {
     '  and the first card comes back at Low',
     (await explore.getAttribute('data-rest').catch(() => null)) === 'low',
     `${await explore.getAttribute('data-rest').catch(() => null)}`,
+  );
+  // The App tabs in their own strip under the map, whose box clips every card: the card at Low
+  // shows above the bar's top, and nothing of the bar reaches up into the map.
+  const lowOverTabs = await explore
+    .evaluate((e) => {
+      const bar = document.querySelector('nav[aria-label="Screens"]')?.getBoundingClientRect();
+      const map = document.querySelector('[data-dock-host]')?.getBoundingClientRect();
+      if (!bar || !map) return null;
+      return {
+        barTop: Math.round(bar.top),
+        mapBottom: Math.round(map.bottom),
+        cardTop: Math.round(e.getBoundingClientRect().top),
+      };
+    })
+    .catch(() => null);
+  check(
+    '  the first card at Low stands above the App tabs, which never cover it',
+    !!lowOverTabs &&
+      lowOverTabs.barTop >= lowOverTabs.mapBottom - 1 &&
+      lowOverTabs.cardTop < lowOverTabs.mapBottom,
+    JSON.stringify(lowOverTabs),
   );
 
   // A line of one route, tapped where nothing else runs on a fresh page: its trip, at the middle.

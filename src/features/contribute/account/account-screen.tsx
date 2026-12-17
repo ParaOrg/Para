@@ -7,7 +7,7 @@ import { CommuteStats, type CommuteStatsState } from './commute-stats';
 import { GeneralBar } from './general-bar';
 import { LogoutConfirm } from './logout-confirm';
 import { ProfileCard } from './profile-card';
-import { SCREEN_HASH_ATTR } from '../common/data-attributes';
+import { SCREEN_HASH_ATTR, YOUR_RECORDINGS_ATTR } from '../common/data-attributes';
 import { useClosedWhenHidden } from '../common/use-closed-when-hidden';
 import { useScreenEntry } from '../motion/use-screen-entry';
 import { SCREENS } from '../navigation/screen-routes';
@@ -79,12 +79,14 @@ export function AccountScreen({
               General
             </h2>
             <div className="flex flex-col">
-              <GeneralBar
-                icon="history"
-                label="Your recordings"
-                hasChevron
-                onClick={onOpenHistory}
-              />
+              <div {...{ [YOUR_RECORDINGS_ATTR]: '' }} className="contents">
+                <GeneralBar
+                  icon="history"
+                  label="Your recordings"
+                  hasChevron
+                  onClick={onOpenHistory}
+                />
+              </div>
               <GeneralBar
                 icon="settings"
                 label="Account settings"

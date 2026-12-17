@@ -61,8 +61,10 @@ export function MapCreditsDock({
           (isInCorner
             ? 'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem)] left-[calc(1rem+env(safe-area-inset-left))] ' +
               '@float:right-[calc(1rem+env(safe-area-inset-right))] @float:left-auto'
-            : 'bottom-full left-[calc(0.75rem+env(safe-area-inset-left))] @float:top-auto @float:bottom-[max(0.75rem,env(safe-area-inset-bottom))] @float:mb-0 ' +
-              (isDocked ? 'mb-3' : 'mb-[max(0.75rem,env(safe-area-inset-bottom))]'))
+            : 'bottom-full left-[calc(0.75rem+env(safe-area-inset-left))] @float:top-auto @float:bottom-[max(0.75rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))] @float:mb-0 ' +
+              (isDocked
+                ? 'mb-3'
+                : 'mb-[max(0.75rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))]'))
         }
       >
         <CreditsButton ref={buttonRef} onClick={onOpen} size={isInCorner ? 'sm' : 'md'} />

@@ -35,6 +35,7 @@ export function SignInScreen({
 }: SignInScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const mapHref = mapPageHref();
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof SignInFields, string>>>({});
 
   const handleSubmit = () => {
@@ -72,8 +73,8 @@ export function SignInScreen({
             disabled={isBusy}
             onClick={onForgotPassword}
           />
-          {/* The Map tab's way back: signed out, this page draws no tabs. */}
-          <ButtonLink variant="plain" label="Go to the map" href={mapPageHref()} />
+          {/* The Map tab's way back, where the map is on show: signed out, this page draws no tabs. */}
+          {mapHref && <ButtonLink variant="plain" label="Go to the map" href={mapHref} />}
         </>
       }
     >

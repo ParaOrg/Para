@@ -2,11 +2,10 @@ import type { ReactNode, Ref } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-/** The attribute each tab carries, its name as its value: what a pill or a slide finds it by. */
-export const TAB_ATTR = 'data-tab';
+import { TAB_ATTR } from './tab-attr';
 
-export interface TabBarItem {
-  name: string;
+export interface TabBarItem<TName extends string = string> {
+  name: TName;
   label: string;
   /** A 24-square drawing in currentColor (AppTabIcon). */
   icon: ReactNode;
@@ -20,10 +19,10 @@ export interface TabBarItem {
   ref?: Ref<HTMLButtonElement>;
 }
 
-interface TabBarProps {
-  items: readonly TabBarItem[];
+interface TabBarProps<TName extends string> {
+  items: readonly TabBarItem<TName>[];
   /** The tab marked: the screen showing, or the one a screen inside it belongs to. */
-  marked: string;
+  marked: NoInfer<TName>;
   /** The bar, for a page that slides its pill along it. */
   barRef?: Ref<HTMLDivElement>;
   /**
@@ -42,7 +41,13 @@ const TAB = 'relative flex min-w-18 flex-col items-center rounded-full py-1 text
  * words, the marked one dark on the pill, the rest grey. A tab is a link to another page, a
  * button for a screen of this one, or plain words for the screen showing.
  */
-export function TabBar({ items, marked, barRef, pillRef, barClassName }: TabBarProps) {
+export function TabBar<TName extends string>({
+  items,
+  marked,
+  barRef,
+  pillRef,
+  barClassName,
+}: TabBarProps<TName>) {
   return (
     <nav aria-label="Screens" className="flex justify-center">
       <div
