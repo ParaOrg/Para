@@ -1,7 +1,7 @@
 import type { CardFill } from '@/design-system/primitives/button-look';
 
-import blobInverse from './route-card-blob-inverse.svg';
-import blobPrimary from './route-card-blob-primary.svg';
+import blobInverse from './route-card-blob-inverse.webp';
+import blobPrimary from './route-card-blob-primary.webp';
 import type { Livery } from '../model/liveries';
 
 /**
@@ -94,17 +94,21 @@ export const CARD_SHADOW_SELECTED = {
 // only 4px round the shape, which cut the 64px glow into hard edges on any card wider than 547px
 // (the docked list at 640, a tablet) — widened to the whole image, as the inner blur and the
 // Inverse file already are.
+//
+// The cards show each SVG as Chrome draws it, saved as a WebP (scripts/assets/make-card-blobs.mjs),
+// the Inverse Blob's 2px softening drawn in: an SVG's 64px blur is drawn again for every strip of
+// the page rastered, and a press on a card in the route list redrew it for every card near.
 export const CARD_BLOB = {
-  jeep: { src: blobPrimary, className: '' },
-  'uv-express': { src: blobInverse, className: 'blur-[2px]' },
-  ejeep: { src: blobInverse, className: 'blur-[2px]' },
-  bus: { src: blobPrimary, className: '' },
-  'light-rail-way-one': { src: blobPrimary, className: '' },
-  'light-rail-way-two': { src: blobPrimary, className: '' },
-  'metro-rail-way-three': { src: blobPrimary, className: '' },
-  ferry: { src: blobPrimary, className: '' },
-  'edsa-carousel': { src: blobPrimary, className: '' },
-} satisfies Record<Livery, { src: string; className: string }>;
+  jeep: blobPrimary,
+  'uv-express': blobInverse,
+  ejeep: blobInverse,
+  bus: blobPrimary,
+  'light-rail-way-one': blobPrimary,
+  'light-rail-way-two': blobPrimary,
+  'metro-rail-way-three': blobPrimary,
+  ferry: blobPrimary,
+  'edsa-carousel': blobPrimary,
+} satisfies Record<Livery, string>;
 
 // Pixels, all three, like the glow inside the file: the rem scale (-top-50.25) would drift from the
 // image at a larger default text size.
