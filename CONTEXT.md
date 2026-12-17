@@ -355,6 +355,24 @@ on a route running mainly east–west. Vice Versa turns every route at once.
 A hintuan's card goes by the compass alone. The studio shows each route as
 drawn, outbound first.
 
+**Near you** / **Around here** (on the public map):
+With no card open, the routes a commuter can catch within 400 m, in a straight
+line, of their own place while the camera is on them (Near you), or of the
+centre circle once they have moved the map (Around here; the locate button
+brings Near you back). A heading per hintuan or terminal to board at, nearest
+first, with the walk there ("3 min walk · 220 m", at 80 m a minute), then its
+routes as RouteCards: each route at its nearest place only, never where it
+ends. With none within 400 m, the nearest three within 2 km. Above the explore
+cards, in their sheet. Worked out on the phone from the published map; the
+place never leaves it (ADR 0004).
+_Avoid_: nearby stops, routes near me
+
+**Centre circle**:
+The ring at the centre of the map in sight, above the sheet, 400 m in radius on
+the ground, shown once the commuter moves the map: what Around here lists. It
+hides while a card is open, and further out than zoom 13, where the sheet asks
+to zoom in.
+
 **Stripe** (on the public map):
 A road mode's line on a road from zoom 15, in its card's colour, beside the
 stripes of the other modes that run there: jeep, bus, UV Express, E-Jeep and

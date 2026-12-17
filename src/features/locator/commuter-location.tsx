@@ -30,8 +30,7 @@ interface Props {
   snap: Snap;
   /** Where the commuter should sit from the map's centre, clear of the card on show (useCardCamera's clearOfOpen). */
   offset: () => [number, number];
-  /** The map's 'load' is in and it has not failed (MapView's onLoadedChange). */
-  isMapLoaded: boolean;
+  isMapLoaded: boolean; // The map's 'load' is in and it has not failed (MapView's onLoadedChange).
   /** The designs MapView was handed, for the pill's card: the public map's by default, the studio's its own. */
   basemaps?: readonly Basemap[];
   basemapThumbnails?: Readonly<Record<string, string>>;
@@ -52,17 +51,17 @@ interface Props {
   onWhere?: (where: CommuterWhere | null) => void;
   /** What the locator has to say, for the page's problem toast; null once a fix comes (Locator). */
   onNote?: (note: LocatorNote | null) => void;
+  onFollowingChange?: (isOnCommuter: boolean) => void; // The camera on them or let go ("Near you").
 }
 
 /**
  * The commuter's own position, when they ask for it, and the camera with them, kept clear of the
  * card on show, as a picked hintuan is. The button, and the dot on the map with its moods and gaze.
  *
- * A child of PublicMapApp, not hooks of it: a fix, a turn of the phone and the
- * dot's moods, a second apart, render this alone. As hooks of the page they
- * would re-render it once or twice a second, drawing the same thing, for
- * nothing while location is on. Its camera still moves at the page's turn
- * (`cameraTurn`).
+ * A child of PublicMapApp, not hooks of it: a fix, a turn of the phone and the dot's moods, a second
+ * apart, render this alone. As hooks of the page they would re-render it once or twice a second,
+ * drawing the same thing, for nothing while location is on. Its camera still moves at the page's
+ * turn (`cameraTurn`).
  */
 export function CommuterLocation({
   ref,
@@ -81,6 +80,7 @@ export function CommuterLocation({
   hushedAt,
   onWhere,
   onNote,
+  onFollowingChange,
 }: Props) {
   const locator = useLocator(map, { compass: coarse, snap, offset, cameraTurn });
   // Asks for the location, or brings the camera back to the commuter, as the button's first taps
@@ -96,21 +96,22 @@ export function CommuterLocation({
   const { mood, face, beat, poke } = useLocatorMood(locator);
   // Told to the page by shouldTell; a fix lost says null, and found again says it afresh.
   const told = useRef<CommuterWhere | null>(null);
-  const latestOnWhere = useRef(onWhere);
+  const latest = useRef({ onWhere, onFollowingChange });
   useEffect(() => {
-    latestOnWhere.current = onWhere;
+    latest.current = { onWhere, onFollowingChange };
   });
+  useEffect(() => latest.current.onFollowingChange?.(isOnCommuter), [isOnCommuter]);
   const fix = locator.fix;
   useEffect(() => {
     if (!fix) {
-      if (told.current) latestOnWhere.current?.(null);
+      if (told.current) latest.current.onWhere?.(null);
       told.current = null;
       return;
     }
     const where = { at: fix.at, accuracyM: fix.accuracy };
     if (!shouldTell(told.current, where)) return;
     told.current = where;
-    latestOnWhere.current?.(where);
+    latest.current.onWhere?.(where);
   }, [fix]);
   // …and its gaze: at what was just picked, for three seconds (dot-gaze.ts);
   // ‹ and ✕ are hushed, so going back picks nothing.

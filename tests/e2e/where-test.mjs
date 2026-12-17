@@ -301,6 +301,19 @@ check(
   (await mode()) === 'TrackedLocation' && (await button.getAttribute('data-state')) === 'on',
   `${await mode()}`,
 );
+// The camera on them, the idle sheet lists what they can catch near them (IdleSheet), and the
+// centre circle stays hidden: it is for a map they moved.
+const nearbyTitle = () =>
+  page
+    .locator('[data-testid="nearby-routes"] h2')
+    .textContent({ timeout: 1000 })
+    .catch(() => null);
+check(
+  '  the sheet lists the routes near them, Near you, with no circle',
+  (await until(async () => (await nearbyTitle()) === 'Near you', 8000)) &&
+    (await page.locator('[data-testid="nearby-circle"][data-shown]').count()) === 0,
+  `${await nearbyTitle()}`,
+);
 
 // A walk east at 2 m/s: one fix a second.
 let p = P0;

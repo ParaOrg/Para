@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
+import { NearbyRoutes } from '@/features/routes/cards/nearby-routes';
+
 import { ExploreCards } from './explore-cards';
 
 const meta = {
@@ -81,5 +83,25 @@ export const OnWideMap: Story = {
       top: 0,
       width: 384,
     });
+  },
+};
+
+/**
+ * The routes near above them, in the same sheet (IdleSheet): here the circle's "zoom in", the
+ * shortest of its states. Lowered, 80 show its title.
+ */
+export const OnPhoneWithRoutesNear: Story = {
+  decorators: [mapOf('w-98.25')],
+  args: {
+    lead: <NearbyRoutes title="Around here" state={{ kind: 'zoom-in' }} onRoute={fn()} />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const headings = canvas.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    await expect(headings).toEqual([
+      'Around here',
+      'Ways to explore our app',
+      'Help make Para better',
+    ]);
   },
 };

@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import { cn } from '@/shared/utils/cn';
@@ -15,6 +15,8 @@ interface ExploreCardsProps {
   onRest?: (snap: Snap, rest: ExploreRest) => void;
   /** Where they stand as they come: whole on a first visit, Low as a card closes. */
   startsAt?: ExploreRest;
+  /** Above them in the same sheet: the routes near (NearbyRoutes), when there are any to list. */
+  lead?: ReactNode;
 }
 
 /**
@@ -24,9 +26,10 @@ interface ExploreCardsProps {
  * them to Low and back, resting at one or the other (useExploreSheet), the locate-me column
  * standing 16 over them; in the top-left corner where the cards float (`@float:`, Desktop
  * 4879:36258), 384 wide as the route list's panel, still. They have no ✕ and never hide while no
- * card is open: they go when one opens and come back when it closes.
+ * card is open: they go when one opens and come back when it closes. `lead` stands above them,
+ * at the top of the sheet, so Low shows its title.
  */
-export function ExploreCards({ onLocate, onRest, startsAt }: ExploreCardsProps) {
+export function ExploreCards({ onLocate, onRest, startsAt, lead }: ExploreCardsProps) {
   const own = useRef<HTMLDivElement>(null);
   const sheet = useExploreSheet(own, onRest, startsAt);
   const isOpen = sheet.rest === 'open';
@@ -58,6 +61,7 @@ export function ExploreCards({ onLocate, onRest, startsAt }: ExploreCardsProps) 
       >
         {isOpen ? 'Lower these cards' : 'Raise these cards'}
       </button>
+      {lead}
       <WaysToExplore onLocate={onLocate} />
       <DonationCard />
     </div>

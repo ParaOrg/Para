@@ -48,16 +48,17 @@ import { cn } from '@/shared/utils/cn';
 import { CreditsAndWhatsNew } from './credits-and-whats-new';
 import { DonationCard } from './donation-card';
 import { FilterOverLocate } from './filter-over-locate';
-import { ExploreCards, PageToasts, PlaceSearchBar } from './lazy-parts';
+import { IdleSheet } from './idle-sheet';
+import { PageToasts, PlaceSearchBar } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
 import type { PageToastsProps, SaidNote } from './page-toasts';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
 import { useCommuterWhere } from './use-commuter-where';
-import type { ExploreRest } from './use-explore-sheet';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
+import { useRoutesNear } from './use-routes-near';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
 /**
@@ -120,20 +121,18 @@ export function PublicMapApp() {
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  const { where, handleWhere } = useCommuterWhere(nearer.locate);
+  const near = useRoutesNear(); // "Near you", or "Around here" round the circle (IdleSheet).
+  const { where, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
 
-  // The route list, a hotspot's card and the trip opened from either, the camera with them and
-  // what the lit routes wear (useRouteCards); RouteCards draws them.
+  // The route list, a hotspot's card, a trip from either, their camera and lit routes (useRouteCards).
   const routeCards = useRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
   const { cards, camera } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
-  const [exploreRest, setExploreRest] = useState<ExploreRest>('open'); // Whole, then Low once a card opened.
-  if (cards.open && exploreRest === 'open') setExploreRest('low'); // Back from a card: Low (the owner).
 
   // The commuter's position, dot and camera live in CommuterLocation, so a fix, the compass and
   // the dot's moods render it alone. Its camera moves here, at this page's turn: after the cards'
@@ -231,6 +230,7 @@ export function PublicMapApp() {
               hushedAt={hushedAt}
               onWhere={handleWhere}
               onNote={handleLocatorNote}
+              onFollowingChange={near.handleFollowing}
             />
           }
           underCards={
@@ -326,16 +326,16 @@ export function PublicMapApp() {
           )}
           listEnd={<DonationCard isListEnd />}
         />
-        {/* With nothing open: ways to explore, and the donation card (Figma 4852:35066). */}
-        {!cards.open && (
-          <Suspense fallback={null}>
-            <ExploreCards
-              onLocate={() => locator.current?.locate()}
-              startsAt={exploreRest}
-              onRest={(snap) => cards.setIdleSnap(snap)}
-            />
-          </Suspense>
-        )}
+        {/* With nothing open: routes near, ways to explore and the donation card (4852:35066). */}
+        <IdleSheet
+          map={map}
+          near={near}
+          saved={saved}
+          hotspots={hotspots}
+          cards={cards}
+          onRoute={camera.openTrip}
+          onLocate={() => locator.current?.locate()}
+        />
       </div>
       <CreditsAndWhatsNew credits={credits} isWhatsNewOpen={isWhatsNewOpen} />
     </div>
