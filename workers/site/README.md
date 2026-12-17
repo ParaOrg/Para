@@ -1,32 +1,37 @@
 # para (the site's Worker)
 
-The Worker that serves the site, `para` (`wrangler.jsonc` at the repo root). Every address but the hashed
-bundles (`/assets/`), the icons and the published map's JSON runs this script first (`run_worker_first`), and
-is served from `dist/` as before, but for what follows. It answers one address, `/api/report`, a commuter's route report, redirects `/app` and
-everything under it to the map (302): the download page that was there is gone, and old links and the
-posters' QR codes still land somewhere. It serves the published signboards (below). On the production
-hosts it shows Coming soon (below). Its record and ADR are in
-open draft PR #909, not yet merged;
-ADR 0010 is now another decision, so #909's ADR takes the next free number, 0012, when it resumes.
+The Worker that serves the site, `para` (`wrangler.jsonc` at the repo root). Every address runs this script
+first (`"run_worker_first": true`) and is served from `dist/` as before, but for what follows. It answers one
+address, `/api/report`, a commuter's route report, redirects `/app` and everything under it to the map
+(302): the download page that was there is gone, and old links and the posters' QR codes still land
+somewhere. It serves the published signboards (below). On the production site it shows Coming soon
+(below). Its record and ADR are in open draft PR #909, not yet merged; ADR 0010 is now another decision,
+so #909's ADR takes the next free number, 0012, when it resumes.
 
 ## Coming soon, on the production site
 
-Para is not out yet. On `www.para-commute.org`, `para-commute.org` and `para.<account>.workers.dev`
-(`src/coming-soon.ts`):
+Para is not out yet. On every host but a Preview's (`<name>-para.para-ph-info.workers.dev`, staging's among
+them) and a local server's, so on `www.para-commute.org`, `para-commute.org`, `para.para-ph-info.workers.dev`
+and any other name that reaches the Worker, a trailing dot included (`src/coming-soon.ts`):
 
 - **Every page** (an HTML answer) is answered with `public/coming-soon/index.html` at its own address, 200,
   with `X-Robots-Tag: noindex`, but for `/studio/`, `/contribute/` and `/coming-soon/` themselves. An
-  address with no file, which the map's page answers, is Coming soon too, except under the three kinds of
-  file that skip the script (`/assets/*`, `/icons/*`, `/data/*.json`): a made-up address there still gets
-  the map's page. `"run_worker_first": true` would close that, at a Worker request for every file.
+  address with no file, which the map's page answers, is Coming soon too, under any folder.
 - **`/sw.js`** is the retiring worker (`src/retiring-worker.ts`): a phone that installed the map finds it at
   its next update check, and it deletes the map's stores, removes itself and reloads the map's open tabs
   onto Coming soon. The contributor page's worker and stores, and the editor's open tabs, are left alone.
-- **Files** (scripts, styles, pictures, `/data/`, `/robots.txt`) and `/api/*` are served as on any host.
+- **Files** (scripts, styles, pictures, `/data/`, `/robots.txt`) and `/api/*` are served as on any host, with
+  one read of `dist/` each. Every address is a Worker request, the files' too (`docs/operations.md`,
+  Costs and limits).
+- **The studio's Public map panel** frames `/?studio-public=1`, so on production it shows Coming soon:
+  Coming soon may be framed by its own site, never by another. Check the published map in that panel on
+  staging while Coming soon is on.
+- **Crawlers** may read every page (`public/robots.txt` disallows nothing): they have to fetch a page to
+  see its `noindex`, and the map's old listings leave the search engines only once they have. Add
+  `Disallow: /` once they are gone.
 
-Every branch's Preview, staging's among them, keeps the map. To put the map on show, take
-`servePage` out of `src/index.ts` and `run_worker_first` back to the paths it needs, and open
-`public/robots.txt`.
+Every Preview, staging's among them, keeps the map. To put the map on show, take `servePage` out of
+`src/index.ts`, and `run_worker_first` back to the paths the script needs.
 
 ## /data/signboards/*
 

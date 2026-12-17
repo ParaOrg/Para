@@ -1,10 +1,11 @@
 /**
- * The production site shows "Coming soon" in place of the map, so the map is not on show yet.
- * Only the production site does: www.para-commute.org, the bare domain, and the Worker's own
- * workers.dev address, para.<account>.workers.dev. Every branch's Preview
- * (<branch>-para.<account>.workers.dev), the staging site among them, keeps the map, so it can
- * still be built and checked there. The editor (/studio/) and the contributor page (/contribute/)
- * work as before on every host.
+ * The production site shows "Coming soon" in place of the map, so the map is not on show yet:
+ * www.para-commute.org, the bare domain, the Worker's own workers.dev address, and any other name
+ * that reaches the Worker. Only the hosts that are meant to show the map keep it: every branch's
+ * Preview and version preview (<name>-para.para-ph-info.workers.dev), the staging site among them,
+ * and a local server. The list is of the map's hosts, not production's, so a name no one thought
+ * of (www.para-commute.org. with its trailing dot) shows Coming soon. The editor (/studio/) and the
+ * contributor page (/contribute/) work as before on every host.
  *
  * The map's installed copy (its offline worker, /sw.js) is retired there too: see
  * retiring-worker.ts.
@@ -28,13 +29,14 @@ export const COMING_SOON_PATH = '/coming-soon/';
  */
 const KEPT_PAGES = ['/studio/', '/contribute/', COMING_SOON_PATH];
 
-/** The production site's hosts: the custom domain, bare and www, and the Worker's workers.dev name. */
+/** A Preview's or a version preview's address: `<name>-para`, never the Worker's own `para.`. */
+const PREVIEW_HOST = /^[a-z0-9-]+-para\.para-ph-info\.workers\.dev$/;
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+
+/** Whether `hostname` shows Coming soon: every host but a Preview's and a local server's. */
 export function isComingSoonHost(hostname: string): boolean {
-  return (
-    hostname === 'www.para-commute.org' ||
-    hostname === 'para-commute.org' ||
-    /^para\.[a-z0-9-]+\.workers\.dev$/.test(hostname)
-  );
+  const name = hostname.toLowerCase().replace(/\.$/, '');
+  return !PREVIEW_HOST.test(name) && !LOCAL_HOSTS.includes(name);
 }
 
 /**
@@ -56,6 +58,13 @@ interface Assets {
 const pageRequest = (url: URL | string, request: Request, headers = request.headers): Request =>
   new Request(url, { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers });
 
+/**
+ * Whether an address names a file, by its extension: a script, a picture, the published map's
+ * JSON. A 304 for one is passed on as it is. An address with no extension, or an .html one, may be
+ * the map's page a browser kept, and is asked again.
+ */
+const isFileAddress = (pathname: string): boolean => /\.(?!html?$)[a-z0-9]+$/i.test(pathname);
+
 /** The request without its validators, so the files answer with the file and its type, not 304. */
 function unconditional(request: Request): Request {
   const headers = new Headers(request.headers);
@@ -74,8 +83,13 @@ export async function servePage(request: Request, assets: Assets): Promise<Respo
   if (!isComingSoonHost(url.hostname)) return assets.fetch(request);
   if (url.pathname === MAP_WORKER_PATH) return retiringWorkerResponse();
   let response = await assets.fetch(request);
-  // A browser that kept the map's page asks with its validator: a 304 would show it that copy.
-  if (response.status === 304 && !KEPT_PAGES.includes(url.pathname)) {
+  // A browser that kept the map's page asks with its validator: a 304 would show it that copy. A
+  // file's 304, or any 200 that is not a page, is answered with this one fetch.
+  if (
+    response.status === 304 &&
+    !KEPT_PAGES.includes(url.pathname) &&
+    !isFileAddress(url.pathname)
+  ) {
     response = await assets.fetch(unconditional(request));
   }
   if (!response.ok || !showsComingSoon(url.pathname, response.headers.get('content-type'))) {

@@ -14,18 +14,30 @@ import {
 
 import { readWranglerConfig, runsWorkerFirst } from './fixtures/run-worker-first.mjs';
 
-test('the production site shows it: the custom domain, bare and www, and the Worker on workers.dev', () => {
-  for (const host of ['www.para-commute.org', 'para-commute.org', 'para.para-ph-info.workers.dev'])
+test('the production site shows it: the custom domain, bare and www, the Worker on workers.dev, and any name no one listed', () => {
+  for (const host of [
+    'www.para-commute.org',
+    'para-commute.org',
+    'para.para-ph-info.workers.dev',
+    'www.para-commute.org.',
+    'para.para-ph-info.workers.dev.',
+    'WWW.Para-Commute.org',
+    'tiles.para-commute.org',
+    'para-commute.org.example.com',
+    'staging-para.other-account.workers.dev',
+    'para.para-ph-info.workers.dev.example.com',
+  ])
     assert.equal(isComingSoonHost(host), true, host);
 });
 
-test('every Preview keeps the map, staging among them, and so does a local server', () => {
+test('every Preview keeps the map, staging and version previews among them, and so does a local server', () => {
   for (const host of [
     'staging-para.para-ph-info.workers.dev',
+    'staging-para.para-ph-info.workers.dev.',
     'claude-coming-soon-para.para-ph-info.workers.dev',
-    'tiles.para-commute.org',
+    '1a2b3c4d-para.para-ph-info.workers.dev',
     'localhost',
-    'para-commute.org.example.com',
+    '127.0.0.1',
   ])
     assert.equal(isComingSoonHost(host), false, host);
 });
@@ -68,7 +80,15 @@ function assets(pages = {}, { etag } = {}) {
 const COMING_SOON = { [COMING_SOON_PATH]: { body: 'coming soon', type: 'text/html' } };
 
 test('on the production site, / and any other page answer with Coming soon, 200 and noindex', async () => {
-  for (const path of ['/', '/?route=12', '/route/123', '/studio/review', '/assets-gone']) {
+  for (const path of [
+    '/',
+    '/?route=12',
+    '/route/123',
+    '/studio/review',
+    '/assets/made-up.js',
+    '/icons/made-up',
+    '/data/made-up.json',
+  ]) {
     const binding = assets(COMING_SOON);
     const response = await servePage(new Request(`https://www.para-commute.org${path}`), binding);
     assert.equal(response.status, 200, path);
@@ -86,6 +106,25 @@ test("a browser that kept the map's page still gets Coming soon, never a 304 ont
   const response = await servePage(request, binding);
   assert.equal(response.status, 200);
   assert.equal(await response.text(), 'coming soon');
+});
+
+test("a file's 304 is passed on with one read of the files", async () => {
+  const asked = [];
+  const binding = {
+    fetch: async (request) => {
+      asked.push(new URL(request.url).pathname);
+      return new Response(null, { status: 304 });
+    },
+  };
+  for (const path of ['/data/index.v6.json', '/assets/index-abc.js', '/contribute/sw.js']) {
+    asked.length = 0;
+    const request = new Request(`https://www.para-commute.org${path}`, {
+      headers: { 'if-none-match': '"file"' },
+    });
+    const response = await servePage(request, binding);
+    assert.equal(response.status, 304, path);
+    assert.deepEqual(asked, [path], path);
+  }
 });
 
 test('on a Preview, / is the map, asked once', async () => {
@@ -129,7 +168,7 @@ test('on the production site, a redirect the files answer with is passed on as i
   assert.equal(response.headers.get('location'), '/studio/');
 });
 
-test('wrangler.jsonc runs the Worker first for every page address, and not for the bulk files', () => {
+test('wrangler.jsonc runs the Worker first for every address, files and made-up ones too', () => {
   const rules = readWranglerConfig().assets.run_worker_first;
   for (const path of [
     '/',
@@ -146,8 +185,10 @@ test('wrangler.jsonc runs the Worker first for every page address, and not for t
     '/api/report',
     '/data/signboards/a.svg',
     '/data/nothing',
+    '/assets/index-abc.js',
+    '/assets/made-up.js',
+    '/icons/favicon.png',
+    '/data/index.v6.json',
   ])
     assert.equal(runsWorkerFirst(rules, path), true, path);
-  for (const path of ['/assets/index-abc.js', '/icons/favicon.png', '/data/index.v6.json'])
-    assert.equal(runsWorkerFirst(rules, path), false, path);
 });

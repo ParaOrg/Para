@@ -17,8 +17,9 @@ export function readWranglerConfig() {
 const escape = (text) => text.replace(/[-/\\^$+?.()|[\]{}]/g, '\\$&');
 const patternOf = (glob) => new RegExp(`^${glob.split('*').map(escape).join('.*')}$`);
 
-/** Whether `pathname` runs the Worker first under `rules`. */
+/** Whether `pathname` runs the Worker first under `rules`: `true` is every address. */
 export function runsWorkerFirst(rules, pathname) {
+  if (typeof rules === 'boolean') return rules;
   const negative = rules.filter((r) => r.startsWith('!')).map((r) => patternOf(r.slice(1)));
   const positive = rules.filter((r) => !r.startsWith('!')).map(patternOf);
   return positive.some((p) => p.test(pathname)) && !negative.some((p) => p.test(pathname));

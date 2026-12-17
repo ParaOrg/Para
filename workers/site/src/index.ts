@@ -6,11 +6,10 @@ import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
 
 /**
- * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first) but
- * the hashed bundles, the icons and the published map's JSON: /api/report is the route report,
- * /app/ redirects to the map, the signboards are read from R2 (signboards.ts), and any other
- * address is the built file, with Coming soon in the map's place on the production site
- * (coming-soon.ts).
+ * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first):
+ * /api/report is the route report, /app/ redirects to the map, the signboards are read from R2
+ * (signboards.ts), and any other address is the built file, with Coming soon in the map's place on
+ * the production site (coming-soon.ts).
  */
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
