@@ -11,8 +11,10 @@ interface Circle {
 }
 
 export interface RoutesNear {
-  /** Listed near the commuter, around the circle, or nothing (nearbyFrom). */
+  /** Where the sheet lists from: near the commuter, around the circle, or nothing. */
   from: NearbyFrom;
+  /** The circle is drawn: the commuter moved the map off themselves (nearbyFrom). */
+  isCircleShown: boolean;
   /** The point listed from; null until there is one. */
   at: LngLat | null;
   /** Around the circle, with the map further out than NEARBY_MIN_ZOOM: the sheet asks to zoom in. */
@@ -31,14 +33,18 @@ export interface RoutesNear {
  * The public map's "Near you" and "Around here": which point the idle sheet lists routes near, kept
  * in memory on the phone alone (ADR 0004). Each piece changes only when the routes could: the
  * commuter's place each 50 m, the circle's centre once it moved 50 m or crossed NEARBY_MIN_ZOOM,
- * so a fix or a small nudge of the map does not render the page.
+ * so a fix or a small nudge of the map does not render the page. The circle's first pan off the
+ * commuter keeps Near you listed till the map rests, so the sheet does not empty under the finger;
+ * a later pan keeps the last circle's list till then. Back on the commuter, the circle is let go.
  */
 export function useRoutesNear(): RoutesNear {
   const [commuterAt, setCommuterAt] = useState<LngLat | null>(null);
   const [isOnCommuter, setIsOnCommuter] = useState(false);
   const [hasMovedMap, setHasMovedMap] = useState(false);
   const [circle, setCircle] = useState<Circle>({ at: null, isFar: false });
-  const from = nearbyFrom({ hasFix: commuterAt !== null, isOnCommuter, hasMovedMap });
+  const live = nearbyFrom({ hasFix: commuterAt !== null, isOnCommuter, hasMovedMap });
+  const isBeforeRest = live === 'circle' && circle.at === null;
+  const from = isBeforeRest && commuterAt ? 'commuter' : live;
 
   const handleSettle = (at: LngLat, zoom: number) =>
     setCircle((last) => {
@@ -47,12 +53,18 @@ export function useRoutesNear(): RoutesNear {
       return next === last.at && isFar === last.isFar ? last : { at: next, isFar };
     });
 
+  const handleFollowing = (isOn: boolean) => {
+    setIsOnCommuter(isOn);
+    if (isOn) setCircle({ at: null, isFar: false });
+  };
+
   return {
     from,
+    isCircleShown: live === 'circle',
     at: from === 'commuter' ? commuterAt : from === 'circle' ? circle.at : null,
     isFar: from === 'circle' && circle.isFar,
     locate: setCommuterAt,
-    handleFollowing: setIsOnCommuter,
+    handleFollowing,
     handleMoved: () => setHasMovedMap(true),
     handleSettle,
   };

@@ -1,8 +1,9 @@
 import { M_PER_DEG, haversine, type LngLat } from '@/shared/utils/geo';
 
+import { boardingPlaces } from './boarding-places';
 import type { Hotspot, HotspotLink } from './hotspots';
 import { roundedWalkM } from './landmark-goal';
-import { isDrawn, isLoop, type Direction } from './routes';
+import type { Direction } from './routes';
 
 /*
  * The routes a commuter can catch near a point: near them ("Near you") or under the public map's
@@ -23,8 +24,11 @@ export const NEARBY_MAX_PLACES = 6;
 export const WALK_M_PER_MIN = 80;
 /** How far the point moves before the routes are worked out again: a fix's jitter is not a move. */
 export const NEARBY_MOVE_M = 50;
-/** Further out than this the circle hides and the sheet asks to zoom in: a city is no "here". */
-export const NEARBY_MIN_ZOOM = 13;
+/**
+ * Further out than this the circle hides and the sheet asks to zoom in: a city is no "here". Below
+ * the public map's opening zoom (12.89), so a first pan from where it opens still lists.
+ */
+export const NEARBY_MIN_ZOOM = 12.5;
 
 /** One place to board, the routes caught there, and how far it is. */
 export interface NearbyPlace<V extends Direction> {
@@ -41,51 +45,20 @@ export interface RoutesNearby<V extends Direction> {
   isWidened: boolean;
 }
 
-/** A direction at a hotspot, and whether the hotspot is its last, where it ends. */
-interface Boarding {
-  directionId: string;
-  isLast: boolean;
-}
-
-/** Each hotspot's directions, made once per list of links: the page holds one list per load. */
-const boardingOf = new WeakMap<readonly HotspotLink[], Map<string, Boarding[]>>();
-
-function boardingAt(links: readonly HotspotLink[]): Map<string, Boarding[]> {
-  const made = boardingOf.get(links);
-  if (made) return made;
-  const lastOf = new Map<string, number>();
-  for (const link of links) {
-    lastOf.set(
-      link.directionId,
-      Math.max(lastOf.get(link.directionId) ?? -Infinity, link.sequence),
-    );
-  }
-  const at = new Map<string, Boarding[]>();
-  for (const link of links) {
-    const here = at.get(link.hotspotId) ?? [];
-    here.push({
-      directionId: link.directionId,
-      isLast: link.sequence === lastOf.get(link.directionId),
-    });
-    at.set(link.hotspotId, here);
-  }
-  boardingOf.set(links, at);
-  return at;
-}
-
 /**
- * The places to board near `at`, nearest first, each with the drawn directions caught there; a
- * direction boarded at several is listed at the nearest alone. Those within NEARBY_RADIUS_M, at
- * most NEARBY_MAX_PLACES; with none, the NEARBY_WIDENED_COUNT nearest within NEARBY_WIDEST_M.
- * A loop has no end, so it is boarded at every place it passes.
+ * The places to board near `at`, nearest first, each with the drawn directions caught there
+ * (boardingPlaces) that `keep` keeps, the map's mode filter; a direction boarded at several is
+ * listed at the nearest alone. Those within NEARBY_RADIUS_M, at most NEARBY_MAX_PLACES; with none,
+ * the NEARBY_WIDENED_COUNT nearest within NEARBY_WIDEST_M.
  */
 export function routesNearby<V extends Direction>(
   at: LngLat,
   hotspots: readonly Hotspot[],
   links: readonly HotspotLink[],
   directions: readonly V[],
+  keep: (v: V) => boolean = () => true,
 ): RoutesNearby<V> {
-  const boarding = boardingAt(links);
+  const boarding = boardingPlaces(hotspots, links, directions);
   const byId = new Map(directions.map((v) => [v.id, v]));
   // Two points are at least their difference in latitude apart: a hotspot too far north or south is
   // out at a glance, so a big map pays the great-circle sum only for the band round the point.
@@ -100,10 +73,10 @@ export function routesNearby<V extends Direction>(
   const places: NearbyPlace<V>[] = [];
   for (const place of near) {
     const caught: V[] = [];
-    for (const { directionId, isLast } of boarding.get(place.hotspot.id) ?? []) {
-      const v = byId.get(directionId);
-      if (!v || listed.has(v.id) || (isLast && !isLoop(v)) || !isDrawn(v)) continue;
-      listed.add(v.id);
+    for (const id of boarding.get(place.hotspot.id) ?? []) {
+      const v = byId.get(id);
+      if (!v || listed.has(id) || !keep(v)) continue;
+      listed.add(id);
       caught.push(v);
     }
     if (caught.length > 0) places.push({ ...place, directions: caught });

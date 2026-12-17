@@ -26,8 +26,7 @@ export interface CommuterLocationHandle {
 interface Props {
   ref?: Ref<CommuterLocationHandle>;
   map: MapLibreMap | null;
-  /** The open card's height: the camera keeps the commuter clear of it as it moves. */
-  snap: Snap;
+  snap: Snap; // The open card's height: the camera keeps the commuter clear of it as it moves.
   /** Where the commuter should sit from the map's centre, clear of the card on show (useCardCamera's clearOfOpen). */
   offset: () => [number, number];
   isMapLoaded: boolean; // The map's 'load' is in and it has not failed (MapView's onLoadedChange).
@@ -58,10 +57,10 @@ interface Props {
  * The commuter's own position, when they ask for it, and the camera with them, kept clear of the
  * card on show, as a picked hintuan is. The button, and the dot on the map with its moods and gaze.
  *
- * A child of PublicMapApp, not hooks of it: a fix, a turn of the phone and the dot's moods, a second
- * apart, render this alone. As hooks of the page they would re-render it once or twice a second,
- * drawing the same thing, for nothing while location is on. Its camera still moves at the page's
- * turn (`cameraTurn`).
+ * A child of PublicMapApp, not hooks of it: a fix, a turn of the phone and the dot's moods, a
+ * second apart, render this alone. As hooks of the page they would re-render it once or twice a
+ * second, drawing the same thing, for nothing while location is on. Its camera still moves at the
+ * page's turn (`cameraTurn`).
  */
 export function CommuterLocation({
   ref,
@@ -85,7 +84,7 @@ export function CommuterLocation({
   const locator = useLocator(map, { compass: coarse, snap, offset, cameraTurn });
   // Asks for the location, or brings the camera back to the commuter, as the button's first taps
   // do; never its compass step, which a row reading "Turn on location" does not promise.
-  const { mode, tap } = locator;
+  const { mode, tap, fix } = locator;
   const isOnCommuter = mode === 'TrackedLocation' || mode === 'TracksTheMapBasedOnCompassFacing';
   useImperativeHandle(ref, () => ({ locate: () => (isOnCommuter ? undefined : tap()) }), [
     isOnCommuter,
@@ -100,8 +99,9 @@ export function CommuterLocation({
   useEffect(() => {
     latest.current = { onWhere, onFollowingChange };
   });
-  useEffect(() => latest.current.onFollowingChange?.(isOnCommuter), [isOnCommuter]);
-  const fix = locator.fix;
+  useEffect(() => {
+    latest.current.onFollowingChange?.(isOnCommuter);
+  }, [isOnCommuter]);
   useEffect(() => {
     if (!fix) {
       if (told.current) latest.current.onWhere?.(null);

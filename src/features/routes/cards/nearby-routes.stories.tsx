@@ -133,7 +133,7 @@ export const NothingNearby: Story = {
   },
 };
 
-/** The map further out than zoom 13: no circle, and the sheet asks to zoom in. */
+/** The map further out than zoom 12.5 (NEARBY_MIN_ZOOM): no circle, and the sheet asks to zoom in. */
 export const ZoomIn: Story = {
   args: { title: 'Around here', state: { kind: 'zoom-in' } },
   play: async ({ canvasElement }) => {
@@ -151,5 +151,32 @@ export const ManyPlaces: Story = {
         isWidened: false,
       },
     },
+  },
+};
+
+/** A long place name: it ends in an ellipsis and the walk stays whole; the section is still named in full. */
+export const LongPlaceName: Story = {
+  args: {
+    state: {
+      kind: 'routes',
+      nearby: {
+        places: [
+          {
+            ...ever,
+            hotspot: hintuan(
+              'qc-hall',
+              'Quezon City Hall Elliptical Road Northbound Loading and Unloading Bay',
+            ),
+          },
+        ],
+        isWidened: false,
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = 'Quezon City Hall Elliptical Road Northbound Loading and Unloading Bay';
+    await expect(canvas.getByRole('region', { name: new RegExp(name) })).toBeVisible();
+    await expect(canvas.getByText('4 min walk · 330 m')).toBeVisible();
   },
 };

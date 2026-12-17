@@ -70,10 +70,15 @@ export function NearbyRoutes({ title, state, onRoute, children }: NearbyRoutesPr
       >
         {places.length > 0 && (
           <section aria-labelledby={titleId} className="bg-surface text-content-primary">
-            {places.map(({ hotspot, distanceM, directions }) => (
-              <section key={hotspot.id} aria-label={`${hotspot.name}, ${walkLabel(distanceM)}`}>
-                <h3 className="flex items-baseline gap-2 px-4 pt-3 pb-1 text-sm font-semibold">
+            {places.map(({ hotspot, distanceM, directions }, index) => (
+              <section key={hotspot.id} aria-labelledby={`${titleId}-${index}`}>
+                <h3
+                  id={`${titleId}-${index}`}
+                  className="flex items-baseline gap-2 px-4 pt-3 pb-1 text-sm font-semibold"
+                >
                   <span className="min-w-0 flex-1 truncate">{hotspot.name}</span>
+                  {/* Read out as "name, walk" rather than run together. */}
+                  <span className="sr-only">, </span>
                   <span className="shrink-0 font-normal text-content-secondary">
                     {walkLabel(distanceM)}
                   </span>
