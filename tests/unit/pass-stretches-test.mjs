@@ -591,9 +591,14 @@ test('step 13: the publish and the map data check import nothing from npm but zo
     [...seen].some((u) => u.endsWith('/src/features/routes/published/map-file.ts')),
     'they reach map-file.ts',
   );
-  // zod reads the index's shape for them (ticket 08, 2026-10-07): the one package, and the
-  // workflow's `npm ci --omit=dev` is for it. Anything else from npm is a surprise.
-  assert.deepEqual([...new Set(outside.map((o) => o.split(': ')[1]))], ['zod/mini']);
+  // zod reads the index's shape for them (ticket 08, 2026-10-07), and postgres reads the route
+  // votes' counts as vote_counter (scripts/publish/read-route-votes.mjs, ADR 0017): both runtime
+  // dependencies, which the workflow's `npm ci --omit=dev` installs. Anything else from npm is a
+  // surprise.
+  assert.deepEqual([...new Set(outside.map((o) => o.split(': ')[1]))].sort(), [
+    'postgres',
+    'zod/mini',
+  ]);
 });
 
 // The committed map, as the next publish would write it: a copy of
