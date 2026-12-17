@@ -305,7 +305,7 @@ check(
 // centre circle stays hidden: it is for a map they moved.
 const nearbyTitle = () =>
   page
-    .locator('[data-testid="nearby-routes"] h2')
+    .locator('[data-testid="nearby-title"]')
     .textContent({ timeout: 1000 })
     .catch(() => null);
 check(

@@ -50,6 +50,7 @@ export function IdleSheet(props: IdleSheetProps) {
   if (cards.open && rest === 'open') setRest('low');
   // Worked out only while the sheet shows: a card's moves render the page, and this with it.
   const state = cards.open ? null : stateOf(props);
+  const title = near.from && nearbyTitle(near.from);
   return (
     <>
       <NearbyCircle
@@ -65,10 +66,13 @@ export function IdleSheet(props: IdleSheetProps) {
             startsAt={rest}
             onRest={(snap) => cards.setIdleSnap(snap)}
             lead={
-              state &&
-              near.from && (
-                <NearbyRoutes title={nearbyTitle(near.from)} state={state} onRoute={onRoute} />
-              )
+              state && title
+                ? (exploreCards) => (
+                    <NearbyRoutes title={title} state={state} onRoute={onRoute}>
+                      {exploreCards}
+                    </NearbyRoutes>
+                  )
+                : undefined
             }
           />
         </Suspense>

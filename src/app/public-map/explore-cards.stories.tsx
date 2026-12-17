@@ -93,7 +93,11 @@ export const OnWideMap: Story = {
 export const OnPhoneWithRoutesNear: Story = {
   decorators: [mapOf('w-98.25')],
   args: {
-    lead: <NearbyRoutes title="Around here" state={{ kind: 'zoom-in' }} onRoute={fn()} />,
+    lead: (cards) => (
+      <NearbyRoutes title="Around here" state={{ kind: 'zoom-in' }} onRoute={fn()}>
+        {cards}
+      </NearbyRoutes>
+    ),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

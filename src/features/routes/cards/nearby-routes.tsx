@@ -1,4 +1,6 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
+
+import { cn } from '@/shared/utils/cn';
 
 import { RouteCardStack } from './route-card-stack';
 import { compassWay } from '../model/compass-way';
@@ -19,7 +21,16 @@ interface NearbyRoutesProps {
   state: NearbyRoutesState;
   /** A route picked: its trip, wearing the card's colour. */
   onRoute: (v: Direction, livery: Livery) => void;
+  /** What follows the routes in the sheet, scrolling with them: the explore cards. */
+  children?: ReactNode;
 }
+
+/**
+ * The most the routes and what follows them take, under the title: about a third of a phone's
+ * height, so the sheet, open whole, stands no taller than the explore cards alone did and the
+ * map's centre (where the camera puts the commuter, and the circle) stays clear of it.
+ */
+const SCROLL_MAX_HEIGHT = 'max-h-[30dvh]';
 
 /** The line under the title: what was found, and that a walk is measured in a straight line. */
 function summaryOf(state: NearbyRoutesState): string {
@@ -31,54 +42,57 @@ function summaryOf(state: NearbyRoutesState): string {
 }
 
 /**
- * The routes a commuter can catch near them, or around the map's centre circle, on the public
- * map's idle sheet above the explore cards: a heading per place to board, nearest first, with the
- * walk there, then its routes as RouteCards; a tap opens the trip. A look for now, from the
- * tokens: the owner designs it. The places scroll on their own, so the sheet keeps its two rests.
+ * The routes a commuter can catch near them, or around the map's centre circle, leading the public
+ * map's idle sheet: a heading per place to board, nearest first, with the walk there, then its
+ * routes as RouteCards; a tap opens the trip. What follows them in the sheet (`children`, the
+ * explore cards) scrolls with them under the title, the whole no taller than SCROLL_MAX_HEIGHT
+ * allows, so the map's centre and the commuter on it stay in sight; a finger on the title moves the
+ * sheet. A look for now, from the tokens: the owner designs it.
  */
-export function NearbyRoutes({ title, state, onRoute }: NearbyRoutesProps) {
+export function NearbyRoutes({ title, state, onRoute, children }: NearbyRoutesProps) {
   const titleId = useId();
   const places = state.kind === 'routes' ? state.nearby.places : [];
   return (
-    <section
-      aria-labelledby={titleId}
-      data-testid="nearby-routes"
-      data-state={state.kind}
-      className="flex flex-col bg-surface text-content-primary"
-    >
-      <header className="px-4 pt-3 pb-2">
-        <h2 id={titleId} className="text-lg/6.5 font-bold">
+    <div data-testid="nearby-routes" data-state={state.kind} className="flex min-h-0 flex-col">
+      <header className="bg-surface px-4 pt-3 pb-2 text-content-primary">
+        <h2 id={titleId} data-testid="nearby-title" className="text-lg/6.5 font-bold">
           {title}
         </h2>
         <p className="text-sm text-content-secondary">{summaryOf(state)}</p>
       </header>
-      {places.length > 0 && (
-        // Its own scroll: a finger here scrolls the places, and the sheet is moved by its title.
-        <div
-          className="flex max-h-80 touch-pan-y flex-col overflow-y-auto overscroll-contain"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          {places.map(({ hotspot, distanceM, directions }) => (
-            <section key={hotspot.id} aria-label={`${hotspot.name}, ${walkLabel(distanceM)}`}>
-              <h3 className="flex items-baseline gap-2 px-4 pt-3 pb-1 text-sm font-semibold">
-                <span className="min-w-0 flex-1 truncate">{hotspot.name}</span>
-                <span className="shrink-0 font-normal text-content-secondary">
-                  {walkLabel(distanceM)}
-                </span>
-              </h3>
-              <RouteCardStack
-                routes={directions}
-                back={false}
-                listing="every-line"
-                way={PLACE_WAY}
-                onRoute={onRoute}
-                testId="near"
-              />
-            </section>
-          ))}
-          <p className="px-4 py-2 text-xs text-content-tertiary">Walks are in a straight line.</p>
-        </div>
-      )}
-    </section>
+      {/* Its own scroll: a finger here scrolls, and does not move the sheet. */}
+      <div
+        className={cn(
+          'flex touch-pan-y flex-col overflow-y-auto overscroll-contain',
+          SCROLL_MAX_HEIGHT,
+        )}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {places.length > 0 && (
+          <section aria-labelledby={titleId} className="bg-surface text-content-primary">
+            {places.map(({ hotspot, distanceM, directions }) => (
+              <section key={hotspot.id} aria-label={`${hotspot.name}, ${walkLabel(distanceM)}`}>
+                <h3 className="flex items-baseline gap-2 px-4 pt-3 pb-1 text-sm font-semibold">
+                  <span className="min-w-0 flex-1 truncate">{hotspot.name}</span>
+                  <span className="shrink-0 font-normal text-content-secondary">
+                    {walkLabel(distanceM)}
+                  </span>
+                </h3>
+                <RouteCardStack
+                  routes={directions}
+                  back={false}
+                  listing="every-line"
+                  way={PLACE_WAY}
+                  onRoute={onRoute}
+                  testId="near"
+                />
+              </section>
+            ))}
+            <p className="px-4 py-2 text-xs text-content-tertiary">Walks are in a straight line.</p>
+          </section>
+        )}
+        {children}
+      </div>
+    </div>
   );
 }
