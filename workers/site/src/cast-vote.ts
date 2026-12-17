@@ -1,0 +1,46 @@
+import postgres from 'postgres';
+
+import type { CastAnswer, VoteToCast } from './vote';
+
+const ANSWERS: readonly CastAnswer[] = [
+  'saved',
+  'bad_answer',
+  'unknown_route',
+  'not_signed_in',
+  'slow_down',
+  'busy',
+  'full',
+];
+
+const isAnswer = (value: unknown): value is CastAnswer => ANSWERS.some((known) => known === value);
+
+/**
+ * Sends one vote to vote.cast_route_vote, connected as vote_sender. One connection per vote,
+ * closed once answered: the transaction pooler (port 6543) holds the real ones, so statements are
+ * not prepared. Throws when the database does not answer or answers something else, and the caller
+ * says only that it is unavailable.
+ */
+export async function castRouteVote(
+  databaseUrl: string,
+  vote: VoteToCast,
+  waitUntil: (promise: Promise<unknown>) => void,
+): Promise<CastAnswer> {
+  const sql = postgres(databaseUrl, {
+    max: 1,
+    prepare: false,
+    fetch_types: false,
+    connect_timeout: 5,
+    idle_timeout: 5,
+  });
+  try {
+    const rows = await sql`
+      select vote.cast_route_vote(
+        ${vote.userId}::uuid, ${vote.sessionId}::uuid, ${vote.routeId}::uuid, ${vote.answer}
+      ) as answer`;
+    const answer: unknown = rows[0]?.answer;
+    if (!isAnswer(answer)) throw new Error('vote: an answer the Worker does not know');
+    return answer;
+  } finally {
+    waitUntil(sql.end({ timeout: 5 }));
+  }
+}

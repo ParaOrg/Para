@@ -2,11 +2,11 @@
 
 The Worker that serves the site, `para` (`wrangler.jsonc` at the repo root). Every address is served from
 `dist/` as before. Only `/api/*`, `/app`, `/app/*` and `/data/signboards/*` run this script
-(`run_worker_first`). It answers one address, `/api/report`, a commuter's route report, redirects `/app` and
+(`run_worker_first`). It answers `/api/report`, a commuter's route report, and `/api/vote` and
+`/api/session/refresh`, a signed-in commuter's vote on a route (ADR 0017, below), redirects `/app` and
 everything under it to the map (302): the download page that was there is gone, and old links and the
-posters' QR codes still land somewhere. It serves the published signboards (below). Its record and ADR are in
-open draft PR #909, not yet merged;
-ADR 0010 is now another decision, so #909's ADR takes the next free number, 0012, when it resumes.
+posters' QR codes still land somewhere. It serves the published signboards (below). The report's record was draft PR
+#909, superseded before it was accepted by ADR 0017's votes; `/api/report` waits for its own removal.
 
 ## /data/signboards/*
 
@@ -80,13 +80,84 @@ answer `unavailable`.
 **D4 (open): Hyperdrive.** The Worker connects to the pooler directly. Hyperdrive in front of it is an option,
 not set up.
 
+## /api/vote
+
+A signed-in commuter's answer to "Is this route right?" (ADR 0017), in `src/vote.ts`. A POST of JSON,
+`{ routeId, answer }` with `answer` one of `yes`, `maybe`, `no`, and the contributor page's access token as
+`Authorization: Bearer <token>`. Checked in this order:
+
+1. **Method and type:** only a POST of JSON is read. Anything else is 405 or 415.
+2. **Rate limit:** the `VOTE_LIMIT` binding allows 10 a minute from one sender (keyed `vote:<address>`, apart from
+   refreshes), or 429 `too_many`. The address is passed only to that binding, never stored or logged.
+3. **A token at all:** no bearer token is 401 `not_signed_in`.
+4. **Size:** a body over 1 KB is 413.
+5. **Shape:** the schema the page uses (`src/features/routes/model/route-vote-schema.ts`), or 400 `bad_request`.
+   Who votes is never in the body: it is the token's account.
+6. **The token** (`src/access-token.ts`): an ES256 signature by a key in the project's public key set
+   (`<project>/auth/v1/.well-known/jwks.json`, read by `src/signing-keys.ts` and kept 10 minutes in memory), issued
+   by the project (`iss`), `role` and `aud` `authenticated`, not an anonymous phone, with a `session_id`. A good
+   token past its `exp` is 401 `session_expired`: the page refreshes and sends again. Any other is 401
+   `not_signed_in`. HS256 (the legacy shared secret) is never accepted. The key set unreadable is 503
+   `unavailable`.
+7. **The database:** `vote.cast_route_vote`, connected as `vote_sender` with the `postgres` driver
+   (`src/cast-vote.ts`). It checks the account is still there, no anonymous phone and not banned, and that the
+   sign-in the token names has not been signed out. Its answer comes back as the code:
+   - `saved` 200 (a new vote, a changed one, or the same answer again);
+   - `not_signed_in` 401; `bad_answer`, `unknown_route` 422;
+   - `slow_down` 429 (one account: 10 routes a minute, 200 a day), `busy` 429 (everyone: 300 a minute);
+   - `full` 503 (20,000 a day, or 200,000 votes kept).
+   - The database out of reach is 503 `unavailable`.
+
+Nothing logs the body, the token, who sent it or the database's error.
+
+## /api/session/refresh
+
+Renews the contributor page's session for the public map, which carries no Supabase client (`src/session-refresh.ts`).
+A POST of JSON, `{ refreshToken }`, the stored session's refresh token; the same `VOTE_LIMIT` binding allows 10 a
+minute from one sender (keyed `refresh:<address>`). The Worker asks Supabase Auth
+(`<project>/auth/v1/token?grant_type=refresh_token`, with the publishable key) and answers:
+
+- 200 `{ code: "refreshed", session }`: the whole new session, as Supabase answered it. The page writes it back under
+  `para.contributor-auth`, where the contributor page's client keeps it, as that client stores it. Supabase spends a
+  refresh token once it is used, so this is what keeps the contributor page signed in.
+- 401 `not_signed_in`: a token Supabase no longer knows (signed out, spent, the account gone).
+- 429 `too_many`: this binding's limit, or Supabase Auth's own.
+- 400 `bad_request`, 405, 413, 415 as above; 503 `unavailable` when Supabase does not answer as expected.
+
+Nothing logs a token.
+
+## The owner's steps for votes
+
+These run only after the route_vote migration is applied (`supabase/apply/README.md`, "Applying route_vote").
+
+1. **Confirm the project signs with its ECC key.** Supabase → Project Settings → JWT Keys: the ECC (P-256) key
+   must be the **Current** key, not Standby. The project's public key set lists one ES256 key (checked 2026-12-17),
+   but a standby key is listed there too before it signs, so only the dashboard says which one signs. While the
+   legacy JWT secret signs, every vote answers 401 `not_signed_in`. If it does: **Rotate keys**; signed-in people
+   stay signed in.
+2. **Give the role a password** in the Supabase SQL editor. A long random one, never in a file:
+   `alter role vote_sender with login password '<generated>';`
+3. **Copy the connection string:** Project Settings → Database → Connection string → **Transaction pooler** (port
+   6543), with `vote_sender.<project-ref>` as the user and the password from step 2.
+4. **Set the secret** on the Worker: Cloudflare → Workers & Pages → **para** → Settings → Variables and Secrets →
+   **Add**, type **Secret**, for production: `VOTE_DATABASE_URL`, the string from step 3. `SUPABASE_URL`,
+   `SUPABASE_PUBLISHABLE_KEY` and the `VOTE_LIMIT` binding come with the deploy (`wrangler.jsonc`).
+5. **Deploy** (the next push to `main`), then check:
+   `curl -s -X POST https://www.para-commute.org/api/vote -H 'content-type: application/json' -d '{}'`
+   should answer `{"code":"not_signed_in"}`. Until the secret is set every vote answers 503 `unavailable`, and
+   the rest of the site is unaffected.
+
+A Preview (staging among them) has no rate-limit binding and no secret, so votes there answer 503. To stop votes at
+once without a deploy: `alter role vote_sender nologin;`.
+
 ## Run the checks
 
 From the repo root:
 
 - `npm run typecheck`, which includes `tsc -p workers/site`;
 - `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
-  `route-report-schema-test.mjs`, `site-worker-test.mjs` and `site-signboards-test.mjs`;
+  `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs`, `site-vote-test.mjs`,
+  `site-access-token-test.mjs` and `site-session-refresh-test.mjs`;
 - `npm run check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

@@ -12,6 +12,8 @@ export const PRIVATE_TABLES = [
   'contribution_use',
   'draft',
   'editor_name',
+  // Who voted what (ADR 0017): the publish reads only the counts, through route_vote_counts().
+  'route_vote',
 ];
 
 /**

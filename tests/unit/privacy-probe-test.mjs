@@ -40,6 +40,7 @@ test('every private table is asked about', async () => {
     'contribution_use',
     'draft',
     'editor_name',
+    'route_vote',
   ])
     assert.ok(PRIVATE_TABLES.includes(t), t);
 });

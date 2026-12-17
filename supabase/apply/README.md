@@ -1175,3 +1175,37 @@ After it, `0018_check.sql`'s row 6 (three uniqueness indexes) reads false: expec
 - Applied, and it must be withdrawn: while two approved terminals share a place the revert refuses and names
   them. Take one of each down, or give it another informal name, then run
   `20261215090000_many_terminals_per_place_revert.sql`.
+
+# Applying route_vote to the live project
+
+**Not applied.** Wait for the owner's approval of ADR 0017.
+
+A signed-in commuter answers "Is this route right?" Yes, Maybe or No, once a route, changeable
+([ADR 0017](../../docs/adr/0017-commuters-vote-on-a-route-when-signed-in.md)). `20261217090000_route_vote` adds
+`public.route_vote` (one row an account and route), the schema `vote` with `vote.cast_route_vote`, the only way a
+vote is written, `public.route_vote_counts()`, which the nightly publish reads, and the login role `vote_sender`,
+which may run that one function and nothing else. Additive: no other table, rule or row changes.
+
+| File | What it does |
+| --- | --- |
+| `20261217090000_route_vote_apply.sql` | One transaction. Checks this is not in the ledger, the table and the schema `vote` are not there, and `private.is_editor()`, `auth.sessions`, `auth.users`' `is_anonymous`, `deleted_at` and `banned_until`, and `route.status` are. Applies `migrations/20261217090000_route_vote.sql` (carried unchanged; `verify/route-vote.sh` checks the copy). Checks row security is on with one select rule for `authenticated`; `authenticated` selects and nothing else, `anon` and `service_role` nothing; `vote.cast_route_vote` runs for `vote_sender` alone, and only it uses the schema; `route_vote_counts()` runs for `anon` and `authenticated`, not `service_role`; `vote_sender` holds no superuser, row-security bypass, role or database making. Writes the ledger row `route_vote`. Any failed check raises and nothing is changed. A second run stops at the first check and changes nothing. |
+| `20261217090000_route_vote_check.sql` | Part one adds six test accounts (one an editor, one an anonymous phone), their sign-ins and a test loop route, and rolls all of it back. A signed-in account votes and a second vote replaces the first; an anonymous phone, a missing, another's, a signed-out or time-boxed sign-in and a banned account vote nothing; a route not there or taken down is `unknown_route`, an answer not in the three `bad_answer`; an account reads its own votes only, an editor every vote, `anon` none, and nobody writes or runs the function through the API roles; the counts show from the fifth vote, and go when the route is taken down; deleting an account deletes its votes. Part two is read-only: 7 rows, all `ok` should be `t`. |
+| `20261217090000_route_vote_revert.sql` | One transaction: drops the counts, the schema `vote` with its function, the table and `vote_sender`, and removes the ledger row. Refuses, changing nothing, while the table holds a vote. Safe to run twice. |
+
+## Steps
+
+1. Run `20261217090000_route_vote_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261217090000_route_vote_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 7 rows,
+   all `ok = t`.
+3. Record the ledger version (`select version from supabase_migrations.schema_migrations where name =
+   'route_vote';`) in `migrations/README.md`, add `20261217090000_route_vote` to `APPLIED` in `verify/ledger.sh`,
+   rewrite the snapshot (`--write`, on Postgres 17) and regenerate `src/shared/types/database.types.ts`.
+4. The role's password and the Worker's secret: `workers/site/README.md`, "The owner's steps for votes".
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- Applied, and votes must stop at once: `alter role vote_sender nologin;`. Votes then answer `unavailable`; the
+  rest of the site is unaffected.
+- Applied, and it must be withdrawn: the revert refuses while a vote is kept. Delete the votes, knowing they are
+  lost, then run `20261217090000_route_vote_revert.sql` and remove the Worker's secret `VOTE_DATABASE_URL`.

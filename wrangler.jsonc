@@ -13,7 +13,9 @@
 //     default, auto-trailing-slash).
 //
 // The script (workers/site/src/index.ts) runs first for /api/*, where it
-// answers a commuter's route report at /api/report, and for /app and /app/*,
+// answers a commuter's route report at /api/report, a signed-in commuter's
+// vote on a route at /api/vote and the renewal of their session at
+// /api/session/refresh (docs/adr/0017), and for /app and /app/*,
 // the download page that was, which it redirects to the map, and for
 // /data/signboards/*, the published signboards, which it reads from the R2
 // bucket para-signboards and, failing that, from dist/ (a Preview, which has
@@ -22,7 +24,7 @@
 // dist/ as above, without the script. The report's two secrets,
 // REPORT_DATABASE_URL and TURNSTILE_SECRET_KEY, are set by the owner in the
 // dashboard (Workers & Pages → para → Settings → Variables and Secrets),
-// never here.
+// never here; so is the votes' one secret, VOTE_DATABASE_URL.
 {
   "name": "para",
   "main": "workers/site/src/index.ts",
@@ -44,7 +46,23 @@
       "namespace_id": "1001",
       "simple": { "limit": 5, "period": 60 },
     },
+    // Ten votes, and ten session renewals, a minute from one sender, counted
+    // apart (each key names its use), keyed as the reports are. A Preview
+    // has no binding, so votes there answer 503.
+    {
+      "name": "VOTE_LIMIT",
+      "namespace_id": "1002",
+      "simple": { "limit": 10, "period": 60 },
+    },
   ],
+  // The project's address and publishable key, for /api/vote's token check
+  // and /api/session/refresh. Both are public, and the same as
+  // .env.production's (a unit check holds them equal). The public page never
+  // holds them: its build carries no supabase.co (ADR 0001).
+  "vars": {
+    "SUPABASE_URL": "https://smzwbqxttdyvohuizynl.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_OIuXLR4L_4L9nobkc1Vdfw_oGoee3Yt",
+  },
   // The published signboards, uploaded by the publish. A deploy fails if the
   // bucket is missing, so it must exist before this reaches a branch.
   "r2_buckets": [{ "binding": "SIGNBOARDS", "bucket_name": "para-signboards" }],

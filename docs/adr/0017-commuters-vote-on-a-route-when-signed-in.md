@@ -1,0 +1,36 @@
+---
+status: proposed
+date: 2026-12-17
+---
+
+# Commuters vote on a route when signed in, through the site Worker
+
+Supersedes the route-reports draft (draft PR #909, branch `claude/route-reports-adr`: its ADR, `.scratch/route-reports/` and the `route_report` migration), which was never accepted or applied. The `/api/report` Worker code it added (#912) stays until its own removal.
+
+## Context
+
+The owner (2026-12-17) wants each route to carry a **confidence level**: a commuter answers "Is this route right?" with Yes, Maybe or No, and everyone sees how a route stands once enough people have answered. The earlier design took anonymous free-text reports behind Turnstile. The owner chose instead three fixed answers, from signed-in people only, now that the contributor page has accounts (registration, sign-in, Forgot password).
+
+Two rules shape how. The public map never talks to the database and its build never contains `supabase.co` or loads supabase-js ([ADR 0001](0001-commuters-read-a-published-file.md); `scripts/checks/check-build.mjs`). Accounts live on the contributor page, `/contribute/`, on the same origin, whose Supabase client keeps its session in `localStorage` under `para.contributor-auth`.
+
+## Decision
+
+- **Signed in, one vote an account and route, changeable.** A vote is an account's answer for a route, not a direction: both ways of a route are the same road. A new answer replaces the old. Signing in is what keeps one person to one vote and makes flooding cost an account each time, where an anonymous design needs Turnstile and still counts one person many times. An anonymous phone (the contributor page's identity before an account) does not vote.
+- **The public map sends a vote to its own origin**, `POST /api/vote` `{ routeId, answer }`, with `Authorization: Bearer <access token>`. The site Worker answers it (`workers/site/src/vote.ts`), as #912's report pattern does: JSON only, a size cap, a rate limit binding, the same Zod schema as the page (`src/features/routes/model/route-vote-schema.ts`), fixed codes, nothing logged.
+- **How the public page proves who votes without supabase-js:** it reads the contributor page's stored session from `localStorage` (`para.contributor-auth`, Zod-validated: `src/features/routes/model/voter-session-schema.ts`) and sends its access token. Same origin, so no cookie or cross-site step.
+- **The Worker checks the token itself, with Web Crypto**: an ES256 signature by a key in the project's public key set (`https://<project>.supabase.co/auth/v1/.well-known/jwks.json`, kept 10 minutes per isolate), the project as issuer, `role` and `aud` `authenticated`, not anonymous, not expired. No new dependency, and no call to Supabase Auth on each vote. The legacy shared secret (HS256) is never accepted, so the Worker holds no secret that could make tokens. The project's key set lists one ES256 key; **the owner confirms it is the Current signing key** (Project Settings → JWT Keys), and rotates to it if the legacy secret still signs.
+- **The database checks what a token cannot say.** A token stays good until it expires, up to an hour. `vote.cast_route_vote` refuses unless the account is still there, not anonymous and not banned, and the sign-in the token names (`session_id`) is still in `auth.sessions`, so signing out or deleting the account stops votes at once.
+- **An expired token is refreshed through the Worker**, `POST /api/session/refresh` `{ refreshToken }`: the Worker calls Supabase Auth's refresh with the publishable key and returns the whole new session. The page writes it back under `para.contributor-auth` in the form supabase-js stores it, then votes again. This matters because Supabase rotates refresh tokens: each is spent once used. If the page kept the new session to itself, the contributor page would next refresh with a spent token and, past Supabase's short reuse window, be signed out. supabase-js reads its session from storage before it refreshes, so the written-back session is the one it uses. Two tabs refreshing at the same moment fall inside the reuse window and get the same new session.
+- **Writes go through one function only.** `public.route_vote` (one row an account and route, `on delete cascade` from the account and the route) has row security: an account reads its own votes, editors read every vote, nobody writes through the API. `vote.cast_route_vote` is a security-definer function in the schema `vote`, which the REST API does not expose, run by `vote_sender`, a login role with that one grant, whose connection string is the Worker's secret `VOTE_DATABASE_URL`. Caps, under one lock, answer fixed codes: an account changes at most 10 routes' votes a minute and 200 a day (`slow_down`); everyone together 300 a minute (`busy`) and 20,000 a day, and no new vote past 200,000 kept (`full`).
+- **The level reaches commuters through the published map.** The nightly publish reads `public.route_vote_counts()` (counts per approved route, from 5 votes, callable by `anon` like every read the publish makes) and writes `route_votes: { <routeId>: { yes, maybe, no } }` into `index.v6.json` only, for routes with at least 5 votes. Older shapes get nothing. A change in the votes is a change of the map, so `published_at` moves with it. The page turns counts into a level; the publish does not decide what Maybe weighs. The studio reads the counts, below 5 too, from the table (editors' rule).
+
+## Consequences
+
+- [ADR 0001](0001-commuters-read-a-published-file.md) still holds: the public map reads static files and never the database. A commuter who chooses to sign in and vote sends their account's token and one answer to Para's own Worker; nothing else leaves the page, and a commuter who does not sign in sends nothing.
+- Votes are counted daily, not live: a vote shows at the next publish. That keeps the map's reads static and lets the publish hold the 5-vote rule.
+- The public page reads and writes a session another page owns. The stored form is supabase-js's, so a supabase-js upgrade that changes it is checked against `voter-session-schema.ts`; a session the schema refuses means "not signed in", never a crash.
+- Every refresh comes from Cloudflare's addresses, so Supabase Auth's per-address refresh limit is shared by every voter. At about one refresh a voter an hour it is far from the default; if votes grow, raise it in Auth → Rate Limits.
+- `vote_sender`'s password can vote as any account, since it is trusted with the account the Worker checked. It lives only in the Worker's secret; `alter role vote_sender nologin` stops votes at once.
+- Deleting an account deletes its votes ([ADR 0004](0004-location-leaves-the-phone-only-by-choice.md): deleting an account removes the person).
+- A Preview, staging among them, has no rate-limit binding or secret, so votes there answer 503: unreviewed code never writes to the live database.
+- Rejected: loading supabase-js on the public page (ADR 0001, and its size); a cookie set by the contributor page (supabase-js keeps the session in storage, and a second copy would drift); asking Supabase Auth to check each token (`/auth/v1/user`), which would put Auth in every vote's path for what the signature and the database already prove; anonymous votes behind Turnstile (one person, many votes).

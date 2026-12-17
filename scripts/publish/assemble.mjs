@@ -239,11 +239,13 @@ const sameText = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * map is a byte-identical file and the daily workflow has nothing to commit.
  * `prior` is the newest index read back (shape 5, or, until it exists, shape 4,
  * which is the same map while no loop is saved); `rows` its rows as built now.
+ * A change in the routes' votes (`routeVotes`, route-votes.mjs) is a change too.
  */
-export function publishedAtOf({ prior, rows, sourceRevisions, now = new Date() }) {
+export function publishedAtOf({ prior, rows, sourceRevisions, routeVotes, now = new Date() }) {
   const same =
     prior &&
     sameText({ variants: prior.variants, stops: prior.stops, links: prior.links }, rows) &&
-    sameText(prior.source_revisions, sourceRevisions);
+    sameText(prior.source_revisions, sourceRevisions) &&
+    sameText(prior.route_votes ?? null, routeVotes ?? null);
   return same ? prior.published_at : now.toISOString().replace(/\.\d{3}Z$/, 'Z');
 }

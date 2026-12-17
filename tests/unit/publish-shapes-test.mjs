@@ -238,3 +238,30 @@ test('the publish writes the five indexes and removes a map.json, shape 1, left 
   ]);
   assert.equal(existsSync(join(root, 'public', 'data', 'map.json')), false);
 });
+
+test("the routes' votes go into the index the app reads, last, and into no older shape", async () => {
+  const { indexSchema } = await import('../../src/features/routes/published/index-schema.ts');
+  const { index, all, context } = committedRows();
+  const routeId = all.variants[0].route_id;
+  const routeVotes = { [routeId]: { yes: 4, maybe: 1, no: 2 } };
+  const before = buildFiles(all, index.published_at, context);
+  const after = buildFiles(all, index.published_at, { ...context, routeVotes });
+  const v6 = JSON.parse(after.v6);
+  assert.deepEqual(v6.route_votes, routeVotes);
+  assert.equal(Object.keys(v6).at(-1), 'route_votes');
+  assert.deepEqual(
+    { ...v6, route_votes: undefined },
+    { ...JSON.parse(before.v6), route_votes: undefined },
+  );
+  for (const shape of ['v5', 'v4', 'v3', 'v2']) assert.equal(after[shape], before[shape], shape);
+  assert.deepEqual(indexSchema.parse(v6).routeVotes, routeVotes);
+  assert.equal('routeVotes' in indexSchema.parse(JSON.parse(before.v6)), false);
+});
+
+test('a votes block the app cannot read is dropped, never the map', async () => {
+  const { indexSchema } = await import('../../src/features/routes/published/index-schema.ts');
+  const v6 = JSON.parse(text('index.v6.json'));
+  const read = indexSchema.parse({ ...v6, route_votes: { r1: { yes: -1, maybe: 'a' } } });
+  assert.equal(read.routeVotes, undefined);
+  assert.equal(read.directions.length, v6.variants.length);
+});

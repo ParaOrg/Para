@@ -3,6 +3,7 @@ import * as z from 'zod/mini';
 import { rawDirectionSchema, toDirection } from '../model/direction-schema';
 import { lineStringSchema } from '../model/geojson-schema';
 import { hotspotLinkSchema, hotspotSchema } from '../model/hotspot-schema';
+import { routeVotesSchema } from '../model/route-vote-schema';
 
 /**
  * The published index (shape 5, map-file.ts MAP_FILE_SCHEMA) as one
@@ -48,12 +49,18 @@ export const indexSchema = z.pipe(
     variants: z.array(indexDirectionSchema),
     stops: z.array(hotspotSchema),
     links: z.array(hotspotLinkSchema),
+    /**
+     * Each route's votes (ADR 0017), by its id: only the routes with enough of them, and only in
+     * the index the app reads now. A block the app cannot read is dropped, never the map for it.
+     */
+    route_votes: z.catch(z.optional(z.record(z.string(), routeVotesSchema)), undefined),
   }),
-  z.transform(({ variants, stops, published_at, ...rest }) => ({
+  z.transform(({ variants, stops, published_at, route_votes, ...rest }) => ({
     ...rest,
     publishedAt: published_at,
     directions: variants,
     hotspots: stops,
+    ...(route_votes === undefined ? {} : { routeVotes: route_votes }),
   })),
 );
 

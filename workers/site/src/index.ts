@@ -1,35 +1,51 @@
+import { checkAccessToken } from './access-token';
+import { castRouteVote } from './cast-vote';
 import { handleReport } from './report';
+import { handleSessionRefresh, refreshAtSupabase } from './session-refresh';
 import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
 import type { BoardBucket } from './signboards';
+import { signingKeys, type SigningKeys } from './signing-keys';
 import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
+import { handleVote } from './vote';
 
 /**
  * The site's Worker, `para`. wrangler.jsonc sends /api/*, /app, /app/* and /data/signboards/* here
- * (run_worker_first): /api/report is the route report, /app/ redirects to the map, and the
- * signboards are read from R2 (signboards.ts). Every other address is served from dist/ without
- * this script running; one that still reaches it is passed to the same files.
+ * (run_worker_first): /api/report is the route report, /api/vote a signed-in commuter's vote on a
+ * route and /api/session/refresh renews that commuter's session (ADR 0017), /app/ redirects to the
+ * map, and the signboards are read from R2 (signboards.ts). Every other address is served from
+ * dist/ without this script running; one that still reaches it is passed to the same files.
  */
+
+interface RateLimit {
+  limit: (options: { key: string }) => Promise<{ success: boolean }>;
+}
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
 interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
-  /** The Workers Rate Limiting binding (wrangler.jsonc, `ratelimits`). */
-  REPORT_LIMIT: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+  /** The Workers Rate Limiting bindings (wrangler.jsonc, `ratelimits`). A Preview has none. */
+  REPORT_LIMIT: RateLimit;
+  VOTE_LIMIT?: RateLimit;
   /** The published signboards' R2 bucket (wrangler.jsonc). Absent, boards come from dist/ alone. */
   SIGNBOARDS?: BoardBucket;
   /** Secrets the owner sets on the Worker; missing, reports are unavailable. */
   REPORT_DATABASE_URL?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** The secret the owner sets for votes; missing, votes are unavailable. */
+  VOTE_DATABASE_URL?: string;
+  /** The project's address and publishable key, both public (wrangler.jsonc `vars`). */
+  SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
 }
 
 interface ExecutionContext {
   waitUntil: (promise: Promise<unknown>) => void;
 }
 
-const notFound = (): Response =>
-  new Response(JSON.stringify({ code: 'not_found' }), {
-    status: 404,
+const codeAnswer = (status: number, code: string): Response =>
+  new Response(JSON.stringify({ code }), {
+    status,
     headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
   });
 
@@ -40,11 +56,56 @@ const notFound = (): Response =>
 const isRetiredDownloadPage = (pathname: string): boolean =>
   pathname === '/app' || pathname.startsWith('/app/');
 
-const unavailable = (): Response =>
-  new Response(JSON.stringify({ code: 'unavailable' }), {
-    status: 503,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+/** The sender's address, for a rate limiter's key alone. */
+const senderOf = (request: Request): string => request.headers.get('cf-connecting-ip') ?? 'unknown';
+
+/**
+ * The address is handed to Cloudflare's limiter, in memory, and nowhere else: never stored, never
+ * logged (Q196). Votes and refreshes are counted apart.
+ */
+const allowedBy = (limit: RateLimit, use: string, request: Request) => async () =>
+  (await limit.limit({ key: `${use}:${senderOf(request)}` })).success;
+
+/** This isolate's copy of the project's signing keys, read on first use. */
+let held: { url: string; keys: SigningKeys } | null = null;
+function keysOf(supabaseUrl: string): SigningKeys {
+  const url = `${supabaseUrl}/auth/v1/.well-known/jwks.json`;
+  if (held?.url !== url) held = { url, keys: signingKeys(url) };
+  return held.keys;
+}
+
+function answerReport(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const databaseUrl = env.REPORT_DATABASE_URL;
+  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
+  if (!databaseUrl || !turnstileSecret) return Promise.resolve(codeAnswer(503, 'unavailable'));
+  return handleReport(request, {
+    isAllowed: async () => (await env.REPORT_LIMIT.limit({ key: senderOf(request) })).success,
+    isVerified: (token) => isTurnstileVerified(turnstileSecret, token),
+    submit: (report) => submitRouteReport(databaseUrl, report, (promise) => ctx.waitUntil(promise)),
   });
+}
+
+function answerVote(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const { VOTE_DATABASE_URL: databaseUrl, SUPABASE_URL: supabaseUrl, VOTE_LIMIT: limit } = env;
+  if (!databaseUrl || !supabaseUrl || !limit) {
+    return Promise.resolve(codeAnswer(503, 'unavailable'));
+  }
+  return handleVote(request, {
+    isAllowed: allowedBy(limit, 'vote', request),
+    checkToken: (token) =>
+      checkAccessToken(token, { issuer: `${supabaseUrl}/auth/v1`, keys: keysOf(supabaseUrl) }),
+    cast: (vote) => castRouteVote(databaseUrl, vote, (promise) => ctx.waitUntil(promise)),
+  });
+}
+
+function answerSessionRefresh(request: Request, env: Env): Promise<Response> {
+  const { SUPABASE_URL: supabaseUrl, SUPABASE_PUBLISHABLE_KEY: key, VOTE_LIMIT: limit } = env;
+  if (!supabaseUrl || !key || !limit) return Promise.resolve(codeAnswer(503, 'unavailable'));
+  return handleSessionRefresh(request, {
+    isAllowed: allowedBy(limit, 'refresh', request),
+    refresh: (refreshToken) => refreshAtSupabase(supabaseUrl, key, refreshToken),
+  });
+}
 
 async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
@@ -54,19 +115,10 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);
   }
   if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
-  if (pathname !== '/api/report') return notFound();
-  const databaseUrl = env.REPORT_DATABASE_URL;
-  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
-  if (!databaseUrl || !turnstileSecret) return unavailable();
-  return handleReport(request, {
-    // The address is handed to Cloudflare's limiter, in memory, and nowhere else: never stored,
-    // never logged (Q196).
-    isAllowed: async () =>
-      (await env.REPORT_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' }))
-        .success,
-    isVerified: (token) => isTurnstileVerified(turnstileSecret, token),
-    submit: (report) => submitRouteReport(databaseUrl, report, (promise) => ctx.waitUntil(promise)),
-  });
+  if (pathname === '/api/report') return answerReport(request, env, ctx);
+  if (pathname === '/api/vote') return answerVote(request, env, ctx);
+  if (pathname === '/api/session/refresh') return answerSessionRefresh(request, env);
+  return codeAnswer(404, 'not_found');
 }
 
 // The Workers runtime requires a default export.
