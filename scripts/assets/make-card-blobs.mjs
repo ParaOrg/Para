@@ -3,14 +3,16 @@
 //
 //   node scripts/assets/make-card-blobs.mjs      writes src/features/routes/cards/route-card-blob-*.webp
 //
-// Why: an SVG in an <img> is drawn afresh, filters and all, for every strip of the page the
-// browser rasters, and each Blob blurs its shape 64 px. A strip of the route list scrolling into
-// sight redrew that blur once per card in it: 96% of the raster work of a scroll on a slow phone
-// (scripts/research/card-scroll.mjs). A picture is decoded once and drawn as it is.
+// Why: an SVG in an <img> is drawn afresh, filters and all, each time the browser rasters a strip
+// (tile) of the page it lies in, and each Blob blurs its shape 64 px. A finger on a card in the
+// route list presses it, and the repaint rasters the strips round it again, every nearby card's
+// blur with them; so does each fresh strip that scrolls in past what was rastered ahead. That was
+// 96% of the raster work of a scroll (scripts/research/card-scroll.mjs). A picture is decoded once
+// and drawn as it is.
 //
 // Each WebP is the SVG as Chrome draws it, at SCALE of its size: the glow has nothing finer than
-// its 64 px blur, so the card scaling it back up shows the same light. The inverse Blob's own 2 px
-// CSS blur (CARD_BLOB's before) is drawn into its file. Each file is checked as it is written, and
+// its 64 px blur, so the card scaling it back up shows the same light. The Inverse Blob's 2 px layer
+// blur in Figma, which the card drew as a CSS blur over the SVG, is drawn into its file. Each file is checked as it is written, and
 // the run says by how much, out of 255, a channel differs anywhere between:
 //   encoded   the WebP decoded, and the canvas it was made from
 //   on screen the WebP scaled up to a 3× phone's pixels, and the SVG drawn there itself
@@ -20,14 +22,14 @@ import { fileURLToPath } from 'node:url';
 
 import { chromium } from 'playwright';
 
-/** The picture's size against the SVG's 795.076 × 525.538. */
+/** The picture's size against the SVG's own. */
 const SCALE = 0.5;
 /** WebP's quality; its alpha, the glow itself, is stored losslessly at any quality. */
 const QUALITY = 0.9;
 /** A phone's pixels per CSS pixel, for the check against the SVG drawn on screen. */
 const SCREEN_SCALE = 3;
 const CARDS = new URL('../../src/features/routes/cards/', import.meta.url);
-/** Each Blob, and the CSS blur its card put on it, in px. */
+/** Each Blob, and its layer blur in Figma beyond what the SVG draws, in px. */
 const BLOBS = [
   { name: 'route-card-blob-primary', blurPx: 0 },
   { name: 'route-card-blob-inverse', blurPx: 2 },
@@ -41,10 +43,12 @@ async function drawBlob({ src, scale, quality, screenScale, blurPx }) {
     await img.decode();
     return img;
   };
+  const svg = await load(src);
+  // Every canvas is sized from the SVG's own size, the WebP drawn back into it included.
   const draw = (img, s, blur) => {
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(795.076 * s);
-    canvas.height = Math.round(525.538 * s);
+    canvas.width = Math.round(svg.naturalWidth * s);
+    canvas.height = Math.round(svg.naturalHeight * s);
     const ctx = canvas.getContext('2d');
     if (blur > 0) ctx.filter = `blur(${blur * s}px)`;
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -62,7 +66,6 @@ async function drawBlob({ src, scale, quality, screenScale, blurPx }) {
       }
     return Math.round(most * 10) / 10;
   };
-  const svg = await load(src);
   const made = draw(svg, scale, blurPx);
   const webp = made.toDataURL('image/webp', quality);
   const decoded = await load(webp);
