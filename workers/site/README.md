@@ -42,7 +42,8 @@ A POST of JSON, checked in this order:
 4. **Shape:** the same schema the page uses (`src/features/routes/model/route-report-schema.ts`), or 400
    `bad_request`.
 5. **Turnstile:** checked with Cloudflare's siteverify, or 403 `not_verified`. The sender's address is not sent.
-6. **The database:** `report.submit_route_report`, connected as `report_sender` with the `postgres` driver.
+6. **The database:** `report.submit_route_report`, connected as `report_sender` with the `postgres` driver,
+   through the `REPORT_DB` Hyperdrive binding (`src/submit.ts`).
    - Its answer comes back as the code, with its status:
      - `sent` 201;
      - `bad_kind`, `bad_note`, `unknown_route` 422;
@@ -59,26 +60,37 @@ steps 1–4).
 
 1. **Give the role a password** in the Supabase SQL editor. Use a long random one, and never put it in a file:
    `alter role report_sender with login password '<generated>';`
-2. **Copy the connection string:** Supabase → Project Settings → Database → Connection string → **Transaction
-   pooler** (port 6543). Put `report_sender.<project-ref>` in place of the user, and the password from step 1.
-   For example: `postgresql://report_sender.<project-ref>:<password>@<region>.pooler.supabase.com:6543/postgres`.
-3. **Set the two secrets** on the Worker: Cloudflare → Workers & Pages → **para** → Settings → Variables and
-   Secrets → **Add**, type **Secret**, for production. Staging is this Worker's Preview `staging` (`wrangler preview`, `docs/operations.md`,
-   How the site deploys), not a separate environment: check in Cloudflare whether the Preview reads these
-   secrets before relying on reports from staging.
-   - `REPORT_DATABASE_URL`: the string from step 2.
-   - `TURNSTILE_SECRET_KEY`: the secret key of the Turnstile widget whose site key the public page uses
-     (Cloudflare → Turnstile → the widget → Settings).
+2. **Make the Worker's encrypted way in: Hyperdrive.** A Worker checks a database's certificate against public
+   authorities, and Supabase signs its own (the pooler's chain ends at "Supabase Root 2021 CA"), so a Worker can
+   reach it only unencrypted. Hyperdrive, inside Cloudflare, holds the connection instead, encrypted and checked
+   against Supabase's root. From the repo root, logged in with `npx wrangler login`:
+   - Supabase → Project Settings → Database → SSL Configuration → **Download certificate** (`prod-ca-2021.crt`).
+   - `npx wrangler cert upload certificate-authority --ca-cert prod-ca-2021.crt --name supabase-root`; note the id
+     it prints. One upload serves every Hyperdrive configuration.
+   - Copy the connection string: Project Settings → Database → Connection string → **Direct connection** (port
+     5432, user `report_sender`), or **Session pooler** (port 5432, user `report_sender.<project-ref>`) if the
+     project has no IPv4 address, with the password from step 1. Not the transaction pooler: Hyperdrive pools
+     itself.
+   - `npx wrangler hyperdrive create para-reports --connection-string="<that string>" --ca-certificate-id <the id>
+     --sslmode verify-full --caching-disabled`. Caching off is required: a cached `select` of
+     `report.submit_route_report` would answer without sending the report.
+   - Send the Hyperdrive id it prints (not a secret) for a small PR that adds
+     `"hyperdrive": [{ "binding": "REPORT_DB", "id": "<id>" }]` to `wrangler.jsonc`.
+3. **Set the secret** on the Worker: Cloudflare → Workers & Pages → **para** → Settings → Variables and Secrets →
+   **Add**, type **Secret**, for production: `TURNSTILE_SECRET_KEY`, the secret key of the Turnstile widget whose
+   site key the public page uses (Cloudflare → Turnstile → the widget → Settings). A Preview (staging among
+   them) has no Hyperdrive binding, so reports there answer `unavailable`.
 4. **Deploy** (the next push to the branch does it), then check:
    `curl -s -X POST https://para-commute.org/api/report -H 'content-type: application/json' -d '{}'`
-   should answer `{"code":"bad_request"}`. Until both secrets are set, every report answers 503
-   `unavailable`, and the rest of the site is unaffected.
+   should answer `{"code":"bad_request"}`. Until the binding and the secret are both there, every report answers
+   503 `unavailable`, and the rest of the site is unaffected.
+5. **Turn on Enforce SSL** once every connection to the database is encrypted: Supabase → Project Settings →
+   Database → SSL Configuration → **Enforce SSL on incoming connections**. The database then refuses any
+   connection that is not encrypted, whatever a connection string says. Turning it on restarts the database for
+   a moment.
 
 To stop reports at once without a deploy: `alter role report_sender nologin;` in the SQL editor. Reports then
 answer `unavailable`.
-
-**D4 (open): Hyperdrive.** The Worker connects to the pooler directly. Hyperdrive in front of it is an option,
-not set up.
 
 ## Run the checks
 
@@ -86,7 +98,8 @@ From the repo root:
 
 - `npm run typecheck`, which includes `tsc -p workers/site`;
 - `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
-  `route-report-schema-test.mjs`, `site-worker-test.mjs` and `site-signboards-test.mjs`;
+  `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs` and
+  `report-database-tls-test.mjs`;
 - `npm run check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

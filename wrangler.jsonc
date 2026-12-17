@@ -19,10 +19,13 @@
 // bucket para-signboards and, failing that, from dist/ (a Preview, which has
 // no binding, then asks production; workers/site/src/signboards.ts). Every
 // other address, the map's offline worker /sw.js among them, is served from
-// dist/ as above, without the script. The report's two secrets,
-// REPORT_DATABASE_URL and TURNSTILE_SECRET_KEY, are set by the owner in the
-// dashboard (Workers & Pages → para → Settings → Variables and Secrets),
-// never here.
+// dist/ as above, without the script. The report's secret, TURNSTILE_SECRET_KEY,
+// is set by the owner in the dashboard (Workers & Pages → para → Settings →
+// Variables and Secrets), never here. Reports reach the database through
+// Hyperdrive, the binding REPORT_DB, added once the owner has made it
+// (workers/site/README.md): Supabase signs its own certificates, which a
+// Worker cannot check, so only Hyperdrive can hold that connection encrypted
+// and verified.
 {
   "name": "para",
   "main": "workers/site/src/index.ts",
