@@ -72,10 +72,15 @@ steps 1–4).
      project has no IPv4 address, with the password from step 1. Not the transaction pooler: Hyperdrive pools
      itself.
    - `npx wrangler hyperdrive create para-reports --connection-string="<that string>" --ca-certificate-id <the id>
-     --sslmode verify-full --caching-disabled`. Caching off is required: a cached `select` of
-     `report.submit_route_report` would answer without sending the report.
+     --sslmode verify-full --caching-disabled --origin-connection-limit 5`. Caching off is required: a cached
+     `select` of `report.submit_route_report` would answer without sending the report. The connection limit is
+     Hyperdrive's smallest, under the role's own: Hyperdrive opens about 20 by default and its limit is soft, so
+     the role's limit (5 in the route_report migration, draft #909) must be raised to 10 when that is applied,
+     or a burst fails with "too many connections for role" and every report answers `unavailable`.
    - Send the Hyperdrive id it prints (not a secret) for a small PR that adds
-     `"hyperdrive": [{ "binding": "REPORT_DB", "id": "<id>" }]` to `wrangler.jsonc`.
+     `"hyperdrive": [{ "binding": "REPORT_DB", "id": "<id>" }]` to `wrangler.jsonc`. No CI job runs
+     `wrangler dev`; whoever does, once the binding is there, gives it a local database with
+     `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_REPORT_DB` (or `localConnectionString` on the binding).
 3. **Set the secret** on the Worker: Cloudflare → Workers & Pages → **para** → Settings → Variables and Secrets →
    **Add**, type **Secret**, for production: `TURNSTILE_SECRET_KEY`, the secret key of the Turnstile widget whose
    site key the public page uses (Cloudflare → Turnstile → the widget → Settings). A Preview (staging among
