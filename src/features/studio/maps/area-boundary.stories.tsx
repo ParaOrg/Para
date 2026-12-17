@@ -22,17 +22,12 @@ const meta = {
     announcement: 'Showing Marikina’s boundary.',
     onHide: fn(),
     onRetry: fn(),
+    onReturnFocus: fn(),
   },
-  // Under the studio search's field, as it sits there.
+  // In the map's top-left corner, as it sits there.
   decorators: [
     (Story) => (
-      <div role="search" className="flex w-80 flex-col gap-2 rounded-xl bg-surface p-3">
-        <input
-          role="combobox"
-          aria-label="Search places"
-          aria-expanded={false}
-          aria-controls="area-boundary-story-results"
-        />
+      <div className="flex w-80 flex-col items-start gap-2 rounded-xl bg-surface-tertiary p-3">
         <Story />
       </div>
     ),
@@ -49,7 +44,7 @@ export const Default: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent('Showing Marikina’s boundary.');
     await userEvent.click(canvas.getByRole('button', { name: 'Hide boundary' }));
     await expect(args.onHide).toHaveBeenCalled();
-    await expect(canvas.getByRole('combobox')).toHaveFocus();
+    await expect(args.onReturnFocus).toHaveBeenCalled();
   },
 };
 
@@ -67,6 +62,7 @@ export const OutlineFailed: Story = {
     ).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
     await expect(args.onRetry).toHaveBeenCalled();
+    await expect(args.onReturnFocus).toHaveBeenCalled();
     await expect(canvas.getByRole('button', { name: 'Hide boundary' })).toBeVisible();
   },
 };

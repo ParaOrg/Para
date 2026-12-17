@@ -23,6 +23,8 @@ const NO_DRAFTS: readonly DraftRow[] = [];
 
 interface StudioSearchProps {
   map: MapLibreMap | null;
+  /** The Studio bar's place for the field (StudioTopBar's search slot); none, and none is drawn. */
+  barSlot: HTMLElement | null;
   /** The studio's hotspots as the database holds them, unpublished ones too. */
   hotspots: readonly Hotspot[];
   /** Signed in: the drafts are read too, new places among them marked "Draft". */
@@ -51,15 +53,24 @@ interface StudioSearchProps {
 
 /**
  * Place search in the studio (Studio search proposal, Figma 5114:2707), on the workshop and the
- * Contributors map, on a computer: results in groups, Transit, Areas, Places, Streets, narrowed by
- * the scope chips, and the editor's recent searches before anything is typed. A saved hotspot
- * opens its card in the workshop; anything else, or anything found while a line is drawn, only
- * moves the camera and says under the field what was picked, with the search's dot (or a city's
- * outline) until the search starts over. It never touches the drawing or a draft.
+ * Contributors map, its field in the Studio bar (5300:3087): results in groups, Transit, Areas,
+ * Places, Streets, narrowed by the scope chips, and the editor's recent searches before anything
+ * is typed. A saved hotspot opens its card in the workshop; anything else, or anything found
+ * while a line is drawn, only moves the camera and says on the map what was picked, with the
+ * search's dot (or a city's outline) until the search starts over. It never touches the drawing
+ * or a draft.
  */
-export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: StudioSearchProps) {
+export function StudioSearch({
+  map,
+  barSlot,
+  hotspots,
+  isSignedIn,
+  editorId,
+  ...props
+}: StudioSearchProps) {
   const fieldRef = useRef<HTMLInputElement>(null);
-  useSlashToFocus(fieldRef);
+  const openerRef = useRef<HTMLButtonElement>(null);
+  useSlashToFocus(fieldRef, openerRef);
 
   // Signed out, none: a disabled query still answers with what an earlier sign-in left cached.
   const draftsRead = useReviewQuery({ isEnabled: isSignedIn }).data;
@@ -100,8 +111,10 @@ export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: 
   return (
     <StudioSearchView
       map={map}
+      barSlot={barSlot}
       search={search}
       fieldRef={fieldRef}
+      openerRef={openerRef}
       area={area}
       spots={{ ...spots, ...statusFor(search.query) }}
       picked={picks.picked}

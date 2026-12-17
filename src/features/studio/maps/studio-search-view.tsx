@@ -1,5 +1,6 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import type { RefObject } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { SpotSource } from '@/features/routes/search/spot-source';
 
@@ -7,21 +8,21 @@ import { AreaBoundary } from './area-boundary';
 import { SearchMark } from './search-mark';
 import { SearchPickedCard } from './search-picked-card';
 import type { SearchRowFacts } from './search-row-facts';
-import { StudioSearchField } from './studio-search-field';
-import { StudioSearchPanel } from './studio-search-panel';
-import { optionId } from './studio-search-results';
-import { SubjectStatusList } from './subject-status-list';
+import { StudioBarSearch } from './studio-bar-search';
 import type { useAreaBoundary } from './use-area-boundary';
 import type { SearchMarkAt } from './use-search-picks';
 import type { useStudioPlaceSearch } from './use-studio-place-search';
 
 interface StudioSearchViewProps {
   map: MapLibreMap | null;
+  /** The Studio bar's place for the field (StudioTopBar); none, and the field is not drawn. */
+  barSlot: HTMLElement | null;
   search: ReturnType<typeof useStudioPlaceSearch>;
   fieldRef: RefObject<HTMLInputElement | null>;
+  openerRef: RefObject<HTMLButtonElement | null>;
   area: ReturnType<typeof useAreaBoundary>;
   spots: SpotSource;
-  /** The last pick with no card of its own: said under the field while the list is closed. */
+  /** The last pick with no card of its own: said on the map while the list is closed. */
   picked: SearchRowFacts | null;
   mark: SearchMarkAt | null;
   /** Focus came into the search: the stores start reading, often ready by the first letter. */
@@ -31,14 +32,20 @@ interface StudioSearchViewProps {
 }
 
 /**
- * What StudioSearch draws (Studio search proposal, 5114:2707): the field, and under it the list
- * while it is open, else the card for the last pick; a city's "Hide boundary"; signed in on the
- * workshop, the routes and places to take down; and the search's dot on the map.
+ * What StudioSearch draws: in the Studio bar, the field and its list (StudioBarSearch); on the map,
+ * the search's dot, a city's "Hide boundary" and, on a wide map, the card for the last pick. There
+ * they stay in sight while the list is closed. From @float they stand at the map's top, 16 right
+ * of the panels at its left (the route list, a hotspot's card, the Contributors panel: 16 in, 384
+ * wide); on a narrower map at its top right, where nothing else stands, the top left being the
+ * route list's controls' (MapControlsDock) and the drawing hints'. Hung from the field in the bar,
+ * they would cover one.
  */
 export function StudioSearchView({
   map,
+  barSlot,
   search,
   fieldRef,
+  openerRef,
   area,
   spots,
   picked,
@@ -47,81 +54,38 @@ export function StudioSearchView({
   onSubjectChanged,
 }: StudioSearchViewProps) {
   const isOpen = search.isTyping || search.isRecent;
-  const hasList = search.isTyping ? search.groups.length > 0 : isOpen && search.recents.length > 0;
+  // After a button there that goes as it is pressed: the field, or the magnifier it is folded into.
+  const focusSearch = () => {
+    fieldRef.current?.focus();
+    if (document.activeElement !== fieldRef.current) openerRef.current?.focus();
+  };
 
   return (
     <>
+      {barSlot &&
+        createPortal(
+          <StudioBarSearch
+            search={search}
+            fieldRef={fieldRef}
+            openerRef={openerRef}
+            areas={area.areas}
+            spots={spots}
+            onFocus={onFocus}
+            onSubjectChanged={onSubjectChanged}
+          />,
+          barSlot,
+        )}
+      {/* Presses through its empty part reach the map; under the route list's controls' z-[5]. */}
       <div
-        data-testid="studio-search"
-        onFocus={() => {
-          onFocus();
-          search.handleFocus();
-        }}
-        onBlur={search.handleBlur}
-        // 16 right of the panels at the map's left (16 in, 384 wide): the route list, a hotspot's
-        // card, the Contributors panel. Under the route list's controls (MapControlsDock's z-[5]).
-        className="absolute top-4 left-104 z-[4] hidden w-96 @float:block"
+        data-testid="search-corner"
+        className="pointer-events-none absolute top-4 right-4 z-[4] flex w-96 max-w-[calc(100%-2rem)] flex-col items-end gap-2 *:pointer-events-auto @float:right-auto @float:left-104 @float:items-start"
       >
-        <div role="search" className="flex flex-col items-start gap-2">
-          <StudioSearchField
-            ref={fieldRef}
-            value={search.query}
-            onChange={(event) => search.handleQueryChange(event.target.value)}
-            onClear={() => {
-              search.handleClear();
-              // The ✕ goes once the field is empty: focus must not go with it.
-              fieldRef.current?.focus();
-            }}
-            onKeyDown={search.handleKeyDown}
-            onClick={search.handleFieldClick}
-            role="combobox"
-            aria-expanded={hasList}
-            aria-controls={hasList ? search.listId : undefined}
-            aria-autocomplete="list"
-            aria-activedescendant={
-              search.activeIndex >= 0 ? optionId(search.listId, search.activeIndex) : undefined
-            }
-            autoComplete="off"
-            enterKeyHint="search"
-            spellCheck={false}
-          />
-          {isOpen && (
-            <StudioSearchPanel
-              listId={search.listId}
-              query={search.query}
-              scope={search.scope}
-              isTyping={search.isTyping}
-              groups={search.groups}
-              recents={search.recents}
-              activeIndex={search.activeIndex}
-              isEmpty={search.isEmpty}
-              areas={area.areas}
-              spots={spots}
-              landmarks={search.landmarks.state}
-              onRetryLandmarks={search.landmarks.retry}
-              onScopeChange={search.handleScopeChange}
-              onViewAll={(kind) => kind !== 'go-to' && search.handleScopeChange(kind)}
-              onPickRow={search.pickRow}
-              onPickRecent={search.pickRecent}
-              onForgetRecent={search.forget}
-              onClearRecents={() => {
-                search.clearRecents();
-                fieldRef.current?.focus();
-              }}
-            />
-          )}
-          {!isOpen && picked && <SearchPickedCard facts={picked} />}
-          <AreaBoundary map={map} {...area.control} />
-          {search.isTyping && onSubjectChanged && (
-            <div className="w-full">
-              <SubjectStatusList query={search.query} onChanged={onSubjectChanged} />
-            </div>
-          )}
-          {/* Mounted for as long as the search is, so a screen reader hears its text change. */}
-          <p role="status" className="sr-only">
-            {search.announcement}
-          </p>
-        </div>
+        {!isOpen && picked && (
+          <div className="hidden w-full @float:block">
+            <SearchPickedCard facts={picked} />
+          </div>
+        )}
+        <AreaBoundary map={map} {...area.control} onReturnFocus={focusSearch} />
       </div>
       {map && mark && <SearchMark key={mark.id} map={map} at={mark.at} />}
     </>

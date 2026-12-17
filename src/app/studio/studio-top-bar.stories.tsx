@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState, type ComponentProps } from 'react';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
-import { AccountMenu } from '@/features/studio';
+import type { Hotspot } from '@/features/routes/model/hotspots';
+import { AccountMenu, StudioSearch } from '@/features/studio';
 import { cn } from '@/shared/utils/cn';
 
 import { StudioTopBar } from './studio-top-bar';
@@ -18,7 +21,7 @@ const ACCOUNT_ARGS = {
 /**
  * The Studio bar, across the whole window over the map (the grey). Its phone layout reads its own
  * width, so a phone story is a box of the phone's width (the `phone` parameter, its width class),
- * the viewport set too, for a look in the browser.
+ * the viewport set too, for a look in the browser. A window of another width is a box too.
  */
 const meta = {
   title: 'App/Studio/StudioTopBar',
@@ -178,4 +181,326 @@ export const Phone320: Story = {
   parameters: { phone: 'w-80' },
   globals: { viewport: { value: 'mobile1', isRotated: false } },
   play: async ({ canvasElement }) => playFitsTheBar(canvasElement),
+};
+
+const hotspot = (id: string, name: string, informal: string, at: [number, number]): Hotspot => ({
+  id,
+  name,
+  informal,
+  aliases: [],
+  kind: 'hintuan',
+  point: { type: 'Point', coordinates: at },
+  area: null,
+  note: null,
+  createdAt: '2026-01-01T00:00:00Z',
+  line: null,
+});
+
+const CREDIT = '© OpenStreetMap contributors';
+
+/** The search's own places, and every file it reads answering at once with nothing in it. */
+const SEARCH_ARGS = {
+  map: null,
+  hotspots: [
+    hotspot('h1', 'Cubao Farmers', 'Cubao', [121.054, 14.619]),
+    hotspot('h2', 'Cubao Ali Mall', 'Ali Mall', [121.056, 14.62]),
+    hotspot('h3', 'MRT-3 North Avenue Station', 'North Avenue', [121.032, 14.652]),
+  ],
+  directionsAt: () => [],
+  isSignedIn: false,
+  isDrawing: false,
+  onOpenHotspot: fn(),
+  loadLandmarks: () => Promise.resolve({ attribution: CREDIT, landmarks: [] }),
+  loadAreas: {
+    index: () => Promise.resolve({ attribution: CREDIT, areas: [] }),
+    outline: () => Promise.reject(new Error('No outlines in this story')),
+  },
+  loadStores: () => Promise.resolve({ stores: [], attribution: { osm: CREDIT, overture: '' } }),
+  loadStreets: {
+    index: () => Promise.resolve({ schema: 1, license: 'ODbL-1.0', attribution: CREDIT, keys: [] }),
+    file: () => Promise.reject(new Error('No streets in this story')),
+  },
+} satisfies Omit<ComponentProps<typeof StudioSearch>, 'barSlot'>;
+
+/** The bar with the studio's place search drawn into it, as the workshop does (WorkshopBar). */
+function BarWithSearch(props: ComponentProps<typeof StudioTopBar>) {
+  const [client] = useState(() => new QueryClient());
+  const [searchSlot, setSearchSlot] = useState<HTMLDivElement | null>(null);
+  return (
+    <QueryClientProvider client={client}>
+      <StudioTopBar {...props} searchSlotRef={setSearchSlot} />
+      <StudioSearch {...SEARCH_ARGS} barSlot={searchSlot} />
+    </QueryClientProvider>
+  );
+}
+
+// Found shown or not, for a story to say which.
+const field = (canvasElement: HTMLElement) =>
+  within(canvasElement).getByRole('combobox', { name: 'Search places', hidden: true });
+// By its title: a button hidden itself has no accessible name to be found by.
+const magnifierOf = (canvasElement: HTMLElement) =>
+  within(canvasElement).getByTitle('Search places');
+
+/**
+ * The search in the bar at rest (option A, Figma 5300:3191): a grey pill 40 tall, 24 after
+ * "Para Studio", at most 360 wide, the switch still centred.
+ */
+export const Search: Story = {
+  // The design's 1440 window: Storybook's checks run in a 1024 one, where the field folds.
+  parameters: { phone: 'w-360' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const bar = canvas.getByRole('banner').getBoundingClientRect();
+    const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
+    const pill = field(canvasElement).parentElement?.getBoundingClientRect();
+    const group = canvas.getByRole('radiogroup', { name: 'Studio view' }).getBoundingClientRect();
+    await expect(bar.height).toBe(56);
+    await expect(pill?.height).toBe(40);
+    await expect(Math.round((pill?.left ?? 0) - brand.right)).toBe(24);
+    await expect(pill?.width).toBeLessThanOrEqual(360);
+    await expect(Math.round(group.left - (pill?.right ?? 0))).toBeGreaterThanOrEqual(24);
+    await expect(Math.abs(group.left + group.width / 2 - (bar.left + bar.width / 2))).toBeLessThan(
+      1,
+    );
+    await expect(magnifierOf(canvasElement)).not.toBeVisible();
+  },
+};
+
+/**
+ * Typing (5300:3256): white with the brand border, the results the approved list, 384 wide,
+ * hung 8 under the bar from the field's left edge.
+ */
+export const SearchTyping: Story = {
+  parameters: { phone: 'w-360' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'cubao');
+    const results = await canvas.findByRole('listbox', { name: 'Search results' });
+    await waitFor(() =>
+      expect(within(results).getAllByRole('option')[0]).toHaveTextContent('Cubao'),
+    );
+    const bar = canvas.getByRole('banner').getBoundingClientRect();
+    const pill = field(canvasElement).parentElement?.getBoundingClientRect();
+    const panel = results.getBoundingClientRect();
+    await expect(Math.round(panel.left)).toBe(Math.round(pill?.left ?? 0));
+    await expect(Math.round(panel.width)).toBe(384);
+    await expect(panel.top).toBeGreaterThan(bar.bottom);
+  },
+};
+
+/** The OSM routes page: no search, with no map for a result to land on. */
+export const SearchOnOsmRoutes: Story = {
+  args: { value: 'osm-routes' },
+  parameters: { phone: 'w-360' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    await expect(field(canvasElement)).not.toBeVisible();
+    await expect(magnifierOf(canvasElement)).not.toBeVisible();
+  },
+};
+
+/**
+ * A 1024 window (5301:3663): too little room beside the switch, so the field folds into a
+ * magnifier after the name. "/" spreads it across the bar, the switch stepping aside, the caret in
+ * it; Esc folds it back, the focus on the magnifier.
+ */
+export const SearchFolded: Story = {
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const magnifier = magnifierOf(canvasElement);
+    const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
+    await expect(magnifier).toBeVisible();
+    await expect(Math.round(magnifier.getBoundingClientRect().left - brand.right)).toBe(24);
+    await expect(field(canvasElement)).not.toBeVisible();
+    // "/" is heard from an effect: pressed again until the field has the caret (SlashFocuses).
+    await waitFor(async () => {
+      await userEvent.keyboard('/');
+      await expect(field(canvasElement)).toHaveFocus();
+    });
+    await expect(
+      canvas.getByRole('radiogroup', { name: 'Studio view', hidden: true }),
+    ).not.toBeVisible();
+    const account = canvas.getByRole('button', { name: /^Account, / }).getBoundingClientRect();
+    const pill = field(canvasElement).parentElement?.getBoundingClientRect();
+    await expect(Math.round(account.left - (pill?.right ?? 0))).toBe(24);
+    await userEvent.keyboard('{Escape}');
+    await expect(magnifier).toHaveFocus();
+    await expect(canvas.getByRole('radiogroup', { name: 'Studio view' })).toBeVisible();
+  },
+};
+
+/** The same window, the field opened and typed in: the list hangs from its left edge. */
+export const SearchFoldedTyping: Story = {
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(magnifierOf(canvasElement));
+    await expect(field(canvasElement)).toHaveFocus();
+    await userEvent.keyboard('cubao');
+    await expect(await canvas.findByRole('listbox', { name: 'Search results' })).toBeVisible();
+  },
+};
+
+/** A phone (5301:3744): the magnifier beside the account, 8 from it. */
+export const PhoneSearch: Story = {
+  parameters: { phone: 'w-97.5' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const magnifier = magnifierOf(canvasElement).getBoundingClientRect();
+    const account = canvas.getByRole('button', { name: /^Account, / }).getBoundingClientRect();
+    await expect(Math.round(account.left - magnifier.right)).toBe(8);
+    await expect(field(canvasElement)).not.toBeVisible();
+  },
+};
+
+/**
+ * A phone, the search open and typed in (5301:3788): the field across the bar behind a back arrow,
+ * the name, the views menu and the account stepped aside; the results fill the screen under the
+ * bar. The back arrow closes it all, the focus back on the magnifier.
+ */
+export const PhoneSearchOpen: Story = {
+  parameters: { phone: 'w-97.5' },
+  globals: { viewport: { value: 'mobile2', isRotated: false } },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(magnifierOf(canvasElement));
+    await expect(field(canvasElement)).toHaveFocus();
+    await expect(canvas.getByRole('link', { name: 'Para Studio', hidden: true })).not.toBeVisible();
+    await expect(
+      canvas.getByRole('button', { name: /^Account, /, hidden: true }),
+    ).not.toBeVisible();
+    await userEvent.keyboard('cubao');
+    const results = await canvas.findByRole('listbox', { name: 'Search results' });
+    const bar = canvas.getByRole('banner').getBoundingClientRect();
+    await expect(Math.round(results.getBoundingClientRect().width)).toBe(Math.round(bar.width));
+    await userEvent.click(canvas.getByRole('button', { name: 'Close search' }));
+    await expect(magnifierOf(canvasElement)).toHaveFocus();
+    await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
+  },
+};
+
+/** The folded field opened from the magnifier: "/" until the caret is in it (SlashFocuses). */
+async function openWithSlash(canvasElement: HTMLElement) {
+  await waitFor(async () => {
+    await userEvent.keyboard('/');
+    await expect(field(canvasElement)).toHaveFocus();
+  });
+}
+
+/**
+ * Folded by a press outside it (on the map), the field opened again lists again: the list the
+ * press closed comes back with it, here the results for what is still typed.
+ */
+export const SearchFoldedReopens: Story = {
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await openWithSlash(canvasElement);
+    await userEvent.keyboard('cubao');
+    await expect(await canvas.findByRole('listbox', { name: 'Search results' })).toBeVisible();
+    await userEvent.click(document.body);
+    await expect(magnifierOf(canvasElement)).toBeVisible();
+    await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
+    await openWithSlash(canvasElement);
+    await expect(await canvas.findByRole('listbox', { name: 'Search results' })).toBeVisible();
+  },
+};
+
+/**
+ * Opened from the magnifier, Esc never clears what is typed (the ✕ does): with the list showing
+ * the first Esc closes it, the next folds the field, the text kept for the next time.
+ */
+export const SearchFoldedEscape: Story = {
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await openWithSlash(canvasElement);
+    await userEvent.keyboard('cubao');
+    await expect(await canvas.findByRole('listbox', { name: 'Search results' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
+    await expect(field(canvasElement)).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await expect(magnifierOf(canvasElement)).toHaveFocus();
+    await expect(field(canvasElement)).toHaveDisplayValue('cubao');
+  },
+};
+
+/** A pick, then Esc: the field folds with the pick's name left in it, the pick left on the map. */
+export const SearchFoldedPickThenEscape: Story = {
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await openWithSlash(canvasElement);
+    await userEvent.keyboard('cubao');
+    const results = await canvas.findByRole('listbox', { name: 'Search results' });
+    await waitFor(() =>
+      expect(within(results).getAllByRole('option')[0]).toHaveTextContent('Cubao'),
+    );
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.queryByRole('listbox', { name: 'Search results' })).toBeNull();
+    await expect(field(canvasElement)).toHaveDisplayValue(/Cubao/);
+    await userEvent.keyboard('{Escape}');
+    await expect(magnifierOf(canvasElement)).toHaveFocus();
+    await expect(field(canvasElement)).toHaveDisplayValue(/Cubao/);
+  },
+};
+
+/** A save sheet open over the workshop: the search is out of reach, "/" opening nothing. */
+export const SearchUnderASheet: Story = {
+  args: { isSearchInert: true },
+  parameters: { phone: 'w-256' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.keyboard('/');
+    await expect(field(canvasElement)).not.toHaveFocus();
+    await expect(magnifierOf(canvasElement)).not.toHaveFocus();
+    await expect(field(canvasElement)).not.toBeVisible();
+  },
+};
+
+/**
+ * A 768 window: too narrow for the switch beside the name and the magnifier, so the bar keeps its
+ * phone layout (the views menu, the magnifier by the account) until 832 (`--container-bar-wide`).
+ */
+export const SearchAt768: Story = {
+  parameters: { phone: 'w-192' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
+    const views = canvas.getByRole('button', { name: 'Studio view, Playground' });
+    const magnifier = magnifierOf(canvasElement).getBoundingClientRect();
+    const account = canvas.getByRole('button', { name: /^Account, / }).getBoundingClientRect();
+    await expect(canvas.queryByRole('radiogroup')).toBeNull();
+    await expect(views).toBeVisible();
+    await expect(views.getBoundingClientRect().left).toBeGreaterThanOrEqual(brand.right);
+    await expect(magnifier.left).toBeGreaterThanOrEqual(views.getBoundingClientRect().right);
+    await expect(Math.round(account.left - magnifier.right)).toBe(8);
+  },
+};
+
+/** An 832 window, the narrowest with the switch: the magnifier 24 or more before it. */
+export const SearchAt832: Story = {
+  parameters: { phone: 'w-208' },
+  render: (args) => <BarWithSearch {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const brand = canvas.getByRole('link', { name: 'Para Studio' }).getBoundingClientRect();
+    const magnifier = magnifierOf(canvasElement).getBoundingClientRect();
+    const group = canvas.getByRole('radiogroup', { name: 'Studio view' }).getBoundingClientRect();
+    await expect(Math.round(magnifier.left - brand.right)).toBe(24);
+    await expect(magnifier.right + 24).toBeLessThanOrEqual(group.left);
+  },
 };
