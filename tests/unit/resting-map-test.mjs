@@ -17,3 +17,23 @@ test("the boxes drawn close in are the hotspots' fill and outline layers", () =>
   const outline = layers.match(/const OUTLINE = '([^']+)'/)?.[1];
   assert.deepEqual([...BOX_LAYERS], [FILL, outline]);
 });
+
+test('the resting layers are the four they were: the stripes are never among them', async () => {
+  const { RESTING_LAYERS } = await import('../../src/features/routes/map/rail-rest-layers.ts');
+  assert.deepEqual(RESTING_LAYERS, [
+    'saved-routes-line',
+    'saved-routes-rail-lrt-1',
+    'saved-routes-rail-lrt-2',
+    'saved-routes-rail-mrt-3',
+  ]);
+});
+
+test('the facing filter the resting layers keep is the one the stripes keep', () => {
+  const source = readFileSync(
+    new URL('../../src/features/routes/map/resting-map.ts', import.meta.url),
+    'utf8',
+  );
+  assert.match(source, /const facing = useMemo\(\(\) => keeping\(facingIds\), \[facingIds\]\);/);
+  assert.match(source, /\['all', RESTING_FILTER\[id\], facing\]/);
+  assert.match(source, /useModeStripes\(map, facing\);/);
+});

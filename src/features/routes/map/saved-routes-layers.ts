@@ -4,7 +4,7 @@ import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 
 import { LAYERS, firstLayerOfType } from './layers';
 import { litOpacity } from './lighting';
-import { CASING_EXTRA, litWidth, roadWidth } from './line-style';
+import { CASING_EXTRA, HIT_EXTRA, litWidth, roadWidth } from './line-style';
 import { RAIL_AT_REST, RESTING_FILTER, ROUTES_LINE, ROUTES_LINE_COLOUR } from './rail-rest-layers';
 import { routesData } from './saved-routes-data';
 import { ROUTES_HIT_LAYER } from './tap';
@@ -139,7 +139,7 @@ export function addSavedRoutes(
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
         'line-color': MAP_PAINT['Paint/hit'],
-        'line-width': roadWidth(14),
+        'line-width': roadWidth(HIT_EXTRA),
         'line-opacity': 0,
       },
     },

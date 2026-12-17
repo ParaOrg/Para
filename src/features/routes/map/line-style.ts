@@ -65,6 +65,14 @@ export function roadWidth(extra: number) {
   return curve(road(extra));
 }
 
+/** roadWidth(extra) as a number at `zoom`: where the public map's stripes widen the tap target. */
+export function roadWidthAt(zoom: number, extra: number): number {
+  return curveAt(road(extra), zoom);
+}
+
+/** How far the tap target reaches past the unlit line, in px across: roadWidth(HIT_EXTRA). */
+export const HIT_EXTRA = 14;
+
 /** The half-road itself, unboosted, as a number: what the lit direction is measured from. */
 function halfRoadAt(zoom: number, extra: number): number {
   return curveAt(road(extra, 1), zoom);

@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { RESTING_FILTER, RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers';
 import { NAMES_FROM } from './saved-hotspots-labels';
 import { HIT } from './saved-routes-layers';
+import { useModeStripes } from './use-mode-stripes';
 import { restingDirections } from '../model/compass-way';
 import type { WayRule } from '../model/departures';
 import { passesModePicks, type ModePicks } from '../model/mode-filter';
@@ -22,8 +23,8 @@ const keeping = (ids: readonly string[]): ExpressionSpecification => [
  * lists hold: restingDirections), so the map and the cards never disagree. A tap finds those and
  * whatever is lit (`lit`: a list's, a trip's, a hotspot card's, drawn by the lit layers whichever
  * way they run), and still lists every direction of the routes under it (useRouteTaps). The filters
- * are set on the resting layers and the tap target, which a basemap switch carries over with them
- * (styleTransform).
+ * are set on the resting layers, the street-zoom stripes (useModeStripes) and the tap target, which
+ * a basemap switch carries over with them (styleTransform).
  */
 export function useFacingRoutes(
   map: MapLibreMap | null,
@@ -41,15 +42,17 @@ export function useFacingRoutes(
       ).map((direction) => direction.id),
     [directions, picks, way],
   );
+  // One filter for the resting layers and the stripes: a stable reference for the effects.
+  const facing = useMemo(() => keeping(facingIds), [facingIds]);
 
   // The layers are there already: useSavedRoutes, called before this on the page, adds them in an
   // effect of the same commit, which runs first. The editor's hiding filter on the same layers
   // (useSavedRoutesLayers) would take this one's place; the public map never hides a direction.
   useEffect(() => {
     if (!map || !map.getLayer(ROUTES_LINE)) return;
-    const facing = keeping(facingIds);
     for (const id of RESTING_LAYERS) map.setFilter(id, ['all', RESTING_FILTER[id], facing]);
-  }, [map, facingIds]);
+  }, [map, facing]);
+  useModeStripes(map, facing);
   useEffect(() => {
     if (!map || !map.getLayer(HIT)) return;
     map.setFilter(HIT, keeping([...facingIds, ...lit]));
