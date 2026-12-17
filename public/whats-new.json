@@ -1,9 +1,24 @@
 {
   "releases": [
     {
+      "release": "2026-12-16b",
+      "date": "2026-12-16",
+      "time": "12:15",
+      "updates": [
+        "Every name on the map is in Livvic, Para's own typeface: cities a little bolder, streets and places easier to read."
+      ],
+      "changes": [
+        "Street, barangay and small place names are darker, so they stand out from the gray ground.",
+        "A route's signboards sit in a neat row of three, each the same width."
+      ],
+      "fixes": [
+        "The map uses less memory on phones with very sharp screens, so it runs smoother on budget phones."
+      ]
+    },
+    {
       "release": "2026-12-16",
       "date": "2026-12-16",
-      "time": "12:00",
+      "time": "10:13",
       "updates": [
         "On a computer, your location dot's eyes follow your mouse. The dot is a little bigger too, and stays awake."
       ],

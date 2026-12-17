@@ -1,4 +1,5 @@
 import { LINE_FILL, LINE_SURFACE, LINE_WORDS } from './livery-line';
+import { PHOTO_LINE_RING, PHOTO_PILL, PHOTO_POINTER } from './photo-looks';
 import { END_SIGN_LOOK, EndSign, SignCode } from '../cards/end-sign';
 import type { Livery } from '../model/liveries';
 
@@ -56,7 +57,7 @@ export function RouteLineEndingsLabel({
         'relative flex max-w-full min-w-0 items-center gap-1 rounded-full font-sn-pro font-medium whitespace-nowrap ' +
         (sign
           ? 'py-0.5 pr-2 pl-1 text-base-lower/6 text-content-inverse ' + sign.surface
-          : 'px-2 py-1 text-sm/5 ' + LINE_WORDS[colour] + ' ' + LINE_SURFACE[colour]) +
+          : `px-2 py-1 text-sm/5 ${LINE_WORDS[colour]} ${LINE_SURFACE[colour]} ${PHOTO_PILL} ${PHOTO_LINE_RING[colour]}`) +
         (variant === 'unselected' ? ' opacity-60' : '')
       }
     >
@@ -79,7 +80,7 @@ export function RouteLineEndingsLabel({
         viewBox="0 0 14.7047 13"
         className={
           'absolute top-full left-1/2 -mt-0.5 h-3.25 w-[14.7px] -translate-x-1/2 rotate-180 ' +
-          (sign ? sign.pointer : LINE_FILL[colour])
+          (sign ? sign.pointer : `${LINE_FILL[colour]} ${PHOTO_POINTER}`)
         }
       >
         <path d="M6.48632 0.5C6.87122 -0.166666 7.83347 -0.166667 8.21837 0.499999L14.5692 11.5C14.9541 12.1667 14.473 13 13.7032 13H1.00149C0.231692 13 -0.249434 12.1667 0.135466 11.5L6.48632 0.5Z" />

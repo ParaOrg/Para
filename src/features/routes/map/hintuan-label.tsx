@@ -1,3 +1,4 @@
+import { PHOTO_DOT, PHOTO_RAIL } from './photo-looks';
 import { RouteLineLabel, type RouteLineLabelVariant } from './route-line-label';
 import { END_SIGN_LOOK } from '../cards/end-sign';
 import { CARD_SURFACE, CARD_SURFACE_PALE } from '../cards/livery-card';
@@ -47,7 +48,9 @@ interface HintuanLabelProps {
 function railOf(variant: HintuanLabelVariant, livery: Livery, isOutsideRide: boolean): string {
   if (variant === 'hintuan-end') return END_SIGN_LOOK.end.surface;
   if (variant === 'hintuan-start') return END_SIGN_LOOK.start.surface;
-  return isOutsideRide ? CARD_SURFACE_PALE[livery] : CARD_SURFACE[livery];
+  return isOutsideRide
+    ? CARD_SURFACE_PALE[livery]
+    : `${CARD_SURFACE[livery]} ${PHOTO_RAIL[livery]}`;
 }
 
 /**
@@ -80,7 +83,7 @@ export function HintuanLabel({
   const Name = nameButtonLabel ? 'button' : 'span';
   return (
     <>
-      <TimelineDot rail={rail} selected={isPicked} isTucked={false} />
+      <TimelineDot rail={rail} selected={isPicked} isTucked={false} centre={PHOTO_DOT} />
       {name && (
         <Name
           {...(nameButtonLabel ? { type: 'button' as const, 'aria-label': nameButtonLabel } : {})}

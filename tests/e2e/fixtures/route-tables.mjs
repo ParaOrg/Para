@@ -18,8 +18,9 @@
 // Made up, since the published map does not carry them:
 //   route_variant  overview: null for the two SUBJECT_LINES (published for every other line):
 //                  c0d2d9f4, the line the suites draw on, so they click its full shape; and
-//                  9c8e6422, the line extend-test follows, whose drawing it compares point for
-//                  point with what the map draws, chosen for a stretch no other line shares.
+//                  cbf11f72 (Novaliches → Blumentritt), the line extend-test follows, whose
+//                  drawing it compares point for point with what the map draws, chosen for a
+//                  stretch no other line shares.
 //                  In the live tables a save gives a line an overview, so on a live run
 //                  lib/subject-line.mjs takes another line where a pinned one has one.
 //                  updated_at: one fixed date for every row
@@ -43,7 +44,7 @@ const DATA = fileURLToPath(new URL('../../../public/data/', import.meta.url));
  */
 export const SUBJECT_LINES = {
   drawnOn: 'c0d2d9f4-5501-4116-b61c-42b9571bcea4',
-  followed: '9c8e6422-0faa-4a1a-87bb-d0305125671c',
+  followed: 'cbf11f72-4078-4725-ab66-489e51164d39',
 };
 const NO_OVERVIEW = new Set(Object.values(SUBJECT_LINES));
 /** The stand-in's one date for every direction's last change. */
