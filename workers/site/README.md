@@ -1,11 +1,34 @@
 # para (the site's Worker)
 
 The Worker that serves the site, `para` (`wrangler.jsonc` at the repo root). Every address is served from
-`dist/` as before. Only `/api/*`, `/app` and `/app/*` run this script (`run_worker_first`). It answers one
-address, `/api/report`, a commuter's route report, and redirects `/app` and everything under it to the map
-(302): the download page that was there is gone, and old links and the posters' QR codes still land
-somewhere. Its record and ADR are in open draft PR #909, not yet merged;
+`dist/` as before. Only `/api/*`, `/app`, `/app/*` and `/data/signboards/*` run this script
+(`run_worker_first`). It answers one address, `/api/report`, a commuter's route report, redirects `/app` and
+everything under it to the map (302): the download page that was there is gone, and old links and the
+posters' QR codes still land somewhere. It serves the published signboards (below). Its record and ADR are in
+open draft PR #909, not yet merged;
 ADR 0010 is now another decision, so #909's ADR takes the next free number, 0012, when it resumes.
+
+## /data/signboards/*
+
+The signboards the commuter's card shows (`src/features/routes/cards/trip-facts.ts`, `publishedSignboard`),
+in `src/signboards.ts`:
+
+- **A board** (`<uuid>.svg`, a GET or HEAD) is read from the R2 bucket `para-signboards`, bound as
+  `SIGNBOARDS` in `wrangler.jsonc` for production only. A 304 answers only an `If-None-Match` that names the
+  stored board.
+- **Not in the bucket**, or R2 can't be read, it is the file in `dist/data/signboards/`, while boards are still
+  there.
+- **A Preview has no binding**, on purpose: a binding can write, and a Preview runs unreviewed code. It serves
+  the file in `dist/`, and a board it lacks is fetched from production (`www.para-commute.org`, a plain GET
+  with no cookie). Only a 200 SVG is passed on.
+- **In none of these**, it is a 404, never the map's page: the offline worker must not keep that page as a
+  board.
+- **Anything else in the folder** (its `LICENSE.md`) is the site's file. A name that isn't there is a 404.
+
+Cloudflare applies `public/_headers` only to the files it serves itself, never to an answer this script makes,
+so `signboards.ts` sets the folder's headers (the `/*` rule and the `/data/signboards/*` rule: the sandbox
+content policy and `immutable`) on everything it serves. `tests/unit/site-signboards-test.mjs` holds them equal
+to `public/_headers`. Change both together.
 
 ## /api/report
 
@@ -62,8 +85,8 @@ not set up.
 From the repo root:
 
 - `npm run typecheck`, which includes `tsc -p workers/site`;
-- `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs` and
-  `route-report-schema-test.mjs`;
+- `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
+  `route-report-schema-test.mjs`, `site-worker-test.mjs` and `site-signboards-test.mjs`;
 - `npm run check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

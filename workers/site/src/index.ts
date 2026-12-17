@@ -1,11 +1,14 @@
 import { handleReport } from './report';
+import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
+import type { BoardBucket } from './signboards';
 import { submitRouteReport } from './submit';
 import { isTurnstileVerified } from './turnstile';
 
 /**
- * The site's Worker, `para`. wrangler.jsonc sends /api/*, /app and /app/* here (run_worker_first):
- * /api/report is the route report, and /app/ redirects to the map. Every other address is served
- * from dist/ without this script running; one that still reaches it is passed to the same files.
+ * The site's Worker, `para`. wrangler.jsonc sends /api/*, /app, /app/* and /data/signboards/* here
+ * (run_worker_first): /api/report is the route report, /app/ redirects to the map, and the
+ * signboards are read from R2 (signboards.ts). Every other address is served from dist/ without
+ * this script running; one that still reaches it is passed to the same files.
  */
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
@@ -13,6 +16,8 @@ interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   /** The Workers Rate Limiting binding (wrangler.jsonc, `ratelimits`). */
   REPORT_LIMIT: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+  /** The published signboards' R2 bucket (wrangler.jsonc). Absent, boards come from dist/ alone. */
+  SIGNBOARDS?: BoardBucket;
   /** Secrets the owner sets on the Worker; missing, reports are unavailable. */
   REPORT_DATABASE_URL?: string;
   TURNSTILE_SECRET_KEY?: string;
@@ -45,6 +50,9 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
   const url = new URL(request.url);
   const { pathname } = url;
   if (isRetiredDownloadPage(pathname)) return Response.redirect(new URL('/', url).toString(), 302);
+  if (pathname.startsWith(SIGNBOARDS_PATH)) {
+    return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);
+  }
   if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
   if (pathname !== '/api/report') return notFound();
   const databaseUrl = env.REPORT_DATABASE_URL;
