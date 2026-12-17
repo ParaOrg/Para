@@ -1,7 +1,7 @@
 // How smoothly the route list scrolls on a budget phone: the public map at 390×844, 3× pixels,
 // touch, the processor 4× slower, the list opened where the most routes meet and raised to full
-// height, then scrolled up and down by a finger (Chrome's own synthetic touch gestures, which go
-// through the same input path a real finger does, blocking listeners and all).
+// height, then flicked up and down by a finger (DevTools' touch events, which go through the same
+// input path a real finger's do, blocking listeners and all).
 //
 //   node scripts/research/card-scroll.mjs        against the dev server (PARA_BASE, or :5173)
 //
@@ -14,10 +14,13 @@
 //   update     every later scroll step, input to the frame that shows it, p50 / p95 ms
 //   dropped    the compositor's frames dropped, of those it meant to draw (PipelineReporter)
 //   main       the page's main thread: busy ms, tasks over 50 ms, its longest
-//   raster     the raster threads' busy ms (RasterTask), what new strips of list cost to draw
+//   raster     the raster threads' busy ms (RasterTask): what drawing the list's strips costs,
+//                afresh as they come into sight or as what they hold changes (a card pressed)
+//   missing    frames shown with a strip not yet drawn (checkerboarded)
 //   raf        the main thread's frames: p95 gap ms, share over 33 ms
 //   map        the map's own frames drawn ('render') while the list scrolls
-//   commits    React commits, and ResizeObserver callbacks, while the list scrolls
+//   heard      a gesture's first scroll as the page hears it: touchstart to the first scroll event
+//   commits    React commits, ResizeObserver callbacks and long animation frames while it scrolls
 // Every probe changes one thing in the page, so its numbers beside the baseline's say what that
 // thing costs. Nothing in it is a pass or a fail: it is a measure, for a person to read.
 import { chromium } from 'playwright';
@@ -42,14 +45,19 @@ const CARD = `${LIST} [data-testid="chooser-origin"]`;
  */
 const PROBES = {
   baseline: {},
-  // H1: every touchmove/touchend listener on an element passive, so none holds a scroll back.
+  // H1: touchmove/touchend listeners made passive, so they hold no scroll back: every one on an
+  // element, the sheet's alone (use-sheet-pull), or the map's alone (MapLibre's own).
   passive: { init: 'passive' },
+  'passive-sheet': { init: 'passive-sheet' },
+  'passive-map': { init: 'passive-map' },
   // H2: what each card paints, taken away one kind at a time.
   'no-blob': { css: `${CARD} > img { display: none !important; }` },
   'no-shadow': { css: `${CARD} > span[aria-hidden] { box-shadow: none !important; }` },
   'no-mask': {
     css: `${LIST} .route-end-point-line { mask-image: none !important; -webkit-mask-image: none !important; }`,
   },
+  // The cards' glow as it was: each Blob the SVG itself, the inverse one's 2 px CSS blur on it.
+  'svg-blob': { svgBlob: true },
   // H3: the map stops drawing under the list.
   'no-map': { pauseMap: true },
   // H5: the cards out of sight skipped in layout and paint.
@@ -64,8 +72,21 @@ const chosen = (process.env.PROBES ?? Object.keys(PROBES).join(','))
 
 /** Set before anything of the page runs: counters, and the passive listeners for that probe. */
 function instrument(mode) {
-  const probe = { on: false, commits: 0, ro: 0, loaf: [], mapFrames: 0 };
+  const probe = { on: false, commits: 0, ro: 0, loaf: [], mapFrames: 0, starts: [] };
   window.__probe = probe;
+  // A finger's first scroll as the page hears it: from its touchstart to the first scroll event.
+  let downAt = null;
+  const hear = { capture: true, passive: true };
+  window.addEventListener('touchstart', (e) => (downAt = e.timeStamp), hear);
+  window.addEventListener(
+    'scroll',
+    (e) => {
+      if (downAt === null) return;
+      if (probe.on) probe.starts.push(Math.round(e.timeStamp - downAt));
+      downAt = null;
+    },
+    hear,
+  );
   // A stand-in for React's DevTools hook, which React tells of every commit.
   window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
     renderers: new Map(),
@@ -89,10 +110,15 @@ function instrument(mode) {
   new PerformanceObserver((list) => {
     if (probe.on) for (const e of list.getEntries()) probe.loaf.push(Math.round(e.duration));
   }).observe({ type: 'long-animation-frame', buffered: false });
-  if (mode !== 'passive') return;
+  if (!mode) return;
+  const isTarget = (el) =>
+    mode === 'passive' ||
+    (mode === 'passive-sheet' && !!el.closest('[role="dialog"]')) ||
+    (mode === 'passive-map' && !!el.closest('.maplibregl-map'));
   const add = EventTarget.prototype.addEventListener;
   EventTarget.prototype.addEventListener = function (type, listener, options) {
-    if (['touchmove', 'touchend', 'touchcancel'].includes(type) && this instanceof Element) {
+    const isTouch = ['touchmove', 'touchend', 'touchcancel'].includes(type);
+    if (isTouch && this instanceof Element && isTarget(this)) {
       const capture = typeof options === 'object' ? !!options?.capture : !!options;
       const base = typeof options === 'object' && options ? options : {};
       return add.call(this, type, listener, { ...base, capture, passive: true });
@@ -171,7 +197,15 @@ const openListAtFull = async (page, cdp) => {
 /** The probe's change, made in the loaded page; what undoes it. */
 const applyProbe = (page, probe) =>
   page.evaluate(
-    ({ css, pauseMap }) => {
+    ({ css, pauseMap, svgBlob }) => {
+      const swapped = [];
+      for (const img of svgBlob
+        ? document.querySelectorAll('[data-testid="chooser-origin"] > img')
+        : []) {
+        swapped.push([img, img.src]);
+        img.src = img.src.replace(/\.webp$/, '.svg');
+        if (img.src.includes('inverse')) img.style.filter = 'blur(2px)';
+      }
       const style = document.createElement('style');
       style.textContent = css ?? '';
       document.head.append(style);
@@ -185,23 +219,39 @@ const applyProbe = (page, probe) =>
         m.triggerRepaint = () => {};
       }
       window.__undoProbe = () => {
+        for (const [img, src] of swapped) Object.assign(img, { src }).style.filter = '';
         style.remove();
         m._render = render;
         m.triggerRepaint = repaint;
       };
     },
-    { css: probe.css, pauseMap: !!probe.pauseMap },
+    { css: probe.css, pauseMap: !!probe.pauseMap, svgBlob: !!probe.svgBlob },
   );
 
 const BODY = `${LIST} > div:last-child`;
 
 /**
- * The finger's gestures, up and down the list: each 450 px at 1600 px/s, let go with its fling, a
- * moment apart. Turned before an end, and never pulling down at the top, where the finger would
- * take the sheet instead of the list.
+ * A finger's flick through DevTools' touch events, as a person's reaches the page: down on the
+ * list, 20 moves of 22 px a frame apart, and lifted while moving, so the list flings on. (Chrome's
+ * synthesizeScrollGesture sends touches that never scroll a page under touch emulation.)
+ */
+const flick = async (cdp, page, y, dy) => {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 195, y }] });
+  for (let i = 1; i <= 20; i++) {
+    const at = { x: 195, y: y + (dy * i) / 20 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
+
+/**
+ * The finger's flicks, up and down the list, a moment apart. Turned before an end, and never
+ * pulling down at the top, where the finger would take the sheet instead of the list.
  */
 const scrollUpAndDown = async (page, cdp, gestures = 12) => {
   let isDown = true;
+  const moved = [];
   for (let i = 0; i < gestures; i++) {
     const { top, room } = await page.evaluate((sel) => {
       const b = document.querySelector(sel);
@@ -209,17 +259,13 @@ const scrollUpAndDown = async (page, cdp, gestures = 12) => {
     }, BODY);
     if (isDown && room < 500) isDown = false;
     else if (!isDown && top < 700) isDown = true;
-    await cdp.send('Input.synthesizeScrollGesture', {
-      x: 195,
-      y: isDown ? 700 : 300,
-      yDistance: isDown ? -450 : 450,
-      speed: 1600,
-      gestureSourceType: 'touch',
-      preventFling: false,
-    });
-    await page.waitForTimeout(350);
+    await flick(cdp, page, isDown ? 700 : 260, isDown ? -440 : 440);
+    await page.waitForTimeout(400);
+    const after = await page.evaluate((sel) => document.querySelector(sel).scrollTop, BODY);
+    moved.push(Math.round(after - top));
   }
   await page.waitForTimeout(1000);
+  return moved;
 };
 
 const CATEGORIES = [
@@ -255,6 +301,8 @@ const readTrace = (buffer) => {
   const open = new Map();
   const latency = {};
   const frames = {};
+  const samples = {};
+  let checkered = 0;
   for (const e of events) {
     if (e.name !== 'EventLatency' && e.name !== 'PipelineReporter') continue;
     const key = `${e.name}:${e.pid}:${e.id ?? e.id2?.local ?? e.id2?.global}`;
@@ -264,12 +312,15 @@ const readTrace = (buffer) => {
       open.delete(key);
       const ms = (e.ts - begin.ts) / 1000;
       const args = { ...begin.args, ...e.args };
+      samples[e.name] ??= JSON.stringify(args).slice(0, 400);
       if (e.name === 'EventLatency') {
         const type = args.event_latency?.event_type ?? args.data?.event_type ?? 'unknown';
         (latency[type] ??= []).push(ms);
       } else {
-        const state = args.chrome_frame_reporter?.state ?? 'unknown';
+        const reporter = args.frame_reporter ?? args.chrome_frame_reporter ?? {};
+        const state = reporter.state ?? 'unknown';
         frames[state] = (frames[state] ?? 0) + 1;
+        if (reporter.checkerboarded_needs_raster || reporter.has_missing_content) checkered++;
       }
     }
   }
@@ -277,7 +328,16 @@ const readTrace = (buffer) => {
   let longTasks = 0;
   let longest = 0;
   let rasterMs = 0;
+  let rasterTasks = 0;
+  let rasterMax = 0;
   const mainByName = {};
+  const byThread = {};
+  for (const e of events) {
+    if (e.ph === 'X' && e.dur) {
+      const t = `${e.pid === pid ? 'page' : e.pid} ${named(e)} ${e.name}`;
+      byThread[t] = (byThread[t] ?? 0) + e.dur / 1000;
+    }
+  }
   for (const e of events) {
     if (e.ph !== 'X' || e.pid !== pid) continue;
     const thread = named(e);
@@ -290,13 +350,35 @@ const readTrace = (buffer) => {
         if (ms > 50) longTasks++;
       }
     }
-    if (/CompositorTileWorker/.test(thread) && e.name === 'RasterTask') rasterMs += ms;
+    if (e.name === 'RasterTask') {
+      rasterMs += ms;
+      rasterTasks++;
+      rasterMax = Math.max(rasterMax, ms);
+    }
   }
   const top = Object.entries(mainByName)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 12)
     .map(([n, ms]) => `${n} ${Math.round(ms)}`);
-  return { latency, frames, mainMs, longTasks, longest, rasterMs, top };
+  const threadTop = Object.entries(byThread)
+    .filter(([t]) => !/CrRendererMain/.test(t))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 15)
+    .map(([n, ms]) => `${n} ${Math.round(ms)}`);
+  return {
+    latency,
+    frames,
+    checkered,
+    mainMs,
+    longTasks,
+    longest,
+    rasterMs,
+    rasterTasks,
+    rasterMax,
+    top,
+    samples,
+    threadTop,
+  };
 };
 
 /** One measure: the probe on, the trace and the page's counters around the gestures, then off. */
@@ -309,7 +391,7 @@ const measure = async (browser, page, cdp, name) => {
   await page.waitForTimeout(1500);
   await page.evaluate(() => {
     const p = window.__probe;
-    Object.assign(p, { on: true, commits: 0, ro: 0, loaf: [], mapFrames: 0, raf: [] });
+    Object.assign(p, { on: true, commits: 0, ro: 0, loaf: [], mapFrames: 0, raf: [], starts: [] });
     if (!p.counting) {
       p.counting = true;
       window.__map.on('render', () => p.on && p.mapFrames++);
@@ -322,17 +404,18 @@ const measure = async (browser, page, cdp, name) => {
     requestAnimationFrame(tick);
   });
   await browser.startTracing(page, { categories: CATEGORIES.split(',') });
-  await scrollUpAndDown(page, cdp);
+  const moved = await scrollUpAndDown(page, cdp);
   const trace = readTrace(await browser.stopTracing());
   const counted = await page.evaluate(() => {
     const p = window.__probe;
     p.on = false;
     window.__undoProbe?.();
     const gaps = p.raf.slice(1).map((t, i) => t - p.raf[i]);
-    return { commits: p.commits, ro: p.ro, loaf: p.loaf, mapFrames: p.mapFrames, gaps };
+    const { commits, ro, loaf, mapFrames, starts } = p;
+    return { commits, ro, loaf, mapFrames, gaps, starts };
   });
   const snap = await snapOf(page);
-  return { name, snap, ...trace, ...counted };
+  return { name, snap, moved, ...trace, ...counted };
 };
 
 const open = async (browser, mode) => {
@@ -362,11 +445,13 @@ const row = (r) => {
     `fling ${f(pct(fling, 50))}/${f(pct(fling, 95))}`.padEnd(14),
     `dropped ${dropped}/${drawnFrames}`.padEnd(15),
     `main ${f(r.mainMs)} (${r.longTasks}>50, max ${f(r.longest)})`.padEnd(28),
-    `raster ${f(r.rasterMs)}`.padEnd(11),
+    `raster ${f(r.rasterMs)} (${r.rasterTasks}, max ${f(r.rasterMax)})`.padEnd(24),
+    `missing ${r.checkered}`.padEnd(11),
     `raf p95 ${f(pct(r.gaps, 95))} >33 ${f((100 * r.gaps.filter((g) => g > 33).length) / Math.max(1, r.gaps.length))}%`.padEnd(
       22,
     ),
     `map ${r.mapFrames}`.padEnd(8),
+    `heard ${f(pct(r.starts, 50))}/${f(Math.max(...r.starts))}`.padEnd(14),
     `commits ${r.commits} ro ${r.ro} loaf ${r.loaf.length}`,
     r.snap === 'full' ? '' : `  (sheet left full: ${r.snap})`,
   ].join(' ');
@@ -399,6 +484,9 @@ for (let run = 1; run <= RUNS; run++) {
           `    latency kinds: ${JSON.stringify(Object.fromEntries(Object.entries(r.latency).map(([k, v]) => [k, v.length])))}`,
         );
         console.log(`    frames: ${JSON.stringify(r.frames)}; loaf ms: ${r.loaf.join(' ')}`);
+        console.log(`    moved: ${r.moved.join(' ')}`);
+        console.log(`    other threads, ms by event: ${r.threadTop.join(', ')}`);
+        for (const [k, v] of Object.entries(r.samples)) console.log(`    ${k} args: ${v}`);
       }
     }
     await context.close();
@@ -428,11 +516,15 @@ for (const name of chosen) {
     longTasks: sum((r) => r.longTasks),
     longest: Math.max(...rs.map((r) => r.longest)),
     rasterMs: sum((r) => r.rasterMs) / rs.length,
+    rasterTasks: Math.round(sum((r) => r.rasterTasks) / rs.length),
+    rasterMax: Math.max(...rs.map((r) => r.rasterMax)),
+    checkered: sum((r) => r.checkered),
     gaps: rs.flatMap((r) => r.gaps),
     mapFrames: Math.round(sum((r) => r.mapFrames) / rs.length),
     commits: Math.round(sum((r) => r.commits) / rs.length),
     ro: Math.round(sum((r) => r.ro) / rs.length),
     loaf: rs.flatMap((r) => r.loaf),
+    starts: rs.flatMap((r) => r.starts),
   };
   // The row adds every state up: `all` already holds the dropped ones.
   merged.frames.all -= merged.frames.STATE_DROPPED;
