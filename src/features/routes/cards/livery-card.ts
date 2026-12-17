@@ -90,8 +90,8 @@ export const CARD_SHADOW_SELECTED = {
 // the card, inside that element instead.
 //
 // Shown as WebPs Chrome drew from the SVGs (make-card-blobs.mjs), the Inverse's 2px softening in:
-// an SVG's blur is drawn again for every strip the page rasters. Each is asked for as this module
-// loads, so on a first visit the first card does not wait for its glow (an SVG came inlined).
+// an SVG's blur is redrawn for every strip the page rasters. Fetched as this module loads (an SVG
+// came inlined), so a first visit's first card has its glow; not in Node, where unit checks load it.
 export const CARD_BLOB = {
   jeep: blobPrimary,
   'uv-express': blobInverse,
@@ -103,7 +103,8 @@ export const CARD_BLOB = {
   ferry: blobPrimary,
   'edsa-carousel': blobPrimary,
 } satisfies Record<Livery, string>;
-for (const src of [blobPrimary, blobInverse]) new Image().src = src;
+if (typeof Image === 'function')
+  for (const src of [blobPrimary, blobInverse]) new Image().src = src;
 
 // Pixels, all three, like the glow inside the file: the rem scale (-top-50.25) would drift from the
 // image at a larger default text size.
