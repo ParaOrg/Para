@@ -26,7 +26,10 @@ interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   /** The Workers Rate Limiting bindings (wrangler.jsonc, `ratelimits`). A Preview has none. */
   REPORT_LIMIT: RateLimit;
+  /** Votes by address, a loose guard; votes by account; refreshes by address, tighter. */
   VOTE_LIMIT?: RateLimit;
+  VOTE_ACCOUNT_LIMIT?: RateLimit;
+  REFRESH_LIMIT?: RateLimit;
   /** The published signboards' R2 bucket (wrangler.jsonc). Absent, boards come from dist/ alone. */
   SIGNBOARDS?: BoardBucket;
   /** Secrets the owner sets on the Worker; missing, reports are unavailable. */
@@ -61,7 +64,7 @@ const senderOf = (request: Request): string => request.headers.get('cf-connectin
 
 /**
  * The address is handed to Cloudflare's limiter, in memory, and nowhere else: never stored, never
- * logged (Q196). Votes and refreshes are counted apart.
+ * logged (Q196). Votes and refreshes are counted apart, each by its own binding.
  */
 const allowedBy = (limit: RateLimit, use: string, request: Request) => async () =>
   (await limit.limit({ key: `${use}:${senderOf(request)}` })).success;
@@ -86,12 +89,15 @@ function answerReport(request: Request, env: Env, ctx: ExecutionContext): Promis
 }
 
 function answerVote(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { VOTE_DATABASE_URL: databaseUrl, SUPABASE_URL: supabaseUrl, VOTE_LIMIT: limit } = env;
-  if (!databaseUrl || !supabaseUrl || !limit) {
+  const { VOTE_DATABASE_URL: databaseUrl, SUPABASE_URL: supabaseUrl } = env;
+  const { VOTE_LIMIT: limit, VOTE_ACCOUNT_LIMIT: accountLimit } = env;
+  if (!databaseUrl || !supabaseUrl || !limit || !accountLimit) {
     return Promise.resolve(codeAnswer(503, 'unavailable'));
   }
   return handleVote(request, {
     isAllowed: allowedBy(limit, 'vote', request),
+    // The account id is the limiter's key and nothing else: never stored here, never logged.
+    isAccountAllowed: async (userId) => (await accountLimit.limit({ key: userId })).success,
     checkToken: (token) =>
       checkAccessToken(token, { issuer: `${supabaseUrl}/auth/v1`, keys: keysOf(supabaseUrl) }),
     cast: (vote) => castRouteVote(databaseUrl, vote, (promise) => ctx.waitUntil(promise)),
@@ -99,7 +105,7 @@ function answerVote(request: Request, env: Env, ctx: ExecutionContext): Promise<
 }
 
 function answerSessionRefresh(request: Request, env: Env): Promise<Response> {
-  const { SUPABASE_URL: supabaseUrl, SUPABASE_PUBLISHABLE_KEY: key, VOTE_LIMIT: limit } = env;
+  const { SUPABASE_URL: supabaseUrl, SUPABASE_PUBLISHABLE_KEY: key, REFRESH_LIMIT: limit } = env;
   if (!supabaseUrl || !key || !limit) return Promise.resolve(codeAnswer(503, 'unavailable'));
   return handleSessionRefresh(request, {
     isAllowed: allowedBy(limit, 'refresh', request),

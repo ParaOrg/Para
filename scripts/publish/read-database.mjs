@@ -121,20 +121,6 @@ export function databaseReader({ url, key }) {
       }
     },
 
-    // Each approved route's votes, from 5 (ADR 0017): counts only, never who
-    // voted. Before the route_vote migration there is no such function, and
-    // no route has votes.
-    async routeVoteCounts() {
-      try {
-        return await rest(
-          'rpc/route_vote_counts?select=route_id,yes_count,maybe_count,no_count&order=route_id.asc',
-        );
-      } catch (e) {
-        if (!(e instanceof Error && /HTTP 404|PGRST202/.test(e.message))) throw e;
-        return [];
-      }
-    },
-
     /**
      * A signboard from the bucket, cleaned again before it lands on the map's own
      * domain (features/routes/model/signboard-svg.ts): null when it is gone from the bucket,

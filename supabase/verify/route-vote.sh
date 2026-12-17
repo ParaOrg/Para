@@ -8,7 +8,7 @@
 # a minute (busy) and 20,000 a day (full), and 200,000 votes in all (full), where changing a vote
 # already there is still taken. On the second: the revert refuses while a vote is kept, changing
 # nothing; with none it runs twice, the schema equals one the migration never touched, vote_sender
-# is gone, and re-applying passes the check.
+# and vote_counter are gone, and re-applying passes the check.
 #   PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/route-vote.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -60,6 +60,11 @@ out=$(apply < ../apply/${NAME}_apply.sql || true)
 echo "$out" | grep -q 'already applied. Nothing was changed' || { echo "FAILED: a second apply did not stop: $out"; exit 1; }
 [ "$(ledger)" = 1 ] || { echo "FAILED: $(ledger) ledger rows for route_vote"; exit 1; }
 checked
+# The counts as the publish reads them: vote_counter runs the function, and anon may not.
+[ "$(q -c "set role vote_counter" -c "select count(*) from vote.route_vote_counts()")" = 0 ] \
+  || { echo 'FAILED: vote_counter could not read the counts'; exit 1; }
+out=$($PSQL -d "$DB" -qAt -c "set role anon" -c "select count(*) from vote.route_vote_counts()" 2>&1 || true)
+echo "$out" | grep -q 'permission denied' || { echo "FAILED: anon read the counts: $out"; exit 1; }
 
 apply -c "insert into auth.users (id, is_anonymous)
             select ('7e7e7e86-0000-4000-8000-0001' || lpad(n::text, 8, '0'))::uuid, false from generate_series(1, 1000) n" \
@@ -101,15 +106,16 @@ expect 1000 1 saved no "a changed vote past 200,000"
 apply -c "truncate public.route_vote"
 echo 'route_vote: applied (a second run stops whole), the check passed, every cap answers at its edge'
 
-# The revert drops vote_sender, which this database's grants would hold on to.
+# The revert drops vote_sender and vote_counter, which this database's grants would hold on to.
 $PSQL -d postgres -qc "set client_min_messages = warning" -c "drop database $DB"
 DB=verify_route_vote_revert
 fresh
 schema > /tmp/route-vote-before.sql
 apply < ../apply/${NAME}_apply.sql
 apply -c "insert into auth.sessions (id, user_id) values ('$(id 2 1)', '$OWNER')" \
-  -c "insert into public.route (id, owner_id, signboard, is_loop) values ('$(id 3 1)', '$OWNER', 'Vote revert', true)" \
-  -c "select vote.cast_route_vote('$OWNER', '$(id 2 1)', '$(id 3 1)', 'yes')"
+  -c "insert into public.route (id, owner_id, signboard, is_loop) values ('$(id 3 1)', '$OWNER', 'Vote revert', true)"
+[ "$(q -c "select vote.cast_route_vote('$OWNER', '$(id 2 1)', '$(id 3 1)', 'yes')")" = saved ] \
+  || { echo 'FAILED: the vote the revert should refuse over was not saved'; exit 1; }
 out=$(apply < ../apply/${NAME}_revert.sql || true)
 echo "$out" | grep -q 'the table holds votes. Nothing was changed' || { echo "FAILED: revert ran over a vote: $out"; exit 1; }
 [ "$(ledger)" = 1 ] || { echo 'FAILED: a refused revert removed the ledger row'; exit 1; }
@@ -121,7 +127,8 @@ schema > /tmp/route-vote-after.sql
 diff -q /tmp/route-vote-before.sql /tmp/route-vote-after.sql >/dev/null \
   || { echo 'FAILED: the schema after revert differs'; diff /tmp/route-vote-before.sql /tmp/route-vote-after.sql | head -20; exit 1; }
 [ "$(ledger)" = 0 ] || { echo 'FAILED: revert left the ledger row'; exit 1; }
-[ "$(q -c "select count(*) from pg_roles where rolname = 'vote_sender'")" = 0 ] || { echo 'FAILED: revert left vote_sender'; exit 1; }
+[ "$(q -c "select count(*) from pg_roles where rolname in ('vote_sender', 'vote_counter')")" = 0 ] \
+  || { echo 'FAILED: revert left vote_sender or vote_counter'; exit 1; }
 apply < ../apply/${NAME}_apply.sql
 checked
-echo 'route_vote revert: refused over a vote, then schema as before (twice), ledger row and vote_sender gone, re-apply passes the check'
+echo 'route_vote revert: refused over a vote, then schema as before (twice), ledger row and both roles gone, re-apply passes the check'

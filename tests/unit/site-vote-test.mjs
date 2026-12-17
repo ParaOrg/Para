@@ -18,10 +18,11 @@ const VOTE = { routeId: ROUTE, answer: 'maybe' };
 
 /** Deps that let everything through and record what reached them. */
 function deps(overrides = {}) {
-  const seen = { cast: [], tokens: [], limited: 0 };
+  const seen = { cast: [], tokens: [], limited: 0, accounts: [] };
   return {
     seen,
     isAllowed: async () => (seen.limited++, true),
+    isAccountAllowed: async (userId) => (seen.accounts.push(userId), true),
     checkToken: async (token) => (seen.tokens.push(token), { voter: VOTER }),
     cast: async (vote) => (seen.cast.push(vote), 'saved'),
     ...overrides,
@@ -45,6 +46,7 @@ test('a good vote is cast as the token says, and answered 200 saved', async () =
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(d.seen.tokens, ['token-1']);
   assert.deepEqual(d.seen.cast, [{ ...VOTE, ...VOTER }]);
+  assert.deepEqual(d.seen.accounts, [VOTER.userId]);
 });
 
 test('who votes is the token, never the body', async () => {
@@ -58,10 +60,10 @@ test('only a POST of JSON is read, before the limiter counts it', async () => {
   const get = await handleVote(new Request('https://para.example/api/vote'), d);
   assert.equal(get.status, 405);
   assert.equal(get.headers.get('allow'), 'POST');
-  assert.equal(
-    (await handleVote(post('answer=yes', { 'content-type': 'text/plain' }), d)).status,
-    415,
-  );
+  assert.equal(get.headers.get('cache-control'), 'no-store');
+  const plain = await handleVote(post('answer=yes', { 'content-type': 'text/plain' }), d);
+  assert.equal(plain.status, 415);
+  assert.equal(plain.headers.get('cache-control'), 'no-store');
   assert.equal(d.seen.limited, 0);
 });
 
@@ -72,6 +74,26 @@ test('over the rate limit: 429 too_many, before the token is checked', async () 
   assert.equal(await codeOf(response), 'too_many');
   assert.equal(response.headers.get('retry-after'), '60');
   assert.deepEqual(d.seen.tokens, []);
+});
+
+test('over the account limit: 429 too_many, once the token is good, and nothing cast', async () => {
+  const d = deps({ isAccountAllowed: async () => false });
+  const response = await handleVote(post(VOTE), d);
+  assert.equal(response.status, 429);
+  assert.equal(await codeOf(response), 'too_many');
+  assert.deepEqual(d.seen.tokens, ['token-1']);
+  assert.deepEqual(d.seen.cast, []);
+});
+
+test('a limiter that throws is 503 unavailable, never a pass', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const failing = async () => Promise.reject(new Error('limiter down'));
+  for (const d of [deps({ isAllowed: failing }), deps({ isAccountAllowed: failing })]) {
+    const response = await handleVote(post(VOTE), d);
+    assert.equal(response.status, 503);
+    assert.equal(await codeOf(response), 'unavailable');
+    assert.deepEqual(d.seen.cast, []);
+  }
 });
 
 test('no bearer token: 401 not_signed_in', async () => {
@@ -86,10 +108,9 @@ test('no bearer token: 401 not_signed_in', async () => {
 
 test('a body too large, not JSON or not a vote never reaches the token check', async () => {
   const d = deps();
-  assert.equal(
-    (await handleVote(post({ ...VOTE, pad: 'x'.repeat(MAX_VOTE_BYTES) }), d)).status,
-    413,
-  );
+  const large = await handleVote(post({ ...VOTE, pad: 'x'.repeat(MAX_VOTE_BYTES) }), d);
+  assert.equal(large.status, 413);
+  assert.equal(large.headers.get('cache-control'), 'no-store');
   for (const body of [
     '{',
     { routeId: ROUTE },
@@ -103,9 +124,10 @@ test('a body too large, not JSON or not a vote never reaches the token check', a
   assert.deepEqual(d.seen.tokens, []);
 });
 
-test('an expired token is 401 session_expired; any other refusal 401 not_signed_in', async () => {
+test('an expired token is 401 session_expired, an anonymous one session_anonymous', async () => {
   for (const [refused, code] of [
     ['expired', 'session_expired'],
+    ['anonymous', 'session_anonymous'],
     ['not_signed_in', 'not_signed_in'],
   ]) {
     const d = deps({ checkToken: async () => ({ refused }) });

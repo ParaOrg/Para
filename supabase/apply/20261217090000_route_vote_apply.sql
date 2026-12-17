@@ -5,10 +5,10 @@
 -- supabase/migrations/20261217090000_route_vote.sql (copied below unchanged), checks the result, and writes the ledger
 -- row. If any check fails it raises, and nothing at all is changed, ledger included. A second run
 -- stops at step 1 and changes nothing. Afterwards: 20261217090000_route_vote_check.sql, then regenerate
--- src/shared/types/database.types.ts, then the role's password and the Worker's secret
--- (workers/site/README.md, "The owner's steps"). Undo: 20261217090000_route_vote_revert.sql.
+-- src/shared/types/database.types.ts, then the roles' passwords, the Worker's secret and the
+-- publish's (workers/site/README.md, "The owner's steps"). Undo: 20261217090000_route_vote_revert.sql.
 --
--- Safe to apply at any time: it adds one empty table, a schema, two functions and a role that
+-- Safe to apply at any time: it adds one empty table, a schema, two functions and two roles that
 -- cannot log in yet. No other row changes, and nothing reads them until the Worker is set up.
 
 begin;
@@ -65,15 +65,19 @@ end $$;
 --                       most 10 routes' votes in any minute and 200 in any day (slow_down); all
 --                       accounts together 300 in any minute (busy) and 20,000 in any day (full);
 --                       and no new vote once the table holds 200,000 (full), about 60 MB.
---   public.route_vote_counts()
+--   vote.route_vote_counts()
 --                       Each approved route's counts, from 5 votes: what the nightly publish reads
---                       (as anon, like every read it makes) and writes into the published map.
---                       Counts only, never who voted. 5 is ROUTE_VOTES_SHOWN_FROM in
+--                       and writes into the published map. Counts only, never who voted. Granted
+--                       to vote_counter only, not to anon: the published file is where everyone
+--                       reads the counts, once a night, and nobody polls them as votes come in.
+--                       5 is ROUTE_VOTES_SHOWN_FROM in
 --                       src/features/routes/model/route-vote-schema.ts; a unit check holds the two
 --                       equal.
---   vote_sender         nologin here, connection limit 5. The owner gives it a password and
---                       login on the live project, by hand, and keeps the password out of the
---                       repo (workers/site/README.md).
+--   vote_sender         The site Worker's role. nologin here, connection limit 5.
+--   vote_counter        The nightly publish's role, for the counts alone. nologin here,
+--                       connection limit 2.
+--                       The owner gives each a password and login on the live project, by hand,
+--                       and keeps the passwords out of the repo (workers/site/README.md).
 --
 -- Written, not applied: the owner applies it, as postgres, from
 -- supabase/apply/20261217090000_route_vote_apply.sql, then records the ledger version and
@@ -167,7 +171,7 @@ revoke all on function vote.cast_route_vote(uuid, uuid, uuid, text)
   from public, anon, authenticated, service_role;
 
 -- What the publish reads: counts per approved route, from 5 votes.
-create function public.route_vote_counts()
+create function vote.route_vote_counts()
 returns table (route_id uuid, yes_count integer, maybe_count integer, no_count integer)
 language sql
 stable
@@ -184,10 +188,9 @@ as $$
   having count(*) >= 5
   order by v.route_id
 $$;
-comment on function public.route_vote_counts() is
-  'Each approved route''s votes, from 5: counts only, for the nightly publish (ADR 0017).';
-revoke all on function public.route_vote_counts() from public, anon, authenticated, service_role;
-grant execute on function public.route_vote_counts() to anon, authenticated;
+comment on function vote.route_vote_counts() is
+  'Each approved route''s votes, from 5: counts only, for the nightly publish as vote_counter (ADR 0017).';
+revoke all on function vote.route_vote_counts() from public, anon, authenticated, service_role;
 
 -- The Worker's role: it may reach the schema and run the function, nothing else.
 do $$
@@ -199,11 +202,22 @@ end $$;
 alter role vote_sender set statement_timeout = '5s';
 grant usage on schema vote to vote_sender;
 grant execute on function vote.cast_route_vote(uuid, uuid, uuid, text) to vote_sender;
+
+-- The publish's role: it may reach the schema and read the counts, nothing else.
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'vote_counter') then
+    create role vote_counter nologin connection limit 2;
+  end if;
+end $$;
+alter role vote_counter set statement_timeout = '15s';
+grant usage on schema vote to vote_counter;
+grant execute on function vote.route_vote_counts() to vote_counter;
 -- <<< supabase/migrations/20261217090000_route_vote.sql
 
 -- 2. After: row security on with its one read rule; authenticated selects and nothing else; anon
 --    and service_role nothing on the table; the vote function for vote_sender alone; the counts
---    for anon and authenticated. Each privilege is asked on its own.
+--    for vote_counter alone. Each privilege is asked on its own.
 do $$
 begin
   if not (select relrowsecurity from pg_class where oid = 'public.route_vote'::regclass) then
@@ -232,13 +246,17 @@ begin
                 where has_schema_privilege(r.role, 'vote', 'usage')) then
     raise exception 'route_vote: vote.cast_route_vote is not vote_sender''s alone. Nothing was changed.';
   end if;
-  if not has_function_privilege('anon', 'public.route_vote_counts()', 'execute')
-     or not has_function_privilege('authenticated', 'public.route_vote_counts()', 'execute')
-     or has_function_privilege('service_role', 'public.route_vote_counts()', 'execute') then
-    raise exception 'route_vote: route_vote_counts() is not anon''s and authenticated''s. Nothing was changed.';
+  if exists (select 1 from unnest(array['public', 'anon', 'authenticated', 'service_role', 'vote_sender']) as r(role)
+             where has_function_privilege(r.role, 'vote.route_vote_counts()', 'execute'))
+     or not has_function_privilege('vote_counter', 'vote.route_vote_counts()', 'execute')
+     or not has_schema_privilege('vote_counter', 'vote', 'usage')
+     or has_function_privilege('vote_counter', 'vote.cast_route_vote(uuid, uuid, uuid, text)', 'execute')
+     or has_table_privilege('vote_counter', 'public.route_vote', 'select') then
+    raise exception 'route_vote: vote.route_vote_counts() is not vote_counter''s alone, or vote_counter holds more. Nothing was changed.';
   end if;
-  if exists (select 1 from pg_roles where rolname = 'vote_sender' and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)) then
-    raise exception 'route_vote: vote_sender holds more than it should. Nothing was changed.';
+  if exists (select 1 from pg_roles where rolname in ('vote_sender', 'vote_counter')
+             and (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)) then
+    raise exception 'route_vote: vote_sender or vote_counter holds more than it should. Nothing was changed.';
   end if;
 end $$;
 

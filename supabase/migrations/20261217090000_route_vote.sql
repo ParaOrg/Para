@@ -22,15 +22,19 @@
 --                       most 10 routes' votes in any minute and 200 in any day (slow_down); all
 --                       accounts together 300 in any minute (busy) and 20,000 in any day (full);
 --                       and no new vote once the table holds 200,000 (full), about 60 MB.
---   public.route_vote_counts()
+--   vote.route_vote_counts()
 --                       Each approved route's counts, from 5 votes: what the nightly publish reads
---                       (as anon, like every read it makes) and writes into the published map.
---                       Counts only, never who voted. 5 is ROUTE_VOTES_SHOWN_FROM in
+--                       and writes into the published map. Counts only, never who voted. Granted
+--                       to vote_counter only, not to anon: the published file is where everyone
+--                       reads the counts, once a night, and nobody polls them as votes come in.
+--                       5 is ROUTE_VOTES_SHOWN_FROM in
 --                       src/features/routes/model/route-vote-schema.ts; a unit check holds the two
 --                       equal.
---   vote_sender         nologin here, connection limit 5. The owner gives it a password and
---                       login on the live project, by hand, and keeps the password out of the
---                       repo (workers/site/README.md).
+--   vote_sender         The site Worker's role. nologin here, connection limit 5.
+--   vote_counter        The nightly publish's role, for the counts alone. nologin here,
+--                       connection limit 2.
+--                       The owner gives each a password and login on the live project, by hand,
+--                       and keeps the passwords out of the repo (workers/site/README.md).
 --
 -- Written, not applied: the owner applies it, as postgres, from
 -- supabase/apply/20261217090000_route_vote_apply.sql, then records the ledger version and
@@ -124,7 +128,7 @@ revoke all on function vote.cast_route_vote(uuid, uuid, uuid, text)
   from public, anon, authenticated, service_role;
 
 -- What the publish reads: counts per approved route, from 5 votes.
-create function public.route_vote_counts()
+create function vote.route_vote_counts()
 returns table (route_id uuid, yes_count integer, maybe_count integer, no_count integer)
 language sql
 stable
@@ -141,10 +145,9 @@ as $$
   having count(*) >= 5
   order by v.route_id
 $$;
-comment on function public.route_vote_counts() is
-  'Each approved route''s votes, from 5: counts only, for the nightly publish (ADR 0017).';
-revoke all on function public.route_vote_counts() from public, anon, authenticated, service_role;
-grant execute on function public.route_vote_counts() to anon, authenticated;
+comment on function vote.route_vote_counts() is
+  'Each approved route''s votes, from 5: counts only, for the nightly publish as vote_counter (ADR 0017).';
+revoke all on function vote.route_vote_counts() from public, anon, authenticated, service_role;
 
 -- The Worker's role: it may reach the schema and run the function, nothing else.
 do $$
@@ -156,3 +159,14 @@ end $$;
 alter role vote_sender set statement_timeout = '5s';
 grant usage on schema vote to vote_sender;
 grant execute on function vote.cast_route_vote(uuid, uuid, uuid, text) to vote_sender;
+
+-- The publish's role: it may reach the schema and read the counts, nothing else.
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'vote_counter') then
+    create role vote_counter nologin connection limit 2;
+  end if;
+end $$;
+alter role vote_counter set statement_timeout = '15s';
+grant usage on schema vote to vote_counter;
+grant execute on function vote.route_vote_counts() to vote_counter;

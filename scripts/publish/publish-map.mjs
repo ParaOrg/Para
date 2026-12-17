@@ -83,7 +83,8 @@ import { AssembleError, assembleMap, publishedAtOf, sourceRevisionsOf } from './
 import { laneSides } from './lane-sides.mjs';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { databaseConfig, databaseReader } from './read-database.mjs';
-import { RouteVotesError, routeVotesOf } from './route-votes.mjs';
+import { readRouteVoteCounts } from './read-route-votes.mjs';
+import { routeVotesOrKept } from './route-votes.mjs';
 import { boardsNamed, sortBoards } from './signboard-files.mjs';
 import { dataPaths, readPrevious, writeBoards, writeLines, writeMapFiles } from './write-files.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -168,17 +169,15 @@ try {
 }
 const { variants, stops, links, overviews, fullLines, stats } = assembled;
 
-// Each route's votes, from 5, for the routes on the map (route-votes.mjs, ADR 0017).
-let routeVotes;
-try {
-  routeVotes = routeVotesOf(
-    await database.routeVoteCounts(),
-    new Set(variants.map((v) => v.route_id)),
-  );
-} catch (e) {
-  if (e instanceof RouteVotesError) fail(e.message);
-  throw e;
-}
+// Each route's votes, from 5, for the routes on the map (route-votes.mjs, ADR 0017). A failed
+// read keeps the last file's votes and warns; it never holds the map back.
+const routeVotes = await routeVotesOrKept({
+  read: () => readRouteVoteCounts(process.env.VOTE_COUNTS_DATABASE_URL),
+  previousIndex: previous.v6,
+  routeIds: new Set(variants.map((v) => v.route_id)),
+  warn: (message) => console.warn(`::warning::${message}`),
+  note: (message) => console.log(message),
+});
 
 // The old shapes, for installed apps, without what they do not know
 // (shapes.mjs, without-lines.mjs): an app from before servedBy would paint a

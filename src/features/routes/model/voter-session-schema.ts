@@ -14,7 +14,11 @@ import * as z from 'zod/mini';
  */
 export const VOTER_SESSION_KEY = 'para.contributor-auth';
 
-const tokenSchema = z.string().check(z.minLength(1), z.maxLength(4096));
+/**
+ * No upper bound on a stored token: a session the page could not read back would be one it could
+ * not hand on either, and the contributor page would be signed out for it.
+ */
+const tokenSchema = z.string().check(z.minLength(1));
 
 /**
  * The session as Supabase Auth answers a refresh and as its client stores it. Loose: every field
@@ -32,6 +36,26 @@ export const voterSessionSchema = z.looseObject({
 });
 export type VoterSession = z.infer<typeof voterSessionSchema>;
 
+/**
+ * The least a refreshed session must hold to be worth storing: its two tokens. Supabase spends the
+ * old refresh token as it answers, so a 200 is handed on with nothing else asked of it; refusing
+ * it for a missing field would lose the only session the phone has left.
+ */
+export const refreshedSessionSchema = z.looseObject({
+  access_token: tokenSchema,
+  refresh_token: tokenSchema,
+});
+export type RefreshedSession = z.infer<typeof refreshedSessionSchema>;
+
+/**
+ * A refresh token's shape, checked before it is sent on: Supabase's are short, URL-safe strings.
+ * Anything else is no token of Supabase's, and asking about it would spend Supabase Auth's per-
+ * address limit, which every voter behind Cloudflare shares.
+ */
+const REFRESH_TOKEN_PATTERN = /^[A-Za-z0-9._~+/=-]{8,512}$/;
+
 /** What the page sends to /api/session/refresh: the stored session's refresh token, nothing else. */
-export const sessionRefreshSchema = z.object({ refreshToken: tokenSchema });
+export const sessionRefreshSchema = z.object({
+  refreshToken: z.string().check(z.regex(REFRESH_TOKEN_PATTERN)),
+});
 export type SessionRefresh = z.infer<typeof sessionRefreshSchema>;

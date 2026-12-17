@@ -66,9 +66,15 @@ test('a good token past its time is expired, which a refresh renews', async () =
   assert.deepEqual(await checkAccessToken(late, rules), { refused: 'expired' });
 });
 
-test('a token of an anonymous phone, another project, role or audience is not signed in', async () => {
+test('a good, current token of an anonymous phone is anonymous; once expired, expired first', async () => {
+  const anonymous = await tokenOf({ is_anonymous: true });
+  assert.deepEqual(await checkAccessToken(anonymous, rules), { refused: 'anonymous' });
+  const late = await tokenOf({ is_anonymous: true, exp: NOW / 1000 - 1 });
+  assert.deepEqual(await checkAccessToken(late, rules), { refused: 'expired' });
+});
+
+test('a token of another project, role or audience is not signed in', async () => {
   for (const claims of [
-    { is_anonymous: true },
     { iss: 'https://elsewhere.supabase.example/auth/v1' },
     { role: 'anon' },
     { role: 'service_role' },
@@ -103,7 +109,14 @@ test('a changed claim breaks the signature', async () => {
 test('what is no token at all is refused without asking for keys', async () => {
   let asked = 0;
   const counting = { ...rules, keys: { find: async () => (asked++, publicJwk) } };
-  for (const token of ['', 'a.b', 'a.b.c.d', '%%%.%%%.%%%', 'x'.repeat(5000)]) {
+  for (const token of [
+    '',
+    'a.b',
+    'a.b.c.d',
+    '%%%.%%%.%%%',
+    'x'.repeat(20_000),
+    `a.${'x'.repeat(20_000)}.c`,
+  ]) {
     assert.deepEqual(await checkAccessToken(token, counting), { refused: 'not_signed_in' });
   }
   assert.equal(asked, 0);
@@ -134,4 +147,36 @@ test('an unreadable key set throws, so the vote is unavailable rather than refus
   await assert.rejects(down.find('key-1'));
   const odd = signingKeys('https://x/jwks', async () => Response.json({ nope: true }));
   await assert.rejects(odd.find('key-1'));
+});
+
+test('a set that cannot be read again: the last one read serves up to an hour, asked again once a minute', async () => {
+  let now = NOW;
+  let reads = 0;
+  let isDown = false;
+  const fetcher = async () => {
+    reads++;
+    return isDown ? new Response('', { status: 503 }) : Response.json({ keys: [publicJwk] });
+  };
+  const keys = signingKeys('https://x/jwks', fetcher, () => now);
+  await keys.find('key-1');
+  isDown = true;
+  now += 11 * 60_000;
+  assert.equal((await keys.find('key-1'))?.kid, 'key-1', 'the held set, past its ten minutes');
+  assert.equal(reads, 2);
+  assert.equal((await keys.find('key-1'))?.kid, 'key-1');
+  assert.equal(reads, 2, 'not asked again within the minute');
+  now += 50 * 60_000;
+  await assert.rejects(keys.find('key-1'), 'past the hour, nothing to fall back on');
+});
+
+test('requests that need the set at once share one read', async () => {
+  let reads = 0;
+  let release = () => {};
+  const gate = new Promise((resolve) => (release = resolve));
+  const fetcher = async () => (reads++, await gate, Response.json({ keys: [publicJwk] }));
+  const keys = signingKeys('https://x/jwks', fetcher, () => NOW);
+  const finding = [keys.find('key-1'), keys.find('key-1'), keys.find('key-1')];
+  release();
+  for (const found of await Promise.all(finding)) assert.equal(found?.kid, 'key-1');
+  assert.equal(reads, 1);
 });

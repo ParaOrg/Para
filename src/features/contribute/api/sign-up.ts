@@ -42,6 +42,10 @@ export async function signUp(input: SignUpInput): Promise<Account> {
       password: input.password,
     });
     if (error) throw authError(error);
+    // The token says anonymous until it is renewed, and the public map's vote refuses such a token
+    // (ADR 0017). The account is made either way, so a failed renewal is no failed sign-up.
+    const renewed = await client.auth.refreshSession();
+    if (renewed.error) console.warn('Para could not renew the new account session:', renewed.error);
     await sendProfile(client, input);
     return await signedInAccount(client);
   } catch (error) {

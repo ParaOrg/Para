@@ -57,7 +57,16 @@ test('the method, type, rate limit, size and shape are checked before Supabase i
   );
   const big = { refreshToken: 'x'.repeat(MAX_REFRESH_BYTES) };
   assert.equal((await handleSessionRefresh(post(big), d)).status, 413);
-  for (const body of ['{', {}, { refreshToken: '' }, { refresh_token: 'refresh-1' }]) {
+  for (const body of [
+    '{',
+    {},
+    { refreshToken: '' },
+    { refresh_token: 'refresh-1' },
+    { refreshToken: 'short' },
+    { refreshToken: 'has spaces in it' },
+    { refreshToken: 'x'.repeat(513) },
+    { refreshToken: 'quote"d-token' },
+  ]) {
     const response = await handleSessionRefresh(post(body), d);
     assert.equal(response.status, 400, JSON.stringify(body));
   }
@@ -67,6 +76,15 @@ test('the method, type, rate limit, size and shape are checked before Supabase i
   );
   assert.equal(limited.status, 429);
   assert.equal(limited.headers.get('retry-after'), '60');
+  assert.deepEqual(d.seen.asked, []);
+});
+
+test('a limiter that throws is 503 unavailable, and Supabase is not asked', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const d = deps({ isAllowed: async () => Promise.reject(new Error('limiter down')) });
+  const response = await handleSessionRefresh(post({ refreshToken: 'refresh-1' }), d);
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'unavailable');
   assert.deepEqual(d.seen.asked, []);
 });
 
@@ -121,4 +139,19 @@ test("Supabase Auth's answers: a spent or unknown token is not signed in, its ow
   await assert.rejects(refreshAtSupabase('https://p', 'k', 'r', answering(500)));
   const noSession = { ...SESSION, access_token: undefined };
   await assert.rejects(refreshAtSupabase('https://p', 'k', 'r', answering(200, noSession)));
+});
+
+test('a 200 has spent the old token, so its session is passed on with only its two tokens asked of it', async () => {
+  const answering = (body) => async () => Response.json(body);
+  // No expiry, no user, a token far past any old bound: still the only session the phone has.
+  const bare = { access_token: 'a'.repeat(20_000), refresh_token: 'refresh-2', extra: [1] };
+  assert.deepEqual(await refreshAtSupabase('https://p', 'k', 'r', answering(bare)), {
+    session: bare,
+  });
+  const response = await handleSessionRefresh(
+    post({ refreshToken: 'refresh-1' }),
+    deps({ refresh: async () => ({ session: bare }) }),
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).session, bare);
 });

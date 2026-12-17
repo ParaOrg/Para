@@ -1,11 +1,12 @@
 -- Para — undo 20261217090000_route_vote.sql on the live project.
 --
 -- Paste this whole file into the SQL editor (role: postgres) and run it. One transaction: the
--- table, the schema vote and its function, the counts and the role vote_sender go, and so does
--- the ledger row. Refuses, changing nothing, while the table holds a vote: the votes are
+-- table, the schema vote with its two functions, and the roles vote_sender and vote_counter
+-- go, and so does the ledger row. Refuses, changing nothing, while the table holds a vote: the votes are
 -- commuters' own, and the published map's counts come from them. To drop them anyway, delete the
 -- rows first, knowing they are lost. Safe to run twice. Afterwards remove the Worker's secret
--- VOTE_DATABASE_URL (workers/site/README.md): votes then answer unavailable.
+-- VOTE_DATABASE_URL and the publish's VOTE_COUNTS_DATABASE_URL (workers/site/README.md): votes then
+-- answer unavailable, and the publish keeps the last file's counts.
 
 begin;
 
@@ -22,10 +23,10 @@ begin
   end if;
 end $$;
 
-drop function if exists public.route_vote_counts();
 drop schema if exists vote cascade;
 drop table if exists public.route_vote;
 drop role if exists vote_sender;
+drop role if exists vote_counter;
 
 delete from supabase_migrations.schema_migrations where name = 'route_vote';
 

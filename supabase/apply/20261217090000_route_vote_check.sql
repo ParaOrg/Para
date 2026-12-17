@@ -9,7 +9,7 @@
 --     sign-in and a banned account vote nothing (not_signed_in);
 --   - a route taken down or not there is unknown_route, an answer not yes, maybe or no bad_answer;
 --   - an account reads its own votes and no one else's, an editor reads every vote, anon none,
---     and no one writes a vote or runs the function through the API roles;
+--     and no one writes a vote, runs the function or reads the counts through the API roles;
 --   - the counts show a route from its fifth vote, as yes, maybe and no, and only while approved;
 --   - deleting an account deletes its votes.
 -- Part two is read-only: 7 rows, every `ok` should be t.
@@ -73,10 +73,10 @@ begin
   perform vote.cast_route_vote(a[2], s[2], the_route, 'yes');
   perform vote.cast_route_vote(a[3], s[3], the_route, 'yes');
   perform vote.cast_route_vote(a[4], s[4], the_route, 'maybe');
-  perform pg_temp.check(not exists (select 1 from public.route_vote_counts() c where c.route_id = the_route),
+  perform pg_temp.check(not exists (select 1 from vote.route_vote_counts() c where c.route_id = the_route),
                         'four votes do not show');
   perform pg_temp.check(vote.cast_route_vote(a[5], s[5], the_route, 'yes') = 'saved', 'the fifth account votes');
-  select * into counted from public.route_vote_counts() c where c.route_id = the_route;
+  select * into counted from vote.route_vote_counts() c where c.route_id = the_route;
   perform pg_temp.check(counted.yes_count = 3 and counted.maybe_count = 1 and counted.no_count = 1,
                         'five votes show as 3 yes, 1 maybe, 1 no');
 
@@ -123,13 +123,16 @@ begin
     raise exception 'FAILED: anon read the votes';
   exception when insufficient_privilege then null;
   end;
-  perform pg_temp.check((select yes_count from public.route_vote_counts() c where c.route_id = the_route) = 3,
-                        'anon reads the counts');
+  begin
+    perform 1 from vote.route_vote_counts();
+    raise exception 'FAILED: anon read the counts';
+  exception when insufficient_privilege then null;
+  end;
   reset role;
 
   -- Taken down, the route's counts go; deleting an account deletes its votes.
   update public.route set status = 'taken_down' where id = the_route;
-  perform pg_temp.check(not exists (select 1 from public.route_vote_counts() c where c.route_id = the_route),
+  perform pg_temp.check(not exists (select 1 from vote.route_vote_counts() c where c.route_id = the_route),
                         'a route taken down shows no counts');
   perform pg_temp.check(vote.cast_route_vote(a[2], s[2], the_route, 'no') = 'unknown_route', 'a route taken down takes no vote');
   delete from auth.users where id = a[1];
@@ -163,14 +166,19 @@ select 4, 'only vote_sender runs it',
        and not exists (select 1 from unnest(array['public', 'anon', 'authenticated', 'service_role']) as r(role)
                        where has_function_privilege(r.role, 'vote.cast_route_vote(uuid, uuid, uuid, text)', 'execute'))
 union all
-select 5, 'anon and authenticated read the counts, from 5 votes',
-       has_function_privilege('anon', 'public.route_vote_counts()', 'execute')
-       and has_function_privilege('authenticated', 'public.route_vote_counts()', 'execute')
-       and pg_get_functiondef('public.route_vote_counts()'::regprocedure) like '%having count(*) >= 5%'
+select 5, 'only vote_counter reads the counts, from 5 votes, and nothing else',
+       has_function_privilege('vote_counter', 'vote.route_vote_counts()', 'execute')
+       and not exists (select 1 from unnest(array['public', 'anon', 'authenticated', 'service_role', 'vote_sender']) as r(role)
+                       where has_function_privilege(r.role, 'vote.route_vote_counts()', 'execute'))
+       and not has_function_privilege('vote_counter', 'vote.cast_route_vote(uuid, uuid, uuid, text)', 'execute')
+       and not has_table_privilege('vote_counter', 'public.route_vote', 'select')
+       and pg_get_functiondef('vote.route_vote_counts()'::regprocedure) like '%having count(*) >= 5%'
 union all
-select 6, 'vote_sender is no superuser, bypasses no row security, makes no roles or databases, 5 connections',
-       exists (select 1 from pg_roles where rolname = 'vote_sender'
-               and not (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb) and rolconnlimit = 5)
+select 6, 'vote_sender and vote_counter are no superusers, bypass no row security, make no roles or databases, 5 and 2 connections',
+       (select count(*) from pg_roles
+        where not (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)
+          and ((rolname = 'vote_sender' and rolconnlimit = 5)
+               or (rolname = 'vote_counter' and rolconnlimit = 2))) = 2
 union all
 select 7, 'the ledger has route_vote once',
        (select count(*) from supabase_migrations.schema_migrations where name = 'route_vote') = 1

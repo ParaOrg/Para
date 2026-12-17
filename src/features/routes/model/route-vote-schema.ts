@@ -13,7 +13,7 @@ export type RouteVoteAnswer = (typeof ROUTE_VOTE_ANSWERS)[number];
 
 /**
  * A route's votes reach the published map only from this many. The database's
- * public.route_vote_counts() holds the same number; a unit check compares the two.
+ * vote.route_vote_counts() holds the same number; a unit check compares the two.
  */
 export const ROUTE_VOTES_SHOWN_FROM = 5;
 

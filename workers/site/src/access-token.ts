@@ -4,8 +4,8 @@ import type { SigningKeys } from './signing-keys';
 
 /**
  * Checks a Supabase access token the way Supabase's own services do, with Web Crypto and the
- * project's public keys: an ES256 signature by a key in its set, issued by the project, for a
- * signed-in account (not an anonymous phone), not yet expired. The database then checks the
+ * project's public keys: an ES256 signature by a key in its set, issued by the project, not yet
+ * expired, for a signed-in account (not an anonymous phone). The database then checks the
  * account and its session are still there (vote.cast_route_vote), which a token alone cannot say.
  */
 
@@ -15,8 +15,12 @@ export interface Voter {
   sessionId: string;
 }
 
-/** A voter, or why not: `expired` is a good token past its time, which a refresh renews. */
-export type TokenCheck = { voter: Voter } | { refused: 'expired' | 'not_signed_in' };
+/**
+ * A voter, or why not. `expired` is a good token past its time, which a refresh renews.
+ * `anonymous` is a good, current token that still says the phone is anonymous: a phone that has
+ * just made its account holds one until its next refresh, so the page refreshes once on it.
+ */
+export type TokenCheck = { voter: Voter } | { refused: 'expired' | 'anonymous' | 'not_signed_in' };
 
 export interface TokenRules {
   /** `<project>/auth/v1`, as Supabase Auth writes `iss`. */
@@ -25,8 +29,11 @@ export interface TokenRules {
   now?: () => number;
 }
 
-/** A Supabase access token is a little over 1 kB; anything far larger is not one. */
-const MAX_TOKEN_LENGTH = 4096;
+/**
+ * A Supabase access token is a little over 1 kB, more with a large account record; past this it is
+ * no token of Supabase's, and the signature is not worked out.
+ */
+const MAX_TOKEN_LENGTH = 16_384;
 
 const headerSchema = z.object({ alg: z.string(), kid: z.optional(z.string()) });
 
@@ -115,7 +122,7 @@ export async function checkAccessToken(token: string, rules: TokenRules): Promis
   if (iss !== rules.issuer || role !== 'authenticated' || !audiences.includes('authenticated')) {
     return refused;
   }
-  if (isAnonymous === true) return refused;
   if (exp * 1000 <= (rules.now ?? Date.now)()) return { refused: 'expired' };
+  if (isAnonymous === true) return { refused: 'anonymous' };
   return { voter: { userId: sub, sessionId } };
 }
