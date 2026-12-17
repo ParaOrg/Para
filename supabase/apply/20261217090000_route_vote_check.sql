@@ -174,10 +174,10 @@ select 5, 'only vote_counter reads the counts, from 5 votes, and nothing else',
        and not has_table_privilege('vote_counter', 'public.route_vote', 'select')
        and pg_get_functiondef('vote.route_vote_counts()'::regprocedure) like '%having count(*) >= 5%'
 union all
-select 6, 'vote_sender and vote_counter are no superusers, bypass no row security, make no roles or databases, 5 and 2 connections',
+select 6, 'vote_sender and vote_counter are no superusers, bypass no row security, make no roles or databases, 10 and 2 connections',
        (select count(*) from pg_roles
         where not (rolsuper or rolbypassrls or rolcreaterole or rolcreatedb)
-          and ((rolname = 'vote_sender' and rolconnlimit = 5)
+          and ((rolname = 'vote_sender' and rolconnlimit = 10)
                or (rolname = 'vote_counter' and rolconnlimit = 2))) = 2
 union all
 select 7, 'the ledger has route_vote once',

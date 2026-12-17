@@ -73,7 +73,9 @@ end $$;
 --                       5 is ROUTE_VOTES_SHOWN_FROM in
 --                       src/features/routes/model/route-vote-schema.ts; a unit check holds the two
 --                       equal.
---   vote_sender         The site Worker's role. nologin here, connection limit 5.
+--   vote_sender         The site Worker's role. nologin here, connection limit 10: the Worker
+--                       reaches it through Hyperdrive, whose pool is set to 5, its smallest, and
+--                       whose limit is soft, so the role leaves room above it.
 --   vote_counter        The nightly publish's role, for the counts alone. nologin here,
 --                       connection limit 2.
 --                       The owner gives each a password and login on the live project, by hand,
@@ -196,7 +198,7 @@ revoke all on function vote.route_vote_counts() from public, anon, authenticated
 do $$
 begin
   if not exists (select 1 from pg_roles where rolname = 'vote_sender') then
-    create role vote_sender nologin connection limit 5;
+    create role vote_sender nologin connection limit 10;
   end if;
 end $$;
 alter role vote_sender set statement_timeout = '5s';

@@ -161,11 +161,15 @@ These run only after the route_vote migration is applied (`supabase/apply/README
      5432, user `vote_sender`), or **Session pooler** (port 5432, user `vote_sender.<project-ref>`) if the project
      has no IPv4 address, with `vote_sender`'s password. Not the transaction pooler: Hyperdrive pools itself.
    - `npx wrangler hyperdrive create para-votes --connection-string="<that string>" --ca-certificate-id <the id>
-     --sslmode verify-full --caching-disabled`. Caching off is required: a cached `select` of
-     `vote.cast_route_vote` would answer `saved` without voting.
+     --sslmode verify-full --caching-disabled --origin-connection-limit 5`. Caching off is required: a cached
+     `select` of `vote.cast_route_vote` would answer `saved` without voting. The pool is Hyperdrive's smallest,
+     under the 10 `vote_sender` allows (the migration): Hyperdrive opens about 20 by default and its limit is soft, and
+     past the role's limit every vote would answer `unavailable`.
    - Send the Hyperdrive id it prints (not a secret) for a small PR that adds
      `"hyperdrive": [{ "binding": "VOTE_DB", "id": "<id>" }]` to `wrangler.jsonc`. Until then every vote answers
-     503 `unavailable`. `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and the `VOTE_LIMIT`, `VOTE_ACCOUNT_LIMIT` and
+     503 `unavailable`. No CI job runs `wrangler dev`; whoever does, once the binding is there, gives it a local
+     database with `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_VOTE_DB` (or `localConnectionString` on the
+     binding). `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and the `VOTE_LIMIT`, `VOTE_ACCOUNT_LIMIT` and
      `REFRESH_LIMIT` bindings come with the deploy (`wrangler.jsonc`).
 4. **Set the publish's secret:** copy the **Transaction pooler** string (port 6543) with
    `vote_counter.<project-ref>` and its password. GitHub → Settings → Environments → **publish** → Environment

@@ -58,6 +58,9 @@ out=$(apply < ../apply/${NAME}_apply.sql || true)
 [ -z "$out" ] || { echo "FAILED: applying: $out"; exit 1; }
 out=$(apply < ../apply/${NAME}_apply.sql || true)
 echo "$out" | grep -q 'already applied. Nothing was changed' || { echo "FAILED: a second apply did not stop: $out"; exit 1; }
+# Hyperdrive's pool is 5 at least and its limit soft: the Worker's role must allow more.
+[ "$(q -c "select rolconnlimit from pg_roles where rolname = 'vote_sender'")" = 10 ] \
+  || { echo 'FAILED: vote_sender does not allow 10 connections'; exit 1; }
 [ "$(ledger)" = 1 ] || { echo "FAILED: $(ledger) ledger rows for route_vote"; exit 1; }
 checked
 # The counts as the publish reads them: vote_counter runs the function, and anon may not.
