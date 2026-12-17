@@ -531,14 +531,25 @@ check(
 
 // Put back while the router is slow: the stretch it brings back is asked for again.
 {
-  let slow = false;
+  // The new stretch's first request is held, unanswered, until the check is made: Delete calls
+  // it off, so only the request Put back makes can route the stretch. Not a timer: a slow
+  // runner's Delete could come after it, and the stretch be routed with nothing asked again.
+  // Only the first: the request Put back makes leaves before the tap's promise returns, so a
+  // hold switched off after the tap would catch that one too.
   const held = /routing\.openstreetmap\.de|route\/v1\/driving/;
+  let isFirst = true;
+  let release = () => {};
+  const released = new Promise((resolve) => {
+    release = resolve;
+  });
   const handler = async (route) => {
-    if (slow) await new Promise((r) => setTimeout(r, 2500));
+    if (isFirst) {
+      isFirst = false;
+      await released;
+    }
     await route.fallback();
   };
   await page.route(held, handler);
-  slow = true;
   const [qx, qy] = (await roadPixels(6, 70))[3] ?? [W / 2, 250];
   await tap(qx, qy);
   await page.waitForTimeout(200);
@@ -547,20 +558,29 @@ check(
   await page.waitForTimeout(300);
   await bar.getByRole('button', { name: 'Delete' }).tap();
   await page.waitForTimeout(200);
+  // Waited on, not slept on: the stretch is routed once the router has answered the request
+  // Put back makes, and none comes if it makes none.
+  const reasked = page
+    .waitForResponse((response) => held.test(response.url()), { timeout: 15000 })
+    .then(
+      () => true,
+      () => false,
+    );
   await page.getByRole('button', { name: 'Put back' }).tap();
-  slow = false;
-  await page.waitForTimeout(3000);
+  const isReasked = await reasked;
   await settle();
   const lastLen =
     (await segs()).sort((a, z) => a.properties.index - z.properties.index).at(-1)?.geometry
       .coordinates.length ?? 0;
   check(
     'Put back while the router works asks for the stretch again',
-    (await cp()).length === n &&
+    isReasked &&
+      (await cp()).length === n &&
       lastLen > 2 &&
       (await page.getByRole('button', { name: /Done/ }).isEnabled()),
-    `${(await cp()).length} points, last stretch ${lastLen} coordinates`,
+    `${isReasked ? 'asked again' : 'not asked again'}, ${(await cp()).length} points, last stretch ${lastLen} coordinates`,
   );
+  release();
   await page.unroute(held, handler);
   await page.getByRole('button', { name: /Undo/ }).tap();
   await settle();

@@ -14,12 +14,15 @@
 //
 // The script (workers/site/src/index.ts) runs first for /api/*, where it
 // answers a commuter's route report at /api/report, and for /app and /app/*,
-// the download page that was, which it redirects to the map. Every other
-// address, the map's offline worker /sw.js among them, is served from dist/
-// as above, without the script. The report's two
-// secrets, REPORT_DATABASE_URL and TURNSTILE_SECRET_KEY, are set by the owner
-// in the dashboard (Workers & Pages → para → Settings → Variables and
-// Secrets), never here.
+// the download page that was, which it redirects to the map, and for
+// /data/signboards/*, the published signboards, which it reads from the R2
+// bucket para-signboards and, failing that, from dist/ (a Preview, which has
+// no binding, then asks production; workers/site/src/signboards.ts). Every
+// other address, the map's offline worker /sw.js among them, is served from
+// dist/ as above, without the script. The report's two secrets,
+// REPORT_DATABASE_URL and TURNSTILE_SECRET_KEY, are set by the owner in the
+// dashboard (Workers & Pages → para → Settings → Variables and Secrets),
+// never here.
 {
   "name": "para",
   "main": "workers/site/src/index.ts",
@@ -30,7 +33,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/app", "/app/*"],
+    "run_worker_first": ["/api/*", "/app", "/app/*", "/data/signboards/*"],
   },
   // Five reports a minute from one sender. The limiter is keyed by the
   // sender's address in Cloudflare's memory; the address is never stored or
@@ -42,10 +45,15 @@
       "simple": { "limit": 5, "period": 60 },
     },
   ],
+  // The published signboards, uploaded by the publish. A deploy fails if the
+  // bucket is missing, so it must exist before this reaches a branch.
+  "r2_buckets": [{ "binding": "SIGNBOARDS", "bucket_name": "para-signboards" }],
   "workers_dev": true,
   "preview_urls": true,
   // Branch Previews (`wrangler preview` in .github/workflows/deploy.yml)
-  // refuse to run without this block. Empty: a Preview uses the same
-  // settings as production.
+  // refuse to run without this block, and inherit no binding from the
+  // settings above. The signboards' bucket is left out on purpose: a binding
+  // can write, and a Preview runs code no one has reviewed yet. A Preview
+  // serves the boards in dist/, and reads any other from production.
   "previews": {},
 }
