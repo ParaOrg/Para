@@ -1,12 +1,18 @@
-import type {
-  ExpressionSpecification,
-  FilterSpecification,
-  SymbolLayerSpecification,
-} from 'maplibre-gl';
-
 import { BASEMAP_COLOURS } from '@/design-system/foundation/basemap-colours';
 
-import { MAP_FONTS } from './map-fonts';
+import {
+  AREA_SIZE,
+  CITY,
+  CLASS,
+  MAIN_ROAD_SIZE,
+  RANK,
+  SMALL_PLACE_SIZE,
+  STREET_SIZE,
+  areaLook,
+  fromZoom,
+  roadLook,
+  type NameTier,
+} from './basemap-name-looks';
 import { withoutNumberedBarangays } from './numbered-barangays';
 
 /*
@@ -14,105 +20,43 @@ import { withoutNumberedBarangays } from './numbered-barangays';
  * hierarchy", its tier table): tier 1 the cities, by rank; tier 3 the districts, barangays and
  * main roads, in spaced capitals; tier 5 the streets and the puroks. Tiers 2 and 4 are the
  * landmarks and the establishments (landmark-markers.ts, establishments.ts). Each gets its zooms,
- * its look and its order within (`symbol-sort-key`, the lower first); basemap-names.ts applies them
- * and puts the road names over the areas'. In Livvic (map-fonts.ts): the cities and areas
- * SemiBold, the top tiers; the roads Medium (Figma, "Proposal: Wide roads and name weight"), a
- * pixel larger than the design. A map style value is not CSS, so the sizes are named here.
+ * its look (basemap-name-looks.ts) and its order within (`symbol-sort-key`, the lower first).
+ * basemap-names.ts applies them, the barangays split from the districts and put under the streets.
  */
 
-const HALO = BASEMAP_COLOURS['Map/Label/halo'];
+/**
+ * The barangays and smaller places Positron's `label_other` names, in a layer of their own
+ * (basemap-names.ts) so they can sit under the street names while the districts keep their place.
+ */
+export const BARANGAY_NAMES = 'label_barangays';
 
-/** OpenMapTiles' rank, 1 the most important; a place without one goes last. */
-const RANK: ExpressionSpecification = ['coalesce', ['get', 'rank'], 99];
-const CLASS: ExpressionSpecification = ['get', 'class'];
-const fromZoom = (zoom: number): ExpressionSpecification => ['>=', ['zoom'], zoom];
-
-/** A city this important or more (Quezon City is 7) is named in the larger size. */
-const LARGE_CITY_RANK = 10;
-const LARGE_CITY_SIZE = 20;
-const CITY_SIZE = 17;
-const AREA_SIZE = 13;
-const SMALL_PLACE_SIZE = 11;
-const MAIN_ROAD_SIZE = 12;
-const STREET_SIZE = 11;
-
-/** What a design's name layer becomes: its zooms, a filter in place of its own, its look. */
-export interface NameTier {
-  minzoom: number;
-  maxzoom?: number;
-  filter?: FilterSpecification;
-  layout: NonNullable<SymbolLayerSpecification['layout']>;
-  paint: NonNullable<SymbolLayerSpecification['paint']>;
-}
-
-/** An area's name: bold spaced capitals on the map's halo, a district's or a barangay's 13 px. */
-const areaLook = (size: ExpressionSpecification | number): Pick<NameTier, 'layout' | 'paint'> => ({
-  layout: {
-    'text-font': MAP_FONTS.semiBold,
-    'text-size': size,
-    'text-transform': 'uppercase',
-    'text-letter-spacing': 0.18,
-    'symbol-sort-key': RANK,
-  },
-  paint: {
-    'text-color': BASEMAP_COLOURS['Map/Label/District/content'],
-    'text-halo-color': HALO,
-    'text-halo-width': 1.5,
-  },
-});
-
-/** Tier 1: from z8, gone from z15, where the city is all around. */
-const CITY: NameTier = {
-  minzoom: 8,
-  maxzoom: 15,
-  layout: {
-    'text-font': MAP_FONTS.semiBold,
-    'text-size': ['case', ['<=', RANK, LARGE_CITY_RANK], LARGE_CITY_SIZE, CITY_SIZE],
-    'symbol-sort-key': RANK,
-  },
-  paint: { 'text-halo-color': HALO, 'text-halo-width': 2 },
-};
-
-/** A road name's look: spaced capitals on the map's halo, the `first` classes placed first. */
-const roadLook = (
-  size: number,
-  spacing: number,
-  colour: string,
-  first: string[],
-): Pick<NameTier, 'layout' | 'paint'> => ({
-  layout: {
-    'text-font': MAP_FONTS.medium,
-    'text-size': size,
-    'text-transform': 'uppercase',
-    'text-letter-spacing': spacing,
-    'symbol-sort-key': ['match', CLASS, first, 0, 1],
-  },
-  paint: { 'text-color': colour, 'text-halo-color': HALO, 'text-halo-width': 1.5 },
-});
-
-/** Positron's name layers by their ids, as the tier table places them. */
+/** Positron's name layers by their ids, and the barangays' own, as the tier table places them. */
 export const NAME_TIERS: Record<string, NameTier> = {
   label_city: CITY,
   label_city_capital: CITY,
   label_town: CITY,
-  // Tier 3, and tier 5 below: a district from z11 if it is among the biggest (Cubao is 13,
-  // Diliman 14), every one from z13; a barangay (OSM's quarter) from z15, unless it is only a
-  // number (numbered-barangays.ts). Every other place this layer names (a purok, a hamlet, an
-  // island) is tier 5, from z16; the classes the other layers name, none.
+  // Tier 3: a district from z11 if it is among the biggest (Cubao is 13, Diliman 14), every one
+  // from z13.
   label_other: {
     minzoom: 11,
+    filter: ['all', ['==', CLASS, 'suburb'], ['any', fromZoom(13), ['<=', RANK, 14]]],
+    ...areaLook(AREA_SIZE),
+  },
+  // Tier 3: a barangay (OSM's quarter) from z15, unless it is only a number
+  // (numbered-barangays.ts). Every other place `label_other` names (a purok, a hamlet, an island)
+  // is tier 5, from z16; the districts, and the classes the other layers name, none.
+  [BARANGAY_NAMES]: {
+    minzoom: 15,
     filter: withoutNumberedBarangays([
       'match',
       CLASS,
-      'suburb',
-      ['any', fromZoom(13), ['<=', RANK, 14]],
       'quarter',
-      fromZoom(15),
-      ['city', 'continent', 'country', 'state', 'town', 'village'],
+      true,
+      ['city', 'continent', 'country', 'state', 'suburb', 'town', 'village'],
       false,
       fromZoom(16),
     ]),
-    ...areaLook(['match', CLASS, ['suburb', 'quarter'], AREA_SIZE, SMALL_PLACE_SIZE]),
+    ...areaLook(['match', CLASS, 'quarter', AREA_SIZE, SMALL_PLACE_SIZE]),
   },
   // Tier 3: a village is a barangay out of town, so from z15 as one.
   label_village: {
