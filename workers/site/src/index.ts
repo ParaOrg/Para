@@ -35,11 +35,19 @@ interface Env {
   /** Secrets the owner sets on the Worker; missing, reports are unavailable. */
   REPORT_DATABASE_URL?: string;
   TURNSTILE_SECRET_KEY?: string;
-  /** The secret the owner sets for votes; missing, votes are unavailable. */
-  VOTE_DATABASE_URL?: string;
+  /**
+   * The votes' way to the database, as vote_sender, encrypted and verified by Hyperdrive (ADR
+   * 0017). The owner makes it; missing, as on a Preview, votes are unavailable.
+   */
+  VOTE_DB?: Hyperdrive;
   /** The project's address and publishable key, both public (wrangler.jsonc `vars`). */
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
+}
+
+/** A Hyperdrive binding (wrangler.jsonc, `hyperdrive`): the address the Worker connects to. */
+interface Hyperdrive {
+  connectionString: string;
 }
 
 interface ExecutionContext {
@@ -89,9 +97,9 @@ function answerReport(request: Request, env: Env, ctx: ExecutionContext): Promis
 }
 
 function answerVote(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { VOTE_DATABASE_URL: databaseUrl, SUPABASE_URL: supabaseUrl } = env;
+  const { VOTE_DB: database, SUPABASE_URL: supabaseUrl } = env;
   const { VOTE_LIMIT: limit, VOTE_ACCOUNT_LIMIT: accountLimit } = env;
-  if (!databaseUrl || !supabaseUrl || !limit || !accountLimit) {
+  if (!database || !supabaseUrl || !limit || !accountLimit) {
     return Promise.resolve(codeAnswer(503, 'unavailable'));
   }
   return handleVote(request, {
@@ -100,7 +108,8 @@ function answerVote(request: Request, env: Env, ctx: ExecutionContext): Promise<
     isAccountAllowed: async (userId) => (await accountLimit.limit({ key: userId })).success,
     checkToken: (token) =>
       checkAccessToken(token, { issuer: `${supabaseUrl}/auth/v1`, keys: keysOf(supabaseUrl) }),
-    cast: (vote) => castRouteVote(databaseUrl, vote, (promise) => ctx.waitUntil(promise)),
+    cast: (vote) =>
+      castRouteVote(database.connectionString, vote, (promise) => ctx.waitUntil(promise)),
   });
 }
 

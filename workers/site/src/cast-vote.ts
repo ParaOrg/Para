@@ -15,17 +15,20 @@ const ANSWERS: readonly CastAnswer[] = [
 const isAnswer = (value: unknown): value is CastAnswer => ANSWERS.some((known) => known === value);
 
 /**
- * Sends one vote to vote.cast_route_vote, connected as vote_sender. One connection per vote,
- * closed once answered: the transaction pooler (port 6543) holds the real ones, so statements are
- * not prepared. Throws when the database does not answer or answers something else, and the caller
- * says only that it is unavailable.
+ * Sends one vote to vote.cast_route_vote, connected as vote_sender through Hyperdrive, never to
+ * Supabase directly. A Worker checks every certificate against the public authorities and Supabase's
+ * are signed by its own, so a direct connection could only be unencrypted; Hyperdrive holds the
+ * encrypted, verified one (verify-full against Supabase's root certificate, set on the Hyperdrive
+ * configuration), and the Worker reaches Hyperdrive inside Cloudflare. One connection per vote,
+ * closed once answered, with statements not prepared. Throws when the database does not answer or
+ * answers something else, and the caller says only that it is unavailable.
  */
 export async function castRouteVote(
-  databaseUrl: string,
+  connectionString: string,
   vote: VoteToCast,
   waitUntil: (promise: Promise<unknown>) => void,
 ): Promise<CastAnswer> {
-  const sql = postgres(databaseUrl, {
+  const sql = postgres(connectionString, {
     max: 1,
     prepare: false,
     fetch_types: false,

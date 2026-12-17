@@ -4,8 +4,8 @@
 -- table, the schema vote with its two functions, and the roles vote_sender and vote_counter
 -- go, and so does the ledger row. Refuses, changing nothing, while the table holds a vote: the votes are
 -- commuters' own, and the published map's counts come from them. To drop them anyway, delete the
--- rows first, knowing they are lost. Safe to run twice. Afterwards remove the Worker's secret
--- VOTE_DATABASE_URL and the publish's VOTE_COUNTS_DATABASE_URL (workers/site/README.md): votes then
+-- rows first, knowing they are lost. Safe to run twice. Afterwards remove the Worker's
+-- binding VOTE_DB (its Hyperdrive) and the publish's VOTE_COUNTS_DATABASE_URL (workers/site/README.md): votes then
 -- answer unavailable, and the publish keeps the last file's counts.
 
 begin;

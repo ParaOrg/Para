@@ -1210,5 +1210,5 @@ run the counts and nothing else. Additive: no other table, rule or row changes.
 - Applied, and votes must stop at once: `alter role vote_sender nologin;`. Votes then answer `unavailable`; the
   rest of the site is unaffected.
 - Applied, and it must be withdrawn: the revert refuses while a vote is kept. Delete the votes, knowing they are
-  lost, then run `20261217090000_route_vote_revert.sql` and remove the Worker's secret `VOTE_DATABASE_URL` and the
-  publish's `VOTE_COUNTS_DATABASE_URL`.
+  lost, then run `20261217090000_route_vote_revert.sql` and remove the Worker's `VOTE_DB` binding (and its
+  Hyperdrive) and the publish's `VOTE_COUNTS_DATABASE_URL`.

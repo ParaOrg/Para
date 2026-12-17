@@ -77,8 +77,9 @@ steps 1–4).
 To stop reports at once without a deploy: `alter role report_sender nologin;` in the SQL editor. Reports then
 answer `unavailable`.
 
-**D4 (open): Hyperdrive.** The Worker connects to the pooler directly. Hyperdrive in front of it is an option,
-not set up.
+**D4 (open): Hyperdrive.** The Worker connects to the pooler directly, and a Worker cannot check Supabase's
+certificate, so this connection is unencrypted. Reports are not live; they move to Hyperdrive, as votes did, in
+their own change.
 
 ## /api/vote
 
@@ -104,9 +105,10 @@ A signed-in commuter's answer to "Is this route right?" (ADR 0017), in `src/vote
    `unavailable`; a set read within the hour keeps serving while the project's cannot be read.
 7. **Account limit:** the `VOTE_ACCOUNT_LIMIT` binding allows 10 a minute from one account (keyed by its id, once
    the token is good), or 429 `too_many`.
-8. **The database:** `vote.cast_route_vote`, connected as `vote_sender` with the `postgres` driver
-   (`src/cast-vote.ts`). It checks the account is still there, no anonymous phone and not banned, and that the
-   sign-in the token names has not been signed out. Its answer comes back as the code:
+8. **The database:** `vote.cast_route_vote`, connected as `vote_sender` with the `postgres` driver through the
+   `VOTE_DB` Hyperdrive binding (`src/cast-vote.ts`; no binding is 503 `unavailable`). It checks the account is
+   still there, no anonymous phone and not banned, and that the sign-in the token names has not been signed out.
+   Its answer comes back as the code:
    - `saved` 200 (a new vote, a changed one, or the same answer again);
    - `not_signed_in` 401; `bad_answer`, `unknown_route` 422;
    - `slow_down` 429 (one account: 10 routes a minute, 200 a day), `busy` 429 (everyone: 300 a minute);
@@ -148,24 +150,41 @@ These run only after the route_vote migration is applied (`supabase/apply/README
 2. **Give the two roles passwords** in the Supabase SQL editor. Long random ones, different, never in a file:
    `alter role vote_sender with login password '<generated>';` and
    `alter role vote_counter with login password '<another>';`
-3. **Copy the connection strings:** Project Settings → Database → Connection string → **Transaction pooler** (port
-   6543), once with `vote_sender.<project-ref>` as the user and its password, once with
-   `vote_counter.<project-ref>` and its own.
-4. **Set the Worker's secret:** Cloudflare → Workers & Pages → **para** → Settings → Variables and Secrets →
-   **Add**, type **Secret**, for production: `VOTE_DATABASE_URL`, the `vote_sender` string. `SUPABASE_URL`,
-   `SUPABASE_PUBLISHABLE_KEY` and the `VOTE_LIMIT`, `VOTE_ACCOUNT_LIMIT` and `REFRESH_LIMIT` bindings come with
-   the deploy (`wrangler.jsonc`).
-5. **Set the publish's secret:** GitHub → Settings → Environments → **publish** → Environment secrets → **Add**:
-   `VOTE_COUNTS_DATABASE_URL`, the `vote_counter` string; and the publish workflow's step "Publish the map" passes
-   it in its `env` (a change to `.github/workflows/publish-map.yml`, made on its own). Until both are there the
-   publish keeps the last file's votes, which is none, and says so in its log.
-6. **Deploy** (the next push to `main`), then check:
+3. **Make the Worker's encrypted way in: Hyperdrive.** A Worker checks a database's certificate against public
+   authorities, and Supabase signs its own (the pooler's chain ends at "Supabase Root 2021 CA"), so a Worker can
+   reach it only unencrypted. Hyperdrive, inside Cloudflare, holds the connection instead, encrypted and checked
+   against Supabase's root. From the repo root, logged in with `npx wrangler login`:
+   - Supabase → Project Settings → Database → SSL Configuration → **Download certificate** (`prod-ca-2021.crt`).
+   - `npx wrangler cert upload certificate-authority --ca-cert prod-ca-2021.crt --name supabase-root`; note the id
+     it prints.
+   - Copy the connection string: Project Settings → Database → Connection string → **Direct connection** (port
+     5432, user `vote_sender`), or **Session pooler** (port 5432, user `vote_sender.<project-ref>`) if the project
+     has no IPv4 address, with `vote_sender`'s password. Not the transaction pooler: Hyperdrive pools itself.
+   - `npx wrangler hyperdrive create para-votes --connection-string="<that string>" --ca-certificate-id <the id>
+     --sslmode verify-full --caching-disabled`. Caching off is required: a cached `select` of
+     `vote.cast_route_vote` would answer `saved` without voting.
+   - Send the Hyperdrive id it prints (not a secret) for a small PR that adds
+     `"hyperdrive": [{ "binding": "VOTE_DB", "id": "<id>" }]` to `wrangler.jsonc`. Until then every vote answers
+     503 `unavailable`. `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and the `VOTE_LIMIT`, `VOTE_ACCOUNT_LIMIT` and
+     `REFRESH_LIMIT` bindings come with the deploy (`wrangler.jsonc`).
+4. **Set the publish's secret:** copy the **Transaction pooler** string (port 6543) with
+   `vote_counter.<project-ref>` and its password. GitHub → Settings → Environments → **publish** → Environment
+   secrets → **Add**: `VOTE_COUNTS_DATABASE_URL`, that string; and the publish workflow's step "Publish the map"
+   passes it in its `env` (a change to `.github/workflows/publish-map.yml`, made on its own). The publish asks for
+   TLS in its code (`ssl: 'require'`, whatever the string says); it encrypts but does not check the certificate,
+   since the runner does not hold Supabase's root. Until both are there the publish keeps the last file's votes,
+   which is none, and says so in its log.
+5. **Deploy** (the next push to `main`), then check:
    `curl -s -X POST https://www.para-commute.org/api/vote -H 'content-type: application/json' -d '{}'`
-   should answer `{"code":"not_signed_in"}`. Until the secret is set every vote answers 503 `unavailable`, and
+   should answer `{"code":"not_signed_in"}`. Until the binding is there every vote answers 503 `unavailable`, and
    the rest of the site is unaffected.
+6. **Turn on Enforce SSL**, once votes go through Hyperdrive and reports do too (their own change): Supabase →
+   Project Settings → Database → SSL Configuration → **Enforce SSL on incoming connections**. The database then
+   refuses any connection that is not encrypted, whatever a connection string says. Turning it on restarts the
+   database for a moment.
 
-A Preview (staging among them) has no rate-limit binding and no secret, so votes there answer 503. To stop votes at
-once without a deploy: `alter role vote_sender nologin;`. To stop the publish reading counts:
+A Preview (staging among them) has no rate-limit binding and no Hyperdrive, so votes there answer 503. To stop votes
+at once without a deploy: `alter role vote_sender nologin;`. To stop the publish reading counts:
 `alter role vote_counter nologin;` (it then keeps the last file's).
 
 ## Run the checks
@@ -175,7 +194,8 @@ From the repo root:
 - `npm run typecheck`, which includes `tsc -p workers/site`;
 - `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
   `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs`, `site-vote-test.mjs`,
-  `site-access-token-test.mjs`, `site-session-refresh-test.mjs` and `site-json-request-test.mjs`;
+  `site-access-token-test.mjs`, `site-session-refresh-test.mjs`, `site-json-request-test.mjs` and
+  `vote-database-tls-test.mjs`;
 - `npm run check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

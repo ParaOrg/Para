@@ -24,7 +24,10 @@
 // dist/ as above, without the script. The report's two secrets,
 // REPORT_DATABASE_URL and TURNSTILE_SECRET_KEY, are set by the owner in the
 // dashboard (Workers & Pages → para → Settings → Variables and Secrets),
-// never here; so is the votes' one secret, VOTE_DATABASE_URL.
+// never here. Votes reach the database through Hyperdrive, the binding VOTE_DB,
+// added here once the owner has made it (workers/site/README.md): a Worker
+// trusts only public certificate authorities, and Supabase signs its own, so
+// only Hyperdrive can hold that connection encrypted and verified.
 {
   "name": "para",
   "main": "workers/site/src/index.ts",
