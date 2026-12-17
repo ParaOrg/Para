@@ -33,6 +33,8 @@
 @source '../../shared/ui/turnstile.tsx';
 @source '../../shared/ui/toast-host.tsx';
 @source '../../shared/ui/page-error-screen.tsx';
+@source '../../shared/ui/tab-bar.tsx';
+@source '../../shared/ui/app-tab-icon.tsx';
 @source not '../../**/*.stories.tsx';
 
 /*

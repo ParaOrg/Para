@@ -1343,9 +1343,15 @@ if (runsPart(3)) {
   await ap.goto(`${BASE}/`, { waitUntil: 'load' });
   await ap.waitForSelector('[data-directions]', { timeout: 30000 }).catch(() => {});
   const app = await loadingLook(ap);
+  // The same gray, not the same box: the app's gray is the map's frame, which ends where the app's
+  // tabs begin, under it; the page's own loader is the whole screen.
+  const grayColour = (look) => look.gray?.replace(/ [\d.,]+$/, '');
   check(
     '  the app takes it over unchanged: its own, alone, the same gray, text and place',
-    app.count === 1 && app.text === own.text && app.at === own.at && app.gray === own.gray,
+    app.count === 1 &&
+      app.text === own.text &&
+      app.at === own.at &&
+      grayColour(app) === grayColour(own),
     `page: ${own.text} at ${own.at} on ${own.gray} | app: ${app.count} of them, ${app.text} at ${app.at} on ${app.gray}`,
   );
   styleIn();
