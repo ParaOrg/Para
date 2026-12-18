@@ -21,9 +21,9 @@ Bucket layout (written by the monthly build, `.scratch/own-tiles/issues/02-month
 
 **CORS.** Allowed: `https://para.para-ph-info.workers.dev`, `https://staging-para.para-ph-info.workers.dev`, any `https://<name>-para.para-ph-info.workers.dev` preview, `http://localhost:5173`, and the comma-separated `EXTRA_ORIGINS` in `wrangler.jsonc` (`https://www.para-commute.org` and `https://para-commute.org`, the site's own domain). A request with no `Origin` is served. Any other origin gets `403` and no CORS headers.
 
-**Custom domain.** The Worker answers at `https://tiles.para-commute.org` through a Workers route on the `para-commute.org` zone (Domains → para-commute.org → Workers Routes: `tiles.para-commute.org/*` → `para-tiles`) and a proxied placeholder record (AAAA `tiles` `100::`). The Worker's own custom-domain picker could not see the zone when it was set up. That is what turns the edge cache on. `workers_dev` stays `true`, so the `workers.dev` address keeps working.
+**Custom domain.** The Worker answers at `https://tiles.para.ph` through a Workers route on the `para.ph` zone (Domains → para.ph → Workers Routes: `tiles.para.ph/*` → `para-tiles`) and a proxied placeholder record (AAAA `tiles` `100::`), the way it was first set up on the old domain, whose custom-domain picker could not see the zone. The old `https://tiles.para-commute.org` answers the same way, on the `para-commute.org` zone, for 3 months after the move to para.ph; then its route, record and rate-limit rule are removed. That is what turns the edge cache on. `workers_dev` stays `true`, so the `workers.dev` address keeps working.
 
-**Rate limit.** Not in the Worker. It is a Cloudflare rate-limiting rule on the `para-commute.org` zone (Security → WAF → Rate limiting rules), an owner step in the dashboard; `workers.dev` has none.
+**Rate limit.** Not in the Worker. It is a Cloudflare rate-limiting rule on the `para.ph` zone (Security → WAF → Rate limiting rules), an owner step in the dashboard; `workers.dev` has none.
 
 ## Deploy
 
@@ -34,7 +34,7 @@ Bucket layout (written by the monthly build, `.scratch/own-tiles/issues/02-month
 5. Check a tile is gzipped once, not twice. Take any tile address the file holds, for example Quiapo at zoom 14:
    `curl -s https://para-tiles.<account>.workers.dev/14/13698/7520.pbf | gunzip | head -c 20`
    should print readable protobuf text (layer names such as `water`), not binary that starts `1f 8b` again. The Worker marks tiles `encodeBody: 'manual'` so Cloudflare does not compress them a second time.
-6. For the tiles subdomain: the zone's **Workers Routes** → `tiles.para-commute.org/*` → `para-tiles`, plus a proxied AAAA `tiles` `100::` record (see Custom domain above). That is also what turns the edge cache on.
+6. For the tiles subdomain: the `para.ph` zone's **Workers Routes** → `tiles.para.ph/*` → `para-tiles`, plus a proxied AAAA `tiles` `100::` record (see Custom domain above). That is also what turns the edge cache on.
 
 ## Run the checks
 
