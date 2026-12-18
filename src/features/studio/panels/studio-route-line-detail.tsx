@@ -19,6 +19,7 @@ import {
   routeSummaryFacts,
   transitLineFacts,
 } from './route-line-facts';
+import { RouteVotesPanel } from './route-votes-panel';
 import type { useDeleteActions } from './use-delete-actions';
 import { useDraftLock } from './use-draft-lock';
 import { useRouteExport } from './use-route-export';
@@ -79,11 +80,9 @@ export function StudioRouteLineDetail({
   const { lock, hasDraft, retry } = useDraftLock('route', direction.routeId);
   const isEditable = canEdit && !lock;
   const status = routeStatus(isDraftOnly, hasDraft);
-  const routeDirections = saved.directions.filter((v) => v.routeId === direction.routeId);
   const exporter = useRouteExport({
-    directions: routeDirections,
-    hotspots: hotspots.hotspots,
-    hotspotsAlong: hotspots.hotspotsAlong,
+    ...hotspots,
+    directions: saved.directions.filter((v) => v.routeId === direction.routeId),
   });
   const startFromSelected = (start: typeof draw.load) => {
     const v = saved.selected;
@@ -138,6 +137,7 @@ export function StudioRouteLineDetail({
           }
         />
       }
+      votes={canEdit && !isDraftOnly && <RouteVotesPanel routeId={direction.routeId} />}
       summary={routeSummaryFacts(direction, saved.directions, timeline, status)}
       facts={transitLineFacts(direction, saved.directions, timeline)}
       destinations={otherDestinations(direction, saved.directions, hotspots.hotspots)}

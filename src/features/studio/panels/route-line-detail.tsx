@@ -26,6 +26,8 @@ interface RouteLineDetailProps {
   onAddRoute?: (directionId: string, how: AddWay) => void;
   /** Edit Route, Extend, Export and ⋮ (RouteLineActions). */
   actions: ReactNode;
+  /** Under the summary card, an editor's alone: the route's votes (RouteVotesPanel). */
+  votes?: ReactNode;
   /** The summary card's rows (routeSummaryFacts). */
   summary: readonly RouteSummaryFact[];
   facts: readonly TransitLineFact[];
@@ -38,9 +40,9 @@ interface RouteLineDetailProps {
 
 /**
  * The studio's route line detail on a computer (4906:29265), in the left panel area, 384 across
- * and the full height: the tabs along its top, then its actions, the summary card and its
- * sections, 24 apart, scrolling on their own: Transit line information, Other destinations,
- * Signboard, Route Stops.
+ * and the full height: the tabs along its top, then its actions, the summary card, an editor's
+ * view of the route's votes, and its sections, 24 apart, scrolling on their own: Transit line
+ * information, Other destinations, Signboard, Route Stops.
  */
 export function RouteLineDetail({
   label,
@@ -50,6 +52,7 @@ export function RouteLineDetail({
   onSelect,
   onAddRoute,
   actions,
+  votes,
   summary,
   facts,
   destinations,
@@ -84,6 +87,7 @@ export function RouteLineDetail({
       >
         {actions}
         <RouteSummaryCard facts={summary} />
+        {votes}
         <TransitLineInfo facts={facts} />
         <OtherDestinations destinations={destinations} onOpen={onOpenDestination} />
         <RouteSignboardsSection signboards={signboards} />
