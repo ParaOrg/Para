@@ -3,6 +3,7 @@ import { Suspense, useState } from 'react';
 
 import { NearbyRoutes } from '@/features/routes/cards/nearby-routes';
 import { NearbyCircle } from '@/features/routes/map/nearby-circle';
+import type { WayRule } from '@/features/routes/model/departures';
 import type { Hotspot, HotspotLink } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
 import { passesModePicks, type ModePicks } from '@/features/routes/model/mode-filter';
@@ -20,6 +21,8 @@ interface IdleSheetProps {
   /** The published map as the page holds it (useSavedRoutes, useSavedHotspots). */
   saved: { directions: readonly Direction[]; modePicks: ModePicks };
   hotspots: { hotspots: readonly Hotspot[]; links: readonly HotspotLink[] };
+  /** The page's way round (useNearerWay): which direction of a two-way route is offered. */
+  way: WayRule;
   /** Whether a route list, a hotspot's card or a trip is up, and the height one opens at. */
   cards: { open: boolean; setIdleSnap: (snap: Snap) => void };
   /** A route near picked: its trip, as a RouteCard anywhere opens it. */
@@ -29,11 +32,12 @@ interface IdleSheetProps {
 }
 
 /** The routes to offer: none with no point, no map yet, the map too far out, or nothing near. */
-function placesOf({ near, saved, hotspots }: IdleSheetProps): NearbyPlace<Direction>[] {
+function placesOf({ near, saved, hotspots, way }: IdleSheetProps): NearbyPlace<Direction>[] {
   if (!near.at || near.isFar) return [];
   // The modes the map is filtered to (MapFilter), so the sheet never offers a route the map hides.
   const keep = (v: Direction) => passesModePicks(v, saved.modePicks);
-  return routesNearby(near.at, hotspots.hotspots, hotspots.links, saved.directions, keep);
+  const { hotspots: boxes, links } = hotspots;
+  return routesNearby(near.at, boxes, links, saved.directions, keep, way);
 }
 
 /**
@@ -45,7 +49,7 @@ function placesOf({ near, saved, hotspots }: IdleSheetProps): NearbyPlace<Direct
  * the sheet's rest outlives the cards.
  */
 export function IdleSheet(props: IdleSheetProps) {
-  const { map, near, cards, onRoute, onLocate } = props;
+  const { map, near, cards, way, onRoute, onLocate } = props;
   // Whole on a first visit, then Low once a card has opened: back from a card, Low.
   const [rest, setRest] = useState<ExploreRest>('open');
   if (cards.open && rest === 'open') setRest('low');
@@ -65,7 +69,7 @@ export function IdleSheet(props: IdleSheetProps) {
             onLocate={onLocate}
             startsAt={rest}
             onRest={(snap) => cards.setIdleSnap(snap)}
-            lead={places.length > 0 && <NearbyRoutes places={places} onRoute={onRoute} />}
+            lead={places.length > 0 && <NearbyRoutes places={places} way={way} onRoute={onRoute} />}
           />
         </Suspense>
       )}

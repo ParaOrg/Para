@@ -3,6 +3,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { NearbyRoutes } from '@/features/routes/cards/nearby-routes';
 import { NEARBY_STORY_PLACES } from '@/features/routes/cards/nearby-routes-story-data';
+import { HEAD_FIRST } from '@/features/routes/model/departures';
 
 import { ExploreCards } from './explore-cards';
 
@@ -93,7 +94,7 @@ export const OnWideMap: Story = {
  */
 export const OnPhoneWithRoutesNear: Story = {
   decorators: [mapOf('w-98.25')],
-  args: { lead: <NearbyRoutes places={NEARBY_STORY_PLACES} onRoute={fn()} /> },
+  args: { lead: <NearbyRoutes places={NEARBY_STORY_PLACES} way={HEAD_FIRST} onRoute={fn()} /> },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const cards = canvas.getByTestId('explore-cards');

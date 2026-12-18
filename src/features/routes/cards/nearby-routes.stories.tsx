@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { NearbyRoutes } from './nearby-routes';
 import { EVER, NEARBY_STORY_PLACES } from './nearby-routes-story-data';
+import { HEAD_FIRST } from '../model/departures';
 
 const meta = {
   title: 'Features/Routes/NearbyRoutes',
@@ -14,7 +15,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { places: NEARBY_STORY_PLACES, onRoute: fn() },
+  args: { places: NEARBY_STORY_PLACES, way: HEAD_FIRST, onRoute: fn() },
 } satisfies Meta<typeof NearbyRoutes>;
 
 export default meta;
@@ -38,7 +39,7 @@ export const TwoPlaces: Story = {
     ])
       await expect(canvas.queryByText(text)).toBeNull();
     // The one heading is a screen reader's, as the route list's.
-    await expect(canvas.getByRole('heading', { name: 'Routes nearby' })).toHaveClass('sr-only');
+    await expect(canvas.getByRole('heading', { name: 'Routes near' })).toHaveClass('sr-only');
     const firstRow = canvas.getAllByTestId('near-item')[0];
     await userEvent.click(firstRow);
     await expect(args.onRoute).toHaveBeenCalledWith(

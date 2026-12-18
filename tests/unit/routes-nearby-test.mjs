@@ -9,7 +9,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  NEARBY_MAX_ROUTES,
   NEARBY_MIN_ZOOM,
   hasMovedEnough,
   routesNearby,
@@ -116,6 +115,20 @@ test('a route is offered once, by the direction boarded nearest', () => {
   assert.deepEqual(listing(routesNearby(AT, hotspots, links, directions)), [['one', ['back']]]);
 });
 
+test('both ways boarded at one hintuan: the one the way rule has as its default', () => {
+  const hotspots = [spot('both', 50), spot('x', 3000), spot('y', 3000)];
+  const links = [...passes('out', ['both', 'x']), ...passes('back', ['both', 'y'])];
+  const directions = [
+    dir('out', { route: 'r', tail: 'x' }),
+    dir('back', { route: 'r', tail: 'y', reversed: true }),
+  ];
+  // A WayRule says whether a direction is the turned one: here the outbound is.
+  const backFirst = (v) => !v.reversed;
+  const offered = (way) => listing(routesNearby(AT, hotspots, links, directions, undefined, way));
+  assert.deepEqual(offered(backFirst), [['both', ['back']]]);
+  assert.deepEqual(offered(undefined), [['both', ['out']]]);
+});
+
 test('its last link is boarded when its tail terminal is not linked', () => {
   // S. Palay → PITX: the hintuan rule links hintuans only, so MOA is its last link, not its end.
   const hotspots = [spot('moa', 60), spot('palay', 900), spot('pitx', 5000, { kind: 'terminal' })];
@@ -177,7 +190,6 @@ test('a busy corner offers its nearest two routes only, nearest first', () => {
     dir('c1', { head: 'c' }),
   ];
   const offered = routesNearby(AT, hotspots, [], directions);
-  assert.equal(NEARBY_MAX_ROUTES, 2);
   assert.deepEqual(listing(offered), [['a', ['a1', 'a2']]]);
   const spread = routesNearby(
     AT,

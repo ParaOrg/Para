@@ -331,6 +331,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
           saved={saved}
           hotspots={hotspots}
           cards={cards}
+          way={nearer.way}
           onRoute={camera.openTrip}
           onLocate={() => locator.current?.locate()}
         />

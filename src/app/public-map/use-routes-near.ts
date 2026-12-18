@@ -23,7 +23,7 @@ export interface RoutesNear {
   handleFollowing: (isOnCommuter: boolean) => void;
   /** The commuter moved the map (NearbyCircle's onMoved). */
   handleMoved: () => void;
-  /** The circle at rest (NearbyCircle's onSettle): kept only once it moved NEARBY_MOVE_M. */
+  /** The circle at rest (NearbyCircle's onSettle): kept only once it moved 50 m (hasMovedEnough). */
   handleSettle: (at: LngLat, zoom: number) => void;
 }
 
