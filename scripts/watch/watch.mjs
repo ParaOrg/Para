@@ -38,7 +38,7 @@ const checks = [
   {
     key: 'site',
     title: 'Alert: the site is down',
-    hint: 'Open https://www.para-commute.org/ on a phone. If it is down, check the site Worker in the Cloudflare dashboard (Workers & Pages, its latest deployment) and the DNS records of para-commute.org.',
+    hint: 'Open https://www.para-commute.org/ on a phone: it shows Coming soon. If it shows the map, the site Worker no longer runs first for pages (wrangler.jsonc, run_worker_first) or no longer knows the host (workers/site/src/coming-soon.ts). If it is down, check the site Worker in the Cloudflare dashboard (Workers & Pages, its latest deployment) and the DNS records of para-commute.org.',
     runbook: runbookLink('the-domain-or-https-is-wrong'),
     run: () => checkSite(fetch),
   },
