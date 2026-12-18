@@ -27,10 +27,17 @@ type Story = StoryObj<typeof meta>;
 const dotOf = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('[data-testid="middle-in-sight-dot"]');
 
-/** The map moved: the dot at the middle of the map above the sheet, and no ring round it. */
+/**
+ * The map moved: the 28 px dot at the middle of the map above the sheet, no ring round it, and a
+ * tap on it going through to the map.
+ */
 export const Shown: Story = {
   play: async ({ canvasElement }) => {
-    await expect(dotOf(canvasElement)).toBeVisible();
+    const dot = dotOf(canvasElement);
+    await expect(dot).toBeVisible();
+    const box = dot?.getBoundingClientRect();
+    await expect([box?.width, box?.height]).toEqual([28, 28]);
+    await expect(dot && getComputedStyle(dot).pointerEvents).toBe('none');
   },
 };
 

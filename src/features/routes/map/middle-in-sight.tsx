@@ -22,7 +22,7 @@ interface MiddleInSightProps {
  * explore cards' foot (`--dock-foot`, use-explore-sheet.ts), else above the routes near's top
  * (`--dock-y`, BottomSheet). From `@float:`, the part right of the 384-wide panel on the left,
  * where the routes near and the explore cards both float. A box CSS sizes to that part of the map,
- * with a small dot at its middle while the routes near are listed from there: no ring, at any
+ * with a 28 px dot at its middle while the routes near are listed from there: no ring, at any
  * zoom. The middle is read as a move starts and as the map comes to rest, never as the sheet
  * changes height, so the dot stays on the point the routes offered were found round.
  */
@@ -88,7 +88,7 @@ export function MiddleInSight({ map, isUsed, onMoved, onSettle }: MiddleInSightP
         ref={dot}
         data-testid="middle-in-sight-dot"
         className={cn(
-          'absolute top-1/2 left-1/2 size-2 -translate-1/2 rounded-full bg-brand-border',
+          'pointer-events-none absolute top-1/2 left-1/2 size-7 -translate-1/2 rounded-full bg-brand-border',
           !isUsed && 'invisible',
         )}
       />
