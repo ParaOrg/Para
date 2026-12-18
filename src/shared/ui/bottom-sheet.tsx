@@ -43,7 +43,8 @@ interface Props {
   onClose: () => void;
   /**
    * On: it rests on the map rather than opening over it, as the public map's routes near do. No
-   * dialog: it takes no focus as it comes, and neither Escape nor a pull down closes it.
+   * dialog: it takes no focus as it comes, and neither Escape nor a pull down closes it. Focus
+   * from the keyboard leaves it at its height, its list scrolled to the row instead.
    */
   isResting?: boolean;
   /**
@@ -341,7 +342,7 @@ export function BottomSheet({
       </div>
       <div
         ref={bodyRef}
-        onFocus={onBodyFocus}
+        onFocus={isResting ? undefined : onBodyFocus}
         // At full, no bounce at the list's ends: a pull down at its top moves the sheet instead.
         className={
           'min-h-0 flex-1 scrollbar-none sheet-floating:touch-auto sheet-floating:overflow-y-auto [&::-webkit-scrollbar]:hidden ' +

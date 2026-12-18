@@ -442,14 +442,15 @@ for (let i = 0; i < 4 && focusBack === null; i++) {
   focusBack = {
     row: i,
     isOnRow: await row.evaluate((el) => el === document.activeElement),
+    rest: await nearRest(),
     active: await page.evaluate(
       () => document.activeElement?.dataset?.testid ?? document.activeElement?.tagName,
     ),
   };
 }
 check(
-  "  a route near's trip closed: the focus is back on its row",
-  focusBack?.isOnRow === true,
+  "  a route near's trip closed: the focus is back on its row, the sheet where it rested",
+  focusBack?.isOnRow === true && restsMid(focusBack.rest),
   JSON.stringify(focusBack),
 );
 await until(async () => (await centred(page, P0)) < 4);
