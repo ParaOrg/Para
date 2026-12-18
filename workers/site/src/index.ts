@@ -60,9 +60,9 @@ const unavailable = (): Response =>
 async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
-  if (isRetiredDownloadPage(pathname)) return Response.redirect(new URL('/', url).toString(), 302);
-  const oldAddress = oldAddressResponse(request);
+  const oldAddress = oldAddressResponse(request, isRetiredDownloadPage(pathname));
   if (oldAddress) return oldAddress;
+  if (isRetiredDownloadPage(pathname)) return Response.redirect(new URL('/', url).toString(), 302);
   if (pathname.startsWith(SIGNBOARDS_PATH)) {
     return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);
   }

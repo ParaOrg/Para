@@ -1,12 +1,14 @@
 /**
  * The production site shows "Coming soon" in place of the map, so the map is not on show yet:
- * www.para-commute.org, the bare domain, the Worker's own workers.dev address, and any other name
- * that reaches the Worker. Only the hosts that are meant to show the map keep it: every branch's
- * Preview and version preview (<name>-para.para-ph-info.workers.dev), the staging site among them,
- * and a local server. The list is of the map's hosts, not production's, so a name no one thought
- * of (www.para-commute.org. with its trailing dot) shows Coming soon. The contributor page
- * (/contribute/) works as before on every host; the editor (/studio/) is served on
- * www.para-commute.org alone, behind a Cloudflare Access login, and on every Preview.
+ * para.ph, www.para.ph, the Worker's own workers.dev address, and any other name that reaches the
+ * Worker. The old address, www.para-commute.org, sends its pages to para.ph before they get here
+ * (old-address.ts); only its files, /sw.js among them, still come through. Only the hosts that are
+ * meant to show the map keep it: every branch's Preview and version preview
+ * (<name>-para.para-ph-info.workers.dev), the staging site among them, and a local server. The list
+ * is of the map's hosts, not production's, so a name no one thought of (para.ph. with its trailing
+ * dot) shows Coming soon. The contributor page (/contribute/) works as before on every host; the
+ * editor (/studio/) is served only where a Cloudflare Access login guards it (below), and on every
+ * Preview.
  *
  * The map's installed copy (its offline worker, /sw.js) is retired there too: see
  * retiring-worker.ts.

@@ -88,8 +88,8 @@ test('the production site answers /sw.js with the retiring worker, never the bui
   }
 });
 
-test('every host redirects /app and everything under it to the map, with a 302', async () => {
-  for (const host of [...PRODUCTION, ...OLD, ...PREVIEWS]) {
+test('every host but the old address redirects /app and everything under it to its own map, with a 302', async () => {
+  for (const host of [...PRODUCTION, ...PREVIEWS]) {
     for (const path of ['/app', '/app/', '/app/para-logo.svg', '/app/?from=poster']) {
       const binding = assets();
       const response = await serve(`https://${host}${path}`, binding);

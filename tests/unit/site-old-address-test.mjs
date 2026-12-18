@@ -95,6 +95,18 @@ test('on the old hosts every page answers 302 to para.ph, same path and query, n
   }
 });
 
+test('on the old hosts, the retired download page at /app goes straight to para.ph/, in one hop', async () => {
+  for (const host of OLD_HOSTS) {
+    for (const path of ['/app', '/app/', '/app/para-logo.svg', '/app/?from=poster']) {
+      const binding = assets();
+      const response = await serve(`https://${host}${path}`, binding);
+      assert.equal(response.status, 302, `${host}${path}`);
+      assert.equal(response.headers.get('location'), 'https://para.ph/', `${host}${path}`);
+      assert.equal(response.headers.get('cache-control'), 'no-store', `${host}${path}`);
+      assert.deepEqual(binding.asked, [], `${host}${path}`);
+    }
+  }
+});
 test('a path that looks like another host still lands on para.ph', async () => {
   for (const path of ['//evil.example/x', '/\\evil.example/x']) {
     const response = await serve(`https://www.para-commute.org${path}`, assets());

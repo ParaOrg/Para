@@ -53,7 +53,12 @@ function loadWorker(cacheNames) {
       return true;
     },
   };
-  runInNewContext(RETIRING_CONTRIBUTE_WORKER, { self, caches });
+  // Any reach into IndexedDB, where unsent rides wait, is recorded: it must never happen.
+  const indexedDB = new Proxy(
+    {},
+    { get: (_, name) => log.order.push(`indexedDB.${String(name)}`) },
+  );
+  runInNewContext(RETIRING_CONTRIBUTE_WORKER, { self, caches, indexedDB });
   return { listeners, log };
 }
 
@@ -82,6 +87,9 @@ test("it takes over only on the page's SKIP_WAITING, which the page sends with n
   assert.deepEqual(log.order, ['skipWaiting']);
 });
 
+test('it never names IndexedDB, where unsent rides wait, so they stay for any rescue', () => {
+  assert.doesNotMatch(RETIRING_CONTRIBUTE_WORKER, /indexedDB|IDB/);
+});
 test("active, it clears the contributor page's stores and no other, then claims and removes itself", async () => {
   const { listeners, log } = loadWorker([
     'para-contribute-abc123',

@@ -51,7 +51,9 @@ Worker (a zone rule redirects it today), in any case and with a trailing dot (`s
 
 - **Every page** (a GET or HEAD) answers a **302** to `https://para.ph` with the same path and query, `/`,
   `/contribute/` and `/studio/` among them, with `Cache-Control: no-store`. The studio's lands on
-  `para.ph/studio/`, behind Access there. `/app` still redirects to `/` first, then to `para.ph`.
+  `para.ph/studio/`, which shows Coming soon until `para.ph` is in `STUDIO_HOSTS` (PR #1576) and Access
+  guards `para.ph/studio` (owner step O6), both on `main`. `/app` and everything under it, the download
+  page that is gone, go straight to `https://para.ph/` in one hop.
 - **A page is told from a file by its address**: a file's ends in an extension other than `.html`
   (`/assets/index-abc.js`, `/data/index.v6.json`, `/robots.txt`), and anything under `/data/` or `/api/`
   is a file too. Request headers (`Sec-Fetch-Mode: navigate`, `Accept: text/html`) are not used: older
@@ -67,6 +69,12 @@ Worker (a zone rule redirects it today), in any case and with a trailing dot (`s
   deletes the page's stores (`para-contribute-*` and `parapo-contribute-*`, the prefixes in
   `src/app/contribute/contribute-sw.ts`), claims its tabs, and removes itself. It has no fetch handler. The
   page reloads on the takeover when no recording is open, and the reload is redirected to `para.ph`.
+- **A recording cut short by a killed tab is not covered.** The wait protects only a tab that stays open.
+  If the phone discards the tab or the browser is killed mid-recording, nothing sends `SKIP_WAITING`: the
+  worker activates once no tab is left, and the reopened page is redirected to `para.ph`. That ride stays
+  unsent in the old address's IndexedDB. The owner accepted the loss of unsent browser rides at the old
+  address (D4 in `.scratch/para-ph-domain/README.md`). The worker clears Cache Storage alone, never
+  IndexedDB, so the ride is still there should it ever need rescuing.
 - **Any other method** (a POST) is not redirected, since a 302 would turn it into a GET.
 
 `para.ph`, `www.para.ph`, `para.para-ph-info.workers.dev` and every Preview are untouched. To undo it, revert

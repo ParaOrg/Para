@@ -11,6 +11,13 @@
  * the page's stores, claims its windows and removes itself. It answers no requests (no fetch
  * handler), so everything goes to the network. The page reloads on the takeover when no recording
  * is open, reaches the network, and is redirected to para.ph.
+ *
+ * The guard holds only while the tab stays open. If the phone discards the tab or the browser is
+ * killed mid-recording, nothing sends SKIP_WAITING: the worker activates once no tab is left, and
+ * the reopened page is redirected, so that ride stays in the old address's IndexedDB, unsent. The
+ * owner accepted that loss for browser rides at the old address (decision D4,
+ * .scratch/para-ph-domain/README.md). So it clears Cache Storage alone, never IndexedDB, where
+ * the rides wait: they are still there should they ever need rescuing.
  */
 
 /**

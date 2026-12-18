@@ -46,10 +46,12 @@ export function isPageAddress(pathname: string): boolean {
  * The same path and query on para.ph. The path is set on its own, never read as a URL, so an
  * address like `//elsewhere.example/` can't name another host.
  */
-function movedPage(url: URL): Response {
+function movedPage(url: URL, isRetiredPage: boolean): Response {
   const target = new URL(NEW_ORIGIN);
-  target.pathname = url.pathname;
-  target.search = url.search;
+  if (!isRetiredPage) {
+    target.pathname = url.pathname;
+    target.search = url.search;
+  }
   return new Response(null, {
     status: 302,
     headers: { location: target.toString(), 'cache-control': 'no-store' },
@@ -58,13 +60,16 @@ function movedPage(url: URL): Response {
 
 /**
  * The old address's own answer to `request`, or null to serve it as any other host would. Only a
- * GET or HEAD is redirected: a 302 would turn any other method into a GET.
+ * GET or HEAD is redirected: a 302 would turn any other method into a GET. A page that is gone
+ * (`isRetiredPage`, the download page at /app) goes straight to para.ph's map, in one hop.
  */
-export function oldAddressResponse(request: Request): Response | null {
+export function oldAddressResponse(request: Request, isRetiredPage = false): Response | null {
   const url = new URL(request.url);
   if (!isOldHost(url.hostname)) return null;
   if (url.pathname === CONTRIBUTE_WORKER_PATH) return retiringContributeWorkerResponse();
   const isReadOnly = request.method === 'GET' || request.method === 'HEAD';
-  if (isReadOnly && isPageAddress(url.pathname)) return movedPage(url);
+  if (isReadOnly && (isRetiredPage || isPageAddress(url.pathname))) {
+    return movedPage(url, isRetiredPage);
+  }
   return null;
 }
