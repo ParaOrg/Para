@@ -17,7 +17,8 @@
 // across, north up (TrackedLocation); the routes near them rest at the middle, a tap on the
 // empty map closing nothing, and keep them in one place as the list changes; a walk turns the
 // beam its way and the camera follows; a drag lets go (TrackOwnLocation), the routes near then
-// following the middle of the map in sight out at a city's zoom, and a tap comes back; the
+// following the middle of the map in sight out at a city's zoom, its dot on it with no ring,
+// and a tap comes back; the
 // next tap turns the camera the way the compass says, 200 m on the bar, at the
 // chosen view's tilt (TracksTheMapBasedOnCompassFacing), and turns with it; the
 // next puts north up again, and the next turns it again; an app camera move lets go; a route
@@ -100,6 +101,37 @@ const overlayOn = async (page, p) => {
   );
   return Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y) < 4;
 };
+/**
+ * The dot at the middle in sight (MiddleInSight), once drawn: how far it is from `p` on the
+ * screen, its size, and whether it stands alone, with no border or shading round it as a ring.
+ */
+const middleDot = (page, p) =>
+  page.evaluate(
+    ([lng, lat]) => {
+      const dot = document.querySelector('[data-testid="middle-in-sight-dot"]');
+      const box = dot?.parentElement;
+      if (!dot || !box || getComputedStyle(dot).visibility !== 'visible') return null;
+      const r = dot.getBoundingClientRect();
+      const canvas = window.__map.getContainer().getBoundingClientRect();
+      const at = window.__map.project([lng, lat]);
+      const off = Math.hypot(
+        r.left + r.width / 2 - canvas.left - at.x,
+        r.top + r.height / 2 - canvas.top - at.y,
+      );
+      const [dotLook, boxLook] = [getComputedStyle(dot), getComputedStyle(box)];
+      return {
+        off: Math.round(off * 10) / 10,
+        size: [r.width, r.height],
+        isAlone:
+          box.children.length === 1 &&
+          dotLook.borderTopWidth === '0px' &&
+          boxLook.borderTopWidth === '0px' &&
+          boxLook.backgroundColor === 'rgba(0, 0, 0, 0)',
+      };
+    },
+    [p.longitude, p.latitude],
+  );
+const isDotOn = (dot) => dot?.off <= 2 && dot.size[0] === 8 && dot.size[1] === 8 && dot.isAlone;
 /**
  * How far the fix is from where the camera following it keeps it: the map's centre, or with a
  * docked sheet up (a card, the list, the routes near at the middle) the middle of the map left
@@ -357,12 +389,13 @@ check(
 );
 const shape = await nearShape();
 check(
-  '  plain RouteCards near them, Help make Para better last; no Ways to explore',
+  '  plain RouteCards near them, Help make Para better last; no Ways to explore, no middle dot',
   shape?.children[0] === 'sr-heading' &&
     shape.children.length > 1 &&
     shape.children.slice(1).every((child) => child === 'near-origin') &&
     shape.isDonationLast &&
-    (await waysToExplore.count()) === 0,
+    (await waysToExplore.count()) === 0 &&
+    !(await page.getByTestId('middle-in-sight-dot').isVisible()),
   JSON.stringify(shape),
 );
 // It rests on the map: a tap on the empty map above it closes nothing and moves it nowhere.
@@ -554,7 +587,7 @@ check(
 );
 // Moved off them, the routes near are those within 400 m of the middle of the map in sight, above
 // the routes near or the explore cards, read as the map comes to rest at any zoom: out at a city's
-// view they still follow it. Nothing is drawn there.
+// view they still follow it. A small dot is drawn there, and no ring.
 /** The middle of the map in sight, on the map's canvas: above what stands along its foot. */
 const sightMiddle = () =>
   page.evaluate(() => {
@@ -594,9 +627,11 @@ check(
     (await until(async () => restsMid(await nearRest()))),
   `${await nearShown()}, ${JSON.stringify(await nearRest())}`,
 );
+const dotAtP0 = await middleDot(page, P0);
 check(
-  '  and nothing is drawn at the middle',
-  !(await page.getByTestId('middle-in-sight').isVisible()),
+  '  the dot on the middle in sight, 8 across, and no ring round it',
+  isDotOn(dotAtP0),
+  JSON.stringify(dotAtP0),
 );
 await page.evaluate(
   ([lng, lat, zoom]) => {
@@ -1352,6 +1387,12 @@ check(
   '  their corner under the middle beside the panel: the routes near it, though the whole map centres 1 km north',
   await until(async () => (await shown4()) === '0 1', 8000),
   await shown4(),
+);
+const middleDot4 = await middleDot(page4, P0);
+check(
+  '  the dot on that middle, beside the panel, no ring',
+  isDotOn(middleDot4),
+  JSON.stringify(middleDot4),
 );
 await ctx4.close();
 

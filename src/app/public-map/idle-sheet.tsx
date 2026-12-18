@@ -31,7 +31,7 @@ interface IdleSheetProps {
 
 /**
  * The public map with nothing open. With routes near the commuter or the middle of the map in
- * sight (MiddleInSight, which draws nothing), their sheet (NearbySheet), resting at the middle
+ * sight (MiddleInSight, its dot drawn there once the map is moved), their sheet (NearbySheet), resting at the middle
  * (TRIP_OPENS_AT) as a list a line's tap opens does, and where it was left while the routes
  * change; with none, the ways to explore and the donation card (ExploreCards). Always drawn, so
  * MiddleInSight hears a move made while a card is up, and each sheet's rest outlives the cards.

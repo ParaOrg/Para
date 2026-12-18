@@ -375,8 +375,8 @@ _Avoid_: nearby stops, routes near me
 The middle of the part of the public map the commuter can see: on a phone
 above the sheet or the explore cards, on a wide screen beside the panel on the
 left. Once the commuter moves the map, the routes near are those within 400 m
-of it, read again each time the map comes to rest, at any zoom. Nothing is
-drawn there.
+of it, read again each time the map comes to rest, at any zoom. A small dot
+marks it meanwhile, with no ring round it.
 _Avoid_: centre circle
 
 **Stripe** (on the public map):
