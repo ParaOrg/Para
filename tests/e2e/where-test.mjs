@@ -91,7 +91,7 @@ const walkOn = (page) =>
 /**
  * What the street walk had to go on round `start` and `end` (walkWaysAround): the zoom, the
  * basemap's sources and the one its streets come from, how many street features each zoom's tiles
- * hold, and whether the deepest tiles at both ends are loaded.
+ * hold, and whether the deepest loaded at both ends are.
  */
 const streetsAround = (page, start, end) =>
   page.evaluate(
@@ -108,9 +108,10 @@ const streetsAround = (page, start, end) =>
         : [];
       const byZoom = {};
       for (const f of features) byZoom[f._z] = (byZoom[f._z] ?? 0) + 1;
-      const deepest = new Set(features.filter((f) => f._z === 14).map((f) => `${f._x}/${f._y}`));
+      const z = features.reduce((deep, f) => Math.max(deep, f._z), 14);
+      const deepest = new Set(features.filter((f) => f._z === z).map((f) => `${f._x}/${f._y}`));
       const tileOf = ([lng, lat]) => {
-        const n = 2 ** 14;
+        const n = 2 ** z;
         const rad = (lat * Math.PI) / 180;
         const x = Math.floor(((lng + 180) / 360) * n);
         const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
@@ -419,6 +420,11 @@ const nearShape = () =>
           : (el.getAttribute('data-testid') ?? el.tagName),
       ),
       rows: near.querySelectorAll('[data-testid="near-item"]').length,
+      // The routes listed, in their order: a jeep's line keeps it near over a long way, so the
+      // list can change by its order alone.
+      order: [...near.querySelectorAll('[data-testid="near-item"]')]
+        .map((el) => (el.textContent ?? '').slice(0, 60))
+        .join('|'),
       isDonationLast: last !== near && /Help make Para better/.test(last?.textContent ?? ''),
     };
   });
@@ -476,15 +482,21 @@ for (const at of [P0, east(P0, 250), north(P0, 250), east(P0, -250), north(P0, -
   const shown = await nearShape();
   if (!shown) continue;
   const s = await onScreen(page, at);
-  seen.push({ rows: shown.rows, x: Math.round(s.x), y: Math.round(s.y), rest: await nearRest() });
+  seen.push({
+    rows: shown.rows,
+    order: shown.order,
+    x: Math.round(s.x),
+    y: Math.round(s.y),
+    rest: await nearRest(),
+  });
 }
 check(
   '  the list changes under them, and they stay where they were on the screen, the sheet too',
-  new Set(seen.map((v) => v.rows)).size > 1 &&
+  new Set(seen.map((v) => v.order)).size > 1 &&
     seen.every(
       (v) => Math.abs(v.x - seen[0].x) <= 2 && Math.abs(v.y - seen[0].y) <= 2 && restsMid(v.rest),
     ),
-  JSON.stringify(seen.map(({ rows, x, y }) => ({ rows, x, y }))),
+  JSON.stringify(seen.map(({ rows, order, x, y }) => ({ rows, first: order.split('|')[0], x, y }))),
 );
 // With nothing within 400 m the explore cards come back, and with routes near again they go.
 // North 1 km of Tala the nearest hotspot is over 900 m away.

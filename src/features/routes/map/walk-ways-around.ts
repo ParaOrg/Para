@@ -7,7 +7,10 @@ import type { WalkWay } from '../geo/walk-ways';
 /** The basemap's source and the layer of it that holds its streets and footways (ADR 0007). */
 const SOURCE = 'openmaptiles';
 const SOURCE_LAYER = 'transportation';
-/** The deepest the basemap's tiles go, and the only one that holds every footway and alley. */
+/**
+ * The shallowest tiles that hold every footway and alley. The basemap's deepest tiles are this
+ * deep or deeper (OpenFreeMap's go to 15, Para's own to 14), and those the map has loaded are read.
+ */
 const STREET_ZOOM = 14;
 /** How far round the two ends the streets are read: as far as streetWalk looks (its MARGIN_M). */
 const AROUND_M = 200;
@@ -17,16 +20,16 @@ type Box = [number, number, number, number];
 /**
  * The basemap's ways round a walk from `start` to `board`, read from the tiles the map has loaded
  * (querySourceFeatures), each with the tile it came from so streetWalk cuts off the copy a tile
- * keeps of its neighbour's edge. Only the deepest tiles' (STREET_ZOOM): a shallower one leaves out
- * the footways. None unless such tiles are loaded at both ends, so a walk is never found through
- * a gap where a tile is missing: the walk is then the straight line.
+ * keeps of its neighbour's edge. Only the deepest tiles loaded, and none shallower than
+ * STREET_ZOOM, which leave out the footways. None unless such tiles are loaded at both ends, so a
+ * walk is never found through a gap where a tile is missing: the walk is then the straight line.
  */
 export function walkWaysAround(map: MapLibreMap, start: LngLat, board: LngLat): WalkWay[] {
-  const features = map
-    .querySourceFeatures(SOURCE, { sourceLayer: SOURCE_LAYER })
-    .filter((feature) => feature._z === STREET_ZOOM);
+  const all = map.querySourceFeatures(SOURCE, { sourceLayer: SOURCE_LAYER });
+  const deepest = all.reduce((z, feature) => Math.max(z, feature._z), STREET_ZOOM);
+  const features = all.filter((feature) => feature._z === deepest);
   const loaded = new Set(features.map((feature) => `${feature._x}/${feature._y}`));
-  if (!loaded.has(tileKey(start)) || !loaded.has(tileKey(board))) return [];
+  if (!loaded.has(tileKey(start, deepest)) || !loaded.has(tileKey(board, deepest))) return [];
   const box = boxAround(start, board);
   const ways: WalkWay[] = [];
   for (const feature of features) {
@@ -38,9 +41,9 @@ export function walkWaysAround(map: MapLibreMap, start: LngLat, board: LngLat): 
   return ways;
 }
 
-/** The STREET_ZOOM tile `point` is in, as "x/y". */
-function tileKey([lng, lat]: LngLat): string {
-  const n = 2 ** STREET_ZOOM;
+/** The tile at zoom `z` that `point` is in, as "x/y". */
+function tileKey([lng, lat]: LngLat, z: number): string {
+  const n = 2 ** z;
   const rad = (lat * Math.PI) / 180;
   const x = Math.floor(((lng + 180) / 360) * n);
   const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);

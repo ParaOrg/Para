@@ -68,3 +68,12 @@ test('no ways while the deepest tile at either end is not loaded', () => {
     [],
   );
 });
+
+test('tiles deeper than z14 (OpenFreeMap goes to 15): the deepest loaded are read', () => {
+  const deep = { _z: 15, _x: 27396, _y: 15039 };
+  const street = line([START, BOARD], deep);
+  const shallow = line([START, BOARD]);
+  const ways = walkWaysAround(mapOf([shallow, street]), START, BOARD);
+  assert.equal(ways.length, 1);
+  assert.deepEqual(ways[0].tile, { z: 15, x: 27396, y: 15039 });
+});
