@@ -21,8 +21,8 @@
 // with one read of the files. On the production site it answers every page
 // but the contributor page's with Coming soon, an address with no file among
 // them, and /sw.js with the retiring worker; the editor is served on
-// www.para-commute.org alone, behind a Cloudflare Access login
-// (workers/site/src/coming-soon.ts). Every Preview, staging's among them,
+// www.para-commute.org and para.ph alone, behind a Cloudflare Access login on
+// each (workers/site/src/coming-soon.ts, STUDIO_HOSTS). Every Preview, staging's among them,
 // keeps the map and the editor. A file left to dist/ alone would skip the script, and a
 // made-up address there would get the map's page (single-page-application),
 // so every address is a Worker request. The report's secret,
