@@ -394,13 +394,14 @@ check(
 );
 const shape = await nearShape();
 check(
-  '  plain RouteCards near them, Help make Para better last; no Ways to explore, no middle dot',
+  '  plain RouteCards near them, Help make Para better last; no Ways to explore, no middle dot; a screen reader told they are near them',
   shape?.children[0] === 'sr-heading' &&
     shape.children.length > 1 &&
     shape.children.slice(1).every((child) => child === 'near-origin') &&
     shape.isDonationLast &&
     (await waysToExplore.count()) === 0 &&
-    !(await page.getByTestId('middle-in-sight-dot').isVisible()),
+    !(await page.getByTestId('middle-in-sight-dot').isVisible()) &&
+    (await page.getByTestId('near-from').textContent()) === 'Routes near you',
   JSON.stringify(shape),
 );
 // It rests on the map: a tap on the empty map above it closes nothing and moves it nowhere.
@@ -656,11 +657,13 @@ check(
   await nearShown(),
 );
 await lookAt(P0, CITY_ZOOM);
+const nearFrom = () => page.getByTestId('near-from').textContent();
 check(
-  '  their corner under the middle in sight, as far out: the routes near it, at the middle',
+  '  their corner under the middle in sight, as far out: the routes near it, at the middle, a screen reader told so',
   (await until(async () => (await nearShown()) === '0 1', 8000)) &&
-    (await until(async () => restsMid(await nearRest()))),
-  `${await nearShown()}, ${JSON.stringify(await nearRest())}`,
+    (await until(async () => restsMid(await nearRest()))) &&
+    (await nearFrom()) === 'Routes near the middle of the map',
+  `${await nearShown()}, ${JSON.stringify(await nearRest())}, ${await nearFrom()}`,
 );
 const dotAtP0 = await middleDot(page, P0);
 check(

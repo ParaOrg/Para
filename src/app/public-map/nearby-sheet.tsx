@@ -15,6 +15,8 @@ interface NearbySheetProps {
   hidden: boolean;
   /** Where to board, nearest first, and the routes offered there (routesNearby). */
   places: readonly NearbyPlace<Direction>[];
+  /** Found round the middle of the map in sight, not the commuter: said, for a screen reader. */
+  isFromMiddle: boolean;
   /** The page's way round (useNearerWay), as its lists go. */
   way: WayRule;
   /** Where it rests, kept by the page: the height the next card opens at too (useCardStack). */
@@ -30,7 +32,14 @@ interface NearbySheetProps {
  * lights no routes. Every route near is listed, nearest first. Not fitted to what it holds, so
  * its middle stays the middle however many routes are near, and the camera with it.
  */
-export function NearbySheet({ hidden, places, way, height, onRoute }: NearbySheetProps) {
+export function NearbySheet({
+  hidden,
+  places,
+  isFromMiddle,
+  way,
+  height,
+  onRoute,
+}: NearbySheetProps) {
   // The row a trip was opened from. Hidden behind the trip, it loses the focus before the trip's
   // dialog can note it, so the focus is given back here once the sheet shows again, if nothing
   // else has taken it meanwhile.
@@ -62,6 +71,11 @@ export function NearbySheet({ hidden, places, way, height, onRoute }: NearbyShee
       header={null}
     >
       <div className="flex flex-col">
+        {/* Which point the routes are near, which only the map shows: said politely as it changes,
+            never on a pan, since it changes only between the two. Placeholder copy. */}
+        <p data-testid="near-from" aria-live="polite" className="sr-only">
+          {isFromMiddle ? 'Routes near the middle of the map' : 'Routes near you'}
+        </p>
         <NearbyRoutes places={places} way={way} onRoute={handleRoute} />
         <DonationCard isListEnd />
       </div>

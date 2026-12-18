@@ -60,7 +60,7 @@ import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full
 import { useCommuterWhere } from './use-commuter-where';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
-import { useRoutesNear } from './use-routes-near';
+import { isMiddleInUse, useRoutesNear } from './use-routes-near';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
 /** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
@@ -230,7 +230,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               onWhere={handleWhere}
               onNote={handleLocatorNote}
               onFollowingChange={near.handleFollowing}
-              isInUse={!(near.isFromMiddle && !cards.open)}
+              isInUse={!isMiddleInUse(near, cards)}
             />
           }
           underCards={
