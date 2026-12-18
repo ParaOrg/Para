@@ -50,7 +50,7 @@ The page uses Supabase's **PKCE flow** ([PKCE flow](https://supabase.com/docs/gu
 
 1. **Leaving.** The phone keeps a mark in `localStorage` (`para.contributor-google`: link or sign-in, the claim token if any, the time). The client is made with `flowType: 'pkce'` when the flag is on, so `linkIdentity` / `signInWithOAuth` store the verifier. `redirectTo` is `<this origin>/contribute/`.
 2. **Coming back.** As the contributor feature loads, `clear-auth-result.ts` first keeps the answer in memory (`api/oauth-return.ts`), then clears the address as it already does (`code` and `error` are added to the keys it clears).
-3. **Finishing.** The first call for the client (`requireClient`) waits for `finishGoogleReturn` (`api/google-return.ts`). It uses the answer only if this phone marked a Google sign-in in the last 10 minutes, so an email link's code is never exchanged, keeping "the page never signs in from an email's address" true. It calls `exchangeCodeForSession(code)`, then binds and finishes the claim if there was one. The account query then sees the new session: an account with its name goes straight to Start, and a new one goes to the existing profile step (name and number).
+3. **Finishing.** The first call for the client (`requireClient`) waits for `finishGoogleReturn` (`api/google-return.ts`). It uses the answer only if this phone marked a Google sign-in in the last 10 minutes, so an email link's code is never exchanged, keeping "the page never signs in from an email's address" true. A trip given up on (Back from Google's page) must not leave that mark for an email link to find: it is dropped whenever the page opens with no answer in its address, and whenever a flow that emails a link starts (Create an account, sending its email again, Forgot password). It calls `exchangeCodeForSession(code)`, then binds and finishes the claim if there was one. The account query then sees the new session: an account with its name goes straight to Start, and a new one goes to the existing profile step (name and number).
 4. **Errors**, in the Sign in page's red line, with plain messages:
    - taken (`identity_already_exists`, `email_exists`): the message above;
    - turned down at Google (`access_denied`), an expired or unknown code (`flow_state_expired`, `flow_state_not_found`), or a missing verifier: "Google sign-in didn't finish. Try again, or use your email.";
@@ -82,29 +82,29 @@ Secrets never pass through chat or the repo: the client secret goes from Google'
 
 **1. Google Cloud: the OAuth client.** In [Google Auth Platform](https://console.cloud.google.com/auth/overview), in a Google Cloud project for Para (create one if needed):
 
-1. **Branding:** app name `Para`, a support email, the logo if wanted, the home page `https://www.para-commute.org`, the privacy policy link (see Risks), and under **Authorised domains** `para-commute.org` (add `para.ph` once it is live).
+1. **Branding:** app name `Para`, a support email, the logo if wanted, the home page `https://www.para-commute.org`, the privacy policy link (see Risks), and under **Authorised domains** `para-commute.org` (add `para.ph` once it is live). Check in [Supabase's Google guide](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) whether it also asks for the project's own domain here (`smzwbqxttdyvohuizynl.supabase.co`, the host of the callback in step 1.4); it may.
 2. **Audience:** User type **External**. Then **Publish app** (In production); while in Testing, only listed test users can sign in.
 3. **Data access (scopes):** `openid` (add it), `.../auth/userinfo.email` and `.../auth/userinfo.profile` (there by default). Nothing else: other scopes need Google's review. ([Supabase: Sign in with Google, Setup required scopes](https://supabase.com/docs/guides/auth/social-sign-in/auth-google#setup-required-scopes))
 4. **Clients → Create client → Web application**, named `Para web`:
-   - **Authorised JavaScript origins:** `https://www.para-commute.org`, `https://staging.para-commute.org`, `http://localhost:5173`; later `https://para.ph` and `https://www.para.ph` (whichever the site serves).
-   - **Authorised redirect URIs:** exactly one, Supabase's callback: `https://smzwbqxttdyvohuizynl.supabase.co/auth/v1/callback` (also shown on Supabase's Google provider page).
+   - **Authorised JavaScript origins:** leave empty. They are for Google's own button and scripts running in Para's page; this flow never runs Google's code in the page, it sends the browser to Supabase, which sends it to Google.
+   - **Authorised redirect URIs:** exactly one, Supabase's callback: `https://smzwbqxttdyvohuizynl.supabase.co/auth/v1/callback` (also shown on Supabase's Google provider page). This is the only address Google ever sends anyone back to, whichever of Para's sites they started on; which site they land on after that is Supabase's list in step 2.3.
    - **Create.** Keep the page open for step 2.
 
 **2. Supabase: the provider.** In the Para project's dashboard:
 
 1. **Authentication → Sign In / Providers → Google:** turn it on, paste the **Client ID** and **Client Secret** from step 1, and save. Leave "Skip nonce check" off.
 2. **Authentication → Sign In / Providers → Allow manual linking:** on (recommended above; optional).
-3. **Authentication → URL Configuration → Redirect URLs:** add each address the page sends people back to:
-   - `https://www.para-commute.org/contribute/`
-   - `https://staging.para-commute.org/contribute/`
-   - `http://localhost:5173/contribute/`
-   - once para.ph is live: `https://para.ph/contribute/` and `https://www.para.ph/contribute/` (and `https://staging.para.ph/contribute/` if staging moves too)
+3. **Authentication → URL Configuration → Redirect URLs:** each address the page sends people back to must match an entry here. **Without a match, Supabase sends the person to the Site URL (production) instead, and the sign-in fails without a word:** production's page has no mark of the trip, so it never uses the code.
+   - Production: `https://www.para-commute.org/contribute/` (exact, as Supabase recommends for production, [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)).
+   - Staging (`https://staging-para.para-ph-info.workers.dev/contribute/`) and every branch preview (`https://<branch>-para.para-ph-info.workers.dev/contribute/`): the one entry `https://*-para.para-ph-info.workers.dev/**`, which the owner is already adding for the email work, covers both. Nothing more to add for them.
+   - Local: `http://localhost:5173/contribute/`.
+   - Once para.ph is live: `https://para.ph/contribute/` and `https://www.para.ph/contribute/`.
 
-   Exact addresses, not `**`, as Supabase recommends for production ([Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)). The Site URL stays as it is.
+   The Site URL stays as it is.
 
-**3. Para: the flag.** Tell the coordinator the setup is done. A session then adds `VITE_GOOGLE_SIGN_IN=1` to `.env.production` (not `.env.apk`) in a pull request, after a check on staging.
+**3. Para: the flag.** Tell the coordinator the setup is done. A session then adds `VITE_GOOGLE_SIGN_IN=1` to `.env.production` (not `.env.apk`) in a pull request. **Staging and production both build from `.env.production`**: there is no staging-only switch, so once that pull request is in `staging`, the button reaches production with the next `staging` → `main` release. Check it on staging before that release, and hold the release (or take the line out again) if it is not ready.
 
-When the domain moves to para.ph: add its origins to Google (step 1.4) and its addresses to Supabase (step 2.3) before the switch. A [Supabase custom domain](https://supabase.com/docs/guides/platform/custom-domains) (for example `auth.para.ph`, a paid add-on) would make Google's consent screen say `para.ph` instead of `smzwbqxttdyvohuizynl.supabase.co`, which Supabase recommends against phishing. It would also change the redirect URI in step 1.4.
+When the domain moves to para.ph: add it to Google's authorised domains (step 1.1) and its addresses to Supabase (step 2.3) before the switch. A [Supabase custom domain](https://supabase.com/docs/guides/platform/custom-domains) (for example `auth.para.ph`, a paid add-on) would make Google's consent screen say `para.ph` instead of `smzwbqxttdyvohuizynl.supabase.co`, which Supabase recommends against phishing. It would also change the redirect URI in step 1.4.
 
 ## Risks
 
@@ -121,6 +121,6 @@ When the domain moves to para.ph: add its origins to Google (step 1.4) and its a
 - `features/contribute/api/env.ts`: `isGoogleSignInOn` (`VITE_GOOGLE_SIGN_IN=1`), off by default. It sits with the contributor page's other values, not in `shared/config/env.ts`: the page's core chunk takes in what its modules import, and a shared module pulled in there would bring the contributor page onto the public map (`check-build.mjs` caught it).
 - `features/contribute/api/`: `google-sign-in.ts` (leaving), `google-return.ts` (coming back), `google-attempt.ts` (the mark), `oauth-return.ts` (the address's answer), the mutation and problem hooks; `require-client.ts` waits for the return; `contribute-client.ts` uses PKCE with the flag on.
 - `features/contribute/account/`: `ContinueWithGoogle`, a stand-in in the page's Secondary button, on Sign in and Create an account, hidden in the Android app. No Google logo is in the repo; the owner draws the button.
-- Tests: `tests/unit/google-sign-in-test.mjs`, `tests/e2e/google-sign-in-test.mjs` against the stand-in's new Google endpoints (its own CI job with the flag on), and stories.
+- Tests: `tests/unit/google-sign-in-test.mjs`, `tests/e2e/google-sign-in-test.mjs` against the stand-in's new Google endpoints, and stories. The CI job that runs the browser suite with the flag on is its own pull request, which merges after this one (a `.github/` change merges alone).
 
 ## Comments
