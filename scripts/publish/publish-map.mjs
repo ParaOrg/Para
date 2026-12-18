@@ -7,7 +7,8 @@
 //   data/index.v6.json      schema 6, what the app reads (MAP_FILE_URL): the
 //                           index below with every line in, the EDSA
 //                           Carousel's too (mode 'busway', its stations'
-//                           `line` EDSA-C).
+//                           `line` EDSA-C), and each route's votes from 5
+//                           (`route_votes`, route-votes.mjs; this file only).
 //   data/index.v5.json      schema 5: the same without the EDSA Carousel
 //                           (without-lines.mjs), for an app whose schema does
 //                           not know its mode and would refuse the whole
@@ -82,6 +83,8 @@ import { AssembleError, assembleMap, publishedAtOf, sourceRevisionsOf } from './
 import { laneSides } from './lane-sides.mjs';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { databaseConfig, databaseReader } from './read-database.mjs';
+import { readRouteVoteCounts } from './read-route-votes.mjs';
+import { routeVotesOrKept } from './route-votes.mjs';
 import { boardsNamed, sortBoards } from './signboard-files.mjs';
 import { dataPaths, readPrevious, writeBoards, writeLines, writeMapFiles } from './write-files.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -166,6 +169,16 @@ try {
 }
 const { variants, stops, links, overviews, fullLines, stats } = assembled;
 
+// Each route's votes, from 5, for the routes on the map (route-votes.mjs, ADR 0017). A failed
+// read keeps the last file's votes and warns; it never holds the map back.
+const routeVotes = await routeVotesOrKept({
+  read: () => readRouteVoteCounts(process.env.VOTE_COUNTS_DATABASE_URL),
+  previousIndex: previous.v6,
+  routeIds: new Set(variants.map((v) => v.route_id)),
+  warn: (message) => console.warn(`::warning::${message}`),
+  note: (message) => console.log(message),
+});
+
 // The old shapes, for installed apps, without what they do not know
 // (shapes.mjs, without-lines.mjs): an app from before servedBy would paint a
 // jeep's stretches at the stations over its road, and a line's at every jeep
@@ -188,11 +201,12 @@ const sourceRevisions = sourceRevisionsOf(directionRows, hotspotRows);
 // Every direction off the centre lane takes a side, agreed across the whole map (lane-sides.mjs),
 // so the older shapes carry the same sides as the index the app reads.
 const lanes = laneSides(variants.map(toDirection));
-const indexContext = { overviews, boardsOf, sourceRevisions, laneSides: lanes.sides };
+const indexContext = { overviews, boardsOf, sourceRevisions, laneSides: lanes.sides, routeVotes };
 const published_at = publishedAtOf({
   prior: previous.v6 ?? previous.v5,
   rows: indexRowsOf(all, indexContext),
   sourceRevisions,
+  routeVotes,
 });
 
 // Every file is built and checked before the first is written: a shape that
@@ -244,7 +258,7 @@ const loopCount = variants.filter((v) => v.route.is_loop === true).length;
 console.log(
   `${before.v6 === files.v6 ? 'Unchanged' : 'Wrote'} public/data/index.v6.json: ${variants.length} direction(s) (${loopCount} loop(s)), ` +
     `${stops.length} hotspot(s), ${links.length} link(s); ${files.v6.length} bytes, ${gz(files.v6)} gzipped; ` +
-    `published_at ${published_at}; lines/: ${lines.files} file(s), ${lines.written} written, ${lines.removed} removed`,
+    `published_at ${published_at}; ${Object.keys(routeVotes ?? {}).length} route(s) with votes; lines/: ${lines.files} file(s), ${lines.written} written, ${lines.removed} removed`,
 );
 console.log(
   `Lane sides: ${lanes.sides.size} direction(s); ${Math.round(lanes.splitMetres)} m of ` +

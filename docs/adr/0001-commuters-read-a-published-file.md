@@ -61,3 +61,10 @@ without the Carousel.
 that did ran only on the old `parapo` Worker, deleted on 2026-11-23. It was the largest file the
 publish wrote and the first to pass Cloudflare's 25 MiB limit as the map grows (ADR 0014, stage
 0).
+
+## Amendment, 2026-12-17
+
+A commuter signed in on the contributor page may vote on a route from the public map
+([ADR 0017](0017-commuters-vote-on-a-route-when-signed-in.md)): the page sends that account's token and
+one answer to the site's own Worker. The public map still reads only static files, never the database,
+and its build carries no database client; a commuter who does not sign in sends nothing.

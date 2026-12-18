@@ -146,12 +146,19 @@ export function buildFiles(all, publishedAt, indexContext) {
   const revisions = indexContext?.sourceRevisions
     ? { source_revisions: indexContext.sourceRevisions }
     : {};
+  // The routes' votes (route-votes.mjs) go only to the index the app reads now: no older app
+  // reads them.
+  const votes = indexContext?.routeVotes ? { route_votes: indexContext.routeVotes } : {};
   return {
     left: { v5, v4, v3, old },
     v2: stampFile(INDEX_V2_SCHEMA, publishedAt, indexRowsOf(old, indexContext)),
     v3: stampFile(INDEX_V3_SCHEMA, publishedAt, indexRowsOf(v3, indexContext)),
     v4: stampFile(INDEX_V4_SCHEMA, publishedAt, indexRowsOf(v4, indexContext)),
     v5: stampFile(INDEX_V5_SCHEMA, publishedAt, { ...indexRowsOf(v5, indexContext), ...revisions }),
-    v6: stampFile(INDEX_V6_SCHEMA, publishedAt, { ...indexRowsOf(v6, indexContext), ...revisions }),
+    v6: stampFile(INDEX_V6_SCHEMA, publishedAt, {
+      ...indexRowsOf(v6, indexContext),
+      ...revisions,
+      ...votes,
+    }),
   };
 }

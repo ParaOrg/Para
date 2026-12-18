@@ -325,6 +325,14 @@ _Avoid_: delete (a taken-down row is kept)
 The map at `/`, read by commuters from the published map.
 _Avoid_: visitor map, commuter map, the site
 
+**Vote** / **Confidence level**:
+A signed-in commuter's answer to "Is this route right?": Yes, Maybe or No, one
+an account and route, the latest replacing the one before. A route's
+confidence level is worked out from its votes, and shown once it has 5
+([ADR 0017](docs/adr/0017-commuters-vote-on-a-route-when-signed-in.md)). Not a
+direction's `confidence` (drawn or verified), which editors set.
+_Avoid_: report, rating
+
 **Trip**:
 A direction opened as a card, on the public map or in the studio: the ride's
 timeline, kilometres and fare, SWITCH to the other direction, the other
