@@ -35,11 +35,12 @@
 //
 // Continue with Google, as GoTrue answers it under the PKCE flow: GET /user/identities/authorize
 // (the page's fetch, with the user's token) joins Google to that user, and is answered 404
-// manual_linking_disabled unless `fake.isManualLinkingOn`; GET /authorize (the page leaving for
-// it) signs in. Either sends the page to /auth/v1/fake-google, which stands in for Google's consent
-// and Supabase's callback at once: the person picks `fake.google` ({ sub, email }) and is sent
-// back to the redirect with a one-time code, or with an error in the query and the fragment, as
-// GoTrue redirects one. A join of a Google account another user has is identity_already_exists,
+// manual_linking_disabled unless `fake.isManualLinkingOn`, and sends the page to
+// /auth/v1/fake-google; GET /authorize (the page leaving for it) signs in. Either stands in for
+// Google's consent and Supabase's callback at once: the person picks `fake.google` ({ sub, email })
+// and is sent back to the redirect with a one-time code, or with an error in the query and the
+// fragment, as GoTrue redirects one. /authorize answers that redirect itself: a page sent on by a
+// fulfilled redirect asks the next address past the stand-in, so it must leave this host at once. A join of a Google account another user has is identity_already_exists,
 // and of one whose email another account has, email_exists; a sign-in finds the user that has the
 // Google account, else the account with its email (Supabase's automatic linking), else makes one.
 // POST /token?grant_type=pkce turns the code into that user's session only with the verifier whose
@@ -258,17 +259,15 @@ export async function fakeContributions(page) {
   /** Google trips under way, by their state, and the codes they ended in, by value. */
   const googleFlows = new Map();
   const oauthCodes = new Map();
-  /** Begins a trip to Google: where its stand-in page is. */
-  const leaveForGoogle = (url, kind, userId) => {
+  /** Begins a trip to Google: what it is, from the page's request. */
+  const tripOf = (url, kind, userId) => {
     fake.googleTrips.push(kind);
-    const state = crypto.randomUUID();
-    googleFlows.set(state, {
+    return {
       kind,
       userId,
       redirectTo: url.searchParams.get('redirect_to'),
       challenge: url.searchParams.get('code_challenge'),
-    });
-    return `${url.origin}/auth/v1/fake-google?state=${state}`;
+    };
   };
   /** Google's consent and Supabase's callback: the user the trip ends as, or the error code. */
   const googleOutcome = (flow) => {
@@ -290,6 +289,27 @@ export async function fakeContributions(page) {
     }
     fake.googleUsers.set(sub, userId);
     return { userId };
+  };
+  /** Where the trip ends: its redirect, with a one-time code or the error. */
+  const answerFromGoogle = (flow) => {
+    const back = new URL(flow.redirectTo);
+    const isCancelled = fake.next.google === 'cancel';
+    delete fake.next.google;
+    const outcome = isCancelled ? { error: 'access_denied' } : googleOutcome(flow);
+    if (outcome.error) {
+      const answer = new URLSearchParams({
+        error: isCancelled ? 'access_denied' : 'server_error',
+        error_code: outcome.error,
+        error_description: outcome.error.replaceAll('_', ' '),
+      });
+      back.search = answer.toString();
+      back.hash = answer.toString();
+      return back.href;
+    }
+    const code = crypto.randomUUID();
+    oauthCodes.set(code, { userId: outcome.userId, challenge: flow.challenge });
+    back.searchParams.set('code', code);
+    return back.href;
   };
 
   await page.route(/^https:\/\/[^/]+\.supabase\.co\//, async (route) => {
@@ -332,34 +352,19 @@ export async function fakeContributions(page) {
       if (!fake.isManualLinkingOn) {
         return authError(route, 404, 'manual_linking_disabled', 'Manual linking is disabled');
       }
-      return json(route, 200, { url: leaveForGoogle(url, 'link', id) });
+      const state = crypto.randomUUID();
+      googleFlows.set(state, tripOf(url, 'link', id));
+      return json(route, 200, { url: `${url.origin}/auth/v1/fake-google?state=${state}` });
     }
     if (url.pathname === '/auth/v1/authorize' && method === 'GET') {
-      return redirect(route, leaveForGoogle(url, 'sign-in', null));
+      return redirect(route, answerFromGoogle(tripOf(url, 'sign-in', null)));
     }
     if (url.pathname === '/auth/v1/fake-google' && method === 'GET') {
       const state = url.searchParams.get('state');
       const flow = googleFlows.get(state);
       googleFlows.delete(state);
       if (!flow) return json(route, 400, { msg: 'no such trip' });
-      const back = new URL(flow.redirectTo);
-      const isCancelled = fake.next.google === 'cancel';
-      delete fake.next.google;
-      const outcome = isCancelled ? { error: 'access_denied' } : googleOutcome(flow);
-      if (outcome.error) {
-        const answer = new URLSearchParams({
-          error: isCancelled ? 'access_denied' : 'server_error',
-          error_code: outcome.error,
-          error_description: outcome.error.replaceAll('_', ' '),
-        });
-        back.search = answer.toString();
-        back.hash = answer.toString();
-        return redirect(route, back.href);
-      }
-      const code = crypto.randomUUID();
-      oauthCodes.set(code, { userId: outcome.userId, challenge: flow.challenge });
-      back.searchParams.set('code', code);
-      return redirect(route, back.href);
+      return redirect(route, answerFromGoogle(flow));
     }
     if (url.pathname === '/auth/v1/user' && method === 'GET') {
       const user = userOf(request);
