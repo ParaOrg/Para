@@ -407,11 +407,9 @@ const shared = {};
 }
 
 {
-  // A project that takes no password before the email is confirmed, and an email whose link is
-  // opened rather than its code typed: the account goes on from the link, the password after.
+  // An email whose link is opened rather than its code typed: the account goes on from the link.
   const { page, fake, errors } = await phone();
   fake.isConfirmEmailOn = true;
-  fake.refusesAnonymousPassword = true;
   await SCREENS.signIn(page).waitFor({ timeout: 30000 });
   await page.getByRole('button', { name: 'Create an account' }).click();
   await SCREENS.createAccount(page).waitFor();
@@ -423,18 +421,103 @@ const shared = {};
   await page.getByText('Your email isn’t confirmed yet.', { exact: false }).waitFor();
   check(
     'the link not opened yet, "Opened the link?" says so, and the phone stays anonymous',
-    !waiting.isAccount && waiting.password === null,
+    !waiting.isAccount && waiting.pendingEmail === TESTER.Email,
     JSON.stringify(waiting),
   );
   fake.openEmailLink(TESTER.Email);
   await page.getByRole('button', { name: 'Continue' }).click();
   await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
   check(
-    '  the link opened, Continue makes the account, its password set only then',
+    '  the link opened, Continue makes the account, with its password, name and number',
     waiting.isAccount &&
       waiting.password === TESTER.Password &&
       waiting.profile?.name === TESTER['Full name'],
     JSON.stringify(waiting),
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+{
+  // The page closed while the person reads the email (Android often closes the app): opened again,
+  // it asks for the code for the same email; the code makes the account, and the name and number,
+  // which the phone never kept, are asked for next.
+  const { page, fake, errors } = await phone();
+  fake.isConfirmEmailOn = true;
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, TESTER);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  const [[, waiting]] = [...fake.users];
+  const kept = await page.evaluate(() => localStorage.getItem('para.pending-sign-up') ?? '');
+  await page.reload({ waitUntil: 'load' });
+  await SCREENS.enterCode(page).waitFor({ timeout: 30000 });
+  check(
+    'reopened before the code came, the page asks for it again; the phone kept the email alone',
+    kept === JSON.stringify({ email: TESTER.Email }),
+    kept,
+  );
+  await field(page, 'Verification code').fill(fake.codes.get(TESTER.Email) ?? '');
+  await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await field(page, 'Full name').waitFor({ timeout: 15000 });
+  await field(page, 'Full name').fill(TESTER['Full name']);
+  await field(page, 'Phone Number').fill(TESTER['Phone Number']);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  check(
+    '  the code makes the account with the password set with the email; then the name and number',
+    waiting.isAccount &&
+      waiting.password === TESTER.Password &&
+      waiting.profile?.phone === '+639171234567' &&
+      (await page.evaluate(() => localStorage.getItem('para.pending-sign-up'))) === null,
+    JSON.stringify(waiting),
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+{
+  // A typo put right within the project's cool-down: no email goes to the right address, so the
+  // page says to wait, never asks for a code that was not sent. Resend gives the email again.
+  const { page, fake, errors } = await phone();
+  fake.isConfirmEmailOn = true;
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, { ...TESTER, Email: 'juan@exmaple.com' });
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Resend' }).click();
+  for (let wait = 0; fake.emailChanges < 2 && wait < 50; wait += 1) await page.waitForTimeout(100);
+  check(
+    'Resend gives the email again, and a new code goes (Supabase resend finds no anonymous user)',
+    fake.emailChanges === 2,
+    String(fake.emailChanges),
+  );
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, TESTER);
+  fake.next.updateUser = 'emailRateLimit';
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('Too many emails just now. Try again in a minute.').waitFor();
+  check(
+    '  the right address within the cool-down: "Too many emails", still on Create an account',
+    (await SCREENS.createAccount(page).count()) === 1 &&
+      (await SCREENS.enterCode(page).count()) === 0 &&
+      fake.emailChanges === 2,
+  );
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await fillCreateAccount(page, { ...TESTER, Email: 'juan@exmaple.com' });
+  fake.next.updateUser = 'emailRateLimit';
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  check(
+    '  the address whose code is on its way, within the cool-down: its code is asked for',
+    fake.emailChanges === 2,
   );
   check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
   check('  no page errors', errors.length === 0, errors.join(' | '));

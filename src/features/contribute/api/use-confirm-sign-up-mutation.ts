@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 
 import { storedAccount } from './account';
 import { confirmSignUp } from './confirm-sign-up';
+import { keepPendingEmail } from './pending-sign-up';
 import { useSessionWriter } from './use-session-writer';
 
 /**
@@ -13,6 +14,7 @@ export function useConfirmSignUpMutation() {
   const write = useSessionWriter();
   return useMutation({
     mutationFn: confirmSignUp,
+    onSuccess: () => keepPendingEmail(null),
     onError: () => {
       const stored = storedAccount();
       if (stored) write({ ...stored, hasProfile: false });

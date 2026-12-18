@@ -1,15 +1,23 @@
-import type { Account } from './account';
+import { signedInAccount, type Account } from './account';
 import { accountErrorOf, authError } from './account-errors';
 import { AccountError } from './account-problem';
 import type { ContributeClient } from './contribute-client';
 import { requireClient } from './require-client';
-import { completeAccount, isEmailOf, setSignUpPassword, type SignUpInput } from './sign-up';
+import {
+  completeAccount,
+  confirmedLanding,
+  isEmailOf,
+  setSignUpPassword,
+  type SignUpInput,
+} from './sign-up';
 
 /**
  * A sign-up waiting for its email to be confirmed: the form as it was sent, held by the page in
- * memory only, never stored, until the account is finished with it.
+ * memory only, never stored. Opened again after the app was closed, the email alone, as the phone
+ * kept it (pending-sign-up.ts).
  */
-export type PendingSignUp = Omit<SignUpInput, 'captchaToken'>;
+export type PendingSignUp = Pick<SignUpInput, 'email'> &
+  Partial<Omit<SignUpInput, 'email' | 'captchaToken'>>;
 
 export interface ConfirmSignUpInput {
   pending: PendingSignUp;
@@ -27,10 +35,17 @@ async function isConfirmed(client: ContributeClient, email: string): Promise<boo
   return !data.user?.is_anonymous && isEmailOf(data.user, email);
 }
 
-/** The email confirmed: the password, where it is not set yet, then the name and number. */
+/**
+ * The email confirmed: the password typed last, then the name and number. With the form gone (the
+ * app closed meanwhile) the password stands as the sign-up set it with the email, and the name and
+ * number are asked for next (ProfileStepScreen).
+ */
 async function finish(client: ContributeClient, pending: PendingSignUp): Promise<Account> {
-  await setSignUpPassword(client, pending.password);
-  return await completeAccount(client, pending);
+  const { password, name, phone } = pending;
+  if (password !== undefined) await setSignUpPassword(client, password);
+  if (name !== undefined && phone !== undefined)
+    return await completeAccount(client, { name, phone });
+  return { ...(await signedInAccount(client)), hasProfile: false };
 }
 
 /**
@@ -68,18 +83,19 @@ export async function confirmSignUp({ pending, code }: ConfirmSignUpInput): Prom
 
 export interface ResendSignUpCodeInput {
   email: string;
-  captchaToken?: string;
 }
 
-/** Sends the sign-up's email again, with a new code and link. */
+/**
+ * Sends the sign-up's email again, with a new code and link, by giving the email once more:
+ * Supabase's resend finds a user by the email it already has, and an anonymous one has none.
+ */
 export async function resendSignUpCode(input: ResendSignUpCodeInput): Promise<void> {
   try {
     const client = await requireClient();
-    const { error } = await client.auth.resend({
-      type: 'email_change',
-      email: input.email,
-      options: { captchaToken: input.captchaToken },
-    });
+    const { error } = await client.auth.updateUser(
+      { email: input.email },
+      { emailRedirectTo: confirmedLanding() },
+    );
     if (error) throw authError(error);
   } catch (error) {
     throw accountErrorOf(error);

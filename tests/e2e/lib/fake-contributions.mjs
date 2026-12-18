@@ -27,9 +27,11 @@
 // Supabase's "Confirm email", when `fake.isConfirmEmailOn`: an anonymous user given an email keeps
 // it waiting (`pendingEmail`), stays anonymous and is sent a code (`fake.codes`, counted in
 // `fake.emailChanges`); POST /verify with type 'email_change' and that code makes it the account,
-// as does `fake.openEmailLink(email)`, the link in the same email, which spends the code; POST
-// /resend sends a new one. With `fake.refusesAnonymousPassword` a password sent with the email is
-// refused 422 validation_failed, as a project that takes none before the email is confirmed.
+// as does `fake.openEmailLink(email)`, the link in the same email, which spends the code. A
+// password sent with the email is set, as GoTrue sets one for an anonymous user given an email
+// with it; one sent alone by an anonymous user is refused. The email given again sends a new code;
+// POST /resend answers 200 and sends nothing for an anonymous user, as GoTrue finds the user by
+// the email it already has. GET /user says the waiting email (`new_email`).
 //
 // Faults, set on `fake.next` before the request they are for:
 //   recover = 'rateLimit'      POST /recover is answered 429 over_email_send_rate_limit
@@ -39,6 +41,8 @@
 //   passwordSignIn = 'offline'  the password sign-in fails as with no signal
 //   updateUser = 'emailTaken'   the upgrade to an account is answered 422 email_exists
 //   updateUser = 'hold'         the upgrade waits until `fake.release()` (a sign-up in flight)
+//   updateUser = 'emailRateLimit' an email given is answered 429 over_email_send_rate_limit, as
+//                 within the project's cool-down after the last email
 //   profile = 'offline'         set_profile fails as with no signal
 //   stats = 'offline'           get_my_stats fails as with no signal
 //   deleteAccount = 'offline'   delete_my_account fails as with no signal
@@ -187,7 +191,6 @@ export async function fakeContributions(page) {
     codes: new Map(),
     recoveries: 0,
     isConfirmEmailOn: false,
-    refusesAnonymousPassword: false,
     emailChanges: 0,
     tokens: new Map(),
     saveRequests: 0,
@@ -265,7 +268,12 @@ export async function fakeContributions(page) {
     }
     if (url.pathname === '/auth/v1/user' && method === 'GET') {
       const user = userOf(request);
-      return user ? json(route, 200, session(user).user) : json(route, 401, { msg: 'no session' });
+      if (!user) return json(route, 401, { msg: 'no session' });
+      const pendingEmail = fake.users.get(user)?.pendingEmail;
+      return json(route, 200, {
+        ...session(user).user,
+        ...(pendingEmail ? { new_email: pendingEmail } : {}),
+      });
     }
     if (url.pathname === '/auth/v1/user' && method === 'PUT') {
       const id = userOf(request);
@@ -275,6 +283,9 @@ export async function fakeContributions(page) {
       const fault = fake.next.updateUser;
       delete fake.next.updateUser;
       if (fault === 'hold') await new Promise((resolve) => (fake.held = resolve));
+      if (fault === 'emailRateLimit' && typeof body.email === 'string') {
+        return authError(route, 429, 'over_email_send_rate_limit', 'Email rate limit exceeded');
+      }
       const taken = accountByEmail(body.email);
       if (fault === 'emailTaken' || (taken && taken[0] !== id)) {
         return authError(
@@ -288,9 +299,6 @@ export async function fakeContributions(page) {
         return authError(route, 422, 'weak_password', 'Password should be at least 8 characters.');
       }
       if (!known.isAccount && typeof body.email === 'string' && fake.isConfirmEmailOn) {
-        if (typeof body.password === 'string' && fake.refusesAnonymousPassword) {
-          return authError(route, 422, 'validation_failed', 'No password before the email');
-        }
         if (typeof body.password === 'string') known.password = body.password;
         known.pendingEmail = body.email;
         sendEmailChange(body.email);
@@ -382,8 +390,6 @@ export async function fakeContributions(page) {
     if (url.pathname === '/auth/v1/resend' && method === 'POST') {
       const body = request.postDataJSON() ?? {};
       fake.captchaTokens.push(body.gotrue_meta_security?.captcha_token ?? null);
-      const waiting = [...fake.users].some(([, user]) => user.pendingEmail === body.email);
-      if (body.type === 'email_change' && waiting) sendEmailChange(body.email);
       return json(route, 200, {});
     }
     if (url.pathname === '/auth/v1/logout' && method === 'POST') {

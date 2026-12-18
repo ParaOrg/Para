@@ -14,6 +14,7 @@ import { isNoAnswer } from './upload-problem';
  * - `email-not-confirmed`: a sign-up's email is not confirmed yet, by its code or its link.
  * - `same-password`: the new password is the one the account already has.
  * - `rate-limited`: too many emails or tries; waiting is the only fix.
+ * - `emails-too-soon`: a sign-up's email sent again within the project's cool-down, to another address.
  * - `not-deletable`: the account cannot be deleted from this page (an editor's, or one that still
  *   owns part of the map); Para's team removes it.
  * - `unavailable`: this build has no database to sign in to.
@@ -32,6 +33,7 @@ export type AccountProblem =
   | 'email-not-confirmed'
   | 'same-password'
   | 'rate-limited'
+  | 'emails-too-soon'
   | 'not-deletable'
   | 'unavailable'
   | 'not-accepting';
@@ -60,6 +62,7 @@ export const ACCOUNT_MESSAGES: Record<AccountProblem, string> = {
     'Your email isn’t confirmed yet. Enter the code from the email, or open its link.',
   'same-password': "That's already your password. Choose a new one.",
   'rate-limited': 'Too many tries. Wait a few minutes, then try again.',
+  'emails-too-soon': 'Too many emails just now. Try again in a minute.',
   'not-deletable': "This account can't be deleted here. Ask Para's team to remove it.",
   unavailable: 'Accounts are not available on this page.',
   'not-accepting': "Para can't take this right now. Try again later.",

@@ -6,13 +6,14 @@ import { VerifyCodeScreen } from './verify-code-screen';
 import type { Account } from '../api/account';
 import { ACCOUNT_MESSAGES, AccountError } from '../api/account-problem';
 import type { PendingSignUp } from '../api/confirm-sign-up';
+import { keepPendingEmail } from '../api/pending-sign-up';
 import { useConfirmSignUpMutation } from '../api/use-confirm-sign-up-mutation';
 import { useResendSignUpCodeMutation } from '../api/use-resend-sign-up-code-mutation';
 
 interface ConfirmEmailStepProps {
   /** The sign-up whose email waits to be confirmed. */
   pending: PendingSignUp;
-  /** The bot check a Resend sends with. */
+  /** The page's bot check, which the code screen waits on. */
   captcha: Captcha;
   /** The account is finished: the page shows Thank you. */
   onMade: (account: Account) => void;
@@ -29,9 +30,11 @@ export function ConfirmEmailStep({ pending, captcha, onMade, onBack }: ConfirmEm
   const resend = useResendSignUpCodeMutation();
   const isRejected =
     confirm.error instanceof AccountError && confirm.error.problem === 'code-rejected';
+  // Back gives the sign-up up: Create an account sends it again, to the same address or another.
   const handleBack = () => {
     confirm.reset();
     resend.reset();
+    keepPendingEmail(null);
     onBack();
   };
   // The phone's Back returns to Create an account, as the back arrow does; mid-check it waits, as
@@ -57,7 +60,7 @@ export function ConfirmEmailStep({ pending, captcha, onMade, onBack }: ConfirmEm
       }}
       onResend={() => {
         confirm.reset();
-        resend.mutate({ email: pending.email, captchaToken: captcha.takeToken() });
+        resend.mutate({ email: pending.email });
       }}
       onLinkOpened={() => {
         resend.reset();

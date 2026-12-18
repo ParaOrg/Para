@@ -27,7 +27,7 @@ export type SignUpResult = { kind: 'made'; account: Account } | { kind: 'confirm
  * Where the email's link lands, beside its code: this page. The Android app's own address is the
  * phone's, which no email can reach, so its link goes to the site's.
  */
-function confirmedLanding(): string {
+export function confirmedLanding(): string {
   return `${isNativeApp() ? PUBLIC_SITE : window.location.origin}/contribute/`;
 }
 
@@ -36,34 +36,28 @@ export function isEmailOf(user: { email?: string } | null, email: string): boole
   return user?.email?.toLowerCase() === email.toLowerCase();
 }
 
-interface EmailAnswer {
-  /** The email is the account's now: the project does not ask for it to be confirmed. */
-  isConfirmed: boolean;
-  isPasswordSet: boolean;
+/** Whether the user's email waiting to be confirmed is `email`: a code for it is on its way. */
+async function isWaitingFor(client: ContributeClient, email: string): Promise<boolean> {
+  const { data, error } = await client.auth.getUser();
+  return !error && isEmailOf({ email: data.user.new_email }, email);
 }
 
 /**
- * Gives the phone's anonymous user the email and the password in one request. A project that
- * takes no password before the email is confirmed refuses both: the email goes alone then, and
- * the password follows once it is confirmed. An email already sent a code moments ago is not sent
- * another (the project's cool-down): the code on its way still finishes the account.
+ * Gives the phone's anonymous user the email and the password in one request: Supabase takes a
+ * password for an anonymous user given an email with it. True when the email is the account's at
+ * once ("Confirm email" off), false when it waits for the emailed code. Within the project's
+ * cool-down no email goes: the code already on its way still finishes the account if it was for
+ * this address, and for another (a typo put right) the person waits.
  */
-async function giveEmail(client: ContributeClient, input: SignUpInput): Promise<EmailAnswer> {
-  const options = { emailRedirectTo: confirmedLanding() };
-  const both = await client.auth.updateUser(
+async function giveEmail(client: ContributeClient, input: SignUpInput): Promise<boolean> {
+  const { data, error } = await client.auth.updateUser(
     { email: input.email, password: input.password },
-    options,
+    { emailRedirectTo: confirmedLanding() },
   );
-  if (!both.error) {
-    return { isConfirmed: isEmailOf(both.data.user, input.email), isPasswordSet: true };
-  }
-  if (both.error.code === 'over_email_send_rate_limit') {
-    return { isConfirmed: false, isPasswordSet: false };
-  }
-  if (both.error.code !== 'validation_failed') throw authError(both.error);
-  const alone = await client.auth.updateUser({ email: input.email }, options);
-  if (alone.error) throw authError(alone.error);
-  return { isConfirmed: isEmailOf(alone.data.user, input.email), isPasswordSet: false };
+  if (!error) return isEmailOf(data.user, input.email);
+  if (error.code !== 'over_email_send_rate_limit') throw authError(error);
+  if (await isWaitingFor(client, input.email)) return false;
+  throw new AccountError('emails-too-soon', error.message);
 }
 
 /** The profile's name and number, stored on the contributor row. Needs an account's session. */
@@ -80,8 +74,8 @@ async function sendProfile(
 }
 
 /**
- * The account's password, where giving the email could not set it. The same password again is
- * already set: a project that took it with the email answers so.
+ * The account's password, once its email is confirmed: the one typed last, should a sign-up sent
+ * again within the cool-down have set none. The same password again is already set.
  */
 export async function setSignUpPassword(client: ContributeClient, password: string): Promise<void> {
   const { error } = await client.auth.updateUser({ password });
@@ -107,9 +101,7 @@ export async function signUp(input: SignUpInput): Promise<SignUpResult> {
   try {
     await ensureSignedIn(input.captchaToken);
     const client = await requireClient();
-    const answer = await giveEmail(client, input);
-    if (!answer.isConfirmed) return { kind: 'confirm-email' };
-    if (!answer.isPasswordSet) await setSignUpPassword(client, input.password);
+    if (!(await giveEmail(client, input))) return { kind: 'confirm-email' };
     return { kind: 'made', account: await completeAccount(client, input) };
   } catch (error) {
     throw accountErrorOf(error);

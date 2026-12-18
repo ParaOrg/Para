@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { storedAccount } from './account';
+import { keepPendingEmail } from './pending-sign-up';
 import { signUp } from './sign-up';
 import { useSessionWriter } from './use-session-writer';
 
@@ -12,6 +13,10 @@ export function useSignUpMutation() {
   const write = useSessionWriter();
   return useMutation({
     mutationFn: signUp,
+    // An email to confirm: kept, so the code is asked for again if the page closes meanwhile.
+    onSuccess: (result, input) => {
+      if (result.kind === 'confirm-email') keepPendingEmail(input.email);
+    },
     // The account may exist even though the request failed (only the profile did): then the
     // page moves on to finishing it, with the email already set.
     onError: () => {
