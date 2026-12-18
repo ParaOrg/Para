@@ -11,20 +11,22 @@ so #909's ADR takes the next free number, 0012, when it resumes.
 ## Coming soon, on the production site
 
 Para is not out yet. On every host but a Preview's (`<name>-para.para-ph-info.workers.dev`, staging's among
-them) and a local server's, so on `www.para-commute.org`, `para-commute.org`, `para.para-ph-info.workers.dev`
-and any other name that reaches the Worker, a trailing dot included (`src/coming-soon.ts`):
+them) and a local server's, so on `para.ph`, `www.para.ph`, `www.para-commute.org`, `para-commute.org`,
+`para.para-ph-info.workers.dev` and any other name that reaches the Worker, a trailing dot included
+(`src/coming-soon.ts`):
 
 - **Every page** (an HTML answer) is answered with `public/coming-soon/index.html` at its own address, 200,
   with `X-Robots-Tag: noindex`, but for `/contribute/` and `/coming-soon/` themselves, and `/studio/` on
-  `www.para-commute.org` alone, behind Access (below). An address with no file, which the map's page
-  answers, is Coming soon too, under any folder.
-- **The editor** (`/studio/`) is served on `www.para-commute.org` alone, where a Cloudflare Access login
-  guards `/studio` (the dashboard: Zero Trust → Access → Applications; on since 2026-12-18). On the
-  Worker's own `para.para-ph-info.workers.dev` and any other Coming soon host the Worker shows Coming soon
-  itself, so the editor stays shut there even if Access's switch for that address is off or changed. The
-  bare domain never reaches the Worker: a zone rule redirects it to www. Its scripts under `/assets/` stay
-  readable by their hashed names, which the code in this public repository gives away anyway
-  (`.scratch/studio-private/README.md`).
+  `www.para-commute.org` and `para.ph` alone, behind Access (below). An address with no file, which the
+  map's page answers, is Coming soon too, under any folder.
+- **The editor** (`/studio/`) is served on `www.para-commute.org` and `para.ph` alone (`STUDIO_HOSTS`),
+  where a Cloudflare Access login guards `/studio` (the dashboard: Zero Trust → Access → Applications, one
+  destination for each host). On the Worker's own `para.para-ph-info.workers.dev`, `www.para.ph` and any
+  other Coming soon host the Worker shows Coming soon itself, so the editor stays shut there even if
+  Access's switch for that address is off or changed. A host joins `STUDIO_HOSTS` only once Access guards
+  its `/studio`. The bare `para-commute.org` never reaches the Worker: a zone rule redirects it. Its scripts
+  under `/assets/` stay readable by their hashed names, which the code in this public repository gives away
+  anyway (`.scratch/studio-private/README.md`).
 - **`/sw.js`** is the retiring worker (`src/retiring-worker.ts`): a phone that installed the map finds it at
   its next update check, and it deletes the map's stores, removes itself and reloads the map's open tabs
   onto Coming soon. The contributor page's worker and stores, and the editor's open tabs, are left alone.
