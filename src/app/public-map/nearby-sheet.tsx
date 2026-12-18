@@ -9,6 +9,8 @@ import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 import { DonationCard } from './donation-card';
 
 interface NearbySheetProps {
+  /** Behind a card: kept, as the route list is behind its trip. */
+  hidden: boolean;
   /** Where to board, nearest first, and the routes offered there (routesNearby). */
   places: readonly NearbyPlace<Direction>[];
   /** The page's way round (useNearerWay), as its lists go. */
@@ -26,11 +28,12 @@ interface NearbySheetProps {
  * lights no routes. Every route near is listed, nearest first. Not fitted to what it holds, so
  * its middle stays the middle however many routes are near, and the camera with it.
  */
-export function NearbySheet({ places, way, height, onRoute }: NearbySheetProps) {
+export function NearbySheet({ hidden, places, way, height, onRoute }: NearbySheetProps) {
   return (
     <BottomSheet
       label="Routes near"
       testId="near"
+      hidden={hidden}
       isResting
       // Never called: a resting sheet has no Escape and no pull to close it.
       onClose={() => undefined}

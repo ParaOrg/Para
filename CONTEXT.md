@@ -367,8 +367,8 @@ rests on the map: nothing closes it, and it lights no routes; a card tapped
 opens its trip. A direction is boarded at its own start and at every place it
 passes, never at the place it goes to; a loop at every place. Only the modes
 the map's filter shows. With none within 400 m, or the map further out than
-zoom 12.5, Ways to explore our app is back. Worked out on the phone from the published map; the
-place never leaves it (ADR 0004).
+zoom 12.5, Ways to explore our app is back. Worked out on the phone from the
+published map; the place never leaves it (ADR 0004).
 _Avoid_: nearby stops, routes near me
 
 **Centre circle**:

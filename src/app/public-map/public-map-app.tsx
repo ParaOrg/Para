@@ -133,7 +133,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   const { cards, camera } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
-  const nearPlaces = cards.open ? [] : routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
+  const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
 
   // The commuter's position, dot and camera live in CommuterLocation, so a fix, the compass and
   // the dot's moods render it alone. Its camera moves here, at this page's turn: after the cards'

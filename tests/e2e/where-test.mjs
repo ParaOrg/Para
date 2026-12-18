@@ -99,9 +99,9 @@ const overlayOn = async (page, p) => {
   return Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y) < 4;
 };
 /**
- * How far the fix is from where the camera following it keeps it, 0 there: the map's centre, or
- * with a docked sheet up (a card, the list, the routes near at the middle) across the middle and
- * on the map above the sheet, as a card open has it.
+ * How far the fix is from where the camera following it keeps it: the map's centre, or with a
+ * docked sheet up (a card, the list, the routes near at the middle) the middle of the map left
+ * above the sheet, as clearOfRects (sheet-room.ts) puts it.
  */
 const centred = async (page, p) => {
   const s = await onScreen(page, p);
@@ -111,7 +111,7 @@ const centred = async (page, p) => {
     return sheet ? sheet.getBoundingClientRect().top - map.top : null;
   });
   if (top === null) return Math.hypot(s.x - s.w / 2, s.y - s.h / 2);
-  return Math.max(0, Math.abs(s.x - s.w / 2), -s.y, s.y - top);
+  return Math.hypot(s.x - s.w / 2, s.y - top / 2);
 };
 /** The zoom at which the map's scale bar reads `metres` per 100 px here: the app's zoomForScale, worked out independently. */
 const zoomFor = (page, metres) =>
@@ -416,6 +416,41 @@ check(
   (await until(async () => (await nearShown()) === '0 1', 8000)) &&
     (await until(async () => restsMid(await nearRest()))),
   `${await nearShown()}, ${JSON.stringify(await nearRest())}`,
+);
+// A route near opened and its trip closed: the trip gives the focus back to the row it was opened
+// from, the routes near kept behind it as the route list is. A row whose trip goes back to a list
+// of the routes sharing an end gives it to that list instead, so the first that closes is read.
+const tripUp = page.locator('[data-testid="card"]:not([hidden])');
+const listUp = page.locator('[data-testid="chooser"]:not([hidden])');
+let focusBack = null;
+for (let i = 0; i < 4 && focusBack === null; i++) {
+  const row = page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
+  if (!(await row.count())) break;
+  await row.focus();
+  await page.keyboard.press('Enter');
+  if (!(await until(async () => (await tripUp.count()) > 0, 3000))) break;
+  await cardsSettled(page).catch(() => {});
+  await page.keyboard.press('Escape');
+  await until(async () => (await tripUp.count()) === 0, 3000);
+  if ((await listUp.count()) > 0) {
+    await page.keyboard.press('Escape');
+    await until(async () => (await listUp.count()) === 0, 3000);
+    await until(async () => restsMid(await nearRest()));
+    continue;
+  }
+  await until(async () => restsMid(await nearRest()));
+  focusBack = {
+    row: i,
+    isOnRow: await row.evaluate((el) => el === document.activeElement),
+    active: await page.evaluate(
+      () => document.activeElement?.dataset?.testid ?? document.activeElement?.tagName,
+    ),
+  };
+}
+check(
+  "  a route near's trip closed: the focus is back on its row",
+  focusBack?.isOnRow === true,
+  JSON.stringify(focusBack),
 );
 await until(async () => (await centred(page, P0)) < 4);
 await mapIdle(page);

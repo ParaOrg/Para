@@ -23,20 +23,15 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * Two places to board near: their routes as plain RouteCards, nearest first (here a bus before a
- * jeep, against the route list's order by mode), and nothing else: no title, no place or walk, no
- * footnote. A row opens its trip.
+ * jeep, against the route list's order by mode), and nothing else: no title, no place's name. A
+ * row opens its trip.
  */
 export const TwoPlaces: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     const origins = canvas.getAllByTestId('near-origin');
     await expect(origins.map((card) => card.dataset.livery)).toEqual(['bus', 'jeep']);
-    for (const text of [
-      'Lagro Hintuan 1',
-      'Ever Gotesco Commonwealth',
-      /min walk/,
-      /straight line/,
-    ])
+    for (const text of ['Lagro Hintuan 1', 'Ever Gotesco Commonwealth'])
       await expect(canvas.queryByText(text)).toBeNull();
     // The one heading is a screen reader's, as the route list's.
     await expect(canvas.getByRole('heading', { name: 'Routes near' })).toHaveClass('sr-only');

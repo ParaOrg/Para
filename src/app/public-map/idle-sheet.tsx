@@ -17,7 +17,7 @@ import type { RoutesNear } from './use-routes-near';
 interface IdleSheetProps {
   map: MapLibreMap | null;
   near: RoutesNear;
-  /** The routes near to offer (routesNearOf); none while a card is up. */
+  /** The routes near to offer (routesNearOf), kept while a card is up. */
   places: readonly NearbyPlace<Direction>[];
   /** The page's way round (useNearerWay), as its lists go. */
   way: WayRule;
@@ -56,15 +56,17 @@ export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: 
         onMoved={near.handleMoved}
         onSettle={near.handleSettle}
       />
-      {isNearShown && (
+      {/* Hidden, not let go, behind a trip opened from it: the trip's focus goes back to its row. */}
+      {places.length > 0 && (
         <NearbySheet
+          hidden={cards.open}
           places={places}
           way={way}
           height={{ snap: nearSnap, onSnap: setNearSnap }}
           onRoute={onRoute}
         />
       )}
-      {!cards.open && !isNearShown && (
+      {!cards.open && places.length === 0 && (
         <Suspense fallback={null}>
           <ExploreCards
             onLocate={onLocate}
