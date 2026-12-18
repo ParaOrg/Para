@@ -24,10 +24,13 @@
 // (workers/site/src/coming-soon.ts); every Preview, staging's among them,
 // keeps the map. A file left to dist/ alone would skip the script, and a
 // made-up address there would get the map's page (single-page-application),
-// so every address is a Worker request. The report's two secrets,
-// REPORT_DATABASE_URL and TURNSTILE_SECRET_KEY, are set by the owner in the
-// dashboard (Workers & Pages → para → Settings → Variables and Secrets),
-// never here.
+// so every address is a Worker request. The report's secret,
+// TURNSTILE_SECRET_KEY, is set by the owner in the dashboard (Workers & Pages →
+// para → Settings → Variables and Secrets), never here. Reports reach the
+// database through Hyperdrive, the binding REPORT_DB, added once the owner has
+// made it (workers/site/README.md): Supabase signs its own certificates, which a
+// Worker cannot check, so only Hyperdrive can hold that connection encrypted
+// and verified.
 {
   "name": "para",
   "main": "workers/site/src/index.ts",

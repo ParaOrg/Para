@@ -19,9 +19,18 @@ interface Env {
   REPORT_LIMIT: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
   /** The published signboards' R2 bucket (wrangler.jsonc). Absent, boards come from dist/ alone. */
   SIGNBOARDS?: BoardBucket;
-  /** Secrets the owner sets on the Worker; missing, reports are unavailable. */
-  REPORT_DATABASE_URL?: string;
+  /**
+   * The reports' way to the database, as report_sender, encrypted and verified by Hyperdrive
+   * (wrangler.jsonc, `hyperdrive`). Absent, as on a Preview, reports are unavailable.
+   */
+  REPORT_DB?: Hyperdrive;
+  /** A secret the owner sets on the Worker; missing, reports are unavailable. */
   TURNSTILE_SECRET_KEY?: string;
+}
+
+/** A Hyperdrive binding (wrangler.jsonc, `hyperdrive`): the address the Worker connects to. */
+interface Hyperdrive {
+  connectionString: string;
 }
 
 interface ExecutionContext {
@@ -56,9 +65,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
   }
   if (!pathname.startsWith('/api/')) return servePage(request, env.ASSETS);
   if (pathname !== '/api/report') return notFound();
-  const databaseUrl = env.REPORT_DATABASE_URL;
-  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
-  if (!databaseUrl || !turnstileSecret) return unavailable();
+  const { REPORT_DB: database, TURNSTILE_SECRET_KEY: turnstileSecret } = env;
+  if (!database || !turnstileSecret) return unavailable();
   return handleReport(request, {
     // The address is handed to Cloudflare's limiter, in memory, and nowhere else: never stored,
     // never logged (Q196).
@@ -66,7 +74,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       (await env.REPORT_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' }))
         .success,
     isVerified: (token) => isTurnstileVerified(turnstileSecret, token),
-    submit: (report) => submitRouteReport(databaseUrl, report, (promise) => ctx.waitUntil(promise)),
+    submit: (report) =>
+      submitRouteReport(database.connectionString, report, (promise) => ctx.waitUntil(promise)),
   });
 }
 
