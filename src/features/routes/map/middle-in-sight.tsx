@@ -24,7 +24,8 @@ interface MiddleInSightProps {
  * where the routes near and the explore cards both float. A box CSS sizes to that part of the map,
  * with a 28 px dot at its middle while the routes near are listed from there: no ring, at any
  * zoom. The middle is read as a move starts and as the map comes to rest, never as the sheet
- * changes height, so the dot stays on the point the routes offered were found round.
+ * changes height, so the dot stays on the point the routes offered were found round. While the map
+ * moves the dot is a ghost, see-through, and solid again once it rests and the routes are read.
  */
 export function MiddleInSight({ map, isUsed, onMoved, onSettle }: MiddleInSightProps) {
   const frame = useRef<HTMLDivElement>(null);
@@ -44,7 +45,9 @@ export function MiddleInSight({ map, isUsed, onMoved, onSettle }: MiddleInSightP
       dot.current?.style.setProperty('top', `${here[1]}px`);
       return here;
     };
+    const ghost = (isMoving: boolean) => dot.current?.toggleAttribute('data-moving', isMoving);
     const settle = () => {
+      ghost(false);
       const el = frame.current;
       if (!el || !latest.current.isUsed) return;
       const [x, y] = placeDot(el);
@@ -56,6 +59,7 @@ export function MiddleInSight({ map, isUsed, onMoved, onSettle }: MiddleInSightP
     };
     const start = (e: { originalEvent?: unknown }) => {
       clearTimeout(timer);
+      ghost(true);
       if (!e.originalEvent) return;
       if (frame.current) placeDot(frame.current);
       latest.current.onMoved();
@@ -89,6 +93,7 @@ export function MiddleInSight({ map, isUsed, onMoved, onSettle }: MiddleInSightP
         data-testid="middle-in-sight-dot"
         className={cn(
           'pointer-events-none absolute top-1/2 left-1/2 size-7 -translate-1/2 rounded-full bg-brand-border',
+          'transition-opacity duration-base ease-move data-moving:opacity-40 motion-reduce:transition-none',
           !isUsed && 'invisible',
         )}
       />

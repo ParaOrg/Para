@@ -17,8 +17,8 @@
 // across, north up (TrackedLocation); the routes near them rest at the middle, a tap on the
 // empty map closing nothing, and keep them in one place as the list changes; a walk turns the
 // beam its way and the camera follows; a drag lets go (TrackOwnLocation), the routes near then
-// following the middle of the map in sight out at a city's zoom, its dot on it with no ring,
-// and a tap comes back; the
+// following the middle of the map in sight out at a city's zoom, its dot on it with no ring, a
+// ghost mid-drag and solid at rest, their own dot faded meanwhile, and a tap comes back; the
 // next tap turns the camera the way the compass says, 200 m on the bar, at the
 // chosen view's tilt (TracksTheMapBasedOnCompassFacing), and turns with it; the
 // next puts north up again, and the next turns it again; an app camera move lets go; a route
@@ -563,13 +563,43 @@ check(
 );
 
 // The commuter drags the map: it lets go. A tap comes back.
+/**
+ * Which point the page works from, as drawn: the middle dot (MiddleInSight) shown and how solid,
+ * and the commuter's dot in use or faded (LocatorInUse), a placeholder look.
+ */
+const inUse = () =>
+  page.evaluate(() => {
+    const middle = document.querySelector('[data-testid="middle-in-sight-dot"]');
+    const own = document.querySelector('[data-testid="locator-overlay"] [data-in-use]');
+    return {
+      middle: middle && getComputedStyle(middle).visibility === 'visible',
+      middleOpacity: middle ? Number(getComputedStyle(middle).opacity) : null,
+      own: own?.getAttribute('data-in-use') ?? null,
+      ownOpacity: own ? Number(getComputedStyle(own).opacity) : null,
+    };
+  });
 const dotBox = await overlay(page).locator('button.locator-dot').boundingBox();
 const from = { x: dotBox.x + dotBox.width / 2, y: dotBox.y + dotBox.height / 2 };
 await page.mouse.move(from.x, from.y);
 await page.mouse.down();
-await page.mouse.move(from.x - 75, from.y - 100, { steps: 8 });
+await page.mouse.move(from.x - 40, from.y - 50, { steps: 4 });
+// Held mid-drag: the middle dot is a ghost, see-through, the map not yet at rest.
+const isGhost = (look) => look.middle && look.middleOpacity <= 0.45;
+await until(async () => isGhost(await inUse()), 2000);
+const midDrag = await inUse();
+await page.mouse.move(from.x - 75, from.y - 100, { steps: 4 });
 await page.mouse.up();
 await until(async () => (await mode()) === 'TrackOwnLocation', 3000);
+check('mid-drag, the middle dot is a ghost', isGhost(midDrag), JSON.stringify(midDrag));
+// At rest, the routes near read: the middle dot solid, the commuter's dot faded, not in use.
+const isFromMiddle = (look) =>
+  look.middle && look.middleOpacity >= 0.99 && look.own === 'false' && look.ownOpacity <= 0.51;
+await until(async () => isFromMiddle(await inUse()), 3000);
+check(
+  "  at rest, solid; and the commuter's own dot faded, the routes near no longer theirs",
+  isFromMiddle(await inUse()),
+  JSON.stringify(await inUse()),
+);
 // The drag starts on the commuter's dot, mid-screen: it pans all the same.
 check(
   'dragging the map, from the dot itself, lets go: TrackOwnLocation',
@@ -693,6 +723,13 @@ check(
   '  a tap comes back: TrackedLocation, on the fix',
   (await mode()) === 'TrackedLocation' && (await centred(page, p)) < 4,
   `${await mode()}, ${(await centred(page, p)).toFixed(1)} px off`,
+);
+const isFromCommuter = (look) => !look.middle && look.own === 'true' && look.ownOpacity >= 0.99;
+await until(async () => isFromCommuter(await inUse()), 3000);
+check(
+  '  their dot in use again, as drawn, and no middle dot',
+  isFromCommuter(await inUse()),
+  JSON.stringify(await inUse()),
 );
 check(
   "  at the zoom it was at, under 2 km on the scale bar: the height is the commuter's",
