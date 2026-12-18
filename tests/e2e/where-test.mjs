@@ -426,8 +426,8 @@ let focusBack = null;
 for (let i = 0; i < 4 && focusBack === null; i++) {
   const row = page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
   if (!(await row.count())) break;
-  await row.focus();
-  await page.keyboard.press('Enter');
+  // Tapped, as a commuter does: focus from the keyboard would raise the sheet to full first.
+  await row.click();
   if (!(await until(async () => (await tripUp.count()) > 0, 3000))) break;
   await cardsSettled(page).catch(() => {});
   await page.keyboard.press('Escape');

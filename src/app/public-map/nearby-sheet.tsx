@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 import { NearbyRoutes } from '@/features/routes/cards/nearby-routes';
 import { ROUTE_SHEET_SHAPE } from '@/features/routes/cards/route-sheet-shape';
 import type { WayRule } from '@/features/routes/model/departures';
@@ -29,6 +31,22 @@ interface NearbySheetProps {
  * its middle stays the middle however many routes are near, and the camera with it.
  */
 export function NearbySheet({ hidden, places, way, height, onRoute }: NearbySheetProps) {
+  // The row a trip was opened from. Hidden behind the trip, it loses the focus before the trip's
+  // dialog can note it, so the focus is given back here once the sheet shows again, if nothing
+  // else has taken it meanwhile.
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (hidden) return;
+    const row = opener.current;
+    opener.current = null;
+    const now = document.activeElement;
+    if (row?.isConnected && (now === null || now === document.body))
+      row.focus({ preventScroll: true });
+  }, [hidden]);
+  const handleRoute = (v: Direction, livery: Livery) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    onRoute(v, livery);
+  };
   return (
     <BottomSheet
       label="Routes near"
@@ -44,7 +62,7 @@ export function NearbySheet({ hidden, places, way, height, onRoute }: NearbyShee
       header={null}
     >
       <div className="flex flex-col">
-        <NearbyRoutes places={places} way={way} onRoute={onRoute} />
+        <NearbyRoutes places={places} way={way} onRoute={handleRoute} />
         <DonationCard isListEnd />
       </div>
     </BottomSheet>
