@@ -327,6 +327,12 @@ check(
     (await page.locator('[data-testid="nearby-circle"][data-shown]').count()) === 0,
   `${JSON.stringify(shape)}, ${await nearRows()} rows`,
 );
+// Open whole, the routes near lift the sheet past the map's middle, and the camera keeps the
+// commuter clear of it. Lowered, the commuter sits at the middle again, where the rest reads them.
+const lowerCards = page.getByRole('button', { name: 'Lower these cards' });
+if (await lowerCards.count()) await lowerCards.evaluate((el) => el.click());
+await until(async () => (await centred(page, P0)) < 4);
+await mapIdle(page);
 
 // A walk east at 2 m/s: one fix a second.
 let p = P0;
@@ -612,9 +618,6 @@ const onLine = await page.evaluate(async () => {
 if (!onLine) {
   check('a route tapped: the dot gazes at it', false, 'no route line on the map');
 } else {
-  // The routes near lead the explore cards, which open whole may reach the map's middle: lowered.
-  const lower = page.getByRole('button', { name: 'Lower these cards' });
-  if (await lower.count()) await lower.evaluate((el) => el.click());
   await mapIdle(page);
   const [tx, ty] = await page.evaluate((c) => Object.values(window.__map.project(c)), onLine);
   // Read in the page, not over round trips that the tap's busiest seconds
