@@ -13,9 +13,19 @@
  */
 :root {
   --map-safe-top: env(safe-area-inset-top);
+  --map-safe-bottom: env(safe-area-inset-bottom);
 }
 [data-map-box] {
   --map-safe-top: 0px;
+}
+/*
+ * The same for the map's bottom-anchored things and a phone's home bar: 0 inside a map box whose
+ * foot stands on something that already clears the bar (`data-map-foot-box`: the public map
+ * above its App tabs). Readers write `var(--map-safe-bottom,env(safe-area-inset-bottom))`, so a
+ * story drawn without this file still clears the bar.
+ */
+[data-map-foot-box] {
+  --map-safe-bottom: 0px;
 }
 
 html,
@@ -48,11 +58,11 @@ body,
   z-index: 10;
 }
 .maplibregl-ctrl-bottom-left {
-  bottom: env(safe-area-inset-bottom);
+  bottom: var(--map-safe-bottom);
   left: env(safe-area-inset-left);
 }
 .maplibregl-ctrl-bottom-right {
-  bottom: env(safe-area-inset-bottom);
+  bottom: var(--map-safe-bottom);
   right: env(safe-area-inset-right);
 }
 

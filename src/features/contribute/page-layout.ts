@@ -1,7 +1,7 @@
 import type { AccountGateState } from './account/use-account-gate';
 import { SCREENS } from './navigation/screen-routes';
 import type { Phase } from './recorder/recording-state';
-import type { ToolbarTab } from './toolbar/bottom-toolbar';
+import type { ScreenTab } from './toolbar/toolbar-tabs';
 import type { TutorialDemo } from './tutorial/tutorial-steps';
 
 /*
@@ -125,7 +125,7 @@ export interface PageLayout extends PageScreens {
   /** The recording screen: inert under the credits and ✕'s question. */
   isRecordingOutOfReach: boolean;
   /** The tab the page's one toolbar marks, or null when it is not drawn. */
-  toolbarTab: ToolbarTab | null;
+  toolbarTab: ScreenTab | null;
 }
 
 /** The whole page's layout: its screens, with what is drawn over them. */
@@ -134,7 +134,7 @@ export function pageLayout(screens: PageScreens, overlays: PageOverlays): PageLa
   const hasCreditsButton = isStartShown || (screens.isRideScreenShown && overlays.hasFigures);
   const isCreditsShown = hasCreditsButton && overlays.isCreditsOpen;
   // The page's one toolbar, over Record, History and Account alike.
-  let toolbarTab: ToolbarTab | null = null;
+  let toolbarTab: ScreenTab | null = null;
   if (screens.isHistoryShown) toolbarTab = 'history';
   else if (screens.isProfileShown && !screens.isInsideAccount) toolbarTab = 'account';
   else if (isStartShown) toolbarTab = 'record';

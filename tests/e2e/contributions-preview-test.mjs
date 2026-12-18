@@ -11,6 +11,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 import { bareStyle, harness } from './lib/harness.mjs';
+import { openHistoryThroughAccount } from './lib/open-history.mjs';
 
 const { check, tally } = harness();
 const BASE = (process.env.PARA_PREVIEW ?? 'http://127.0.0.1:4280').replace(/\/$/, '');
@@ -119,17 +120,16 @@ async function phone() {
   return { context, page };
 }
 
-/** The History screen, opened by Ready's History tab unless it is already showing. */
+/** The History screen, opened through Account's Your recordings unless it is already showing. */
 async function openHistory(page) {
   const heading = page.getByRole('heading', { level: 1, name: 'History' });
-  const tab = page
+  const accountTab = page
     .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'History' });
-  // A reload on #history lands on the screen itself; otherwise the tab opens it.
-  await heading.or(tab).waitFor({ timeout: 10000 });
+    .getByRole('button', { name: 'Account' });
+  // A reload on #history lands on the screen itself; otherwise Account opens it.
+  await heading.or(accountTab).first().waitFor({ timeout: 10000 });
   if (await heading.isVisible()) return;
-  await tab.click();
-  await heading.waitFor();
+  await openHistoryThroughAccount(page);
 }
 
 /** Records `seconds` of a ride north from `lat`, a fix a second, and saves it with a start name. */

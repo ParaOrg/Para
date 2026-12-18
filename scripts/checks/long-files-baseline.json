@@ -6,7 +6,6 @@
   "src/features/contribute/account/account-fields.ts": 162,
   "src/features/contribute/account/account-page.tsx": 164,
   "src/features/contribute/account/account-settings-screen.tsx": 180,
-  "src/features/contribute/account/account-view.tsx": 157,
   "src/features/contribute/account/change-password-screen.tsx": 152,
   "src/features/contribute/account/commute-stats.tsx": 266,
   "src/features/contribute/api/account.ts": 203,

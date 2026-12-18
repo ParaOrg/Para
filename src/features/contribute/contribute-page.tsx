@@ -7,7 +7,7 @@ import { ErrorBoundary } from '@/shared/ui/error-boundary';
 import { useAccountGate } from './account/use-account-gate';
 import { canUpload } from './api/contribute-config';
 import { isAccountConfirmed, useAccountQuery } from './api/use-account-query';
-import { OPENABLE_SCREENS_ATTR } from './common/data-attributes';
+import { OPENABLE_SCREENS_ATTR, YOUR_RECORDINGS_ATTR } from './common/data-attributes';
 import { useLatch } from './common/use-latch';
 import { useEarlierQuestion } from './consent/use-earlier-question';
 import { FlagStopMark } from './flag-stop-mark';
@@ -36,6 +36,7 @@ import { isNativeApp } from './native-bridge/native-app';
 import { hasSeenPermissionsScreen } from './native-bridge/permissions-screen-flag';
 import { SCREENS } from './navigation/screen-routes';
 import { useAndroidBack } from './navigation/use-android-back';
+import { useReturnFocus } from './navigation/use-return-focus';
 import { useRideView, useScreenView } from './navigation/use-screen-view';
 import { pageLayout, pageScreens } from './page-layout';
 import { useRecording } from './recorder/use-recording';
@@ -45,9 +46,10 @@ import { ScreenUnavailable } from './screens/screen-unavailable';
 import { useStopQuestion } from './screens/use-stop-question';
 import { useStopNotes } from './stop-notes/use-stop-notes';
 import { putThumbnail } from './storage/recording-store';
-import { BottomToolbar, type ToolbarTab } from './toolbar/bottom-toolbar';
+import { BottomToolbar } from './toolbar/bottom-toolbar';
 import { ToolbarHoldProvider } from './toolbar/toolbar-hold';
 import { ToolbarSlot } from './toolbar/toolbar-slot';
+import type { ScreenTab } from './toolbar/toolbar-tabs';
 import { useTutorialEntry } from './tutorial/use-tutorial-entry';
 import { useUploads } from './uploads/use-uploads';
 import { useCreditsSheet } from './use-credits-sheet';
@@ -155,7 +157,7 @@ export function ContributePage({ locator }: ContributePageProps) {
     notesAdded: stopNotes.notesAdded,
     stopNotesFailures: stopNotes.viewFailures,
   });
-  // History and Account are tabs on Ready; a build with no accounts has History alone.
+  // Account is a tab, History inside it; a build with no accounts has History as the tab.
   const hasAccount = canUpload();
   const screens = pageScreens({
     phase,
@@ -238,35 +240,30 @@ export function ContributePage({ locator }: ContributePageProps) {
     setOpenedTab('account');
     profile.open();
   };
-  // Record, from History, goes to Start wherever History was opened from.
+  // Record, from History, goes to Start wherever History was opened from; Back and Account go back
+  // to Account, where History lives (Record, in a build with no accounts).
   const openRecordFromHistory = () => history.replaceWith(SCREENS.record.hash);
+  const closeHistory = () =>
+    hasAccount ? history.closeTo(SCREENS.profile.hash) : openRecordFromHistory();
 
   // The phone's Back closes what shows on top, as its own control does (use-back-layer.ts): ✕'s
   // question with Keep recording, the tutorial with its close, a ride back to History, History
-  // and Account back to Record. With nothing over Record, it leaves the app.
+  // back to Account (closeHistory), Account back to Record. With nothing over Record, it leaves.
   useAndroidBack();
   useBackLayer(stopQuestion.isShown, stopQuestion.keep);
   useBackLayer(tutorial.isOfferShown, tutorial.closeOffer);
   useBackLayer(tutorial.isShown, tutorial.close);
   useBackLayer(ride.rideId !== null, () => ride.closeTo(SCREENS.history.hash));
-  useBackLayer(history.isOpen, openRecordFromHistory);
+  useBackLayer(history.isOpen, closeHistory);
   useBackLayer(profile.isOpen, profile.close);
+  useReturnFocus(layout.isHistoryShown, layout.isProfileShown, `[${YOUR_RECORDINGS_ATTR}] button`);
 
   const historyTabRef = useRef<HTMLButtonElement>(null);
   const accountTabRef = useRef<HTMLButtonElement>(null);
-  const toolbarOpeners: Record<ToolbarTab, Partial<Record<ToolbarTab, () => void>>> = {
+  const toolbarOpeners: Record<ScreenTab, Partial<Record<ScreenTab, () => void>>> = {
     record: { history: handleOpenHistory, account: hasAccount ? handleOpenAccount : undefined },
-    history: {
-      record: openRecordFromHistory,
-      // Account takes History's place.
-      account: hasAccount
-        ? () => {
-            setOpenedTab('account');
-            history.replaceWith(SCREENS.profile.hash);
-          }
-        : undefined,
-    },
-    account: { record: profile.close, history: history.open },
+    history: { record: openRecordFromHistory, account: hasAccount ? closeHistory : undefined },
+    account: { record: profile.close },
   };
 
   // A screen whose code could not be fetched shows ScreenUnavailable; its Try again draws the

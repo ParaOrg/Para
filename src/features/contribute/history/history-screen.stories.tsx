@@ -128,8 +128,9 @@ export const Mixed: Story = {
     );
     await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(5);
     await expect(canvas.getByRole('navigation', { name: 'Screens' })).toBeInTheDocument();
+    // History is inside Account: Account stays marked over it.
     await expect(
-      canvas.getByText('History', { selector: '[aria-current="page"]' }),
+      canvas.getByText('Account', { selector: '[aria-current="page"]' }),
     ).toBeInTheDocument();
   },
 };
