@@ -8,6 +8,7 @@ import { lineLength, sliceLine, type LngLat } from '@/shared/utils/geo';
 import { LAYERS, useLayerReady } from './layers';
 import { useMapMarker, useMarkerElement } from './use-map-marker';
 import { useStreetWalk, type WalkEnds } from './use-street-walk';
+import { hotspotLabel, type Hotspot } from '../model/hotspots';
 import { walkMinutes, walkTimeWords } from '../model/walk-time';
 
 const SRC = 'walk-to-board';
@@ -38,6 +39,8 @@ interface WalkToBoardProps {
   map: MapLibreMap;
   /** Where the walk starts and ends (useFromYou's), or null: nothing drawn. */
   ends: WalkEnds | null;
+  /** The place it is boarded at, named in the words read out; null: on the road. */
+  place: Hotspot | null;
 }
 
 /**
@@ -45,9 +48,10 @@ interface WalkToBoardProps {
  * where the route is boarded, along the streets once they are found (useStreetWalk), else
  * straight and lighter, under the routes so the line it meets reads over its end, and
  * its time in words at its middle. Its source is added as the first walk comes and kept, empty,
- * after: a basemap switch carries it over (basemap.ts).
+ * after: a basemap switch carries it over (basemap.ts). A screen reader hears it all as words
+ * (walkWords), the map's drawing being for the eye alone.
  */
-export function WalkToBoard({ map, ends }: WalkToBoardProps) {
+export function WalkToBoard({ map, ends, place }: WalkToBoardProps) {
   const walk = useStreetWalk(map, ends);
   // Under the routes' rim, which is there once the routes' layers are (useLayerReady).
   const routesReady = useLayerReady(map, LAYERS.routesCasing);
@@ -74,11 +78,29 @@ export function WalkToBoard({ map, ends }: WalkToBoardProps) {
           : [],
     });
   }, [map, walk, routesReady]);
-  if (!walk || walk.line.length < 2) return null;
-  const { line } = walk;
-  const middle = sliceLine(line, 0, lineLength(line) / 2).at(-1) ?? line[0];
-  return <WalkTime map={map} at={middle} words={walkTimeWords(walkMinutes(walk.metres))} />;
+  const isDrawn = !!walk && walk.line.length >= 2;
+  const words = walk ? walkTimeWords(walkMinutes(walk.metres)) : '';
+  return (
+    <>
+      {/* Always there, so a walk coming in is announced; empty with none. */}
+      <p className="sr-only" role="status">
+        {isDrawn && walkWords(words, place)}
+      </p>
+      {walk && isDrawn && <WalkTime map={map} at={middleOf(walk.line)} words={words} />}
+    </>
+  );
 }
+
+/**
+ * The walk read out: its time and where it ends, the place or, for a route flagged down anywhere,
+ * the road. Placeholder words, until the owner writes them.
+ */
+function walkWords(time: string, place: Hotspot | null): string {
+  return `${time} to board ${place ? `at ${hotspotLabel(place)}` : 'on the road'}`;
+}
+
+const middleOf = (line: readonly LngLat[]): LngLat =>
+  sliceLine(line, 0, lineLength(line) / 2).at(-1) ?? line[0];
 
 interface WalkTimeProps {
   map: MapLibreMap;

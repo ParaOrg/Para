@@ -74,7 +74,7 @@ export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: I
         onMoved={near.handleMoved}
         onSettle={near.handleSettle}
       />
-      {map && <WalkToBoard map={map} ends={fromYou.walkEnds} />}
+      {map && <WalkToBoard map={map} ends={fromYou.walkEnds} place={fromYou.boardPlace} />}
       {/* Hidden, not let go, behind a trip opened from it: the trip's focus goes back to its row. */}
       {places.length > 0 && (
         <NearbySheet
