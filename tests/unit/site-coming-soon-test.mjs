@@ -242,3 +242,27 @@ test('wrangler.jsonc runs the Worker first for every address, files and made-up 
   ])
     assert.equal(runsWorkerFirst(rules, path), true, path);
 });
+
+test('on the production site, the release notes are not found, never stored, and never read', async () => {
+  for (const host of ['www.para-commute.org', 'para-commute.org', 'www.para-commute.org.']) {
+    const binding = assets({ '/whats-new.json': { body: '[]', type: 'application/json' } });
+    for (const method of ['GET', 'HEAD']) {
+      const request = new Request(`https://${host}/whats-new.json?v=1`, { method });
+      const response = await servePage(request, binding);
+      assert.equal(response.status, 404, `${method} ${host}`);
+      assert.equal(response.headers.get('cache-control'), 'no-store', `${method} ${host}`);
+    }
+    assert.deepEqual(binding.asked, [], host);
+  }
+});
+
+test('on a Preview, staging among them, the release notes are the built file', async () => {
+  const binding = assets({ '/whats-new.json': { body: '[]', type: 'application/json' } });
+  const response = await servePage(
+    new Request('https://staging-para.para-ph-info.workers.dev/whats-new.json'),
+    binding,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), '[]');
+  assert.deepEqual(binding.asked, ['/whats-new.json']);
+});

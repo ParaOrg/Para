@@ -28,6 +28,8 @@ and any other name that reaches the Worker, a trailing dot included (`src/coming
 - **`/sw.js`** is the retiring worker (`src/retiring-worker.ts`): a phone that installed the map finds it at
   its next update check, and it deletes the map's stores, removes itself and reloads the map's open tabs
   onto Coming soon. The contributor page's worker and stores, and the editor's open tabs, are left alone.
+- **`/whats-new.json`**, the release notes, which describe the map, is not found (404, `no-store`). Only the
+  map's page reads it, and the retiring worker deletes the store an installed map kept it in.
 - **Files** (scripts, styles, pictures, `/data/`, `/robots.txt`) and `/api/*` are served as on any host, with
   one read of `dist/` each. Every address is a Worker request, the files' too (`docs/operations.md`,
   Costs and limits).

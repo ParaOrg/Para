@@ -20,6 +20,20 @@ import { retiringWorkerResponse } from './retiring-worker';
 /** The public map's offline worker, as the page registers it (src/features/published-map/pwa.ts). */
 const MAP_WORKER_PATH = '/sw.js';
 
+/**
+ * Files that describe the map, hidden where Coming soon shows: the release notes
+ * (public/whats-new.json), which only the map's page reads (src/features/published-map). A Preview
+ * keeps them.
+ */
+const HIDDEN_FILES = ['/whats-new.json'];
+
+/** The answer to a hidden file: not found, and never stored, so it comes back with the map. */
+const hiddenFileResponse = (): Response =>
+  new Response('Not found', {
+    status: 404,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+  });
+
 /** Where the Coming soon page itself is built, from public/coming-soon/index.html. */
 export const COMING_SOON_PATH = '/coming-soon/';
 
@@ -95,13 +109,15 @@ function unconditional(request: Request): Request {
 
 /**
  * Any page address: the built file as usual. On the production site, /sw.js is the retiring
- * worker, and a page that is not kept is answered with Coming soon in its place, at the same
- * address (200, not a redirect), so a link to / still lands on it.
+ * worker, the files that describe the map are not found, and a page that is not kept is answered
+ * with Coming soon in its place, at the same address (200, not a redirect), so a link to / still
+ * lands on it.
  */
 export async function servePage(request: Request, assets: Assets): Promise<Response> {
   const url = new URL(request.url);
   if (!isComingSoonHost(url.hostname)) return assets.fetch(request);
   if (url.pathname === MAP_WORKER_PATH) return retiringWorkerResponse();
+  if (HIDDEN_FILES.includes(url.pathname)) return hiddenFileResponse();
   let response = await assets.fetch(request);
   // A browser that kept the map's page asks with its validator: a 304 would show it that copy. A
   // file's 304, or any 200 that is not a page, is answered with this one fetch.
