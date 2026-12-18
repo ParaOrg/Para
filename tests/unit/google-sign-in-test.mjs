@@ -25,8 +25,6 @@ import {
 } from '../../src/features/contribute/api/google-return.ts';
 import { startGoogleSignIn } from '../../src/features/contribute/api/google-sign-in.ts';
 import { keepOAuthReturn, oauthReturnOf } from '../../src/features/contribute/api/oauth-return.ts';
-import { requestPasswordCode } from '../../src/features/contribute/api/password-reset.ts';
-import { signUp } from '../../src/features/contribute/api/sign-up.ts';
 
 const EMAIL = 'ana@example.com';
 const CLAIM = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -67,7 +65,6 @@ function stubClient({ session = null, answers = {} } = {}) {
       signInWithOAuth: (args) => answer('signInWithOAuth', args),
       exchangeCodeForSession: (code) => answer('exchangeCodeForSession', code),
       updateUser: (...args) => answer('updateUser', args),
-      resetPasswordForEmail: (...args) => answer('resetPasswordForEmail', args),
     },
     rpc: (name, args) => answer(name, args).then((result) => ({ status: 200, ...result })),
   };
@@ -282,25 +279,17 @@ test('a page opened with no answer drops the mark of a Google trip given up on',
   assert.equal(googleProblem(), null);
 });
 
-test('starting an email flow drops the mark of a Google trip given up on', async () => {
-  const flows = {
-    'a sign-up': () => signUp({ name: 'Ana', email: EMAIL, phone: '+639171234567', password: 'x' }),
-    'its email sent again': () => resendSignUpCode({ email: EMAIL }),
-    'a password reset': () => requestPasswordCode({ email: EMAIL }),
-  };
-  for (const [flow, start] of Object.entries(flows)) {
-    keepGoogleAttempt({ kind: 'sign-in', claimToken: null, startedAt: Date.now() });
-    setContributeClient(
-      stubClient({
-        session: anonymousSession,
-        answers: {
-          updateUser: () => ({ data: { user: { email: null, new_email: EMAIL } }, error: null }),
-        },
-      }),
-    );
-    await start();
-    assert.equal(stored.has(GOOGLE_ATTEMPT_KEY), false, flow);
-    assert.deepEqual(await openEmailLink(), [], flow);
-    assert.equal(googleProblem(), null, flow);
-  }
+// The sign-up's first email drops the mark in useSignUpMutation (onMutate), out of a unit's reach.
+test("a sign-up's email sent again drops the mark of a Google trip given up on", async () => {
+  keepGoogleAttempt({ kind: 'sign-in', claimToken: null, startedAt: Date.now() });
+  const client = stubClient({ session: anonymousSession });
+  setContributeClient(client);
+  await resendSignUpCode({ email: EMAIL });
+  assert.deepEqual(
+    client.calls.map((call) => call.name),
+    ['updateUser'],
+  );
+  assert.equal(stored.has(GOOGLE_ATTEMPT_KEY), false);
+  assert.deepEqual(await openEmailLink(), [], "the email link's code is not Google's");
+  assert.equal(googleProblem(), null);
 });

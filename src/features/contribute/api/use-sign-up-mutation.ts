@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { storedAccount } from './account';
+import { dropGoogleAttempt } from './google-attempt';
 import { keepPendingEmail } from './pending-sign-up';
 import { signUp } from './sign-up';
 import { useSessionWriter } from './use-session-writer';
@@ -12,6 +13,10 @@ import { useSessionWriter } from './use-session-writer';
 export function useSignUpMutation() {
   const write = useSessionWriter();
   return useMutation({
+    // The sign-up emails a link: no mark of an earlier trip to Google may take its code for
+    // Google's (dropGoogleAttempt). Here, not in signUp: sign-up.ts is also the Account tab's, and
+    // the mark's code in that chunk too would put the page's opening over its budget (check-build).
+    onMutate: () => dropGoogleAttempt(),
     mutationFn: signUp,
     // An email to confirm: kept, so the code is asked for again if the page closes meanwhile.
     onSuccess: (result, input) => {

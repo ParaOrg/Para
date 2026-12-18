@@ -30,9 +30,9 @@ export function keepGoogleAttempt(attempt: GoogleAttempt): void {
 }
 
 /**
- * Drops the mark: the sign-in never left, its answer has been used, or it was given up on. Every
- * flow that emails a link calls this as it starts: under PKCE the link's code comes back to this
- * page like Google's, and a mark still kept would have it exchanged as Google's.
+ * Drops the mark: the sign-in never left, its answer has been used, or it was given up on. A
+ * sign-up's email, sent or sent again, calls this as it starts: under PKCE its link's code comes
+ * back to this page like Google's, and a mark still kept would have it exchanged as Google's.
  */
 export function dropGoogleAttempt(): void {
   try {
