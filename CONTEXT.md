@@ -355,25 +355,26 @@ on a route running mainly east–west. Vice Versa turns every route at once.
 A hintuan's card goes by the compass alone. The studio shows each route as
 drawn, outbound first.
 
-**Near you** / **Around here** (on the public map):
+**Routes near** (on the public map):
 With no card open, the routes a commuter can catch within 400 m, in a straight
-line, of their own place while the camera is on them (Near you), or of the
-centre circle once they have moved the map (Around here; the locate button
-brings Near you back). A heading per hintuan or terminal to board at, nearest
-first, with the walk there ("3 min walk · 220 m", at 80 m a minute), then its
-directions as RouteCards: each direction at its nearest place only, so both ways
-of a route can show. A direction is boarded at its own start and at every
-place it passes, never at the place it goes to; a loop at every place. Only
-the modes the map's filter shows. With none within 400 m, the nearest three
-within 2 km. Above the explore cards, in their sheet. Worked out on the phone
-from the published map; the place never leaves it (ADR 0004).
+line, of their own place while the camera is on them, or of the centre circle
+once they have moved the map (the locate button brings their own place back).
+Two routes at most, nearest place to board first, each route once, by its
+direction boarded nearest, shown as plain RouteCards above the explore cards,
+in their sheet, with no title or walk of their own: a recommendation, not a
+list. A direction is boarded at its own start and at every place it passes,
+never at the place it goes to; a loop at every place. Only the modes the map's
+filter shows. With none within 400 m, or the map further out than zoom 12.5,
+the explore cards alone.
+Worked out on the phone from the published map; the place never leaves it
+(ADR 0004).
 _Avoid_: nearby stops, routes near me
 
 **Centre circle**:
 The ring at the centre of the map in sight, above the sheet, 400 m in radius on
-the ground, shown once the commuter moves the map: what Around here lists. It
-hides while a card is open, and further out than zoom 12.5, where the sheet
-asks to zoom in. A tilted map draws it squashed, as the ground lies.
+the ground, shown once the commuter moves the map: whose routes near the sheet
+offers. It hides while a card is open, and further out than zoom 12.5, where
+nothing is offered. A tilted map draws it squashed, as the ground lies.
 
 **Stripe** (on the public map):
 A road mode's line on a road from zoom 15, in its card's colour, beside the

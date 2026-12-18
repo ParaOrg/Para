@@ -301,18 +301,31 @@ check(
   (await mode()) === 'TrackedLocation' && (await button.getAttribute('data-state')) === 'on',
   `${await mode()}`,
 );
-// The camera on them, the idle sheet lists what they can catch near them (IdleSheet), and the
-// centre circle stays hidden: it is for a map they moved.
-const nearbyTitle = () =>
-  page
-    .locator('[data-testid="nearby-title"]')
-    .textContent({ timeout: 1000 })
-    .catch(() => null);
+// The camera on them, the idle sheet leads with what they can catch near them (IdleSheet): plain
+// RouteCards, two routes at most, with no title, place, walk or footnote of their own; and the
+// centre circle stays hidden: it is for a map they moved. Read child by child.
+const nearShape = () =>
+  page.evaluate(() => {
+    const near = document.querySelector('[data-testid="nearby-routes"]');
+    if (!near) return null;
+    return [...near.children].map((el) =>
+      el.tagName === 'H2' && el.classList.contains('sr-only')
+        ? 'sr-heading'
+        : (el.getAttribute('data-testid') ?? el.tagName),
+    );
+  });
+const nearRows = () =>
+  page.locator('[data-testid="nearby-routes"] [data-testid="near-item"]').count();
+await until(async () => ((await nearShape()) ?? []).includes('near-origin'), 8000);
+const shape = (await nearShape()) ?? [];
 check(
-  '  the sheet lists the routes near them, Near you, with no circle',
-  (await until(async () => (await nearbyTitle()) === 'Near you', 8000)) &&
+  '  the sheet leads with plain RouteCards near them, two routes at most, and no circle',
+  shape[0] === 'sr-heading' &&
+    shape.length > 1 &&
+    shape.slice(1).every((child) => child === 'near-origin') &&
+    (await nearRows()) <= 2 &&
     (await page.locator('[data-testid="nearby-circle"][data-shown]').count()) === 0,
-  `${await nearbyTitle()}`,
+  `${JSON.stringify(shape)}, ${await nearRows()} rows`,
 );
 
 // A walk east at 2 m/s: one fix a second.
@@ -599,6 +612,9 @@ const onLine = await page.evaluate(async () => {
 if (!onLine) {
   check('a route tapped: the dot gazes at it', false, 'no route line on the map');
 } else {
+  // The routes near lead the explore cards, which open whole may reach the map's middle: lowered.
+  const lower = page.getByRole('button', { name: 'Lower these cards' });
+  if (await lower.count()) await lower.evaluate((el) => el.click());
   await mapIdle(page);
   const [tx, ty] = await page.evaluate((c) => Object.values(window.__map.project(c)), onLine);
   // Read in the page, not over round trips that the tap's busiest seconds

@@ -1,14 +1,13 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { Suspense, useState } from 'react';
 
-import { NearbyRoutes, type NearbyRoutesState } from '@/features/routes/cards/nearby-routes';
+import { NearbyRoutes } from '@/features/routes/cards/nearby-routes';
 import { NearbyCircle } from '@/features/routes/map/nearby-circle';
 import type { Hotspot, HotspotLink } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
 import { passesModePicks, type ModePicks } from '@/features/routes/model/mode-filter';
-import { nearbyTitle } from '@/features/routes/model/nearby-from';
 import type { Direction } from '@/features/routes/model/routes';
-import { routesNearby } from '@/features/routes/model/routes-nearby';
+import { routesNearby, type NearbyPlace } from '@/features/routes/model/routes-nearby';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 
 import { ExploreCards } from './lazy-parts';
@@ -29,23 +28,21 @@ interface IdleSheetProps {
   onLocate: () => void;
 }
 
-/** What the sheet shows above the explore cards: nothing while there is no point or no map yet. */
-function stateOf({ near, saved, hotspots }: IdleSheetProps): NearbyRoutesState | null {
-  if (!near.at || saved.directions.length === 0 || hotspots.hotspots.length === 0) return null;
-  if (near.isFar) return { kind: 'zoom-in' };
-  const { hotspots: boxes, links } = hotspots;
-  // The modes the map is filtered to (MapFilter), so the list never offers a route the map hides.
+/** The routes to offer: none with no point, no map yet, the map too far out, or nothing near. */
+function placesOf({ near, saved, hotspots }: IdleSheetProps): NearbyPlace<Direction>[] {
+  if (!near.at || near.isFar) return [];
+  // The modes the map is filtered to (MapFilter), so the sheet never offers a route the map hides.
   const keep = (v: Direction) => passesModePicks(v, saved.modePicks);
-  const nearby = routesNearby(near.at, boxes, links, saved.directions, keep);
-  return { kind: 'routes', nearby };
+  return routesNearby(near.at, hotspots.hotspots, hotspots.links, saved.directions, keep);
 }
 
 /**
- * The public map with nothing open: the routes near the commuter or around the centre circle
- * (NearbyRoutes) above the ways to explore and the donation card, in the one sheet
- * (ExploreCards); and the circle itself while the commuter looks around (NearbyCircle). Worked
- * out here, on the phone, from the published map the page already holds. Always drawn, so the
- * circle hears a move made while a card is up, and the sheet's rest outlives the cards.
+ * The public map with nothing open: the routes near the commuter or around the centre circle as
+ * plain RouteCards (NearbyRoutes) above the ways to explore and the donation card, in the one
+ * sheet (ExploreCards), and with none to offer the two cards alone; and the circle itself while
+ * the commuter looks around (NearbyCircle). Worked out here, on the phone, from the published map
+ * the page already holds. Always drawn, so the circle hears a move made while a card is up, and
+ * the sheet's rest outlives the cards.
  */
 export function IdleSheet(props: IdleSheetProps) {
   const { map, near, cards, onRoute, onLocate } = props;
@@ -53,8 +50,7 @@ export function IdleSheet(props: IdleSheetProps) {
   const [rest, setRest] = useState<ExploreRest>('open');
   if (cards.open && rest === 'open') setRest('low');
   // Worked out only while the sheet shows: a card's moves render the page, and this with it.
-  const state = cards.open ? null : stateOf(props);
-  const title = near.from && nearbyTitle(near.from);
+  const places = cards.open ? [] : placesOf(props);
   return (
     <>
       <NearbyCircle
@@ -69,15 +65,7 @@ export function IdleSheet(props: IdleSheetProps) {
             onLocate={onLocate}
             startsAt={rest}
             onRest={(snap) => cards.setIdleSnap(snap)}
-            lead={
-              state && title
-                ? (exploreCards) => (
-                    <NearbyRoutes title={title} state={state} onRoute={onRoute}>
-                      {exploreCards}
-                    </NearbyRoutes>
-                  )
-                : undefined
-            }
+            lead={places.length > 0 && <NearbyRoutes places={places} onRoute={onRoute} />}
           />
         </Suspense>
       )}

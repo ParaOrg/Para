@@ -121,7 +121,7 @@ export function PublicMapApp() {
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  const near = useRoutesNear(); // "Near you", or "Around here" round the circle (IdleSheet).
+  const near = useRoutesNear(); // Near the commuter, or round the centre circle (IdleSheet).
   const { where, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);

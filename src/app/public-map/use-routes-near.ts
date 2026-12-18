@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { nearbyFrom, type NearbyFrom } from '@/features/routes/model/nearby-from';
+import { nearbyFrom } from '@/features/routes/model/nearby-from';
 import { NEARBY_MIN_ZOOM, hasMovedEnough } from '@/features/routes/model/routes-nearby';
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -11,13 +11,11 @@ interface Circle {
 }
 
 export interface RoutesNear {
-  /** Where the sheet lists from: near the commuter, around the circle, or nothing. */
-  from: NearbyFrom;
   /** The circle is drawn: the commuter moved the map off themselves (nearbyFrom). */
   isCircleShown: boolean;
-  /** The point listed from; null until there is one. */
+  /** The point routes are offered near; null until there is one. */
   at: LngLat | null;
-  /** Around the circle, with the map further out than NEARBY_MIN_ZOOM: the sheet asks to zoom in. */
+  /** Around the circle, with the map further out than NEARBY_MIN_ZOOM: nothing is offered. */
   isFar: boolean;
   /** The commuter's place as CommuterLocation tells it: the first fix, then each 50 m. */
   locate: (at: LngLat | null) => void;
@@ -30,12 +28,13 @@ export interface RoutesNear {
 }
 
 /**
- * The public map's "Near you" and "Around here": which point the idle sheet lists routes near, kept
- * in memory on the phone alone (ADR 0004). Each piece changes only when the routes could: the
- * commuter's place each 50 m, the circle's centre once it moved 50 m or crossed NEARBY_MIN_ZOOM,
- * so a fix or a small nudge of the map does not render the page. The circle's first pan off the
- * commuter keeps Near you listed till the map rests, so the sheet does not empty under the finger;
- * a later pan keeps the last circle's list till then. Back on the commuter, the circle is let go.
+ * Which point the public map's idle sheet offers routes near: the commuter's own place, or the
+ * centre circle once they have moved the map, kept in memory on the phone alone (ADR 0004). Each
+ * piece changes only when the routes could: the commuter's place each 50 m, the circle's centre
+ * once it moved 50 m or crossed NEARBY_MIN_ZOOM, so a fix or a small nudge of the map does not
+ * render the page. The circle's first pan off the commuter keeps their routes till the map rests,
+ * so the sheet does not change under the finger; a later pan keeps the last circle's till then.
+ * Back on the commuter, the circle is let go.
  */
 export function useRoutesNear(): RoutesNear {
   const [commuterAt, setCommuterAt] = useState<LngLat | null>(null);
@@ -59,7 +58,6 @@ export function useRoutesNear(): RoutesNear {
   };
 
   return {
-    from,
     isCircleShown: live === 'circle',
     at: from === 'commuter' ? commuterAt : from === 'circle' ? circle.at : null,
     isFar: from === 'circle' && circle.isFar,

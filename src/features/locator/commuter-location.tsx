@@ -50,7 +50,7 @@ interface Props {
   onWhere?: (where: CommuterWhere | null) => void;
   /** What the locator has to say, for the page's problem toast; null once a fix comes (Locator). */
   onNote?: (note: LocatorNote | null) => void;
-  onFollowingChange?: (isOnCommuter: boolean) => void; // The camera on them or let go ("Near you").
+  onFollowingChange?: (isOnCommuter: boolean) => void; // Camera on them or let go (useRoutesNear).
 }
 
 /**

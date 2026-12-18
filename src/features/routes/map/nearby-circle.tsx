@@ -22,14 +22,14 @@ interface NearbyCircleProps {
 
 /**
  * The circle at the centre of the map the commuter can see, above the idle sheet (`--dock-foot`,
- * use-explore-sheet.ts), NEARBY_RADIUS_M in radius on the ground: what "Around here" lists. A
+ * use-explore-sheet.ts), NEARBY_RADIUS_M in radius on the ground: whose routes the sheet offers. A
  * DOM overlay, not a map layer: it stays put on the screen as the map moves under it, so a pan
  * moves nothing but the map, and a zoom, tilt or turn writes one shape a frame, outside React: the
  * ground circle as the tilted map squashes it (groundEllipse). Once it no longer fits the map in
- * view, only its centre dot shows: the places listed then reach past the screen's edge anyway, and
- * a ring cut off by the edge reads as a wall. Where it stands is read as a move starts and as the
- * map comes to rest, never as the sheet changes height, so the routes listed and the circle drawn
- * always agree. Further out than NEARBY_MIN_ZOOM it hides: the sheet asks to zoom in.
+ * view, only its centre dot shows: the places offered then reach past the screen's edge anyway,
+ * and a ring cut off by the edge reads as a wall. Where it stands is read as a move starts and as
+ * the map comes to rest, never as the sheet changes height, so the routes offered and the circle
+ * drawn always agree. Further out than NEARBY_MIN_ZOOM it hides, and nothing is offered.
  */
 export function NearbyCircle({ map, isShown, onMoved, onSettle }: NearbyCircleProps) {
   const frame = useRef<HTMLDivElement>(null);

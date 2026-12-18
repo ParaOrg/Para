@@ -59,7 +59,7 @@ export const Tilted: Story = {
   ),
 };
 
-/** A card is open, or the camera is on the commuter ("Near you"): no circle. */
+/** A card is open, or the camera is on the commuter: no circle. */
 export const Hidden: Story = {
   args: { isShown: false },
   play: async ({ canvasElement }) => {
@@ -67,7 +67,7 @@ export const Hidden: Story = {
   },
 };
 
-/** Further out than NEARBY_MIN_ZOOM: the ring hides and the sheet asks to zoom in. */
+/** Further out than NEARBY_MIN_ZOOM: the ring hides, and the sheet offers no routes. */
 export const Far: Story = {
   play: async ({ canvasElement }) => {
     const ring = ringOf(canvasElement);

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { NearbyRoutes } from '@/features/routes/cards/nearby-routes';
+import { NEARBY_STORY_PLACES } from '@/features/routes/cards/nearby-routes-story-data';
 
 import { ExploreCards } from './explore-cards';
 
@@ -87,25 +88,22 @@ export const OnWideMap: Story = {
 };
 
 /**
- * The routes near above them, in the same sheet (IdleSheet): here the circle's "zoom in", the
- * shortest of its states. Lowered, 80 show its title.
+ * Routes near (NearbyRoutes) leading the same sheet: plain RouteCards first, then the two cards,
+ * with no title of their own; the sheet still drags to Low and back, and nothing in it scrolls.
  */
 export const OnPhoneWithRoutesNear: Story = {
   decorators: [mapOf('w-98.25')],
-  args: {
-    lead: (cards) => (
-      <NearbyRoutes title="Around here" state={{ kind: 'zoom-in' }} onRoute={fn()}>
-        {cards}
-      </NearbyRoutes>
-    ),
-  },
+  args: { lead: <NearbyRoutes places={NEARBY_STORY_PLACES} onRoute={fn()} /> },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const headings = canvas.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    await expect(headings).toEqual([
-      'Around here',
-      'Ways to explore our app',
-      'Help make Para better',
-    ]);
+    const cards = canvas.getByTestId('explore-cards');
+    await expect(cards.firstElementChild?.nextElementSibling).toBe(
+      canvas.getByTestId('nearby-routes'),
+    );
+    await expect(canvas.getAllByTestId('near-origin')).toHaveLength(2);
+    await expect(canvas.queryByText(/Around here|Near you|min walk/)).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Ways to explore our app' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Lower these cards' }));
+    await expect(cards).toHaveAttribute('data-rest', 'low');
   },
 };

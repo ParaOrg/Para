@@ -35,14 +35,14 @@ const LOW_Y = `calc(100% - ${LOW_PX}px - env(safe-area-inset-bottom))`;
 const LOW_FOOT = `calc(${LOW_PX}px + env(safe-area-inset-bottom))`;
 
 /**
- * The explore cards as a sheet with two rests (Figma FirstCard, 4885:40725 and 4885:41191): they
- * open whole, and a drag takes them to Low 80 or back, never resting between (twoRestFor). They
- * never close, and only the routes near, when they lead, scroll (NearbyRoutes). Along the bottom
- * they are the foot the locate-me column stands on (`--dock-foot`, locator.tsx), at rest and as a
- * finger moves them; floating in the corner they are still and leave the foot alone. Where they
- * rest goes to `onRest` as the height a sheet opening over them takes: open, theirs as a share of
- * the map; at Low or floating, Low. They start where the page says (`startsAt`): whole on a first
- * visit, at Low as a card closes.
+ * The explore cards as a sheet with two rests (Figma FirstCard, 4885:40725 and 4885:41191; the
+ * owner, 2026-11-25): they open whole, and a drag takes them to Low 80 or back, never resting
+ * between (twoRestFor). They never close and nothing in them scrolls. Along the bottom they are
+ * the foot the locate-me column stands on (`--dock-foot`, locator.tsx), at rest and as a finger
+ * moves them; floating in the corner they are still and leave the foot alone. Where they rest goes
+ * to `onRest` as the height a sheet opening over them takes: open, theirs as a share of the map;
+ * at Low or floating, Low. They start where the page says (`startsAt`): whole on a first visit, at
+ * Low as a card closes (the owner, 2026-11-26).
  */
 export function useExploreSheet(
   own: RefObject<HTMLDivElement | null>,
