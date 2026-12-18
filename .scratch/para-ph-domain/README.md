@@ -1,25 +1,27 @@
 # Moving Para to para.ph
 
-Status: needs-info (owner: the decisions below)
+Status: ready-for-agent (two owner questions remain, at the end)
 Type: plan
 Who: the owner (dashboard steps) and Opus sessions (the pull requests)
+
+**Decided 2026-12-18:** the owner chose D1 to D8. D1–D3 and D5–D8 are as recommended. D4 changed: there is no window and no notice. The old `/contribute/` redirects to para.ph in the switch release.
 
 ## In five lines
 
 1. Para moves from `www.para-commute.org` to **`para.ph`**, and its tiles from `tiles.para-commute.org` to **`tiles.para.ph`**. Both stay on the same Cloudflare account and the same two Workers. Only the addresses change.
 2. We set para.ph up beside the old address first, with no one noticing. Then one release makes para.ph the address. Then the old address sends people on with a redirect that keeps the path.
 3. Do it **before the public launch**. The map shows Coming soon and is hidden from search engines, so there are no installed map apps, rankings or bookmarks to lose. It will never be cheaper.
-4. People who use the contributor page in a browser will be signed out, because a browser keeps sign-ins for one address only. Their unsent rides stay behind at the old address. A 30-day window and a short notice fix that. The Android app is not affected: it keeps its own storage.
+4. People who use the contributor page in a browser will be signed out, because a browser keeps sign-ins for one address only. The old `/contribute/` redirects to para.ph at once (D4), so rides they haven't sent by then are lost. The Android app is not affected: it keeps its own storage.
 5. **Keep para-commute.org for years.** The Android apps people already have read the map from that address, and so do the posters' QR codes. If the domain ever lapsed, someone else could buy it and serve those phones a fake map. It renews on **2026-12-23**, in 5 days.
 
-## Decisions for you
+## Decisions (decided 2026-12-18)
 
-| # | Question | My recommendation |
+| # | Question | Decision |
 | --- | --- | --- |
 | D1 | Is the site at `para.ph` or at `www.para.ph`? | **`para.ph`.** It is shorter, it is what people will type and what a signboard can print, and Cloudflare serves a bare domain as well as a `www` one. `www.para.ph` sends people to `para.ph` and keeps the path. |
 | D2 | Do the tiles move to `tiles.para.ph`? | **Yes.** Otherwise the new site depends on the old domain for good. We set it up first, switch at the same release, and keep the old tiles address working for 3 months. |
 | D3 | When? | **Now, before launch.** The steps take about a week of calendar time. Most of that is waiting for releases. |
-| D4 | Contributors who use the page in a browser at the old address: give them a window, or move them at once? | **A 30-day window.** The old `/contribute/` keeps working, with a one-line notice: "Para has moved to para.ph. Your saved rides are sending; then tap to continue there." The words and look are yours to give (see Open questions). After 30 days it redirects too. |
+| D4 | Contributors who use the page in a browser at the old address: give them a window, or move them at once? | **Move them at once** (the owner's choice; the recommendation was a 30-day window). No window and no "moved" notice. In the switch release the old `/contribute/` answers a redirect to `https://para.ph/contribute/`, like every other page. `/contribute/sw.js` there is not redirected: it becomes a retiring worker that removes the old offline copy. **The cost:** browser contributors are signed out; those with only an anonymous account start a new, empty history on para.ph; rides still unsent in a browser at the old address are lost unless they are sent before the switch. The Android app is not affected. |
 | D5 | How long do we keep para-commute.org? | **At least 2 years, and while any Android app older than the switch may still be in use.** Keep auto-renew on. Old apps, posters and links depend on it, and a lapsed domain could be bought and misused. |
 | D6 | Does the email sender (Resend) move to para.ph? | **Yes, at the switch,** so the codes people get come from the address they use. Until then the old sender keeps working. |
 | D7 | Does the studio keep its path, `para.ph/studio/`? | **Yes, for now.** A host of its own (`studio.para.ph`, the idea in `.scratch/studio-private/`) is a separate change. |
@@ -93,10 +95,9 @@ Facts I took from `docs/operations.md`, not from the live dashboards:
 - **Studio editors** sign in again on para.ph. A drawing they haven't saved yet is kept only in the browser at the old address (`studio/drawing/draft.ts`), so editors should save their work before the switch.
 - **Contributors with an email account** sign in again on para.ph. Their rides are already in the database, so nothing is lost.
 - **Contributors without an account** (the phone's anonymous account) can't sign back in to it. Their sent rides stay in the database. On para.ph, though, they start with a new account and an empty history.
-  - The fix already exists: making an account turns the anonymous one into a permanent one with the same id (`contribute/api/sign-up.ts`).
-  - So the notice on the old page says: "make an account first to keep your history".
-- **Unsent rides** wait in the old address's own storage. Only the old page can send them, which is why `/contribute/` stays open there for the window (D4).
-- **Offline copies.** The contributor page keeps an offline copy of itself (`/contribute/sw.js`). If we redirected that file, the browser would stop updating the copy and keep showing the old page, even without a connection. So `/sw.js` and `/contribute/sw.js` at the old address are never redirected. At the end of the window, `/contribute/sw.js` there becomes a "retiring" worker that removes the offline copy, the way `/sw.js` already retires the old map app.
+  - Making an account before the switch keeps the history: it turns the anonymous account into a permanent one with the same id (`contribute/api/sign-up.ts`). With no notice (D4), nothing on the page tells them so.
+- **Unsent rides** wait in the old address's own storage. Only the old page can send them, and from the switch release on, the old `/contribute/` redirects to para.ph (D4). So rides still unsent in a browser at the old address are lost unless they are sent before the switch.
+- **Offline copies.** The contributor page keeps an offline copy of itself (`/contribute/sw.js`). If we redirected that file, the browser would stop updating the copy and keep showing the old page, even without a connection. So `/sw.js` and `/contribute/sw.js` at the old address are never redirected. In the switch release, `/contribute/sw.js` there becomes a "retiring" worker that removes the offline copy, the way `/sw.js` already retires the old map app (`workers/site/src/retiring-worker.ts`). Its open windows then reload, reach the network and are redirected to para.ph.
 - **The installed map app.** A new address means a fresh install and fresh caches. Today nobody has one from production (Coming soon, and the old one is already retired), so there is nothing to move. The app's manifest uses relative paths (`id`, `start_url` and `scope` are `/`), so nothing in it names a host.
 
 **The Android app.**
@@ -123,7 +124,7 @@ Facts I took from `docs/operations.md`, not from the live dashboards:
 - **`www.para-commute.org` is redirected by the site Worker** (code), because it needs three different answers:
   - pages get a redirect to `para.ph`, same path and query;
   - files (`/assets/`, `/data/`, icons) keep being served, for old Android apps and for any old page still open;
-  - `/sw.js` and `/contribute/sw.js` are never redirected.
+  - `/sw.js` and `/contribute/sw.js` are never redirected: both answer a retiring worker.
 
   A dashboard rule can't do that safely. It would also redirect the page's own scripts to another address, where the browser refuses to load them.
 - **302 first, 301 after a week.** A browser remembers a 301 for good, so a mistake in the first days couldn't be undone. Once the checks pass, the redirect becomes 301 (permanent).
@@ -141,7 +142,7 @@ Facts I took from `docs/operations.md`, not from the live dashboards:
 
 - **O1.** Namecheap: check that `para-commute.org` renews on 2026-12-23. Auto-renew should be on, with a card that is still valid. Leave the registrar lock on.
 - **O2.** Write down para.ph's registrar, expiry date, auto-renew and lock status, and tell the session doing PR 6. It goes in `docs/operations.md`.
-- **O3.** Answer D1 to D8.
+- **O3.** Answer D1 to D8. Done 2026-12-18.
 
 ### Phase 1: para.ph exists, nobody is sent there
 
@@ -196,13 +197,12 @@ Code, which sessions do:
   - Files: `src/features/contribute/common/public-site.ts` (`https://para.ph`), `.env.production` (`VITE_BASEMAP_HOST=https://tiles.para.ph`), `src/features/contribute/history/draw-ride-summary.ts` (`para.ph`), `workers/site/src/signboards.ts`, `public/data/signboards/LICENSE.md`, `scripts/checks/storybook-play.mjs`, `scripts/research/load-test.mjs`, the two stories, and the unit tests that check these.
   - The ride picture's text is a copy change. Tell me if you'd rather see it first.
 - **PR 4. "The old address sends pages to para.ph"**
-  - Files: `workers/site/src/` (a small new module beside `coming-soon.ts`, and `index.ts`), with unit tests.
+  - Files: `workers/site/src/` (a small new module beside `coming-soon.ts`, `retiring-worker.ts` or a sibling for the contributor page's worker, and `index.ts`), with unit tests.
   - Only on `www.para-commute.org`, all of these at once:
-    - pages answer a **302** to `https://para.ph` with the same path and query;
-    - files are served as now;
-    - `/sw.js` keeps the retiring worker;
-    - `/contribute/` and `/contribute/sw.js` keep working for the window (D4).
-- **PR 5. "Moved" notice on the old contributor page.** It shows only on the old address, from your words and design. Files are in `src/features/contribute/notices/`.
+    - pages, `/contribute/` included, answer a **302** to `https://para.ph` with the same path and query;
+    - files, `/data/` included, are served as now;
+    - `/sw.js` keeps the retiring worker, and `/contribute/sw.js` becomes one: it removes the contributor page's offline copy (`para-contribute-*`) and reloads its windows, which then reach the redirect.
+- PR 5 (a "moved" notice on the old contributor page) was dropped with D4.
 - **PR 6. Docs:** `docs/operations.md` (zones, addresses, runbooks, renewals, the deploy token's zone), `workers/*/README.md`, `CONTEXT.md`, `README.md`, and the ADR 0007 amendment.
 - **PR 7. The watch** (`scripts/watch/checks.mjs`, `watch.mjs`, `tests/unit/watch-checks-test.mjs`):
   - it checks `para.ph`, and that `www.para.ph`, `para-commute.org` and `www.para-commute.org` all lead to it;
@@ -211,18 +211,22 @@ Code, which sessions do:
   It must land in the same release as PR 3, or the watch raises false alerts.
 - **PR 8. Workflows** (`deploy.yml`, `deploy-tiles.yml`, `watch.yml`): comments and summary lines only. It merges alone, as `.github/` changes do.
 
-PRs 3, 4, 5 and 7 reach `main` together in one release. Then, **the same hour**, the owner steps:
+**The cost of D4, in one line:** browser contributors are signed out, anonymous-only histories start over on para.ph, and rides still unsent in a browser at the old address are lost unless sent before the switch. The Android app is unaffected.
+
+PRs 3, 4 and 7 reach `main` together in one release. Then, **the same hour**, the owner steps:
 
 - **O13. Supabase** → URL Configuration: change **Site URL** to `https://para.ph`. Keep `https://www.para-commute.org/**` in Redirect URLs, because older Android apps still send their links there.
-- **O14. Supabase** → Authentication → Emails → the "Your Para code" template: change `para-commute.org` in the footer to `para.ph`. If D6 is yes, also set the sender to an address at para.ph in the SMTP settings, after Resend shows the domain as Verified.
+- **O14. Supabase** → Authentication → Emails → the "Your Para code" template: change `para-commute.org` in the footer to `para.ph`. Also (D6) set the sender to an address at para.ph in the SMTP settings, after Resend shows the domain as Verified.
 - **O15.** Cloudflare → `para-commute.org` → Redirect Rules: edit the bare-domain rule's target to `https://para.ph/${1}`, status **302** for now.
 - **O16.** Tell the coordinator. A session runs the checks below, then a **new Android app release** ships with `para.ph`.
 
 **Checks after the switch:**
 
 - `para-commute.org` and `www.para-commute.org/any/path?x=1` end at `para.ph/any/path?x=1`.
-- `www.para-commute.org/data/index.v6.json` still answers JSON.
-- The old `/contribute/` works and shows the notice.
+- `www.para-commute.org/data/index.v6.json` still answers JSON, with no redirect.
+- `www.para-commute.org/contribute/` answers 302 to `https://para.ph/contribute/`.
+- `www.para-commute.org/sw.js` and `/contribute/sw.js` answer 200 with JavaScript (the retiring workers), not a redirect.
+- A browser that had the old contributor page open, or its offline copy, ends on `para.ph/contribute/` after a reload.
 - A password reset email arrives, and its link lands on para.ph.
 - The studio's sign-in works on para.ph.
 - The map draws from `tiles.para.ph` on staging.
@@ -237,12 +241,10 @@ PRs 3, 4, 5 and 7 reach `main` together in one release. Then, **the same hour**,
 ### Phase 3: one week later
 
 - **O17.** Change the two dashboard redirects (O9 and O15) to **301**.
-- **PR 9:** PR 4's page redirect becomes 301.
+- **PR 9:** PR 4's page redirect becomes 301. The two `sw.js` files stay unredirected.
+- **O18.** Optional: remove `para-commute.org` from Turnstile, since no page there asks for it any more (keep it in Supabase until old apps are gone).
 
-### Phase 4: after the window (30 days)
-
-- **PR 10.** On the old address, `/contribute/` redirects too, and `/contribute/sw.js` answers with a retiring worker that removes the offline copy. Files under `/data/` keep being served, for old Android apps.
-- **O18.** Optional: remove `para-commute.org` from Turnstile (keep it in Supabase until old apps are gone).
+Phase 4 (the end of a 30-day window, and its PR 10) was dropped with D4: its work is in PR 4.
 
 ### Phase 5: after 3 months
 
@@ -255,8 +257,8 @@ PRs 3, 4, 5 and 7 reach `main` together in one release. Then, **the same hour**,
 | Risk | What could happen | What prevents it |
 | --- | --- | --- |
 | The old domain lapses | Old Android apps and posters reach whoever buys it, and could be served a fake map | O1 now, D5, auto-renew, a yearly check in `operations.md` |
-| Contributors lose unsent rides or their anonymous history | Their rides stay at the old address, which they can no longer open | The 30-day window, the notice (PR 5), "make an account first" |
-| Old offline copy is stuck | The old contributor page keeps loading from its offline copy and never updates | The `sw.js` files are never redirected, and a retiring worker comes at the end of the window (PR 10) |
+| Contributors lose unsent rides or their anonymous history | Their rides stay at the old address, which they can no longer open | Accepted by the owner (D4). Only browser contributors at the old address; the Android app is unaffected. Rides sent, or an account made, before the switch are kept |
+| Old offline copy is stuck | The old contributor page keeps loading from its offline copy and never updates | The `sw.js` files are never redirected, and `/contribute/sw.js` becomes a retiring worker in the switch release (PR 4) |
 | The studio is open on para.ph without a login | Anyone could open the editor | PR 2 waits for O6. The Worker serves the studio only on the hosts it names. The database's own rules still apply |
 | No basemap on para.ph | The map draws with no streets | PR 1 (tiles allow para.ph) reaches `main` before PR 3. The build check holds the content policy to the tiles host |
 | Sign-in links land in the wrong place | An emailed link goes to the Site URL and the sign-in fails without a word | O5 before the switch. Old entries are never removed while old apps exist |
@@ -268,7 +270,7 @@ PRs 3, 4, 5 and 7 reach `main` together in one release. Then, **the same hour**,
 
 ## Open questions for you
 
-1. D1 to D8 above.
-2. The words and look of the "Para has moved" notice on the old contributor page (D4). One line and one button is enough. A Figma frame, or just the words, is fine.
-3. Does your Cloudflare dashboard show `www.para-commute.org` under the `para` Worker as a **Route** or as a **Custom domain**? The steps above use routes, the method proven with our deploys.
-4. para.ph's registrar, its expiry date, and whether auto-renew and the lock are on (O2).
+D1 to D8 were decided on 2026-12-18, and with D4 there is no notice to word or design. Two remain:
+
+1. Does your Cloudflare dashboard show `www.para-commute.org` under the `para` Worker as a **Route** or as a **Custom domain**? The steps above use routes, the method proven with our deploys.
+2. para.ph's registrar, its expiry date, and whether auto-renew and the lock are on (O2).
