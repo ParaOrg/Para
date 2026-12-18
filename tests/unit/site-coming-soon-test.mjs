@@ -69,16 +69,19 @@ test('files are served as they are: scripts, data, pictures, robots.txt', () => 
 
 /**
  * A stand-in for the assets binding: the map's page, 200, for any address it is not told
- * otherwise, and 304 for a request to / carrying the map page's validator `etag`.
+ * otherwise, and 304 for a request to `etagPath` carrying the page's validator `etag`.
  */
-function assets(pages = {}, { etag } = {}) {
+function assets(pages = {}, { etag, etagPath = '/' } = {}) {
   const asked = [];
+  const methods = [];
   return {
     asked,
+    methods,
     fetch: async (request) => {
       const { pathname } = new URL(request.url);
       asked.push(pathname);
-      if (etag && pathname === '/' && request.headers.get('if-none-match') === etag) {
+      methods.push(request.method);
+      if (etag && pathname === etagPath && request.headers.get('if-none-match') === etag) {
         return new Response(null, { status: 304 });
       }
       const page = pages[pathname] ?? { body: 'the map', type: 'text/html' };
@@ -181,6 +184,29 @@ test("on the Worker's workers.dev host, the editor and any page under it are Com
     assets(COMING_SOON),
   );
   assert.equal(await contributor.text(), 'the map');
+});
+
+test("on the Worker's workers.dev host, a browser that kept the editor gets Coming soon, never a 304", async () => {
+  const binding = assets(COMING_SOON, { etag: '"editor"', etagPath: '/studio/' });
+  const request = new Request(`https://${WORKERS_DEV}/studio/`, {
+    headers: { 'if-none-match': '"editor"' },
+  });
+  const response = await servePage(request, binding);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'coming soon');
+  assert.equal(binding.asked.at(-1), COMING_SOON_PATH);
+});
+
+test("on the Worker's workers.dev host, a HEAD for the editor is answered with Coming soon's", async () => {
+  const binding = assets(COMING_SOON);
+  const response = await servePage(
+    new Request(`https://${WORKERS_DEV}/studio/`, { method: 'HEAD' }),
+    binding,
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex');
+  assert.equal(binding.asked.at(-1), COMING_SOON_PATH);
+  assert.deepEqual(binding.methods, ['HEAD', 'HEAD']);
 });
 
 test('on the production site, a redirect the files answer with is passed on as it is', async () => {

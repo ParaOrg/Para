@@ -6,7 +6,9 @@ Written 2026-12-18, from the owner's question "can we hide the studio code base,
 
 ## Where things stand
 
-- **The live studio** is at `www.para-commute.org/studio/` behind a Cloudflare Access login (the owner sets it in the dashboard). The site Worker shows Coming soon for `/studio/` on every other production host (`workers/site/src/coming-soon.ts`). The bare domain redirects to `www` at the zone, before the Worker.
+- **The live studio** is at `www.para-commute.org/studio/` behind a Cloudflare Access login (the Editors policy, a one-time PIN by email). Access has been on since 2026-12-18 and was checked from outside that day: `/studio/`, `/studio`, `/STUDIO/`, `/%73tudio/`, `/x/../studio/`, `/studio/./`, `/studio/index.html` and ports 8443, 2053 and 2083 all answer 302 to the Access login.
+- **Every other production host shows Coming soon for `/studio/`.** The site Worker does it itself (`workers/site/src/coming-soon.ts`), so the studio stays shut on `para.para-ph-info.workers.dev` even if Access's one-click switch for that address is off or changed. The bare domain redirects to `www` at the zone, before the Worker.
+- **Previews and staging serve the studio without a login** (`<name>-para.para-ph-info.workers.dev`, `staging-para` among them) until the owner turns on Access for Preview URLs, one click in the Worker's settings.
 - **Its code is public.** This repository is public, so anyone can read `src/features/studio` and `src/app/studio`, build them, and get the very bundle names the site serves.
 - **No source maps ship.** Vite's `build.sourcemap` is off and the bundles carry no `sourceMappingURL`. `/.vite/manifest.json` is not served.
 - **Its bundles can be read without Access.** The studio's chunks under `/assets/` (`studio-<hash>.js`, its lazy chunks) are named only in `studio/index.html`, which Access now guards. Their names are 8-character content hashes, so they can't be guessed. But anyone who builds this repository gets the same names, and can then fetch them from production.
@@ -73,7 +75,7 @@ Options, best first:
 4. Move the code, stories and tests with `git mv` into a commit on the new repository (history stays in the public one).
 5. CI and the deploy workflow in the private repository: Access on its Previews, and the Cloudflare token as a secret.
 6. Supabase redirect URL, Turnstile hostname, and the Access application (owner).
-7. Remove the studio from the public repository: the code, `studio/index.html`, the Vite entry, the ESLint entries, the studio side of the build guards, and the `/studio/` rule in `_headers`. Add the redirect from `www/studio/` to the new host.
+7. Remove the studio from the public repository: the code, `studio/index.html`, the Vite entry, the ESLint entries, the studio side of the build guards, and the `/studio/*` rule in `_headers`. Add the redirect from `www/studio/` to the new host.
 8. Docs: `CLAUDE.md` (folder structure, import rules, data fetching: Supabase is then reached only by `contribute/api` here), `CONTEXT.md`, `docs/operations.md`, and an ADR for the split.
 
 ## Estimate

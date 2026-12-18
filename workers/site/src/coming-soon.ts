@@ -4,8 +4,9 @@
  * that reaches the Worker. Only the hosts that are meant to show the map keep it: every branch's
  * Preview and version preview (<name>-para.para-ph-info.workers.dev), the staging site among them,
  * and a local server. The list is of the map's hosts, not production's, so a name no one thought
- * of (www.para-commute.org. with its trailing dot) shows Coming soon. The editor (/studio/) and the
- * contributor page (/contribute/) work as before on every host.
+ * of (www.para-commute.org. with its trailing dot) shows Coming soon. The contributor page
+ * (/contribute/) works as before on every host; the editor (/studio/) is served on
+ * www.para-commute.org alone, behind a Cloudflare Access login, and on every Preview.
  *
  * The map's installed copy (its offline worker, /sw.js) is retired there too: see
  * retiring-worker.ts.
@@ -32,9 +33,10 @@ const KEPT_PAGES = [STUDIO_PAGE, '/contribute/', COMING_SOON_PATH];
 
 /**
  * The one Coming soon host that serves the editor: Cloudflare Access asks for a login on its /studio
- * there. Access guards a host and a path, and can't guard the Worker's workers.dev address, so on
- * every other Coming soon host (para.para-ph-info.workers.dev, a trailing-dot name) the editor is
- * Coming soon too. The bare domain never reaches the Worker: a zone rule redirects it to www.
+ * there. On every other Coming soon host (para.para-ph-info.workers.dev, a trailing-dot name) the
+ * Worker shows Coming soon itself, so the editor stays shut there even if Access's switch for that
+ * address is off or changed. The bare domain never reaches the Worker: a zone rule redirects it to
+ * www.
  */
 const STUDIO_HOST = 'www.para-commute.org';
 
