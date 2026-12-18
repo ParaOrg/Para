@@ -153,7 +153,7 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
       : cards.choosing && `list:${saved.litDirections.map((v) => v.id).join(',')}`;
   const overviewButton = useOverview(cam, framing || null, framed(), openSheet, cards.snap);
   // A route opened from Routes near: the walk to where it is boarded, its line split there.
-  const fromYou = useFromYou(saved.directions, saved.selected, hotspots.hotspots, cards.openTrip);
+  const fromYou = useFromYou(saved.selected, hotspots.hotspots, cards.openTrip);
 
   return {
     root,

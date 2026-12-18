@@ -365,10 +365,15 @@ RouteCards in the route list's own sheet, resting at the middle as the list
 opens, with Help make Para better last and no title or walk of their own. It
 rests on the map: nothing closes it, and it lights no routes; a card tapped
 opens its trip from where the list was measured: a dotted walk, with its
-time at 80 m a minute, to the place it is boarded, the line ahead of there in
-the card's colour and behind it in the card's pale, the camera on the walk and
-the way ahead; Vice Versa turns the split and keeps the walk, and closing it
-brings the camera back. The walk is straight for now. A direction is boarded
+time at 80 m a minute, to where it is boarded, the line ahead of there in the
+card's colour and behind it in the card's pale, the camera on the walk and the
+way ahead. A route that stops anywhere (a jeepney, an e-jeepney, a UV Express,
+a bus that is not P2P, a tricycle) is boarded at the point of its line nearest
+the start; any other at its place to board. The walk follows the streets of the
+map's own tiles, never a trunk road, found on the phone once the map settles;
+with none found it is the straight line, drawn lighter. Vice Versa turns the
+split and the walk goes to where the other direction is boarded; closing it
+brings the camera back. A direction is boarded
 at its own start and at every place it passes, never at the place it goes to;
 a loop at every place. Only the modes
 the map's filter shows. At any zoom, with none within 400 m, Ways to explore

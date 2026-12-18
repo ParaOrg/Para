@@ -491,8 +491,9 @@ await until(async () => (await centred(page, P0)) < 4);
 await mapIdle(page);
 
 // A route near opened from them (useFromYou): a dotted walk from their place to where the route is
-// boarded, its time at 80 m a minute, the line behind that place in the trip's pale, the camera on
-// the walk above the sheet; Vice Versa splits the other way at the same place, the walk kept; and
+// boarded, along the streets the tiles hold or straight and lighter, its time at 80 m a minute, the
+// line behind that place in the trip's pale, the camera on the walk above the sheet; Vice Versa
+// splits the other direction, the walk going from the same place to where that one is boarded; and
 // closed, the camera is back on them, following. Read off the map's own sources. The walk ends on
 // the line, a little past the 400 m its place is measured to.
 const lines = (id) =>
@@ -534,6 +535,28 @@ const closeCards = async () => {
   }
 };
 let fromYou = null;
+/** The walk's line and whether it is drawn lighter (no walk along the streets found). */
+const walkNow = () =>
+  page.evaluate(async () => {
+    const map = window.__map;
+    const data = await map?.getSource('walk-to-board')?.getData();
+    const line = data?.features?.[0]?.geometry.coordinates ?? [];
+    const opacity = map?.getLayer('walk-to-board-line')
+      ? map.getPaintProperty('walk-to-board-line', 'line-opacity')
+      : null;
+    return { line, isLighter: typeof opacity === 'number' && opacity < 1 };
+  });
+/** The pale and the walk once both hold still: the trip's full line and the street walk come late. */
+const settledSplit = async () => {
+  let now = { pale: await lines('ride-rest'), walk: await walkNow() };
+  for (let held = 0, tries = 0; held < 3 && tries < 24; tries++) {
+    await page.waitForTimeout(250);
+    const next = { pale: await lines('ride-rest'), walk: await walkNow() };
+    held = JSON.stringify(next) === JSON.stringify(now) ? held + 1 : 0;
+    now = next;
+  }
+  return now;
+};
 for (let i = 0; i < 6 && fromYou === null; i++) {
   const row = page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
   if (!(await row.count())) break;
@@ -541,60 +564,70 @@ for (let i = 0; i < 6 && fromYou === null; i++) {
   if (!(await until(async () => (await tripUp.count()) > 0, 3000))) break;
   await cardsSettled(page).catch(() => {});
   await mapIdle(page);
-  // The trip's full line comes in after it opens (fetch-line.ts), the split again with it: read
-  // once the pale holds still.
-  let pale = await lines('ride-rest');
-  for (let held = 0, tries = 0; held < 3 && tries < 20; tries++) {
-    await page.waitForTimeout(250);
-    const now = await lines('ride-rest');
-    held = JSON.stringify(now) === JSON.stringify(pale) ? held + 1 : 0;
-    pale = now;
-  }
-  const walk = (await lines('walk-to-board'))[0] ?? [];
+  const { pale, walk } = await settledSplit();
   const flip = tripUp.getByTestId('trip-ends-switch');
-  if (walk.length === 2 && pale.length > 0 && (await flip.count()) && (await flip.isEnabled())) {
+  if (
+    walk.line.length >= 2 &&
+    pale.length > 0 &&
+    (await flip.count()) &&
+    (await flip.isEnabled())
+  ) {
     const time = await page.getByTestId('walk-time').textContent();
-    const sighted = [await inSight(walk[0]), await inSight(walk[1])];
+    const sighted = [await inSight(walk.line[0]), await inSight(walk.line.at(-1))];
     await flip.click();
     // Turned once where the way behind left from is no longer on the pale.
-    let turned = pale;
     await until(async () => {
-      turned = await lines('ride-rest');
+      const turned = await lines('ride-rest');
       return turned.length > 0 && offPaths(pale[0][0], turned) > 30;
     }, 5000);
-    fromYou = { walk, pale, time, sighted, turned, walkAfter: (await lines('walk-to-board'))[0] };
+    const after = await settledSplit();
+    fromYou = { walk, pale, time, sighted, turned: after.pale, walkAfter: after.walk };
   }
   await closeCards();
   await until(async () => restsMid(await nearRest()), 3000);
 }
-const walkM = fromYou ? metres(fromYou.walk[0], fromYou.walk[1]) : 0;
+/** Metres along a line, flat. */
+const along = (line) => line.slice(1).reduce((sum, p, k) => sum + metres(line[k], p), 0);
+/** Whether `time` is the walk's at 80 m a minute, allowing for the walk's own reckoning of metres. */
+const timeFits = (time, m) =>
+  [0.97, 1, 1.03].some((k) => time === `${Math.max(1, Math.round((m * k) / 80))} min walk`);
+const P0_AT = [P0.longitude, P0.latitude];
+const walkLine = fromYou?.walk.line ?? [];
+const walkM = along(walkLine);
 check(
   '  a route near opened: a walk from their place to where it is boarded, its time at 80 m a minute',
   !!fromYou &&
-    metres(fromYou.walk[0], [P0.longitude, P0.latitude]) < 5 &&
-    walkM <= 450 &&
-    fromYou.time === `${Math.max(1, Math.round(walkM / 80))} min walk`,
-  JSON.stringify(fromYou && { walk: fromYou.walk, walkM: Math.round(walkM), time: fromYou.time }),
+    metres(walkLine[0], P0_AT) < 5 &&
+    metres(walkLine[0], walkLine.at(-1)) <= 450 &&
+    timeFits(fromYou.time, walkM),
+  JSON.stringify(fromYou && { walk: walkLine, walkM: Math.round(walkM), time: fromYou.time }),
+);
+check(
+  '  the walk along the streets, or straight and drawn lighter when none is found',
+  !!fromYou && (walkLine.length > 2 ? !fromYou.walk.isLighter : fromYou.walk.isLighter),
+  JSON.stringify(fromYou && { points: walkLine.length, isLighter: fromYou.walk.isLighter }),
 );
 check(
   '  the line behind that place in the pale, meeting the walk; the camera on the walk, above the sheet',
   !!fromYou &&
-    fromYou.pale.some((path) => metres(path.at(-1), fromYou.walk[1]) < 5) &&
+    fromYou.pale.some((path) => metres(path.at(-1), walkLine.at(-1)) < 5) &&
     fromYou.sighted.every(Boolean),
   JSON.stringify(fromYou && { ends: fromYou.pale.map((p) => p.at(-1)), sighted: fromYou.sighted }),
 );
+const walkAfter = fromYou?.walkAfter.line ?? [];
 check(
-  '  Vice Versa: the split turns, the way that was behind now ahead, and the walk stays',
+  '  Vice Versa: the split turns, the way that was behind now ahead, the walk from the same start to it',
   !!fromYou &&
-    JSON.stringify(fromYou.walkAfter) === JSON.stringify(fromYou.walk) &&
-    fromYou.turned !== fromYou.pale &&
     fromYou.turned.length > 0 &&
-    offPaths(fromYou.pale[0][0], fromYou.turned) > 30,
+    offPaths(fromYou.pale[0][0], fromYou.turned) > 30 &&
+    metres(walkAfter[0] ?? [0, 0], P0_AT) < 5 &&
+    fromYou.turned.some((path) => metres(path.at(-1), walkAfter.at(-1) ?? [0, 0]) < 5),
   JSON.stringify(
     fromYou && {
       behindFrom: fromYou.pale[0][0],
       offTurned: Math.round(offPaths(fromYou.pale[0][0], fromYou.turned)),
-      turnedFrom: fromYou.turned[0]?.[0],
+      turnedEnds: fromYou.turned.map((p) => p.at(-1)),
+      walkAfter: [walkAfter[0], walkAfter.at(-1)],
     },
   ),
 );

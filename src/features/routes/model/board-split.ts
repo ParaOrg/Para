@@ -3,6 +3,7 @@ import { lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/
 import type { Hotspot } from './hotspots';
 import { loopFrom, rideCut, travelLine } from './ride';
 import { isLoop, type Direction } from './routes';
+import { stopsAnywhere } from './stops-anywhere';
 
 /** A direction's line split where a commuter boards it, in the order the jeep goes. */
 export interface BoardSplit {
@@ -12,6 +13,20 @@ export interface BoardSplit {
   ahead: LngLat[];
   /** From where the direction leaves to there; nothing on a loop, which comes round again. */
   behind: LngLat[];
+}
+
+/**
+ * Where a commuter coming from `start` boards `v` (a route opened from Routes near): a route that
+ * stops anywhere (stopsAnywhere) at the point of its line nearest them, any other at its place to
+ * board, `hotspotId` (boardSplit).
+ */
+export function fromYouSplit(
+  v: Direction,
+  hotspots: readonly Hotspot[],
+  start: LngLat,
+  hotspotId: string,
+): BoardSplit | null {
+  return stopsAnywhere(v) ? nearestSplit(v, hotspots, start) : boardSplit(v, hotspots, hotspotId);
 }
 
 /**
@@ -29,6 +44,20 @@ export function boardSplit(
   if (!board || line.length < 2) return null;
   const metres =
     rideCut(v, hotspots, hotspotId)?.metres ?? metresAlong(line, board.point.coordinates);
+  return splitAt(v, line, metres);
+}
+
+/** `v`'s line split at its point nearest `near`; null with no line. */
+export function nearestSplit(
+  v: Direction,
+  hotspots: readonly Hotspot[],
+  near: LngLat,
+): BoardSplit | null {
+  const line = travelLine(v, hotspots);
+  return line.length < 2 ? null : splitAt(v, line, metresAlong(line, near));
+}
+
+function splitAt(v: Direction, line: readonly LngLat[], metres: number): BoardSplit {
   if (isLoop(v)) {
     const round = loopFrom(line, metres);
     return { at: round[0], ahead: round, behind: [] };

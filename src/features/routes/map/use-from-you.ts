@@ -3,11 +3,11 @@ import { useMemo, useState } from 'react';
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { Ridden } from './use-ride-to';
-import { boardSplit, type BoardSplit } from '../model/board-split';
+import type { WalkEnds } from './use-street-walk';
+import { fromYouSplit, type BoardSplit } from '../model/board-split';
 import type { Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
 import { isLoop, type Direction } from '../model/routes';
-import { walkLine } from '../model/walk-to-board';
 
 /** Where a route near was opened from: the point its list was measured from, and its place to board. */
 export interface FromYouStart {
@@ -23,20 +23,18 @@ export interface FromYouStart {
 interface FromYou extends FromYouStart {
   /** The route opened: Vice Versa keeps the walk, another route lets it go. */
   routeId: string;
-  /** The direction tapped, whose place to board the walk goes to whichever way the trip shows. */
-  directionId: string;
 }
 
 /**
- * A route opened from Routes near: its trip, with the walk from where the list was measured to the
- * place it is boarded (walkLine), and the open direction's line split there (boardSplit), the way
- * behind drawn in the trip's pale (`ridden`, useLitRides). Vice Versa splits the other direction
- * at the same place, the walk kept. Let go as the trip closes or another route takes its place; a
- * trip opened any other way has none. Each is worked out once per line, so what is drawn is not
- * drawn afresh each render, and again as a direction's full line comes in.
+ * A route opened from Routes near: its trip, with the walk from where the list was measured to
+ * where the shown direction is boarded, and its line split there (fromYouSplit), the way behind
+ * drawn in the trip's pale (`ridden`, useLitRides). A route that stops anywhere is boarded at the
+ * point of its line nearest the start, any other at its place to board. Vice Versa splits the
+ * other direction, and the walk goes to where that one is boarded. Let go as the trip closes or
+ * another route takes its place; a trip opened any other way has none. Each is worked out once per
+ * line, and again as a direction's full line comes in.
  */
 export function useFromYou(
-  directions: readonly Direction[],
   selected: Direction | null,
   hotspots: readonly Hotspot[],
   openTrip: (v: Direction, livery?: Livery) => void,
@@ -45,26 +43,29 @@ export function useFromYou(
   const fromYou = held && selected?.routeId === held.routeId ? held : null;
   if (held && !fromYou) setHeld(null);
   const split = useMemo(
-    () => (fromYou && selected ? boardSplit(selected, hotspots, fromYou.board.id) : null),
+    () =>
+      fromYou && selected
+        ? fromYouSplit(selected, hotspots, fromYou.start, fromYou.board.id)
+        : null,
     [fromYou, selected, hotspots],
   );
   const ridden = useMemo(() => behindInPale(selected, split), [selected, split]);
-  const walk = useMemo(() => {
-    if (!fromYou) return null;
-    const tapped = directions.find((v) => v.id === fromYou.directionId);
-    const at = tapped && boardSplit(tapped, hotspots, fromYou.board.id)?.at;
-    return walkLine(fromYou.start, at ?? fromYou.board.point.coordinates);
-  }, [fromYou, directions, hotspots]);
+  // By its place, so a split worked out afresh at the same point keeps the walk found for it.
+  const [endLng, endLat] = split?.at ?? fromYou?.board.point.coordinates ?? [0, 0];
+  const walkEnds = useMemo<WalkEnds | null>(
+    () => (fromYou ? { start: fromYou.start, end: [endLng, endLat] } : null),
+    [fromYou, endLng, endLat],
+  );
   return {
     held: fromYou,
     /** The open direction split where it is boarded; null with no route opened from Routes near. */
     split,
     ridden,
-    /** The walk from the start to where the direction tapped is boarded; null with none. */
-    walk,
+    /** Where the walk starts and where the shown direction is boarded (useStreetWalk); null with none. */
+    walkEnds,
     /** A route near tapped: its trip, from `from`. */
     open: (v: Direction, livery: Livery, from: FromYouStart) => {
-      setHeld({ ...from, routeId: v.routeId, directionId: v.id });
+      setHeld({ ...from, routeId: v.routeId });
       openTrip(v, livery);
     },
   };

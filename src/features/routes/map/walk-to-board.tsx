@@ -7,13 +7,16 @@ import { lineLength, sliceLine, type LngLat } from '@/shared/utils/geo';
 
 import { LAYERS, useLayerReady } from './layers';
 import { useMapMarker, useMarkerElement } from './use-map-marker';
-import { walkMinutes, walkTimeWords } from '../model/walk-to-board';
+import { useStreetWalk, type WalkEnds } from './use-street-walk';
+import { walkMinutes, walkTimeWords } from '../model/walk-time';
 
 const SRC = 'walk-to-board';
 const LAYER = 'walk-to-board-line';
 /** The dots' size and the step from one to the next, in px: a dash of nothing with round caps is a dot. */
 const DOT_PX = 5;
 const STEP_PX = 10;
+/** The straight line drawn when no walk along the streets is found: lighter, a look for now. */
+const STRAIGHT_OPACITY = 0.45;
 
 /**
  * The walk's dots: the contributor page's walked colour (Map/Trail/lakad), as a walk is drawn
@@ -33,17 +36,19 @@ const WALK_LAYER = {
 
 interface WalkToBoardProps {
   map: MapLibreMap;
-  /** The walk (useFromYou's), or null: nothing drawn. */
-  walk: readonly LngLat[] | null;
+  /** Where the walk starts and ends (useFromYou's), or null: nothing drawn. */
+  ends: WalkEnds | null;
 }
 
 /**
  * The walk to a route opened from Routes near: a dotted line from where the list was measured to
- * the place the route is boarded, under the routes so the line it meets reads over its end, and
+ * where the route is boarded, along the streets once they are found (useStreetWalk), else
+ * straight and lighter, under the routes so the line it meets reads over its end, and
  * its time in words at its middle. Its source is added as the first walk comes and kept, empty,
  * after: a basemap switch carries it over (basemap.ts).
  */
-export function WalkToBoard({ map, walk }: WalkToBoardProps) {
+export function WalkToBoard({ map, ends }: WalkToBoardProps) {
+  const walk = useStreetWalk(map, ends);
   // Under the routes' rim, which is there once the routes' layers are (useLayerReady).
   const routesReady = useLayerReady(map, LAYERS.routesCasing);
   useEffect(() => {
@@ -52,7 +57,8 @@ export function WalkToBoard({ map, walk }: WalkToBoardProps) {
       map.addSource(SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addLayer(WALK_LAYER, LAYERS.routesCasing);
     }
-    const coordinates = walk ? [...walk] : [];
+    map.setPaintProperty(LAYER, 'line-opacity', walk?.isStraight ? STRAIGHT_OPACITY : 1);
+    const coordinates = walk ? [...walk.line] : [];
     map.getSource<GeoJSONSource>(SRC)?.setData({
       type: 'FeatureCollection',
       features:
@@ -61,9 +67,10 @@ export function WalkToBoard({ map, walk }: WalkToBoardProps) {
           : [],
     });
   }, [map, walk, routesReady]);
-  if (!walk || walk.length < 2) return null;
-  const middle = sliceLine(walk, 0, lineLength(walk) / 2).at(-1) ?? walk[0];
-  return <WalkTime map={map} at={middle} words={walkTimeWords(walkMinutes(walk))} />;
+  if (!walk || walk.line.length < 2) return null;
+  const { line } = walk;
+  const middle = sliceLine(line, 0, lineLength(line) / 2).at(-1) ?? line[0];
+  return <WalkTime map={map} at={middle} words={walkTimeWords(walkMinutes(walk.metres))} />;
 }
 
 interface WalkTimeProps {

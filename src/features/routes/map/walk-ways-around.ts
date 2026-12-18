@@ -1,0 +1,92 @@
+import type { GeoJSONFeature, MapLibreMap } from 'maplibre-gl';
+
+import { M_PER_DEG, type LngLat } from '@/shared/utils/geo';
+
+import type { WalkWay } from '../geo/walk-ways';
+
+/** The basemap's source and the layer of it that holds its streets and footways (ADR 0007). */
+const SOURCE = 'openmaptiles';
+const SOURCE_LAYER = 'transportation';
+/** The deepest the basemap's tiles go, and the only one that holds every footway and alley. */
+const STREET_ZOOM = 14;
+/** How far round the two ends the streets are read: as far as streetWalk looks (its MARGIN_M). */
+const AROUND_M = 200;
+
+type Box = [number, number, number, number];
+
+/**
+ * The basemap's ways round a walk from `start` to `board`, read from the tiles the map has loaded
+ * (querySourceFeatures), each with the tile it came from so streetWalk cuts off the copy a tile
+ * keeps of its neighbour's edge. Only the deepest tiles' (STREET_ZOOM): a shallower one leaves out
+ * the footways. None unless such tiles are loaded at both ends, so a walk is never found through
+ * a gap where a tile is missing: the walk is then the straight line.
+ */
+export function walkWaysAround(map: MapLibreMap, start: LngLat, board: LngLat): WalkWay[] {
+  const features = map
+    .querySourceFeatures(SOURCE, { sourceLayer: SOURCE_LAYER })
+    .filter((feature) => feature._z === STREET_ZOOM);
+  const loaded = new Set(features.map((feature) => `${feature._x}/${feature._y}`));
+  if (!loaded.has(tileKey(start)) || !loaded.has(tileKey(board))) return [];
+  const box = boxAround(start, board);
+  const ways: WalkWay[] = [];
+  for (const feature of features) {
+    const lines = linesOf(feature);
+    if (lines.length === 0 || !lines.some((line) => meets(line, box))) continue;
+    const tile = { z: feature._z, x: feature._x, y: feature._y };
+    ways.push({ lines, properties: feature.properties, tile });
+  }
+  return ways;
+}
+
+/** The STREET_ZOOM tile `point` is in, as "x/y". */
+function tileKey([lng, lat]: LngLat): string {
+  const n = 2 ** STREET_ZOOM;
+  const rad = (lat * Math.PI) / 180;
+  const x = Math.floor(((lng + 180) / 360) * n);
+  const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
+  return `${x}/${y}`;
+}
+
+/** The box round both ends, AROUND_M wider each way: west, south, east, north. */
+function boxAround(start: LngLat, board: LngLat): Box {
+  const latPad = AROUND_M / M_PER_DEG;
+  const lngPad = latPad / Math.cos((start[1] * Math.PI) / 180);
+  return [
+    Math.min(start[0], board[0]) - lngPad,
+    Math.min(start[1], board[1]) - latPad,
+    Math.max(start[0], board[0]) + lngPad,
+    Math.max(start[1], board[1]) + latPad,
+  ];
+}
+
+/** Whether `line`'s own box meets `box`. */
+function meets(line: readonly LngLat[], [west, south, east, north]: Box): boolean {
+  const lngs = line.map((point) => point[0]);
+  const lats = line.map((point) => point[1]);
+  return (
+    Math.min(...lngs) <= east &&
+    Math.max(...lngs) >= west &&
+    Math.min(...lats) <= north &&
+    Math.max(...lats) >= south
+  );
+}
+
+/** A feature's lines: a line's, a multi-line's, or a pedestrian area's rings. */
+function linesOf(feature: GeoJSONFeature): LngLat[][] {
+  const { geometry } = feature;
+  switch (geometry.type) {
+    case 'LineString':
+      return [geometry.coordinates.map(toLngLat)];
+    case 'MultiLineString':
+    case 'Polygon':
+      return geometry.coordinates.map((line: readonly number[][]) => line.map(toLngLat));
+    case 'MultiPolygon':
+      return geometry.coordinates.flat().map((line: readonly number[][]) => line.map(toLngLat));
+    default:
+      return [];
+  }
+}
+
+function toLngLat(position: readonly number[]): LngLat {
+  return [position[0], position[1]];
+}

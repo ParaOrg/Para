@@ -7,12 +7,15 @@ import { sliceLine } from '@/shared/utils/geo';
 import type { FromYouState } from './use-from-you';
 import { overview, useCameraBefore } from './use-overviews';
 
-/** How far along the way ahead the camera takes in, with the walk: about a kilometre. */
-const AHEAD_FRAMED_M = 1000;
+/**
+ * How far along the way ahead the camera takes in, with the walk: little enough that on a phone the
+ * map stays at the basemap's deepest tiles, the ones with the footways the walk is found along.
+ */
+const AHEAD_FRAMED_M = 600;
 
 interface FromYouCameraInputs {
   /** The route opened from Routes near, and its split (useFromYou). */
-  fromYou: Pick<FromYouState, 'held' | 'split' | 'walk'>;
+  fromYou: Pick<FromYouState, 'held' | 'split' | 'walkEnds'>;
   /** The sheet on show, which the camera keeps clear of (useCardCamera's openSheet). */
   dock: () => HTMLElement | null;
   snap: Snap;
@@ -50,9 +53,10 @@ export function useFromYouCamera(
       owed.current = held.isFromCommuter ? 'commuter' : 'camera';
       if (!held.isFromCommuter) before.keep();
     }
-    const { split, walk } = now.current.fromYou;
+    const { split, walkEnds } = now.current.fromYou;
     const ahead = sliceLine(split?.ahead ?? [], 0, AHEAD_FRAMED_M);
-    overview(map, [walk ?? [], ahead], now.current.dock(), now.current.snap);
+    const walk = walkEnds ? [walkEnds.start, walkEnds.end] : [];
+    overview(map, [walk, ahead], now.current.dock(), now.current.snap);
   }, [map, held, before]);
 
   // Before any passive effect of the commit the cards close in: the camera already on its way back

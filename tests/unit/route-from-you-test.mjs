@@ -1,20 +1,30 @@
 // A route opened from Routes near (src/features/routes/model/board-split.ts, walk-to-board.ts,
-// nearby-from.ts): the walk starts where the list was measured from, the commuter or the middle in
-// sight; it is told in whole minutes at WALK_M_PER_MIN; and the direction's line splits at the
-// place it is boarded, the way ahead and the way behind, Vice Versa's the other way round.
+// walk-time.ts, stops-anywhere.ts, nearby-from.ts): the walk starts where the list was measured
+// from, the commuter or the middle in sight; it follows the streets when the map's streets are
+// given, else it is the straight line; it is told in whole minutes at WALK_M_PER_MIN; and the
+// direction's line splits where it is boarded: a route that stops anywhere at the point of its
+// line nearest the start, any other at its place to board; Vice Versa's the other way round.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/route-from-you-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { boardSplit } from '../../src/features/routes/model/board-split.ts';
+import {
+  boardSplit,
+  fromYouSplit,
+  nearestSplit,
+} from '../../src/features/routes/model/board-split.ts';
 import { nearbyPoint } from '../../src/features/routes/model/nearby-from.ts';
 import {
+  STOPS_ANYWHERE_MODES,
+  stopsAnywhere,
+} from '../../src/features/routes/model/stops-anywhere.ts';
+import { walkLine } from '../../src/features/routes/model/walk-to-board.ts';
+import {
   WALK_M_PER_MIN,
-  walkLine,
   walkMinutes,
   walkTimeWords,
-} from '../../src/features/routes/model/walk-to-board.ts';
+} from '../../src/features/routes/model/walk-time.ts';
 import { haversine, lineLength } from '../../src/shared/utils/geo.ts';
 
 const COMMUTER = [121.0, 14.6];
@@ -36,19 +46,51 @@ test('moved but not yet at rest: still the commuter, else nothing to start from'
   assert.deepEqual(nearbyPoint(null, null, null), { from: null, at: null });
 });
 
-test('the walk is a straight line from the start to where the route is boarded, for now', () => {
+test('with no streets given, the walk is the straight line, and says so', () => {
   const board = [121.0, 14.603];
-  assert.deepEqual(walkLine(COMMUTER, board), [COMMUTER, board]);
+  const walk = walkLine(COMMUTER, board);
+  assert.deepEqual(walk.coordinates, [COMMUTER, board]);
+  assert.notEqual(walk.straightBecause, null);
+});
+
+test('with the streets given, the walk goes along them, its metres theirs', () => {
+  // An L of side streets: east from the start, then north to the place to board.
+  const corner = [121.003, 14.6];
+  const board = [121.003, 14.603];
+  const ways = [{ lines: [[COMMUTER, corner, board]], properties: { class: 'minor' } }];
+  const walk = walkLine(COMMUTER, board, ways);
+  assert.equal(walk.straightBecause, null);
+  assert.deepEqual(walk.coordinates[0], COMMUTER);
+  assert.deepEqual(walk.coordinates.at(-1), board);
+  assert.ok(
+    walk.coordinates.some((p) => haversine(p, corner) < 2),
+    'round the corner',
+  );
+  assert.ok(Math.abs(walk.metres - lineLength([COMMUTER, corner, board])) < 5, `${walk.metres} m`);
 });
 
 test('the walk is told in whole minutes at 80 m a minute, never under one', () => {
   assert.equal(WALK_M_PER_MIN, 80);
-  const north = (m) => [COMMUTER, [121.0, 14.6 + m / 111_195]];
-  assert.equal(walkMinutes(north(320)), 4);
-  assert.equal(walkMinutes(north(400)), 5);
-  assert.equal(walkMinutes(north(100)), 1);
-  assert.equal(walkMinutes(north(0)), 1);
+  assert.equal(walkMinutes(320), 4);
+  assert.equal(walkMinutes(400), 5);
+  assert.equal(walkMinutes(100), 1);
+  assert.equal(walkMinutes(0), 1);
   assert.equal(walkTimeWords(4), '4 min walk');
+});
+
+test('jeeps and city buses stop anywhere; trains, the ferry, the busway and P2P only at their own', () => {
+  const of = (mode) => stopsAnywhere({ route: { mode } });
+  for (const mode of ['jeepney', 'e_jeepney', 'uv_express', 'bus', 'tricycle'])
+    assert.ok(of(mode), mode);
+  for (const mode of ['p2p', 'lrt', 'mrt', 'ferry', 'busway']) assert.equal(of(mode), false, mode);
+  assert.equal(stopsAnywhere({ route: null }), false, 'no route, no guess');
+  assert.deepEqual([...STOPS_ANYWHERE_MODES].sort(), [
+    'bus',
+    'e_jeepney',
+    'jeepney',
+    'tricycle',
+    'uv_express',
+  ]);
 });
 
 // A route from Head (0°) to Tail (0.05°) along the equator, with a hintuan box every 0.01°.
@@ -83,11 +125,11 @@ const HOTSPOTS = [
   box('c', 0.03, 'Camarin'),
 ];
 const LINE = [0, 0.01, 0.02, 0.03, 0.04, 0.05].map((lng) => [lng, 0]);
-const direction = (id, coordinates, reversed = false) => ({
+const direction = (id, coordinates, reversed = false, mode = 'p2p') => ({
   id,
   routeId: 'r',
   reversed,
-  route: { headHotspotId: 'h', tailHotspotId: 't', routeCode: null },
+  route: { headHotspotId: 'h', tailHotspotId: 't', routeCode: null, mode },
   shape: { type: 'LineString', coordinates },
 });
 const there = direction('there', LINE);
@@ -136,4 +178,23 @@ test('a place it does not pass splits it at the point of the line nearest the pl
 test('no such place, or no line: no split', () => {
   assert.equal(boardSplit(there, HOTSPOTS, 'nowhere'), null);
   assert.equal(boardSplit(direction('none', []), HOTSPOTS, 'a'), null);
+});
+
+test('a route that stops anywhere splits at the point of its line nearest the start', () => {
+  const start = [0.0237, 0.001]; // about 110 m off the line, between Bestlink and Camarin
+  const split = nearestSplit(there, HOTSPOTS, start);
+  assert.ok(split);
+  assert.ok(near(split.at[0], 0.0237, 0.00001) && near(split.at[1], 0, 0.00001), `${split.at}`);
+  assert.deepEqual(split.behind.at(-1), split.at);
+  assert.deepEqual(split.ahead[0], split.at);
+});
+
+test('from you: a jeep is boarded nearest the start, a P2P at its place to board', () => {
+  const start = [0.0237, 0.001];
+  const jeep = direction('jeep', LINE, false, 'jeepney');
+  const atNearest = fromYouSplit(jeep, HOTSPOTS, start, 'b');
+  const atPlace = fromYouSplit(there, HOTSPOTS, start, 'b');
+  assert.ok(atNearest && atPlace);
+  assert.ok(near(atNearest.at[0], 0.0237, 0.00001), `the jeep at ${atNearest.at}`);
+  assert.deepEqual(atPlace.at, boardSplit(there, HOTSPOTS, 'b').at, 'the P2P at Bestlink');
 });
