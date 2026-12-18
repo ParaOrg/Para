@@ -56,9 +56,17 @@ test('the production site answers the map and any other page with Coming soon, a
   }
 });
 
-test('the production site serves the editor, the contributor page and files as built', async () => {
+test('the production site serves the editor on www alone, behind Access, and Coming soon elsewhere', async () => {
   for (const host of PRODUCTION) {
-    for (const path of ['/studio/', '/contribute/', '/contribute/sw.js', '/robots.txt']) {
+    const response = await serve(`https://${host}/studio/`, assets());
+    const shown = host === 'www.para-commute.org' ? 'built /studio/' : 'built /coming-soon/';
+    assert.equal(await response.text(), shown, host);
+  }
+});
+
+test('the production site serves the contributor page and files as built', async () => {
+  for (const host of PRODUCTION) {
+    for (const path of ['/contribute/', '/contribute/sw.js', '/robots.txt']) {
       const binding = assets();
       const response = await serve(`https://${host}${path}`, binding);
       assert.equal(await response.text(), `built ${path}`, `${host}${path}`);

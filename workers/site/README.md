@@ -15,8 +15,16 @@ them) and a local server's, so on `www.para-commute.org`, `para-commute.org`, `p
 and any other name that reaches the Worker, a trailing dot included (`src/coming-soon.ts`):
 
 - **Every page** (an HTML answer) is answered with `public/coming-soon/index.html` at its own address, 200,
-  with `X-Robots-Tag: noindex`, but for `/studio/`, `/contribute/` and `/coming-soon/` themselves. An
-  address with no file, which the map's page answers, is Coming soon too, under any folder.
+  with `X-Robots-Tag: noindex`, but for `/contribute/` and `/coming-soon/` themselves, and `/studio/` on
+  `www.para-commute.org` alone, behind Access (below). An address with no file, which the map's page
+  answers, is Coming soon too, under any folder.
+- **The editor** (`/studio/`) is served on `www.para-commute.org` alone, where a Cloudflare Access login
+  guards `/studio` (the dashboard: Zero Trust → Access → Applications; on since 2026-12-18). On the
+  Worker's own `para.para-ph-info.workers.dev` and any other Coming soon host the Worker shows Coming soon
+  itself, so the editor stays shut there even if Access's switch for that address is off or changed. The
+  bare domain never reaches the Worker: a zone rule redirects it to www. Its scripts under `/assets/` stay
+  readable by their hashed names, which the code in this public repository gives away anyway
+  (`.scratch/studio-private/README.md`).
 - **`/sw.js`** is the retiring worker (`src/retiring-worker.ts`): a phone that installed the map finds it at
   its next update check, and it deletes the map's stores, removes itself and reloads the map's open tabs
   onto Coming soon. The contributor page's worker and stores, and the editor's open tabs, are left alone.
