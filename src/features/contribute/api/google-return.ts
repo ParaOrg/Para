@@ -1,7 +1,12 @@
 import { AccountError, accountProblemOf } from './account-problem';
 import { keepPendingClaim } from './claim-token';
 import type { ContributeClient } from './contribute-client';
-import { rememberLinkRefused, takeGoogleAttempt, type GoogleAttempt } from './google-attempt';
+import {
+  dropGoogleAttemptBefore,
+  rememberLinkRefused,
+  takeGoogleAttempt,
+  type GoogleAttempt,
+} from './google-attempt';
 import { loadEarlierIdentity } from './load-earlier-identity';
 import { takeOAuthReturn } from './oauth-return';
 import { keepPendingEmail } from './pending-sign-up';
@@ -55,7 +60,12 @@ async function claimFor(client: ContributeClient, token: string, accountId: stri
 
 async function finish(client: ContributeClient): Promise<void> {
   const answer = takeOAuthReturn();
-  if (!answer) return;
+  if (!answer) {
+    // Done here, not as the page opens, to keep the mark's code out of the page's opening chunk:
+    // every flow that could use or replace a mark asks for the client, and so this, first.
+    dropGoogleAttemptBefore(performance.timeOrigin);
+    return;
+  }
   const attempt = takeGoogleAttempt();
   // An email link's answer, or a Google sign-in given up on: the page never signs in from those.
   if (!attempt) return;

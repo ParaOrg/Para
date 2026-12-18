@@ -42,11 +42,8 @@ export function dropGoogleAttempt(): void {
   }
 }
 
-/**
- * The Google sign-in this phone left for, taken (it is used once), or null: none, unreadable, or
- * older than GOOGLE_ATTEMPT_MS.
- */
-export function takeGoogleAttempt(now: number = Date.now()): GoogleAttempt | null {
+/** The mark as kept, or null: none, or unreadable, which is then dropped. */
+function readGoogleAttempt(): GoogleAttempt | null {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(GOOGLE_ATTEMPT_KEY);
@@ -54,15 +51,33 @@ export function takeGoogleAttempt(now: number = Date.now()): GoogleAttempt | nul
     console.warn('The phone could not read its Google sign-in mark.', error);
   }
   if (raw === null) return null;
-  dropGoogleAttempt();
   try {
     const parsed = attemptSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) return null;
-    return now - parsed.data.startedAt <= GOOGLE_ATTEMPT_MS ? parsed.data : null;
+    if (parsed.success) return parsed.data;
   } catch {
-    // Not JSON: no mark this page wrote, so no sign-in to finish.
-    return null;
+    // Not JSON: no mark this page wrote, dropped below like any other it cannot read.
   }
+  dropGoogleAttempt();
+  return null;
+}
+
+/**
+ * The Google sign-in this phone left for, taken (it is used once), or null: none, unreadable, or
+ * older than GOOGLE_ATTEMPT_MS.
+ */
+export function takeGoogleAttempt(now: number = Date.now()): GoogleAttempt | null {
+  const attempt = readGoogleAttempt();
+  dropGoogleAttempt();
+  return attempt && now - attempt.startedAt <= GOOGLE_ATTEMPT_MS ? attempt : null;
+}
+
+/**
+ * Drops a mark made before `pageOpenedAt`, for a page that opened with no answer from Google: that
+ * trip was given up on (Back from Google's page). A trip this page started is left alone.
+ */
+export function dropGoogleAttemptBefore(pageOpenedAt: number): void {
+  const attempt = readGoogleAttempt();
+  if (attempt && attempt.startedAt < pageOpenedAt) dropGoogleAttempt();
 }
 
 let isLinkRefused = false;

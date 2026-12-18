@@ -269,9 +269,15 @@ async function openEmailLink() {
 }
 
 test('a page opened with no answer drops the mark of a Google trip given up on', async () => {
-  keepGoogleAttempt({ kind: 'link', claimToken: null, startedAt: Date.now() });
+  const onThisPage = { kind: 'sign-in', claimToken: null, startedAt: Date.now() };
+  keepGoogleAttempt(onThisPage);
   keepOAuthReturn({ search: '', hash: '#profile' });
-  assert.equal(stored.has(GOOGLE_ATTEMPT_KEY), false);
+  await finishGoogleReturn(stubClient());
+  assert.deepEqual(attempt(), onThisPage, 'a trip this page started is left alone');
+  keepGoogleAttempt({ kind: 'link', claimToken: null, startedAt: performance.timeOrigin - 1000 });
+  keepOAuthReturn({ search: '', hash: '#profile' });
+  await finishGoogleReturn(stubClient());
+  assert.equal(stored.has(GOOGLE_ATTEMPT_KEY), false, 'one from an earlier page is dropped');
   assert.deepEqual(await openEmailLink(), [], "the email link's code is not Google's");
   assert.equal(googleProblem(), null);
 });

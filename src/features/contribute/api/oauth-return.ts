@@ -4,7 +4,6 @@
  * first loads, before the address is cleared of it (clear-auth-result.ts), and kept here in memory
  * for the first call that needs the client (require-client.ts).
  */
-import { dropGoogleAttempt } from './google-attempt';
 
 /** What came back: a code to turn into a session, or the error Supabase or Google gave. */
 export type OAuthReturn =
@@ -26,14 +25,9 @@ export function oauthReturnOf(location: Pick<Location, 'search' | 'hash'>): OAut
 
 let kept: OAuthReturn | null = null;
 
-/**
- * Keeps the answer in this page's address, before anything clears it. A page opened with none is
- * not the end of a trip to Google: a mark left from one given up on is dropped, so the code of an
- * email link opened later is never taken for Google's.
- */
+/** Keeps the answer in this page's address, before anything clears it. */
 export function keepOAuthReturn(location: Pick<Location, 'search' | 'hash'>): void {
   kept = oauthReturnOf(location);
-  if (!kept) dropGoogleAttempt();
 }
 
 /** The answer kept, once: reading it spends it, so a code is never sent twice. */
