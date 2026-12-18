@@ -1,5 +1,6 @@
 import { checkAccessToken } from './access-token';
 import { castRouteVote } from './cast-vote';
+import { servePage } from './coming-soon';
 import { handleReport } from './report';
 import { handleSessionRefresh, refreshAtSupabase } from './session-refresh';
 import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
@@ -10,11 +11,11 @@ import { isTurnstileVerified } from './turnstile';
 import { handleVote } from './vote';
 
 /**
- * The site's Worker, `para`. wrangler.jsonc sends /api/*, /app, /app/* and /data/signboards/* here
- * (run_worker_first): /api/report is the route report, /api/vote a signed-in commuter's vote on a
- * route and /api/session/refresh renews that commuter's session (ADR 0017), /app/ redirects to the
- * map, and the signboards are read from R2 (signboards.ts). Every other address is served from
- * dist/ without this script running; one that still reaches it is passed to the same files.
+ * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first):
+ * /api/report is the route report, /api/vote a signed-in commuter's vote on a route and
+ * /api/session/refresh renews that commuter's session (ADR 0017), on every host; /app/ redirects to
+ * the map, the signboards are read from R2 (signboards.ts), and any other address is the built
+ * file, with Coming soon in the map's place on the production site (coming-soon.ts).
  */
 
 interface RateLimit {
@@ -32,8 +33,12 @@ interface Env {
   REFRESH_LIMIT?: RateLimit;
   /** The published signboards' R2 bucket (wrangler.jsonc). Absent, boards come from dist/ alone. */
   SIGNBOARDS?: BoardBucket;
-  /** Secrets the owner sets on the Worker; missing, reports are unavailable. */
-  REPORT_DATABASE_URL?: string;
+  /**
+   * The reports' way to the database, as report_sender, encrypted and verified by Hyperdrive
+   * (wrangler.jsonc, `hyperdrive`). Absent, as on a Preview, reports are unavailable.
+   */
+  REPORT_DB?: Hyperdrive;
+  /** A secret the owner sets on the Worker; missing, reports are unavailable. */
   TURNSTILE_SECRET_KEY?: string;
   /**
    * The votes' way to the database, as vote_sender, encrypted and verified by Hyperdrive (ADR
@@ -86,13 +91,13 @@ function keysOf(supabaseUrl: string): SigningKeys {
 }
 
 function answerReport(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const databaseUrl = env.REPORT_DATABASE_URL;
-  const turnstileSecret = env.TURNSTILE_SECRET_KEY;
-  if (!databaseUrl || !turnstileSecret) return Promise.resolve(codeAnswer(503, 'unavailable'));
+  const { REPORT_DB: database, TURNSTILE_SECRET_KEY: turnstileSecret } = env;
+  if (!database || !turnstileSecret) return Promise.resolve(codeAnswer(503, 'unavailable'));
   return handleReport(request, {
     isAllowed: async () => (await env.REPORT_LIMIT.limit({ key: senderOf(request) })).success,
     isVerified: (token) => isTurnstileVerified(turnstileSecret, token),
-    submit: (report) => submitRouteReport(databaseUrl, report, (promise) => ctx.waitUntil(promise)),
+    submit: (report) =>
+      submitRouteReport(database.connectionString, report, (promise) => ctx.waitUntil(promise)),
   });
 }
 
@@ -129,7 +134,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
   if (pathname.startsWith(SIGNBOARDS_PATH)) {
     return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);
   }
-  if (!pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+  if (!pathname.startsWith('/api/')) return servePage(request, env.ASSETS);
   if (pathname === '/api/report') return answerReport(request, env, ctx);
   if (pathname === '/api/vote') return answerVote(request, env, ctx);
   if (pathname === '/api/session/refresh') return answerSessionRefresh(request, env);

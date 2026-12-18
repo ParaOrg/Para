@@ -16,6 +16,7 @@ const PAGES = [
   { path: '/', file: 'index.html', hasMap: true },
   { path: '/studio/', file: 'studio/index.html', hasMap: true },
   { path: '/contribute/', file: 'contribute/index.html', hasMap: true },
+  { path: '/coming-soon/', file: 'coming-soon/index.html', hasMap: false },
 ];
 
 /** Each inline block of `tag` in a page's HTML, by the hash a policy names it with. */

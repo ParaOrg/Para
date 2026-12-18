@@ -1,6 +1,7 @@
 // The watch's checks (scripts/watch/checks.mjs), fed fake answers: no request leaves the test.
 //
 //   node --test tests/unit/watch-checks-test.mjs
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -28,9 +29,11 @@ function fakeFetch(answers) {
   return { fetchImpl, asked };
 }
 
-const page = '<html><div id="root"><p>Loading map…</p></div></html>';
+// The production site's page: Coming soon, read from the file it serves.
+const page = readFileSync(new URL('../../public/coming-soon/index.html', import.meta.url), 'utf8');
+const mapPage = '<html><div id="root"><p>Loading map…</p></div></html>';
 
-test('the site passes with the app page and the bare domain redirecting to it', async () => {
+test('the site passes with Coming soon and the bare domain redirecting to it', async () => {
   const { fetchImpl } = fakeFetch({
     'https://www.para-commute.org/': { body: page },
     'https://para-commute.org/': { status: 301, location: 'https://www.para-commute.org/' },
@@ -38,11 +41,16 @@ test('the site passes with the app page and the bare domain redirecting to it', 
   assert.equal((await checkSite(fetchImpl)).ok, true);
 });
 
-test('the site fails on an error, on another page, or on a lost redirect', async () => {
+test('the site fails on an error, on another page, on the map, or on a lost redirect', async () => {
   const down = fakeFetch({ 'https://www.para-commute.org/': { status: 522, body: 'oops' } });
   assert.match((await checkSite(down.fetchImpl)).answer, /522/);
   const parked = fakeFetch({ 'https://www.para-commute.org/': { body: 'Domain for sale' } });
-  assert.match((await checkSite(parked.fetchImpl)).answer, /without the app's page/);
+  assert.match((await checkSite(parked.fetchImpl)).answer, /without Coming soon/);
+  const map = fakeFetch({
+    'https://www.para-commute.org/': { body: mapPage },
+    'https://para-commute.org/': { status: 301, location: 'https://www.para-commute.org/' },
+  });
+  assert.match((await checkSite(map.fetchImpl)).answer, /shows the map's page, not Coming soon/);
   const noRedirect = fakeFetch({
     'https://www.para-commute.org/': { body: page },
     'https://para-commute.org/': { body: page },
