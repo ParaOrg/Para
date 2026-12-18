@@ -42,8 +42,8 @@ function placesOf({ near, saved, hotspots, way }: IdleSheetProps): NearbyPlace<D
 
 /**
  * The public map with nothing open: the routes near the commuter or around the centre circle as
- * plain RouteCards (NearbyRoutes) above the ways to explore and the donation card, in the one
- * sheet (ExploreCards), and with none to offer the two cards alone; and the circle itself while
+ * plain RouteCards (NearbyRoutes) in the place of Ways to explore, above the donation card, in the
+ * one sheet (ExploreCards), and with none to offer the two cards alone; and the circle itself while
  * the commuter looks around (NearbyCircle). Worked out here, on the phone, from the published map
  * the page already holds. Always drawn, so the circle hears a move made while a card is up, and
  * the sheet's rest outlives the cards.
@@ -69,7 +69,11 @@ export function IdleSheet(props: IdleSheetProps) {
             onLocate={onLocate}
             startsAt={rest}
             onRest={(snap) => cards.setIdleSnap(snap)}
-            lead={places.length > 0 && <NearbyRoutes places={places} way={way} onRoute={onRoute} />}
+            routesNear={
+              places.length > 0 ? (
+                <NearbyRoutes places={places} way={way} onRoute={onRoute} />
+              ) : undefined
+            }
           />
         </Suspense>
       )}

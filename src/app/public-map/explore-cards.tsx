@@ -15,8 +15,8 @@ interface ExploreCardsProps {
   onRest?: (snap: Snap, rest: ExploreRest) => void;
   /** Where they stand as they come: whole on a first visit, Low as a card closes. */
   startsAt?: ExploreRest;
-  /** Before the two cards, in the same sheet: the routes near (NearbyRoutes), when there are any. */
-  lead?: ReactNode;
+  /** The routes near (NearbyRoutes), when there are any: they take Ways to explore's place. */
+  routesNear?: ReactNode;
 }
 
 /**
@@ -26,10 +26,11 @@ interface ExploreCardsProps {
  * them to Low and back, resting at one or the other (useExploreSheet), the locate-me column
  * standing 16 over them; in the top-left corner where the cards float (`@float:`, Desktop
  * 4879:36258), 384 wide as the route list's panel, still. They have no ✕ and never hide while no
- * card is open: they go when one opens and come back when it closes. `lead` comes first, so Low
- * shows its top.
+ * card is open: they go when one opens and come back when it closes. With routes near to offer,
+ * those stand in the blue card's place, above Help make Para better; the sheet is still as tall as
+ * what it holds, and nothing in it scrolls.
  */
-export function ExploreCards({ onLocate, onRest, startsAt, lead }: ExploreCardsProps) {
+export function ExploreCards({ onLocate, onRest, startsAt, routesNear }: ExploreCardsProps) {
   const own = useRef<HTMLDivElement>(null);
   const sheet = useExploreSheet(own, onRest, startsAt);
   const isOpen = sheet.rest === 'open';
@@ -61,8 +62,7 @@ export function ExploreCards({ onLocate, onRest, startsAt, lead }: ExploreCardsP
       >
         {isOpen ? 'Lower these cards' : 'Raise these cards'}
       </button>
-      {lead}
-      <WaysToExplore onLocate={onLocate} />
+      {routesNear ?? <WaysToExplore onLocate={onLocate} />}
       <DonationCard />
     </div>
   );

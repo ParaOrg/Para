@@ -359,15 +359,15 @@ drawn, outbound first.
 With no card open, the routes a commuter can catch within 400 m, in a straight
 line, of their own place while the camera is on them, or of the centre circle
 once they have moved the map (the locate button brings their own place back).
-Two routes at most, nearest place to board first, each route once, by its
-direction boarded nearest, shown as plain RouteCards above the explore cards,
-in their sheet, with no title or walk of their own: a recommendation, not a
-list. A direction is boarded at its own start and at every place it passes,
-never at the place it goes to; a loop at every place. Only the modes the map's
-filter shows. With none within 400 m, or the map further out than zoom 12.5,
-the explore cards alone.
-Worked out on the phone from the published map; the place never leaves it
-(ADR 0004).
+Two routes at most, nearest place to board first, each route once: at a place
+both its directions board, the one the page's lists show by default. Shown as
+plain RouteCards in the place of Ways to explore our app, above Help make Para
+better, with no title or walk of their own: a recommendation, not a list. A
+direction is boarded at its own start and at every place it passes, never at
+the place it goes to; a loop at every place. Only the modes the map's filter
+shows. With none within 400 m, or the map further out than zoom 12.5, Ways to
+explore our app is back. Worked out on the phone from the published map; the
+place never leaves it (ADR 0004).
 _Avoid_: nearby stops, routes near me
 
 **Centre circle**:

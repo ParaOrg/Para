@@ -89,12 +89,15 @@ export const OnWideMap: Story = {
 };
 
 /**
- * Routes near (NearbyRoutes) leading the same sheet: plain RouteCards first, then the two cards,
+ * Routes near (NearbyRoutes) in the blue card's place: plain RouteCards, then Help make Para better,
  * with no title of their own; the sheet still drags to Low and back, and nothing in it scrolls.
+ * With none (OnPhone), the blue card is back.
  */
 export const OnPhoneWithRoutesNear: Story = {
   decorators: [mapOf('w-98.25')],
-  args: { lead: <NearbyRoutes places={NEARBY_STORY_PLACES} way={HEAD_FIRST} onRoute={fn()} /> },
+  args: {
+    routesNear: <NearbyRoutes places={NEARBY_STORY_PLACES} way={HEAD_FIRST} onRoute={fn()} />,
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const cards = canvas.getByTestId('explore-cards');
@@ -102,8 +105,8 @@ export const OnPhoneWithRoutesNear: Story = {
       canvas.getByTestId('nearby-routes'),
     );
     await expect(canvas.getAllByTestId('near-origin')).toHaveLength(2);
-    await expect(canvas.queryByText(/Around here|Near you|min walk/)).toBeNull();
-    await expect(canvas.getByRole('heading', { name: 'Ways to explore our app' })).toBeVisible();
+    await expect(canvas.queryByRole('heading', { name: 'Ways to explore our app' })).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Help make Para better' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Lower these cards' }));
     await expect(cards).toHaveAttribute('data-rest', 'low');
   },

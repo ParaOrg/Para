@@ -327,10 +327,24 @@ check(
     (await page.locator('[data-testid="nearby-circle"][data-shown]').count()) === 0,
   `${JSON.stringify(shape)}, ${await nearRows()} rows`,
 );
-// Open whole, the routes near lift the sheet past the map's middle, and the camera keeps the
-// commuter clear of it. Lowered, the commuter sits at the middle again, where the rest reads them.
-const lowerCards = page.getByRole('button', { name: 'Lower these cards' });
-if (await lowerCards.count()) await lowerCards.evaluate((el) => el.click());
+// They stand in the blue card's place; with nothing within 400 m it comes back, and with routes
+// near again it goes. North 1 km of Tala the nearest hotspot is over 900 m away.
+const waysToExplore = page.getByRole('heading', { name: 'Ways to explore our app' });
+const nearRoutes = page.getByTestId('nearby-routes');
+const nearShown = async () => [await waysToExplore.count(), await nearRoutes.count()].join(' ');
+check('  in the place of Ways to explore', (await nearShown()) === '0 1', await nearShown());
+await ctx.setGeolocation({ ...north(P0, 1000), accuracy: 30 });
+check(
+  '  nothing near: Ways to explore comes back, and no routes near',
+  await until(async () => (await nearShown()) === '1 0', 8000),
+  await nearShown(),
+);
+await ctx.setGeolocation({ ...P0, accuracy: 30 });
+check(
+  '  back by routes: they take its place again',
+  await until(async () => (await nearShown()) === '0 1', 8000),
+  await nearShown(),
+);
 await until(async () => (await centred(page, P0)) < 4);
 await mapIdle(page);
 
