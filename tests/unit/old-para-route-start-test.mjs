@@ -123,7 +123,7 @@ test('the routes near a point are those with a line passing it, nearest first', 
 });
 
 test("the public map's offline worker keeps none of the old Para route files", () => {
-  const ORIGIN = 'https://www.para-commute.org';
+  const ORIGIN = 'https://para.ph';
   globalThis.self = { location: { origin: ORIGIN } };
   const rules = runtimeCaches(basemapCacheRules('https://tiles.openfreemap.org'));
   for (const name of ['index.json', 'para-0001.json']) {

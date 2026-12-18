@@ -9,6 +9,7 @@ import test from 'node:test';
 import { isLiveDataPreview } from '../../src/shared/config/env.ts';
 
 test('the production site is not a preview', () => {
+  assert.equal(isLiveDataPreview('para.ph', 'production'), false);
   assert.equal(isLiveDataPreview('www.para-commute.org', 'production'), false);
   assert.equal(isLiveDataPreview('para-commute.org', 'production'), false);
 });

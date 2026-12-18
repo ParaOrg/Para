@@ -26,7 +26,7 @@ interface SiteFiles {
 export const SIGNBOARDS_PATH = '/data/signboards/';
 
 /** Where a Preview reads a board it lacks. Production itself never does: it has the bucket. */
-const PRODUCTION_ORIGIN = 'https://www.para-commute.org';
+const PRODUCTION_ORIGIN = 'https://para.ph';
 
 /** A board's name is the uuid the studio gave it; a changed board gets a new one. */
 const BOARD_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.svg$/;

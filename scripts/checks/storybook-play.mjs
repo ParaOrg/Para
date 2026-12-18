@@ -60,7 +60,7 @@ function standInAnswer(href) {
   }
   // Para's own tiles host serves OpenFreeMap's styles under the same paths; the stand-in's style
   // then asks OpenFreeMap's stand-in for everything else.
-  const isStyleOfOwnHost = url.hostname === 'tiles.para-commute.org' && STYLE.test(url.pathname);
+  const isStyleOfOwnHost = url.hostname === 'tiles.para.ph' && STYLE.test(url.pathname);
   if (url.hostname === 'tiles.openfreemap.org' || isStyleOfOwnHost) {
     const answer = basemapAnswer(`https://tiles.openfreemap.org${url.pathname}`);
     return answer.status === 404 ? null : answer;
