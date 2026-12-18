@@ -111,7 +111,8 @@ await new Promise((done) => site.listen(SITE_PORT, '127.0.0.1', done));
 // tile requests answered through Playwright's routing hold its update checks back.
 keepBasemapUnreachable();
 const browser = await chromium.launch({
-  args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'],
+  // 127.0.0.1 is para.ph's stand-in: the rules would map it away like any other name.
+  args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1'],
 });
 const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
 const errors = [];
@@ -222,7 +223,7 @@ try {
   check(
     "after: the map's tab was reloaded onto para.ph's Coming soon",
     seen.origin === newBase && seen.title === 'Para is coming soon' && !seen.marked,
-    `${seen.origin}${seen.path} ${seen.title}; reloaded ${!seen.marked}`,
+    `${map.url()} ${seen.title}; reloaded ${!seen.marked}`,
   );
   const old = await state(studio);
   check("after: the map's worker is gone", !old.scopes.includes('/'), old.workers.join(' | '));
@@ -256,7 +257,7 @@ try {
   check(
     "contributor: the tab was reloaded onto para.ph's contributor page",
     moved.origin === newBase && moved.path === '/contribute/',
-    `${moved.origin}${moved.path}`,
+    contribute.url(),
   );
   const cleared = await until(
     () => state(studio),
