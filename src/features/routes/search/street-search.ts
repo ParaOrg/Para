@@ -1,14 +1,15 @@
-import { lettersOf, matchFolded, qualityRank } from '@/features/routes/model/place-search';
-import type { Spot, SpotMatch } from '@/features/routes/search/spot-source';
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
+import type { Spot, SpotMatch } from './spot-source';
 import type { StreetFile } from './street-files';
 import { foldStreetName } from './street-names';
+import { lettersOf, matchFolded, qualityRank } from '../model/place-search';
 
 /*
- * The studio search's streets (step 3, "All named streets"): every named street OpenStreetMap has in
- * the map's area, one per city, matched as places are but with their short forms written out
- * (street-names.ts), and listed in the Streets group as spots: a pick fits the camera to the street.
+ * Place search's streets (studio search, step 3, "All named streets"): every named street
+ * OpenStreetMap has in the map's area, one per city, matched as places are but with their short
+ * forms written out (street-names.ts), and listed as spots (the studio's Streets group): a pick
+ * fits the camera to the street.
  */
 
 /** A street's spot id starts so: what puts its row in the Streets group, with the street glyph. */

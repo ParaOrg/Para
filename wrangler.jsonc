@@ -12,14 +12,26 @@
 //   - /index.html and /studio redirect to / and /studio/ (html_handling's
 //     default, auto-trailing-slash).
 //
-// The script (workers/site/src/index.ts) runs first for /api/*, where it
-// answers a commuter's route report at /api/report, and for /app and /app/*,
-// the download page that was, which it redirects to the map. Every other
-// address, the map's offline worker /sw.js among them, is served from dist/
-// as above, without the script. The report's two
-// secrets, REPORT_DATABASE_URL and TURNSTILE_SECRET_KEY, are set by the owner
-// in the dashboard (Workers & Pages → para → Settings → Variables and
-// Secrets), never here.
+// The script (workers/site/src/index.ts) runs first for every address
+// (run_worker_first). It answers a commuter's route report at /api/report,
+// redirects /app and /app/*, the download page that was, to the map, reads
+// /data/signboards/* from the R2 bucket para-signboards and, failing that,
+// from dist/ (a Preview, which has no binding, then asks production;
+// workers/site/src/signboards.ts), and serves every other address from dist/
+// with one read of the files. On the production site it answers every page
+// but the contributor page's with Coming soon, an address with no file among
+// them, and /sw.js with the retiring worker; the editor is served on
+// www.para-commute.org alone, behind a Cloudflare Access login
+// (workers/site/src/coming-soon.ts). Every Preview, staging's among them,
+// keeps the map and the editor. A file left to dist/ alone would skip the script, and a
+// made-up address there would get the map's page (single-page-application),
+// so every address is a Worker request. The report's secret,
+// TURNSTILE_SECRET_KEY, is set by the owner in the dashboard (Workers & Pages →
+// para → Settings → Variables and Secrets), never here. Reports reach the
+// database through Hyperdrive, the binding REPORT_DB, added once the owner has
+// made it (workers/site/README.md): Supabase signs its own certificates, which a
+// Worker cannot check, so only Hyperdrive can hold that connection encrypted
+// and verified.
 {
   "name": "para",
   "main": "workers/site/src/index.ts",
@@ -30,7 +42,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/app", "/app/*"],
+    "run_worker_first": true,
   },
   // Five reports a minute from one sender. The limiter is keyed by the
   // sender's address in Cloudflare's memory; the address is never stored or
@@ -42,10 +54,15 @@
       "simple": { "limit": 5, "period": 60 },
     },
   ],
+  // The published signboards, uploaded by the publish. A deploy fails if the
+  // bucket is missing, so it must exist before this reaches a branch.
+  "r2_buckets": [{ "binding": "SIGNBOARDS", "bucket_name": "para-signboards" }],
   "workers_dev": true,
   "preview_urls": true,
   // Branch Previews (`wrangler preview` in .github/workflows/deploy.yml)
-  // refuse to run without this block. Empty: a Preview uses the same
-  // settings as production.
+  // refuse to run without this block, and inherit no binding from the
+  // settings above. The signboards' bucket is left out on purpose: a binding
+  // can write, and a Preview runs code no one has reviewed yet. A Preview
+  // serves the boards in dist/, and reads any other from production.
   "previews": {},
 }

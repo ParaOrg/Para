@@ -1,7 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { PlaceSearch } from './place-search';
+import type { StreetLoaders } from './street-files';
+import { useAreas, type AreaLoaders } from './use-areas';
+import { useStreetSpots } from './use-street-spots';
 import type { Hotspot } from '../model/hotspots';
 import type { Direction, RouteSummary } from '../model/routes';
 import type { LandmarkFileRead } from '../published/fetch-landmarks';
@@ -422,5 +426,116 @@ export const LongNamesOnPhone: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.type(field(canvasElement), 'pu');
     await waitFor(() => expect(within(canvasElement).getAllByRole('option')).toHaveLength(2));
+  },
+};
+
+/** A city, as the area index has it, and a square for its outline. */
+const AREAS: AreaLoaders = {
+  index: () =>
+    Promise.resolve({
+      attribution: '© OpenStreetMap contributors',
+      areas: [
+        {
+          id: 'r146949',
+          name: 'Marikina',
+          kind: 'city',
+          bbox: [121.07437, 14.61773, 121.13503, 14.67579],
+          label: [121.10558, 14.64096],
+        },
+      ],
+    }),
+  outline: () =>
+    Promise.resolve({
+      type: 'MultiPolygon',
+      coordinates: [
+        [
+          [
+            [121.08, 14.62],
+            [121.13, 14.62],
+            [121.13, 14.67],
+            [121.08, 14.67],
+            [121.08, 14.62],
+          ],
+        ],
+      ],
+    }),
+};
+
+/** Two streets, both in the file for "au": a major road in Cubao, and a small street of a like name. */
+const STREETS: StreetLoaders = {
+  index: () =>
+    Promise.resolve({
+      schema: 1,
+      license: 'ODbL-1.0',
+      attribution: '© OpenStreetMap contributors',
+      keys: ['au'],
+    }),
+  file: () =>
+    Promise.resolve({
+      schema: 1,
+      attribution: '© OpenStreetMap contributors',
+      places: ['Cubao', 'Marikina', 'Quezon City'],
+      streets: [
+        ['w20', 'Aurora Street', 2, 1, -1, 121.1, 14.64, 121.101, 14.641, 121.1005, 14.6405],
+        ['w10', 'Aurora Blvd.', 0, 2, 0, 121.03, 14.61, 121.11, 14.63, 121.0566, 14.6218],
+      ],
+    }),
+};
+
+const pickArea = fn();
+const pickStreet = fn();
+
+interface WithAreasAndStreetsProps extends ComponentProps<typeof PlaceSearch> {
+  streetFiles?: StreetLoaders;
+}
+
+/** Place search with the public map's areas and streets, read from the stand-ins above. */
+function WithAreasAndStreets({ streetFiles = STREETS, ...props }: WithAreasAndStreetsProps) {
+  const areas = useAreas(pickArea, AREAS);
+  const spots = useStreetSpots(pickStreet, streetFiles);
+  return <PlaceSearch {...props} areas={areas} spots={spots} />;
+}
+
+/**
+ * The public map's sources after Para's places and the landmarks: a city (an area row), then the
+ * streets, the major road first, with OpenStreetMap's credit for them. A street picked is the
+ * caller's to show (the camera fitted to it), and the field empties.
+ */
+export const AreasAndStreets: Story = {
+  render: (args) => <WithAreasAndStreets {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(field(canvasElement), 'marikina');
+    await waitFor(() => expect(optionTexts(canvasElement)[0]).toMatch(/^Marikina/));
+    await userEvent.keyboard('{Enter}');
+    await expect(pickArea).toHaveBeenCalledWith(expect.objectContaining({ id: 'r146949' }));
+    await userEvent.type(field(canvasElement), 'aurora');
+    await waitFor(() =>
+      expect(optionTexts(canvasElement)).toEqual([
+        'Aurora Blvd.Cubao, Quezon City',
+        'Aurora StreetMarikina',
+      ]),
+    );
+    await expect(canvas.getByRole('link', { name: '© OpenStreetMap contributors' })).toBeVisible();
+    await userEvent.click(canvas.getAllByRole('option')[0]);
+    await expect(pickStreet).toHaveBeenCalledWith(expect.objectContaining({ id: 'street:w10' }));
+    await expect(field(canvasElement)).toHaveValue('');
+  },
+};
+
+/** A street file that would not load: the line under the results says so, with Try again. */
+export const StreetsFailed: Story = {
+  render: (args) => (
+    <WithAreasAndStreets
+      {...args}
+      streetFiles={{ ...STREETS, file: () => Promise.reject(new Error('offline')) }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await userEvent.type(field(canvasElement), 'aurora');
+    await waitFor(() =>
+      expect(within(canvasElement).getByText(/The streets didn’t load\./)).toBeVisible(),
+    );
+    await expect(within(canvasElement).getByRole('button', { name: 'Try again' })).toBeVisible();
   },
 };

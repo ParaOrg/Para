@@ -142,7 +142,7 @@ export const toDirection = (raw: RawDirection) => ({
   ...(raw.metres === undefined ? {} : { metres: raw.metres }),
   /**
    * Its signboards as pictures, in order (0010): file names — in the studio's bucket for the
-   * editor, beside the map (/data/signboards/) for the public. Absent when it has none.
+   * editor, at /data/signboards/ (from R2, ADR 0016) for the public. Absent when it has none.
    */
   ...(raw.signboards === undefined ? {} : { signboards: raw.signboards }),
   /** The side of the road its stripe takes, off the centre lane (lanes.ts); absent or bad, +1. */

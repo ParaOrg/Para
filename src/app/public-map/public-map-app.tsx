@@ -31,7 +31,7 @@ import { useFacingRoutes, useHotspotBoxesCloseIn } from '@/features/routes/map/r
 import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { followTrackpadWheel } from '@/features/routes/map/trackpad-wheel';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
-import { useMapCredits } from '@/features/routes/map/use-map-credits';
+import type { MapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
@@ -48,28 +48,29 @@ import { cn } from '@/shared/utils/cn';
 import { CreditsAndWhatsNew } from './credits-and-whats-new';
 import { DonationCard } from './donation-card';
 import { FilterOverLocate } from './filter-over-locate';
-import { ExploreCards, PageToasts, PlaceSearchBar } from './lazy-parts';
+import { HOTSPOT_MARKS } from './hotspot-marks';
+import { IdleSheet } from './idle-sheet';
+import { PageToasts, PlaceSearchBar } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
 import type { PageToastsProps, SaidNote } from './page-toasts';
+import { routesNearOf } from './routes-near-of';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
 import { useCommuterWhere } from './use-commuter-where';
-import type { ExploreRest } from './use-explore-sheet';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
+import { useRoutesNear } from './use-routes-near';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
-
-/**
- * The hotspots on the commuter map, the owner's calls for now: no pins zoomed in, no dots zoomed
- * out, and no tap unless isHotspotTapOn, a tap on a box then the route's or the empty map's; the
- * boxes and names still say where each one is. The studio keeps its pins, dots and taps.
- */
-const HOTSPOT_MARKS = { shouldShowPins: false, dotKinds: [], isTappable: isHotspotTapOn } as const;
 
 /** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
 const CREDITS_HIDDEN_AT_FULL =
-  '@max-float:group-has-[:is([data-testid=card],[data-testid=chooser])[data-snap=full]:not([hidden])]/map:hidden';
+  '@max-float:group-has-[:is([data-testid=card],[data-testid=chooser],[data-testid=near])[data-snap=full]:not([hidden])]/map:hidden';
+
+interface PublicMapAppProps {
+  /** The ⓘ's sheet: held by the page around the map, whose tabs go out of reach with it. */
+  credits: MapCredits;
+}
 
 /** The too-new map's Reload: the newer app, through the worker (pwa.ts). */
 const handleReloadNewer = () => void reloadForNewerApp();
@@ -83,7 +84,7 @@ const handleReloadNewer = () => void reloadForNewerApp();
  * On a phone the tap is the whole interface: the cards are bottom sheets, a
  * tap near a line counts, and a tap where routes share a road offers a choice.
  */
-export function PublicMapApp() {
+export function PublicMapApp({ credits }: PublicMapAppProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
@@ -120,20 +121,19 @@ export function PublicMapApp() {
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  const { where, handleWhere } = useCommuterWhere(nearer.locate);
+  const near = useRoutesNear(); // Near the commuter, or round the centre circle (IdleSheet).
+  const { where, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
 
-  // The route list, a hotspot's card and the trip opened from either, the camera with them and
-  // what the lit routes wear (useRouteCards); RouteCards draws them.
+  // The route list, a hotspot's card, a trip from either, their camera and lit routes (useRouteCards).
   const routeCards = useRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
   const { cards, camera } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
-  const [exploreRest, setExploreRest] = useState<ExploreRest>('open'); // Whole, then Low once a card opened.
-  if (cards.open && exploreRest === 'open') setExploreRest('low'); // Back from a card: Low (the owner).
+  const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
 
   // The commuter's position, dot and camera live in CommuterLocation, so a fix, the compass and
   // the dot's moods render it alone. Its camera moves here, at this page's turn: after the cards'
@@ -148,7 +148,6 @@ export function PublicMapApp() {
   const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 
   // The ⓘ's sheet, the map's credits, and the What's new page: the map and its cards out of reach.
-  const credits = useMapCredits(root);
   const isWhatsNewOpen = useIsWhatsNewOpen();
   const install = useInstallPrompt(isFirstScreenDrawn && !cards.open && credits.state === 'shut');
 
@@ -170,7 +169,7 @@ export function PublicMapApp() {
         update.isShown && UNDER_UPDATE,
         // 16 over a sheet or the explore cards, 16 in, 16 up floating: controls, locate-me (4885:44805)
         '[--dock-float-bottom:1rem] [--dock-gap:1rem] [--dock-right:1rem]',
-        sheetTopUnderSearch(update.isShown, offline || age.stale),
+        sheetTopUnderSearch(update.isShown, offline || age.stale, cards.open),
       )}
     >
       {/* The page's one h1, for a screen reader to move to by heading; nothing is drawn. */}
@@ -194,7 +193,7 @@ export function PublicMapApp() {
         {!credits.isSheetMissing && (
           <div className={cn('contents', CREDITS_HIDDEN_AT_FULL)}>
             <MapCreditsDock
-              isDocked={cards.open}
+              isDocked={cards.open || nearPlaces.length > 0}
               corner="top-left"
               onOpen={credits.open}
               buttonRef={credits.buttonRef}
@@ -215,7 +214,7 @@ export function PublicMapApp() {
               isMapLoaded={isMapLoaded}
               snap={cards.snap}
               offset={clearOfOpen}
-              docked={cards.open}
+              docked={cards.open || nearPlaces.length > 0}
               hasMapStyle={false}
               above={<FilterOverLocate saved={saved} routeCards={routeCards} />}
               cameraTurn={locatorTurn}
@@ -231,6 +230,7 @@ export function PublicMapApp() {
               hushedAt={hushedAt}
               onWhere={handleWhere}
               onNote={handleLocatorNote}
+              onFollowingChange={near.handleFollowing}
             />
           }
           underCards={
@@ -326,16 +326,16 @@ export function PublicMapApp() {
           )}
           listEnd={<DonationCard isListEnd />}
         />
-        {/* With nothing open: ways to explore, and the donation card (Figma 4852:35066). */}
-        {!cards.open && (
-          <Suspense fallback={null}>
-            <ExploreCards
-              onLocate={() => locator.current?.locate()}
-              startsAt={exploreRest}
-              onRest={(snap) => cards.setIdleSnap(snap)}
-            />
-          </Suspense>
-        )}
+        {/* With nothing open: routes near, ways to explore and the donation card (4852:35066). */}
+        <IdleSheet
+          map={map}
+          near={near}
+          places={nearPlaces}
+          cards={cards}
+          way={nearer.way}
+          onRoute={camera.openTrip}
+          onLocate={() => locator.current?.locate()}
+        />
       </div>
       <CreditsAndWhatsNew credits={credits} isWhatsNewOpen={isWhatsNewOpen} />
     </div>

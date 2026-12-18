@@ -1,10 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import type { MouseEvent } from 'react';
 
-import { useAreaOutline } from '@/features/routes/map/area-outline';
-
-import { CrossIcon } from './search-icons';
+import { CrossIcon } from './cross-icon';
 import type { Boundary } from './use-area-boundary';
+import { useAreaOutline } from '../map/area-outline';
 
 interface AreaBoundaryProps {
   map: MapLibreMap | null;
@@ -13,23 +11,32 @@ interface AreaBoundaryProps {
   announcement: string;
   onHide: () => void;
   onRetry: () => void;
+  /** A button pressed, gone with what it answered: the caller puts the focus back on the search. */
+  onReturnFocus: () => void;
 }
 
 /**
- * The outline of the city or municipality area search picked, and under the search field the
- * chip that hides it (the Studio search proposal's HideBoundaryChip, 5114:2772). The live region
- * is always mounted, so a screen reader hears its text change.
+ * The outline of the city or municipality area search picked, and the chip that hides it (the
+ * Studio search proposal's HideBoundaryChip, 5114:2772): in the studio map's corner
+ * (StudioSearchView), and under the public map's search bar. The live region is always mounted,
+ * so a screen reader hears its text change.
  */
-export function AreaBoundary({ map, boundary, announcement, onHide, onRetry }: AreaBoundaryProps) {
+export function AreaBoundary({
+  map,
+  boundary,
+  announcement,
+  onHide,
+  onRetry,
+  onReturnFocus,
+}: AreaBoundaryProps) {
   const outline = boundary && typeof boundary.outline === 'object' ? boundary.outline : null;
   useAreaOutline(map, outline);
 
   // Each button goes once pressed (with the outline, or with the failure it answers): focus goes
-  // back to the search field, not to the page.
-  const thenFocusField = (act: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
-    const search = event.currentTarget.closest('[role="search"]');
+  // back to the search, not to the page.
+  const thenReturnFocus = (act: () => void) => () => {
     act();
-    search?.querySelector<HTMLInputElement>('[role="combobox"]')?.focus();
+    onReturnFocus();
   };
 
   return (
@@ -39,7 +46,7 @@ export function AreaBoundary({ map, boundary, announcement, onHide, onRetry }: A
           {boundary.area.name}’s boundary didn’t load.
           <button
             type="button"
-            onClick={thenFocusField(onRetry)}
+            onClick={thenReturnFocus(onRetry)}
             className="font-semibold text-content-primary underline"
           >
             Try again
@@ -49,7 +56,7 @@ export function AreaBoundary({ map, boundary, announcement, onHide, onRetry }: A
       {boundary && (
         <button
           type="button"
-          onClick={thenFocusField(onHide)}
+          onClick={thenReturnFocus(onHide)}
           className="flex items-center gap-1 rounded-full bg-bg-surface py-1.5 pr-2 pl-3 text-sm/5 font-semibold text-text-primary shadow-large outline-none focus-visible:ring-2 focus-visible:ring-brand-surface"
         >
           Hide boundary

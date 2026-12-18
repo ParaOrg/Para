@@ -44,17 +44,24 @@ function defaultSleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// The production site answers / with Coming soon in the map's place (workers/site/src/coming-soon.ts,
+// public/coming-soon/index.html); only a Preview shows the map. The map's page there is a failure:
+// the map is on show before it is out.
+const COMING_SOON_MARKER = '<title>Para is coming soon</title>';
 const APP_PAGE_MARKER = '<div id="root">';
 
-/** The site answers 200 with the app's page, and the bare domain redirects to it. */
+/** The site answers 200 with Coming soon, and the bare domain redirects to it. */
 export async function checkSite(fetchImpl, site = SITE, bareDomain = BARE_DOMAIN) {
   const page = await fetchImpl(`${site}/`, { redirect: 'manual' });
   const html = await page.text();
   if (page.status !== 200) return { ok: false, answer: `${site}/ answered ${page.status}` };
-  if (!html.includes(APP_PAGE_MARKER)) {
+  if (html.includes(APP_PAGE_MARKER)) {
+    return { ok: false, answer: `${site}/ shows the map's page, not Coming soon` };
+  }
+  if (!html.includes(COMING_SOON_MARKER)) {
     return {
       ok: false,
-      answer: `${site}/ answered 200 without the app's page: ${html.slice(0, 200)}`,
+      answer: `${site}/ answered 200 without Coming soon: ${html.slice(0, 200)}`,
     };
   }
   const bare = await fetchImpl(`${bareDomain}/`, { redirect: 'manual' });
@@ -70,7 +77,7 @@ export async function checkSite(fetchImpl, site = SITE, bareDomain = BARE_DOMAIN
   }
   return {
     ok: true,
-    answer: `${site}/ 200 (the app), ${bareDomain}/ ${bare.status} to ${location}`,
+    answer: `${site}/ 200 (Coming soon), ${bareDomain}/ ${bare.status} to ${location}`,
   };
 }
 

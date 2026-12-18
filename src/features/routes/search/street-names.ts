@@ -1,4 +1,4 @@
-import { foldForSearch } from '@/features/routes/model/place-search';
+import { foldForSearch } from '../model/place-search';
 
 /*
  * How the street search reads a street's name and a query: place search's fold (case, accents and

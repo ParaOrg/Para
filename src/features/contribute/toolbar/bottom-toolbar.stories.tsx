@@ -2,10 +2,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
-import { BottomToolbar, type ToolbarTab } from './bottom-toolbar';
+import { BottomToolbar } from './bottom-toolbar';
+import type { ScreenTab } from './toolbar-tabs';
 
-// Typed, not satisfied: the props are a union on `current`, which `satisfies` cannot narrow.
-const meta: Meta<typeof BottomToolbar> = {
+const meta = {
   title: 'Features/Contribute/BottomToolbar',
   component: BottomToolbar,
   args: { onOpenRecord: fn(), onOpenAccount: fn() },
@@ -16,43 +16,47 @@ const meta: Meta<typeof BottomToolbar> = {
       </div>
     ),
   ],
-};
+} satisfies Meta<typeof BottomToolbar>;
 
 export default meta;
-type Story = StoryObj<typeof BottomToolbar>;
+type Story = StoryObj<typeof meta>;
 
-/** Record, the screen showing, then History and Account (4496:10482). */
-export const Default: Story = { args: { onOpenHistory: fn() } };
+/** Record, the screen showing: Map, a link to the public map, then Record and Account. */
+export const Default: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('link', { name: 'Map' })).toHaveAttribute('href', '/');
+    await expect(canvas.getByText('Record', { selector: '[aria-current="page"]' })).toBeVisible();
+  },
+};
 
-/** A build with no accounts: Record and History, and no Account to open. */
+/** On Account: Account marked, Record the way back to Start. */
+export const OnAccount: Story = { args: { current: 'account', onOpenAccount: undefined } };
+
+/** On History, inside Account: Account stays marked, a button that goes back to Account. */
+export const OnHistory: Story = {
+  args: { current: 'history' },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Account' }));
+    await expect(args.onOpenAccount).toHaveBeenCalledOnce();
+  },
+};
+
+/** A build with no accounts: History stands in Account's place. */
 export const WithoutAccounts: Story = {
   args: { onOpenHistory: fn(), onOpenAccount: undefined },
 };
 
-/** On Account: Account marked, Record the way back to Start (4496:10482). */
-export const OnAccount: Story = { args: { current: 'account', onOpenHistory: fn() } };
-
-/** On History: History marked, Record and Account beside it (4514:23092). */
-export const OnHistory: Story = { args: { current: 'history' } };
-
 /** The pill's own test bench: a toolbar that switches tab when one is pressed, as the page does. */
 function SwitchingToolbar() {
-  const [current, setCurrent] = useState<ToolbarTab>('record');
+  const [current, setCurrent] = useState<ScreenTab>('record');
   // Each screen draws its own toolbar: a key per tab mounts a new one, as switching screens does.
-  return current === 'history' ? (
-    <BottomToolbar
-      key={current}
-      current="history"
-      onOpenRecord={() => setCurrent('record')}
-      onOpenAccount={() => setCurrent('account')}
-    />
-  ) : (
+  return (
     <BottomToolbar
       key={current}
       current={current}
       onOpenRecord={() => setCurrent('record')}
-      onOpenHistory={() => setCurrent('history')}
-      onOpenAccount={() => setCurrent('account')}
+      onOpenAccount={current === 'account' ? undefined : () => setCurrent('account')}
     />
   );
 }
@@ -65,16 +69,16 @@ export const Switching: Story = {
   render: () => <SwitchingToolbar />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'History' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Account' }));
     const pill = canvasElement.querySelector<HTMLElement>('.tab-toolbar > span[aria-hidden]');
-    const marked = canvas.getByText('History', { selector: '[aria-current="page"]' });
+    const marked = canvas.getByText('Account', { selector: '[aria-current="page"]' });
     await expect(marked).toBeInTheDocument();
     // Wherever the slide is, it ends under the tab now showing.
     await Promise.all(pill?.getAnimations().map((animation) => animation.finished) ?? []);
     await expect(pill?.style.transform).toBe(`translateX(${marked.offsetLeft}px)`);
-    await userEvent.click(canvas.getByRole('button', { name: 'Account' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Record' }));
     await expect(
-      canvas.getByText('Account', { selector: '[aria-current="page"]' }),
+      canvas.getByText('Record', { selector: '[aria-current="page"]' }),
     ).toBeInTheDocument();
   },
 };

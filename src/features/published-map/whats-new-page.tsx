@@ -74,7 +74,7 @@ export function WhatsNewPage({ onBack, opener, fallbackOpener, children }: Whats
           What’s new
         </h1>
       </div>
-      <div className="mx-auto flex w-full max-w-xl flex-col px-5 pt-1 pb-[max(2rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto flex w-full max-w-xl flex-col px-5 pt-1 pb-[max(2rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))]">
         {children}
       </div>
     </section>

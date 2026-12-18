@@ -4,13 +4,15 @@ import { Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
+import { MapControlsDock } from '@/features/routes/map/map-controls-dock';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { LandmarkFileRead } from '@/features/routes/published/fetch-landmarks';
+import type { StreetLoaders } from '@/features/routes/search/street-files';
 import type { AreaLoaders } from '@/features/routes/search/use-areas';
+import { cn } from '@/shared/utils/cn';
 
 import { recentSearchesKey, type RecentSearch } from './recent-searches';
 import { storesFrom, type Stores } from './store-search-data';
-import type { StreetLoaders } from './street-files';
 import { StudioSearch } from './studio-search';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
@@ -187,11 +189,43 @@ function WithDrafts({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
+interface InTheStudioProps {
+  children: (barSlot: HTMLElement | null) => ReactNode;
+  /** The map box's width class, under the bar's: narrower than the window beside a panel. */
+  mapWidth?: string;
+}
+
+/**
+ * The search where the studio puts it: its field in the Studio bar (the bar's `bar` container at a
+ * computer's width, StudioTopBar, with the field's slot after a stand-in for "Para Studio"), over
+ * the map's box (the `@container` its corner cards read, from @float up).
+ */
+function InTheStudio({ children, mapWidth }: InTheStudioProps) {
+  const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
+  return (
+    <div className="flex w-275 flex-col">
+      <div className="group/bar @container/bar relative z-30 flex h-14 items-center gap-6 bg-surface px-4">
+        <span className="font-semibold text-content-primary">Studio</span>
+        <div ref={setBarSlot} className="flex min-w-0 flex-1 self-stretch pr-6" />
+      </div>
+      <div className={cn('@container relative h-120 bg-surface-tertiary', mapWidth)}>
+        {children(barSlot)}
+      </div>
+    </div>
+  );
+}
+
 /**
  * The search on a real map, so its dot can be seen: an empty inline style stands in for the
  * basemap, so the story fetches no tiles (as LandmarkPin's do).
  */
-function OnAnEmptyMap(props: Omit<ComponentProps<typeof StudioSearch>, 'map'>) {
+interface OnAnEmptyMapProps extends Omit<ComponentProps<typeof StudioSearch>, 'map' | 'barSlot'> {
+  mapWidth?: string;
+  /** Drawn on the map beside the search, as the workshop draws its other controls. */
+  besideSearch?: ReactNode;
+}
+
+function OnAnEmptyMap({ mapWidth, besideSearch, ...props }: OnAnEmptyMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   useEffect(() => {
@@ -210,10 +244,15 @@ function OnAnEmptyMap(props: Omit<ComponentProps<typeof StudioSearch>, 'map'>) {
     };
   }, []);
   return (
-    <>
-      <div ref={containerRef} className="absolute inset-0" />
-      <StudioSearch {...props} map={map} />
-    </>
+    <InTheStudio mapWidth={mapWidth}>
+      {(barSlot) => (
+        <>
+          <div ref={containerRef} className="absolute inset-0" />
+          {besideSearch}
+          <StudioSearch {...props} map={map} barSlot={barSlot} />
+        </>
+      )}
+    </InTheStudio>
   );
 }
 
@@ -222,6 +261,7 @@ const meta = {
   component: StudioSearch,
   args: {
     map: null,
+    barSlot: null,
     hotspots: [
       hotspot('h1', 'Cubao Farmers', 'Cubao', [121.054, 14.619]),
       hotspot('h2', 'MRT-3 North Avenue Station', 'North Avenue', [121.032, 14.652]),
@@ -235,13 +275,13 @@ const meta = {
     loadStores: () => Promise.resolve(STORES),
     loadStreets: STREETS,
   },
-  // The studio's map box at a computer's size: the bar shows from @float up.
+  render: (args) => (
+    <InTheStudio>{(barSlot) => <StudioSearch {...args} barSlot={barSlot} />}</InTheStudio>
+  ),
   decorators: [
     (Story) => (
       <WithDrafts>
-        <div className="@container relative h-120 w-275 bg-surface-tertiary">
-          <Story />
-        </div>
+        <Story />
       </WithDrafts>
     ),
   ],
@@ -253,7 +293,7 @@ type Story = StoryObj<typeof meta>;
 const field = (canvasElement: HTMLElement) =>
   within(canvasElement).getByRole('combobox', { name: 'Search places' });
 
-/** At rest: the field at the top of the map. */
+/** At rest: the field in the Studio bar. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     await expect(field(canvasElement)).toBeVisible();
@@ -608,6 +648,43 @@ export const AreaCityOutlined: Story = {
     await expect(canvas.queryByRole('button', { name: 'Hide boundary' })).toBeNull();
     await expect(canvas.getByText('Boundary hidden.')).toBeInTheDocument();
     await expect(field(canvasElement)).toHaveFocus();
+  },
+};
+
+/**
+ * A city picked on a map narrowed by a panel beside it (under @float): "Hide boundary" stands at
+ * the map's top right, clear of the route list's controls at its top left (MapControlsDock), and
+ * the rest of its corner lets a press through to the map.
+ */
+export const AreaCityOutlinedNarrowMap: Story = {
+  render: (args) => (
+    <OnAnEmptyMap
+      {...args}
+      mapWidth="w-160"
+      besideSearch={
+        <MapControlsDock isAtTopLeft>
+          <button type="button" className="rounded-full bg-bg-surface px-4 py-2 shadow-large">
+            Overview
+          </button>
+        </MapControlsDock>
+      }
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await pick(canvasElement, 'marikina', 'MarikinaCity');
+    const chip = canvas.getByRole('button', { name: 'Hide boundary' }).getBoundingClientRect();
+    const dock = canvas.getByTestId('map-controls').getBoundingClientRect();
+    const box = canvas.getByTestId('search-corner').getBoundingClientRect();
+    const isApart =
+      chip.left >= dock.right ||
+      chip.right <= dock.left ||
+      chip.top >= dock.bottom ||
+      chip.bottom <= dock.top;
+    await expect(isApart).toBe(true);
+    await expect(Math.round(box.right)).toBe(Math.round(chip.right));
+    const empty = document.elementFromPoint(box.left + 8, chip.top + chip.height / 2);
+    await expect(canvas.getByTestId('search-corner').contains(empty)).toBe(false);
   },
 };
 

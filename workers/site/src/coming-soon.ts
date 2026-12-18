@@ -1,0 +1,138 @@
+/**
+ * The production site shows "Coming soon" in place of the map, so the map is not on show yet:
+ * www.para-commute.org, the bare domain, the Worker's own workers.dev address, and any other name
+ * that reaches the Worker. Only the hosts that are meant to show the map keep it: every branch's
+ * Preview and version preview (<name>-para.para-ph-info.workers.dev), the staging site among them,
+ * and a local server. The list is of the map's hosts, not production's, so a name no one thought
+ * of (www.para-commute.org. with its trailing dot) shows Coming soon. The contributor page
+ * (/contribute/) works as before on every host; the editor (/studio/) is served on
+ * www.para-commute.org alone, behind a Cloudflare Access login, and on every Preview.
+ *
+ * The map's installed copy (its offline worker, /sw.js) is retired there too: see
+ * retiring-worker.ts.
+ *
+ * The switch is the request's host, read here at the edge, not a build flag: production and every
+ * Preview are built and deployed from the same dist/, so what CI checks is what serves.
+ */
+
+import { retiringWorkerResponse } from './retiring-worker';
+
+/** The public map's offline worker, as the page registers it (src/features/published-map/pwa.ts). */
+const MAP_WORKER_PATH = '/sw.js';
+
+/**
+ * Files that describe the map, hidden where Coming soon shows: the release notes
+ * (public/whats-new.json), which only the map's page reads (src/features/published-map). A Preview
+ * keeps them.
+ */
+const HIDDEN_FILES = ['/whats-new.json'];
+
+/** The answer to a hidden file: not found, and never stored, so it comes back with the map. */
+const hiddenFileResponse = (): Response =>
+  new Response('Not found', {
+    status: 404,
+    headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+  });
+
+/** Where the Coming soon page itself is built, from public/coming-soon/index.html. */
+export const COMING_SOON_PATH = '/coming-soon/';
+
+/**
+ * The pages that keep working on the production site, by their exact address: the editor, the
+ * contributor page, and Coming soon. Both apps move between their views by the query alone, so any
+ * other page under their folders is the map's page, answered for an address with no file.
+ */
+const STUDIO_PAGE = '/studio/';
+const KEPT_PAGES = [STUDIO_PAGE, '/contribute/', COMING_SOON_PATH];
+
+/**
+ * The one Coming soon host that serves the editor: Cloudflare Access asks for a login on its /studio
+ * there. On every other Coming soon host (para.para-ph-info.workers.dev, a trailing-dot name) the
+ * Worker shows Coming soon itself, so the editor stays shut there even if Access's switch for that
+ * address is off or changed. The bare domain never reaches the Worker: a zone rule redirects it to
+ * www.
+ */
+const STUDIO_HOST = 'www.para-commute.org';
+
+/** Whether a page is served as built on a Coming soon host, the editor on its own host only. */
+const isKeptPage = (pathname: string, hostname: string): boolean =>
+  KEPT_PAGES.includes(pathname) && (pathname !== STUDIO_PAGE || hostname === STUDIO_HOST);
+
+/** A Preview's or a version preview's address: `<name>-para`, never the Worker's own `para.`. */
+const PREVIEW_HOST = /^[a-z0-9-]+-para\.para-ph-info\.workers\.dev$/;
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+
+/** Whether `hostname` shows Coming soon: every host but a Preview's and a local server's. */
+export function isComingSoonHost(hostname: string): boolean {
+  const name = hostname.toLowerCase().replace(/\.$/, '');
+  return !PREVIEW_HOST.test(name) && !LOCAL_HOSTS.includes(name);
+}
+
+/**
+ * Whether a page answered at `pathname` on `hostname` is swapped for Coming soon: any page (an HTML
+ * answer) but the ones kept. So the map at /, and every other address the map's page answers for,
+ * show Coming soon. Files (scripts, styles, fonts, pictures, the published map's data) are served
+ * as they are.
+ */
+export function showsComingSoon(
+  pathname: string,
+  contentType: string | null,
+  hostname: string,
+): boolean {
+  if (!contentType?.startsWith('text/html')) return false;
+  return !isKeptPage(pathname, hostname);
+}
+
+/** The slice of the static-assets binding this needs. */
+interface Assets {
+  fetch: (request: Request) => Promise<Response>;
+}
+
+/** A page read from the files at `url` with the visitor's headers: a GET, or a HEAD for a HEAD. */
+const pageRequest = (url: URL | string, request: Request, headers = request.headers): Request =>
+  new Request(url, { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers });
+
+/**
+ * Whether an address names a file, by its extension: a script, a picture, the published map's
+ * JSON. A 304 for one is passed on as it is. An address with no extension, or an .html one, may be
+ * the map's page a browser kept, and is asked again.
+ */
+const isFileAddress = (pathname: string): boolean => /\.(?!html?$)[a-z0-9]+$/i.test(pathname);
+
+/** The request without its validators, so the files answer with the file and its type, not 304. */
+function unconditional(request: Request): Request {
+  const headers = new Headers(request.headers);
+  headers.delete('if-none-match');
+  headers.delete('if-modified-since');
+  return pageRequest(request.url, request, headers);
+}
+
+/**
+ * Any page address: the built file as usual. On the production site, /sw.js is the retiring
+ * worker, the files that describe the map are not found, and a page that is not kept is answered
+ * with Coming soon in its place, at the same address (200, not a redirect), so a link to / still
+ * lands on it.
+ */
+export async function servePage(request: Request, assets: Assets): Promise<Response> {
+  const url = new URL(request.url);
+  if (!isComingSoonHost(url.hostname)) return assets.fetch(request);
+  if (url.pathname === MAP_WORKER_PATH) return retiringWorkerResponse();
+  if (HIDDEN_FILES.includes(url.pathname)) return hiddenFileResponse();
+  let response = await assets.fetch(request);
+  // A browser that kept the map's page asks with its validator: a 304 would show it that copy. A
+  // file's 304, or any 200 that is not a page, is answered with this one fetch.
+  if (
+    response.status === 304 &&
+    !isKeptPage(url.pathname, url.hostname) &&
+    !isFileAddress(url.pathname)
+  ) {
+    response = await assets.fetch(unconditional(request));
+  }
+  const contentType = response.headers.get('content-type');
+  if (!response.ok || !showsComingSoon(url.pathname, contentType, url.hostname)) return response;
+  await response.body?.cancel();
+  const comingSoon = await assets.fetch(pageRequest(new URL(COMING_SOON_PATH, url), request));
+  const headers = new Headers(comingSoon.headers);
+  headers.set('x-robots-tag', 'noindex');
+  return new Response(comingSoon.body, { status: comingSoon.status, headers });
+}

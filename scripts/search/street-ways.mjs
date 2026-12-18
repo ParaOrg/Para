@@ -1,9 +1,9 @@
-// Which OpenStreetMap ways are streets the studio's street search lists, and how the ways of one
+// Which OpenStreetMap ways are streets place search lists, and how the ways of one
 // street become one street per city (scripts/search/streets.mjs). Plain JS beside the app's own
-// name rules (src/features/studio/maps/street-names.ts), so a street's fold is the search's.
+// name rules (src/features/routes/search/street-names.ts), so a street's fold is the search's.
 
 import { haversine } from '../../src/shared/utils/geo.ts';
-import { foldStreetName } from '../../src/features/studio/maps/street-names.ts';
+import { foldStreetName } from '../../src/features/routes/search/street-names.ts';
 
 import { joinedWays } from './street-join.mjs';
 

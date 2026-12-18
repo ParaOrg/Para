@@ -1,0 +1,6 @@
+# Every crawler may read the site. The production site shows Coming soon in the map's place
+# (workers/site/src/coming-soon.ts), sent with noindex: a crawler has to fetch a page to see that,
+# so nothing is disallowed until the old listings of the map have left the search engines'
+# results (workers/site/README.md, Coming soon).
+User-agent: *
+Disallow:

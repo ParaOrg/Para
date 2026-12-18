@@ -285,8 +285,8 @@ _Avoid_: admin, user
 
 **Commuter**:
 Anyone who opens the public map. Asks nothing of anyone: no account, no
-permission, no tracking. On the contributor page the same person may become a
-contributor, by choice
+permission, no tracking. On the contributor page, a tab away (App tabs), the
+same person may become a contributor, by choice
 ([ADR 0004](docs/adr/0004-location-leaves-the-phone-only-by-choice.md)).
 _Avoid_: user, visitor
 
@@ -354,6 +354,28 @@ commuter, when it is 500 m nearer; else from its north end, or its east end
 on a route running mainly east–west. Vice Versa turns every route at once.
 A hintuan's card goes by the compass alone. The studio shows each route as
 drawn, outbound first.
+
+**Routes near** (on the public map):
+With no card open, the routes a commuter can catch within 400 m, in a straight
+line, of their own place while the camera is on them, or of the centre circle
+once they have moved the map (the locate button brings their own place back).
+Every one, nearest place to board first, each route once: at a place both its
+directions board, the one the page's lists show by default. Shown as plain
+RouteCards in the route list's own sheet, resting at the middle as the list
+opens, with Help make Para better last and no title or walk of their own. It
+rests on the map: nothing closes it, and it lights no routes; a card tapped
+opens its trip. A direction is boarded at its own start and at every place it
+passes, never at the place it goes to; a loop at every place. Only the modes
+the map's filter shows. With none within 400 m, or the map further out than
+zoom 12.5, Ways to explore our app is back. Worked out on the phone from the
+published map; the place never leaves it (ADR 0004).
+_Avoid_: nearby stops, routes near me
+
+**Centre circle**:
+The ring at the centre of the map in sight, above the sheet, 400 m in radius on
+the ground, shown once the commuter moves the map: whose routes near the sheet
+offers. It hides while a card is open, and further out than zoom 12.5, where
+nothing is offered. A tilted map draws it squashed, as the ground lies.
 
 **Stripe** (on the public map):
 A road mode's line on a road from zoom 15, in its card's colour, beside the
@@ -454,9 +476,21 @@ The page at `/contribute/` where a contribution is recorded: Start, Recording
 inside it). A page of its own, so the public map carries none of it.
 _Avoid_: driver app, driver link, tracker
 
+**App tabs**:
+The bar of three tabs at the foot of the public map and of the contributor
+page, the same bar on both (`shared/ui/tab-bar.tsx`): **Map**, the public map;
+**Record**, the contributor page's Start; and **Account**, its profile, or Sign
+in, Create an account and Forgot password for someone with no account. On the
+contributor page History is inside Account (Your recordings); a build with no
+accounts has History in Account's place. Map is there only where the public
+map is on show: not where the site shows Coming soon, and not in the Android
+app until the app carries the public map itself; there the bar has two tabs.
+The studio's Public map panel draws the map with no tabs.
+_Avoid_: navbar, bottom nav, menu
+
 **Contributor button**:
-The button at the public map's top left: a plain link to the contributor page.
-Shown once the test period ends.
+Retired: the Record tab is the way from the public map to the contributor
+page now (App tabs).
 
 ### Planned, decided, not built
 

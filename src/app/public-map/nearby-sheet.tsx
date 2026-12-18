@@ -1,0 +1,70 @@
+import { useEffect, useRef } from 'react';
+
+import { NearbyRoutes } from '@/features/routes/cards/nearby-routes';
+import { ROUTE_SHEET_SHAPE } from '@/features/routes/cards/route-sheet-shape';
+import type { WayRule } from '@/features/routes/model/departures';
+import type { Livery } from '@/features/routes/model/liveries';
+import type { Direction } from '@/features/routes/model/routes';
+import type { NearbyPlace } from '@/features/routes/model/routes-nearby';
+import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
+
+import { DonationCard } from './donation-card';
+
+interface NearbySheetProps {
+  /** Behind a card: kept, as the route list is behind its trip. */
+  hidden: boolean;
+  /** Where to board, nearest first, and the routes offered there (routesNearby). */
+  places: readonly NearbyPlace<Direction>[];
+  /** The page's way round (useNearerWay), as its lists go. */
+  way: WayRule;
+  /** Where it rests, kept by the page: the height the next card opens at too (useCardStack). */
+  height: SheetHeight;
+  /** A route picked: its trip, as a RouteCard anywhere opens it. */
+  onRoute: (v: Direction, livery: Livery) => void;
+}
+
+/**
+ * The routes near, with nothing open on the public map: the route list's own sheet (RouteCardList),
+ * its look, its Low and full height, scrolling only at full, with Help make Para better at its
+ * end, as the list has. Unlike the list it rests on the map: it never closes, takes no focus, and
+ * lights no routes. Every route near is listed, nearest first. Not fitted to what it holds, so
+ * its middle stays the middle however many routes are near, and the camera with it.
+ */
+export function NearbySheet({ hidden, places, way, height, onRoute }: NearbySheetProps) {
+  // The row a trip was opened from. Hidden behind the trip, it loses the focus before the trip's
+  // dialog can note it, so the focus is given back here once the sheet shows again, if nothing
+  // else has taken it meanwhile.
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (hidden) return;
+    const row = opener.current;
+    opener.current = null;
+    const now = document.activeElement;
+    if (row?.isConnected && (now === null || now === document.body))
+      row.focus({ preventScroll: true });
+  }, [hidden]);
+  const handleRoute = (v: Direction, livery: Livery) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    onRoute(v, livery);
+  };
+  return (
+    <BottomSheet
+      label="Routes near"
+      testId="near"
+      hidden={hidden}
+      isResting
+      // Never called: a resting sheet has no Escape and no pull to close it.
+      onClose={() => undefined}
+      height={height}
+      floats="dock"
+      shape={ROUTE_SHEET_SHAPE}
+      handle="hidden"
+      header={null}
+    >
+      <div className="flex flex-col">
+        <NearbyRoutes places={places} way={way} onRoute={handleRoute} />
+        <DonationCard isListEnd />
+      </div>
+    </BottomSheet>
+  );
+}

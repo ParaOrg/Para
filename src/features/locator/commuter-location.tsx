@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useEffect, useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
+import { useImperativeHandle, type ReactNode, type Ref } from 'react';
 
 import { BASEMAPS, type Basemap } from '@/features/routes/map/basemap';
 import { BASEMAP_THUMBNAILS } from '@/features/routes/map/basemap-thumbnails';
@@ -15,7 +15,7 @@ import type { LocatorNote } from './locator-note';
 import { LocatorOnMap } from './locator-on-map';
 import { useLocator } from './use-locator';
 import { useLocatorMood } from './use-locator-mood';
-import { shouldTell } from './where-told';
+import { useTellPage } from './use-tell-page';
 
 /** What the page may ask of the locator beyond its own button. */
 export interface CommuterLocationHandle {
@@ -52,6 +52,8 @@ interface Props {
   onWhere?: (where: CommuterWhere | null) => void;
   /** What the locator has to say, for the page's problem toast; null once a fix comes (Locator). */
   onNote?: (note: LocatorNote | null) => void;
+  /** The camera on the commuter or let go, each time that changes (useRoutesNear). */
+  onFollowingChange?: (isOnCommuter: boolean) => void;
 }
 
 /**
@@ -81,6 +83,7 @@ export function CommuterLocation({
   hushedAt,
   onWhere,
   onNote,
+  onFollowingChange,
 }: Props) {
   const locator = useLocator(map, { compass: coarse, snap, offset, cameraTurn });
   // Asks for the location, or brings the camera back to the commuter, as the button's first taps
@@ -94,24 +97,7 @@ export function CommuterLocation({
   // How the dot feels: glad as the location comes, a boing at a tap on the
   // button or on the dot, now and then a huff (locatorMood).
   const { mood, face, beat, poke } = useLocatorMood(locator);
-  // Told to the page by shouldTell; a fix lost says null, and found again says it afresh.
-  const told = useRef<CommuterWhere | null>(null);
-  const latestOnWhere = useRef(onWhere);
-  useEffect(() => {
-    latestOnWhere.current = onWhere;
-  });
-  const fix = locator.fix;
-  useEffect(() => {
-    if (!fix) {
-      if (told.current) latestOnWhere.current?.(null);
-      told.current = null;
-      return;
-    }
-    const where = { at: fix.at, accuracyM: fix.accuracy };
-    if (!shouldTell(told.current, where)) return;
-    told.current = where;
-    latestOnWhere.current?.(where);
-  }, [fix]);
+  useTellPage(locator.fix, isOnCommuter, { onWhere, onFollowingChange });
   // …and its gaze: at what was just picked, for three seconds (dot-gaze.ts);
   // ‹ and ✕ are hushed, so going back picks nothing.
   const gazeAt = gazeSubjects(picks, locator.fix?.at ?? null);

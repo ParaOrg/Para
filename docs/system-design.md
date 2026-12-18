@@ -134,7 +134,8 @@ What is cached where on the phone:
 | Editor list                              | Owner   | `private.editor`, not exposed         | Nobody through the API                   |
 | GPS traces (`gps_session`)               | Studio  | Table, unused today                   | The editor who recorded it               |
 | Drawing draft                            | Studio  | The browser's local storage           | That browser only                        |
-| Index, line files, signboard copies      | Publish | JSON and SVG in `public/data/`, in git | Everyone; served by Cloudflare          |
+| Index, line files                        | Publish | JSON in `public/data/`, in git        | Everyone; served by Cloudflare          |
+| Signboard copies                         | Publish | SVG in the R2 bucket `para-signboards`, and in `public/data/signboards/` until they are untracked (ADR 0016) | Everyone; served at `/data/signboards/` by the site Worker |
 | Older indexes for installed apps         | Publish | `index.v5.json`, `index.v4.json`, `index.v3.json`, `index.json` | Everyone                            |
 | Cached map, lines, tiles                 | Phone   | Service worker caches                 | That phone only                          |
 | The commuter's position                  | Phone   | Memory only                           | That phone only; never sent to Para or stored |

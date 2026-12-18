@@ -24,3 +24,7 @@
 .account-icon-chevron-right {
   mask-image: url('./chevron-right-icon.svg');
 }
+
+.account-icon-history {
+  mask-image: url('../screens/history-tab-icon.svg');
+}

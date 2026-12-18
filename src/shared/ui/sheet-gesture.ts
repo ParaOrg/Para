@@ -178,17 +178,17 @@ export function slide(snap: Snap, shape: SheetShape = CARD_SHAPE): string {
   // Below full its bottom padding is off the screen: what shows stands clear
   // of a phone's home indicator by lifting it that much.
   // Low: never above the framed height, as heightsFor has it.
-  const low = `calc(100% - min(${shape.lowPx}px, ${Math.round(FRAMED_SHARE * 100)}%) - env(safe-area-inset-bottom))`;
+  const low = `calc(100% - min(${shape.lowPx}px, ${Math.round(FRAMED_SHARE * 100)}%) - var(--map-safe-bottom,env(safe-area-inset-bottom)))`;
   // A share of the map, never below this sheet's own Low: sheets share one height, and the route
   // list's Low stands higher than a card's.
   if (typeof snap === 'number')
-    return `max(${gap}, min(calc(${(1 - snap) * 100}% - env(safe-area-inset-bottom)), ${low}))`;
+    return `max(${gap}, min(calc(${(1 - snap) * 100}% - var(--map-safe-bottom,env(safe-area-inset-bottom))), ${low}))`;
   return low;
 }
 
 /** How far down a sheet slides while `shown` px of it follow a finger. Never above full's top. */
 export function slideShowing(shown: number, shape: SheetShape = CARD_SHAPE): string {
-  return `max(${maxGapCss(shape)}, calc(100% - ${shown}px - env(safe-area-inset-bottom)))`;
+  return `max(${maxGapCss(shape)}, calc(100% - ${shown}px - var(--map-safe-bottom,env(safe-area-inset-bottom))))`;
 }
 
 /**

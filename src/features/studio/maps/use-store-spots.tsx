@@ -2,13 +2,13 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import { fitArea } from '@/features/routes/map/area-outline';
 import { lookAt } from '@/features/routes/map/look-at';
+import type { StreetLoaders } from '@/features/routes/search/street-files';
+import { useStreets } from '@/features/routes/search/use-streets';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { useWithPastedLocation } from './pasted-location-spot';
 import { StoreCredit } from './store-credit';
-import type { StreetLoaders } from './street-files';
 import { useStores, type LoadStores } from './use-stores';
-import { useStreets } from './use-streets';
 import { useWithStreets } from './use-with-streets';
 
 /**

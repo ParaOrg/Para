@@ -552,7 +552,9 @@ export default defineConfig([
   {
     // These hand code to a page to run there, so it reads the browser's globals.
     files: [
+      'scripts/assets/make-card-blobs.mjs',
       'scripts/preview/browser-demo.mjs',
+      'scripts/research/card-scroll.mjs',
       'scripts/research/phone-speed.mjs',
       'scripts/research/shots.mjs',
       'scripts/research/tab-speed.mjs',

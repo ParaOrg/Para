@@ -1,6 +1,6 @@
-import type { SpotMatch } from '@/features/routes/search/spot-source';
 import type { LngLat } from '@/shared/utils/geo';
 
+import type { SpotMatch } from './spot-source';
 import type { StreetLoaders } from './street-files';
 import { streetQueryForms, streetQueryKey } from './street-names';
 import { searchStreets, searchableStreets, type SearchStreet } from './street-search';
@@ -27,7 +27,7 @@ export function streetReader(load: StreetLoaders['file'], onRead: (read: StreetF
       load(key).then(
         (file) => settle(key, searchableStreets(file)),
         (error: unknown) => {
-          console.warn(`Studio search could not read the street file “${key}”.`, error);
+          console.warn(`Street search could not read the street file “${key}”.`, error);
           settle(key, 'failed');
         },
       );

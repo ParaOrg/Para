@@ -24,6 +24,31 @@
 // password (the same one again is 422 same_password). `fake.codes` maps an email to its newest
 // code, `fake.recoveries` counts the sends.
 //
+// Supabase's "Confirm email", when `fake.isConfirmEmailOn`: an anonymous user given an email keeps
+// it waiting (`pendingEmail`), stays anonymous and is sent a code (`fake.codes`, counted in
+// `fake.emailChanges`); POST /verify with type 'email_change' and that code makes it the account,
+// as does `fake.openEmailLink(email)`, the link in the same email, which spends the code. A
+// password sent with the email is set, as GoTrue sets one for an anonymous user given an email
+// with it; one sent alone by an anonymous user is refused. The email given again sends a new code;
+// POST /resend answers 200 and sends nothing for an anonymous user, as GoTrue finds the user by
+// the email it already has. GET /user says the waiting email (`new_email`).
+//
+// Continue with Google, as GoTrue answers it under the PKCE flow: GET /user/identities/authorize
+// (the page's fetch, with the user's token) joins Google to that user, and is answered 404
+// manual_linking_disabled unless `fake.isManualLinkingOn`, and sends the page to
+// /auth/v1/fake-google; GET /authorize (the page leaving for it) signs in. Either stands in for
+// Google's consent and Supabase's callback at once: the person picks `fake.google` ({ sub, email })
+// and is sent back to the redirect with a one-time code, or with an error in the query and the
+// fragment, as GoTrue redirects one. /authorize answers that redirect itself: a page sent on by a
+// fulfilled redirect asks the next address past the stand-in, so it must leave this host at once.
+// A join of a Google account another user has is identity_already_exists, and of one whose email
+// another account has, email_exists; a sign-in finds the user that has the Google account, else
+// the account with its email (Supabase's automatic linking), else makes one.
+// POST /token?grant_type=pkce turns the code into that user's session only with the verifier whose
+// SHA-256 is the challenge the trip began with. `fake.googleUsers` maps a Google sub to its user,
+// `fake.googleTrips` lists the trips ('link' or 'sign-in') in order.
+//   google = 'cancel'          the person turns Google's consent down: access_denied
+//
 // Faults, set on `fake.next` before the request they are for:
 //   recover = 'rateLimit'      POST /recover is answered 429 over_email_send_rate_limit
 //   verify = 'expired'         POST /verify is answered 403 otp_expired whatever the code
@@ -32,6 +57,8 @@
 //   passwordSignIn = 'offline'  the password sign-in fails as with no signal
 //   updateUser = 'emailTaken'   the upgrade to an account is answered 422 email_exists
 //   updateUser = 'hold'         the upgrade waits until `fake.release()` (a sign-up in flight)
+//   updateUser = 'emailRateLimit' an email given is answered 429 over_email_send_rate_limit, as
+//                 within the project's cool-down after the last email
 //   profile = 'offline'         set_profile fails as with no signal
 //   stats = 'offline'           get_my_stats fails as with no signal
 //   deleteAccount = 'offline'   delete_my_account fails as with no signal
@@ -58,6 +85,8 @@
 //   finishClaim = 'lostAnswer' finish_claim acts, then the answer is lost on the way back
 //   finishClaim = 'expired'    finish_claim is answered token_expired
 //   finishClaim = 'forgotten'  the server's day-old cleanup has deleted the used tokens first
+
+import { createHash } from 'node:crypto';
 
 const json = (route, status, body) =>
   route.fulfill({
@@ -179,12 +208,19 @@ export async function fakeContributions(page) {
     order: [],
     codes: new Map(),
     recoveries: 0,
+    isConfirmEmailOn: false,
+    emailChanges: 0,
     tokens: new Map(),
     saveRequests: 0,
     deleteRequests: 0,
     listRequests: 0,
     /** Set with `context.setOffline(true)`: Playwright does not stop requests a route answers. */
     isOffline: false,
+    /** The Google account the person picks on Google's page, and each one's user, by sub. */
+    google: { sub: 'google-maria', email: 'maria@example.com' },
+    googleUsers: new Map(),
+    isManualLinkingOn: true,
+    googleTrips: [],
     unknown: [],
     captchaTokens: [],
     next: {},
@@ -193,6 +229,19 @@ export async function fakeContributions(page) {
       this.held?.();
       this.held = null;
     },
+    /** The sign-up email's link, opened: the waiting email is the account's, and its code spent. */
+    openEmailLink(email) {
+      const found = [...this.users].find(([, user]) => user.pendingEmail === email);
+      if (!found) return false;
+      Object.assign(found[1], { email, pendingEmail: null, isAccount: true });
+      this.codes.delete(email);
+      return true;
+    },
+  };
+  /** A new code for the email an anonymous user waits to have confirmed. */
+  const sendEmailChange = (email) => {
+    fake.emailChanges += 1;
+    fake.codes.set(email, String(200000 + fake.emailChanges).slice(-6));
   };
 
   const tokenOf = (request) => {
@@ -205,6 +254,64 @@ export async function fakeContributions(page) {
     [...fake.users].find(([, user]) => user.isAccount && user.email === email);
   const authError = (route, status, code, message) =>
     json(route, status, { code: status, error_code: code, msg: message });
+  const redirect = (route, location) =>
+    route.fulfill({ status: 302, headers: { location, 'access-control-allow-origin': '*' } });
+
+  /** Google trips under way, by their state, and the codes they ended in, by value. */
+  const googleFlows = new Map();
+  const oauthCodes = new Map();
+  /** Begins a trip to Google: what it is, from the page's request. */
+  const tripOf = (url, kind, userId) => {
+    fake.googleTrips.push(kind);
+    return {
+      kind,
+      userId,
+      redirectTo: url.searchParams.get('redirect_to'),
+      challenge: url.searchParams.get('code_challenge'),
+    };
+  };
+  /** Google's consent and Supabase's callback: the user the trip ends as, or the error code. */
+  const googleOutcome = (flow) => {
+    const { sub, email } = fake.google;
+    const owner = fake.googleUsers.get(sub);
+    if (flow.kind === 'link') {
+      if (owner && owner !== flow.userId) return { error: 'identity_already_exists' };
+      const taken = accountByEmail(email);
+      if (taken && taken[0] !== flow.userId) return { error: 'email_exists' };
+      // The same id, now an account: every upload already made stays its own.
+      Object.assign(fake.users.get(flow.userId), { email, isAccount: true });
+      fake.googleUsers.set(sub, flow.userId);
+      return { userId: flow.userId };
+    }
+    let userId = owner ?? accountByEmail(email)?.[0];
+    if (!userId) {
+      userId = crypto.randomUUID();
+      fake.users.set(userId, { email, password: null, isAccount: true, profile: null });
+    }
+    fake.googleUsers.set(sub, userId);
+    return { userId };
+  };
+  /** Where the trip ends: its redirect, with a one-time code or the error. */
+  const answerFromGoogle = (flow) => {
+    const back = new URL(flow.redirectTo);
+    const isCancelled = fake.next.google === 'cancel';
+    delete fake.next.google;
+    const outcome = isCancelled ? { error: 'access_denied' } : googleOutcome(flow);
+    if (outcome.error) {
+      const answer = new URLSearchParams({
+        error: isCancelled ? 'access_denied' : 'server_error',
+        error_code: outcome.error,
+        error_description: outcome.error.replaceAll('_', ' '),
+      });
+      back.search = answer.toString();
+      back.hash = answer.toString();
+      return back.href;
+    }
+    const code = crypto.randomUUID();
+    oauthCodes.set(code, { userId: outcome.userId, challenge: flow.challenge });
+    back.searchParams.set('code', code);
+    return back.href;
+  };
 
   await page.route(/^https:\/\/[^/]+\.supabase\.co\//, async (route) => {
     const request = route.request();
@@ -240,9 +347,34 @@ export async function fakeContributions(page) {
       fake.users.set(id, { email: null, password: null, isAccount: false, profile: null });
       return json(route, 200, session(id));
     }
+    if (url.pathname === '/auth/v1/user/identities/authorize' && method === 'GET') {
+      const id = userOf(request);
+      if (!id || !fake.users.get(id)) return authError(route, 401, 'bad_jwt', 'no session');
+      if (!fake.isManualLinkingOn) {
+        return authError(route, 404, 'manual_linking_disabled', 'Manual linking is disabled');
+      }
+      const state = crypto.randomUUID();
+      googleFlows.set(state, tripOf(url, 'link', id));
+      return json(route, 200, { url: `${url.origin}/auth/v1/fake-google?state=${state}` });
+    }
+    if (url.pathname === '/auth/v1/authorize' && method === 'GET') {
+      return redirect(route, answerFromGoogle(tripOf(url, 'sign-in', null)));
+    }
+    if (url.pathname === '/auth/v1/fake-google' && method === 'GET') {
+      const state = url.searchParams.get('state');
+      const flow = googleFlows.get(state);
+      googleFlows.delete(state);
+      if (!flow) return json(route, 400, { msg: 'no such trip' });
+      return redirect(route, answerFromGoogle(flow));
+    }
     if (url.pathname === '/auth/v1/user' && method === 'GET') {
       const user = userOf(request);
-      return user ? json(route, 200, session(user).user) : json(route, 401, { msg: 'no session' });
+      if (!user) return json(route, 401, { msg: 'no session' });
+      const pendingEmail = fake.users.get(user)?.pendingEmail;
+      return json(route, 200, {
+        ...session(user).user,
+        ...(pendingEmail ? { new_email: pendingEmail } : {}),
+      });
     }
     if (url.pathname === '/auth/v1/user' && method === 'PUT') {
       const id = userOf(request);
@@ -252,6 +384,9 @@ export async function fakeContributions(page) {
       const fault = fake.next.updateUser;
       delete fake.next.updateUser;
       if (fault === 'hold') await new Promise((resolve) => (fake.held = resolve));
+      if (fault === 'emailRateLimit' && typeof body.email === 'string') {
+        return authError(route, 429, 'over_email_send_rate_limit', 'Email rate limit exceeded');
+      }
       const taken = accountByEmail(body.email);
       if (fault === 'emailTaken' || (taken && taken[0] !== id)) {
         return authError(
@@ -263,6 +398,15 @@ export async function fakeContributions(page) {
       }
       if (typeof body.password === 'string' && body.password.length < 8) {
         return authError(route, 422, 'weak_password', 'Password should be at least 8 characters.');
+      }
+      if (!known.isAccount && typeof body.email === 'string' && fake.isConfirmEmailOn) {
+        if (typeof body.password === 'string') known.password = body.password;
+        known.pendingEmail = body.email;
+        sendEmailChange(body.email);
+        return json(route, 200, { ...session(id).user, new_email: body.email });
+      }
+      if (!known.isAccount && body.email === undefined) {
+        return authError(route, 422, 'validation_failed', 'An anonymous user has no email yet');
       }
       if (known.isAccount && body.email === undefined && typeof body.password === 'string') {
         fake.order.push('update_password');
@@ -290,6 +434,21 @@ export async function fakeContributions(page) {
         if (!known)
           return authError(route, 400, 'refresh_token_not_found', 'Invalid Refresh Token');
         return json(route, 200, session(id, { email: known.email, isAccount: known.isAccount }));
+      }
+      if (grant === 'pkce') {
+        const flow = oauthCodes.get(body.auth_code);
+        oauthCodes.delete(body.auth_code);
+        if (!flow) {
+          return authError(route, 404, 'flow_state_not_found', 'invalid flow state');
+        }
+        const challenge = createHash('sha256')
+          .update(body.code_verifier ?? '')
+          .digest('base64url');
+        if (challenge !== flow.challenge) {
+          return authError(route, 403, 'bad_code_verifier', 'code verifier does not match');
+        }
+        const known = fake.users.get(flow.userId);
+        return json(route, 200, session(flow.userId, { email: known.email, isAccount: true }));
       }
       if (grant === 'password') {
         fake.passwordSignIns += 1;
@@ -325,6 +484,15 @@ export async function fakeContributions(page) {
       const fault = fake.next.verify;
       delete fake.next.verify;
       if (fault === 'hold') await new Promise((resolve) => (fake.held = resolve));
+      if (body.type === 'email_change') {
+        const waiting = [...fake.users].find(([, user]) => user.pendingEmail === body.email);
+        if (fault === 'expired' || !waiting || fake.codes.get(body.email) !== body.token) {
+          return authError(route, 403, 'otp_expired', 'Token has expired or is invalid');
+        }
+        fake.openEmailLink(body.email);
+        fake.order.push('verify');
+        return json(route, 200, session(waiting[0], { email: body.email, isAccount: true }));
+      }
       const found = accountByEmail(body.email);
       if (fault === 'expired' || !found || fake.codes.get(body.email) !== body.token) {
         return authError(route, 403, 'otp_expired', 'Token has expired or is invalid');
@@ -334,6 +502,11 @@ export async function fakeContributions(page) {
       fake.claims.push('verify');
       fake.order.push('verify');
       return json(route, 200, session(found[0], { email: found[1].email, isAccount: true }));
+    }
+    if (url.pathname === '/auth/v1/resend' && method === 'POST') {
+      const body = request.postDataJSON() ?? {};
+      fake.captchaTokens.push(body.gotrue_meta_security?.captcha_token ?? null);
+      return json(route, 200, {});
     }
     if (url.pathname === '/auth/v1/logout' && method === 'POST') {
       const fault = fake.next.logout;

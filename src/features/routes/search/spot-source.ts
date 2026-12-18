@@ -21,11 +21,17 @@ export interface SpotMatch {
 }
 
 /**
- * More results for place search, from the caller (the studio's stores): read on the first
- * letter, as the landmarks are, and listed after them. A pick only moves the camera.
+ * More results for place search, from the caller (the studio's stores and streets, the public
+ * map's streets): read on the first letter, as the landmarks are, and listed after them. A pick
+ * only moves the camera.
  */
 export interface SpotSource {
   status: 'idle' | 'loading' | 'ready' | 'failed';
+  /**
+   * The status the line under a query's results shows, where it depends on the query: a street
+   * file that failed fails only the queries that need it. Left out, `status`.
+   */
+  statusFor?: (query: string) => SpotSource['status'];
   /** Read them, once: nothing while loading, loaded or failed. */
   ask: () => void;
   /** Read them again after a failure. */

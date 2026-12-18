@@ -1,6 +1,6 @@
 import { motionOf, prefersReducedMotion } from '@/shared/utils/motion';
 
-import type { ToolbarTab } from './bottom-toolbar';
+import { TOOLBAR_TABS, type ToolbarTab } from './toolbar-tabs';
 import { notePillAt } from './use-sliding-pill';
 import { TOOLBAR_TAB_ATTR } from '../common/data-attributes';
 import { PILL, SHIFT } from '../motion/motion';
@@ -42,9 +42,9 @@ interface ToolbarSlide {
  * Press and hold the toolbar (or drag along it) to pick its pill up and slide it along the bar;
  * the tab under the finger takes the marked colours as the pill reaches it. Let go, and the pill
  * settles on the nearest tab and that tab's screen opens, with the usual move between screens.
- * Let go on the tab it started on, or slide off far above the bar, and nothing changes. A plain
- * tap is left to the tab's own click. Screens change on release only, never on the way past.
- * Returns what takes its listeners off again.
+ * Let go on the tab marked, after a hold or a quick swipe, and the page decides; slide off far
+ * above the bar, and nothing changes. A plain tap is left to the tab's own click. Screens change
+ * on release only, never on the way past. Returns what takes its listeners off again.
  */
 export function attachToolbarSlide({
   bar,
@@ -57,7 +57,7 @@ export function attachToolbarSlide({
   const tabs = () => [...bar.querySelectorAll<HTMLElement>(`[${TOOLBAR_TAB_ATTR}]`)];
   const tabName = (tab: HTMLElement): ToolbarTab | null => {
     const name = tab.getAttribute(TOOLBAR_TAB_ATTR);
-    return name === 'record' || name === 'history' || name === 'account' ? name : null;
+    return TOOLBAR_TABS.find((each) => each === name) ?? null;
   };
   const currentTab = tabs().find((tab) => tabName(tab) === current);
   // No tab marked (not drawn yet): nothing to slide, and nothing to take off.
@@ -136,8 +136,7 @@ export function attachToolbarSlide({
   };
   const slideTo = (clientX: number, isTicked = true) => {
     if (!press) return;
-    const barLeft = bar.getBoundingClientRect().left;
-    const x = clientX - barLeft;
+    const x = clientX - bar.getBoundingClientRect().left;
     const all = tabs();
     const first = all[0] ?? currentTab;
     const last = all[all.length - 1] ?? currentTab;
@@ -168,7 +167,7 @@ export function attachToolbarSlide({
       if (!isTapKept || Math.abs(lastX - startX) < DRIFT_PX) return;
       releasedAt = performance.now();
       const name = tabName(tabAt(lastX - bar.getBoundingClientRect().left));
-      if (name && name !== current) onPick(name);
+      if (name) onPick(name);
       return;
     }
     bar.toggleAttribute('data-sliding', false);
@@ -179,15 +178,16 @@ export function attachToolbarSlide({
     if (isTapKept && isQuick) {
       unpaint();
       const name = tabName(over);
-      if (name && name !== current) onPick(name);
+      if (name) onPick(name);
       return;
     }
     // A question took the toolbar mid-slide (toolbar-hold.tsx): the slide is called off.
-    const target = isKept && !bar.closest('[inert]') ? over : currentTab;
+    const target = isTapKept ? over : currentTab;
     const name = tabName(target);
     settle(target);
     if (!name || name === current) {
       unpaint();
+      if (name && isTapKept) onPick(name);
       return;
     }
     // The picked tab keeps its colours until its screen takes over (the toolbar's `current`

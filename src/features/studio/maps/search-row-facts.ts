@@ -6,9 +6,9 @@ import {
   boxToOpen,
   type SearchRow,
 } from '@/features/routes/search/search-rows';
+import { isStreetSpot } from '@/features/routes/search/street-search';
 
 import { PASTED_SPOT_ID } from './pasted-location-spot';
-import { isStreetSpot } from './street-search';
 
 /** The plain glyph before a row's name: what kind of thing it is (Studio search proposal, Parts). */
 export const searchIconKindSchema = z.enum([

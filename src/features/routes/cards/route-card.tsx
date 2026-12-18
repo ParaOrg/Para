@@ -34,8 +34,8 @@ interface RouteCardProps {
   selection?: { state: 'rest' | 'selected'; onSelect: () => void };
   /** A row was tapped: open that direction. */
   onPick: (id: string) => void;
-  /** The suites' name for it — `<testId>-origin`, `-select`, `-item` — in the list or a hotspot's card. */
-  testId: 'chooser' | 'card';
+  /** The suites' name — `<testId>-origin`, `-select`, `-item` — in the list, a hotspot's card or nearby. */
+  testId: 'chooser' | 'card' | 'near';
 }
 
 /**
@@ -78,12 +78,7 @@ export function RouteCard({
       )}
     >
       {ROUTE_CARD_HAS_BLOB[livery] && (
-        <img
-          src={CARD_BLOB[livery].src}
-          alt=""
-          aria-hidden
-          className={cn(ROUTE_CARD_BLOB_PLACE, CARD_BLOB[livery].className)}
-        />
+        <img src={CARD_BLOB[livery]} alt="" aria-hidden className={ROUTE_CARD_BLOB_PLACE} />
       )}
       {vehicle === 'EDSA Carousel' && (
         <div className="flex px-3">

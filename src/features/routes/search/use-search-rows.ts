@@ -38,7 +38,7 @@ export interface SearchLimits {
 
 const LIMITS: SearchLimits = { results: MAX_RESULTS, areas: MAX_AREA_RESULTS };
 
-/** More results from the caller (the studio's areas and stores), and longer lists (its groups). */
+/** More results from the caller (areas; streets and stores), and longer lists (the studio's groups). */
 export interface MoreSources {
   areas?: AreaSource;
   spots?: SpotSource;
