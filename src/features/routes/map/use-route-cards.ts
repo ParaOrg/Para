@@ -43,6 +43,7 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
     hiddenDirectionId = null,
     isBesideCredits = false,
     isTripBeside = false,
+    fromYou = null,
   }: RouteCardsOptions,
 ) {
   // A loop's trip leaves from where the commuter is, or the place it was opened from.
@@ -51,10 +52,13 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
   const cards = useCardStack(map, saved, hotspots);
   // The camera with the cards: a hintuan picked on the trip, gliding there; the camera from
   // before a hotspot's card was picked, back as it is let go.
-  const camera = useCardCamera(map, saved, hotspots, cards, { tipId });
+  const camera = useCardCamera(map, saved, hotspots, cards, {
+    tipId,
+    letGoFromYou: fromYou?.letGo,
+  });
   // A picked hintuan's ride flowing only as far as there; with no pick, a route near's split.
   const { startId } = camera.ride;
-  const ridden = camera.ride.ridden ?? (startId === null ? camera.fromYou.ridden : null);
+  const ridden = camera.ride.ridden ?? (startId === null ? (fromYou?.ridden ?? null) : null);
   const rides = useLitRides(
     map,
     saved,

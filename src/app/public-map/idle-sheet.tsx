@@ -27,8 +27,12 @@ interface IdleSheetProps {
   way: WayRule;
   /** Whether a route list, a hotspot's card or a trip is up, its height, and the one cards open at. */
   cards: { open: boolean; snap: Snap; setIdleSnap: (snap: Snap) => void };
-  /** The cards' camera (useCardCamera): a route near's trip from here (useFromYou), the sheet on show. */
-  camera: { fromYou: FromYouState; openSheet: () => HTMLElement | null };
+  /** The cards' camera (usePublicRouteCards): a route near's trip (useFromYou), the sheet on show. */
+  camera: {
+    fromYou: FromYouState;
+    openSheet: () => HTMLElement | null;
+    openTrip: (v: Direction, livery: Livery) => void;
+  };
   /** "Turn on location…" tapped (ExploreCards), and the camera back on the commuter. */
   onLocate: () => void;
 }
@@ -54,7 +58,7 @@ export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: I
   useLayoutEffect(() => {
     if (isNearShown) setIdleSnap(nearSnap);
   }, [isNearShown, nearSnap, setIdleSnap]);
-  const { fromYou, openSheet } = camera;
+  const { fromYou, openSheet, openTrip } = camera;
   useFromYouCamera(map, {
     fromYou,
     dock: openSheet,
@@ -62,9 +66,10 @@ export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: I
     isCardOpen: cards.open,
     onBackToCommuter: onLocate,
   });
+  // The trip opened as any other, letting go of the last; then held from where the list was measured.
   const handleRoute = (v: Direction, livery: Livery, board: Hotspot) => {
-    if (near.at)
-      fromYou.open(v, livery, { start: near.at, isFromCommuter: near.isAtCommuter, board });
+    openTrip(v, livery);
+    if (near.at) fromYou.open(v, { start: near.at, isFromCommuter: near.isAtCommuter, board });
   };
   return (
     <>

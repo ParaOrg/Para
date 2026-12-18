@@ -6,7 +6,6 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { clearOfSheet } from './sheet-room';
-import { useFromYou } from './use-from-you';
 import { useOverview } from './use-overview';
 import { useCameraBefore, useRideOverview } from './use-overviews';
 import { useRideTo } from './use-ride-to';
@@ -88,6 +87,8 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
     camera?: boolean;
     /** A loop's tip (useLoopTip): where its trip leaves and comes back to, which a ride round it is measured from. */
     tipId?: string | null;
+    /** A route near's trip let go (useFromYou's `letGo`): a trip opened any other way has no walk. */
+    letGoFromYou?: () => void;
   } = {},
 ) {
   // The map the overviews and the camera kept from before move: none with
@@ -152,13 +153,6 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
       ? `cards:${saved.highlight.ids.join(',')}`
       : cards.choosing && `list:${saved.litDirections.map((v) => v.id).join(',')}`;
   const overviewButton = useOverview(cam, framing || null, framed(), openSheet, cards.snap);
-  // A route opened from Routes near: the walk to where it is boarded, its line split there.
-  const fromYou = useFromYou(
-    saved.selected,
-    hotspots.hotspots,
-    hotspots.hotspotsAlong,
-    cards.openTrip,
-  );
 
   return {
     root,
@@ -167,7 +161,6 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
     ride,
     openSheet,
     overviewButton,
-    fromYou,
 
     /** Where the commuter's own position sits as the camera follows it: clear of the card on show. */
     clearOfOpen: (): [number, number] =>
@@ -175,7 +168,7 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
 
     /** A route picked on a card: its trip, the camera left where it is, and no walk to it. */
     openTrip: (v: { id: string }, livery?: Livery) => {
-      fromYou.letGo();
+      opts.letGoFromYou?.();
       cards.openTrip(v, livery);
     },
 
@@ -202,7 +195,7 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
      * route stops at.
      */
     openTripFromPlace: (v: Direction, livery?: Livery) => {
-      fromYou.letGo();
+      opts.letGoFromYou?.();
       cards.openTrip(v, livery);
       const stop = goal && nearestStopOn(v.id, goal.near);
       if (!stop) return;

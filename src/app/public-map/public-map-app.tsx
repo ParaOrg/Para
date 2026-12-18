@@ -32,7 +32,6 @@ import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { followTrackpadWheel } from '@/features/routes/map/trackpad-wheel';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
 import type { MapCredits } from '@/features/routes/map/use-map-credits';
-import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { directionsAtHotspots } from '@/features/routes/model/directions-at';
@@ -60,6 +59,7 @@ import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full
 import { useCommuterWhere } from './use-commuter-where';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
+import { usePublicRouteCards } from './use-public-route-cards';
 import { isMiddleInUse, useRoutesNear } from './use-routes-near';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
@@ -128,8 +128,8 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
 
-  // The route list, a hotspot's card, a trip from either, their camera and lit routes (useRouteCards).
-  const routeCards = useRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
+  // The route list, a hotspot's card, a trip from either or Routes near, their camera, lit routes.
+  const routeCards = usePublicRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
   const { cards, camera } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;

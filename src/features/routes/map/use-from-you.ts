@@ -6,7 +6,6 @@ import type { Ridden } from './use-ride-to';
 import type { WalkEnds } from './use-street-walk';
 import { fromYouBoard, placesBoarding, type BoardSplit } from '../model/board-split';
 import type { Hotspot } from '../model/hotspots';
-import type { Livery } from '../model/liveries';
 import { directionLine, isLoop, type Direction } from '../model/routes';
 
 /** Where a route near was opened from: the point its list was measured from, and its place to board. */
@@ -34,13 +33,13 @@ interface FromYou extends FromYouStart {
  * point of its line nearest the start, any other at its place to board: the list's for the
  * direction opened, for Vice Versa's the nearest place it boards (placesBoarding). Let go as the
  * trip closes, another route takes its place, or a trip is opened any other way (`letGo`). Each is
- * worked out once per line, and again as a direction's full line comes in.
+ * worked out once per line, and again as a direction's full line comes in. The public map's alone
+ * (usePublicRouteCards): the studio's cards carry none of it.
  */
 export function useFromYou(
   selected: Direction | null,
   hotspots: readonly Hotspot[],
   hotspotsAlong: (directionId: string, line: readonly LngLat[]) => readonly Hotspot[],
-  openTrip: (v: Direction, livery?: Livery) => void,
 ) {
   const [held, setHeld] = useState<FromYou | null>(null);
   const fromYou = held && selected?.routeId === held.routeId ? held : null;
@@ -69,11 +68,9 @@ export function useFromYou(
     ridden,
     /** Where the walk starts and where the shown direction is boarded (useStreetWalk); null with none. */
     walkEnds,
-    /** A route near tapped: its trip, from `from`. */
-    open: (v: Direction, livery: Livery, from: FromYouStart) => {
-      setHeld({ ...from, routeId: v.routeId, directionId: v.id });
-      openTrip(v, livery);
-    },
+    /** A route near tapped, its trip opened in the same turn: held from `from`. */
+    open: (v: Direction, from: FromYouStart) =>
+      setHeld({ ...from, routeId: v.routeId, directionId: v.id }),
     /** A trip opened another way, from the map, search or a place's card: no walk to it. */
     letGo: () => setHeld(null),
   };

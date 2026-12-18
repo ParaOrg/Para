@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 
+import type { Ridden } from './use-ride-to';
 import type { Hush } from '../cards/use-back-closes-cards';
 import type { CommuterWhere } from '../model/loop-tip';
 
@@ -48,4 +49,10 @@ export interface RouteCardsOptions {
    * controls stand at the map's top left, following no sheet. Default false.
    */
   isTripBeside?: boolean;
+  /**
+   * A route opened from the public map's Routes near (useFromYou): its line split where it is
+   * boarded, drawn as the trip's ride while no hintuan is picked, and let go as a trip opens any
+   * other way. Default none: the studio has no Routes near, and carries none of its code.
+   */
+  fromYou?: { ridden: Ridden | null; letGo: () => void } | null;
 }
