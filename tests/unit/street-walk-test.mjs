@@ -91,7 +91,7 @@ test('a street under a bridge does not meet it', () => {
   assert.ok(level.metres < 230, `${level.metres}`);
 });
 
-test('one-way streets are walked either way, and motorways not at all', () => {
+test('one-way streets are walked either way, and motorways and trunk roads not at all', () => {
   const oneWay = streetWalk(at(190, 2), at(-190, 2), [
     way(
       [
@@ -110,6 +110,15 @@ test('one-way streets are walked either way, and motorways not at all', () => {
     { class: 'motorway' },
   );
   assert.equal(streetWalk(at(190, 2), at(-190, 2), [motorway]).straightBecause, 'no-streets');
+  // Trunk is EDSA's main lanes and Roxas Boulevard alike, and neither is walked.
+  const trunk = way(
+    [
+      [-200, 0],
+      [200, 0],
+    ],
+    { class: 'trunk' },
+  );
+  assert.equal(streetWalk(at(190, 2), at(-190, 2), [trunk]).straightBecause, 'no-streets');
 });
 
 test('a street cut at a tile edge joins its other half, and its buffer copy does not double it', () => {

@@ -31,21 +31,12 @@ export interface WalkKind {
   costFactor: number;
 }
 
-/** Car roads a walker may use. Motorways (the Skyway, NLEX) are not among them. */
-const ROAD_CLASSES = new Set([
-  'trunk',
-  'primary',
-  'secondary',
-  'tertiary',
-  'minor',
-  'service',
-  'track',
-]);
 /**
- * Trunk is EDSA's main lanes, but also Roxas Boulevard, Bonifacio Drive and P. Tuazon, with
- * sidewalks and stops: walked where nothing else will do, and never over its flyovers.
+ * Car roads a walker may use. Motorways (the Skyway, NLEX) are never walked, nor is trunk: EDSA's
+ * main lanes, but also Roxas Boulevard and Bonifacio Drive, which the tiles cannot tell apart. A
+ * footbridge over them is a footway, and is walked.
  */
-const TRUNK_FACTOR = 1.5;
+const ROAD_CLASSES = new Set(['primary', 'secondary', 'tertiary', 'minor', 'service', 'track']);
 /** Footway kinds a walker may use. Platforms and indoor corridors join no street in the tiles. */
 const PATH_SUBCLASSES = new Set([
   'footway',
@@ -86,8 +77,7 @@ function isWalkable(properties: WalkWay['properties']): boolean {
   if (wayClass === 'path') return PATH_SUBCLASSES.has(text(properties.subclass) ?? 'path');
   if (!ROAD_CLASSES.has(wayClass ?? '')) return false;
   // A car underpass (Quiapo's, Lawton's) has no footway; a pedestrian one is a `path`.
-  if (text(properties.brunnel) === 'tunnel') return false;
-  return !(wayClass === 'trunk' && text(properties.brunnel) === 'bridge');
+  return text(properties.brunnel) !== 'tunnel';
 }
 
 /** How `properties`' way is walked, or null when a walker may not use it. */
@@ -100,7 +90,6 @@ export function walkKind(properties: WalkWay['properties']): WalkKind | null {
   if (text(properties.subclass) === 'steps') costFactor = STEPS_FACTOR;
   else if (isRoad && brunnel === 'bridge') costFactor = ROAD_BRIDGE_FACTOR;
   else if (text(properties.foot) === 'use_sidepath') costFactor = SIDEPATH_FACTOR;
-  if (text(properties.class) === 'trunk') costFactor *= TRUNK_FACTOR;
   if (isClosed(properties)) costFactor *= CLOSED_FACTOR;
   if (brunnel === 'bridge') return { level: `bridge:${layer ?? 1}`, costFactor };
   if (brunnel === 'tunnel') return { level: `tunnel:${layer ?? -1}`, costFactor };
