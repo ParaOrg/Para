@@ -71,17 +71,15 @@ export function LocatorOnMap({
   const haloPx = (2 * circleRadius(fix.accuracy)) / metresPerPixel(fix.at[1], zoom);
   const scale = indicatorScale(zoom);
   useCursorGaze(map, el, fix.at, (DOT_PX / 2) * scale);
-  // For the suites (where-test): what the overlay was drawn from.
+  // Whether it is in use, for locator.css, which draws the dot dead when not (grey, still, X eyes:
+  // a placeholder look); and, for the suites (where-test), what the overlay was drawn from.
   useEffect(() => {
+    el.setAttribute('data-in-use', String(isInUse));
     el.setAttribute('data-accuracy-m', String(Math.round(fix.accuracy)));
     el.setAttribute('data-halo-px', String(haloFor(haloPx, scale)));
     el.setAttribute('data-scale', scale.toFixed(2));
     el.setAttribute('data-heading', heading === null ? '' : String(Math.round(heading)));
-  }, [el, fix.accuracy, haloPx, heading, scale]);
-  // Not in use, locator.css draws the dot dead: grey, still, X eyes. A placeholder look.
-  useEffect(() => {
-    el.setAttribute('data-in-use', String(isInUse));
-  }, [el, isInUse]);
+  }, [el, fix.accuracy, haloPx, heading, isInUse, scale]);
   return createPortal(
     <LocatorIndicatorOverlay
       haloPx={haloPx}
