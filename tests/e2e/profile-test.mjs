@@ -295,6 +295,38 @@ async function seed(page, id, name, upload) {
   await accountTab(page).click();
   await page.getByRole('heading', { level: 1, name: 'Account' }).waitFor();
   check("  History's Account tab returns to Account", await isOnAccount());
+  // A hold on Account over History: slid far above the bar it is called off and History stays;
+  // let go where it was held, it closes History as a tap does.
+  await yourRecordings(page).click();
+  await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
+  await page.waitForTimeout(600);
+  const heldTab = await accountTab(page).boundingBox();
+  const holdAccountTo = async (endY) => {
+    if (!heldTab) return;
+    const x = heldTab.x + heldTab.width / 2;
+    await page.mouse.move(x, heldTab.y + heldTab.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(450);
+    await page.mouse.move(x, endY, { steps: 5 });
+    await page.mouse.up();
+  };
+  await holdAccountTo((heldTab?.y ?? 0) - 200);
+  await page.waitForTimeout(800);
+  check(
+    '  a hold on Account over History slid far above the bar is called off: History stays',
+    (await page.getByRole('heading', { level: 1, name: 'History' }).count()) === 1,
+    await page.evaluate(() => location.hash),
+  );
+  await holdAccountTo((heldTab?.y ?? 0) + (heldTab?.height ?? 0) / 2);
+  await page
+    .getByRole('heading', { level: 1, name: 'Account' })
+    .waitFor({ timeout: 5000 })
+    .catch(() => {});
+  check(
+    '  let go on Account where it was held, History closes to Account',
+    await isOnAccount(),
+    await page.evaluate(() => location.hash),
+  );
   // The browser's Back walks the same way: History to Account, then Account to Record.
   await yourRecordings(page).click();
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
