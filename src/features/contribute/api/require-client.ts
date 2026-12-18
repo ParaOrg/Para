@@ -1,8 +1,20 @@
-import { isGoogleSignInOn } from '@/shared/config/env';
-
 import { contributeClient, type ContributeClient } from './contribute-client';
-import { finishGoogleReturn } from './google-return';
+import { isGoogleSignInOn } from './env';
 import { UploadError } from './upload-problem';
+
+/**
+ * Finishes a sign-in back from Google before the caller reads the session it replaces. Loaded on
+ * its own: this file is in the page's core chunk, which takes in whatever it imports outright.
+ */
+async function afterGoogleReturn(client: ContributeClient): Promise<void> {
+  try {
+    const { finishGoogleReturn } = await import('./google-return');
+    await finishGoogleReturn(client);
+  } catch (error) {
+    // Its code did not load (no signal): the answer stays kept, for the next caller to finish.
+    console.warn('The Google sign-in code did not load.', error);
+  }
+}
 
 /**
  * The page's client, or the UploadError that says why there is none: no database, or its code did
@@ -18,6 +30,6 @@ export async function requireClient(): Promise<ContributeClient> {
     // The client's own code did not load: no signal, most likely.
     throw new UploadError('offline', `The upload code did not load: ${String(error)}`);
   }
-  if (isGoogleSignInOn) await finishGoogleReturn(ready);
+  if (isGoogleSignInOn) await afterGoogleReturn(ready);
   return ready;
 }

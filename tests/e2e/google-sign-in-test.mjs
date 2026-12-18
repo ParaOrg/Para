@@ -139,7 +139,7 @@ if ((await google(probe.page).count()) === 0) {
   const said = await page.getByRole('alert').textContent();
   check(
     'joining a Google account that is already an account says so, and the phone stays anonymous',
-    /already has a Para account/.test(said ?? '') && fake.users.get(ANON_ID)?.isAccount === false,
+    /has a Para account/.test(said ?? '') && fake.users.get(ANON_ID)?.isAccount === false,
     said ?? '',
   );
   await tripToGoogle(page);

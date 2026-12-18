@@ -36,7 +36,7 @@ Which one the page calls:
 
 `linkIdentity` cannot join an identity another user has: Supabase answers `identity_already_exists` ("The identity to which the API relates is already linked to a user", [Auth error codes](https://supabase.com/docs/guides/auth/debugging/error-codes)). The answer comes back in the address, as every OAuth error does ([Redirect URLs: Error handling](https://supabase.com/docs/guides/auth/redirect-urls#error-handling)).
 
-The page then says: "That Google account already has a Para account. Tap Continue with Google again to log in to it. Your recordings come with you." The next tap signs in with a claim, so the anonymous user's uploads move to that account. The person confirms it with a tap rather than being sent to Google twice without a word; Google usually skips its consent screen the second time.
+The page then says: "That Google account has a Para account. Tap Continue with Google again to log in." The next tap signs in with a claim, so the anonymous user's uploads move to that account. The person confirms it with a tap rather than being sent to Google twice without a word; Google usually skips its consent screen the second time.
 
 A join whose Google email is already another account's (but whose Google identity is not) is not documented. The page treats `email_exists` and `user_already_exists` the same way, and treats any other failed join as "try again", which then signs in with a claim. **To confirm on a staging backend before launch** (`.scratch/staging-backend/`): what Supabase answers for that join.
 
@@ -118,7 +118,7 @@ When the domain moves to para.ph: add its origins to Google (step 1.4) and its a
 
 ## What is built (this branch)
 
-- `shared/config/env.ts`: `isGoogleSignInOn` (`VITE_GOOGLE_SIGN_IN=1`), off by default.
+- `features/contribute/api/env.ts`: `isGoogleSignInOn` (`VITE_GOOGLE_SIGN_IN=1`), off by default. It sits with the contributor page's other values, not in `shared/config/env.ts`: the page's core chunk takes in what its modules import, and a shared module pulled in there would bring the contributor page onto the public map (`check-build.mjs` caught it).
 - `features/contribute/api/`: `google-sign-in.ts` (leaving), `google-return.ts` (coming back), `google-attempt.ts` (the mark), `oauth-return.ts` (the address's answer), the mutation and problem hooks; `require-client.ts` waits for the return; `contribute-client.ts` uses PKCE with the flag on.
 - `features/contribute/account/`: `ContinueWithGoogle`, a stand-in in the page's Secondary button, on Sign in and Create an account, hidden in the Android app. No Google logo is in the repo; the owner draws the button.
 - Tests: `tests/unit/google-sign-in-test.mjs`, `tests/e2e/google-sign-in-test.mjs` against the stand-in's new Google endpoints (its own CI job with the flag on), and stories.

@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 
-import { isGoogleSignInOn } from '@/shared/config/env';
-
+import { isGoogleSignInOn } from '../api/env';
 import { clearGoogleProblem } from '../api/google-return';
 import { useGoogleProblem } from '../api/use-google-problem';
 import { useGoogleSignInMutation } from '../api/use-google-sign-in-mutation';

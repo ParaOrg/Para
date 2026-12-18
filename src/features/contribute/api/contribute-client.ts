@@ -1,10 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { isGoogleSignInOn } from '@/shared/config/env';
 import type { Database } from '@/shared/types/database.types';
 
 import { canUpload } from './contribute-config';
-import { contributeConfig } from './env';
+import { contributeConfig, isGoogleSignInOn } from './env';
 
 /** The contributor page's client, typed by the generated schema. */
 export type ContributeClient = SupabaseClient<Database>;

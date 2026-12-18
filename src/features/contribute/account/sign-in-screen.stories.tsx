@@ -89,7 +89,6 @@ export const WithGoogle: Story = { args: { googleButton: GOOGLE_BUTTON } };
 export const GoogleTaken: Story = {
   args: {
     googleButton: GOOGLE_BUTTON,
-    error:
-      'That Google account already has a Para account. Tap Continue with Google again to log in to it. Your recordings come with you.',
+    error: 'That Google account has a Para account. Tap Continue with Google again to log in.',
   },
 };

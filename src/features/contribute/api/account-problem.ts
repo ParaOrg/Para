@@ -68,7 +68,7 @@ export const ACCOUNT_MESSAGES: Record<AccountProblem, string> = {
   'rate-limited': 'Too many tries. Wait a few minutes, then try again.',
   'emails-too-soon': 'Too many emails just now. Try again in a minute.',
   'google-taken':
-    'That Google account already has a Para account. Tap Continue with Google again to log in to it. Your recordings come with you.',
+    'That Google account has a Para account. Tap Continue with Google again to log in.',
   'google-not-finished': "Google sign-in didn't finish. Try again, or use your email.",
   'not-deletable': "This account can't be deleted here. Ask Para's team to remove it.",
   unavailable: 'Accounts are not available on this page.',
