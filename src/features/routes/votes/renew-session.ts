@@ -1,15 +1,21 @@
 import * as z from 'zod/mini';
 
-import { isExpiring, parseStoredSession, storedFormOf } from './stored-session';
+import { isAccountSession, isExpiring, parseStoredSession, storedFormOf } from './stored-session';
 import type { VoteDeps, VoteResult } from './vote-deps';
-import { refreshedSessionSchema } from '../model/voter-session-schema';
+import {
+  refreshedSessionSchema,
+  type RefreshedSession,
+  type VoterSession,
+} from '../model/voter-session-schema';
 
 /**
- * Renews the contributor page's session through the site Worker, /api/session/refresh (ADR 0017),
- * by its three rules for this page: under the contributor client's own lock for the whole
- * renewal; the stored session read again inside it, and used as it is when another tab has
- * renewed it already; and on a 503 or no answer, one retry straight away with the same token,
- * inside Supabase's reuse window, rather than leave a spent token in storage.
+ * Renews the contributor page's session through the site Worker, /api/session/refresh (ADR 0017).
+ * This page's tabs renew one at a time, under one lock, and each reads the stored session again
+ * inside it, using it as it is when another tab has renewed it already. The contributor page's
+ * client takes no lock (auth-js coordinates without one), so storage is read once more just
+ * before a renewed session is written: it is written only over the session it renewed. On a 503,
+ * no answer or an unreadable one, the same token is sent once more straight away, inside
+ * Supabase's reuse window, rather than leave a spent token in storage.
  */
 
 /** A renewed access token, or why there is none. */
@@ -17,7 +23,23 @@ export type Renewal = { accessToken: string } | { result: VoteResult };
 
 const refreshAnswerSchema = z.object({ code: z.literal('refreshed'), session: z.unknown() });
 
-/** One ask of the Worker: the new session, what it refused, or null for a 503 or no answer. */
+/** What the stored session gives a vote: its account's token, or signed out. */
+const renewalOf = (stored: VoterSession | null): Renewal =>
+  isAccountSession(stored) ? { accessToken: stored.access_token } : { result: 'signed_out' };
+
+/**
+ * Stores the renewed session, unless storage moved on while it was asked for: the contributor
+ * page may have signed out (a new anonymous identity) or renewed it itself. Written over, either
+ * would bring back a session that is revoked or spent, so what is stored is used instead.
+ */
+function keepRenewed(deps: VoteDeps, sentToken: string, renewed: RefreshedSession): Renewal {
+  const stored = parseStoredSession(deps.readSession());
+  if (stored?.refresh_token !== sentToken) return renewalOf(stored);
+  deps.writeSession(storedFormOf(renewed, deps.now()));
+  return { accessToken: renewed.access_token };
+}
+
+/** One ask of the Worker: the new session, what it refused, or null to ask once more. */
 async function askRefresh(deps: VoteDeps, refreshToken: string): Promise<Renewal | null> {
   let response: Response;
   try {
@@ -35,10 +57,9 @@ async function askRefresh(deps: VoteDeps, refreshToken: string): Promise<Renewal
   if (!response.ok) return { result: 'unavailable' };
   const answer = refreshAnswerSchema.safeParse(await response.json().catch(() => null));
   const session = refreshedSessionSchema.safeParse(answer.success ? answer.data.session : null);
-  // A 200 has spent the old token: only one that holds no session at all is not stored.
-  if (!session.success) return { result: 'unavailable' };
-  deps.writeSession(storedFormOf(session.data, deps.now()));
-  return { accessToken: session.data.access_token };
+  // A 200 has spent the token even when its body is cut short: asked again, Auth gives it back.
+  if (!session.success) return null;
+  return keepRenewed(deps, refreshToken, session.data);
 }
 
 /**
@@ -49,10 +70,10 @@ export async function renewSession(deps: VoteDeps, spentToken: string): Promise<
   try {
     return await deps.withSessionLock(async () => {
       const stored = parseStoredSession(deps.readSession());
-      if (!stored) return { result: 'signed_out' };
+      if (!isAccountSession(stored)) return { result: 'signed_out' };
       // Another tab, or the contributor page, renewed it while this one waited for the lock.
       if (stored.refresh_token !== spentToken && !isExpiring(stored, deps.now())) {
-        return { accessToken: stored.access_token };
+        return renewalOf(stored);
       }
       const asked =
         (await askRefresh(deps, stored.refresh_token)) ??

@@ -20,7 +20,7 @@ export interface RouteVoteRowProps {
   isSignedIn: boolean;
   /** The answer taken on this visit, shown pressed; null before one is. */
   chosen: RouteVoteAnswer | null;
-  /** The answer on its way, while every button waits. */
+  /** The answer on its way, while every button waits (aria-disabled, so focus stays put). */
   sending: RouteVoteAnswer | null;
   /** What the last tap came to; null before one, and while one is on its way. */
   outcome: VoteResult | null;
@@ -67,14 +67,21 @@ export function RouteVoteRow({ isSignedIn, chosen, sending, outcome, onVote }: R
   return (
     <div data-testid="route-vote" className="flex flex-col items-start gap-2">
       {heading}
-      <div role="group" aria-labelledby={headingId} className="flex gap-2">
+      <div
+        role="group"
+        aria-labelledby={headingId}
+        className="flex gap-2 *:aria-disabled:opacity-60"
+      >
         {ROUTE_VOTE_ANSWERS.map((answer) => {
           const isChosen = answer === chosen;
+          // Not `disabled`: that would drop focus from the button just tapped while it sends.
           const shared = {
             label: ANSWER_LABEL[answer],
             'aria-pressed': isChosen,
-            disabled: sending !== null,
-            onClick: () => onVote(answer),
+            'aria-disabled': sending !== null,
+            onClick: () => {
+              if (sending === null) onVote(answer);
+            },
           };
           return isChosen ? (
             <Button

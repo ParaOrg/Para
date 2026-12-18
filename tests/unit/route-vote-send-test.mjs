@@ -1,7 +1,8 @@
 // A vote from the public map (ADR 0017): read the contributor page's stored session, renew it
-// through /api/session/refresh when it is expiring or the Worker says so (once, under the
-// client's lock, written back in the client's form, reusing another tab's renewal, retrying a 503
-// once with the same token), then send it to /api/vote. Every way it ends is a result, never a throw.
+// through /api/session/refresh when it is expiring or the Worker says so (once, under this page's
+// lock, written back in the client's form only over the session it renewed, reusing another tab's
+// renewal, retrying a 503 or an unreadable answer once with the same token), then send it to
+// /api/vote. Every way it ends is a result, never a throw.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/route-vote-send-test.mjs
 import { test } from 'node:test';
@@ -184,6 +185,69 @@ test('a 503 or no answer from the refresh is asked once more with the same token
   });
   assert.equal(await sendVote(VOTE, twice.deps), 'unavailable');
   assert.equal(twice.asked.length, 2);
+});
+
+test('a 200 the page cannot read is asked once more with the same token', async () => {
+  const { deps, asked } = browser({
+    stored: JSON.stringify(session({ expires_at: NOW / 1000 - 10 })),
+    answers: {
+      '/api/session/refresh': [
+        new Response('{"code":"refre', { status: 200 }),
+        json(200, { code: 'refreshed', session: renewed() }),
+      ],
+      '/api/vote': [json(200, { code: 'saved' })],
+    },
+  });
+  assert.equal(await sendVote(VOTE, deps), 'saved');
+  assert.deepEqual(
+    asked.filter((a) => a.path === '/api/session/refresh').map((a) => a.body.refreshToken),
+    ['refresh-1', 'refresh-1'],
+  );
+  assert.equal(parseStoredSession(deps.stored).refresh_token, 'refresh-2');
+});
+
+test('signed out on the contributor page while renewing: its new identity is kept', async () => {
+  const anonymous = JSON.stringify(
+    session({
+      access_token: 'phone',
+      refresh_token: 'refresh-p',
+      user: { id: 'p', is_anonymous: true },
+    }),
+  );
+  const { deps, asked } = browser({
+    stored: JSON.stringify(session({ expires_at: NOW / 1000 - 10 })),
+    answers: {
+      // The contributor page takes no lock: it stores its sign-out while the refresh is out.
+      '/api/session/refresh': [
+        () => {
+          deps.stored = anonymous;
+          return json(200, { code: 'refreshed', session: renewed() });
+        },
+      ],
+    },
+  });
+  assert.equal(await sendVote(VOTE, deps), 'signed_out');
+  assert.equal(deps.stored, anonymous);
+  assert.equal(asked.filter((a) => a.path === '/api/vote').length, 0);
+});
+
+test('renewed on the contributor page while renewing: its session is used, not written over', async () => {
+  const theirs = JSON.stringify(session({ access_token: 'access-c', refresh_token: 'refresh-c' }));
+  const { deps, asked } = browser({
+    stored: JSON.stringify(session({ expires_at: NOW / 1000 - 10 })),
+    answers: {
+      '/api/session/refresh': [
+        () => {
+          deps.stored = theirs;
+          return json(200, { code: 'refreshed', session: renewed() });
+        },
+      ],
+      '/api/vote': [json(200, { code: 'saved' })],
+    },
+  });
+  assert.equal(await sendVote(VOTE, deps), 'saved');
+  assert.equal(deps.stored, theirs);
+  assert.equal(asked.at(-1).authorization, 'Bearer access-c');
 });
 
 test("the refresh's refusals: signed out, slow down; the session is left as it was", async () => {

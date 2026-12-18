@@ -87,7 +87,6 @@ export function StudioTripCard({
           hotspots={hotspots.hotspots}
           hotspotsAlong={hotspots.hotspotsAlong}
           canEdit={isEditable}
-          isEditor={canEdit}
           notice={
             canEdit &&
             lock && (

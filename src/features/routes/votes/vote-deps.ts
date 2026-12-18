@@ -10,8 +10,8 @@ export interface VoteDeps {
   /** Stores a renewed session where the contributor page's client reads it. */
   writeSession: (text: string) => void;
   /**
-   * Runs `task` holding the lock the contributor page's client takes on the session, so no tab's
-   * client renews it at the same time.
+   * Runs `task` holding a lock this page's tabs share, so no two of them renew the session at
+   * once. The contributor page's client does not take it (renew-session.ts).
    */
   withSessionLock: <T>(task: () => Promise<T>) => Promise<T>;
   /** Milliseconds since 1970. */

@@ -3,10 +3,14 @@ import { VOTER_SESSION_KEY } from '../model/voter-session-schema';
 
 /**
  * The browser's side of a vote (VoteDeps): this origin's Worker, the contributor page's stored
- * session and the lock its client takes on it.
+ * session, and a lock that lets one of this page's tabs renew it at a time.
  */
 
-/** supabase-js names its lock after the storage key: `lock:` and the key (GoTrueClient). */
+/**
+ * Held by this page's tabs only: the contributor page's client takes no lock (auth-js coordinates
+ * without one), so renew-session.ts reads storage again before it writes. Named as auth-js would
+ * name it, so a client given a lock later would share it.
+ */
 const SESSION_LOCK = `lock:${VOTER_SESSION_KEY}`;
 /** Longer than a renewal takes (the Worker waits 8 s for Supabase Auth), short of a hang. */
 const LOCK_WAIT_MS = 15_000;
@@ -35,7 +39,7 @@ export const browserVoteDeps: VoteDeps = {
     localStorage.setItem(VOTER_SESSION_KEY, text);
     for (const listener of sessionWrites) listener();
   },
-  // A browser without Web Locks has no client lock to share either: the renewal runs as it is.
+  // Without Web Locks two tabs may both renew; the later uses the session the first stored.
   withSessionLock: (task) =>
     'locks' in navigator
       ? navigator.locks.request(

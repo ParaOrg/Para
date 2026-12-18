@@ -48,12 +48,16 @@ export const SignedOut: Story = {
   },
 };
 
-/** On its way: every answer waits, and the row says which one is going. */
+/** On its way: every answer waits, keeping focus, and the row says which one is going. */
 export const Sending: Story = {
   args: { sending: 'yes' },
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'No' })).toBeDisabled();
+    const no = canvas.getByRole('button', { name: 'No' });
+    await expect(no).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(no);
+    await expect(no).toHaveFocus();
+    await expect(args.onVote).not.toHaveBeenCalled();
     await expect(canvas.getByRole('status')).toHaveTextContent('Sending Yes…');
   },
 };
