@@ -138,16 +138,19 @@ flowchart TD
   features_contribute_account --> features_contribute_common
   features_contribute_account --> features_contribute_motion
   features_contribute_account -.-> features_contribute_native
+  features_contribute_account --> features_contribute_native_bridge
   features_contribute_account --> features_contribute_navigation
   features_contribute_account --> features_contribute_storage
   features_contribute_account --> features_contribute_toolbar
   features_contribute_account --> features_contribute_uploads
+  features_contribute_account --> shared_config
   features_contribute_account --> shared_hooks
   features_contribute_account --> shared_ui
   features_contribute_account --> shared_utils
   features_contribute_api --> features_contribute_common
   features_contribute_api --> features_contribute_native_bridge
   features_contribute_api --> features_contribute_storage
+  features_contribute_api --> shared_config
   features_contribute_api --> shared_types
   features_contribute_api --> shared_utils
   features_contribute_app_update --> design_system_primitives
@@ -408,8 +411,8 @@ flowchart TD
 | `design-system/foundation` | — |
 | `design-system/primitives` | — |
 | `features/contribute` | `features/contribute/account`, `features/contribute/api`, `features/contribute/common`, `features/contribute/consent`, `features/contribute/history`, `features/contribute/map`, `features/contribute/motion`, `features/contribute/native`, `features/contribute/native-bridge`, `features/contribute/navigation`, `features/contribute/notices`, `features/contribute/recorder`, `features/contribute/screens`, `features/contribute/stop-notes`, `features/contribute/storage`, `features/contribute/toolbar`, `features/contribute/tutorial`, `features/contribute/uploads`, `features/routes/map`, `shared/hooks`, `shared/ui`, `shared/utils` |
-| `features/contribute/account` | `design-system/primitives`, `features/contribute/api`, `features/contribute/common`, `features/contribute/motion`, `features/contribute/native`, `features/contribute/navigation`, `features/contribute/storage`, `features/contribute/toolbar`, `features/contribute/uploads`, `shared/hooks`, `shared/ui`, `shared/utils` |
-| `features/contribute/api` | `features/contribute/common`, `features/contribute/native-bridge`, `features/contribute/storage`, `shared/types`, `shared/utils` |
+| `features/contribute/account` | `design-system/primitives`, `features/contribute/api`, `features/contribute/common`, `features/contribute/motion`, `features/contribute/native`, `features/contribute/native-bridge`, `features/contribute/navigation`, `features/contribute/storage`, `features/contribute/toolbar`, `features/contribute/uploads`, `shared/config`, `shared/hooks`, `shared/ui`, `shared/utils` |
+| `features/contribute/api` | `features/contribute/common`, `features/contribute/native-bridge`, `features/contribute/storage`, `shared/config`, `shared/types`, `shared/utils` |
 | `features/contribute/app-update` | `design-system/primitives`, `features/contribute/api`, `features/contribute/native-bridge` |
 | `features/contribute/common` | `design-system/primitives`, `features/contribute/native-bridge`, `shared/ui`, `shared/utils` |
 | `features/contribute/consent` | `design-system/primitives`, `features/contribute/api`, `features/contribute/common`, `features/contribute/storage`, `shared/hooks`, `shared/utils` |

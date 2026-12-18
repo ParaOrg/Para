@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { ButtonLink } from '@/design-system/primitives/button-link';
@@ -19,6 +19,8 @@ interface SignInScreenProps {
   onSubmit: (fields: SignInFields) => void;
   onCreateAccount: () => void;
   onForgotPassword: () => void;
+  /** Continue with Google, under Sign in; left out where the build does not offer it. */
+  googleButton?: ReactNode;
 }
 
 /**
@@ -32,6 +34,7 @@ export function SignInScreen({
   onSubmit,
   onCreateAccount,
   onForgotPassword,
+  googleButton,
 }: SignInScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -61,6 +64,7 @@ export function SignInScreen({
             label={isBusy ? 'Signing in…' : 'Sign in'}
             disabled={isBusy || !captcha.isReady}
           />
+          {googleButton}
           <Button
             variant="secondary"
             label="Create an account"

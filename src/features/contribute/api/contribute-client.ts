@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { isGoogleSignInOn } from '@/shared/config/env';
 import type { Database } from '@/shared/types/database.types';
 
 import { canUpload } from './contribute-config';
@@ -35,7 +36,14 @@ export function contributeClient(): Promise<ContributeClient> | null {
   if (!canUpload() || !config) return null;
   client ??= import('@supabase/supabase-js').then(({ createClient }) =>
     createClient<Database>(config.url, config.key, {
-      auth: { storageKey: CONTRIBUTOR_AUTH_KEY, persistSession: true, detectSessionInUrl: false },
+      auth: {
+        storageKey: CONTRIBUTOR_AUTH_KEY,
+        persistSession: true,
+        detectSessionInUrl: false,
+        // Google's answer comes back as a one-time code that only this phone, holding its
+        // verifier, can turn into a session (google-return.ts), never as tokens in the address.
+        flowType: isGoogleSignInOn ? 'pkce' : 'implicit',
+      },
     }),
   );
   return client;

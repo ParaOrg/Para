@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { PhoneField } from '@/design-system/primitives/phone-field';
@@ -17,6 +17,8 @@ interface CreateAccountScreenProps {
   onSubmit: (fields: SignUpFields) => void;
   /** The back arrow: to Sign in. */
   onBack: () => void;
+  /** Continue with Google, under Continue; left out where the build does not offer it. */
+  googleButton?: ReactNode;
 }
 
 /** Make an account (Figma 4461:646): full name, email, phone number and password. */
@@ -26,6 +28,7 @@ export function CreateAccountScreen({
   captcha,
   onSubmit,
   onBack,
+  googleButton,
 }: CreateAccountScreenProps) {
   const [fields, setFields] = useState<SignUpFields>({
     name: '',
@@ -53,12 +56,15 @@ export function CreateAccountScreen({
       captcha={captcha}
       onSubmit={handleSubmit}
       actions={
-        <Button
-          type="submit"
-          variant="primary"
-          label={isBusy ? 'Creating account…' : 'Continue'}
-          disabled={isBusy || !captcha.isReady}
-        />
+        <>
+          <Button
+            type="submit"
+            variant="primary"
+            label={isBusy ? 'Creating account…' : 'Continue'}
+            disabled={isBusy || !captcha.isReady}
+          />
+          {googleButton}
+        </>
       }
     >
       <TextField

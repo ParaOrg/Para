@@ -15,6 +15,8 @@ import { isNoAnswer } from './upload-problem';
  * - `same-password`: the new password is the one the account already has.
  * - `rate-limited`: too many emails or tries; waiting is the only fix.
  * - `emails-too-soon`: a sign-up's email sent again within the project's cool-down, to another address.
+ * - `google-taken`: that Google account is already another Para account's; signing in to it is next.
+ * - `google-not-finished`: Google's sign-in came back without one: cancelled, expired, or refused.
  * - `not-deletable`: the account cannot be deleted from this page (an editor's, or one that still
  *   owns part of the map); Para's team removes it.
  * - `unavailable`: this build has no database to sign in to.
@@ -34,6 +36,8 @@ export type AccountProblem =
   | 'same-password'
   | 'rate-limited'
   | 'emails-too-soon'
+  | 'google-taken'
+  | 'google-not-finished'
   | 'not-deletable'
   | 'unavailable'
   | 'not-accepting';
@@ -63,6 +67,9 @@ export const ACCOUNT_MESSAGES: Record<AccountProblem, string> = {
   'same-password': "That's already your password. Choose a new one.",
   'rate-limited': 'Too many tries. Wait a few minutes, then try again.',
   'emails-too-soon': 'Too many emails just now. Try again in a minute.',
+  'google-taken':
+    'That Google account already has a Para account. Tap Continue with Google again to log in to it. Your recordings come with you.',
+  'google-not-finished': "Google sign-in didn't finish. Try again, or use your email.",
   'not-deletable': "This account can't be deleted here. Ask Para's team to remove it.",
   unavailable: 'Accounts are not available on this page.',
   'not-accepting': "Para can't take this right now. Try again later.",

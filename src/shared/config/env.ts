@@ -34,6 +34,13 @@ export const isRidePickingOn: boolean = import.meta.env.VITE_RIDE_PICKS === '1';
  */
 export const isHotspotTapOn: boolean = import.meta.env.VITE_HOTSPOT_TAPS === '1';
 
+/**
+ * Whether the contributor page offers Continue with Google: only in a build made with
+ * `VITE_GOOGLE_SIGN_IN=1`, once Google is set up in Supabase (.scratch/google-sign-in). A plain
+ * comparison, as `isMapExposed`'s, so a build without it drops the button and its code.
+ */
+export const isGoogleSignInOn: boolean = import.meta.env.VITE_GOOGLE_SIGN_IN === '1';
+
 // TODO: nothing reads this yet; the notice that tells an editor so waits for the owner's design.
 /**
  * Whether a page at `hostname` is a preview that works on the live data: staging's and every
