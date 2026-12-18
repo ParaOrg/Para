@@ -7,13 +7,14 @@ import type { Direction } from './routes';
 
 /*
  * The routes a commuter can catch near a point: near them, or under the middle of the public map
- * in sight once they have moved the map, at any zoom. Worked out on the phone from the published map the page
- * already holds (ADR 0001); the point never leaves it (ADR 0004). Distances are straight-line, not
- * along streets: Para has no walking network, so a walk across a river or a fence reads short.
+ * in sight once they have moved the map, at any zoom. Worked out on the phone from the published
+ * map the page already holds (ADR 0001); the point never leaves it (ADR 0004). Distances are
+ * straight-line, not along streets: Para has no walking network, so a walk across a river or a
+ * fence reads short.
  */
 
 /** How far "near" reaches: about a 5-minute walk, straight-line. */
-export const NEARBY_RADIUS_M = 400;
+const NEARBY_RADIUS_M = 400;
 /** How far the point moves before the routes are worked out again: a fix's jitter is not a move. */
 const NEARBY_MOVE_M = 50;
 

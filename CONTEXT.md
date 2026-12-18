@@ -366,7 +366,7 @@ opens, with Help make Para better last and no title or walk of their own. It
 rests on the map: nothing closes it, and it lights no routes; a card tapped
 opens its trip. A direction is boarded at its own start and at every place it
 passes, never at the place it goes to; a loop at every place. Only the modes
-the map's filter shows, at any zoom. With none within 400 m, Ways to explore
+the map's filter shows. At any zoom, with none within 400 m, Ways to explore
 our app is back. Worked out on the phone from the published map; the place
 never leaves it (ADR 0004).
 _Avoid_: nearby stops, routes near me

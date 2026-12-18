@@ -26,7 +26,8 @@
 // that refuses says so in one toast, however often tapped, and ✕ closes it;
 // a GPS with no fix says so without a second watch;
 // with no compass read, TrackedLocation's tap only comes back;
-// and with a mouse there is no compass, the button sitting bottom right.
+// and with a mouse there is no compass, the button sitting bottom right, and once the map is
+// moved the routes near follow the middle of the map beside the panel on the left.
 import { chromium } from 'playwright';
 import { mkdirSync, renameSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -595,7 +596,7 @@ check(
 );
 check(
   '  and nothing is drawn at the middle',
-  !(await page.getByTestId('nearby-centre').isVisible()),
+  !(await page.getByTestId('middle-in-sight').isVisible()),
 );
 await page.evaluate(
   ([lng, lat, zoom]) => {
@@ -1299,6 +1300,58 @@ check(
   '  the next tap stays TrackedLocation, flat: no compass to turn by',
   (await where4.getAttribute('data-mode')) === 'TrackedLocation' && flat < 0.5,
   `${await where4.getAttribute('data-mode')}, pitch ${flat.toFixed(1)}`,
+);
+// Moved, on a wide screen: the routes near are those within 400 m of the middle of the map beside
+// the 384-wide panel on the left (Figma 4683:32635), not of the whole map's middle. Turned east up,
+// the whole map's middle is 192 px left of it, so north; at 1 km for 192 px, where nothing is near.
+const cardUp4 = page4.locator(
+  '[data-testid="card"]:not([hidden]), [data-testid="chooser"]:not([hidden])',
+);
+for (let i = 0; i < 3 && (await cardUp4.count()) > 0; i++) {
+  await page4.keyboard.press('Escape');
+  await page4.waitForTimeout(400);
+}
+await page4.mouse.move(900, 300);
+await page4.mouse.down();
+await page4.mouse.move(820, 260, { steps: 8 });
+await page4.mouse.up();
+await until(async () => (await where4.getAttribute('data-mode')) === 'TrackOwnLocation', 3000);
+const shown4 = async () =>
+  [
+    await page4.getByRole('heading', { name: 'Ways to explore our app' }).count(),
+    await page4.getByTestId('nearby-routes').count(),
+  ].join(' ');
+/** `at` under the middle of the map right of the panel, turned east up, 1 km to 192 px. */
+const besidePanel = async (at) => {
+  await page4.evaluate(
+    ([lng, lat]) => {
+      const m = window.__map;
+      const { clientWidth: w, clientHeight: h } = m.getContainer();
+      const metresPerPx = 1000 / 192;
+      const zoom = Math.log2(
+        (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * metresPerPx),
+      );
+      m.jumpTo({ center: [lng, lat], zoom, bearing: 90, pitch: 0 });
+      const [x, y] = [384 + (w - 384) / 2, h / 2];
+      // `at` is at the canvas's centre now: the map moved by what lies between it and the middle.
+      const c = m.project([lng, lat]);
+      m.jumpTo({ center: m.unproject([2 * c.x - x, 2 * c.y - y]) });
+    },
+    [at.longitude, at.latitude],
+  );
+  await mapIdle(page4);
+};
+await besidePanel(north(P0, 1000));
+check(
+  '  moved, on a wide screen: nothing within 400 m of the middle beside the panel, Ways to explore',
+  await until(async () => (await shown4()) === '1 0', 8000),
+  await shown4(),
+);
+await besidePanel(P0);
+check(
+  '  their corner under the middle beside the panel: the routes near it, though the whole map centres 1 km north',
+  await until(async () => (await shown4()) === '0 1', 8000),
+  await shown4(),
 );
 await ctx4.close();
 

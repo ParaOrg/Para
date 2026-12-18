@@ -4,7 +4,7 @@
  */
 
 /** The commuter's place, the middle of the map in sight, or neither: nothing offered. */
-type NearbyFrom = 'commuter' | 'centre' | null;
+type NearbyFrom = 'commuter' | 'middle' | null;
 
 interface NearbyFromInputs {
   /** Location is on and a fix has come. */
@@ -23,6 +23,6 @@ interface NearbyFromInputs {
  */
 export function nearbyFrom({ hasFix, isOnCommuter, hasMovedMap }: NearbyFromInputs): NearbyFrom {
   if (hasFix && isOnCommuter) return 'commuter';
-  if (hasMovedMap) return 'centre';
+  if (hasMovedMap) return 'middle';
   return hasFix ? 'commuter' : null;
 }

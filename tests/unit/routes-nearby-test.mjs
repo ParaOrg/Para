@@ -212,8 +212,8 @@ test('the routes are looked for again after 50 m, or as location goes on or off'
 test('near the commuter while the camera is on them; else where the map was moved to', () => {
   const on = { hasFix: true, isOnCommuter: true, hasMovedMap: true };
   assert.equal(nearbyFrom(on), 'commuter');
-  assert.equal(nearbyFrom({ ...on, isOnCommuter: false }), 'centre');
+  assert.equal(nearbyFrom({ ...on, isOnCommuter: false }), 'middle');
   assert.equal(nearbyFrom({ ...on, isOnCommuter: false, hasMovedMap: false }), 'commuter');
-  assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: true }), 'centre');
+  assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: true }), 'middle');
   assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: false }), null);
 });

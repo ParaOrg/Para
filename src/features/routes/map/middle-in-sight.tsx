@@ -6,7 +6,7 @@ import type { LngLat } from '@/shared/utils/geo';
 /** How long the map rests after a move before its middle in sight is read: one read per pause. */
 const SETTLE_MS = 300;
 
-interface NearbyCentreProps {
+interface MiddleInSightProps {
   map: MapLibreMap | null;
   /** The idle sheet lists round the middle in sight: read as the map rests, and told (`onSettle`). */
   isUsed: boolean;
@@ -17,14 +17,15 @@ interface NearbyCentreProps {
 }
 
 /**
- * The middle of the map the commuter can see: on a phone above the idle sheet, the explore cards'
- * foot (`--dock-foot`, use-explore-sheet.ts) else the routes near's top (`--dock-y`, BottomSheet);
- * from `@float:` beside the 384-wide panel both float as on the left. An empty, invisible box CSS
- * sizes to that part of the map: nothing is drawn. Its middle is read each time the map comes to
+ * The middle of the map the commuter can see. On a phone, the part above the idle sheet: above the
+ * explore cards' foot (`--dock-foot`, use-explore-sheet.ts), else above the routes near's top
+ * (`--dock-y`, BottomSheet). From `@float:`, the part right of the 384-wide panel on the left,
+ * where the routes near and the explore cards both float. An empty, invisible box CSS sizes to
+ * that part of the map: nothing is drawn. Its middle is read each time the map comes to
  * rest, at any zoom, never as the sheet changes height, so the routes offered stay put under a
  * finger moving the sheet.
  */
-export function NearbyCentre({ map, isUsed, onMoved, onSettle }: NearbyCentreProps) {
+export function MiddleInSight({ map, isUsed, onMoved, onSettle }: MiddleInSightProps) {
   const frame = useRef<HTMLDivElement>(null);
   const latest = useRef({ isUsed, onMoved, onSettle });
   useEffect(() => {
@@ -69,7 +70,7 @@ export function NearbyCentre({ map, isUsed, onMoved, onSettle }: NearbyCentrePro
     <div
       ref={frame}
       aria-hidden
-      data-testid="nearby-centre"
+      data-testid="middle-in-sight"
       className="pointer-events-none invisible absolute inset-x-0 top-0 bottom-[var(--dock-foot,calc(100%-var(--dock-y,100%)))] @float:bottom-0 @float:left-96"
     />
   );

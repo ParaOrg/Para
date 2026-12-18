@@ -6,16 +6,16 @@ import type { LngLat } from '@/shared/utils/geo';
 
 export interface RoutesNear {
   /** Offered round the middle of the map in sight: the map was moved off them (nearbyFrom). */
-  isFromCentre: boolean;
+  isFromMiddle: boolean;
   /** The point routes are offered near; null until there is one. */
   at: LngLat | null;
   /** The commuter's place as CommuterLocation tells it: the first fix, then each 50 m. */
   locate: (at: LngLat | null) => void;
   /** Whether the camera is on the commuter (CommuterLocation's onFollowingChange). */
   handleFollowing: (isOnCommuter: boolean) => void;
-  /** The commuter moved the map (NearbyCentre's onMoved). */
+  /** The commuter moved the map (MiddleInSight's onMoved). */
   handleMoved: () => void;
-  /** The map at rest (NearbyCentre's onSettle): kept only once it moved 50 m (hasMovedEnough). */
+  /** The map at rest (MiddleInSight's onSettle): kept only once it moved 50 m (hasMovedEnough). */
   handleSettle: (at: LngLat) => void;
 }
 
@@ -32,22 +32,22 @@ export function useRoutesNear(): RoutesNear {
   const [commuterAt, setCommuterAt] = useState<LngLat | null>(null);
   const [isOnCommuter, setIsOnCommuter] = useState(false);
   const [hasMovedMap, setHasMovedMap] = useState(false);
-  const [centreAt, setCentreAt] = useState<LngLat | null>(null);
+  const [middleAt, setMiddleAt] = useState<LngLat | null>(null);
   const live = nearbyFrom({ hasFix: commuterAt !== null, isOnCommuter, hasMovedMap });
-  const isBeforeRest = live === 'centre' && centreAt === null;
+  const isBeforeRest = live === 'middle' && middleAt === null;
   const from = isBeforeRest && commuterAt ? 'commuter' : live;
 
   const handleSettle = (at: LngLat) =>
-    setCentreAt((last) => (hasMovedEnough(last, at) ? at : last));
+    setMiddleAt((last) => (hasMovedEnough(last, at) ? at : last));
 
   const handleFollowing = (isOn: boolean) => {
     setIsOnCommuter(isOn);
-    if (isOn) setCentreAt(null);
+    if (isOn) setMiddleAt(null);
   };
 
   return {
-    isFromCentre: live === 'centre',
-    at: from === 'commuter' ? commuterAt : from === 'centre' ? centreAt : null,
+    isFromMiddle: live === 'middle',
+    at: from === 'commuter' ? commuterAt : from === 'middle' ? middleAt : null,
     locate: setCommuterAt,
     handleFollowing,
     handleMoved: () => setHasMovedMap(true),
