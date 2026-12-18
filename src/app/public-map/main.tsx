@@ -15,6 +15,9 @@ import { PublicMapApp } from './public-map-app.tsx';
 /**
  * Where to send an auth result that arrived here, or null.
  *
+ * A contributor's sign-up email whose link was sent to an address Supabase does not list lands
+ * on the Site URL, /, with `type=email_change`: the contributor page takes it out of the address.
+ *
  * A password-reset email sent before /studio/ existed still links to /, an
  * invite links to the project's Site URL (/), and Supabase reports a refused
  * link with `error_code` and `error_description` in the address. Only the
@@ -25,7 +28,7 @@ import { PublicMapApp } from './public-map-app.tsx';
  * share link carrying a route code, one day — and the studio's client uses
  * the implicit flow, which never sends `code`.
  */
-function studioAddressForAuthResult(): string | null {
+function addressForAuthResult(): string | null {
   const { pathname, search, hash } = window.location;
   // Never forward the studio to itself, should this page ever be served there.
   if (pathname.startsWith('/studio')) return null;
@@ -36,6 +39,8 @@ function studioAddressForAuthResult(): string | null {
     p.has('error_description');
   const query = new URLSearchParams(search);
   const fragment = new URLSearchParams(hash.replace(/^#/, ''));
+  const isEmailChange = (p: URLSearchParams) => p.get('type') === 'email_change';
+  if (isEmailChange(query) || isEmailChange(fragment)) return `/contribute/${search}${hash}`;
   return carriesAuth(query) || carriesAuth(fragment) ? `/studio/${search}${hash}` : null;
 }
 
@@ -50,7 +55,7 @@ function PageError() {
   return <PageErrorScreen description={PAGE_ERROR_DESCRIPTION} />;
 }
 
-const forwardTo = studioAddressForAuthResult();
+const forwardTo = addressForAuthResult();
 
 if (forwardTo) {
   window.location.replace(forwardTo);
