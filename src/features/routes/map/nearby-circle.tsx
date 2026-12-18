@@ -21,10 +21,11 @@ interface NearbyCircleProps {
 }
 
 /**
- * The circle at the centre of the map the commuter can see, above the idle sheet (`--dock-foot`,
- * use-explore-sheet.ts), NEARBY_RADIUS_M in radius on the ground: whose routes the sheet offers. A
- * DOM overlay, not a map layer: it stays put on the screen as the map moves under it, so a pan
- * moves nothing but the map, and a zoom, tilt or turn writes one shape a frame, outside React: the
+ * The circle at the centre of the map the commuter can see, above the idle sheet: the explore
+ * cards' foot (`--dock-foot`, use-explore-sheet.ts), else the routes near's top (`--dock-y`,
+ * BottomSheet). NEARBY_RADIUS_M in radius on the ground: whose routes the sheet offers. A DOM
+ * overlay, not a map layer: it stays put on the screen as the map moves under it, so a pan moves
+ * nothing but the map, and a zoom, tilt or turn writes one shape a frame, outside React: the
  * ground circle as the tilted map squashes it (groundEllipse). Once it no longer fits the map in
  * view, only its centre dot shows: the places offered then reach past the screen's edge anyway,
  * and a ring cut off by the edge reads as a wall. Where it stands is read as a move starts and as
@@ -122,7 +123,7 @@ export function NearbyCircle({ map, isShown, onMoved, onSettle }: NearbyCirclePr
       aria-hidden
       data-testid="nearby-circle"
       data-shown={isShown || undefined}
-      className="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--dock-foot,0px)] overflow-clip"
+      className="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--dock-foot,calc(100%-var(--dock-y,100%)))] overflow-clip"
     >
       <div
         ref={ring}

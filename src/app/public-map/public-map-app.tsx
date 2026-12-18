@@ -53,6 +53,7 @@ import { IdleSheet } from './idle-sheet';
 import { PageToasts, PlaceSearchBar } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
 import type { PageToastsProps, SaidNote } from './page-toasts';
+import { routesNearOf } from './routes-near-of';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
@@ -64,7 +65,7 @@ import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
 /** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
 const CREDITS_HIDDEN_AT_FULL =
-  '@max-float:group-has-[:is([data-testid=card],[data-testid=chooser])[data-snap=full]:not([hidden])]/map:hidden';
+  '@max-float:group-has-[:is([data-testid=card],[data-testid=chooser],[data-testid=near])[data-snap=full]:not([hidden])]/map:hidden';
 
 interface PublicMapAppProps {
   /** The ⓘ's sheet: held by the page around the map, whose tabs go out of reach with it. */
@@ -132,6 +133,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   const { cards, camera } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
+  const nearPlaces = cards.open ? [] : routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
 
   // The commuter's position, dot and camera live in CommuterLocation, so a fix, the compass and
   // the dot's moods render it alone. Its camera moves here, at this page's turn: after the cards'
@@ -191,7 +193,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
         {!credits.isSheetMissing && (
           <div className={cn('contents', CREDITS_HIDDEN_AT_FULL)}>
             <MapCreditsDock
-              isDocked={cards.open}
+              isDocked={cards.open || nearPlaces.length > 0}
               corner="top-left"
               onOpen={credits.open}
               buttonRef={credits.buttonRef}
@@ -212,7 +214,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               isMapLoaded={isMapLoaded}
               snap={cards.snap}
               offset={clearOfOpen}
-              docked={cards.open}
+              docked={cards.open || nearPlaces.length > 0}
               hasMapStyle={false}
               above={<FilterOverLocate saved={saved} routeCards={routeCards} />}
               cameraTurn={locatorTurn}
@@ -328,8 +330,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
         <IdleSheet
           map={map}
           near={near}
-          saved={saved}
-          hotspots={hotspots}
+          places={nearPlaces}
           cards={cards}
           way={nearer.way}
           onRoute={camera.openTrip}

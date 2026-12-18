@@ -182,7 +182,7 @@ test('nothing within 400 m: nothing offered', () => {
   assert.deepEqual(routesNearby(AT, hotspots, [], directions), []);
 });
 
-test('a busy corner offers its nearest two routes only, nearest first', () => {
+test('a busy corner offers every route near, each once, nearest first', () => {
   const hotspots = [spot('c', 300), spot('a', 20), spot('b', 150)];
   const directions = [
     ...['a1', 'a2', 'a3'].map((id) => dir(id, { head: 'a' })),
@@ -190,7 +190,11 @@ test('a busy corner offers its nearest two routes only, nearest first', () => {
     dir('c1', { head: 'c' }),
   ];
   const offered = routesNearby(AT, hotspots, [], directions);
-  assert.deepEqual(listing(offered), [['a', ['a1', 'a2']]]);
+  assert.deepEqual(listing(offered), [
+    ['a', ['a1', 'a2', 'a3']],
+    ['b', ['b1']],
+    ['c', ['c1']],
+  ]);
   const spread = routesNearby(
     AT,
     hotspots,

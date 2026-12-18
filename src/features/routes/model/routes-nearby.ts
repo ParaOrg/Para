@@ -14,11 +14,6 @@ import type { Direction } from './routes';
 
 /** How far "near" reaches: about a 5-minute walk, straight-line. */
 export const NEARBY_RADIUS_M = 400;
-/**
- * At most this many routes are offered, nearest first: a recommendation, not a list. They lead the
- * explore cards' sheet, which does not scroll, so more would push it past the top of a phone.
- */
-const NEARBY_MAX_ROUTES = 2;
 /** How far the point moves before the routes are worked out again: a fix's jitter is not a move. */
 const NEARBY_MOVE_M = 50;
 /**
@@ -37,9 +32,9 @@ export interface NearbyPlace<V extends Direction> {
 /**
  * The places to board within NEARBY_RADIUS_M of `at`, nearest first, each with the drawn
  * directions caught there (boardingPlaces) that `keep` keeps, the map's mode filter. A route is
- * offered once, at its nearest place to board, and NEARBY_MAX_ROUTES in all. Where both its
- * directions board there, the one `way` has as its default, as the page's lists and idle map do
- * (compassWay). Empty when nothing is that close.
+ * offered once, at its nearest place to board; where both its directions board there, by the one
+ * `way` has as its default, as the page's lists and idle map do (compassWay). Every route near is
+ * offered. Empty when nothing is that close.
  */
 export function routesNearby<V extends Direction>(
   at: LngLat,
@@ -73,14 +68,12 @@ export function routesNearby<V extends Direction>(
     }
     const caught: V[] = [];
     for (const [routeId, boarded] of here) {
-      if (offered.size === NEARBY_MAX_ROUTES) break;
       const pick = boarded.find((v) => !way(v, routeOf(v))) ?? boarded[0];
       if (!pick) continue;
       offered.add(routeId);
       caught.push(pick);
     }
     if (caught.length > 0) places.push({ hotspot, directions: caught });
-    if (offered.size === NEARBY_MAX_ROUTES) break;
   }
   return places;
 }

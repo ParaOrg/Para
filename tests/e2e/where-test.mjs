@@ -14,8 +14,9 @@
 // What it proves: the button shows LocationOff at the map's foot and
 // there is no overlay until asked; asking shows the overlay at the fix over
 // a circle the size of its accuracy, and brings the camera to it 200 m on the scale bar
-// across, north up (TrackedLocation); a walk turns the beam its way and the
-// camera follows; a drag lets go (TrackOwnLocation) and a tap comes back; the
+// across, north up (TrackedLocation); the routes near them rest at the middle, a tap on the
+// empty map closing nothing, and keep them in one place as the list changes; a walk turns the
+// beam its way and the camera follows; a drag lets go (TrackOwnLocation) and a tap comes back; the
 // next tap turns the camera the way the compass says, 200 m on the bar, at the
 // chosen view's tilt (TracksTheMapBasedOnCompassFacing), and turns with it; the
 // next puts north up again, and the next turns it again; an app camera move lets go; a route
@@ -28,7 +29,7 @@
 import { chromium } from 'playwright';
 import { mkdirSync, renameSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, bareStyle, cardsSettled, harness, mapIdle } from './lib/harness.mjs';
+import { BASE, bareStyle, cardsSettled, emptyMapPoint, harness, mapIdle } from './lib/harness.mjs';
 
 const NO_TILES = !!process.env.PARA_NO_TILES;
 const VIDEO = process.env.PARA_VIDEO;
@@ -97,9 +98,20 @@ const overlayOn = async (page, p) => {
   );
   return Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y) < 4;
 };
+/**
+ * How far the fix is from where the camera following it keeps it, 0 there: the map's centre, or
+ * with a docked sheet up (a card, the list, the routes near at the middle) across the middle and
+ * on the map above the sheet, as a card open has it.
+ */
 const centred = async (page, p) => {
   const s = await onScreen(page, p);
-  return Math.hypot(s.x - s.w / 2, s.y - s.h / 2);
+  const top = await page.evaluate(() => {
+    const sheet = document.querySelector('[data-floats]:not([hidden])');
+    const map = window.__map.getContainer().getBoundingClientRect();
+    return sheet ? sheet.getBoundingClientRect().top - map.top : null;
+  });
+  if (top === null) return Math.hypot(s.x - s.w / 2, s.y - s.h / 2);
+  return Math.max(0, Math.abs(s.x - s.w / 2), -s.y, s.y - top);
 };
 /** The zoom at which the map's scale bar reads `metres` per 100 px here: the app's zoomForScale, worked out independently. */
 const zoomFor = (page, metres) =>
@@ -286,6 +298,9 @@ check(
   Math.abs(haloPx - (2 * 40) / mpp) <= 3,
   `${haloPx} px for 80 m across, ${mpp.toFixed(2)} m/px`,
 );
+// The routes near come up at the middle as it lands, and the camera keeps the commuter above them.
+await until(async () => (await centred(page, P0)) < 4);
+await mapIdle(page);
 let cam = await camera(page);
 const trackedZoom = await zoomFor(page, 200);
 check(
@@ -301,38 +316,94 @@ check(
   (await mode()) === 'TrackedLocation' && (await button.getAttribute('data-state')) === 'on',
   `${await mode()}`,
 );
-// The camera on them, the idle sheet leads with what they can catch near them (IdleSheet): plain
-// RouteCards, two routes at most, with no title, place, walk or footnote of their own; and the
-// centre circle stays hidden: it is for a map they moved. Read child by child.
+// The camera on them, the routes near them rest at the middle (NearbySheet), as the route list
+// opens: its sheet, plain RouteCards nearest first with no title, place, walk or footnote of their
+// own, then Help make Para better, and no Ways to explore. The centre circle stays hidden: it is
+// for a map they moved. Read child by child.
 const nearShape = () =>
   page.evaluate(() => {
-    const near = document.querySelector('[data-testid="nearby-routes"]');
+    const sheet = document.querySelector('[data-testid="near"]:not([hidden])');
+    const near = sheet?.querySelector('[data-testid="nearby-routes"]');
     if (!near) return null;
-    return [...near.children].map((el) =>
-      el.tagName === 'H2' && el.classList.contains('sr-only')
-        ? 'sr-heading'
-        : (el.getAttribute('data-testid') ?? el.tagName),
-    );
+    const last = near.parentElement?.lastElementChild;
+    return {
+      children: [...near.children].map((el) =>
+        el.tagName === 'H2' && el.classList.contains('sr-only')
+          ? 'sr-heading'
+          : (el.getAttribute('data-testid') ?? el.tagName),
+      ),
+      rows: near.querySelectorAll('[data-testid="near-item"]').length,
+      isDonationLast: last !== near && /Help make Para better/.test(last?.textContent ?? ''),
+    };
   });
-const nearRows = () =>
-  page.locator('[data-testid="nearby-routes"] [data-testid="near-item"]').count();
-await until(async () => ((await nearShape()) ?? []).includes('near-origin'), 8000);
-const shape = (await nearShape()) ?? [];
-check(
-  '  the sheet leads with plain RouteCards near them, two routes at most, and no circle',
-  shape[0] === 'sr-heading' &&
-    shape.length > 1 &&
-    shape.slice(1).every((child) => child === 'near-origin') &&
-    (await nearRows()) <= 2 &&
-    (await page.locator('[data-testid="nearby-circle"][data-shown]').count()) === 0,
-  `${JSON.stringify(shape)}, ${await nearRows()} rows`,
-);
-// They stand in the blue card's place; with nothing within 400 m it comes back, and with routes
-// near again it goes. North 1 km of Tala the nearest hotspot is over 900 m away.
+/** The routes near's sheet: its snap, and the share of the map it shows. */
+const nearRest = () =>
+  page.evaluate(() => {
+    const sheet = document.querySelector('[data-testid="near"]:not([hidden])');
+    const host = sheet?.offsetParent?.getBoundingClientRect();
+    if (!host) return null;
+    const share = (host.bottom - sheet.getBoundingClientRect().top) / host.height;
+    return { snap: sheet.dataset.snap, share: Math.round(share * 1000) / 1000 };
+  });
+const restsMid = (rest) => rest?.snap === 'free' && Math.abs(rest.share - 0.45) < 0.01;
 const waysToExplore = page.getByRole('heading', { name: 'Ways to explore our app' });
+await until(async () => !!(await nearShape())?.children.includes('near-origin'), 8000);
+await until(async () => restsMid(await nearRest()));
+check(
+  '  the routes near them rest at the middle, as the route list opens',
+  restsMid(await nearRest()),
+  JSON.stringify(await nearRest()),
+);
+const shape = await nearShape();
+check(
+  '  plain RouteCards near them, Help make Para better last; no Ways to explore, no circle',
+  shape?.children[0] === 'sr-heading' &&
+    shape.children.length > 1 &&
+    shape.children.slice(1).every((child) => child === 'near-origin') &&
+    shape.isDonationLast &&
+    (await waysToExplore.count()) === 0 &&
+    (await page.locator('[data-testid="nearby-circle"][data-shown]').count()) === 0,
+  JSON.stringify(shape),
+);
+// It rests on the map: a tap on the empty map above it closes nothing and moves it nowhere.
+const emptyAt = await emptyMapPoint(page);
+if (!emptyAt) {
+  check('  a tap on the empty map leaves it resting', false, 'no empty map in sight');
+} else {
+  await page.mouse.click(emptyAt.x, emptyAt.y);
+  await page.waitForTimeout(600);
+  check(
+    '  a tap on the empty map leaves it resting',
+    restsMid(await nearRest()) &&
+      (await page.locator('[data-testid="chooser"]:not([hidden])').count()) === 0,
+    `${JSON.stringify(await nearRest())} after a tap at ${Math.round(emptyAt.x)},${Math.round(emptyAt.y)}`,
+  );
+}
+// As the commuter walks, the routes near change and the sheet stays where it rests: the camera
+// keeps them in one place on the screen however many routes are listed.
+const seen = [];
+for (const at of [P0, east(P0, 250), north(P0, 250), east(P0, -250), north(P0, -250), P0]) {
+  await ctx.setGeolocation({ ...at, accuracy: 30 });
+  await until(() => overlayOn(page, at), 8000);
+  await until(async () => (await nearShape()) !== null && (await centred(page, at)) < 4, 8000);
+  await mapIdle(page);
+  const shown = await nearShape();
+  if (!shown) continue;
+  const s = await onScreen(page, at);
+  seen.push({ rows: shown.rows, x: Math.round(s.x), y: Math.round(s.y), rest: await nearRest() });
+}
+check(
+  '  the list changes under them, and they stay where they were on the screen, the sheet too',
+  new Set(seen.map((v) => v.rows)).size > 1 &&
+    seen.every(
+      (v) => Math.abs(v.x - seen[0].x) <= 2 && Math.abs(v.y - seen[0].y) <= 2 && restsMid(v.rest),
+    ),
+  JSON.stringify(seen.map(({ rows, x, y }) => ({ rows, x, y }))),
+);
+// With nothing within 400 m the explore cards come back, and with routes near again they go.
+// North 1 km of Tala the nearest hotspot is over 900 m away.
 const nearRoutes = page.getByTestId('nearby-routes');
 const nearShown = async () => [await waysToExplore.count(), await nearRoutes.count()].join(' ');
-check('  in the place of Ways to explore', (await nearShown()) === '0 1', await nearShown());
 await ctx.setGeolocation({ ...north(P0, 1000), accuracy: 30 });
 check(
   '  nothing near: Ways to explore comes back, and no routes near',
@@ -341,9 +412,10 @@ check(
 );
 await ctx.setGeolocation({ ...P0, accuracy: 30 });
 check(
-  '  back by routes: they take its place again',
-  await until(async () => (await nearShown()) === '0 1', 8000),
-  await nearShown(),
+  '  back by routes: they rest at the middle again',
+  (await until(async () => (await nearShown()) === '0 1', 8000)) &&
+    (await until(async () => restsMid(await nearRest()))),
+  `${await nearShown()}, ${JSON.stringify(await nearRest())}`,
 );
 await until(async () => (await centred(page, P0)) < 4);
 await mapIdle(page);

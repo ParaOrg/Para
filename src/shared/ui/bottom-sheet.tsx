@@ -32,12 +32,20 @@ import { useSheetGestures, type FittedSheet } from './use-sheet-gestures';
 interface Props {
   /** What a screen reader calls it: the list by its count, a trip by its direction, a card by its place. */
   label: string;
-  /** The suites find the list as `chooser`, and every other card as `card`. */
-  testId: 'chooser' | 'card';
+  /**
+   * The suites find the list as `chooser`, the public map's routes near as `near`, and every other
+   * card as `card`.
+   */
+  testId: 'chooser' | 'card' | 'near';
   /** Fixed at the top; everything else scrolls under it. */
   header: ReactNode;
   /** Escape does what ✕ does. */
   onClose: () => void;
+  /**
+   * On: it rests on the map rather than opening over it, as the public map's routes near do. No
+   * dialog: it takes no focus as it comes, and neither Escape nor a pull down closes it.
+   */
+  isResting?: boolean;
   /**
    * Kept, but not shown: the route list, while a trip it opened is on top, so
    * that ‹ finds it as it was left — scrolled where it was, in the same
@@ -154,6 +162,7 @@ export function BottomSheet({
   height,
   fits = false,
   closesOnPull = true,
+  isResting = false,
   shape = CARD_SHAPE,
   handle = 'shown',
   children,
@@ -207,11 +216,11 @@ export function BottomSheet({
   // new, and without this it would show at full height for a moment and glide down to its height.
   // Never changed after, so React leaves the drag's and the glide's --sheet-y alone.
   const [opensAt] = useState<CSSProperties>(() => ({ '--sheet-y': slide(snap, shape) }));
-  useDialogFocus(own, hidden);
+  useDialogFocus(own, hidden || isResting);
   // A sheet left open under an inert page (the studio's other maps) is out of reach, Escape too.
   useEscape(() => {
     if (!own.current?.closest('[inert]')) onClose();
-  }, !hidden);
+  }, !hidden && !isResting);
 
   /**
    * Where the sheet slides to (--sheet-y does not pass down: map-frame.css).
@@ -272,7 +281,7 @@ export function BottomSheet({
     docked,
     fitted,
     shape,
-    closesOnPull,
+    closesOnPull: closesOnPull && !isResting,
   });
   const handleLabel = handleLabelFor(snap, isStepUp(snap));
 
@@ -288,7 +297,7 @@ export function BottomSheet({
   return (
     <div
       ref={setRefs}
-      role="dialog"
+      role={isResting ? 'region' : 'dialog'}
       aria-label={label}
       tabIndex={-1}
       data-testid={testId}
