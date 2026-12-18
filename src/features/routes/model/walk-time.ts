@@ -1,6 +1,6 @@
 /*
  * How long the walk to a route opened from Routes near takes, in the words the map shows. Apart
- * from the walk itself (walk-to-board.ts), so the page carries this and fetches the street walk
+ * from the walk itself (street-walk-around.ts), so the page carries this and fetches the street walk
  * only when a route opens from the list.
  */
 

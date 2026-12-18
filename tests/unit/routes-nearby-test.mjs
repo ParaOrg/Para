@@ -271,3 +271,23 @@ test('near the commuter while the camera is on them; else where the map was move
   assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: true }), 'middle');
   assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: false }), null);
 });
+
+test('a jeep is offered by the direction that leaves from near, not the one that ends there', () => {
+  // A route running between 1 km south and 600 m north, its line passing through AT: one way it
+  // ends here, the other starts here.
+  const hotspots = [spot('south', -1000), spot('north', 600)];
+  const there = dir('there', {
+    route: 'r',
+    head: 'south',
+    tail: 'north',
+    line: [north(-1000), AT],
+  });
+  const back = dir('back', {
+    route: 'r',
+    head: 'south',
+    tail: 'north',
+    reversed: true,
+    line: [AT, north(-1000)],
+  });
+  assert.deepEqual(listing(routesNearby(AT, hotspots, [], [there, back])), [['north', ['back']]]);
+});

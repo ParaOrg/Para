@@ -153,7 +153,12 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
       : cards.choosing && `list:${saved.litDirections.map((v) => v.id).join(',')}`;
   const overviewButton = useOverview(cam, framing || null, framed(), openSheet, cards.snap);
   // A route opened from Routes near: the walk to where it is boarded, its line split there.
-  const fromYou = useFromYou(saved.selected, hotspots.hotspots, cards.openTrip);
+  const fromYou = useFromYou(
+    saved.selected,
+    hotspots.hotspots,
+    hotspots.hotspotsAlong,
+    cards.openTrip,
+  );
 
   return {
     root,
@@ -168,8 +173,11 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
     clearOfOpen: (): [number, number] =>
       map ? clearOfSheet(map.getContainer(), openSheet(), cards.snap) : [0, 0],
 
-    /** A route picked on a card: its trip, the camera left where it is. */
-    openTrip: (v: { id: string }, livery?: Livery) => cards.openTrip(v, livery),
+    /** A route picked on a card: its trip, the camera left where it is, and no walk to it. */
+    openTrip: (v: { id: string }, livery?: Livery) => {
+      fromYou.letGo();
+      cards.openTrip(v, livery);
+    },
 
     /** The landmark "Go here" made the goal, while it holds: its pin stays on the map. */
     goalLandmark: goal?.landmark ?? null,
@@ -194,6 +202,7 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
      * route stops at.
      */
     openTripFromPlace: (v: Direction, livery?: Livery) => {
+      fromYou.letGo();
       cards.openTrip(v, livery);
       const stop = goal && nearestStopOn(v.id, goal.near);
       if (!stop) return;

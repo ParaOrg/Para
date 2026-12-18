@@ -1,4 +1,4 @@
-// A route opened from Routes near (src/features/routes/model/board-split.ts, walk-to-board.ts,
+// A route opened from Routes near (src/features/routes/model/board-split.ts, geo/street-walk.ts,
 // walk-time.ts, stops-anywhere.ts, nearby-from.ts): the walk starts where the list was measured
 // from, the commuter or the middle in sight; it follows the streets when the map's streets are
 // given, else it is the straight line; it is told in whole minutes at WALK_M_PER_MIN; and the
@@ -10,16 +10,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  LINE_END_M,
   boardSplit,
-  fromYouSplit,
+  fromYouBoard,
   nearestSplit,
+  placesBoarding,
 } from '../../src/features/routes/model/board-split.ts';
+import { streetWalk } from '../../src/features/routes/geo/street-walk.ts';
 import { nearbyPoint } from '../../src/features/routes/model/nearby-from.ts';
 import {
   STOPS_ANYWHERE_MODES,
   stopsAnywhere,
 } from '../../src/features/routes/model/stops-anywhere.ts';
-import { walkLine } from '../../src/features/routes/model/walk-to-board.ts';
 import {
   WALK_M_PER_MIN,
   walkMinutes,
@@ -48,7 +50,7 @@ test('moved but not yet at rest: still the commuter, else nothing to start from'
 
 test('with no streets given, the walk is the straight line, and says so', () => {
   const board = [121.0, 14.603];
-  const walk = walkLine(COMMUTER, board);
+  const walk = streetWalk(COMMUTER, board, []);
   assert.deepEqual(walk.coordinates, [COMMUTER, board]);
   assert.notEqual(walk.straightBecause, null);
 });
@@ -58,7 +60,7 @@ test('with the streets given, the walk goes along them, its metres theirs', () =
   const corner = [121.003, 14.6];
   const board = [121.003, 14.603];
   const ways = [{ lines: [[COMMUTER, corner, board]], properties: { class: 'minor' } }];
-  const walk = walkLine(COMMUTER, board, ways);
+  const walk = streetWalk(COMMUTER, board, ways);
   assert.equal(walk.straightBecause, null);
   assert.deepEqual(walk.coordinates[0], COMMUTER);
   assert.deepEqual(walk.coordinates.at(-1), board);
@@ -189,12 +191,45 @@ test('a route that stops anywhere splits at the point of its line nearest the st
   assert.deepEqual(split.ahead[0], split.at);
 });
 
-test('from you: a jeep is boarded nearest the start, a P2P at its place to board', () => {
+test('from you: a jeep is boarded on the road nearest the start, a P2P at its place to board', () => {
   const start = [0.0237, 0.001];
   const jeep = direction('jeep', LINE, false, 'jeepney');
-  const atNearest = fromYouSplit(jeep, HOTSPOTS, start, 'b');
-  const atPlace = fromYouSplit(there, HOTSPOTS, start, 'b');
-  assert.ok(atNearest && atPlace);
-  assert.ok(near(atNearest.at[0], 0.0237, 0.00001), `the jeep at ${atNearest.at}`);
+  const onTheRoad = fromYouBoard(jeep, HOTSPOTS, start, ['b']);
+  const atPlace = fromYouBoard(there, HOTSPOTS, start, ['b']);
+  assert.ok(onTheRoad && atPlace);
+  assert.ok(near(onTheRoad.at[0], 0.0237, 0.00001), `the jeep at ${onTheRoad.at}`);
+  assert.equal(onTheRoad.place, null, 'on the road');
   assert.deepEqual(atPlace.at, boardSplit(there, HOTSPOTS, 'b').at, 'the P2P at Bestlink');
+  assert.equal(atPlace.place.id, 'b');
+});
+
+test('a direction boards at its start and the places it passes, never where it goes', () => {
+  assert.deepEqual(placesBoarding(there, HOTSPOTS).sort(), ['a', 'b', 'c', 'h']);
+  assert.deepEqual(placesBoarding(back, HOTSPOTS).sort(), ['a', 'b', 'c', 't']);
+});
+
+test('Vice Versa on a P2P opened at its start: the way back is boarded where it boards, not there', () => {
+  const start = [0.0005, 0.001]; // beside Head, where the P2P there was boarded
+  const flipped = fromYouBoard(back, HOTSPOTS, start, placesBoarding(back, HOTSPOTS));
+  assert.ok(flipped);
+  assert.equal(flipped.place.id, 'a', 'Amparo, the nearest place the way back boards');
+  assert.ok(lineLength(flipped.ahead) > LINE_END_M, 'a way ahead, not all of it pale');
+});
+
+test('a train beside the end station it goes to is boarded at the station before it', () => {
+  const train = direction('train', LINE, false, 'lrt');
+  const start = [0.0498, 0.001]; // beside Tail, where this direction ends
+  const board = fromYouBoard(train, HOTSPOTS, start, placesBoarding(train, HOTSPOTS));
+  assert.ok(board);
+  assert.equal(board.place.id, 'c');
+  assert.ok(lineLength(board.ahead) > LINE_END_M);
+});
+
+test('a jeep nearest its own end is boarded at its nearest place instead', () => {
+  const jeep = direction('jeep', LINE, false, 'jeepney');
+  const start = [0.0505, 0.0005]; // just past Tail
+  const board = fromYouBoard(jeep, HOTSPOTS, start, placesBoarding(jeep, HOTSPOTS));
+  assert.ok(board);
+  assert.equal(board.place.id, 'c', 'Camarin, not the end of the line');
+  assert.ok(lineLength(board.ahead) > LINE_END_M);
 });

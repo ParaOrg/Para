@@ -1,5 +1,6 @@
 import { M_PER_DEG, haversine, type LngLat } from '@/shared/utils/geo';
 
+import { atLineEnd, nearestSplit } from './board-split';
 import { boardingPlaces } from './boarding-places';
 import { HEAD_FIRST, type WayRule } from './departures';
 import type { Hotspot, HotspotLink } from './hotspots';
@@ -108,17 +109,24 @@ function byLine<V extends Direction>(
     (v) => !offered.has(v.routeId) && keep(v),
   );
   if (passing.length === 0) return [];
-  const placesOf = new Map<string, string[]>();
-  for (const [hotspotId, ids] of boarding)
-    for (const id of ids) placesOf.set(id, [...(placesOf.get(id) ?? []), hotspotId]);
+  // The places each passing direction is boarded at: only theirs are gathered.
+  const placesOf = new Map<string, string[]>(passing.map((p) => [p.direction.id, []]));
+  for (const [hotspotId, ids] of boarding) for (const id of ids) placesOf.get(id)?.push(hotspotId);
+  // A direction whose nearest point is where it goes is boarded only if no other way will do.
+  const isAtEnd = (v: V) => {
+    const split = nearestSplit(v, hotspots, at);
+    return !split || atLineEnd(v, split);
+  };
   const hotspotById = new Map(hotspots.map((h) => [h.id, h]));
   const routeOf = (v: V) => directions.filter((d) => d.routeId === v.routeId);
   const byPlace = new Map<string, NearbyPlace<V> & { distanceM: number }>();
   for (const { direction, distanceM } of passing.sort((a, b) => a.distanceM - b.distanceM)) {
     if (offered.has(direction.routeId)) continue;
-    // Of the route's directions passing near, the one `way` has as its default, as at a place.
+    // Of the route's directions passing near, one not at its end, by `way` as at a place.
     const route = passing.map((p) => p.direction).filter((v) => v.routeId === direction.routeId);
-    const pick = route.find((v) => !way(v, routeOf(v))) ?? direction;
+    const boardable = route.filter((v) => !isAtEnd(v));
+    const choices = boardable.length > 0 ? boardable : route;
+    const pick = choices.find((v) => !way(v, routeOf(v))) ?? choices[0] ?? direction;
     const hotspot = nearestPlace(at, placesOf.get(pick.id) ?? [], hotspotById);
     if (!hotspot) continue;
     offered.add(direction.routeId);

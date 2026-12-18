@@ -1,8 +1,9 @@
 import { lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/geo';
 
 import type { Hotspot } from './hotspots';
+import { nearestPlace } from './lines-near';
 import { loopFrom, rideCut, travelLine } from './ride';
-import { isLoop, type Direction } from './routes';
+import { directionEndHotspots, isLoop, type Direction } from './routes';
 import { stopsAnywhere } from './stops-anywhere';
 
 /** A direction's line split where a commuter boards it, in the order the jeep goes. */
@@ -16,17 +17,53 @@ export interface BoardSplit {
 }
 
 /**
- * Where a commuter coming from `start` boards `v` (a route opened from Routes near): a route that
- * stops anywhere (stopsAnywhere) at the point of its line nearest them, any other at its place to
- * board, `hotspotId` (boardSplit).
+ * How near a line's end its nearest point may come and still be boarded there: about a hotspot's
+ * box. Nearer, a commuter would board where the direction goes, which no one does.
  */
-export function fromYouSplit(
+export const LINE_END_M = 60;
+
+/** Where a route opened from Routes near is boarded: its line split there, and the place, if one. */
+export interface FromYouBoard extends BoardSplit {
+  /** The place to board; null where a route that stops anywhere is flagged down on the road. */
+  place: Hotspot | null;
+}
+
+/**
+ * Where a commuter coming from `start` boards `v` (a route opened from Routes near). A route that
+ * stops anywhere (stopsAnywhere) at the point of its line nearest them, unless that is at the
+ * line's end (atLineEnd); any other, or that one then, at the nearest of `boarding`, the places
+ * `v` boards at (placesBoarding). Null with no line, or nowhere to board.
+ */
+export function fromYouBoard(
   v: Direction,
   hotspots: readonly Hotspot[],
   start: LngLat,
-  hotspotId: string,
-): BoardSplit | null {
-  return stopsAnywhere(v) ? nearestSplit(v, hotspots, start) : boardSplit(v, hotspots, hotspotId);
+  boarding: readonly string[],
+): FromYouBoard | null {
+  if (stopsAnywhere(v)) {
+    const onTheRoad = nearestSplit(v, hotspots, start);
+    if (onTheRoad && !atLineEnd(v, onTheRoad)) return { ...onTheRoad, place: null };
+  }
+  const place = nearestPlace(start, boarding, new Map(hotspots.map((h) => [h.id, h])));
+  const split = place && boardSplit(v, hotspots, place.id);
+  return place && split ? { ...split, place } : null;
+}
+
+/** Whether a split of `v` leaves next to nothing ahead: at or past where a non-loop goes. */
+export function atLineEnd(v: Direction, split: BoardSplit): boolean {
+  return !isLoop(v) && lineLength(split.ahead) < LINE_END_M;
+}
+
+/**
+ * The places `v` is boarded at, of `along`, those it passes (useSavedHotspots' hotspotsAlong): its
+ * own start too, never the place it goes to, where riders get off (as boardingPlaces).
+ */
+export function placesBoarding(v: Direction, along: readonly Hotspot[]): string[] {
+  const { fromHotspot, toHotspot } = directionEndHotspots(v);
+  const ids = new Set(along.map((h) => h.id));
+  if (fromHotspot) ids.add(fromHotspot);
+  if (toHotspot && !isLoop(v)) ids.delete(toHotspot);
+  return [...ids];
 }
 
 /**
