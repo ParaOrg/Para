@@ -22,7 +22,7 @@ interface MapViewCornerProps {
  */
 export function MapViewCorner({ map, isMapLoaded }: MapViewCornerProps) {
   return (
-    <div className="pointer-events-auto absolute top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem+var(--search-drop,var(--update-drop,0rem)))] right-[calc(1rem+env(safe-area-inset-right))] z-[5] @wide:top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem+var(--update-drop,0rem))] @float:top-auto @float:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] @float:group-has-[[data-map-filter]]/map:bottom-[calc(8.5rem+env(safe-area-inset-bottom))]">
+    <div className="pointer-events-auto absolute top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem+var(--search-drop,var(--update-drop,0rem)))] right-[calc(1rem+env(safe-area-inset-right))] z-[5] @wide:top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem+var(--update-drop,0rem))] @float:top-auto @float:bottom-[calc(4.75rem+var(--map-safe-bottom,env(safe-area-inset-bottom)))] @float:group-has-[[data-map-filter]]/map:bottom-[calc(8.5rem+var(--map-safe-bottom,env(safe-area-inset-bottom)))]">
       <MapViewPill
         map={map}
         isMapLoaded={isMapLoaded}

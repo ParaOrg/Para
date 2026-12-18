@@ -31,7 +31,7 @@ import { useFacingRoutes, useHotspotBoxesCloseIn } from '@/features/routes/map/r
 import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { followTrackpadWheel } from '@/features/routes/map/trackpad-wheel';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
-import { useMapCredits } from '@/features/routes/map/use-map-credits';
+import type { MapCredits } from '@/features/routes/map/use-map-credits';
 import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
@@ -48,6 +48,7 @@ import { cn } from '@/shared/utils/cn';
 import { CreditsAndWhatsNew } from './credits-and-whats-new';
 import { DonationCard } from './donation-card';
 import { FilterOverLocate } from './filter-over-locate';
+import { HOTSPOT_MARKS } from './hotspot-marks';
 import { ExploreCards, PageToasts, PlaceSearchBar } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
 import type { PageToastsProps, SaidNote } from './page-toasts';
@@ -60,16 +61,14 @@ import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
-/**
- * The hotspots on the commuter map, the owner's calls for now: no pins zoomed in, no dots zoomed
- * out, and no tap unless isHotspotTapOn, a tap on a box then the route's or the empty map's; the
- * boxes and names still say where each one is. The studio keeps its pins, dots and taps.
- */
-const HOTSPOT_MARKS = { shouldShowPins: false, dotKinds: [], isTappable: isHotspotTapOn } as const;
-
 /** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
 const CREDITS_HIDDEN_AT_FULL =
   '@max-float:group-has-[:is([data-testid=card],[data-testid=chooser])[data-snap=full]:not([hidden])]/map:hidden';
+
+interface PublicMapAppProps {
+  /** The ⓘ's sheet: held by the page around the map, whose tabs go out of reach with it. */
+  credits: MapCredits;
+}
 
 /** The too-new map's Reload: the newer app, through the worker (pwa.ts). */
 const handleReloadNewer = () => void reloadForNewerApp();
@@ -83,7 +82,7 @@ const handleReloadNewer = () => void reloadForNewerApp();
  * On a phone the tap is the whole interface: the cards are bottom sheets, a
  * tap near a line counts, and a tap where routes share a road offers a choice.
  */
-export function PublicMapApp() {
+export function PublicMapApp({ credits }: PublicMapAppProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
@@ -148,7 +147,6 @@ export function PublicMapApp() {
   const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 
   // The ⓘ's sheet, the map's credits, and the What's new page: the map and its cards out of reach.
-  const credits = useMapCredits(root);
   const isWhatsNewOpen = useIsWhatsNewOpen();
   const install = useInstallPrompt(isFirstScreenDrawn && !cards.open && credits.state === 'shut');
 

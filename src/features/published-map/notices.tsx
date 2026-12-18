@@ -41,7 +41,7 @@ export function Notices({ offline, age, needRefresh, onUpdate, onLater }: Notice
       {(offline || age.stale) && (
         <div
           data-testid="offline"
-          className="absolute bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-[calc(1rem+env(safe-area-inset-left))] z-10 rounded-full bg-neutral-800/90 px-3 py-1.5 text-xs text-content-inverse shadow backdrop-blur @wide:top-[calc(1rem+env(safe-area-inset-top))] @wide:bottom-auto"
+          className="absolute bottom-[calc(3.5rem+var(--map-safe-bottom,env(safe-area-inset-bottom)))] left-[calc(1rem+env(safe-area-inset-left))] z-10 rounded-full bg-neutral-800/90 px-3 py-1.5 text-xs text-content-inverse shadow backdrop-blur @wide:top-[calc(1rem+env(safe-area-inset-top))] @wide:bottom-auto"
         >
           {offline ? 'Offline' : 'Not refreshed'}
           {age.publishedAt && <> · map as of {shortDate(age.publishedAt)}</>}

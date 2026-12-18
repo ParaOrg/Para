@@ -226,7 +226,7 @@ try {
   // the build's pill glided for 0.39 ms, a jump with no spring. Only a build shows it.
   {
     const navigation = first.getByRole('navigation', { name: 'Screens' });
-    await navigation.getByRole('button', { name: 'History' }).click();
+    await navigation.getByRole('button', { name: 'Account' }).click();
     const glide = await first
       .waitForFunction(
         () => {
@@ -251,7 +251,7 @@ try {
       .then((handle) => handle.jsonValue())
       .catch(() => null);
     check(
-      'on the built page the toolbar pill glides to History for 390 ms on its --ease-pill spring',
+      'on the built page the toolbar pill glides to Account for 390 ms on its --ease-pill spring',
       !!glide &&
         Math.abs(glide.duration - 390) < 1 &&
         // The same curve, however each writes its numbers (.34 in the build, 0.34 in WAAPI).

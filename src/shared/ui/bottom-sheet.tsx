@@ -305,7 +305,7 @@ export function BottomSheet({
         // Docked, it casts BottomSheet/TopShadow (3817:6007) up onto the map;
         // floating as a card, its own shadow-xl takes over.
         'absolute inset-0 z-10 flex flex-col overflow-clip bg-surface shadow-bottom-sheet-top-shadow outline-none ' +
-        'pb-[env(safe-area-inset-bottom)] ' +
+        'pb-[var(--map-safe-bottom,env(safe-area-inset-bottom))] ' +
         // Its own layer, so a move is the compositor's alone: no repaint of what it holds.
         'translate-y-(--sheet-y) will-change-[translate] motion-reduce:transition-none ' +
         (dragging ? '' : 'transition-[translate] duration-sheet ease-enter ') +

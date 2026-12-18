@@ -31,8 +31,8 @@ interface ExploreSheet {
 
 const LOW_PX = ROUTE_SHEET_SHAPE.lowPx;
 /** Low's slide and its foot: 80 above a phone's home bar, as the route sheets' Low. */
-const LOW_Y = `calc(100% - ${LOW_PX}px - env(safe-area-inset-bottom))`;
-const LOW_FOOT = `calc(${LOW_PX}px + env(safe-area-inset-bottom))`;
+const LOW_Y = `calc(100% - ${LOW_PX}px - var(--map-safe-bottom,env(safe-area-inset-bottom)))`;
+const LOW_FOOT = `calc(${LOW_PX}px + var(--map-safe-bottom,env(safe-area-inset-bottom)))`;
 
 /**
  * The explore cards as a sheet with two rests (Figma FirstCard, 4885:40725 and 4885:41191; the

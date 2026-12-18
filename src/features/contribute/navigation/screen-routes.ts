@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 
-import type { ToolbarTab } from '../toolbar/bottom-toolbar';
+import type { ScreenTab } from '../toolbar/toolbar-tabs';
 
 interface ScreenRoute {
   /** The URL's hash while the screen shows: a reload stays on it, and Back leaves it. */
@@ -11,20 +11,22 @@ interface ScreenRoute {
    */
   order: number;
   /** The toolbar tab marked while it shows; a screen inside Account has no toolbar. */
-  tab?: ToolbarTab;
+  tab?: ScreenTab;
 }
 
 /**
- * The contributor page's screens reached by the URL's hash: Record (no hash), History, a ride
- * inside History, Account, Account settings inside Account, and Change password and Delete account
- * inside Account settings. A ride's hash carries its id after a slash: `#ride/<id>`.
+ * The contributor page's screens reached by the URL's hash: Record (no hash), Account, History and
+ * Account settings inside Account, a ride inside History, and Change password and Delete account
+ * inside Account settings. A build with no accounts has History as a tab of its own. A ride's
+ * hash carries its id after a slash: `#ride/<id>`.
  */
 export const SCREENS = {
   record: { hash: '', order: 0, tab: 'record' },
-  history: { hash: '#history', order: 1, tab: 'history' },
-  // Past History, short of Account: opened from History, it slides in from the right.
-  ride: { hash: '#ride', order: 1.5 },
   profile: { hash: '#profile', order: 2, tab: 'account' },
+  // Past Account: opened from Account's Your recordings, it slides in from the right.
+  history: { hash: '#history', order: 2.5, tab: 'history' },
+  // Past History, short of Account settings: opened from History, it slides in from the right.
+  ride: { hash: '#ride', order: 2.75 },
   accountSettings: { hash: '#account-settings', order: 3 },
   changePassword: { hash: '#change-password', order: 4 },
   deleteAccount: { hash: '#delete-account', order: 4 },

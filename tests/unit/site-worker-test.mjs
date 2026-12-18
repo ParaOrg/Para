@@ -1,6 +1,8 @@
-// The site Worker's pages: every address but /api/* and /app is the built file, on the production
-// site and on a Preview alike, and /app redirects to the map, with the static-assets binding stood
-// in for. The route report has its own checks (report-worker-test.mjs).
+// The site Worker's pages: on a Preview every address but /api/* and /app is the built file; on
+// the production site a page but the editor's and the contributor page's is Coming soon and /sw.js
+// the retiring worker; and /app redirects to the map on both. The static-assets binding is stood
+// in for. Coming soon (site-coming-soon-test.mjs), the retiring worker
+// (site-retiring-worker-test.mjs) and the route report (report-worker-test.mjs) have their own.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/site-worker-test.mjs
 import { test } from 'node:test';
@@ -21,7 +23,9 @@ function assets() {
       ? 'text/javascript'
       : pathname.endsWith('.svg')
         ? 'image/svg+xml'
-        : 'text/html; charset=utf-8';
+        : pathname.endsWith('.txt')
+          ? 'text/plain'
+          : 'text/html; charset=utf-8';
     return new Response(`built ${pathname}`, { headers: { 'content-type': type } });
   };
   return { fetch, asked };
@@ -29,8 +33,8 @@ function assets() {
 
 const serve = (url, ASSETS) => site.fetch(new Request(url), { ASSETS }, { waitUntil: () => {} });
 
-test('every host serves the map, its offline worker, the editor and the contributor page as built', async () => {
-  for (const host of [...PRODUCTION, ...PREVIEWS]) {
+test('every Preview serves the map, its offline worker, the editor and the contributor page as built', async () => {
+  for (const host of PREVIEWS) {
     for (const path of ['/', '/sw.js', '/studio/', '/contribute/', '/some/route']) {
       const binding = assets();
       const response = await serve(`https://${host}${path}`, binding);
@@ -38,6 +42,45 @@ test('every host serves the map, its offline worker, the editor and the contribu
       assert.equal(await response.text(), `built ${path}`, `${host}${path}`);
       assert.deepEqual(binding.asked, [path], `${host}${path}`);
     }
+  }
+});
+
+test('the production site answers the map and any other page with Coming soon, at the same address', async () => {
+  for (const host of PRODUCTION) {
+    for (const path of ['/', '/?route=12', '/some/route', '/index.html', '/studio/nothing']) {
+      const binding = assets();
+      const response = await serve(`https://${host}${path}`, binding);
+      assert.equal(response.status, 200, `${host}${path}`);
+      assert.equal(await response.text(), 'built /coming-soon/', `${host}${path}`);
+    }
+  }
+});
+
+test('the production site serves the editor on www alone, behind Access, and Coming soon elsewhere', async () => {
+  for (const host of PRODUCTION) {
+    const response = await serve(`https://${host}/studio/`, assets());
+    const shown = host === 'www.para-commute.org' ? 'built /studio/' : 'built /coming-soon/';
+    assert.equal(await response.text(), shown, host);
+  }
+});
+
+test('the production site serves the contributor page and files as built', async () => {
+  for (const host of PRODUCTION) {
+    for (const path of ['/contribute/', '/contribute/sw.js', '/robots.txt']) {
+      const binding = assets();
+      const response = await serve(`https://${host}${path}`, binding);
+      assert.equal(await response.text(), `built ${path}`, `${host}${path}`);
+      assert.deepEqual(binding.asked, [path], `${host}${path}`);
+    }
+  }
+});
+
+test('the production site answers /sw.js with the retiring worker, never the built one', async () => {
+  for (const host of PRODUCTION) {
+    const binding = assets();
+    const response = await serve(`https://${host}/sw.js`, binding);
+    assert.match(await response.text(), /removes the installed copy/, host);
+    assert.deepEqual(binding.asked, [], host);
   }
 });
 

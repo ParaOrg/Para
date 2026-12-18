@@ -16,6 +16,7 @@ import { chromium } from 'playwright';
 
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
+import { openHistoryThroughAccount } from './lib/open-history.mjs';
 import { mapControlsInTabOrder } from './lib/tab-order.mjs';
 import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
 
@@ -52,6 +53,7 @@ const SCREENS = {
   signIn: (page) => page.getByRole('heading', { name: 'Welcome Contributor', level: 1 }),
   createAccount: (page) => page.getByRole('heading', { name: 'Create an account', level: 1 }),
   thankYou: (page) => page.getByRole('heading', { name: 'Thank you for signing up!', level: 1 }),
+  enterCode: (page) => page.getByRole('heading', { name: 'Enter the code', level: 1 }),
   start: (page) => page.getByRole('button', { name: 'Start Tracking' }),
 };
 const field = (page, name) => page.getByLabel(name, { exact: true });
@@ -105,14 +107,19 @@ async function signOut(page) {
     onSignIn.join(' | '),
   );
   check(
-    'with no account the page shows Sign in, Create an account and Forgot password, no way back to the map, and no Start',
+    'with no account the page shows Sign in, Create an account, Forgot password and a link Go to the map, and no Start',
     (await field(page, 'Email').count()) === 1 &&
       (await field(page, 'Password').count()) === 1 &&
       (await page.getByRole('button', { name: 'Sign in', exact: true }).count()) === 1 &&
       (await page.getByRole('button', { name: 'Create an account' }).count()) === 1 &&
       (await page.getByRole('button', { name: 'Forgot password' }).count()) === 1 &&
-      (await page.getByRole('button', { name: 'Back to the map' }).count()) === 0 &&
+      (await page.getByRole('link', { name: 'Go to the map' }).count()) === 1 &&
+      (await page.getByRole('link', { name: 'Go to the map' }).getAttribute('href')) === '/' &&
       (await SCREENS.start(page).count()) === 0,
+  );
+  check(
+    '  and no tabs: signed out, the page draws none, Go to the map standing in for the Map tab',
+    (await page.getByRole('navigation', { name: 'Screens' }).count()) === 0,
   );
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   check(
@@ -347,6 +354,204 @@ const shared = {};
   shared.users = fake.users;
   shared.id = id;
   check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+// ------------- "Confirm email" on: the account waits for the email's code, or its link
+{
+  const { page, fake, errors } = await phone();
+  fake.isConfirmEmailOn = true;
+  const redirects = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/auth/v1/user')) {
+      redirects.push(new URL(request.url()).searchParams.get('redirect_to'));
+    }
+  });
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, TESTER);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  const [[id, waiting]] = [...fake.users];
+  check(
+    'with Confirm email on, Create an account asks for the code the email was sent; the phone stays anonymous',
+    !waiting.isAccount &&
+      waiting.pendingEmail === TESTER.Email &&
+      fake.emailChanges === 1 &&
+      fake.profileRequests === 0 &&
+      (await SCREENS.start(page).count()) === 0,
+    JSON.stringify(waiting),
+  );
+  check(
+    "  the email's link comes back to the contributor page",
+    redirects[0] === new URL('/contribute/', BASE).href,
+    redirects.join(' | '),
+  );
+  await field(page, 'Verification code').fill('000000');
+  await page.getByText('That code is wrong or has expired.', { exact: false }).waitFor();
+  check('  a wrong code is refused, and nothing is made', !waiting.isAccount && !waiting.profile);
+  await page.getByRole('button', { name: 'Resend' }).click();
+  for (let wait = 0; fake.emailChanges < 2 && wait < 50; wait += 1) await page.waitForTimeout(100);
+  check('  Resend sends the email again, with a new code', fake.emailChanges === 2);
+  await field(page, 'Verification code').fill(fake.codes.get(TESTER.Email) ?? '');
+  await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  check(
+    '  the right code makes the account: the same user, its password, name and number stored',
+    fake.users.size === 1 &&
+      fake.users.get(id) === waiting &&
+      waiting.isAccount &&
+      waiting.email === TESTER.Email &&
+      waiting.password === TESTER.Password &&
+      waiting.profile?.phone === '+639171234567',
+    JSON.stringify(waiting),
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+{
+  // An email whose link is opened rather than its code typed: the account goes on from the link.
+  const { page, fake, errors } = await phone();
+  fake.isConfirmEmailOn = true;
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, TESTER);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  const [[, waiting]] = [...fake.users];
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('Your email isn’t confirmed yet.', { exact: false }).waitFor();
+  check(
+    'the link not opened yet, "Opened the link?" says so, and the phone stays anonymous',
+    !waiting.isAccount && waiting.pendingEmail === TESTER.Email,
+    JSON.stringify(waiting),
+  );
+  fake.openEmailLink(TESTER.Email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
+  check(
+    '  the link opened, Continue makes the account, with its password, name and number',
+    waiting.isAccount &&
+      waiting.password === TESTER.Password &&
+      waiting.profile?.name === TESTER['Full name'],
+    JSON.stringify(waiting),
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+{
+  // The page closed while the person reads the email (Android often closes the app): opened again,
+  // it asks for the code for the same email; the code makes the account, and the name and number,
+  // which the phone never kept, are asked for next.
+  const { page, fake, errors } = await phone();
+  fake.isConfirmEmailOn = true;
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, TESTER);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  const [[, waiting]] = [...fake.users];
+  const kept = await page.evaluate(() => localStorage.getItem('para.pending-sign-up') ?? '');
+  await page.reload({ waitUntil: 'load' });
+  await SCREENS.enterCode(page).waitFor({ timeout: 30000 });
+  check(
+    'reopened before the code came, the page asks for it again; the phone kept the email alone',
+    kept === JSON.stringify({ email: TESTER.Email }),
+    kept,
+  );
+  await field(page, 'Verification code').fill(fake.codes.get(TESTER.Email) ?? '');
+  await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await field(page, 'Full name').waitFor({ timeout: 15000 });
+  await field(page, 'Full name').fill(TESTER['Full name']);
+  await field(page, 'Phone Number').fill(TESTER['Phone Number']);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  check(
+    '  the code makes the account with the password set with the email; then the name and number',
+    waiting.isAccount &&
+      waiting.password === TESTER.Password &&
+      waiting.profile?.phone === '+639171234567' &&
+      (await page.evaluate(() => localStorage.getItem('para.pending-sign-up'))) === null,
+    JSON.stringify(waiting),
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+{
+  // A typo put right within the project's cool-down: no email goes to the right address, so the
+  // page says to wait, never asks for a code that was not sent. Resend gives the email again.
+  const { page, fake, errors } = await phone();
+  fake.isConfirmEmailOn = true;
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, { ...TESTER, Email: 'juan@exmaple.com' });
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Resend' }).click();
+  for (let wait = 0; fake.emailChanges < 2 && wait < 50; wait += 1) await page.waitForTimeout(100);
+  check(
+    'Resend gives the email again, and a new code goes (Supabase resend finds no anonymous user)',
+    fake.emailChanges === 2,
+    String(fake.emailChanges),
+  );
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, TESTER);
+  fake.next.updateUser = 'emailRateLimit';
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('Too many emails just now. Try again in a minute.').waitFor();
+  check(
+    '  the right address within the cool-down: "Too many emails", still on Create an account',
+    (await SCREENS.createAccount(page).count()) === 1 &&
+      (await SCREENS.enterCode(page).count()) === 0 &&
+      fake.emailChanges === 2,
+  );
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await fillCreateAccount(page, { ...TESTER, Email: 'juan@exmaple.com' });
+  fake.next.updateUser = 'emailRateLimit';
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  check(
+    '  the address whose code is on its way, within the cool-down: its code is asked for',
+    fake.emailChanges === 2,
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+{
+  // The link lands on the contributor page with its answer in the address: taken out before the
+  // page reads its screen from it, so no token stays.
+  const { page, errors } = await phone();
+  // A page of its own, as a link opened from the email is, not a move within this one.
+  await page.goto('about:blank');
+  await page.goto(
+    `${BASE}/contribute/#access_token=abc&refresh_token=def&type=email_change&expires_in=3600`,
+    { waitUntil: 'load' },
+  );
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  const landed = await page.evaluate(() => location.pathname + location.search + location.hash);
+  await page.goto(`${BASE}/#error=access_denied&error_code=otp_expired&type=email_change`, {
+    waitUntil: 'load',
+  });
+  await page.waitForURL(/\/contribute\//, { timeout: 15000 });
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  const forwarded = await page.evaluate(() => location.pathname + location.search + location.hash);
+  check(
+    "an email link's answer is taken out of the contributor page's address, and one sent to / comes on to it",
+    landed === '/contribute/' && forwarded === '/contribute/',
+    `${landed} | ${forwarded}`,
+  );
   check('  no page errors', errors.length === 0, errors.join(' | '));
 }
 
@@ -797,10 +1002,7 @@ const keepOnPhone = (page, key, stored) =>
   await isRenewing;
   // Meanwhile History lists the recording as on the phone: no send has begun on the stored
   // session.
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'History' })
-    .click();
+  await openHistoryThroughAccount(page);
   const card = page.getByRole('listitem').filter({ hasText: 'Fairview' });
   // Read once the card says where its recording is, on the phone or sending: the card can be there
   // before its words are drawn. Any other words still reach the check below, and fail it.
@@ -960,10 +1162,7 @@ const keepOnPhone = (page, key, stored) =>
   // The check gives up (8 s), and supabase-js's renewal tries give up (30 s): moved on, not waited.
   await page.clock.fastForward(9000);
   await page.clock.fastForward(31_000);
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'History' })
-    .click();
+  await openHistoryThroughAccount(page);
   const card = page.getByRole('listitem').filter({ hasText: 'Fairview' });
   await card.getByText('Waiting for signal').waitFor({ timeout: 15000 });
   check(
