@@ -8,6 +8,7 @@ import {
   applySlowloadIfAsked,
   applySlowmoIfAsked,
   askForPersistentStorage,
+  clearAuthResultFromAddress,
   connectContributions,
   prepareNativeApp,
   runEmulatorRide,
@@ -16,6 +17,8 @@ import {
 import { ContributeApp } from './contribute-app.tsx';
 import { registerContributeWorker } from './register-worker.ts';
 
+// An email link's answer out of the address first: the page reads its screen from the hash.
+clearAuthResultFromAddress();
 // This page's own Supabase client, under its own auth storage key, so the
 // phone's anonymous identity never replaces an editor's studio session. No
 // studio code here, which scripts/checks/check-build.mjs proves for this

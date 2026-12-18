@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 
 import { messageOf } from './account-message';
+import { ConfirmEmailStep } from './confirm-email-step';
 import { CreateAccountScreen } from './create-account-screen';
 import { PasswordResetFlow } from './password-reset-flow';
 import { ProfileStepScreen } from './profile-step-screen';
@@ -10,6 +11,7 @@ import { SignInScreen } from './sign-in-screen';
 import { ThankYouScreen } from './thank-you-screen';
 import { useCaptcha } from './use-captcha';
 import type { Account } from '../api/account';
+import type { PendingSignUp } from '../api/confirm-sign-up';
 import { useSaveProfileMutation } from '../api/use-save-profile-mutation';
 import { useSessionWriter } from '../api/use-session-writer';
 import { useSignInMutation } from '../api/use-sign-in-mutation';
@@ -25,13 +27,16 @@ interface AccountGateProps {
 /**
  * What a phone with no account sees: Sign in, with Create an account and Forgot password beside
  * it. An account whose name and number did not save sees only those two fields. A sign-up ends on
- * Thank you, held until Continue.
+ * Thank you, held until Continue; where the project asks for the email to be confirmed, after its
+ * code (ConfirmEmailStep).
  */
 export function AccountGate({ needsProfile }: AccountGateProps) {
   const [mode, setMode] = useState<Mode>('sign-in');
   // The account a sign-up just made: the page learns of it only on Thank you's Continue, so the
   // gate stays until then.
   const [madeAccount, setMadeAccount] = useState<Account | null>(null);
+  // A sign-up whose email waits to be confirmed: its form, in memory only, to finish it with.
+  const [pendingSignUp, setPendingSignUp] = useState<PendingSignUp | null>(null);
   const captcha = useCaptcha();
   const signIn = useSignInMutation();
   const signUp = useSignUpMutation();
@@ -61,6 +66,17 @@ export function AccountGate({ needsProfile }: AccountGateProps) {
     );
   }
 
+  if (pendingSignUp) {
+    return (
+      <ConfirmEmailStep
+        pending={pendingSignUp}
+        captcha={captcha}
+        onMade={setMadeAccount}
+        onBack={() => setPendingSignUp(null)}
+      />
+    );
+  }
+
   return (
     <>
       {mode === 'sign-in' && (
@@ -81,7 +97,12 @@ export function AccountGate({ needsProfile }: AccountGateProps) {
           onSubmit={(fields) =>
             signUp.mutate(
               { ...fields, captchaToken: captcha.takeToken() },
-              { onSuccess: setMadeAccount },
+              {
+                onSuccess: (result) =>
+                  result.kind === 'made'
+                    ? setMadeAccount(result.account)
+                    : setPendingSignUp(fields),
+              },
             )
           }
           onBack={() => switchTo('sign-in')}

@@ -52,6 +52,7 @@ const SCREENS = {
   signIn: (page) => page.getByRole('heading', { name: 'Welcome Contributor', level: 1 }),
   createAccount: (page) => page.getByRole('heading', { name: 'Create an account', level: 1 }),
   thankYou: (page) => page.getByRole('heading', { name: 'Thank you for signing up!', level: 1 }),
+  enterCode: (page) => page.getByRole('heading', { name: 'Enter the code', level: 1 }),
   start: (page) => page.getByRole('button', { name: 'Start Tracking' }),
 };
 const field = (page, name) => page.getByLabel(name, { exact: true });
@@ -347,6 +348,121 @@ const shared = {};
   shared.users = fake.users;
   shared.id = id;
   check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+// ------------- "Confirm email" on: the account waits for the email's code, or its link
+{
+  const { page, fake, errors } = await phone();
+  fake.isConfirmEmailOn = true;
+  const redirects = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/auth/v1/user')) {
+      redirects.push(new URL(request.url()).searchParams.get('redirect_to'));
+    }
+  });
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, TESTER);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  const [[id, waiting]] = [...fake.users];
+  check(
+    'with Confirm email on, Create an account asks for the code the email was sent; the phone stays anonymous',
+    !waiting.isAccount &&
+      waiting.pendingEmail === TESTER.Email &&
+      fake.emailChanges === 1 &&
+      fake.profileRequests === 0 &&
+      (await SCREENS.start(page).count()) === 0,
+    JSON.stringify(waiting),
+  );
+  check(
+    "  the email's link comes back to the contributor page",
+    redirects[0] === new URL('/contribute/', BASE).href,
+    redirects.join(' | '),
+  );
+  await field(page, 'Verification code').fill('000000');
+  await page.getByText('That code is wrong or has expired.', { exact: false }).waitFor();
+  check('  a wrong code is refused, and nothing is made', !waiting.isAccount && !waiting.profile);
+  await page.getByRole('button', { name: 'Resend' }).click();
+  for (let wait = 0; fake.emailChanges < 2 && wait < 50; wait += 1) await page.waitForTimeout(100);
+  check('  Resend sends the email again, with a new code', fake.emailChanges === 2);
+  await field(page, 'Verification code').fill(fake.codes.get(TESTER.Email) ?? '');
+  await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  check(
+    '  the right code makes the account: the same user, its password, name and number stored',
+    fake.users.size === 1 &&
+      fake.users.get(id) === waiting &&
+      waiting.isAccount &&
+      waiting.email === TESTER.Email &&
+      waiting.password === TESTER.Password &&
+      waiting.profile?.phone === '+639171234567',
+    JSON.stringify(waiting),
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+{
+  // A project that takes no password before the email is confirmed, and an email whose link is
+  // opened rather than its code typed: the account goes on from the link, the password after.
+  const { page, fake, errors } = await phone();
+  fake.isConfirmEmailOn = true;
+  fake.refusesAnonymousPassword = true;
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await SCREENS.createAccount(page).waitFor();
+  await fillCreateAccount(page, TESTER);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.enterCode(page).waitFor({ timeout: 15000 });
+  const [[, waiting]] = [...fake.users];
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByText('Your email isn’t confirmed yet.', { exact: false }).waitFor();
+  check(
+    'the link not opened yet, "Opened the link?" says so, and the phone stays anonymous',
+    !waiting.isAccount && waiting.password === null,
+    JSON.stringify(waiting),
+  );
+  fake.openEmailLink(TESTER.Email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
+  check(
+    '  the link opened, Continue makes the account, its password set only then',
+    waiting.isAccount &&
+      waiting.password === TESTER.Password &&
+      waiting.profile?.name === TESTER['Full name'],
+    JSON.stringify(waiting),
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+{
+  // The link lands on the contributor page with its answer in the address: taken out before the
+  // page reads its screen from it, so no token stays.
+  const { page, errors } = await phone();
+  // A page of its own, as a link opened from the email is, not a move within this one.
+  await page.goto('about:blank');
+  await page.goto(
+    `${BASE}/contribute/#access_token=abc&refresh_token=def&type=email_change&expires_in=3600`,
+    { waitUntil: 'load' },
+  );
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  const landed = await page.evaluate(() => location.pathname + location.search + location.hash);
+  await page.goto(`${BASE}/#error=access_denied&error_code=otp_expired&type=email_change`, {
+    waitUntil: 'load',
+  });
+  await page.waitForURL(/\/contribute\//, { timeout: 15000 });
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  const forwarded = await page.evaluate(() => location.pathname + location.search + location.hash);
+  check(
+    "an email link's answer is taken out of the contributor page's address, and one sent to / comes on to it",
+    landed === '/contribute/' && forwarded === '/contribute/',
+    `${landed} | ${forwarded}`,
+  );
   check('  no page errors', errors.length === 0, errors.join(' | '));
 }
 

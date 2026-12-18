@@ -11,6 +11,7 @@ import { isNoAnswer } from './upload-problem';
  * - `check-failed`: the bot check was not passed.
  * - `profile-not-saved`: the account was made but its name and number were not stored.
  * - `code-rejected`: the 6-digit code is wrong or has expired; the project answers both the same.
+ * - `email-not-confirmed`: a sign-up's email is not confirmed yet, by its code or its link.
  * - `same-password`: the new password is the one the account already has.
  * - `rate-limited`: too many emails or tries; waiting is the only fix.
  * - `not-deletable`: the account cannot be deleted from this page (an editor's, or one that still
@@ -28,6 +29,7 @@ export type AccountProblem =
   | 'check-failed'
   | 'profile-not-saved'
   | 'code-rejected'
+  | 'email-not-confirmed'
   | 'same-password'
   | 'rate-limited'
   | 'not-deletable'
@@ -54,6 +56,8 @@ export const ACCOUNT_MESSAGES: Record<AccountProblem, string> = {
   'check-failed': 'The check that you are a person did not pass. Try again.',
   'profile-not-saved': "Your account is made, but your name and number didn't save. Try again.",
   'code-rejected': 'That code is wrong or has expired. Check it, or send a new code.',
+  'email-not-confirmed':
+    'Your email isn’t confirmed yet. Enter the code from the email, or open its link.',
   'same-password': "That's already your password. Choose a new one.",
   'rate-limited': 'Too many tries. Wait a few minutes, then try again.',
   'not-deletable': "This account can't be deleted here. Ask Para's team to remove it.",

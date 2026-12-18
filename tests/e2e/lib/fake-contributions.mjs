@@ -24,6 +24,13 @@
 // password (the same one again is 422 same_password). `fake.codes` maps an email to its newest
 // code, `fake.recoveries` counts the sends.
 //
+// Supabase's "Confirm email", when `fake.isConfirmEmailOn`: an anonymous user given an email keeps
+// it waiting (`pendingEmail`), stays anonymous and is sent a code (`fake.codes`, counted in
+// `fake.emailChanges`); POST /verify with type 'email_change' and that code makes it the account,
+// as does `fake.openEmailLink(email)`, the link in the same email, which spends the code; POST
+// /resend sends a new one. With `fake.refusesAnonymousPassword` a password sent with the email is
+// refused 422 validation_failed, as a project that takes none before the email is confirmed.
+//
 // Faults, set on `fake.next` before the request they are for:
 //   recover = 'rateLimit'      POST /recover is answered 429 over_email_send_rate_limit
 //   verify = 'expired'         POST /verify is answered 403 otp_expired whatever the code
@@ -179,6 +186,9 @@ export async function fakeContributions(page) {
     order: [],
     codes: new Map(),
     recoveries: 0,
+    isConfirmEmailOn: false,
+    refusesAnonymousPassword: false,
+    emailChanges: 0,
     tokens: new Map(),
     saveRequests: 0,
     deleteRequests: 0,
@@ -193,6 +203,19 @@ export async function fakeContributions(page) {
       this.held?.();
       this.held = null;
     },
+    /** The sign-up email's link, opened: the waiting email is the account's, and its code spent. */
+    openEmailLink(email) {
+      const found = [...this.users].find(([, user]) => user.pendingEmail === email);
+      if (!found) return false;
+      Object.assign(found[1], { email, pendingEmail: null, isAccount: true });
+      this.codes.delete(email);
+      return true;
+    },
+  };
+  /** A new code for the email an anonymous user waits to have confirmed. */
+  const sendEmailChange = (email) => {
+    fake.emailChanges += 1;
+    fake.codes.set(email, String(200000 + fake.emailChanges).slice(-6));
   };
 
   const tokenOf = (request) => {
@@ -264,6 +287,18 @@ export async function fakeContributions(page) {
       if (typeof body.password === 'string' && body.password.length < 8) {
         return authError(route, 422, 'weak_password', 'Password should be at least 8 characters.');
       }
+      if (!known.isAccount && typeof body.email === 'string' && fake.isConfirmEmailOn) {
+        if (typeof body.password === 'string' && fake.refusesAnonymousPassword) {
+          return authError(route, 422, 'validation_failed', 'No password before the email');
+        }
+        if (typeof body.password === 'string') known.password = body.password;
+        known.pendingEmail = body.email;
+        sendEmailChange(body.email);
+        return json(route, 200, { ...session(id).user, new_email: body.email });
+      }
+      if (!known.isAccount && body.email === undefined) {
+        return authError(route, 422, 'validation_failed', 'An anonymous user has no email yet');
+      }
       if (known.isAccount && body.email === undefined && typeof body.password === 'string') {
         fake.order.push('update_password');
         if (body.password === known.password) {
@@ -325,6 +360,15 @@ export async function fakeContributions(page) {
       const fault = fake.next.verify;
       delete fake.next.verify;
       if (fault === 'hold') await new Promise((resolve) => (fake.held = resolve));
+      if (body.type === 'email_change') {
+        const waiting = [...fake.users].find(([, user]) => user.pendingEmail === body.email);
+        if (fault === 'expired' || !waiting || fake.codes.get(body.email) !== body.token) {
+          return authError(route, 403, 'otp_expired', 'Token has expired or is invalid');
+        }
+        fake.openEmailLink(body.email);
+        fake.order.push('verify');
+        return json(route, 200, session(waiting[0], { email: body.email, isAccount: true }));
+      }
       const found = accountByEmail(body.email);
       if (fault === 'expired' || !found || fake.codes.get(body.email) !== body.token) {
         return authError(route, 403, 'otp_expired', 'Token has expired or is invalid');
@@ -334,6 +378,13 @@ export async function fakeContributions(page) {
       fake.claims.push('verify');
       fake.order.push('verify');
       return json(route, 200, session(found[0], { email: found[1].email, isAccount: true }));
+    }
+    if (url.pathname === '/auth/v1/resend' && method === 'POST') {
+      const body = request.postDataJSON() ?? {};
+      fake.captchaTokens.push(body.gotrue_meta_security?.captcha_token ?? null);
+      const waiting = [...fake.users].some(([, user]) => user.pendingEmail === body.email);
+      if (body.type === 'email_change' && waiting) sendEmailChange(body.email);
+      return json(route, 200, {});
     }
     if (url.pathname === '/auth/v1/logout' && method === 'POST') {
       const fault = fake.next.logout;
