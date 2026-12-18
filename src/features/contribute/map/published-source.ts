@@ -7,6 +7,7 @@ import { LINES_URL, MAP_FILE_URL } from '@/features/routes/published/map-file';
 import { readOlderIndex } from '@/features/routes/published/older-index';
 import { readIndexFile } from '@/features/routes/published/parse-index';
 
+import { PUBLIC_SITE } from '../common/public-site';
 import { nativeGetText } from '../native-bridge/native-app';
 
 /*
@@ -16,15 +17,12 @@ import { nativeGetText } from '../native-bridge/native-app';
  * client, as the site sends no CORS headers for a page from another origin.
  */
 
-/** The public site, whose /data/ the app reads. */
-const PUBLISHED_SITE = 'https://www.para-commute.org';
-
 let appIndex: Promise<Index> | null = null;
 const appLines = new Map<string, Promise<LineStringGeoJSON | null>>();
 
 /** Reads a file of the public site's as JSON, through the phone's HTTP client. */
 async function siteJson(path: string): Promise<unknown> {
-  return JSON.parse(await nativeGetText(`${PUBLISHED_SITE}${path}`));
+  return JSON.parse(await nativeGetText(`${PUBLIC_SITE}${path}`));
 }
 
 /**

@@ -2,6 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { rememberProfile, type Account } from './account';
 import { accountKeys } from './account-keys';
+import { keepPendingEmail } from './pending-sign-up';
 
 /**
  * Stores a sign-in, sign-up or sign-out's answer where the session query reads it. When the
@@ -18,6 +19,8 @@ export function useSessionWriter(): (account: Account | null) => Promise<void> {
     if (last?.id !== account?.id) forgetAccountData(queryClient);
     queryClient.setQueryData(accountKeys.session(), account);
     rememberProfile(account);
+    // Signed in to an account, by any way: no sign-up waits on this phone any more.
+    if (account) keepPendingEmail(null);
   };
 }
 
