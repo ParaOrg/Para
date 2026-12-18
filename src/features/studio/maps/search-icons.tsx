@@ -118,12 +118,3 @@ export function MagnifierIcon() {
     </Glyph>
   );
 }
-
-/** ✕, from the Area search proposal: clear the field, take a recent search away, hide a boundary. */
-export function CrossIcon() {
-  return (
-    <Glyph at="0 0" width={2}>
-      <path d="M18 6L6 18M6 6L18 18" />
-    </Glyph>
-  );
-}

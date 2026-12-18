@@ -843,12 +843,16 @@ check(
   const info = keysPage.getByRole('button', { name: 'Map data sources' });
   const sheet = keysPage.getByRole('dialog', { name: 'Map Data Source' });
   const infoBox = await info.boundingBox();
+  // With place search on, the bar spans a phone's top (16 down, 94 tall), and the ⓘ stands 8 under
+  // it (--search-drop, sheet-top-under-search.ts) so it stays a tap away.
+  const isSearchOn = (await keysPage.locator('[data-place-search="on"]').count()) > 0;
+  const infoTop = isSearchOn ? 118 : 24;
   check(
-    "the map's ⓘ sits in the top-left corner, 16 in and 24 down, 28 across (4885:44809), and MapLibre's corner credits are gone",
+    `the map's ⓘ sits in the top-left corner, 16 in and ${infoTop} down, 28 across (4885:44809), and MapLibre's corner credits are gone`,
     !!infoBox &&
       Math.abs(infoBox.x - 16) < 1 &&
       Math.abs(infoBox.width - 28) < 1 &&
-      Math.abs(infoBox.y - 24) < 1 &&
+      Math.abs(infoBox.y - infoTop) < 1 &&
       !(await keysPage.locator('.maplibregl-ctrl-attrib').isVisible()),
     JSON.stringify(infoBox),
   );

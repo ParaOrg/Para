@@ -1,9 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
-import type { Area } from '@/features/routes/published/area-file-schema';
-
 import { AreaBoundary } from './area-boundary';
+import type { Area } from '../published/area-file-schema';
 
 const MARIKINA: Area = {
   id: 'r146949',
@@ -14,7 +13,7 @@ const MARIKINA: Area = {
 };
 
 const meta = {
-  title: 'Features/Studio/AreaBoundary',
+  title: 'Features/Routes/AreaBoundary',
   component: AreaBoundary,
   args: {
     map: null,

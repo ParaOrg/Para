@@ -3,12 +3,12 @@ import { useMemo, useRef } from 'react';
 
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Direction } from '@/features/routes/model/routes';
+import type { StreetLoaders } from '@/features/routes/search/street-files';
+import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
 import type { AreaLoaders } from '@/features/routes/search/use-areas';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
 
-import type { StreetLoaders } from './street-files';
 import { StudioSearchView } from './studio-search-view';
-import { useAreaBoundary } from './use-area-boundary';
 import { useSearchPicks } from './use-search-picks';
 import { useSlashToFocus } from './use-slash-to-focus';
 import { useStoreSpots } from './use-store-spots';

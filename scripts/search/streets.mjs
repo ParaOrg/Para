@@ -1,8 +1,8 @@
-// The studio's street files (studio search, step 3: "All named streets"): every named street
+// Place search's street files (studio search, step 3: "All named streets"): every named street
 // OpenStreetMap has in the map's panning box, one per city, with its city and barangay, in small
 // files a search reads only as its query needs them (street-file.mjs). build.sh hands it the
 // named highway ways it filtered from the extract, one GeoJSON feature per line (osmium export).
-// Only the studio's search reads the files: the public page never names /data/search/
+// The studio's search and the public map's read them; neither names the stores' files
 // (scripts/checks/build/strings.mjs). The data is ODbL: each file carries the licence's credit.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs \

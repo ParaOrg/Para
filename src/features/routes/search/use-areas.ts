@@ -22,8 +22,8 @@ export const AREA_FILES: AreaLoaders = {
 };
 
 /**
- * The areas for place search, from the caller (the studio's): read on the first letter, as the
- * landmarks are, and listed after Para's places. What a pick does is the caller's.
+ * The areas for place search, on the public map and in the studio: read on the first letter, as
+ * the landmarks are, and listed after Para's places. What a pick does is the caller's.
  */
 export interface AreaSource {
   status: 'idle' | 'loading' | 'ready' | 'failed';

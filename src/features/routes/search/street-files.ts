@@ -1,9 +1,9 @@
 import * as z from 'zod/mini';
 
 /*
- * The studio's street files (scripts/search/streets.mjs builds them from OpenStreetMap): an index,
- * and the streets split into small files by the first two letters of each word of their names
- * (street-names.ts), so a search reads only the file its query needs.
+ * Place search's street files (scripts/search/streets.mjs builds them from OpenStreetMap): an
+ * index, and the streets split into small files by the first two letters of each word of their
+ * names (street-names.ts), so a search reads only the file its query needs.
  */
 
 export const STREET_DIRECTORY = '/data/search/v1/streets';
@@ -65,7 +65,7 @@ async function fetchJson(path: string): Promise<unknown> {
   return response.json();
 }
 
-/** The street files as the studio reads them, each checked as it comes in. */
+/** The street files as place search reads them, each checked as it comes in. */
 export const STREET_FILES: StreetLoaders = {
   index: async () => streetIndexSchema.parse(await fetchJson(`${STREET_DIRECTORY}/index.json`)),
   file: async (key) => streetFileSchema.parse(await fetchJson(`${STREET_DIRECTORY}/${key}.json`)),

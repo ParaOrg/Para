@@ -1,10 +1,11 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useState } from 'react';
 
-import { fitArea } from '@/features/routes/map/area-outline';
-import type { Area, AreaOutlineGeometry } from '@/features/routes/published/area-file-schema';
-import { AREA_FILES, useAreas, type AreaLoaders } from '@/features/routes/search/use-areas';
 import type { LngLat } from '@/shared/utils/geo';
+
+import { AREA_FILES, useAreas, type AreaLoaders } from './use-areas';
+import { fitArea } from '../map/area-outline';
+import type { Area, AreaOutlineGeometry } from '../published/area-file-schema';
 
 /** The city or municipality outlined, and its outline as it loads. */
 export interface Boundary {
@@ -14,13 +15,13 @@ export interface Boundary {
 
 interface AreaBoundaryInputs {
   map: MapLibreMap | null;
-  /** A barangay picked: the search's dot at its point. */
-  onMark: (at: LngLat) => void;
+  /** A barangay picked: the studio's search dot at its point. The public map has no dot. */
+  onMark?: (at: LngLat) => void;
   load?: AreaLoaders;
 }
 
 /**
- * Area search in the studio (the owner, 2026-12-15): a pick takes the camera to the area's box. A
+ * Area search, in the studio and on the public map: a pick takes the camera to the area's box. A
  * city or municipality is outlined, its outline read only now; a barangay gets the search's dot and
  * no outline. One area at a time: the next area picked takes the outline's place, and "Hide
  * boundary" takes it away. What a screen reader hears of it is `announcement`.
@@ -53,7 +54,7 @@ export function useAreaBoundary({ map, onMark, load = AREA_FILES }: AreaBoundary
       return;
     }
     setBoundary(null);
-    onMark(area.label);
+    onMark?.(area.label);
   }, load);
 
   return {

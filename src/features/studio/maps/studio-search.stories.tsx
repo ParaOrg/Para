@@ -7,12 +7,12 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { MapControlsDock } from '@/features/routes/map/map-controls-dock';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { LandmarkFileRead } from '@/features/routes/published/fetch-landmarks';
+import type { StreetLoaders } from '@/features/routes/search/street-files';
 import type { AreaLoaders } from '@/features/routes/search/use-areas';
 import { cn } from '@/shared/utils/cn';
 
 import { recentSearchesKey, type RecentSearch } from './recent-searches';
 import { storesFrom, type Stores } from './store-search-data';
-import type { StreetLoaders } from './street-files';
 import { StudioSearch } from './studio-search';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
