@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+
 import { isGoogleSignInOn } from '@/shared/config/env';
 
 import { clearGoogleProblem } from '../api/google-return';
@@ -24,6 +26,15 @@ interface GoogleSignIn {
 export function useGoogleSignIn(): GoogleSignIn {
   const google = useGoogleSignInMutation();
   const returnProblem = useGoogleProblem();
+  const { reset } = google;
+  // Back from Google's page can bring this page back as it was left, its button still "Opening".
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) reset();
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [reset]);
   const clear = () => {
     google.reset();
     clearGoogleProblem();
