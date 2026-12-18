@@ -18,7 +18,7 @@ The app is the contributor page's own build (`vite.apk.config.ts`, ADR 0006), se
 5. **The build guards.** `scripts/checks/check-build.mjs` proves the public page carries no Supabase, studio or contributor code; the app's build would need the same proof for its map entry, and the web bundle still carries no Capacitor (ADR 0006).
 6. **The emulator jobs** (`contributor-app.yml`) would open the Map tab and see routes drawn.
 
-This touches `.github/` (its own PR), the Worker's CORS, and the published map's readers, so it is a change of its own, after the owner's answer to ADR 0008's proposed amendment (one store app or two): if the store app is to be one Capacitor app with three tabs, this is its first step; if the React Native app is the commuter side, the app may keep its two tabs, or link to the site's map once it is public.
+This touches `.github/` (its own PR), the Worker's CORS, and the published map's readers, so it is a change of its own, after the owner's choice of which app becomes the one store app with three tabs (ADR 0008's amendment, accepted 2026-12-18): if it is the Capacitor app, this is its first step; if it is the React Native app, the Capacitor app may keep its two tabs, or link to the site's map once it is public.
 
 ## Acceptance
 

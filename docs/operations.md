@@ -18,7 +18,7 @@ Written 2026-10-28 from the repo and from what the hub checked live that day. An
 | **Facebook** | The page the consent wording links as the way to reach the owner (`src/features/contribute/consent/consent-panel.tsx`; the screen is off while the owner redesigns it, ADR 0004) | The owner | (owner to confirm) |
 | **The privacy policy** | Para's privacy policy, a document the owner holds; not in the repo | The owner | – |
 | **Services Para uses without an account** | OpenStreetMap data through Geofabrik's extract and Planetiler (tiles.yml), and through Geofabrik's Philippines extract, cut to the map's panning box, for place search's landmark file, the footbridges and the establishment files (landmarks.yml); Overture Maps' public Places release on S3, read anonymously by the same monthly run for the Overture place files (`scripts/overture/pull.py`, duckdb from pip); OpenFreeMap's styles, sprite and glyphs, copied monthly (`scripts/tiles/fetch-assets.mjs`); the public OSRM demo router for the studio's snapping; Esri and AWS's elevation tiles for the studio's Satellite and Terrain designs (`studio-basemaps.ts`) | – | – |
-| **Google Play and Apple** | Nothing yet. The commuter app is planned for both stores (ADR 0008); the contributor app is a direct download (ADR 0006) | – | – |
+| **Google Play and Apple** | Nothing yet. One app with three tabs (Map, Record, Account) is planned for both stores (ADR 0008, amended 2026-12-17); today the contributor app is a direct download (ADR 0006) | – | – |
 
 The addresses (checked live 2026-10-28):
 
