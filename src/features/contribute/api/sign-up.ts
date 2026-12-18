@@ -3,6 +3,7 @@ import { accountErrorOf, authError } from './account-errors';
 import { AccountError } from './account-problem';
 import { callRpc } from './call-rpc';
 import type { ContributeClient } from './contribute-client';
+import { dropGoogleAttempt } from './google-attempt';
 import { requireClient } from './require-client';
 import { ensureSignedIn } from './upload-contribution';
 import { PUBLIC_SITE } from '../common/public-site';
@@ -50,6 +51,7 @@ async function isWaitingFor(client: ContributeClient, email: string): Promise<bo
  * this address, and for another (a typo put right) the person waits.
  */
 async function giveEmail(client: ContributeClient, input: SignUpInput): Promise<boolean> {
+  dropGoogleAttempt();
   const { data, error } = await client.auth.updateUser(
     { email: input.email, password: input.password },
     { emailRedirectTo: confirmedLanding() },

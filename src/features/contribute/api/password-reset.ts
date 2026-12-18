@@ -2,6 +2,7 @@ import { accountOf, hasProfileOf, type Account } from './account';
 import { accountErrorOf, authError } from './account-errors';
 import { AccountError } from './account-problem';
 import { aroundEarlierIdentity } from './earlier-identity';
+import { dropGoogleAttempt } from './google-attempt';
 import { requireClient } from './require-client';
 
 export interface PasswordCodeInput {
@@ -26,6 +27,7 @@ export interface NewPasswordInput {
 export async function requestPasswordCode(input: PasswordCodeInput): Promise<void> {
   try {
     const client = await requireClient();
+    dropGoogleAttempt();
     const { error } = await client.auth.resetPasswordForEmail(input.email, {
       captchaToken: input.captchaToken,
     });

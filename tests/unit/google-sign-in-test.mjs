@@ -1,6 +1,7 @@
 // Continue with Google on the contributor page (src/features/contribute/api): the answer read from
 // the address it comes back to, the mark the phone keeps across the trip, how the trip starts (a
-// join for an anonymous phone, a sign-in with a claim otherwise) and how the return finishes it.
+// join for an anonymous phone, a sign-in with a claim otherwise) and how the return finishes it;
+// and that an email link's code, which comes back the same way, is never taken for Google's.
 // The Supabase client is a stand-in; nothing reaches a real project.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/google-sign-in-test.mjs
@@ -8,6 +9,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CLAIM_TOKEN_KEY } from '../../src/features/contribute/api/claim-token.ts';
+import { resendSignUpCode } from '../../src/features/contribute/api/confirm-sign-up.ts';
 import { setContributeClient } from '../../src/features/contribute/api/contribute-client.ts';
 import {
   GOOGLE_ATTEMPT_KEY,
@@ -23,7 +25,10 @@ import {
 } from '../../src/features/contribute/api/google-return.ts';
 import { startGoogleSignIn } from '../../src/features/contribute/api/google-sign-in.ts';
 import { keepOAuthReturn, oauthReturnOf } from '../../src/features/contribute/api/oauth-return.ts';
+import { requestPasswordCode } from '../../src/features/contribute/api/password-reset.ts';
+import { signUp } from '../../src/features/contribute/api/sign-up.ts';
 
+const EMAIL = 'ana@example.com';
 const CLAIM = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
 const ACCOUNT = 'cccccccc-0000-4000-8000-000000000001';
 const ANONYMOUS = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -61,6 +66,8 @@ function stubClient({ session = null, answers = {} } = {}) {
       linkIdentity: (args) => answer('linkIdentity', args),
       signInWithOAuth: (args) => answer('signInWithOAuth', args),
       exchangeCodeForSession: (code) => answer('exchangeCodeForSession', code),
+      updateUser: (...args) => answer('updateUser', args),
+      resetPasswordForEmail: (...args) => answer('resetPasswordForEmail', args),
     },
     rpc: (name, args) => answer(name, args).then((result) => ({ status: 200, ...result })),
   };
@@ -251,4 +258,43 @@ test("an email link's code, with no Google sign-in marked, is never exchanged", 
   await finishGoogleReturn(client);
   assert.equal(client.calls.length, 0);
   assert.equal(googleProblem(), null);
+});
+
+/** Opens the page on an email link's code and finishes it: the calls it made. */
+async function openEmailLink() {
+  keepOAuthReturn({ search: '?code=from-an-email', hash: '' });
+  const client = stubClient();
+  await finishGoogleReturn(client);
+  return client.calls.map((call) => call.name);
+}
+
+test('a page opened with no answer drops the mark of a Google trip given up on', async () => {
+  keepGoogleAttempt({ kind: 'link', claimToken: null, startedAt: Date.now() });
+  keepOAuthReturn({ search: '', hash: '#profile' });
+  assert.equal(stored.has(GOOGLE_ATTEMPT_KEY), false);
+  assert.deepEqual(await openEmailLink(), [], "the email link's code is not Google's");
+  assert.equal(googleProblem(), null);
+});
+
+test('starting an email flow drops the mark of a Google trip given up on', async () => {
+  const flows = {
+    'a sign-up': () => signUp({ name: 'Ana', email: EMAIL, phone: '+639171234567', password: 'x' }),
+    'its email sent again': () => resendSignUpCode({ email: EMAIL }),
+    'a password reset': () => requestPasswordCode({ email: EMAIL }),
+  };
+  for (const [flow, start] of Object.entries(flows)) {
+    keepGoogleAttempt({ kind: 'sign-in', claimToken: null, startedAt: Date.now() });
+    setContributeClient(
+      stubClient({
+        session: anonymousSession,
+        answers: {
+          updateUser: () => ({ data: { user: { email: null, new_email: EMAIL } }, error: null }),
+        },
+      }),
+    );
+    await start();
+    assert.equal(stored.has(GOOGLE_ATTEMPT_KEY), false, flow);
+    assert.deepEqual(await openEmailLink(), [], flow);
+    assert.equal(googleProblem(), null, flow);
+  }
 });
