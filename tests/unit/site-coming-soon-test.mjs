@@ -42,19 +42,29 @@ test('every Preview keeps the map, staging and version previews among them, and 
     assert.equal(isComingSoonHost(host), false, host);
 });
 
+const WWW = 'www.para-commute.org';
+const WORKERS_DEV = 'para.para-ph-info.workers.dev';
+
 test('a page takes it, but the editor, the contributor page and Coming soon itself are kept', () => {
   for (const path of ['/', '/index.html', '/route/123', '/studio/review', '/contribute/x'])
-    assert.equal(showsComingSoon(path, 'text/html; charset=utf-8'), true, path);
+    assert.equal(showsComingSoon(path, 'text/html; charset=utf-8', WWW), true, path);
   for (const path of ['/studio/', '/contribute/', COMING_SOON_PATH])
-    assert.equal(showsComingSoon(path, 'text/html'), false, path);
+    assert.equal(showsComingSoon(path, 'text/html', WWW), false, path);
+});
+
+test('the editor is kept on www.para-commute.org alone, where Access guards it', () => {
+  for (const host of [WORKERS_DEV, `${WORKERS_DEV}.`, 'www.para-commute.org.', 'para-commute.org'])
+    assert.equal(showsComingSoon('/studio/', 'text/html', host), true, host);
+  for (const host of [WORKERS_DEV, 'www.para-commute.org.'])
+    assert.equal(showsComingSoon('/contribute/', 'text/html', host), false, host);
 });
 
 test('files are served as they are: scripts, data, pictures, robots.txt', () => {
-  assert.equal(showsComingSoon('/contribute/sw.js', 'text/javascript'), false);
-  assert.equal(showsComingSoon('/data/signboards/a.svg', 'image/svg+xml'), false);
-  assert.equal(showsComingSoon('/manifest.webmanifest', 'application/manifest+json'), false);
-  assert.equal(showsComingSoon('/robots.txt', 'text/plain'), false);
-  assert.equal(showsComingSoon('/index.html', null), false);
+  assert.equal(showsComingSoon('/contribute/sw.js', 'text/javascript', WWW), false);
+  assert.equal(showsComingSoon('/data/signboards/a.svg', 'image/svg+xml', WWW), false);
+  assert.equal(showsComingSoon('/manifest.webmanifest', 'application/manifest+json', WWW), false);
+  assert.equal(showsComingSoon('/robots.txt', 'text/plain', WWW), false);
+  assert.equal(showsComingSoon('/index.html', null, WWW), false);
 });
 
 /**
@@ -157,6 +167,20 @@ test('on the production site, the editor, the contributor page and their files a
     '/contribute/sw.js',
     '/old-app-cleanup.js',
   ]);
+});
+
+test("on the Worker's workers.dev host, the editor and any page under it are Coming soon", async () => {
+  for (const path of ['/studio/', '/studio/?map=osm', '/studio/nothing']) {
+    const binding = assets(COMING_SOON);
+    const response = await servePage(new Request(`https://${WORKERS_DEV}${path}`), binding);
+    assert.equal(await response.text(), 'coming soon', path);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex', path);
+  }
+  const contributor = await servePage(
+    new Request(`https://${WORKERS_DEV}/contribute/`),
+    assets(COMING_SOON),
+  );
+  assert.equal(await contributor.text(), 'the map');
 });
 
 test('on the production site, a redirect the files answer with is passed on as it is', async () => {
