@@ -40,9 +40,10 @@
 // Google's consent and Supabase's callback at once: the person picks `fake.google` ({ sub, email })
 // and is sent back to the redirect with a one-time code, or with an error in the query and the
 // fragment, as GoTrue redirects one. /authorize answers that redirect itself: a page sent on by a
-// fulfilled redirect asks the next address past the stand-in, so it must leave this host at once. A join of a Google account another user has is identity_already_exists,
-// and of one whose email another account has, email_exists; a sign-in finds the user that has the
-// Google account, else the account with its email (Supabase's automatic linking), else makes one.
+// fulfilled redirect asks the next address past the stand-in, so it must leave this host at once.
+// A join of a Google account another user has is identity_already_exists, and of one whose email
+// another account has, email_exists; a sign-in finds the user that has the Google account, else
+// the account with its email (Supabase's automatic linking), else makes one.
 // POST /token?grant_type=pkce turns the code into that user's session only with the verifier whose
 // SHA-256 is the challenge the trip began with. `fake.googleUsers` maps a Google sub to its user,
 // `fake.googleTrips` lists the trips ('link' or 'sign-in') in order.
