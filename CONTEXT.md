@@ -357,7 +357,7 @@ drawn, outbound first.
 
 **Routes near** (on the public map):
 With no card open, the routes a commuter can catch within 400 m, in a straight
-line, of their own place while the camera is on them, or of the centre circle
+line, of their own place while the camera is on them, or of the middle in sight
 once they have moved the map (the locate button brings their own place back).
 Every one, nearest place to board first, each route once: at a place both its
 directions board, the one the page's lists show by default. Shown as plain
@@ -366,16 +366,18 @@ opens, with Help make Para better last and no title or walk of their own. It
 rests on the map: nothing closes it, and it lights no routes; a card tapped
 opens its trip. A direction is boarded at its own start and at every place it
 passes, never at the place it goes to; a loop at every place. Only the modes
-the map's filter shows. With none within 400 m, or the map further out than
-zoom 12.5, Ways to explore our app is back. Worked out on the phone from the
-published map; the place never leaves it (ADR 0004).
+the map's filter shows, at any zoom. With none within 400 m, Ways to explore
+our app is back. Worked out on the phone from the published map; the place
+never leaves it (ADR 0004).
 _Avoid_: nearby stops, routes near me
 
-**Centre circle**:
-The ring at the centre of the map in sight, above the sheet, 400 m in radius on
-the ground, shown once the commuter moves the map: whose routes near the sheet
-offers. It hides while a card is open, and further out than zoom 12.5, where
-nothing is offered. A tilted map draws it squashed, as the ground lies.
+**Middle in sight**:
+The middle of the part of the public map the commuter can see: on a phone
+above the sheet or the explore cards, on a wide screen beside the panel on the
+left. Once the commuter moves the map, the routes near are those within 400 m
+of it, read again each time the map comes to rest, at any zoom. Nothing is
+drawn there.
+_Avoid_: centre circle
 
 **Stripe** (on the public map):
 A road mode's line on a road from zoom 15, in its card's colour, beside the

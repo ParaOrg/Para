@@ -1,21 +1,15 @@
 // The routes a commuter can catch near a point (src/features/routes/model/routes-nearby.ts, with
 // where each is boarded, boarding-places.ts) and which point the idle sheet offers them near
 // (nearby-from.ts): within 400 m only, nearest first, each route once, by the direction boarded
-// nearest, its own start included and never a box of the place it goes to; two at most; the map's
-// mode filter; when the point has moved enough to look again; the zoom past which nothing is
-// offered; and the ring a tilted map draws (src/features/routes/map/ground-ellipse.ts).
+// nearest, its own start included and never a box of the place it goes to; every route near; the
+// map's mode filter; when the point has moved enough to look again; and which point is listed
+// from: the commuter, or the middle of the map in sight once they moved it, at any zoom.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/routes-nearby-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  NEARBY_MIN_ZOOM,
-  hasMovedEnough,
-  routesNearby,
-} from '../../src/features/routes/model/routes-nearby.ts';
+import { hasMovedEnough, routesNearby } from '../../src/features/routes/model/routes-nearby.ts';
 import { nearbyFrom } from '../../src/features/routes/model/nearby-from.ts';
-import { groundEllipse } from '../../src/features/routes/map/ground-ellipse.ts';
-import { OPENING_ZOOM } from '../../src/features/routes/map/opening-view.ts';
 
 const AT = [121.0, 14.6];
 /** About this many metres north of AT: a degree of latitude is about 111 km. */
@@ -215,40 +209,11 @@ test('the routes are looked for again after 50 m, or as location goes on or off'
   assert.equal(hasMovedEnough(null, null), false);
 });
 
-test('the circle offers routes from where the public map opens, on a first pan', () => {
-  assert.ok(NEARBY_MIN_ZOOM <= OPENING_ZOOM, `${NEARBY_MIN_ZOOM} over ${OPENING_ZOOM}`);
-});
-
 test('near the commuter while the camera is on them; else where the map was moved to', () => {
   const on = { hasFix: true, isOnCommuter: true, hasMovedMap: true };
   assert.equal(nearbyFrom(on), 'commuter');
-  assert.equal(nearbyFrom({ ...on, isOnCommuter: false }), 'circle');
+  assert.equal(nearbyFrom({ ...on, isOnCommuter: false }), 'centre');
   assert.equal(nearbyFrom({ ...on, isOnCommuter: false, hasMovedMap: false }), 'commuter');
-  assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: true }), 'circle');
+  assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: true }), 'centre');
   assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: false }), null);
-});
-
-test('the ring: round on a flat map, squashed upright on a tilted one, turned with a skew', () => {
-  const close = (actual, expected) =>
-    assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} vs ${expected}`);
-  const flat = groundEllipse([100, 0], [0, -100]);
-  close(flat.rx, 100);
-  close(flat.ry, 100);
-  // Turned 30 degrees, still round.
-  const turned = groundEllipse(
-    [Math.cos(0.5) * 80, Math.sin(0.5) * 80],
-    [Math.sin(0.5) * 80, -Math.cos(0.5) * 80],
-  );
-  close(turned.rx, 80);
-  close(turned.ry, 80);
-  // Tilted half over: as wide, half as tall, not turned.
-  const tilted = groundEllipse([100, 0], [0, -50]);
-  close(tilted.rx, 100);
-  close(tilted.ry, 50);
-  close(tilted.turnDeg, 0);
-  // Squashed along the screen's height then turned a quarter: the long side stands upright.
-  const standing = groundEllipse([0, 100], [50, 0]);
-  close(standing.rx, 100);
-  close(standing.ry, 50);
-  close(Math.abs(standing.turnDeg), 90);
 });

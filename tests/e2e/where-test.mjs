@@ -16,7 +16,8 @@
 // a circle the size of its accuracy, and brings the camera to it 200 m on the scale bar
 // across, north up (TrackedLocation); the routes near them rest at the middle, a tap on the
 // empty map closing nothing, and keep them in one place as the list changes; a walk turns the
-// beam its way and the camera follows; a drag lets go (TrackOwnLocation) and a tap comes back; the
+// beam its way and the camera follows; a drag lets go (TrackOwnLocation), the routes near then
+// following the middle of the map in sight out at a city's zoom, and a tap comes back; the
 // next tap turns the camera the way the compass says, 200 m on the bar, at the
 // chosen view's tilt (TracksTheMapBasedOnCompassFacing), and turns with it; the
 // next puts north up again, and the next turns it again; an app camera move lets go; a route
@@ -318,8 +319,7 @@ check(
 );
 // The camera on them, the routes near them rest at the middle (NearbySheet), as the route list
 // opens: its sheet, plain RouteCards nearest first with no title, place, walk or footnote of their
-// own, then Help make Para better, and no Ways to explore. The centre circle stays hidden: it is
-// for a map they moved. Read child by child.
+// own, then Help make Para better, and no Ways to explore. Read child by child.
 const nearShape = () =>
   page.evaluate(() => {
     const sheet = document.querySelector('[data-testid="near"]:not([hidden])');
@@ -356,13 +356,12 @@ check(
 );
 const shape = await nearShape();
 check(
-  '  plain RouteCards near them, Help make Para better last; no Ways to explore, no circle',
+  '  plain RouteCards near them, Help make Para better last; no Ways to explore',
   shape?.children[0] === 'sr-heading' &&
     shape.children.length > 1 &&
     shape.children.slice(1).every((child) => child === 'near-origin') &&
     shape.isDonationLast &&
-    (await waysToExplore.count()) === 0 &&
-    (await page.locator('[data-testid="nearby-circle"][data-shown]').count()) === 0,
+    (await waysToExplore.count()) === 0,
   JSON.stringify(shape),
 );
 // It rests on the map: a tap on the empty map above it closes nothing and moves it nowhere.
@@ -552,6 +551,59 @@ check(
     (await overlay(page).count()) === 1,
   `the overlay ${overlayMoved ? 'on the new fix' : 'not on the new fix'}`,
 );
+// Moved off them, the routes near are those within 400 m of the middle of the map in sight, above
+// the routes near or the explore cards, read as the map comes to rest at any zoom: out at a city's
+// view they still follow it. Nothing is drawn there.
+/** The middle of the map in sight, on the map's canvas: above what stands along its foot. */
+const sightMiddle = () =>
+  page.evaluate(() => {
+    const map = window.__map.getContainer().getBoundingClientRect();
+    const foot = document.querySelector(
+      '[data-testid="near"]:not([hidden]), [data-testid="explore-cards"]',
+    );
+    const bottom = foot ? foot.getBoundingClientRect().top - map.top : map.height;
+    return [map.width / 2, bottom / 2];
+  });
+/** The camera at `zoom` with `at` under the middle of the map in sight, left at rest. */
+const lookAt = async (at, zoom) => {
+  const middle = await sightMiddle();
+  await page.evaluate(
+    ([lng, lat, z, [x, y]]) => {
+      const m = window.__map;
+      m.jumpTo({ center: [lng, lat], zoom: z });
+      // `at` is at the canvas's centre now: the map moved by what lies between it and the middle.
+      const c = m.project([lng, lat]);
+      m.jumpTo({ center: m.unproject([2 * c.x - x, 2 * c.y - y]) });
+    },
+    [at.longitude, at.latitude, zoom, middle],
+  );
+  await mapIdle(page);
+};
+const CITY_ZOOM = 11;
+await lookAt(north(P0, 1000), CITY_ZOOM);
+check(
+  '  moved off them, out at the city: nothing within 400 m of the middle in sight, Ways to explore',
+  await until(async () => (await nearShown()) === '1 0', 8000),
+  await nearShown(),
+);
+await lookAt(P0, CITY_ZOOM);
+check(
+  '  their corner under the middle in sight, as far out: the routes near it, at the middle',
+  (await until(async () => (await nearShown()) === '0 1', 8000)) &&
+    (await until(async () => restsMid(await nearRest()))),
+  `${await nearShown()}, ${JSON.stringify(await nearRest())}`,
+);
+check(
+  '  and nothing is drawn at the middle',
+  !(await page.getByTestId('nearby-centre').isVisible()),
+);
+await page.evaluate(
+  ([lng, lat, zoom]) => {
+    window.__map.jumpTo({ center: [lng, lat], zoom });
+  },
+  [after.longitude, after.latitude, after.zoom],
+);
+await mapIdle(page);
 // Google Maps' way (the owner's screenshots, 2026-10-01): the circle is the
 // fix's metres, so zoomed out it shrinks under the dot and is gone.
 await page.evaluate(() => {

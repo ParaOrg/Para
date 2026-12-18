@@ -1,10 +1,10 @@
 /*
  * Which point the public map's idle sheet offers routes near: the commuter's own place, or the
- * centre circle the map was moved to.
+ * middle of the map in sight once the map was moved.
  */
 
-/** The commuter's place, the circle's centre, or neither: nothing offered. */
-type NearbyFrom = 'commuter' | 'circle' | null;
+/** The commuter's place, the middle of the map in sight, or neither: nothing offered. */
+type NearbyFrom = 'commuter' | 'centre' | null;
 
 interface NearbyFromInputs {
   /** Location is on and a fix has come. */
@@ -17,11 +17,12 @@ interface NearbyFromInputs {
 
 /**
  * The camera on the commuter offers routes near them. Once they have moved the map off them, the
- * circle offers those where they look, location on or off; the locate button, bringing the camera
- * back, offers those near them again. With location off and the map never moved, nothing.
+ * middle of the map in sight offers those where they look, location on or off; the locate button,
+ * bringing the camera back, offers those near them again. With location off and the map never
+ * moved, nothing.
  */
 export function nearbyFrom({ hasFix, isOnCommuter, hasMovedMap }: NearbyFromInputs): NearbyFrom {
   if (hasFix && isOnCommuter) return 'commuter';
-  if (hasMovedMap) return 'circle';
+  if (hasMovedMap) return 'centre';
   return hasFix ? 'commuter' : null;
 }
