@@ -7,7 +7,6 @@ import { metresPerPixel } from '@/shared/utils/geo';
 
 import { useCursorGaze } from './cursor-gaze';
 import { useDotGaze, type Subject } from './dot-gaze';
-import { LocatorInUse } from './locator-in-use';
 import { DOT_PX, LocatorIndicatorOverlay, haloFor } from './locator-indicator-overlay';
 import type { Face, Mood } from './locator-mood';
 import { circleRadius, indicatorScale, type Fix } from './locator-rules';
@@ -24,7 +23,7 @@ interface LocatorOnMapProps {
   hushedAt?: { readonly current: number };
   /** A tap on the dot (locatorMood's `poke`). */
   onPoke: () => void;
-  /** The page works from the commuter's place; false: from elsewhere, and the overlay fades. */
+  /** The page works from the commuter's place; false: from elsewhere, and the dot lies dead. */
   isInUse?: boolean;
 }
 
@@ -79,19 +78,21 @@ export function LocatorOnMap({
     el.setAttribute('data-scale', scale.toFixed(2));
     el.setAttribute('data-heading', heading === null ? '' : String(Math.round(heading)));
   }, [el, fix.accuracy, haloPx, heading, scale]);
+  // Not in use, locator.css draws the dot dead: grey, still, X eyes. A placeholder look.
+  useEffect(() => {
+    el.setAttribute('data-in-use', String(isInUse));
+  }, [el, isInUse]);
   return createPortal(
-    <LocatorInUse isInUse={isInUse}>
-      <LocatorIndicatorOverlay
-        haloPx={haloPx}
-        beamDeg={heading}
-        scale={scale}
-        mood={mood}
-        face={face}
-        beat={beat}
-        gazeDeg={gazeDeg}
-        pokeable
-      />
-    </LocatorInUse>,
+    <LocatorIndicatorOverlay
+      haloPx={haloPx}
+      beamDeg={heading}
+      scale={scale}
+      mood={mood}
+      face={face}
+      beat={beat}
+      gazeDeg={gazeDeg}
+      pokeable
+    />,
     el,
   );
 }

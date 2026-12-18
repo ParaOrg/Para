@@ -364,10 +364,11 @@
 }
 
 /*
- * Not in use (LocatorInUse, `data-in-use="false"`): the routes near follow the map's middle, and
- * the commuter's dot lies dead — still, in the disabled grey (content-disabled), its eyes an X
- * each that neither move nor blink, whatever face or gaze it had. A placeholder look until the
- * owner designs one. The classes are named twice to outrank the cursor's and the faces' rules.
+ * Not in use (`data-in-use="false"` on the marker, LocatorOnMap): the routes near follow the
+ * map's middle, and the commuter's dot lies dead — still, in the disabled grey
+ * (content-disabled), its eyes an X each that neither move nor blink, whatever face or gaze it
+ * had. A placeholder look until the owner designs one. The classes are named twice to outrank
+ * the cursor's and the faces' rules.
  */
 [data-in-use='false'] .locator-dot.locator-dot[data-face] {
   animation: none;

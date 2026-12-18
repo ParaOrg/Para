@@ -567,14 +567,14 @@ check(
 /**
  * Which point the page works from, as drawn (placeholder looks): at the middle (MiddleInSight), the
  * solid dot or, while the map moves, the ghost with the commuter's dot's eyes looking about; and
- * the commuter's dot alive or dead (LocatorInUse): solid, grey, its eyes an X each, still.
+ * the commuter's dot alive or dead (data-in-use, LocatorOnMap): solid, grey, its eyes an X each, still.
  */
 const inUse = () =>
   page.evaluate(() => {
     const isShown = (el) => !!el && getComputedStyle(el).visibility === 'visible';
     const dot = document.querySelector('[data-testid="middle-in-sight-dot"]');
     const ghost = document.querySelector('[data-testid="middle-in-sight-ghost"]');
-    const own = document.querySelector('[data-testid="locator-overlay"] [data-in-use]');
+    const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
     const body = own?.querySelector('.locator-body');
     const eye = own?.querySelector('.locator-eye');
     const probe = document.createElement('span');
