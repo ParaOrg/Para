@@ -6,6 +6,7 @@ const envSchema = z.object({
   VITE_TURNSTILE_SITE_KEY: z.optional(z.string().check(z.minLength(1))),
   VITE_CONTRIBUTIONS: z.optional(z.enum(['0', '1'])),
   VITE_EMULATOR_RIDE: z.optional(z.enum(['0', '1'])),
+  VITE_GOOGLE_SIGN_IN: z.optional(z.enum(['0', '1'])),
 });
 
 const env = envSchema.safeParse(import.meta.env);
@@ -33,3 +34,10 @@ export const turnstileSiteKey: string | null =
  * driver holds the ride's notification itself.
  */
 export const isEmulatorRide: boolean = env.success && env.data.VITE_EMULATOR_RIDE === '1';
+
+/**
+ * Whether the contributor page offers Continue with Google (`VITE_GOOGLE_SIGN_IN=1`), once Google is
+ * set up in Supabase (.scratch/google-sign-in). Off unless set. Read here, not in shared/config:
+ * this file is in the page's own chunk, and a shared module it imported would be pulled in with it.
+ */
+export const isGoogleSignInOn: boolean = env.success && env.data.VITE_GOOGLE_SIGN_IN === '1';

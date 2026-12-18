@@ -2,6 +2,7 @@ import { signedInAccount, type Account } from './account';
 import { accountErrorOf, authError } from './account-errors';
 import { AccountError } from './account-problem';
 import type { ContributeClient } from './contribute-client';
+import { dropGoogleAttempt } from './google-attempt';
 import { requireClient } from './require-client';
 import {
   completeAccount,
@@ -92,6 +93,7 @@ export interface ResendSignUpCodeInput {
 export async function resendSignUpCode(input: ResendSignUpCodeInput): Promise<void> {
   try {
     const client = await requireClient();
+    dropGoogleAttempt();
     const { error } = await client.auth.updateUser(
       { email: input.email },
       { emailRedirectTo: confirmedLanding() },

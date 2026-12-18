@@ -8,12 +8,15 @@ import { addressWithoutAuthResult } from '../../src/features/contribute/account/
 
 const at = (search, hash) => ({ pathname: '/contribute/', search, hash });
 
-test("a confirmed email's tokens, and a refused link's error, are taken out", () => {
+test("a confirmed email's tokens, Google's code, and a refused link's error, are taken out", () => {
   for (const [search, hash] of [
     ['', '#access_token=a&refresh_token=b&type=email_change&expires_in=3600'],
     ['', '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid'],
     ['?error=access_denied&error_code=otp_expired', ''],
     ['?token_hash=abc&type=email_change', ''],
+    ['?code=3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f', ''],
+    ['?error=server_error&error_code=identity_already_exists', '#error=server_error'],
+    ['', '#error=access_denied'],
   ]) {
     assert.equal(addressWithoutAuthResult(at(search, hash)), '/contribute/', search + hash);
   }
