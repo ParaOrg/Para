@@ -1882,6 +1882,39 @@ export type Database = {
           },
         ]
       }
+      route_vote: {
+        Row: {
+          answer: string
+          created_at: string
+          route_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          created_at?: string
+          route_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          route_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "route_vote_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: false
+            referencedRelation: "route"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stop: {
         Row: {
           aliases: string[]

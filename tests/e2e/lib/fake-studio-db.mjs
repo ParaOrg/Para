@@ -44,6 +44,7 @@ const TABLES = [
   'stop',
   'draft',
   'editor_name',
+  'route_vote',
 ];
 const SKIPPED = ['select', 'order', 'offset', 'limit', 'columns', 'on_conflict'];
 const now = '2026-10-22T00:00:00+00:00';

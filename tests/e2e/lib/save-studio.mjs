@@ -105,6 +105,8 @@ export const tables = {
   contribution_use: [],
   // Which OSM relation a route was drawn from (ticket 06): insert and delete only, no update.
   osm_route_link: [],
+  // Commuters' votes (ADR 0017): an editor's trip card counts them, Yes, Maybe and No.
+  route_vote: [],
 };
 
 // Everything is placed from the data's own box: the empty ground east of it,

@@ -16,6 +16,14 @@ export const PlaceSearchBar = retryingLazy(() =>
   retryingImport(() => import('./place-search-bar'))().then((module) => module.PlaceSearchBar),
 );
 
+// The trip card's votes, fetched with the first trip opened: the opening page does not carry them,
+// nor the session handling a vote needs. Precached, as the toasts.
+export const TripVotes = retryingLazy(() =>
+  retryingImport(() => import('@/features/routes/votes/trip-votes'))().then(
+    (module) => module.TripVotes,
+  ),
+);
+
 // The cards shown while nothing is open, fetched with the page's first render: the opening page
 // does not carry them. Precached, as the toasts.
 export const ExploreCards = retryingLazy(() =>

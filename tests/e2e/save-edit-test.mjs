@@ -74,7 +74,28 @@ let w;
 await hintuan(at(-0.004, 0.006), 'Stand-in Phase');
 await approveAll();
 const phase = tables.stop.find((s) => s.name === 'Stand-in Phase');
+// Commuters' votes on the route (ADR 0017), which only an editor reads: counted by answer under
+// its facts, under 5 too, where the published map carries them only from 5.
+for (const [i, answer] of ['yes', 'yes', 'maybe', 'no'].entries()) {
+  const when = new Date().toISOString();
+  tables.route_vote.push({
+    user_id: `00000000-0000-4000-8000-00000000000${i}`,
+    route_id: outRoute.id,
+    answer,
+    created_at: when,
+    updated_at: when,
+  });
+}
 await openCard(OUT[1]);
+const counts = page.getByTestId('route-vote-counts');
+await waitFor(async () => (await counts.count()) === 1);
+check(
+  "the route's facts are followed by its votes, counted by answer for an editor",
+  (await counts.count()) === 1 &&
+    (await counts.innerText()).includes('Yes 2 · Maybe 1 · No 1 (4)') &&
+    (await counts.innerText()).includes('from 5 votes'),
+  (await counts.count()) === 1 ? await counts.innerText() : 'no counts',
+);
 await page.getByRole('button', { name: 'Edit route' }).click();
 await waitFor(async () => (await pointsShown()) > 0);
 await done();

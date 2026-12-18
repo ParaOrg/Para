@@ -21,7 +21,6 @@ import {
   useOffline,
 } from '@/features/published-map';
 import { HintuanCard } from '@/features/routes/cards/hintuan-card';
-import { TripCard } from '@/features/routes/cards/trip-card';
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
 import { lookAt } from '@/features/routes/map/look-at';
 import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
@@ -51,6 +50,7 @@ import { FilterOverLocate } from './filter-over-locate';
 import { ExploreCards, PageToasts, PlaceSearchBar } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
 import type { PageToastsProps, SaidNote } from './page-toasts';
+import { PublicTripCard } from './public-trip-card';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
@@ -279,31 +279,7 @@ export function PublicMapApp() {
               )}
             </>
           }
-          renderTrip={(trip) => (
-            <TripCard
-              direction={trip.direction}
-              directions={trip.directions}
-              hotspots={hotspots.hotspots}
-              timeline={trip.timeline}
-              livery={trip.livery}
-              onSwitch={trip.switchTrip}
-              onClose={trip.leaveTrip}
-              picked={trip.ride.pickedId}
-              pickedMetres={trip.pickedMetres}
-              pickedCode={trip.ride.pickedCode}
-              start={trip.ride.startId}
-              startCode={trip.ride.startCode}
-              onSetStart={trip.picking?.setStart}
-              onRemoveStart={trip.picking?.removeStart}
-              walk={trip.walk}
-              onPick={trip.picking?.pick}
-              onEnd={trip.picking?.end}
-              endPicked={trip.ride.endPicked}
-              dockRef={trip.tripDock}
-              height={trip.height}
-              onOtherRoute={trip.otherRoute}
-            />
-          )}
+          renderTrip={(trip) => <PublicTripCard trip={trip} hotspots={hotspots.hotspots} />}
           // A hotspot's card: HintuanCard (Figma 3854:12690), its boxes, the Selected one's routes
           // as RouteCards; hidden behind a trip picked from them, for the trip to go back to.
           renderPlace={(place) => (

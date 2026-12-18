@@ -8,6 +8,7 @@ import { CardActions } from './card-actions';
 import { DraftSignboards } from './draft-signboards';
 import { RouteExportPanel } from './route-export-panel';
 import { RouteFacts } from './route-facts';
+import { RouteVotesPanel } from './route-votes-panel';
 
 interface TripCardExtrasProps {
   /** The direction on the trip card. */
@@ -20,6 +21,8 @@ interface TripCardExtrasProps {
   hotspotsAlong: (directionId: string, line: readonly LngLat[]) => Hotspot[];
   /** A signed-in editor: Edit, Extend, Delete and the signboards show. */
   canEdit: boolean;
+  /** A signed-in editor, whether or not this route may be changed now: its votes show. */
+  isEditor?: boolean;
   /** Stands where the actions would be when an editor may not change the route. */
   notice?: ReactNode;
   onEdit: () => void;
@@ -33,7 +36,7 @@ interface TripCardExtrasProps {
 
 /**
  * What the editor adds under the trip card's tiles: the route's facts with
- * its Edit, Extend and Delete, the export, and the signboards.
+ * its Edit, Extend and Delete, its votes, the export, and the signboards.
  */
 export function TripCardExtras({
   direction,
@@ -42,6 +45,7 @@ export function TripCardExtras({
   hotspots,
   hotspotsAlong,
   canEdit,
+  isEditor = false,
   notice,
   onEdit,
   onExtend,
@@ -68,6 +72,7 @@ export function TripCardExtras({
           )
         }
       />
+      {isEditor && <RouteVotesPanel routeId={direction.routeId} />}
       <RouteExportPanel
         directions={directions.filter((v) => v.routeId === direction.routeId)}
         hotspots={hotspots}

@@ -16,10 +16,14 @@
 // box opens its card). The same from the route list. A card closed
 // by its own ✕ leaves no Back behind it. The address never changes. And on an Android phone,
 // the install prompt waits for the commuter: none while they type, hold a finger down or have a
-// card open, and once let go, none before the page has been left alone a moment.
+// card open, and once let go, none before the page has been left alone a moment. On the same
+// made-up map, the trip card's votes (ADR 0017): the route's confidence level from the published
+// map's votes, "Is this route right?" leading to Account signed out, and signed in a vote sent
+// with a renewed token, changed with another tap, and refused offline or by the Worker in words.
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
-import { BASE, bareStyle, emptyMapPoint, harness } from './lib/harness.mjs';
+import { BASE, bareStyle, emptyMapPoint, harness, waitFor } from './lib/harness.mjs';
+import { RENEWED, REFRESH_TOKEN, standInVotes, storedSession } from './lib/vote-stand-in.mjs';
 
 const NO_TILES = !!process.env.PARA_NO_TILES;
 const { check, tally } = harness();
@@ -113,10 +117,11 @@ const loop = (id, signboard, line) => ({
 const IKOT = loop('back-ikot', 'UP – Ikot', RING);
 const TOKI = loop('back-toki', 'UP – Toki', [...RING].reverse());
 
-/** The made-up map: these loops and the two boxes, each loop linked to both. */
-const fixtureOf = (loops) => ({
+/** The made-up map: these loops and the two boxes, each loop linked to both, and any votes. */
+const fixtureOf = (loops, routeVotes) => ({
   ...published,
   schema: SCHEMA,
+  route_votes: routeVotes,
   variants: loops.map((l) => l.variant),
   stops: PLACES.map(box),
   links: loops.flatMap((l) =>
@@ -137,7 +142,7 @@ const ANDROID =
   'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
 /** A phone on the made-up map, reached from a blank page: where Back leaves to. */
-const phone = async (loops, { userAgent } = {}) => {
+const phone = async (loops, { userAgent, routeVotes } = {}) => {
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 },
     deviceScaleFactor: 2,
@@ -146,7 +151,7 @@ const phone = async (loops, { userAgent } = {}) => {
     ...(userAgent ? { userAgent } : {}),
   });
   await context.route(/\/data\/index\.v\d+\.json(\?.*)?$/, (route) =>
-    route.fulfill(json(fixtureOf(loops))),
+    route.fulfill(json(fixtureOf(loops, routeVotes))),
   );
   for (const l of loops)
     await context.route(new RegExp(`/data/lines/${l.variant.id}\\.json`), (route) =>
@@ -452,6 +457,119 @@ const mapSettled = (page) =>
       isShown &&
       (await page.locator(PROMPT).getByRole('heading', { name: 'Welcome to Para' }).count()) === 1,
     `early ${isEarly}, shown ${isShown}`,
+  );
+  check('no page errors', errors.length === 0, errors.join('; '));
+  await context.close();
+}
+
+// ------------------------------- 6. the trip card's votes (ADR 0017), on the same made-up map
+// The route's confidence level for everyone, from the published map's votes; "Is this route
+// right?" signed out, then signed in against the Worker's stand-in (lib/vote-stand-in.mjs).
+const VOTES = { [IKOT.variant.route_id]: { yes: 5, maybe: 1, no: 0 } };
+const VOTES_ROW = '[data-testid="trip-votes"]';
+/** The contributor page signing in or renewing in another tab: its session stored, and said. */
+const signIn = (page, text) =>
+  page.evaluate((stored) => {
+    localStorage.setItem('para.contributor-auth', stored);
+    window.dispatchEvent(new window.StorageEvent('storage', { key: 'para.contributor-auth' }));
+  }, text);
+/** The trip opened and raised whole, its votes at its foot in view. */
+const openVotes = async (page) => {
+  await tapLine(page);
+  await page.locator(TRIP).waitFor({ timeout: 15000 });
+  const card = page.locator('[data-testid="card"]').first();
+  for (let i = 0; i < 3 && (await card.getAttribute('data-snap')) !== 'full'; i++) {
+    await raise(page, '[data-testid="card"]');
+  }
+  const row = page.locator(VOTES_ROW);
+  await row.waitFor({ timeout: 15000 });
+  await row.scrollIntoViewIfNeeded();
+  return row;
+};
+const statusOf = (row) => row.getByRole('status').innerText();
+{
+  const { context, page, errors } = await phone([IKOT], { routeVotes: VOTES });
+  const worker = await standInVotes(context);
+  const row = await openVotes(page);
+  check(
+    "the trip shows its route's confidence level to everyone, in words and with its votes",
+    (await row.getByTestId('route-confidence').innerText()).includes(
+      'Most riders say this route is right · 6 votes',
+    ),
+    await row.innerText(),
+  );
+  check(
+    '  signed out, "Is this route right?" leads to Account, with no answers to tap',
+    (await row.getByRole('link', { name: 'Sign in' }).getAttribute('href')) === '/contribute/' &&
+      (await row.getByRole('button', { name: 'Yes' }).count()) === 0,
+  );
+
+  // Signed in on the contributor page, its token spent: renewed through the Worker, then sent.
+  await signIn(page, storedSession({ seconds: 0 }));
+  await row.getByRole('button', { name: 'Yes' }).waitFor({ timeout: 5000 });
+  await row.getByRole('button', { name: 'Yes' }).click();
+  await waitFor(async () => (await statusOf(row)).startsWith('Thanks'));
+  const stored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('para.contributor-auth')),
+  );
+  check(
+    'signed in, Yes is sent with a renewed token, the old one spent and the new one stored',
+    worker.refreshes.join() === REFRESH_TOKEN &&
+      worker.votes.length === 1 &&
+      worker.votes[0].answer === 'yes' &&
+      worker.votes[0].routeId === IKOT.variant.route_id &&
+      worker.votes[0].token === RENEWED.access_token &&
+      stored.refresh_token === RENEWED.refresh_token &&
+      stored.user.email === RENEWED.user.email,
+    JSON.stringify({ refreshes: worker.refreshes, votes: worker.votes }),
+  );
+  check(
+    '  Yes shows pressed, and the row says how to change it',
+    (await row.getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')) === 'true' &&
+      (await statusOf(row)).includes('tap another answer to change it'),
+    await statusOf(row),
+  );
+  await row.getByRole('button', { name: 'No' }).click();
+  await waitFor(async () => worker.votes.length === 2);
+  await waitFor(async () => (await statusOf(row)).includes('you said No'));
+  check(
+    '  tapping No changes it: sent once, No pressed and Yes not',
+    worker.votes[1]?.answer === 'no' &&
+      (await row.getByRole('button', { name: 'No' }).getAttribute('aria-pressed')) === 'true' &&
+      (await row.getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')) === 'false',
+  );
+
+  await context.setOffline(true);
+  await row.getByRole('button', { name: 'Maybe' }).click();
+  await waitFor(async () => (await statusOf(row)).includes('offline'));
+  check(
+    'offline, Maybe is not sent: the row says so and what to do, and No stays the answer',
+    worker.votes.length === 2 &&
+      (await statusOf(row)).includes('Try again once') &&
+      (await row.getByRole('button', { name: 'No' }).getAttribute('aria-pressed')) === 'true',
+    await statusOf(row),
+  );
+  await context.setOffline(false);
+  check('no page errors', errors.length === 0, errors.join('; '));
+  await context.close();
+}
+{
+  // The Worker cannot take votes (a Preview, or the database away): said plainly, nothing pressed.
+  const { context, page, errors } = await phone([IKOT]);
+  await standInVotes(context, { answer: () => 'unavailable' });
+  await signIn(page, storedSession());
+  const row = await openVotes(page);
+  check(
+    'with fewer than 5 votes in the published map, no confidence level shows',
+    (await row.getByTestId('route-confidence').count()) === 0,
+  );
+  await row.getByRole('button', { name: 'Maybe' }).click();
+  await waitFor(async () => (await statusOf(row)).includes("couldn't be sent"));
+  check(
+    'a vote the Worker cannot take says so and to try again, and shows no answer as taken',
+    (await statusOf(row)).includes('Try again in a moment') &&
+      (await row.getByRole('button', { name: 'Maybe' }).getAttribute('aria-pressed')) === 'false',
+    await statusOf(row),
   );
   check('no page errors', errors.length === 0, errors.join('; '));
   await context.close();
