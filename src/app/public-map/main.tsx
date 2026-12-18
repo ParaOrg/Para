@@ -10,7 +10,7 @@ import { setMapFileStore } from '@/features/routes/published/fetch-index';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
 import { PageErrorScreen } from '@/shared/ui/page-error-screen';
 
-import { PublicMapApp } from './public-map-app.tsx';
+import { PublicMapWithTabs } from './public-map-with-tabs.tsx';
 
 /**
  * Where to send an auth result that arrived here, or null.
@@ -72,7 +72,7 @@ if (forwardTo) {
   createRoot(root).render(
     <StrictMode>
       <ErrorBoundary fallback={<PageError />}>
-        <PublicMapApp />
+        <PublicMapWithTabs />
       </ErrorBoundary>
     </StrictMode>,
   );

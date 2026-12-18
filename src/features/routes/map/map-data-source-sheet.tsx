@@ -151,7 +151,7 @@ export function MapDataSourceSheet({
           // eslint-disable-next-line react-hooks/refs -- close is handed over for a tap to call later, never called while the sheet renders
           <div className="px-4 pt-2">{children(close)}</div>
         )}
-        <ul className="flex flex-col px-4 pt-2 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <ul className="flex flex-col px-4 pt-2 pb-[max(2rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))]">
           {credits.map((credit) => (
             <li key={credit.href} className="border-border-primary not-last:border-b-0-6">
               <CreditLink credit={credit} />

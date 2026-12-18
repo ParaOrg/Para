@@ -1,0 +1,24 @@
+/*
+ * The app tabs' icons (app-tab-icon.tsx), used as masks so each is painted in the colour of the
+ * words beside it (currentColor), as the contributor page's toolbar has always drawn them. Files,
+ * not inline SVG, so they stay out of the pages' scripts. Record's and Account's are Figma's
+ * drawings; Map's is a stand-in until the owner draws one.
+ */
+.app-tab-icon {
+  display: block;
+  background-color: currentColor;
+  mask-repeat: no-repeat;
+  mask-size: 100% 100%;
+}
+
+.app-tab-icon-map {
+  mask-image: url('./map-tab-icon.svg');
+}
+
+.app-tab-icon-record {
+  mask-image: url('./record-tab-icon.svg');
+}
+
+.app-tab-icon-account {
+  mask-image: url('./account-tab-icon.svg');
+}

@@ -157,15 +157,15 @@ test('a full height that fills the screen slides to the top, and a drag never pa
   assert.equal(slide('full', LIST_SHAPE), '0px');
   assert.equal(
     slide(0.5, LIST_SHAPE),
-    'max(0px, min(calc(50% - env(safe-area-inset-bottom)), calc(100% - min(240px, 55%) - env(safe-area-inset-bottom))))',
+    'max(0px, min(calc(50% - var(--map-safe-bottom,env(safe-area-inset-bottom))), calc(100% - min(240px, 55%) - var(--map-safe-bottom,env(safe-area-inset-bottom)))))',
   );
   assert.equal(
     slideShowing(300, LIST_SHAPE),
-    'max(0px, calc(100% - 300px - env(safe-area-inset-bottom)))',
+    'max(0px, calc(100% - 300px - var(--map-safe-bottom,env(safe-area-inset-bottom))))',
   );
   assert.equal(
     slide('low', LIST_SHAPE),
-    'calc(100% - min(240px, 55%) - env(safe-area-inset-bottom))',
+    'calc(100% - min(240px, 55%) - var(--map-safe-bottom,env(safe-area-inset-bottom)))',
   );
 });
 
@@ -179,7 +179,7 @@ test("a shared height below a sheet's own Low still shows its Low: the route lis
   // 0.2 of an 844 map is 169 px, under the list's 240: it slides no lower than its Low.
   assert.match(
     slide(0.2, LIST_SHAPE),
-    /min\(calc\(80% - env\(safe-area-inset-bottom\)\), calc\(100% - min\(240px, 55%\)/,
+    /min\(calc\(80% - var\(--map-safe-bottom,env\(safe-area-inset-bottom\)\)\), calc\(100% - min\(240px, 55%\)/,
   );
   assert.equal(shownAt(0.2, H, heightsFor(H, LIST_SHAPE)), 240);
 });

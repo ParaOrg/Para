@@ -16,6 +16,7 @@ import { chromium } from 'playwright';
 
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
+import { openHistoryThroughAccount } from './lib/open-history.mjs';
 import { mapControlsInTabOrder } from './lib/tab-order.mjs';
 import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
 
@@ -106,14 +107,19 @@ async function signOut(page) {
     onSignIn.join(' | '),
   );
   check(
-    'with no account the page shows Sign in, Create an account and Forgot password, no way back to the map, and no Start',
+    'with no account the page shows Sign in, Create an account, Forgot password and a link Go to the map, and no Start',
     (await field(page, 'Email').count()) === 1 &&
       (await field(page, 'Password').count()) === 1 &&
       (await page.getByRole('button', { name: 'Sign in', exact: true }).count()) === 1 &&
       (await page.getByRole('button', { name: 'Create an account' }).count()) === 1 &&
       (await page.getByRole('button', { name: 'Forgot password' }).count()) === 1 &&
-      (await page.getByRole('button', { name: 'Back to the map' }).count()) === 0 &&
+      (await page.getByRole('link', { name: 'Go to the map' }).count()) === 1 &&
+      (await page.getByRole('link', { name: 'Go to the map' }).getAttribute('href')) === '/' &&
       (await SCREENS.start(page).count()) === 0,
+  );
+  check(
+    '  and no tabs: signed out, the page draws none, Go to the map standing in for the Map tab',
+    (await page.getByRole('navigation', { name: 'Screens' }).count()) === 0,
   );
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   check(
@@ -996,10 +1002,7 @@ const keepOnPhone = (page, key, stored) =>
   await isRenewing;
   // Meanwhile History lists the recording as on the phone: no send has begun on the stored
   // session.
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'History' })
-    .click();
+  await openHistoryThroughAccount(page);
   const card = page.getByRole('listitem').filter({ hasText: 'Fairview' });
   // Read once the card says where its recording is, on the phone or sending: the card can be there
   // before its words are drawn. Any other words still reach the check below, and fail it.
@@ -1159,10 +1162,7 @@ const keepOnPhone = (page, key, stored) =>
   // The check gives up (8 s), and supabase-js's renewal tries give up (30 s): moved on, not waited.
   await page.clock.fastForward(9000);
   await page.clock.fastForward(31_000);
-  await page
-    .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'History' })
-    .click();
+  await openHistoryThroughAccount(page);
   const card = page.getByRole('listitem').filter({ hasText: 'Fairview' });
   await card.getByText('Waiting for signal').waitFor({ timeout: 15000 });
   check(
