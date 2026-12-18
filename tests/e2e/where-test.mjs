@@ -548,6 +548,11 @@ const walkNow = () =>
   });
 /** The pale and the walk once both hold still: the trip's full line and the street walk come late. */
 const settledSplit = async () => {
+  // The street walk is looked for once the camera stops: more than its ends, or straight and lighter.
+  await until(async () => {
+    const { line, isLighter } = await walkNow();
+    return line.length > 2 || (line.length === 2 && isLighter);
+  }, 8000);
   let now = { pale: await lines('ride-rest'), walk: await walkNow() };
   for (let held = 0, tries = 0; held < 3 && tries < 24; tries++) {
     await page.waitForTimeout(250);
@@ -1544,6 +1549,66 @@ check(
   '  the dot on that middle, beside the panel, no ring',
   isDotOn(middleDot4),
   JSON.stringify(middleDot4),
+);
+// A route near opened there, on the wide screen and from the middle, not the commuter: the walk
+// from that middle to where the route is boarded, settled along the streets or straight and
+// lighter, and the line behind there in the pale, meeting the walk.
+/** The walk, whether it is drawn lighter, and the pale, off the map's own sources. */
+const fromYou4 = () =>
+  page4.evaluate(async () => {
+    const m = window.__map;
+    const paths = async (id) =>
+      ((await m.getSource(id)?.getData())?.features ?? []).flatMap((f) =>
+        f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates],
+      );
+    const opacity = m.getLayer('walk-to-board-line')
+      ? m.getPaintProperty('walk-to-board-line', 'line-opacity')
+      : null;
+    return {
+      walk: (await paths('walk-to-board'))[0] ?? [],
+      isLighter: typeof opacity === 'number' && opacity < 1,
+      pale: await paths('ride-rest'),
+    };
+  });
+/** The walk looked for along the streets: more than its two ends, or the lighter straight line. */
+const isWalkSettled = (seen) => seen.walk.length > 2 || (seen.walk.length === 2 && seen.isLighter);
+let opened4 = null;
+for (let i = 0; i < 6 && opened4 === null; i++) {
+  const row = page4.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
+  if (!(await row.count())) break;
+  await row.click();
+  if (!(await until(async () => (await cardUp4.count()) > 0, 3000))) break;
+  await until(async () => isWalkSettled(await fromYou4()), 8000);
+  const seen = await fromYou4();
+  // A loop has no way behind: the next route near.
+  if (seen.pale.length > 0 || i === 5) opened4 = seen;
+  for (let k = 0; k < 3 && opened4 === null && (await cardUp4.count()) > 0; k++) {
+    await page4.keyboard.press('Escape');
+    await page4.waitForTimeout(400);
+  }
+}
+const P0_AT4 = [P0.longitude, P0.latitude];
+check(
+  '  a route near opened there: a walk from that middle, along the streets or straight and lighter',
+  !!opened4 &&
+    opened4.walk.length >= 2 &&
+    metres(opened4.walk[0], P0_AT4) < 15 &&
+    isWalkSettled(opened4) &&
+    opened4.walk.length > 2 !== opened4.isLighter,
+  JSON.stringify(
+    opened4 && {
+      from: opened4.walk[0],
+      points: opened4.walk.length,
+      isLighter: opened4.isLighter,
+    },
+  ),
+);
+check(
+  '  its line split where it is boarded: the pale behind meets the walk',
+  !!opened4 && opened4.pale.some((path) => metres(path.at(-1), opened4.walk.at(-1)) < 5),
+  JSON.stringify(
+    opened4 && { walkEnd: opened4.walk.at(-1), paleEnds: opened4.pale.map((p) => p.at(-1)) },
+  ),
 );
 await ctx4.close();
 

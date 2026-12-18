@@ -28,32 +28,51 @@ interface Found {
   walk: StreetWalk;
 }
 
+/** The basemap's source, whose streets the walk is found along (walk-ways-around.ts). */
+const BASEMAP = 'openmaptiles';
+
+/** The camera still and the basemap's tiles in sight all in, so the streets round both ends are there. */
+function isSettled(map: MapLibreMap): boolean {
+  return !map.isMoving() && (!map.getSource(BASEMAP) || map.isSourceLoaded(BASEMAP));
+}
+
 /**
- * The walk between `ends` along the streets: the straight line at first, then, once the map has
- * settled after its move and loaded the streets round both ends, the walk along them, worked out
- * once for those ends (kept as one object while they stay put, useFromYou). Null with no ends.
+ * The walk between `ends` along the streets: the straight line at first, then, once the camera has
+ * stopped and the tiles round both ends are in, the walk along them, worked out once for those
+ * ends (kept as one object while they stay put, useFromYou). Null with no ends. Looked for at each
+ * frame drawn, not at MapLibre's `idle`: a trip's flowing arrows draw a frame each tick, so the
+ * map is never idle while one is open.
  */
 export function useStreetWalk(map: MapLibreMap | null, ends: WalkEnds | null): DrawnWalk | null {
   const [found, setFound] = useState<Found | null>(null);
   useEffect(() => {
     if (!map || !ends) return;
     let isGone = false;
-    const { start, end } = ends;
-    const handleIdle = () => {
-      loadStreetWalk()
-        .then(({ streetWalkAround }) => {
-          if (!isGone) setFound({ ends, walk: streetWalkAround(map, start, end) });
-        })
-        .catch((error: unknown) => {
-          console.warn('The walk along the streets could not be loaded; it stays straight.', error);
-        });
+    let markSettled: (() => void) | null = null;
+    const settled = new Promise<void>((resolve) => {
+      markSettled = resolve;
+    });
+    const handleRender = () => {
+      if (!isSettled(map)) return;
+      map.off('render', handleRender);
+      markSettled?.();
     };
-    map.once('idle', handleIdle);
-    // A map already at rest renders no frame, so would never be idle again without one.
+    map.on('render', handleRender);
+    // A map at rest draws no frame till asked.
     map.triggerRepaint();
+    const { start, end } = ends;
+    // Fetched while the camera moves, run once it has settled.
+    Promise.all([loadStreetWalk(), settled])
+      .then(([{ streetWalkAround }]) => {
+        if (!isGone) setFound({ ends, walk: streetWalkAround(map, start, end) });
+      })
+      .catch((error: unknown) => {
+        console.warn('The walk along the streets could not be loaded; it stays straight.', error);
+        if (!isGone) setFound({ ends, walk: straightWalk(ends) });
+      });
     return () => {
       isGone = true;
-      map.off('idle', handleIdle);
+      map.off('render', handleRender);
     };
   }, [map, ends]);
   // One object while the walk stays the same, so the map is given it once (WalkToBoard).
@@ -66,9 +85,16 @@ function drawn(ends: WalkEnds | null, found: Found | null): DrawnWalk | null {
     const { coordinates, metres, straightBecause } = found.walk;
     return { line: coordinates, metres, isStraight: straightBecause !== null };
   }
+  // Drawn plain until the streets have been looked at: lighter only once none are found.
+  const { coordinates, metres } = straightWalk(ends);
+  return { line: coordinates, metres, isStraight: false };
+}
+
+/** The straight line between `ends`, as streetWalk gives it when the streets give none. */
+function straightWalk({ start, end }: WalkEnds): StreetWalk {
   return {
-    line: [ends.start, ends.end],
-    metres: haversine(ends.start, ends.end),
-    isStraight: false,
+    coordinates: [start, end],
+    metres: haversine(start, end),
+    straightBecause: 'no-streets',
   };
 }
