@@ -3,7 +3,11 @@ import { Suspense, useLayoutEffect, useState } from 'react';
 
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import { MiddleInSight } from '@/features/routes/map/middle-in-sight';
+import type { FromYouState } from '@/features/routes/map/use-from-you';
+import { useFromYouCamera } from '@/features/routes/map/use-from-you-camera';
+import { WalkToBoard } from '@/features/routes/map/walk-to-board';
 import type { WayRule } from '@/features/routes/model/departures';
+import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
 import type { Direction } from '@/features/routes/model/routes';
 import type { NearbyPlace } from '@/features/routes/model/routes-nearby';
@@ -21,22 +25,25 @@ interface IdleSheetProps {
   places: readonly NearbyPlace<Direction>[];
   /** The page's way round (useNearerWay), as its lists go. */
   way: WayRule;
-  /** Whether a route list, a hotspot's card or a trip is up, and the height one opens at. */
-  cards: { open: boolean; setIdleSnap: (snap: Snap) => void };
-  /** A route near picked: its trip, as a RouteCard anywhere opens it. */
-  onRoute: (v: Direction, livery: Livery) => void;
-  /** "Turn on location…" tapped (ExploreCards). */
+  /** Whether a route list, a hotspot's card or a trip is up, its height, and the one cards open at. */
+  cards: { open: boolean; snap: Snap; setIdleSnap: (snap: Snap) => void };
+  /** The cards' camera (useCardCamera): a route near's trip from here (useFromYou), the sheet on show. */
+  camera: { fromYou: FromYouState; openSheet: () => HTMLElement | null };
+  /** "Turn on location…" tapped (ExploreCards), and the camera back on the commuter. */
   onLocate: () => void;
 }
 
 /**
  * The public map with nothing open. With routes near the commuter or the middle of the map in
- * sight (MiddleInSight, its dot drawn there once the map is moved), their sheet (NearbySheet), resting at the middle
- * (TRIP_OPENS_AT) as a list a line's tap opens does, and where it was left while the routes
- * change; with none, the ways to explore and the donation card (ExploreCards). Always drawn, so
- * MiddleInSight hears a move made while a card is up, and each sheet's rest outlives the cards.
+ * sight (MiddleInSight, its dot drawn there once the map is moved), their sheet (NearbySheet),
+ * resting at the middle (TRIP_OPENS_AT) as a list a line's tap opens does, and where it was left
+ * while the routes change; with none, the ways to explore and the donation card (ExploreCards).
+ * Always drawn, so MiddleInSight hears a move made while a card is up, and each sheet's rest
+ * outlives the cards. A route near tapped opens its trip from where the list was measured: the
+ * walk to where it is boarded (WalkToBoard) and the camera on both (useFromYouCamera), until the
+ * cards close and the camera goes back.
  */
-export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: IdleSheetProps) {
+export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: IdleSheetProps) {
   // Whole on a first visit, then Low once a card has opened: back from a card, Low.
   const [rest, setRest] = useState<ExploreRest>('open');
   if (cards.open && rest === 'open') setRest('low');
@@ -47,6 +54,18 @@ export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: 
   useLayoutEffect(() => {
     if (isNearShown) setIdleSnap(nearSnap);
   }, [isNearShown, nearSnap, setIdleSnap]);
+  const { fromYou, openSheet } = camera;
+  useFromYouCamera(map, {
+    fromYou,
+    dock: openSheet,
+    snap: cards.snap,
+    isCardOpen: cards.open,
+    onBackToCommuter: onLocate,
+  });
+  const handleRoute = (v: Direction, livery: Livery, board: Hotspot) => {
+    if (near.at)
+      fromYou.open(v, livery, { start: near.at, isFromCommuter: near.isAtCommuter, board });
+  };
   return (
     <>
       <MiddleInSight
@@ -55,6 +74,7 @@ export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: 
         onMoved={near.handleMoved}
         onSettle={near.handleSettle}
       />
+      {map && <WalkToBoard map={map} walk={fromYou.walk} />}
       {/* Hidden, not let go, behind a trip opened from it: the trip's focus goes back to its row. */}
       {places.length > 0 && (
         <NearbySheet
@@ -62,7 +82,7 @@ export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: 
           places={places}
           way={way}
           height={{ snap: nearSnap, onSnap: setNearSnap }}
-          onRoute={onRoute}
+          onRoute={handleRoute}
         />
       )}
       {!cards.open && places.length === 0 && (

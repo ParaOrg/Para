@@ -6,6 +6,7 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { clearOfSheet } from './sheet-room';
+import { useFromYou } from './use-from-you';
 import { useOverview } from './use-overview';
 import { useCameraBefore, useRideOverview } from './use-overviews';
 import { useRideTo } from './use-ride-to';
@@ -151,6 +152,8 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
       ? `cards:${saved.highlight.ids.join(',')}`
       : cards.choosing && `list:${saved.litDirections.map((v) => v.id).join(',')}`;
   const overviewButton = useOverview(cam, framing || null, framed(), openSheet, cards.snap);
+  // A route opened from Routes near: the walk to where it is boarded, its line split there.
+  const fromYou = useFromYou(saved.directions, saved.selected, hotspots.hotspots, cards.openTrip);
 
   return {
     root,
@@ -159,6 +162,7 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
     ride,
     openSheet,
     overviewButton,
+    fromYou,
 
     /** Where the commuter's own position sits as the camera follows it: clear of the card on show. */
     clearOfOpen: (): [number, number] =>

@@ -333,7 +333,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
           places={nearPlaces}
           cards={cards}
           way={nearer.way}
-          onRoute={camera.openTrip}
+          camera={camera}
           onLocate={() => locator.current?.locate()}
         />
       </div>

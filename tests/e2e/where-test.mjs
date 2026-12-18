@@ -15,7 +15,8 @@
 // there is no overlay until asked; asking shows the overlay at the fix over
 // a circle the size of its accuracy, and brings the camera to it 200 m on the scale bar
 // across, north up (TrackedLocation); the routes near them rest at the middle, a tap on the
-// empty map closing nothing, and keep them in one place as the list changes; a walk turns the
+// empty map closing nothing, and keep them in one place as the list changes; one opened shows the
+// walk to where it is boarded and its line split there, Vice Versa turning it; a walk turns the
 // beam its way and the camera follows; a drag lets go (TrackOwnLocation), the routes near then
 // following the middle of the map in sight out at a city's zoom, its dot on it with no ring,
 // and a tap comes back; the
@@ -487,6 +488,114 @@ check(
   JSON.stringify(focusBack),
 );
 await until(async () => (await centred(page, P0)) < 4);
+await mapIdle(page);
+
+// A route near opened from them (useFromYou): a dotted walk from their place to where the route is
+// boarded, its time at 80 m a minute, the line behind that place in the trip's pale, the camera on
+// the walk above the sheet; Vice Versa splits the other way at the same place, the walk kept; and
+// closed, the camera is back on them, following. Read off the map's own sources. The walk ends on
+// the line, a little past the 400 m its place is measured to.
+const lines = (id) =>
+  page.evaluate(async (id) => {
+    const data = await window.__map?.getSource(id)?.getData();
+    return (data?.features ?? []).flatMap((f) =>
+      f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates],
+    );
+  }, id);
+/** Metres between two points here, flat. */
+const metres = (a, b) => Math.hypot((a[0] - b[0]) / M_LNG, (a[1] - b[1]) / M_LAT);
+/** Metres from `p` to the nearest point of any of `paths`. */
+const offPaths = (p, paths) => {
+  let best = Infinity;
+  for (const path of paths)
+    for (let i = 1; i < path.length; i++) {
+      const [a, c] = [path[i - 1], path[i]];
+      const [dx, dy] = [(c[0] - a[0]) / M_LNG, (c[1] - a[1]) / M_LAT];
+      const [px, py] = [(p[0] - a[0]) / M_LNG, (p[1] - a[1]) / M_LAT];
+      const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(px - t * dx, py - t * dy));
+    }
+  return best;
+};
+/** Whether a point is on the map in sight, above the sheet on show. */
+const inSight = (p) =>
+  page.evaluate(([lng, lat]) => {
+    const at = window.__map.project([lng, lat]);
+    const map = window.__map.getContainer().getBoundingClientRect();
+    const sheet = document.querySelector('[data-floats]:not([hidden])')?.getBoundingClientRect();
+    return (
+      at.x >= 0 && at.x <= map.width && at.y >= 0 && at.y <= (sheet?.top ?? map.bottom) - map.top
+    );
+  }, p);
+const closeCards = async () => {
+  for (let i = 0; i < 3 && (await tripUp.count()) + (await listUp.count()) > 0; i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+  }
+};
+let fromYou = null;
+for (let i = 0; i < 6 && fromYou === null; i++) {
+  const row = page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
+  if (!(await row.count())) break;
+  await row.click();
+  if (!(await until(async () => (await tripUp.count()) > 0, 3000))) break;
+  await cardsSettled(page).catch(() => {});
+  await mapIdle(page);
+  const walk = (await lines('walk-to-board'))[0] ?? [];
+  const pale = await lines('ride-rest');
+  const flip = tripUp.getByTestId('trip-ends-switch');
+  if (walk.length === 2 && pale.length > 0 && (await flip.count()) && (await flip.isEnabled())) {
+    const time = await page.getByTestId('walk-time').textContent();
+    const sighted = [await inSight(walk[0]), await inSight(walk[1])];
+    await flip.click();
+    const turned = (await until(
+      async () => JSON.stringify(await lines('ride-rest')) !== JSON.stringify(pale),
+      3000,
+    ))
+      ? await lines('ride-rest')
+      : pale;
+    fromYou = { walk, pale, time, sighted, turned, walkAfter: (await lines('walk-to-board'))[0] };
+  }
+  await closeCards();
+  await until(async () => restsMid(await nearRest()), 3000);
+}
+const walkM = fromYou ? metres(fromYou.walk[0], fromYou.walk[1]) : 0;
+check(
+  '  a route near opened: a walk from their place to where it is boarded, its time at 80 m a minute',
+  !!fromYou &&
+    metres(fromYou.walk[0], [P0.longitude, P0.latitude]) < 5 &&
+    walkM <= 450 &&
+    fromYou.time === `${Math.max(1, Math.round(walkM / 80))} min walk`,
+  JSON.stringify(fromYou && { walk: fromYou.walk, walkM: Math.round(walkM), time: fromYou.time }),
+);
+check(
+  '  the line behind that place in the pale, meeting the walk; the camera on the walk, above the sheet',
+  !!fromYou &&
+    fromYou.pale.some((path) => metres(path.at(-1), fromYou.walk[1]) < 5) &&
+    fromYou.sighted.every(Boolean),
+  JSON.stringify(fromYou && { ends: fromYou.pale.map((p) => p.at(-1)), sighted: fromYou.sighted }),
+);
+check(
+  '  Vice Versa: the split turns, the way that was behind now ahead, and the walk stays',
+  !!fromYou &&
+    JSON.stringify(fromYou.walkAfter) === JSON.stringify(fromYou.walk) &&
+    fromYou.turned !== fromYou.pale &&
+    fromYou.turned.length > 0 &&
+    offPaths(fromYou.pale[0][0], fromYou.turned) > 30,
+  JSON.stringify(
+    fromYou && {
+      behindFrom: fromYou.pale[0][0],
+      offTurned: Math.round(offPaths(fromYou.pale[0][0], fromYou.turned)),
+    },
+  ),
+);
+check(
+  '  closed: the routes near again, the camera back on them, following',
+  (await until(async () => (await centred(page, P0)) < 4, 8000)) &&
+    (await mode()) === 'TrackedLocation' &&
+    restsMid(await nearRest()),
+  `${(await centred(page, P0)).toFixed(1)} px off, ${await mode()}`,
+);
 await mapIdle(page);
 
 // A walk east at 2 m/s: one fix a second.

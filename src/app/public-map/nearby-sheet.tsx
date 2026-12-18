@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { NearbyRoutes } from '@/features/routes/cards/nearby-routes';
 import { ROUTE_SHEET_SHAPE } from '@/features/routes/cards/route-sheet-shape';
 import type { WayRule } from '@/features/routes/model/departures';
+import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
 import type { Direction } from '@/features/routes/model/routes';
 import type { NearbyPlace } from '@/features/routes/model/routes-nearby';
@@ -19,8 +20,8 @@ interface NearbySheetProps {
   way: WayRule;
   /** Where it rests, kept by the page: the height the next card opens at too (useCardStack). */
   height: SheetHeight;
-  /** A route picked: its trip, as a RouteCard anywhere opens it. */
-  onRoute: (v: Direction, livery: Livery) => void;
+  /** A route picked: its trip from the place it is boarded (useFromYou). */
+  onRoute: (v: Direction, livery: Livery, board: Hotspot) => void;
 }
 
 /**
@@ -43,9 +44,9 @@ export function NearbySheet({ hidden, places, way, height, onRoute }: NearbyShee
     if (row?.isConnected && (now === null || now === document.body))
       row.focus({ preventScroll: true });
   }, [hidden]);
-  const handleRoute = (v: Direction, livery: Livery) => {
+  const handleRoute = (v: Direction, livery: Livery, board: Hotspot) => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    onRoute(v, livery);
+    onRoute(v, livery, board);
   };
   return (
     <BottomSheet

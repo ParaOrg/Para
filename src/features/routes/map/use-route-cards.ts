@@ -100,8 +100,9 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
   // The camera with the cards: a hintuan picked on the trip, gliding there; the camera from
   // before a hotspot's card was picked, back as it is let go.
   const camera = useCardCamera(map, saved, hotspots, cards, { tipId });
-  // A picked hintuan's ride flowing only as far as there.
-  const { ridden, startId } = camera.ride;
+  // A picked hintuan's ride flowing only as far as there; with no pick, a route near's split.
+  const { startId } = camera.ride;
+  const ridden = camera.ride.ridden ?? (startId === null ? camera.fromYou.ridden : null);
   const rides = useLitRides(
     map,
     saved,

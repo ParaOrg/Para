@@ -364,8 +364,13 @@ directions board, the one the page's lists show by default. Shown as plain
 RouteCards in the route list's own sheet, resting at the middle as the list
 opens, with Help make Para better last and no title or walk of their own. It
 rests on the map: nothing closes it, and it lights no routes; a card tapped
-opens its trip. A direction is boarded at its own start and at every place it
-passes, never at the place it goes to; a loop at every place. Only the modes
+opens its trip from where the list was measured: a dotted walk, with its
+time at 80 m a minute, to the place it is boarded, the line ahead of there in
+the card's colour and behind it in the card's pale, the camera on the walk and
+the way ahead; Vice Versa turns the split and keeps the walk, and closing it
+brings the camera back. The walk is straight for now. A direction is boarded
+at its own start and at every place it passes, never at the place it goes to;
+a loop at every place. Only the modes
 the map's filter shows. At any zoom, with none within 400 m, Ways to explore
 our app is back. Worked out on the phone from the published map; the place
 never leaves it (ADR 0004).

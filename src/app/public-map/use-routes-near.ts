@@ -1,14 +1,16 @@
 import { useState } from 'react';
 
-import { nearbyFrom } from '@/features/routes/model/nearby-from';
+import { nearbyFrom, nearbyPoint } from '@/features/routes/model/nearby-from';
 import { hasMovedEnough } from '@/features/routes/model/routes-nearby';
 import type { LngLat } from '@/shared/utils/geo';
 
 export interface RoutesNear {
   /** Offered round the middle of the map in sight: the map was moved off them (nearbyFrom). */
   isFromMiddle: boolean;
-  /** The point routes are offered near; null until there is one. */
+  /** The point routes are offered near (nearbyPoint), where one opened starts; null until one. */
   at: LngLat | null;
+  /** That point is the commuter's own place, not the middle in sight. */
+  isAtCommuter: boolean;
   /** The commuter's place as CommuterLocation tells it: the first fix, then each 50 m. */
   locate: (at: LngLat | null) => void;
   /** Whether the camera is on the commuter (CommuterLocation's onFollowingChange). */
@@ -34,8 +36,7 @@ export function useRoutesNear(): RoutesNear {
   const [hasMovedMap, setHasMovedMap] = useState(false);
   const [middleAt, setMiddleAt] = useState<LngLat | null>(null);
   const live = nearbyFrom({ hasFix: commuterAt !== null, isOnCommuter, hasMovedMap });
-  const isBeforeRest = live === 'middle' && middleAt === null;
-  const from = isBeforeRest && commuterAt ? 'commuter' : live;
+  const point = nearbyPoint(live, commuterAt, middleAt);
 
   const handleSettle = (at: LngLat) =>
     setMiddleAt((last) => (hasMovedEnough(last, at) ? at : last));
@@ -47,7 +48,8 @@ export function useRoutesNear(): RoutesNear {
 
   return {
     isFromMiddle: live === 'middle',
-    at: from === 'commuter' ? commuterAt : from === 'middle' ? middleAt : null,
+    at: point.at,
+    isAtCommuter: point.from === 'commuter',
     locate: setCommuterAt,
     handleFollowing,
     handleMoved: () => setHasMovedMap(true),
