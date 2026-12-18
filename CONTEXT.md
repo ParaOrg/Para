@@ -360,7 +360,10 @@ With no card open, the routes a commuter can catch within 400 m, in a straight
 line, of their own place while the camera is on them, or of the middle in sight
 once they have moved the map (the locate button brings their own place back).
 Every one, nearest place to board first, each route once: at a place both its
-directions board, the one the page's lists show by default. Shown as plain
+directions board, the one the page's lists show by default. A route that stops
+anywhere counts too when its line passes within 400 m, though its places are
+further: it is offered at its nearest place to board, in order of how near its
+line passes. Shown as plain
 RouteCards in the route list's own sheet, resting at the middle as the list
 opens, with Help make Para better last and no title or walk of their own. It
 rests on the map: nothing closes it, and it lights no routes; a card tapped
