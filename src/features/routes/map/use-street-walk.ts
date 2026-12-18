@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { haversine, type LngLat } from '@/shared/utils/geo';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
-import type { StreetWalk } from '../geo/street-walk';
+import type { StraightReason, StreetWalk } from '../geo/street-walk';
 
 // The street walk's search: not in the code the page opens with (street-walk-around.ts).
 const loadStreetWalk = retryingImport(() => import('./street-walk-around'));
@@ -21,6 +21,8 @@ export interface DrawnWalk {
   metres: number;
   /** No walk along the streets was found: the straight line, drawn lighter. */
   isStraight: boolean;
+  /** Why it is straight (streetWalk); null along the streets, or before the streets are looked at. */
+  straightBecause: StraightReason | null;
 }
 
 interface Found {
@@ -83,11 +85,11 @@ function drawn(ends: WalkEnds | null, found: Found | null): DrawnWalk | null {
   if (!ends) return null;
   if (found?.ends === ends) {
     const { coordinates, metres, straightBecause } = found.walk;
-    return { line: coordinates, metres, isStraight: straightBecause !== null };
+    return { line: coordinates, metres, isStraight: straightBecause !== null, straightBecause };
   }
   // Drawn plain until the streets have been looked at: lighter only once none are found.
   const { coordinates, metres } = straightWalk(ends);
-  return { line: coordinates, metres, isStraight: false };
+  return { line: coordinates, metres, isStraight: false, straightBecause: null };
 }
 
 /** The straight line between `ends`, as streetWalk gives it when the streets give none. */

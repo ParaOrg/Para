@@ -63,7 +63,14 @@ export function WalkToBoard({ map, ends }: WalkToBoardProps) {
       type: 'FeatureCollection',
       features:
         coordinates.length > 1
-          ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }]
+          ? [
+              {
+                type: 'Feature',
+                // Why a walk is straight, read off the map when it is looked into.
+                properties: { straightBecause: walk?.straightBecause ?? null },
+                geometry: { type: 'LineString', coordinates },
+              },
+            ]
           : [],
     });
   }, [map, walk, routesReady]);

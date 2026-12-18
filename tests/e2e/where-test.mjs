@@ -74,6 +74,58 @@ const camera = (page) =>
       bearing: m.getBearing(),
     };
   });
+/** The walk to a route opened from Routes near: its line, whether drawn lighter, and why straight. */
+const walkOn = (page) =>
+  page.evaluate(async () => {
+    const map = window.__map;
+    const feature = (await map?.getSource('walk-to-board')?.getData())?.features?.[0];
+    const opacity = map?.getLayer('walk-to-board-line')
+      ? map.getPaintProperty('walk-to-board-line', 'line-opacity')
+      : null;
+    return {
+      line: feature?.geometry.coordinates ?? [],
+      isLighter: typeof opacity === 'number' && opacity < 1,
+      because: feature?.properties?.straightBecause ?? null,
+    };
+  });
+/**
+ * What the street walk had to go on round `start` and `end` (walkWaysAround): the zoom, the
+ * basemap's sources and the one its streets come from, how many street features each zoom's tiles
+ * hold, and whether the deepest tiles at both ends are loaded.
+ */
+const streetsAround = (page, start, end) =>
+  page.evaluate(
+    ([a, b]) => {
+      const map = window.__map;
+      const style = map.getStyle();
+      const streetSources = [
+        ...new Set(
+          style.layers.filter((l) => l['source-layer'] === 'transportation').map((l) => l.source),
+        ),
+      ];
+      const features = map.getSource('openmaptiles')
+        ? map.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation' })
+        : [];
+      const byZoom = {};
+      for (const f of features) byZoom[f._z] = (byZoom[f._z] ?? 0) + 1;
+      const deepest = new Set(features.filter((f) => f._z === 14).map((f) => `${f._x}/${f._y}`));
+      const tileOf = ([lng, lat]) => {
+        const n = 2 ** 14;
+        const rad = (lat * Math.PI) / 180;
+        const x = Math.floor(((lng + 180) / 360) * n);
+        const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
+        return `${x}/${y}`;
+      };
+      return {
+        zoom: Math.round(map.getZoom() * 100) / 100,
+        sources: Object.keys(style.sources),
+        streetSources,
+        byZoom,
+        endsLoaded: [deepest.has(tileOf(a)), deepest.has(tileOf(b))],
+      };
+    },
+    [start, end],
+  );
 /** Where the fix is on the screen, against where the camera aims (the map's centre, offset clear of any card). */
 const onScreen = (page, p) =>
   page.evaluate(
@@ -536,16 +588,7 @@ const closeCards = async () => {
 };
 let fromYou = null;
 /** The walk's line and whether it is drawn lighter (no walk along the streets found). */
-const walkNow = () =>
-  page.evaluate(async () => {
-    const map = window.__map;
-    const data = await map?.getSource('walk-to-board')?.getData();
-    const line = data?.features?.[0]?.geometry.coordinates ?? [];
-    const opacity = map?.getLayer('walk-to-board-line')
-      ? map.getPaintProperty('walk-to-board-line', 'line-opacity')
-      : null;
-    return { line, isLighter: typeof opacity === 'number' && opacity < 1 };
-  });
+const walkNow = () => walkOn(page);
 /** The pale and the walk once both hold still: the trip's full line and the street walk come late. */
 const settledSplit = async () => {
   // The street walk is looked for once the camera stops: more than its ends, or straight and lighter.
@@ -579,6 +622,7 @@ for (let i = 0; i < 6 && fromYou === null; i++) {
   ) {
     const time = await page.getByTestId('walk-time').textContent();
     const sighted = [await inSight(walk.line[0]), await inSight(walk.line.at(-1))];
+    const streets = await streetsAround(page, walk.line[0], walk.line.at(-1));
     await flip.click();
     // Turned once where the way behind left from is no longer on the pale.
     await until(async () => {
@@ -586,7 +630,7 @@ for (let i = 0; i < 6 && fromYou === null; i++) {
       return turned.length > 0 && offPaths(pale[0][0], turned) > 30;
     }, 5000);
     const after = await settledSplit();
-    fromYou = { walk, pale, time, sighted, turned: after.pale, walkAfter: after.walk };
+    fromYou = { walk, pale, time, sighted, streets, turned: after.pale, walkAfter: after.walk };
   }
   await closeCards();
   await until(async () => restsMid(await nearRest()), 3000);
@@ -610,7 +654,14 @@ check(
 check(
   '  the walk along the streets, or straight and drawn lighter when none is found',
   !!fromYou && (walkLine.length > 2 ? !fromYou.walk.isLighter : fromYou.walk.isLighter),
-  JSON.stringify(fromYou && { points: walkLine.length, isLighter: fromYou.walk.isLighter }),
+  JSON.stringify(
+    fromYou && {
+      points: walkLine.length,
+      isLighter: fromYou.walk.isLighter,
+      because: fromYou.walk.because,
+      streets: fromYou.streets,
+    },
+  ),
 );
 check(
   '  the line behind that place in the pale, meeting the walk; the camera on the walk, above the sheet',
@@ -1816,6 +1867,42 @@ check(
   `${await where8.getAttribute('data-mode')}; ${(await centred(page8, P0)).toFixed(1)} px off, zoom ${cam8.zoom.toFixed(2)} for ${opening8.toFixed(2)}`,
 );
 await ctx8.close();
+
+// ---------------------------------------------------------- a walk along real streets
+// Where the basemap is the real one (a live run): at Quiapo Church, whose streets the street walk's
+// own tests walk on the real tiles (street-walk-test.mjs), a route near opened walks along them,
+// not the straight line.
+if (process.env.PARA_LIVE_SERVICES) {
+  const QUIAPO = { longitude: 120.9837, latitude: 14.5987 };
+  const ctx9 = await b.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    geolocation: { ...QUIAPO, accuracy: 10 },
+    permissions: ['geolocation'],
+  });
+  const page9 = await ctx9.newPage();
+  await open(page9);
+  const rows9 = page9.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]');
+  await until(async () => (await rows9.count()) > 0, 10000);
+  await rows9.first().click();
+  const isSettled9 = (w) => w.line.length > 2 || (w.line.length === 2 && w.isLighter);
+  await until(async () => isSettled9(await walkOn(page9)), 15000);
+  const walk9 = await walkOn(page9);
+  const streets9 =
+    walk9.line.length >= 2 ? await streetsAround(page9, walk9.line[0], walk9.line.at(-1)) : null;
+  check(
+    'on the real basemap, a route near Quiapo Church opened: its walk along the streets',
+    walk9.line.length > 2 && !walk9.isLighter,
+    JSON.stringify({
+      points: walk9.line.length,
+      ends: walk9.line.length >= 2 ? [walk9.line[0], walk9.line.at(-1)] : null,
+      because: walk9.because,
+      streets: streets9,
+    }),
+  );
+  await ctx9.close();
+}
 
 await b.close();
 tally();
