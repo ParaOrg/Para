@@ -5,8 +5,9 @@ first (`"run_worker_first": true`) and is served from `dist/` as before, but for
 address, `/api/report`, a commuter's route report, redirects `/app` and everything under it to the map
 (302): the download page that was there is gone, and old links and the posters' QR codes still land
 somewhere. It serves the published signboards (below). On the production site it shows Coming soon
-(below). Its record and ADR are in open draft PR #909, not yet merged; ADR 0010 is now another decision,
-so #909's ADR takes the next free number, 0012, when it resumes.
+(below), and on the old address it sends pages to `para.ph` (below). Its record and ADR are in open draft
+PR #909, not yet merged; ADR 0010 is now another decision, so #909's ADR takes the next free number, 0012,
+when it resumes.
 
 ## Coming soon, on the production site
 
@@ -42,6 +43,35 @@ and any other name that reaches the Worker, a trailing dot included (`src/coming
 
 Every Preview, staging's among them, keeps the map. To put the map on show, take `servePage` out of
 `src/index.ts`, and `run_worker_first` back to the paths the script needs.
+
+## The old address, www.para-commute.org
+
+Para is at `para.ph`. On `www.para-commute.org`, and on the bare `para-commute.org` should it reach the
+Worker (a zone rule redirects it today), in any case and with a trailing dot (`src/old-address.ts`):
+
+- **Every page** (a GET or HEAD) answers a **302** to `https://para.ph` with the same path and query, `/`,
+  `/contribute/` and `/studio/` among them, with `Cache-Control: no-store`. The studio's lands on
+  `para.ph/studio/`, behind Access there. `/app` still redirects to `/` first, then to `para.ph`.
+- **A page is told from a file by its address**: a file's ends in an extension other than `.html`
+  (`/assets/index-abc.js`, `/data/index.v6.json`, `/robots.txt`), and anything under `/data/` or `/api/`
+  is a file too. Request headers (`Sec-Fetch-Mode: navigate`, `Accept: text/html`) are not used: older
+  browsers, curl and the watch don't send them, and an address answers every client the same. So no
+  script, style or picture an old page still open asks for is ever sent to `para.ph`, where the browser
+  would refuse it.
+- **Files and `/data/`** are served as before, with no redirect. Android apps already installed read
+  `www.para-commute.org/data/index.v6.json` for as long as the domain is kept.
+- **`/sw.js`** stays the map's retiring worker (above).
+- **`/contribute/sw.js`** is the contributor page's retiring worker (`src/retiring-contribute-worker.ts`).
+  It does not skip waiting on install: it waits for the page's `SKIP_WAITING`, which the page sends only
+  when no recording is open (`src/app/contribute/register-worker.ts`), or for every tab to close. Then it
+  deletes the page's stores (`para-contribute-*` and `parapo-contribute-*`, the prefixes in
+  `src/app/contribute/contribute-sw.ts`), claims its tabs, and removes itself. It has no fetch handler. The
+  page reloads on the takeover when no recording is open, and the reload is redirected to `para.ph`.
+- **Any other method** (a POST) is not redirected, since a 302 would turn it into a GET.
+
+`para.ph`, `www.para.ph`, `para.para-ph-info.workers.dev` and every Preview are untouched. To undo it, revert
+the pull request that added `src/old-address.ts`: the 302s were never stored, so the old address serves
+everything again at once.
 
 ## /data/signboards/*
 
@@ -138,8 +168,8 @@ From the repo root:
 
 - `npm run typecheck`, which includes `tsc -p workers/site`;
 - `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
-  `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs` and
-  `report-database-tls-test.mjs`;
+  `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs`,
+  `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs` and `report-database-tls-test.mjs`;
 - `npm run check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

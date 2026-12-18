@@ -7,7 +7,7 @@
 // :4175. First the build is served as a Preview serves it: the map's worker installs and fills
 // its stores, the contributor page's worker installs beside it, and the editor is open in a tab.
 // Then every request is answered by the site Worker's own code (workers/site/src/index.ts) as the
-// production host www.para-commute.org, with the build as its files, and the map's tab checks for
+// production host para.ph, with the build as its files, and the map's tab checks for
 // an update as an installed app does. Then:
 //   - the map's worker is gone (no registration for /), and so are its stores, the precache
 //     among them
@@ -35,7 +35,9 @@ await import('../../scripts/node/ts-resolve.mjs');
 const { default: siteWorker } = await import('../../workers/site/src/index.ts');
 const { MAP_CACHES } = await import('../../workers/site/src/retiring-worker.ts');
 
-const PRODUCTION = 'https://www.para-commute.org';
+// para.ph, not the old address: there a page redirects to para.ph (old-address.ts), which this
+// suite's browser can't reach.
+const PRODUCTION = 'https://para.ph';
 const SITE_PORT = 4175;
 
 let failed = 0;
