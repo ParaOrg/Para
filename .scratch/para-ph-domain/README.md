@@ -232,7 +232,7 @@ Code, which sessions do:
 
 PRs 3, 4 and 7 reach `main` together in one release. Then, **the same hour**, the owner steps:
 
-- **O15. Supabase** → URL Configuration: change **Site URL** to `https://para.ph`. Keep `https://www.para-commute.org/**` in Redirect URLs, because older Android apps still send their links there.
+- **O15. Supabase** → URL Configuration: change **Site URL** to `https://para.ph`. Keep `https://www.para-commute.org/**` in Redirect URLs until the old domain lapses, then remove it (see O22), because older Android apps still send their links there.
 - **O16. Supabase** → Authentication → Emails → the "Your Para code" template: change `para-commute.org` in the footer to `para.ph`. Also (D6) set the sender to an address at para.ph in the SMTP settings, after Resend shows the domain as Verified.
 - **O17.** Cloudflare → `para-commute.org` → Redirect Rules: edit the bare-domain rule's target to `https://para.ph/${1}`, status **302** for now.
 - **O18.** Tell the coordinator. A session runs the checks below, then a **new Android app release** ships with `para.ph`.
@@ -267,7 +267,12 @@ Phase 4 (the end of a 30-day window, and its PR 10) was dropped with D4: its wor
 
 - **PR 11.** Take `tiles.para-commute.org` out of the content policies and out of `EXTRA_ORIGINS`.
 - **O21.** Then remove the `tiles.para-commute.org/*` route, its DNS record, and its rate-limit rule.
-- **O22.** Before 2027-12-23: check that the Android apps in use read para.ph and that `osm.` has moved (D8), then let `para-commute.org` lapse (D5). Until then its redirects and `/data/` keep running at no cost.
+- **O22.** Before 2027-12-23: check that the Android apps in use read para.ph and that `osm.` has moved (D8), then let `para-commute.org` lapse (D5). Until then its redirects and `/data/` keep running at no cost. Also before 2027-12-23:
+  - Remove `https://www.para-commute.org/**` from Supabase's Redirect URLs (O15). Left in, whoever buys the lapsed domain would be an allowed redirect for a sign-in.
+  - Remove the old origins from `EXTRA_ORIGINS` in `workers/tiles/wrangler.jsonc`.
+  - Remove the old hostnames from Turnstile.
+  - Remove the old domain from Resend.
+  - Remove the `para-commute.org` zone from Cloudflare.
 
 ## Risks
 
