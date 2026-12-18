@@ -1,8 +1,10 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
+
+import { MiddleGhost } from './middle-ghost';
 
 /** How long the map rests after a move before its middle in sight is read: one read per pause. */
 const SETTLE_MS = 300;
@@ -15,6 +17,8 @@ interface MiddleInSightProps {
   onMoved: () => void;
   /** The map at rest: the point under the middle of the map in sight. */
   onSettle: (at: LngLat) => void;
+  /** The ghost's eyes while the map moves (MiddleGhost): the page hands it the commuter's dot's. */
+  ghostEyes?: ReactNode;
 }
 
 /**
@@ -25,9 +29,10 @@ interface MiddleInSightProps {
  * with a 28 px dot at its middle while the routes near are listed from there: no ring, at any
  * zoom. The middle is read as a move starts and as the map comes to rest, never as the sheet
  * changes height, so the dot stays on the point the routes offered were found round. While the map
- * moves the dot is a ghost, see-through, and solid again once it rests and the routes are read.
+ * moves the dot is a ghost (MiddleGhost), the solid dot again once it rests and the routes are
+ * read: a plain swap, so reduced motion changes nothing but the ghost's eyes, kept still.
  */
-export function MiddleInSight({ map, isUsed, onMoved, onSettle }: MiddleInSightProps) {
+export function MiddleInSight({ map, isUsed, onMoved, onSettle, ghostEyes }: MiddleInSightProps) {
   const frame = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLSpanElement>(null);
   const latest = useRef({ isUsed, onMoved, onSettle });
@@ -92,11 +97,15 @@ export function MiddleInSight({ map, isUsed, onMoved, onSettle }: MiddleInSightP
         ref={dot}
         data-testid="middle-in-sight-dot"
         className={cn(
-          'pointer-events-none absolute top-1/2 left-1/2 size-7 -translate-1/2 rounded-full bg-brand-border',
-          'transition-opacity duration-base ease-move data-moving:opacity-40 motion-reduce:transition-none',
+          'group pointer-events-none absolute top-1/2 left-1/2 size-7 -translate-1/2',
           !isUsed && 'invisible',
         )}
-      />
+      >
+        <span className="absolute inset-0 rounded-full bg-brand-border group-data-moving:invisible" />
+        <span className={cn('invisible', isUsed && 'group-data-moving:visible')}>
+          <MiddleGhost eyes={ghostEyes} />
+        </span>
+      </span>
     </div>
   );
 }

@@ -362,3 +362,50 @@
     transition: none;
   }
 }
+
+/*
+ * Not in use (LocatorInUse, `data-in-use="false"`): the routes near follow the map's middle, and
+ * the commuter's dot lies dead — still, in the disabled grey (content-disabled), its eyes an X
+ * each that neither move nor blink, whatever face or gaze it had. A placeholder look until the
+ * owner designs one. The classes are named twice to outrank the cursor's and the faces' rules.
+ */
+[data-in-use='false'] .locator-dot.locator-dot[data-face] {
+  animation: none;
+}
+[data-in-use='false'] .locator-dot.locator-dot[data-face] .locator-body {
+  background-color: var(--color-content-disabled);
+}
+[data-in-use='false'] .locator-dot.locator-dot[data-face] .locator-look {
+  translate: none;
+  transition: none;
+}
+[data-in-use='false'] .locator-dot.locator-dot[data-face] .locator-eyes.locator-eyes {
+  animation: none;
+  transform: translate(-4px, 0);
+}
+[data-in-use='false'] .locator-dot.locator-dot[data-face] .locator-eye.locator-eye:nth-child(n) {
+  width: 5px;
+  height: 5px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  clip-path: none;
+  scale: 1;
+  animation: none;
+}
+[data-in-use='false'] .locator-dot .locator-eye::before,
+[data-in-use='false'] .locator-dot .locator-eye::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 1.6px;
+  border-radius: 1px;
+  background: var(--color-surface);
+  translate: -50% -50%;
+  rotate: 45deg;
+}
+[data-in-use='false'] .locator-dot .locator-eye::after {
+  rotate: -45deg;
+}

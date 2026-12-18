@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import './locator.css';
 import { eyesDeg, gazeOffset } from './dot-gaze';
+import { LocatorEyes } from './locator-eyes';
 import type { Face, Mood } from './locator-mood';
 
 /** Where the beam points as drawn: due south, so it is turned by the heading less this. */
@@ -128,15 +129,8 @@ export function LocatorIndicatorOverlay({
                 : '')
             }
           >
-            <div className="relative size-6 overflow-clip rounded-full bg-brand-surface">
-              {/* Its eyes (3878:6071, 3878:6072): where they look moves the outer group (data-look),
-                and every face places them within it (locator.css). */}
-              <div aria-hidden className="locator-look absolute inset-0">
-                <div className="locator-eyes absolute inset-0">
-                  <span className="locator-eye absolute top-[6.33px] left-[10.48px] h-1.5 w-1 rounded-full bg-surface" />
-                  <span className="locator-eye absolute top-[6.33px] left-[17.43px] h-1.5 w-1 rounded-full bg-surface" />
-                </div>
-              </div>
+            <div className="locator-body relative size-6 overflow-clip rounded-full bg-brand-surface">
+              <LocatorEyes />
             </div>
           </Dot>
         </div>

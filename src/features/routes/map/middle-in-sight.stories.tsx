@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, waitFor } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 
 import { MiddleInSight } from './middle-in-sight';
 
@@ -26,6 +26,8 @@ type Story = StoryObj<typeof meta>;
 
 const dotOf = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('[data-testid="middle-in-sight-dot"]');
+const ghostOf = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector('[data-testid="middle-in-sight-ghost"]');
 
 /**
  * The map moved and at rest: the 28 px dot, solid, at the middle of the map above the sheet, no
@@ -38,17 +40,19 @@ export const AtRest: Story = {
     const box = dot?.getBoundingClientRect();
     await expect([box?.width, box?.height]).toEqual([28, 28]);
     await expect(dot && getComputedStyle(dot).pointerEvents).toBe('none');
-    await expect(dot && getComputedStyle(dot).opacity).toBe('1');
+    await expect(ghostOf(canvasElement)).not.toBeVisible();
   },
 };
 
-/** The map moving: the dot a ghost, see-through, till the map rests and the routes are read. */
-export const Moving: Story = {
+/**
+ * The map moving: the dot a ghost till the map rests and the routes are read. Its eyes here are
+ * none: the page hands it the commuter's dot's (Features/Locator/LocatorEyes shows the two).
+ */
+export const Ghost: Story = {
   play: async ({ canvasElement }) => {
-    const dot = dotOf(canvasElement);
     // What a move's start writes, with no map here to move.
-    dot?.toggleAttribute('data-moving', true);
-    await waitFor(() => expect(dot && getComputedStyle(dot).opacity).toBe('0.4'));
+    dotOf(canvasElement)?.toggleAttribute('data-moving', true);
+    await expect(ghostOf(canvasElement)).toBeVisible();
   },
 };
 

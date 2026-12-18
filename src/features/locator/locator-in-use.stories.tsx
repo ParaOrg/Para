@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect } from 'storybook/test';
 
 import { LocatorInUse } from './locator-in-use';
 import { LocatorIndicatorOverlay } from './locator-indicator-overlay';
@@ -23,22 +23,28 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const lookOf = (canvasElement: HTMLElement) => {
-  const box = canvasElement.querySelector('[data-in-use]');
-  return box ? getComputedStyle(box) : null;
-};
+/** Whether the dot's eyes are drawn as an X each. */
+const isCrossEyed = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll('.locator-eye')].every(
+    (eye) => getComputedStyle(eye, '::before').content !== 'none',
+  );
 
-/** The routes near are the commuter's own: the dot as drawn. */
-export const InUse: Story = {
+/** The routes near are the commuter's own: alive, as drawn. */
+export const Alive: Story = {
   play: async ({ canvasElement }) => {
-    await expect(lookOf(canvasElement)?.opacity).toBe('1');
+    await expect(isCrossEyed(canvasElement)).toBe(false);
   },
 };
 
-/** The routes near follow the map's middle: the dot faded and grey, a placeholder look. */
-export const NotInUse: Story = {
+/**
+ * The routes near follow the map's middle: dead, grey (content-disabled) and still, its eyes an
+ * X each, not faded. A placeholder look.
+ */
+export const Dead: Story = {
   args: { isInUse: false },
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(lookOf(canvasElement)?.opacity).toBe('0.5'));
+    await expect(isCrossEyed(canvasElement)).toBe(true);
+    const eyes = canvasElement.querySelector('.locator-eyes');
+    await expect(eyes && getComputedStyle(eyes).animationName).toBe('none');
   },
 };

@@ -565,18 +565,36 @@ check(
 
 // The commuter drags the map: it lets go. A tap comes back.
 /**
- * Which point the page works from, as drawn: the middle dot (MiddleInSight) shown and how solid,
- * and the commuter's dot in use or faded (LocatorInUse), a placeholder look.
+ * Which point the page works from, as drawn (placeholder looks): at the middle (MiddleInSight), the
+ * solid dot or, while the map moves, the ghost with the commuter's dot's eyes looking about; and
+ * the commuter's dot alive or dead (LocatorInUse): solid, grey, its eyes an X each, still.
  */
 const inUse = () =>
   page.evaluate(() => {
-    const middle = document.querySelector('[data-testid="middle-in-sight-dot"]');
+    const isShown = (el) => !!el && getComputedStyle(el).visibility === 'visible';
+    const dot = document.querySelector('[data-testid="middle-in-sight-dot"]');
+    const ghost = document.querySelector('[data-testid="middle-in-sight-ghost"]');
     const own = document.querySelector('[data-testid="locator-overlay"] [data-in-use]');
+    const body = own?.querySelector('.locator-body');
+    const eye = own?.querySelector('.locator-eye');
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--color-content-disabled)';
+    document.body.append(probe);
+    const disabled = getComputedStyle(probe).color;
+    probe.remove();
     return {
-      middle: middle && getComputedStyle(middle).visibility === 'visible',
-      middleOpacity: middle ? Number(getComputedStyle(middle).opacity) : null,
+      solid: isShown(dot?.firstElementChild),
+      ghost: isShown(ghost),
+      ghostEyes: ghost?.querySelectorAll('.locator-eye').length ?? 0,
+      ghostLook: ghost?.querySelector('.locator-eyes')
+        ? getComputedStyle(ghost.querySelector('.locator-eyes')).animationName
+        : null,
       own: own?.getAttribute('data-in-use') ?? null,
       ownOpacity: own ? Number(getComputedStyle(own).opacity) : null,
+      isGrey: !!body && getComputedStyle(body).backgroundColor === disabled,
+      isCrossEyed: !!eye && getComputedStyle(eye, '::before').content !== 'none',
+      isStill:
+        !!own && getComputedStyle(own.querySelector('.locator-eyes')).animationName === 'none',
     };
   });
 const dotBox = await overlay(page).locator('button.locator-dot').boundingBox();
@@ -584,20 +602,31 @@ const from = { x: dotBox.x + dotBox.width / 2, y: dotBox.y + dotBox.height / 2 }
 await page.mouse.move(from.x, from.y);
 await page.mouse.down();
 await page.mouse.move(from.x - 40, from.y - 50, { steps: 4 });
-// Held mid-drag: the middle dot is a ghost, see-through, the map not yet at rest.
-const isGhost = (look) => look.middle && look.middleOpacity <= 0.45;
+// Held mid-drag: the middle dot is a ghost, its eyes looking about, the map not yet at rest.
+const isGhost = (look) =>
+  look.ghost && !look.solid && look.ghostEyes === 2 && look.ghostLook === 'locator-glance';
 await until(async () => isGhost(await inUse()), 2000);
 const midDrag = await inUse();
 await page.mouse.move(from.x - 75, from.y - 100, { steps: 4 });
 await page.mouse.up();
 await until(async () => (await mode()) === 'TrackOwnLocation', 3000);
-check('mid-drag, the middle dot is a ghost', isGhost(midDrag), JSON.stringify(midDrag));
-// At rest, the routes near read: the middle dot solid, the commuter's dot faded, not in use.
+check(
+  'mid-drag, the middle dot is a ghost with eyes that look about',
+  isGhost(midDrag),
+  JSON.stringify(midDrag),
+);
+// At rest, the routes near read: the middle dot solid, the commuter's dot dead, not in use.
 const isFromMiddle = (look) =>
-  look.middle && look.middleOpacity >= 0.99 && look.own === 'false' && look.ownOpacity <= 0.51;
+  look.solid &&
+  !look.ghost &&
+  look.own === 'false' &&
+  look.ownOpacity >= 0.99 &&
+  look.isGrey &&
+  look.isCrossEyed &&
+  look.isStill;
 await until(async () => isFromMiddle(await inUse()), 3000);
 check(
-  "  at rest, solid; and the commuter's own dot faded, the routes near no longer theirs",
+  "  at rest, solid; and the commuter's own dot dead, grey with X eyes, the routes near no longer theirs",
   isFromMiddle(await inUse()),
   JSON.stringify(await inUse()),
 );
@@ -727,10 +756,11 @@ check(
   (await mode()) === 'TrackedLocation' && (await centred(page, p)) < 4,
   `${await mode()}, ${(await centred(page, p)).toFixed(1)} px off`,
 );
-const isFromCommuter = (look) => !look.middle && look.own === 'true' && look.ownOpacity >= 0.99;
+const isFromCommuter = (look) =>
+  !look.solid && !look.ghost && look.own === 'true' && !look.isGrey && !look.isCrossEyed;
 await until(async () => isFromCommuter(await inUse()), 3000);
 check(
-  '  their dot in use again, as drawn, and no middle dot',
+  '  their dot alive again, as drawn, and no middle dot',
   isFromCommuter(await inUse()),
   JSON.stringify(await inUse()),
 );
