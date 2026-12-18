@@ -57,7 +57,9 @@ export function AccountGate({ needsProfile }: AccountGateProps) {
   // arrows do; on Sign in it leaves the app.
   useBackLayer(mode !== 'sign-in' && !madeAccount && !needsProfile, () => switchTo('sign-in'));
 
-  if (madeAccount) {
+  // Thank you holds until Continue; an account whose name and number are still to come (a sign-up
+  // finished after the page closed and opened again) goes on to them then.
+  if (madeAccount && !needsProfile) {
     return <ThankYouScreen onContinue={() => writeSession(madeAccount)} />;
   }
 
