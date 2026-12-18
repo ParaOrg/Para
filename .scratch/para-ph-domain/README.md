@@ -38,6 +38,8 @@ Facts I took from `docs/operations.md`, not from the live dashboards:
 - Resend sends email from `para-commute.org`. Its records are in that zone.
 - The Turnstile widget is in the old Villaralvorovic2 Cloudflare account.
 
+One fact that disagrees with `docs/operations.md`: **Cloudflare Workers Builds is connected again.** It deployed `para` on 2026-12-18 at 11:15, while `operations.md` says it was switched off on both Workers on 2026-11-27. The owner has been asked to disconnect it (Workers & Pages → the Worker → Settings → Build). Until then a push can deploy outside GitHub Actions, so a release step here may reach production other than the way this plan expects.
+
 **Not checked** (marked *unchecked* where they come up):
 
 - Exact button and field names in today's Cloudflare, Supabase and Google dashboards.
@@ -134,7 +136,7 @@ Facts I took from `docs/operations.md`, not from the live dashboards:
 **Error reports and Google sign-in.**
 
 - The error-report plan (`.scratch/ready-for-100k/issues/08`) is still a decision. Option B, our own reports, would be a path on the site Worker, like `/api/report`, so it moves with the site and needs no address of its own. Option A, Sentry, would list `para.ph` as its allowed site. Either is simpler to build after the move.
-- Google sign-in (`.scratch/google-sign-in/README.md`): add `para.ph` to Google's authorised domains and `https://para.ph/contribute/` to Supabase before the switch, and change the branding's home page to `https://para.ph`.
+- Google sign-in (`.scratch/google-sign-in/README.md`): add `para.ph` to Google's authorised domains and change the branding's home page to `https://para.ph` (step O13); `https://para.ph/**` in Supabase (O5) already covers `https://para.ph/contribute/`. Optional while `VITE_GOOGLE_SIGN_IN` is off, required before it goes on.
 
 ## The order (each step leaves everything working)
 
@@ -150,7 +152,7 @@ Owner steps, in this order. Each adds something and changes nothing that exists.
 
 - **O4. Turnstile** (the old Villaralvorovic2 account → Turnstile → the widget → Hostname management): add `para.ph`. Add `www.para.ph` too, which costs nothing, in case hostnames don't cover subdomains (*unchecked*). Keep the old ones.
 - **O5. Supabase** → Authentication → URL Configuration → Redirect URLs: add `https://para.ph/**`. Keep every existing entry, `https://*-para.para-ph-info.workers.dev/**` included. Leave the **Site URL** as it is for now.
-- **O6. Cloudflare Access** (Zero Trust → Access → Applications → `www` → Configure): add a hostname with domain `para.ph` and path `studio`. Keep the two existing ones. *Field names unchecked.* Check that `https://para.ph/studio/` asks for the Access login once step O8 is done.
+- **O6. Cloudflare Access** (Zero Trust → Access → Applications → `www` → Configure): add a destination with domain `para.ph` and path `studio`. Keep the two existing ones: `www.para-commute.org/studio` and `para.para-ph-info.workers.dev` (the whole host). *Field names unchecked.* Once O8 is done, check from outside that each of these on `https://para.ph` answers 302 to the Access login, the same variants checked on the old address (`.scratch/studio-private/README.md`): `/studio/`, `/studio`, `/STUDIO/`, `/%73tudio/`, `/studio/index.html`, and `/studio/` on ports 8443, 2053 and 2083.
 - **O7. Tiles on para.ph** (Cloudflare → `para.ph`):
   - DNS: add an AAAA record named `tiles`, content `100::`, Proxied.
   - Workers Routes: `tiles.para.ph/*` → `para-tiles`.
@@ -166,17 +168,18 @@ Owner steps, in this order. Each adds something and changes nothing that exists.
   - Rules → Redirect Rules: "Redirect from WWW to root" (or a wildcard rule from `https://www.para.ph/*` to `https://para.ph/${1}`), status **302** for now, "Preserve query string" on.
 - **O10. HTTPS:** SSL/TLS → Edge Certificates → **Always Use HTTPS** on.
 - **O11. Tiles rate limit:** Security → WAF → Rate limiting rules. Make one rule for `tiles.para.ph` like the one on `para-commute.org`, if that one exists (it was still to do in `custom-domain/issues/05`). Free allows one rule per zone (*unchecked*).
-- **O12. Optional, any time:**
+- **O12. Resend** (required, D6): add the domain `para.ph`, and put the records it shows into the `para.ph` zone. Wait until Resend shows it **Verified**; the sender moves to it at the switch (O16).
+- **O13. Google Cloud Console** (the Para project → Google Auth Platform → Branding): add `para.ph` under Authorised domains and set the home page to `https://para.ph` (`.scratch/google-sign-in/README.md`, step 1.1). Optional while the `VITE_GOOGLE_SIGN_IN` flag is off; it must be done before the flag goes on. *Field names unchecked.*
+- **O14. Optional, any time:**
   - DNSSEC: DNS → Settings, then the DS record at para.ph's registrar, if the registry supports it (*unchecked*).
   - Google Search Console: add a Domain property for `para.ph`, checked by a DNS TXT record.
-  - Resend: add the domain `para.ph`, and put the records it shows into the `para.ph` zone (D6).
 
 Code, which sessions do:
 
 - **PR 1. "Allow para.ph beside para-commute.org"**
   - Files: `workers/tiles/wrangler.jsonc` (`EXTRA_ORIGINS` gains `https://para.ph`), `tests/unit/tiles-worker-style-test.mjs`, `workers/tiles/README.md`, `public/_headers` (the three `connect-src` lists gain `https://tiles.para.ph`).
-  - It harms nothing, and can merge before O4–O11.
-  - The tiles Worker reaches production only on a release to `main` (`deploy-tiles.yml`).
+  - It harms nothing, and can merge before O4–O11. Built as #1571.
+  - The tiles Worker reaches production only on a release to `main` (`deploy-tiles.yml`). **It must be released before the Phase 1 checks:** until then the tiles server answers 403 to `Origin: https://para.ph`. It is queued for the 2026-12-18 release.
 - **PR 2. "The studio on para.ph"** (only after O6 is confirmed)
   - Files: `workers/site/src/coming-soon.ts` (`STUDIO_HOST` becomes a list: `www.para-commute.org` and `para.ph`), `tests/unit/site-coming-soon-test.mjs`, `workers/site/README.md`.
   - Access must guard `para.ph/studio` before this reaches `main`.
@@ -186,10 +189,11 @@ Code, which sessions do:
 
 - `https://para.ph/` shows Coming soon.
 - `https://para.ph/contribute/` works, including a first save with Turnstile.
-- `https://para.ph/studio/` asks for the Access login, then shows the studio (once PR 2 is on `main`).
+- `https://para.ph/studio/` and its variants (O6) ask for the Access login; after it, the studio shows (once PR 2 is on `main`).
 - `https://www.para.ph/x?y=1` answers 302 to `https://para.ph/x?y=1`.
 - `https://tiles.para.ph/health` answers.
-- With an `Origin: https://para.ph` header, a tile answers 200. Asked twice, it shows `cf-cache-status: HIT`.
+- With an `Origin: https://para.ph` header, a tile answers 200 (PR 1 on `main`). Asked twice, it shows `cf-cache-status: HIT`.
+- Resend shows `para.ph` as **Verified** (O12).
 
 ### Phase 2: the switch (one release)
 
@@ -201,56 +205,69 @@ Code, which sessions do:
   - Only on `www.para-commute.org`, all of these at once:
     - pages, `/contribute/` included, answer a **302** to `https://para.ph` with the same path and query;
     - files, `/data/` included, are served as now;
-    - `/sw.js` keeps the retiring worker, and `/contribute/sw.js` becomes one: it removes the contributor page's offline copy (`para-contribute-*`) and reloads its windows, which then reach the redirect.
+    - `/sw.js` keeps the retiring worker, and `/contribute/sw.js` becomes one of its own, never a copy of the map's.
+  - The contributor page's retiring worker must not end a ride being recorded. The page's worker never skips waiting while a recording is open, and it serves the page from its own cache (`src/app/contribute/contribute-sw.ts`; the page sends `SKIP_WAITING` only when no recording is open, `register-worker.ts`). So the retiring worker (the coordinator's decision, 2026-12-18):
+    - does not skip waiting on install; it waits for the page's `SKIP_WAITING` message, as an ordinary update does;
+    - once active, clears the contributor page's caches (`para-contribute-*`), claims its windows, has no fetch handler, and unregisters itself;
+    - leaves the reload to the page, which reloads on the takeover only when no recording is open, and then reaches the network and the redirect.
+  - Its unit tests prove it: no `skipWaiting` outside the message handler, and the caches it clears match the contributor worker's store names.
 - PR 5 (a "moved" notice on the old contributor page) was dropped with D4.
 - **PR 6. Docs:** `docs/operations.md` (zones, addresses, runbooks, renewals, the deploy token's zone), `workers/*/README.md`, `CONTEXT.md`, `README.md`, and the ADR 0007 amendment.
 - **PR 7. The watch** (`scripts/watch/checks.mjs`, `watch.mjs`, `tests/unit/watch-checks-test.mjs`):
   - it checks `para.ph`, and that `www.para.ph`, `para-commute.org` and `www.para-commute.org` all lead to it;
-  - it checks `tiles.para.ph`.
+  - it checks `tiles.para.ph`;
+  - it keeps checking that `www.para-commute.org/data/index.v6.json` answers **200 JSON with no redirect**, beside the same check on `para.ph`. That is what old Android apps need for 2 years or more, and PR 4 is the change that could quietly break it. Today the data check follows the `site` address (`checks.mjs`), so moving `site` to para.ph would drop the old one unless it is kept on purpose.
+  - **Redirects are followed to their final address.** Today's bare-domain check (`checks.mjs`, the bare-domain part of the site check) takes one hop with `redirect: 'manual'` and wants that hop's origin to be exactly the site. Between the switch release and O17, `para-commute.org` still goes to `www.para-commute.org` first, which the release then sends on to `para.ph`: two hops, so a one-hop check would raise a false alert. PR 7 follows each redirect by hand (a few hops at most, each one a 3xx with a `Location`) and checks that the chain ends at `https://para.ph/` with Coming soon. That holds whichever order O17 and the release happen in.
+    - The other way, doing O17 before the release, is not safer: it would send people to para.ph before it is the site's address, and today's watch would alert on it all the same, since it expects `www.para-commute.org`.
 
   It must land in the same release as PR 3, or the watch raises false alerts.
 - **PR 8. Workflows** (`deploy.yml`, `deploy-tiles.yml`, `watch.yml`): comments and summary lines only. It merges alone, as `.github/` changes do.
 
 **The cost of D4, in one line:** browser contributors are signed out, anonymous-only histories start over on para.ph, and rides still unsent in a browser at the old address are lost unless sent before the switch. The Android app is unaffected.
 
+**Checks before the release** (PRs 3, 4 and 7 on `staging`):
+
+- The map on staging draws from `tiles.para.ph` (`.env.production` is what staging builds with).
+- The unit tests of PR 4 and PR 7 pass, and the build guard holds the content policy to `tiles.para.ph`.
+
 PRs 3, 4 and 7 reach `main` together in one release. Then, **the same hour**, the owner steps:
 
-- **O13. Supabase** → URL Configuration: change **Site URL** to `https://para.ph`. Keep `https://www.para-commute.org/**` in Redirect URLs, because older Android apps still send their links there.
-- **O14. Supabase** → Authentication → Emails → the "Your Para code" template: change `para-commute.org` in the footer to `para.ph`. Also (D6) set the sender to an address at para.ph in the SMTP settings, after Resend shows the domain as Verified.
-- **O15.** Cloudflare → `para-commute.org` → Redirect Rules: edit the bare-domain rule's target to `https://para.ph/${1}`, status **302** for now.
-- **O16.** Tell the coordinator. A session runs the checks below, then a **new Android app release** ships with `para.ph`.
+- **O15. Supabase** → URL Configuration: change **Site URL** to `https://para.ph`. Keep `https://www.para-commute.org/**` in Redirect URLs, because older Android apps still send their links there.
+- **O16. Supabase** → Authentication → Emails → the "Your Para code" template: change `para-commute.org` in the footer to `para.ph`. Also (D6) set the sender to an address at para.ph in the SMTP settings, after Resend shows the domain as Verified.
+- **O17.** Cloudflare → `para-commute.org` → Redirect Rules: edit the bare-domain rule's target to `https://para.ph/${1}`, status **302** for now.
+- **O18.** Tell the coordinator. A session runs the checks below, then a **new Android app release** ships with `para.ph`.
 
 **Checks after the switch:**
 
 - `para-commute.org` and `www.para-commute.org/any/path?x=1` end at `para.ph/any/path?x=1`.
-- `www.para-commute.org/data/index.v6.json` still answers JSON, with no redirect.
+- `www.para-commute.org/data/index.v6.json` still answers **200 JSON with no redirect** (what old Android apps read; the watch keeps checking it, PR 7).
 - `www.para-commute.org/contribute/` answers 302 to `https://para.ph/contribute/`.
 - `www.para-commute.org/sw.js` and `/contribute/sw.js` answer 200 with JavaScript (the retiring workers), not a redirect.
-- A browser that had the old contributor page open, or its offline copy, ends on `para.ph/contribute/` after a reload.
-- A password reset email arrives, and its link lands on para.ph.
+- A browser that had the old contributor page open, or its offline copy, ends on `para.ph/contribute/` once no recording is open. A browser with a recording open keeps recording until it ends.
+- A password reset email arrives, from the para.ph sender, and its link lands on para.ph.
 - The studio's sign-in works on para.ph.
-- The map draws from `tiles.para.ph` on staging.
+- The maps on `https://para.ph/contribute/` and `https://para.ph/studio/` draw from `tiles.para.ph`.
 - The watch is green.
 
 **If something breaks:**
 
-- Undo O15, and revert PR 4. The old address then serves everything again: the 302s were not remembered.
+- Undo O17, and revert PR 4. The old address then serves everything again: the 302s were not remembered.
 - Set the Site URL back.
 - para.ph keeps working beside the old address the whole time.
 
 ### Phase 3: one week later
 
-- **O17.** Change the two dashboard redirects (O9 and O15) to **301**.
+- **O19.** Change the two dashboard redirects (O9 and O17) to **301**.
 - **PR 9:** PR 4's page redirect becomes 301. The two `sw.js` files stay unredirected.
-- **O18.** Optional: remove `para-commute.org` from Turnstile, since no page there asks for it any more (keep it in Supabase until old apps are gone).
+- **O20.** Optional: remove `para-commute.org` from Turnstile, since no page there asks for it any more (keep it in Supabase until old apps are gone).
 
 Phase 4 (the end of a 30-day window, and its PR 10) was dropped with D4: its work is in PR 4.
 
 ### Phase 5: after 3 months
 
 - **PR 11.** Take `tiles.para-commute.org` out of the content policies and out of `EXTRA_ORIGINS`.
-- **O19.** Then remove the `tiles.para-commute.org/*` route, its DNS record, and its rate-limit rule.
-- **O20.** Each year: renew `para-commute.org` (D5). Its redirects and `/data/` keep running at no cost.
+- **O21.** Then remove the `tiles.para-commute.org/*` route, its DNS record, and its rate-limit rule.
+- **O22.** Each year: renew `para-commute.org` (D5). Its redirects and `/data/` keep running at no cost.
 
 ## Risks
 
@@ -259,6 +276,9 @@ Phase 4 (the end of a 30-day window, and its PR 10) was dropped with D4: its wor
 | The old domain lapses | Old Android apps and posters reach whoever buys it, and could be served a fake map | O1 now, D5, auto-renew, a yearly check in `operations.md` |
 | Contributors lose unsent rides or their anonymous history | Their rides stay at the old address, which they can no longer open | Accepted by the owner (D4). Only browser contributors at the old address; the Android app is unaffected. Rides sent, or an account made, before the switch are kept |
 | Old offline copy is stuck | The old contributor page keeps loading from its offline copy and never updates | The `sw.js` files are never redirected, and `/contribute/sw.js` becomes a retiring worker in the switch release (PR 4) |
+| The retiring worker ends a ride being recorded | A browser recording at the old address loses the ride mid-way | It waits for the page's `SKIP_WAITING`, sent only when no recording is open, and leaves the reload to the page (PR 4) |
+| Old Android apps lose the map | `/data/` on the old address starts redirecting or failing, and nobody notices | PR 4 serves files as now; the watch keeps checking `www.para-commute.org/data/index.v6.json` for 200 JSON with no redirect (PR 7) |
+| A deploy outside GitHub Actions | Workers Builds, connected again, deploys `para` on its own | The owner disconnects it (What I checked) |
 | The studio is open on para.ph without a login | Anyone could open the editor | PR 2 waits for O6. The Worker serves the studio only on the hosts it names. The database's own rules still apply |
 | No basemap on para.ph | The map draws with no streets | PR 1 (tiles allow para.ph) reaches `main` before PR 3. The build check holds the content policy to the tiles host |
 | Sign-in links land in the wrong place | An emailed link goes to the Site URL and the sign-in fails without a word | O5 before the switch. Old entries are never removed while old apps exist |
