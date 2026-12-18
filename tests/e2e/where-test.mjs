@@ -541,19 +541,27 @@ for (let i = 0; i < 6 && fromYou === null; i++) {
   if (!(await until(async () => (await tripUp.count()) > 0, 3000))) break;
   await cardsSettled(page).catch(() => {});
   await mapIdle(page);
+  // The trip's full line comes in after it opens (fetch-line.ts), the split again with it: read
+  // once the pale holds still.
+  let pale = await lines('ride-rest');
+  for (let held = 0, tries = 0; held < 3 && tries < 20; tries++) {
+    await page.waitForTimeout(250);
+    const now = await lines('ride-rest');
+    held = JSON.stringify(now) === JSON.stringify(pale) ? held + 1 : 0;
+    pale = now;
+  }
   const walk = (await lines('walk-to-board'))[0] ?? [];
-  const pale = await lines('ride-rest');
   const flip = tripUp.getByTestId('trip-ends-switch');
   if (walk.length === 2 && pale.length > 0 && (await flip.count()) && (await flip.isEnabled())) {
     const time = await page.getByTestId('walk-time').textContent();
     const sighted = [await inSight(walk[0]), await inSight(walk[1])];
     await flip.click();
-    const turned = (await until(
-      async () => JSON.stringify(await lines('ride-rest')) !== JSON.stringify(pale),
-      3000,
-    ))
-      ? await lines('ride-rest')
-      : pale;
+    // Turned once where the way behind left from is no longer on the pale.
+    let turned = pale;
+    await until(async () => {
+      turned = await lines('ride-rest');
+      return turned.length > 0 && offPaths(pale[0][0], turned) > 30;
+    }, 5000);
     fromYou = { walk, pale, time, sighted, turned, walkAfter: (await lines('walk-to-board'))[0] };
   }
   await closeCards();
@@ -586,6 +594,7 @@ check(
     fromYou && {
       behindFrom: fromYou.pale[0][0],
       offTurned: Math.round(offPaths(fromYou.pale[0][0], fromYou.turned)),
+      turnedFrom: fromYou.turned[0]?.[0],
     },
   ),
 );
