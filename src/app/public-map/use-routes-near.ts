@@ -4,9 +4,18 @@ import { nearbyFrom, nearbyPoint } from '@/features/routes/model/nearby-from';
 import { hasMovedEnough } from '@/features/routes/model/routes-nearby';
 import type { LngLat } from '@/shared/utils/geo';
 
+/**
+ * The page works from the middle in sight now: its dot drawn and the commuter's faded, with no
+ * card up. One rule, so MiddleInSight and CommuterLocation never disagree on which point is used.
+ */
+export const isMiddleInUse = (near: RoutesNear, cards: { open: boolean }): boolean =>
+  near.isFromMiddle && !cards.open;
+
 export interface RoutesNear {
   /** Offered round the middle of the map in sight: the map was moved off them (nearbyFrom). */
   isFromMiddle: boolean;
+  /** The routes offered now were found round the middle, not the commuter: the first pan's rest on. */
+  isListedFromMiddle: boolean;
   /** The point routes are offered near (nearbyPoint), where one opened starts; null until one. */
   at: LngLat | null;
   /** That point is the commuter's own place, not the middle in sight. */
@@ -48,6 +57,7 @@ export function useRoutesNear(): RoutesNear {
 
   return {
     isFromMiddle: live === 'middle',
+    isListedFromMiddle: point.from === 'middle',
     at: point.at,
     isAtCommuter: point.from === 'commuter',
     locate: setCommuterAt,

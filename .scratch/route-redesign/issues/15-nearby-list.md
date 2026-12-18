@@ -16,7 +16,7 @@ Blocked by: 05, 12
   - a place or route they tap on the map;
   - the middle of the map in sight once the commuter moves the map, with or without location:
     above the sheet on a phone, beside the panel on a wide screen. It is read each time the map
-    comes to rest, at every zoom, and marked by a small dot with no ring (the owner, 2026-12-18:
+    comes to rest, at every zoom, and marked by a 28 px dot with no ring (the owner, 2026-12-18:
     no circle, keep the dot, and zooming out never empties the list).
   - All of these work on phone and desktop. The list does not refresh on its own while the commuter moves.
 - **With a trip open,** the trip replaces the list, as today. Closing it brings the list back.
