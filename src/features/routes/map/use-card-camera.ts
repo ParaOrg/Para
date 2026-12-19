@@ -160,9 +160,18 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
     openSheet,
     overviewButton,
 
-    /** Where the commuter's own position sits as the camera follows it: clear of the card on show. */
-    clearOfOpen: (): [number, number] =>
-      map ? clearOfSheet(map.getContainer(), openSheet(), cards.snap) : [0, 0],
+    /**
+     * Where the commuter's own position sits as the camera follows it: clear of the card on show.
+     * A resting sheet (the routes near) is kept clear of only on a phone, above it, where the
+     * middle in sight is; beside it, from `@float:`, they stay at the map's middle, under the
+     * ghost there (MiddleInSight), so a nudge never takes the routes near off them.
+     */
+    clearOfOpen: (): [number, number] => {
+      if (!map) return [0, 0];
+      const sheet = openSheet();
+      const [x, y] = clearOfSheet(map.getContainer(), sheet, cards.snap);
+      return sheet?.dataset.resting === undefined ? [x, y] : [0, y];
+    },
 
     /** A route picked on a card: its trip, the camera left where it is. */
     openTrip: (v: { id: string }, livery?: Livery) => cards.openTrip(v, livery),

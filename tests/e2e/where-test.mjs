@@ -1479,6 +1479,30 @@ check(
   '  a tap comes to the commuter: TrackedLocation',
   (await where4.getAttribute('data-mode')) === 'TrackedLocation',
 );
+// Followed beside the routes near's panel, the commuter is at the whole map's middle, under the
+// ghost's point (MiddleInSight's box), not to the panel's right: a nudge keeps the routes near.
+const underGhost4 = await page4.evaluate(
+  ([lng, lat]) => {
+    const m = window.__map;
+    const at = m.project([lng, lat]);
+    const map = m.getContainer().getBoundingClientRect();
+    const box = document.querySelector('[data-testid="middle-in-sight"]').getBoundingClientRect();
+    const near = document.querySelector('[data-testid="nearby-routes"]');
+    return {
+      off: [
+        map.left + at.x - (box.left + box.width / 2),
+        map.top + at.y - (box.top + box.height / 2),
+      ],
+      isNearUp: !!near?.checkVisibility(),
+    };
+  },
+  [P0.longitude, P0.latitude],
+);
+check(
+  "  on a wide screen, the commuter under the ghost's point, the routes near up",
+  Math.hypot(...underGhost4.off) <= 3 && underGhost4.isNearUp,
+  JSON.stringify(underGhost4),
+);
 check(
   '  its label says so, no compass offered',
   (await where4.getAttribute('aria-label')) === 'Show where I am',
