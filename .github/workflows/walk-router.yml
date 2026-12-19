@@ -11,6 +11,8 @@ on:
       - router/**
       - scripts/router/**
       - scripts/osm-mirror/fetch-extract.sh
+      - scripts/osm-mirror/mirror-file.mjs
+      - scripts/tiles/area.mjs
       - .github/workflows/walk-router.yml
   workflow_dispatch:
 
@@ -39,8 +41,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: 22
+      # From the runner's apt, as landmarks.yml and osm-mirror.yml take it: Ubuntu's release holds
+      # one version, and the suite reads only what osmium writes the same in every version (OPL).
       - name: Install osmium-tool
         run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      # No actions/cache for the extract: Para's own copy (osm-mirror.yml) is the cache already,
+      # and a cached extract would hide the week's map from the suite.
       - name: Build the graph
         run: scripts/router/build-graph.sh "$RUNNER_TEMP/walk"
       - name: Start osrm-routed
