@@ -8,7 +8,7 @@ PR 1 of [the walking router plan](../README.md) (on branch `claude/walking-route
 
 1. Fetches the Philippines extract (Para's copy first) and cuts it to the map's panning box (`scripts/tiles/area.mjs`), as the landmarks build does. Then keeps only what a walk can use (`walkable.osm.pbf`).
 2. Counts what the rules need: trunk ways, mapped crossings, traffic signals, sidewalks drawn as their own way, footbridges, private ways and plazas.
-3. Builds the graph in OSRM's own image (v26.11.0), four ways:
+3. Builds the graph in OSRM's own image (v26.11.0, tag `v26.11.0-debian`), four ways:
    - `stock-full`: the stock foot profile on the whole box;
    - `stock`: the same on the walkable cut, to show the cut changes nothing but time;
    - `para`: `para-foot.lua`, the stock profile with trunk roads kept as an excludable class and private roads walkable, the graph we would ship;

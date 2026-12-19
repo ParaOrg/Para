@@ -25,7 +25,7 @@ defaults:
 
 env:
   # Pinned by tag here; the summary prints the digest, which the real build pins.
-  OSRM_IMAGE: ghcr.io/project-osrm/osrm-backend:v26.11.0
+  OSRM_IMAGE: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
 
 jobs:
   spike:
