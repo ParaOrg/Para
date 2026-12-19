@@ -10,6 +10,7 @@
 --     carriageway costs half. Stepping onto a big road's line and off it again within
 --     JUNCTION_METRES costs half on and half off, so that crossing pays too. Where a path meets
 --     one half of a dual carriageway between junctions (a footbridge's stairs), it costs the same.
+--     Turning from one big road's line onto another's costs a crossing too.
 --   - Never mid-block: a ground crossing with no street meeting it, no traffic signals and no
 --     junction within JUNCTION_METRES costs MID_BLOCK_SECONDS, and so does a step onto and off a
 --     single carriageway's line there. The walk Worker answers no walk
@@ -40,6 +41,8 @@ local CROSSING_SECONDS = 200 / WALKING_SPEED_MS
 -- OSRM keeps a turn's weight in 16 bits of tenths of a second: at most about 54 minutes.
 local MID_BLOCK_SECONDS = 3000
 local JUNCTION_METRES = 30
+-- A turn from one big road's line to another's of no more than this is the same road, drawn in two.
+local SAME_ROAD_DEGREES = 45
 local PRIVATE_SLOWER = 3
 
 local function setup()
@@ -151,7 +154,13 @@ local function crossing_cost(turn)
     end
     return MID_BLOCK_SECONDS
   end
-  if from_big and to_big then return 0 end
+  if from_big and to_big then
+    -- From one big road's line onto another's: a walk on a line may be on either kerb, as on the
+    -- halves of España at Lacson, so it counts as a crossing at that junction. Footbridges first.
+    if math.abs(turn.angle) <= SAME_ROAD_DEGREES then return 0 end
+    if is_half(turn.source_road) and is_half(turn.target_road) then return CROSSING_SECONDS / 2 end
+    return CROSSING_SECONDS
+  end
   -- Onto or off a big road's line: half a crossing each, when the stretch on it is short.
   local on_big = to_big and turn.target_road or turn.source_road
   if on_big.distance > JUNCTION_METRES then return 0 end

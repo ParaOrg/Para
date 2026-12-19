@@ -24,6 +24,13 @@ const OPL = [
   'w9 v1 dV c0 t i0 u Thighway=footway Nn16x121.0012y14.6,n17x121.0012y14.601',
   'w10 v1 dV c0 t i0 u Thighway=steps Nn16x121.0012y14.6,n18x121.0012y14.5995',
   'w8 v1 dV c0 t i0 u Thighway=trunk,name=EDSA Nn20x121.02y14.6,n21x121.021y14.6,n22x121.022y14.6',
+  // Aurora is drawn in two ways that meet at n31, where a footway crosses it, a lane merges in
+  // and Ortigas leaves north.
+  'w12 v1 dV c0 t i0 u Thighway=primary,name=Aurora Nn30x121.03y14.6,n31x121.031y14.6',
+  'w13 v1 dV c0 t i0 u Thighway=primary,name=Aurora Nn31x121.031y14.6,n32x121.032y14.6',
+  'w14 v1 dV c0 t i0 u Thighway=footway Nn33x121.031y14.599,n31x121.031y14.6,n34x121.031y14.601',
+  'w15 v1 dV c0 t i0 u Thighway=primary,name=Aurora Nn35x121.0305y14.6005,n31x121.031y14.6',
+  'w16 v1 dV c0 t i0 u Thighway=primary,name=Ortigas Nn31x121.031y14.6,n36x121.0312y14.6015',
 ];
 
 const index = await readWays(OPL);
@@ -60,6 +67,24 @@ test('a short step onto the big road and off it again is a crossing', () => {
 test('a short step along the kerb, back to the same side, is not a crossing', () => {
   // South Street to n2, 21 m along Taft's line, then off south to the stairs at n16.
   assert.equal(analyseWalk(index, [4, 2, 16, 18]).crossings.length, 0);
+});
+
+test('a road drawn in two ways that meet where the walk crosses is crossed once', () => {
+  const { crossings } = analyseWalk(index, [33, 31, 34]);
+  assert.deepEqual(
+    crossings.map(({ road }) => road),
+    ['Aurora'],
+  );
+});
+
+test('walking along a road past a lane that merges into it is not a crossing', () => {
+  assert.equal(analyseWalk(index, [30, 31, 32]).crossings.length, 0);
+});
+
+test("turning from one big road's line onto another's is a crossing at the junction", () => {
+  const [crossing, ...more] = analyseWalk(index, [30, 31, 36]).crossings;
+  assert.equal(more.length, 0);
+  assert.equal(crossing.road, 'Ortigas');
 });
 
 test('walking along the big road from a street is not a crossing', () => {

@@ -4,10 +4,12 @@
 // section 6): a big road is crossed by a footbridge first, else on the ground at a junction or at
 // a crossing with its own signals, never mid-block; a walk never goes along a trunk road.
 //
-// A ground crossing is a node of a big road the walk passes through without walking along that
-// road for more than STEP_METRES, and that leaves the walk on the road's other side: a walk that
-// steps onto the line from the kerb and off it again to the same kerb (to a footbridge's stairs,
-// say) walked along it. It is at a junction when another street meets the big road
+// A ground crossing is a node where a big road the walk does not walk along lies on both sides of
+// the walk (a road that only ends there, as lanes merging, is not crossed), or a short step along a
+// big road's line, of no more than STEP_METRES, that leaves the walk on the road's other side: a
+// walk that steps onto the line from the kerb and off it again to the same kerb (to a footbridge's
+// stairs, say) walked along it; or a turn from one big road's line onto another's, as a walk on a
+// line may be on either kerb. It is at a junction when another street meets the big road
 // there or within JUNCTION_METRES along it, signalled when the node has traffic signals, else
 // mid-block. A footbridge is a footway, path or steps tagged as a bridge that the walk goes along.
 import { createReadStream } from 'node:fs';
@@ -36,6 +38,35 @@ const FOOTLIKE = new Set(['footway', 'path', 'steps', 'pedestrian', 'corridor'])
 const decode = (text) =>
   text.replace(/%([0-9a-f]+)%/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)));
 const metres = ([a, b], [c, d]) => Math.hypot((c - a) * M_PER_DEG_LNG, (d - b) * M_PER_DEG_LAT);
+
+const angleOf = ([a, b], [c, d]) => Math.atan2((d - b) * M_PER_DEG_LAT, (c - a) * M_PER_DEG_LNG);
+
+/**
+ * Each road (by name) that meets `node` on both sides of the walk from `back` to `ahead`, as one of
+ * its ways: the walk crosses it there.
+ */
+function roadsCrossedAt(node, here, back, ahead, passing) {
+  const turn = (angle) => (angle + 4 * Math.PI) % (2 * Math.PI);
+  const toAhead = angleOf(here, ahead);
+  const toBack = turn(angleOf(here, back) - toAhead);
+  const sides = new Map(); // road → { way, left, right }
+  for (const way of passing) {
+    way.nodes.forEach((id, i) => {
+      if (id !== node) return;
+      for (const leg of [way.locations[i - 1], way.locations[i + 1]]) {
+        if (!leg) continue;
+        const angle = turn(angleOf(here, leg) - toAhead);
+        const road = way.name || way.highway;
+        const seen = sides.get(road) ?? { way, left: false, right: false };
+        // Counter-clockwise from the way ahead to the way back is the walk's left.
+        if (angle > 0 && angle < toBack) seen.left = true;
+        if (angle > toBack) seen.right = true;
+        sides.set(road, seen);
+      }
+    });
+  }
+  return [...sides.values()].filter(({ left, right }) => left && right).map(({ way }) => way);
+}
 
 /** Which side of the way's line a point is on, by the line's nearest segment: 1, -1, or 0 on it. */
 function sideOf(way, point) {
@@ -184,10 +215,11 @@ export function analyseWalk(index, walk) {
     }
     if (shared.some((way) => TRUNK.has(way.highway) && !way.isBridge)) alongTrunkMetres += step;
     if (i > 0 && i < walk.length - 1) {
+      const passing = [];
       for (const way of waysAt(node).filter((w) => BIG.has(w.highway) && !w.isBridge)) {
         const fromIt = way.nodes.includes(previous);
         const ontoIt = way.nodes.includes(next);
-        if (!fromIt && !ontoIt) addCrossing(way, node);
+        if (!fromIt && !ontoIt) passing.push(way);
         else if (!fromIt && ontoIt && !onBig.has(way)) {
           const before = locationOf(previous);
           onBig.set(way, { at: along, node, way, side: before ? sideOf(way, before) : 0 });
@@ -207,6 +239,22 @@ export function analyseWalk(index, walk) {
             if (!isSameKerb) addCrossing(stepped.way, stepped.node);
           }
         }
+      }
+      const roadOf = (way) => way.name || way.highway;
+      const fromBig = waysAt(node).filter(
+        (way) => BIG.has(way.highway) && !way.isBridge && way.nodes.includes(previous),
+      );
+      const ontoBig = shared.filter((way) => BIG.has(way.highway) && !way.isBridge);
+      const isSameRoad = ontoBig.some((onto) =>
+        fromBig.some((from) => roadOf(from) === roadOf(onto)),
+      );
+      if (fromBig.length && ontoBig.length && !isSameRoad) addCrossing(ontoBig[0], node);
+      // The road the walk goes along is not crossed by it, in whatever pieces it is drawn.
+      const walkedRoads = new Set([...fromBig, ...ontoBig].map(roadOf));
+      const others = passing.filter((way) => !walkedRoads.has(roadOf(way)));
+      const back = locationOf(previous);
+      if (others.length && here && back && there) {
+        for (const way of roadsCrossedAt(node, here, back, there, others)) addCrossing(way, node);
       }
     }
     along += step;
