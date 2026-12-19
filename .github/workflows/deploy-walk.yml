@@ -58,6 +58,9 @@ jobs:
       - name: Build the graph
         run: |
           scripts/router/build-graph.sh "$RUNNER_TEMP/walk"
+          # OSRM writes some files as root with mode 0700, which docker build (run as the runner)
+          # would send as empty files: osrm-routed then stops at "fileIndex mapping failed".
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/walk/graph"
           mv "$RUNNER_TEMP/walk/graph" workers/walk/graph
       - name: Build the image and start it
         run: |
@@ -68,20 +71,6 @@ jobs:
             sleep 1
           done
           docker logs walk
-          echo "::group::diagnostics"
-          docker info --format '{{.Driver}} {{json .DriverStatus}}' || true
-          ls -la workers/walk/graph
-          docker run --rm --entrypoint sh para-walk-check -c 'ls -la /data; grep -E " / | /data" /proc/mounts; stat /data/graph.osrm.fileIndex' || true
-          echo "--- bind mount of the same folder"
-          docker run -d --name bind -p 5001:5000 -v "$PWD/workers/walk/graph:/data:ro" "$(cat router/osrm-image.txt)" osrm-routed --algorithm mld /data/graph.osrm
-          echo "--- image, copied to /tmp first"
-          docker run -d --name tmpcopy -p 5002:5000 --entrypoint sh para-walk-check -c 'cp -a /data /tmp/g && exec osrm-routed --algorithm mld /tmp/g/graph.osrm'
-          echo "--- image, --mmap"
-          docker run -d --name mm -p 5003:5000 para-walk-check osrm-routed --algorithm mld --mmap /data/graph.osrm
-          sleep 60
-          for c in bind tmpcopy mm; do echo "== $c"; docker logs "$c" 2>&1 | tail -5; done
-          for p in 5001 5002 5003; do curl -s -o /dev/null -w "$p %{http_code}\n" "http://127.0.0.1:$p/nearest/v1/foot/120.9837,14.5987" || echo "$p none"; done
-          echo "::endgroup::"
           exit 1
       - name: Run the walk suite against the image
         run: |
