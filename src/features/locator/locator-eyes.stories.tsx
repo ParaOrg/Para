@@ -91,7 +91,7 @@ export const Dead: Story = {
 };
 
 /**
- * On the middle in sight's ghost, as the public map shows it while the map moves: the commuter's
+ * On the middle in sight's ghost, as the public map shows it once the map is moved: the commuter's
  * dot's eyes, looking about and blinking as his do. Still under reduced motion.
  */
 export const OnTheGhost: Story = {

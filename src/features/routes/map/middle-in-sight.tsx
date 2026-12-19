@@ -1,23 +1,30 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { MiddleGhost } from './middle-ghost';
+import { useSoulFlight } from './use-soul-flight';
 
 /** How long the map rests after a move before its middle in sight is read: one read per pause. */
 const SETTLE_MS = 300;
 
 interface MiddleInSightProps {
   map: MapLibreMap | null;
-  /** The idle sheet lists round the middle in sight: its dot drawn, read as the map rests, told. */
+  /** The ghost is out of the commuter's dot: drawn, the middle read as the map rests, told. */
   isUsed: boolean;
+  /** The routes near follow the middle: turning true, the ghost flies out; false, home. */
+  isAway: boolean;
+  /** The commuter's place, where the ghost flies from and home to (useSoulFlight). */
+  commuterAt: LngLat | null;
+  /** The ghost is home: the commuter's dot comes alive. */
+  onHome: () => void;
   /** The commuter moved the map: a finger, a mouse, a trackpad or the keys, never the app. */
   onMoved: () => void;
   /** The map at rest: the point under the middle of the map in sight. */
   onSettle: (at: LngLat) => void;
-  /** The ghost's eyes while the map moves (MiddleGhost): the page hands it the commuter's dot's. */
+  /** The ghost's eyes (MiddleGhost): the page hands it the commuter's dot's. */
   ghostEyes?: ReactNode;
 }
 
@@ -26,18 +33,24 @@ interface MiddleInSightProps {
  * explore cards' foot (`--dock-foot`, use-explore-sheet.ts), else above the routes near's top
  * (`--dock-y`, BottomSheet). From `@float:`, the part right of the 384-wide panel on the left,
  * where the routes near and the explore cards both float. A box CSS sizes to that part of the map,
- * with a 28 px dot at its middle while the routes near are listed from there: no ring, at any
- * zoom. The middle is read as a move starts and as the map comes to rest, never as the sheet
- * changes height, so the dot stays on the point the routes offered were found round. While the map
- * moves the dot is a ghost (MiddleGhost), the solid dot again once it rests and the routes are
- * read: a plain swap, so reduced motion changes nothing but the ghost's eyes, kept still.
+ * with a 28 px ghost at its middle while the routes near are listed from there (MiddleGhost): no
+ * ring, at any zoom; solid at rest, see-through and walking while the map moves. The middle is
+ * read as a move starts and as the map comes to rest, never as the sheet changes height, so the
+ * ghost stays on the point the routes offered were found round. It flies out of the commuter's
+ * dot and home into it (useSoulFlight); reduced motion keeps it and its eyes still.
  */
-export function MiddleInSight({ map, isUsed, onMoved, onSettle, ghostEyes }: MiddleInSightProps) {
+export function MiddleInSight(props: MiddleInSightProps) {
+  const { map, isUsed, isAway, commuterAt, onHome, onMoved, onSettle, ghostEyes } = props;
   const frame = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLSpanElement>(null);
-  const latest = useRef({ isUsed, onMoved, onSettle });
+  useSoulFlight(map, frame, dot, { isUsed, isAway, commuterAt, onHome });
+  // Hidden, a flight's last pose is let go: shown again, the ghost stands at its place.
+  useLayoutEffect(() => {
+    if (!isUsed) dot.current?.style.removeProperty('transform');
+  }, [isUsed]);
+  const latest = useRef({ isUsed, isAway, onMoved, onSettle });
   useEffect(() => {
-    latest.current = { isUsed, onMoved, onSettle };
+    latest.current = { isUsed, isAway, onMoved, onSettle };
   });
 
   useEffect(() => {
@@ -54,7 +67,8 @@ export function MiddleInSight({ map, isUsed, onMoved, onSettle, ghostEyes }: Mid
     const settle = () => {
       ghost(false);
       const el = frame.current;
-      if (!el || !latest.current.isUsed) return;
+      // Not while the ghost flies home: the routes near are the commuter's again.
+      if (!el || !latest.current.isUsed || !latest.current.isAway) return;
       const [x, y] = placeDot(el);
       // The same point, as the map's canvas measures it.
       const box = el.getBoundingClientRect();
@@ -98,14 +112,11 @@ export function MiddleInSight({ map, isUsed, onMoved, onSettle, ghostEyes }: Mid
         data-testid="middle-in-sight-dot"
         className={cn(
           'group pointer-events-none absolute top-1/2 left-1/2 size-7 -translate-1/2',
-          !isUsed && 'invisible',
+          // Out of the page, not only unseen, so its eyes' and hem's animations stop.
+          !isUsed && 'hidden',
         )}
       >
-        <span className="absolute inset-0 rounded-full bg-brand-border group-data-moving:invisible" />
-        {/* Out of the page at rest, not only unseen, so its eyes' animations stop. */}
-        <span className={cn('hidden', isUsed && 'group-data-moving:block')}>
-          <MiddleGhost eyes={ghostEyes} />
-        </span>
+        <MiddleGhost eyes={ghostEyes} />
       </span>
     </div>
   );

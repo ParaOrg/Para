@@ -13,7 +13,7 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import { ExploreCards } from './lazy-parts';
 import { NearbySheet } from './nearby-sheet';
 import type { ExploreRest } from './use-explore-sheet';
-import { isMiddleInUse, type RoutesNear } from './use-routes-near';
+import { isGhostOut, type RoutesNear } from './use-routes-near';
 
 interface IdleSheetProps {
   map: MapLibreMap | null;
@@ -53,7 +53,10 @@ export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: 
     <>
       <MiddleInSight
         map={map}
-        isUsed={isMiddleInUse(near, cards)}
+        isUsed={isGhostOut(near, cards)}
+        isAway={near.isFromMiddle}
+        commuterAt={near.commuterAt}
+        onHome={near.handleHome}
         onMoved={near.handleMoved}
         onSettle={near.handleSettle}
         ghostEyes={<LocatorEyes />}

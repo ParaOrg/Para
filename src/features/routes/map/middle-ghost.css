@@ -1,0 +1,19 @@
+/*
+ * The middle in sight's ghost (middle-ghost.tsx), walking while the map moves: its scalloped hem,
+ * wider than the ghost and clipped to it, slides one scallop on and over again, so the scallops
+ * ripple along its foot as a step would. Still at rest and under reduced motion. Only a transform
+ * animates, so the walk costs the map nothing.
+ */
+[data-moving] .middle-ghost-hem {
+  animation: middle-ghost-walk 0.36s linear infinite;
+}
+@keyframes middle-ghost-walk {
+  to {
+    transform: translateX(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-moving] .middle-ghost-hem {
+    animation: none;
+  }
+}

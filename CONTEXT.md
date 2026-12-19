@@ -375,13 +375,14 @@ _Avoid_: nearby stops, routes near me
 The middle of the part of the public map the commuter can see: on a phone
 above the sheet or the explore cards, on a wide screen beside the panel on the
 left. Once the commuter moves the map, the routes near are those within 400 m
-of it, read again each time the map comes to rest, at any zoom. A 28 px dot
-marks it meanwhile, with no ring round it: while the map moves, a see-through
-ghost with the commuter's dot's eyes looking about; solid once it rests. The
-commuter's own dot lies dead meanwhile, grey with its accuracy circle and beam,
-an X for each eye and still, alive again once the locate button brings the
-routes near back to them. Both looks are placeholders until the owner designs
-them.
+of it, read again each time the map comes to rest, at any zoom. A 28 px ghost
+marks it meanwhile, with the commuter's dot's eyes looking about and no ring
+round it: solid at rest, see-through and walking while the map moves. It pops
+out of the commuter's own dot at the first pan, which lies dead meanwhile, grey
+with its accuracy circle and beam, an X for each eye and still. When the locate
+button brings the routes near back to them, the ghost flies home and pops into
+the dot, which only then comes alive. These looks are placeholders until the
+owner designs them.
 _Avoid_: centre circle
 
 **Stripe** (on the public map):
