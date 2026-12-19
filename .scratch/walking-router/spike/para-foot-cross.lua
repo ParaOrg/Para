@@ -69,9 +69,27 @@ local function biggest(legs)
   return found
 end
 
+-- The spike prints the first turns at big roads, to show what process_turn sees.
+local printed = 0
+local function describe(turn, penalty)
+  local function leg(l) return l.highway_turn_classification .. "/" .. math.floor(l.distance) .. "m" end
+  local left, right = {}, {}
+  for _, l in ipairs(turn.roads_on_the_left) do left[#left + 1] = leg(l) end
+  for _, l in ipairs(turn.roads_on_the_right) do right[#right + 1] = leg(l) end
+  print(string.format("cross-debug via=%s from=%s to=%s left={%s} right={%s} penalty=%s duration=%.1f",
+    tostring(turn.via), leg(turn.source_road), leg(turn.target_road), table.concat(left, ","),
+    table.concat(right, ","), tostring(penalty), turn.duration))
+end
+
 local function process_turn(profile, turn)
   para.process_turn(profile, turn)
   turn.weight = turn.duration
+  if printed < 40 and (#turn.roads_on_the_left + #turn.roads_on_the_right) > 0 then
+    local any = is_big(turn.source_road) or is_big(turn.target_road)
+    for _, l in ipairs(turn.roads_on_the_left) do any = any or is_big(l) end
+    for _, l in ipairs(turn.roads_on_the_right) do any = any or is_big(l) end
+    if any then printed = printed + 1; describe(turn, "before") end
+  end
   if turn.is_u_turn or is_big(turn.source_road) or is_big(turn.target_road) then return end
   local left, right = biggest(turn.roads_on_the_left), biggest(turn.roads_on_the_right)
   if not (left and right) then return end
@@ -90,6 +108,7 @@ local function process_turn(profile, turn)
   if not at_junction then penalty = MID_BLOCK_SECONDS end
   turn.duration = turn.duration + penalty
   turn.weight = turn.duration
+  if printed < 80 then printed = printed + 1; describe(turn, penalty) end
 end
 
 return {
