@@ -20,7 +20,7 @@ export function CheckIcon() {
   );
 }
 
-/** The Icon Set's footsteps, the foot on a walked trail (trail-foot.ts): Lakad the whole way. */
+/** The Icon Set's footsteps, the foot on a walked trail (walk-foot.ts): Lakad the whole way. */
 export function FootstepsIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>

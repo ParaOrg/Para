@@ -1,0 +1,48 @@
+import type { MapLibreMap } from 'maplibre-gl';
+
+import { LIVERY_LINE } from '@/features/routes/map/livery-line';
+import type { RouteCardsOptions } from '@/features/routes/map/route-cards-options';
+import { useFromYou, type FromYouState } from '@/features/routes/map/use-from-you';
+import { useOthersHidden } from '@/features/routes/map/use-others-hidden';
+import { useRouteCards } from '@/features/routes/map/use-route-cards';
+import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
+import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
+import type { Behind } from '@/features/routes/map/walk-drawing';
+import type { Hotspot } from '@/features/routes/model/hotspots';
+import type { Direction } from '@/features/routes/model/routes';
+
+/** A route near's trip as IdleSheet has it: with the way behind where it is boarded, while drawn. */
+export interface PublicFromYou extends FromYouState {
+  /**
+   * The way behind, in a paler shade of the colour the trip wears (WalkToBoard); null once a start
+   * or a ride is picked on the trip, whose own pale is then what the map draws.
+   */
+  behind: Behind | null;
+}
+
+/**
+ * The route cards as the public map has them (useRouteCards), with a route near's trip from where
+ * its list was measured (useFromYou) on their camera, for IdleSheet, and the other routes off the
+ * map while a trip is open (useOthersHidden). Called here, not inside useRouteCards, so the studio,
+ * which has no Routes near and keeps every route in sight, carries none of it.
+ */
+export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
+  map: MapLibreMap | null,
+  saved: ReturnType<typeof useSavedRoutes<V>>,
+  hotspots: ReturnType<typeof useSavedHotspots<S>>,
+  options: Omit<RouteCardsOptions, 'fromYou'>,
+) {
+  const fromYou = useFromYou(saved.selected, hotspots.hotspots, hotspots.hotspotsAlong);
+  const routeCards = useRouteCards(map, saved, hotspots, { ...options, fromYou });
+  useOthersHidden(map, saved.selected?.id ?? null);
+  const { ride } = routeCards.camera;
+  const { tripLivery } = routeCards.cards;
+  // The split's pale is the trip's only while no start or ride is picked (useRouteCards).
+  const isSplitDrawn = ride.startId === null && !ride.ridden;
+  const behind =
+    isSplitDrawn && fromYou.ridden && tripLivery
+      ? { pale: fromYou.ridden.pale, look: LIVERY_LINE[tripLivery] }
+      : null;
+  const shown: PublicFromYou = { ...fromYou, behind };
+  return { ...routeCards, camera: { ...routeCards.camera, fromYou: shown } };
+}

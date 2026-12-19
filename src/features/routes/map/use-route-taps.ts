@@ -1,6 +1,7 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useState, type RefObject } from 'react';
 
+import { takesTap } from './route-tappable';
 import { ROUTES_HIT_LAYER, bindHover, resolveTap, tapTargets } from './tap';
 import { isEmptyTapAnswered } from './use-empty-map-tap';
 import type { Highlight } from './use-saved-routes';
@@ -125,8 +126,8 @@ export function useRouteTaps<T extends Direction>(
     // The hand over a line only where a pointer can hover, and from when one
     // can: on a phone each pair would cost a query of the map on every
     // mousemove, a tap's among them (bindHover; a mouse paired later gets it
-    // too).
-    const unhover = bindHover(map, HIT, enter, leave);
+    // too). Not over a line hidden by an open trip.
+    const unhover = bindHover(map, HIT, enter, leave, (f) => takesTap(map, f));
     return () => {
       map.off('click', onMapClick);
       unhover();
