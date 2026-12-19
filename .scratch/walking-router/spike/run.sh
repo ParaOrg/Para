@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Spike only (.scratch/walking-router/README.md, PR 1): builds the walk graph for the map's panning
-# box with OSRM, four ways, and measures each: input size, time and peak memory of every step, the
+# box with OSRM, five ways, and measures each: input size, time and peak memory of every step, the
 # graph's size on disk, osrm-routed's start time and memory once loaded, the image it would ship
 # in, and the sample walks (walks.json). Writes <work>/summary.md, the logs and walks.jsonl.
 # Runs in GitHub Actions (.github/workflows/walk-router-spike.yml), never on the owner's PC.
@@ -57,6 +57,11 @@ filtered() { # <name> <input> <expression...>: a filtered copy with no reference
   osmium tags-filter --overwrite -R "$input" "$@" -o "$name.osm.pbf"
 }
 filtered trunk-only box.osm.pbf w/highway=trunk,trunk_link
+filtered primary-only box.osm.pbf w/highway=primary,primary_link
+filtered big-roads box.osm.pbf w/highway=trunk,trunk_link,primary,primary_link
+filtered big-oneway big-roads.osm.pbf w/oneway=yes
+filtered big-separate big-roads.osm.pbf w/sidewalk=separate w/sidewalk:both=separate \
+  w/sidewalk:left=separate w/sidewalk:right=separate
 osmium tags-filter --overwrite box.osm.pbf w/highway=trunk,trunk_link -o trunk.osm.pbf
 osmium export --overwrite trunk.osm.pbf -f geojsonseq -o trunk.geojsonseq
 filtered crossing-nodes box.osm.pbf n/highway=crossing
@@ -84,6 +89,9 @@ say ""
 say "| In the box | Count |"
 say "| --- | --- |"
 say "| Trunk ways (\`highway=trunk\`, \`trunk_link\`) | $(count ways trunk-only.osm.pbf) |"
+say "| Primary ways (\`highway=primary\`, \`primary_link\`) | $(count ways primary-only.osm.pbf) |"
+say "| ... trunk and primary ways that are one half of a dual carriageway (\`oneway=yes\`) | $(count ways big-oneway.osm.pbf) |"
+say "| ... trunk and primary ways whose sidewalks are drawn as their own ways (\`sidewalk*=separate\`) | $(count ways big-separate.osm.pbf) |"
 say "| Crossing points (\`highway=crossing\`) | $(count nodes crossing-nodes.osm.pbf) |"
 say "| ... of them signalled (\`crossing=traffic_signals\`) | $(count nodes signal-crossings.osm.pbf) |"
 say "| Traffic signals (\`highway=traffic_signals\`) | $(count nodes signals.osm.pbf) |"
@@ -133,6 +141,7 @@ build() { # <variant> <profile> <input pbf>
 build stock-full /opt/foot.lua box.osm.pbf
 build stock /opt/foot.lua walkable.osm.pbf
 build para /profiles/para-foot.lua walkable.osm.pbf
+build para-cross /profiles/para-foot-cross.lua walkable.osm.pbf
 build para-areas /profiles/para-foot-areas.lua box.osm.pbf
 say ""
 
@@ -185,6 +194,7 @@ serve para no
 serve para yes
 [ "$has_mmap" = yes ] && serve para yes --mmap on
 serve para-areas yes
+serve para-cross yes
 say ""
 
 say "## The walks"
@@ -194,6 +204,18 @@ say ""
 say "| Variant | Walk | Code | Straight m | Walk m | Ends moved m | Ends snapped to | Near trunk m | Median ms |"
 say "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"
 cat "$walk_rows" >> "$summary"
+say ""
+
+say "## Crossing big roads"
+say ""
+say "Where each walk crosses a trunk or primary road on the ground, and the footbridges it uses. A ground crossing is a node of the big road the walk passes through without walking along it; at a junction when another street meets the big road there or within 30 m along the same OpenStreetMap way, else mid-block. Seconds include the crossing cost in \`para-cross\`."
+say ""
+say "| Variant | Walk | Walk m | Seconds | Ground crossings of big roads | Footbridges used |"
+say "| --- | --- | --- | --- | --- | --- |"
+osmium add-locations-to-ways --overwrite walkable.osm.pbf -f opl -o ways.opl
+node --max-old-space-size=8192 "$spike/crossings.mjs" "$work/walks.jsonl" ways.opl \
+  "para, exclude" "para-cross, exclude" >> "$summary"
+rm -f ways.opl
 say ""
 
 say "## The image it would ship in"

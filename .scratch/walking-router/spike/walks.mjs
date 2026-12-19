@@ -1,6 +1,7 @@
 // Spike only: asks a running osrm-routed for each walk in walks.json and measures it: its length,
 // how far each end had to move to reach a way, how long the answer took, and how much of the walk
-// runs within 3 m of a trunk road's line (the trunk lines osmium cut from the same extract).
+// runs within 3 m of a trunk road's line (the trunk lines osmium cut from the same extract). Keeps
+// the OpenStreetMap nodes each walk passes, for crossings.mjs.
 // Usage: node walks.mjs <base url> <walks.json> <trunk.geojsonseq> <label> <exclude: yes|no> <out.jsonl>
 // Prints one markdown table row per walk.
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -94,7 +95,7 @@ const straight = ([a, b]) =>
 
 for (const walk of walks) {
   const ends = `${walk.from.join(',')};${walk.to.join(',')}`;
-  const query = `overview=full&geometries=geojson&radiuses=150;150${exclude === 'yes' ? '&exclude=trunk' : ''}`;
+  const query = `overview=full&geometries=geojson&annotations=nodes&radiuses=150;150${exclude === 'yes' ? '&exclude=trunk' : ''}`;
   const url = `${base}/route/v1/foot/${ends}?${query}`;
   const times = [];
   let answer;
@@ -117,6 +118,9 @@ for (const walk of walks) {
     medianMs: Math.round(times[2] * 10) / 10,
     nearTrunk: route ? nearTrunk(route.geometry.coordinates) : null,
     points: route ? route.geometry.coordinates.length : 0,
+    seconds: route ? Math.round(route.duration) : null,
+    // The OpenStreetMap nodes the walk passes, for crossings.mjs.
+    nodes: route ? route.legs.flatMap((leg) => leg.annotation?.nodes ?? []).filter((node, i, all) => node !== all[i - 1]) : [],
     note: walk.note,
   };
   appendFileSync(out, `${JSON.stringify(row)}\n`);

@@ -1,62 +1,158 @@
 [
   {
     "id": "quiapo-church-to-quezon-blvd",
-    "from": [120.9837, 14.5987],
-    "to": [120.9852, 14.6008],
+    "from": [
+      120.9837,
+      14.5987
+    ],
+    "to": [
+      120.9852,
+      14.6008
+    ],
     "note": "street walk spike: 308 m"
   },
   {
     "id": "quiapo-church-to-rizal-ave",
-    "from": [120.9837, 14.5987],
-    "to": [120.9818, 14.5995],
+    "from": [
+      120.9837,
+      14.5987
+    ],
+    "to": [
+      120.9818,
+      14.5995
+    ],
     "note": "street walk spike: 317 m"
   },
   {
     "id": "lawton-plaza-to-villegas",
-    "from": [120.9805, 14.5947],
-    "to": [120.9817, 14.5925],
+    "from": [
+      120.9805,
+      14.5947
+    ],
+    "to": [
+      120.9817,
+      14.5925
+    ],
     "note": "street walk spike: 305 m"
   },
   {
     "id": "ust-campus-to-espana",
-    "from": [120.989, 14.6098],
-    "to": [120.9893, 14.607],
+    "from": [
+      120.989,
+      14.6098
+    ],
+    "to": [
+      120.9893,
+      14.607
+    ],
     "note": "street walk spike: 459 m"
   },
   {
     "id": "dapitan-to-lacson",
-    "from": [120.991, 14.6125],
-    "to": [120.992, 14.611],
+    "from": [
+      120.991,
+      14.6125
+    ],
+    "to": [
+      120.992,
+      14.611
+    ],
     "note": "street walk spike: 259 m"
   },
   {
     "id": "port-area-to-bonifacio-drive",
-    "from": [120.9705, 14.5875],
-    "to": [120.9722, 14.59],
+    "from": [
+      120.9705,
+      14.5875
+    ],
+    "to": [
+      120.9722,
+      14.59
+    ],
     "note": "street walk spike: 519 m; boards on a trunk road"
   },
   {
     "id": "cubao-across-edsa",
-    "from": [121.05, 14.62],
-    "to": [121.0532, 14.6197],
+    "from": [
+      121.05,
+      14.62
+    ],
+    "to": [
+      121.0532,
+      14.6197
+    ],
     "note": "street walk spike: 510 m, over the Araneta-Cubao footbridge"
   },
   {
     "id": "parks-and-wildlife-to-quezon-ave",
-    "from": [121.0445, 14.6508],
-    "to": [121.0457, 14.64934],
+    "from": [
+      121.0445,
+      14.6508
+    ],
+    "to": [
+      121.0457,
+      14.64934
+    ],
     "note": "the owner's park case: in-phone walk was a straight line"
   },
   {
     "id": "parks-and-wildlife-to-elliptical-rd",
-    "from": [121.0445, 14.6508],
-    "to": [121.04663, 14.65119],
+    "from": [
+      121.0445,
+      14.6508
+    ],
+    "to": [
+      121.04663,
+      14.65119
+    ],
     "note": "the owner's park case, the other way out"
   },
   {
     "id": "malate-to-roxas-blvd",
-    "from": [120.984, 14.572],
-    "to": [120.98, 14.5718],
+    "from": [
+      120.984,
+      14.572
+    ],
+    "to": [
+      120.98,
+      14.5718
+    ],
     "note": "boards on a trunk road (approximate point; see where it snaps)"
+  },
+  {
+    "id": "across-espana-at-ust",
+    "from": [
+      120.993,
+      14.6082
+    ],
+    "to": [
+      120.9912,
+      14.6098
+    ],
+    "note": "crosses España (primary, dual carriageway); the Frassati Link Bridge is near"
+  },
+  {
+    "id": "across-taft-at-vito-cruz",
+    "from": [
+      120.9965,
+      14.5634
+    ],
+    "to": [
+      120.9935,
+      14.5615
+    ],
+    "note": "crosses Taft Avenue (primary) at Pablo Ocampo (Vito Cruz)"
+  },
+  {
+    "id": "parks-and-wildlife-across-quezon-ave",
+    "from": [
+      121.0445,
+      14.6508
+    ],
+    "to": [
+      121.0457,
+      14.6475
+    ],
+    "note": "from the park across Quezon Avenue"
   }
 ]
