@@ -1,14 +1,12 @@
-// The watch's checks (scripts/watch/checks.mjs), fed fake answers: no request leaves the test.
+// The watch's checks (scripts/watch/checks.mjs), fed fake answers: no request leaves the test. The
+// checks of the site's addresses are in watch-site-checks-test.mjs.
 //
 //   node --test tests/unit/watch-checks-test.mjs
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   checkDeployedMap,
   checkLastSuccess,
-  checkPublishedMap,
-  checkSite,
   checkWatchGap,
   lastRunSucceeded,
   PUBLISH_MAX_AGE_DAYS,
@@ -28,54 +26,6 @@ function fakeFetch(answers) {
   };
   return { fetchImpl, asked };
 }
-
-// The production site's page: Coming soon, read from the file it serves.
-const page = readFileSync(new URL('../../public/coming-soon/index.html', import.meta.url), 'utf8');
-const mapPage = '<html><div id="root"><p>Loading map…</p></div></html>';
-
-test('the site passes with Coming soon and the bare domain redirecting to it', async () => {
-  const { fetchImpl } = fakeFetch({
-    'https://www.para-commute.org/': { body: page },
-    'https://para-commute.org/': { status: 301, location: 'https://www.para-commute.org/' },
-  });
-  assert.equal((await checkSite(fetchImpl)).ok, true);
-});
-
-test('the site fails on an error, on another page, on the map, or on a lost redirect', async () => {
-  const down = fakeFetch({ 'https://www.para-commute.org/': { status: 522, body: 'oops' } });
-  assert.match((await checkSite(down.fetchImpl)).answer, /522/);
-  const parked = fakeFetch({ 'https://www.para-commute.org/': { body: 'Domain for sale' } });
-  assert.match((await checkSite(parked.fetchImpl)).answer, /without Coming soon/);
-  const map = fakeFetch({
-    'https://www.para-commute.org/': { body: mapPage },
-    'https://para-commute.org/': { status: 301, location: 'https://www.para-commute.org/' },
-  });
-  assert.match((await checkSite(map.fetchImpl)).answer, /shows the map's page, not Coming soon/);
-  const noRedirect = fakeFetch({
-    'https://www.para-commute.org/': { body: page },
-    'https://para-commute.org/': { body: page },
-  });
-  assert.match((await checkSite(noRedirect.fetchImpl)).answer, /not a redirect/);
-  for (const elsewhere of ['https://www.para-commute.org.example.com/', '/relative', 'not a url']) {
-    const away = fakeFetch({
-      'https://www.para-commute.org/': { body: page },
-      'https://para-commute.org/': { status: 301, location: elsewhere },
-    });
-    assert.match((await checkSite(away.fetchImpl)).answer, /not a redirect/, elsewhere);
-  }
-});
-
-test('the published map passes when its index answers and parses, whatever its age', async () => {
-  const url = 'https://www.para-commute.org/data/index.v6.json';
-  const old = fakeFetch({ [url]: { body: '{"published_at":"2026-10-01T00:00:00Z"}' } });
-  assert.equal((await checkPublishedMap(old.fetchImpl)).ok, true);
-  const html = fakeFetch({ [url]: { body: '<html>' } });
-  assert.match((await checkPublishedMap(html.fetchImpl)).answer, /not JSON/);
-  const empty = fakeFetch({ [url]: { body: '{}' } });
-  assert.match((await checkPublishedMap(empty.fetchImpl)).answer, /no readable/);
-  const gone = fakeFetch({});
-  assert.match((await checkPublishedMap(gone.fetchImpl)).answer, /404/);
-});
 
 test('an index unchanged for days while the nightly publish passes raises no alert', () => {
   // published_at moves only when the map's content does (scripts/publish/assemble.mjs).
@@ -100,8 +50,8 @@ test('an index unchanged for days while the nightly publish passes raises no ale
 
 test('the tiles check asks for a style, then a tile, and never a tile when the style fails', async () => {
   const good = fakeFetch({
-    'https://tiles.para-commute.org/10/856/470.pbf': { body: 'tile' },
-    'https://tiles.para-commute.org/styles/positron': { body: '{}' },
+    'https://tiles.para.ph/10/856/470.pbf': { body: 'tile' },
+    'https://tiles.para.ph/styles/positron': { body: '{}' },
   });
   assert.equal((await tilesCheck(good.fetchImpl)()).ok, true);
   assert.equal(good.asked.length, 2);
@@ -112,7 +62,7 @@ test('the tiles check asks for a style, then a tile, and never a tile when the s
 });
 
 test('a retried tiles check fetches the tile once per run', async () => {
-  const noTile = fakeFetch({ 'https://tiles.para-commute.org/styles/positron': { body: '{}' } });
+  const noTile = fakeFetch({ 'https://tiles.para.ph/styles/positron': { body: '{}' } });
   const result = await withRetries(tilesCheck(noTile.fetchImpl), { sleep: async () => {} });
   assert.equal(result.ok, false);
   assert.match(result.answer, /470\.pbf 404/);
@@ -187,7 +137,7 @@ test("the watch's own last run: on time under 45 minutes, a gap over it, nothing
 });
 
 // -------------------------------------------------- a publish that did not deploy
-const LIVE_INDEX = 'https://www.para-commute.org/data/index.v6.json';
+const LIVE_INDEX = 'https://para.ph/data/index.v6.json';
 const liveAt = (publishedAt) =>
   fakeFetch({ [LIVE_INDEX]: { body: JSON.stringify({ published_at: publishedAt }) } });
 /** GitHub as the watch asks it: main's index, and when main last took a commit to it. */

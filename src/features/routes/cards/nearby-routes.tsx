@@ -16,7 +16,7 @@ interface NearbyRoutesProps {
 }
 
 /**
- * The routes a commuter can catch near them, or around the map's centre circle, as plain
+ * The routes a commuter can catch near them, or near the middle of the map in sight, as plain
  * RouteCards edge to edge, nearest place to board first; a tap opens the trip, as anywhere else.
  * Nothing else is drawn: the cards are the recommendation. The heading is a screen reader's alone,
  * as the route list's is.

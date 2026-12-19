@@ -60,7 +60,7 @@ import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full
 import { useCommuterWhere } from './use-commuter-where';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
-import { useRoutesNear } from './use-routes-near';
+import { isMiddleInUse, useRoutesNear } from './use-routes-near';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
 /** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
@@ -121,7 +121,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  const near = useRoutesNear(); // Near the commuter, or round the centre circle (IdleSheet).
+  const near = useRoutesNear(); // Near the commuter, or the map's middle in sight (IdleSheet).
   const { where, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
   const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
@@ -135,9 +135,8 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
   const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
 
-  // The commuter's position, dot and camera live in CommuterLocation, so a fix, the compass and
-  // the dot's moods render it alone. Its camera moves here, at this page's turn: after the cards'
-  // camera above, which a sheet set to another height moves in the same commit (commit-turn.ts).
+  // CommuterLocation holds the commuter's place, dot and camera: a fix, the compass and the dot's
+  // moods render it alone. Its camera moves at the page's turn, after the cards' (commit-turn.ts).
   const locatorTurn = useTurn();
   const offline = useOffline();
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
@@ -231,6 +230,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               onWhere={handleWhere}
               onNote={handleLocatorNote}
               onFollowingChange={near.handleFollowing}
+              isInUse={!isMiddleInUse(near, cards)}
             />
           }
           underCards={

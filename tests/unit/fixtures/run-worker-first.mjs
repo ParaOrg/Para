@@ -5,10 +5,10 @@
 // generateGlobOnlyRuleRegExp).
 import { readFileSync } from 'node:fs';
 
-/** wrangler.jsonc, its comments and trailing commas taken out. */
-export function readWranglerConfig() {
+/** A wrangler.jsonc (the site's by default), its comments and trailing commas taken out. */
+export function readWranglerConfig(path = 'wrangler.jsonc') {
   return JSON.parse(
-    readFileSync('wrangler.jsonc', 'utf8')
+    readFileSync(path, 'utf8')
       .replace(/^\s*\/\/.*$/gm, '')
       .replace(/,(\s*[}\]])/g, '$1'),
   );
