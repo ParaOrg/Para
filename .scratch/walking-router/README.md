@@ -7,10 +7,10 @@ Status: approved by the owner on 2026-12-19, with the answers in "The owner's an
 **What commuters see.** Nothing changes until you try the preview and say OK (step 11). The request sits behind a flag that is off on the production site, and today para.ph shows Coming soon anyway. Once it is on:
 
 - When a trip opens, the phone draws its own walk at once, as today. A moment later Para's walking service sends a walk along the real streets, paths, park paths and footbridges, and it takes the phone's place.
-- The service sleeps when nobody walks. Before launch it sleeps after 30 quiet minutes, and the first walk after that will often be the phone's own: the service takes a few seconds to wake, and the phone stops waiting after 5. The next walk is the service's.
+- The service sleeps when nobody walks. Before launch it sleeps after 10 quiet minutes, so it stays inside what Workers Paid already includes. The first walk after that will often be the phone's own: the service takes a few seconds to wake, and the phone stops waiting after 5. The next walk is the service's.
 - The service's walks keep your rules: never along a trunk road; across a trunk or primary road by a footbridge first, else at a junction or a signalled pedestrian crossing, never mid-block. The phone's own walk, which still shows whenever the service is slow or out of reach, does not know these rules.
 
-**What it costs**, on top of the $5 a month for Workers Paid: about $1 a month now, about $7 a month at launch. The worst case, an attack that keeps the service busy all month, is about $70 a month (section 2). Your $20 budget alert tells you long before that.
+**What it costs**, on top of the $5 a month for Workers Paid: about $0 a month before launch (up to about $1 in a heavy testing month), about $7 a month at launch. The worst case, an attack that keeps the service busy all month, is about $70 a month (section 2). Your $20 budget alert tells you long before that.
 
 **Your to-dos** (section 8 has the clicks):
 
@@ -100,8 +100,9 @@ From [the spike's results](spike/README.md), with our profile and the whole box:
 - **Cold start:** Cloudflare's container start is "often in the 1–3 second range", more for a bigger image, and ours is about 320 MiB compressed. Then `osrm-routed` takes 1.2 s to answer. So a cold walk takes a few seconds, and often more than the site Worker's 4 s.
   - The Durable Object starts the container and waits for it to be ready on its own, apart from the request. When the site Worker gives up at 4 s, the start goes on, and the next walk finds the service ready.
   - The commuter never waits: the phone shows its own walk first (section 4). But the walk that woke the service is often the phone's own.
-- **Before launch:** sleep after 30 minutes with no walk. It costs about nothing. The first walk after a quiet half hour will often be the phone's own.
-- **From launch:** an inactivity timeout of 6 hours, the most Cloudflare allows. Walks keep it awake all day. At worst the first walk after a quiet night comes from the phone. No keep-warm pings.
+- **One setting:** `SLEEP_AFTER` in `workers/walk/` (the Durable Object's inactivity timeout), changed at launch in one small PR.
+- **Before launch:** `SLEEP_AFTER` is 10 minutes. Workers Paid includes 25 GiB-hours of container memory and 200 GB-hours of disk a month. That is 25 hours awake for one `basic` instance (1 GiB, 4 GB of disk), or about 150 test sessions of 10 minutes. A month inside that costs $0. A heavy testing month of 50 hours awake costs about $0.25 for memory and $0.00 for disk, so about $1 is the safe ceiling. The first walk after 10 quiet minutes will often be the phone's own.
+- **From launch:** `SLEEP_AFTER` becomes 6 hours, the most Cloudflare allows. Walks keep it awake all day. At worst the first walk after a quiet night comes from the phone. No keep-warm pings.
 - **At 100×:** a second instance, for headroom and a spare.
 
 ### Watching it
@@ -114,10 +115,10 @@ Workers Paid includes, each month: 25 GiB-hours of container memory, 375 vCPU-mi
 
 So the cost is the hours an instance is awake, not the walks. A walk takes about 0.02 vCPU-seconds (an estimate: OSRM answers a short walk in milliseconds). Even 30,000 walks a day stay inside the included CPU, Worker and Durable Object requests.
 
-| | Today (before launch: a few hundred walks a day at most, owner to confirm; awake ~4 h a day) | 10× (launch: always awake) | 100× (two instances, always awake) |
+| | Before launch (testing; sleeps after 10 quiet minutes, under 25 hours awake a month) | 10× (launch: always awake) | 100× (two instances, always awake) |
 | --- | --- | --- | --- |
-| On `basic` | about $1 | about $7 | about $14 |
-| On `standard-1` | about $4 | about $27 | about $27 with one (its CPU is enough), $54 with two |
+| On `basic` | about $0 (up to about $1 in a heavy testing month) | about $7 | about $14 |
+| On `standard-1` | about $0 up to 6 hours awake, then about $0.40 for every 10 hours more | about $27 | about $27 with one (its CPU is enough), $54 with two |
 
 These are on top of the $5 a month already paid.
 
