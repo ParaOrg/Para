@@ -244,6 +244,9 @@ PRs 3, 4 and 7 reach `main` together in one release. Then, **the same hour**, th
 - `www.para-commute.org/contribute/` answers 302 to `https://para.ph/contribute/`.
 - `www.para-commute.org/sw.js` and `/contribute/sw.js` answer 200 with JavaScript (the retiring workers), not a redirect.
 - A browser that had the old contributor page open, or its offline copy, ends on `para.ph/contribute/` once no recording is open. A browser with a recording open keeps recording until it ends.
+- **By hand, on a phone** (the browser suite `retire-pwa-test` plays this with a stand-in for para.ph, but not on a real phone):
+  - A phone that installed the map at the old address: open it. Its update reloads the tab, and the tab lands on `para.ph` with Coming soon.
+  - A phone with the old contributor page kept offline, no recording open: open it. Its update reloads the tab onto `para.ph/contribute/`.
 - A password reset email arrives, from the para.ph sender, and its link lands on para.ph.
 - The studio's sign-in works on para.ph.
 - The maps on `https://para.ph/contribute/` and `https://para.ph/studio/` draw from `tiles.para.ph`.
@@ -276,7 +279,7 @@ Phase 4 (the end of a 30-day window, and its PR 10) was dropped with D4: its wor
 | The old domain lapses | Old Android apps and posters reach whoever buys it, and could be served a fake map | O1 now, D5, auto-renew, a yearly check in `operations.md` |
 | Contributors lose unsent rides or their anonymous history | Their rides stay at the old address, which they can no longer open | Accepted by the owner (D4). Only browser contributors at the old address; the Android app is unaffected. Rides sent, or an account made, before the switch are kept |
 | Old offline copy is stuck | The old contributor page keeps loading from its offline copy and never updates | The `sw.js` files are never redirected, and `/contribute/sw.js` becomes a retiring worker in the switch release (PR 4) |
-| The retiring worker ends a ride being recorded | A browser recording at the old address loses the ride mid-way | It waits for the page's `SKIP_WAITING`, sent only when no recording is open, and leaves the reload to the page (PR 4) |
+| The retiring worker ends a ride being recorded | A browser recording at the old address loses the ride mid-way | Only while the tab stays open: it waits for the page's `SKIP_WAITING`, sent only when no recording is open, and leaves the reload to the page (PR 4). **Not covered:** if the phone discards the tab or the browser is killed mid-recording, the worker activates once no tab is left and the reopened page is redirected, so that ride stays unsent in the old address's IndexedDB. Accepted under D4. The worker clears Cache Storage only, never IndexedDB, so the ride is still there if it ever needs rescuing |
 | Old Android apps lose the map | `/data/` on the old address starts redirecting or failing, and nobody notices | PR 4 serves files as now; the watch keeps checking `www.para-commute.org/data/index.v6.json` for 200 JSON with no redirect (PR 7) |
 | A deploy outside GitHub Actions | Workers Builds, connected again, deploys `para` on its own | The owner disconnects it (What I checked) |
 | The studio is open on para.ph without a login | Anyone could open the editor | PR 2 waits for O6. The Worker serves the studio only on the hosts it names. The database's own rules still apply |
