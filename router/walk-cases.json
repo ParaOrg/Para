@@ -110,8 +110,9 @@
     "id": "across-lacson-at-espana",
     "from": [120.9926, 14.6088],
     "to": [120.9938, 14.6097],
-    "note": "across A. H. Lacson Avenue, a primary road, at its signalled crossing by España (crossing=traffic_signals); no footbridge over Lacson here",
-    "maxMetres": 380,
-    "crossesOnce": ["A. H. Lacson Avenue"]
+    "note": "across A. H. Lacson Avenue, a primary road, at its signalled crossing by España (crossing=traffic_signals), by S. H. Loyola and Dos Castillas Streets, not along España's line; no footbridge over Lacson here",
+    "maxMetres": 500,
+    "crossesOnce": ["A. H. Lacson Avenue"],
+    "neverAlong": ["España Boulevard"]
   }
 ]
