@@ -5,7 +5,6 @@ import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import { MiddleInSight } from '@/features/routes/map/middle-in-sight';
 import type { FromYouState } from '@/features/routes/map/use-from-you';
 import { useFromYouCamera } from '@/features/routes/map/use-from-you-camera';
-import { WalkToBoard } from '@/features/routes/map/walk-to-board';
 import type { WayRule } from '@/features/routes/model/departures';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
@@ -13,7 +12,7 @@ import type { Direction } from '@/features/routes/model/routes';
 import type { NearbyPlace } from '@/features/routes/model/routes-nearby';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 
-import { ExploreCards } from './lazy-parts';
+import { ExploreCards, WalkToBoard } from './lazy-parts';
 import { NearbySheet } from './nearby-sheet';
 import type { ExploreRest } from './use-explore-sheet';
 import { isMiddleInUse, type RoutesNear } from './use-routes-near';
@@ -59,6 +58,8 @@ export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: I
     if (isNearShown) setIdleSnap(nearSnap);
   }, [isNearShown, nearSnap, setIdleSnap]);
   const { fromYou, openSheet, openTrip } = camera;
+  const [hasWalked, setHasWalked] = useState(false);
+  if (fromYou.walkEnds && !hasWalked) setHasWalked(true);
   useFromYouCamera(map, {
     fromYou,
     dock: openSheet,
@@ -79,7 +80,17 @@ export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: I
         onMoved={near.handleMoved}
         onSettle={near.handleSettle}
       />
-      {map && <WalkToBoard map={map} ends={fromYou.walkEnds} place={fromYou.boardPlace} />}
+      {/* Fetched with the first walk, then kept: it empties the map of the last as the next comes. */}
+      {map && hasWalked && (
+        <Suspense fallback={null}>
+          <WalkToBoard
+            map={map}
+            ends={fromYou.walkEnds}
+            place={fromYou.boardPlace}
+            behind={fromYou.behind}
+          />
+        </Suspense>
+      )}
       {/* Hidden, not let go, behind a trip opened from it: the trip's focus goes back to its row. */}
       {places.length > 0 && (
         <NearbySheet

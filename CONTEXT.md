@@ -329,8 +329,9 @@ _Avoid_: visitor map, commuter map, the site
 A direction opened as a card, on the public map or in the studio: the ride's
 timeline, kilometres and fare, SWITCH to the other direction, the other
 routes out of where it leaves. One trip is open at a time; the card keeps
-its colour and its height until it closes. A start and an end picked on
-the trip price the ride between them.
+its colour and its height until it closes. On the public map an open trip
+is the one route on the map: the others are off it, and take no tap, until
+it closes. A start and an end picked on the trip price the ride between them.
 _Avoid_: ride (that is what the trip shows), selected route, variant; and
 never for a direction that is not open — the studio's "Draw the return trip"
 means the return direction
@@ -367,16 +368,18 @@ line passes. Shown as plain
 RouteCards in the route list's own sheet, resting at the middle as the list
 opens, with Help make Para better last and no title or walk of their own. It
 rests on the map: nothing closes it, and it lights no routes; a card tapped
-opens its trip from where the list was measured: a dotted walk, with its
-time at 80 m a minute, to where it is boarded, the line ahead of there in the
-card's colour and behind it in the card's pale, the camera on the walk and the
-way ahead. A route that stops anywhere (a jeepney, an e-jeepney, a UV Express,
+opens its trip from where the list was measured: a walk in footprints, with
+its time at 80 m a minute, to a ring where it is boarded, the line ahead of
+there in the card's colour and behind it in a paler shade of that colour, the
+camera on the walk and the way ahead. A road route is boarded from the kerb on
+its babaan side, a few metres out from its line. A route that stops anywhere (a jeepney, an e-jeepney, a UV Express,
 a bus that is not P2P, a tricycle) is boarded at the point of its line nearest
 the start, unless that is where it goes; any other, or that one then, at the
 nearest place it boards. The walk follows the streets of the
 map's own tiles, never a trunk road, found on the phone once the map settles;
 with none found it is the straight line, drawn lighter. Vice Versa turns the
-split and the walk goes to where the other direction is boarded; a screen
+split and the walk goes to where the other direction is boarded, across the
+road to the other kerb; a screen
 reader hears the walk's time and where it ends. Closing it brings the camera
 back. A direction is boarded
 at its own start and at every place it passes, never at the place it goes to;

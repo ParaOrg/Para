@@ -618,6 +618,25 @@ const closeCards = async () => {
   }
 };
 let fromYou = null;
+/**
+ * What the from-you view draws besides the walk's line: its feet, the ring where it ends, the way
+ * behind over the trip's pale and its colour, and whether the other routes' resting line is on.
+ */
+const fromYouLook = () =>
+  page.evaluate(async () => {
+    const map = window.__map;
+    const ring = (await map.getSource('walk-to-board-end')?.getData())?.features ?? [];
+    const behind = (await map.getSource('from-you-behind')?.getData())?.features ?? [];
+    return {
+      hasFeet: !!map.getLayer('walk-to-board-feet') && map.hasImage('walk-foot'),
+      ring: ring[0]?.geometry.coordinates ?? null,
+      behind: behind.length,
+      behindColour: map.getLayer('from-you-behind-line')
+        ? map.getPaintProperty('from-you-behind-line', 'line-color')
+        : null,
+      othersOn: map.getPaintProperty('saved-routes-line', 'line-layer-opacity') ?? 1,
+    };
+  });
 /** The walk's line and whether it is drawn lighter (no walk along the streets found). */
 const walkNow = () => walkOn(page);
 /** The pale and the walk once both hold still: the trip's full line and the street walk come late. */
@@ -654,6 +673,7 @@ for (let i = 0; i < 6 && fromYou === null; i++) {
     const time = await page.getByTestId('walk-time').textContent();
     const sighted = [await inSight(walk.line[0]), await inSight(walk.line.at(-1))];
     const streets = await streetsAround(page, walk.line[0], walk.line.at(-1));
+    const look = await fromYouLook();
     await flip.click();
     // Turned once where the way behind left from is no longer on the pale.
     await until(async () => {
@@ -661,10 +681,20 @@ for (let i = 0; i < 6 && fromYou === null; i++) {
       return turned.length > 0 && offPaths(pale[0][0], turned) > 30;
     }, 5000);
     const after = await settledSplit();
-    fromYou = { walk, pale, time, sighted, streets, turned: after.pale, walkAfter: after.walk };
+    fromYou = {
+      walk,
+      pale,
+      time,
+      sighted,
+      streets,
+      look,
+      turned: after.pale,
+      walkAfter: after.walk,
+    };
   }
   await closeCards();
   await until(async () => restsMid(await nearRest()), 3000);
+  if (fromYou) fromYou.othersOnAfter = (await fromYouLook()).othersOn;
 }
 /** Metres along a line, flat. */
 const along = (line) => line.slice(1).reduce((sum, p, k) => sum + metres(line[k], p), 0);
@@ -700,6 +730,19 @@ check(
     fromYou.pale.some((path) => onKerb(path, walkLine.at(-1))) &&
     fromYou.sighted.every(Boolean),
   JSON.stringify(fromYou && { ends: fromYou.pale.map((p) => p.at(-1)), sighted: fromYou.sighted }),
+);
+check(
+  '  the walk in footprints with a ring where it is boarded, the way behind in its own paler colour, the other routes off the map',
+  !!fromYou &&
+    fromYou.look.hasFeet &&
+    !!fromYou.look.ring &&
+    metres(fromYou.look.ring, walkLine.at(-1)) < 1 &&
+    fromYou.look.behind > 0 &&
+    !!fromYou.look.behindColour &&
+    fromYou.look.behindColour !== '#c1bfff' &&
+    fromYou.look.othersOn === 0 &&
+    fromYou.othersOnAfter === 1,
+  JSON.stringify(fromYou && { ...fromYou.look, othersOnAfter: fromYou.othersOnAfter }),
 );
 const walkAfter = fromYou?.walkAfter.line ?? [];
 check(
@@ -1972,6 +2015,43 @@ if (process.env.PARA_LIVE_SERVICES) {
     }),
   );
   await ctx9.close();
+
+  // Deep in Ninoy Aquino Parks & Wildlife Center (Quezon Avenue by Agham Road), where the owner saw
+  // a straight walk: a walk is drawn, and why it is straight, if it is, is reported (straightBecause).
+  // Not a check of the street walk: its footpaths there are for our own walking router to take on.
+  const PARK = { longitude: 121.0436, latitude: 14.6511 };
+  const ctx10 = await b.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    geolocation: { ...PARK, accuracy: 10 },
+    permissions: ['geolocation'],
+  });
+  const page10 = await ctx10.newPage();
+  await open(page10);
+  const rows10 = page10.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]');
+  const hasRows10 = await until(async () => (await rows10.count()) > 0, 10000);
+  if (hasRows10) {
+    await rows10.first().click();
+    await until(async () => isSettled9(await walkOn(page10)), 15000);
+  }
+  const walk10 = await walkOn(page10);
+  check(
+    'on the real basemap, a start deep in Ninoy Aquino Parks: a walk drawn, why straight reported',
+    walk10.line.length >= 2,
+    JSON.stringify({
+      hasRows: hasRows10,
+      points: walk10.line.length,
+      isLighter: walk10.isLighter,
+      because: walk10.because,
+      ends: walk10.line.length >= 2 ? [walk10.line[0], walk10.line.at(-1)] : null,
+      streets:
+        walk10.line.length >= 2
+          ? await streetsAround(page10, walk10.line[0], walk10.line.at(-1))
+          : null,
+    }),
+  );
+  await ctx10.close();
 }
 
 await b.close();
