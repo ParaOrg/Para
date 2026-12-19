@@ -10,13 +10,13 @@ Status: approved by the owner on 2026-12-19, with the answers in "The owner's an
 - The service sleeps when nobody walks. Before launch it sleeps after 10 quiet minutes, so it stays inside what Workers Paid already includes. The first walk after that will often be the phone's own: the service takes a few seconds to wake, and the phone stops waiting after 5. The next walk is the service's.
 - The service's walks keep your rules: never along a trunk road; across a trunk or primary road by a footbridge first, else at a junction or a signalled pedestrian crossing, never mid-block. The phone's own walk, which still shows whenever the service is slow or out of reach, does not know these rules.
 
-**What it costs**, on top of the $5 a month for Workers Paid: about $0 a month before launch (up to about $1 in a heavy testing month), about $7 a month at launch. The worst case, an attack that keeps the service busy all month, is about $70 a month (section 2). Your $20 budget alert tells you long before that.
+**What it costs**, on top of the $5 a month for Workers Paid: about $0 a month before launch (up to about $1 in a heavy testing month), about $7 a month at launch. The worst case, an attack that keeps the service busy all month, is about $70–80 a month (section 2). Your $20 budget alert tells you long before that.
 
 **Your to-dos** (section 8 has the clicks):
 
 1. Add the Containers permission to the deploy token in Cloudflare.
 2. Set the $20 budget alert.
-3. Merge PRs 4 and 5 to `main` and run the walk service's first deploy, before anything else in the plan merges.
+3. Merge PRs 4 and 5 to `main` and run the walk service's first deploy. Only step 8 (`/api/walk`) waits for it; the other PRs may merge before.
 4. Add the privacy line (section 5) to your privacy policy.
 5. Try the preview and say OK.
 
@@ -90,7 +90,7 @@ From [the spike's results](spike/README.md), with our profile and the whole box:
 - **Walks come only through the binding.** `para-walk`'s own address answers `/health` and nothing else; a walk is a method the site Worker calls through the binding. So nobody can skip the site Worker's checks (below).
 - **The container** runs `osrm-routed` from OSRM's own image, pinned by digest, with the prepared files inside the image. It has no internet access (`enableInternet: false`).
 - **The Durable Object scheduling policy**, as Cloudflare now recommends (the older `default` policy is deprecated). Each Durable Object starts its own container with `ctx.container.start()`, giving the image (`ctx.container.images`) and the instance size (`basic`).
-- **A fixed pool of named instances** (`walk-0`, `walk-1`), one picked per request, as in Cloudflare's "Stateless instances" example. This policy has no `max_instances` (wrangler refuses it), so the pool is the cap: the names are a fixed list in the code, and a unit test holds its length. Running instances also count toward the account's limits.
+- **A fixed pool of named instances**, one picked per request, as in Cloudflare's "Stateless instances" example. Before launch and at launch the pool is one name, `walk-0`. With two, a test session would wake both, and half its walks would come from the phone while the second woke. At 100× it grows to two (`walk-0`, `walk-1`). This policy has no `max_instances` (wrangler refuses it), so the pool is the cap: the names are a fixed list in the code, and a unit test holds its length for each phase. Running instances also count toward the account's limits.
 - **Near Manila.** The Worker gets each Durable Object with the location hint `apac`. A Durable Object stays where it is first made, and the first request to each name is the deploy's check walk, from a runner in the United States; without the hint the pool would live there.
 - **A new image needs a restart.** Under this policy a deploy does not restart a running container: it keeps the image it started with. So on every request, and on `/health`, the Durable Object compares the running container's image with the deployed one (`ctx.container.images`). When they differ it stops the container and starts it on the new image, as Cloudflare's "Roll out a named image update" guide shows. It sets its inactivity timeout again at the same time, since a deploy restarts the Durable Object.
 
@@ -101,13 +101,13 @@ From [the spike's results](spike/README.md), with our profile and the whole box:
   - The Durable Object starts the container and waits for it to be ready on its own, apart from the request. When the site Worker gives up at 4 s, the start goes on, and the next walk finds the service ready.
   - The commuter never waits: the phone shows its own walk first (section 4). But the walk that woke the service is often the phone's own.
 - **One setting:** `SLEEP_AFTER` in `workers/walk/` (the Durable Object's inactivity timeout), changed at launch in one small PR.
-- **Before launch:** `SLEEP_AFTER` is 10 minutes. Workers Paid includes 25 GiB-hours of container memory and 200 GB-hours of disk a month. That is 25 hours awake for one `basic` instance (1 GiB, 4 GB of disk), or about 150 test sessions of 10 minutes. A month inside that costs $0. A heavy testing month of 50 hours awake costs about $0.25 for memory and $0.00 for disk, so about $1 is the safe ceiling. The first walk after 10 quiet minutes will often be the phone's own.
+- **Before launch:** `SLEEP_AFTER` is 10 minutes. Workers Paid includes 25 GiB-hours of container memory and 200 GB-hours of disk a month. That is 25 hours awake for one `basic` instance (1 GiB, 4 GB of disk), or about 100 test sessions: a session is the testing time, plus the 10-minute timer, plus 1–2 minutes before the Durable Object unloads. A month inside that costs $0. A heavy testing month of 50 hours awake costs about $0.25 for memory and $0.00 for disk, so about $1 is the safe ceiling. The first walk after 10 quiet minutes will often be the phone's own. `SLEEP_AFTER` before launch must stay well under the watch's 15 minutes, or the watch's `/health` keeps the container awake, about $7 a month.
 - **From launch:** `SLEEP_AFTER` becomes 6 hours, the most Cloudflare allows. Walks keep it awake all day. At worst the first walk after a quiet night comes from the phone. No keep-warm pings.
-- **At 100×:** a second instance, for headroom and a spare.
+- **At 100×:** a second name in the pool, `walk-1`, for headroom and a spare.
 
 ### Watching it
 
-The watch (`.github/workflows/watch.yml`, every 15 minutes) asks `para-walk`'s `/health`. `/health` says, for each name in the pool, whether its container is awake and on the deployed image. It never starts a container, so the watch does not keep the service awake, which would cost about $7 a month from the first day. Asleep is healthy; awake on an old image is not. The watch's only cost is a few thousand Durable Object requests a month, inside the included million.
+The watch (`.github/workflows/watch.yml`, every 15 minutes) asks `para-walk`'s `/health`. `/health` says, for each name in the pool, whether its container is awake and on the deployed image. `/health` never wakes a sleeping container; it may restart an awake one onto a new image. So the watch does not keep the service awake, which would cost about $7 a month from the first day. Asleep is healthy; awake on an old image is not. The watch's only cost is a few thousand Durable Object requests a month, inside the included million.
 
 ### What it costs (Cloudflare's published rates, read 2026-12-19)
 
@@ -115,14 +115,14 @@ Workers Paid includes, each month: 25 GiB-hours of container memory, 375 vCPU-mi
 
 So the cost is the hours an instance is awake, not the walks. A walk takes about 0.02 vCPU-seconds (an estimate: OSRM answers a short walk in milliseconds). Even 30,000 walks a day stay inside the included CPU, Worker and Durable Object requests.
 
-| | Before launch (testing; sleeps after 10 quiet minutes, under 25 hours awake a month) | 10× (launch: always awake) | 100× (two instances, always awake) |
+| | Before launch (testing; one name, sleeps after 10 quiet minutes, under 25 hours awake a month) | 10× (launch: one name, always awake) | 100× (two names, always awake) |
 | --- | --- | --- | --- |
 | On `basic` | about $0 (up to about $1 in a heavy testing month) | about $7 | about $14 |
 | On `standard-1` | about $0 up to 6 hours awake, then about $0.40 for every 10 hours more | about $27 | about $27 with one (its CPU is enough), $54 with two |
 
-These are on top of the $5 a month already paid.
+These are on top of the $5 a month already paid. The 100× figure leaves out Durable Object duration (400,000 GB-s included, then $12.50 a million GB-s), a few dollars at most.
 
-**The worst case** is an attack from many addresses at once that keeps both `basic` instances' CPU full all month: about 65 million walks. That is about $40 for the two instances, about $16 for the site Worker's requests past 10 million, about $10 for the Durable Object requests past 1 million, and a little Worker CPU time: about $70 a month in all. The pool, the rate limit and the box and distance checks keep it there. The owner is setting a $20 a month budget alert for the whole account, which says so by email the day after the month's spend passes it.
+**The worst case** is an attack from many addresses at once that keeps both `basic` instances' CPU full all month, once the pool has two names (with one name, the instances' share is half): about 65 million walks. That is about $40 for the two instances, about $16 for the site Worker's requests past 10 million, about $10 for the Durable Object requests past 1 million, about $12.50 for Durable Object duration under constant use (rounded up to the next million GB-s), and a little Worker CPU time: about $70–80 a month in all. The pool, the rate limit and the box and distance checks keep it there. The owner is setting a $20 a month budget alert for the whole account, which says so by email the day after the month's spend passes it.
 
 Workings (30-day month, 2,592,000 s): one `basic` always awake is 1 GiB × 2,592,000 s − 90,000 GiB-s included = 2,502,000 × $0.0000025 = $6.26 for memory, plus (4 GB × 2,592,000 − 720,000) × $0.00000007 = $0.68 for disk. One `standard-1` is $25.70 + $1.40. Two `basic` busy all month add (2 × 0.25 × 2,592,000 − 22,500) × $0.00002 = $25.47 of CPU to their $12.74 of memory and $1.40 of disk. At 0.02 vCPU-s a walk, that CPU is 12.5 walks a second per instance.
 
@@ -324,7 +324,7 @@ The proposed wording:
 3. **The deploy token, before the first deploy (step 6).** The deploys use one token, the repository secret `CLOUDFLARE_API_TOKEN` (deploy.yml, deploy-tiles.yml). It was made from the "Edit Cloudflare Workers" template, which has no Containers permission, so the same token needs one more. No new token: its value does not change, so nothing in GitHub changes. Do it in Cloudflare yourself; never paste a token into a chat.
    1. Cloudflare, the Para account → My Profile → API Tokens.
    2. On the token the deploys use (made from "Edit Cloudflare Workers"), open ⋯ → Edit.
-   3. Under Permissions, Add more → Account → Containers (it may read "Workers Containers") → Edit. Cloudflare's docs call this "Containers Write".
+   3. Under Permissions, Add more → Account → Workers Containers → Edit. (Cloudflare's list of permissions calls it "Workers Containers Write"; some of its pages say "Containers".)
    4. Continue to summary → Update token.
 4. **A budget alert, for the whole account:** Cloudflare → Manage Account → Billing → Billable Usage → Set Budget Alert → $20 → Create. The email comes the day after the month's spend passes it. If Cloudflare already made a $10 alert, keep it or change it to $20.
 5. **Merge PRs 4 and 5 to `main`, then run the first deploy:** Actions → Deploy walk → Run workflow, on `main`. It is done when the run is green: the check walk came back and `/health` showed the new image. Until then, nothing with step 8 may merge anywhere. A service binding to a Worker that does not exist fails the deploy, so `/api/walk` merged first would break every `para` deploy, staging's and the nightly publish's included.
@@ -382,7 +382,7 @@ The privacy rules get unit tests too: the site Worker refuses ends outside the b
 - **The phone's own walk.** When the service is asleep, slow or out of reach, the walk shown is the phone's, which does not keep the owner's rules (section 4).
 - **Containers are young.** The scheduling policy we use is in beta, and the older one is deprecated. We pin wrangler and OSRM. If the service fails, the phone's own walk takes over, so a failure is a worse walk, not a broken page.
 - **Memory.** If OSRM needs more than the spike measured, `standard-1` costs about $27 a month instead of $7.
-- **The bill.** Abuse is bounded by the rate limit, the box and distance checks, the fixed pool of two names, and the budget alert.
+- **The bill.** Abuse is bounded by the rate limit, the box and distance checks, the fixed pool (one name, two at 100×), and the budget alert.
 - **The order of merges.** `/api/walk` merged before `para-walk` exists breaks every site deploy (step 5 of the owner's steps).
 - **Two extracts.** If the router's graph and the tiles come from different weeks, a walk can leave a drawn street. Both read the mirror's copy in the same week.
 - **Privacy.** This is the first time the public map sends anything about where a commuter is. The rounding, the POST body, no logs and the notice line are the answer; the owner chose the notice line with no extra prompt.
