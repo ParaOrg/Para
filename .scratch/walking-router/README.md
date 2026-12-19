@@ -1,0 +1,273 @@
+# Plan: our own walking router
+
+Status: a plan for the owner to approve. Nothing here is built.
+
+## Why
+
+A commuter taps a route in Routes near, and the "from you" view draws the walk to where they board. Today the phone works the walk out from the basemap's own tiles (`src/features/routes/geo/street-walk.ts`, `src/features/routes/map/walk-ways-around.ts`, branch `claude/route-from-you`, [the spike](../street-walk-spike/README.md)). When that fails, the walk is a lighter straight dotted line.
+
+The owner tried it. It fails in parks, deep inside blocks, and on small streets and paths. Example: a straight line through Ninoy Aquino Parks & Wildlife Center, by Quezon Avenue and Elliptical Road.
+
+The tiles are the cause, not the search:
+
+- The tiles keep only what a map draws. At zoom 14 they drop corner points, so streets that meet often share no point, and some paths go.
+- The phone reads only 200 m round the two ends, and gives up past 150 m from any street.
+- OpenStreetMap itself has the park's paths. A check of OpenStreetMap's own API on 2026-12-19, for a box of about 750 m round the park, found 34 footways, 6 paths, 3 sets of steps and about 140 service roads. Many of those service roads are `access=private` or `access=destination`, which matters (Rules, below).
+
+A router reads the whole of OpenStreetMap, with every junction joined, so it can use all of that.
+
+The owner's decisions so far:
+
+- It runs on our own server, not an outside service such as Google or Mapbox.
+- The Cloudflare account is on Workers Paid ($5 a month), so Cloudflare Containers can be used.
+- A walk never uses a trunk road.
+- The commuter's location goes only to our own service.
+
+## 1. Which router
+
+Three open-source routers fit. All three read OpenStreetMap, walk footways, paths, steps and footbridges, and keep bridges apart from what runs under them (by `bridge` and `layer`). None of them routes across an open square: each follows the square's mapped paths or its edge.
+
+| | OSRM, foot profile | Valhalla, pedestrian costing | GraphHopper, foot |
+| --- | --- | --- | --- |
+| Licence | BSD-2-Clause | MIT | Apache-2.0 |
+| Kept up | Monthly releases (v26.11.0, 2026-11-01) | Active (3.9.3, 2026-11-17) | Active (11.1, 2026-09-29) |
+| Trunk roads, as it comes | **Not walked.** The stock `foot.lua` has no speed for `trunk` or `motorway`, so they are left out, unless a way says `foot=yes` | **Walked.** Its `graph.lua` gives `trunk` `pedestrian_forward = true` | **Walked.** Its foot parser adds `trunk` to the allowed roads |
+| Making "never trunk" hold | A few lines in our own copy of `foot.lua`: drop `trunk` and `trunk_link` whatever their `foot` tag says | A custom `graph.lua` at build time. No request option does it (`search_filter` only limits snapping) | A custom model: `road_class == TRUNK` → priority 0. Clean, and can even be sent per request |
+| Memory at run time | Everything in memory (or memory-mapped). The most of the three | Low: it memory-maps its tiles and reads them as asked | The most in practice: a Java heap |
+| Start time | Seconds: it loads its files, or maps them | About a second | Slowest: Java, then the graph |
+| Preparing the data | `osrm-extract`, `osrm-partition`, `osrm-customize` | `valhalla_build_tiles` | `import` |
+| Extras for later | `table` (walking distance to many places at once, for Routes near by real walk) | Isochrones, matrices | Isochrones |
+
+**Recommendation: OSRM with the foot profile, our own copy of it.**
+
+- It is the only one where "never trunk" is already the default. Our copy only makes the rule strict.
+- The rules live in one short file we keep in the repo (`router/para-foot.lua`), which a test can read.
+- Its HTTP interface is one GET (`/route/v1/foot/{start};{end}`). The studio already uses OSRM's public demo for snapping, so the team knows it.
+- Walks are short (under about 2 km), so speed is not a problem for any of the three. OSRM is fastest, and its `table` service gives a later "Routes near, by real walk".
+- What it costs us: it holds the whole graph in memory. Our area is small (below), so that is about a gigabyte at most.
+
+Valhalla is the runner-up: lighter in memory, but walks trunk roads unless we change its build-time Lua, which is harder to read and test. GraphHopper is the nicest to configure, but Java makes it the heaviest and slowest to start, which matters on a container that sleeps.
+
+### Coverage
+
+**The same box as the tiles:** the box the public map can be panned across (`METRO_MANILA` in `map-view.tsx`, 120.6–121.5 E, 13.6–15.05 N), read by `scripts/tiles/area.mjs`. It already reaches into Bulacan, Pampanga, Bataan, Rizal, Cavite, Laguna and Batangas, so it is Mega Manila. A walk can only start where the map can show it. All of Luzon would add data and memory for walks nobody can open.
+
+### How big the graph is, from published figures (estimates)
+
+- Para's own count: Metro Manila's walkable network is about 164,000 ways and 550,000 nodes, 13 MB as PBF (`.scratch/footbridges/issues/05-walk-routing-research.md`).
+- The whole box, cut from the Philippines extract (589 MB at Geofabrik today), is about 300 MB with everything in it, buildings included (`.scratch/extract-mirror/plan.md`).
+- OSRM's published planet figures (November 2021, 61 GiB of PBF): the foot profile's extract step peaks at 476 GiB of memory; the car profile runs in about 123 GiB. Scaled down to 300 MB, that is about 2.5 GiB to prepare and about 0.7 GiB to run, at most. Buildings are much of our extract and never enter the graph, so the real figures should be lower.
+- So: preparing fits a GitHub runner easily (16 GB of memory for a public repository; 8 GB if the repo ever goes private). Running fits a 1 GiB `basic` container only if it stays under about 700 MiB, so the spike (PR 1) measures it and picks between `basic` and `standard-1`.
+
+## 2. Running it on Cloudflare Containers
+
+### Shape
+
+- **A Worker of its own, `para-walk`** (`workers/walk/`), holding the container. It has to be its own Worker: Cloudflare gives no preview addresses to a Worker with containers, and the site Worker `para` needs its previews.
+- **The site Worker answers `/api/walk`** and passes the request on through a service binding (`WALK`). The phone asks its own site, so the content policies need no new host, there is no CORS, and the coming commuter app (ADR 0008) asks the same address. Staging and every Preview reach production's `para-walk`: a walk writes nothing, so that is safe.
+- **The container** runs `osrm-routed` from OSRM's own image, pinned by digest, with the prepared files inside the image. It has no internet access (`enableInternet: false`, the default).
+- **The Durable Object scheduling policy**, as Cloudflare now recommends (the older `default` policy is deprecated). A fixed pool of named instances (`walk-0`, `walk-1`), one picked per request, as in Cloudflare's "Stateless instances" example. `max_instances` caps how many can ever run, which also caps the bill.
+
+### Size and sleep
+
+- **Instance:** `basic` (1/4 vCPU, 1 GiB, 4 GB disk) if the spike measures OSRM under about 700 MiB, else `standard-1` (1/2 vCPU, 4 GiB, 8 GB disk).
+- **Cold start:** Cloudflare says a cold start is "often in the 1–3 second range", more for a bigger image. Ours carries about 1 GB of data, so expect a few seconds, up to about 10. The commuter never waits on it: the phone shows its own walk first (section 4).
+- **Before launch:** sleep after 30 minutes with no walk. It costs about nothing, and a tester's first walk may come from the phone.
+- **From launch:** an inactivity timeout of 6 hours, the most Cloudflare allows. Walks keep it awake all day. At worst the first walk after a quiet night comes from the phone. No keep-warm pings.
+- **At 100×:** a second instance, for headroom and a spare.
+
+### What it costs (Cloudflare's published rates, read 2026-12-19)
+
+Workers Paid includes, each month: 25 GiB-hours of container memory, 375 vCPU-minutes of CPU, 200 GB-hours of disk, 10 million Worker requests, and 1 million Durable Object requests. Past that: $0.0000025 a GiB-second, $0.00002 a vCPU-second (counted only while busy), $0.00000007 a GB-second of disk, $0.15 a million Durable Object requests. Memory and disk are billed while the instance runs, busy or not; CPU only while busy.
+
+So the cost is the hours an instance is awake, not the walks. A walk takes about 0.02 vCPU-seconds (an estimate: OSRM answers a short walk in milliseconds). Even 30,000 walks a day stay inside the included CPU, Worker and Durable Object requests.
+
+| | Today (before launch: a few hundred walks a day at most, owner to confirm; awake ~4 h a day) | 10× (launch: always awake) | 100× (two instances, always awake) |
+| --- | --- | --- | --- |
+| On `basic` | about $1 | about $7 | about $14 |
+| On `standard-1` | about $4 | about $27 | about $27 with one (its CPU is enough), $54 with two |
+
+These are on top of the $5 a month already paid. The worst case, an attack that keeps two `basic` instances' CPU full all month, is about $40; `max_instances` and the rate limit keep it there.
+
+Workings (30-day month, 2,592,000 s): one `basic` always awake is 1 GiB × 2,592,000 s − 90,000 GiB-s included = 2,502,000 × $0.0000025 = $6.26 for memory, plus (4 GB × 2,592,000 − 720,000) × $0.00000007 = $0.68 for disk. One `standard-1` is $25.70 + $1.40.
+
+### Abuse and rate limits
+
+In the site Worker, before anything reaches the container:
+
+1. **Method and type:** a POST of JSON, or 405 / 415. The ends go in the body, never the address, so no coordinate ever sits in a URL or a request log.
+2. **Rate limit:** a `WALK_LIMIT` binding, 30 walks a minute from one sender, or 429 `too_many`. Keyed as `/api/report` is: the sender's address is handed to Cloudflare's limiter, in memory, and never stored or logged.
+3. **Size:** a body over 1 KB is 413.
+4. **Shape** (Zod, the same schema the page uses), or 400.
+5. **Where:** both ends inside the panning box, and no more than 2 km apart in a straight line, or 422 `out_of_area` / `too_far`. That keeps the router to what Para needs, and makes it useless as a free router for others.
+6. **Time:** the Worker gives the container 4 seconds, then answers 503 `unavailable`.
+
+No Turnstile: it would slow every walk, and the rest already bounds the cost.
+
+## 3. The data
+
+1. **The extract:** Para's own weekly copy of Geofabrik's Philippines extract at `osm.para-commute.org`, with Geofabrik and openstreetmap.fr behind it (`scripts/osm-mirror/fetch-extract.sh`). The tiles build reads the same copy.
+2. **The cut:** `osmium extract -b` to the panning box (`scripts/tiles/area.mjs`), as the landmarks build does. Then `osmium tags-filter` keeps what a walk can use (ways with `highway`, `railway=platform`, `public_transport=platform`, and the nodes with `barrier`), to make the next steps quicker.
+3. **The graph:** `osrm-extract -p router/para-foot.lua`, `osrm-partition`, `osrm-customize` (MLD), in OSRM's pinned image, in Docker on the runner.
+4. **The check:** the walk suite (section 8) runs against the new graph before anything is deployed.
+5. **The image:** OSRM's pinned image plus the prepared files. `wrangler deploy` builds it on the runner and pushes it to Cloudflare's registry, and rolls the instances over to it.
+
+**In the image, not in R2.** The files are about a gigabyte, so they fit an image. A new month is a new image, rolled out whole, and an old image is a rollback. Reading them from R2 at each start would add seconds to every cold start, and a container's reads from R2 are billed as egress. The account holds 50 GB of images; the workflow deletes all but the last two.
+
+**How often:** monthly, right after the tiles build (the 3rd, 18:00 UTC), from the same week's copy, so a walk follows the streets the map draws. Plus "Run workflow" by hand.
+
+**Time and memory:** the spike measures them. From the figures above, under about 20 minutes and under 4 GB of memory, well inside a free runner.
+
+**Credit (ODbL):** checked. The map's corner already shows "© OpenStreetMap contributors" with its link (`src/features/routes/map/map-attribution.ts`), and every walk is drawn on that map. The router's graph is a derivative database; the public repo holds exactly how it is made (the workflow, the cut and `para-foot.lua`), which is what the ODbL asks of a derivative used in public. The API's answer also carries `attribution: "© OpenStreetMap contributors, ODbL"`, for the commuter app and anyone else who reads it.
+
+## 4. The app
+
+### The request
+
+```json
+POST /api/walk
+{ "from": [121.04352, 14.65181], "to": [121.04190, 14.65523] }
+```
+
+- `from` is where the walk starts (the commuter's place, or the middle in sight), **rounded to a grid of about 20 m** (0.0002°) before it leaves the phone.
+- `to` is the place to board: a point of the published map, sent to about 1 m. On a trunk road it is the right-kerb point (section 6).
+- The answer is the walk along the ways, from where `from` meets them to where `to` meets them, plus its metres and how far each end is from its way:
+
+```json
+{ "walk": { "line": [[121.0435, 14.6518], "…"], "metres": 640, "fromStepMetres": 12, "toStepMetres": 4 }, "attribution": "…" }
+```
+
+or `{ "walk": null, "because": "no-path" }`. The phone draws the first step from the commuter's real place to the walk's first point, and the last from its end to the place to board. So the server never needs the real place.
+
+### Order of things
+
+1. The trip opens. The phone draws the straight line, as today, and sends the request at once.
+2. When the map settles, the phone works out its own walk along the tiles (today's code) and draws it, unless the router's walk is already there.
+3. The router's walk arrives and replaces whatever is drawn, once, unless it breaks the spike's detour rule (more than three straight lines plus 100 m), which is more likely a gap in the map.
+4. No answer in 5 seconds, an error, or offline: the phone's own walk stays, or the straight line where it has none. A late answer is dropped.
+
+### Weight
+
+The public page's shared code has about 0.6 kB of room. Everything new goes into the street walk's own lazy chunk (`street-walk-around.ts`, loaded with `retryingImport`): the request, its Zod schema, the rounding, the timeout and the cache. `use-street-walk.ts` only calls one more function from that chunk, a few dozen bytes. `check-build.mjs` already holds the budgets.
+
+### Caching
+
+- In the phone's memory only, for the open page: the last 20 walks, keyed by the rounded `from` and the `to`. Never written to storage.
+- No cache at Cloudflare's edge: it would need the ends in a cache key, and two commuters rarely start at the same 20 m square.
+- The offline worker never answers `/api/walk`; a test holds it.
+
+## 5. Privacy
+
+**What is sent:** the start of the walk, rounded to about 20 m, and the place to board, a public point of the map. Nothing else: no account, no id, no time of day beyond the request itself.
+
+**What is logged:** nothing that places a commuter.
+
+- The ends travel in a POST body, never in a URL, so Cloudflare's request logs and analytics see only `/api/walk`.
+- Workers Logs are off on both Workers (`para-walk` says `"observability": { "enabled": false }`, as `para` already has none), and the container's logs are off.
+- `osrm-routed` runs with `--verbosity WARNING`, so it prints no request lines.
+- The sender's address goes only to the rate limiter, in Cloudflare's memory, for its one-minute window, as for `/api/report`.
+- Errors are logged by kind (`unavailable`, `too_far`), never with the ends.
+
+**Retention:** none. The server keeps nothing after it answers. The phone keeps the last walks in memory until the page closes.
+
+**Rounding, honestly:** 20 m blurs a front door, not a neighbourhood. Coarser rounding would move some starts across a road or a wall and draw the wrong walk. The real protection is that nothing is kept.
+
+**The line for the privacy notice (draft, for the owner):**
+
+> When you open a route, Para sends where your walk starts, rounded to about 20 metres, and the place you board to Para's own walking service, which works out the walk along the streets. It is used only for that walk and is never stored, logged or shared. With no connection, your phone works out the walk itself.
+
+This changes two records: ADR 0001 ("no request to a backend, so no coordinate can ever be sent") and ADR 0004 (a location leaves the phone only on the contributor page). The draft ADR beside this plan says how ([0018](0018-walks-are-worked-out-by-para-s-own-router.md)). CONTEXT.md's Routes near ("the place never leaves it") changes with it.
+
+## 6. The rules: trunk roads and the kerb
+
+### Never a trunk road
+
+- `para-foot.lua` drops `highway=trunk` and `trunk_link` (and `motorway`, `motorway_link`) whatever their `foot` tag says. Footbridges and underpasses are footways, so they stay.
+- A trunk road's own sidewalk, mapped as `footway=sidewalk` beside it, stays walkable. That is a footway, not the trunk. (Owner question 2.)
+- Where a street crosses a trunk road at a junction, both halves share the junction's point, so the walk may cross there on the ground (Roxas Boulevard at Pedro Gil, say). EDSA's main lanes join no side street, so EDSA is crossed only by its footbridges, as the spike found. Forbidding even those crossings is possible in OSRM's turn function, at more work (owner question 3).
+- Kept from the spike: roads closed to the public (`access=private`) are walkable at three times the cost, so a walk uses them only to leave the place it starts in, a campus or a park. OSRM's stock profile refuses them outright, which would trap a start inside the Parks & Wildlife Center, where many service roads are private.
+
+### The right-hand kerb
+
+The owner wants boarding on the right-hand kerb in the direction of travel (CONTEXT.md, Beside and Babaan side), with the walk crossing the road if needed.
+
+No router can do this alone. OpenStreetMap draws most Manila roads as one centre line, and sidewalks are rarely mapped, so the graph does not know which kerb a walker is on. So Para works it out itself, on the phone, from the direction's own line. A new pure rule in `src/features/routes/geo/` (`kerb-side.ts`) does it for every walk, the router's, the phone's or the straight line:
+
+1. **Where the walk reaches the boarding road:** its first point within about 12 m of the direction's line, before the place to board.
+2. **Which side it comes from:** the side of the line, in its travel, where the walk was just before. A walk that runs along the road from its start takes the start's side.
+3. **Right side:** the walk's last stretch is drawn along the right kerb, a few metres off the centre line.
+4. **Left side:** the walk crosses where it reaches the road, which is a junction, where crossings are; then it follows the right kerb to the place to board.
+
+**On a trunk road** (a bus on EDSA, a jeep on Roxas Boulevard) the walk may not cross on the ground. So the phone sends the router a `to` moved about 15 m to the right of the line. With trunk roads out of the graph, that point meets the nearest walkable way on the right side (a service road, a sidewalk, a side street), and the router has to find a footbridge or an underpass to reach it from the other side. If the point meets no way within 40 m, or the walk breaks the detour rule, the walk stays the phone's own. The tiles the phone already holds say whether the boarding road is a trunk road (their `class`).
+
+This rule is its own PR, after the owner's answers (questions 3 and 4).
+
+## 7. The ADR
+
+Drafted beside this plan, not yet in `docs/adr/`: [0018-walks-are-worked-out-by-para-s-own-router.md](0018-walks-are-worked-out-by-para-s-own-router.md). Number 0017 is taken by the route confidence branches (`claude/route-confidence-backend`, `claude/route-confidence-ui`), so this is 0018.
+
+## 8. Steps
+
+### The owner's steps
+
+1. **Approve this plan,** and answer the questions below.
+2. **Only if the first deploy says the token can't deploy containers:** Cloudflare → My Profile → API Tokens → the token GitHub's deploys use → Edit → add the account permission for Containers (Edit) → Save. The value doesn't change, so nothing in GitHub changes. (Owner to confirm the permission's exact name on that page.)
+3. **A billing alert:** Cloudflare → Notifications → Add → Usage Based Billing → Containers, at $20 a month → your email. (Owner to confirm the product list there shows Containers.)
+4. **Add the privacy line** (section 5) to the privacy policy you hold, before the walks reach production.
+
+No new keys or secrets: the router needs none, and the service binding is inside Cloudflare.
+
+### Our PRs, in order, each small
+
+1. **Spike** (draft, `.scratch/walking-router/` and a throwaway workflow): cut the box from the mirror, build the graph with the stock foot profile and then ours, and report the sizes, peak memory, time, and `osrm-routed`'s memory once loaded. Run the walk suite against `osrm-routed` on the runner. Nothing deployed. Picks `basic` or `standard-1`.
+2. **The profile and the walk suite:** `router/para-foot.lua`, `router/walk-cases.json`, and a Node checker (`scripts/router/check-walks.mjs`). A unit test reads the profile and holds the trunk rule.
+3. **The router workflow** (`.github/workflows/walk-router.yml`): on a PR that changes `router/`, build the graph and run the suite. A `.github/` change merges alone.
+4. **The walk Worker** (`workers/walk/`): the Durable Object, the start and readiness check, the inactivity timeout, the Dockerfile, the `/walk` handler and its unit tests with a stand-in container. Not deployed yet.
+5. **The deploy** (`.github/workflows/deploy-walk.yml`): monthly after the tiles, and by hand. Builds, checks, `wrangler deploy` from `main`, prunes old images, then asks production for one known walk. Merges alone.
+6. **`/api/walk` on the site Worker:** the checks in section 2, the `WALK_LIMIT` and `WALK` bindings in `wrangler.jsonc`, and unit tests. Answers 503 until the walk Worker is live.
+7. **The app:** the request, rounding, timeout, memory cache and swap-in, in the lazy chunk; unit tests; a browser check with `/api/walk` stubbed (the walk swaps in; with the stub failing, the phone's walk stays).
+8. **The kerb rule** (`kerb-side.ts`), after the owner's answers.
+9. **The records:** ADR 0018 into `docs/adr/`, the amendments to 0001 and 0004, CONTEXT.md (Routes near, the walk), and `docs/operations.md` (the services table, Costs and limits with Workers Paid confirmed, a runbook "Walks are straight again", and the watch checking `para-walk`'s health).
+
+### How we prove it works
+
+A walk suite, `router/walk-cases.json`, run in CI on every change to the router and before every monthly deploy. Each case gives a start, a place to board, and what the walk must do:
+
+- **The park case:** from inside the Ninoy Aquino Parks & Wildlife Center to Quezon Avenue, and to Elliptical Road. The walk follows the park's paths and leaves by a gate: at least half its points inside the park's outline, and under 1.5 times the straight line.
+- **The spike's seven walks** (Quiapo Church to Quezon Boulevard and to Rizal Avenue, Lawton, UST, Dapitan, Port Area, Cubao): each within 25% of the spike's length, along the same named streets.
+- **Across EDSA at Cubao:** the walk passes within 15 m of the Araneta–Cubao footbridge's middle.
+- **Deep in a block:** a start in a Sampaloc alley the tiles leave out; the walk takes the alley.
+- **Never a trunk road:** for every case, no stretch of the walk longer than 20 m runs within 3 m of a trunk road's line (the trunk lines cut from the same extract).
+- **Boarding on Roxas Boulevard** (once the kerb rule lands): the walk ends on the right-hand side.
+
+The privacy rules get unit tests too: the site Worker refuses ends outside the box or too far apart, puts no end in a log line or an error, and the phone rounds `from` before it sends it.
+
+### Risks
+
+- **Gaps in OpenStreetMap stay gaps.** An unmapped path or gate, or a park road tagged private, still gives a poor walk. Mapping it in OpenStreetMap fixes it for everyone, a month later.
+- **Centre lines.** A walk can still cross a road where a fence or a centre island stops people, at any junction the map has.
+- **Containers are young.** The scheduling policy we use is in beta, and the older one is deprecated. We pin wrangler and OSRM. If the service fails, the phone's own walk takes over, so a failure is a worse walk, not a broken page.
+- **Memory.** If OSRM needs more than the spike measures, `standard-1` costs about $27 a month instead of $7.
+- **The bill.** Abuse is bounded by the rate limit, the box and distance checks, `max_instances`, and the billing alert.
+- **Two extracts.** If the router's graph and the tiles come from different weeks, a walk can leave a drawn street. Both read the mirror's copy in the same week.
+- **Privacy.** This is the first time the public map sends anything about where a commuter is. The rounding, the POST body, no logs and the notice line are the answer; the owner may want more (question 1).
+- **A private repo** would halve the runner's memory (8 GB, still enough) and bill Actions minutes.
+
+## Questions for the owner
+
+1. **Ask first, or not?** Should the public map ask once before it sends a walk's start ("Better walks: Para works out your walk on its own server"), or just say so in the privacy notice? This plan says the notice only.
+2. **A trunk road's mapped sidewalk** (`footway=sidewalk` drawn beside it): walkable, or never, like the road?
+3. **Crossing a trunk road on the ground** at a junction where the map joins the streets across it (Roxas Boulevard at Pedro Gil): allowed, or only by footbridge or underpass?
+4. **The kerb:** is a crossing drawn where the walk first reaches the road right, or should it go to the nearest mapped crossing or traffic light, even if that is further?
+5. **The rounding:** about 20 m, as here, or coarser (50 m), knowing some walks will then start on the wrong side of a road?
+6. **Another way, for the record:** Para could instead build its own "walk tiles" from OpenStreetMap each month (the walkable ways only, fully joined, cut into small files on R2), and keep the search on the phone. No location would leave the phone, it would work offline, and it would cost nothing to run, but it is more of our own code to keep (a graph builder) than a router we take as it is. This plan follows your choice of our own server; say if you want this compared properly.
+
+## Sources
+
+- Cloudflare Containers: pricing, limits and instance types, the FAQ (cold starts, previews), scheduling policies, the Durable Object Container API (`setInactivityTimeout`, 6 hours at most), the "Stateless instances" example, placement; Durable Objects pricing; the Workers Rate Limiting binding. developers.cloudflare.com, read 2026-12-19.
+- OSRM: `profiles/foot.lua`, `profiles/lib/way_handlers.lua`, the wiki's "Disk and Memory Requirements". github.com/Project-OSRM/osrm-backend.
+- Valhalla: the route API reference (pedestrian costing, `search_filter`, `preferred_side`, `exclude_polygons`), `lua/graph.lua`, `COPYING`. valhalla.github.io, github.com/valhalla/valhalla.
+- GraphHopper: `docs/core/custom-models.md`, `FootAccessParser.java`. github.com/graphhopper/graphhopper.
+- GitHub-hosted runners: docs.github.com, "GitHub-hosted runners".
+- Geofabrik's Philippines page (589 MB, 2026-12-19). The park's ways: OpenStreetMap's API, `map` for 121.040–121.047 E, 14.647–14.654 N, 2026-12-19.
+- Para: [the street walk spike](../street-walk-spike/README.md) (branch `claude/route-from-you`), `.scratch/footbridges/issues/05-walk-routing-research.md`, `.scratch/extract-mirror/plan.md`, `workers/site/README.md`, ADRs 0001, 0004, 0007 and 0016.
