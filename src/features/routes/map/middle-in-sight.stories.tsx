@@ -50,8 +50,10 @@ const markerOf = (canvasElement: HTMLElement) =>
 /** The ghost's body, whose opacity says solid or see-through. */
 const bodyOf = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('[data-testid="middle-in-sight-ghost"] svg');
-/** The ghost blown to the side, drawn only while the map moves. */
-const blownOf = (canvasElement: HTMLElement) => canvasElement.querySelector('.middle-ghost-blown');
+/** The ghost's shapes: one, the same at rest and on the move. */
+const shapesOf = (canvasElement: HTMLElement) => [
+  ...canvasElement.querySelectorAll('[data-testid="middle-in-sight-ghost"] svg path'),
+];
 /** How big a flight draws the ghost now. */
 const scaleOf = (ghost: HTMLElement | null) =>
   Number(/scale\(([^)]+)\)/.exec(ghost?.style.transform ?? '')?.[1] ?? 1);
@@ -78,21 +80,20 @@ export const GhostAtRest: Story = {
     await expect(ghost && getComputedStyle(ghost).pointerEvents).toBe('none');
     const body = bodyOf(canvasElement);
     await expect(body && getComputedStyle(body).opacity).toBe('1');
-    const blown = blownOf(canvasElement);
-    await expect(blown && getComputedStyle(blown).display).toBe('none');
+    await expect(shapesOf(canvasElement)).toHaveLength(1);
   },
 };
 
-/** The map moving: the ghost see-through, blown to the side and swaying, till the map rests. */
+/** The map moving: the ghost see-through, its shape the same and still, till the map rests. */
 export const GhostMoving: Story = {
   play: async ({ canvasElement }) => {
     // What a move's start writes, with no map here to move.
     markerOf(canvasElement)?.toggleAttribute('data-moving', true);
     const body = bodyOf(canvasElement);
     await waitFor(() => expect(body && getComputedStyle(body).opacity).toBe('0.5'));
-    const blown = blownOf(canvasElement);
-    await expect(blown && getComputedStyle(blown).display).not.toBe('none');
-    await expect(blown && getComputedStyle(blown).animationName).toBe('middle-ghost-wind');
+    const shapes = shapesOf(canvasElement);
+    await expect(shapes).toHaveLength(1);
+    await expect(shapes[0] && getComputedStyle(shapes[0]).animationName).toBe('none');
   },
 };
 

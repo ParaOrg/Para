@@ -35,7 +35,7 @@ interface MiddleInSightProps {
  * the explore cards float in a panel on the left, the middle of the whole map, the screen's own
  * middle, the panel drawn over it. A box CSS sizes to that part of the map, with a 28 px ghost at
  * its middle while the routes near are listed from there (MiddleGhost): no ring, at any zoom; solid
- * at rest, see-through and blown while the map moves. The commuter's camera keeps them under it
+ * at rest, see-through while the map moves. The commuter's camera keeps them under it
  * too (useCardCamera's clearOfOpen). The middle is read as a move starts and as the map comes to
  * rest, never as the sheet changes height, so the ghost stays on the point the routes offered were
  * found round. It flies out of the commuter's dot and home into it (useSoulFlight); reduced motion
@@ -110,7 +110,7 @@ export function MiddleInSight(props: MiddleInSightProps) {
         data-testid="middle-in-sight-dot"
         className={cn(
           'group pointer-events-none absolute top-1/2 left-1/2 size-7 -translate-1/2',
-          // Out of the page, not only unseen, so its eyes' and the wind's animations stop.
+          // Out of the page, not only unseen, so its eyes' animations stop.
           !isUsed && 'hidden',
         )}
       >
