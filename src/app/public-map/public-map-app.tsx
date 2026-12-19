@@ -60,7 +60,7 @@ import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full
 import { useCommuterWhere } from './use-commuter-where';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
-import { isMiddleInUse, useRoutesNear } from './use-routes-near';
+import { isGhostOut, useRoutesNear } from './use-routes-near';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
 /** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
@@ -121,9 +121,9 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  const near = useRoutesNear(); // Near the commuter, or the map's middle in sight (IdleSheet).
+  const locator = useRef<CommuterLocationHandle>(null); // "Turn on location"; the ghost's flights.
+  const near = useRoutesNear(locator); // Near the commuter, or the middle in sight (IdleSheet).
   const { where, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
-  const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
@@ -230,7 +230,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               onWhere={handleWhere}
               onNote={handleLocatorNote}
               onFollowingChange={near.handleFollowing}
-              isInUse={!isMiddleInUse(near, cards)}
+              isInUse={!isGhostOut(near, cards)}
             />
           }
           underCards={

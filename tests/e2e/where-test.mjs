@@ -17,8 +17,9 @@
 // across, north up (TrackedLocation); the routes near them rest at the middle, a tap on the
 // empty map closing nothing, and keep them in one place as the list changes; a walk turns the
 // beam its way and the camera follows; a drag lets go (TrackOwnLocation), the routes near then
-// following the middle of the map in sight out at a city's zoom, its dot on it with no ring, a
-// ghost mid-drag and solid at rest, their own dot faded meanwhile, and a tap comes back; the
+// following the middle of the map in sight out at a city's zoom, a ghost on it with no ring,
+// out of their own dot, see-through mid-drag and solid at rest, their dot dead meanwhile, and a
+// tap comes back, the ghost flying home into the dot before it comes alive; the
 // next tap turns the camera the way the compass says, 200 m on the bar, at the
 // chosen view's tilt (TracksTheMapBasedOnCompassFacing), and turns with it; the
 // next puts north up again, and the next turns it again; an app camera move lets go; a route
@@ -28,7 +29,7 @@
 // a GPS with no fix says so without a second watch;
 // with no compass read, TrackedLocation's tap only comes back;
 // and with a mouse there is no compass, the button sitting bottom right, and once the map is
-// moved the routes near follow the middle of the map beside the panel on the left.
+// moved the routes near follow the middle of the screen, the panel on the left drawn over it.
 import { chromium } from 'playwright';
 import { mkdirSync, renameSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -102,7 +103,7 @@ const overlayOn = async (page, p) => {
   return Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y) < 4;
 };
 /**
- * The dot at the middle in sight (MiddleInSight), once drawn: how far it is from `p` on the
+ * The ghost at the middle in sight (MiddleInSight), once drawn: how far it is from `p` on the
  * screen, its size, whether it stands alone, with no border or shading round it as a ring, and
  * whether a tap on it reaches the map under it.
  */
@@ -111,7 +112,7 @@ const middleDot = (page, p) =>
     ([lng, lat]) => {
       const dot = document.querySelector('[data-testid="middle-in-sight-dot"]');
       const box = dot?.parentElement;
-      if (!dot || !box || getComputedStyle(dot).visibility !== 'visible') return null;
+      if (!dot || !box || !dot.checkVisibility({ visibilityProperty: true })) return null;
       const r = dot.getBoundingClientRect();
       const canvas = window.__map.getContainer().getBoundingClientRect();
       const at = window.__map.project([lng, lat]);
@@ -565,41 +566,141 @@ check(
 
 // The commuter drags the map: it lets go. A tap comes back.
 /**
- * Which point the page works from, as drawn: the middle dot (MiddleInSight) shown and how solid,
- * and the commuter's dot in use or faded (LocatorInUse), a placeholder look.
+ * Which point the page works from, as drawn (placeholder looks): at the middle (MiddleInSight), the
+ * ghost with the commuter's dot's eyes looking about, one still shape, solid at rest and see-through
+ * while the map moves, and whether a flight draws it elsewhere; and the commuter's dot alive or
+ * dead (data-in-use, LocatorOnMap): solid, grey, its eyes an X each, still.
  */
 const inUse = () =>
   page.evaluate(() => {
-    const middle = document.querySelector('[data-testid="middle-in-sight-dot"]');
-    const own = document.querySelector('[data-testid="locator-overlay"] [data-in-use]');
+    const isShown = (el) => !!el?.checkVisibility({ visibilityProperty: true });
+    const dot = document.querySelector('[data-testid="middle-in-sight-dot"]');
+    const ghost = document.querySelector('[data-testid="middle-in-sight-ghost"]');
+    const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
+    const body = own?.querySelector('.locator-dot .bg-brand-surface');
+    const eye = own?.querySelector('.locator-eye');
+    const colourOf = (css) => {
+      const probe = document.createElement('span');
+      probe.style.color = css;
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    };
+    const disabled = colourOf('var(--color-content-disabled)');
+    const circle = own?.querySelector('[data-part="circle"]');
+    const beam = own?.querySelector('.text-map-locator-indicator-overlay-border');
     return {
-      middle: middle && getComputedStyle(middle).visibility === 'visible',
-      middleOpacity: middle ? Number(getComputedStyle(middle).opacity) : null,
+      ghost: isShown(ghost),
+      ghostOpacity: ghost ? Number(getComputedStyle(ghost.querySelector('svg')).opacity) : null,
+      ghostShapes: ghost ? ghost.querySelectorAll('svg path').length : 0,
+      ghostShape: ghost?.querySelector('svg path')?.getAttribute('d') ?? null,
+      isFlying: !!dot?.style.transform,
+      ghostEyes: ghost?.querySelectorAll('.locator-eye').length ?? 0,
+      ghostLook: ghost?.querySelector('.locator-eyes')
+        ? getComputedStyle(ghost.querySelector('.locator-eyes')).animationName
+        : null,
       own: own?.getAttribute('data-in-use') ?? null,
       ownOpacity: own ? Number(getComputedStyle(own).opacity) : null,
+      isGrey: !!body && getComputedStyle(body).backgroundColor === disabled,
+      // Its accuracy circle's edge (75% as its blue is) and its beam, when drawn: null when not.
+      isCircleGrey: circle
+        ? getComputedStyle(circle).borderTopColor ===
+          colourOf('color-mix(in oklab, var(--color-content-disabled) 75%, transparent)')
+        : null,
+      isBeamGrey: beam ? getComputedStyle(beam).color === disabled : null,
+      isCrossEyed: !!eye && getComputedStyle(eye, '::before').content !== 'none',
+      isStill:
+        !!own && getComputedStyle(own.querySelector('.locator-eyes')).animationName === 'none',
     };
   });
 const dotBox = await overlay(page).locator('button.locator-dot').boundingBox();
 const from = { x: dotBox.x + dotBox.width / 2, y: dotBox.y + dotBox.height / 2 };
 await page.mouse.move(from.x, from.y);
 await page.mouse.down();
+/** Each frame for up to `ms`, till the ghost shows: whether a flight drew it then. */
+const ghostFirstSeen = (ms) =>
+  page.evaluate(
+    (ms) =>
+      new Promise((resolve) => {
+        const start = performance.now();
+        const look = () => {
+          const ghost = document.querySelector('[data-testid="middle-in-sight-dot"]');
+          if (ghost?.checkVisibility()) return resolve({ isFlying: !!ghost.style.transform });
+          if (performance.now() - start > ms) return resolve(null);
+          requestAnimationFrame(look);
+        };
+        look();
+      }),
+    ms,
+  );
+const firstSeen = ghostFirstSeen(2000);
 await page.mouse.move(from.x - 40, from.y - 50, { steps: 4 });
-// Held mid-drag: the middle dot is a ghost, see-through, the map not yet at rest.
-const isGhost = (look) => look.middle && look.middleOpacity <= 0.45;
+check(
+  'the first pan off them: the ghost pops out of their dot, flying to the middle',
+  (await firstSeen)?.isFlying === true,
+  JSON.stringify(await firstSeen),
+);
+// Held mid-drag: the ghost see-through, one shape, its eyes looking about, the map not yet at rest.
+const isGhost = (look) =>
+  look.ghost &&
+  look.ghostOpacity <= 0.55 &&
+  look.ghostShapes === 1 &&
+  look.ghostEyes === 2 &&
+  look.ghostLook === 'locator-glance';
 await until(async () => isGhost(await inUse()), 2000);
 const midDrag = await inUse();
 await page.mouse.move(from.x - 75, from.y - 100, { steps: 4 });
+// Where the let-go lands, and whether the map hears it: MapLibre ends a mouse's pan on its own
+// container's mouseup, and a run whose map never rests after this drag needs to say why.
+await page.evaluate(() => {
+  const name = (el) =>
+    el instanceof Element
+      ? `${el.tagName.toLowerCase()}${el.dataset.testid ? '#' + el.dataset.testid : ''}.${[...el.classList].slice(0, 2).join('.')}`
+      : String(el);
+  window.__letGo = {};
+  document.addEventListener('mouseup', (e) => (window.__letGo.on = name(e.target)), {
+    capture: true,
+    once: true,
+  });
+  window.__map
+    .getCanvasContainer()
+    .addEventListener('mouseup', () => (window.__letGo.isHeard = true), { once: true });
+});
 await page.mouse.up();
+/** The let-go, and what MapLibre is still doing after it. */
+const letGo = () =>
+  page.evaluate(() => {
+    const m = window.__map;
+    const handlers = Object.entries(m.handlers?._handlersById ?? {});
+    return {
+      ...window.__letGo,
+      isMoving: m.isMoving(),
+      active: handlers.filter(([, h]) => h.isActive?.()).map(([handler]) => handler),
+    };
+  });
 await until(async () => (await mode()) === 'TrackOwnLocation', 3000);
-check('mid-drag, the middle dot is a ghost', isGhost(midDrag), JSON.stringify(midDrag));
-// At rest, the routes near read: the middle dot solid, the commuter's dot faded, not in use.
+check(
+  '  mid-drag, the ghost see-through, one shape, with eyes that look about',
+  isGhost(midDrag),
+  JSON.stringify(midDrag),
+);
+// At rest, the routes near read: the ghost solid and still, the commuter's dot dead, not in use.
 const isFromMiddle = (look) =>
-  look.middle && look.middleOpacity >= 0.99 && look.own === 'false' && look.ownOpacity <= 0.51;
+  look.ghost &&
+  look.ghostOpacity >= 0.99 &&
+  look.ghostShape === midDrag.ghostShape &&
+  !look.isFlying &&
+  look.own === 'false' &&
+  look.ownOpacity >= 0.99 &&
+  look.isGrey &&
+  look.isCrossEyed &&
+  look.isStill;
 await until(async () => isFromMiddle(await inUse()), 3000);
 check(
-  "  at rest, solid; and the commuter's own dot faded, the routes near no longer theirs",
+  "  at rest, the ghost solid, its shape as it was on the move; and the commuter's own dot dead, grey with X eyes, the routes near no longer theirs",
   isFromMiddle(await inUse()),
-  JSON.stringify(await inUse()),
+  `${JSON.stringify(await inUse())}; let go: ${JSON.stringify(await letGo())}`,
 );
 // The drag starts on the commuter's dot, mid-screen: it pans all the same.
 check(
@@ -623,7 +724,7 @@ check(
 );
 // Moved off them, the routes near are those within 400 m of the middle of the map in sight, above
 // the routes near or the explore cards, read as the map comes to rest at any zoom: out at a city's
-// view they still follow it. A 28 px dot is drawn there, and no ring; taps go through it.
+// view they still follow it. A 28 px ghost is drawn there, and no ring; taps go through it.
 /** The middle of the map in sight, on the map's canvas: above what stands along its foot. */
 const sightMiddle = () =>
   page.evaluate(() => {
@@ -667,7 +768,7 @@ check(
 );
 const dotAtP0 = await middleDot(page, P0);
 check(
-  '  the dot on the middle in sight, 28 across, no ring round it, taps going through it',
+  '  the ghost on the middle in sight, 28 across, no ring round it, taps going through it',
   isDotOn(dotAtP0),
   JSON.stringify(dotAtP0),
 );
@@ -719,7 +820,45 @@ check(
 );
 // The phone's compass, facing east-south-east.
 await face(page, 120);
+await until(async () => (await inUse()).isBeamGrey !== null, 3000);
+check(
+  '  still dead, its accuracy circle and the beam a heading draws are grey too',
+  await until(async () => {
+    const look = await inUse();
+    return look.isCircleGrey === true && look.isBeamGrey === true;
+  }, 3000),
+  JSON.stringify(await inUse()),
+);
+/**
+ * Each frame for up to `ms`, from before the tap till the ghost is gone: whether a flight drew it,
+ * and whether the commuter's dot came alive while it was still out.
+ */
+const homing = (ms) =>
+  page.evaluate(
+    (ms) =>
+      new Promise((resolve) => {
+        const start = performance.now();
+        const seen = { isFlying: false, isAliveTooSoon: false, isGone: false };
+        const look = () => {
+          const ghost = document.querySelector('[data-testid="middle-in-sight-dot"]');
+          const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
+          if (!ghost?.checkVisibility()) return resolve({ ...seen, isGone: true });
+          seen.isFlying ||= !!ghost.style.transform;
+          seen.isAliveTooSoon ||= own?.getAttribute('data-in-use') === 'true';
+          if (performance.now() - start > ms) return resolve(seen);
+          requestAnimationFrame(look);
+        };
+        look();
+      }),
+    ms,
+  );
+const home = homing(4000);
 await button.click();
+check(
+  '  a tap: the ghost flies home into their dot, which comes alive only once it is gone',
+  (await home).isFlying && !(await home).isAliveTooSoon && (await home).isGone,
+  JSON.stringify(await home),
+);
 await until(async () => (await mode()) === 'TrackedLocation', 3000);
 await mapIdle(page);
 check(
@@ -727,10 +866,16 @@ check(
   (await mode()) === 'TrackedLocation' && (await centred(page, p)) < 4,
   `${await mode()}, ${(await centred(page, p)).toFixed(1)} px off`,
 );
-const isFromCommuter = (look) => !look.middle && look.own === 'true' && look.ownOpacity >= 0.99;
+const isFromCommuter = (look) =>
+  !look.ghost &&
+  look.own === 'true' &&
+  !look.isGrey &&
+  !look.isCircleGrey &&
+  !look.isBeamGrey &&
+  !look.isCrossEyed;
 await until(async () => isFromCommuter(await inUse()), 3000);
 check(
-  '  their dot in use again, as drawn, and no middle dot',
+  '  their dot alive again, as drawn, and no ghost',
   isFromCommuter(await inUse()),
   JSON.stringify(await inUse()),
 );
@@ -1332,6 +1477,30 @@ check(
   '  a tap comes to the commuter: TrackedLocation',
   (await where4.getAttribute('data-mode')) === 'TrackedLocation',
 );
+// Followed beside the routes near's panel, the commuter is at the whole map's middle, under the
+// ghost's point (MiddleInSight's box), not to the panel's right: a nudge keeps the routes near.
+const underGhost4 = await page4.evaluate(
+  ([lng, lat]) => {
+    const m = window.__map;
+    const at = m.project([lng, lat]);
+    const map = m.getContainer().getBoundingClientRect();
+    const box = document.querySelector('[data-testid="middle-in-sight"]').getBoundingClientRect();
+    const near = document.querySelector('[data-testid="nearby-routes"]');
+    return {
+      off: [
+        map.left + at.x - (box.left + box.width / 2),
+        map.top + at.y - (box.top + box.height / 2),
+      ],
+      isNearUp: !!near?.checkVisibility(),
+    };
+  },
+  [P0.longitude, P0.latitude],
+);
+check(
+  "  on a wide screen, the commuter under the ghost's point, the routes near up",
+  Math.hypot(...underGhost4.off) <= 3 && underGhost4.isNearUp,
+  JSON.stringify(underGhost4),
+);
 check(
   '  its label says so, no compass offered',
   (await where4.getAttribute('aria-label')) === 'Show where I am',
@@ -1381,9 +1550,9 @@ check(
   (await where4.getAttribute('data-mode')) === 'TrackedLocation' && flat < 0.5,
   `${await where4.getAttribute('data-mode')}, pitch ${flat.toFixed(1)}`,
 );
-// Moved, on a wide screen: the routes near are those within 400 m of the middle of the map beside
-// the 384-wide panel on the left (Figma 4683:32635), not of the whole map's middle. Turned east up,
-// the whole map's middle is 192 px left of it, so north; at 1 km for 192 px, where nothing is near.
+// Moved, on a wide screen: the routes near are those within 400 m of the screen's middle, not of the
+// middle of the map beside the 384-wide panel on the left. Turned east up, the screen's middle is
+// 192 px left of that, so north; at 1 km for 192 px, where nothing is near.
 const cardUp4 = page4.locator(
   '[data-testid="card"]:not([hidden]), [data-testid="chooser"]:not([hidden])',
 );
@@ -1401,10 +1570,10 @@ const shown4 = async () =>
     await page4.getByRole('heading', { name: 'Ways to explore our app' }).count(),
     await page4.getByTestId('nearby-routes').count(),
   ].join(' ');
-/** `at` under the middle of the map right of the panel, turned east up, 1 km to 192 px. */
-const besidePanel = async (at) => {
+/** `at` under the middle of the map right of the panel, or the screen's, turned east up, 1 km to 192 px. */
+const under = async (at, { isBesidePanel }) => {
   await page4.evaluate(
-    ([lng, lat]) => {
+    ([lng, lat, isBeside]) => {
       const m = window.__map;
       const { clientWidth: w, clientHeight: h } = m.getContainer();
       const metresPerPx = 1000 / 192;
@@ -1412,32 +1581,38 @@ const besidePanel = async (at) => {
         (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * metresPerPx),
       );
       m.jumpTo({ center: [lng, lat], zoom, bearing: 90, pitch: 0 });
-      const [x, y] = [384 + (w - 384) / 2, h / 2];
+      const [x, y] = [isBeside ? 384 + (w - 384) / 2 : w / 2, h / 2];
       // `at` is at the canvas's centre now: the map moved by what lies between it and the middle.
       const c = m.project([lng, lat]);
       m.jumpTo({ center: m.unproject([2 * c.x - x, 2 * c.y - y]) });
     },
-    [at.longitude, at.latitude],
+    [at.longitude, at.latitude, isBesidePanel],
   );
   await mapIdle(page4);
 };
-await besidePanel(north(P0, 1000));
+await under(P0, { isBesidePanel: true });
 check(
-  '  moved, on a wide screen: nothing within 400 m of the middle beside the panel, Ways to explore',
+  '  moved, on a wide screen: their corner under the middle beside the panel, the screen centred 1 km north: nothing near, Ways to explore',
   await until(async () => (await shown4()) === '1 0', 8000),
   await shown4(),
 );
-await besidePanel(P0);
+await under(P0, { isBesidePanel: false });
 check(
-  '  their corner under the middle beside the panel: the routes near it, though the whole map centres 1 km north',
+  "  their corner under the screen's middle: the routes near it",
   await until(async () => (await shown4()) === '0 1', 8000),
   await shown4(),
 );
 const middleDot4 = await middleDot(page4, P0);
+// The whole map's middle: the screen's across; down, the map's, above the tab bar under it.
+const mapMiddle4 = await page4.evaluate(() => {
+  const r = document.querySelector('[data-testid="middle-in-sight-dot"]').getBoundingClientRect();
+  const map = window.__map.getContainer().getBoundingClientRect();
+  return [r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - (map.top + map.height / 2)];
+});
 check(
-  '  the dot on that middle, beside the panel, no ring',
-  isDotOn(middleDot4),
-  JSON.stringify(middleDot4),
+  "  the ghost on that middle, the screen's across, no ring",
+  isDotOn(middleDot4) && Math.hypot(...mapMiddle4) <= 2,
+  `${JSON.stringify(middleDot4)}; ${mapMiddle4.map((d) => d.toFixed(1)).join(', ')} px off`,
 );
 await ctx4.close();
 

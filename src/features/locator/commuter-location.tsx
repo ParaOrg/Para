@@ -8,6 +8,7 @@ import { coarse } from '@/features/routes/map/map-view';
 import type { CommuterWhere } from '@/features/routes/model/loop-tip';
 import type { Turn } from '@/shared/hooks/commit-turn';
 import type { Snap } from '@/shared/ui/sheet-gesture';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { gazeSubjects, type Picks } from './dot-gaze';
 import { Locator } from './locator';
@@ -21,6 +22,8 @@ import { useTellPage } from './use-tell-page';
 export interface CommuterLocationHandle {
   /** Locate, or bring the camera to the commuter (the public map's "Turn on location" row). */
   locate: () => void;
+  /** Where the dot stands now: the fix it is drawn on, every fix; null with none. */
+  fixAt: () => LngLat | null;
 }
 
 interface Props {
@@ -93,10 +96,12 @@ export function CommuterLocation({
   // do; never its compass step, which a row reading "Turn on location" does not promise.
   const { mode, tap } = locator;
   const isOnCommuter = mode === 'TrackedLocation' || mode === 'TracksTheMapBasedOnCompassFacing';
-  useImperativeHandle(ref, () => ({ locate: () => (isOnCommuter ? undefined : tap()) }), [
-    isOnCommuter,
-    tap,
-  ]);
+  const fixAt = locator.fix?.at ?? null;
+  useImperativeHandle(
+    ref,
+    () => ({ locate: () => (isOnCommuter ? undefined : tap()), fixAt: () => fixAt }),
+    [isOnCommuter, tap, fixAt],
+  );
   // How the dot feels: glad as the location comes, a boing at a tap on the
   // button or on the dot, now and then a huff (locatorMood).
   const { mood, face, beat, poke } = useLocatorMood(locator);
