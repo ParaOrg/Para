@@ -12,7 +12,7 @@ import {
 } from '../../src/features/routes/map/basemap-failover.ts';
 import { OPENFREEMAP_HOST } from '../../src/shared/config/basemap-host.ts';
 
-const OWN = 'https://tiles.para-commute.org';
+const OWN = 'https://tiles.para.ph';
 
 test('each design falls back to the same design on OpenFreeMap', () => {
   for (const name of ['positron', 'liberty', 'fiord'])

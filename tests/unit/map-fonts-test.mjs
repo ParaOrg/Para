@@ -20,7 +20,7 @@ import {
 } from '../../src/features/routes/map/map-fonts.ts';
 import { OPENFREEMAP_GLYPHS, glyphsAddress } from '../../src/shared/config/basemap-glyphs.ts';
 
-const OWN = 'https://tiles.para-commute.org/assets/fonts/';
+const OWN = 'https://tiles.para.ph/assets/fonts/';
 const PAIR = 'Livvic SemiBold,Noto Sans Bold';
 
 test('our host is asked for the whole stack: it answers from the first font it holds', () => {
