@@ -9,8 +9,12 @@
 // ([start, end]), footbridge (a name the walk's footbridges must include) and crossesOnce (roads
 // crossed at most once).
 //
-//   node scripts/router/check-walks.mjs <osrm url> <walk-cases.json> <ways.opl> [summary.md]
-import { appendFileSync, readFileSync } from 'node:fs';
+// With a folder, it also writes each walk there as <id>.json: OSRM's answer, the crossings found,
+// and the ways between each pair of its nodes, for reading a walk that fails.
+//
+//   node scripts/router/check-walks.mjs <osrm url> <walk-cases.json> <ways.opl> [summary.md] [folder]
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { analyseWalk, readWaysFile } from './walk-crossings.mjs';
@@ -59,7 +63,19 @@ const describe = ({ road, toJunction, isSignalled, isMidBlock, halves }) => {
   return `${road} (${where}${halves > 1 ? `, ${halves} halves` : ''})`;
 };
 
-async function main([base, casesFile, waysFile, summaryFile]) {
+/** The ways the walk goes along between each pair of its nodes. */
+function waysBetween({ ways, waysOfNode }, walk) {
+  return walk.slice(1).map((node, i) => ({
+    from: walk[i],
+    to: node,
+    ways: (waysOfNode.get(walk[i]) ?? [])
+      .map((index) => ways[index])
+      .filter((way) => way.nodes.includes(node))
+      .map(({ id, highway, name, isBridge }) => ({ id, highway, name, isBridge })),
+  }));
+}
+
+async function main([base, casesFile, waysFile, summaryFile, folder]) {
   const cases = JSON.parse(readFileSync(casesFile, 'utf8'));
   const index = await readWaysFile(waysFile);
   const rows = [
@@ -67,14 +83,17 @@ async function main([base, casesFile, waysFile, summaryFile]) {
     '| --- | --- | --- | --- | --- | --- |',
   ];
   let failed = 0;
+  if (folder) mkdirSync(folder, { recursive: true });
   for (const testCase of cases) {
     const answer = await (await fetch(base + walkQuery(testCase.from, testCase.to))).json();
     const nodes = (answer.routes?.[0]?.legs ?? []).flatMap((leg) => leg.annotation?.nodes ?? []);
-    const analysis = analyseWalk(
-      index,
-      nodes.filter((node, i) => node !== nodes[i - 1]),
-    );
+    const walk = nodes.filter((node, i) => node !== nodes[i - 1]);
+    const analysis = analyseWalk(index, walk);
     const problems = problemsOf(testCase, answer, analysis);
+    if (folder) {
+      const record = { testCase, problems, analysis, answer, steps: waysBetween(index, walk) };
+      writeFileSync(join(folder, `${testCase.id}.json`), JSON.stringify(record, null, 1));
+    }
     if (problems.length) failed += 1;
     const route = answer.routes?.[0];
     rows.push(

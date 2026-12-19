@@ -5,7 +5,9 @@
 // a crossing with its own signals, never mid-block; a walk never goes along a trunk road.
 //
 // A ground crossing is a node of a big road the walk passes through without walking along that
-// road for more than STEP_METRES. It is at a junction when another street meets the big road
+// road for more than STEP_METRES, and that leaves the walk on the road's other side: a walk that
+// steps onto the line from the kerb and off it again to the same kerb (to a footbridge's stairs,
+// say) walked along it. It is at a junction when another street meets the big road
 // there or within JUNCTION_METRES along it, signalled when the node has traffic signals, else
 // mid-block. A footbridge is a footway, path or steps tagged as a bridge that the walk goes along.
 import { createReadStream } from 'node:fs';
@@ -34,6 +36,28 @@ const FOOTLIKE = new Set(['footway', 'path', 'steps', 'pedestrian', 'corridor'])
 const decode = (text) =>
   text.replace(/%([0-9a-f]+)%/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)));
 const metres = ([a, b], [c, d]) => Math.hypot((c - a) * M_PER_DEG_LNG, (d - b) * M_PER_DEG_LAT);
+
+/** Which side of the way's line a point is on, by the line's nearest segment: 1, -1, or 0 on it. */
+function sideOf(way, point) {
+  const [px, py] = [point[0] * M_PER_DEG_LNG, point[1] * M_PER_DEG_LAT];
+  let nearest = null;
+  for (let i = 1; i < way.locations.length; i++) {
+    const [ax, ay] = [
+      way.locations[i - 1][0] * M_PER_DEG_LNG,
+      way.locations[i - 1][1] * M_PER_DEG_LAT,
+    ];
+    const [bx, by] = [way.locations[i][0] * M_PER_DEG_LNG, way.locations[i][1] * M_PER_DEG_LAT];
+    const length = (bx - ax) ** 2 + (by - ay) ** 2;
+    const t = length
+      ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length))
+      : 0;
+    const distance = Math.hypot(px - (ax + t * (bx - ax)), py - (ay + t * (by - ay)));
+    if (!nearest || distance < nearest.distance) {
+      nearest = { distance, side: Math.sign((bx - ax) * (py - ay) - (by - ay) * (px - ax)) };
+    }
+  }
+  return nearest ? nearest.side : 0;
+}
 
 function tagsOf(field = '') {
   return Object.fromEntries(
@@ -125,7 +149,7 @@ export function analyseWalk(index, walk) {
   };
   const crossings = [];
   const footbridges = new Set();
-  const onBig = new Map(); // big way → where the walk stepped onto its line
+  const onBig = new Map(); // big way → where the walk stepped onto its line, and from which side
   let along = 0;
   let alongTrunkMetres = 0;
 
@@ -164,8 +188,10 @@ export function analyseWalk(index, walk) {
         const fromIt = way.nodes.includes(previous);
         const ontoIt = way.nodes.includes(next);
         if (!fromIt && !ontoIt) addCrossing(way, node);
-        else if (!fromIt && ontoIt && !onBig.has(way)) onBig.set(way, { at: along, node });
-        else if (fromIt && !ontoIt && onBig.has(way)) {
+        else if (!fromIt && ontoIt && !onBig.has(way)) {
+          const before = locationOf(previous);
+          onBig.set(way, { at: along, node, way, side: before ? sideOf(way, before) : 0 });
+        } else if (fromIt && !ontoIt && onBig.has(way)) {
           // A short stretch on the big road's line, then off it: a crossing where it began.
           const stepped = onBig.get(way);
           onBig.delete(way);
@@ -174,7 +200,12 @@ export function analyseWalk(index, walk) {
             (other) => BIG.has(other.highway) && other.name === way.name,
           );
           if (sameRoad) onBig.set(sameRoad, stepped);
-          else if (along - stepped.at <= STEP_METRES) addCrossing(way, stepped.node);
+          else if (along - stepped.at <= STEP_METRES) {
+            // Judged by the line it stepped onto, so a road drawn in pieces either way agrees.
+            const side = there ? sideOf(stepped.way, there) : 0;
+            const isSameKerb = side !== 0 && side === stepped.side;
+            if (!isSameKerb) addCrossing(stepped.way, stepped.node);
+          }
         }
       }
     }

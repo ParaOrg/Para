@@ -10,7 +10,8 @@ import { analyseWalk, readWays } from '../../scripts/router/walk-crossings.mjs';
 
 // Taft runs east along y=14.6 from x=121.000 to x=121.010 (one degree of x is about 107 km).
 // Side streets meet it at n2 (121.001). A footway crosses it mid-block at n7 (121.005), a
-// signalled one at n9 (121.008). A footway leaves its north side at n16, 21 m east of n2. A footbridge spans it at x=121.009.
+// signalled one at n9 (121.008). At n16, 21 m east of n2, a footway leaves its north side and
+// stairs leave its south side. A footbridge spans it at x=121.009.
 const OPL = [
   'n9 v1 dV c0 t i0 u Thighway=crossing,crossing=traffic_signals x121.008 y14.6',
   'w1 v1 dV c0 t i0 u Thighway=primary,name=Taft%20%Avenue Nn1x121.000y14.6,n2x121.001y14.6,n16x121.0012y14.6,n3x121.0015y14.6,n7x121.005y14.6,n9x121.008y14.6,n10x121.010y14.6',
@@ -21,6 +22,7 @@ const OPL = [
   'w6 v1 dV c0 t i0 u Thighway=footway,bridge=yes,name=Taft%20%Footbridge Nn13x121.009y14.599,n14x121.009y14.601',
   'w7 v1 dV c0 t i0 u Thighway=residential,name=Short Nn15x121.0015y14.599,n3x121.0015y14.6',
   'w9 v1 dV c0 t i0 u Thighway=footway Nn16x121.0012y14.6,n17x121.0012y14.601',
+  'w10 v1 dV c0 t i0 u Thighway=steps Nn16x121.0012y14.6,n18x121.0012y14.5995',
   'w8 v1 dV c0 t i0 u Thighway=trunk,name=EDSA Nn20x121.02y14.6,n21x121.021y14.6,n22x121.022y14.6',
 ];
 
@@ -53,6 +55,11 @@ test('a short step onto the big road and off it again is a crossing', () => {
   assert.equal(crossing.toJunction, 0);
   // South Street to n2, 54 m along Taft to n3, then off onto Short Street: walking along.
   assert.equal(analyseWalk(index, [4, 2, 16, 3, 15]).crossings.length, 0);
+});
+
+test('a short step along the kerb, back to the same side, is not a crossing', () => {
+  // South Street to n2, 21 m along Taft's line, then off south to the stairs at n16.
+  assert.equal(analyseWalk(index, [4, 2, 16, 18]).crossings.length, 0);
 });
 
 test('walking along the big road from a street is not a crossing', () => {

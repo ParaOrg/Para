@@ -76,9 +76,9 @@
     "id": "malate-to-roxas-blvd",
     "from": [120.984, 14.572],
     "to": [120.98, 14.5718],
-    "note": "across Roxas Boulevard: the footbridge, not mid-block",
-    "maxMetres": 1650,
-    "footbridge": "Filipino-American Friendship Footbridge"
+    "note": "across Roxas Boulevard, a trunk road, at its signalled crossing: the Filipino-American Friendship Footbridge adds 233 m, over the 200 m a footbridge may add",
+    "maxMetres": 1350,
+    "crossesOnce": ["Roxas Boulevard"]
   },
   {
     "id": "across-espana-at-ust",
@@ -101,7 +101,7 @@
     "from": [120.9926, 14.6088],
     "to": [120.9938, 14.6097],
     "note": "across A. H. Lacson Avenue, a primary road, at its signalled crossing by España (crossing=traffic_signals); no footbridge over Lacson here",
-    "maxMetres": 300,
+    "maxMetres": 380,
     "crossesOnce": ["A. H. Lacson Avenue"]
   }
 ]

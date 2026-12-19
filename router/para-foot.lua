@@ -8,9 +8,11 @@
 --   - Footbridges first: crossing a big road on the ground costs CROSSING_SECONDS, the time of
 --     about 200 m of walking, so a footbridge or underpass that adds less wins. Each half of a dual
 --     carriageway costs half. Stepping onto a big road's line and off it again within
---     JUNCTION_METRES costs half on and half off, so that crossing pays too.
+--     JUNCTION_METRES costs half on and half off, so that crossing pays too. Where a path meets
+--     one half of a dual carriageway between junctions (a footbridge's stairs), it costs the same.
 --   - Never mid-block: a ground crossing with no street meeting it, no traffic signals and no
---     junction within JUNCTION_METRES costs MID_BLOCK_SECONDS. The walk Worker answers no walk
+--     junction within JUNCTION_METRES costs MID_BLOCK_SECONDS, and so does a step onto and off a
+--     single carriageway's line there. The walk Worker answers no walk
 --     when a walk's weight is more than NO_WALK_SECONDS over its duration.
 --   - Roads closed to the public (access=private) are walkable at a third of the speed, in the
 --     weight only, so a walk uses them to leave a campus or a park it starts in.
@@ -156,6 +158,10 @@ local function crossing_cost(turn)
   local cost = CROSSING_SECONDS / 2
   if is_half(on_big) then cost = cost / 2 end
   if is_junction(turn) then return cost end
+  -- A path that meets one half of a dual carriageway between junctions reaches its kerb, or its
+  -- median: a footbridge's stairs often land so (the Frassati Link Bridge over España). Stepping
+  -- along that half to them is no crossing of the road. On a single carriageway it may be one.
+  if is_half(on_big) then return cost end
   return MID_BLOCK_SECONDS / 2
 end
 
