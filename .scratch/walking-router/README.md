@@ -204,7 +204,7 @@ How `para-foot.lua` does it:
   At every turn, OSRM lists the other roads on the walk's left and on its right (`roads_on_the_left`, `roads_on_the_right`). Each comes with that number and its length to the next junction (`distance`).
 - **Crossing on the ground** is a turn with a big road on both sides, when the walk itself is not on that road. It costs 144 s, the time of 200 m at 5 km/h. Each half of a dual carriageway costs half, so the whole road costs it once. Footbridges and underpasses are ordinary footways and cost nothing extra, so one that adds less than 200 m wins. Otherwise the walk crosses at a junction. 200 m is the owner's figure. PR 2 tunes the cost so the walk suite keeps to it.
 - **At a junction or mid-block.** A ground crossing is at a junction when another street meets the big road at that point, or when the big road reaches a junction within 30 m. Crosswalks are often mapped a few metres up each arm of a junction, which is why the 30 m.
-  - Any other ground crossing is mid-block, and costs an hour. That includes a crossing with its own traffic signals between junctions. The owner may want those allowed: an open question.
+  - Any other ground crossing is mid-block, and costs 50 minutes. That is close to the most a turn can cost: OSRM keeps a turn cost in 16 bits of tenths of a second, about 54 minutes, and the spike's first try at an hour stopped the build. That includes a crossing with its own traffic signals between junctions. The owner may want those allowed: an open question.
   - The walk Worker treats a walk whose time is more than 30 minutes over its length at walking speed as no walk, so the phone's own walk stays.
   - We use a turn cost, not a barrier on the crossing point. A barrier would stop junction crossings too, and it cannot tell a junction from mid-block.
 - **Small streets** cost nothing beyond the stock profile's 2 s at traffic signals.
@@ -214,6 +214,14 @@ How `para-foot.lua` does it:
   - that OSRM builds the rule and what it costs in time and memory;
   - for every walk, with and without the rule: its ground crossings of big roads (at a junction, how far from it, or mid-block) and the footbridges it uses;
   - three new walks: across España at UST (the Frassati Link Bridge is near), across Taft Avenue at Vito Cruz, and from the park across Quezon Avenue.
+- **What the spike found** (run 50426698604, [the spike's results](spike/README.md) on its branch):
+  - OSRM builds the rule, for 7 s more and 2 MiB more memory.
+  - Where a walk goes from a street on one side to a street on the other, the rule works. From Malate, the walk no longer crosses Roxas Boulevard mid-block: it takes the Filipino-American Friendship Footbridge, 233 m longer. At Vito Cruz it crosses Taft once instead of twice.
+  - The gap is a walk that steps onto the big road's line for a few metres to cross it, as at Vito Cruz and on Quezon Avenue by the park. `process_turn` reads that as walking along the road, so the crossing goes free. PR 2 closes it in one of two ways:
+    - getting onto and off a big road's line costs half a crossing each;
+    - or walks along a primary road's line are stopped where its sidewalks are mapped.
+
+    The suite must show the gap is closed.
 - EDSA's main lanes join no side street, so EDSA is crossed by its footbridges, as the spike found.
 - Kept from the spike: roads closed to the public (`access=private`) are walkable at three times the cost, so a walk uses them only to leave the place it starts in, a campus or a park. OSRM's stock profile refuses them outright, which would trap a start inside the Parks & Wildlife Center, where many service roads are private.
 
