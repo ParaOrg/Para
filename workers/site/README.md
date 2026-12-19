@@ -94,7 +94,7 @@ in `src/signboards.ts`:
 - **Not in the bucket**, or R2 can't be read, it is the file in `dist/data/signboards/`, while boards are still
   there.
 - **A Preview has no binding**, on purpose: a binding can write, and a Preview runs unreviewed code. It serves
-  the file in `dist/`, and a board it lacks is fetched from production (`www.para-commute.org`, a plain GET
+  the file in `dist/`, and a board it lacks is fetched from production (`para.ph`, a plain GET
   with no cookie). Only a 200 SVG is passed on.
 - **In none of these**, it is a 404, never the map's page: the offline worker must not keep that page as a
   board.
@@ -161,7 +161,7 @@ steps 1–4).
    site key the public page uses (Cloudflare → Turnstile → the widget → Settings). A Preview (staging among
    them) has no Hyperdrive binding, so reports there answer `unavailable`.
 4. **Deploy** (the next push to the branch does it), then check:
-   `curl -s -X POST https://para-commute.org/api/report -H 'content-type: application/json' -d '{}'`
+   `curl -s -X POST https://para.ph/api/report -H 'content-type: application/json' -d '{}'`
    should answer `{"code":"bad_request"}`. Until the binding and the secret are both there, every report answers
    503 `unavailable`, and the rest of the site is unaffected.
 5. **Turn on Enforce SSL** once every connection to the database is encrypted: Supabase → Project Settings →

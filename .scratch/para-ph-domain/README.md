@@ -4,7 +4,7 @@ Status: ready-for-agent (two owner questions remain, at the end)
 Type: plan
 Who: the owner (dashboard steps) and Opus sessions (the pull requests)
 
-**Decided 2026-12-18:** the owner chose D1 to D8. D1–D3 and D5–D8 are as recommended. D4 changed: there is no window and no notice. The old `/contribute/` redirects to para.ph in the switch release.
+**Decided 2026-12-18:** the owner chose D1 to D8. D1–D3 and D6–D8 are as recommended. D4 changed: there is no window and no notice. The old `/contribute/` redirects to para.ph in the switch release. D5 changed: the old domain is a redirect only until it expires on 2027-12-23, then it lapses.
 
 ## In five lines
 
@@ -12,7 +12,7 @@ Who: the owner (dashboard steps) and Opus sessions (the pull requests)
 2. We set para.ph up beside the old address first, with no one noticing. Then one release makes para.ph the address. Then the old address sends people on with a redirect that keeps the path.
 3. Do it **before the public launch**. The map shows Coming soon and is hidden from search engines, so there are no installed map apps, rankings or bookmarks to lose. It will never be cheaper.
 4. People who use the contributor page in a browser will be signed out, because a browser keeps sign-ins for one address only. The old `/contribute/` redirects to para.ph at once (D4), so rides they haven't sent by then are lost. The Android app is not affected: it keeps its own storage.
-5. **Keep para-commute.org for years.** The Android apps people already have read the map from that address, and so do the posters' QR codes. If the domain ever lapsed, someone else could buy it and serve those phones a fake map. It renews on **2026-12-23**, in 5 days.
+5. **Keep para-commute.org as a redirect only, until it expires on 2027-12-23, then let it lapse** (D5). It is paid to then, as RDAP shows. The Android apps people already have read the map from that address, and so do the posters' QR codes, so before it lapses those apps must have moved to an app that reads para.ph. Once it lapses, someone else could buy it and serve any phone still reading it a fake map.
 
 ## Decisions (decided 2026-12-18)
 
@@ -22,7 +22,7 @@ Who: the owner (dashboard steps) and Opus sessions (the pull requests)
 | D2 | Do the tiles move to `tiles.para.ph`? | **Yes.** Otherwise the new site depends on the old domain for good. We set it up first, switch at the same release, and keep the old tiles address working for 3 months. |
 | D3 | When? | **Now, before launch.** The steps take about a week of calendar time. Most of that is waiting for releases. |
 | D4 | Contributors who use the page in a browser at the old address: give them a window, or move them at once? | **Move them at once** (the owner's choice; the recommendation was a 30-day window). No window and no "moved" notice. In the switch release the old `/contribute/` answers a redirect to `https://para.ph/contribute/`, like every other page. `/contribute/sw.js` there is not redirected: it becomes a retiring worker that removes the old offline copy. **The cost:** browser contributors are signed out; those with only an anonymous account start a new, empty history on para.ph; rides still unsent in a browser at the old address are lost unless they are sent before the switch. The Android app is not affected. |
-| D5 | How long do we keep para-commute.org? | **At least 2 years, and while any Android app older than the switch may still be in use.** Keep auto-renew on. Old apps, posters and links depend on it, and a lapsed domain could be bought and misused. |
+| D5 | How long do we keep para-commute.org? | **Redirect only until it expires on 2027-12-23, then let it lapse (owner, 2026-12-18).** It is paid to then (RDAP). Until then its redirects and `/data/` keep old apps, posters and links working. A lapsed domain could be bought and misused, so the Android apps in use must read para.ph before then, and `osm.` must have moved (D8). |
 | D6 | Does the email sender (Resend) move to para.ph? | **Yes, at the switch,** so the codes people get come from the address they use. Until then the old sender keeps working. |
 | D7 | Does the studio keep its path, `para.ph/studio/`? | **Yes, for now.** A host of its own (`studio.para.ph`, the idea in `.scratch/studio-private/`) is a separate change. |
 | D8 | Does `osm.para-commute.org` (the map extract copy our GitHub builds read) move? | **Not now.** Only our own builds read it, and it works as long as the old domain is kept. It can move to `osm.para.ph` later as a small change of its own. |
@@ -142,7 +142,7 @@ One fact that disagrees with `docs/operations.md`: **Cloudflare Workers Builds i
 
 ### Phase 0: now
 
-- **O1.** Namecheap: check that `para-commute.org` renews on 2026-12-23. Auto-renew should be on, with a card that is still valid. Leave the registrar lock on.
+- **O1.** Namecheap: check that `para-commute.org` is paid to 2027-12-23, as RDAP shows. Leave the registrar lock on. Turn auto-renew off before then, so it lapses as D5 decides.
 - **O2.** Write down para.ph's registrar, expiry date, auto-renew and lock status, and tell the session doing PR 6. It goes in `docs/operations.md`.
 - **O3.** Answer D1 to D8. Done 2026-12-18.
 
@@ -216,7 +216,7 @@ Code, which sessions do:
 - **PR 7. The watch** (`scripts/watch/checks.mjs`, `watch.mjs`, `tests/unit/watch-checks-test.mjs`):
   - it checks `para.ph`, and that `www.para.ph`, `para-commute.org` and `www.para-commute.org` all lead to it;
   - it checks `tiles.para.ph`;
-  - it keeps checking that `www.para-commute.org/data/index.v6.json` answers **200 JSON with no redirect**, beside the same check on `para.ph`. That is what old Android apps need for 2 years or more, and PR 4 is the change that could quietly break it. Today the data check follows the `site` address (`checks.mjs`), so moving `site` to para.ph would drop the old one unless it is kept on purpose.
+  - it keeps checking that `www.para-commute.org/data/index.v6.json` answers **200 JSON with no redirect**, beside the same check on `para.ph`. That is what old Android apps need until the domain lapses on 2027-12-23, and PR 4 is the change that could quietly break it. Today the data check follows the `site` address (`checks.mjs`), so moving `site` to para.ph would drop the old one unless it is kept on purpose.
   - **Redirects are followed to their final address.** Today's bare-domain check (`checks.mjs`, the bare-domain part of the site check) takes one hop with `redirect: 'manual'` and wants that hop's origin to be exactly the site. Between the switch release and O17, `para-commute.org` still goes to `www.para-commute.org` first, which the release then sends on to `para.ph`: two hops, so a one-hop check would raise a false alert. PR 7 follows each redirect by hand (a few hops at most, each one a 3xx with a `Location`) and checks that the chain ends at `https://para.ph/` with Coming soon. That holds whichever order O17 and the release happen in.
     - The other way, doing O17 before the release, is not safer: it would send people to para.ph before it is the site's address, and today's watch would alert on it all the same, since it expects `www.para-commute.org`.
 
@@ -232,7 +232,7 @@ Code, which sessions do:
 
 PRs 3, 4 and 7 reach `main` together in one release. Then, **the same hour**, the owner steps:
 
-- **O15. Supabase** → URL Configuration: change **Site URL** to `https://para.ph`. Keep `https://www.para-commute.org/**` in Redirect URLs, because older Android apps still send their links there.
+- **O15. Supabase** → URL Configuration: change **Site URL** to `https://para.ph`. Keep `https://www.para-commute.org/**` in Redirect URLs until the old domain lapses, then remove it (see O22), because older Android apps still send their links there.
 - **O16. Supabase** → Authentication → Emails → the "Your Para code" template: change `para-commute.org` in the footer to `para.ph`. Also (D6) set the sender to an address at para.ph in the SMTP settings, after Resend shows the domain as Verified.
 - **O17.** Cloudflare → `para-commute.org` → Redirect Rules: edit the bare-domain rule's target to `https://para.ph/${1}`, status **302** for now.
 - **O18.** Tell the coordinator. A session runs the checks below, then a **new Android app release** ships with `para.ph`.
@@ -270,13 +270,18 @@ Phase 4 (the end of a 30-day window, and its PR 10) was dropped with D4: its wor
 
 - **PR 11.** Take `tiles.para-commute.org` out of the content policies and out of `EXTRA_ORIGINS`.
 - **O21.** Then remove the `tiles.para-commute.org/*` route, its DNS record, and its rate-limit rule.
-- **O22.** Each year: renew `para-commute.org` (D5). Its redirects and `/data/` keep running at no cost.
+- **O22.** Before 2027-12-23: check that the Android apps in use read para.ph and that `osm.` has moved (D8), then let `para-commute.org` lapse (D5). Until then its redirects and `/data/` keep running at no cost. Also before 2027-12-23:
+  - Remove `https://www.para-commute.org/**` from Supabase's Redirect URLs (O15). Left in, whoever buys the lapsed domain would be an allowed redirect for a sign-in.
+  - Remove the old origins from `EXTRA_ORIGINS` in `workers/tiles/wrangler.jsonc`.
+  - Remove the old hostnames from Turnstile.
+  - Remove the old domain from Resend.
+  - Remove the `para-commute.org` zone from Cloudflare.
 
 ## Risks
 
 | Risk | What could happen | What prevents it |
 | --- | --- | --- |
-| The old domain lapses | Old Android apps and posters reach whoever buys it, and could be served a fake map | O1 now, D5, auto-renew, a yearly check in `operations.md` |
+| The old domain lapses | Old Android apps and posters reach whoever buys it, and could be served a fake map | D5: it is kept, with its redirects and `/data/`, to 2027-12-23. Before it lapses, an app release that reads para.ph has replaced the old apps, and `osm.` has moved (O22, `operations.md`). Posters' QR codes that name it stop working once it lapses |
 | Contributors lose unsent rides or their anonymous history | Their rides stay at the old address, which they can no longer open | Accepted by the owner (D4). Only browser contributors at the old address; the Android app is unaffected. Rides sent, or an account made, before the switch are kept |
 | Old offline copy is stuck | The old contributor page keeps loading from its offline copy and never updates | The `sw.js` files are never redirected, and `/contribute/sw.js` becomes a retiring worker in the switch release (PR 4) |
 | The retiring worker ends a ride being recorded | A browser recording at the old address loses the ride mid-way | Only while the tab stays open: it waits for the page's `SKIP_WAITING`, sent only when no recording is open, and leaves the reload to the page (PR 4). **Not covered:** if the phone discards the tab or the browser is killed mid-recording, the worker activates once no tab is left and the reopened page is redirected, so that ride stays unsent in the old address's IndexedDB. Accepted under D4. The worker clears Cache Storage only, never IndexedDB, so the ride is still there if it ever needs rescuing |
