@@ -22,7 +22,7 @@ PR 1 of [the walking router plan](../README.md) (on branch `claude/walking-route
 
 The results go in the run's summary and the `walk-router-spike` artifact, and are copied below.
 
-The run's own numbers, word for word, are under [The run](#the-run). Run [50422678799](https://github.com/ParaOrg/Para/actions/runs/50422678799), 2026-12-19, on the extract of 2026-12-13 (from Para's copy).
+The run's own numbers, word for word, are under [The run](#the-run): run [50422678799](https://github.com/ParaOrg/Para/actions/runs/50422678799), 2026-12-19, on the extract of 2026-12-13 (from Para's copy).
 
 ## Results
 
@@ -48,6 +48,33 @@ The run's own numbers, word for word, are under [The run](#the-run). Run [504226
 2. **The board point is not always near a walkable way.** On Roxas Boulevard the nearest one is 61 m from the board point. That is because Roxas is a trunk road, and no sidewalk is drawn as its own way there. The plan's last step (`toStepMetres`, drawn straight) covers it. The kerb rule's 15 m shift to the right does not, on its own, so PR 2 should check the step on every trunk-road board point in the suite.
 3. **Trunk roads are left out as a whole, even where a sidewalk is tagged on the road itself** (`sidewalk=both`) and not drawn as its own way. That is the owner's rule ("their mapped sidewalks"). The spike did not measure how often that happens. Where it does, walks go round, so the suite should watch for long detours.
 4. **The figures in the plan stand:** `basic`, the graph in the image, monthly. No change to the cost table.
+
+### Footbridges first (the `para-cross` variant)
+
+Run [50426698604](https://github.com/ParaOrg/Para/actions/runs/50426698604), 2026-12-19, the same extract. It tests the owner's rule for crossing trunk and primary roads (the plan, section 6) with `para-foot-cross.lua`, and `crossings.mjs` finds each walk's ground crossings and footbridges.
+
+- **The box:** 9,303 primary ways and 3,320 trunk ways.
+  - 8,440 of these ways are one half of a dual carriageway.
+  - 1,194 have their sidewalks drawn as their own ways. The stock profile drops those, and `para-cross` keeps them, excluded.
+- **OSRM builds the rule.** `process_turn` sees every road's class and its length to the next junction, on both sides. The build log prints examples ("cross-debug").
+  - It costs 7 s more to extract (peak 1.7 GiB) and 3 MiB more graph.
+  - In memory it is 344 MiB, 2 MiB more than `para`.
+  - Walks take the same 1–3 ms.
+- **A turn cost has a ceiling.** OSRM keeps a turn's cost in 16 bits of tenths of a second, so at most about 54 minutes. The first try, an hour for a mid-block crossing, stopped the build. The variant uses 50 minutes.
+- **The rule works where a walk goes from a street on one side to a street on the other.**
+  - **Malate to Roxas Boulevard:** without the rule, the walk crosses Roxas mid-block, both halves. With it, the walk takes the Filipino-American Friendship Footbridge, 233 m longer.
+  - **Taft at Vito Cruz:** without it, the walk crosses Taft's halves four times. With it, twice (once across the road), 14 m longer.
+- **Footbridges the walks already took, rule or not:**
+  - Araneta–Cubao, over EDSA;
+  - the Frassati Link Bridge, over España;
+  - the Raon Footbridge, at Quiapo.
+- **The gap: a walk that steps onto the big road itself.** Two walks still cross on the ground, with no cost:
+  - Taft at Vito Cruz, at the junction;
+  - from the park to Elliptical Road, across Quezon Avenue. `crossings.mjs` counts one of those crossings as mid-block.
+
+  The walk steps onto the big road's line for a few metres at the crossing. `process_turn` sees one turn at a time, and the walk being on the big road reads as "along it", not across. PR 2 has to close this, and the suite has to show it is closed. Two ways:
+  1. **Cost getting onto and off a big road's line.** Half the crossing cost each way, so stepping on and off costs one crossing. A long walk along the road pays it once too, which may be fine, since these roads are unpleasant to walk.
+  2. **Stop walks along primary roads' lines where their sidewalks are mapped,** as `para-cross` already does for 1,194 ways.
 
 ## The run
 
