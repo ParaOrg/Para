@@ -1,6 +1,6 @@
 # Plan: our own walking router
 
-Status: a plan for the owner to approve. Nothing here is built.
+Status: approved by the owner on 2026-12-19, with the answers in "The owner's answers" below. PR 1, the spike, is under way; nothing is deployed.
 
 ## Why
 
@@ -25,14 +25,14 @@ The owner's decisions so far:
 
 ## 1. Which router
 
-Three open-source routers fit. All three read OpenStreetMap, walk footways, paths, steps and footbridges, and keep bridges apart from what runs under them (by `bridge` and `layer`). None of them routes across an open square: each follows the square's mapped paths or its edge.
+Three open-source routers fit. All three read OpenStreetMap, walk footways, paths, steps and footbridges, and keep bridges apart from what runs under them (by `bridge` and `layer`). Only OSRM can walk across an open square (a plaza mapped as an area): its foot profile has an experimental switch for it (`foot_area.lua`, off by default). The other two follow the square's mapped paths or its edge. The spike measures what the switch costs.
 
 | | OSRM, foot profile | Valhalla, pedestrian costing | GraphHopper, foot |
 | --- | --- | --- | --- |
 | Licence | BSD-2-Clause | MIT | Apache-2.0 |
 | Kept up | Monthly releases (v26.11.0, 2026-11-01) | Active (3.9.3, 2026-11-17) | Active (11.1, 2026-09-29) |
 | Trunk roads, as it comes | **Not walked.** The stock `foot.lua` has no speed for `trunk` or `motorway`, so they are left out, unless a way says `foot=yes` | **Walked.** Its `graph.lua` gives `trunk` `pedestrian_forward = true` | **Walked.** Its foot parser adds `trunk` to the allowed roads |
-| Making "never trunk" hold | A few lines in our own copy of `foot.lua`: drop `trunk` and `trunk_link` whatever their `foot` tag says | A custom `graph.lua` at build time. No request option does it (`search_filter` only limits snapping) | A custom model: `road_class == TRUNK` → priority 0. Clean, and can even be sent per request |
+| Making "never trunk" hold | A few lines in our own copy of `foot.lua`: keep `trunk` and `trunk_link` only as a class every walk excludes (`exclude=trunk`), whatever their `foot` tag says | A custom `graph.lua` at build time. No request option does it (`search_filter` only limits snapping) | A custom model: `road_class == TRUNK` → priority 0. Clean, and can even be sent per request |
 | Memory at run time | Everything in memory (or memory-mapped). The most of the three | Low: it memory-maps its tiles and reads them as asked | The most in practice: a Java heap |
 | Start time | Seconds: it loads its files, or maps them | About a second | Slowest: Java, then the graph |
 | Preparing the data | `osrm-extract`, `osrm-partition`, `osrm-customize` | `valhalla_build_tiles` | `import` |
@@ -40,7 +40,7 @@ Three open-source routers fit. All three read OpenStreetMap, walk footways, path
 
 **Recommendation: OSRM with the foot profile, our own copy of it.**
 
-- It is the only one where "never trunk" is already the default. Our copy only makes the rule strict.
+- It is the only one where "never trunk" is already the default. Our copy makes the rule strict, and adds the owner's crossing rules (section 6).
 - The rules live in one short file we keep in the repo (`router/para-foot.lua`), which a test can read.
 - Its HTTP interface is one GET (`/route/v1/foot/{start};{end}`). The studio already uses OSRM's public demo for snapping, so the team knows it.
 - Walks are short (under about 2 km), so speed is not a problem for any of the three. OSRM is fastest, and its `table` service gives a later "Routes near, by real walk".
@@ -180,11 +180,15 @@ This changes two records: ADR 0001 ("no request to a backend, so no coordinate c
 
 ## 6. The rules: trunk roads and the kerb
 
-### Never a trunk road
+### Never along a trunk road; across one, footbridge first
 
-- `para-foot.lua` drops `highway=trunk` and `trunk_link` (and `motorway`, `motorway_link`) whatever their `foot` tag says. Footbridges and underpasses are footways, so they stay.
-- A trunk road's own sidewalk, mapped as `footway=sidewalk` beside it, stays walkable. That is a footway, not the trunk. (Owner question 2.)
-- Where a street crosses a trunk road at a junction, both halves share the junction's point, so the walk may cross there on the ground (Roxas Boulevard at Pedro Gil, say). EDSA's main lanes join no side street, so EDSA is crossed only by its footbridges, as the spike found. Forbidding even those crossings is possible in OSRM's turn function, at more work (owner question 3).
+The owner's rules (2026-12-19): a walk never goes along a trunk road. Its separately mapped sidewalks may be walked. To cross one, a walk takes a footbridge or an underpass when one is near; otherwise it crosses on the ground at a junction, signalled or not; never mid-block.
+
+- **Along:** `para-foot.lua` keeps `highway=trunk` and `trunk_link` in the graph only as the class `trunk`, and every walk is asked with `exclude=trunk`, so no walk ever runs along one. The walk Worker adds `exclude=trunk` to every request itself, and a unit test holds it. Motorways stay out of the graph, as in the stock profile. Keeping trunk roads in the graph, excluded, is what lets the rules below see them at a junction.
+- **Sidewalks:** a sidewalk drawn as its own way (`footway=sidewalk`) is a footway, not the trunk, so it is walked. A sidewalk only tagged on the trunk road itself (`sidewalk=both`) is not: it has no line of its own.
+- **Crossing, footbridge first:** footbridges and underpasses are footways, so they are ordinary walks. Passing through a junction with a trunk road's legs on both sides is crossing it on the ground, and `process_turn` gives that a cost of about 2 minutes, the time of about 150 m of walk. So a footbridge whose detour is under about 150 m wins; with none that near, the walk crosses at the junction. Both numbers are proposals for PR 2 to tune against the walk suite.
+- **Never mid-block:** a footpath that crosses a trunk road at a point where no street meets it (a mapped zebra between junctions, or a path across the lanes) may not be crossed there. `process_turn` sees both sides of such a point as footpaths with only trunk legs between, and refuses the turn.
+- EDSA's main lanes join no side street, so EDSA is crossed by its footbridges, as the spike found.
 - Kept from the spike: roads closed to the public (`access=private`) are walkable at three times the cost, so a walk uses them only to leave the place it starts in, a campus or a park. OSRM's stock profile refuses them outright, which would trap a start inside the Parks & Wildlife Center, where many service roads are private.
 
 ### The right-hand kerb
@@ -196,11 +200,13 @@ No router can do this alone. OpenStreetMap draws most Manila roads as one centre
 1. **Where the walk reaches the boarding road:** its first point within about 12 m of the direction's line, before the place to board.
 2. **Which side it comes from:** the side of the line, in its travel, where the walk was just before. A walk that runs along the road from its start takes the start's side.
 3. **Right side:** the walk's last stretch is drawn along the right kerb, a few metres off the centre line.
-4. **Left side:** the walk crosses where it reaches the road, which is a junction, where crossings are; then it follows the right kerb to the place to board.
+4. **Left side:** the walk crosses, then follows the right kerb to the place to board. Where it crosses (the owner left this to us; this is our rule): at the nearest mapped crossing on the boarding road (`highway=crossing`, a `footway=crossing` way, or traffic signals) when going there adds no more than about 60 m to the walk; otherwise where the walk first reaches the road, which is a junction. On a trunk road the crossing rules above apply instead.
+
+The mapped crossings come with the walk: the walk Worker answers with the mapped crossings within 150 m of the place to board, read from a small file built with the graph. The place to board is a public point of the map, so this tells the server nothing more. The spike counts how many crossings the box has, to size that file.
 
 **On a trunk road** (a bus on EDSA, a jeep on Roxas Boulevard) the walk may not cross on the ground. So the phone sends the router a `to` moved about 15 m to the right of the line. With trunk roads out of the graph, that point meets the nearest walkable way on the right side (a service road, a sidewalk, a side street), and the router has to find a footbridge or an underpass to reach it from the other side. If the point meets no way within 40 m, or the walk breaks the detour rule, the walk stays the phone's own. The tiles the phone already holds say whether the boarding road is a trunk road (their `class`).
 
-This rule is its own PR, after the owner's answers (questions 3 and 4).
+This rule is its own PR (step 8).
 
 ## 7. The ADR
 
@@ -210,7 +216,7 @@ Drafted beside this plan, not yet in `docs/adr/`: [0018-walks-are-worked-out-by-
 
 ### The owner's steps
 
-1. **Approve this plan,** and answer the questions below.
+1. Done 2026-12-19: the plan approved, and the questions answered.
 2. **Only if the first deploy says the token can't deploy containers:** Cloudflare → My Profile → API Tokens → the token GitHub's deploys use → Edit → add the account permission for Containers (Edit) → Save. The value doesn't change, so nothing in GitHub changes. (Owner to confirm the permission's exact name on that page.)
 3. **A billing alert:** Cloudflare → Notifications → Add → Usage Based Billing → Containers, at $20 a month → your email. (Owner to confirm the product list there shows Containers.)
 4. **Add the privacy line** (section 5) to the privacy policy you hold, before the walks reach production.
@@ -226,7 +232,7 @@ No new keys or secrets: the router needs none, and the service binding is inside
 5. **The deploy** (`.github/workflows/deploy-walk.yml`): monthly after the tiles, and by hand. Builds, checks, `wrangler deploy` from `main`, prunes old images, then asks production for one known walk. Merges alone.
 6. **`/api/walk` on the site Worker:** the checks in section 2, the `WALK_LIMIT` and `WALK` bindings in `wrangler.jsonc`, and unit tests. Answers 503 until the walk Worker is live.
 7. **The app:** the request, rounding, timeout, memory cache and swap-in, in the lazy chunk; unit tests; a browser check with `/api/walk` stubbed (the walk swaps in; with the stub failing, the phone's walk stays).
-8. **The kerb rule** (`kerb-side.ts`), after the owner's answers.
+8. **The kerb rule** (`kerb-side.ts`), with the crossings file and its place in the walk Worker's answer.
 9. **The records:** ADR 0018 into `docs/adr/`, the amendments to 0001 and 0004, CONTEXT.md (Routes near, the walk), and `docs/operations.md` (the services table, Costs and limits with Workers Paid confirmed, a runbook "Walks are straight again", and the watch checking `para-walk`'s health).
 
 ### How we prove it works
@@ -238,6 +244,7 @@ A walk suite, `router/walk-cases.json`, run in CI on every change to the router 
 - **Across EDSA at Cubao:** the walk passes within 15 m of the Araneta–Cubao footbridge's middle.
 - **Deep in a block:** a start in a Sampaloc alley the tiles leave out; the walk takes the alley.
 - **Never a trunk road:** for every case, no stretch of the walk longer than 20 m runs within 3 m of a trunk road's line (the trunk lines cut from the same extract).
+- **Crossing a trunk road:** across EDSA at Cubao, the footbridge, not a junction; across Roxas Boulevard where no footbridge is near, at a junction, never between junctions.
 - **Boarding on Roxas Boulevard** (once the kerb rule lands): the walk ends on the right-hand side.
 
 The privacy rules get unit tests too: the site Worker refuses ends outside the box or too far apart, puts no end in a log line or an error, and the phone rounds `from` before it sends it.
@@ -250,17 +257,16 @@ The privacy rules get unit tests too: the site Worker refuses ends outside the b
 - **Memory.** If OSRM needs more than the spike measures, `standard-1` costs about $27 a month instead of $7.
 - **The bill.** Abuse is bounded by the rate limit, the box and distance checks, `max_instances`, and the billing alert.
 - **Two extracts.** If the router's graph and the tiles come from different weeks, a walk can leave a drawn street. Both read the mirror's copy in the same week.
-- **Privacy.** This is the first time the public map sends anything about where a commuter is. The rounding, the POST body, no logs and the notice line are the answer; the owner may want more (question 1).
+- **Privacy.** This is the first time the public map sends anything about where a commuter is. The rounding, the POST body, no logs and the notice line are the answer; the owner chose the notice line with no extra prompt.
 - **A private repo** would halve the runner's memory (8 GB, still enough) and bill Actions minutes.
 
-## Questions for the owner
+## The owner's answers (2026-12-19)
 
-1. **Ask first, or not?** Should the public map ask once before it sends a walk's start ("Better walks: Para works out your walk on its own server"), or just say so in the privacy notice? This plan says the notice only.
-2. **A trunk road's mapped sidewalk** (`footway=sidewalk` drawn beside it): walkable, or never, like the road?
-3. **Crossing a trunk road on the ground** at a junction where the map joins the streets across it (Roxas Boulevard at Pedro Gil): allowed, or only by footbridge or underpass?
-4. **The kerb:** is a crossing drawn where the walk first reaches the road right, or should it go to the nearest mapped crossing or traffic light, even if that is further?
-5. **The rounding:** about 20 m, as here, or coarser (50 m), knowing some walks will then start on the wrong side of a road?
-6. **Another way, for the record:** Para could instead build its own "walk tiles" from OpenStreetMap each month (the walkable ways only, fully joined, cut into small files on R2), and keep the search on the phone. No location would leave the phone, it would work offline, and it would cost nothing to run, but it is more of our own code to keep (a graph builder) than a router we take as it is. This plan follows your choice of our own server; say if you want this compared properly.
+1. **The router:** OSRM on our own server, as planned, not "walk tiles" searched on the phone.
+2. **Asking first:** no prompt. A line in the privacy notice (section 5) says what is sent.
+3. **Trunk roads:** never walked along; their separately mapped sidewalks may be. To cross one: a footbridge or an underpass when one is near, otherwise on the ground at a junction, signalled or not; never mid-block (section 6).
+4. **The rounding:** about 20 m.
+5. **Where the walk crosses to the right-hand kerb:** not answered, so our recommendation stands: the nearest mapped crossing when it adds no more than about 60 m, else where the walk first reaches the road (section 6).
 
 ## Sources
 
