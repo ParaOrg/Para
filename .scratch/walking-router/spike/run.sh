@@ -138,7 +138,7 @@ say ""
 
 say "## Running it"
 say ""
-say "Memory once loaded and after the walks: the container's own; anon is the process's own, file is page cache (the graph's files)."
+say "Memory once loaded and after the walks: the container's own; anon is the process's own, file is page cache (the graph's files, read after the page cache was emptied)."
 say ""
 say "| Variant | Ready in | Loaded: anon / file | Peak | Request lines logged |"
 say "| --- | --- | --- | --- | --- |"
@@ -150,6 +150,8 @@ serve() { # <variant> <exclude: yes|no> [extra flags...]
   [ "$exclude" = yes ] && label+=", exclude"
   [ $# -gt 0 ] && label+=", $*"
   docker rm -f routed > /dev/null 2>&1 || true
+  # Empty the page cache, so the graph files the build read are charged to this container.
+  sync && echo 3 | sudo tee /proc/sys/vm/drop_caches > /dev/null
   started="$(date +%s%N)"
   docker run -d --name routed -p 5000:5000 -v "$work/$variant:/data:ro" "$image" \
     osrm-routed --algorithm mld "${quiet[@]}" "$@" /data/graph.osrm > /dev/null
@@ -181,7 +183,7 @@ serve stock-full no
 serve stock no
 serve para no
 serve para yes
-[ "$has_mmap" = yes ] && serve para yes --mmap
+[ "$has_mmap" = yes ] && serve para yes --mmap on
 serve para-areas yes
 say ""
 
@@ -203,8 +205,14 @@ EXPOSE 5000
 CMD ["osrm-routed", "--algorithm", "mld", "/data/graph.osrm"]
 DOCKERFILE
 docker build -q -t walk-spike "$work/para" > /dev/null
-size="$(docker image inspect --format '{{.Size}}' walk-spike)"
+size="$(docker save walk-spike | wc -c)"
 packed="$(docker save walk-spike | gzip -1 | wc -c)"
-say "OSRM's image plus the \`para\` graph: $(mib "$size") MiB unpacked, $(mib "$packed") MiB compressed."
+say "OSRM's image plus the \`para\` graph: $(mib "$size") MiB as a tar, $(mib "$packed") MiB compressed."
+say ""
+say "The \`para\` graph's files:"
+say ""
+say "| File | MiB |"
+say "| --- | --- |"
+for f in "$work"/para/graph.osrm*; do say "| \`$(basename "$f")\` | $(mib "$(stat -c %s "$f")") |"; done
 say ""
 echo "Done: $summary"
