@@ -29,7 +29,7 @@
 // a GPS with no fix says so without a second watch;
 // with no compass read, TrackedLocation's tap only comes back;
 // and with a mouse there is no compass, the button sitting bottom right, and once the map is
-// moved the routes near follow the middle of the map beside the panel on the left.
+// moved the routes near follow the middle of the screen, the panel on the left drawn over it.
 import { chromium } from 'playwright';
 import { mkdirSync, renameSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -1528,9 +1528,9 @@ check(
   (await where4.getAttribute('data-mode')) === 'TrackedLocation' && flat < 0.5,
   `${await where4.getAttribute('data-mode')}, pitch ${flat.toFixed(1)}`,
 );
-// Moved, on a wide screen: the routes near are those within 400 m of the middle of the map beside
-// the 384-wide panel on the left (Figma 4683:32635), not of the whole map's middle. Turned east up,
-// the whole map's middle is 192 px left of it, so north; at 1 km for 192 px, where nothing is near.
+// Moved, on a wide screen: the routes near are those within 400 m of the screen's middle, not of the
+// middle of the map beside the 384-wide panel on the left. Turned east up, the screen's middle is
+// 192 px left of that, so north; at 1 km for 192 px, where nothing is near.
 const cardUp4 = page4.locator(
   '[data-testid="card"]:not([hidden]), [data-testid="chooser"]:not([hidden])',
 );
@@ -1548,10 +1548,10 @@ const shown4 = async () =>
     await page4.getByRole('heading', { name: 'Ways to explore our app' }).count(),
     await page4.getByTestId('nearby-routes').count(),
   ].join(' ');
-/** `at` under the middle of the map right of the panel, turned east up, 1 km to 192 px. */
-const besidePanel = async (at) => {
+/** `at` under the middle of the map right of the panel, or the screen's, turned east up, 1 km to 192 px. */
+const under = async (at, { isBesidePanel }) => {
   await page4.evaluate(
-    ([lng, lat]) => {
+    ([lng, lat, isBeside]) => {
       const m = window.__map;
       const { clientWidth: w, clientHeight: h } = m.getContainer();
       const metresPerPx = 1000 / 192;
@@ -1559,32 +1559,36 @@ const besidePanel = async (at) => {
         (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * metresPerPx),
       );
       m.jumpTo({ center: [lng, lat], zoom, bearing: 90, pitch: 0 });
-      const [x, y] = [384 + (w - 384) / 2, h / 2];
+      const [x, y] = [isBeside ? 384 + (w - 384) / 2 : w / 2, h / 2];
       // `at` is at the canvas's centre now: the map moved by what lies between it and the middle.
       const c = m.project([lng, lat]);
       m.jumpTo({ center: m.unproject([2 * c.x - x, 2 * c.y - y]) });
     },
-    [at.longitude, at.latitude],
+    [at.longitude, at.latitude, isBesidePanel],
   );
   await mapIdle(page4);
 };
-await besidePanel(north(P0, 1000));
+await under(P0, { isBesidePanel: true });
 check(
-  '  moved, on a wide screen: nothing within 400 m of the middle beside the panel, Ways to explore',
+  '  moved, on a wide screen: their corner under the middle beside the panel, the screen centred 1 km north: nothing near, Ways to explore',
   await until(async () => (await shown4()) === '1 0', 8000),
   await shown4(),
 );
-await besidePanel(P0);
+await under(P0, { isBesidePanel: false });
 check(
-  '  their corner under the middle beside the panel: the routes near it, though the whole map centres 1 km north',
+  "  their corner under the screen's middle: the routes near it",
   await until(async () => (await shown4()) === '0 1', 8000),
   await shown4(),
 );
 const middleDot4 = await middleDot(page4, P0);
+const screenMiddle4 = await page4.evaluate(() => {
+  const r = document.querySelector('[data-testid="middle-in-sight-dot"]').getBoundingClientRect();
+  return Math.hypot(r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2);
+});
 check(
-  '  the dot on that middle, beside the panel, no ring',
-  isDotOn(middleDot4),
-  JSON.stringify(middleDot4),
+  "  the ghost on that middle, the screen's own, no ring",
+  isDotOn(middleDot4) && screenMiddle4 <= 2,
+  `${JSON.stringify(middleDot4)}; ${screenMiddle4.toFixed(1)} px from the screen's middle`,
 );
 await ctx4.close();
 

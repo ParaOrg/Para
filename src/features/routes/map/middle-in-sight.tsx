@@ -31,10 +31,10 @@ interface MiddleInSightProps {
 /**
  * The middle of the map the commuter can see. On a phone, the part above the idle sheet: above the
  * explore cards' foot (`--dock-foot`, use-explore-sheet.ts), else above the routes near's top
- * (`--dock-y`, BottomSheet). From `@float:`, the part right of the 384-wide panel on the left,
- * where the routes near and the explore cards both float. A box CSS sizes to that part of the map,
- * with a 28 px ghost at its middle while the routes near are listed from there (MiddleGhost): no
- * ring, at any zoom; solid at rest, see-through and walking while the map moves. The middle is
+ * (`--dock-y`, BottomSheet), so the sheet never hides it. From `@float:`, where the routes near
+ * and the explore cards float in a panel on the left, the middle of the whole map, the screen's
+ * own middle, the panel drawn over it. A box CSS sizes to that part of the map, with a 28 px ghost
+ * at its middle while the routes near are listed from there (MiddleGhost): no ring, at any zoom; solid at rest, see-through and walking while the map moves. The middle is
  * read as a move starts and as the map comes to rest, never as the sheet changes height, so the
  * ghost stays on the point the routes offered were found round. It flies out of the commuter's
  * dot and home into it (useSoulFlight); reduced motion keeps it and its eyes still.
@@ -100,7 +100,7 @@ export function MiddleInSight(props: MiddleInSightProps) {
       aria-hidden
       data-testid="middle-in-sight"
       data-shown={isUsed || undefined}
-      className="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--dock-foot,calc(100%-var(--dock-y,100%)))] overflow-clip @float:bottom-0 @float:left-96"
+      className="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--dock-foot,calc(100%-var(--dock-y,100%)))] overflow-clip @float:bottom-0"
     >
       {/* The point listed from. */}
       <span
