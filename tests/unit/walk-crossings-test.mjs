@@ -1,0 +1,71 @@
+// The walk suite's crossing finder (scripts/router/walk-crossings.mjs): a ground crossing of a
+// trunk or primary road, at a junction, at signals or mid-block; a short step onto the big road's
+// line and off it again; walking along a road; a footbridge; metres along a trunk road.
+//
+//   node --test tests/unit/walk-crossings-test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { analyseWalk, readWays } from '../../scripts/router/walk-crossings.mjs';
+
+// Taft runs east along y=14.6 from x=121.000 to x=121.010 (one degree of x is about 107 km).
+// Side streets meet it at n2 (121.001). A footway crosses it mid-block at n7 (121.005), a
+// signalled one at n9 (121.008). A footway leaves its north side at n16, 21 m east of n2. A footbridge spans it at x=121.009.
+const OPL = [
+  'n9 v1 dV c0 t i0 u Thighway=crossing,crossing=traffic_signals x121.008 y14.6',
+  'w1 v1 dV c0 t i0 u Thighway=primary,name=Taft%20%Avenue Nn1x121.000y14.6,n2x121.001y14.6,n16x121.0012y14.6,n3x121.0015y14.6,n7x121.005y14.6,n9x121.008y14.6,n10x121.010y14.6',
+  'w2 v1 dV c0 t i0 u Thighway=residential,name=South Nn4x121.001y14.599,n2x121.001y14.6',
+  'w3 v1 dV c0 t i0 u Thighway=residential,name=North Nn2x121.001y14.6,n5x121.001y14.601',
+  'w4 v1 dV c0 t i0 u Thighway=footway Nn6x121.005y14.599,n7x121.005y14.6,n8x121.005y14.601',
+  'w5 v1 dV c0 t i0 u Thighway=footway Nn11x121.008y14.599,n9x121.008y14.6,n12x121.008y14.601',
+  'w6 v1 dV c0 t i0 u Thighway=footway,bridge=yes,name=Taft%20%Footbridge Nn13x121.009y14.599,n14x121.009y14.601',
+  'w7 v1 dV c0 t i0 u Thighway=residential,name=Short Nn15x121.0015y14.599,n3x121.0015y14.6',
+  'w9 v1 dV c0 t i0 u Thighway=footway Nn16x121.0012y14.6,n17x121.0012y14.601',
+  'w8 v1 dV c0 t i0 u Thighway=trunk,name=EDSA Nn20x121.02y14.6,n21x121.021y14.6,n22x121.022y14.6',
+];
+
+const index = await readWays(OPL);
+
+test('a walk straight across at a junction crosses once, at it', () => {
+  const { crossings } = analyseWalk(index, [4, 2, 5]);
+  assert.equal(crossings.length, 1);
+  assert.equal(crossings[0].road, 'Taft Avenue');
+  assert.equal(crossings[0].toJunction, 0);
+  assert.equal(crossings[0].isMidBlock, false);
+});
+
+test('a footway across with no street within 30 m is mid-block', () => {
+  const [crossing] = analyseWalk(index, [6, 7, 8]).crossings;
+  assert.equal(crossing.isMidBlock, true);
+  assert.equal(crossing.toJunction, null);
+});
+
+test('a crossing with its own signals is not mid-block', () => {
+  const [crossing] = analyseWalk(index, [11, 9, 12]).crossings;
+  assert.equal(crossing.isSignalled, true);
+  assert.equal(crossing.isMidBlock, false);
+});
+
+test('a short step onto the big road and off it again is a crossing', () => {
+  // South Street to n2, 21 m along Taft's line, then off north at n16: crossed at n2.
+  const [crossing, ...more] = analyseWalk(index, [4, 2, 16, 17]).crossings;
+  assert.equal(more.length, 0);
+  assert.equal(crossing.toJunction, 0);
+  // South Street to n2, 54 m along Taft to n3, then off onto Short Street: walking along.
+  assert.equal(analyseWalk(index, [4, 2, 16, 3, 15]).crossings.length, 0);
+});
+
+test('walking along the big road from a street is not a crossing', () => {
+  assert.equal(analyseWalk(index, [4, 2, 16, 3, 7, 9, 10]).crossings.length, 0);
+});
+
+test('a footbridge is named, and never counted as a ground crossing', () => {
+  const { crossings, footbridges } = analyseWalk(index, [13, 14]);
+  assert.deepEqual(footbridges, ['Taft Footbridge']);
+  assert.equal(crossings.length, 0);
+});
+
+test('metres along a trunk road are counted', () => {
+  const { alongTrunkMetres } = analyseWalk(index, [20, 21, 22]);
+  assert.ok(alongTrunkMetres > 200 && alongTrunkMetres < 230, `${alongTrunkMetres}`);
+});

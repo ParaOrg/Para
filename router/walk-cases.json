@@ -1,0 +1,107 @@
+[
+  {
+    "id": "quiapo-church-to-quezon-blvd",
+    "from": [120.9837, 14.5987],
+    "to": [120.9852, 14.6008],
+    "note": "the street walk spike",
+    "maxMetres": 570
+  },
+  {
+    "id": "quiapo-church-to-rizal-ave",
+    "from": [120.9837, 14.5987],
+    "to": [120.9818, 14.5995],
+    "note": "the street walk spike",
+    "maxMetres": 330
+  },
+  {
+    "id": "lawton-plaza-to-villegas",
+    "from": [120.9805, 14.5947],
+    "to": [120.9817, 14.5925],
+    "note": "the street walk spike",
+    "maxMetres": 780
+  },
+  {
+    "id": "ust-campus-to-espana",
+    "from": [120.989, 14.6098],
+    "to": [120.9893, 14.607],
+    "note": "the street walk spike; starts inside the campus",
+    "maxMetres": 550
+  },
+  {
+    "id": "dapitan-to-lacson",
+    "from": [120.991, 14.6125],
+    "to": [120.992, 14.611],
+    "note": "the street walk spike",
+    "maxMetres": 320
+  },
+  {
+    "id": "port-area-to-bonifacio-drive",
+    "from": [120.9705, 14.5875],
+    "to": [120.9722, 14.59],
+    "note": "the street walk spike; boards by a trunk road",
+    "maxMetres": 1490
+  },
+  {
+    "id": "cubao-across-edsa",
+    "from": [121.05, 14.62],
+    "to": [121.0532, 14.6197],
+    "note": "across EDSA, a trunk road: its footbridge",
+    "maxMetres": 750,
+    "footbridge": "Araneta - Cubao Footbridge"
+  },
+  {
+    "id": "parks-and-wildlife-to-quezon-ave",
+    "from": [121.0445, 14.6508],
+    "to": [121.0457, 14.64934],
+    "note": "the owner's park case; the phone's walk was a straight line",
+    "maxMetres": 320,
+    "maxSnapMetres": [20, 20]
+  },
+  {
+    "id": "parks-and-wildlife-to-elliptical-rd",
+    "from": [121.0445, 14.6508],
+    "to": [121.04663, 14.65119],
+    "note": "the owner's park case, the other way out",
+    "maxMetres": 640,
+    "maxSnapMetres": [20, 20]
+  },
+  {
+    "id": "parks-and-wildlife-across-quezon-ave",
+    "from": [121.0445, 14.6508],
+    "to": [121.0457, 14.6475],
+    "note": "from the park across Quezon Avenue",
+    "maxMetres": 750
+  },
+  {
+    "id": "malate-to-roxas-blvd",
+    "from": [120.984, 14.572],
+    "to": [120.98, 14.5718],
+    "note": "across Roxas Boulevard: the footbridge, not mid-block",
+    "maxMetres": 1650,
+    "footbridge": "Filipino-American Friendship Footbridge"
+  },
+  {
+    "id": "across-espana-at-ust",
+    "from": [120.993, 14.6082],
+    "to": [120.9912, 14.6098],
+    "note": "across España, a primary road: its footbridge",
+    "maxMetres": 430,
+    "footbridge": "Frassati Link Bridge"
+  },
+  {
+    "id": "across-taft-at-vito-cruz",
+    "from": [120.9965, 14.5634],
+    "to": [120.9935, 14.5615],
+    "note": "across Taft Avenue at Pablo Ocampo: once, at the junction",
+    "maxMetres": 540,
+    "crossesOnce": ["Taft Avenue"]
+  },
+  {
+    "id": "across-lacson-at-espana",
+    "from": [120.9926, 14.6088],
+    "to": [120.9938, 14.6097],
+    "note": "across A. H. Lacson Avenue, a primary road, at its signalled crossing by España (crossing=traffic_signals); no footbridge over Lacson here",
+    "maxMetres": 300,
+    "crossesOnce": ["A. H. Lacson Avenue"]
+  }
+]
