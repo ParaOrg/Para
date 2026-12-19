@@ -14,7 +14,7 @@ import { OVERTURE_ATTRIBUTION } from '../../src/features/routes/map/establishmen
 import { mapAttribution, mapCredits } from '../../src/features/routes/map/map-attribution.ts';
 import { OPENFREEMAP_HOST } from '../../src/shared/config/basemap-host.ts';
 
-const OURS = 'https://tiles.para-commute.org';
+const OURS = 'https://tiles.para.ph';
 
 test("the sheet names Overture after OpenStreetMap, as the Overture source's own credit", () => {
   for (const host of [OURS, OPENFREEMAP_HOST]) {

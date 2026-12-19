@@ -16,7 +16,7 @@ import {
 import { mapAttribution, mapCredits } from '../../src/features/routes/map/map-attribution.ts';
 import { OPENFREEMAP_HOST } from '../../src/shared/config/basemap-host.ts';
 
-const OWN = 'https://tiles.para-commute.org';
+const OWN = 'https://tiles.para.ph';
 const glyphsOf = (host) => `${host}/fonts/{fontstack}/{range}.pbf`;
 
 test("a style is drawn from OpenFreeMap when its glyphs are OpenFreeMap's, from the configured host otherwise", () => {
