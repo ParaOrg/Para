@@ -10,7 +10,7 @@ Plain TypeScript with no npm imports, like `workers/tiles`: wrangler bundles it,
 | --- | --- |
 | `walk({ from, to })`, through a service binding | `{ walk: { line, metres, fromStepMetres, toStepMetres }, attribution }`, or `{ walk: null, because }`: `no-path` when no walk keeps the rules, `bad-ends` when the ends are not two points within 2 km. A method, not an address: the site Worker calls it (`/api/walk`, a later PR), so no walk skips the site Worker's checks. |
 | `GET /health` | For each instance of the pool, whether its container is awake and on the deployed image. `200` when every awake one is, else `503`. It never starts a sleeping container; it restarts an awake one on an old image. |
-| `GET /check` | The deploy's check walk (Quiapo Church to Quezon Boulevard), which wakes the containers: `200` with its metres. Once for each new image, else once an hour, `429` between, so this open address cannot keep a container awake. |
+| `GET /check` | The deploy's check walk (Quiapo Church to Quezon Boulevard), which wakes the containers: `200` with its metres. Once for each new image, else once an hour, `429` between, so this open address cannot keep a container awake. A check that failed may be asked again. |
 
 Anything else is `404`; a method other than `GET` is `405`.
 

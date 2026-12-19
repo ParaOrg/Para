@@ -36,7 +36,7 @@ const isCheckRecord = (value: unknown): value is { image: string; at: number } =
 
 /**
  * The check walk, which wakes the container: once for every new image, else once an hour, so the
- * open /check address cannot keep a container awake.
+ * open /check address cannot keep a container awake. A check that failed may be asked again.
  */
 export async function checkWith(
   storage: DurableObjectStorage,
@@ -48,7 +48,7 @@ export async function checkWith(
   if (isCheckRecord(last) && last.image === image && now - last.at < CHECK_EVERY_MS) {
     return { isChecked: false, because: 'checked-recently' };
   }
-  await storage.put(CHECK_KEY, { image, at: now });
   const answer = await walk(CHECK_WALK);
+  await storage.put(CHECK_KEY, { image, at: now });
   return { isChecked: true, metres: answer.walk ? answer.walk.metres : null };
 }

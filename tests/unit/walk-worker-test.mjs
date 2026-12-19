@@ -189,6 +189,10 @@ test('the check walk wakes a container once per image, else once an hour', async
     put: async (k, v) => void stored.set(k, v),
   };
   const walk = async () => toWalkAnswer(200, OSRM_OK);
+  const failing = async () => {
+    throw new Error('osrm-routed did not get ready');
+  };
+  await assert.rejects(checkWith(storage, NEW, 0, failing));
   assert.deepEqual(await checkWith(storage, NEW, 0, walk), { isChecked: true, metres: 453 });
   assert.equal((await checkWith(storage, NEW, CHECK_EVERY_MS - 1, walk)).isChecked, false);
   assert.equal((await checkWith(storage, OLD, CHECK_EVERY_MS - 1, walk)).isChecked, true);
