@@ -373,8 +373,8 @@
 [data-in-use='false'] .locator-dot.locator-dot[data-face] {
   animation: none;
 }
-/* Its body, the dot's one child. */
-[data-in-use='false'] .locator-dot.locator-dot[data-face] > div {
+/* Its body, by the purple it is drawn in, so a wrapper round it still turns grey. */
+[data-in-use='false'] .locator-dot.locator-dot[data-face] .bg-brand-surface {
   background-color: var(--color-content-disabled);
 }
 [data-in-use='false'] .locator-dot.locator-dot[data-face] .locator-look {

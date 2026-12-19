@@ -102,7 +102,8 @@ export function MiddleInSight({ map, isUsed, onMoved, onSettle, ghostEyes }: Mid
         )}
       >
         <span className="absolute inset-0 rounded-full bg-brand-border group-data-moving:invisible" />
-        <span className={cn('invisible', isUsed && 'group-data-moving:visible')}>
+        {/* Out of the page at rest, not only unseen, so its eyes' animations stop. */}
+        <span className={cn('hidden', isUsed && 'group-data-moving:block')}>
           <MiddleGhost eyes={ghostEyes} />
         </span>
       </span>

@@ -27,6 +27,17 @@ const isCrossEyed = (canvasElement: HTMLElement) =>
     (eye) => getComputedStyle(eye, '::before').content !== 'none',
   );
 
+/** Whether the dot's body, drawn purple, is the disabled grey (content-disabled) instead. */
+const isGrey = (canvasElement: HTMLElement) => {
+  const body = canvasElement.querySelector('.locator-dot .bg-brand-surface');
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--color-content-disabled)';
+  canvasElement.append(probe);
+  const grey = getComputedStyle(probe).color;
+  probe.remove();
+  return !!body && getComputedStyle(body).backgroundColor === grey;
+};
+
 /** On the commuter's dot while the routes near are theirs: alive, as drawn. */
 export const Alive: Story = {
   render: () => (
@@ -36,6 +47,7 @@ export const Alive: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(isCrossEyed(canvasElement)).toBe(false);
+    await expect(isGrey(canvasElement)).toBe(false);
   },
 };
 
@@ -52,6 +64,7 @@ export const Dead: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(isCrossEyed(canvasElement)).toBe(true);
+    await expect(isGrey(canvasElement)).toBe(true);
     const eyes = canvasElement.querySelector('.locator-eyes');
     await expect(eyes && getComputedStyle(eyes).animationName).toBe('none');
   },

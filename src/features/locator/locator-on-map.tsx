@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useMapMarker, useMarkerElement } from '@/features/routes/map/use-map-marker';
@@ -72,8 +72,9 @@ export function LocatorOnMap({
   const scale = indicatorScale(zoom);
   useCursorGaze(map, el, fix.at, (DOT_PX / 2) * scale);
   // Whether it is in use, for locator.css, which draws the dot dead when not (grey, still, X eyes:
-  // a placeholder look); and, for the suites (where-test), what the overlay was drawn from.
-  useEffect(() => {
+  // a placeholder look), before the first paint, so a dot that mounts dead never shows alive; and,
+  // for the suites (where-test), what the overlay was drawn from.
+  useLayoutEffect(() => {
     el.setAttribute('data-in-use', String(isInUse));
     el.setAttribute('data-accuracy-m', String(Math.round(fix.accuracy)));
     el.setAttribute('data-halo-px', String(haloFor(haloPx, scale)));

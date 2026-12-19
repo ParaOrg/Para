@@ -571,11 +571,11 @@ check(
  */
 const inUse = () =>
   page.evaluate(() => {
-    const isShown = (el) => !!el && getComputedStyle(el).visibility === 'visible';
+    const isShown = (el) => !!el?.checkVisibility({ visibilityProperty: true });
     const dot = document.querySelector('[data-testid="middle-in-sight-dot"]');
     const ghost = document.querySelector('[data-testid="middle-in-sight-ghost"]');
     const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
-    const body = own?.querySelector('.locator-dot > div');
+    const body = own?.querySelector('.locator-dot .bg-brand-surface');
     const eye = own?.querySelector('.locator-eye');
     const probe = document.createElement('span');
     probe.style.color = 'var(--color-content-disabled)';
