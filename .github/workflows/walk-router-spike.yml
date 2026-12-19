@@ -1,0 +1,57 @@
+# Spike only, never merged (.scratch/walking-router/README.md, PR 1): builds the walk graph for
+# the map's panning box with OSRM in Docker, four ways, and measures its size, the memory and time
+# each step takes, osrm-routed's memory and start time, the image it would ship in, and ten sample
+# walks. The answer is the step summary and the `walk-router-spike` artifact. Nothing is deployed
+# and nothing is uploaded anywhere but the artifact: no secrets, no Cloudflare.
+name: Walk router spike
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/walk-router-spike.yml
+      - .scratch/walking-router/spike/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walk-router-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Pinned by tag here; the summary prints the digest, which the real build pins.
+  OSRM_IMAGE: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+
+jobs:
+  spike:
+    name: Build and measure the walk graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Install osmium-tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Build and measure
+        run: .scratch/walking-router/spike/run.sh "$RUNNER_TEMP/walk"
+      - name: Write the summary
+        if: always()
+        run: cat "$RUNNER_TEMP/walk/summary.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: walk-router-spike
+          path: |
+            ${{ runner.temp }}/walk/summary.md
+            ${{ runner.temp }}/walk/*.log
+            ${{ runner.temp }}/walk/walks.jsonl
+          retention-days: 14
