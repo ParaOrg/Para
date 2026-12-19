@@ -4,7 +4,7 @@
 --     (CROSSING_SECONDS), so a footbridge or underpass that adds less than that wins;
 --   - a dual carriageway's two halves pay half each, so the whole road pays once;
 --   - a ground crossing with no junction within JUNCTION_METRES along the big road (mid-block)
---     pays MID_BLOCK_SECONDS, which the walk Worker reads as "no walk";
+--     pays MID_BLOCK_SECONDS (50 minutes), which the walk Worker reads as "no walk";
 --   - big roads whose sidewalks are drawn as their own ways stay in the graph, in the class
 --     `trunk` that every walk excludes, so a junction still sees them on both sides.
 -- Small streets (secondary and below) are crossed directly, as before.
@@ -21,7 +21,8 @@ local FOOTLIKE = {
 }
 local WALKING_SPEED_MS = 5 / 3.6
 local CROSSING_SECONDS = 200 / WALKING_SPEED_MS
-local MID_BLOCK_SECONDS = 3600
+-- OSRM keeps a turn cost in 16 bits of tenths of a second, so at most about 54 minutes.
+local MID_BLOCK_SECONDS = 3000
 local JUNCTION_METRES = 30
 
 local function has_separate_sidewalk(way)
