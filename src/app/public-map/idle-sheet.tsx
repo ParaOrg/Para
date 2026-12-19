@@ -3,7 +3,6 @@ import { Suspense, useLayoutEffect, useState } from 'react';
 
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import { MiddleInSight } from '@/features/routes/map/middle-in-sight';
-import type { FromYouState } from '@/features/routes/map/use-from-you';
 import { useFromYouCamera } from '@/features/routes/map/use-from-you-camera';
 import type { WayRule } from '@/features/routes/model/departures';
 import type { Hotspot } from '@/features/routes/model/hotspots';
@@ -15,6 +14,7 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import { ExploreCards, WalkToBoard } from './lazy-parts';
 import { NearbySheet } from './nearby-sheet';
 import type { ExploreRest } from './use-explore-sheet';
+import type { PublicFromYou } from './use-public-route-cards';
 import { isMiddleInUse, type RoutesNear } from './use-routes-near';
 
 interface IdleSheetProps {
@@ -28,7 +28,7 @@ interface IdleSheetProps {
   cards: { open: boolean; snap: Snap; setIdleSnap: (snap: Snap) => void };
   /** The cards' camera (usePublicRouteCards): a route near's trip (useFromYou), the sheet on show. */
   camera: {
-    fromYou: FromYouState;
+    fromYou: PublicFromYou;
     openSheet: () => HTMLElement | null;
     openTrip: (v: Direction, livery: Livery) => void;
   };

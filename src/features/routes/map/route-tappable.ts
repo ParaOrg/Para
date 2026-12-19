@@ -1,14 +1,16 @@
-import type { MapLibreMap } from 'maplibre-gl';
+import type { MapGeoJSONFeature, MapLibreMap } from 'maplibre-gl';
 
 /** The one direction a tap on a line may land on, per map, while the others are off it. */
 const onlyTappable = new WeakMap<MapLibreMap, string>();
 
 /**
- * The direction a tap on `map`'s lines keeps to (tapTargets): the open trip's, while the other
- * routes are off the map (useOthersHidden). Null: any line takes a tap.
+ * Whether a line's feature on `map` takes a tap or the hand (tapTargets, use-route-taps): only the
+ * open trip's while the other routes are off the map (useOthersHidden), as a hidden line is still
+ * there to the map's own queries; any line otherwise.
  */
-export function tappableRoute(map: MapLibreMap): string | null {
-  return onlyTappable.get(map) ?? null;
+export function takesTap(map: MapLibreMap, feature: MapGeoJSONFeature): boolean {
+  const only = onlyTappable.get(map);
+  return only === undefined || feature.properties?.id === only;
 }
 
 /** Keeps a tap on `map`'s lines to `directionId`; null lets any line take one again. */

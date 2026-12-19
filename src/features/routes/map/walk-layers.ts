@@ -27,7 +27,11 @@ export const BOARD_SRC = 'walk-to-board-end';
 const BOARD_RING = 'walk-to-board-end-ring';
 export const BEHIND_SRC = 'from-you-behind';
 export const BEHIND_LINE = 'from-you-behind-line';
-/** How far a road mode's colour is taken toward white for the way behind: a look for now. */
+/**
+ * How far a road mode's colour is taken toward white for the way behind, at most: a dark colour
+ * all of it, a light one less, by how light it is, so E-Jeep's and UV Express's light greys still
+ * show on a white road. A look for now, until Figma names a pale for each mode.
+ */
 const PALE_TOWARD_WHITE = 0.6;
 
 const EMPTY = { type: 'FeatureCollection', features: [] } as const;
@@ -70,7 +74,12 @@ const BEHIND_LAYER = {
   type: 'line',
   source: BEHIND_SRC,
   layout: { 'line-cap': 'butt', 'line-join': 'round' },
-  paint: { 'line-color': MAP_COLOURS['Map/RouteLine/surface-default'], 'line-width': litWidth() },
+  paint: {
+    'line-color': MAP_COLOURS['Map/RouteLine/surface-default'],
+    // The next trip's colour in its frame, as the pale under it (ride-rest.ts): no fade.
+    'line-color-transition': { duration: 0, delay: 0 },
+    'line-width': litWidth(),
+  },
 } as const satisfies LineLayerSpecification;
 
 /**
@@ -108,9 +117,15 @@ export function behindColour(look: LineLook): string {
   return hasOwnPale ? look.pale : paler(look.line, PALE_TOWARD_WHITE);
 }
 
-/** `hex` (#rrggbb) taken `towardWhite` (0 to 1) of the way to white. */
-export function paler(hex: string, towardWhite: number): string {
+/**
+ * `hex` (#rrggbb) taken toward white: `most` (0 to 1) of the way for black, less the lighter it is,
+ * none for white. Any other colour as it is, never a colour MapLibre cannot read.
+ */
+export function paler(hex: string, most: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
   const channels = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  const lightness = (Math.max(...channels) + Math.min(...channels)) / 2 / 255;
+  const towardWhite = most * (1 - lightness);
   const toward = channels.map((c) => Math.round(c + (255 - c) * towardWhite));
   return '#' + toward.map((c) => c.toString(16).padStart(2, '0')).join('');
 }

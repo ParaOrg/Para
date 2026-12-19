@@ -1,4 +1,4 @@
-import { M_PER_DEG, haversine, type LngLat } from '@/shared/utils/geo';
+import { M_PER_DEG, haversine, lineLength, sliceLine, type LngLat } from '@/shared/utils/geo';
 
 /*
  * The kerb a direction is boarded from: its babaan side, on the right of travel (traffic keeps
@@ -8,13 +8,19 @@ import { M_PER_DEG, haversine, type LngLat } from '@/shared/utils/geo';
 
 /** How far out from a route's line its kerb is: about a lane and a half. A guess until measured. */
 export const KERB_M = 6;
-/** How far along the line its heading is read: a vertex repeated, or a step of a metre, says none. */
+/**
+ * How far each way of the split its heading is read: a stretch of road, so a split at a corner,
+ * or a vertex or two either side of it, takes the road's way and not one short step's.
+ */
+const HEADING_SPAN_M = 10;
+/** Less than a metre between the two ends of that stretch says no heading. */
 const HEADING_M = 1;
 
 /**
  * Where a direction is boarded at `at`, the point of its line where it is split: KERB_M out on the
- * right of travel, the heading read off `ahead` (from `at` on), else off the end of `behind` for
- * a split at the line's very end. `at` itself where the line gives no heading.
+ * right of travel, the heading read from HEADING_SPAN_M back along `behind` (which ends at `at`) to
+ * HEADING_SPAN_M on along `ahead` (from `at` on), so either may be empty at the line's ends.
+ * `at` itself where the line gives no heading.
  */
 export function kerbOf(
   at: LngLat,
@@ -22,9 +28,10 @@ export function kerbOf(
   behind: readonly LngLat[],
   metres: number = KERB_M,
 ): LngLat {
-  const next = ahead.find((p) => haversine(at, p) >= HEADING_M);
-  const before = behind.findLast((p) => haversine(at, p) >= HEADING_M);
-  const [from, to] = next ? [at, next] : before ? [before, at] : [at, at];
+  const behindM = lineLength(behind);
+  const from = sliceLine(behind, Math.max(0, behindM - HEADING_SPAN_M), behindM)[0] ?? at;
+  const to = sliceLine(ahead, 0, Math.min(HEADING_SPAN_M, lineLength(ahead))).at(-1) ?? at;
+  if (haversine(from, to) < HEADING_M) return at;
   const cos = Math.cos((at[1] * Math.PI) / 180);
   const east = (to[0] - from[0]) * cos;
   const north = to[1] - from[1];

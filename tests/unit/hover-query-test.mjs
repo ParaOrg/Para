@@ -87,3 +87,24 @@ test('hoverLayer: enter as the mouse comes over the layer, leave as it goes or l
   map.fire('mousemove', move());
   assert.equal(said.length, 4, 'nothing once undone');
 });
+
+test('hoverLayer with keep: a feature it drops is not under the mouse (a line an open trip hides)', () => {
+  let under = [feature('route', 'other')];
+  const map = fakeMap(['route'], () => under);
+  const seen = [];
+  const undo = hoverLayer(
+    map,
+    'route',
+    () => seen.push('enter'),
+    () => seen.push('leave'),
+    (f) => f.id === 'trip',
+  );
+  map.fire('mousemove', move());
+  assert.deepEqual(seen, [], 'over a hidden line only: no hand');
+  under = [feature('route', 'other'), feature('route', 'trip')];
+  map.fire('mousemove', move());
+  under = [feature('route', 'other')];
+  map.fire('mousemove', move());
+  assert.deepEqual(seen, ['enter', 'leave'], 'onto the trip and off it again, onto a hidden one');
+  undo();
+});

@@ -51,3 +51,18 @@ test('a vertex repeated at the split gives no heading of its own: the next step 
 test('no heading anywhere, a line of one point: the split itself', () => {
   assert.deepEqual(kerbOf(AT, [AT], [AT]), AT);
 });
+
+test('split at a corner, north then east: the kerb is read off the road either side, southeast', () => {
+  const kerb = kerbOf(AT, [AT, EAST], [SOUTH, AT]);
+  assert.ok(kerb[0] > AT[0], 'east, as the road came north');
+  assert.ok(kerb[1] < AT[1], 'south, as the road goes on east');
+  assert.ok(near(haversine(AT, kerb), KERB_M));
+});
+
+test('a kink a few metres on does not turn the kerb: the heading spans the road, not one step', () => {
+  // A step of a metre west-northwest, then on north: still a northbound road, and the kerb east.
+  const jog = [AT, [121.02999, 14.640005], [121.02999, 14.643]];
+  const kerb = kerbOf(AT, jog, [SOUTH, AT]);
+  assert.ok(kerb[0] > AT[0], 'east of the line');
+  assert.ok(Math.abs(kerb[1] - AT[1]) * 111320 < 1.5, 'nearly level with the split');
+});

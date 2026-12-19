@@ -2,14 +2,11 @@ import { useMemo, useState } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { LIVERY_LINE } from './livery-line';
 import type { Ridden } from './use-ride-to';
 import type { WalkEnds } from './use-street-walk';
-import type { Behind } from './walk-drawing';
 import { kerbOf } from '../geo/kerb';
 import { fromYouBoard, placesBoarding, type BoardSplit } from '../model/board-split';
 import type { Hotspot } from '../model/hotspots';
-import { liveryOf } from '../model/liveries';
 import { directionLine, isLineMode, isLoop, type Direction } from '../model/routes';
 
 /** Where a route near was opened from: the point its list was measured from, and its place to board. */
@@ -58,12 +55,6 @@ export function useFromYou(
     return fromYouBoard(selected, hotspots, fromYou.start, boarding);
   }, [fromYou, selected, hotspots, hotspotsAlong]);
   const ridden = useMemo(() => behindInPale(selected, split), [selected, split]);
-  // The way behind again, over the trip's pale, in a paler shade of its own colour (WalkToBoard).
-  const behind = useMemo<Behind | null>(
-    () =>
-      ridden && selected ? { pale: ridden.pale, look: LIVERY_LINE[liveryOf(selected)] } : null,
-    [ridden, selected],
-  );
   // With no split yet, the list's place, for the direction opened alone: Vice Versa's is not
   // boarded there, so it has no walk until its own split is worked out.
   const listed = fromYou && selected?.id === fromYou.directionId ? fromYou.board : null;
@@ -82,7 +73,6 @@ export function useFromYou(
     /** The place it is boarded at; null on the road, with no walk, or with none opened. */
     boardPlace: split ? split.place : listed,
     ridden,
-    behind,
     /** Where the walk starts and where the shown direction is boarded (useStreetWalk); null with none. */
     walkEnds,
     /** A route near tapped, its trip opened in the same turn: held from `from`. */

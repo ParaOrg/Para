@@ -12,6 +12,7 @@ import {
   BEHIND_LINE,
   BEHIND_SRC,
   BOARD_SRC,
+  WALK_FEET,
   WALK_SRC,
   addWalkLayers,
   behindColour,
@@ -65,9 +66,17 @@ export function useWalkDrawn(map: MapLibreMap, walk: DrawnWalk | null): void {
     const handleImageMissing = (event: MapStyleImageMissingEvent) => {
       if (event.id === FOOT_IMAGE) addFootImage(map);
     };
+    // A basemap switch carries our symbols over on top (basemap.ts): the feet go back under the
+    // routes' rim, with their line.
+    const handleStyleLoad = () => {
+      if (map.getLayer(WALK_FEET) && map.getLayer(LAYERS.routesCasing))
+        map.moveLayer(WALK_FEET, LAYERS.routesCasing);
+    };
     map.on('styleimagemissing', handleImageMissing);
+    map.on('style.load', handleStyleLoad);
     return () => {
       map.off('styleimagemissing', handleImageMissing);
+      map.off('style.load', handleStyleLoad);
     };
   }, [map]);
 }
