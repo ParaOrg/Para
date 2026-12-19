@@ -1581,14 +1581,16 @@ check(
   await shown4(),
 );
 const middleDot4 = await middleDot(page4, P0);
-const screenMiddle4 = await page4.evaluate(() => {
+// The whole map's middle: the screen's across; down, the map's, above the tab bar under it.
+const mapMiddle4 = await page4.evaluate(() => {
   const r = document.querySelector('[data-testid="middle-in-sight-dot"]').getBoundingClientRect();
-  return Math.hypot(r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2);
+  const map = window.__map.getContainer().getBoundingClientRect();
+  return [r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - (map.top + map.height / 2)];
 });
 check(
-  "  the ghost on that middle, the screen's own, no ring",
-  isDotOn(middleDot4) && screenMiddle4 <= 2,
-  `${JSON.stringify(middleDot4)}; ${screenMiddle4.toFixed(1)} px from the screen's middle`,
+  "  the ghost on that middle, the screen's across, no ring",
+  isDotOn(middleDot4) && Math.hypot(...mapMiddle4) <= 2,
+  `${JSON.stringify(middleDot4)}; ${mapMiddle4.map((d) => d.toFixed(1)).join(', ')} px off`,
 );
 await ctx4.close();
 
