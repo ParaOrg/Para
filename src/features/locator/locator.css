@@ -373,7 +373,8 @@
 [data-in-use='false'] .locator-dot.locator-dot[data-face] {
   animation: none;
 }
-[data-in-use='false'] .locator-dot.locator-dot[data-face] .locator-body {
+/* Its body, the dot's one child. */
+[data-in-use='false'] .locator-dot.locator-dot[data-face] > div {
   background-color: var(--color-content-disabled);
 }
 [data-in-use='false'] .locator-dot.locator-dot[data-face] .locator-look {

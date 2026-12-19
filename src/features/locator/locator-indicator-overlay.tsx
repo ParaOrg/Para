@@ -129,7 +129,7 @@ export function LocatorIndicatorOverlay({
                 : '')
             }
           >
-            <div className="locator-body relative size-6 overflow-clip rounded-full bg-brand-surface">
+            <div className="relative size-6 overflow-clip rounded-full bg-brand-surface">
               <LocatorEyes />
             </div>
           </Dot>
