@@ -1,6 +1,6 @@
 # Plan: our own walking router
 
-Status: approved by the owner on 2026-12-19, with the answers in "The owner's answers" below. PR 1, the spike, is under way; nothing is deployed.
+Status: approved by the owner on 2026-12-19, with the answers in "The owner's answers" below. PR 1, the spike ([#1585](https://github.com/ParaOrg/Para/pull/1585), [its results](spike/README.md) on its branch), chose `basic`; nothing is deployed.
 
 ## Why
 
@@ -20,7 +20,7 @@ The owner's decisions so far:
 
 - It runs on our own server, not an outside service such as Google or Mapbox.
 - The Cloudflare account is on Workers Paid ($5 a month), so Cloudflare Containers can be used.
-- A walk never uses a trunk road.
+- A walk never uses a trunk road, and crosses a trunk or primary road by a footbridge first (section 6).
 - The commuter's location goes only to our own service.
 
 ## 1. Which router
@@ -70,7 +70,7 @@ Valhalla is the runner-up: lighter in memory, but walks trunk roads unless we ch
 
 ### Size and sleep
 
-- **Instance:** `basic` (1/4 vCPU, 1 GiB, 4 GB disk) if the spike measures OSRM under about 700 MiB, else `standard-1` (1/2 vCPU, 4 GiB, 8 GB disk).
+- **Instance:** `basic` (1/4 vCPU, 1 GiB, 4 GB disk). The spike measured `osrm-routed` at 342 MiB of its own memory with our graph, plus page cache the system can take back. `standard-1` (1/2 vCPU, 4 GiB, 8 GB disk) stays the fallback if the graph grows.
 - **Cold start:** Cloudflare says a cold start is "often in the 1–3 second range", more for a bigger image. Ours carries about 1 GB of data, so expect a few seconds, up to about 10. The commuter never waits on it: the phone shows its own walk first (section 4).
 - **Before launch:** sleep after 30 minutes with no walk. It costs about nothing, and a tester's first walk may come from the phone.
 - **From launch:** an inactivity timeout of 6 hours, the most Cloudflare allows. Walks keep it awake all day. At worst the first walk after a quiet night comes from the phone. No keep-warm pings.
@@ -180,14 +180,40 @@ This changes two records: ADR 0001 ("no request to a backend, so no coordinate c
 
 ## 6. The rules: trunk roads and the kerb
 
-### Never along a trunk road; across one, footbridge first
+### Never along a trunk road; across a big road, footbridges first
 
-The owner's rules (2026-12-19): a walk never goes along a trunk road. Its separately mapped sidewalks may be walked. To cross one, a walk takes a footbridge or an underpass when one is near; otherwise it crosses on the ground at a junction, signalled or not; never mid-block.
+The owner's rules (2026-12-19):
 
-- **Along:** `para-foot.lua` keeps `highway=trunk` and `trunk_link` in the graph only as the class `trunk`, and every walk is asked with `exclude=trunk`, so no walk ever runs along one. The walk Worker adds `exclude=trunk` to every request itself, and a unit test holds it. Motorways stay out of the graph, as in the stock profile. Keeping trunk roads in the graph, excluded, is what lets the rules below see them at a junction.
+- A walk never goes along a trunk road. Its sidewalks drawn as their own ways may be walked.
+- **Footbridges first.** A walk crosses a big road (trunk or primary: EDSA, Roxas Boulevard, Commonwealth Avenue, España Boulevard, Taft Avenue) by a footbridge or underpass, when that adds no more than about 200 m of walking. Otherwise it crosses on the ground at a junction, never mid-block.
+- Small streets (secondary and below) are crossed directly.
+- A walk may go along a primary road.
+
+This tightens the owner's first answer, which covered trunk roads only.
+
+How `para-foot.lua` does it:
+
+- **Along:** `para-foot.lua` keeps `highway=trunk` and `trunk_link` in the graph only as the class `trunk`, and every walk is asked with `exclude=trunk`, so no walk ever runs along one. The walk Worker adds `exclude=trunk` to every request itself, and a unit test holds it. Motorways stay out of the graph, as in the stock profile. Keeping trunk roads in the graph, excluded, is what lets the rules below see them at a junction. For the same reason, a trunk or primary road whose sidewalks are drawn as their own ways stays in the graph, in the same excluded class. The stock profile drops such a road, and then a junction would not see it.
 - **Sidewalks:** a sidewalk drawn as its own way (`footway=sidewalk`) is a footway, not the trunk, so it is walked. A sidewalk only tagged on the trunk road itself (`sidewalk=both`) is not: it has no line of its own.
-- **Crossing, footbridge first:** footbridges and underpasses are footways, so they are ordinary walks. Passing through a junction with a trunk road's legs on both sides is crossing it on the ground, and `process_turn` gives that a cost of about 2 minutes, the time of about 150 m of walk. So a footbridge whose detour is under about 150 m wins; with none that near, the walk crosses at the junction. Both numbers are proposals for PR 2 to tune against the walk suite.
-- **Never mid-block:** a footpath that crosses a trunk road at a point where no street meets it (a mapped zebra between junctions, or a path across the lanes) may not be crossed there. `process_turn` sees both sides of such a point as footpaths with only trunk legs between, and refuses the turn.
+- **What a junction knows.** `process_turn` cannot read tags. So `process_way` gives every road a number from 0 to 15, its `highway_turn_classification`:
+  - a street;
+  - a footway;
+  - a primary road, or one half of a dual carriageway primary (`oneway=yes`);
+  - a trunk road, or one half of a dual carriageway trunk.
+
+  At every turn, OSRM lists the other roads on the walk's left and on its right (`roads_on_the_left`, `roads_on_the_right`). Each comes with that number and its length to the next junction (`distance`).
+- **Crossing on the ground** is a turn with a big road on both sides, when the walk itself is not on that road. It costs 144 s, the time of 200 m at 5 km/h. Each half of a dual carriageway costs half, so the whole road costs it once. Footbridges and underpasses are ordinary footways and cost nothing extra, so one that adds less than 200 m wins. Otherwise the walk crosses at a junction. 200 m is the owner's figure. PR 2 tunes the cost so the walk suite keeps to it.
+- **At a junction or mid-block.** A ground crossing is at a junction when another street meets the big road at that point, or when the big road reaches a junction within 30 m. Crosswalks are often mapped a few metres up each arm of a junction, which is why the 30 m.
+  - Any other ground crossing is mid-block, and costs an hour. That includes a crossing with its own traffic signals between junctions. The owner may want those allowed: an open question.
+  - The walk Worker treats a walk whose time is more than 30 minutes over its length at walking speed as no walk, so the phone's own walk stays.
+  - We use a turn cost, not a barrier on the crossing point. A barrier would stop junction crossings too, and it cannot tell a junction from mid-block.
+- **Small streets** cost nothing beyond the stock profile's 2 s at traffic signals.
+- **The limit is centre lines.** A walk can follow a primary road's centre line and leave it on the far side. That crosses the road without the graph seeing it, because the graph does not know which kerb the walker is on. The kerb rule (below) handles this at the place to board. Elsewhere, PR 2's suite measures how often it happens.
+- **What the spike measures** (its `para-cross` variant, `.scratch/walking-router/spike/`):
+  - how many trunk and primary ways the box has, how many are halves of a dual carriageway, and how many have their sidewalks drawn as their own ways;
+  - that OSRM builds the rule and what it costs in time and memory;
+  - for every walk, with and without the rule: its ground crossings of big roads (at a junction, how far from it, or mid-block) and the footbridges it uses;
+  - three new walks: across España at UST (the Frassati Link Bridge is near), across Taft Avenue at Vito Cruz, and from the park across Quezon Avenue.
 - EDSA's main lanes join no side street, so EDSA is crossed by its footbridges, as the spike found.
 - Kept from the spike: roads closed to the public (`access=private`) are walkable at three times the cost, so a walk uses them only to leave the place it starts in, a campus or a park. OSRM's stock profile refuses them outright, which would trap a start inside the Parks & Wildlife Center, where many service roads are private.
 
@@ -200,9 +226,11 @@ No router can do this alone. OpenStreetMap draws most Manila roads as one centre
 1. **Where the walk reaches the boarding road:** its first point within about 12 m of the direction's line, before the place to board.
 2. **Which side it comes from:** the side of the line, in its travel, where the walk was just before. A walk that runs along the road from its start takes the start's side.
 3. **Right side:** the walk's last stretch is drawn along the right kerb, a few metres off the centre line.
-4. **Left side:** the walk crosses, then follows the right kerb to the place to board. Where it crosses (the owner left this to us; this is our rule): at the nearest mapped crossing on the boarding road (`highway=crossing`, a `footway=crossing` way, or traffic signals) when going there adds no more than about 60 m to the walk; otherwise where the walk first reaches the road, which is a junction. On a trunk road the crossing rules above apply instead.
+4. **Left side:** the walk crosses, then follows the right kerb to the place to board. Where it crosses (the owner left this to us; this is our rule): at the nearest mapped crossing on the boarding road (`highway=crossing`, a `footway=crossing` way, or traffic signals) when going there adds no more than about 60 m to the walk; otherwise where the walk first reaches the road, which is a junction.
+   - **On a primary road** footbridges come first, as above. A footbridge or underpass over the boarding road is taken when it adds no more than about 200 m. Otherwise the walk crosses at the nearest junction, never mid-block.
+   - **On a trunk road** the walk may not cross on the ground; see below.
 
-The mapped crossings come with the walk: the walk Worker answers with the mapped crossings within 150 m of the place to board, read from a small file built with the graph. The place to board is a public point of the map, so this tells the server nothing more. The spike counts how many crossings the box has, to size that file.
+The mapped crossings come with the walk: the walk Worker answers with the mapped crossings within 150 m of the place to board, and the footbridges and underpasses within 250 m, read from a small file built with the graph. The place to board is a public point of the map, so this tells the server nothing more. The spike counts how many crossings the box has, to size that file.
 
 **On a trunk road** (a bus on EDSA, a jeep on Roxas Boulevard) the walk may not cross on the ground. So the phone sends the router a `to` moved about 15 m to the right of the line. With trunk roads out of the graph, that point meets the nearest walkable way on the right side (a service road, a sidewalk, a side street), and the router has to find a footbridge or an underpass to reach it from the other side. If the point meets no way within 40 m, or the walk breaks the detour rule, the walk stays the phone's own. The tiles the phone already holds say whether the boarding road is a trunk road (their `class`).
 
@@ -244,7 +272,11 @@ A walk suite, `router/walk-cases.json`, run in CI on every change to the router 
 - **Across EDSA at Cubao:** the walk passes within 15 m of the Araneta–Cubao footbridge's middle.
 - **Deep in a block:** a start in a Sampaloc alley the tiles leave out; the walk takes the alley.
 - **Never a trunk road:** for every case, no stretch of the walk longer than 20 m runs within 3 m of a trunk road's line (the trunk lines cut from the same extract).
-- **Crossing a trunk road:** across EDSA at Cubao, the footbridge, not a junction; across Roxas Boulevard where no footbridge is near, at a junction, never between junctions.
+- **Crossing a big road:**
+  - across EDSA at Cubao and across España at UST: the footbridge, not the ground;
+  - across Taft Avenue at Vito Cruz: at the junction;
+  - across Roxas Boulevard where no footbridge is near: at a junction.
+  - No case crosses a trunk or primary road mid-block.
 - **Boarding on Roxas Boulevard** (once the kerb rule lands): the walk ends on the right-hand side.
 
 The privacy rules get unit tests too: the site Worker refuses ends outside the box or too far apart, puts no end in a log line or an error, and the phone rounds `from` before it sends it.
@@ -264,9 +296,14 @@ The privacy rules get unit tests too: the site Worker refuses ends outside the b
 
 1. **The router:** OSRM on our own server, as planned, not "walk tiles" searched on the phone.
 2. **Asking first:** no prompt. A line in the privacy notice (section 5) says what is sent.
-3. **Trunk roads:** never walked along; their separately mapped sidewalks may be. To cross one: a footbridge or an underpass when one is near, otherwise on the ground at a junction, signalled or not; never mid-block (section 6).
+3. **Trunk roads:** never walked along; their separately mapped sidewalks may be. To cross one: a footbridge or an underpass when one is near, otherwise on the ground at a junction, signalled or not; never mid-block (section 6). Later the same day the owner widened this crossing rule to primary roads (answer 6).
 4. **The rounding:** about 20 m.
 5. **Where the walk crosses to the right-hand kerb:** not answered, so our recommendation stands: the nearest mapped crossing when it adds no more than about 60 m, else where the walk first reaches the road (section 6).
+6. **Footbridges first, for trunk and primary roads:**
+   - To cross a big or main road (trunk or primary: EDSA, Roxas, Commonwealth, España, Taft), a walk uses a footbridge or underpass when it adds no more than about 200 m of walking.
+   - Otherwise it crosses at a junction on the ground, never mid-block.
+   - Small streets are crossed directly.
+   - This tightens answer 3, which covered trunk roads only (section 6).
 
 ## Sources
 
