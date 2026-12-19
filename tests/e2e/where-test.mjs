@@ -653,7 +653,34 @@ const isGhost = (look) =>
 await until(async () => isGhost(await inUse()), 2000);
 const midDrag = await inUse();
 await page.mouse.move(from.x - 75, from.y - 100, { steps: 4 });
+// Where the let-go lands, and whether the map hears it: MapLibre ends a mouse's pan on its own
+// container's mouseup, and a run whose map never rests after this drag needs to say why.
+await page.evaluate(() => {
+  const name = (el) =>
+    el instanceof Element
+      ? `${el.tagName.toLowerCase()}${el.dataset.testid ? '#' + el.dataset.testid : ''}.${[...el.classList].slice(0, 2).join('.')}`
+      : String(el);
+  window.__letGo = {};
+  document.addEventListener('mouseup', (e) => (window.__letGo.on = name(e.target)), {
+    capture: true,
+    once: true,
+  });
+  window.__map
+    .getCanvasContainer()
+    .addEventListener('mouseup', () => (window.__letGo.isHeard = true), { once: true });
+});
 await page.mouse.up();
+/** The let-go, and what MapLibre is still doing after it. */
+const letGo = () =>
+  page.evaluate(() => {
+    const m = window.__map;
+    const handlers = Object.entries(m.handlers?._handlersById ?? {});
+    return {
+      ...window.__letGo,
+      isMoving: m.isMoving(),
+      active: handlers.filter(([, h]) => h.isActive?.()).map(([handler]) => handler),
+    };
+  });
 await until(async () => (await mode()) === 'TrackOwnLocation', 3000);
 check(
   '  mid-drag, the ghost see-through and walking, with eyes that look about',
@@ -675,7 +702,7 @@ await until(async () => isFromMiddle(await inUse()), 3000);
 check(
   "  at rest, the ghost solid, its hem still; and the commuter's own dot dead, grey with X eyes, the routes near no longer theirs",
   isFromMiddle(await inUse()),
-  JSON.stringify(await inUse()),
+  `${JSON.stringify(await inUse())}; let go: ${JSON.stringify(await letGo())}`,
 );
 // The drag starts on the commuter's dot, mid-screen: it pans all the same.
 check(
