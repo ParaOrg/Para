@@ -3,7 +3,8 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { playSoulFlight, pointInBox, type Point } from './soul-flight';
+import { pointInBox, type Point } from './soul-flight';
+import { soulFlightPlayer, type SoulFlightPlayer } from './soul-flight-player';
 
 const LESS_MOTION = '(prefers-reduced-motion: reduce)';
 
@@ -12,19 +13,31 @@ interface SoulFlightInputs {
   isUsed: boolean;
   /** The routes near are listed from the middle: its turning true flies out, false flies home. */
   isAway: boolean;
-  /** The commuter's place, its dot's point on the map. */
-  commuterAt: LngLat | null;
+  /** Where the commuter's dot stands now, the fix it is drawn on; null with none. */
+  dotAt: () => LngLat | null;
   /** The ghost is home, or had no flight to make: the commuter's dot comes alive. */
   onHome: () => void;
 }
 
+/** The ghost's player, made the first time it is needed. */
+const playerFor = (player: RefObject<SoulFlightPlayer | null>, ghost: HTMLElement) => {
+  player.current ??= soulFlightPlayer({
+    style: ghost.style,
+    requestFrame: (step) => requestAnimationFrame(step),
+    cancelFrame: (frame) => cancelAnimationFrame(frame),
+    now: () => performance.now(),
+  });
+  return player.current;
+};
+
 /**
  * Flies the middle in sight's ghost (`ghost`, in `frame`) out of the commuter's dot as the routes
  * near leave them, and home into it as they come back, then tells `onHome`. The dot's point is
- * their place projected on the map, kept on the frame's edge when it is off it. Only those two
- * moments fly, never a pan; with nothing to fly (the ghost not drawn, no place, reduced motion)
- * the swap is plain and home is told at once. Played before the first paint, so no frame shows the
- * ghost where the flight does not.
+ * the fix it is drawn on, projected on the map, kept on the frame's edge when it is off it. Only
+ * those two moments fly, never a pan; with nothing to fly (the ghost not drawn, no fix, reduced
+ * motion) the swap is plain and home is told at once. The ghost hidden or shown cuts a flight
+ * short, so none goes on unseen and leaves it out of place. Played before the first paint, so no
+ * frame shows the ghost where the flight does not.
  */
 export function useSoulFlight(
   map: MapLibreMap | null,
@@ -36,8 +49,14 @@ export function useSoulFlight(
   useLayoutEffect(() => {
     latest.current = inputs;
   });
+  const player = useRef<SoulFlightPlayer | null>(null);
   const wasAway = useRef(inputs.isAway);
-  const { isAway } = inputs;
+  const { isUsed, isAway } = inputs;
+
+  // Before the flight's: shown and away in one change, the cut comes first, then the flight.
+  useLayoutEffect(() => {
+    if (ghost.current) playerFor(player, ghost.current).cut();
+  }, [isUsed, ghost]);
 
   useLayoutEffect(() => {
     if (wasAway.current === isAway) return;
@@ -48,13 +67,15 @@ export function useSoulFlight(
     };
     const box = frame.current;
     const el = ghost.current;
-    const { isUsed, commuterAt } = latest.current;
-    if (!map || !box || !el || !isUsed || !commuterAt || matchMedia(LESS_MOTION).matches) {
+    const canFly =
+      latest.current.isUsed && latest.current.dotAt() !== null && !matchMedia(LESS_MOTION).matches;
+    if (!map || !box || !el || !canFly) {
+      if (el) playerFor(player, el).cut();
       done();
       return;
     }
     const dotOffset = (): Point | null => {
-      const at = latest.current.commuterAt;
+      const at = latest.current.dotAt();
       if (!at) return null;
       const dot = map.project(at);
       const canvas = map.getContainer().getBoundingClientRect();
@@ -66,17 +87,9 @@ export function useSoulFlight(
       // The ghost's place is its box's left and top: it is centred on them.
       return [x - el.offsetLeft, y - el.offsetTop];
     };
-    let isDone = false;
-    const stop = playSoulFlight(el, flight, dotOffset, () => {
-      isDone = true;
-      done();
-    });
-    return () => {
-      stop();
-      if (isDone) return;
-      // Cut short by the next change: the ghost back at its place, and home told all the same.
-      el.style.transform = '';
-      done();
-    };
+    playerFor(player, el).fly(flight, dotOffset, done);
   }, [map, isAway, frame, ghost]);
+
+  // Gone, no flight is left playing.
+  useLayoutEffect(() => () => player.current?.cut(), []);
 }

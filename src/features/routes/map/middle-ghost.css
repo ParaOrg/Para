@@ -2,7 +2,8 @@
  * The middle in sight's ghost (middle-ghost.tsx), walking while the map moves: its scalloped hem,
  * wider than the ghost and clipped to it, slides one scallop on and over again, so the scallops
  * ripple along its foot as a step would. Still at rest and under reduced motion. Only a transform
- * animates, so the walk costs the map nothing.
+ * animates, so the walk costs the map nothing. Its 0.36 s is a stride, a looping gait, not one of
+ * the tokens' transitions (tokens.css), which each move a thing once.
  */
 [data-moving] .middle-ghost-hem {
   animation: middle-ghost-walk 0.36s linear infinite;

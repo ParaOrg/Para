@@ -1,17 +1,18 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 
+import type { CommuterLocationHandle } from '@/features/locator';
+import { isGhostOut as isOut, isHomingNow } from '@/features/routes/model/ghost-out';
 import { nearbyFrom } from '@/features/routes/model/nearby-from';
 import { hasMovedEnough } from '@/features/routes/model/routes-nearby';
 import type { LngLat } from '@/shared/utils/geo';
 
 /**
- * The ghost is out of the commuter's dot, with no card up: the page works from the middle in
- * sight, or the ghost is still flying home. Drawn at the middle (MiddleInSight) while the
- * commuter's dot lies dead (CommuterLocation's isInUse): one rule, so the two never disagree, and
- * the dot comes alive only once the ghost is home.
+ * The ghost is out of the commuter's dot, with no card up (ghost-out.ts): drawn at the middle
+ * (MiddleInSight) while the commuter's dot lies dead (CommuterLocation's isInUse). One rule, so
+ * the two never disagree, and the dot comes alive only once the ghost is home.
  */
 export const isGhostOut = (near: RoutesNear, cards: { open: boolean }): boolean =>
-  (near.isFromMiddle || near.isHoming) && !cards.open;
+  isOut({ isFromMiddle: near.isFromMiddle, isHoming: near.isHoming, isCardOpen: cards.open });
 
 export interface RoutesNear {
   /** Offered round the middle of the map in sight: the map was moved off them (nearbyFrom). */
@@ -20,9 +21,9 @@ export interface RoutesNear {
   isListedFromMiddle: boolean;
   /** The point routes are offered near; null until there is one. */
   at: LngLat | null;
-  /** The commuter's place as last told: where the ghost flies from and home to. */
-  commuterAt: LngLat | null;
-  /** The locate button brought the routes near back, and the ghost is flying home to the dot. */
+  /** Where the commuter's dot stands now, the fix it is drawn on: the ghost's flights' end. */
+  dotAt: () => LngLat | null;
+  /** The routes near came back to the commuter, and the ghost is flying home to the dot. */
   isHoming: boolean;
   /** The ghost is home (MiddleInSight's onHome). */
   handleHome: () => void;
@@ -43,17 +44,25 @@ export interface RoutesNear {
  * each 50 m, the middle once it moved 50 m, so a fix, a small nudge or a zoom about the same
  * middle does not render the page. The first pan off the commuter keeps their routes till the map
  * rests, so the sheet does not change under the finger; a later pan keeps the last middle's till
- * then. Back on the commuter, the middle is let go.
+ * then. Back on the commuter, the middle is let go, and the ghost flies home (isHomingNow), to the
+ * dot the locator draws (`locator`'s fixAt, read as it flies).
  */
-export function useRoutesNear(): RoutesNear {
+export function useRoutesNear(locator: RefObject<CommuterLocationHandle | null>): RoutesNear {
   const [commuterAt, setCommuterAt] = useState<LngLat | null>(null);
   const [isOnCommuter, setIsOnCommuter] = useState(false);
   const [hasMovedMap, setHasMovedMap] = useState(false);
   const [middleAt, setMiddleAt] = useState<LngLat | null>(null);
-  const [isHoming, setIsHoming] = useState(false);
   const live = nearbyFrom({ hasFix: commuterAt !== null, isOnCommuter, hasMovedMap });
   const isBeforeRest = live === 'middle' && middleAt === null;
   const from = isBeforeRest && commuterAt ? 'commuter' : live;
+  const isFromMiddle = live === 'middle';
+  // The routes near's last source, kept to see them come back: set as the page renders, not after.
+  const [wasFromMiddle, setWasFromMiddle] = useState(isFromMiddle);
+  const [isHoming, setIsHoming] = useState(false);
+  if (wasFromMiddle !== isFromMiddle) {
+    setWasFromMiddle(isFromMiddle);
+    setIsHoming(isHomingNow({ wasFromMiddle, isFromMiddle, isHoming }));
+  }
 
   const handleSettle = (at: LngLat) =>
     setMiddleAt((last) => (hasMovedEnough(last, at) ? at : last));
@@ -61,14 +70,13 @@ export function useRoutesNear(): RoutesNear {
   const handleFollowing = (isOn: boolean) => {
     setIsOnCommuter(isOn);
     if (isOn) setMiddleAt(null);
-    if (isOn && live === 'middle') setIsHoming(true);
   };
 
   return {
-    isFromMiddle: live === 'middle',
+    isFromMiddle,
     isListedFromMiddle: from === 'middle',
     at: from === 'commuter' ? commuterAt : from === 'middle' ? middleAt : null,
-    commuterAt,
+    dotAt: () => locator.current?.fixAt() ?? null,
     isHoming,
     handleHome: () => setIsHoming(false),
     locate: setCommuterAt,

@@ -1,6 +1,6 @@
 /*
  * The middle in sight's ghost leaving the commuter's dot and going back to it: the soul's
- * flights (MiddleInSight, use-soul-flight.ts): their rules, and their playing on the ghost.
+ * flights (MiddleInSight, use-soul-flight.ts): their poses. soul-flight-player.ts plays them.
  */
 
 /** Out of the commuter's dot as the routes near leave them; home into it as they come back. */
@@ -9,7 +9,11 @@ export type SoulFlight = 'out' | 'home';
 /** A point, or an offset from the ghost's place at the middle, in CSS pixels. */
 export type Point = readonly [x: number, y: number];
 
-/** How long a flight takes, its pop included. */
+/**
+ * How long a flight takes, its pop included: a beat longer than the tokens' slow transition (450
+ * ms), as it crosses the map. Not a token: script plays it, frame by frame, where a token is a CSS
+ * value.
+ */
 export const SOUL_FLIGHT_MS = 650;
 
 /** The share of a flight out that is its pop; the rest is the flight. */
@@ -25,6 +29,20 @@ export interface SoulPose {
   y: number;
   scale: number;
 }
+
+/** At its place, full size: no flight. */
+export const REST_POSE: SoulPose = { x: 0, y: 0, scale: 1 };
+
+/** The CSS transform that draws a pose. */
+export const transformOf = ({ x, y, scale }: SoulPose): string =>
+  `translate(${x}px, ${y}px) scale(${scale})`;
+
+/** `k` (0 to 1) of the way from one pose to another. */
+export const blendPose = (from: SoulPose, to: SoulPose, k: number): SoulPose => ({
+  x: from.x + (to.x - from.x) * k,
+  y: from.y + (to.y - from.y) * k,
+  scale: from.scale + (to.scale - from.scale) * k,
+});
 
 const easeInOut = (u: number): number => (u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2);
 
@@ -59,39 +77,4 @@ export function soulPose(flight: SoulFlight, t: number, dot: Point): SoulPose {
  */
 export function pointInBox(point: Point, size: Point): Point {
   return [Math.min(Math.max(point[0], 0), size[0]), Math.min(Math.max(point[1], 0), size[1])];
-}
-
-/**
- * Plays a flight on `ghost` (its transform, from the first frame on), the dot's offset read
- * afresh each frame (`dotOffset`; null keeps the last), as the camera may move it. Calls
- * `onDone` at the end: a ghost gone home is left shrunk to nothing, for the page to hide. Returns
- * what stops it.
- */
-export function playSoulFlight(
-  ghost: HTMLElement,
-  flight: SoulFlight,
-  dotOffset: () => Point | null,
-  onDone: () => void,
-): () => void {
-  let dot: Point = dotOffset() ?? [0, 0];
-  let frame = 0;
-  const start = performance.now();
-  const draw = (t: number) => {
-    dot = dotOffset() ?? dot;
-    const { x, y, scale } = soulPose(flight, t, dot);
-    ghost.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
-  };
-  const step = (now: number) => {
-    const t = Math.min(1, (now - start) / SOUL_FLIGHT_MS);
-    draw(t);
-    if (t < 1) {
-      frame = requestAnimationFrame(step);
-      return;
-    }
-    if (flight === 'out') ghost.style.transform = '';
-    onDone();
-  };
-  draw(0);
-  frame = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(frame);
 }

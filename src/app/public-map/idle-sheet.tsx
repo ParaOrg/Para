@@ -32,11 +32,11 @@ interface IdleSheetProps {
 
 /**
  * The public map with nothing open. With routes near the commuter or the middle of the map in
- * sight (MiddleInSight, its dot drawn there once the map is moved, a ghost with the commuter's
- * dot's eyes while it moves), their sheet (NearbySheet), resting at the middle (TRIP_OPENS_AT) as
- * a list a line's tap opens does, and where it was left while the routes change; with none, the
- * ways to explore and the donation card (ExploreCards). Always drawn, so MiddleInSight hears a
- * move made while a card is up, and each sheet's rest outlives the cards.
+ * sight (MiddleInSight, a ghost with the commuter's dot's eyes drawn there once the map is moved,
+ * out of their dot and home into it), their sheet (NearbySheet), resting at the middle
+ * (TRIP_OPENS_AT) as a list a line's tap opens does, and where it was left while the routes
+ * change; with none, the ways to explore and the donation card (ExploreCards). Always drawn, so
+ * MiddleInSight hears a move made while a card is up, and each sheet's rest outlives the cards.
  */
 export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: IdleSheetProps) {
   // Whole on a first visit, then Low once a card has opened: back from a card, Low.
@@ -55,7 +55,7 @@ export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: 
         map={map}
         isUsed={isGhostOut(near, cards)}
         isAway={near.isFromMiddle}
-        commuterAt={near.commuterAt}
+        dotAt={near.dotAt}
         onHome={near.handleHome}
         onMoved={near.handleMoved}
         onSettle={near.handleSettle}

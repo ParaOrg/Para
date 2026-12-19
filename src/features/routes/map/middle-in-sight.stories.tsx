@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor } from 'storybook/test';
 
 import { MiddleInSight } from './middle-in-sight';
-import { playSoulFlight, type Point } from './soul-flight';
+import type { Point } from './soul-flight';
+import { soulFlightPlayer } from './soul-flight-player';
 
 /** Where the stories' stand-in for the commuter's dot is, from the ghost's place at the middle. */
 const COMMUTER_DOT: Point = [-96, 150];
@@ -33,7 +34,7 @@ const meta = {
     map: null,
     isUsed: true,
     isAway: true,
-    commuterAt: null,
+    dotAt: () => null,
     onHome: fn(),
     onMoved: fn(),
     onSettle: fn(),
@@ -43,14 +44,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const ghostOf = (canvasElement: HTMLElement) =>
+/** The marker at the middle: what is placed and flown, the ghost inside it. */
+const markerOf = (canvasElement: HTMLElement) =>
   canvasElement.querySelector<HTMLElement>('[data-testid="middle-in-sight-dot"]');
+/** The ghost's body, whose opacity says solid or see-through. */
 const bodyOf = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('[data-testid="middle-in-sight-ghost"] svg');
 const hemOf = (canvasElement: HTMLElement) => canvasElement.querySelector('.middle-ghost-hem');
 /** How big a flight draws the ghost now. */
 const scaleOf = (ghost: HTMLElement | null) =>
   Number(/scale\(([^)]+)\)/.exec(ghost?.style.transform ?? '')?.[1] ?? 1);
+/** A flight played on the marker, from or to the stand-in dot, as useSoulFlight plays it. */
+const fly = (ghost: HTMLElement | null, flight: 'out' | 'home', onDone: () => void) =>
+  ghost &&
+  soulFlightPlayer({
+    style: ghost.style,
+    requestFrame: (step) => requestAnimationFrame(step),
+    cancelFrame: (frame) => cancelAnimationFrame(frame),
+    now: () => performance.now(),
+  }).fly(flight, () => COMMUTER_DOT, onDone);
 
 /**
  * The map moved and at rest: the ghost, 28 px, solid, at the middle of the map above the sheet,
@@ -58,7 +70,7 @@ const scaleOf = (ghost: HTMLElement | null) =>
  */
 export const GhostAtRest: Story = {
   play: async ({ canvasElement }) => {
-    const ghost = ghostOf(canvasElement);
+    const ghost = markerOf(canvasElement);
     await expect(ghost).toBeVisible();
     const box = ghost?.getBoundingClientRect();
     await expect([box?.width, box?.height]).toEqual([28, 28]);
@@ -74,7 +86,7 @@ export const GhostAtRest: Story = {
 export const GhostMoving: Story = {
   play: async ({ canvasElement }) => {
     // What a move's start writes, with no map here to move.
-    ghostOf(canvasElement)?.toggleAttribute('data-moving', true);
+    markerOf(canvasElement)?.toggleAttribute('data-moving', true);
     const body = bodyOf(canvasElement);
     await waitFor(() => expect(body && getComputedStyle(body).opacity).toBe('0.5'));
     const hem = hemOf(canvasElement);
@@ -88,9 +100,9 @@ export const GhostMoving: Story = {
  */
 export const PopOut: Story = {
   play: async ({ canvasElement }) => {
-    const ghost = ghostOf(canvasElement);
+    const ghost = markerOf(canvasElement);
     const onDone = fn();
-    if (ghost) playSoulFlight(ghost, 'out', () => COMMUTER_DOT, onDone);
+    fly(ghost, 'out', onDone);
     await expect(scaleOf(ghost)).toBeLessThan(0.05);
     await waitFor(() => expect(onDone).toHaveBeenCalled(), { timeout: 2000 });
     await expect(ghost?.style.transform).toBe('');
@@ -103,9 +115,9 @@ export const PopOut: Story = {
  */
 export const PopIn: Story = {
   play: async ({ canvasElement }) => {
-    const ghost = ghostOf(canvasElement);
+    const ghost = markerOf(canvasElement);
     const onDone = fn();
-    if (ghost) playSoulFlight(ghost, 'home', () => COMMUTER_DOT, onDone);
+    fly(ghost, 'home', onDone);
     await expect(scaleOf(ghost)).toBe(1);
     await waitFor(() => expect(onDone).toHaveBeenCalled(), { timeout: 2000 });
     await expect(scaleOf(ghost)).toBe(0);
@@ -119,6 +131,6 @@ export const PopIn: Story = {
 export const Hidden: Story = {
   args: { isUsed: false, isAway: false },
   play: async ({ canvasElement }) => {
-    await expect(ghostOf(canvasElement)).not.toBeVisible();
+    await expect(markerOf(canvasElement)).not.toBeVisible();
   },
 };

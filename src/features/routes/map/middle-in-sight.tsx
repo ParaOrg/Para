@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
@@ -16,8 +16,8 @@ interface MiddleInSightProps {
   isUsed: boolean;
   /** The routes near follow the middle: turning true, the ghost flies out; false, home. */
   isAway: boolean;
-  /** The commuter's place, where the ghost flies from and home to (useSoulFlight). */
-  commuterAt: LngLat | null;
+  /** Where the commuter's dot stands now, which the ghost flies from and home to (useSoulFlight). */
+  dotAt: () => LngLat | null;
   /** The ghost is home: the commuter's dot comes alive. */
   onHome: () => void;
   /** The commuter moved the map: a finger, a mouse, a trackpad or the keys, never the app. */
@@ -40,14 +40,10 @@ interface MiddleInSightProps {
  * dot and home into it (useSoulFlight); reduced motion keeps it and its eyes still.
  */
 export function MiddleInSight(props: MiddleInSightProps) {
-  const { map, isUsed, isAway, commuterAt, onHome, onMoved, onSettle, ghostEyes } = props;
+  const { map, isUsed, isAway, dotAt, onHome, onMoved, onSettle, ghostEyes } = props;
   const frame = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLSpanElement>(null);
-  useSoulFlight(map, frame, dot, { isUsed, isAway, commuterAt, onHome });
-  // Hidden, a flight's last pose is let go: shown again, the ghost stands at its place.
-  useLayoutEffect(() => {
-    if (!isUsed) dot.current?.style.removeProperty('transform');
-  }, [isUsed]);
+  useSoulFlight(map, frame, dot, { isUsed, isAway, dotAt, onHome });
   const latest = useRef({ isUsed, isAway, onMoved, onSettle });
   useEffect(() => {
     latest.current = { isUsed, isAway, onMoved, onSettle };
