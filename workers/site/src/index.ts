@@ -1,4 +1,5 @@
 import { servePage } from './coming-soon';
+import { oldAddressResponse } from './old-address';
 import { handleReport } from './report';
 import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
 import type { BoardBucket } from './signboards';
@@ -7,9 +8,9 @@ import { isTurnstileVerified } from './turnstile';
 
 /**
  * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first):
- * /api/report is the route report, /app/ redirects to the map, the signboards are read from R2
- * (signboards.ts), and any other address is the built file, with Coming soon in the map's place on
- * the production site (coming-soon.ts).
+ * /api/report is the route report, /app/ redirects to the map, the old address's pages redirect to
+ * para.ph (old-address.ts), the signboards are read from R2 (signboards.ts), and any other address
+ * is the built file, with Coming soon in the map's place on the production site (coming-soon.ts).
  */
 
 /** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
@@ -59,6 +60,8 @@ const unavailable = (): Response =>
 async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
+  const oldAddress = oldAddressResponse(request, isRetiredDownloadPage(pathname));
+  if (oldAddress) return oldAddress;
   if (isRetiredDownloadPage(pathname)) return Response.redirect(new URL('/', url).toString(), 302);
   if (pathname.startsWith(SIGNBOARDS_PATH)) {
     return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);

@@ -3,10 +3,11 @@
 # shows it; the issue closes itself when the check passes again. No service but GitHub.
 #
 # Checks (scripts/watch/watch.mjs, each tried 3 times, 20 seconds apart):
-#   - https://www.para-commute.org/ answers with the app's page, and the bare domain
-#     redirects to it;
-#   - the published map's index answers and parses;
-#   - one style and one tile answer from tiles.para-commute.org, on every other run: about
+#   - https://para.ph/ answers with Coming soon, and www.para.ph, para-commute.org and
+#     www.para-commute.org each lead to it, their redirects followed hop by hop;
+#   - the published map's index answers and parses, with no redirect, on para.ph and at
+#     www.para-commute.org, where the Android apps from before the move read it;
+#   - one style and one tile answer from tiles.para.ph, on every other run: about
 #     96 requests a day out of the tiles Worker's 100,000, and the tile is fetched once per
 #     run even while the check is retried;
 #   - the last successful Publish map run is under 36 hours old (the index's published_at
@@ -32,7 +33,7 @@ on:
   workflow_dispatch:
     inputs:
       tiles_address:
-        description: 'Check the tiles at this address instead of https://tiles.para-commute.org (to test an alert)'
+        description: 'Check the tiles at this address instead of https://tiles.para.ph (to test an alert)'
         type: string
         default: ''
   pull_request:
