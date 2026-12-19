@@ -2,7 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { Suspense, useLayoutEffect, useState } from 'react';
 
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
-import { NearbyCircle } from '@/features/routes/map/nearby-circle';
+import { MiddleInSight } from '@/features/routes/map/middle-in-sight';
 import type { WayRule } from '@/features/routes/model/departures';
 import type { Livery } from '@/features/routes/model/liveries';
 import type { Direction } from '@/features/routes/model/routes';
@@ -12,7 +12,7 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import { ExploreCards } from './lazy-parts';
 import { NearbySheet } from './nearby-sheet';
 import type { ExploreRest } from './use-explore-sheet';
-import type { RoutesNear } from './use-routes-near';
+import { isMiddleInUse, type RoutesNear } from './use-routes-near';
 
 interface IdleSheetProps {
   map: MapLibreMap | null;
@@ -30,12 +30,11 @@ interface IdleSheetProps {
 }
 
 /**
- * The public map with nothing open. With routes near the commuter or the centre circle, their sheet
- * (NearbySheet), resting at the middle (TRIP_OPENS_AT) as a list a line's tap opens does, and
- * where it was left while the routes change; with none, the ways to explore and the donation card
- * (ExploreCards). And the circle itself while the commuter looks around (NearbyCircle). Always
- * drawn, so the circle hears a move made while a card is up, and each sheet's rest outlives the
- * cards.
+ * The public map with nothing open. With routes near the commuter or the middle of the map in
+ * sight (MiddleInSight, its dot drawn there once the map is moved), their sheet (NearbySheet), resting at the middle
+ * (TRIP_OPENS_AT) as a list a line's tap opens does, and where it was left while the routes
+ * change; with none, the ways to explore and the donation card (ExploreCards). Always drawn, so
+ * MiddleInSight hears a move made while a card is up, and each sheet's rest outlives the cards.
  */
 export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: IdleSheetProps) {
   // Whole on a first visit, then Low once a card has opened: back from a card, Low.
@@ -50,9 +49,9 @@ export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: 
   }, [isNearShown, nearSnap, setIdleSnap]);
   return (
     <>
-      <NearbyCircle
+      <MiddleInSight
         map={map}
-        isShown={near.isCircleShown && !cards.open}
+        isUsed={isMiddleInUse(near, cards)}
         onMoved={near.handleMoved}
         onSettle={near.handleSettle}
       />
@@ -61,6 +60,7 @@ export function IdleSheet({ map, near, places, way, cards, onRoute, onLocate }: 
         <NearbySheet
           hidden={cards.open}
           places={places}
+          isFromMiddle={near.isListedFromMiddle}
           way={way}
           height={{ snap: nearSnap, onSnap: setNearSnap }}
           onRoute={onRoute}

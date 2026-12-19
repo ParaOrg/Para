@@ -6,21 +6,17 @@ import type { Hotspot, HotspotLink } from './hotspots';
 import type { Direction } from './routes';
 
 /*
- * The routes a commuter can catch near a point: near them, or under the public map's centre
- * circle once they have moved the map. Worked out on the phone from the published map the page
- * already holds (ADR 0001); the point never leaves it (ADR 0004). Distances are straight-line, not
- * along streets: Para has no walking network, so a walk across a river or a fence reads short.
+ * The routes a commuter can catch near a point: near them, or under the middle of the public map
+ * in sight once they have moved the map, at any zoom. Worked out on the phone from the published
+ * map the page already holds (ADR 0001); the point never leaves it (ADR 0004). Distances are
+ * straight-line, not along streets: Para has no walking network, so a walk across a river or a
+ * fence reads short.
  */
 
 /** How far "near" reaches: about a 5-minute walk, straight-line. */
-export const NEARBY_RADIUS_M = 400;
+const NEARBY_RADIUS_M = 400;
 /** How far the point moves before the routes are worked out again: a fix's jitter is not a move. */
 const NEARBY_MOVE_M = 50;
-/**
- * Further out than this the circle hides and nothing is offered: a city is no "here". Below the
- * public map's opening zoom (12.89), so a first pan from where it opens still offers routes.
- */
-export const NEARBY_MIN_ZOOM = 12.5;
 
 /** One place to board within NEARBY_RADIUS_M, and the routes offered there. */
 export interface NearbyPlace<V extends Direction> {

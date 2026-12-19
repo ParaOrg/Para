@@ -152,7 +152,7 @@ Owner steps, in this order. Each adds something and changes nothing that exists.
 
 - **O4. Turnstile** (the old Villaralvorovic2 account → Turnstile → the widget → Hostname management): add `para.ph`. Add `www.para.ph` too, which costs nothing, in case hostnames don't cover subdomains (*unchecked*). Keep the old ones.
 - **O5. Supabase** → Authentication → URL Configuration → Redirect URLs: add `https://para.ph/**`. Keep every existing entry, `https://*-para.para-ph-info.workers.dev/**` included. Leave the **Site URL** as it is for now.
-- **O6. Cloudflare Access** (Zero Trust → Access → Applications → `www` → Configure): add a destination with domain `para.ph` and path `studio`. Keep the two existing ones: `www.para-commute.org/studio` and `para.para-ph-info.workers.dev` (the whole host). *Field names unchecked.* Once O8 is done, check from outside that each of these on `https://para.ph` answers 302 to the Access login, the same variants checked on the old address (`.scratch/studio-private/README.md`): `/studio/`, `/studio`, `/STUDIO/`, `/%73tudio/`, `/studio/index.html`, and `/studio/` on ports 8443, 2053 and 2083.
+- **O6. Cloudflare Access** (Zero Trust → Access → Applications → `www` → Configure): add a destination with domain `para.ph` and path `studio`. Keep the two existing ones: `www.para-commute.org/studio` and `para.para-ph-info.workers.dev` (the whole host). *Field names unchecked.* Once O8 is done, check from outside that each of these on `https://para.ph` answers 302 to the Access login, the same variants checked on the old address (`.scratch/studio-private/README.md`): `/studio/`, `/studio`, `/STUDIO/`, `/%73tudio/`, `/studio/index.html`, `curl --path-as-is https://para.ph/x/../studio/`, and `/studio/` on ports 8443, 2053 and 2083 (`https://para.ph:8443/studio/` and so on).
 - **O7. Tiles on para.ph** (Cloudflare → `para.ph`):
   - DNS: add an AAAA record named `tiles`, content `100::`, Proxied.
   - Workers Routes: `tiles.para.ph/*` → `para-tiles`.
@@ -261,7 +261,7 @@ PRs 3, 4 and 7 reach `main` together in one release. Then, **the same hour**, th
 ### Phase 3: one week later
 
 - **O19.** Change the two dashboard redirects (O9 and O17) to **301**.
-- **PR 9:** PR 4's page redirect becomes 301. The two `sw.js` files stay unredirected.
+- **PR 9:** PR 4's page redirect becomes 301. The two `sw.js` files stay unredirected. `www.para-commute.org` leaves `STUDIO_HOSTS` in `workers/site/src/coming-soon.ts`: its `/studio/` already redirects to para.ph, so only para.ph serves the editor.
 - **O20.** Optional: remove `para-commute.org` from Turnstile, since no page there asks for it any more (keep it in Supabase until old apps are gone).
 
 Phase 4 (the end of a 30-day window, and its PR 10) was dropped with D4: its work is in PR 4.
