@@ -16,6 +16,8 @@
       "scheduling_policy": "durable_object",
       // The graph is the build context, so the image holds it and nothing else of the repo.
       "images": { "osrm": { "dockerfile": "./Dockerfile", "build_context": "./graph" } },
+      // The container's own logs are off too.
+      "observability": { "enabled": false },
     },
   ],
   "durable_objects": { "bindings": [{ "name": "WALKERS", "class_name": "Walker" }] },

@@ -82,6 +82,7 @@ test('the image is OSRM pinned as the suite pins it; nothing is logged', () => {
   assert.deepEqual(config.observability, { enabled: false });
   assert.equal(config.containers[0].scheduling_policy, 'durable_object');
   assert.deepEqual(Object.keys(config.containers[0].images), ['osrm']);
+  assert.deepEqual(config.containers[0].observability, { enabled: false });
 });
 
 test('a walk starts a sleeping container on the deployed image and waits for osrm-routed', async () => {
