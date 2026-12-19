@@ -4,6 +4,7 @@ import { clearlyNearest } from './clearly-nearest';
 import { areHotspotsTappable } from './hotspot-tappable';
 import { hoverLayer } from './hover-query';
 import { LAYERS } from './layers';
+import { tappableRoute } from './route-tappable';
 
 /**
  * How big a tap is, and what it lands on. A finger covers far more of the map than a mouse pointer
@@ -166,7 +167,9 @@ function queryTargets(
     areHotspotsTappable(map) ? idsInOrder(features(HOTSPOT_TAP_LAYERS, where)) : [];
   const inside = hotspots([point.x, point.y]);
   if (inside.length > 0) return { routeIds: [], routeKeys: [], hotspotIds: inside };
-  const routes = clearlyNearest(map, point, features([ROUTES_HIT_LAYER]));
+  const only = tappableRoute(map); // While a trip hides the other routes, its line alone.
+  const lines = features([ROUTES_HIT_LAYER]).filter((f) => !only || f.properties?.id === only);
+  const routes = clearlyNearest(map, point, lines);
   if (routes.length > 0)
     return {
       routeIds: idsInOrder(routes),
