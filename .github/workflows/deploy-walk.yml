@@ -1,0 +1,126 @@
+# Puts the walking service, `para-walk` (workers/walk/), on Cloudflare (.scratch/walking-router/
+# README.md, sections 3 and 8). It builds the walk graph from the same week's extract as the tiles,
+# builds the exact image the deploy ships and runs the walk suite against it, deploys, then asks
+# production for the check walk and /health. Nothing deploys para-walk from a PC.
+#
+#   The 3rd of each month, after the tiles build  -> the whole run, on main.
+#   "Run workflow" on main                         -> the same, by hand (the first deploy).
+#   A pull request that changes workers/walk/      -> the graph, the image and the suite, and
+#                                                     `wrangler deploy --dry-run`; nothing deployed.
+#
+# The secrets are deploy.yml's (its header has the owner's setup). The token also needs
+# "Workers Containers: Edit" (the plan, section 8, the owner's step 3). Until the secrets are set,
+# a run on main says so and deploys nothing.
+name: Deploy walk
+
+on:
+  schedule:
+    - cron: '0 20 3 * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - workers/walk/**
+      - .github/workflows/deploy-walk.yml
+
+permissions:
+  contents: read
+
+# A deploy that has started always finishes; a newer run waits for it.
+concurrency:
+  group: deploy-walk-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  WRANGLER_VERSION: 4.162.0
+  WRANGLER_SEND_METRICS: 'false'
+  WALK_URL: https://para-walk.para-ph-info.workers.dev
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  walk:
+    name: The walking service on Cloudflare
+    runs-on: ubuntu-latest
+    # The graph takes about 3 minutes once the extract is in; getting it can take up to ~15 minutes
+    # per source when one stalls (fetch-extract.sh).
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Install osmium-tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Build the graph
+        run: |
+          scripts/router/build-graph.sh "$RUNNER_TEMP/walk"
+          mv "$RUNNER_TEMP/walk/graph" workers/walk/graph
+      - name: Build the image and start it
+        run: |
+          docker build -t para-walk-check -f workers/walk/Dockerfile workers/walk/graph
+          docker run -d --name walk -p 5000:5000 para-walk-check
+          for _ in $(seq 1 120); do
+            curl -fs -o /dev/null "http://127.0.0.1:5000/nearest/v1/foot/120.9837,14.5987" && exit 0
+            sleep 1
+          done
+          docker logs walk
+          exit 1
+      - name: Run the walk suite against the image
+        run: |
+          { echo "## Walk suite"; echo; cat "$RUNNER_TEMP/walk/extract.txt"; echo; } >> "$GITHUB_STEP_SUMMARY"
+          node scripts/router/check-walks.mjs http://127.0.0.1:5000 router/walk-cases.json \
+            "$RUNNER_TEMP/walk/ways.opl" "$GITHUB_STEP_SUMMARY"
+          docker rm -f walk
+
+      - name: Check wrangler takes the configuration
+        if: github.event_name == 'pull_request'
+        working-directory: workers/walk
+        run: npx --yes "wrangler@$WRANGLER_VERSION" deploy --dry-run --outdir "$RUNNER_TEMP/bundle"
+
+      - name: The Cloudflare secrets are set
+        id: secrets
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = true ] && [ "$HAS_ACCOUNT" = true ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set for this run, so nothing is deployed (deploy.yml's header)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy to production
+        if: steps.secrets.outputs.ready == 'true'
+        working-directory: workers/walk
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes "wrangler@$WRANGLER_VERSION" deploy \
+            --tag "${GITHUB_SHA::7}" --message "main ${GITHUB_SHA::7}"
+
+      # The check walk wakes the container on the new image (a cold start takes seconds), and
+      # /health then shows every awake instance on it. Test points only, no commuter's.
+      - name: Check production
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          answer=""
+          for attempt in 1 2 3; do
+            answer=$(curl -s --max-time 90 "$WALK_URL/check") && echo "$answer" | grep -q '"ok":true' && break
+            echo "Check walk, try $attempt: ${answer:-no answer}"
+            sleep 20
+          done
+          echo "$answer" | grep -q '"ok":true' || { echo "::error::The check walk failed: $answer"; exit 1; }
+          health=$(curl -s --max-time 60 "$WALK_URL/health")
+          echo "$health" | grep -q '"ok":true' || { echo "::error::/health is not ok: $health"; exit 1; }
+          {
+            echo "Deployed para-walk from main at ${GITHUB_SHA::7}."
+            echo
+            echo "- Check walk: \`$answer\`"
+            echo "- /health: \`$health\`"
+          } >> "$GITHUB_STEP_SUMMARY"
