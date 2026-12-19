@@ -565,7 +565,8 @@ await mapIdle(page);
 // line behind that place in the trip's pale, the camera on the walk above the sheet; Vice Versa
 // splits the other direction, the walk going from the same place to where that one is boarded; and
 // closed, the camera is back on them, following. Read off the map's own sources. The walk ends on
-// the line, a little past the 400 m its place is measured to.
+// the kerb on the right of travel, KERB_M out from the line (kerb.ts), a little past the 400 m its
+// place is measured to.
 const lines = (id) =>
   page.evaluate(async (id) => {
     const data = await window.__map?.getSource(id)?.getData();
@@ -587,6 +588,18 @@ const offPaths = (p, paths) => {
       best = Math.min(best, Math.hypot(px - t * dx, py - t * dy));
     }
   return best;
+};
+/** How far out from its line a road route is boarded (KERB_M, kerb.ts), and the room either side. */
+const KERB = { m: 6, within: 2 };
+/**
+ * Whether `p` is the kerb of `path`'s end, the way behind a split, which runs into it: KERB.m out,
+ * on the right of travel.
+ */
+const onKerb = (path, p) => {
+  const [a, c] = [path.at(-2) ?? path[0], path.at(-1)];
+  const [dx, dy] = [(c[0] - a[0]) / M_LNG, (c[1] - a[1]) / M_LAT];
+  const [rx, ry] = [(p[0] - c[0]) / M_LNG, (p[1] - c[1]) / M_LAT];
+  return Math.abs(metres(c, p) - KERB.m) < KERB.within && dx * ry - dy * rx < 0;
 };
 /** Whether a point is on the map in sight, above the sheet on show. */
 const inSight = (p) =>
@@ -682,20 +695,20 @@ check(
   ),
 );
 check(
-  '  the line behind that place in the pale, meeting the walk; the camera on the walk, above the sheet',
+  '  the line behind that place in the pale, the walk at its kerb on the right; the camera on the walk, above the sheet',
   !!fromYou &&
-    fromYou.pale.some((path) => metres(path.at(-1), walkLine.at(-1)) < 5) &&
+    fromYou.pale.some((path) => onKerb(path, walkLine.at(-1))) &&
     fromYou.sighted.every(Boolean),
   JSON.stringify(fromYou && { ends: fromYou.pale.map((p) => p.at(-1)), sighted: fromYou.sighted }),
 );
 const walkAfter = fromYou?.walkAfter.line ?? [];
 check(
-  '  Vice Versa: the split turns, the way that was behind now ahead, the walk from the same start to it',
+  '  Vice Versa: the split turns, the way that was behind now ahead, the walk from the same start to its kerb',
   !!fromYou &&
     fromYou.turned.length > 0 &&
     offPaths(fromYou.pale[0][0], fromYou.turned) > 30 &&
     metres(walkAfter[0] ?? [0, 0], P0_AT) < 5 &&
-    fromYou.turned.some((path) => metres(path.at(-1), walkAfter.at(-1) ?? [0, 0]) < 5),
+    fromYou.turned.some((path) => onKerb(path, walkAfter.at(-1) ?? [0, 0])),
   JSON.stringify(
     fromYou && {
       behindFrom: fromYou.pale[0][0],

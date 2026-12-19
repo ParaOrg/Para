@@ -4,9 +4,10 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import type { Ridden } from './use-ride-to';
 import type { WalkEnds } from './use-street-walk';
+import { kerbOf } from '../geo/kerb';
 import { fromYouBoard, placesBoarding, type BoardSplit } from '../model/board-split';
 import type { Hotspot } from '../model/hotspots';
-import { directionLine, isLoop, type Direction } from '../model/routes';
+import { directionLine, isLineMode, isLoop, type Direction } from '../model/routes';
 
 /** Where a route near was opened from: the point its list was measured from, and its place to board. */
 export interface FromYouStart {
@@ -31,9 +32,10 @@ interface FromYou extends FromYouStart {
  * where the shown direction is boarded, and its line split there (fromYouBoard), the way behind
  * drawn in the trip's pale (`ridden`, useLitRides). A route that stops anywhere is boarded at the
  * point of its line nearest the start, any other at its place to board: the list's for the
- * direction opened, for Vice Versa's the nearest place it boards (placesBoarding). Let go as the
- * trip closes, another route takes its place, or a trip is opened any other way (`letGo`). Each is
- * worked out once per line, and again as a direction's full line comes in. The public map's alone
+ * direction opened, for Vice Versa's the nearest place it boards (placesBoarding); a road route's
+ * walk ends on the kerb on the right of travel (boardedAt). Let go as the trip closes, another
+ * route takes its place, or a trip is opened any other way (`letGo`). Each is worked out once per
+ * line, and again as a direction's full line comes in. The public map's alone
  * (usePublicRouteCards): the studio's cards carry none of it.
  */
 export function useFromYou(
@@ -56,7 +58,7 @@ export function useFromYou(
   // With no split yet, the list's place, for the direction opened alone: Vice Versa's is not
   // boarded there, so it has no walk until its own split is worked out.
   const listed = fromYou && selected?.id === fromYou.directionId ? fromYou.board : null;
-  const end = split?.at ?? listed?.point.coordinates ?? null;
+  const end = split ? boardedAt(selected, split) : (listed?.point.coordinates ?? null);
   // By its place, so a split worked out afresh at the same point keeps the walk found for it.
   const [endLng, endLat] = end ?? [0, 0];
   const hasEnd = end !== null;
@@ -91,4 +93,13 @@ export type FromYouState = ReturnType<typeof useFromYou>;
 function behindInPale(selected: Direction | null, split: BoardSplit | null): Ridden | null {
   if (!selected || !split || isLoop(selected) || split.behind.length < 2) return null;
   return { directionId: selected.id, line: split.ahead, pale: [split.behind], isBackwards: false };
+}
+
+/**
+ * Where the walk to `v` ends at its split: a road route's kerb on the right of travel (kerbOf), so
+ * Vice Versa's walk crosses to the other side; a train's, the ferry's or the busway's on its line,
+ * at its station.
+ */
+function boardedAt(v: Direction | null, split: BoardSplit): LngLat {
+  return isLineMode(v?.route?.mode) ? split.at : kerbOf(split.at, split.ahead, split.behind);
 }
