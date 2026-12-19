@@ -57,4 +57,13 @@ jobs:
         run: |
           { echo "## Walk suite"; echo; cat "$RUNNER_TEMP/walk/extract.txt"; echo; } >> "$GITHUB_STEP_SUMMARY"
           node scripts/router/check-walks.mjs http://127.0.0.1:5000 router/walk-cases.json \
-            "$RUNNER_TEMP/walk/ways.opl" "$GITHUB_STEP_SUMMARY"
+            "$RUNNER_TEMP/walk/ways.opl" "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/walks"
+      # Each walk as the suite saw it, for reading one that fails. Test points only, no commuter's.
+      - name: Keep the walks
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: walks
+          path: ${{ runner.temp }}/walks
+          retention-days: 14
+          if-no-files-found: ignore
