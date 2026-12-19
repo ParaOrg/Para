@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-/** Its shape (Figma 5365:2707): a dome, its sides flaring a little to three soft waves. */
+/** Its shape (Figma 5371:2712): a dome, a small nub of an arm at each side, four soft waves. */
 const SHAPE =
-  'M3 12.5A11 11 0 0 1 25 12.5L25.8 23.4Q26.4 25.6 24.6 25.4Q21.3 28.4 17.7 25.6Q14 28.4 10.3 25.6Q6.7 28.4 3.4 25.4Q1.6 25.6 2.2 23.4Z';
+  'M3.75 10.75A10.25 10.25 0 0 1 24.25 10.75V12.8A2.25 2.25 0 0 1 24.25 17.3L24.6 26.4Q21.98 29 19.35 26.4Q16.73 29 14.1 26.4Q11.48 29 8.85 26.4Q6.23 29 3.6 26.4L3.75 17.3A2.25 2.25 0 0 1 3.75 12.8Z';
 
 interface MiddleGhostProps {
   /** Its eyes, 24 px across: the commuter's dot's, which look about as his do (LocatorEyes). */
