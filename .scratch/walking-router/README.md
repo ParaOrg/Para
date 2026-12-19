@@ -204,7 +204,8 @@ How `para-foot.lua` does it:
   At every turn, OSRM lists the other roads on the walk's left and on its right (`roads_on_the_left`, `roads_on_the_right`). Each comes with that number and its length to the next junction (`distance`).
 - **Crossing on the ground** is a turn with a big road on both sides, when the walk itself is not on that road. It costs 144 s, the time of 200 m at 5 km/h. Each half of a dual carriageway costs half, so the whole road costs it once. Footbridges and underpasses are ordinary footways and cost nothing extra, so one that adds less than 200 m wins. Otherwise the walk crosses at a junction. 200 m is the owner's figure. PR 2 tunes the cost so the walk suite keeps to it.
 - **At a junction or mid-block.** A ground crossing is at a junction when another street meets the big road at that point, or when the big road reaches a junction within 30 m. Crosswalks are often mapped a few metres up each arm of a junction, which is why the 30 m.
-  - Any other ground crossing is mid-block, and costs 50 minutes. Mid-block includes a crossing with its own traffic signals between junctions. The owner may want those allowed: an open question.
+  - A crossing with its own traffic signals between junctions (`highway=traffic_signals`, `crossing=traffic_signals` or `crossing:signals=yes` on the crossing point) counts as a junction (the owner, answer 7). It is allowed, and a footbridge still wins when it adds no more than about 200 m.
+  - Any other ground crossing is mid-block, and costs 50 minutes.
   - 50 minutes is close to the most a turn can cost. OSRM keeps a turn cost in 16 bits of tenths of a second, about 54 minutes, and the spike's first try at an hour stopped the build.
   - The walk Worker treats a walk whose time is more than 30 minutes over its length at walking speed as no walk, so the phone's own walk stays.
   - We use a turn cost, not a barrier on the crossing point. A barrier would stop junction crossings too, and it cannot tell a junction from mid-block.
@@ -313,6 +314,8 @@ The privacy rules get unit tests too: the site Worker refuses ends outside the b
    - Otherwise it crosses at a junction on the ground, never mid-block.
    - Small streets are crossed directly.
    - This tightens answer 3, which covered trunk roads only (section 6).
+7. **Signalled crossings between junctions:** a pedestrian crossing with its own traffic signals counts as a junction. It may be used, and a footbridge is still preferred when it adds 200 m or less. An unsignalled mid-block crossing stays forbidden.
+8. **Build it:** the owner said go on 2026-12-19. A private test service comes first, kept hidden from commuters until the owner tries the preview and says OK. The owner sets a billing alert at $20 a month.
 
 ## Sources
 
