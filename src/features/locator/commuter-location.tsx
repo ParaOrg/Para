@@ -54,6 +54,8 @@ interface Props {
   onNote?: (note: LocatorNote | null) => void;
   /** The camera on the commuter or let go, each time that changes (useRoutesNear). */
   onFollowingChange?: (isOnCommuter: boolean) => void;
+  /** The page works from the commuter's place; false (routes near the map's middle): the dot fades. */
+  isInUse?: boolean;
 }
 
 /**
@@ -84,6 +86,7 @@ export function CommuterLocation({
   onWhere,
   onNote,
   onFollowingChange,
+  isInUse = true,
 }: Props) {
   const locator = useLocator(map, { compass: coarse, snap, offset, cameraTurn });
   // Asks for the location, or brings the camera back to the commuter, as the button's first taps
@@ -128,6 +131,7 @@ export function CommuterLocation({
           gazeAt={gazeAt}
           hushedAt={hushedAt}
           onPoke={poke}
+          isInUse={isInUse}
         />
       )}
     </>

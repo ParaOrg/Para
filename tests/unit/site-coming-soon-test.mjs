@@ -16,6 +16,9 @@ import { readWranglerConfig, runsWorkerFirst } from './fixtures/run-worker-first
 
 test('the production site shows it: the custom domain, bare and www, the Worker on workers.dev, and any name no one listed', () => {
   for (const host of [
+    'para.ph',
+    'www.para.ph',
+    'para.ph.',
     'www.para-commute.org',
     'para-commute.org',
     'para.para-ph-info.workers.dev',
@@ -52,10 +55,21 @@ test('a page takes it, but the editor, the contributor page and Coming soon itse
     assert.equal(showsComingSoon(path, 'text/html', WWW), false, path);
 });
 
-test('the editor is kept on www.para-commute.org alone, where Access guards it', () => {
-  for (const host of [WORKERS_DEV, `${WORKERS_DEV}.`, 'www.para-commute.org.', 'para-commute.org'])
+test('the editor is kept on www.para-commute.org and para.ph alone, where Access guards it', () => {
+  for (const host of ['www.para-commute.org', 'para.ph'])
+    assert.equal(showsComingSoon('/studio/', 'text/html', host), false, host);
+  for (const host of [
+    WORKERS_DEV,
+    `${WORKERS_DEV}.`,
+    'www.para-commute.org.',
+    'para-commute.org',
+    'para.ph.',
+    'www.para.ph',
+    'studio.para.ph',
+    'tiles.para.ph',
+  ])
     assert.equal(showsComingSoon('/studio/', 'text/html', host), true, host);
-  for (const host of [WORKERS_DEV, 'www.para-commute.org.'])
+  for (const host of [WORKERS_DEV, 'www.para-commute.org.', 'para.ph'])
     assert.equal(showsComingSoon('/contribute/', 'text/html', host), false, host);
 });
 
@@ -170,6 +184,19 @@ test('on the production site, the editor, the contributor page and their files a
     '/contribute/sw.js',
     '/old-app-cleanup.js',
   ]);
+});
+
+test('on para.ph the editor is served as built, and any other page under it is Coming soon', async () => {
+  const editor = assets(COMING_SOON);
+  const response = await servePage(new Request('https://para.ph/studio/'), editor);
+  assert.equal(await response.text(), 'the map');
+  assert.deepEqual(editor.asked, ['/studio/']);
+  for (const path of ['/', '/studio/nothing']) {
+    const binding = assets(COMING_SOON);
+    const page = await servePage(new Request(`https://para.ph${path}`), binding);
+    assert.equal(await page.text(), 'coming soon', path);
+    assert.equal(page.headers.get('x-robots-tag'), 'noindex', path);
+  }
 });
 
 test("on the Worker's workers.dev host, the editor and any page under it are Coming soon", async () => {
