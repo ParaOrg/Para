@@ -53,18 +53,23 @@ export function useFromYou(
     return fromYouBoard(selected, hotspots, fromYou.start, boarding);
   }, [fromYou, selected, hotspots, hotspotsAlong]);
   const ridden = useMemo(() => behindInPale(selected, split), [selected, split]);
+  // With no split yet, the list's place, for the direction opened alone: Vice Versa's is not
+  // boarded there, so it has no walk until its own split is worked out.
+  const listed = fromYou && selected?.id === fromYou.directionId ? fromYou.board : null;
+  const end = split?.at ?? listed?.point.coordinates ?? null;
   // By its place, so a split worked out afresh at the same point keeps the walk found for it.
-  const [endLng, endLat] = split?.at ?? fromYou?.board.point.coordinates ?? [0, 0];
+  const [endLng, endLat] = end ?? [0, 0];
+  const hasEnd = end !== null;
   const walkEnds = useMemo<WalkEnds | null>(
-    () => (fromYou ? { start: fromYou.start, end: [endLng, endLat] } : null),
-    [fromYou, endLng, endLat],
+    () => (fromYou && hasEnd ? { start: fromYou.start, end: [endLng, endLat] } : null),
+    [fromYou, hasEnd, endLng, endLat],
   );
   return {
     held: fromYou,
     /** The open direction split where it is boarded; null with no route opened from Routes near. */
     split,
-    /** The place it is boarded at; null on the road, or with none opened. */
-    boardPlace: split?.place ?? null,
+    /** The place it is boarded at; null on the road, with no walk, or with none opened. */
+    boardPlace: split ? split.place : listed,
     ridden,
     /** Where the walk starts and where the shown direction is boarded (useStreetWalk); null with none. */
     walkEnds,

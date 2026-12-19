@@ -1,6 +1,6 @@
 // The basemap's ways round a walk (walkWaysAround), read from a stand-in for the map's loaded
-// tiles: only the deepest tiles' ways near the walk, each with its tile, and none while a tile
-// at either end is missing.
+// tiles: only the ways near the walk of the deepest zoom loaded at both ends, each with its tile,
+// and none while no zoom's tile at either end is loaded.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/walk-ways-around-test.mjs
 import { test } from 'node:test';
@@ -76,4 +76,14 @@ test('tiles deeper than z14 (OpenFreeMap goes to 15): the deepest loaded are rea
   const ways = walkWaysAround(mapOf([shallow, street]), START, BOARD);
   assert.equal(ways.length, 1);
   assert.deepEqual(ways[0].tile, { z: 15, x: 27396, y: 15039 });
+});
+
+test('z15 loaded at one end only: the z14 tiles whole at both ends are read', () => {
+  // In the same z14 tile as START, but the next z15 tile east (27397), whose tile is not loaded.
+  const board = [120.9935, 14.6085];
+  const deepAtStart = line([START, [120.992, 14.6085]], { _z: 15, _x: 27396, _y: 15039 });
+  const shallow = line([START, board]);
+  const ways = walkWaysAround(mapOf([deepAtStart, shallow]), START, board);
+  assert.equal(ways.length, 1);
+  assert.deepEqual(ways[0].tile, { z: 14, x: 13698, y: 7519 });
 });

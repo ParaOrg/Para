@@ -20,16 +20,20 @@ type Box = [number, number, number, number];
 /**
  * The basemap's ways round a walk from `start` to `board`, read from the tiles the map has loaded
  * (querySourceFeatures), each with the tile it came from so streetWalk cuts off the copy a tile
- * keeps of its neighbour's edge. Only the deepest tiles loaded, and none shallower than
- * STREET_ZOOM, which leave out the footways. None unless such tiles are loaded at both ends, so a
- * walk is never found through a gap where a tile is missing: the walk is then the straight line.
+ * keeps of its neighbour's edge. Only one zoom's tiles: the deepest loaded at both ends, and none
+ * shallower than STREET_ZOOM, which leave out the footways. Deeper tiles part loaded (the view
+ * part in at z15, or fading in) give way to a shallower zoom whole at both ends. None unless some
+ * zoom is, so a walk is never found through a gap where a tile is missing: it is then straight.
  */
 export function walkWaysAround(map: MapLibreMap, start: LngLat, board: LngLat): WalkWay[] {
   const all = map.querySourceFeatures(SOURCE, { sourceLayer: SOURCE_LAYER });
   const deepest = all.reduce((z, feature) => Math.max(z, feature._z), STREET_ZOOM);
-  const features = all.filter((feature) => feature._z === deepest);
-  const loaded = new Set(features.map((feature) => `${feature._x}/${feature._y}`));
-  if (!loaded.has(tileKey(start, deepest)) || !loaded.has(tileKey(board, deepest))) return [];
+  let features: GeoJSONFeature[] = [];
+  for (let z = deepest; z >= STREET_ZOOM && features.length === 0; z--) {
+    const atZoom = all.filter((feature) => feature._z === z);
+    const loaded = new Set(atZoom.map((feature) => `${feature._x}/${feature._y}`));
+    if (loaded.has(tileKey(start, z)) && loaded.has(tileKey(board, z))) features = atZoom;
+  }
   const box = boxAround(start, board);
   const ways: WalkWay[] = [];
   for (const feature of features) {

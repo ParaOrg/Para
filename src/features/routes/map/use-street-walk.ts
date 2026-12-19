@@ -23,6 +23,8 @@ export interface DrawnWalk {
   isStraight: boolean;
   /** Why it is straight (streetWalk); null along the streets, or before the streets are looked at. */
   straightBecause: StraightReason | null;
+  /** The streets have been looked at: this is the walk kept, along them or, with none, straight. */
+  hasLooked: boolean;
 }
 
 interface Found {
@@ -85,11 +87,12 @@ function drawn(ends: WalkEnds | null, found: Found | null): DrawnWalk | null {
   if (!ends) return null;
   if (found?.ends === ends) {
     const { coordinates, metres, straightBecause } = found.walk;
-    return { line: coordinates, metres, isStraight: straightBecause !== null, straightBecause };
+    const isStraight = straightBecause !== null;
+    return { line: coordinates, metres, isStraight, straightBecause, hasLooked: true };
   }
   // Drawn plain until the streets have been looked at: lighter only once none are found.
   const { coordinates, metres } = straightWalk(ends);
-  return { line: coordinates, metres, isStraight: false, straightBecause: null };
+  return { line: coordinates, metres, isStraight: false, straightBecause: null, hasLooked: false };
 }
 
 /** The straight line between `ends`, as streetWalk gives it when the streets give none. */

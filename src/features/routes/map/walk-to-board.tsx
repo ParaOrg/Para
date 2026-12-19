@@ -82,9 +82,10 @@ export function WalkToBoard({ map, ends, place }: WalkToBoardProps) {
   const words = walk ? walkTimeWords(walkMinutes(walk.metres)) : '';
   return (
     <>
-      {/* Always there, so a walk coming in is announced; empty with none. */}
+      {/* Always there, so a walk coming in is announced; empty with none. Filled once the streets
+      have been looked at, so it is read out once, with the time of the walk that stays. */}
       <p className="sr-only" role="status">
-        {isDrawn && walkWords(words, place)}
+        {isDrawn && walk.hasLooked && walkWords(words, place)}
       </p>
       {walk && isDrawn && <WalkTime map={map} at={middleOf(walk.line)} words={words} />}
     </>
