@@ -1,45 +1,42 @@
 // Where a walk crosses a big road (trunk or primary) and how, from the OpenStreetMap nodes it
-// passes (OSRM's `annotations=nodes`) and the walkable ways with their node locations (the OPL file
-// scripts/router/build-graph.sh writes). The owner's rules (.scratch/walking-router/README.md,
-// section 6): a big road is crossed by a footbridge first, else on the ground at a junction or at
-// a crossing with its own signals, never mid-block; a walk never goes along a trunk road.
+// passes (OSRM's `annotations=nodes`) and the walkable ways (scripts/router/road-facts.mjs). The
+// owner's rules (.scratch/walking-router/README.md, section 6): a big road is crossed by a
+// footbridge first, else on the ground at a junction or at a crossing with its own signals, never
+// mid-block; a walk never goes along a trunk road.
 //
 // A ground crossing is a node where a big road the walk does not walk along lies on both sides of
 // the walk (a road that only ends there, as lanes merging, is not crossed), or a short step along a
 // big road's line, of no more than STEP_METRES, that leaves the walk on the road's other side: a
 // walk that steps onto the line from the kerb and off it again to the same kerb (to a footbridge's
 // stairs, say) walked along it; or a turn from one big road's line onto another's, as a walk on a
-// line may be on either kerb. It is at a junction when another street meets the big road
-// there or within JUNCTION_METRES along it, signalled when the node has traffic signals, else
-// mid-block. A footbridge is a footway, path or steps tagged as a bridge that the walk goes along.
-import { createReadStream } from 'node:fs';
-import { createInterface } from 'node:readline';
+// line may be on either kerb. It is mid-block unless it is at one of the road's crossing points
+// (road-facts.mjs), the rule the profile prices by. A footbridge is a footway, path or steps
+// tagged as a bridge that the walk goes along.
+import {
+  BIG,
+  findCrossingPoints,
+  findHalves,
+  metres,
+  metresToJunction,
+  metresToSegment,
+  roadOf,
+} from './road-facts.mjs';
 
 const M_PER_DEG_LAT = 110_600;
 const M_PER_DEG_LNG = 107_500; // at about 14.6° N
-export const JUNCTION_METRES = 30;
 const STEP_METRES = 30;
 const SAME_CROSSING_METRES = 60;
-const BIG = new Set(['trunk', 'trunk_link', 'primary', 'primary_link']);
 const TRUNK = new Set(['trunk', 'trunk_link']);
-const STREETS = new Set([
-  'trunk',
-  'primary',
-  'secondary',
-  'tertiary',
-  'residential',
-  'unclassified',
-  'living_street',
-  'road',
-  'service',
-]);
 const FOOTLIKE = new Set(['footway', 'path', 'steps', 'pedestrian', 'corridor']);
 
-const decode = (text) =>
-  text.replace(/%([0-9a-f]+)%/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)));
-const metres = ([a, b], [c, d]) => Math.hypot((c - a) * M_PER_DEG_LNG, (d - b) * M_PER_DEG_LAT);
-
 const angleOf = ([a, b], [c, d]) => Math.atan2((d - b) * M_PER_DEG_LAT, (c - a) * M_PER_DEG_LNG);
+
+/** What analyseWalk needs beside the ways: worked out once for every walk of a run. */
+export const withRoadFacts = (index) => ({
+  ...index,
+  halves: findHalves(index),
+  crossingPoints: findCrossingPoints(index),
+});
 
 /**
  * Each road (by name) that meets `node` on both sides of the walk from `back` to `ahead`, as one of
@@ -56,12 +53,11 @@ function roadsCrossedAt(node, here, back, ahead, passing) {
       for (const leg of [way.locations[i - 1], way.locations[i + 1]]) {
         if (!leg) continue;
         const angle = turn(angleOf(here, leg) - toAhead);
-        const road = way.name || way.highway;
-        const seen = sides.get(road) ?? { way, left: false, right: false };
+        const seen = sides.get(roadOf(way)) ?? { way, left: false, right: false };
         // Counter-clockwise from the way ahead to the way back is the walk's left.
         if (angle > 0 && angle < toBack) seen.left = true;
         if (angle > toBack) seen.right = true;
-        sides.set(road, seen);
+        sides.set(roadOf(way), seen);
       }
     });
   }
@@ -70,109 +66,26 @@ function roadsCrossedAt(node, here, back, ahead, passing) {
 
 /** Which side of the way's line a point is on, by the line's nearest segment: 1, -1, or 0 on it. */
 function sideOf(way, point) {
-  const [px, py] = [point[0] * M_PER_DEG_LNG, point[1] * M_PER_DEG_LAT];
   let nearest = null;
   for (let i = 1; i < way.locations.length; i++) {
-    const [ax, ay] = [
-      way.locations[i - 1][0] * M_PER_DEG_LNG,
-      way.locations[i - 1][1] * M_PER_DEG_LAT,
-    ];
-    const [bx, by] = [way.locations[i][0] * M_PER_DEG_LNG, way.locations[i][1] * M_PER_DEG_LAT];
-    const length = (bx - ax) ** 2 + (by - ay) ** 2;
-    const t = length
-      ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / length))
-      : 0;
-    const distance = Math.hypot(px - (ax + t * (bx - ax)), py - (ay + t * (by - ay)));
+    const [a, b] = [way.locations[i - 1], way.locations[i]];
+    const distance = metresToSegment(point, a, b);
     if (!nearest || distance < nearest.distance) {
-      nearest = { distance, side: Math.sign((bx - ax) * (py - ay) - (by - ay) * (px - ax)) };
+      const cross =
+        (b[0] - a[0]) * M_PER_DEG_LNG * (point[1] - a[1]) * M_PER_DEG_LAT -
+        (b[1] - a[1]) * M_PER_DEG_LAT * (point[0] - a[0]) * M_PER_DEG_LNG;
+      nearest = { distance, side: Math.sign(cross) };
     }
   }
   return nearest ? nearest.side : 0;
 }
 
-function tagsOf(field = '') {
-  return Object.fromEntries(
-    field
-      .split(',')
-      .filter(Boolean)
-      .map((pair) => pair.split('=').map(decode)),
-  );
-}
-
-const isSignalled = (tags) =>
-  tags.highway === 'traffic_signals' ||
-  tags.crossing === 'traffic_signals' ||
-  tags['crossing:signals'] === 'yes';
-
-/** The ways and signalled nodes of an OPL file's lines. */
-export async function readWays(lines) {
-  const ways = [];
-  const waysOfNode = new Map();
-  const signalled = new Set();
-  for await (const line of lines) {
-    const fields = Object.fromEntries(line.split(' ').map((field) => [field[0], field.slice(1)]));
-    if (line.startsWith('n')) {
-      if (isSignalled(tagsOf(fields.T))) signalled.add(Number(fields.n));
-      continue;
-    }
-    if (!line.startsWith('w')) continue;
-    const tags = tagsOf(fields.T);
-    if (!tags.highway) continue;
-    const nodes = [];
-    const locations = [];
-    for (const ref of (fields.N ?? '').split(',').filter(Boolean)) {
-      const match = /^n(\d+)x([-\d.]+)y([-\d.]+)$/.exec(ref);
-      if (!match) continue;
-      nodes.push(Number(match[1]));
-      locations.push([Number(match[2]), Number(match[3])]);
-    }
-    const index = ways.length;
-    ways.push({
-      id: fields.w,
-      highway: tags.highway,
-      name: tags.name ?? '',
-      isBridge: Boolean(tags.bridge && tags.bridge !== 'no'),
-      nodes,
-      locations,
-    });
-    for (const node of nodes) {
-      const list = waysOfNode.get(node);
-      if (list) list.push(index);
-      else waysOfNode.set(node, [index]);
-    }
-  }
-  return { ways, waysOfNode, signalled };
-}
-
-/** readWays over a file. */
-export const readWaysFile = (path) =>
-  readWays(createInterface({ input: createReadStream(path), crlfDelay: Infinity }));
-
-/** Metres along `way` from its node at `at` to the nearest junction with another street. */
-function metresToJunction({ ways, waysOfNode }, way, at) {
-  const meets = (node) =>
-    (waysOfNode.get(node) ?? []).some((index) => {
-      const other = ways[index];
-      return STREETS.has(other.highway) && other.name !== way.name;
-    });
-  let best = null;
-  for (const direction of [-1, 1]) {
-    let walked = 0;
-    for (let i = at; i >= 0 && i < way.nodes.length; i += direction) {
-      if (i !== at) walked += metres(way.locations[i - direction], way.locations[i]);
-      if (walked > JUNCTION_METRES) break;
-      if (meets(way.nodes[i])) {
-        best = best === null ? walked : Math.min(best, walked);
-        break;
-      }
-    }
-  }
-  return best;
-}
-
-/** The walk's ground crossings of big roads, the footbridges it uses, and metres along trunks. */
+/**
+ * The walk's ground crossings of big roads, the footbridges it uses, and the metres it goes along
+ * trunk roads and along each big road's line. `index` is withRoadFacts' answer.
+ */
 export function analyseWalk(index, walk) {
-  const { ways, waysOfNode, signalled } = index;
+  const { ways, waysOfNode, signalled, halves, crossingPoints } = index;
   const waysAt = (node) => (waysOfNode.get(node) ?? []).map((i) => ways[i]);
   const locationOf = (node) => {
     const way = waysAt(node)[0];
@@ -181,25 +94,42 @@ export function analyseWalk(index, walk) {
   const crossings = [];
   const footbridges = new Set();
   const onBig = new Map(); // big way → where the walk stepped onto its line, and from which side
+  const alongBig = new Map(); // road → metres along its line
   let along = 0;
   let alongTrunkMetres = 0;
 
   const addCrossing = (way, node) => {
-    const road = way.name || way.highway;
-    const last = crossings.at(-1);
-    if (last && last.road === road && along - last.at < SAME_CROSSING_METRES) {
-      last.halves += 1;
-      return;
-    }
     const toJunction = metresToJunction(index, way, way.nodes.indexOf(node));
     const isSignalledHere = signalled.has(node);
+    const isMidBlock = !crossingPoints.has(node);
+    const last = crossings.at(-1);
+    // The other half of the same dual carriageway, just after: one crossing of the road, as good
+    // as its worse half.
+    const isOtherHalf =
+      last &&
+      last.road === roadOf(way) &&
+      along - last.at < SAME_CROSSING_METRES &&
+      halves.has(way.id) &&
+      last.ways.every((id) => halves.has(id) && id !== way.id);
+    if (isOtherHalf) {
+      last.ways.push(way.id);
+      last.halves += 1;
+      last.isMidBlock ||= isMidBlock;
+      last.isSignalled &&= isSignalledHere;
+      last.toJunction =
+        last.toJunction === null || toJunction === null
+          ? null
+          : Math.max(last.toJunction, Math.round(toJunction));
+      return;
+    }
     crossings.push({
-      road,
+      road: roadOf(way),
       at: along,
       toJunction: toJunction === null ? null : Math.round(toJunction),
       isSignalled: isSignalledHere,
-      isMidBlock: toJunction === null && !isSignalledHere,
+      isMidBlock,
       halves: 1,
+      ways: [way.id],
     });
   };
 
@@ -213,7 +143,11 @@ export function analyseWalk(index, walk) {
     if (shared.some((way) => FOOTLIKE.has(way.highway) && way.isBridge)) {
       for (const way of shared) if (way.isBridge) footbridges.add(way.name || `way ${way.id}`);
     }
-    if (shared.some((way) => TRUNK.has(way.highway) && !way.isBridge)) alongTrunkMetres += step;
+    // A flyover is a trunk road too.
+    if (shared.some((way) => TRUNK.has(way.highway))) alongTrunkMetres += step;
+    for (const road of new Set(shared.filter((w) => BIG.has(w.highway)).map(roadOf))) {
+      alongBig.set(road, (alongBig.get(road) ?? 0) + step);
+    }
     if (i > 0 && i < walk.length - 1) {
       const passing = [];
       for (const way of waysAt(node).filter((w) => BIG.has(w.highway) && !w.isBridge)) {
@@ -228,9 +162,7 @@ export function analyseWalk(index, walk) {
           const stepped = onBig.get(way);
           onBig.delete(way);
           // The same road, split into another way: still on its line.
-          const sameRoad = shared.find(
-            (other) => BIG.has(other.highway) && other.name === way.name,
-          );
+          const sameRoad = shared.find((o) => BIG.has(o.highway) && roadOf(o) === roadOf(way));
           if (sameRoad) onBig.set(sameRoad, stepped);
           else if (along - stepped.at <= STEP_METRES) {
             // Judged by the line it stepped onto, so a road drawn in pieces either way agrees.
@@ -240,7 +172,6 @@ export function analyseWalk(index, walk) {
           }
         }
       }
-      const roadOf = (way) => way.name || way.highway;
       const fromBig = waysAt(node).filter(
         (way) => BIG.has(way.highway) && !way.isBridge && way.nodes.includes(previous),
       );
@@ -264,5 +195,6 @@ export function analyseWalk(index, walk) {
     crossings,
     footbridges: [...footbridges],
     alongTrunkMetres: Math.round(alongTrunkMetres),
+    alongMetres: Object.fromEntries([...alongBig].map(([road, m]) => [road, Math.round(m)])),
   };
 }

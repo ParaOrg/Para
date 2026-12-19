@@ -33,11 +33,13 @@ osmium tags-filter --overwrite box.osm.pbf \
   -o graph/graph.osm.pbf
 rm -f box.osm.pbf
 osmium add-locations-to-ways --overwrite graph/graph.osm.pbf -f opl -o ways.opl
+# The halves of dual carriageways and the crossing points, which the profile reads.
+node "$root/scripts/router/road-facts.mjs" ways.opl graph/road-facts.txt
 
 docker pull -q "$image" > /dev/null
 run() { docker run --rm -v "$work/graph:/data" -v "$root/router:/profiles:ro" "$image" "$@"; }
 run osrm-extract -p /profiles/para-foot.lua /data/graph.osm.pbf
 run osrm-partition /data/graph.osrm
 run osrm-customize /data/graph.osrm
-rm -f graph/graph.osm.pbf
+rm -f graph/graph.osm.pbf graph/road-facts.txt
 echo "Built $(du -sh graph | cut -f1) of graph in $work/graph"

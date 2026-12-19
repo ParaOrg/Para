@@ -6,7 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { analyseWalk, readWays } from '../../scripts/router/walk-crossings.mjs';
+import { readWays } from '../../scripts/router/road-facts.mjs';
+import { analyseWalk, withRoadFacts } from '../../scripts/router/walk-crossings.mjs';
 
 // Taft runs east along y=14.6 from x=121.000 to x=121.010 (one degree of x is about 107 km).
 // Side streets meet it at n2 (121.001). A footway crosses it mid-block at n7 (121.005), a
@@ -31,9 +32,20 @@ const OPL = [
   'w14 v1 dV c0 t i0 u Thighway=footway Nn33x121.031y14.599,n31x121.031y14.6,n34x121.031y14.601',
   'w15 v1 dV c0 t i0 u Thighway=primary,name=Aurora Nn35x121.0305y14.6005,n31x121.031y14.6',
   'w16 v1 dV c0 t i0 u Thighway=primary,name=Ortigas Nn31x121.031y14.6,n36x121.0312y14.6015',
+  // Roxas is a dual carriageway: its eastbound half on y=14.6, its westbound one 44 m north. Side
+  // Street meets the eastbound half only, at n42; a footway crosses both halves there.
+  'w40 v1 dV c0 t i0 u Thighway=primary,oneway=yes,name=Roxas Nn49x121.04y14.6,n42x121.045y14.6,n50x121.05y14.6',
+  'w41 v1 dV c0 t i0 u Thighway=primary,oneway=yes,name=Roxas Nn47x121.05y14.6004,n44x121.045y14.6004,n48x121.04y14.6004',
+  'w42 v1 dV c0 t i0 u Thighway=residential,name=Side Nn43x121.045y14.599,n42x121.045y14.6',
+  'w43 v1 dV c0 t i0 u Thighway=footway Nn42x121.045y14.6,n45x121.045y14.6002,n44x121.045y14.6004,n46x121.045y14.6008',
+  // Mabini, a two-way road: Cross Street crosses it at n52, a footway 35 m east at n53.
+  'w50 v1 dV c0 t i0 u Thighway=primary,name=Mabini Nn51x121.06y14.6,n52x121.061y14.6,n53x121.06133y14.6,n54x121.065y14.6',
+  'w51 v1 dV c0 t i0 u Thighway=residential,name=Cross Nn55x121.061y14.599,n52x121.061y14.6,n56x121.061y14.60005',
+  'w52 v1 dV c0 t i0 u Thighway=footway Nn56x121.061y14.60005,n57x121.06133y14.60005',
+  'w53 v1 dV c0 t i0 u Thighway=footway Nn57x121.06133y14.60005,n53x121.06133y14.6,n58x121.06133y14.599',
 ];
 
-const index = await readWays(OPL);
+const index = withRoadFacts(await readWays(OPL));
 
 test('a walk straight across at a junction crosses once, at it', () => {
   const { crossings } = analyseWalk(index, [4, 2, 5]);
@@ -100,4 +112,28 @@ test('a footbridge is named, and never counted as a ground crossing', () => {
 test('metres along a trunk road are counted', () => {
   const { alongTrunkMetres } = analyseWalk(index, [20, 21, 22]);
   assert.ok(alongTrunkMetres > 200 && alongTrunkMetres < 230, `${alongTrunkMetres}`);
+});
+
+test('both halves of a dual carriageway are one crossing, as good as its worse half', () => {
+  // At Side Street's junction on the eastbound half, then mid-block on the westbound half.
+  const { crossings } = analyseWalk(index, [43, 42, 45, 44, 46]);
+  assert.equal(crossings.length, 1);
+  assert.equal(crossings[0].halves, 2);
+  assert.equal(crossings[0].isMidBlock, true);
+});
+
+test('a road crossed at a junction and back mid-block nearby is two crossings', () => {
+  const { crossings } = analyseWalk(index, [55, 52, 56, 57, 53, 58]);
+  assert.deepEqual(
+    crossings.map(({ road, isMidBlock }) => [road, isMidBlock]),
+    [
+      ['Mabini', false],
+      ['Mabini', true],
+    ],
+  );
+});
+
+test("metres along each big road's line are counted", () => {
+  const { alongMetres } = analyseWalk(index, [4, 2, 16, 3, 15]);
+  assert.ok(alongMetres['Taft Avenue'] > 50 && alongMetres['Taft Avenue'] < 58);
 });

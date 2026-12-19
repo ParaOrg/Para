@@ -47,7 +47,12 @@
     "to": [121.0532, 14.6197],
     "note": "across EDSA, a trunk road: its footbridge",
     "maxMetres": 750,
-    "footbridge": "Araneta - Cubao Footbridge"
+    "footbridge": "Araneta - Cubao Footbridge",
+    "crossesNever": ["EDSA"],
+    "passesNear": {
+      "name": "Araneta - Cubao Footbridge",
+      "metres": 15
+    }
   },
   {
     "id": "parks-and-wildlife-to-quezon-ave",
@@ -55,7 +60,8 @@
     "to": [121.0457, 14.64934],
     "note": "the owner's park case; the phone's walk was a straight line",
     "maxMetres": 320,
-    "maxSnapMetres": [20, 20]
+    "maxSnapMetres": [20, 20],
+    "maxStraightRatio": 1.5
   },
   {
     "id": "parks-and-wildlife-to-elliptical-rd",
@@ -70,15 +76,17 @@
     "from": [121.0445, 14.6508],
     "to": [121.0457, 14.6475],
     "note": "from the park across Quezon Avenue",
-    "maxMetres": 750
+    "maxMetres": 750,
+    "neverAlong": ["Quezon Avenue"]
   },
   {
     "id": "malate-to-roxas-blvd",
     "from": [120.984, 14.572],
     "to": [120.98, 14.5718],
-    "note": "across Roxas Boulevard, a trunk road, at its signalled crossing: the Filipino-American Friendship Footbridge adds 233 m, over the 200 m a footbridge may add",
+    "note": "across Roxas Boulevard, a trunk road, at its signalled crossing between junctions: the Filipino-American Friendship Footbridge adds 233 m, over the 200 m a footbridge may add",
     "maxMetres": 1350,
-    "crossesOnce": ["Roxas Boulevard"]
+    "crossesOnce": ["Roxas Boulevard"],
+    "signalledBetween": ["Roxas Boulevard"]
   },
   {
     "id": "across-espana-at-ust",
@@ -86,7 +94,8 @@
     "to": [120.9912, 14.6098],
     "note": "across España, a primary road: its footbridge",
     "maxMetres": 430,
-    "footbridge": "Frassati Link Bridge"
+    "footbridge": "Frassati Link Bridge",
+    "crossesNever": ["España Boulevard"]
   },
   {
     "id": "across-taft-at-vito-cruz",
@@ -94,7 +103,8 @@
     "to": [120.9935, 14.5615],
     "note": "across Taft Avenue at Pablo Ocampo: once, at the junction",
     "maxMetres": 540,
-    "crossesOnce": ["Taft Avenue"]
+    "crossesOnce": ["Taft Avenue"],
+    "neverAlong": ["Taft Avenue"]
   },
   {
     "id": "across-lacson-at-espana",
