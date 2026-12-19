@@ -1,20 +1,26 @@
 /*
- * The middle in sight's ghost (middle-ghost.tsx), walking while the map moves: its scalloped hem,
- * wider than the ghost and clipped to it, slides one scallop on and over again, so the scallops
- * ripple along its foot as a step would. Still at rest and under reduced motion. Only a transform
- * animates, so the walk costs the map nothing. Its 0.36 s is a stride, a looping gait, not one of
- * the tokens' transitions (tokens.css), which each move a thing once.
+ * The middle in sight's ghost (middle-ghost.tsx), blown while the map moves: it sways from its
+ * head, its swept body leaning a little one way and back, as a sheet in the wind. Still at rest
+ * and under reduced motion. Only a transform animates, so the wind costs the map nothing. Its
+ * 1.2 s is a sway, a looping motion, not one of the tokens' transitions (tokens.css), which each
+ * move a thing once.
  */
-[data-moving] .middle-ghost-hem {
-  animation: middle-ghost-walk 0.36s linear infinite;
+.middle-ghost-blown {
+  transform-origin: 7px 4px;
 }
-@keyframes middle-ghost-walk {
+[data-moving] .middle-ghost-blown {
+  animation: middle-ghost-wind 1.2s ease-in-out infinite alternate;
+}
+@keyframes middle-ghost-wind {
+  from {
+    transform: skewX(-4deg) rotate(-2deg);
+  }
   to {
-    transform: translateX(-3px);
+    transform: skewX(4deg) rotate(2deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-moving] .middle-ghost-hem {
+  [data-moving] .middle-ghost-blown {
     animation: none;
   }
 }

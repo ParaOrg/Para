@@ -50,7 +50,8 @@ const markerOf = (canvasElement: HTMLElement) =>
 /** The ghost's body, whose opacity says solid or see-through. */
 const bodyOf = (canvasElement: HTMLElement) =>
   canvasElement.querySelector('[data-testid="middle-in-sight-ghost"] svg');
-const hemOf = (canvasElement: HTMLElement) => canvasElement.querySelector('.middle-ghost-hem');
+/** The ghost blown to the side, drawn only while the map moves. */
+const blownOf = (canvasElement: HTMLElement) => canvasElement.querySelector('.middle-ghost-blown');
 /** How big a flight draws the ghost now. */
 const scaleOf = (ghost: HTMLElement | null) =>
   Number(/scale\(([^)]+)\)/.exec(ghost?.style.transform ?? '')?.[1] ?? 1);
@@ -66,7 +67,7 @@ const fly = (ghost: HTMLElement | null, flight: 'out' | 'home', onDone: () => vo
 
 /**
  * The map moved and at rest: the ghost, 28 px, solid, at the middle of the map above the sheet,
- * its hem still, no ring round it, and a tap on it going through to the map.
+ * upright and still, no ring round it, and a tap on it going through to the map.
  */
 export const GhostAtRest: Story = {
   play: async ({ canvasElement }) => {
@@ -77,20 +78,21 @@ export const GhostAtRest: Story = {
     await expect(ghost && getComputedStyle(ghost).pointerEvents).toBe('none');
     const body = bodyOf(canvasElement);
     await expect(body && getComputedStyle(body).opacity).toBe('1');
-    const hem = hemOf(canvasElement);
-    await expect(hem && getComputedStyle(hem).animationName).toBe('none');
+    const blown = blownOf(canvasElement);
+    await expect(blown && getComputedStyle(blown).display).toBe('none');
   },
 };
 
-/** The map moving: the ghost see-through, its hem walking, till the map rests. */
+/** The map moving: the ghost see-through, blown to the side and swaying, till the map rests. */
 export const GhostMoving: Story = {
   play: async ({ canvasElement }) => {
     // What a move's start writes, with no map here to move.
     markerOf(canvasElement)?.toggleAttribute('data-moving', true);
     const body = bodyOf(canvasElement);
     await waitFor(() => expect(body && getComputedStyle(body).opacity).toBe('0.5'));
-    const hem = hemOf(canvasElement);
-    await expect(hem && getComputedStyle(hem).animationName).toBe('middle-ghost-walk');
+    const blown = blownOf(canvasElement);
+    await expect(blown && getComputedStyle(blown).display).not.toBe('none');
+    await expect(blown && getComputedStyle(blown).animationName).toBe('middle-ghost-wind');
   },
 };
 

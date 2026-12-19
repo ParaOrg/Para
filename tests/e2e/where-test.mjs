@@ -567,7 +567,7 @@ check(
 // The commuter drags the map: it lets go. A tap comes back.
 /**
  * Which point the page works from, as drawn (placeholder looks): at the middle (MiddleInSight), the
- * ghost with the commuter's dot's eyes looking about, solid at rest and see-through and walking
+ * ghost with the commuter's dot's eyes looking about, solid and upright at rest and see-through and blown
  * while the map moves, and whether a flight draws it elsewhere; and the commuter's dot alive or
  * dead (data-in-use, LocatorOnMap): solid, grey, its eyes an X each, still.
  */
@@ -593,10 +593,10 @@ const inUse = () =>
     return {
       ghost: isShown(ghost),
       ghostOpacity: ghost ? Number(getComputedStyle(ghost.querySelector('svg')).opacity) : null,
-      isWalking:
-        !!ghost &&
-        getComputedStyle(ghost.querySelector('.middle-ghost-hem')).animationName ===
-          'middle-ghost-walk',
+      isBlown:
+        isShown(ghost?.querySelector('.middle-ghost-blown')) &&
+        getComputedStyle(ghost.querySelector('.middle-ghost-blown')).animationName ===
+          'middle-ghost-wind',
       isFlying: !!dot?.style.transform,
       ghostEyes: ghost?.querySelectorAll('.locator-eye').length ?? 0,
       ghostLook: ghost?.querySelector('.locator-eyes')
@@ -643,11 +643,11 @@ check(
   (await firstSeen)?.isFlying === true,
   JSON.stringify(await firstSeen),
 );
-// Held mid-drag: the ghost see-through, walking, its eyes looking about, the map not yet at rest.
+// Held mid-drag: the ghost see-through, blown and swaying, its eyes looking about, the map not yet at rest.
 const isGhost = (look) =>
   look.ghost &&
   look.ghostOpacity <= 0.55 &&
-  look.isWalking &&
+  look.isBlown &&
   look.ghostEyes === 2 &&
   look.ghostLook === 'locator-glance';
 await until(async () => isGhost(await inUse()), 2000);
@@ -683,7 +683,7 @@ const letGo = () =>
   });
 await until(async () => (await mode()) === 'TrackOwnLocation', 3000);
 check(
-  '  mid-drag, the ghost see-through and walking, with eyes that look about',
+  '  mid-drag, the ghost see-through and blown, swaying, with eyes that look about',
   isGhost(midDrag),
   JSON.stringify(midDrag),
 );
@@ -691,7 +691,7 @@ check(
 const isFromMiddle = (look) =>
   look.ghost &&
   look.ghostOpacity >= 0.99 &&
-  !look.isWalking &&
+  !look.isBlown &&
   !look.isFlying &&
   look.own === 'false' &&
   look.ownOpacity >= 0.99 &&
@@ -700,7 +700,7 @@ const isFromMiddle = (look) =>
   look.isStill;
 await until(async () => isFromMiddle(await inUse()), 3000);
 check(
-  "  at rest, the ghost solid, its hem still; and the commuter's own dot dead, grey with X eyes, the routes near no longer theirs",
+  "  at rest, the ghost solid, upright and still; and the commuter's own dot dead, grey with X eyes, the routes near no longer theirs",
   isFromMiddle(await inUse()),
   `${JSON.stringify(await inUse())}; let go: ${JSON.stringify(await letGo())}`,
 );
