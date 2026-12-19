@@ -27,15 +27,35 @@ const isCrossEyed = (canvasElement: HTMLElement) =>
     (eye) => getComputedStyle(eye, '::before').content !== 'none',
   );
 
-/** Whether the dot's body, drawn purple, is the disabled grey (content-disabled) instead. */
-const isGrey = (canvasElement: HTMLElement) => {
-  const body = canvasElement.querySelector('.locator-dot .bg-brand-surface');
+const GREY = 'var(--color-content-disabled)';
+
+/** What `css` computes to as a colour, to compare with what a part is drawn in. */
+const colourOf = (canvasElement: HTMLElement, css: string) => {
   const probe = document.createElement('span');
-  probe.style.color = 'var(--color-content-disabled)';
+  probe.style.color = css;
   canvasElement.append(probe);
-  const grey = getComputedStyle(probe).color;
+  const colour = getComputedStyle(probe).color;
   probe.remove();
-  return !!body && getComputedStyle(body).backgroundColor === grey;
+  return colour;
+};
+
+/**
+ * Whether each part is drawn in the disabled grey (content-disabled): the dot's body, drawn
+ * purple, and its accuracy circle's edge and its beam, drawn blue.
+ */
+const greyParts = (canvasElement: HTMLElement) => {
+  const look = (selector: string) => {
+    const part = canvasElement.querySelector(selector);
+    return part ? getComputedStyle(part) : null;
+  };
+  const grey = colourOf(canvasElement, GREY);
+  return {
+    body: look('.locator-dot .bg-brand-surface')?.backgroundColor === grey,
+    circle:
+      look('[data-part="circle"]')?.borderTopColor ===
+      colourOf(canvasElement, `color-mix(in oklab, ${GREY} 75%, transparent)`),
+    beam: look('.text-map-locator-indicator-overlay-border')?.color === grey,
+  };
 };
 
 /** On the commuter's dot while the routes near are theirs: alive, as drawn. */
@@ -47,14 +67,14 @@ export const Alive: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(isCrossEyed(canvasElement)).toBe(false);
-    await expect(isGrey(canvasElement)).toBe(false);
+    await expect(greyParts(canvasElement)).toEqual({ body: false, circle: false, beam: false });
   },
 };
 
 /**
  * On the commuter's dot while the routes near follow the map's middle (`data-in-use="false"` on
- * the marker): dead, grey (content-disabled) and still, an X for each eye, not faded. A
- * placeholder look.
+ * the marker): dead, grey (content-disabled) with its accuracy circle and beam, still, an X for
+ * each eye, not faded. A placeholder look.
  */
 export const Dead: Story = {
   render: () => (
@@ -64,7 +84,7 @@ export const Dead: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(isCrossEyed(canvasElement)).toBe(true);
-    await expect(isGrey(canvasElement)).toBe(true);
+    await expect(greyParts(canvasElement)).toEqual({ body: true, circle: true, beam: true });
     const eyes = canvasElement.querySelector('.locator-eyes');
     await expect(eyes && getComputedStyle(eyes).animationName).toBe('none');
   },

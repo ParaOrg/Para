@@ -577,11 +577,17 @@ const inUse = () =>
     const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
     const body = own?.querySelector('.locator-dot .bg-brand-surface');
     const eye = own?.querySelector('.locator-eye');
-    const probe = document.createElement('span');
-    probe.style.color = 'var(--color-content-disabled)';
-    document.body.append(probe);
-    const disabled = getComputedStyle(probe).color;
-    probe.remove();
+    const colourOf = (css) => {
+      const probe = document.createElement('span');
+      probe.style.color = css;
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    };
+    const disabled = colourOf('var(--color-content-disabled)');
+    const circle = own?.querySelector('[data-part="circle"]');
+    const beam = own?.querySelector('.text-map-locator-indicator-overlay-border');
     return {
       solid: isShown(dot?.firstElementChild),
       ghost: isShown(ghost),
@@ -592,6 +598,12 @@ const inUse = () =>
       own: own?.getAttribute('data-in-use') ?? null,
       ownOpacity: own ? Number(getComputedStyle(own).opacity) : null,
       isGrey: !!body && getComputedStyle(body).backgroundColor === disabled,
+      // Its accuracy circle's edge (75% as its blue is) and its beam, when drawn: null when not.
+      isCircleGrey: circle
+        ? getComputedStyle(circle).borderTopColor ===
+          colourOf('color-mix(in oklab, var(--color-content-disabled) 75%, transparent)')
+        : null,
+      isBeamGrey: beam ? getComputedStyle(beam).color === disabled : null,
       isCrossEyed: !!eye && getComputedStyle(eye, '::before').content !== 'none',
       isStill:
         !!own && getComputedStyle(own.querySelector('.locator-eyes')).animationName === 'none',
@@ -748,6 +760,15 @@ check(
 );
 // The phone's compass, facing east-south-east.
 await face(page, 120);
+await until(async () => (await inUse()).isBeamGrey !== null, 3000);
+check(
+  '  still dead, its accuracy circle and the beam a heading draws are grey too',
+  await until(async () => {
+    const look = await inUse();
+    return look.isCircleGrey === true && look.isBeamGrey === true;
+  }, 3000),
+  JSON.stringify(await inUse()),
+);
 await button.click();
 await until(async () => (await mode()) === 'TrackedLocation', 3000);
 await mapIdle(page);
@@ -757,7 +778,13 @@ check(
   `${await mode()}, ${(await centred(page, p)).toFixed(1)} px off`,
 );
 const isFromCommuter = (look) =>
-  !look.solid && !look.ghost && look.own === 'true' && !look.isGrey && !look.isCrossEyed;
+  !look.solid &&
+  !look.ghost &&
+  look.own === 'true' &&
+  !look.isGrey &&
+  !look.isCircleGrey &&
+  !look.isBeamGrey &&
+  !look.isCrossEyed;
 await until(async () => isFromCommuter(await inUse()), 3000);
 check(
   '  their dot alive again, as drawn, and no middle dot',

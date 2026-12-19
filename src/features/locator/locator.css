@@ -411,3 +411,15 @@
 [data-in-use='false'] .locator-dot .locator-eye::after {
   rotate: -45deg;
 }
+/*
+ * Its accuracy circle and beam go the same grey, at the strengths their blue is drawn at
+ * (locator-indicator-overlay.tsx): the circle's edge at 75%, its fill at 15%, the beam by its
+ * colour, found by its utility.
+ */
+[data-in-use='false'] [data-part='circle'] {
+  border-color: color-mix(in oklab, var(--color-content-disabled) 75%, transparent);
+  background-color: color-mix(in oklab, var(--color-content-disabled) 15%, transparent);
+}
+[data-in-use='false'] .text-map-locator-indicator-overlay-border {
+  color: var(--color-content-disabled);
+}
