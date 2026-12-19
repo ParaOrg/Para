@@ -1768,8 +1768,8 @@ check(
   ),
 );
 check(
-  '  its line split where it is boarded: the pale behind meets the walk',
-  !!opened4 && opened4.pale.some((path) => metres(path.at(-1), opened4.walk.at(-1)) < 5),
+  '  its line split where it is boarded: the pale behind, the walk at its kerb on the right',
+  !!opened4 && opened4.pale.some((path) => onKerb(path, opened4.walk.at(-1))),
   JSON.stringify(
     opened4 && { walkEnd: opened4.walk.at(-1), paleEnds: opened4.pale.map((p) => p.at(-1)) },
   ),
