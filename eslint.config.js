@@ -95,6 +95,7 @@ const SOURCE = [
   'scripts/**/*.ts',
   'workers/tiles/src/**/*.ts',
   'workers/site/src/**/*.ts',
+  'workers/walk/src/**/*.ts',
 ];
 
 // The MapLibre Map methods the suites call that return the map itself (an esquery regex): see the
@@ -512,6 +513,7 @@ export default defineConfig([
       // The Workers runtime requires a default export.
       'workers/tiles/src/index.ts',
       'workers/site/src/index.ts',
+      'workers/walk/src/index.ts',
     ],
     rules: {
       'import-x/no-default-export': 'off',
