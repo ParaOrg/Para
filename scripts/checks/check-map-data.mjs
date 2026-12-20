@@ -420,18 +420,26 @@ export function checkMapData(file) {
             `${name}: linked to "${hotspotLabel(s)}", which it stops at beside its line, but lines/${v.id}.json has no beside stretch for it, ` +
               'so the app paints no green there and prices no ride to it',
           );
-        // A row the line reaches, which the app must cut a ride at: the half metre either way
-        // above is for the studio's links, and a box 5.2 m from the published line is not passed.
+        // A row the line reaches that the app cuts no ride at: the half metre either way above is
+        // for the studio's links, and a box 5.2 m from the published line is not passed. A problem
+        // when the rule finds the box beside the line, so the publish owed it a stretch; otherwise
+        // (on the left, at a sharp turn, a train's) no publish can mend it, and the owner's to look at.
         else if (
           isHonoured &&
           v.pass !== undefined &&
           !endPlaces.has(placeKey(s)) &&
           !appCutsAt(v, line, s, stops, hotspotById)
-        )
-          problems.push(
-            `${name}: linked to "${hotspotLabel(s)}", but its published line passes no box of the place within ${PASS_WITHIN_M} m ` +
-              `and lines/${v.id}.json lists no beside stretch for the place, so the app prices no ride to it`,
-          );
+        ) {
+          const uncut = `${name}: linked to "${hotspotLabel(s)}", but its published line passes no box of the place within ${PASS_WITHIN_M} m`;
+          if (isBeside(BESIDE_WITHIN_M - PUBLISHED_WITHIN_M))
+            problems.push(
+              `${uncut}, and lines/${v.id}.json lists no beside stretch for the place, which it stops at beside its line, so the app prices no ride to it`,
+            );
+          else
+            warnings.push(
+              `${uncut} nor stops beside it by the rule, so the app prices no ride to it; move the box onto the line, or unlink it`,
+            );
+        }
         if (!isHonoured) {
           warnings.push(
             `${name}: linked to "${hotspotLabel(s)}" but the line never comes within ${PASS_WITHIN_M} m of its box ` +

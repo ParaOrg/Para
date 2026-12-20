@@ -7,6 +7,7 @@ import { placeKey } from './places';
 import type { ServedRoute } from './routes';
 import { inPassingOrder, listedAlong, passedAlong } from './timeline';
 import { PASS_WITHIN_M, firstNearIndex } from '../geo/pass';
+import { passStretches } from '../geo/pass-runs';
 import type { Ring } from '../geo/ring';
 
 export type { TravelEnds } from './beside-source';
@@ -51,18 +52,24 @@ export function hintuansAlong<S extends Hotspot>(
 
 /**
  * The beside rule as a page registers it (beside-source.ts): the beside stops
- * of a line. Which places are passed, and so have none, is judged on
- * `passLine`: the line itself, but for the publish, which judges on the full
- * line and passes on the thinned one, as the app does (beside-file.ts).
+ * of a line, of the places it passes no box of (placesPassed). The publish,
+ * which judges on the full line, gives `passLine`, the thinned line the app
+ * cuts on, and a place is passed when the app's own 5 m stretches find a box
+ * of it there (passStretches, as rideCut reads them), so no place is left
+ * with neither a pass nor a beside stop (beside-file.ts).
  */
 export function besideStops(
   line: readonly LngLat[],
   hotspots: readonly Hotspot[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
-  passLine: readonly LngLat[] = line,
+  passLine?: readonly LngLat[],
 ): BesideStop[] {
-  return besideFrom(line, hotspots, route, ends, passLine);
+  if (!passLine) return besideFrom(line, hotspots, route, ends);
+  const cut = hotspots.filter(
+    (o) => listedAlong(o, route) && passStretches(passLine, hotspotRing(o)).length > 0,
+  );
+  return besideFrom(line, hotspots, route, ends, new Set(cut.map(placeKey)));
 }
 
 /**
@@ -88,20 +95,16 @@ export function placesPassed(
   return new Set(passed.map(placeKey));
 }
 
-/**
- * The boxes the line stops at beside it, of the places none of whose boxes
- * `passLine` passes: the line itself, but for the publish (besideStops).
- */
+/** The boxes the line stops at beside it, of the places not `passed`: by default, those it passes no box of. */
 function besideFrom<S extends Hotspot>(
   line: readonly LngLat[],
   hotspots: readonly S[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
-  passLine: readonly LngLat[] = line,
+  passed: ReadonlySet<string> = placesPassed(line, hotspots, route),
 ): { hotspot: S; index: number; from: number; to: number }[] {
   const side = besideSide(line, route, ends);
   if (!side) return [];
-  const passed = placesPassed(passLine, hotspots, route);
   return hotspots.flatMap((hotspot) => {
     if (passed.has(placeKey(hotspot))) return [];
     const found = besideOf(line, hotspotRing(hotspot), hotspot, route, ends, side);
