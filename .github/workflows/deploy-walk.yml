@@ -64,12 +64,12 @@ jobs:
           # would send as empty files: osrm-routed then stops at "fileIndex mapping failed".
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/walk/graph"
           mv "$RUNNER_TEMP/walk/graph" workers/walk/graph
-      # The container gets what a `basic` instance has (1 GiB, 1/4 vCPU), so the suite also proves
+      # The container gets what a `basic` instance has (1 GiB with no swap, 1/4 vCPU), so the suite also proves
       # the graph loads and answers within it.
       - name: Build the image and start it
         run: |
           docker build -t para-walk-check -f workers/walk/Dockerfile workers/walk/graph
-          docker run -d --name walk --memory 1g --cpus 0.25 -p 5000:5000 para-walk-check
+          docker run -d --name walk --memory 1g --memory-swap 1g --cpus 0.25 -p 5000:5000 para-walk-check
           for _ in $(seq 1 120); do
             curl -fs -o /dev/null "http://127.0.0.1:5000/nearest/v1/foot/120.9837,14.5987" && exit 0
             sleep 1
