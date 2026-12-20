@@ -1,9 +1,10 @@
-import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
+import type { MapGeoJSONFeature, MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 
 import { clearlyNearest } from './clearly-nearest';
 import { areHotspotsTappable } from './hotspot-tappable';
 import { hoverLayer } from './hover-query';
 import { LAYERS } from './layers';
+import { takesTap } from './route-tappable';
 
 /**
  * How big a tap is, and what it lands on. A finger covers far more of the map than a mouse pointer
@@ -61,13 +62,14 @@ export function tapBox(
  * a keyboard with a trackpad attached), so such a pointer gets its hand without
  * a reload. Once bound, the pair stays until the returned undo, the pointer
  * gone again or not: unbound while the hand showed, the hand would come back
- * with the next pointer over nothing. Without matchMedia it is bound at once.
+ * with the next pointer over nothing. Without matchMedia it is bound at once. `keep` as hoverLayer.
  */
 export function bindHover(
   map: MapLibreMap,
   layer: string,
   enter: (e: MapMouseEvent) => void,
   leave: (e: MapMouseEvent) => void,
+  keep?: (feature: MapGeoJSONFeature) => boolean,
 ): () => void {
   const query =
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -77,7 +79,7 @@ export function bindHover(
   const bind = () => {
     if (unbind || (query && !query.matches)) return;
     query?.removeEventListener('change', bind);
-    unbind = hoverLayer(map, layer, enter, leave);
+    unbind = hoverLayer(map, layer, enter, leave, keep);
   };
   bind();
   if (!unbind) query?.addEventListener('change', bind);
@@ -166,7 +168,8 @@ function queryTargets(
     areHotspotsTappable(map) ? idsInOrder(features(HOTSPOT_TAP_LAYERS, where)) : [];
   const inside = hotspots([point.x, point.y]);
   if (inside.length > 0) return { routeIds: [], routeKeys: [], hotspotIds: inside };
-  const routes = clearlyNearest(map, point, features([ROUTES_HIT_LAYER]));
+  const lines = features([ROUTES_HIT_LAYER]).filter((f) => takesTap(map, f));
+  const routes = clearlyNearest(map, point, lines);
   if (routes.length > 0)
     return {
       routeIds: idsInOrder(routes),

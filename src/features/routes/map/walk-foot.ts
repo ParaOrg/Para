@@ -1,9 +1,29 @@
-import type { MapLibreMap } from 'maplibre-gl';
+import type { MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 
+/*
+ * The foot along a walked line (Lakad): the contributor page's recording draws it, and the public
+ * map's walk to a route near, so a walk looks the same on both.
+ */
+
 /** The foot drawn along a walked line. */
-export const FOOT_IMAGE = 'recording-trail-foot';
+export const FOOT_IMAGE = 'walk-foot';
+
+/** A walked line's dash and gap, in line widths, before its round caps. */
+export const WALK_DASH = [0.5, 2];
+
+/** A foot every so often along a walked line, its toes turned the way the line runs. */
+export const FEET_LAYOUT = {
+  'symbol-placement': 'line',
+  'symbol-spacing': 80,
+  'icon-image': FOOT_IMAGE,
+  'icon-rotate': 90,
+  'icon-rotation-alignment': 'map',
+  'icon-keep-upright': false,
+  'icon-allow-overlap': true,
+  'icon-ignore-placement': true,
+} as const satisfies SymbolLayerSpecification['layout'];
 
 /** The Icon Set's `footsteps` (filled, stroke 2, radius 2, round join), on its 24 px grid. */
 const FOOTSTEPS = [

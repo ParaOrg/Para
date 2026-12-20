@@ -1,9 +1,10 @@
 import type { MapLibreMap, MapStyleImageMissingEvent } from 'maplibre-gl';
 import { useEffect } from 'react';
 
+import { FOOT_IMAGE, addFootImage } from '@/features/routes/map/walk-foot';
+
 import { addRecordingTrail, setRecordingTrail, type RecordingTrail } from './recording-trail';
 import { FLAG_IMAGE, addFlagImage } from './trail-flag';
-import { FOOT_IMAGE, addFootImage } from './trail-foot';
 
 /**
  * A contributor's recording drawn on `map` as it is made: walked runs dashed
