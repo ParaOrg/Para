@@ -76,7 +76,7 @@ src/
 └── assets/                     # Not yet: static images, icons. Today a feature keeps its own beside its code.
 ```
 
-Outside `src/`, `android/` is the contributor app's native Android project (Capacitor; ADR 0006). Edit it with `npx cap`, not by hand where Capacitor generates it. `.github/workflows/contributor-app.yml` builds it, and `vite.apk.config.ts` builds its web side.
+Outside `src/`, `android/` is the contributor app's native Android project (Capacitor; ADR 0006). Edit it with `npx cap`, not by hand where Capacitor generates it. `.github/workflows/contributor-app.yml` builds it, and `vite.apk.config.ts` builds its web side. `router/` is the walking router's own files, not app code: the OSRM foot profile (`para-foot.lua`), the pinned OSRM image and the walk cases. CI builds it into the walking service (`workers/walk/`; ADR 0018, `.scratch/walking-router/`).
 
 Create only the folders a feature actually needs. Don't scaffold empty ones. A small feature may stay flat, with no kind folders, until about 30 files (`locator` and `published-map` are flat).
 

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { mapAttribution, mapCredits } from '../../src/features/routes/map/map-attribution.ts';
 import { OPENFREEMAP_HOST } from '../../src/shared/config/basemap-host.ts';
 
-const OURS = 'https://tiles.para-commute.org';
+const OURS = 'https://tiles.para.ph';
 
 test("on Para's own tiles, the five rows in Figma's order, OpenMapTiles credited for the styles", () => {
   assert.deepEqual(
