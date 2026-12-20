@@ -21,7 +21,10 @@ import { metresOf, pointAlong } from '../geo/passes-along';
  * rule does not find beside the line (a link the studio wrote before a box
  * moved, say) gets none, and the map-data check warns of it. Each stretch
  * lies on the direction's own line, the thinned one its file brings, with its
- * ends in metres along it.
+ * ends in metres along it. Whether a place is passed, which leaves it no
+ * beside stop, is judged on that thinned line too, the one the app's 5 m pass
+ * reads, so a box the thinning moves past 5 m gets a beside stretch rather
+ * than neither.
  */
 export function besideForFile(
   v: Direction,
@@ -30,7 +33,7 @@ export function besideForFile(
 ): BesideStretch[] {
   const line = directionLine(v);
   if (!v.route || line.length < 2 || fullLine.length < 2) return [];
-  const judged = besideStops(fullLine, hotspots, v.route, travelEndsOf(v, hotspots));
+  const judged = besideStops(fullLine, hotspots, v.route, travelEndsOf(v, hotspots), line);
   const onLine = metresOnThinned(fullLine, line);
   const lineM = metresOf(line).at(-1) ?? 0;
   return judged.map(({ hotspot, from, to }) => {
