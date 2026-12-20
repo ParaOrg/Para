@@ -5,6 +5,8 @@ date: 2026-10-27
 
 # Para serves its own basemap
 
+> Amended 2026-12-18: with the site's move to `para.ph`, the tiles host in `.env.production` is `tiles.para.ph`, and `EXTRA_ORIGINS` names `https://para.ph`. `tiles.para-commute.org` keeps answering for 3 months, then goes (`.scratch/para-ph-domain/README.md`). The rest stands.
+
 Every commuter's map drew its streets, buildings and place names from
 OpenFreeMap (`tiles.openfreemap.org`): the Monochrome, Colour and Fiord designs
 are its Positron, Liberty and Fiord styles. OpenFreeMap is free, run on

@@ -1,21 +1,16 @@
 // The routes a commuter can catch near a point (src/features/routes/model/routes-nearby.ts, with
 // where each is boarded, boarding-places.ts) and which point the idle sheet offers them near
-// (nearby-from.ts): within 400 m only, nearest first, each route once, by the direction boarded
-// nearest, its own start included and never a box of the place it goes to; two at most; the map's
-// mode filter; when the point has moved enough to look again; the zoom past which nothing is
-// offered; and the ring a tilted map draws (src/features/routes/map/ground-ellipse.ts).
+// (nearby-from.ts): within 400 m only, a place or, for a route that stops anywhere, its line;
+// nearest first, each route once, by the direction boarded
+// nearest, its own start included and never a box of the place it goes to; every route near; the
+// map's mode filter; when the point has moved enough to look again; and which point is listed
+// from: the commuter, or the middle of the map in sight once they moved it, at any zoom.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/routes-nearby-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  NEARBY_MIN_ZOOM,
-  hasMovedEnough,
-  routesNearby,
-} from '../../src/features/routes/model/routes-nearby.ts';
+import { hasMovedEnough, routesNearby } from '../../src/features/routes/model/routes-nearby.ts';
 import { nearbyFrom } from '../../src/features/routes/model/nearby-from.ts';
-import { groundEllipse } from '../../src/features/routes/map/ground-ellipse.ts';
-import { OPENING_ZOOM } from '../../src/features/routes/map/opening-view.ts';
 
 const AT = [121.0, 14.6];
 /** About this many metres north of AT: a degree of latitude is about 111 km. */
@@ -37,25 +32,29 @@ const spot = (id, m, { kind = 'hintuan', informal = null } = {}) => ({
 /** A direction of route `route` from `head` to `tail` (turned when `reversed`), drawn unless not. */
 const dir = (
   id,
-  { route = `r-${id}`, head = 'h', tail = 't', reversed = false, drawn = true, loop = false } = {},
+  {
+    route = `r-${id}`,
+    head = 'h',
+    tail = 't',
+    reversed = false,
+    drawn = true,
+    loop = false,
+    mode = 'jeepney',
+    line = [
+      [121.0, 14.6],
+      [121.0, 14.61],
+    ],
+  } = {},
 ) => ({
   id,
   routeId: route,
   name: id,
   reversed,
   confidence: 'drawn',
-  shape: drawn
-    ? {
-        type: 'LineString',
-        coordinates: [
-          [121.0, 14.6],
-          [121.0, 14.61],
-        ],
-      }
-    : null,
+  shape: drawn ? { type: 'LineString', coordinates: line } : null,
   route: {
     signboard: null,
-    mode: 'jeepney',
+    mode,
     headHotspotId: loop ? null : head,
     tailHotspotId: loop ? null : tail,
     via: null,
@@ -176,10 +175,59 @@ test("the map's mode filter: only the rides it keeps", () => {
   assert.deepEqual(listing(result), [['h', ['bus']]]);
 });
 
-test('nothing within 400 m: nothing offered', () => {
+test('nothing within 400 m, no place and no line: nothing offered', () => {
   const hotspots = [spot('s500', 500), spot('s900', 900)];
-  const directions = hotspots.map((s) => dir(`d-${s.id}`, { head: s.id }));
+  const line = [north(500), north(1500)];
+  const directions = hotspots.map((s) => dir(`d-${s.id}`, { head: s.id, line }));
   assert.deepEqual(routesNearby(AT, hotspots, [], directions), []);
+});
+
+/** About this many metres east of AT, at its latitude. */
+const east = (m) => [121.0 + m / (111_195 * Math.cos((14.6 * Math.PI) / 180)), 14.6];
+/** A line running north–south `m` metres east of AT. */
+const lineEast = (m) => [
+  [east(m)[0], 14.59],
+  [east(m)[0], 14.61],
+];
+
+test('a jeepney whose line passes 100 m away is offered, though its nearest place is 600 m off', () => {
+  const hotspots = [spot('s600', 600)];
+  const jeep = dir('jeep', { head: 's600', line: lineEast(100) });
+  assert.deepEqual(listing(routesNearby(AT, hotspots, [], [jeep])), [['s600', ['jeep']]]);
+});
+
+test('a route boarded only at its places is not offered by its line', () => {
+  const hotspots = [spot('s600', 600)];
+  for (const mode of ['p2p', 'lrt', 'mrt', 'ferry', 'busway']) {
+    const v = dir(`v-${mode}`, { head: 's600', line: lineEast(100), mode });
+    assert.deepEqual(routesNearby(AT, hotspots, [], [v]), [], mode);
+  }
+});
+
+test('a route offered by its line goes in order of how near its line passes', () => {
+  const hotspots = [spot('s50', 50), spot('s300', 300), spot('s600', 600)];
+  const line = [north(-900), north(-600)];
+  const directions = [
+    dir('at50', { head: 's50', line }),
+    dir('at300', { head: 's300', line }),
+    dir('jeep', { head: 's600', line: lineEast(150) }),
+  ];
+  assert.deepEqual(listing(routesNearby(AT, hotspots, [], directions)), [
+    ['s50', ['at50']],
+    ['s600', ['jeep']],
+    ['s300', ['at300']],
+  ]);
+});
+
+test('a line passing beyond 400 m, or a mode the map hides, is not offered', () => {
+  const hotspots = [spot('s600', 600)];
+  const jeep = dir('jeep', { head: 's600', line: lineEast(450) });
+  assert.deepEqual(routesNearby(AT, hotspots, [], [jeep]), []);
+  const near = dir('near', { head: 's600', line: lineEast(100) });
+  assert.deepEqual(
+    routesNearby(AT, hotspots, [], [near], () => false),
+    [],
+  );
 });
 
 test('a busy corner offers every route near, each once, nearest first', () => {
@@ -215,40 +263,31 @@ test('the routes are looked for again after 50 m, or as location goes on or off'
   assert.equal(hasMovedEnough(null, null), false);
 });
 
-test('the circle offers routes from where the public map opens, on a first pan', () => {
-  assert.ok(NEARBY_MIN_ZOOM <= OPENING_ZOOM, `${NEARBY_MIN_ZOOM} over ${OPENING_ZOOM}`);
-});
-
 test('near the commuter while the camera is on them; else where the map was moved to', () => {
   const on = { hasFix: true, isOnCommuter: true, hasMovedMap: true };
   assert.equal(nearbyFrom(on), 'commuter');
-  assert.equal(nearbyFrom({ ...on, isOnCommuter: false }), 'circle');
+  assert.equal(nearbyFrom({ ...on, isOnCommuter: false }), 'middle');
   assert.equal(nearbyFrom({ ...on, isOnCommuter: false, hasMovedMap: false }), 'commuter');
-  assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: true }), 'circle');
+  assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: true }), 'middle');
   assert.equal(nearbyFrom({ hasFix: false, isOnCommuter: false, hasMovedMap: false }), null);
 });
 
-test('the ring: round on a flat map, squashed upright on a tilted one, turned with a skew', () => {
-  const close = (actual, expected) =>
-    assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} vs ${expected}`);
-  const flat = groundEllipse([100, 0], [0, -100]);
-  close(flat.rx, 100);
-  close(flat.ry, 100);
-  // Turned 30 degrees, still round.
-  const turned = groundEllipse(
-    [Math.cos(0.5) * 80, Math.sin(0.5) * 80],
-    [Math.sin(0.5) * 80, -Math.cos(0.5) * 80],
-  );
-  close(turned.rx, 80);
-  close(turned.ry, 80);
-  // Tilted half over: as wide, half as tall, not turned.
-  const tilted = groundEllipse([100, 0], [0, -50]);
-  close(tilted.rx, 100);
-  close(tilted.ry, 50);
-  close(tilted.turnDeg, 0);
-  // Squashed along the screen's height then turned a quarter: the long side stands upright.
-  const standing = groundEllipse([0, 100], [50, 0]);
-  close(standing.rx, 100);
-  close(standing.ry, 50);
-  close(Math.abs(standing.turnDeg), 90);
+test('a jeep is offered by the direction that leaves from near, not the one that ends there', () => {
+  // A route running between 1 km south and 600 m north, its line passing through AT: one way it
+  // ends here, the other starts here.
+  const hotspots = [spot('south', -1000), spot('north', 600)];
+  const there = dir('there', {
+    route: 'r',
+    head: 'south',
+    tail: 'north',
+    line: [north(-1000), AT],
+  });
+  const back = dir('back', {
+    route: 'r',
+    head: 'south',
+    tail: 'north',
+    reversed: true,
+    line: [AT, north(-1000)],
+  });
+  assert.deepEqual(listing(routesNearby(AT, hotspots, [], [there, back])), [['north', ['back']]]);
 });

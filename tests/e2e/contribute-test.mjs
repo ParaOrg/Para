@@ -846,7 +846,7 @@ const buttons = (page) =>
       dashes: paintOf('recording-trail-walk', 'line-dasharray'),
       cap: window.__map.getLayoutProperty('recording-trail-walk', 'line-cap'),
       foot: window.__map.getLayoutProperty('recording-trail-feet', 'icon-image'),
-      hasFoot: window.__map.hasImage('recording-trail-foot'),
+      hasFoot: window.__map.hasImage('walk-foot'),
     });
   });
   check(
@@ -857,7 +857,7 @@ const buttons = (page) =>
         walk: '#1447e6',
         dashes: [0.5, 2],
         cap: 'round',
-        foot: 'recording-trail-foot',
+        foot: 'walk-foot',
         hasFoot: true,
       }),
     paint,

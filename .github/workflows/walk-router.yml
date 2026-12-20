@@ -1,0 +1,75 @@
+# The walking router's proof (.scratch/walking-router/README.md, "How we prove it works"): on a
+# pull request that changes the profile, the walk cases or their scripts, build the graph from
+# Para's copy of the extract with router/para-foot.lua, start osrm-routed on the runner, and run
+# the walk suite (scripts/router/check-walks.mjs). Nothing is deployed and no secret is used. The
+# monthly deploy (deploy-walk.yml, a later PR) runs the same suite before it ships a graph.
+name: Walk router
+
+on:
+  pull_request:
+    paths:
+      - router/**
+      - scripts/router/**
+      - scripts/osm-mirror/fetch-extract.sh
+      - scripts/osm-mirror/mirror-file.mjs
+      - scripts/tiles/area.mjs
+      - .github/workflows/walk-router.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walk-router-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  suite:
+    name: Build the walk graph and run the walk suite
+    runs-on: ubuntu-latest
+    # The build takes about 3 minutes once the extract is in; getting it can take up to ~15 minutes
+    # per source when one stalls (fetch-extract.sh).
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      # From the runner's apt, as landmarks.yml and osm-mirror.yml take it: Ubuntu's release holds
+      # one version, and the suite reads only what osmium writes the same in every version (OPL).
+      - name: Install osmium-tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      # No actions/cache for the extract: Para's own copy (osm-mirror.yml) is the cache already,
+      # and a cached extract would hide the week's map from the suite.
+      - name: Build the graph
+        run: scripts/router/build-graph.sh "$RUNNER_TEMP/walk"
+      - name: Start osrm-routed
+        run: |
+          docker run -d --name routed -p 5000:5000 -v "$RUNNER_TEMP/walk/graph:/data:ro" \
+            "$(cat router/osrm-image.txt)" osrm-routed --algorithm mld /data/graph.osrm
+          for _ in $(seq 1 120); do
+            curl -fs -o /dev/null "http://127.0.0.1:5000/nearest/v1/foot/120.9837,14.5987" && exit 0
+            sleep 1
+          done
+          docker logs routed
+          exit 1
+      - name: Run the walk suite
+        run: |
+          { echo "## Walk suite"; echo; cat "$RUNNER_TEMP/walk/extract.txt"; echo; } >> "$GITHUB_STEP_SUMMARY"
+          node scripts/router/check-walks.mjs http://127.0.0.1:5000 router/walk-cases.json \
+            "$RUNNER_TEMP/walk/ways.opl" "$GITHUB_STEP_SUMMARY" "$RUNNER_TEMP/walks"
+      # Each walk as the suite saw it, for reading one that fails. Test points only, no commuter's.
+      - name: Keep the walks
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: walks
+          path: ${{ runner.temp }}/walks
+          retention-days: 14
+          if-no-files-found: ignore

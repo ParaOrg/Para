@@ -32,7 +32,6 @@ import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { followTrackpadWheel } from '@/features/routes/map/trackpad-wheel';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
 import type { MapCredits } from '@/features/routes/map/use-map-credits';
-import { useRouteCards } from '@/features/routes/map/use-route-cards';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { directionsAtHotspots } from '@/features/routes/model/directions-at';
@@ -60,7 +59,8 @@ import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full
 import { useCommuterWhere } from './use-commuter-where';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
-import { useRoutesNear } from './use-routes-near';
+import { usePublicRouteCards } from './use-public-route-cards';
+import { isGhostOut, useRoutesNear } from './use-routes-near';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
 /** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
@@ -121,23 +121,22 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   // At rest far out the routes alone, each the way round its list shows it (resting-map).
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
-  const near = useRoutesNear(); // Near the commuter, or round the centre circle (IdleSheet).
+  const locator = useRef<CommuterLocationHandle>(null); // "Turn on location"; the ghost's flights.
+  const near = useRoutesNear(locator); // Near the commuter, or the middle in sight (IdleSheet).
   const { where, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
-  const locator = useRef<CommuterLocationHandle>(null); // For "Turn on location" (ExploreCards).
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
 
-  // The route list, a hotspot's card, a trip from either, their camera and lit routes (useRouteCards).
-  const routeCards = useRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
+  // The route list, a hotspot's card, a trip from either or Routes near, their camera, lit routes.
+  const routeCards = usePublicRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
   const { cards, camera } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
   const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
 
-  // The commuter's position, dot and camera live in CommuterLocation, so a fix, the compass and
-  // the dot's moods render it alone. Its camera moves here, at this page's turn: after the cards'
-  // camera above, which a sheet set to another height moves in the same commit (commit-turn.ts).
+  // CommuterLocation holds the commuter's place, dot and camera: a fix, the compass and the dot's
+  // moods render it alone. Its camera moves at the page's turn, after the cards' (commit-turn.ts).
   const locatorTurn = useTurn();
   const offline = useOffline();
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
@@ -231,6 +230,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               onWhere={handleWhere}
               onNote={handleLocatorNote}
               onFollowingChange={near.handleFollowing}
+              isInUse={!isGhostOut(near, cards)}
             />
           }
           underCards={
@@ -333,7 +333,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
           places={nearPlaces}
           cards={cards}
           way={nearer.way}
-          onRoute={camera.openTrip}
+          camera={camera}
           onLocate={() => locator.current?.locate()}
         />
       </div>

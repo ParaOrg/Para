@@ -66,7 +66,7 @@ What each CI job that runs a browser or reaches off the runner touches, on a pul
 | Job                                                         | Outside hosts                                                                       | On a pull request                                                          |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | The e2e suites (ci.yml), review-test (database.yml)         | OpenFreeMap, Turnstile, the database, the router, elevation tiles                   | Stood in; any network answer fails the suite (`lib/outside-requests.mjs`)   |
-| Storybook plays (ci.yml)                                    | Turnstile, the basemaps' styles (OpenFreeMap, tiles.para-commute.org)               | Stood in; any other request fails its story; no outside host resolves       |
+| Storybook plays (ci.yml)                                    | Turnstile, the basemaps' styles (OpenFreeMap, tiles.para.ph)               | Stood in; any other request fails its story; no outside host resolves       |
 | pwa-test (own tiles) (ci.yml)                               | None: its loopback server answers from `fixtures/basemap/` | Stood in, live too; an address the fixtures lack fails the run |
 | The contributor app's emulator jobs (contributor-app.yml)   | OpenFreeMap tiles in the app's WebView; the APK build's style fetch                | Live: a ticket, the owner to decide                                          |
 | The APK build (contributor-app.yml)                         | OpenFreeMap's styles, baked into the app (`vite.apk.config.ts`)                     | Live: a ticket                                                              |
@@ -145,7 +145,8 @@ contributor page's suites only, anything shared runs both. A pull request into a
 has a merge queue (`docs/agents/staging-protection.md`) runs the build and unit jobs alone, whatever its
 files: the queue runs every suite on the commit the merge would make. pwa-test, handover-test,
 retire-pwa-test and contribute-offline-test run in one job, "The built app", on
-the preview builds it makes first. The drawing suites
+the preview builds it makes first. google-sign-in-test has a job of its own, with Continue with
+Google on (`VITE_GOOGLE_SIGN_IN=1`); the other contributor suites run with it off. The drawing suites
 (group, regression-gestures, hotspot, snap, extend, studio-phone) are not run on pull requests.
 They run on every push to `main` or `staging`, nightly and on "Run workflow", one at a time
 with one retry after a minute for the shared router. The pull request's two checks keep their
