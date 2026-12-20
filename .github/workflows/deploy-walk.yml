@@ -8,9 +8,11 @@
 #   A pull request that changes workers/walk/      -> the graph, the image and the suite, and
 #                                                     `wrangler deploy --dry-run`; nothing deployed.
 #
-# The secrets are deploy.yml's (its header has the owner's setup). The token also needs
-# "Workers Containers: Edit" (the plan, section 8, the owner's step 3). Until the secrets are set,
-# a run on main says so and deploys nothing.
+# The Cloudflare secrets are deploy.yml's (its header has the owner's setup). The token also needs
+# "Workers Containers: Edit" (the plan, section 8, the owner's step 3). WALK_CHECK_TOKEN, any long
+# random string (the owner's step 5), opens para-walk's /check and /health: the deploy sets it as
+# the Worker secret of the same name and sends it to both. Until all three are set, a run on main
+# says so and deploys nothing.
 name: Deploy walk
 
 on:
@@ -62,10 +64,12 @@ jobs:
           # would send as empty files: osrm-routed then stops at "fileIndex mapping failed".
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/walk/graph"
           mv "$RUNNER_TEMP/walk/graph" workers/walk/graph
+      # The container gets what a `basic` instance has (1 GiB, 1/4 vCPU), so the suite also proves
+      # the graph loads and answers within it.
       - name: Build the image and start it
         run: |
           docker build -t para-walk-check -f workers/walk/Dockerfile workers/walk/graph
-          docker run -d --name walk -p 5000:5000 para-walk-check
+          docker run -d --name walk --memory 1g --cpus 0.25 -p 5000:5000 para-walk-check
           for _ in $(seq 1 120); do
             curl -fs -o /dev/null "http://127.0.0.1:5000/nearest/v1/foot/120.9837,14.5987" && exit 0
             sleep 1
@@ -90,11 +94,17 @@ jobs:
         env:
           HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
           HAS_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          HAS_CHECK_TOKEN: ${{ secrets.WALK_CHECK_TOKEN != '' }}
         run: |
           if [ "$HAS_TOKEN" = true ] && [ "$HAS_ACCOUNT" = true ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set for this run, so nothing is deployed (deploy.yml's header)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$HAS_CHECK_TOKEN" != true ]; then
+            echo "::notice::WALK_CHECK_TOKEN is not set for this run, so nothing is deployed (this file's header)."
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Deploy to production
@@ -103,23 +113,35 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WALK_CHECK_TOKEN: ${{ secrets.WALK_CHECK_TOKEN }}
+        # The check token goes up with the version from a file only the runner's user can read,
+        # written as JSON by node so no shell or dotenv expansion touches it, and never echoed.
         run: |
-          npx --yes "wrangler@$WRANGLER_VERSION" deploy \
+          secrets_file="$RUNNER_TEMP/walk-secrets.json"
+          trap 'rm -f "$secrets_file"' EXIT
+          (umask 077 && node -e 'process.stdout.write(JSON.stringify({ WALK_CHECK_TOKEN: process.env.WALK_CHECK_TOKEN }))' > "$secrets_file")
+          npx --yes "wrangler@$WRANGLER_VERSION" deploy --secrets-file "$secrets_file" \
             --tag "${GITHUB_SHA::7}" --message "main ${GITHUB_SHA::7}"
 
       # The check walk wakes the container on the new image (a cold start takes seconds), and
       # /health then shows every awake instance on it. Test points only, no commuter's.
       - name: Check production
         if: steps.secrets.outputs.ready == 'true'
+        env:
+          WALK_CHECK_TOKEN: ${{ secrets.WALK_CHECK_TOKEN }}
+        # The token goes in a header file, so it is in no command line.
         run: |
+          header_file="$RUNNER_TEMP/walk-check-header"
+          trap 'rm -f "$header_file"' EXIT
+          (umask 077 && printf 'x-walk-check: %s\n' "$WALK_CHECK_TOKEN" > "$header_file")
           answer=""
           for attempt in 1 2 3; do
-            answer=$(curl -s --max-time 90 "$WALK_URL/check") && echo "$answer" | grep -q '"ok":true' && break
+            answer=$(curl -s --max-time 90 -H @"$header_file" "$WALK_URL/check") && echo "$answer" | grep -q '"ok":true' && break
             echo "Check walk, try $attempt: ${answer:-no answer}"
             sleep 20
           done
           echo "$answer" | grep -q '"ok":true' || { echo "::error::The check walk failed: $answer"; exit 1; }
-          health=$(curl -s --max-time 60 "$WALK_URL/health")
+          health=$(curl -s --max-time 60 -H @"$header_file" "$WALK_URL/health")
           echo "$health" | grep -q '"ok":true' || { echo "::error::/health is not ok: $health"; exit 1; }
           {
             echo "Deployed para-walk from main at ${GITHUB_SHA::7}."
