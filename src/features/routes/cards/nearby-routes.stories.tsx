@@ -24,7 +24,7 @@ type Story = StoryObj<typeof meta>;
 /**
  * Two places to board near: their routes as plain RouteCards, nearest first (here a bus before a
  * jeep, against the route list's order by mode), and nothing else: no title, no place's name. A
- * row opens its trip.
+ * row opens its trip from its place to board.
  */
 export const TwoPlaces: Story = {
   play: async ({ args, canvasElement }) => {
@@ -40,6 +40,7 @@ export const TwoPlaces: Story = {
     await expect(args.onRoute).toHaveBeenCalledWith(
       expect.objectContaining({ id: firstRow.dataset.direction }),
       expect.any(String),
+      expect.objectContaining({ id: NEARBY_STORY_PLACES[0].hotspot.id }),
     );
   },
 };

@@ -32,7 +32,7 @@ test('with a connection string but no Hyperdrive binding, reports are unavailabl
     REPORT_DATABASE_URL: 'postgresql://report_sender.ref:secret@pooler.example:6543/postgres',
   };
   const response = await site.fetch(
-    new Request('https://www.para-commute.org/api/report', {
+    new Request('https://para.ph/api/report', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{}',

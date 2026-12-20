@@ -87,6 +87,8 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
     camera?: boolean;
     /** A loop's tip (useLoopTip): where its trip leaves and comes back to, which a ride round it is measured from. */
     tipId?: string | null;
+    /** A route near's trip let go (useFromYou's `letGo`): a trip opened any other way has no walk. */
+    letGoFromYou?: () => void;
   } = {},
 ) {
   // The map the overviews and the camera kept from before move: none with
@@ -173,8 +175,11 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
       return sheet?.dataset.resting === undefined ? [x, y] : [0, y];
     },
 
-    /** A route picked on a card: its trip, the camera left where it is. */
-    openTrip: (v: { id: string }, livery?: Livery) => cards.openTrip(v, livery),
+    /** A route picked on a card: its trip, the camera left where it is, and no walk to it. */
+    openTrip: (v: { id: string }, livery?: Livery) => {
+      opts.letGoFromYou?.();
+      cards.openTrip(v, livery);
+    },
 
     /** The landmark "Go here" made the goal, while it holds: its pin stays on the map. */
     goalLandmark: goal?.landmark ?? null,
@@ -199,6 +204,7 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
      * route stops at.
      */
     openTripFromPlace: (v: Direction, livery?: Livery) => {
+      opts.letGoFromYou?.();
       cards.openTrip(v, livery);
       const stop = goal && nearestStopOn(v.id, goal.near);
       if (!stop) return;

@@ -2,7 +2,7 @@ import { useState, type RefObject } from 'react';
 
 import type { CommuterLocationHandle } from '@/features/locator';
 import { isGhostOut as isOut, isHomingNow } from '@/features/routes/model/ghost-out';
-import { nearbyFrom } from '@/features/routes/model/nearby-from';
+import { nearbyFrom, nearbyPoint } from '@/features/routes/model/nearby-from';
 import { hasMovedEnough } from '@/features/routes/model/routes-nearby';
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -19,8 +19,10 @@ export interface RoutesNear {
   isFromMiddle: boolean;
   /** The routes offered now were found round the middle, not the commuter: the first pan's rest on. */
   isListedFromMiddle: boolean;
-  /** The point routes are offered near; null until there is one. */
+  /** The point routes are offered near (nearbyPoint), where one opened starts; null until one. */
   at: LngLat | null;
+  /** That point is the commuter's own place, not the middle in sight. */
+  isAtCommuter: boolean;
   /** Where the commuter's dot stands now, the fix it is drawn on: the ghost's flights' end. */
   dotAt: () => LngLat | null;
   /** The routes near came back to the commuter, and the ghost is flying home to the dot. */
@@ -53,8 +55,7 @@ export function useRoutesNear(locator: RefObject<CommuterLocationHandle | null>)
   const [hasMovedMap, setHasMovedMap] = useState(false);
   const [middleAt, setMiddleAt] = useState<LngLat | null>(null);
   const live = nearbyFrom({ hasFix: commuterAt !== null, isOnCommuter, hasMovedMap });
-  const isBeforeRest = live === 'middle' && middleAt === null;
-  const from = isBeforeRest && commuterAt ? 'commuter' : live;
+  const point = nearbyPoint(live, commuterAt, middleAt);
   const isFromMiddle = live === 'middle';
   // The routes near's last source, kept to see them come back: set as the page renders, not after.
   const [wasFromMiddle, setWasFromMiddle] = useState(isFromMiddle);
@@ -74,8 +75,9 @@ export function useRoutesNear(locator: RefObject<CommuterLocationHandle | null>)
 
   return {
     isFromMiddle,
-    isListedFromMiddle: from === 'middle',
-    at: from === 'commuter' ? commuterAt : from === 'middle' ? middleAt : null,
+    isListedFromMiddle: point.from === 'middle',
+    at: point.at,
+    isAtCommuter: point.from === 'commuter',
     dotAt: () => locator.current?.fixAt() ?? null,
     isHoming,
     handleHome: () => setIsHoming(false),

@@ -18,6 +18,9 @@ const MAP_HOSTS = [
 ];
 
 const COMING_SOON_HOSTS = [
+  'para.ph',
+  'para.ph.',
+  'www.para.ph',
   'www.para-commute.org',
   'www.para-commute.org.',
   'para-commute.org',

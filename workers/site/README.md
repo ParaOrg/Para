@@ -5,26 +5,29 @@ first (`"run_worker_first": true`) and is served from `dist/` as before, but for
 address, `/api/report`, a commuter's route report, redirects `/app` and everything under it to the map
 (302): the download page that was there is gone, and old links and the posters' QR codes still land
 somewhere. It serves the published signboards (below). On the production site it shows Coming soon
-(below). Its record and ADR are in open draft PR #909, not yet merged; ADR 0010 is now another decision,
-so #909's ADR takes the next free number, 0012, when it resumes.
+(below), and on the old address it sends pages to `para.ph` (below). Its record and ADR are in open draft
+PR #909, not yet merged; ADR 0010 is now another decision, so #909's ADR takes the next free number, 0012,
+when it resumes.
 
 ## Coming soon, on the production site
 
 Para is not out yet. On every host but a Preview's (`<name>-para.para-ph-info.workers.dev`, staging's among
-them) and a local server's, so on `www.para-commute.org`, `para-commute.org`, `para.para-ph-info.workers.dev`
-and any other name that reaches the Worker, a trailing dot included (`src/coming-soon.ts`):
+them) and a local server's, so on `para.ph`, `www.para.ph`, `www.para-commute.org`, `para-commute.org`,
+`para.para-ph-info.workers.dev` and any other name that reaches the Worker, a trailing dot included
+(`src/coming-soon.ts`):
 
 - **Every page** (an HTML answer) is answered with `public/coming-soon/index.html` at its own address, 200,
   with `X-Robots-Tag: noindex`, but for `/contribute/` and `/coming-soon/` themselves, and `/studio/` on
-  `www.para-commute.org` alone, behind Access (below). An address with no file, which the map's page
-  answers, is Coming soon too, under any folder.
-- **The editor** (`/studio/`) is served on `www.para-commute.org` alone, where a Cloudflare Access login
-  guards `/studio` (the dashboard: Zero Trust → Access → Applications; on since 2026-12-18). On the
-  Worker's own `para.para-ph-info.workers.dev` and any other Coming soon host the Worker shows Coming soon
-  itself, so the editor stays shut there even if Access's switch for that address is off or changed. The
-  bare domain never reaches the Worker: a zone rule redirects it to www. Its scripts under `/assets/` stay
-  readable by their hashed names, which the code in this public repository gives away anyway
-  (`.scratch/studio-private/README.md`).
+  `www.para-commute.org` and `para.ph` alone, behind Access (below). An address with no file, which the
+  map's page answers, is Coming soon too, under any folder.
+- **The editor** (`/studio/`) is served on `www.para-commute.org` and `para.ph` alone (`STUDIO_HOSTS`),
+  where a Cloudflare Access login guards `/studio` (the dashboard: Zero Trust → Access → Applications, one
+  destination for each host). On the Worker's own `para.para-ph-info.workers.dev`, `www.para.ph` and any
+  other Coming soon host the Worker shows Coming soon itself, so the editor stays shut there even if
+  Access's switch for that address is off or changed. A host joins `STUDIO_HOSTS` only once Access guards
+  its `/studio`. The bare `para-commute.org` never reaches the Worker: a zone rule redirects it. Its scripts
+  under `/assets/` stay readable by their hashed names, which the code in this public repository gives away
+  anyway (`.scratch/studio-private/README.md`).
 - **`/sw.js`** is the retiring worker (`src/retiring-worker.ts`): a phone that installed the map finds it at
   its next update check, and it deletes the map's stores, removes itself and reloads the map's open tabs
   onto Coming soon. The contributor page's worker and stores, and the editor's open tabs, are left alone.
@@ -43,6 +46,43 @@ and any other name that reaches the Worker, a trailing dot included (`src/coming
 Every Preview, staging's among them, keeps the map. To put the map on show, take `servePage` out of
 `src/index.ts`, and `run_worker_first` back to the paths the script needs.
 
+## The old address, www.para-commute.org
+
+Para is at `para.ph`. On `www.para-commute.org`, and on the bare `para-commute.org` should it reach the
+Worker (a zone rule redirects it today), in any case and with a trailing dot (`src/old-address.ts`):
+
+- **Every page** (a GET or HEAD) answers a **302** to `https://para.ph` with the same path and query, `/`,
+  `/contribute/` and `/studio/` among them, with `Cache-Control: no-store`. The studio's lands on
+  `para.ph/studio/`, where Access asks for the login and the editor is served (`STUDIO_HOSTS`, above).
+  `/app` and everything under it, the download page that is gone, go straight to `https://para.ph/` in one
+  hop.
+- **A page is told from a file by its address**: a file's ends in an extension other than `.html`
+  (`/assets/index-abc.js`, `/data/index.v6.json`, `/robots.txt`), and anything under `/data/` or `/api/`
+  is a file too. Request headers (`Sec-Fetch-Mode: navigate`, `Accept: text/html`) are not used: older
+  browsers, curl and the watch don't send them, and an address answers every client the same. So no
+  script, style or picture an old page still open asks for is ever sent to `para.ph`, where the browser
+  would refuse it.
+- **Files and `/data/`** are served as before, with no redirect. Android apps already installed read
+  `www.para-commute.org/data/index.v6.json` for as long as the domain is kept.
+- **`/sw.js`** stays the map's retiring worker (above).
+- **`/contribute/sw.js`** is the contributor page's retiring worker (`src/retiring-contribute-worker.ts`).
+  It does not skip waiting on install: it waits for the page's `SKIP_WAITING`, which the page sends only
+  when no recording is open (`src/app/contribute/register-worker.ts`), or for every tab to close. Then it
+  deletes the page's stores (`para-contribute-*` and `parapo-contribute-*`, the prefixes in
+  `src/app/contribute/contribute-sw.ts`), claims its tabs, and removes itself. It has no fetch handler. The
+  page reloads on the takeover when no recording is open, and the reload is redirected to `para.ph`.
+- **A recording cut short by a killed tab is not covered.** The wait protects only a tab that stays open.
+  If the phone discards the tab or the browser is killed mid-recording, nothing sends `SKIP_WAITING`: the
+  worker activates once no tab is left, and the reopened page is redirected to `para.ph`. That ride stays
+  unsent in the old address's IndexedDB. The owner accepted the loss of unsent browser rides at the old
+  address (D4 in `.scratch/para-ph-domain/README.md`). The worker clears Cache Storage alone, never
+  IndexedDB, so the ride is still there should it ever need rescuing.
+- **Any other method** (a POST) is not redirected, since a 302 would turn it into a GET.
+
+`para.ph`, `www.para.ph`, `para.para-ph-info.workers.dev` and every Preview are untouched. To undo it, revert
+the pull request that added `src/old-address.ts`: the 302s were never stored, so the old address serves
+everything again at once.
+
 ## /data/signboards/*
 
 The signboards the commuter's card shows (`src/features/routes/cards/trip-facts.ts`, `publishedSignboard`),
@@ -54,7 +94,7 @@ in `src/signboards.ts`:
 - **Not in the bucket**, or R2 can't be read, it is the file in `dist/data/signboards/`, while boards are still
   there.
 - **A Preview has no binding**, on purpose: a binding can write, and a Preview runs unreviewed code. It serves
-  the file in `dist/`, and a board it lacks is fetched from production (`www.para-commute.org`, a plain GET
+  the file in `dist/`, and a board it lacks is fetched from production (`para.ph`, a plain GET
   with no cookie). Only a 200 SVG is passed on.
 - **In none of these**, it is a 404, never the map's page: the offline worker must not keep that page as a
   board.
@@ -121,7 +161,7 @@ steps 1–4).
    site key the public page uses (Cloudflare → Turnstile → the widget → Settings). A Preview (staging among
    them) has no Hyperdrive binding, so reports there answer `unavailable`.
 4. **Deploy** (the next push to the branch does it), then check:
-   `curl -s -X POST https://para-commute.org/api/report -H 'content-type: application/json' -d '{}'`
+   `curl -s -X POST https://para.ph/api/report -H 'content-type: application/json' -d '{}'`
    should answer `{"code":"bad_request"}`. Until the binding and the secret are both there, every report answers
    503 `unavailable`, and the rest of the site is unaffected.
 5. **Turn on Enforce SSL** once every connection to the database is encrypted: Supabase → Project Settings →
@@ -138,8 +178,8 @@ From the repo root:
 
 - `npm run typecheck`, which includes `tsc -p workers/site`;
 - `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
-  `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs` and
-  `report-database-tls-test.mjs`;
+  `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs`,
+  `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs` and `report-database-tls-test.mjs`;
 - `npm run check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

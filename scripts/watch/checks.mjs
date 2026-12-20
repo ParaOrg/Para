@@ -1,9 +1,10 @@
 // The watch's checks. Each returns { ok, answer }: `answer` says what came back, for the
-// issue. They take `fetch` and the time as arguments so the unit checks can fake both.
+// issue. They take `fetch` and the time as arguments so the unit checks can fake both. The
+// checks of the site's addresses are in site-checks.mjs.
 
-export const SITE = 'https://www.para-commute.org';
-export const BARE_DOMAIN = 'https://para-commute.org';
-export const TILES = 'https://tiles.para-commute.org';
+import { SITE } from './site-checks.mjs';
+
+export const TILES = 'https://tiles.para.ph';
 // Manila at zoom 10, about 130 KB: a tile the build always holds, cached at the edge.
 export const TILE_PATH = '/10/856/470.pbf';
 export const STYLE_PATH = '/styles/positron';
@@ -42,61 +43,6 @@ export async function withRetries(
 
 function defaultSleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-// The production site answers / with Coming soon in the map's place (workers/site/src/coming-soon.ts,
-// public/coming-soon/index.html); only a Preview shows the map. The map's page there is a failure:
-// the map is on show before it is out.
-const COMING_SOON_MARKER = '<title>Para is coming soon</title>';
-const APP_PAGE_MARKER = '<div id="root">';
-
-/** The site answers 200 with Coming soon, and the bare domain redirects to it. */
-export async function checkSite(fetchImpl, site = SITE, bareDomain = BARE_DOMAIN) {
-  const page = await fetchImpl(`${site}/`, { redirect: 'manual' });
-  const html = await page.text();
-  if (page.status !== 200) return { ok: false, answer: `${site}/ answered ${page.status}` };
-  if (html.includes(APP_PAGE_MARKER)) {
-    return { ok: false, answer: `${site}/ shows the map's page, not Coming soon` };
-  }
-  if (!html.includes(COMING_SOON_MARKER)) {
-    return {
-      ok: false,
-      answer: `${site}/ answered 200 without Coming soon: ${html.slice(0, 200)}`,
-    };
-  }
-  const bare = await fetchImpl(`${bareDomain}/`, { redirect: 'manual' });
-  await bare.body?.cancel();
-  const location = bare.headers.get('location') ?? '';
-  // The whole origin, not a prefix: a redirect elsewhere is not the site.
-  const target = URL.canParse(location) ? new URL(location).origin : null;
-  if (bare.status < 300 || bare.status > 399 || target !== new URL(site).origin) {
-    return {
-      ok: false,
-      answer: `${bareDomain}/ answered ${bare.status}${location ? ` to ${location}` : ''}, not a redirect to ${site}`,
-    };
-  }
-  return {
-    ok: true,
-    answer: `${site}/ 200 (Coming soon), ${bareDomain}/ ${bare.status} to ${location}`,
-  };
-}
-
-/** The published map's index answers 200, parses, and carries a published_at. */
-export async function checkPublishedMap(fetchImpl, site = SITE) {
-  const url = `${site}/data/index.v6.json`;
-  const response = await fetchImpl(url);
-  const text = await response.text();
-  if (response.status !== 200) return { ok: false, answer: `${url} answered ${response.status}` };
-  let publishedAt;
-  try {
-    publishedAt = JSON.parse(text).published_at;
-  } catch {
-    return { ok: false, answer: `${url} is not JSON: ${text.slice(0, 200)}` };
-  }
-  if (!Number.isFinite(Date.parse(publishedAt))) {
-    return { ok: false, answer: `${url} has no readable published_at (${publishedAt})` };
-  }
-  return { ok: true, answer: `${url} 200, published_at ${publishedAt}` };
 }
 
 /**

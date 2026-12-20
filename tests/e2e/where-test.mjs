@@ -15,7 +15,8 @@
 // there is no overlay until asked; asking shows the overlay at the fix over
 // a circle the size of its accuracy, and brings the camera to it 200 m on the scale bar
 // across, north up (TrackedLocation); the routes near them rest at the middle, a tap on the
-// empty map closing nothing, and keep them in one place as the list changes; a walk turns the
+// empty map closing nothing, and keep them in one place as the list changes; one opened shows the
+// walk to where it is boarded and its line split there, Vice Versa turning it; a walk turns the
 // beam its way and the camera follows; a drag lets go (TrackOwnLocation), the routes near then
 // following the middle of the map in sight out at a city's zoom, a ghost on it with no ring,
 // out of their own dot, see-through mid-drag and solid at rest, their dot dead meanwhile, and a
@@ -74,6 +75,59 @@ const camera = (page) =>
       bearing: m.getBearing(),
     };
   });
+/** The walk to a route opened from Routes near: its line, whether drawn lighter, and why straight. */
+const walkOn = (page) =>
+  page.evaluate(async () => {
+    const map = window.__map;
+    const feature = (await map?.getSource('walk-to-board')?.getData())?.features?.[0];
+    const opacity = map?.getLayer('walk-to-board-line')
+      ? map.getPaintProperty('walk-to-board-line', 'line-opacity')
+      : null;
+    return {
+      line: feature?.geometry.coordinates ?? [],
+      isLighter: typeof opacity === 'number' && opacity < 1,
+      because: feature?.properties?.straightBecause ?? null,
+    };
+  });
+/**
+ * What the street walk had to go on round `start` and `end` (walkWaysAround): the zoom, the
+ * basemap's sources and the one its streets come from, how many street features each zoom's tiles
+ * hold, and whether the deepest loaded at both ends are.
+ */
+const streetsAround = (page, start, end) =>
+  page.evaluate(
+    ([a, b]) => {
+      const map = window.__map;
+      const style = map.getStyle();
+      const streetSources = [
+        ...new Set(
+          style.layers.filter((l) => l['source-layer'] === 'transportation').map((l) => l.source),
+        ),
+      ];
+      const features = map.getSource('openmaptiles')
+        ? map.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation' })
+        : [];
+      const byZoom = {};
+      for (const f of features) byZoom[f._z] = (byZoom[f._z] ?? 0) + 1;
+      const z = features.reduce((deep, f) => Math.max(deep, f._z), 14);
+      const deepest = new Set(features.filter((f) => f._z === z).map((f) => `${f._x}/${f._y}`));
+      const tileOf = ([lng, lat]) => {
+        const n = 2 ** z;
+        const rad = (lat * Math.PI) / 180;
+        const x = Math.floor(((lng + 180) / 360) * n);
+        const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
+        return `${x}/${y}`;
+      };
+      return {
+        zoom: Math.round(map.getZoom() * 100) / 100,
+        sources: Object.keys(style.sources),
+        streetSources,
+        byZoom,
+        endsLoaded: [deepest.has(tileOf(a)), deepest.has(tileOf(b))],
+      };
+    },
+    [start, end],
+  );
 /** Where the fix is on the screen, against where the camera aims (the map's centre, offset clear of any card). */
 const onScreen = (page, p) =>
   page.evaluate(
@@ -372,6 +426,11 @@ const nearShape = () =>
           : (el.getAttribute('data-testid') ?? el.tagName),
       ),
       rows: near.querySelectorAll('[data-testid="near-item"]').length,
+      // The routes listed, in their order: a jeep's line keeps it near over a long way, so the
+      // list can change by its order alone.
+      order: [...near.querySelectorAll('[data-testid="near-item"]')]
+        .map((el) => (el.textContent ?? '').slice(0, 60))
+        .join('|'),
       isDonationLast: last !== near && /Help make Para better/.test(last?.textContent ?? ''),
     };
   });
@@ -430,15 +489,21 @@ for (const at of [P0, east(P0, 250), north(P0, 250), east(P0, -250), north(P0, -
   const shown = await nearShape();
   if (!shown) continue;
   const s = await onScreen(page, at);
-  seen.push({ rows: shown.rows, x: Math.round(s.x), y: Math.round(s.y), rest: await nearRest() });
+  seen.push({
+    rows: shown.rows,
+    order: shown.order,
+    x: Math.round(s.x),
+    y: Math.round(s.y),
+    rest: await nearRest(),
+  });
 }
 check(
   '  the list changes under them, and they stay where they were on the screen, the sheet too',
-  new Set(seen.map((v) => v.rows)).size > 1 &&
+  new Set(seen.map((v) => v.order)).size > 1 &&
     seen.every(
       (v) => Math.abs(v.x - seen[0].x) <= 2 && Math.abs(v.y - seen[0].y) <= 2 && restsMid(v.rest),
     ),
-  JSON.stringify(seen.map(({ rows, x, y }) => ({ rows, x, y }))),
+  JSON.stringify(seen.map(({ rows, order, x, y }) => ({ rows, first: order.split('|')[0], x, y }))),
 );
 // With nothing within 400 m the explore cards come back, and with routes near again they go.
 // North 1 km of Tala the nearest hotspot is over 900 m away.
@@ -494,6 +559,216 @@ check(
   JSON.stringify(focusBack),
 );
 await until(async () => (await centred(page, P0)) < 4);
+await mapIdle(page);
+
+// A route near opened from them (useFromYou): a dotted walk from their place to where the route is
+// boarded, along the streets the tiles hold or straight and lighter, its time at 80 m a minute, the
+// line behind that place in the trip's pale, the camera on the walk above the sheet; Vice Versa
+// splits the other direction, the walk going from the same place to where that one is boarded; and
+// closed, the camera is back on them, following. Read off the map's own sources. The walk ends on
+// the kerb on the right of travel, KERB_M out from the line (kerb.ts), a little past the 400 m its
+// place is measured to.
+const lines = (id) =>
+  page.evaluate(async (id) => {
+    const data = await window.__map?.getSource(id)?.getData();
+    return (data?.features ?? []).flatMap((f) =>
+      f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates],
+    );
+  }, id);
+/** Metres between two points here, flat. */
+const metres = (a, b) => Math.hypot((a[0] - b[0]) / M_LNG, (a[1] - b[1]) / M_LAT);
+/** Metres from `p` to the nearest point of any of `paths`. */
+const offPaths = (p, paths) => {
+  let best = Infinity;
+  for (const path of paths)
+    for (let i = 1; i < path.length; i++) {
+      const [a, c] = [path[i - 1], path[i]];
+      const [dx, dy] = [(c[0] - a[0]) / M_LNG, (c[1] - a[1]) / M_LAT];
+      const [px, py] = [(p[0] - a[0]) / M_LNG, (p[1] - a[1]) / M_LAT];
+      const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(px - t * dx, py - t * dy));
+    }
+  return best;
+};
+/** How far out from its line a road route is boarded (KERB_M, kerb.ts), and the room either side. */
+const KERB = { m: 6, within: 2 };
+/**
+ * Whether `p` is the kerb of `path`'s end, the way behind a split, which runs into it: KERB.m out,
+ * on the right of travel.
+ */
+const onKerb = (path, p) => {
+  const [a, c] = [path.at(-2) ?? path[0], path.at(-1)];
+  const [dx, dy] = [(c[0] - a[0]) / M_LNG, (c[1] - a[1]) / M_LAT];
+  const [rx, ry] = [(p[0] - c[0]) / M_LNG, (p[1] - c[1]) / M_LAT];
+  return Math.abs(metres(c, p) - KERB.m) < KERB.within && dx * ry - dy * rx < 0;
+};
+/** Whether a point is on the map in sight, above the sheet on show. */
+const inSight = (p) =>
+  page.evaluate(([lng, lat]) => {
+    const at = window.__map.project([lng, lat]);
+    const map = window.__map.getContainer().getBoundingClientRect();
+    const sheet = document.querySelector('[data-floats]:not([hidden])')?.getBoundingClientRect();
+    return (
+      at.x >= 0 && at.x <= map.width && at.y >= 0 && at.y <= (sheet?.top ?? map.bottom) - map.top
+    );
+  }, p);
+const closeCards = async () => {
+  for (let i = 0; i < 3 && (await tripUp.count()) + (await listUp.count()) > 0; i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+  }
+};
+let fromYou = null;
+/**
+ * What the from-you view draws besides the walk's line: its feet, the ring where it ends, the way
+ * behind over the trip's pale and its colour, and whether the other routes' resting line is on.
+ */
+const fromYouLook = () =>
+  page.evaluate(async () => {
+    const map = window.__map;
+    const ring = (await map.getSource('walk-to-board-end')?.getData())?.features ?? [];
+    const behind = (await map.getSource('from-you-behind')?.getData())?.features ?? [];
+    return {
+      hasFeet: !!map.getLayer('walk-to-board-feet') && map.hasImage('walk-foot'),
+      ring: ring[0]?.geometry.coordinates ?? null,
+      behind: behind.length,
+      behindColour: map.getLayer('from-you-behind-line')
+        ? map.getPaintProperty('from-you-behind-line', 'line-color')
+        : null,
+      othersOn: map.getPaintProperty('saved-routes-line', 'line-layer-opacity') ?? 1,
+    };
+  });
+/** The walk's line and whether it is drawn lighter (no walk along the streets found). */
+const walkNow = () => walkOn(page);
+/** The pale and the walk once both hold still: the trip's full line and the street walk come late. */
+const settledSplit = async () => {
+  // The street walk is looked for once the camera stops: more than its ends, or straight and lighter.
+  await until(async () => {
+    const { line, isLighter } = await walkNow();
+    return line.length > 2 || (line.length === 2 && isLighter);
+  }, 8000);
+  let now = { pale: await lines('ride-rest'), walk: await walkNow() };
+  for (let held = 0, tries = 0; held < 3 && tries < 24; tries++) {
+    await page.waitForTimeout(250);
+    const next = { pale: await lines('ride-rest'), walk: await walkNow() };
+    held = JSON.stringify(next) === JSON.stringify(now) ? held + 1 : 0;
+    now = next;
+  }
+  return now;
+};
+for (let i = 0; i < 6 && fromYou === null; i++) {
+  const row = page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
+  if (!(await row.count())) break;
+  await row.click();
+  if (!(await until(async () => (await tripUp.count()) > 0, 3000))) break;
+  await cardsSettled(page).catch(() => {});
+  await mapIdle(page);
+  const { pale, walk } = await settledSplit();
+  const flip = tripUp.getByTestId('trip-ends-switch');
+  if (
+    walk.line.length >= 2 &&
+    pale.length > 0 &&
+    (await flip.count()) &&
+    (await flip.isEnabled())
+  ) {
+    const time = await page.getByTestId('walk-time').textContent();
+    const sighted = [await inSight(walk.line[0]), await inSight(walk.line.at(-1))];
+    const streets = await streetsAround(page, walk.line[0], walk.line.at(-1));
+    const look = await fromYouLook();
+    await flip.click();
+    // Turned once where the way behind left from is no longer on the pale.
+    await until(async () => {
+      const turned = await lines('ride-rest');
+      return turned.length > 0 && offPaths(pale[0][0], turned) > 30;
+    }, 5000);
+    const after = await settledSplit();
+    fromYou = {
+      walk,
+      pale,
+      time,
+      sighted,
+      streets,
+      look,
+      turned: after.pale,
+      walkAfter: after.walk,
+    };
+  }
+  await closeCards();
+  await until(async () => restsMid(await nearRest()), 3000);
+  if (fromYou) fromYou.othersOnAfter = (await fromYouLook()).othersOn;
+}
+/** Metres along a line, flat. */
+const along = (line) => line.slice(1).reduce((sum, p, k) => sum + metres(line[k], p), 0);
+/** Whether `time` is the walk's at 80 m a minute, allowing for the walk's own reckoning of metres. */
+const timeFits = (time, m) =>
+  [0.97, 1, 1.03].some((k) => time === `${Math.max(1, Math.round((m * k) / 80))} min walk`);
+const P0_AT = [P0.longitude, P0.latitude];
+const walkLine = fromYou?.walk.line ?? [];
+const walkM = along(walkLine);
+check(
+  '  a route near opened: a walk from their place to where it is boarded, its time at 80 m a minute',
+  !!fromYou &&
+    metres(walkLine[0], P0_AT) < 5 &&
+    metres(walkLine[0], walkLine.at(-1)) <= 450 &&
+    timeFits(fromYou.time, walkM),
+  JSON.stringify(fromYou && { walk: walkLine, walkM: Math.round(walkM), time: fromYou.time }),
+);
+check(
+  '  the walk along the streets, or straight and drawn lighter when none is found',
+  !!fromYou && (walkLine.length > 2 ? !fromYou.walk.isLighter : fromYou.walk.isLighter),
+  JSON.stringify(
+    fromYou && {
+      points: walkLine.length,
+      isLighter: fromYou.walk.isLighter,
+      because: fromYou.walk.because,
+      streets: fromYou.streets,
+    },
+  ),
+);
+check(
+  '  the line behind that place in the pale, the walk at its kerb on the right; the camera on the walk, above the sheet',
+  !!fromYou &&
+    fromYou.pale.some((path) => onKerb(path, walkLine.at(-1))) &&
+    fromYou.sighted.every(Boolean),
+  JSON.stringify(fromYou && { ends: fromYou.pale.map((p) => p.at(-1)), sighted: fromYou.sighted }),
+);
+check(
+  '  the walk in footprints with a ring where it is boarded, the way behind in its own paler colour, the other routes off the map',
+  !!fromYou &&
+    fromYou.look.hasFeet &&
+    !!fromYou.look.ring &&
+    metres(fromYou.look.ring, walkLine.at(-1)) < 1 &&
+    fromYou.look.behind > 0 &&
+    !!fromYou.look.behindColour &&
+    fromYou.look.behindColour !== '#c1bfff' &&
+    fromYou.look.othersOn === 0 &&
+    fromYou.othersOnAfter === 1,
+  JSON.stringify(fromYou && { ...fromYou.look, othersOnAfter: fromYou.othersOnAfter }),
+);
+const walkAfter = fromYou?.walkAfter.line ?? [];
+check(
+  '  Vice Versa: the split turns, the way that was behind now ahead, the walk from the same start to its kerb',
+  !!fromYou &&
+    fromYou.turned.length > 0 &&
+    offPaths(fromYou.pale[0][0], fromYou.turned) > 30 &&
+    metres(walkAfter[0] ?? [0, 0], P0_AT) < 5 &&
+    fromYou.turned.some((path) => onKerb(path, walkAfter.at(-1) ?? [0, 0])),
+  JSON.stringify(
+    fromYou && {
+      behindFrom: fromYou.pale[0][0],
+      offTurned: Math.round(offPaths(fromYou.pale[0][0], fromYou.turned)),
+      turnedEnds: fromYou.turned.map((p) => p.at(-1)),
+      walkAfter: [walkAfter[0], walkAfter.at(-1)],
+    },
+  ),
+);
+check(
+  '  closed: the routes near again, the camera back on them, following',
+  (await until(async () => (await centred(page, P0)) < 4, 8000)) &&
+    (await mode()) === 'TrackedLocation' &&
+    restsMid(await nearRest()),
+  `${(await centred(page, P0)).toFixed(1)} px off, ${await mode()}`,
+);
 await mapIdle(page);
 
 // A walk east at 2 m/s: one fix a second.
@@ -1614,6 +1889,66 @@ check(
   isDotOn(middleDot4) && Math.hypot(...mapMiddle4) <= 2,
   `${JSON.stringify(middleDot4)}; ${mapMiddle4.map((d) => d.toFixed(1)).join(', ')} px off`,
 );
+// A route near opened there, on the wide screen and from the middle, not the commuter: the walk
+// from that middle to where the route is boarded, settled along the streets or straight and
+// lighter, and the line behind there in the pale, meeting the walk.
+/** The walk, whether it is drawn lighter, and the pale, off the map's own sources. */
+const fromYou4 = () =>
+  page4.evaluate(async () => {
+    const m = window.__map;
+    const paths = async (id) =>
+      ((await m.getSource(id)?.getData())?.features ?? []).flatMap((f) =>
+        f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates],
+      );
+    const opacity = m.getLayer('walk-to-board-line')
+      ? m.getPaintProperty('walk-to-board-line', 'line-opacity')
+      : null;
+    return {
+      walk: (await paths('walk-to-board'))[0] ?? [],
+      isLighter: typeof opacity === 'number' && opacity < 1,
+      pale: await paths('ride-rest'),
+    };
+  });
+/** The walk looked for along the streets: more than its two ends, or the lighter straight line. */
+const isWalkSettled = (seen) => seen.walk.length > 2 || (seen.walk.length === 2 && seen.isLighter);
+let opened4 = null;
+for (let i = 0; i < 6 && opened4 === null; i++) {
+  const row = page4.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
+  if (!(await row.count())) break;
+  await row.click();
+  if (!(await until(async () => (await cardUp4.count()) > 0, 3000))) break;
+  await until(async () => isWalkSettled(await fromYou4()), 8000);
+  const seen = await fromYou4();
+  // A loop has no way behind: the next route near.
+  if (seen.pale.length > 0 || i === 5) opened4 = seen;
+  for (let k = 0; k < 3 && opened4 === null && (await cardUp4.count()) > 0; k++) {
+    await page4.keyboard.press('Escape');
+    await page4.waitForTimeout(400);
+  }
+}
+const P0_AT4 = [P0.longitude, P0.latitude];
+check(
+  '  a route near opened there: a walk from that middle, along the streets or straight and lighter',
+  !!opened4 &&
+    opened4.walk.length >= 2 &&
+    metres(opened4.walk[0], P0_AT4) < 15 &&
+    isWalkSettled(opened4) &&
+    opened4.walk.length > 2 !== opened4.isLighter,
+  JSON.stringify(
+    opened4 && {
+      from: opened4.walk[0],
+      points: opened4.walk.length,
+      isLighter: opened4.isLighter,
+    },
+  ),
+);
+check(
+  '  its line split where it is boarded: the pale behind, the walk at its kerb on the right',
+  !!opened4 && opened4.pale.some((path) => onKerb(path, opened4.walk.at(-1))),
+  JSON.stringify(
+    opened4 && { walkEnd: opened4.walk.at(-1), paleEnds: opened4.pale.map((p) => p.at(-1)) },
+  ),
+);
 await ctx4.close();
 
 // ---------------------------------------------------------- the view: 2D, then 3D, kept
@@ -1820,6 +2155,79 @@ check(
   `${await where8.getAttribute('data-mode')}; ${(await centred(page8, P0)).toFixed(1)} px off, zoom ${cam8.zoom.toFixed(2)} for ${opening8.toFixed(2)}`,
 );
 await ctx8.close();
+
+// ---------------------------------------------------------- a walk along real streets
+// Where the basemap is the real one (a live run): at Quiapo Church, whose streets the street walk's
+// own tests walk on the real tiles (street-walk-test.mjs), a route near opened walks along them,
+// not the straight line.
+if (process.env.PARA_LIVE_SERVICES) {
+  const QUIAPO = { longitude: 120.9837, latitude: 14.5987 };
+  const ctx9 = await b.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    geolocation: { ...QUIAPO, accuracy: 10 },
+    permissions: ['geolocation'],
+  });
+  const page9 = await ctx9.newPage();
+  await open(page9);
+  const rows9 = page9.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]');
+  await until(async () => (await rows9.count()) > 0, 10000);
+  await rows9.first().click();
+  const isSettled9 = (w) => w.line.length > 2 || (w.line.length === 2 && w.isLighter);
+  await until(async () => isSettled9(await walkOn(page9)), 15000);
+  const walk9 = await walkOn(page9);
+  const streets9 =
+    walk9.line.length >= 2 ? await streetsAround(page9, walk9.line[0], walk9.line.at(-1)) : null;
+  check(
+    'on the real basemap, a route near Quiapo Church opened: its walk along the streets',
+    walk9.line.length > 2 && !walk9.isLighter,
+    JSON.stringify({
+      points: walk9.line.length,
+      ends: walk9.line.length >= 2 ? [walk9.line[0], walk9.line.at(-1)] : null,
+      because: walk9.because,
+      streets: streets9,
+    }),
+  );
+  await ctx9.close();
+
+  // Deep in Ninoy Aquino Parks & Wildlife Center (Quezon Avenue by Agham Road), where the owner saw
+  // a straight walk: a walk is drawn, and why it is straight, if it is, is reported (straightBecause).
+  // Not a check of the street walk: its footpaths there are for our own walking router to take on.
+  const PARK = { longitude: 121.0436, latitude: 14.6511 };
+  const ctx10 = await b.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    geolocation: { ...PARK, accuracy: 10 },
+    permissions: ['geolocation'],
+  });
+  const page10 = await ctx10.newPage();
+  await open(page10);
+  const rows10 = page10.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]');
+  const hasRows10 = await until(async () => (await rows10.count()) > 0, 10000);
+  if (hasRows10) {
+    await rows10.first().click();
+    await until(async () => isSettled9(await walkOn(page10)), 15000);
+  }
+  const walk10 = await walkOn(page10);
+  check(
+    'on the real basemap, a start deep in Ninoy Aquino Parks: a walk drawn, why straight reported',
+    walk10.line.length >= 2,
+    JSON.stringify({
+      hasRows: hasRows10,
+      points: walk10.line.length,
+      isLighter: walk10.isLighter,
+      because: walk10.because,
+      ends: walk10.line.length >= 2 ? [walk10.line[0], walk10.line.at(-1)] : null,
+      streets:
+        walk10.line.length >= 2
+          ? await streetsAround(page10, walk10.line[0], walk10.line.at(-1))
+          : null,
+    }),
+  );
+  await ctx10.close();
+}
 
 await b.close();
 tally();

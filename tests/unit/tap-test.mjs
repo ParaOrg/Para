@@ -19,6 +19,7 @@ import {
   tapBox,
   tapTargets,
 } from '../../src/features/routes/map/tap.ts';
+import { setTappableRoute } from '../../src/features/routes/map/route-tappable.ts';
 
 /**
  * A map with the two hit layers: `under` gives, for a layer, what a query
@@ -253,4 +254,19 @@ test('without matchMedia the hand is bound at once, as on every device before st
   } finally {
     had ? Object.defineProperty(globalThis, 'window', had) : delete globalThis.window;
   }
+});
+
+test('while a trip hides the other routes, a tap keeps to its line: a hidden one opens nothing', () => {
+  const both = [
+    { id: 'trip-out', routeId: 'trip' },
+    { id: 'other-out', routeId: 'other' },
+  ];
+  const map = standIn({ [ROUTES_HIT_LAYER]: both });
+  setTappableRoute(map, 'trip-out');
+  assert.deepEqual(tapTargets(map, { x: 1, y: 2 }, touch()).routeIds, ['trip-out']);
+  const hiddenOnly = standIn({ [ROUTES_HIT_LAYER]: [both[1]] });
+  setTappableRoute(hiddenOnly, 'trip-out');
+  assert.deepEqual(resolveTap(tapTargets(hiddenOnly, { x: 1, y: 2 }, touch())).kind, 'none');
+  setTappableRoute(map, null);
+  assert.deepEqual(tapTargets(map, { x: 3, y: 4 }, touch()).routeIds, ['trip-out', 'other-out']);
 });
