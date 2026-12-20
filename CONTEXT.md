@@ -406,7 +406,7 @@ hills) and Satellite. A commuter's pick is kept on the phone.
 
 **Basemap host**:
 The one address the map designs' styles, tiles, sprite and glyphs are read
-from (`VITE_BASEMAP_HOST`). Para's own tiles server (`tiles.para-commute.org`)
+from (`VITE_BASEMAP_HOST`). Para's own tiles server (`tiles.para.ph`)
 on staging and `main`; OpenFreeMap wherever none is set. See
 [ADR 0007](docs/adr/0007-para-serves-its-own-basemap.md).
 
