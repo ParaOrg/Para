@@ -380,9 +380,9 @@ rest, at any zoom. A 28 px ghost in the red of a ride's End label marks it
 meanwhile, with the commuter's dot's eyes looking about and no ring round it:
 solid at rest, see-through while the map moves. It pops out of the commuter's
 own dot at the first pan, which lies dead meanwhile, grey with its accuracy
-circle and beam, an X for each eye and still. When the locate button brings the routes near back to them, the
-ghost flies home and pops into the dot, which only then comes alive. These looks
-are placeholders until the owner designs them.
+circle and beam, an X for each eye and still. When the locate button brings the
+routes near back to them, the ghost flies home and pops into the dot, which only
+then comes alive. These looks are placeholders until the owner designs them.
 _Avoid_: centre circle
 
 **Stripe** (on the public map):
