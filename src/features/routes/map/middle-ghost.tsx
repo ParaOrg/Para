@@ -10,15 +10,15 @@ interface MiddleGhostProps {
 }
 
 /**
- * The middle in sight's marker, a ghost 28 px across in the brand's purple, its eyes looking
- * about. Always the same shape, upright and still: solid at rest, see-through while the map moves
+ * The middle in sight's marker, a ghost 28 px across in the red of a ride's End label (EndSign),
+ * its eyes looking about. Always the same shape, upright and still: solid at rest, see-through while the map moves
  * (`data-moving` on a `group` round it, MiddleInSight). Nothing in it takes a tap.
  */
 export function MiddleGhost({ eyes }: MiddleGhostProps) {
   return (
     <span
       data-testid="middle-in-sight-ghost"
-      className="pointer-events-none absolute inset-0 text-brand-border"
+      className="pointer-events-none absolute inset-0 text-card-red-surface"
     >
       <svg
         viewBox="0 0 28 28"
