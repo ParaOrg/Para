@@ -167,7 +167,7 @@ test('the places to check: each gap, and a stretch the drawn line strays from OS
 });
 
 test("the public map's offline worker keeps none of the OSM route files", () => {
-  const ORIGIN = 'https://www.para-commute.org';
+  const ORIGIN = 'https://para.ph';
   globalThis.self = { location: { origin: ORIGIN } };
   const rules = runtimeCaches(basemapCacheRules('https://tiles.openfreemap.org'));
   for (const name of ['index.json', 'r10183711.json']) {

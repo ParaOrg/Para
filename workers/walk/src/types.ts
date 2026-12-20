@@ -99,4 +99,9 @@ export interface DurableObjectNamespace {
 export interface Env {
   /** The pool's Durable Objects, one container each (wrangler.jsonc). */
   WALKERS: DurableObjectNamespace;
+  /**
+   * The Worker secret that opens /health and /check (front.ts), set by the deploy from the GitHub
+   * secret of the same name. Unset, both answer 404.
+   */
+  WALK_CHECK_TOKEN?: string;
 }

@@ -9,10 +9,10 @@ Plain TypeScript with no npm imports, like `workers/tiles`: wrangler bundles it,
 | Request | Answer |
 | --- | --- |
 | `walk({ from, to })`, through a service binding | `{ walk: { line, metres, fromStepMetres, toStepMetres }, attribution }`, or `{ walk: null, because }`: `no-path` when no walk keeps the rules, `bad-ends` when the ends are not two points within 2 km. A method, not an address: the site Worker calls it (`/api/walk`, a later PR), so no walk skips the site Worker's checks. |
-| `GET /health` | For each instance of the pool, whether its container is awake and on the deployed image. `200` when every awake one is, else `503`. It never starts a sleeping container; it restarts an awake one on an old image. |
-| `GET /check` | The deploy's check walk (Quiapo Church to Quezon Boulevard), which wakes the containers: `200` with its metres. Once for each new image, else once an hour, `429` between, so this open address cannot keep a container awake. A check that failed may be asked again. |
+| `GET /health`, with the check token | For each instance of the pool, whether its container is awake and on the deployed image. `200` when every awake one is, else `503`. It never starts a sleeping container; it restarts an awake one on an old image. |
+| `GET /check`, with the check token | The deploy's check walk (Quiapo Church to Quezon Boulevard), which wakes the containers: `200` with its metres. Once for each new image, else once an hour, `429` between, so even a leaked token cannot keep a container awake through it. A check that failed may be asked again. |
 
-Anything else is `404`; a method other than `GET` is `405`.
+The check token is the Worker secret `WALK_CHECK_TOKEN`, sent in the `x-walk-check` header and compared in constant time. A request without it, or any request while the secret is unset, gets `404` before any Durable Object is asked: each call to one renews its container's inactivity timeout, so an open address pinged every few minutes would keep a container awake, and billed, all day. With the token, any other path is `404` and a method other than `GET` is `405`.
 
 ## How it runs
 
@@ -25,7 +25,7 @@ Anything else is `404`; a method other than `GET` is `405`.
 
 ## Deploy
 
-Only from GitHub Actions, never from a PC: `.github/workflows/deploy-walk.yml` (a later PR) builds the graph into `workers/walk/graph/` (ignored by git), runs the walk suite, runs `wrangler deploy` here, which builds the image from `Dockerfile`, then asks `/check` and `/health`. It needs the deploy token's "Workers Containers: Edit" permission (the plan, section 8).
+Only from GitHub Actions, never from a PC: `.github/workflows/deploy-walk.yml` (a later PR) builds the graph into `workers/walk/graph/` (ignored by git), runs the walk suite, runs `wrangler deploy` here, which builds the image from `Dockerfile`, sets the Worker secret `WALK_CHECK_TOKEN` from the GitHub secret of the same name, then asks `/check` and `/health` with it. It needs the deploy token's "Workers Containers: Edit" permission (the plan, section 8).
 
 ## Run the checks
 

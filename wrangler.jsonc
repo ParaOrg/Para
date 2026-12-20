@@ -13,16 +13,19 @@
 //     default, auto-trailing-slash).
 //
 // The script (workers/site/src/index.ts) runs first for every address
-// (run_worker_first). It answers a commuter's route report at /api/report,
-// redirects /app and /app/*, the download page that was, to the map, reads
+// (run_worker_first). On the old address, www.para-commute.org, it redirects
+// every page to para.ph, same path and query, and serves its files and /data/
+// as before (workers/site/src/old-address.ts). It answers a commuter's route
+// report at /api/report, redirects /app and /app/*, the download page that
+// was, to the map, reads
 // /data/signboards/* from the R2 bucket para-signboards and, failing that,
 // from dist/ (a Preview, which has no binding, then asks production;
 // workers/site/src/signboards.ts), and serves every other address from dist/
 // with one read of the files. On the production site it answers every page
 // but the contributor page's with Coming soon, an address with no file among
-// them, and /sw.js with the retiring worker; the editor is served on
-// www.para-commute.org alone, behind a Cloudflare Access login
-// (workers/site/src/coming-soon.ts). Every Preview, staging's among them,
+// them, and /sw.js with the retiring worker; the editor is served only on the
+// hosts where a Cloudflare Access login guards it (workers/site/src/coming-soon.ts,
+// STUDIO_HOSTS). Every Preview, staging's among them,
 // keeps the map and the editor. A file left to dist/ alone would skip the script, and a
 // made-up address there would get the map's page (single-page-application),
 // so every address is a Worker request. The report's secret,

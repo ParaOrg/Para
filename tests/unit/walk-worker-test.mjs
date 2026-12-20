@@ -1,6 +1,7 @@
 // The walking service, para-walk (workers/walk/), with a stand-in container: the pool and its sleep
 // for this phase, the container started on the deployed image and moved off an old one, /health
-// that never wakes a container, the check walk's guard, and osrm-routed's answer turned into Para's.
+// that never wakes a container, the address shut to anyone without the check token, the check
+// walk's guard, and osrm-routed's answer turned into Para's.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/walk-worker-test.mjs
 import { test } from 'node:test';
@@ -9,7 +10,11 @@ import { readFileSync } from 'node:fs';
 
 import { NO_WALK_SECONDS as SUITE_NO_WALK, walkQuery } from '../../scripts/router/check-walks.mjs';
 import { ContainerKeeper, READY_PATH } from '../../workers/walk/src/container-keeper.ts';
-import { handleRequest, walkThroughPool } from '../../workers/walk/src/front.ts';
+import {
+  CHECK_TOKEN_HEADER,
+  handleRequest,
+  walkThroughPool,
+} from '../../workers/walk/src/front.ts';
 import { NO_WALK_SECONDS, routePath, toWalkAnswer } from '../../workers/walk/src/osrm.ts';
 import { LOCATION_HINT, pickName, POOL, SLEEP_AFTER_MS } from '../../workers/walk/src/pool.ts';
 import { CHECK_EVERY_MS, checkWith } from '../../workers/walk/src/walk.ts';
@@ -21,7 +26,12 @@ const OLD = 'registry.cloudflare.com/account/para-walk-osrm@sha256:old';
 const noWait = () => Promise.resolve();
 
 /** A container that starts at once and answers `answer(path)` once started. */
-function standIn({ running = false, image = NEW, answer = () => new Response('{}') } = {}) {
+function standIn({
+  running = false,
+  image = NEW,
+  answer = () => new Response('{}'),
+  monitor = () => new Promise(() => {}),
+} = {}) {
   const calls = [];
   const container = {
     running,
@@ -32,7 +42,7 @@ function standIn({ running = false, image = NEW, answer = () => new Response('{}
       image = options.image;
     },
     inspect: async () => (container.running ? { image } : null),
-    monitor: () => new Promise(() => {}),
+    monitor: () => monitor(),
     signal(signal) {
       calls.push(['signal', signal]);
     },
@@ -122,6 +132,18 @@ test('an awake container on an old image is stopped and started on the new one',
   ]);
 });
 
+test('a container that stops before the drain ends has its drain timer cleared', async () => {
+  const { container } = standIn({ running: true, image: OLD, monitor: async () => undefined });
+  const drains = [];
+  const wait = (ms, signal) => {
+    if (signal) drains.push(signal);
+    return ms === 30_000 ? new Promise(() => {}) : Promise.resolve();
+  };
+  await new ContainerKeeper(container, SLEEP_AFTER_MS, wait).health();
+  assert.equal(drains.length, 1);
+  assert.equal(drains[0].aborted, true);
+});
+
 const OSRM_OK = {
   code: 'Ok',
   routes: [
@@ -169,13 +191,56 @@ test('the walk method takes two near points only', async () => {
   assert.deepEqual(asked, [['walk-0', { from: near.from, to: near.to }]]);
 });
 
-test('the address answers GET /health and /check only', async () => {
-  const walkerOf = () => ({
-    health: async () => ({ isAwake: true, isCurrentImage: false }),
-    check: async () => ({ isChecked: false, because: 'checked-recently' }),
-  });
-  const ask = (path, method = 'GET') =>
-    handleRequest(new Request(`https://para-walk.example${path}`, { method }), walkerOf);
+const TOKEN = 'a-long-random-check-token';
+
+/** A pool whose one instance is awake: any call to it would renew its inactivity timeout. */
+function awakePool() {
+  const asked = [];
+  const walkerOf = (name) => {
+    asked.push(name);
+    return {
+      health: async () => ({ isAwake: true, isCurrentImage: false }),
+      check: async () => ({ isChecked: false, because: 'checked-recently' }),
+    };
+  };
+  return { walkerOf, asked };
+}
+
+const askWith =
+  (walkerOf, checkToken, headers = { [CHECK_TOKEN_HEADER]: TOKEN }) =>
+  (path, method = 'GET') =>
+    handleRequest(
+      new Request(`https://para-walk.example${path}`, { method, headers }),
+      walkerOf,
+      checkToken,
+    );
+
+test('without the check token the address is 404 and no Durable Object is asked', async () => {
+  const { walkerOf, asked } = awakePool();
+  const strangers = [
+    askWith(walkerOf, TOKEN, {}),
+    askWith(walkerOf, TOKEN, { [CHECK_TOKEN_HEADER]: 'wrong' }),
+    askWith(walkerOf, TOKEN, { [CHECK_TOKEN_HEADER]: `${TOKEN}x` }),
+    askWith(walkerOf, TOKEN, { [CHECK_TOKEN_HEADER]: '' }),
+    // No secret set: shut, even to a request that sends an empty or any header.
+    askWith(walkerOf, undefined),
+    askWith(walkerOf, '', { [CHECK_TOKEN_HEADER]: '' }),
+  ];
+  for (const ask of strangers) {
+    for (const path of ['/health', '/check', '/']) {
+      for (const method of ['GET', 'POST']) {
+        const response = await ask(path, method);
+        assert.equal(response.status, 404, `${method} ${path}`);
+      }
+    }
+  }
+  // So an uptime monitor pinging /health never keeps the awake container awake.
+  assert.deepEqual(asked, []);
+});
+
+test('with the check token the address answers GET /health and /check only', async () => {
+  const { walkerOf } = awakePool();
+  const ask = askWith(walkerOf, TOKEN);
   assert.equal((await ask('/health')).status, 503);
   assert.equal((await ask('/check')).status, 429);
   assert.equal((await ask('/health', 'POST')).status, 405);

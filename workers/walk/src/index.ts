@@ -56,9 +56,9 @@ const walkerOf =
     env.WALKERS.get(env.WALKERS.idFromName(name), { locationHint: LOCATION_HINT });
 
 export default class WalkService extends WorkerEntrypoint<Env> {
-  /** This Worker's own address: /health and /check only. */
+  /** This Worker's own address: /health and /check only, and only with the check token. */
   fetch(request: Request): Promise<Response> {
-    return handleRequest(request, walkerOf(this.env));
+    return handleRequest(request, walkerOf(this.env), this.env.WALK_CHECK_TOKEN);
   }
 
   /** A walk, for the site Worker's service binding. The ends are checked again here. */

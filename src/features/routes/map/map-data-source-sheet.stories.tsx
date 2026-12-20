@@ -10,7 +10,7 @@ const meta = {
   title: 'Features/Routes/MapDataSourceSheet',
   component: MapDataSourceSheet,
   args: {
-    credits: dataSourceCredits('https://tiles.para-commute.org'),
+    credits: dataSourceCredits('https://tiles.para.ph'),
     onClose: fn(),
     onClosed: fn(),
   },
