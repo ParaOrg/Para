@@ -87,7 +87,7 @@ From [the spike's results](spike/README.md), with our profile and the whole box:
 
 - **A Worker of its own, `para-walk`** (`workers/walk/`), holding the container. It has to be its own Worker: Cloudflare gives no preview addresses to a Worker with containers, and the site Worker `para` needs its previews.
 - **The site Worker answers `/api/walk`** and passes the request on through a service binding (`WALK`). The phone asks its own site, so the content policies need no new host, there is no CORS, and the coming commuter app (ADR 0008) asks the same address. Staging and every Preview reach production's `para-walk`: a walk writes nothing, so that is safe.
-- **Walks come only through the binding.** `para-walk`'s own address answers `/health` and nothing else; a walk is a method the site Worker calls through the binding. So nobody can skip the site Worker's checks (below).
+- **Walks come only through the binding.** `para-walk`'s own address answers `/health` and `/check` (the deploy's one known walk) and nothing else, and both only to a request whose `x-walk-check` header holds the check token, the Worker secret `WALK_CHECK_TOKEN`; without it, or with the secret unset, everything is `404` before any Durable Object is asked. Every call to a Durable Object renews its container's inactivity timeout, so an open address pinged every few minutes by a stranger or an uptime monitor would keep `walk-0` awake, and billed, all day. A walk is a method the site Worker calls through the binding. So nobody can skip the site Worker's checks (below).
 - **The container** runs `osrm-routed` from OSRM's own image, pinned by digest, with the prepared files inside the image. It has no internet access (`enableInternet: false`).
 - **The Durable Object scheduling policy**, as Cloudflare now recommends (the older `default` policy is deprecated). Each Durable Object starts its own container with `ctx.container.start()`, giving the image (`ctx.container.images`) and the instance size (`basic`).
 - **A fixed pool of named instances**, one picked per request, as in Cloudflare's "Stateless instances" example. Before launch and at launch the pool is one name, `walk-0`. With two, a test session would wake both, and half its walks would come from the phone while the second woke. At 100× it grows to two (`walk-0`, `walk-1`). This policy has no `max_instances` (wrangler refuses it), so the pool is the cap: the names are a fixed list in the code, and a unit test holds its length for each phase. Running instances also count toward the account's limits.
@@ -107,7 +107,7 @@ From [the spike's results](spike/README.md), with our profile and the whole box:
 
 ### Watching it
 
-The watch (`.github/workflows/watch.yml`, every 15 minutes) asks `para-walk`'s `/health`. `/health` says, for each name in the pool, whether its container is awake and on the deployed image. `/health` never wakes a sleeping container; it may restart an awake one onto a new image. So the watch does not keep the service awake, which would cost about $7 a month from the first day. Asleep is healthy; awake on an old image is not. The watch's only cost is a few thousand Durable Object requests a month, inside the included million.
+The watch (`.github/workflows/watch.yml`, every 15 minutes) asks `para-walk`'s `/health`, sending the check token from the GitHub secret `WALK_CHECK_TOKEN`. `/health` says, for each name in the pool, whether its container is awake and on the deployed image. `/health` never wakes a sleeping container; it may restart an awake one onto a new image. So the watch does not keep the service awake, which would cost about $7 a month from the first day. Asleep is healthy; awake on an old image is not. The watch's only cost is a few thousand Durable Object requests a month, inside the included million.
 
 ### What it costs (Cloudflare's published rates, read 2026-12-19)
 
@@ -327,20 +327,21 @@ The proposed wording:
    3. Under Permissions, Add more → Account → Workers Containers → Edit. (Cloudflare's list of permissions calls it "Workers Containers Write"; some of its pages say "Containers".)
    4. Continue to summary → Update token.
 4. **A budget alert, for the whole account:** Cloudflare → Manage Account → Billing → Billable Usage → Set Budget Alert → $20 → Create. The email comes the day after the month's spend passes it. If Cloudflare already made a $10 alert, keep it or change it to $20.
-5. **Merge PRs 4 and 5 to `main`, then run the first deploy:** Actions → Deploy walk → Run workflow, on `main`. It is done when the run is green: the check walk came back and `/health` showed the new image. Until then, nothing with step 8 may merge anywhere. A service binding to a Worker that does not exist fails the deploy, so `/api/walk` merged first would break every `para` deploy, staging's and the nightly publish's included.
-6. **Add the privacy line** (section 5) to the privacy policy you hold, before step 11.
-7. **Try the preview and say OK** (step 11): on your phone, open staging (https://staging-para.para-ph-info.workers.dev), open a few trips from where you are and from places you pan to, and check the walks. Your OK turns the flag on for production.
+5. **The check token, before the first deploy:** GitHub → the repository → Settings → Secrets and variables → Actions → New repository secret, named `WALK_CHECK_TOKEN`, its value any long random string (a password manager's 40 or more characters). Nobody needs to read it again: the deploy sets it on `para-walk` and sends it to `/check` and `/health`. Never paste it into a chat.
+6. **Merge PRs 4 and 5 to `main`, then run the first deploy:** Actions → Deploy walk → Run workflow, on `main`. It is done when the run is green: the check walk came back and `/health` showed the new image. Until then, nothing with step 8 may merge anywhere. A service binding to a Worker that does not exist fails the deploy, so `/api/walk` merged first would break every `para` deploy, staging's and the nightly publish's included.
+7. **Add the privacy line** (section 5) to the privacy policy you hold, before step 11.
+8. **Try the preview and say OK** (step 11): on your phone, open staging (https://staging-para.para-ph-info.workers.dev), open a few trips from where you are and from places you pan to, and check the walks. Your OK turns the flag on for production.
 
-No new keys or secrets: the router needs none, and the service binding is inside Cloudflare.
+One new secret, the check token (step 5): it only opens `/health` and `/check`. The router needs no keys, and the service binding is inside Cloudflare.
 
 ### Our PRs, in order, each small
 
 1. **Spike** (done, [#1585](https://github.com/ParaOrg/Para/pull/1585)): cut the box from the mirror, built the graph with the stock foot profile and then ours, measured it, and ran the walks against `osrm-routed` on the runner. Chose `basic`.
 2. **The profile and the walk suite:** `router/para-foot.lua`, `router/walk-cases.json`, `router/osrm-image.txt` (OSRM's pinned image), `scripts/router/build-graph.sh`, `scripts/router/walk-crossings.mjs`, `scripts/router/check-walks.mjs`, and unit tests that read the profile and hold its rules. Being built now on branch `claude/walk-router-profile`.
 3. **The router workflow** (`.github/workflows/walk-router.yml`): on a PR that changes `router/`, build the graph and run the suite. A `.github/` change, so it merges alone, after 2.
-4. **The walk Worker** (`workers/walk/`): the Durable Object with the fixed pool of names and its unit test, the `apac` location hint, the start and readiness check, the image check and restart, the inactivity timeout, the Dockerfile, the walk method behind the binding, and `/health`, which never starts a container. Unit tests with a stand-in container. Not deployed yet.
+4. **The walk Worker** (`workers/walk/`): the Durable Object with the fixed pool of names and its unit test, the `apac` location hint, the start and readiness check, the image check and restart, the inactivity timeout, the Dockerfile, the walk method behind the binding, and `/health`, which never starts a container, with `/check`, both behind the check token. Unit tests with a stand-in container. Not deployed yet.
 5. **The deploy** (`.github/workflows/deploy-walk.yml`): monthly after the tiles, and by hand. Builds, checks, `wrangler deploy` from `main`, prunes old images, then the post-deploy check: one known walk from production, and `/health` showing every awake instance on the new image. Merges alone.
-6. **The first deploy** (the owner, step 5 above): PRs 4 and 5 merged to `main`, the deploy run, and its post-deploy check green.
+6. **The first deploy** (the owner, step 6 above): PRs 4 and 5 merged to `main`, the deploy run, and its post-deploy check green.
 7. **The records** (section 7): ADR 0018 into `docs/adr/`, the amendments to 0001 and 0004, CONTEXT.md, `docs/operations.md`, and the CLAUDE.md proposal put to the owner.
 8. **`/api/walk` on the site Worker,** only after 6 and 7:
    - in `workers/site/src/index.ts`, beside `/api/report`, inside the `/api/` branch that comes before `servePage` (the Coming soon handler), so production answers it too;
@@ -383,7 +384,7 @@ The privacy rules get unit tests too: the site Worker refuses ends outside the b
 - **Containers are young.** The scheduling policy we use is in beta, and the older one is deprecated. We pin wrangler and OSRM. If the service fails, the phone's own walk takes over, so a failure is a worse walk, not a broken page.
 - **Memory.** If OSRM needs more than the spike measured, `standard-1` costs about $27 a month instead of $7.
 - **The bill.** Abuse is bounded by the rate limit, the box and distance checks, the fixed pool (one name, two at 100×), and the budget alert.
-- **The order of merges.** `/api/walk` merged before `para-walk` exists breaks every site deploy (step 5 of the owner's steps).
+- **The order of merges.** `/api/walk` merged before `para-walk` exists breaks every site deploy (step 6 of the owner's steps).
 - **Two extracts.** If the router's graph and the tiles come from different weeks, a walk can leave a drawn street. Both read the mirror's copy in the same week.
 - **Privacy.** This is the first time the public map sends anything about where a commuter is. The rounding, the POST body, no logs and the notice line are the answer; the owner chose the notice line with no extra prompt.
 - **A private repo** would halve the runner's memory (8 GB, still enough) and bill Actions minutes.

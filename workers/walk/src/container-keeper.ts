@@ -16,7 +16,21 @@ const READY_TRY_MS = 1000;
 const DRAIN_MS = 30_000;
 const SIGTERM = 15;
 
-const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/** Waits `ms`, or less when `signal` aborts; either way its timer is cleared. */
+type Wait = (ms: number, signal?: AbortSignal) => Promise<void>;
+
+const pause: Wait = (ms, signal) =>
+  new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
 
 export class ContainerKeeper {
   private starting: Promise<void> | undefined;
@@ -28,7 +42,7 @@ export class ContainerKeeper {
 
   private readonly container: Container;
   private readonly sleepAfterMs: number;
-  private readonly wait: (ms: number) => Promise<void>;
+  private readonly wait: Wait;
 
   constructor(container: Container, sleepAfterMs: number, wait = pause) {
     this.container = container;
@@ -82,7 +96,10 @@ export class ContainerKeeper {
       () => undefined,
       () => undefined,
     );
-    await Promise.race([stopped, this.wait(DRAIN_MS)]);
+    const drain = new AbortController();
+    await Promise.race([stopped, this.wait(DRAIN_MS, drain.signal)]);
+    // A container that stopped first has its drain timer cleared, as Cloudflare's example does.
+    drain.abort();
     if (this.container.running) await this.container.destroy();
   }
 
