@@ -2,7 +2,7 @@ import { useState, type RefObject } from 'react';
 
 import type { CommuterLocationHandle } from '@/features/locator';
 import { isGhostOut as isOut, isHomingNow } from '@/features/routes/model/ghost-out';
-import { nearbyFrom, nearbyPoint } from '@/features/routes/model/nearby-from';
+import { hasMovedMapNow, nearbyFrom, nearbyPoint } from '@/features/routes/model/nearby-from';
 import { hasMovedEnough } from '@/features/routes/model/routes-nearby';
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -46,14 +46,22 @@ export interface RoutesNear {
  * each 50 m, the middle once it moved 50 m, so a fix, a small nudge or a zoom about the same
  * middle does not render the page. The first pan off the commuter keeps their routes till the map
  * rests, so the sheet does not change under the finger; a later pan keeps the last middle's till
- * then. Back on the commuter, the middle is let go, and the ghost flies home (isHomingNow), to the
- * dot the locator draws (`locator`'s fixAt, read as it flies).
+ * then. Back on the commuter, the middle and the pan are let go, and the ghost flies home
+ * (isHomingNow), to the dot the locator draws (`locator`'s fixAt, read as it flies); the camera
+ * leaving them after that, with no hand on the map, leaves the routes near theirs.
  */
 export function useRoutesNear(locator: RefObject<CommuterLocationHandle | null>): RoutesNear {
   const [commuterAt, setCommuterAt] = useState<LngLat | null>(null);
   const [isOnCommuter, setIsOnCommuter] = useState(false);
   const [hasMovedMap, setHasMovedMap] = useState(false);
   const [middleAt, setMiddleAt] = useState<LngLat | null>(null);
+  // Coming onto the commuter with a fix ends the last pan (hasMovedMapNow): seen as the page renders.
+  const isOnFix = isOnCommuter && commuterAt !== null;
+  const [wasOnFix, setWasOnFix] = useState(isOnFix);
+  if (wasOnFix !== isOnFix) {
+    setWasOnFix(isOnFix);
+    setHasMovedMap(hasMovedMapNow({ wasOnCommuter: wasOnFix, isOnCommuter: isOnFix, hasMovedMap }));
+  }
   const live = nearbyFrom({ hasFix: commuterAt !== null, isOnCommuter, hasMovedMap });
   const point = nearbyPoint(live, commuterAt, middleAt);
   const isFromMiddle = live === 'middle';

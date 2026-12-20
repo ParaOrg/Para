@@ -13,7 +13,7 @@ interface NearbyFromInputs {
   hasFix: boolean;
   /** The camera is on the commuter, following them (the locator's TrackedLocation or compass view). */
   isOnCommuter: boolean;
-  /** The commuter has moved the map with a finger, a mouse or a wheel since the page opened. */
+  /** The commuter has moved the map with a finger, a mouse or a wheel (hasMovedMapNow). */
   hasMovedMap: boolean;
 }
 
@@ -27,6 +27,29 @@ export function nearbyFrom({ hasFix, isOnCommuter, hasMovedMap }: NearbyFromInpu
   if (hasFix && isOnCommuter) return 'commuter';
   if (hasMovedMap) return 'middle';
   return hasFix ? 'commuter' : null;
+}
+
+interface MovedMapInputs {
+  /** The camera was on the commuter, following them with a fix, as last seen. */
+  wasOnCommuter: boolean;
+  /** It is now. */
+  isOnCommuter: boolean;
+  /** The map counted as moved off them till now. */
+  hasMovedMap: boolean;
+}
+
+/**
+ * Whether the map counts as moved off the commuter (nearbyFrom's hasMovedMap): a move by their hand
+ * counts till the camera next comes onto them with a fix. Only a hand leaves them: the page's own
+ * camera, framing the walk of a route opened from their list, lets the locator go and the routes
+ * near stay theirs, so its way back to them changes nothing.
+ */
+export function hasMovedMapNow({
+  wasOnCommuter,
+  isOnCommuter,
+  hasMovedMap,
+}: MovedMapInputs): boolean {
+  return hasMovedMap && (wasOnCommuter || !isOnCommuter);
 }
 
 /** The point the routes near are measured from, and whose it is. */
