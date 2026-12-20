@@ -16,7 +16,7 @@ const BOARD = '0c8363a6-9803-46d6-9370-482996709e2e.svg';
 const OTHER_BOARD = '26026e7d-b962-49e9-9649-470bb99b7ace.svg';
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"/>';
 const PREVIEW = 'https://claude-x-para.para-ph-info.workers.dev';
-const PRODUCTION = 'https://www.para-commute.org';
+const PRODUCTION = 'https://para.ph';
 
 /** The site's files: each name in `held` is that file; anything else is the map's page, 200. */
 function files(held = {}) {

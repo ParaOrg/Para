@@ -110,7 +110,7 @@ export function drawRideSummary(
   // Where whoever sees the card finds Para.
   ctx.textAlign = 'right';
   ctx.fillStyle = colours.link;
-  ctx.fillText('para-commute.org', CARD_WIDTH - PAD, CARD_HEIGHT - 56);
+  ctx.fillText('para.ph', CARD_WIDTH - PAD, CARD_HEIGHT - 56);
   ctx.textAlign = 'left';
 }
 

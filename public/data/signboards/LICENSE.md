@@ -7,7 +7,7 @@
 You may copy and share them, unchanged, as long as you:
 
 1. **Credit them:** "Signboard drawing © Para, CC BY-NC-ND 4.0", with a link
-   to https://www.para-commute.org.
+   to https://para.ph.
 2. **Don't use them commercially.**
 3. **Don't change them:** no edits, redraws or remixes of the drawings.
 

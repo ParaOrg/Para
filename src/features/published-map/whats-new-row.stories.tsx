@@ -60,7 +60,7 @@ export const InTheSheet: Story = {
   ],
   render: (args) => (
     <MapDataSourceSheet
-      credits={dataSourceCredits('https://tiles.para-commute.org')}
+      credits={dataSourceCredits('https://tiles.para.ph')}
       onClose={fn()}
       onClosed={fn()}
     >
