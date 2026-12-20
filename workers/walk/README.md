@@ -25,7 +25,7 @@ The check token is the Worker secret `WALK_CHECK_TOKEN`, sent in the `x-walk-che
 
 ## Deploy
 
-Only from GitHub Actions, never from a PC: `.github/workflows/deploy-walk.yml` (a later PR) builds the graph into `workers/walk/graph/` (ignored by git), runs the walk suite, runs `wrangler deploy` here, which builds the image from `Dockerfile`, sets the Worker secret `WALK_CHECK_TOKEN` from the GitHub secret of the same name, then asks `/check` and `/health` with it. It needs the deploy token's "Workers Containers: Edit" permission (the plan, section 8).
+Only from GitHub Actions, never from a PC: `.github/workflows/deploy-walk.yml` builds the graph into `workers/walk/graph/` (ignored by git), runs the walk suite, runs `wrangler deploy` here, which builds the image from `Dockerfile`, sets the Worker secret `WALK_CHECK_TOKEN` from the GitHub secret of the same name, then asks `/check` and `/health` with it. It needs the deploy token's "Workers Containers: Edit" permission (the plan, section 8).
 
 ## Run the checks
 
