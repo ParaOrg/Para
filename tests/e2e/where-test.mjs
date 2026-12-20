@@ -1176,45 +1176,6 @@ check(
     eyesNorthUp.faceKept,
   JSON.stringify(eyesNorthUp),
 );
-// After the pan and the tap back, a route near opened from them: its camera on the walk lets the
-// locator go, yet the routes near stay theirs, so as its cards close and the camera comes back no
-// ghost shows or flies, and their dot is never dead. Watched each frame, past the ghost's flight.
-await page.evaluate(() => {
-  const seen = { isGhost: false, isDead: false };
-  window.__outSeen = seen;
-  const look = () => {
-    if (window.__outSeen !== seen) return;
-    const ghost = document.querySelector('[data-testid="middle-in-sight-dot"]');
-    const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
-    seen.isGhost ||= !!ghost?.checkVisibility();
-    seen.isDead ||= own?.getAttribute('data-in-use') === 'false';
-    requestAnimationFrame(look);
-  };
-  look();
-});
-await page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').first().click();
-const isTripOpen = await until(async () => (await tripUp.count()) > 0, 3000);
-await cardsSettled(page).catch(() => {});
-await mapIdle(page);
-const tripMode = await mode();
-await closeCards();
-await until(async () => (await mode()) === 'TrackedLocation', 5000);
-await mapIdle(page);
-await page.waitForTimeout(1000);
-const outSeen = await page.evaluate(() => {
-  const seen = window.__outSeen;
-  window.__outSeen = null;
-  return seen;
-});
-check(
-  '  a route near opened from them after that, then closed: no ghost at any frame, their dot never dead',
-  isTripOpen &&
-    tripMode !== 'TrackedLocation' &&
-    (await mode()) === 'TrackedLocation' &&
-    !outSeen.isGhost &&
-    !outSeen.isDead,
-  JSON.stringify({ isTripOpen, tripMode, now: await mode(), ...outSeen }),
-);
 
 await button.click();
 await until(async () => (await mode()) === 'TracksTheMapBasedOnCompassFacing', 3000);
@@ -1288,6 +1249,49 @@ check(
   '  and the next turns it again',
   (await mode()) === 'TracksTheMapBasedOnCompassFacing' && (await camera(page)).pitch < 0.5,
   `${await mode()}`,
+);
+
+// After the pan and the tap back, a route near opened from them, the camera still following: its
+// camera on the walk lets the locator go, yet the routes near stay theirs, so as its cards close
+// and the camera comes back no ghost shows or flies, and their dot is never dead. Watched each
+// frame, past the ghost's flight.
+await page.evaluate(() => {
+  const seen = { isGhost: false, isDead: false };
+  window.__outSeen = seen;
+  const look = () => {
+    if (window.__outSeen !== seen) return;
+    const ghost = document.querySelector('[data-testid="middle-in-sight-dot"]');
+    const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
+    seen.isGhost ||= !!ghost?.checkVisibility();
+    seen.isDead ||= own?.getAttribute('data-in-use') === 'false';
+    requestAnimationFrame(look);
+  };
+  look();
+});
+await page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').first().click();
+const isTripOpen = await until(async () => (await tripUp.count()) > 0, 3000);
+await cardsSettled(page).catch(() => {});
+await mapIdle(page);
+const tripMode = await mode();
+await closeCards();
+const isFollowing = async () =>
+  ['TrackedLocation', 'TracksTheMapBasedOnCompassFacing'].includes(await mode());
+await until(isFollowing, 5000);
+await mapIdle(page);
+await page.waitForTimeout(1000);
+const outSeen = await page.evaluate(() => {
+  const seen = window.__outSeen;
+  window.__outSeen = null;
+  return seen;
+});
+check(
+  '  a route near opened from them after that, then closed: no ghost at any frame, their dot never dead',
+  isTripOpen &&
+    tripMode === 'TrackOwnLocation' &&
+    (await isFollowing()) &&
+    !outSeen.isGhost &&
+    !outSeen.isDead,
+  JSON.stringify({ isTripOpen, tripMode, now: await mode(), ...outSeen }),
 );
 
 // The app moves the camera for the commuter (a hintuan picked, an end tapped:
