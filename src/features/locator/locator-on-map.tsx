@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useMapMarker, useMarkerElement } from '@/features/routes/map/use-map-marker';
@@ -7,7 +7,6 @@ import { metresPerPixel } from '@/shared/utils/geo';
 
 import { useCursorGaze } from './cursor-gaze';
 import { useDotGaze, type Subject } from './dot-gaze';
-import { LocatorInUse } from './locator-in-use';
 import { DOT_PX, LocatorIndicatorOverlay, haloFor } from './locator-indicator-overlay';
 import type { Face, Mood } from './locator-mood';
 import { circleRadius, indicatorScale, type Fix } from './locator-rules';
@@ -24,7 +23,7 @@ interface LocatorOnMapProps {
   hushedAt?: { readonly current: number };
   /** A tap on the dot (locatorMood's `poke`). */
   onPoke: () => void;
-  /** The page works from the commuter's place; false: from elsewhere, and the overlay fades. */
+  /** The page works from the commuter's place; false: from elsewhere, and the dot lies dead. */
   isInUse?: boolean;
 }
 
@@ -72,26 +71,27 @@ export function LocatorOnMap({
   const haloPx = (2 * circleRadius(fix.accuracy)) / metresPerPixel(fix.at[1], zoom);
   const scale = indicatorScale(zoom);
   useCursorGaze(map, el, fix.at, (DOT_PX / 2) * scale);
-  // For the suites (where-test): what the overlay was drawn from.
-  useEffect(() => {
+  // Whether it is in use, for locator.css, which draws the dot dead when not (grey, still, X eyes:
+  // a placeholder look), before the first paint, so a dot that mounts dead never shows alive; and,
+  // for the suites (where-test), what the overlay was drawn from.
+  useLayoutEffect(() => {
+    el.setAttribute('data-in-use', String(isInUse));
     el.setAttribute('data-accuracy-m', String(Math.round(fix.accuracy)));
     el.setAttribute('data-halo-px', String(haloFor(haloPx, scale)));
     el.setAttribute('data-scale', scale.toFixed(2));
     el.setAttribute('data-heading', heading === null ? '' : String(Math.round(heading)));
-  }, [el, fix.accuracy, haloPx, heading, scale]);
+  }, [el, fix.accuracy, haloPx, heading, isInUse, scale]);
   return createPortal(
-    <LocatorInUse isInUse={isInUse}>
-      <LocatorIndicatorOverlay
-        haloPx={haloPx}
-        beamDeg={heading}
-        scale={scale}
-        mood={mood}
-        face={face}
-        beat={beat}
-        gazeDeg={gazeDeg}
-        pokeable
-      />
-    </LocatorInUse>,
+    <LocatorIndicatorOverlay
+      haloPx={haloPx}
+      beamDeg={heading}
+      scale={scale}
+      mood={mood}
+      face={face}
+      beat={beat}
+      gazeDeg={gazeDeg}
+      pokeable
+    />,
     el,
   );
 }

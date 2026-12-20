@@ -306,6 +306,7 @@ export function BottomSheet({
       data-whole-at-low={isWholeAtLow || undefined}
       data-reaches-top={reachesTop || undefined}
       data-floats={floats}
+      data-resting={isResting || undefined}
       data-low-px={shape.lowPx}
       data-max-full={shape.isMaxFull || undefined}
       hidden={hidden}

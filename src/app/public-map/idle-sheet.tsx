@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { Suspense, useLayoutEffect, useState } from 'react';
 
+import { LocatorEyes } from '@/features/locator';
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import { MiddleInSight } from '@/features/routes/map/middle-in-sight';
 import { useFromYouCamera } from '@/features/routes/map/use-from-you-camera';
@@ -15,7 +16,7 @@ import { ExploreCards, WalkToBoard } from './lazy-parts';
 import { NearbySheet } from './nearby-sheet';
 import type { ExploreRest } from './use-explore-sheet';
 import type { PublicFromYou } from './use-public-route-cards';
-import { isMiddleInUse, type RoutesNear } from './use-routes-near';
+import { isGhostOut, type RoutesNear } from './use-routes-near';
 
 interface IdleSheetProps {
   map: MapLibreMap | null;
@@ -38,13 +39,14 @@ interface IdleSheetProps {
 
 /**
  * The public map with nothing open. With routes near the commuter or the middle of the map in
- * sight (MiddleInSight, its dot drawn there once the map is moved), their sheet (NearbySheet),
- * resting at the middle (TRIP_OPENS_AT) as a list a line's tap opens does, and where it was left
- * while the routes change; with none, the ways to explore and the donation card (ExploreCards).
- * Always drawn, so MiddleInSight hears a move made while a card is up, and each sheet's rest
- * outlives the cards. A route near tapped opens its trip from where the list was measured: the
- * walk to where it is boarded (WalkToBoard) and the camera on both (useFromYouCamera), until the
- * cards close and the camera goes back.
+ * sight (MiddleInSight, a ghost with the commuter's dot's eyes drawn there once the map is moved,
+ * out of their dot and home into it), their sheet (NearbySheet), resting at the middle
+ * (TRIP_OPENS_AT) as a list a line's tap opens does, and where it was left while the routes
+ * change; with none, the ways to explore and the donation card (ExploreCards). Always drawn, so
+ * MiddleInSight hears a move made while a card is up, and each sheet's rest outlives the cards.
+ * A route near tapped opens its trip from where the list was measured: the walk to where it is
+ * boarded (WalkToBoard) and the camera on both (useFromYouCamera), until the cards close and the
+ * camera goes back.
  */
 export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: IdleSheetProps) {
   // Whole on a first visit, then Low once a card has opened: back from a card, Low.
@@ -76,9 +78,13 @@ export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: I
     <>
       <MiddleInSight
         map={map}
-        isUsed={isMiddleInUse(near, cards)}
+        isUsed={isGhostOut(near, cards)}
+        isAway={near.isFromMiddle}
+        dotAt={near.dotAt}
+        onHome={near.handleHome}
         onMoved={near.handleMoved}
         onSettle={near.handleSettle}
+        ghostEyes={<LocatorEyes />}
       />
       {/* Fetched with the first walk, then kept: it empties the map of the last as the next comes. */}
       {map && hasWalked && (

@@ -235,6 +235,7 @@
   --surface-transparent-secondary: color-mix(in srgb, var(--color-white) 70%, transparent);
 
   /* Red and green mean a ride's End and Start, never a route: no card wears them as its colour.
+     The middle in sight's ghost wears End's red too: it is no route, so it is never read as one.
      Figma keeps them in Card (Depreciated). */
   --card-red-surface: var(--color-red-800);
   --card-red-surface-pale: var(--color-red-300);
