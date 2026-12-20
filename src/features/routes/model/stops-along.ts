@@ -76,8 +76,10 @@ export function besideStops(
  * The places the line passes a box of, by the 5 m rule unless `withinM` says
  * otherwise (the map-data check allows for a thinned line): every box the
  * route stops at counts (listedAlong), a loop's terminal too, but
- * `exceptId`'s, a box being drawn anew. The one place test: a place passed
- * has no beside stop, on the studio's save, the publish and the check alike.
+ * `exceptId`'s, a box being drawn anew. A place passed has no beside stop,
+ * on the studio's save and in the check (besideIndex), by this exact
+ * distance; the publish judges it on the published line by the app's own
+ * stretches instead (passStretches, besideStops), as a ride's cut does.
  */
 export function placesPassed(
   line: readonly LngLat[],
