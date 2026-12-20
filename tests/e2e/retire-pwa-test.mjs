@@ -94,8 +94,10 @@ const site = createServer(async (incoming, outgoing) => {
   // fetch has already decoded the body.
   delete headers['content-encoding'];
   delete headers['content-length'];
-  if (headers.location?.startsWith(NEW_ADDRESS)) {
-    headers.location = newBase + headers.location.slice(NEW_ADDRESS.length);
+  // By origin, not by prefix: `https://para.ph.example` is not the new address.
+  const movedTo = headers.location ? new URL(headers.location, origin) : undefined;
+  if (movedTo?.origin === NEW_ADDRESS) {
+    headers.location = newBase + movedTo.pathname + movedTo.search + movedTo.hash;
   }
   outgoing.writeHead(response.status, headers);
   outgoing.end(Buffer.from(await response.arrayBuffer()));
