@@ -815,3 +815,31 @@ test('a beside stretch in a line file that is not its line between its metres, w
   assert.deepEqual(checkMapData(file).problems.filter(isOff), []);
   assert.equal(checkMapData(moved).problems.filter(isOff).length, 1);
 });
+
+test('a row linked 5.2 m from its published line, with no beside stretch in its file, is a problem; with one, none', () => {
+  // A box on the right of the road (south, going east), its edge 5.2 m off: no 5 m pass on the
+  // published line, whatever the half metre the studio's links allow. The app cuts a ride there
+  // only from a beside stretch its line file brings.
+  const m = good();
+  m.stops.push(stop('Near', 'hintuan', 300, -20.2));
+  m.links.push({ route_variant_id: 'd', stop_id: 'Near', stop_sequence: 12 });
+  const v = toDirection(m.variants[0]);
+  const hotspots = m.stops.map(toHotspot);
+  const file = (beside) => {
+    const { pass, passKey, beside: listed } = linePass(v, passBoxes(hotspots), beside);
+    return {
+      ...m,
+      variants: [{ ...m.variants[0], pass, passKey, ...(listed.length ? { beside: listed } : {}) }],
+    };
+  };
+  const isUncut = (p) => p.includes('"Near"') && p.includes('prices no ride to it');
+  const without = checkMapData(file([])).problems.filter(isUncut);
+  assert.equal(without.length, 1, without.join(' | '));
+  assert.match(without[0], /passes no box of the place within 5 m/);
+  const beside = besideStretches(v, hotspots);
+  assert.deepEqual(
+    beside.map((b) => b.hotspot.id),
+    ['Near'],
+  );
+  assert.deepEqual(checkMapData(file(beside)).problems.filter(isUncut), []);
+});

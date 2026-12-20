@@ -822,3 +822,32 @@ test('beside: a snapped line’s backtrack of 0.4 m is no turn, and the stop sta
   assert.ok(found, 'beside');
   assert.ok(found.to - found.from > 25, `${found.to - found.from} m, the box's 30`);
 });
+
+test('the publish gives a beside stretch to a box its full line passes but its thinned line misses, so the app cuts a ride there', () => {
+  // East along the equator, a point every 2 m, bulging 0.25 m south from 90 to 140 m; the box
+  // 5.2 m south of the road from 100 to 130 m, on the right. The full line comes 4.95 m from it,
+  // a pass; the thinning drops the bulge, and the published line, which the app's 5 m pass reads,
+  // stays 5.2 m off. Judged passed on the full line, the box got neither a pass nor a stretch.
+  const full = [];
+  for (let x = 0; x <= 300; x += 2) full.push([deg(x), x >= 90 && x <= 140 ? -deg(0.25) : 0]);
+  const thinned = simplifyLine(full, SIMPLIFY_M).map(roundLngLat);
+  const box = hotspotOf('Box', rect(deg(100), -deg(9.2), 30, 4));
+  const hotspots = [...endsOf(full), box];
+  assert.ok(passIndex(full, hotspotRing(box)) >= 0, 'the full line passes it');
+  assert.ok(passIndex(thinned, hotspotRing(box)) < 0, 'the thinned line misses it');
+  const file = JSON.parse(lineFileText(jeepAlong(thinned), passBoxes(hotspots), hotspots, full));
+  assert.deepEqual(
+    (file.beside ?? []).map((b) => b.id),
+    ['Box'],
+  );
+  const read = jeepAlong(thinned);
+  keepLinePass(read.shape, file);
+  setBeside(besideReader(null));
+  try {
+    const cut = rideCut(read, hotspots, 'Box');
+    assert.ok(cut, 'the public page cuts a ride at the box');
+    assert.ok(Math.abs(cut.metres - 115) < 2, `${cut.metres} m, level with the box`);
+  } finally {
+    setBeside(besideReader(besideStops));
+  }
+});

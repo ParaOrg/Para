@@ -72,12 +72,14 @@ import {
 } from '../../src/shared/utils/geo.ts';
 import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
 import { firstNearIndex } from '../../src/features/routes/geo/pass.ts';
+import { passStretches } from '../../src/features/routes/geo/pass-runs.ts';
 import { linePass, passBoxes } from '../../src/features/routes/model/line-pass.ts';
 import { BESIDE_WITHIN_M } from '../../src/features/routes/geo/beside.ts';
 import { travelEndsOf } from '../../src/features/routes/model/beside-source.ts';
 import { placeKey } from '../../src/features/routes/model/places.ts';
 import { besideIndex, placesPassed } from '../../src/features/routes/model/stops-along.ts';
 import { readablePass } from '../../src/features/routes/model/published-pass.ts';
+import { listedAlong } from '../../src/features/routes/model/timeline.ts';
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
 import { isBusway } from '../../src/features/routes/model/busway.ts';
 import { laneSideNotes } from '../publish/lane-sides.mjs';
@@ -108,6 +110,22 @@ function besideOfFile(v, hotspotById) {
     const hotspot = hotspotById.get(b?.id);
     return hotspot ? [{ hotspot, from: b.from, to: b.to, stretch: v.pass[first + i] }] : [];
   });
+}
+
+/**
+ * Whether the app cuts a ride at the row of `s`'s place, by its own rule (rideCut in
+ * src/features/routes/model/ride.ts): a box of the place the published line passes, 5 m exactly,
+ * or one the line file lists beside it. Neither, and a pick of the row prices nothing.
+ */
+function appCutsAt(v, line, s, stops, hotspotById) {
+  const key = placeKey(s);
+  const passed = stops.some(
+    (o) =>
+      placeKey(o) === key &&
+      listedAlong(o, v.route) &&
+      passStretches(line, hotspotRing(o)).length > 0,
+  );
+  return passed || besideOfFile(v, hotspotById).some((b) => placeKey(b.hotspot) === key);
 }
 
 /** How far a line's first or last point may sit from the hotspot it leaves from or arrives at. */
@@ -372,6 +390,8 @@ export function checkMapData(file) {
     const linked = new Map((linksOf.get(v.id) ?? []).map((l) => [l.hotspotId, l]));
     const reach = bboxOf(line);
     const ends = travelEndsOf(v, stops);
+    // A trip card's rows leave out the route's own ends' places (timelineFor); a loop has none.
+    const endPlaces = new Set(loop ? [] : [head, tail].filter(Boolean).map(placeKey));
     for (const { s, ring, bounds } of hintuans) {
       // A hintuan this route does not stop at — a jeep's under a train's
       // track — is neither owed nor allowed a link.
@@ -394,12 +414,25 @@ export function checkMapData(file) {
         const placePassed =
           !!v.route && placesPassed(line, stops, v.route, surelyFar, s.id).has(placeKey(s));
         const isOwed = !passes && !placePassed && isBeside(BESIDE_WITHIN_M - PUBLISHED_WITHIN_M);
+        const isHonoured = passes || isBeside(BESIDE_WITHIN_M + PUBLISHED_WITHIN_M);
         if (isOwed && v.pass !== undefined && !besideIdsOf(v).includes(s.id))
           problems.push(
             `${name}: linked to "${hotspotLabel(s)}", which it stops at beside its line, but lines/${v.id}.json has no beside stretch for it, ` +
               'so the app paints no green there and prices no ride to it',
           );
-        if (!passes && !isBeside(BESIDE_WITHIN_M + PUBLISHED_WITHIN_M)) {
+        // A row the line reaches, which the app must cut a ride at: the half metre either way
+        // above is for the studio's links, and a box 5.2 m from the published line is not passed.
+        else if (
+          isHonoured &&
+          v.pass !== undefined &&
+          !endPlaces.has(placeKey(s)) &&
+          !appCutsAt(v, line, s, stops, hotspotById)
+        )
+          problems.push(
+            `${name}: linked to "${hotspotLabel(s)}", but its published line passes no box of the place within ${PASS_WITHIN_M} m ` +
+              `and lines/${v.id}.json lists no beside stretch for the place, so the app prices no ride to it`,
+          );
+        if (!isHonoured) {
           warnings.push(
             `${name}: linked to "${hotspotLabel(s)}" but the line never comes within ${PASS_WITHIN_M} m of its box ` +
               `(nearest ${Math.round(nearestM(line, ring))} m) nor runs beside it, so the timeline lists a place the line does not reach`,

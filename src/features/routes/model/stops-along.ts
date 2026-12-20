@@ -49,14 +49,20 @@ export function hintuansAlong<S extends Hotspot>(
     .map(({ hotspot, index }) => ({ hotspot, index }));
 }
 
-/** The beside rule as a page registers it (beside-source.ts): the beside stops of a line. */
+/**
+ * The beside rule as a page registers it (beside-source.ts): the beside stops
+ * of a line. Which places are passed, and so have none, is judged on
+ * `passLine`: the line itself, but for the publish, which judges on the full
+ * line and passes on the thinned one, as the app does (beside-file.ts).
+ */
 export function besideStops(
   line: readonly LngLat[],
   hotspots: readonly Hotspot[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
+  passLine: readonly LngLat[] = line,
 ): BesideStop[] {
-  return besideFrom(line, hotspots, route, ends);
+  return besideFrom(line, hotspots, route, ends, passLine);
 }
 
 /**
@@ -82,16 +88,20 @@ export function placesPassed(
   return new Set(passed.map(placeKey));
 }
 
-/** The boxes the line stops at beside it, of the places none of whose boxes it passes. */
+/**
+ * The boxes the line stops at beside it, of the places none of whose boxes
+ * `passLine` passes: the line itself, but for the publish (besideStops).
+ */
 function besideFrom<S extends Hotspot>(
   line: readonly LngLat[],
   hotspots: readonly S[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
+  passLine: readonly LngLat[] = line,
 ): { hotspot: S; index: number; from: number; to: number }[] {
   const side = besideSide(line, route, ends);
   if (!side) return [];
-  const passed = placesPassed(line, hotspots, route);
+  const passed = placesPassed(passLine, hotspots, route);
   return hotspots.flatMap((hotspot) => {
     if (passed.has(placeKey(hotspot))) return [];
     const found = besideOf(line, hotspotRing(hotspot), hotspot, route, ends, side);
