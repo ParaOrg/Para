@@ -2,11 +2,11 @@ import type { FilterSpecification, GeoJSONSource, MapLibreMap } from 'maplibre-g
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { CASING_EXTRA, litRadius, litWidth } from '@/features/routes/map/line-style';
+import { FEET_LAYOUT, WALK_DASH, addFootImage } from '@/features/routes/map/walk-foot';
 import type { Mode } from '@/features/routes/model/ride-recording';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { FLAG_IMAGE, FLAG_POINT_X, addFlagImage } from './trail-flag';
-import { FOOT_IMAGE, addFootImage } from './trail-foot';
 
 /** A run of the trail on one mode: walk is Lakad, ride is Sakay. */
 export interface TrailLine {
@@ -39,8 +39,6 @@ const WALK = 'recording-trail-walk';
 const FEET = 'recording-trail-feet';
 const MARKERS = 'recording-trail-markers';
 const MARKS = 'recording-trail-marks';
-/** The walked line's dash and gap, in line widths, before its round caps. */
-const WALK_DASH = [0.5, 2];
 /** The trail as its source takes it: a line per run, a point per switch, and a point per mark. */
 export function trailData(trail: RecordingTrail) {
   return {
@@ -116,16 +114,7 @@ export function addRecordingTrail(map: MapLibreMap): void {
     type: 'symbol',
     source: TRAIL_SRC,
     filter: isWalk,
-    layout: {
-      'symbol-placement': 'line',
-      'symbol-spacing': 80,
-      'icon-image': FOOT_IMAGE,
-      'icon-rotate': 90,
-      'icon-rotation-alignment': 'map',
-      'icon-keep-upright': false,
-      'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
-    },
+    layout: FEET_LAYOUT,
   });
   map.addLayer({
     id: MARKERS,

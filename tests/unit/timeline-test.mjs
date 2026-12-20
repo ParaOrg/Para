@@ -340,7 +340,7 @@ test('the committed map: every trip-card row has its dot, in order, where its pi
       `${v.name}: a dot per row, in order`,
     );
     for (const s of stops) {
-      assert.deepEqual(s.at, rideCut(v, m.hotspots, s.id).at, `${v.name}: ${s.label}`);
+      assert.deepEqual(s.at, rideCut(v, m.hotspots, s.id)?.at, `${v.name}: ${s.label}, cut there`);
     }
     rows += stops.length;
   }

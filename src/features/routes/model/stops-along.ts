@@ -7,6 +7,7 @@ import { placeKey } from './places';
 import type { ServedRoute } from './routes';
 import { inPassingOrder, listedAlong, passedAlong } from './timeline';
 import { PASS_WITHIN_M, firstNearIndex } from '../geo/pass';
+import { passStretches } from '../geo/pass-runs';
 import type { Ring } from '../geo/ring';
 
 export type { TravelEnds } from './beside-source';
@@ -49,22 +50,36 @@ export function hintuansAlong<S extends Hotspot>(
     .map(({ hotspot, index }) => ({ hotspot, index }));
 }
 
-/** The beside rule as a page registers it (beside-source.ts): the beside stops of a line. */
+/**
+ * The beside rule as a page registers it (beside-source.ts): the beside stops
+ * of a line, of the places it passes no box of (placesPassed). The publish,
+ * which judges on the full line, gives `passLine`, the thinned line the app
+ * cuts on, and a place is passed when the app's own 5 m stretches find a box
+ * of it there (passStretches, as rideCut reads them), so no place is left
+ * with neither a pass nor a beside stop (beside-file.ts).
+ */
 export function besideStops(
   line: readonly LngLat[],
   hotspots: readonly Hotspot[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
+  passLine?: readonly LngLat[],
 ): BesideStop[] {
-  return besideFrom(line, hotspots, route, ends);
+  if (!passLine) return besideFrom(line, hotspots, route, ends);
+  const cut = hotspots.filter(
+    (o) => listedAlong(o, route) && passStretches(passLine, hotspotRing(o)).length > 0,
+  );
+  return besideFrom(line, hotspots, route, ends, new Set(cut.map(placeKey)));
 }
 
 /**
  * The places the line passes a box of, by the 5 m rule unless `withinM` says
  * otherwise (the map-data check allows for a thinned line): every box the
  * route stops at counts (listedAlong), a loop's terminal too, but
- * `exceptId`'s, a box being drawn anew. The one place test: a place passed
- * has no beside stop, on the studio's save, the publish and the check alike.
+ * `exceptId`'s, a box being drawn anew. A place passed has no beside stop,
+ * on the studio's save and in the check (besideIndex), by this exact
+ * distance; the publish judges it on the published line by the app's own
+ * stretches instead (passStretches, besideStops), as a ride's cut does.
  */
 export function placesPassed(
   line: readonly LngLat[],
@@ -82,16 +97,16 @@ export function placesPassed(
   return new Set(passed.map(placeKey));
 }
 
-/** The boxes the line stops at beside it, of the places none of whose boxes it passes. */
+/** The boxes the line stops at beside it, of the places not `passed`: by default, those it passes no box of. */
 function besideFrom<S extends Hotspot>(
   line: readonly LngLat[],
   hotspots: readonly S[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
+  passed: ReadonlySet<string> = placesPassed(line, hotspots, route),
 ): { hotspot: S; index: number; from: number; to: number }[] {
   const side = besideSide(line, route, ends);
   if (!side) return [];
-  const passed = placesPassed(line, hotspots, route);
   return hotspots.flatMap((hotspot) => {
     if (passed.has(placeKey(hotspot))) return [];
     const found = besideOf(line, hotspotRing(hotspot), hotspot, route, ends, side);

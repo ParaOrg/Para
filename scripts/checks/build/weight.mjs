@@ -27,7 +27,9 @@ import {
 // hides Back to the map took it to the edge of 30; the onboarding screens themselves stay lazy.
 // 33: raised to 33 by the owner to carry the recording trail, moved off the public page's
 // shared code (features/contribute/map/recording-trail.ts and its flag and foot).
-const CONTRIBUTE_OWN_MAX_GZ_KB = 33;
+// 34: the owner's, to carry the commuter's dot it draws, whose eyes the public map's ghost
+// shares (features/locator/locator-eyes.tsx).
+const CONTRIBUTE_OWN_MAX_GZ_KB = 34;
 const CONTRIBUTE_UPLOAD_MAX_GZ_KB = 60;
 
 export function proveWeight(build, check) {
