@@ -68,15 +68,15 @@ test('nested boxes: the smaller wins whichever is listed first', () => {
 });
 
 test('two boxes touching only at an edge: a point on the edge goes to the smaller, equal boxes to the lower id', () => {
-  const small = area('r21', 'Small', 'barangay', [121.1, 14.6, 121.11, 14.61], 'r1');
-  const big = area('r20', 'Big', 'barangay', [121.0, 14.6, 121.1, 14.7], 'r1');
-  const edge = [121.1, 14.605];
+  const small = area('r21', 'Small', 'barangay', [122, 14.2, 122.5, 14.4], 'r1');
+  const big = area('r20', 'Big', 'barangay', [121, 14, 122, 15], 'r1');
+  const edge = [122, 14.3];
   assert.equal(areaWordsAt(edge, [big, small])?.barangay, 'Small');
-  const left = area('r31', 'Left', 'barangay', [121.0, 14.6, 121.1, 14.7], 'r1');
-  const right = area('r30', 'Right', 'barangay', [121.1, 14.6, 121.2, 14.7], 'r1');
-  assert.equal(areaWordsAt([121.1, 14.65], [left, right])?.barangay, 'Right');
-  assert.equal(areaWordsAt([121.1, 14.65], [right, left])?.barangay, 'Right');
-  assert.equal(areaWordsAt([121.05, 14.65], [right, left])?.barangay, 'Left');
+  const left = area('r31', 'Left', 'barangay', [121, 14, 122, 15], 'r1');
+  const right = area('r30', 'Right', 'barangay', [122, 14, 123, 15], 'r1');
+  assert.equal(areaWordsAt([122, 14.5], [left, right])?.barangay, 'Right');
+  assert.equal(areaWordsAt([122, 14.5], [right, left])?.barangay, 'Right');
+  assert.equal(areaWordsAt([121.5, 14.5], [right, left])?.barangay, 'Left');
 });
 
 test('with no barangay, nested cities give the smallest city, whichever is listed first', () => {
