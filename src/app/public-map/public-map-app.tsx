@@ -23,7 +23,6 @@ import {
 import { HintuanCard } from '@/features/routes/cards/hintuan-card';
 import { TripCard } from '@/features/routes/cards/trip-card';
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
-import { lookAt } from '@/features/routes/map/look-at';
 import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
 import { METRO_MANILA, MapView } from '@/features/routes/map/map-view';
 import { openingView } from '@/features/routes/map/opening-view';
@@ -44,12 +43,13 @@ import { isHotspotTapOn, isPlaceSearchShown, isRidePickingOn } from '@/shared/co
 import { useTurn } from '@/shared/hooks/commit-turn';
 import { cn } from '@/shared/utils/cn';
 
+import { CommuterSearch } from './commuter-search';
 import { CreditsAndWhatsNew } from './credits-and-whats-new';
 import { DonationCard } from './donation-card';
 import { FilterOverLocate } from './filter-over-locate';
 import { HOTSPOT_MARKS } from './hotspot-marks';
 import { IdleSheet } from './idle-sheet';
-import { PageToasts, PlaceSearchBar } from './lazy-parts';
+import { PageToasts } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
 import type { PageToastsProps, SaidNote } from './page-toasts';
 import { routesNearOf } from './routes-near-of';
@@ -61,6 +61,7 @@ import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
 import { usePublicRouteCards } from './use-public-route-cards';
 import { isGhostOut, useRoutesNear } from './use-routes-near';
+import { useSearchField } from './use-search-field';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
 /** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
@@ -134,6 +135,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
   const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
+  const search = useSearchField(cards.open, root); // In a phone's first card, a wide map's panel.
 
   // CommuterLocation holds the commuter's place, dot and camera: a fix, the compass and the dot's
   // moods render it alone. Its camera moves at the page's turn, after the cards' (commit-turn.ts).
@@ -168,7 +170,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
         update.isShown && UNDER_UPDATE,
         // 16 over a sheet or the explore cards, 16 in, 16 up floating: controls, locate-me (4885:44805)
         '[--dock-float-bottom:1rem] [--dock-gap:1rem] [--dock-right:1rem]',
-        sheetTopUnderSearch(update.isShown, offline || age.stale, cards.open),
+        sheetTopUnderSearch(update.isShown, offline || age.stale),
       )}
     >
       {/* The page's one h1, for a screen reader to move to by heading; nothing is drawn. */}
@@ -240,23 +242,20 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
                 <LandmarkPin key={goalLandmark.id} map={map} at={goalLandmark.point} />
               )}
               {/* Place search: a place opens as its name tapped does; wide, the cards float under it. */}
-              {isPlaceSearchShown && (
-                <Suspense fallback={null}>
-                  <PlaceSearchBar
-                    map={map}
-                    hotspots={hotspots.hotspots}
-                    directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
-                    whereNow={() => where.current?.at ?? null}
-                    onPick={(hotspot) => openPlace(hotspot.id)}
-                    onLookAt={(point) => lookAt(map, point)}
-                    onGoHere={(landmark, near, hintuan) => goHere(landmark, near, hintuan.id)}
-                    onSearchRestart={letGoalGo}
-                    isUnderUpdate={update.isShown}
-                    isUnderOfflinePill={offline || age.stale}
-                    isCardOpen={cards.open}
-                  />
-                </Suspense>
-              )}
+              <CommuterSearch
+                search={search}
+                map={map}
+                hotspots={hotspots.hotspots}
+                directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
+                whereNow={() => where.current?.at ?? null}
+                onPick={(hotspot) => openPlace(hotspot.id)}
+                onGoHere={(landmark, near, hintuan) => goHere(landmark, near, hintuan.id)}
+                onSearchRestart={letGoalGo}
+                notices={{
+                  isUnderUpdate: update.isShown,
+                  isUnderOfflinePill: offline || age.stale,
+                }}
+              />
               {/* How old the map is, and a new version waiting. */}
               <Notices
                 offline={offline}
@@ -335,6 +334,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
           way={nearer.way}
           camera={camera}
           onLocate={() => locator.current?.locate()}
+          search={search}
         />
       </div>
       <CreditsAndWhatsNew credits={credits} isWhatsNewOpen={isWhatsNewOpen} />

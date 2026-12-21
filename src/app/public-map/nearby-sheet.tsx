@@ -10,6 +10,7 @@ import type { NearbyPlace } from '@/features/routes/model/routes-nearby';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { DonationCard } from './donation-card';
+import type { ExploreSearch } from './explore-cards';
 
 interface NearbySheetProps {
   /** Behind a card: kept, as the route list is behind its trip. */
@@ -24,6 +25,8 @@ interface NearbySheetProps {
   height: SheetHeight;
   /** A route picked: its trip from the place it is boarded (useFromYou). */
   onRoute: (v: Direction, livery: Livery, board: Hotspot) => void;
+  /** A phone's search: its head on top, and its list in place of the routes while it has one. */
+  search?: Omit<ExploreSearch, 'isRaised'>;
 }
 
 /**
@@ -40,6 +43,7 @@ export function NearbySheet({
   way,
   height,
   onRoute,
+  search,
 }: NearbySheetProps) {
   // The row a trip was opened from. Hidden behind the trip, it loses the focus before the trip's
   // dialog can note it, so the focus is given back here once the sheet shows again, if nothing
@@ -69,9 +73,10 @@ export function NearbySheet({
       floats="dock"
       shape={ROUTE_SHEET_SHAPE}
       handle="hidden"
-      header={null}
+      header={search?.head ?? null}
     >
-      <div className="flex flex-col">
+      {search?.body}
+      <div hidden={search?.isSearching} className="flex flex-col">
         {/* Which point the routes are near, which only the map shows: said politely as it changes,
             never on a pan, since it changes only between the two. Placeholder copy. */}
         <p data-testid="near-from" aria-live="polite" className="sr-only">
