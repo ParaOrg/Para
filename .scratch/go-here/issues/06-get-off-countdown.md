@@ -1,6 +1,6 @@
 # 06: The get-off countdown
 
-Status: logic ready-for-agent after 01
+Status: after launch (Phase 2, the owner 2026-12-21); the logic is ready-for-agent then
 Type: task
 Blocked by: 01
 

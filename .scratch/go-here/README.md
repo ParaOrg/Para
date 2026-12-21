@@ -1,8 +1,10 @@
 # Go here
 
-Status: plan only, no code. The owner approved "Go here" (Q113 to Q117 and Q119, all as recommended, 2026-11-10). This spec and its tickets come before any code; the questions below go to the owner through the hub.
+Status: in the launch (the owner, 2026-12-21). Ticket 01 is built (2026-12-10); Phase 1's other tickets are ready-for-agent from the owner's approved Figma. Phase 2 (the get-off reminder) and the later items stay after launch. The owner first approved "Go here" on 2026-11-10 (Q113 to Q117 and Q119, all as recommended).
 
-A commuter searches a place and asks Para how to get there on one ride, then rides it with Para's help. It grows from place search's ticket 07, "Go here" from a landmark's routes near here (`.scratch/place-search/`, merged for 0.4.1), and takes in footbridges' ticket 04, the walk hint (`.scratch/footbridges/`).
+**The launch plan** is [`../commuter-search/`](../commuter-search/README.md): the search, the place card that holds "Go here", the build order and the open questions. The design is Figma `MGPQFPjemLbzjNqAI5Ny4D`, page "Proposal: Commuter search", node `5385:2707`, frames 8 to 11 ([open](https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/Para-Po?node-id=5385-2707)).
+
+A commuter searches a place and asks Para how to get there on one ride, then rides it with Para's help. It grows from place search's ticket 07, "Go here" from a landmark's routes near here (`.scratch/place-search/`, merged for 0.4.1), which the place card replaces (commuter search ticket 08).
 
 Words as in `CONTEXT.md`.
 - **Option**: one way to get there on one ride, as the owner calls it. One direction, a hintuan to board at and one to get off at.
@@ -11,13 +13,14 @@ Words as in `CONTEXT.md`.
 
 ## What Para has today
 
-- **Place search** finds Para's places and OpenStreetMap landmarks (`.scratch/place-search/`).
+- **Place search** finds Para's places, OpenStreetMap landmarks, areas and streets (`.scratch/place-search/`).
 - **"Go here" on a landmark** (ticket 07 there):
   - opens a hintuan's routes;
   - a route picked there opens its trip with its end picked at its hintuan nearest the landmark;
   - the trip card says "About N m to …, in a straight line".
-- **The trip card** prices a ride between a start and an end (`useRideTo`, `pickedFareFor`), and its "Other routes" lists routes sharing an end (Q146, kept by the route card session's new trip detail).
-- **The published index** (`/data/index.v5.json`) holds what one-ride options need:
+- **The trip card** prices a ride between a start and an end (`useRideTo`, `pickedFareFor`), and its "Other routes" lists routes sharing an end (Q146).
+- **One-ride options** are found and ranked (ticket 01, `routes/model/one-ride-options.ts`); a walk's words and the maps link are built (ticket 05's logic).
+- **The published index** (`/data/index.v6.json`) holds what one-ride options need:
   - every direction's simplified line (`overview`) and its length;
   - every hotspot's point;
   - the order each direction passes its hotspots (`links`: `stop_sequence`).
@@ -25,44 +28,68 @@ Words as in `CONTEXT.md`.
   The full lines are separate files, fetched per direction.
 - **The commuter's position** comes from the locator, only while the page is open and location is on.
 
+## In the launch (owner, 2026-12-21)
+
+Go here was paused until after launch earlier on 2026-12-21; the owner brought it back into the launch the same day, with the commuter search's Figma.
+
+**The owner's answers to the questions below:**
+
+1. **Walking reach:** 600 m each way, widening to 1 km only when nothing is within 600 m, said so on the list.
+2. **Location off:** ask once, else the commuter picks a start with the same search. Never the map's centre.
+3. **How many:** the best 5, the rest behind "More ways (N)".
+4. **The maps app:** the phone's own: Android's `geo:` link, iPhone's Apple Maps, openstreetmap.org on a computer. No Google.
+
+**The new answers** (the Figma proposal's open questions):
+
+- **The fare on each option** is the fare for the ride's length, shown once the full line is read, from the trip card's own rule (`pickedFareFor`). No ride length on the rows. This answers question 5.
+- **"Open in your maps app"** is for the walk to board only.
+- **A train line or the EDSA Carousel** counts as one ride, its station as the hintuan.
+- **Location off:** Para's own sentence first ("Start from where you are?"), then the browser's prompt.
+- **A walking icon** from the Temaki set.
+- **Nothing about a trip is kept** on a reload. This answers question 7.
+- **The walks stay straight lines:** the walking router is parked until after launch.
+
+**Not in the launch:**
+- the footbridge hint (in 116 below): not in the approved design, and its data isn't built;
+- Phase 2, the get-off reminder: question 6 stays open until then;
+- 119, options with a change of ride, and real walks.
+
 ## Phase 1
 
 ### 113: Go here from any searched place
 
 From a searched place (a Para place or a landmark), "Go here" lists every one-ride option from where the commuter is, ranked by least walking.
-- **The start** is the commuter's position. With location off, Para asks for it once and falls back to Q2's answer.
-- **The options** are every direction that passes a hintuan within walking reach of the start (Q1) and, later along the same direction (by `stop_sequence`), a hintuan within walking reach of the place.
+- **The start** is the commuter's position. With location off, Para asks once, then the commuter picks a start (answer 2).
+- **The options** are every direction that passes a hintuan within walking reach of the start (answer 1) and, later along the same direction (by `stop_sequence`), a hintuan within walking reach of the place.
   - One option per direction: its best pair, least total walk.
   - A loop counts its order round from its tip.
-- **Ranked by total walk** (to board + from your stop), straight-line, then by ride length.
-- **Each row** shows the route (its mode and the direction's name), its signboard, the walk to board, the walk from your stop, and the fare.
-  - The fare is the direction's rule over the ride's length along its line.
-  - The length comes from the overview line first, and from the full line once fetched for the rows on show.
-- **A row picked** opens its trip with the start and the end already picked, as ticket 07 picks the end, and the walk shown (116).
+- **Ranked by total walk** (to board + from your stop), straight-line, then by ride length, then name.
+- **Each row** shows the route (its mode and the direction's name), its signboard, the walk to board, the walk from your stop, and the fare for the ride's length once its full line is read.
+- **A row picked** opens its trip with the start and the end already picked, and the walks shown (116).
 - **None:** "No one-ride way there yet", with the nearest places Para has, so the commuter is never left with nothing.
 
 ### 114: Other routes for this ride
 
-- **On the trip card:** the other options for the same start and place, so a commuter can switch without going back.
-- **Not a new list.** The route card session's new trip detail already keeps "Other routes" (Q146): this fills it with this ride's options when the trip came from Go here, and leaves it as it is otherwise. Coordinate with that session; no fork of the component.
+- **On the Go here trip:** a row, "Other routes for this ride", back to the options for the same start and place (frame 11).
+- The trip card's own "Other routes" (Q146) is unchanged.
 
 ### 115: Re-plan from here
 
-- **A button on a trip opened from Go here:** the options again, from where the commuter is now (they walked to another corner, or the jeep took a turn).
+- **A row on the Go here trip:** the options again, from where the commuter is now (they walked to another corner, or the jeep took a turn).
 - **Same rules** as 113, the same place.
 
 ### 116: Honest walking
 
-Today's walk is "About N m to …, in a straight line". 116 makes every walk in Go here say what Para knows and no more:
+Every walk in Go here says what Para knows and no more:
 - **On the map:** a dashed straight line for each walk (to board, from your stop).
-- **On the card:** "about N m in a straight line".
-- **"Open in your maps app":** hands the walk to the phone's own maps for a real path.
-  - Android: a `geo:` link; iPhone: `maps://`.
+- **On the card:** "About N m in a straight line".
+- **"Open in your maps app":** hands the walk to board to the phone's own maps for a real path.
+  - Android: a `geo:` link; iPhone: `maps://`, Apple Maps.
   - On a computer, the link opens openstreetmap.org's directions.
-  - No Google API, no public router at runtime; the phone's app is the commuter's choice (Q4).
-- **The footbridge hint** (footbridges ticket 04, folded in here): when a straight walk crosses a major road, the card names the nearest footbridge over it within about 300 m. "Cross Commonwealth Ave by the footbridge 120 m north (elevator)", or "no footbridge mapped nearby".
+  - No Google API, no public router at runtime; the phone's app is the commuter's choice (answer 4).
+- **The footbridge hint** (footbridges ticket 04, folded in here), after launch: when a straight walk crosses a major road, the card names the nearest footbridge over it within about 300 m. "Cross Commonwealth Ave by the footbridge 120 m north (elevator)", or "no footbridge mapped nearby".
 
-## Phase 2
+## Phase 2 (after launch)
 
 ### 117: A get-off reminder while Para is open
 
@@ -83,47 +110,36 @@ Each is designed twice before it is built (two designs side by side, their costs
   - The straight lines and the "open in your maps app" button stay until then.
   - Footbridges' ticket 05 (the walking graph in the browser) is this item's other design.
 
-## Built ahead of the design, and what waits for it
-
-**Can be built before the owner's design** (the owner's rule):
-- the logic and the data: options, ranking, walk distances, the fare over a ride, the countdown, the graph file;
-- stories that use existing components.
-
-**Waits for the owner's design:** every new screen and every new row look ("Owner designs first" below).
-
 ## Tickets
+
+In the launch's build order, after the commuter search's tickets 01 to 08 (`../commuter-search/README.md`, Tickets).
 
 | # | Ticket | Phase | Status |
 | --- | --- | --- | --- |
-| 01 | [One-ride options: finding and ranking](issues/01-one-ride-options.md) | 1 (113) | ready-for-agent: logic only |
-| 02 | [The options list](issues/02-options-list.md) | 1 (113) | waits for the owner's design |
-| 03 | [Other routes for this ride](issues/03-other-routes-for-this-ride.md) | 1 (114) | ready-for-agent after 01; coordinate with the route card session |
-| 04 | [Re-plan from here](issues/04-replan-from-here.md) | 1 (115) | after 02; its button waits for the owner's design |
-| 05 | [Honest walking](issues/05-honest-walking.md) | 1 (116) | logic ready-for-agent; the dashed line and the button wait for the design |
-| 06 | [The get-off countdown](issues/06-get-off-countdown.md) | 2 (117) | logic ready-for-agent after 01 |
-| 07 | [The get-off reminder](issues/07-get-off-reminder.md) | 2 (117) | waits for the owner's design |
+| 01 | [One-ride options: finding and ranking](issues/01-one-ride-options.md) | 1 (113) | resolved: built 2026-12-10; the fare moved to 02 |
+| 02 | [The options list](issues/02-options-list.md) | 1 (113) | ready-for-agent after commuter search 08 |
+| 05 | [Honest walking](issues/05-honest-walking.md) | 1 (116) | ready-for-agent (the dashed walks, the maps link; the footbridge hint after launch) |
+| 11 | [The trip from an option](issues/11-go-here-trip.md) | 1 (113, 116) | ready-for-agent after 02 and 05 |
+| 03 | [Other routes for this ride](issues/03-other-routes-for-this-ride.md) | 1 (114) | ready-for-agent after 11 |
+| 04 | [Re-plan from here](issues/04-replan-from-here.md) | 1 (115) | ready-for-agent after 11 |
+| 10 | [Location off: the ask and a picked start](issues/10-location-off-and-picked-start.md) | 1 (113) | ready-for-agent after 02 and commuter search 06 |
+| 06 | [The get-off countdown](issues/06-get-off-countdown.md) | 2 (117) | after launch |
+| 07 | [The get-off reminder](issues/07-get-off-reminder.md) | 2 (117) | after launch; waits for the owner's design |
 | 08 | [A hintuan graph, one transfer: design it twice](issues/08-hintuan-graph.md) | later (119) | research |
 | 09 | [Real walks at publish time: design it twice](issues/09-published-walks.md) | later (119) | research |
 
 ## Owner designs first
 
-Never made up. Each needs the owner's Figma before its ticket draws it:
+Never made up. Items 1 to 6 are designed in the commuter search's Figma (`5385:2707`): 1 in frame 6, 2 in frames 8 to 10, 3 and 4 in frame 11 (the footbridge hint excepted), 5 and 6 in frame 11. Still to design:
 
-1. "Go here" on a searched place: where the button sits, for a Para place and for a landmark (today's landmark "Go here" rows included).
-2. The options list (02): the screen or sheet, a row (route, signboard, walk to board, walk from your stop, fare), the order's labels, the empty state, loading while the full lines come, and location off.
-3. The trip card's Go here parts: the walk lines (to board, from your stop), the footbridge hint, "Open in your maps app".
-4. The dashed straight walk on the map: colour, dash, width, and how it meets the pins.
-5. "Re-plan from here" (04): where it sits and what it says.
-6. Other routes for this ride (03): only if the new trip detail's "Other routes" needs a different look for a ride's options.
-7. The get-off reminder (07): banner, sheet or card; the countdown's words in Filipino and English; the vibration's setting.
-8. Options with a change of ride (119): how a transfer reads in a row and on the map.
+- (3) The footbridge hint on the trip (after launch).
+- (7) The get-off reminder (07): banner, sheet or card; the countdown's words in Filipino and English; the vibration's setting.
+- (8) Options with a change of ride (119): how a transfer reads in a row and on the map.
+
+Not drawn on the Figma page, and asked in `../commuter-search/README.md` (open questions 8 to 12): a route with no signboard text, where the walking icon goes, re-plan with location off, the trip's ✕.
 
 ## Questions for the owner (each with a recommendation)
 
-1. **Walking reach for boarding and getting off?** Recommended: 600 m straight-line each way (about 8 minutes on foot), widening to 1 km only when nothing is within 600 m, said so on the list.
-2. **Location off: where does the ride start?** Recommended: ask once to turn location on. If not, the commuter picks a start with place search, the same field. Never the map's centre, which is not where they are.
-3. **How many options?** Recommended: every one within reach, best first, the first five on show and the rest behind "More ways". The fares and full lines are fetched for the rows on show only.
-4. **"Open in your maps app": which app?** Recommended: the phone's own (Android's `geo:` link lets the commuter choose; iPhone's Apple Maps), and openstreetmap.org on a computer. No Google link, as the brief rules out Google.
-5. **Fares on the list: the full line or the overview?** Recommended: the overview's length for the order, the full line's for the fare shown. A row says its fare once its line has come, never a guess.
-6. **The get-off reminder: words and vibration?** Recommended: "2 hintuans to go", then "Bababa ka na sa susunod" (Taglish, as the owner wrote it). Vibration off until the commuter turns it on, as some ride with the phone in a pocket. Only while Para is open, said so the first time.
-7. **Kept between visits?** Recommended: no, as every pick today. A reload starts from the map; nothing about where a commuter goes is stored.
+Answered on 2026-12-21: 1 to 5 and 7, as "In the launch" above says. Still open, for Phase 2:
+
+- (6) **The get-off reminder: words and vibration?** Recommended: "2 hintuans to go", then "Bababa ka na sa susunod" (Taglish, as the owner wrote it). Vibration off until the commuter turns it on, as some ride with the phone in a pocket. Only while Para is open, said so the first time.

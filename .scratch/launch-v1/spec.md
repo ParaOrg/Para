@@ -16,7 +16,8 @@ Put the public map on show at `para.ph`: lift Coming soon so commuters see the m
 - **The privacy policy:** the owner has a document and sends it. A session checks it against what the code collects, then builds `/privacy` and `/terms` (ticket 02).
 - **What launches:** the public map and the studio. **The contributor Android app is shelved: it is not part of the launch, and 0.6.0 is not published.**
 - **Owner's wish (2026-12-21): `/contribute/` goes; the contributor flow returns in the commuter app's Record tab.** How it goes is question 1 at the end. Nothing is removed until it is answered.
-- **Paused until after launch:** route stripes, route votes, Go here, the Apple-style plan's Group B, and CI speed phase 2 (the list is in "Paused and closed").
+- **Paused until after launch:** route stripes, route votes, the Apple-style plan's Group B, and CI speed phase 2 (the list is in "Paused and closed").
+- **Commuter search and Go here are in the launch** (later on 2026-12-21): the owner approved the Figma proposal "Proposal: Commuter search" (`5385:2707`) with every recommendation, and brought Go here back from "Paused". The plan and its tickets are in [commuter-search](../commuter-search/README.md); Go here's are in [go-here](../go-here/README.md). #903 (Go here's first ticket) is closed, superseded: the logic it held is on `staging` since 2026-12-10.
 - **Closed as stale**, their branches kept where they still exist: #877, #909, #914, #1577, #1585, #1010.
 - **The walking router** (#1588, #1589) is parked until after launch: its review found 12 to 18 hours of work before commuters would see it. The phone's own walk (`src/features/routes/geo/street-walk.ts`, shipped with #1575) covers launch.
 - **The name:** the web launch is "Para". The owner sees the IP lawyer about the PARA trademark before Google Play (`.scratch/commuter-app/issues/10-google-play-account-and-first-upload.md`).
@@ -39,6 +40,8 @@ Everything that must be true before Coming soon is lifted. Status as read from t
 | 10 | **Two-factor and recovery codes** on every account | Owner | Unticked (`docs/operations.md`, Account safety checklist) | [100k 07](../ready-for-100k/issues/07-owner-launch-settings.md) |
 | 11 | **Search Console** has a Domain property for `para.ph`, checked by a DNS TXT record | Owner | Unknown (an optional step, O14) | [para-ph-domain O14](../para-ph-domain/README.md) |
 | 12 | **`staging` is tested as a whole** before the release: `npm run check` and every browser suite, on CI | Opus | Each release | `docs/agents/how-we-work.md` |
+| 13 | **Commuter search**: the field in the sheet, chips and recents, routes in search, grouped results and their states, one place card | Opus (02: Sonnet) | Planned 2026-12-21; tickets 01 to 08 ready-for-agent. The privacy page (item 3) says recent searches stay on the phone | [commuter-search](../commuter-search/README.md) |
+| 14 | **Go here**: the options list, honest walking, the trip from an option, other routes, re-plan, location off | Opus | Ticket 01 built (2026-12-10); 02, 03, 04, 05, 10 and 11 ready-for-agent, after item 13's ticket 08 | [go-here](../go-here/README.md) |
 
 Not launch blockers, tracked here so they are not lost:
 
@@ -94,7 +97,6 @@ Paused until after launch (the PRs stay open as drafts):
 
 - Route stripes: #1517, #1531 (`.scratch/route-lines-by-mode/`).
 - Route votes: #1558, #1561, #1568.
-- Go here: #903 (`.scratch/go-here/`).
 - The Apple-style plan's Group B (brighter category colours, area tints, label type, a train station marker), which waits on the owner's Figma anyway.
 - CI speed phase 2 (`.scratch/ci-speed/phase-2-plan.md`).
 - The walking router: #1588, #1589 (`.scratch/walking-router/`).
