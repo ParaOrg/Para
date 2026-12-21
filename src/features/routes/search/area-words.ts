@@ -5,7 +5,7 @@ import { MODE_LABEL } from '../cards/route-modes';
 import { areaLabel } from '../model/area-search';
 import type { LandmarkMatch } from '../model/landmark-search';
 import type { PlaceMatch } from '../model/place-search';
-import { isRailLine } from '../model/routes';
+import { FERRY_LINES, isRailLine } from '../model/routes';
 import type { Vehicle } from '../model/vehicles';
 import type { Area } from '../published/area-file-schema';
 
@@ -69,14 +69,15 @@ export type KindRow =
   | { type: 'route'; match: { vehicle: Vehicle | null } };
 
 /**
- * The kind before the dot: "Terminal" or "Hintuan", and a station's line ("LRT-2 station"); a
- * landmark's kind, "Street" for a street; a route's mode.
+ * The kind before the dot: "Terminal" or "Hintuan", a station's line ("LRT-2 station"), "Ferry
+ * terminal" for a ferry's stop; a landmark's kind, "Street" for a street; a route's mode.
  */
 export function kindWords(row: KindRow): string {
   if (row.type === 'landmark') return LANDMARK_KIND_LABEL[row.match.landmark.kind];
   if (row.type === 'route') return row.match.vehicle ? MODE_LABEL[row.match.vehicle] : 'Route';
   const box = boxToOpen(row.match);
   if (isRailLine(box.line)) return `${box.line} station`;
+  if (FERRY_LINES.some((line) => line === box.line)) return 'Ferry terminal';
   return box.kind === 'terminal' ? 'Terminal' : 'Hintuan';
 }
 
