@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
@@ -69,7 +71,9 @@ export function useStudioSearchResults(
     sources.noteOf,
     { areas, spots, limits: STUDIO_LIMITS },
   );
-  const groups = groupRows(withoutRepeatedStreets(rows), scope);
+  // Over every match, thousands of rows for a letter or two: worked out again only when the rows or
+  // the chip change, not on the renders a key's own update, an arrow or the focus makes.
+  const groups = useMemo(() => groupRows(withoutRepeatedStreets(rows), scope), [rows, scope]);
   const listed = listedRows(groups);
   return {
     landmarks,
