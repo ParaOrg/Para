@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 Type: task
-Blocked by: none. Open question 6 in `../README.md` may change the source.
+Blocked by: none. Open question 6 in `../README.md`: answered, the area index's boxes (the owner, 2026-12-22).
 
 ## What to build
 

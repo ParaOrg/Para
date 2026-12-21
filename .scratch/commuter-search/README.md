@@ -151,9 +151,9 @@ Go here's ticket 01 (finding and ranking) is built (2026-12-10). Its Phase 2 (06
 
 01, 02, 04 and 05 all add to `routes/search/`, but each only new files, and none edits another's. The one shared file is `routes/search/use-place-search.ts`, which only 01 may change in that wave. Then 03, 06, 07 and 08 in order, since they change the same search files; 09 any time after 01 (it touches `map-credits-dock.tsx`, `map-view-corner.tsx`, `map-frame.css` and `sheet-top-under-search.ts`, none of which 03 to 08 change). Then the Go here tickets.
 
-## Open questions for the owner (each with a recommendation)
+## Open questions: answered (the owner, 2026-12-22)
 
-Not on the Figma page or in the decisions above, so not built until answered. Each ticket names the questions it waits on; the rest of it can go ahead.
+Not on the Figma page or in the decisions above. The owner approved every recommendation below on 2026-12-22: build them as written.
 
 1. **Releases while it is half-built.** Recommended: no release of `staging` to `main` between ticket 01 and ticket 08, and none between GH 02 and GH 11, so commuters never see half a flow. The other way is a build flag (`VITE_COMMUTER_SEARCH`, `VITE_GO_HERE`), which keeps two code paths alive for a while.
 2. **"View all (N)": what it opens.** Recommended: that group alone in the sheet, up to 40 rows (as the studio's chips list), with "‹" back to all groups and the text kept.

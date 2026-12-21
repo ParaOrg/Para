@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 Type: task
-Blocked by: 01, 02. Open question 3 in `../README.md`, recommended answer assumed.
+Blocked by: 01, 02. Open question 3 in `../README.md`, recommended answer approved by the owner, 2026-12-22.
 Design: frame 2 (Figma `5385:2707`); the parts `CategoryChip` and the studio's `SearchResultRow`; the history icon from Icons.
 
 ## What to build

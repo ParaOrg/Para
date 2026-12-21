@@ -1,6 +1,6 @@
 # 02: Move the studio search's shared parts down to `routes/search`
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/commuter-search-02-shared-parts
 Builder: Sonnet (a move with no behaviour change)
 Type: task (refactor)
 Blocked by: none

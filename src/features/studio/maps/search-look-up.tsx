@@ -1,6 +1,7 @@
+import { ExternalLinkIcon } from '@/features/routes/search/search-icons';
+
 import { parsePastedLocation } from './pasted-location';
 import { pastedProblem } from './pasted-problem';
-import { ExternalLinkIcon } from './search-icons';
 
 /** Google's own search page for a text: a link out, so nothing Google finds comes into Para. */
 const googleMapsSearchUrl = (text: string): string =>
