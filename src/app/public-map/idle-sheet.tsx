@@ -10,13 +10,16 @@ import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
 import type { Direction } from '@/features/routes/model/routes';
 import type { NearbyPlace } from '@/features/routes/model/routes-nearby';
+import { isPlaceSearchShown } from '@/shared/config/env';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 
 import { ExploreCards, WalkToBoard } from './lazy-parts';
 import { NearbySheet } from './nearby-sheet';
+import { firstCardSearch } from './search-sheet-head';
 import type { ExploreRest } from './use-explore-sheet';
 import type { PublicFromYou } from './use-public-route-cards';
 import { isGhostOut, type RoutesNear } from './use-routes-near';
+import type { SearchField } from './use-search-field';
 
 interface IdleSheetProps {
   map: MapLibreMap | null;
@@ -35,6 +38,8 @@ interface IdleSheetProps {
   };
   /** "Turn on location…" tapped (ExploreCards), and the camera back on the commuter. */
   onLocate: () => void;
+  /** The page's search field: on a phone it tops whichever first card shows (useSearchField). */
+  search: SearchField;
 }
 
 /**
@@ -48,17 +53,28 @@ interface IdleSheetProps {
  * boarded (WalkToBoard) and the camera on both (useFromYouCamera), until the cards close and the
  * camera goes back.
  */
-export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: IdleSheetProps) {
+export function IdleSheet({
+  map,
+  near,
+  places,
+  way,
+  cards,
+  camera,
+  onLocate,
+  search,
+}: IdleSheetProps) {
   // Whole on a first visit, then Low once a card has opened: back from a card, Low.
   const [rest, setRest] = useState<ExploreRest>('open');
   if (cards.open && rest === 'open') setRest('low');
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
   const isNearShown = !cards.open && places.length > 0;
   const { setIdleSnap } = cards;
+  const nearHeight = search.sheetHeight(nearSnap, setNearSnap); // Raised while the field is.
   // Its height is where the next card opens, and what the camera keeps the commuter clear of.
   useLayoutEffect(() => {
     if (isNearShown) setIdleSnap(nearSnap);
   }, [isNearShown, nearSnap, setIdleSnap]);
+  const sheetSearch = isPlaceSearchShown ? firstCardSearch(search) : undefined;
   const { fromYou, openSheet, openTrip } = camera;
   const [hasWalked, setHasWalked] = useState(false);
   if (fromYou.walkEnds && !hasWalked) setHasWalked(true);
@@ -104,8 +120,9 @@ export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: I
           places={places}
           isFromMiddle={near.isListedFromMiddle}
           way={way}
-          height={{ snap: nearSnap, onSnap: setNearSnap }}
+          height={nearHeight}
           onRoute={handleRoute}
+          search={sheetSearch}
         />
       )}
       {!cards.open && places.length === 0 && (
@@ -114,6 +131,7 @@ export function IdleSheet({ map, near, places, way, cards, camera, onLocate }: I
             onLocate={onLocate}
             startsAt={rest}
             onRest={(snap) => cards.setIdleSnap(snap)}
+            search={sheetSearch}
           />
         </Suspense>
       )}

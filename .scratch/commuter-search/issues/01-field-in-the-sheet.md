@@ -1,6 +1,6 @@
 # 01: The field in the sheet and the desktop panel
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/commuter-search-01-field
 Type: task
 Blocked by: none. Open questions 1, 7 and 13 in `../README.md`; recommended answers assumed.
 Design: frames 1, 2 and 12 (Figma `5385:2707`); the part `CommuterSearchField` (Rest, Focused, Typing) and `SheetGrabber`.

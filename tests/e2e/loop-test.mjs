@@ -658,8 +658,9 @@ const closeTrip = async (page) => {
 }
 
 // ------------------------- 4. on a wide screen: Escape in place search is the search's
-// The cards float beside the search field there, both in reach. Escape in the field clears it,
-// and must not also close the card behind it; out of the field, Escape is the card's as before.
+// The field tops the docked panel there (Figma 5393:3723) and stays over an open card, which starts
+// under it. Escape in the field closes its list, a second clears it, and neither closes the card
+// under it; out of the field, Escape is the card's as before.
 {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   await serveFixture(context);
@@ -678,14 +679,14 @@ const closeTrip = async (page) => {
   await showBlock(page);
   await page.waitForTimeout(400);
 
-  const field = page.getByRole('combobox', { name: 'Search places' });
+  const field = page.getByRole('combobox', { name: 'Search', exact: true });
+  const panel = page.getByTestId('search-panel');
   const card = page.locator('[data-testid="card"]:not([hidden])');
   // The place's card is opened by a tap on its box, which a build without hotspot taps
   // (VITE_HOTSPOT_TAPS) does not take.
   const isHotspotTapOn = (await page.locator('[data-hotspot-taps="on"]').count()) > 0;
   // A build without place search (VITE_PLACE_SEARCH) has no field: nothing here to check. Read
-  // from the build's flag on the page, not the field: the bar is fetched after the map
-  // (public-map-app.tsx), so a build with search on may not have drawn it yet.
+  // from the build's flag on the page, not the field.
   const isPlaceSearchShown = (await page.locator('[data-place-search="on"]').count()) > 0;
   if (!isPlaceSearchShown) {
     console.log('SKIP  Escape in place search: hidden in this build (VITE_PLACE_SEARCH)');
@@ -695,23 +696,57 @@ const closeTrip = async (page) => {
     );
   } else {
     await field.waitFor({ timeout: 10000 });
+    // Results take the first card's place in the panel, and it comes back when the field is cleared.
+    await field.click();
+    await field.pressSequentially('Palma');
+    await page.getByRole('option').first().waitFor({ timeout: 10000 });
+    const listedHeight = (await panel.boundingBox())?.height ?? 0;
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await page.waitForTimeout(300);
+    const clearedHeight = (await panel.boundingBox())?.height ?? 0;
+    check(
+      'the results fill the panel, and clearing the field brings the first card back',
+      listedHeight > 200 &&
+        Math.abs(clearedHeight - 72) < 1 &&
+        (await page.getByRole('option').count()) === 0,
+      `panel ${listedHeight} tall listing, ${clearedHeight} cleared`,
+    );
+    await field.evaluate((el) => el.blur());
+
     const at = await screenOf(page, ENGINEERING.at);
     await boxDrawnAt(page, at);
     await page.mouse.click(at.x, at.y);
     await card.first().waitFor({ timeout: 15000 });
     await page.waitForTimeout(500);
+    const panelBox = await panel.boundingBox();
+    const cardBox = await card.first().boundingBox();
+    check(
+      "the field stays at the panel's top over the open card, which starts under it",
+      !!panelBox &&
+        !!cardBox &&
+        (await field.isVisible()) &&
+        Math.abs(cardBox.y - (panelBox.y + panelBox.height)) < 1,
+      JSON.stringify({ panelBox, cardBox }),
+    );
 
     await field.click();
     await field.pressSequentially('Palma');
     await page.getByRole('option').first().waitFor({ timeout: 10000 });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
-    check('Escape in place search clears what was typed', (await field.inputValue()) === '');
-    check('  and the card behind the field stays open', (await card.count()) === 1);
+    check(
+      'Escape in place search closes its list, what was typed kept',
+      (await field.inputValue()) === 'Palma' && (await page.getByRole('option').count()) === 0,
+    );
+    check('  and the card under the field stays open', (await card.count()) === 1);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    check('  a second Escape clears what was typed', (await field.inputValue()) === '');
+    check('  and the card stays open', (await card.count()) === 1);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     check(
-      '  a second Escape in the empty field leaves the card open too',
+      '  a third Escape in the empty field leaves the card open too',
       (await card.count()) === 1,
     );
 

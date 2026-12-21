@@ -843,10 +843,8 @@ check(
   const info = keysPage.getByRole('button', { name: 'Map data sources' });
   const sheet = keysPage.getByRole('dialog', { name: 'Map Data Source' });
   const infoBox = await info.boundingBox();
-  // With place search on, the bar spans a phone's top (16 down, 94 tall), and the ⓘ stands 8 under
-  // it (--search-drop, sheet-top-under-search.ts) so it stays a tap away.
-  const isSearchOn = (await keysPage.locator('[data-place-search="on"]').count()) > 0;
-  const infoTop = isSearchOn ? 118 : 24;
+  // Place search's field is in the first card's sheet, so nothing stands over a phone's top.
+  const infoTop = 24;
   check(
     `the map's ⓘ sits in the top-left corner, 16 in and ${infoTop} down, 28 across (4885:44809), and MapLibre's corner credits are gone`,
     !!infoBox &&
@@ -6192,8 +6190,7 @@ if (runsPart(1)) {
 // the only landmark of its name, a kilometre or more apart; the page is still on
 // the made-up map, whose places share no name with them, so each is listed as a
 // landmark, not as a Para place. A build without place search (VITE_PLACE_SEARCH) skips it, read
-// from the build's flag on the page, not the field: the bar is fetched after the map
-// (public-map-app.tsx), so a build with search on may not have drawn it yet.
+// from the build's flag on the page, not the field, which tops the first card's sheet.
 const isPlaceSearchShown = (await page.locator('[data-place-search="on"]').count()) > 0;
 if (runsPart(2) && !isPlaceSearchShown) {
   console.log('SKIP  place search: hidden in this build (VITE_PLACE_SEARCH)');
@@ -6208,8 +6205,30 @@ if (runsPart(2) && isPlaceSearchShown) {
     const second = malls.find(
       (l) => Math.hypot(l.point[0] - first.point[0], l.point[1] - first.point[1]) > 0.01,
     );
-    const field = page.getByRole('combobox', { name: 'Search places' });
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
     await field.waitFor({ timeout: 10000 });
+    // The field tops the first card's sheet (Figma 5388:2720): a tap raises the sheet to 56 from
+    // the top (5388:2784), the field 8 + 5 + 10 under it, with Cancel at its right, which lowers
+    // it back and lets the field go.
+    await closeCard();
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    const fieldTop = async () => (await field.boundingBox())?.y ?? Number.NaN;
+    await buttonTap(field, async () => (await fieldTop()) < 100);
+    const raisedTop = await until(fieldTop, (y) => Math.abs(y - 79) < 2, 2000);
+    check(
+      'a tap on the search field raises its sheet to 56 from the top, Cancel at its right',
+      Math.abs(raisedTop - 79) < 2 && (await cancel.isVisible()),
+      `field at ${raisedTop}`,
+    );
+    await buttonTap(cancel, async () => (await fieldTop()) > 200);
+    const loweredTop = await until(fieldTop, (y) => y > 200, 2000);
+    check(
+      '  Cancel lowers it back, the field let go',
+      loweredTop > 200 &&
+        (await cancel.count()) === 0 &&
+        !(await field.evaluate((el) => el === document.activeElement)),
+      `field at ${loweredTop}`,
+    );
     const pins = page.locator('[data-testid="landmark-pin"]');
     const pick = async (landmark) => {
       await field.fill(landmark.name);
@@ -6308,7 +6327,7 @@ if (runsPart(2) && isPlaceSearchShown) {
     if (!nearest) {
       console.log('SKIP  "Go here": no landmark within 400 m of the made-up map');
     } else {
-      const field = page.getByRole('combobox', { name: 'Search places' });
+      const field = page.getByRole('combobox', { name: 'Search', exact: true });
       await field.fill(nearest.name);
       const row = page
         .getByRole('option')
@@ -6336,6 +6355,10 @@ if (runsPart(2) && isPlaceSearchShown) {
         .then(() => true)
         .catch(() => false);
       check('"Go here" opens that hintuan\'s routes', listed);
+      check(
+        '  and with a card open on a phone the search field is gone',
+        !(await field.isVisible()),
+      );
       if (listed) {
         // Sent to the row itself: at the sheet's resting height it can sit below the screen.
         await placeRoute.dispatchEvent('click');

@@ -10,10 +10,13 @@ export const PageToasts = retryingLazy(() =>
   retryingImport(() => import('./page-toasts'))().then((module) => module.PageToasts),
 );
 
-// Place search, fetched only where it is shown (isPlaceSearchShown): a build with it off never
-// asks for it, and one with it on draws the bar a beat after the map. Precached, as the toasts.
-export const PlaceSearchBar = retryingLazy(() =>
-  retryingImport(() => import('./place-search-bar'))().then((module) => module.PlaceSearchBar),
+// The search behind the field (its rows, sources and list), fetched on the field's first focus:
+// the field itself is drawn with the opening page, which carries no search. A build with place
+// search off (isPlaceSearchShown) never asks for it. Precached, as the toasts.
+export const SearchResultsPart = retryingLazy(() =>
+  retryingImport(() => import('./search-results-part'))().then(
+    (module) => module.SearchResultsPart,
+  ),
 );
 
 // The cards shown while nothing is open, fetched with the page's first render: the opening page
