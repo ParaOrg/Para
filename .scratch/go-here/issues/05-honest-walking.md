@@ -1,6 +1,6 @@
 # 05: Honest walking
 
-Status: ready-for-agent
+Status: built by the pull request from `claude/go-here-05-walks` (the pieces; ticket 11 wires them into the trip)
 Built already: the walk's words and the maps link (2026-12-10).
 Type: task
 Blocked by: none. Open question 9 in `../../commuter-search/README.md` (where the walking icon goes).
@@ -50,3 +50,5 @@ New: `src/features/routes/map/go-here-walks.ts`, `go-here-walks.tsx` (the compon
 2026-12-10: two of the three logic parts are built. `walkInWords` (`routes/model/walk-words.ts`) says a walk, and `mapsAppLink` with `mapsPlatformOf` (`routes/model/maps-app-link.ts`) hands it to the phone's maps app, each with unit checks. Android's `geo:` link names only the end, so the app routes from where the commuter is. The footbridge hint is not built. It needs the major roads (trunk, primary, secondary) as data beside `footbridges.v1.json`, which the repo doesn't have yet, and the ticket says to measure its size before it goes near the opening code. That is a build step in `scripts/landmarks/build.sh` and its own change.
 
 2026-12-21: rewritten from the owner's approved Figma (frame 11) and answers. The maps link is for the walk to board only; the footbridge hint waits until after launch.
+
+2026-12-22: built. The dashed walks are `routes/map/go-here-walk-layers.ts` (the look, the data, adding and clearing) and `go-here-walks.tsx` (GoHereWalks, drawn while its `walks` prop is set), under the routes' rim, checked by `tests/unit/go-here-walks-test.mjs`. Their colour is a new `Paint/go-here-walk` (text/secondary's neutral-10); the halo is Map/Label/halo at 90%, 7 wide, as frame 11 binds it. `walkInWords` now starts with a capital. `routes/cards/open-in-maps-link.tsx` is the Secondary ButtonLink. The walking icon is `routes/cards/walk-icon.tsx` with Temaki's pedestrian (CC0) beside it in the cards' folder (`temaki-pedestrian.svg`), not with the map's Temaki glyphs, so the cards need nothing of the map. Ticket 11 mounts GoHereWalks and places the link and the icon.

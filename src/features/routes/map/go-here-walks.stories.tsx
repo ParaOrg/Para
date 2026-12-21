@@ -1,0 +1,125 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { useEffect, useRef, useState } from 'react';
+import { expect, waitFor } from 'storybook/test';
+
+import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
+
+import { GO_HERE_WALK_LINE, type GoHereWalkEnds } from './go-here-walk-layers';
+import { GoHereWalks } from './go-here-walks';
+import { LAYERS } from './layers';
+
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+// A story's map has no MapView to say where MapLibre's worker is (map-view.tsx).
+setWorkerUrl(maplibreWorkerUrl);
+
+/** Sample ends near Cubao, as frame 11 draws them: a walk to board, a ride, a walk to the place. */
+const WALKS: GoHereWalkEnds = {
+  start: [121.0478, 14.6232],
+  boardAt: [121.0502, 14.6198],
+  getOffAt: [121.0583, 14.6125],
+  place: [121.0601, 14.6106],
+};
+
+declare global {
+  interface Window {
+    /** The story's map, for its play to ask what it drew. */
+    __storyMap?: MapLibreMap;
+  }
+}
+
+interface OnAMapProps {
+  walks: GoHereWalkEnds | null;
+}
+
+/**
+ * The walks on a real map with an empty inline style, so the story fetches no tiles. The trip's
+ * ride stands in for the routes' rim (LAYERS.routesCasing), which the walks wait for and lie
+ * under, drawn in the lit line's colour between the two hintuans.
+ */
+function OnAMap({ walks }: OnAMapProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const created = new MapLibreMap({
+      container: containerRef.current,
+      style: { version: 8, sources: {}, layers: [] },
+      center: [121.054, 14.617],
+      zoom: 15.5,
+      attributionControl: false,
+    });
+    created.once('load', () => {
+      created.addSource('story-ride', {
+        type: 'geojson',
+        data: {
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'LineString', coordinates: [WALKS.boardAt, WALKS.getOffAt] },
+        },
+      });
+      created.addLayer({
+        id: LAYERS.routesCasing,
+        type: 'line',
+        source: 'story-ride',
+        layout: { 'line-cap': 'round' },
+        paint: {
+          'line-color': MAP_COLOURS['Map/RouteLine/surface-selected'],
+          'line-width': 6,
+        },
+      });
+      setMap(created);
+    });
+    window.__storyMap = created;
+    return () => created.remove();
+  }, []);
+  return (
+    <div ref={containerRef} className="h-[420px] w-full">
+      {map && <GoHereWalks map={map} walks={walks} />}
+    </div>
+  );
+}
+
+const meta = {
+  title: 'Features/Routes/GoHereWalks',
+  component: OnAMap,
+  decorators: [
+    (Story) => (
+      <div className="w-[393px] bg-surface-quaternary">
+        <Story />
+      </div>
+    ),
+  ],
+  parameters: { layout: 'fullscreen' },
+  args: { walks: WALKS },
+} satisfies Meta<typeof OnAMap>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** The walks the map drew, by which walk each is. */
+const drawnWalks = (): string[] => {
+  const map = window.__storyMap;
+  if (!map?.getLayer(GO_HERE_WALK_LINE)) return [];
+  return map
+    .queryRenderedFeatures({ layers: [GO_HERE_WALK_LINE] })
+    .map((feature) => String(feature.properties.walk));
+};
+
+/** A trip open: the walk to board and the walk from the stop, dashed, either side of the ride. */
+export const TripOpen: Story = {
+  play: async () => {
+    await waitFor(() => expect(new Set(drawnWalks())).toEqual(new Set(['to-board', 'from-stop'])));
+  },
+};
+
+/** No trip open: nothing drawn. */
+export const NoTrip: Story = {
+  args: { walks: null },
+  play: async () => {
+    await waitFor(() => expect(window.__storyMap?.loaded()).toBe(true));
+    await expect(drawnWalks()).toEqual([]);
+  },
+};
