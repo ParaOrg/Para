@@ -1,9 +1,8 @@
 import type { ComponentPropsWithoutRef, Ref } from 'react';
 
 import { CrossIcon } from '@/features/routes/search/cross-icon';
-
-import { MagnifierIcon } from './search-icons';
-import { SearchKeycap } from './search-keycap';
+import { MagnifierIcon } from '@/features/routes/search/search-icons';
+import { SearchKeycap } from '@/features/routes/search/search-keycap';
 
 type StudioSearchFieldProps = Omit<
   ComponentPropsWithoutRef<'input'>,

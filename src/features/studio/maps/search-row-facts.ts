@@ -1,5 +1,7 @@
-import * as z from 'zod/mini';
-
+import {
+  type SearchIconKind,
+  type SearchRowFacts,
+} from '@/features/routes/search/search-row-facts-type';
 import {
   LANDMARK_KIND_LABEL,
   areaDetail,
@@ -9,33 +11,6 @@ import {
 import { isStreetSpot } from '@/features/routes/search/street-search';
 
 import { PASTED_SPOT_ID } from './pasted-location-spot';
-
-/** The plain glyph before a row's name: what kind of thing it is (Studio search proposal, Parts). */
-export const searchIconKindSchema = z.enum([
-  'terminal',
-  'hintuan',
-  'station',
-  'ferry',
-  'city',
-  'barangay',
-  'place',
-  'street',
-  'pin',
-]);
-export type SearchIconKind = z.infer<typeof searchIconKindSchema>;
-
-/** What a result row, a recent search and the picked card say of one result. */
-export interface SearchRowFacts {
-  icon: SearchIconKind;
-  /** The name, where the typed text is bold. */
-  label: string;
-  /** The line under it: its kind, and the name that matched when it is not the label. */
-  detail: string;
-  /** A station's line ("LRT-2"), on a badge after the name; null for anything else. */
-  line: string | null;
-  /** A word after the name from the caller: the studio's "Draft". */
-  note: string | null;
-}
 
 /** What a station of each line is called under its name; a train's is its line's code. */
 const STATION_WORDS: Readonly<Record<string, string>> = {

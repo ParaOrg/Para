@@ -12,7 +12,7 @@ import {
   StationIcon,
   StreetIcon,
 } from './search-icons';
-import type { SearchIconKind } from './search-row-facts';
+import type { SearchIconKind } from './search-row-facts-type';
 
 /** Each kind's glyph: the Icons page's T and H discs, else the proposal's plain glyphs. */
 const GLYPH = {
