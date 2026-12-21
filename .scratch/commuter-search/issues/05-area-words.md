@@ -1,6 +1,6 @@
 # 05: Area words for a row
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/commuter-search-05-area-words
 Type: task
 Blocked by: none. Open question 6 in `../README.md`: answered, the area index's boxes (the owner, 2026-12-22).
 
