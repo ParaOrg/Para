@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "cell": "2416-278",
+  "attribution": "© Overture Maps Foundation",
+  "establishments": [
+    ["o0ea9ecb9bdc74795","restaurant",120.80185,13.93513,"Aubmardan Food Hub"],
+    ["o649d635465b74b30","restaurant",120.8131,13.93131,"Buyok's BBQ House"],
+    ["o82525c4810e74d97","restaurant",120.82083,13.92584,"Frangines Foodhouse"],
+    ["o9b7de5a341e74ace","restaurant",120.81747,13.94147,"CJK Food Hub"],
+    ["obac963a1c7c64274","restaurant",120.81748,13.94133,"Lita's Lomi House"],
+    ["oe03143afda6c4ee3","cafe",120.81348,13.92995,"BOBA SIP Coffee. Tea. Snacks"],
+    ["oe3607a2882894a1e","cafe",120.84189,13.92091,"Booble Tea Calaca"],
+    ["o43d62335474d424a","dentist",120.81071,13.92887,"De Villa Alipis Dental Clinic"],
+    ["odae3d27c88564f18","dentist",120.83762,13.91828,"FEP Belarmino Dental Center"],
+    ["oe68dc183811042af","dentist",120.81104,13.92868,"De Villa Alipis Dental Clinic"],
+    ["o6b81806f8fc74cbb","school",120.80535,13.92404,"Camastilisan Elementary School"],
+    ["occ520470d8274b8e","supermarket",120.81165,13.92937,"Calaca City New Public Market Building B"],
+    ["od117adc7c60f4a4e","supermarket",120.81144,13.92812,"BCC Minimart"],
+    ["o600db0991e3f47d1","pharmacy",120.81164,13.92792,"Mercury Drug",{"brand":"Mercury Drug- Lucena Puregold"}],
+    ["oee7844ed826d4128","pharmacy",120.81171,13.92899,"The Generics Pharmacy",{"brand":"TGP The Generics Pharmacy"}],
+    ["o6a4eaac35cc74de2","laundry",120.81368,13.92671,"Wash me Luck"],
+    ["o9f7ba6702b344f67","hotel",120.80089,13.92511,"Calaca Beach Resort"],
+    ["ocbfb4b06cb7e4490","hotel",120.81738,13.92512,"Alvez Lodge Calaca"],
+    ["od5f508e788d84536","hotel",120.81676,13.937,"Yabut River Resort"],
+    ["ofebda0e22c6c4d18","lodging",120.84972,13.91309,"Casa Corazon"]
+  ]
+}

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { unpublish } from './drafts';
+import { osmRouteLinkKeys } from './osm-route-link-keys';
 import { reviewKeys } from './review-keys';
 import type { DraftKind } from './review-schema';
 
@@ -21,6 +22,11 @@ export function useUnpublishMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ kind, subjectId }: UnpublishTarget) => unpublish(kind, subjectId),
-    onSettled: () => client.invalidateQueries({ queryKey: reviewKeys.all }),
+    // A route unpublished leaves In Para on the OSM routes page too.
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: reviewKeys.all }),
+        client.invalidateQueries({ queryKey: osmRouteLinkKeys.all }),
+      ]),
   });
 }

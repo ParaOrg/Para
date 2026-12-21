@@ -8,28 +8,45 @@ import {
   type RequestTransformFunction,
 } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import { basemapHost } from '@/shared/config/env';
 import { noop } from '@/shared/utils/noop';
 
 import { BASEMAPS, DEFAULT_BASEMAP, initialStyle, readBasemap, type Basemap } from './basemap';
 import { BasemapControl, type MapButtonStyle } from './basemap-control';
+import { openingFallback } from './basemap-failover';
+import { followHostDrawing } from './basemap-host-drawing';
 import { BASEMAP_THUMBNAILS } from './basemap-thumbnails';
-import { diagnose, type Diagnosis } from './diagnose';
+import { drawingPixelRatio, followDrawingPixelRatio } from './drawing-sharpness';
+import { drawEstablishments } from './establishment-loader';
+import { exposeMap, exposeMapEarly } from './expose-map';
 import {
   OPENING_WAIT_MS,
-  ROUTES_FRAMING,
   loadClock,
   loadingLifts,
   openedOn,
   within,
-  type Bounds,
+  type OpeningView,
 } from './framing';
 import { readLocationLabels, type LabelsPlace } from './location-labels';
 import { mapAttribution } from './map-attribution';
+import type { MapDiagnostics } from './map-diagnostics';
+import { watchMapErrors } from './map-errors';
+import { MapFailure } from './map-failure';
+import { MapFailureActions } from './map-failure-actions';
+import { glyphsAsHostsAnswer } from './map-fonts';
+import {
+  FAIL_AFTER_MS,
+  followMapLoad,
+  type MapLoadFollower,
+  type MapLoadState,
+} from './map-load-state';
+import { MAP_LOADER_ACTIONS, pageLoader, showLoadState } from './page-loader';
+import { followPhotoGround } from './photo-ground';
 import { routesDrawn } from './saved-routes-layers';
-import { noteTile } from './tiles-asked';
+import { noteTile, tilesFirstScreenIn } from './tiles-asked';
 
 /**
  * MapLibre 6 spawns its tile-parsing worker from a sibling file whose URL it
@@ -98,9 +115,9 @@ const CENTER: [number, number] = [121.0244, 14.5995];
 const ZOOM = 11;
 
 /**
- * How long to wait before assuming the style is never arriving: from the
- * map's making, and on the public map from its style's coming too, for its
- * tiles and our routes (framing.ts, loadClock).
+ * The load clock: from the map's making, and on the public map from its style's coming too, for
+ * its tiles and our routes (framing.ts, loadClock). Run out with the routes drawn, the public map
+ * says it is still loading (MapLoadState's drawn-slow); on a page without a loader, the map failed.
  */
 const LOAD_TIMEOUT_MS = 12_000;
 
@@ -113,10 +130,14 @@ interface Props {
   /** Said when the map's 'load' comes, and again when a failure takes it back. */
   onLoadedChange?: (isLoaded: boolean) => void;
   /**
+   * False for a second, passing map on a page (a flagged stop's): the suites keep reading the
+   * page's own. Read once, as the map is made.
+   */
+  isExposed?: boolean;
+  /**
    * MapLibre's +, − and compass, top right, for a mouse (never a finger:
-   * `coarse`). The studio keeps them; the public map has none (the owner's
-   * call: they were annoying for commuters), as the wheel, a double click and
-   * the keys zoom it. Read once, as the map is made.
+   * `coarse`). Off on every page for now: a pinch, the wheel, a double click and
+   * the keys zoom the map. Read once, as the map is made.
    */
   zoomButtons?: boolean;
   /**
@@ -134,21 +155,17 @@ interface Props {
    */
   foldCredits?: boolean;
   /**
-   * The public map's: the routes' framing to open on, from the map file in by
-   * then, the copy kept from an earlier visit, or the file on its way
-   * (fetch-index.ts, openingDirections), null for none. It is asked for as the
-   * map is about to be made, waited for a second at most (OPENING_WAIT_MS), and
-   * the map is made framed on it — as the routes' own fit (useSavedRoutes)
-   * leaves it, padding 100, zoom 13 at most — so its first tiles are those of
-   * the view it keeps, not of a fixed centre at zoom 11 that a fit would then
-   * throw away. And `onReady` fires as soon as the style is in, so the routes
-   * are drawn while the basemap's tiles still come, and "Loading map…" goes
-   * with the first frame that draws them, or at the map's 'load' if that comes
-   * first (loadingLifts). Without it (the studio), the map opens at the centre,
-   * and `onReady` and "Loading map…" wait for 'load'. Read once, as the map is
-   * made.
+   * The public map's: the view to open on, the commuter's place or the busiest spot at about 1 km
+   * (opening-view.ts), from the map file in by then, the copy kept from an earlier visit, or the
+   * file on its way; null for none. Asked for as the map is about to be made and waited for a
+   * second at most (OPENING_WAIT_MS), so the first tiles are the view's own; one later still is
+   * the page's to go to (useOpeningCamera). `onReady` fires as soon as the style is in, so
+   * the routes are drawn while the basemap's tiles still come, and the loader goes with the
+   * first frame that draws them, or at the map's 'load' if that comes first (loadingLifts). Without
+   * it (the studio), the map opens at the centre, and `onReady` and the loader wait for
+   * 'load'. Read once, as the map is made.
    */
-  openOn?: () => Promise<Bounds | null>;
+  openOn?: () => Promise<OpeningView | null>;
   /**
    * The designs the menu offers. The public map's are BASEMAPS; the studio
    * adds its satellite ones. Read once, as the map is made.
@@ -187,6 +204,18 @@ interface Props {
    */
   isCovered?: boolean;
   /**
+   * The map's loader (page-loader.ts): by default the page's own, which the public map's
+   * index.html draws from its first paint; the studio makes one (makeMapLoader), which MapView puts
+   * over the map. MapView shows how the opening goes on it and takes it away once the routes are
+   * drawn. A page with none (the contributor page's) gets "Loading map…" and MapFailure. Called
+   * once, as MapView first renders.
+   */
+  loader?: () => HTMLElement | null;
+  /** The studio's: an editor's diagnostics under the loader's failure, made for each map made. */
+  diagnostics?: () => MapDiagnostics;
+  /** Told each change of the opening's state (MapLoadState): the public map's slow toast. */
+  onLoadStateChange?: (state: MapLoadState) => void;
+  /**
    * What the map is made with in place of `initialStyle`: the contributor app's, which falls back
    * to its copies of the basemaps' styles, so it loads with no signal
    * (features/contribute/map/basemap-copies.ts). Read once, as the map is made.
@@ -198,6 +227,8 @@ interface Props {
    * instead (`openOn`). Read once, as the map is made.
    */
   transformRequest?: RequestTransformFunction;
+  /** OpenStreetMap's terminals among the places (terminal-markers.ts). Read once, as it is made. */
+  hasTerminalMarkers?: boolean;
 }
 
 /**
@@ -218,6 +249,7 @@ export const METRO_MANILA: [[number, number], [number, number]] = [
 export function MapView({
   onReady,
   onLoadedChange,
+  isExposed = true,
   zoomButtons = true,
   maxBounds,
   foldCredits = false,
@@ -230,8 +262,12 @@ export function MapView({
   creditsAtBottom = false,
   areCreditsShown = true,
   isCovered = false,
+  loader: makeLoader = pageLoader,
+  diagnostics,
+  onLoadStateChange,
   makeStyle = initialStyle,
   transformRequest,
+  hasTerminalMarkers = true,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Kept from an effect declared before the map's own: the map hands itself
@@ -244,15 +280,18 @@ export function MapView({
   // A blank map with no explanation is the worst possible failure mode, so
   // surface whatever went wrong rather than rendering nothing.
   const [error, setError] = useState<string | null>(null);
-  // The map's 'load': the 12 s clock below reads it, through its setter.
-  const [, setLoaded] = useState(false);
-  // "Loading map…" gone (loadingLifts): at 'load', or on the public map at
+  // The loader gone (loadingLifts): at 'load', or on the public map at
   // its first frame with the routes drawn if that comes first.
   const [lifted, setLifted] = useState(false);
-  const [diag, setDiag] = useState<Diagnosis | null>(null);
-  const [trace, setTrace] = useState<string[]>([]);
-  const [dom, setDom] = useState<string | null>(null);
-  const eventsRef = useRef<string[]>([]);
+  // The loader, kept for the page's life; null on a page that has none.
+  const [loader] = useState(makeLoader);
+  const [loadState, setLoadState] = useState<MapLoadState>('loading');
+  // The studio's diagnostics, once worked out.
+  const [details, setDetails] = useState<ReactNode>(null);
+  const onLoadStateChangeRef = useRef(onLoadStateChange);
+  useEffect(() => {
+    onLoadStateChangeRef.current = onLoadStateChange;
+  });
   // The design chosen on this device, read once; the map is built with it so
   // a remembered choice never flashes gray first.
   const [basemap] = useState<Basemap>(() => readBasemap(basemaps));
@@ -283,8 +322,30 @@ export function MapView({
     let map: MapLibreMap | null = null;
     let stopClock: () => void = noop;
     let stopLift: () => void = noop;
+    let follow: MapLoadFollower | null = null;
+    // What the studio's diagnostics say failed: a real error, or the time it took.
+    let failure = `The map did not finish loading within ${FAIL_AFTER_MS / 1000}s.`;
+    const fail = (message: string) => {
+      setError(message);
+      failure = message;
+      follow?.note('hasFailed');
+    };
+    // One made for this map (the studio's) is put over it, and goes with it.
+    const isMadeLoader = loader !== null && !loader.isConnected;
+    const watcher = diagnostics?.(); // This map's own, so a remount's never tells of the last.
 
     const startId = window.setTimeout(async () => {
+      // Timed from the page's first paint for the page's loader, from now for one made for the map.
+      if (loader) {
+        if (isMadeLoader) containerRef.current?.parentElement?.append(loader);
+        follow = followMapLoad(isMadeLoader ? performance.now() : 0, (state) => {
+          showLoadState(loader, state, map?.getCanvas());
+          setLoadState(state);
+          onLoadStateChangeRef.current?.(state);
+          if ((state === 'failed' || state === 'offline') && watcher)
+            void watcher.explain(failure, basemap.url).then(setDetails);
+        });
+      }
       // A URL for the plain designs; for Monochrome and Colour the style is fetched
       // and extended first, since `Map` has no transform hook of its own.
       // Beside it, the public map's framing (`openOn`): none if it fails or
@@ -303,93 +364,67 @@ export function MapView({
           zoom: ZOOM,
           maxBounds,
           attributionControl: false,
-          // No check of the whole style against the spec before it is used:
-          // (profiled: 82-91 ms of main thread at 4x CPU on every load),
-          // before the first tile is asked for. The basemaps are
-          // OpenFreeMap's own and ours is built in code, so it found nothing.
-          // A basemap switch skips it too: setStyle takes this as its default
-          // (MapLibre 6.7, map.ts). A style that fails still says so, by
-          // 'error' or the 12 s timeout below, each with `diagnose`.
+          // No check of the whole style against the spec before the first tile is asked
+          // for: it cost 82-91 ms of main thread at 4x CPU on every load, and found nothing,
+          // as the basemaps are OpenFreeMap's own and ours is built in code. A basemap switch
+          // skips it too (setStyle's default, MapLibre 6.7 map.ts). A style that fails still
+          // says so, by 'error' or the 12 s timeout below, each with `diagnose`.
           validateStyle: false,
-          // Framed on the routes from its making, on the public map: MapLibre
-          // fits these bounds as the map is made, with no animation, on the
-          // same size and limits a fit made later would meet, so the camera
-          // is the one the routes' own fit (useSavedRoutes) would put it at.
-          // commuter-test and phone-test hold it to cameraForBounds of the
-          // map file's routes.
-          ...(framing ? { bounds: framing, fitBoundsOptions: ROUTES_FRAMING } : {}),
+          pixelRatio: drawingPixelRatio(window.devicePixelRatio), // At most 2×: drawing-sharpness.ts.
+          // On its opening view from its making, on the public map (`openOn`).
+          ...framing,
           // The public map notes the tiles it asks for, changing none, so the
           // service worker can keep a first visit's (tiles-asked.ts). The
-          // studio has no worker and notes nothing.
-          transformRequest: openOn ? noteTile : transformRequest,
+          // studio has no worker and notes nothing. Glyphs as each host answers (map-fonts.ts).
+          transformRequest: glyphsAsHostsAnswer(openOn ? noteTile : transformRequest),
         });
       } catch (err) {
-        setError(`MapLibre could not start: ${err instanceof Error ? err.message : String(err)}.`);
-        void diagnose(basemap.url).then(setDiag);
+        fail(`MapLibre could not start: ${err instanceof Error ? err.message : String(err)}.`);
         return;
       }
 
       // The map for the handlers below, which cannot tell the `let` was set.
       const made = map;
 
-      // The map from its making, for the builds that hand it out (see 'load'
-      // below): the cheap-phone timer stamps its 'load' and its first frame
-      // with the routes drawn from here, before any of its events can fire.
-      // So do the suites, for the camera it was made at and the first lines
-      // it draws, before its 'load' on the public map.
-      if (import.meta.env.DEV || import.meta.env.VITE_EXPOSE_MAP === '1')
-        (window as unknown as { __mapEarly?: MapLibreMap }).__mapEarly = map;
+      // From its making, for the builds that hand it out (expose-map.ts).
+      if (isExposed) exposeMapEarly(map);
+      watcher?.watch(map);
+      followDrawingPixelRatio(map);
 
-      // The public map: what it opened framed on, and the commuter's gestures
-      // from now on, for the routes' own fit to leave a map they have moved
-      // alone (framing.ts). And the map is handed over as soon as its style is
-      // in, for the routes to go on it then, not after every basemap tile in
-      // view has come and been read ('load'): the first 'style.load' only, the
-      // one of this style, never a basemap switch's. Registered here, before
+      // The public map: opened on a view of its own, never the routes' fit, or on its way to one
+      // that comes late (framing.ts, useOpeningCamera). And the map is handed over as soon as its style is in, for the
+      // routes to go on it then, not after every basemap tile in view has come and been read
+      // ('load'): the first 'style.load' only, never a basemap switch's. Registered here, before
       // anything can load.
       if (openOn) {
-        openedOn(map, framing);
+        openedOn(map);
         made.once('style.load', () => onReadyRef.current?.(made));
       }
 
-      // "Loading map…" goes at the map's 'load'; on the public map at the
+      // The loader goes at the map's 'load'; on the public map at the
       // first frame that draws its routes, if that comes first: the routes
       // are drawn seconds before 'load', which waits for every basemap tile
-      // in view too. Only the text: the design buttons, the clock and the
-      // failure banner still go by 'load' (below; the page's by onLoadedChange).
-      stopLift = loadingLifts(map, openOn ? routesDrawn : null, () => setLifted(true));
-
-      // Record how far MapLibre gets, so a silent failure at least says
-      // which stage it died in.
-      const t0 = performance.now();
-      const LIFECYCLE = [
-        'styledataloading',
-        'styledata',
-        'sourcedataloading',
-        'sourcedata',
-        'dataloading',
-        'data',
-        'render',
-        'idle',
-        'load',
-        'error',
-        'webglcontextlost',
-      ] as const;
-      for (const evt of LIFECYCLE) {
-        map.on(evt, () => {
-          const stamp = `${evt}@${Math.round(performance.now() - t0)}ms`;
-          if (!eventsRef.current.some((e) => e.startsWith(evt + '@'))) {
-            eventsRef.current.push(stamp);
-          }
-        });
-      }
+      // in view too. Only the loader: the design buttons, the clock and the
+      // failure box still go by 'load' (below; the page's by onLoadedChange).
+      stopLift = loadingLifts(map, openOn ? routesDrawn : null, () => {
+        setLifted(true);
+        follow?.note('isDrawn');
+      });
 
       if (zoomButtons && !coarse) map.addControl(new NavigationControl(), 'top-right');
       map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
-      map.addControl(
-        new AttributionControl({ compact: true, customAttribution: mapAttribution(basemapHost) }),
-        coarse && !creditsAtBottom ? 'top-right' : 'bottom-right',
-      );
+      const credits = new AttributionControl({
+        compact: true,
+        customAttribution: mapAttribution(basemapHost),
+      });
+      // The credits name the host that draws: OpenFreeMap once the opening fell back to it.
+      // Followed before the control joins the map, so the control redraws them at the same event.
+      followHostDrawing(map, basemapHost, (host) => {
+        credits.options.customAttribution = mapAttribution(host);
+      });
+      map.addControl(credits, coarse && !creditsAtBottom ? 'top-right' : 'bottom-right');
+      followPhotoGround(map);
+      drawEstablishments(map, { hasTerminalMarkers, shouldWaitForIdle: openOn !== undefined });
       // What MapLibre itself does to them on the first drag.
       if (foldCredits)
         map
@@ -400,64 +435,32 @@ export function MapView({
       let isLoaded = false;
       map.on('load', () => {
         isLoaded = true;
-        setLoaded(true);
         setError(null);
-        // Dev builds expose the map so the headless suites (tests/e2e/) can read real
-        // screen positions from the drawn geometry instead of guessing. So does
-        // the production build scripts/research/phone-speed.mjs makes for itself
-        // with VITE_EXPOSE_MAP=1, to time a cheap phone on the code commuters get;
-        // `npm run build` never sets it, and check-build.mjs fails a build that
-        // carries the map out. With it, the GL programs compiled so far by
-        // MapLibre's own key: painter.cache is MapLibre's inside, so it is read
-        // here and nowhere else, for the timer and the suites to see what a tap
-        // compiles.
-        if (import.meta.env.DEV || import.meta.env.VITE_EXPOSE_MAP === '1') {
-          const shown = made;
-          const w = window as unknown as { __map?: MapLibreMap; __programs?: () => string[] };
-          w.__map = shown;
-          w.__programs = () =>
-            Object.keys((shown as unknown as { painter: { cache: object } }).painter.cache);
-        }
+        follow?.note('isLoaded');
+        // At its 'load', for the builds that hand it out (expose-map.ts).
+        if (isExposed) exposeMap(made);
         setReady(map);
         // The public map's was handed over at its style's load (above).
         if (!openOn) onReadyRef.current?.(made);
+        // The first screen's tiles have all been asked for: the noting ends (tiles-asked.ts).
+        if (openOn) tilesFirstScreenIn();
       });
 
-      map.on('error', (e) => {
-        const message = e.error?.message ?? 'unknown map error';
-        // Once the map is up, an error is a tile, glyph or sprite that did not
-        // arrive — offline, a place never viewed before. The map is drawn and
-        // working; that is not "failed to load", so only the console hears it.
-        if (isLoaded) {
-          console.warn('[map]', message);
-          return;
-        }
-        console.error('[map]', message, e);
-        setError(message);
-        void diagnose(basemap.url).then(setDiag);
+      // Para's own basemap host failing to bring the style: OpenFreeMap's, once (ADR 0007).
+      const fallBack = openingFallback(map, {
+        host: basemapHost,
+        styleUrl: basemap.url,
+        makeStyle: (url) => makeStyle({ ...basemap, url }, areLabelsShown),
+        isGone: () => cancelled,
       });
+      watchMapErrors(map, { fallBack, onFailure: fail });
 
       // From the map's making; on the public map (`openOn`) again from its
       // style's load, when its routes go on, if it has not run by then.
       stopClock = loadClock(map, !!openOn, LOAD_TIMEOUT_MS, () => {
-        setLoaded((isLoaded) => {
-          if (!isLoaded) {
-            setError(`The map did not finish loading within ${LOAD_TIMEOUT_MS / 1000}s.`);
-            void diagnose(basemap.url).then(setDiag);
-            setTrace([...eventsRef.current]);
-            const el = containerRef.current;
-            const canvas = el?.querySelector('canvas');
-            setDom(
-              el
-                ? `container ${el.clientWidth}×${el.clientHeight}px, ` +
-                    (canvas
-                      ? `canvas ${canvas.width}×${canvas.height} (css ${canvas.clientWidth}×${canvas.clientHeight})`
-                      : 'NO canvas element')
-                : 'container missing',
-            );
-          }
-          return isLoaded;
-        });
+        if (follow) follow.note('hasClockRunOut');
+        else if (!isLoaded)
+          setError(`The map did not finish loading within ${LOAD_TIMEOUT_MS / 1000}s.`);
       });
     }, 0);
 
@@ -466,12 +469,15 @@ export function MapView({
       window.clearTimeout(startId);
       stopClock();
       stopLift();
+      follow?.stop();
+      if (isMadeLoader) loader.remove();
       setReady(null);
       map?.remove();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is made once: `basemap`, `zoomButtons`, `maxBounds`, `foldCredits`, `openOn`, `makeStyle` and `transformRequest` are read once, as it is made (each prop says so)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the map is made once: `basemap`, `isExposed`, `zoomButtons`, `maxBounds`, `foldCredits`, `openOn`, `makeStyle`, `transformRequest`, `hasTerminalMarkers`, `loader` and `diagnostics` are read once, as it is made (each prop says so)
   }, []);
 
+  const actions = loader?.querySelector<HTMLElement>(MAP_LOADER_ACTIONS);
   return (
     <>
       {/*
@@ -509,35 +515,18 @@ export function MapView({
         />
       )}
 
-      {!lifted && !error && (
+      {/* A page without a loader: the contributor page's text and box. */}
+      {!loader && !lifted && !error && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <p className="text-sm text-neutral-500">Loading map…</p>
         </div>
       )}
+      {!loader && error && !isCovered && <MapFailure />}
 
-      {error && !isCovered && (
-        <div className="absolute inset-x-0 top-0 z-30 m-4 rounded-lg bg-red-50 p-4 text-sm text-red-900 shadow ring-1 ring-red-200">
-          <p className="font-medium">The map failed to load.</p>
-          <p className="mt-1 break-words">{error}</p>
-          {diag && (
-            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-red-800">
-              <dt className="font-medium">WebGL</dt>
-              <dd>{diag.webgl}</dd>
-              <dt className="font-medium">Renderer</dt>
-              <dd className="break-words">{diag.renderer ?? '(hidden)'}</dd>
-              <dt className="font-medium">Style fetch</dt>
-              <dd className="break-words">{diag.styleFetch}</dd>
-              <dt className="font-medium">DOM</dt>
-              <dd className="break-words">{dom ?? '—'}</dd>
-              <dt className="font-medium">Events</dt>
-              <dd className="break-words">{trace.length ? trace.join(' → ') : '(none fired)'}</dd>
-            </dl>
-          )}
-          <p className="mt-2 text-red-700">
-            Tile source: <code className="break-all">{basemap.url}</code>
-          </p>
-        </div>
-      )}
+      {/* Nothing could load: Try again under the loader's failure words. */}
+      {actions &&
+        (loadState === 'failed' || loadState === 'offline') &&
+        createPortal(<MapFailureActions details={details} />, actions)}
     </>
   );
 }

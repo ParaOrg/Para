@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { motionOf, prefersReducedMotion } from '@/shared/utils/motion';
 
@@ -83,6 +83,18 @@ export function useSlidingPill(current: string) {
     const pill = pillRef.current;
     if (!bar || !pill) return;
     glidePill(bar, pill, current, isMoveInRun());
+  }, [current]);
+
+  // Back on this page from the browser's history, as it was left: a slide onto Map left the pill
+  // there, so it glides home under the tab of the screen showing.
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      const bar = barRef.current;
+      const pill = pillRef.current;
+      if (event.persisted && bar && pill) glidePill(bar, pill, current, false);
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
   }, [current]);
 
   return { barRef, pillRef };

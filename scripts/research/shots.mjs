@@ -18,7 +18,7 @@ mkdirSync(OUT, { recursive: true });
 const readPublished = () => {
   const at = (name) =>
     JSON.parse(readFileSync(new URL(`../../public/data/${name}`, import.meta.url), 'utf8'));
-  const index = at('index.v5.json');
+  const index = at('index.v6.json');
   return {
     ...index,
     variants: index.variants.map(({ overview, ...v }) => ({
@@ -62,9 +62,9 @@ async function shot(ctxOpts, url, name, { before, after } = {}) {
   }
 }
 
-/** Open the trip card's folded hintuans, when it has some to fold. */
+/** Open the trip's folded stops ("View more"), when they are folded. */
 const openFold = async (p) => {
-  const fold = p.locator('[data-testid="trip-fold"]');
+  const fold = p.locator('[data-testid="trip-view-more"][aria-expanded="false"]');
   if (await fold.count()) await fold.first().tap();
   await wait(1500);
 };
@@ -126,7 +126,7 @@ if (stop) {
   });
 }
 await shot(phone, '/', '05-phone-load-error', {
-  before: (p) => p.route('**/data/index.v5.json*', (r) => r.abort()),
+  before: (p) => p.route('**/data/index.v6.json*', (r) => r.abort()),
 });
 await shot(desk, '/', '06-desktop-map');
 if (route) await shot(desk, '/', '07-desktop-route', { after: openRoute });

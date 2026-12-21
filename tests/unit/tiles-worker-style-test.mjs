@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../../workers/tiles/src/app.ts';
 import { isAllowedOrigin } from '../../workers/tiles/src/cors.ts';
 import { rewriteStyle } from '../../workers/tiles/src/styles.ts';
+import { readWranglerConfig } from './fixtures/run-worker-first.mjs';
 import { buildPmtiles, fakeBucket } from './tiles-worker-fixture.mjs';
 
 const OWN = 'https://tiles.example';
@@ -127,10 +128,6 @@ test('GET /styles/liberty serves the stored style rewritten to the request origi
 });
 
 const ALLOWED = [
-  'https://parapo.villaralvorovic2.workers.dev',
-  'https://staging-parapo.villaralvorovic2.workers.dev',
-  'https://3f2a9c1b-parapo.villaralvorovic2.workers.dev',
-  'https://claude-own-tiles-parapo.villaralvorovic2.workers.dev',
   'https://para.para-ph-info.workers.dev',
   'https://staging-para.para-ph-info.workers.dev',
   'https://3f2a9c1b-para.para-ph-info.workers.dev',
@@ -165,6 +162,11 @@ const REFUSED = [
   'https://3f2a9c1b-para.villaralvorovic2.workers.dev',
   'http://localhost:3000',
   'null',
+  // The old site's addresses: their Workers are deleted, so nothing there may ask for tiles.
+  'https://parapo.villaralvorovic2.workers.dev',
+  'https://staging-parapo.villaralvorovic2.workers.dev',
+  'https://3f2a9c1b-parapo.villaralvorovic2.workers.dev',
+  'https://claude-own-tiles-parapo.villaralvorovic2.workers.dev',
 ];
 
 test('Para origins are allowed and every other origin is not', () => {
@@ -180,12 +182,19 @@ test('the extra origins from vars are allowed too, exactly', () => {
   assert.equal(isAllowedOrigin('https://para.example', ''), false);
 });
 
-test("the site's own domain, in EXTRA_ORIGINS, is allowed and look-alikes are not", () => {
-  const extra = 'https://www.para-commute.org,https://para-commute.org';
-  for (const origin of ['https://www.para-commute.org', 'https://para-commute.org']) {
+test("the site's own domains, in wrangler.jsonc's EXTRA_ORIGINS, are allowed and look-alikes are not", () => {
+  const extra = readWranglerConfig('workers/tiles/wrangler.jsonc').vars.EXTRA_ORIGINS;
+  for (const origin of [
+    'https://para.ph',
+    'https://www.para-commute.org',
+    'https://para-commute.org',
+  ]) {
     assert.equal(isAllowedOrigin(origin, extra), true, origin);
   }
   for (const origin of [
+    'https://para.ph.evil.example',
+    'http://para.ph',
+    'https://evilpara.ph',
     'https://www.para-commute.org.evil.example',
     'http://www.para-commute.org',
     'https://evil-para-commute.org',

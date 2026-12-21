@@ -1,7 +1,9 @@
+// eslint-disable-next-line no-restricted-syntax -- this sheet has its own answer to a failed fetch (CreditsUnavailable below), which retryingLazy would replace with nothing
 import { lazy, Suspense, useEffect, type ComponentType } from 'react';
 
 import { useEscape } from '@/shared/hooks/use-escape';
 
+import type { SheetChildren } from './map-data-source-sheet';
 import type { MapCredits } from './use-map-credits';
 
 interface SheetProps {
@@ -9,6 +11,7 @@ interface SheetProps {
   onClosed: () => void;
   /** The sheet's code could not be fetched: the page shows the credits another way. */
   onUnavailable: () => void;
+  children?: SheetChildren;
 }
 
 interface CreditsOnTheirWayProps {
@@ -55,13 +58,15 @@ const MapDataSourceSheet = lazy<ComponentType<SheetProps>>(() =>
 
 interface MapCreditsSheetProps {
   credits: MapCredits;
+  /** What the sheet holds above the credits: the public map's What's new row. */
+  children?: SheetChildren;
 }
 
 /**
  * The Map Data Source sheet the map's ⓘ opens (useMapCredits), over the whole page: its caller
  * makes what is under it inert while it is open.
  */
-export function MapCreditsSheet({ credits }: MapCreditsSheetProps) {
+export function MapCreditsSheet({ credits, children }: MapCreditsSheetProps) {
   if (credits.state === 'shut') return null;
   return (
     <Suspense fallback={<CreditsOnTheirWay onCancel={credits.cancel} />}>
@@ -70,7 +75,9 @@ export function MapCreditsSheet({ credits }: MapCreditsSheetProps) {
         onClose={credits.close}
         onClosed={credits.handleGone}
         onUnavailable={credits.handleSheetMissing}
-      />
+      >
+        {children}
+      </MapDataSourceSheet>
     </Suspense>
   );
 }

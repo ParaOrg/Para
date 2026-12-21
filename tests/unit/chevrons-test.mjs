@@ -15,7 +15,12 @@ import {
   spacingPx,
 } from '../../src/features/routes/map/chevrons.ts';
 import { haversine, metresPerPixel } from '../../src/shared/utils/geo.ts';
-import { flowChevrons, onAMove, widened } from '../../src/features/routes/map/direction-arrows.ts';
+import {
+  ARROWS_FLOW_MS,
+  flowChevrons,
+  onAMove,
+  widened,
+} from '../../src/features/routes/map/direction-arrows.ts';
 
 /** A straight line north from [121.04, 14.70], `km` long, in `n` segments: sample data. */
 const north = (km, n = 10, lng = 121.04) =>
@@ -289,7 +294,7 @@ function chevronMap(view) {
   return map;
 }
 
-test('a move that starts as another ends, as a camera call stops another, draws nothing while it stays in what is held; one that stops draws for the view a frame on', async () => {
+test('a move that starts as another ends, or a frame after (the studio wheel’s glide), draws nothing while it stays in what is held; one that stops draws for the view two frames on', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   globalThis.window ??= globalThis;
   globalThis.HTMLIFrameElement ??= class {};
@@ -367,15 +372,29 @@ test('a move that starts as another ends, as a camera call stops another, draws 
     frame();
   }
   assert.equal(moves(), 2, 'back to back, inside what is held: no draw at all');
-  // It stops: nothing at once, then drawn for the view a frame on, as the steps draw them.
+  // The studio's wheel glides in steps a frame apart, each a move of its own: still held.
+  for (const [dx, dy] of [
+    [0.7, 0.1],
+    [0.8, 0.1],
+  ]) {
+    map.fire('moveend');
+    frame();
+    map.fire('movestart');
+    map.view = viewAt(line[10], zoom, dx, dy);
+    map.fire('move');
+  }
+  assert.equal(moves(), 2, 'a glide inside what is held: no draw at all');
+  // It stops: nothing at once, nor a frame on, then drawn for the view two frames on.
   map.fire('moveend');
+  assert.equal(moves(), 2);
+  frame();
   assert.equal(moves(), 2);
   frame();
   assert.equal(moves(), 3);
   assert.ok(arrows[2].length < wide && arrows[2].length > 0, `${arrows[2].length} for the view`);
   frame();
   assert.equal(moves(), 3, 'once');
-  // A move that starts a frame or more after one stopped finds nothing held: drawn wide, as before.
+  // A move that starts two frames or more after one stopped finds nothing held: drawn wide, as before.
   map.fire('movestart');
   assert.equal(moves(), 4);
   assert.ok(arrows[3].length > arrows[2].length);
@@ -386,14 +405,77 @@ test('a move that starts as another ends, as a camera call stops another, draws 
   assert.equal(moves(), 5, 'drawn wide where the map now is');
   map.fire('moveend');
   frame();
+  frame();
   assert.equal(moves(), 6);
-  // Undone with a draw for the view still to come: it never comes.
+  // Undone with a draw for the view still to come, a frame into its two: it never comes.
   map.fire('movestart');
   map.fire('moveend');
+  frame();
   const before = moves();
   await act(async () => root.unmount());
   frame();
   assert.equal(moves(), before, 'nothing after the hook is gone');
+});
+
+test('flowed its while, the flow rests where it is, still drawn as the map moves, until a touch on the map', () => {
+  const queued = new Map();
+  let nextFrame = 1;
+  let now = performance.now();
+  const saved = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
+  globalThis.requestAnimationFrame = (f) => (queued.set(nextFrame, f), nextFrame++);
+  globalThis.cancelAnimationFrame = (n) => queued.delete(n);
+  // Frames a step apart (1000 / 15 ms), as a phone keeping up draws them.
+  const frame = () => {
+    now += 1000 / 15;
+    const due = [...queued.values()];
+    queued.clear();
+    for (const f of due) f(now);
+  };
+  try {
+    const line = Array.from({ length: 41 }, (_, i) => [121.03 + i * 0.0006, 14.69]);
+    const map = chevronMap(viewAt(line[10], 16));
+    map.addSource('direction-arrows');
+    const draws = map.sets['direction-arrows'];
+    const clock = { flowed: 0 };
+    const stop = flowChevrons(
+      map,
+      map.getSource('direction-arrows'),
+      [line],
+      () => 6,
+      clock,
+      () => false,
+      ARROWS_FLOW_MS,
+    );
+    for (let i = 0; i < 100; i++) frame();
+    // 3 s of flowing is 45 steps; one more frame may round it over.
+    const flowed = clock.flowed;
+    assert.ok(
+      flowed >= ARROWS_FLOW_MS && flowed < ARROWS_FLOW_MS + 2 * (1000 / 15),
+      'it flowed its while',
+    );
+    assert.equal(queued.size, 0, 'at rest: no frame asked for');
+    const drawnAtRest = draws.length;
+    for (let i = 0; i < 30; i++) frame();
+    assert.equal(draws.length, drawnAtRest, 'no draw while it rests');
+    map.fire('move');
+    assert.equal(queued.size, 0, 'a move at rest draws it where it is, and starts no flow');
+    const afterMove = draws.length;
+    assert.equal(clock.flowed, flowed, 'its clock rests with it');
+    map.fire('touchstart');
+    for (let i = 0; i < 15; i++) frame();
+    assert.ok(
+      draws.length > afterMove && clock.flowed > flowed,
+      'a touch on the map flows it again',
+    );
+    for (let i = 0; i < 100; i++) frame();
+    assert.equal(queued.size, 0, 'and it rests again after another while');
+    assert.ok(clock.flowed - flowed < ARROWS_FLOW_MS + 2 * (1000 / 15), 'a while, not more');
+    stop();
+    map.fire('mousedown');
+    assert.equal(queued.size, 0, 'nothing after the hook is gone');
+  } finally {
+    [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = saved;
+  }
 });
 
 test('out of sight or under a finger, the flow waits where it is, its clock too, and flows on from there', () => {

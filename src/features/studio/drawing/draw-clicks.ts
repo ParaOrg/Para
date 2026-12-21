@@ -6,57 +6,36 @@ import type { LngLat } from '@/shared/utils/geo';
 import { nearestSpot } from './borrow';
 import { fromFinger, isEcho, type DrawContext, type IndexedFeature } from './draw-context';
 import { featureIds } from './draw-gestures';
-import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER } from './draw-layers';
+import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, SELECTED_LAYER } from './draw-layers';
+import { drawnGap, drawnPoint } from './drawn-index';
+import { mapClickAction } from './map-click';
+import { isToggleKey } from './selection';
+import { insertedAt, placedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
 /** A tap this many pixels off the line being extended does not pick a spot on it. */
 const PICK_PX = 40;
 
 /**
- * The drawing's clicks and right-clicks: a click on the map adds a point, on
- * the line inserts one (shift: straightens that stretch); a right-click on a
- * point deletes it and on a saved line asks to follow it; while picking where
- * an Extend leaves a line, a tap near it picks the spot. A tap that adds a
- * point on a saved line offers to follow that line instead, which is the
- * right-click's job on a desktop; the next tap on the map with the point bar
- * open only closes it. A click near where the line may close (use-connect-hint.ts)
- * ends it on that point exactly, whatever lies under it.
+ * The drawing's clicks and right-clicks: a click on the map adds a point, on the line inserts one
+ * (shift: straightens that stretch), inside a box at its centre when the stretch to it is snapped
+ * (tap-point.ts); a right-click on a point deletes it and on a saved line asks to follow it; while
+ * picking where an Extend leaves a line, a tap near it picks the spot. A mouse's click on a point
+ * selects it, for the point bar; with Shift or Ctrl/⌘ held, adds it to the selection or takes it
+ * out, and with points selected a miss keeps them, neither straightening nor inserting. A tap
+ * that adds a point on a saved line offers to follow that line instead, which is the right-click's
+ * job on a desktop; with the point bar open, the next click or tap on the map only closes it. A
+ * click by the closing point ends the line on it, whatever is under (map-click.ts).
  */
 export function clickHandlers(ctx: DrawContext) {
   const { map, refs } = ctx;
-  const {
-    setPicking,
-    addPoint,
-    insertPoint,
-    deletePoint,
-    toggleSegment,
-    select,
-    showHandlesAt,
-    setFollowOffer,
-  } = ctx.actions;
+  const { setPicking, addPoint, insertPoint, deletePoint, toggleSegment } = ctx.actions;
+  const { select, toggleSelect, showHandlesAt, setFollowOffer } = ctx.actions;
 
-  /**
-   * A click that closes the line: on its closing point, the point itself is
-   * added. A mouse's only: a finger sees no badge, so its tap there adds or
-   * selects as anywhere else, and closes with the toolbar's button; a
-   * shift-click keeps straightening the stretch under it.
-   */
-  const closesLine = (e: MapMouseEvent) => {
-    if (fromFinger(ctx) || e.originalEvent.shiftKey) return false;
-    const closeAt = closeTargetOf(map);
-    if (!closeAt || !isNearClose(map, e.point, closeAt)) return false;
-    // A copy: the drawing finds its points by identity.
-    void addPoint([closeAt[0], closeAt[1]]);
-    return true;
-  };
-
-  /**
-   * A tap while the point bar is open closes it and does nothing else, so
-   * that tapping the map to put the bar away never adds a point.
-   */
+  /** A click on the line with the point bar open only closes it, inserting nothing. */
   const closesBar = () => {
     setFollowOffer(null);
-    if (refs.selected.current === null) return false;
+    if (refs.selected.current.length === 0) return false;
     select(null);
     return true;
   };
@@ -75,82 +54,98 @@ export function clickHandlers(ctx: DrawContext) {
   };
 
   /**
-   * A click anywhere but on a point or a handle deselects the point whose
-   * handles show, as a pen tool's does: the point it places, if any, is a
-   * corner, with none to show.
+   * A click anywhere but on a point or a handle deselects the point whose handles show, as a pen
+   * tool's does: the point it places, if any, is a corner, with none to show.
    */
   const deselects = (e: MapMouseEvent) => {
     const on = map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER, HANDLE_DOT_LAYER] });
     if (on.length === 0) showHandlesAt(null);
   };
 
-  // Clicking empty map appends a point; clicking the route itself does not.
+  /** Choosing where a new route leaves a saved one: a tap near its line picks the nearest spot. */
+  const pick = (e: MapMouseEvent) => {
+    const p = refs.picking.current;
+    const spot = p && nearestSpot(p.direction.segments ?? [], [e.lngLat.lng, e.lngLat.lat]);
+    if (!p || !spot) return;
+    const px = map.project(spot.point);
+    if (Math.hypot(px.x - e.point.x, px.y - e.point.y) > PICK_PX) return;
+    const next = { direction: p.direction, spot };
+    refs.picking.current = next;
+    setPicking(next);
+  };
+
   const onMapClick = (e: MapMouseEvent) => {
     if (isEcho(ctx)) return;
-    deselects(e);
-    if (closesBar()) return;
-    // Choosing where a new route leaves a saved one: a tap near its line
-    // picks the nearest spot on it; a tap elsewhere is ignored.
-    const p = refs.picking.current;
-    if (p) {
-      const spot = nearestSpot(p.direction.segments ?? [], [e.lngLat.lng, e.lngLat.lat]);
-      if (!spot) return;
-      const px = map.project(spot.point);
-      if (Math.hypot(px.x - e.point.x, px.y - e.point.y) > PICK_PX) return;
-      const next = { direction: p.direction, spot };
-      refs.picking.current = next;
-      setPicking(next);
-      return;
-    }
-    // Move adds nothing: a click there only selects, or deselects (above).
-    if (refs.moving.current) return;
-    if (closesLine(e)) return;
-    // A curve's handle is held, not clicked through (draw-handle-drag.ts).
-    const hits = map.queryRenderedFeatures(e.point, {
-      layers: [POINT_LAYER, HIT_LAYER, HANDLE_DOT_LAYER],
+    const keys = e.originalEvent;
+    // Shift or Ctrl/⌘ with points selected adds or takes out: a miss keeps it all, handles too.
+    const isAdding = (keys.shiftKey || isToggleKey(keys)) && refs.selected.current.length > 0;
+    if (!isAdding) deselects(e);
+    setFollowOffer(null);
+    const under = (layers: string[]) => map.queryRenderedFeatures(e.point, { layers });
+    const closeAt = closeTargetOf(map);
+    const isOnLine = drawnGap(ctx, e.point, under([HIT_LAYER])[0]) !== null;
+    // Then a selected point's ring is the point too. Off its dot, no press dragged it.
+    const dot = under([POINT_LAYER])[0];
+    const ring = isAdding && !dot ? under([SELECTED_LAYER])[0] : undefined;
+    const action = mapClickAction({
+      point: drawnPoint(ctx, e.point, dot ?? ring),
+      // A handle is held (draw-handle-drag.ts). A line only where onLineClick acts: not an undone one.
+      isOnLineOrHandle: isOnLine || under([HANDLE_DOT_LAYER]).length > 0,
+      isNearClose: !!closeAt && isNearClose(map, e.point, closeAt),
+      isFinger: fromFinger(ctx),
+      isShift: keys.shiftKey,
+      isToggle: isToggleKey(keys),
+      isMoving: refs.moving.current,
+      isPicking: refs.picking.current !== null,
+      hasSelection: refs.selected.current.length > 0,
+      hasDragged: ctx.drag.moved && !!dot,
     });
-    if (hits.length > 0) return;
-    const point: LngLat = [e.lngLat.lng, e.lngLat.lat];
-    void addPoint(point);
-    offerFollow(e, point);
+    // This click's alone: the next press on a point sets it afresh.
+    ctx.drag.moved = false;
+    if (action.kind === 'select') select(action.point);
+    else if (action.kind === 'toggle') toggleSelect(action.point);
+    else if (action.deselects) select(null);
+    if (action.kind === 'pick') pick(e);
+    // A copy: the drawing finds its points by identity.
+    else if (action.kind === 'close' && closeAt) void addPoint([closeAt[0], closeAt[1]]);
+    else if (action.kind === 'add') {
+      const point = placedAt(refs, e.lngLat);
+      void addPoint(point);
+      offerFollow(e, point);
+    }
   };
 
   const onLineClick = (e: MapMouseEvent & { features?: IndexedFeature[] }) => {
-    if (isEcho(ctx) || closesBar()) return;
-    // A click on a point's dot is a press on that point, not a click on the
-    // line beneath it: inserting here would stack a second point on the first.
+    const isShift = e.originalEvent.shiftKey;
+    // Ctrl/⌘, or Shift with points selected, selects (map-click.ts): no insert, no straightening.
+    const isAdding = isShift && refs.selected.current.length > 0;
+    if (isEcho(ctx) || isToggleKey(e.originalEvent) || isAdding) return;
+    // A click on a point's dot, Shift's too, selects it (onMapClick): no insert, no straightening.
     if (map.queryRenderedFeatures(e.point, { layers: [POINT_LAYER, HANDLE_DOT_LAYER] }).length > 0)
       return;
+    const gap = drawnGap(ctx, e.point, e.features?.[0]);
+    if (gap === null || closesBar()) return;
     // Move inserts no point; a shift-click still straightens the stretch.
-    if (refs.moving.current && !e.originalEvent.shiftKey) return;
-    // The line's first stretch starts at its closing point: there, a mouse's
-    // click closes the line (onMapClick); a shift-click still straightens it.
+    if (refs.moving.current && !isShift) return;
+    // By the closing point (the first stretch's start) a click closes; Shift's still straightens.
     const closeAt = closeTargetOf(map);
-    if (
-      closeAt &&
-      !fromFinger(ctx) &&
-      !e.originalEvent.shiftKey &&
-      isNearClose(map, e.point, closeAt)
-    )
-      return;
-    const gap = e.features?.[0]?.properties?.index;
-    if (typeof gap !== 'number') return;
+    if (closeAt && !fromFinger(ctx) && !isShift && isNearClose(map, e.point, closeAt)) return;
     // Clicking the closing edge of a hotspot appends a corner: the ring
     // re-closes through the new point, which is what "insert here" means
     // on that edge. Nothing to straighten — area edges are already straight.
     if (gap === CLOSING) {
-      if (!e.originalEvent.shiftKey) void addPoint([e.lngLat.lng, e.lngLat.lat]);
+      if (!isShift) void addPoint([e.lngLat.lng, e.lngLat.lat]);
       return;
     }
-    if (e.originalEvent.shiftKey) {
+    if (isShift) {
       if (!refs.area.current) void toggleSegment(gap);
-    } else void insertPoint(gap, [e.lngLat.lng, e.lngLat.lat]);
+    } else void insertPoint(gap, insertedAt(refs, gap, e.lngLat));
   };
 
   const onPointContext = (e: MapMouseEvent & { features?: IndexedFeature[] }) => {
     e.preventDefault();
-    const idx = e.features?.[0]?.properties?.index;
-    if (typeof idx === 'number') void deletePoint(idx);
+    const idx = drawnPoint(ctx, e.point, e.features?.[0]);
+    if (idx !== null) void deletePoint(idx);
   };
 
   // A right-click on a saved line — not on one of the drawing's points,

@@ -5,6 +5,7 @@
 //   git diff --name-only BASE...HEAD | node scripts/checks/pr-areas.mjs
 
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 /** The area of `file` by the first prefix in `areas` it starts with, or null for none. */
 export function areaOf(file, areas) {
@@ -34,7 +35,7 @@ export function spanWarning(touched) {
   return `This pull request spans ${touched.length} areas: ${names}. One area per pull request keeps reviews small; split it if it can be.`;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { areas } = JSON.parse(readFileSync(new URL('../../areas.json', import.meta.url), 'utf8'));
   const files = readFileSync(0, 'utf8').split('\n').filter(Boolean);
   const touched = areasOf(files, areas);

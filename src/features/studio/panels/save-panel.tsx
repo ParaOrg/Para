@@ -1,14 +1,17 @@
-import { useId, useState, type FormEvent } from 'react';
+import { memo, useId, useState, type FormEvent } from 'react';
 
 import { hotspotLabel } from '@/features/routes/model/hotspots';
-import { LOOP_WORD } from '@/features/routes/model/routes';
+import { isLineMode } from '@/features/routes/model/routes';
 
-import { DraftBadge } from './draft-badge';
+import { DraftAlert } from './draft-alert';
+import { DraftSignboards } from './draft-signboards';
 import { IkotNameField } from './ikot-name-field';
 import { LineDetail } from './line-detail';
 import { LoopToggle } from './loop-toggle';
 import { ModeField } from './mode-field';
+import { RouteInfoHeading } from './route-info-heading';
 import { SaveEndsFields } from './save-ends-fields';
+import { SaveError } from './save-error';
 import { SaveFooter } from './save-footer';
 import { SaveNotices } from './save-notices';
 import { SaveTimeline } from './save-timeline';
@@ -18,6 +21,13 @@ import { useSavePanel, type UseSavePanelOptions } from './use-save-panel';
 import { useStoredDraft } from './use-stored-draft';
 import { useUnpublish } from './use-unpublish';
 import { ViaField } from './via-field';
+
+// The fields that read none of the line: each point added or undone re-renders the panel, and
+// they keep their render unless their own value changes.
+const MemoizedRouteInfoHeading = memo(RouteInfoHeading);
+const MemoizedLoopToggle = memo(LoopToggle);
+const MemoizedViaField = memo(ViaField);
+const MemoizedModeField = memo(ModeField);
 
 interface SavePanelProps extends UseSavePanelOptions {
   /** Why a save can't go yet, said under the form; null when it can. Beside the map only. */
@@ -60,6 +70,7 @@ export function SavePanel({
   const { draw, existing, directions = [] } = options;
   const panel = useSavePanel(options);
   const { ends, facts, isLoop, routeLocked } = panel;
+  const modeLocked = routeLocked || isLineMode(existing?.route.mode); // a saved line stays one
   const { hotspots, head, tail } = ends;
   const { reversed, direction } = facts;
   const isBeside = !onCancel;
@@ -115,19 +126,19 @@ export function SavePanel({
     >
       <div className={isBeside ? BESIDE_BODY : 'flex flex-col gap-5'}>
         <section className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <h2 id={headingId} className="text-xl/7 font-semibold text-content-primary">
-              Route Information
-            </h2>
-            {stored.footer.hasDraft && <DraftBadge />}
-          </div>
-          <p className="-mt-2 text-xs text-content-quaternary">
-            {panelTitle({ isEdit: !!existing, isReturnTrip: !!options.route, isLoop })}
-            {routeLocked && ' · the ends belong to the route, so both directions share them'}
-            {existing &&
-              " · the ends, via, mode and fare note are the route's: a change here is a change to both directions"}
-          </p>
-          <LoopToggle isLoop={isLoop} isLocked={panel.loopLocked} onChange={panel.setIsLoop} />
+          <MemoizedRouteInfoHeading
+            id={headingId}
+            hasDraft={stored.footer.hasDraft}
+            isEdit={!!existing}
+            isReturnTrip={!!options.route}
+            isLoop={isLoop}
+            isRouteLocked={routeLocked}
+          />
+          <MemoizedLoopToggle
+            isLoop={isLoop}
+            isLocked={panel.loopLocked}
+            onChange={panel.setIsLoop}
+          />
           {isLoop ? (
             <IkotNameField
               value={panel.signboard}
@@ -137,14 +148,15 @@ export function SavePanel({
           ) : (
             <SaveEndsFields
               places={ends.places}
-              headPlace={ends.headPlace}
-              tailPlace={ends.tailPlace}
+              headChoice={ends.headChoice}
+              tailChoice={ends.tailChoice}
               making={ends.making}
               nearHead={ends.nearHead}
               nearTail={ends.nearTail}
               hotspots={hotspots}
               directions={directions}
               isLocked={routeLocked}
+              isNewRoute={!panel.parent}
               headRef={ends.headSelect}
               tailRef={ends.tailSelect}
               onHeadChange={ends.pickHead}
@@ -153,14 +165,17 @@ export function SavePanel({
               onPlaceCancel={ends.closeMaking}
             />
           )}
-          <ViaField
+          <MemoizedViaField
             value={panel.via}
             isLoop={isLoop}
             isLocked={routeLocked}
             onChange={panel.setVia}
           />
-          <ModeField mode={panel.mode} isLocked={routeLocked} onChange={panel.setMode} />
+          <MemoizedModeField mode={panel.mode} isLocked={modeLocked} onChange={panel.setMode} />
         </section>
+
+        {/* Add signboard, beside the map on an existing direction: a placeholder until it is drawn. */}
+        {isBeside && existing && <DraftSignboards direction={existing} />}
 
         {(isLoop || (head && tail)) && (
           <SaveTimeline
@@ -201,16 +216,8 @@ export function SavePanel({
           direction={direction}
         />
 
-        {panel.error && (
-          <p role="alert" className="text-sm text-content-error">
-            {panel.error}
-          </p>
-        )}
-        {(unpublishing.error ?? stored.error) && (
-          <p role="alert" className="text-sm text-content-error">
-            {unpublishing.error ?? stored.error}
-          </p>
-        )}
+        {panel.error && <SaveError message={panel.error} />}
+        <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
 
         {saveBlocked && <p className="text-sm text-content-quaternary">{saveBlocked}</p>}
       </div>
@@ -227,20 +234,4 @@ export function SavePanel({
       />
     </form>
   );
-}
-
-/** What this save is, under the heading: an edit, a return trip, or a new route or ikot. */
-function panelTitle({
-  isEdit,
-  isReturnTrip,
-  isLoop,
-}: {
-  isEdit: boolean;
-  isReturnTrip: boolean;
-  isLoop: boolean;
-}): string {
-  const loopWord = LOOP_WORD.toLowerCase();
-  if (isEdit) return isLoop ? `Update this ${loopWord}` : 'Update this direction';
-  if (isReturnTrip) return 'Draw the return trip';
-  return isLoop ? `Save this ${loopWord}` : 'Save this route';
 }

@@ -1,6 +1,9 @@
 import { passIndex } from '@/features/routes/geo/pass';
 import { firstTouchIndex, type Ring } from '@/features/routes/geo/ring';
+import { travelEndsOf } from '@/features/routes/model/beside-source';
+import type { Hotspot } from '@/features/routes/model/hotspots';
 import { servedBy, directionLine, isLoop, type DirectionRow } from '@/features/routes/model/routes';
+import { besideIndex } from '@/features/routes/model/stops-along';
 
 import { entryDistance } from './hotspot-ring';
 
@@ -13,20 +16,56 @@ import { entryDistance } from './hotspot-ring';
  * the route side's `hintuansAlong` asks, so a box saved before or after its
  * route ends up linked the same way. `line` is the station's train line,
  * null for any other hintuan: a direction that does not stop here is not
- * linked however near it runs (servedBy).
+ * linked however near it runs (servedBy). With `beside`, the box's own
+ * names and every saved hotspot, a road direction whose line passes no box of
+ * its place and runs beside this one is linked too (stops-along.ts).
  */
 export function linksThrough(
   ring: Ring,
   directions: DirectionRow[],
   line: string | null,
+  beside?: { box: Pick<Hotspot, 'id' | 'name' | 'informal'>; hotspots: readonly Hotspot[] },
 ): { directionId: string; sequence: number }[] {
   const out: { directionId: string; sequence: number }[] = [];
   for (const v of directions) {
     if (!servedBy({ line }, v.route)) continue;
-    const idx = passIndex(directionLine(v), ring);
+    const shape = directionLine(v);
+    const passed = passIndex(shape, ring);
+    const idx =
+      passed >= 0 || !beside
+        ? passed
+        : besideIndex(
+            shape,
+            ring,
+            { ...beside.box, line },
+            beside.hotspots,
+            v.route,
+            travelEndsOf(v, beside.hotspots),
+          );
     if (idx >= 0) out.push({ directionId: v.id, sequence: idx });
   }
   return out;
+}
+
+/**
+ * Of these links (linksThrough's), the directions whose line does not pass
+ * the outline: linked because they run beside it (stops-along.ts). What the
+ * hotspot panel marks "beside".
+ */
+export function besideOnly(
+  ring: Ring,
+  links: readonly { directionId: string }[],
+  directions: readonly DirectionRow[],
+): Set<string> {
+  const byId = new Map(directions.map((v) => [v.id, v]));
+  return new Set(
+    links
+      .filter((l) => {
+        const v = byId.get(l.directionId);
+        return v !== undefined && passIndex(directionLine(v), ring) < 0;
+      })
+      .map((l) => l.directionId),
+  );
 }
 
 /**

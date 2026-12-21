@@ -41,8 +41,8 @@ test('a hotspot gets its closing edge, last corner to first, from three corners 
   assert.equal(lineFeatures([], [A, B, C], null).features.length, 0, 'a route never closes');
 });
 
-test('each point by its index, only the selected one marked', () => {
-  const { features } = pointFeatures([A, B, C], 1);
+test('each point by its index, only the selected ones marked', () => {
+  const { features } = pointFeatures([A, B, C], [1]);
   assert.deepEqual(
     features.map((f) => f.properties),
     [
@@ -51,7 +51,12 @@ test('each point by its index, only the selected one marked', () => {
       { index: 2, selected: false },
     ],
   );
-  assert.ok(pointFeatures([A], null).features.every((f) => !f.properties.selected));
+  assert.ok(pointFeatures([A], []).features.every((f) => !f.properties.selected));
+  // Several selected with Ctrl/⌘: each ringed.
+  assert.deepEqual(
+    pointFeatures([A, B, C], [0, 2]).features.map((f) => f.properties.selected),
+    [true, false, true],
+  );
 });
 
 test('a hotspot is filled, its ring closed, from three corners; a route never', () => {

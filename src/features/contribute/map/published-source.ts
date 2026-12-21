@@ -1,9 +1,13 @@
+import { cacheStorageMapFiles } from '@/features/routes/map/map-file-store';
 import type { LineStringGeoJSON } from '@/features/routes/model/geojson-schema';
-import { fetchIndex, readIndexFile } from '@/features/routes/published/fetch-index';
+import { fetchIndex, setMapFileStore } from '@/features/routes/published/fetch-index';
 import { fetchLine, readLineFile } from '@/features/routes/published/fetch-line';
 import type { Index } from '@/features/routes/published/index-schema';
 import { LINES_URL, MAP_FILE_URL } from '@/features/routes/published/map-file';
+import { readOlderIndex } from '@/features/routes/published/older-index';
+import { readIndexFile } from '@/features/routes/published/parse-index';
 
+import { PUBLIC_SITE } from '../common/public-site';
 import { nativeGetText } from '../native-bridge/native-app';
 
 /*
@@ -13,22 +17,36 @@ import { nativeGetText } from '../native-bridge/native-app';
  * client, as the site sends no CORS headers for a page from another origin.
  */
 
-/** The public site, whose /data/ the app reads. */
-const PUBLISHED_SITE = 'https://www.para-commute.org';
-
 let appIndex: Promise<Index> | null = null;
 const appLines = new Map<string, Promise<LineStringGeoJSON | null>>();
 
 /** Reads a file of the public site's as JSON, through the phone's HTTP client. */
 async function siteJson(path: string): Promise<unknown> {
-  return JSON.parse(await nativeGetText(`${PUBLISHED_SITE}${path}`));
+  return JSON.parse(await nativeGetText(`${PUBLIC_SITE}${path}`));
+}
+
+/**
+ * The newest older shape the public site serves (STORED_OLD), when its file for this build's shape
+ * does not read: an app built from staging reads the live site, which serves a new shape only once
+ * the release that writes it reaches main. Throws the first error when none reads either.
+ */
+async function olderSiteIndex(first: unknown): Promise<Index> {
+  const older = await readOlderIndex(siteJson);
+  if (!older) throw first;
+  return older;
 }
 
 /** The published index, read once a page; a failure is not kept, so the next read tries again. */
 export function readPublishedIndex(): Promise<Index> {
-  if (import.meta.env.MODE !== 'apk') return fetchIndex();
+  if (import.meta.env.MODE !== 'apk') {
+    // With no signal, the map file the page's worker kept from an earlier visit. Given here, not
+    // in main.tsx, so the reader stays out of the page's opening chunk.
+    setMapFileStore(cacheStorageMapFiles);
+    return fetchIndex();
+  }
   appIndex ??= siteJson(MAP_FILE_URL)
     .then((raw) => readIndexFile(raw, MAP_FILE_URL))
+    .catch((error: unknown) => olderSiteIndex(error))
     .catch((error: unknown) => {
       appIndex = null;
       throw error;

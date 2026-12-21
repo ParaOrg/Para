@@ -78,7 +78,7 @@ const dense = (line) => {
   }
   return out;
 };
-/** The overview a save writes beside the line (geo.ts overviewOf): Douglas–Peucker at 5 m, five decimals. */
+/** The overview a save writes beside the line (line-precision.ts overviewOf): Douglas–Peucker at 5 m, five decimals. */
 const overviewOf = (line) => {
   const flat = (p, a, b) => {
     const k = Math.cos((a[1] * Math.PI) / 180);
@@ -410,7 +410,12 @@ const isLong = (x) => x.shape && x.shape.coordinates.length > 40;
 const v =
   variants.find((x) => jeepneyIds.has(x.id) && isLong(x)) ?? variants.find(isLong) ?? variants[0];
 const mid = v.shape.coordinates[Math.floor(v.shape.coordinates.length / 2)];
-await page.evaluate(([c]) => window.__map.jumpTo({ center: c, zoom: 14 }), [mid]);
+await page.evaluate(
+  ([c]) => {
+    window.__map.jumpTo({ center: c, zoom: 14 });
+  },
+  [mid],
+);
 await page.waitForFunction(() => window.__map.loaded(), null, { timeout: 30000 });
 await page.waitForTimeout(500);
 const at = await page.evaluate(
@@ -480,9 +485,30 @@ await mark(
   async () => ((await window.__src('saved-routes'))?.features?.length ?? 0) > 0,
   budgetMs,
 );
-await page.evaluate(([c]) => window.__map.jumpTo({ center: c, zoom: 16 }), [mid]);
+await page.evaluate(
+  ([c]) => {
+    window.__map.jumpTo({ center: c, zoom: 16 });
+  },
+  [mid],
+);
 await page.waitForFunction(() => window.__map.loaded(), null, { timeout: 30000 });
 await page.waitForTimeout(500);
+// At street zoom the map reads the full lines of the directions in view, at its 'idle'
+// (use-saved-routes.ts, readInView): about twenty one-row reads of "shape". They are the view's,
+// not the follow's, so the count below starts once they are in. On a slow runner 'idle' came
+// after the half second above, and those reads were counted as the follow's.
+await page.evaluate(
+  () =>
+    new Promise((resolve) => {
+      window.__map.once('idle', resolve);
+      window.__map.triggerRepaint();
+    }),
+);
+// Then until half a second passes with no new request: the last of them answered.
+for (let seen = -1, end = Date.now() + 15_000; seen !== asked.length && Date.now() < end;) {
+  seen = asked.length;
+  await page.waitForTimeout(500);
+}
 const at2 = await page.evaluate(
   ([c]) => {
     const q = window.__map.project(c);
@@ -649,14 +675,12 @@ check(
     await cpage.waitForTimeout(500);
     const before = await cpage.evaluate(() => window.__long);
     for (let i = 0; i < 20; i++) {
-      await cpage.evaluate(
-        (k) =>
-          window.__map.jumpTo({
-            center: [121.0 + (k % 20) * 0.007, 14.55 + (k % 9) * 0.01],
-            zoom: 13 + (k % 4),
-          }),
-        i,
-      );
+      await cpage.evaluate((k) => {
+        window.__map.jumpTo({
+          center: [121.0 + (k % 20) * 0.007, 14.55 + (k % 9) * 0.01],
+          zoom: 13 + (k % 4),
+        });
+      }, i);
       await cpage.waitForTimeout(40);
     }
     await cpage.waitForTimeout(500);

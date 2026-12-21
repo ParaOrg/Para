@@ -3,10 +3,11 @@ import * as z from 'zod/mini';
 import {
   rawDirectionRowSchema,
   toUnnamedDirectionRow,
-} from '@/features/routes/model/direction-schema';
+} from '@/features/routes/model/direction-row-schema';
 import { hotspotRowSchema } from '@/features/routes/model/hotspot-schema';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import { nameDirections, type DirectionRow } from '@/features/routes/model/routes';
+import { nameDirections } from '@/features/routes/model/route-names';
+import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { parsed } from './read-all';
 import type { DraftRow } from './review-schema';

@@ -1,6 +1,7 @@
-// The watch, every 15 minutes from .github/workflows/watch.yml: checks the live site, its map
-// file, a style and a tile, and the last good publish, backup and tiles build, then opens,
-// updates or closes one `alert` issue per problem. It writes nothing but issues.
+// The watch, every 15 minutes from .github/workflows/watch.yml: checks the live site, the
+// addresses that lead to it and its map file (site-alerts.mjs), a style and a tile, and the last
+// good publish, backup and tiles build, then opens, updates or closes one `alert` issue per
+// problem. It writes nothing but issues.
 //
 //   GITHUB_REPOSITORY=ParaOrg/Para GITHUB_TOKEN=... node scripts/watch/watch.mjs
 //
@@ -15,14 +16,16 @@ import {
   PUBLISH_MAX_AGE_DAYS,
   TILES,
   TILES_BUILD_MAX_AGE_DAYS,
+  checkDeployedMap,
   checkLastSuccess,
-  checkPublishedMap,
-  checkSite,
+  checkWatchGap,
   lastRunSucceeded,
   tilesCheck,
   withRetries,
 } from './checks.mjs';
+import { FAILED_RUN_WORKFLOWS } from './failed-run.mjs';
 import { gitHub } from './github.mjs';
+import { siteAlerts } from './site-alerts.mjs';
 
 const env = process.env;
 const now = new Date().toISOString();
@@ -32,19 +35,13 @@ const shouldCheckTiles = env.WATCH_ALL === '1' || Number(env.GITHUB_RUN_NUMBER ?
 
 // Each check: its key, its issue's title, the first thing to try, and the check itself.
 const checks = [
+  ...siteAlerts(fetch),
   {
-    key: 'site',
-    title: 'Alert: the site is down',
-    hint: 'Open https://www.para-commute.org/ on a phone. If it is down, check the site Worker in the Cloudflare dashboard (Workers & Pages, its latest deployment) and the DNS records of para-commute.org.',
-    runbook: runbookLink('the-domain-or-https-is-wrong'),
-    run: () => checkSite(fetch),
-  },
-  {
-    key: 'published-map',
-    title: 'Alert: the published map is missing',
-    hint: 'The site answers but its map file does not. Open https://www.para-commute.org/data/index.v5.json; if it is missing, the last deploy of the site left it out.',
-    runbook: runbookLink('the-map-is-blank'),
-    run: () => checkPublishedMap(fetch),
+    key: 'deployed-map',
+    title: 'Alert: a publish did not reach the live site',
+    hint: 'The map was published to main, but the site still shows the one before. Open GitHub, Actions, Deploy, the run for that commit on main: a failed run says why, and Re-run jobs builds it again. Commuters keep the earlier map meanwhile; nothing is lost.',
+    runbook: runbookLink('a-publish-didnt-deploy'),
+    run: () => checkDeployedMap(fetch, github, now),
   },
   {
     key: 'publish-age',
@@ -93,11 +90,20 @@ const checks = [
         now,
       ),
   },
+  {
+    key: 'watch-gap',
+    title: 'Alert: the watch missed its own runs',
+    hint: 'Nothing is known to be wrong with the site. GitHub ran the watch late or skipped it, so for that long nothing was being checked. Open Actions, Watch: if the runs are back to every 15 minutes this closes itself; if the workflow says it is disabled, press Enable workflow.',
+    runbook: runbookLink('the-watch-missed-its-runs'),
+    run: async () => checkWatchGap(await github.workflowRuns('watch.yml', 'success'), now),
+    // Its answer is the same a minute later.
+    tries: 1,
+  },
 ];
 
 const results = [];
 for (const check of checks.filter((each) => !each.isSkipped)) {
-  const outcome = await withRetries(check.run);
+  const outcome = await withRetries(check.run, { tries: check.tries });
   console.info(`${outcome.ok ? 'pass' : 'FAIL'} ${check.key}: ${outcome.answer}`);
   results.push({
     key: check.key,
@@ -110,7 +116,7 @@ for (const check of checks.filter((each) => !each.isSkipped)) {
 
 // A failed run's alert (scripts/watch/report-failed-run.mjs) closes once the workflow's
 // next run passes. The watch never opens one: the failed run did.
-for (const file of ['publish-map.yml', 'backup.yml', 'tiles.yml', 'landmarks.yml']) {
+for (const file of FAILED_RUN_WORKFLOWS) {
   if (lastRunSucceeded(await github.workflowRuns(file, 'completed'))) {
     results.push({ key: `run:${file}`, title: '', ok: true });
   }

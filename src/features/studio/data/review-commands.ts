@@ -1,3 +1,4 @@
+import { OTHER_EDITOR_DISCARD_DAYS, discardWaitMessage } from './draft-discard';
 import { discardDraft, publishDraft } from './drafts';
 import type { DraftRow, ReviewResult } from './review-schema';
 
@@ -31,22 +32,22 @@ export function reviewMessage(result: ReviewResult): string {
     case 'no_draft':
       return 'This draft is no longer available. Refresh to check its current state.';
     case 'not_your_draft':
-      return 'Only the editor who made this draft can discard it. Nothing was changed.';
+      return "This is another editor's draft, so you cannot save over it or keep it. Nothing was changed.";
+    case 'draft_too_recent':
+      return discardTooRecentMessage(result);
     case 'ends_taken':
-      return 'Another approved route already uses these ends and via. Change them in the draft’s details below, or discard this draft.';
+      return 'Another approved route already uses these ends and via. Change them in the sidebar and save, or discard this draft.';
     case 'loop_taken':
-      return 'An approved loop already uses this signboard and via. Change them in the draft’s details below, or discard this draft.';
-    case 'terminal_place_taken':
-      return 'An approved terminal already uses this place. Review that terminal before trying again.';
+      return 'An approved loop already uses this signboard and via. Change them in the sidebar and save, or discard this draft.';
     case 'bad_payload':
     case 'payload_incomplete':
       return 'The draft is incomplete. Nothing was published. Discard it and draw it again.';
     case 'subject_gone':
       return 'The original route or place no longer exists. Discard this draft and create it again.';
     case 'subject_exists':
-      return 'This route or place already exists. Refresh and review its current version.';
+      return 'This route or place already exists. Refresh and check its current version.';
     case 'blocked':
-      return 'A related place or route prevents this change. Review its dependencies first.';
+      return 'A related place or route prevents this change. Approve or change the places and routes it uses first.';
     case 'direction_clash':
     case 'direction_elsewhere':
       return 'The draft has conflicting directions. Discard it and draw it again.';
@@ -68,4 +69,11 @@ export function reviewMessage(result: ReviewResult): string {
     case 'refused':
       return 'Nothing was changed. Refresh and try again.';
   }
+}
+
+/** Another editor's draft changed since the card was read: when it can be discarded, if the database says. */
+function discardTooRecentMessage(result: ReviewResult): string {
+  const from = result.discardable_from === undefined ? null : new Date(result.discardable_from);
+  const line = discardWaitMessage(from !== null && !Number.isNaN(from.getTime()) ? from : null);
+  return `Nothing was discarded. This draft was changed in the last ${OTHER_EDITOR_DISCARD_DAYS} days. ${line}`;
 }

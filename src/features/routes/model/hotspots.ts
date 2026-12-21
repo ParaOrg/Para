@@ -6,7 +6,7 @@ import { polygonToRing, type Ring } from '../geo/ring';
  * and are re-exported here, beside the rules, so the model keeps one door.
  */
 export type { Hotspot, HotspotKind, HotspotLink, HotspotRow } from './hotspot-schema';
-export type { PointGeoJSON, PolygonGeoJSON } from './geojson-schema';
+export type { PointGeoJSON } from './geojson-schema';
 
 /** The polygon corners of a saved hotspot. */
 export function hotspotRing(s: Hotspot): Ring {
@@ -40,21 +40,4 @@ export function nameOnMap(s: Pick<Hotspot, 'name' | 'line'>): string {
 /** Trim and collapse inner spaces, so "SM  Fairview " and "SM Fairview" are one group. Case is left alone. */
 export function normaliseName(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
-}
-
-/**
- * "Fairview, SM City Fairview, Fairview Terminal" → the list, normalised,
- * without blanks or repeats, and without the names it would only repeat.
- */
-export function parseAliases(text: string, exclude: string[] = []): string[] {
-  const seen = new Set(exclude.map((e) => normaliseName(e).toLowerCase()));
-  const out: string[] = [];
-  for (const raw of text.split(/[,;\n]/)) {
-    const a = normaliseName(raw);
-    const key = a.toLowerCase();
-    if (!a || seen.has(key)) continue;
-    seen.add(key);
-    out.push(a);
-  }
-  return out;
 }

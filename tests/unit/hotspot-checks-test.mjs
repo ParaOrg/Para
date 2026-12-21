@@ -11,7 +11,9 @@ import {
   groupBySignboard,
   hotspotRefusal,
   knownInformalNames,
+  newPlaceRefusal,
   tickedDirections,
+  ticksAtOpening,
 } from '../../src/features/studio/panels/hotspot-checks.ts';
 
 let n = 0;
@@ -60,6 +62,20 @@ test('directions grouped under their route, the routes in name order, unnamed on
   );
 });
 
+test('two routes with the same name stay two groups, each with its own route id (the lists key by it)', () => {
+  const groups = groupBySignboard([
+    direction('a1', 'r1', 'Novaliches – Philcoa', 'Novaliches → Philcoa'),
+    direction('b1', 'r2', 'Novaliches – Philcoa', 'Novaliches → Philcoa'),
+  ]);
+  assert.deepEqual(
+    groups.map((g) => [g.routeId, g.signboard, g.directions.map((v) => v.id)]),
+    [
+      ['r1', 'Novaliches – Philcoa', ['a1']],
+      ['r2', 'Novaliches – Philcoa', ['b1']],
+    ],
+  );
+});
+
 test('the informal names in use: each once whatever its case, in order, the box itself left out', () => {
   const me = box('SM Fairview Ilalim', 121.0, 'hintuan', 'SM Fairview');
   const names = knownInformalNames(
@@ -87,23 +103,41 @@ test("a terminal's ticks: the pre-ticks, with the owner's ticks and unticks over
   );
 });
 
-test('an outline whose sides cross is refused, whatever its kind', () => {
-  const form = { kind: 'hintuan', hotspots: [], hotspotId: null, name: 'X', informal: '' };
+test('the ticks a panel opens with: pre-ticked for a new terminal and for a saved one that links nothing', () => {
+  // null is "pre-tick the directions that start in the outline, once the lines are read".
+  const tala = box('Tala', 121.0, 'terminal');
+  assert.equal(ticksAtOpening('terminal', null, []), null);
+  assert.equal(ticksAtOpening('terminal', tala, []), null);
+  assert.deepEqual([...(ticksAtOpening('terminal', tala, ['a', 'b']) ?? [])], ['a', 'b']);
+  // A saved hintuan links by its outline, never by a tick: it opens as it was saved.
+  const ilalim = box('Tala Ilalim', 121.1);
+  assert.deepEqual([...(ticksAtOpening('hintuan', ilalim, []) ?? ['pre-ticked'])], []);
+});
+
+test('an outline whose sides cross is refused', () => {
+  const form = { hotspots: [], hotspotId: null };
   assert.match(hotspotRefusal({ ...form, ring: BOWTIE }), /cross each other/);
   assert.equal(hotspotRefusal({ ...form, ring: SQUARE }), null);
 });
 
-test('a second terminal at a place is refused; a hintuan there, or the terminal itself, is not', () => {
-  const tala = box('Tala', 121.0, 'terminal');
-  const hotspots = [tala];
-  const form = { ring: SQUARE, hotspots, name: 'Tala Terminal B', informal: 'Tala' };
+test('a second terminal at a place is saved: a place may have many', () => {
+  // Cubao Mercury stands; the EJeep Cubao Terminal joins it under the same informal name.
+  const mercury = box('Cubao Mercury', 121.053, 'terminal', 'Cubao');
+  const hotspots = [mercury, box('Cubao Ilalim', 121.052, 'hintuan', 'Cubao')];
+  assert.equal(hotspotRefusal({ ring: SQUARE, hotspots, hotspotId: null }), null);
+  // The terminal itself, saved again, goes ahead as before.
+  assert.equal(hotspotRefusal({ ring: SQUARE, hotspots, hotspotId: mercury.id }), null);
+});
+
+test("the route's new-place form takes a terminal at a place that stands, not a hintuan", () => {
+  const hotspots = [box('Cubao Mercury', 121.053, 'terminal', 'Cubao')];
+  const ejeep = { name: 'EJeep Cubao Terminal', informal: 'Cubao' };
+  assert.equal(newPlaceRefusal(hotspots, { ...ejeep, kind: 'terminal' }), null);
   assert.match(
-    hotspotRefusal({ ...form, kind: 'terminal', hotspotId: null }),
-    /already has a terminal \("Tala"\)/,
+    newPlaceRefusal(hotspots, { ...ejeep, kind: 'hintuan' }),
+    /^Cubao is already a place: pick it from the list/,
   );
-  assert.equal(hotspotRefusal({ ...form, kind: 'hintuan', hotspotId: null }), null);
-  assert.equal(
-    hotspotRefusal({ ...form, kind: 'terminal', hotspotId: tala.id, name: 'Tala', informal: '' }),
-    null,
-  );
+  // A name of its own is no place yet, whatever its kind.
+  const ilalim = { name: 'Aurora Ilalim', informal: '', kind: 'hintuan' };
+  assert.equal(newPlaceRefusal(hotspots, ilalim), null);
 });

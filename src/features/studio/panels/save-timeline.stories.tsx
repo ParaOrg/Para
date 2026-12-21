@@ -5,6 +5,9 @@ import type { TimelineRow } from '@/features/routes/model/timeline';
 
 import { SaveTimeline } from './save-timeline';
 
+/** No hintuan past either end. */
+const NO_ROWS = { before: [], after: [] };
+
 const row = (label: string, kind: TimelineRow['kind'] = 'hintuan'): TimelineRow => ({
   id: label.toLowerCase().replace(/\W+/g, '-'),
   label,
@@ -29,6 +32,7 @@ const meta = {
     preview: {
       from: row('Tala', 'terminal'),
       between: [row('Bagong Silang')],
+      ...NO_ROWS,
       to: row('SM Fairview', 'terminal'),
     },
   },
@@ -49,7 +53,12 @@ export const PassesAHintuan: Story = {
 /** A route between its ends with none yet: the hint says how one gets on it. */
 export const NoHintuanYet: Story = {
   args: {
-    preview: { from: row('Tala', 'terminal'), between: [], to: row('SM Fairview', 'terminal') },
+    preview: {
+      from: row('Tala', 'terminal'),
+      between: [],
+      to: row('SM Fairview', 'terminal'),
+      ...NO_ROWS,
+    },
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/Passes through no hintuan yet/)).toBeVisible();
@@ -58,7 +67,11 @@ export const NoHintuanYet: Story = {
 
 /** An ikot going round no place yet: its own hint. */
 export const IkotNoPlaceYet: Story = {
-  args: { isLoop: true, loopPlacesCount: 0, preview: { from: null, between: [], to: null } },
+  args: {
+    isLoop: true,
+    loopPlacesCount: 0,
+    preview: { from: null, between: [], to: null, ...NO_ROWS },
+  },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText(/Goes round no place yet/)).toBeVisible();
   },

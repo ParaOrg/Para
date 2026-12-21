@@ -1,5 +1,6 @@
 // A small PMTiles v3 reader: header, metadata, directories, tile bytes. The monthly tiles build
-// uses it to check the file; it is a script, not an app dependency, so nothing is added to package.json.
+// uses it to check the file and to lighten it (pmtiles-write.mjs); it is a script, not an app
+// dependency, so nothing is added to package.json.
 import { closeSync, openSync, readSync, fstatSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
@@ -132,6 +133,23 @@ export class PmtilesFile {
     const raw = this.#read(this.header.metadataOffset, this.header.metadataLength);
     const text = this.header.internalCompression === COMPRESSION_GZIP ? gunzipSync(raw) : raw;
     return JSON.parse(text.toString('utf8'));
+  }
+
+  /** The header's 127 bytes as stored. */
+  rawHeader() {
+    return this.#read(0, HEADER_BYTES);
+  }
+
+  /** The metadata's bytes as stored (compressed as the header says). */
+  rawMetadata() {
+    return this.#read(this.header.metadataOffset, this.header.metadataLength);
+  }
+
+  /** Every tile as `{ tileId, bytes }` (bytes as stored), in tile-id order. */
+  *tiles() {
+    for (const { tileId, offset, length } of this.entries()) {
+      yield { tileId, bytes: this.#read(this.header.dataOffset + offset, length) };
+    }
   }
 
   /** Every tile entry as `{ tileId, offset, length }`, one per tile (runs are expanded). */

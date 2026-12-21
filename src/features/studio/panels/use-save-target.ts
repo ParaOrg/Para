@@ -62,7 +62,27 @@ export function useSaveTarget(draw: Drawing, directions: DirectionRow[], hotspot
     return s ? placeKey(s) : null;
   };
 
-  return { editing, parentRoute, slotReversed, extendEnds, destinationHotspotId, placeOfHotspot };
+  // The route's two ends in the order this direction's jeeps run, when the drawing is for a route
+  // that has them: the direction being edited, or a return trip into the route's empty slot. The
+  // drawing's Start and End flags are named for them (DrawingEndFlags).
+  const endsRoute = editing?.route ?? parentRoute;
+  const isReversed = editing ? editing.reversed : slotReversed;
+  const head = endsRoute ? hotspots.find((s) => s.id === endsRoute.headHotspotId) : undefined;
+  const tail = endsRoute ? hotspots.find((s) => s.id === endsRoute.tailHotspotId) : undefined;
+  const travelEnds =
+    head && tail && isReversed !== null
+      ? { start: isReversed ? tail : head, end: isReversed ? head : tail }
+      : null;
+
+  return {
+    editing,
+    parentRoute,
+    slotReversed,
+    extendEnds,
+    destinationHotspotId,
+    placeOfHotspot,
+    travelEnds,
+  };
 }
 
 export type SaveTarget = ReturnType<typeof useSaveTarget>;

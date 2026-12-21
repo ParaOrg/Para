@@ -141,7 +141,7 @@ check(
 // rows of their own, and "origin → destination" is its sheet's name.
 const cardName = async () =>
   (await page
-    .locator('[data-testid="card"]')
+    .locator('[data-testid="card"], [data-testid="route-line-detail"]')
     .first()
     .getAttribute('aria-label')
     .catch(() => null)) ?? '';
@@ -203,7 +203,7 @@ await backToMap();
 await page.getByTitle('Discard this route').click();
 await page.waitForTimeout(300);
 
-// ---- 10b. The switch's top band, and a card left open under another map
+// ---- 10b. The Studio bar, and a card left open under another map
 {
   const mapOf = () => new URL(page.url()).searchParams.get('map');
   /** The text of the button under the middle of the named button, or null if something else is. */
@@ -213,34 +213,41 @@ await page.waitForTimeout(300);
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       return hit?.closest('button') === el;
     });
-  const band = await page.locator('[role=radiogroup]').evaluate((el) => {
-    const b = el.parentElement.getBoundingClientRect();
+  const band = await page.getByTestId('studio-top-bar').evaluate((el) => {
+    const b = el.getBoundingClientRect();
     return { top: b.top, bottom: b.bottom, width: b.width };
   });
   check(
-    "the switch has a band of its own, 48 px high, at the page's top edge",
-    band.top === 0 && band.bottom === 48 && band.width === 1280,
+    "the switch is in the Studio bar, 56 px high, across the page's top edge",
+    band.top === 0 &&
+      band.bottom === 56 &&
+      band.width === 1280 &&
+      (await page.getByTestId('studio-top-bar').getByRole('radiogroup').isVisible()),
     JSON.stringify(band),
   );
+  const account = page.getByRole('button', { name: /^Account, / });
   for (const width of [768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.waitForTimeout(400);
+    const isAccountReachable = await reachable(account);
+    await account.click();
     check(
-      `at ${width} px the pill's buttons are clickable, clear of the switch`,
-      (await reachable(page.getByRole('button', { name: 'Password' }))) &&
-        (await reachable(page.getByRole('button', { name: 'Sign out' }))),
+      `at ${width} px the account button is clickable, clear of the switch, and so are its menu's Change password and Sign out`,
+      isAccountReachable &&
+        (await reachable(page.getByRole('menuitem', { name: 'Change password' }))) &&
+        (await reachable(page.getByRole('menuitem', { name: 'Sign out' }))),
     );
+    await account.click();
+    await page.getByRole('menu').waitFor({ state: 'detached' });
   }
   await page.setViewportSize({ width: 1024, height: 800 });
   await openCard(OUT[1]);
   await page.waitForTimeout(500);
   check(
-    "at 1024 px the corner trip card's ✕ is clickable, clear of the switch",
-    await reachable(
-      page.locator('[data-testid="card"]').first().getByRole('button', { name: 'Close' }),
-    ),
+    'at 1024 px the route line detail stands in the left panel, its Export clickable, clear of the switch',
+    await reachable(page.getByTestId('route-line-detail').getByRole('button', { name: 'Export' })),
   );
-  const cardOpen = async () => (await page.locator('[data-testid="card"]').count()) > 0;
+  const cardOpen = async () => await page.getByTestId('route-line-detail').isVisible();
   await page.getByRole('radio', { name: 'Playground' }).focus();
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(300);
@@ -249,12 +256,19 @@ await page.waitForTimeout(300);
   await page.locator('label', { hasText: 'Playground' }).click();
   await page.waitForTimeout(400);
   check(
-    'Escape on another map leaves a card open in the Playground alone',
+    'Escape on another map leaves the detail open in the Playground alone',
     mapOf() === 'playground' && (await cardOpen()),
   );
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   check('  and Escape in the Playground still closes it', !(await cardOpen()));
+  // Opened on its own, it goes back to its route listed with those sharing an end, as on the
+  // public map (the owner, 2026-11-27); that list closes by Escape too.
+  const chooser = page.getByTestId('chooser');
+  check('  back to its route listed with those sharing an end', await chooser.isVisible());
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check('  and Escape closes that list', (await chooser.count()) === 0);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.waitForTimeout(300);
 }
@@ -307,19 +321,22 @@ await page.waitForTimeout(300);
   );
 
   await page.getByTestId('save-head').selectOption(NEW);
-  // A place that already has a terminal, in the name people say it by.
+  // A hintuan at a place that stands, in the name people say it by. A terminal there would be
+  // taken (a place may have many; tests/unit/hotspot-checks-test.mjs holds that).
   const taken = tables.stop.find((r) => r.kind === 'terminal');
+  await form('head').getByLabel('Hintuan').check();
   await form('head')
     .getByLabel(/Ground name/)
     .fill(taken.informal ?? taken.name);
   await form('head').getByRole('button', { name: 'Save place' }).click();
   await page.waitForTimeout(500);
   check(
-    '  a name that is already a place is refused in words, with nothing written',
+    '  a hintuan named as a place that stands is refused in words, with nothing written',
     /is already a place/.test(await form('head').innerText()) &&
       placeDrafts().length === placesBefore,
     (await form('head').innerText()).slice(-160),
   );
+  await form('head').getByLabel('Terminal').check();
 
   let n = log.length;
   await form('head')
@@ -444,8 +461,10 @@ await page.waitForTimeout(300);
   };
   const taken = tables.stop.find((r) => r.kind === 'terminal');
 
-  // 4. A name that is already a place is refused, case and spacing as the pickers group it.
+  // 4. A hintuan named as a place that stands is refused, case and spacing as the pickers group
+  // it. A terminal there would be taken: a place may have many.
   await open('Head');
+  await form('Head').getByLabel('Hintuan').check();
   await form('Head')
     .getByLabel(/Ground name/)
     .fill(` ${(taken.informal ?? taken.name).toUpperCase()} `);
@@ -456,7 +475,7 @@ await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
   await form('Head').getByRole('alert').waitFor();
   check(
-    'a ground name that is already a place is refused, however it is cased, and nothing is written',
+    'a hintuan whose ground name is already a place is refused, however it is cased, and nothing is written',
     /is already a place: pick it from the list/.test(await form('Head').innerText()) &&
       stopWrites(n).length === 0,
     (await form('Head').innerText()).slice(-140),
@@ -571,7 +590,12 @@ await page.waitForTimeout(300);
 const guest = await open(false, '/studio/?e2e=1');
 const guestBody = async () => (await guest.locator('body').innerText()).replace(/\s+/g, ' ');
 const gbox = await guest.locator('canvas.maplibregl-canvas').boundingBox();
-await guest.evaluate(([c]) => window.__map.jumpTo({ center: c, zoom: 15 }), [at(0, 0)]);
+await guest.evaluate(
+  ([c]) => {
+    window.__map.jumpTo({ center: c, zoom: 15 });
+  },
+  [at(0, 0)],
+);
 await guest.waitForTimeout(400);
 await guest.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
 await guest.getByRole('menuitem', { name: /Routes/ }).click();
@@ -633,8 +657,11 @@ check(
 // A line that comes back to where it began: the panel's first guess puts one
 // place at both ends, and the timeline's two end rows used to share a key.
 // Its last point south of the line, 50 m clear of it: one 9 m off, as it was,
-// is two pixels at zoom 15, where a click inserts into the line instead.
-await drawLine([P1, at(0, 0.0012), at(-0.0036, -0.0004)]);
+// is two pixels at zoom 15, where a click inserts into the line instead. And some
+// 17 m east of P1's box, clear of it whatever the pixel rounding: a tap in a box up
+// to 60 m across goes to its centre, onto the first point, and the line would close
+// as an ikot with no ends. Its end's place is still P1's: the nearest box, however far.
+await drawLine([P1, at(0, 0.0012), at(-0.00344, -0.0004)]);
 check(
   'a line back to its start guesses one place at both ends',
   (await page.getByTestId('save-head').inputValue()) !== '' &&
@@ -693,23 +720,29 @@ check(
     !(await phone.locator('.maplibregl-ctrl-attrib').isVisible()),
   JSON.stringify(phoneInfo),
 );
-const pill = await rect(phone.getByRole('button', { name: 'Sign out' }));
-check('phone: the account pill is below the notch', !!pill && pill.y >= 47, JSON.stringify(pill));
-// The band clears the notch itself, so the map's own offsets must not add it again.
-const bandBox = await rect(phone.locator('[role=radiogroup]').locator('..'));
-const pillBox = await rect(phone.getByRole('button', { name: 'Sign out' }).locator('..'));
+// The Studio bar clears the notch itself, 52 under it, so the map's own offsets must not add it
+// again; on a phone its views fold into one menu button beside "Studio".
+const bandBox = await rect(phone.getByTestId('studio-top-bar'));
+const accountBox = await rect(phone.getByRole('button', { name: /^Account, / }));
 const ctrlBox = await rect(phone.locator('.maplibregl-ctrl-top-right'));
 check(
-  'phone: the notch is paid once — the pill and the map controls start within 16 px of the band',
+  'phone: the account button is in the Studio bar, below the notch',
+  !!accountBox && accountBox.y >= 47 && accountBox.y + accountBox.height <= 99,
+  JSON.stringify(accountBox),
+);
+check(
+  'phone: the views are one menu button, the switch hidden',
+  (await phone.getByRole('button', { name: 'Studio view, Playground' }).isVisible()) &&
+    (await phone.getByRole('radiogroup', { name: 'Studio view' }).count()) === 0,
+);
+check(
+  'phone: the notch is paid once — the bar ends 52 under it, the map controls within 16 px of it',
   !!bandBox &&
-    !!pillBox &&
     !!ctrlBox &&
-    bandBox.y + bandBox.height === 95 &&
-    pillBox.y - 95 >= 0 &&
-    pillBox.y - 95 <= 16 &&
-    ctrlBox.y - 95 >= 0 &&
-    ctrlBox.y - 95 <= 16,
-  JSON.stringify({ bandBox, pillBox, ctrlBox }),
+    bandBox.y + bandBox.height === 99 &&
+    ctrlBox.y - 99 >= 0 &&
+    ctrlBox.y - 99 <= 16,
+  JSON.stringify({ bandBox, ctrlBox }),
 );
 const newPlus = await rect(phone.getByRole('button', { name: 'New route, terminal or hintuan' }));
 check(
@@ -717,7 +750,12 @@ check(
   !!newPlus && newPlus.y + newPlus.height <= 844 - 34,
   JSON.stringify(newPlus),
 );
-await phone.evaluate(([c]) => window.__map.jumpTo({ center: c, zoom: 15 }), [at(0, 0)]);
+await phone.evaluate(
+  ([c]) => {
+    window.__map.jumpTo({ center: c, zoom: 15 });
+  },
+  [at(0, 0)],
+);
 await phone.waitForTimeout(400);
 await phone.getByRole('button', { name: 'New route, terminal or hintuan' }).tap();
 await phone.getByRole('menuitem', { name: /Routes/ }).tap();

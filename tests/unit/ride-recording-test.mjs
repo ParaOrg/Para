@@ -7,9 +7,7 @@ import assert from 'node:assert/strict';
 
 import { haversine } from '../../src/shared/utils/geo.ts';
 import {
-  BEARING_WINDOW_S,
   HINTO_MIN_SECONDS,
-  courseBearing,
   currentMode,
   distanceM,
   hintosOf,
@@ -115,6 +113,15 @@ test('standing in a hinto adds no distance, but the leg that leaves it does', ()
   assert.equal(hintos.length, 1);
   assert.ok(pathLengthM(fixes) > 130);
   assert.ok(Math.abs(pathLengthM(fixes, hintos) - 100) < 1);
+});
+
+// Gab, 2026-11-10: a 37-minute walk read 0 m. At 1.3 m/s a walk stays within 25 m for
+// 19 s, so all of it is a hinto; its moves past WANDER_M still count.
+test('a walk is slow enough to be a hinto, and its distance still counts', () => {
+  const fixes = Array.from({ length: 301 }, (_, s) => fix(s, s * 1.3));
+  const hintos = hintosOf(fixes);
+  assert.equal(hintos.length, 1, 'the whole walk is one hinto');
+  assert.ok(Math.abs(pathLengthM(fixes, hintos) - 390) < 5);
 });
 
 test('a hinto is 8 s or more within 25 m of where it began', () => {
@@ -460,110 +467,4 @@ test('the summary is the whole trip: walked distance counts, walked stands are n
   assert.equal(trip.distanceM, all.distanceM);
   assert.equal(trip.standingSeconds, all.standingSeconds);
   assert.equal(trip.movingSeconds, all.movingSeconds);
-});
-
-// ---------------------------------------------------------------- bearing
-
-/** A repeatable stream of independent normal numbers (mulberry32 and Box-Muller). */
-function gaussians(seed) {
-  let state = seed;
-  const uniform = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return () => Math.sqrt(-2 * Math.log(1 - uniform())) * Math.cos(2 * Math.PI * uniform());
-}
-/** The smallest angle between two bearings, in degrees. */
-const angleBetween = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
-/** Walk `bearingFn` along growing prefixes of the fixes, as the screen does, one call per fix. */
-function headings(fixes, start = null) {
-  const out = [];
-  let heading = start;
-  for (let i = 1; i <= fixes.length; i++) {
-    heading = courseBearing(fixes.slice(0, i), heading);
-    out.push(heading);
-  }
-  return out;
-}
-
-test('bearing: straight at 15 km/h gives the true heading in every direction', () => {
-  const metresPerSecond = 15 / 3.6;
-  const ride = (dx, dy) => {
-    const fixes = [];
-    for (let s = 0; s <= 30; s++)
-      fixes.push(at(s, dx * s * metresPerSecond, dy * s * metresPerSecond));
-    return courseBearing(fixes, null);
-  };
-  assert.ok(Math.abs(ride(1, 0) - 90) < 0.5);
-  assert.ok(Math.abs(ride(-1, 0) - 270) < 0.5);
-  assert.ok(Math.abs(ride(0, 1) - 0) < 0.5 || Math.abs(ride(0, 1) - 360) < 0.5);
-  assert.ok(Math.abs(ride(0, -1) - 180) < 0.5);
-});
-
-test('bearing: a 15 km/h ride with 2 m of noise stays within 10 degrees of the true heading', () => {
-  // The first seed tried (6.8 degrees); over 200 seeds about 7% of 90 s rides stray past 10 once.
-  const noise = gaussians(1);
-  const metresPerSecond = 15 / 3.6;
-  const fixes = [];
-  for (let s = 0; s <= 90; s++) {
-    fixes.push(at(s, s * metresPerSecond + 2 * noise(), 2 * noise()));
-  }
-  const all = headings(fixes);
-  const worst = Math.max(...all.slice(11).map((h) => angleBetween(h, 90)));
-  assert.ok(worst < 10, `worst error ${worst.toFixed(1)} degrees`);
-});
-
-test('bearing: a 90 degree corner at 20 km/h reaches the new direction within 10 s', () => {
-  const metresPerSecond = 20 / 3.6;
-  const fixes = [];
-  for (let s = 0; s <= 30; s++) fixes.push(at(s, s * metresPerSecond));
-  for (let s = 1; s <= 20; s++) fixes.push(at(30 + s, 30 * metresPerSecond, s * metresPerSecond));
-  const all = headings(fixes);
-  const bearingAt = (secondsPastCorner) => all[30 + secondsPastCorner];
-  assert.ok(angleBetween(bearingAt(0), 90) < 1);
-  assert.ok(angleBetween(bearingAt(10), 0) < 10, `${bearingAt(10)} 10 s after the corner`);
-  assert.ok(angleBetween(bearingAt(20), 0) < 1);
-});
-
-test('bearing: standing still with 8 m of noise per axis keeps the heading it had', () => {
-  // Two minutes at a fix a second, independent noise of 8 m per axis, and a creep of 0.1 m/s. The
-  // seed is the first one tried; it is not picked.
-  const noise = gaussians(1);
-  const fixes = [];
-  for (let s = 0; s <= 120; s++) fixes.push(at(s, 0.1 * s + 8 * noise(), 8 * noise()));
-  const all = headings(fixes, 77);
-  let turns = 0;
-  let before = 77;
-  for (const heading of all) {
-    if (angleBetween(heading, before) > 10) turns++;
-    before = heading;
-  }
-  assert.ok(turns <= 1, `${turns} turns over 10 degrees`);
-});
-
-test('bearing: with too few fixes in the window, or a half short of two, the heading is the previous', () => {
-  // Three fixes in the window, however far apart they are.
-  assert.equal(courseBearing([at(0, 0), at(5, 50), at(10, 100)], 7), 7);
-  // Four fixes, but one in the older half.
-  assert.equal(courseBearing([at(0, 0), at(8, 80), at(9, 90), at(10, 100)], 7), 7);
-  // Two and two: a heading.
-  assert.ok(Math.abs(courseBearing([at(0, 0), at(1, 0), at(9, 100), at(10, 100)], 7) - 90) < 0.5);
-  assert.equal(courseBearing([], 45), 45);
-  assert.equal(courseBearing([at(0, 0)], null), null);
-});
-
-test('bearing: the halves must sit 20 m apart, and only fixes from the last 10 s count', () => {
-  const halves = (apartM) => [at(0, 0), at(1, 0), at(9, apartM), at(10, apartM)];
-  assert.equal(BEARING_WINDOW_S, 10);
-  assert.equal(courseBearing(halves(19), 7), 7);
-  assert.ok(Math.abs(courseBearing(halves(20.5), 7) - 90) < 0.5);
-  // A fix 14 s old is outside the window: the four recent ones are all standing.
-  const stale = [at(0, 0), at(11, 100), at(12, 100), at(13, 100), at(14, 100)];
-  assert.equal(courseBearing(stale, 7), 7);
-  // A fix exactly 10 s old is inside it.
-  const edge = [at(0, 0), at(1, 0), at(9, 30), at(10, 30)];
-  assert.ok(Math.abs(courseBearing(edge, 7) - 90) < 0.5);
-  assert.equal(courseBearing([at(0, 0), at(1, 0), at(11, 30), at(12, 30)], 7), 7);
 });

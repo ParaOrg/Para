@@ -23,8 +23,18 @@
 @theme {
   --container-wide: 40rem;
   --container-float: 64rem;
-  /* The narrowest phones, where the studio's map switch drops its icons (`max-xs:`). */
-  --breakpoint-xs: 22.5rem;
+  /*
+   * The least room the Studio bar's search field has beside the view switch before it folds into
+   * a magnifier (StudioBarSearch; "Proposal: Search in the top bar", Figma 5300:3087).
+   */
+  --container-bar-search: 15rem;
+  /*
+   * Where the Studio bar takes its computer layout (StudioTopBar): the centred view switch, with
+   * "Para Studio" and the search's magnifier (32, 24 clear each side) beside it, fits from 832.
+   * The same width as a window breakpoint, for what stands under the bar (studio-bar-size.ts).
+   */
+  --container-bar-wide: 52rem;
+  --breakpoint-bar-wide: 52rem;
 }
 
 /*
@@ -39,7 +49,8 @@
  * --container-float, its `card` kind at --container-wide (the widths are
  * written out: a container query cannot read a variable). `sheet-floating:`
  * is that, on the sheet and on what it holds; `sheet-low:` is a sheet still
- * docked, at Low, for what it holds.
+ * docked, at Low, for what it holds, unless a fitted sheet's content is whole
+ * within Low (data-whole-at-low): then nothing there needs cutting short.
  */
 @custom-variant sheet-floating {
   @container (width >= 64rem) {
@@ -60,12 +71,15 @@
 }
 @custom-variant sheet-low {
   @container (width < 64rem) {
-    &:where([data-floats='corner'][data-snap='low'] *, [data-floats='dock'][data-snap='low'] *) {
+    &:where(
+      [data-floats='corner'][data-snap='low']:not([data-whole-at-low]) *,
+      [data-floats='dock'][data-snap='low']:not([data-whole-at-low]) *
+    ) {
       @slot;
     }
   }
   @container (width < 40rem) {
-    &:where([data-floats='card'][data-snap='low'] *) {
+    &:where([data-floats='card'][data-snap='low']:not([data-whole-at-low]) *) {
       @slot;
     }
   }

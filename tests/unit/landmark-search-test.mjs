@@ -9,14 +9,18 @@ import { readFileSync } from 'node:fs';
 import {
   NEAR_HERE_M,
   combineResults,
-  isParaPlace,
-  nearestStopOn,
   routesNearHere,
   searchLandmarks as searchFolded,
   searchableLandmarks,
-  walkToLandmark,
 } from '../../src/features/routes/model/landmark-search.ts';
-import { searchPlaces, searchablePlaces } from '../../src/features/routes/model/place-search.ts';
+import { isParaPlace, paraPlaceNames } from '../../src/features/routes/model/para-place-names.ts';
+import { nearestStopOn, walkToLandmark } from '../../src/features/routes/model/landmark-goal.ts';
+import {
+  distanceToPlace,
+  foldForSearch,
+  searchPlaces,
+  searchablePlaces,
+} from '../../src/features/routes/model/place-search.ts';
 import { landmarkFileSchema } from '../../src/features/routes/published/landmark-file-schema.ts';
 
 let next = 0;
@@ -103,6 +107,9 @@ test('equal landmark matches rank by own name, then nearest, then name', () => {
   assert.deepEqual(ids([121.0, 14.6]), ['n2', 'n1', 'n3']);
 });
 
+// What the app hands isParaPlace: a landmark beside its folded names (searchableLandmarks).
+const folded = (landmarkToFold) => searchableLandmarks([landmarkToFold])[0];
+
 test("a landmark of a Para place's name within 250 m is that place; farther, or another name, is not", () => {
   const places = searchablePlaces([
     hotspot('SM Fairview Terminal', {
@@ -111,16 +118,17 @@ test("a landmark of a Para place's name within 250 m is that place; farther, or 
       at: [121.06, 14.733],
     }),
   ]);
+  const names = paraPlaceNames(places);
   assert.equal(
-    isParaPlace(landmark('w1', 'SM City Fairview', 'mall', [121.061, 14.733]), places),
+    isParaPlace(folded(landmark('w1', 'SM City Fairview', 'mall', [121.061, 14.733])), names),
     true,
   );
   assert.equal(
-    isParaPlace(landmark('w2', 'SM City Fairview', 'mall', [121.09, 14.733]), places),
+    isParaPlace(folded(landmark('w2', 'SM City Fairview', 'mall', [121.09, 14.733])), names),
     false,
   );
   assert.equal(
-    isParaPlace(landmark('w3', 'Fairview Terraces', 'mall', [121.06, 14.733]), places),
+    isParaPlace(folded(landmark('w3', 'Fairview Terraces', 'mall', [121.06, 14.733])), names),
     false,
   );
 });
@@ -138,7 +146,7 @@ test('results list Para places first, then landmarks that are not places, up to 
   const results = combineResults(
     searchPlaces(query, places),
     searchLandmarks(query, landmarks),
-    places,
+    paraPlaceNames(places),
     2,
   );
   assert.deepEqual(
@@ -214,13 +222,66 @@ test('routes near here is empty where Para has no routes', () => {
 
 test('a search over the whole committed file answers within a keystroke', () => {
   const landmarks = searchableLandmarks(landmarkFileSchema.parse(committed).landmarks);
-  const started = performance.now();
-  for (const query of ['sm north', 'fairveiw', 'quiapo church', 'espana'])
-    searchFolded(query, landmarks);
-  const perQueryMs = (performance.now() - started) / 4;
+  const queries = ['sm north', 'fairveiw', 'quiapo church', 'espana'];
+  // The fastest of three rounds: a busy machine (a build beside the tests) slows a round, not the
+  // search, and failed this once at 646 ms a query that runs in well under 200 alone.
+  const rounds = [0, 1, 2].map(() => {
+    const started = performance.now();
+    for (const query of queries) searchFolded(query, landmarks);
+    return (performance.now() - started) / queries.length;
+  });
+  const perQueryMs = Math.min(...rounds);
   // A laptop's figure; a phone may be several times slower. Recorded, and held loosely.
   console.error(`searchLandmarks over ${landmarks.length}: ${perQueryMs.toFixed(1)} ms a query`);
   assert.ok(perQueryMs < 200, `${perQueryMs} ms a query`);
+});
+
+// The places the published map holds, as the studio and the public map search them.
+const committedPlaces = () => {
+  const index = readFileSync(new URL('../../public/data/index.v6.json', import.meta.url), 'utf8');
+  return searchablePlaces(JSON.parse(index).stops);
+};
+// The rule as it was first written, every place's names folded again for each landmark: what the
+// index (paraPlaceNames) must agree with.
+const isParaPlaceByLoop = (landmarkToCheck, places) => {
+  const names = new Set([landmarkToCheck.name, ...landmarkToCheck.aliases].map(foldForSearch));
+  return places.some(
+    (place) =>
+      place.terms.some((term) => names.has(foldForSearch(term))) &&
+      distanceToPlace(landmarkToCheck.point, place) <= 250,
+  );
+};
+
+test('over the committed files, the place index keeps out the same landmarks the loop did', () => {
+  const landmarks = searchableLandmarks(landmarkFileSchema.parse(committed).landmarks);
+  const places = committedPlaces();
+  const names = paraPlaceNames(places);
+  for (const query of ['s', 'st', 'store', 'taft']) {
+    const matches = searchFolded(query, landmarks, [121.0, 14.6]);
+    const kept = combineResults([], matches, names, Infinity).landmarks;
+    const keptByLoop = matches.filter((match) => !isParaPlaceByLoop(match.landmark, places));
+    assert.deepEqual(
+      kept.map(({ landmark: { id } }) => id),
+      keptByLoop.map(({ landmark: { id } }) => id),
+      query,
+    );
+  }
+});
+
+test('every landmark one letter matches is checked against the places within a keystroke', () => {
+  const landmarks = searchableLandmarks(landmarkFileSchema.parse(committed).landmarks);
+  const names = paraPlaceNames(committedPlaces());
+  // The studio lists every match, so "s" checks some 14,000 landmarks: seconds by the loop.
+  const matches = searchFolded('s', landmarks);
+  // The fastest of three rounds, as above: a busy machine slows a round, not the check.
+  const rounds = [0, 1, 2].map(() => {
+    const started = performance.now();
+    combineResults([], matches, names, Infinity);
+    return performance.now() - started;
+  });
+  const checkMs = Math.min(...rounds);
+  console.error(`isParaPlace over ${matches.length} matches: ${checkMs.toFixed(1)} ms`);
+  assert.ok(checkMs < 100, `${checkMs} ms`);
 });
 
 // Ticket 07: "Go here" from a landmark. A trip opened for it ends at its direction's hintuan

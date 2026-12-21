@@ -2,7 +2,11 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useMemo, useRef } from 'react';
 
 import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
-import { flowChevrons, type FlowClock } from '@/features/routes/map/direction-arrows';
+import {
+  ARROWS_FLOW_MS,
+  flowChevrons,
+  type FlowClock,
+} from '@/features/routes/map/direction-arrows';
 import { useLayerReady } from '@/features/routes/map/layers';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
@@ -53,8 +57,10 @@ export function drawnRuns(
 
 /**
  * Chevrons flowing along the drawing's drawn stretches, from its first point
- * to its last. An edit carries the flow on from where it was rather than
- * starting the chevrons again from the line's start.
+ * to its last, for ARROWS_FLOW_MS as a lit route's do, then at rest: each
+ * frame they flow redraws the whole map. An edit, or a press on the map,
+ * flows them again, carrying on from where they were rather than starting
+ * the chevrons again from the line's start.
  */
 export function useDrawArrows(
   map: MapLibreMap | null,
@@ -84,6 +90,6 @@ export function useDrawArrows(
   useEffect(() => {
     const src = map?.getSource(SRC);
     if (!map || !isHitReady || !isGeoJSON(src)) return;
-    return flowChevrons(map, src, runs, drawAcross, clock.current);
+    return flowChevrons(map, src, runs, drawAcross, clock.current, undefined, ARROWS_FLOW_MS);
   }, [map, isHitReady, runs]);
 }

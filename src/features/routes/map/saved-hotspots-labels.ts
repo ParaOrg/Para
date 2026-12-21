@@ -10,6 +10,7 @@ import { zoomForScale } from '@/shared/utils/geo';
 
 import { HOTSPOT_CONTENT } from './colours';
 import { LAYERS } from './layers';
+import { MAP_FONTS } from './map-fonts';
 import type { HotspotKind } from '../model/hotspots';
 
 export const LABEL = 'saved-stops-label';
@@ -21,7 +22,11 @@ export const HINTUAN_LABEL = LAYERS.hotspotsHintuanLabel;
  */
 export const SCALE_RULE_LAT = 14.6;
 
-/** The most ground the scale bar's width may cover with the names on. */
+/**
+ * The most ground the scale bar's width may cover with the hotspots shown: their names here, and
+ * from the same zoom the pins (PINS_FROM_ZOOM) and the commuter's terminal markers. The one number
+ * to change to bring them in sooner or later.
+ */
 const NAMES_WITHIN_M = 500;
 
 /**
@@ -87,13 +92,13 @@ export function addHotspotLabels(
         source,
         minzoom: NAMES_FROM,
         filter: labelsOf(kind),
-        // The same size at every zoom; 12, SemiBold as near as the map's fonts
-        // come, two lines over some 92 px as drawn, a white halo round it
-        // (namePaint).
+        // The same size at every zoom; Livvic Medium, as the map's other names
+        // (map-fonts.ts), 13, a pixel larger than the design. Two lines over
+        // some 92 px as drawn, a white halo round it (namePaint).
         layout: {
           'text-field': ['get', 'name'],
-          'text-size': 12,
-          'text-font': ['Noto Sans Bold'],
+          'text-size': 13,
+          'text-font': MAP_FONTS.medium,
           'text-anchor': 'center',
           'text-justify': 'center',
           'text-max-width': 8,

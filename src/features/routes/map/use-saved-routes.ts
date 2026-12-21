@@ -2,15 +2,17 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ROUTES_FRAMING, framesRoutes, routesBounds } from './framing';
+import { requestLine } from './line-requests';
 import { loadOnce } from './load-once';
 import { perFrame, type PerFrame } from './per-frame';
 import { RESTING_LAYERS, ROUTES_LINE } from './rail-rest-layers';
-import { useRouteTaps } from './route-taps';
 import { litOf, shownOf, showingOf, steady } from './routes-shown';
+import { useRouteTaps } from './use-route-taps';
 import { useSavedRoutesLayers } from './use-saved-routes-layers';
 import type { Listing } from '../model/departures';
+import { HEAD_FIRST_HELD, type HeldWay } from '../model/held-way';
 import type { Livery } from '../model/liveries';
-import { passesModeFilter, type ModeFilter } from '../model/mode-filter';
+import { NO_PICKS, passesModePicks, picksForNewList, type ModePicks } from '../model/mode-filter';
 import { directionLine, type LineStringGeoJSON, type Direction } from '../model/routes';
 
 /**
@@ -63,6 +65,8 @@ export function useSavedRoutes<T extends Direction>(
     drawing?: boolean;
     hiddenDirectionId?: string | null;
     loadLine?: (id: string) => Promise<LineStringGeoJSON | null>;
+    shouldKeepPicks?: boolean; // The public map's: a new list keeps the kinds picked (MapFilter).
+    heldWay?: HeldWay; // The public map's way round (use-nearer-way.ts); the studio's, as drawn.
   } = {},
 ) {
   // The rows as loaded, and the full lines read since, by direction.
@@ -93,40 +97,36 @@ export function useSavedRoutes<T extends Direction>(
   const [loading, setLoading] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /**
-   * The directions under a tap that landed on several things (routes, hotspots
-   * or both), for a chooser. Empty otherwise. The hotspots hook keeps the
-   * hotspot half of the same tap.
+   * The directions under a tap that landed on several things (routes, hotspots or both), for a
+   * chooser. Empty otherwise. The hotspots hook keeps the hotspot half of the same tap.
    */
   const [candidates, setCandidates] = useState<T[]>([]);
+  const [back, setBack] = useState(false); // Vice Versa: every route turned at once.
+  const { way, startList } = opts.heldWay ?? HEAD_FIRST_HELD;
   /**
-   * Which way round the sheet shows the routes under a tap: outbound, or the
-   * way back. One way at a time; ⇄ flips all of them together (the owner's
-   * call).
-   */
-  const [back, setBack] = useState(false);
-  /**
-   * What the list lists: under a tap, every line under the finger, a route
-   * with nothing drawn the way round shown by its other (the owner's call);
-   * behind a trip opened on its own, the routes sharing its end its way round
-   * alone (openList).
+   * What the list lists: under a tap, every line under the finger, a route with nothing drawn the
+   * way round shown by its other (the owner's call); behind a trip opened on its own, the routes
+   * sharing its end its way round alone (openList).
    */
   const [listing, setListing] = useState<Listing>('every-line');
   /**
-   * The kind of ride the list narrows to (ModeFilterCard), All again with each new list (the
-   * owner's call). The map lights what passes it, as the cards show; a hotspot's own card does
-   * not follow it.
+   * The kinds of ride the list narrows to (ModeFilterMenu), several at once, none picked being All
+   * again with each new list, unless `shouldKeepPicks`; a trip's ‹ list, led by its own route, at All. The
+   * map lights what passes them, as the cards show; a hotspot's own card does not follow them.
    */
-  const [modeFilter, setModeFilter] = useState<ModeFilter>('all');
-  /** A new list under a tap: every kind of ride again. */
-  const listRoutes = useCallback((c: T[]) => {
-    setCandidates(c);
-    setModeFilter('all');
-  }, []);
+  const [modePicks, setModePicks] = useState<ModePicks>(NO_PICKS);
+  const listRoutes = useCallback(
+    (c: T[]) => {
+      setCandidates(c);
+      setModePicks((picks) => picksForNewList(picks, c, opts.shouldKeepPicks));
+      return startList();
+    },
+    [opts.shouldKeepPicks, startList],
+  );
   /**
-   * The Selected RouteCard, whose directions alone are lit while no trip is
-   * open; with none picked, a list lights every direction it shows, so it
-   * never lights nothing (the owner's call). SWITCH, a new list, a map tap,
-   * opening a trip and closing let it go.
+   * The Selected RouteCard, whose directions alone are lit while no trip is open; with none picked,
+   * a list lights every direction it shows, so it never lights nothing (the owner's call). A new
+   * list, a map tap, opening a trip and closing let it go.
    */
   const [highlight, setHighlight] = useState<Highlight | null>(null);
   /**
@@ -139,9 +139,9 @@ export function useSavedRoutes<T extends Direction>(
     setBack((b) => !b);
     setHighlight(null);
   }, []);
-  /** The filter changed: a Selected card is let go, as ⇆ lets it go (the owner's call). */
-  const filterModes = useCallback((filter: ModeFilter) => {
-    setModeFilter(filter);
+  /** The filter changed: a Selected card is let go, as a new list lets it go (the owner's call). */
+  const filterModes = useCallback((picks: ModePicks) => {
+    setModePicks(picks);
     setHighlight(null);
   }, []);
 
@@ -160,19 +160,21 @@ export function useSavedRoutes<T extends Direction>(
   }, []);
 
   /**
-   * Lists `directions` as a tap where they all run would, the way round
-   * `way`, with nothing chosen: the ‹ of a trip opened on its own, whose
-   * route shares its head or its tail with others (the public map's, by the
-   * owner's call; PublicMapApp says which).
+   * Lists `directions` as a tap where they all run would, the way round `showing` goes, with
+   * nothing chosen: the ‹ of a trip opened on its own, whose route shares its head or its tail with
+   * others (the public map's, by the owner's call; PublicMapApp says which).
    */
-  const openList = useCallback((directions: readonly T[], way: boolean) => {
-    setSelectedId(null);
-    setCandidates([...directions]);
-    setModeFilter('all');
-    setBack(way);
-    setListing('way-round');
-    setHighlight(null);
-  }, []);
+  const openList = useCallback(
+    (directions: readonly T[], showing: T) => {
+      setSelectedId(null);
+      setCandidates([...directions]);
+      setModePicks(NO_PICKS);
+      setBack(way(showing, directions)); // By the rule held, as the ‹ that offered it (tripBack).
+      setListing('way-round');
+      setHighlight(null);
+    },
+    [setBack, way],
+  );
 
   // The full lines asked for, and those whose read failed.
   const requestedRef = useRef(new Set<string>());
@@ -250,13 +252,14 @@ export function useSavedRoutes<T extends Direction>(
   const showing = useMemo(
     () =>
       showingOf(
-        candidates.filter((v) => passesModeFilter(v, modeFilter)),
+        candidates.filter((v) => passesModePicks(v, modePicks)),
         back,
         listing,
         directions,
         cardShows,
+        way,
       ),
-    [candidates, modeFilter, back, listing, directions, cardShows],
+    [candidates, modePicks, back, listing, directions, cardShows, way],
   );
   // Each kept one array while it holds the same (steady): an unrelated
   // line's arrival lights nothing new, and the chevrons flow on.
@@ -276,18 +279,15 @@ export function useSavedRoutes<T extends Direction>(
 
   useSavedRoutesLayers(map, rows, lines, opts.hiddenDirectionId, lit);
 
-  // Open on the routes, not on a fixed centre. Once, on first load, and never
-  // while drawing: a draft already has a view the user chose. The public map
-  // opens framed on them itself, from its making (MapView's `openOn`, the
-  // owner's call): there only if what came frames otherwise, and never once
-  // the commuter has moved the map (framesRoutes).
+  // Open on the routes once, on first load, never while drawing (a draft has its own view). The
+  // public map opens on a view of its own and keeps it (MapView's `openOn`, framesRoutes).
   const fittedRef = useRef(false);
   useEffect(() => {
-    if (!map || fittedRef.current || drawingRef.current) return;
+    if (!map || fittedRef.current || drawingRef.current || !framesRoutes(map)) return;
     const bounds = routesBounds(directions);
     if (!bounds) return;
     fittedRef.current = true;
-    if (framesRoutes(map, bounds)) map.fitBounds(bounds, { ...ROUTES_FRAMING, duration: 0 });
+    map.fitBounds(bounds, { ...ROUTES_FRAMING, duration: 0 });
   }, [map, directions]);
 
   // Reading a direction's full line, once. One that failed (offline, never
@@ -303,16 +303,14 @@ export function useSavedRoutes<T extends Direction>(
   const request = useCallback(
     (id: string) => {
       if (!loadLine || requestedRef.current.has(id) || !drawn.has(id)) return;
-      requestedRef.current.add(id);
-      failedRef.current.delete(id);
-      loadLine(id).then(
-        (line) => {
-          if (line) arrivals.current?.add(id, line);
-        },
-        () => {
-          requestedRef.current.delete(id);
-          failedRef.current.add(id);
-        },
+      // Kept only if the routes have not been loaded again by the time it comes (line-requests.ts).
+      const askedUnder = latestLoad.current;
+      requestLine(
+        id,
+        loadLine,
+        { requested: requestedRef.current, failed: failedRef.current },
+        () => askedUnder === latestLoad.current,
+        (line) => arrivals.current?.add(id, line),
       );
     },
     [loadLine, drawn],
@@ -361,7 +359,7 @@ export function useSavedRoutes<T extends Direction>(
 
   // ----------------------------------------------------------------- events
 
-  useRouteTaps(
+  const lineTaps = useRouteTaps(
     map,
     { drawing: drawingRef, byId, shown: shownRef, back: backRef },
     {
@@ -387,11 +385,13 @@ export function useSavedRoutes<T extends Direction>(
     openList,
     candidates,
     back,
+    way, // The list's rule for each route's default way.
     listing,
     flip,
-    modeFilter,
+    modePicks,
     filterModes,
     highlight,
+    lineTaps, // How many times a route's line has been tapped.
     highlightCard: setHighlight,
     showCard: setCardShows,
     lit,

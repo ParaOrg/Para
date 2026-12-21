@@ -4,16 +4,13 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 import { directionRows } from './direction-rows';
 import { hotspotDraftBase, routeDraftState, stateForNewLine } from './draft-reads';
 import { claimDraft, saveDraft, type DraftKind, type ReviewResult } from './drafts';
+import { hintuanLinksFor } from './hintuan-links';
 import { hotspotPayloadOf } from './hotspot-draft-state';
 import type { SaveHotspotInput } from './hotspot-save-input';
-import {
-  hintuanLinksFor,
-  withDirectionEmptied,
-  withDirectionSaved,
-  withSignboards,
-} from './route-draft-edits';
+import { withDirectionEmptied, withDirectionSaved, withSignboards } from './route-draft-edits';
 import { routePayloadOf, servedRouteOf, type DraftBase } from './route-draft-state';
 import type { SaveInput } from './route-save-input';
+import { routeTravelEnds } from './route-travel-ends';
 
 // The studio's saves as drafts (0022): each builds the subject's whole state —
 // a route with every direction and each direction's complete link set, or a
@@ -65,7 +62,9 @@ export async function saveRouteDraft(
     : await stateForNewLine(input, newRouteId);
   const loop = state.directions.length === 0 ? input.isLoop : state.route.is_loop;
   const { shape } = directionRows({ ...input, isLoop: loop }, state.subjectId);
-  const links = hintuanLinksFor(shape.coordinates, hotspots, servedRouteOf(state, input));
+  const route = servedRouteOf(state, input);
+  const ends = loop ? undefined : routeTravelEnds(state, input, hotspots);
+  const links = hintuanLinksFor(shape.coordinates, hotspots, route, ends);
   const next = withDirectionSaved(state, input, links);
   const result = await storeDraft('route', next.state, routePayloadOf(next.state));
   return { result, routeId: state.subjectId, directionId: next.directionId };
@@ -92,8 +91,8 @@ export async function signboardsDraft(
 
 /**
  * A hotspot's save, as a draft of the hotspot with all its links. A new
- * hotspot gets its id here; its station line, which the panel does not edit,
- * is carried from the draft kept for it or the approved row.
+ * hotspot gets its id here; its station line is the input's, or, when the
+ * input has none, carried from the draft kept for it or the approved row.
  */
 export async function saveHotspotDraft(
   input: SaveHotspotInput,
@@ -105,13 +104,14 @@ export async function saveHotspotDraft(
     const result = await storeDraft(
       'hotspot',
       { subjectId: hotspotId, isNew: true, baseRevision: null, draft: null },
-      hotspotPayloadOf(input, null),
+      hotspotPayloadOf(input, input.line ?? null),
     );
     return { result, hotspotId };
   }
   const hotspotId = input.hotspotId;
   const { base, line } = await hotspotDraftBase(hotspotId);
-  const result = await storeDraft('hotspot', base, hotspotPayloadOf(input, line));
+  const kept = input.line === undefined ? line : input.line;
+  const result = await storeDraft('hotspot', base, hotspotPayloadOf(input, kept));
   return { result, hotspotId };
 }
 

@@ -60,16 +60,18 @@ function drawing(state: Partial<Drawing> = {}): Drawing {
     cancel: fn(),
     undo: fn(),
     redo: fn(),
+    canUndo: false,
     canRedo: false,
     addPoint: fn(),
     insertPoint: fn(),
     deletePoint: fn(),
     toggleSegment: fn(() => Promise.resolve()),
-    selected: null,
+    selected: [],
     select: fn(),
     hideHandles: fn(),
     deleteSelected: fn(),
     canPutBack: false,
+    deletedCount: 0,
     putBack: fn(),
     followOffer: null,
     takeFollowOffer: fn(),
@@ -96,7 +98,7 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { draw: drawing({ selected: 1 }) },
+  args: { draw: drawing({ selected: [1] }) },
 } satisfies Meta<typeof PointBar>;
 
 export default meta;
@@ -115,16 +117,50 @@ export const MiddlePoint: Story = {
     await expect(canvas.getByTestId('stretch-1')).toHaveTextContent('Follow streets');
     await userEvent.click(canvas.getByTestId('stretch-1'));
     await expect(args.draw.toggleSegment).toHaveBeenCalledWith(1);
-    await userEvent.click(canvas.getByRole('button', { name: 'Delete' }));
+    const remove = canvas.getByRole('button', { name: 'Delete' });
+    // A mouse's keyboard has the same Delete (use-draw-keys.ts): the button says so.
+    await expect(remove).toHaveAttribute('aria-keyshortcuts', 'Delete Backspace');
+    await userEvent.click(remove);
     await expect(args.draw.deleteSelected).toHaveBeenCalledOnce();
-    await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
+    const close = canvas.getByRole('button', { name: 'Close' });
+    await expect(close).toHaveAttribute('aria-keyshortcuts', 'Escape');
+    await expect(close).toHaveAttribute('title', 'Close (Escape)');
+    await userEvent.click(close);
     await expect(args.draw.select).toHaveBeenCalledWith(null);
+  },
+};
+
+/**
+ * Three points selected with Ctrl/⌘ (a click each, or a box): their count and Delete, which takes
+ * them all. No stretch buttons: those are one point's.
+ */
+export const ThreePointsSelected: Story = {
+  args: { draw: drawing({ selected: [0, 1, 3] }) },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('3 points selected')).toBeVisible();
+    await expect(canvas.queryByTestId('stretch-0')).toBeNull();
+    const remove = canvas.getByRole('button', { name: 'Delete' });
+    await expect(remove).toHaveAttribute('title', 'Delete these points (Delete or Backspace)');
+    await userEvent.click(remove);
+    await expect(args.draw.deleteSelected).toHaveBeenCalledOnce();
+  },
+};
+
+/** Two of a hotspot's four corners: deleting both would leave two, so the bar says why instead. */
+export const HotspotCornersKept: Story = {
+  args: { draw: drawing({ selected: [1, 2], area: { kind: 'terminal', hotspotId: null } }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('2 corners selected')).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Delete' })).toBeNull();
+    await expect(canvas.getByText('A hotspot needs 3 corners')).toBeVisible();
   },
 };
 
 /** The first point: only the stretch out of it. */
 export const FirstPoint: Story = {
-  args: { draw: drawing({ selected: 0 }) },
+  args: { draw: drawing({ selected: [0] }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByTestId('stretch--1')).toBeNull();
@@ -134,7 +170,7 @@ export const FirstPoint: Story = {
 
 /** The last point: only the stretch into it. */
 export const LastPoint: Story = {
-  args: { draw: drawing({ selected: 3 }) },
+  args: { draw: drawing({ selected: [3] }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('stretch-2')).toBeVisible();
@@ -144,14 +180,14 @@ export const LastPoint: Story = {
 
 /** A hotspot's corner, one of four: Delete, and no stretches — every edge is straight. */
 export const HotspotCorner: Story = {
-  args: { draw: drawing({ selected: 2, area: { kind: 'terminal', hotspotId: null } }) },
+  args: { draw: drawing({ selected: [2], area: { kind: 'terminal', hotspotId: null } }) },
 };
 
 /** One of only three corners: it cannot go, and the bar says why instead of offering Delete. */
 export const HotspotCornerKept: Story = {
   args: {
     draw: drawing({
-      selected: 0,
+      selected: [0],
       area: { kind: 'hintuan', hotspotId: null },
       controlPoints: points.slice(0, 3),
     }),
@@ -175,7 +211,7 @@ export const NothingSelected: Story = {
 export const LongRoute: Story = {
   args: {
     draw: drawing({
-      selected: 46,
+      selected: [46],
       controlPoints: Array.from({ length: 128 }, (_, i): LngLat => [121 + i / 1000, 14.74]),
       segments: Array.from({ length: 127 }, (_, i) =>
         stretch(i % 2 ? 'freehand' : 'snapped', [121 + i / 1000, 14.74], [121 + i / 1000, 14.74]),
@@ -193,6 +229,15 @@ export const PutBackAfterDelete: Story = {
     await expect(canvas.getByText('Point deleted')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Put back' }));
     await expect(args.draw.putBack).toHaveBeenCalledOnce();
+  },
+};
+
+/** After a Delete of three points: all three back, in one Put back. */
+export const PutBackSeveral: Story = {
+  args: { draw: drawing({ canPutBack: true, deletedCount: 3 }) },
+  render: (args) => <PutBack {...args} />,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('3 points deleted')).toBeVisible();
   },
 };
 
@@ -218,5 +263,5 @@ export const FollowOffer: Story = {
   },
 };
 
-/** At phone width, the only place a finger brings it up. */
+/** At phone width, where a finger's tap brings it up. */
 export const Phone: Story = { parameters: { phone: true } };

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
+import { ButtonLink } from '@/design-system/primitives/button-link';
 import { PasswordField } from '@/design-system/primitives/password-field';
 import { TextField } from '@/design-system/primitives/text-field';
 
@@ -8,6 +9,7 @@ import { checkSignIn, type SignInFields } from './account-fields';
 import { AccountPage } from './account-page';
 import paraLogo from './para-logo.svg';
 import type { Captcha } from './use-captcha';
+import { mapPageHref } from '../toolbar/map-page';
 
 interface SignInScreenProps {
   isBusy: boolean;
@@ -17,11 +19,13 @@ interface SignInScreenProps {
   onSubmit: (fields: SignInFields) => void;
   onCreateAccount: () => void;
   onForgotPassword: () => void;
+  /** Continue with Google, under Sign in; left out where the build does not offer it. */
+  googleButton?: ReactNode;
 }
 
 /**
- * The contributor page for a phone with no account (Figma 4451:7904): email and password, and the
- * ways to Create an account and to Forgot password.
+ * The contributor page for a phone with no account (Figma 4451:7904): email and password, the
+ * ways to Create an account and to Forgot password, and back to the public map.
  */
 export function SignInScreen({
   isBusy,
@@ -30,9 +34,11 @@ export function SignInScreen({
   onSubmit,
   onCreateAccount,
   onForgotPassword,
+  googleButton,
 }: SignInScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const mapHref = mapPageHref();
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof SignInFields, string>>>({});
 
   const handleSubmit = () => {
@@ -58,6 +64,7 @@ export function SignInScreen({
             label={isBusy ? 'Signing in…' : 'Sign in'}
             disabled={isBusy || !captcha.isReady}
           />
+          {googleButton}
           <Button
             variant="secondary"
             label="Create an account"
@@ -70,6 +77,8 @@ export function SignInScreen({
             disabled={isBusy}
             onClick={onForgotPassword}
           />
+          {/* The Map tab's way back, where the map is on show: signed out, this page draws no tabs. */}
+          {mapHref && <ButtonLink variant="plain" label="Go to the map" href={mapHref} />}
         </>
       }
     >

@@ -39,8 +39,12 @@ const road = (lat) => Array.from({ length: 31 }, (_, i) => [+(121.02 + i * 0.001
 const PAPUNTA_LINE = [WEST, ...road(PAPUNTA_LAT), EAST];
 const PABALIK_LINE = [EAST, ...road(PABALIK_LAT).reverse(), WEST];
 
-/** Where a tap finds Papunta alone: halfway between two of its places, 330 m from Pabalik. */
-export const PAPUNTA_TAP = [121.035, PAPUNTA_LAT];
+/**
+ * Where a tap finds Pabalik alone: halfway between two of its places, 330 m from Papunta. Pabalik is
+ * the line the idle map draws: the route runs east–west, so it leaves from its east end by default
+ * (compass-way.ts), and at rest only that way round is drawn and tapped (resting-map.ts).
+ */
+export const PABALIK_TAP = [121.035, PABALIK_LAT];
 
 const square = ([x, y], d) => ({
   type: 'Polygon',
@@ -105,7 +109,7 @@ const pabalikBoxes = PLACES.map((place, i) =>
 );
 
 const ROUTE_ID = 'fixture-route';
-export const PAPUNTA_ID = 'fixture-papunta';
+const PAPUNTA_ID = 'fixture-papunta';
 export const PABALIK_ID = 'fixture-pabalik';
 const route = {
   id: ROUTE_ID,

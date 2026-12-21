@@ -34,7 +34,7 @@ From a searched place (a Para place or a landmark), "Go here" lists every one-ri
 - **The options** are every direction that passes a hintuan within walking reach of the start (Q1) and, later along the same direction (by `stop_sequence`), a hintuan within walking reach of the place.
   - One option per direction: its best pair, least total walk.
   - A loop counts its order round from its tip.
-- **Ranked by total walk** (to board + from your stop), straight-line, then by ride length.
+- **Ranked by total walk** (to board + from your stop), straight-line, then by the walk to board, then by ride length.
 - **Each row** shows the route (its mode and the direction's name), its signboard, the walk to board, the walk from your stop, and the fare.
   - The fare is the direction's rule over the ride's length along its line, from the full line fetched for the rows on show (02).
 - **A row picked** opens its trip with the start and the end already picked, as ticket 07 picks the end, and the walk shown (116).

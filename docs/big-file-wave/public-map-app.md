@@ -12,7 +12,7 @@ wiring written twice: the studio's shell repeats three blocks of it.
 | lines | what |
 | --- | --- |
 | 1–39 | Imports: the locator's and the published map's public APIs, the cards, the map's components and hooks, three model functions, `useTurn`, `useStatusBarColour`. |
-| 41–48 | `openOnRoutes`, module-level: the routes' framing for `MapView`'s `openOn`. |
+| 41–48 | `openingView`, module-level: the opening view (the busiest spot at about 1 km) for `MapView`'s `openOn`. |
 | 50–58 | The page's doc. |
 | 59–66 | `map` state; `useSavedRoutes` with the file's loaders; `useSavedHotspots` muted while a trip is open; `tooNew`. |
 | 68–92 | `useCardStack`, `useCardCamera` (its thirteen returns), `useLitRides`. |
@@ -64,7 +64,7 @@ other two moves stand on their own.
   263, where-test's "the card that tap opened set to another height while the
   camera follows"). `useTripTimeline` is called where the memo is (117), after
   them.
-- Module-level loaders and `openOnRoutes` (comment 45): a new function per
+- Module-level loaders and `openingView` (comment 45): a new function per
   render reloads the file.
 - `VisitorLocation`'s `picks` object's seven keys (170–178): dot-gaze-test 92
   builds the subjects from that shape.

@@ -1,6 +1,7 @@
-// The map's credits (src/features/routes/map/map-attribution.ts), kept in one place: the
-// contributor page's Map Data Source sheet lists all five rows, and the map's corner elsewhere
-// shows the four credits among them, the tiles' line naming whoever serves them.
+// The map's credits (src/features/routes/map/map-attribution.ts), kept in one place: the Map Data
+// Source sheet lists all five rows, with Overture's beside them (data-source-credits.ts), and the
+// map's corner elsewhere shows the four credits among them, the tiles' line naming whoever serves
+// them.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/map-attribution-test.mjs
 import { test } from 'node:test';
@@ -9,7 +10,7 @@ import assert from 'node:assert/strict';
 import { mapAttribution, mapCredits } from '../../src/features/routes/map/map-attribution.ts';
 import { OPENFREEMAP_HOST } from '../../src/shared/config/basemap-host.ts';
 
-const OURS = 'https://tiles.para-commute.org';
+const OURS = 'https://tiles.para.ph';
 
 test("on Para's own tiles, the five rows in Figma's order, OpenMapTiles credited for the styles", () => {
   assert.deepEqual(

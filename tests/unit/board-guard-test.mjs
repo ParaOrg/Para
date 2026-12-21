@@ -8,7 +8,7 @@
 // a board the owner unlisted is not named and never counts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boardsRefusal } from '../../scripts/publish/board-guard.mjs';
+import { boardsPublishedIn, boardsRefusal } from '../../scripts/publish/board-guard.mjs';
 
 const maxShrink = 0.3;
 
@@ -29,4 +29,17 @@ test('one gone, a few gone, or none the map holds yet, publishes', () => {
   assert.equal(boardsRefusal({ named: 24, gone: 2, published: 2, maxShrink }), null);
   assert.equal(boardsRefusal({ named: 5, gone: 5, published: 0, maxShrink }), null);
   assert.equal(boardsRefusal({ named: 0, gone: 0, published: 0, maxShrink }), null);
+});
+
+test('what the map held is what its last index named, not the files on disk', () => {
+  const index = {
+    variants: [
+      { id: 'a', signboards: ['one.svg', 'two.svg'] },
+      { id: 'b' },
+      { id: 'c', signboards: ['two.svg'] },
+    ],
+  };
+  assert.deepEqual([...boardsPublishedIn(index)], ['one.svg', 'two.svg']);
+  assert.equal(boardsPublishedIn(null).size, 0);
+  assert.equal(boardsPublishedIn({ variants: null }).size, 0);
 });

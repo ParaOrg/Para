@@ -1,50 +1,8 @@
-/**
- * The icons the route cards use, drawn as in Figma: the Jeep beside a hintuan
- * card's count and Close in the header; and the trip card's: ‹ (chevron-left) back to the list, and
- * the chevron down on the row that folds its hintuans, turned to point up
- * when they are open — the same drawing as Figma's chevron-up, so one icon
- * serves both. Each is Figma's own path, kept in route-icons.svg (or the
- * vehicles' in vehicle-icons.svg), a file the page fetches rather than paths
- * in its JS, which would count against the public page's budget. Each fills with
- * currentColor so it takes the text colour of wherever it sits — the file draws
- * them in Content/primary or Content/inverse, never a colour of their own.
- */
+/** The route cards' icons, Figma's paths in route-icons.svg and vehicle-icons.svg: files the page
+ * fetches, not paths in its JS (the public page's budget). Each fills with currentColor. */
 
-import routeSprite from './route-icons.svg?url&no-inline';
+import { RouteSpriteIcon } from './route-sprite-icon';
 import vehicleSprite from './vehicle-icons.svg?url&no-inline';
-
-/** Each drawing in route-icons.svg, by its symbol's id, with the symbol's own box. */
-const ROUTE_SPRITE_VIEW_BOX = {
-  jeep: '0 0 24 24',
-  close: '0 0 24 24',
-  'chevron-left': '0 0 24 24',
-  'chevron-down': '0 0 20 20',
-  reload: '0 0 16 16',
-  terminal: '0 0 20 20',
-  hintuan: '0 0 20 20',
-  information: '0 0 24 24',
-  start: '0 0 24 24',
-  end: '0 0 24 24',
-  'close-large': '0 0 28 28',
-  'arrow-left-right-large': '0 0 28 28',
-  'filter-large': '0 0 28 28',
-} as const;
-
-type RouteSpriteId = keyof typeof ROUTE_SPRITE_VIEW_BOX;
-
-interface RouteSpriteIconProps {
-  /** The drawing's id in route-icons.svg. */
-  id: RouteSpriteId;
-}
-
-/** A drawing from route-icons.svg, in currentColor, filling the icon's size. */
-function RouteSpriteIcon({ id }: RouteSpriteIconProps) {
-  return (
-    <svg viewBox={ROUTE_SPRITE_VIEW_BOX[id]} fill="currentColor" aria-hidden>
-      <use href={`${routeSprite}#${id}`} />
-    </svg>
-  );
-}
 
 /** The side-on jeep, beside a hintuan card's count. */
 export function JeepIcon() {
@@ -105,16 +63,21 @@ export function EndIcon() {
   return <RouteSpriteIcon id="end" />;
 }
 
+/** Figma's switch-vertical (4831:51875): the ⇅ on a trip's ends card at 24, and after Vice Versa's word at 20 (4831:51276). */
+export function SwitchVerticalIcon() {
+  return <RouteSpriteIcon id="switch-vertical" />;
+}
+
+/** Figma's Ikot (4825:49054), 16 across: the disc before a loop's Ikot over its name. */
+export function IkotIcon() {
+  return <RouteSpriteIcon id="ikot" />;
+}
+
 /**
- * The vehicles at the top of a trip's card (RouteTripDetailHeader), a card's
- * mode (RouteCardMode), Figma's own drawings at 32
- * across: Train (4170:7029), Jeep (4188:11144, here JeepneyIcon, not the
- * side-on Jeep above), EJeep (4188:11168), Bus (4188:11156), Ferry
- * (4189:11183) and UV Express (4236:17067, drawn at 24). They live in one sprite the page fetches, not as paths in its
- * JS, the owner's pick (inline, they took the public page over its 400 kB),
- * so Figma's paths keep their full precision. Its file is hashed, and the
- * offline precache holds it. Each draws in currentColor; the opacity is the
- * caller's.
+ * The vehicles in a card's mode (RouteCardMode), Figma's own drawings at 32 across: Train (4170:7029), Jeep (4188:11144, here
+ * JeepneyIcon, not the side-on Jeep above), EJeep (4188:11168), Bus (4188:11156), Ferry
+ * (4189:11183) and UV Express (4236:17067, drawn at 24). One sprite the page fetches (inline, they
+ * took the public page over its 400 kB), so the paths keep full precision; hashed and precached.
  */
 type SpriteId = 'train' | 'jeepney' | 'e-jeep' | 'bus' | 'ferry' | 'uv-express';
 
@@ -160,17 +123,7 @@ export function UvExpressIcon() {
   return <SpriteIcon id="uv-express" />;
 }
 
-/** Figma's closeLarge (4633:22012), 28 across: the route list Controller's ✕. */
-export function CloseLargeIcon() {
-  return <RouteSpriteIcon id="close-large" />;
-}
-
-/** Figma's arrow-left-right-large (4633:22014), 28 across: the Controller's ⇆, every route the other way round. */
-export function ArrowLeftRightIcon() {
-  return <RouteSpriteIcon id="arrow-left-right-large" />;
-}
-
-/** Figma's filter-large (4633:22015), 28 across: the Controller's sliders, opening the route list's filter. */
-export function FilterIcon() {
-  return <RouteSpriteIcon id="filter-large" />;
+/** Figma's circle-arrow-right (3632:1755), drawn at 20: the destination row's arrow. */
+export function CircleArrowRightIcon() {
+  return <RouteSpriteIcon id="circle-arrow-right" />;
 }

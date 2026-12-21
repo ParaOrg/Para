@@ -6,8 +6,9 @@ applies 0018 over them twice through `../apply/0018_apply.sql` (the file the
 owner pastes), then checks it, and undoes it on a second database:
 
 - `bootstrap.sql`: stand-ins for what the migrations expect of Supabase
-  (`anon`, `authenticated`, `auth.users`, `auth.uid()`, `storage`). Only for a
-  throwaway server.
+  (`anon`, `authenticated`, `auth.users`, `auth.uid()`, `storage`), and the
+  default grants a project gives the API roles on new tables, sequences and
+  functions in `public`. Only for a throwaway server.
 - `before-0018.sql`: rows that exist before the migration.
 - `after-0018.sql`: reads as `anon`, a signed-in non-editor and an editor;
   uniqueness on approved rows (routes, loops, terminals); the two guards; the
@@ -349,6 +350,37 @@ keep_uploads_on_user_delete, the apply refuses and writes no ledger row. On a th
 leaves the schema as before, line for line once the dumps are sorted (the two columns come back at the end of
 `route`), and re-applying passes the check.
 
+## waitlist-end.sh
+
+`migrations/20261210120000_stop_waitlist_writes.sql` and `migrations/20261210120100_drop_waitlist.sql` on
+databases of their own, run by `run.sh` or alone:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/waitlist-end.sh
+
+Each database starts from `bootstrap.sql` and the waitlist as the live project has it (its paste file, and two
+emails). Stop is applied twice (the second run must stop and change nothing), its check's rolled-back part must
+raise nothing and its 6 read-only rows be `t`, and both emails must still be there; reverted twice, the old
+function's role adds again, and re-applying passes the check. Stop must refuse a database with no list, with no
+`waitlist` ledger row, or with a function (plpgsql or `BEGIN ATOMIC`), view or trigger that could still reach the
+list, and must drop a rule (policy) on it. The drop must refuse before stop is applied, with its line still
+`'no'`, and as the bare migration file; with `'yes'` the list goes, its 2 rows are `t`, a second run stops and
+stop's revert refuses; reverted twice the table is back, empty and closed, and stop's check passes on it.
+
+## many-terminals.sh
+
+`migrations/20261215090000_many_terminals_per_place.sql` on databases of its own, run by `run.sh` or alone:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/many-terminals.sh
+
+Each database is built as live had it before the migration, from `ledger.sh`'s list up to it. Then a second approved terminal at a
+place is refused by `stop_terminal_place_unique`, and the apply refuses, changing nothing, while that index is
+missing. The apply runs twice (the second run must stop and change nothing); a second terminal at the place is
+then let in, `refusal()` answers `refused` for the old index, and `…_check.sql`'s rolled-back part (three
+terminals at one place, one published from a draft, one taken down and put back) must raise nothing and its 6
+read-only rows be `t`. On a second database the revert refuses while two terminals share a place, naming it and
+changing nothing; with one gone it runs twice, the schema equals one the migration never touched, a second
+terminal is refused again, and re-applying passes the check.
+
 ## schema-snapshot.sh
 
 `../schema/snapshot.sql` is the `public` and `private` schemas as the live project has them, in one file:
@@ -362,8 +394,48 @@ M6). It is never applied.
 The script builds a database from every migration the ledger lists, in the ledger's order (not the file
 names' order), each through its paste file where it has one, as the owner applied it. It then dumps the two
 schemas (`pg_dump --schema-only --no-owner`). The check fails when the snapshot differs. When a migration is
-recorded as applied, add it to `APPLIED` in the script and rewrite the snapshot in the same change. A
+recorded as applied, add it to `APPLIED` in `ledger.sh` and rewrite the snapshot in the same change. The
+contributions preview (`scripts/preview/contributions-db.sh`) builds from the same list. A
 migration not yet applied stays out until it is.
 
 It is rebuilt here, not read from the live project, so it has what the migrations made. It does not have
-what Supabase adds around them, such as `service_role`'s grants and Supabase's own schemas.
+what Supabase adds around them, such as Supabase's own schemas.
+
+Before it compares, the script runs `anon-functions.sql` on the same database: the functions in `public`
+and `private` that `anon` may run, trigger functions aside. It should list none, and the script fails on
+any row. A project gives each new function in `public` to `anon` by default, and `bootstrap.sql` does the
+same, so a migration that makes a function takes it back from `anon` by name (taking it back from `PUBLIC`
+alone leaves `anon` with it). A function `anon` is meant to run is listed in `anon-functions.sql` with the
+reason.
+
+## retire-review-steps.sh
+
+`migrations/20261110190000_retire_review_steps.sql` on databases of its own, run last by `run.sh` or alone:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/retire-review-steps.sh
+
+It applies every earlier migration and the review paste files as live has them (through
+draft_published), then `../apply/20261110190000_retire_review_steps_apply.sql` twice (the second run
+must stop and change nothing), and runs `…_check.sql`: its rolled-back behaviour part (no direct update
+of a draft; save_draft still saves and names its saver; publish_draft still publishes) must raise
+nothing and leave no row behind, and its 4 read-only rows must be `t`. `draft-published-race.sh` runs
+again over it. On a second database, without draft_published, the apply refuses and writes no ledger
+row. On a third, apply then revert twice leaves the schema as before, and re-applying passes the check.
+
+## drop-inert-write-policies.sh
+
+`migrations/20261112100000_drop_inert_write_policies.sql` on databases of its own, run by `run.sh` or alone:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/drop-inert-write-policies.sh
+
+It builds the database as live has it through draft_published, lock_map_tables and retire_review_steps,
+takes the publish's reads as `anon` (`publish-reads.sql`: the columns, filters and order
+`scripts/publish/read-database.mjs` asks for), then applies
+`../apply/20261112100000_drop_inert_write_policies_apply.sql` twice (the second run must stop and change
+nothing). The same reads must give the same rows, and the schema must differ by the twelve policies alone.
+`…_check.sql` then runs: its rolled-back part (every direct write refused for anon, an account that is no
+editor and an editor; the reads unchanged; the draft functions still publishing, unpublishing, taking down
+and putting back) must raise nothing and leave no row behind, and its 5 read-only rows must be `t`.
+`draft-published-race.sh` runs again over it. On a second database the apply refuses without
+lock_map_tables, and again while an app role holds a write grant, changing nothing. On a third, apply then
+revert twice leaves the schema as before, and re-applying passes the check.

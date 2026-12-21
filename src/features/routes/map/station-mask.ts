@@ -11,17 +11,14 @@ import type { LngLat } from '@/shared/utils/geo';
 import type { Hotspot } from '../model/hotspots';
 
 /*
- * The basemap's own rail station names, hidden where Para has the station
- * (the owner's call): Monochrome drew "Anonas" a block from Para's "Anonas
- * Station", and Colour draws its own the same way. A station of ours is a
- * hotspot with a `line`; the basemap's are its `poi` points of class
- * `railway`. One within NEAR_M of one of ours is not drawn; the rest, the
- * PNR's among them, are.
+ * The basemap's own rail station names, hidden where Para has the station (the owner's call):
+ * Monochrome drew "Anonas" a block from Para's "Anonas Station", and Colour draws its own the same
+ * way. A station of ours is a hotspot with a `line`; the basemap's are its `poi` points of class
+ * `railway`. One within NEAR_M of one of ours is not drawn; the rest, the PNR's among them, are.
  *
- * The hotspots come after the map is made, so the mask goes onto the drawn
- * layers when they come (maskStations, from the hotspots' source), and is
- * kept for the map, so a basemap switch dresses its new style with it
- * (applyBasemap). Only the basemap's `poi` labels take it: ours have no
+ * The hotspots come after the map is made, so the mask goes onto the drawn layers when they come
+ * (maskStations, from the hotspots' source), and is kept for the map, so a basemap switch dresses
+ * its new style with it (applyBasemap). Only the basemap's `poi` labels take it: ours have no
  * source layer.
  */
 
@@ -145,6 +142,8 @@ export function maskStations(map: MapLibreMap, hotspots: readonly Hotspot[]): vo
   if (mask) masks.set(map, mask);
   else masks.delete(map);
   for (const l of map.getStyle().layers) {
-    if (isBasemapPlace(l)) map.setFilter(l.id, masked(map.getFilter(l.id) ?? undefined, mask));
+    // Unchecked, as our own layers are (unchecked-adds.ts): the spec check is a unit check's.
+    if (!isBasemapPlace(l)) continue;
+    map.setFilter(l.id, masked(map.getFilter(l.id) ?? undefined, mask), { validate: false });
   }
 }

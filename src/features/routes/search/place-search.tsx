@@ -5,10 +5,12 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { PlaceSearchResults, resultId } from './place-search-results';
 import { RoutesNearHere } from './routes-near-here';
+import type { SpotSource } from './spot-source';
+import type { AreaSource } from './use-areas';
 import type { LoadLandmarks } from './use-landmarks';
 import { usePlaceSearch } from './use-place-search';
 import type { Hotspot } from '../model/hotspots';
-import type { HintuanNearHere } from '../model/landmark-search';
+import type { HintuanNearHere } from '../model/landmark-goal';
 import type { SearchPlace } from '../model/place-search';
 import type { Direction } from '../model/routes';
 import type { Landmark } from '../published/landmark-file-schema';
@@ -18,8 +20,8 @@ interface PlaceSearchProps {
   /** The directions that stop at a hotspot: what rides from a place, and its routes near a landmark. */
   directionsAt: (hotspotId: string) => readonly Direction[];
   /**
-   * Where the commuter is now, when location is on, read as they type (the page keeps the fix in a
-   * ref so a fix renders nothing): equal matches list nearest first.
+   * Where the commuter is now, when location is on, or the studio's map centre, read as they type
+   * (the page keeps the fix in a ref so a fix renders nothing): equal matches list nearest first.
    */
   whereNow?: () => LngLat | null;
   /** A Para place or a hintuan near a landmark chosen: the box to open, as a tap on it does. */
@@ -50,43 +52,42 @@ interface PlaceSearchProps {
    * (ticket 06). Gone once the search is cleared, another result picked or the panel closed.
    */
   renderLandmarkPin?: (landmark: Landmark) => ReactNode;
+  /** Rendered under the results, from what is typed. */
+  renderAfterResults?: (query: string) => ReactNode;
+  /** Cities, municipalities and barangays, after Para's places. */
+  areas?: AreaSource;
+  /** More results after the landmarks, camera-only: the streets, and the studio's stores. */
+  spots?: SpotSource;
 }
 
 const NOWHERE = () => null;
 
 /**
  * Place search (.scratch/place-search): a field, and under it Para's places the text matches,
- * then OpenStreetMap landmarks, read on the first keystroke. A combobox: the arrows move through
- * the results, Enter opens the one on, Escape empties the field. A place opens as a tap on the
- * map does; a landmark takes the camera there and lists the Para routes near it.
+ * then the caller's areas, the OpenStreetMap landmarks and the caller's spots (the streets), read on
+ * the first keystroke. A combobox: the arrows move through the results, Enter opens the one on,
+ * Escape empties the field. A place opens as a tap on the map does; a landmark takes the camera
+ * there and lists the Para routes near it; an area or a spot is the caller's to show.
  */
 export function PlaceSearch({
-  hotspots,
-  directionsAt,
   whereNow = NOWHERE,
-  onPick,
-  onLookAt,
-  onPickLandmark,
-  onSearchRestart,
-  onGoHere,
-  noteOf,
-  loadLandmarks,
   renderLandmarkPin,
+  renderAfterResults,
+  ...inputs
 }: PlaceSearchProps) {
-  const search = usePlaceSearch({
-    hotspots,
-    directionsAt,
-    whereNow,
-    onPick,
-    onLookAt,
-    onPickLandmark,
-    onSearchRestart,
-    onGoHere,
-    noteOf,
-    loadLandmarks,
-  });
+  const search = usePlaceSearch({ ...inputs, whereNow });
+  const { directionsAt, areas } = inputs;
   const { listId, query, rows, landmarks, landmark, near, isOpen, hasList, activeIndex } = search;
   const hasActive = activeIndex >= 0;
+  // The spots as this query finds them: a street file only another query needs is not its failure.
+  const spots = inputs.spots && {
+    ...inputs.spots,
+    status: inputs.spots.statusFor?.(query) ?? inputs.spots.status,
+  };
+  // A source still loading or failed says so under the rows, even with none listed yet.
+  const isSourcePending = [landmarks.state, areas, spots].some(
+    (source) => source && source.status !== 'ready',
+  );
 
   return (
     <div role="search" className="flex flex-col gap-2">
@@ -105,12 +106,14 @@ export function PlaceSearch({
         enterKeyHint="search"
         spellCheck={false}
       />
-      {isOpen && (hasList || landmarks.state.status !== 'ready') && (
+      {isOpen && (hasList || isSourcePending) && (
         <PlaceSearchResults
           id={listId}
           rows={rows}
           activeIndex={activeIndex}
           landmarks={landmarks.state}
+          areas={areas}
+          spots={spots}
           onPick={search.handlePick}
           onRetry={landmarks.retry}
         />
@@ -131,6 +134,7 @@ export function PlaceSearch({
           {search.emptyMessage}
         </p>
       )}
+      {renderAfterResults?.(query)}
       {/*
         Mounted for as long as the search is, so a screen reader hears its text change; a live
         region inserted with its text already in is often not read at all.

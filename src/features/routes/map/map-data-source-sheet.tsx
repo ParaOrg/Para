@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { IconButton } from '@/design-system/primitives/icon-button';
+import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { useDialogFocus } from '@/shared/hooks/use-dialog-focus';
 import { useEscape } from '@/shared/hooks/use-escape';
+import { useTabLoop } from '@/shared/hooks/use-tab-loop';
 import { CloseIcon } from '@/shared/ui/route-icons';
 import { motionOf, prefersReducedMotion, SINK } from '@/shared/utils/motion';
 
 import type { MapCredit } from './map-attribution';
 
 import './map-data-source-sheet.css';
+
+/** What a page puts in the sheet above its credits, given the sheet's own close (it slides down). */
+export type SheetChildren = (close: () => void) => ReactNode;
 
 interface MapDataSourceSheetProps {
   /** The map's credits, from mapCredits: one row each, in its order. */
@@ -20,6 +25,8 @@ interface MapDataSourceSheetProps {
   onClose: () => void;
   /** Once the sheet has slid down and gone: the opener unmounts it. */
   onClosed: () => void;
+  /** What the sheet holds above the credits: the public map's What's new row. */
+  children?: SheetChildren;
 }
 
 /** If the slide down never ends (a hidden page), the sheet goes all the same. */
@@ -27,13 +34,18 @@ const SINK_GIVE_UP_MS = 1000;
 
 /**
  * The map's credits (Figma 4494:10177), on the public map and the contributor page: a
- * BottomSheetConfiguration, "Map Data Source", over the map dimmed in
- * Background/surface-transparent. Each row is a link out, in a new tab. It
- * holds the keyboard while open, as a dialog does: focus goes into it, Tab
- * goes round inside it, and focus goes back to the ⓘ when it closes. It slides up from below the
- * screen as it opens and back down as it closes (map-data-source-sheet.css).
+ * BottomSheetConfiguration, "Map Data Source", over the map dimmed in Background/surface-transparent.
+ * Each row is a link out, in a new tab; a page may put a row of its own above them (`children`), as
+ * the public map puts What's new. It holds the keyboard while open, as a dialog does: focus goes
+ * into it, Tab goes round inside it, and focus goes back to the ⓘ when it closes. It slides up from
+ * below the screen as it opens and back down as it closes (map-data-source-sheet.css).
  */
-export function MapDataSourceSheet({ credits, onClose, onClosed }: MapDataSourceSheetProps) {
+export function MapDataSourceSheet({
+  credits,
+  onClose,
+  onClosed,
+  children,
+}: MapDataSourceSheetProps) {
   const sheetRef = useRef<HTMLElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -87,6 +99,8 @@ export function MapDataSourceSheet({ credits, onClose, onClosed }: MapDataSource
     sink.finished.then(gone, gone);
   }, [isClosing, onClose, onClosed]);
   useEscape(close, !isClosing);
+  // The contributor app's Back closes it as ✕ does, sliding down.
+  useBackLayer(!isClosing, close);
 
   // A tap anywhere but the sheet, on the dimmed map, closes it: on the tap's click, so the
   // same tap ends on the scrim and presses nothing under it. Not the click that opened it,
@@ -103,25 +117,7 @@ export function MapDataSourceSheet({ credits, onClose, onClosed }: MapDataSource
   }, [close]);
 
   // Tab goes round inside the sheet, from its last link to ✕ and back.
-  useEffect(() => {
-    const sheet = sheetRef.current;
-    if (!sheet) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
-      const stops = [...sheet.querySelectorAll<HTMLElement>('a, button')];
-      const first = stops.at(0);
-      const last = stops.at(-1);
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet)) {
-        e.preventDefault();
-        last?.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first?.focus();
-      }
-    };
-    sheet.addEventListener('keydown', handleKeyDown);
-    return () => sheet.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  useTabLoop(sheetRef, 'a, button');
 
   return (
     <>
@@ -151,7 +147,11 @@ export function MapDataSourceSheet({ credits, onClose, onClosed }: MapDataSource
             onClick={close}
           />
         </div>
-        <ul className="flex flex-col px-4 pt-2 pb-[max(2rem,env(safe-area-inset-bottom))]">
+        {children && (
+          // eslint-disable-next-line react-hooks/refs -- close is handed over for a tap to call later, never called while the sheet renders
+          <div className="px-4 pt-2">{children(close)}</div>
+        )}
+        <ul className="flex flex-col px-4 pt-2 pb-[max(2rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))]">
           {credits.map((credit) => (
             <li key={credit.href} className="border-border-primary not-last:border-b-0-6">
               <CreditLink credit={credit} />

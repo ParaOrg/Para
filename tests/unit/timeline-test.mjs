@@ -4,30 +4,38 @@
 // 2026-09-28.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/timeline-test.mjs
-import { test } from 'node:test';
+import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  SAME_HINTUAN_M,
-  labelGroups,
-  placeBoxes,
-  placeSummary,
-} from '../../src/features/routes/model/places.ts';
+import { SAME_HINTUAN_M, labelGroups, placeBoxes } from '../../src/features/routes/model/places.ts';
+import { placeSummary } from '../../src/features/studio/panels/place-summary.ts';
 import {
   drawnFromTheEnd,
   timelineFor,
-  hintuansAlong,
   orderLinked,
 } from '../../src/features/routes/model/timeline.ts';
+import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
+import { travelEndsOf } from '../../src/features/routes/model/beside-source.ts';
 import { directionLine } from '../../src/features/routes/model/routes.ts';
-import { rideCut, routeTimeline, rowStops } from '../../src/features/routes/model/ride.ts';
-import { otherRoutesFrom, sharingAnEnd } from '../../src/features/routes/model/departures.ts';
+import { rideCut, routeTimeline } from '../../src/features/routes/model/ride.ts';
+import { rowBeyond, rowStops } from '../../src/features/routes/model/row-stops.ts';
+import { sharingAnEnd } from '../../src/features/routes/model/departures.ts';
+import { otherRoutesFrom } from '../../src/features/routes/model/other-routes.ts';
 import { haversine, lineLength } from '../../src/shared/utils/geo.ts';
 import { fileURLToPath } from 'node:url';
 import { readPublished } from '../../scripts/checks/check-map-data.mjs';
 
-/** The committed map, every line in full: the index and its lines/ (check-map-data.mjs). */
-const published = () =>
-  readPublished(fileURLToPath(new URL('../../public/data/index.v4.json', import.meta.url))).file;
+/**
+ * The committed map, every line in full: the index and its lines/ (check-map-data.mjs). Each line
+ * keeps what its file brought with it, as the app's reader does (fetch-line.ts): the beside stops a
+ * ride is cut at.
+ */
+const published = () => {
+  const { file } = readPublished(
+    fileURLToPath(new URL('../../public/data/index.v4.json', import.meta.url)),
+  );
+  for (const v of file.directions) if (v.shape) keepLinePass(v.shape, v);
+  return file;
+};
 
 let n = 0;
 const box = (name, informal = null, kind = 'hintuan') => ({
@@ -92,7 +100,11 @@ test('what a place is made of: one hintuan, its boxes mini stops', () => {
 test('the committed map: no direction lists the same hintuan twice in a row', () => {
   const m = published();
   for (const v of m.directions) {
-    const rows = labels(hintuansAlong(directionLine(v), m.hotspots, v.route).map((a) => a.hotspot));
+    const rows = labels(
+      hintuansAlong(directionLine(v), m.hotspots, v.route, travelEndsOf(v, m.hotspots)).map(
+        (a) => a.hotspot,
+      ),
+    );
     rows.forEach((r, i) => assert.notEqual(r, rows[i - 1], `${v.name}: ${r} twice`));
   }
 });
@@ -202,6 +214,17 @@ test('each mini stop the line passes is a get-off dot, at the middle of its own 
   assert.equal(rideCut(vr(LINE), RIDE_HOTSPOTS, 'far').endHotspotId, 'far');
 });
 
+test('another place between two boxes of one place: each of its rows rides to its own box', () => {
+  // As Novaliches → Tala passes SM Fairview's terminal, Mindanao Avenue Station, then SM Fairview's
+  // babaan: the card lists SM Fairview twice, and its first row must not ride past the station.
+  const split = [...RIDE_HOTSPOTS, mini('station', 0.0175, 'Station')];
+  const first = rideCut(vr(LINE), split, 'near');
+  assert.equal(first.endHotspotId, 'near');
+  assert.ok(Math.abs(first.metres - 1.5 * KM) < 30, `${first.metres}`);
+  assert.equal(rideCut(vr(LINE), split, 'far').endHotspotId, 'far');
+  assert.ok(rideCut(vr(LINE), split, 'station').metres < rideCut(vr(LINE), split, 'far').metres);
+});
+
 test('a line drawn from the far end is cut on the leaving side', () => {
   const r = rideCut(vr([...LINE].reverse()), RIDE_HOTSPOTS, 'near');
   assert.equal(r.endHotspotId, 'far');
@@ -247,7 +270,7 @@ test('the committed map: every trip-card row cuts, forward, short of the whole',
   assert.ok(rows > 0, 'no rows on the committed map');
 });
 
-// Where each row's dot sits on the map (src/features/routes/model/ride.ts, rowStops): the
+// Where each row's dot sits on the map (src/features/routes/model/row-stops.ts, rowStops): the
 // dots along every lit route, a jeepney's as a train's (the owner's ask of
 // 2026-10-12), each where its pick would pop, so the pick replaces it in place.
 test('a dot per row, where its pick would pop; a row whose box the line misses at its own point', () => {
@@ -289,6 +312,17 @@ test('a dot per row, where its pick would pop; a row whose box the line misses a
   );
 });
 
+test('a stop named past an end is the card’s row of its place, or none: a terminal there is no row', () => {
+  const hall = { ...box('Quezon City Hall'), id: 'hall' };
+  const hallFar = { ...box('Quezon City Hall'), id: 'hall-far' };
+  const nha = { ...box('NHA Interchange', null, 'terminal'), id: 'nha' };
+  const hotspots = [hall, hallFar, nha];
+  const rows = { before: [], after: [{ id: 'hall', label: 'Quezon City Hall', kind: 'hintuan' }] };
+  const stop = (boxIds) => ({ id: boxIds[0], boxIds, label: '', at: [0, 0], paled: false });
+  assert.equal(rowBeyond(stop(['hall-far', 'hall']), rows, hotspots), 'hall', 'by its place');
+  assert.equal(rowBeyond(stop(['nha']), rows, hotspots), null);
+});
+
 test('the committed map: every trip-card row has its dot, in order, where its pick pops', () => {
   const m = published();
   let rows = 0;
@@ -306,7 +340,7 @@ test('the committed map: every trip-card row has its dot, in order, where its pi
       `${v.name}: a dot per row, in order`,
     );
     for (const s of stops) {
-      assert.deepEqual(s.at, rideCut(v, m.hotspots, s.id).at, `${v.name}: ${s.label}`);
+      assert.deepEqual(s.at, rideCut(v, m.hotspots, s.id)?.at, `${v.name}: ${s.label}, cut there`);
     }
     rows += stops.length;
   }
@@ -394,7 +428,7 @@ test("a place's boxes on its HintuanCard: terminals first, then hintuans, in dra
   );
 });
 
-// "Other routes" under a trip (src/features/routes/model/departures.ts, otherRoutesFrom).
+// "Other routes" under a trip (src/features/routes/model/other-routes.ts, otherRoutesFrom).
 /** As `both`, drawn: a line of two points each way. */
 const drawn = (id, head, tail) =>
   both(id, head, tail).map((v) => ({
@@ -416,9 +450,9 @@ const OUT = [
 ];
 
 test('other routes: one direction of each other drawn route leaving where the trip starts', () => {
-  assert.deepEqual(idsOf(otherRoutesFrom(OUT, OUT[0])), ['smTala-back', 'talaNova2', 'talaSm']);
+  assert.deepEqual(idsOf(otherRoutesFrom(OUT, OUT[0], [])), ['smTala-back', 'talaNova2', 'talaSm']);
   assert.deepEqual(
-    idsOf(otherRoutesFrom(OUT, OUT[1])),
+    idsOf(otherRoutesFrom(OUT, OUT[1], [])),
     ['novaBs', 'talaNova2-back'],
     'the way back starts at Novaliches',
   );
@@ -426,9 +460,59 @@ test('other routes: one direction of each other drawn route leaving where the tr
 
 test('other routes: none where none leave, or the file carries no ends', () => {
   const far = [...OUT, ...drawn('far', 'x', 'y')];
-  assert.deepEqual(idsOf(otherRoutesFrom(far, far.at(-2))), []);
+  assert.deepEqual(idsOf(otherRoutesFrom(far, far.at(-2), [])), []);
   const old = [...drawn('a', undefined, undefined), ...drawn('b', undefined, undefined)];
-  assert.deepEqual(idsOf(otherRoutesFrom(old, old[0])), []);
+  assert.deepEqual(idsOf(otherRoutesFrom(old, old[0], [])), []);
+});
+
+// Novaliches is one place of several boxes, each written "Novaliches" on the ground (placeKey).
+const NOVALICHES = [
+  { id: 'jordan', name: 'Novaliches Jordan Plains', informal: 'Novaliches' },
+  { id: 'bayan', name: 'Bayan 7/11', informal: 'Novaliches' },
+  { id: 'palengke', name: 'Novaliches Palengke', informal: 'Novaliches' },
+  { id: 'smNova', name: 'SM City Novaliches', informal: null }, // another place
+];
+/** As `drawn`, with its way back still a slot. */
+const drawnOut = (id, head, tail) =>
+  drawn(id, head, tail).map((v) => (v.reversed ? { ...v, shape: null } : v));
+const AT_NOVA = [
+  ...drawn('novaPhilcoa', 'jordan', 'philcoa'), // the trip
+  ...drawn('novaBlum', 'jordan', 'blum'), // out of the same box
+  ...drawn('bskNova', 'bsk', 'bayan'), // drawn into another box of the place
+  ...drawn('talaNova', 'tala', 'palengke'), // into a third
+  ...drawnOut('xNova', 'x', 'palengke'), // its way out of Novaliches still a slot
+  ...drawn('within', 'jordan', 'bayan'), // both ends in Novaliches
+  ...drawn('cubaoFairview', 'cubao', 'fairview'), // passes Novaliches, ends elsewhere
+  ...drawn('smNovaCubao', 'smNova', 'cubao'), // another place of a like name
+];
+const atNova = (id) => AT_NOVA.find((v) => v.id === id);
+
+test('other routes: every other route with an end at any box of the place, leaving it, once', () => {
+  assert.deepEqual(
+    otherRoutesFrom(AT_NOVA, atNova('novaPhilcoa'), NOVALICHES).map((v) => v.id),
+    ['novaBlum', 'bskNova-back', 'talaNova-back', 'within'],
+  );
+  assert.deepEqual(
+    otherRoutesFrom(AT_NOVA, atNova('novaPhilcoa-back'), NOVALICHES).map((v) => v.id),
+    [],
+    'the way back leaves Philcoa: none there',
+  );
+  assert.deepEqual(
+    idsOf(otherRoutesFrom(AT_NOVA, atNova('bskNova-back'), NOVALICHES)),
+    ['novaBlum', 'novaPhilcoa', 'talaNova-back', 'within'],
+    'from another box of the place, the same rows, its own route left out',
+  );
+});
+
+test('other routes: Novaliches → Philcoa lists every route out of Novaliches', () => {
+  const { file } = readPublished(
+    fileURLToPath(new URL('../../public/data/index.v6.json', import.meta.url)),
+  );
+  const trip = file.directions.find((v) => v.name === 'Novaliches → Philcoa');
+  assert.ok(trip, 'Novaliches → Philcoa is published');
+  const names = otherRoutesFrom(file.directions, trip, file.hotspots).map((v) => v.name);
+  for (const name of ['Novaliches → Blumentritt', 'Novaliches → Bagong Silang Kanan 5'])
+    assert.ok(names.includes(name), `${name} in ${names.join(', ')}`);
 });
 
 // Review of 2026-10-03, finding 17: two hintuans met on one segment tied on
@@ -461,10 +545,12 @@ test('two hintuans on one segment are listed in the order the line reaches them'
     [121, 14.7],
     [121 + 30 * m, 14.7],
   ];
-  const along = hintuansAlong(line, [box('far', 20), box('near', 5)], {
-    mode: 'jeepney',
-    routeCode: null,
-  });
+  const along = hintuansAlong(
+    line,
+    [box('far', 20), box('near', 5)],
+    { mode: 'jeepney', routeCode: null },
+    undefined,
+  );
   assert.deepEqual(
     along.map((a) => a.hotspot.id),
     ['near', 'far'],
@@ -516,6 +602,14 @@ test("the card's timeline, read from the links, puts two on one segment in the o
 // The cheap-phone plan, step 16 (b), 2026-10-04: travelLine's line turned
 // round is made once per line array and kept (ride.ts, reversedOf).
 import { travelLine } from '../../src/features/routes/model/ride.ts';
+import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
+import { besideReader } from '../../src/features/routes/model/beside-source.ts';
+import { keepLinePass } from '../../src/features/routes/model/published-pass.ts';
+
+// The line files' reader of beside stops (ADR 0013), as the public page has it once a trip's
+// timeline is fetched: a ride to a row the line stops at beside its box is cut where its file says.
+before(() => setBeside(besideReader(null)));
+after(() => setBeside(null));
 
 test('step 16 (b): a line drawn from the far end, turned round once and kept; the same as before; a new line, turned anew', () => {
   const file = published();

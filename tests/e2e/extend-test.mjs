@@ -7,15 +7,18 @@
 // where its jeep starts to where it joins: each click goes in just ahead of
 // the join point, never after the line's last point. The Extend button itself
 // is behind sign-in (it is an owner's card action), so this starts from the
-// state it leaves: a draft holding the saved line's second half, with the
+// state it leaves: a draft holding the saved line from a fixed vertex on, with the
 // join at its first point. The draft is the same one a reload restores.
 import { chromium } from 'playwright';
-import { BASE, harness, waitForSource } from './lib/harness.mjs';
+import { BASE, harness, waitForMapSettled, waitForSource } from './lib/harness.mjs';
+import { SUBJECT_LINES } from './fixtures/route-tables.mjs';
+import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const { check, tally } = harness();
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const overviews = watchOverviews(page);
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript(() => {
@@ -29,14 +32,16 @@ await page.goto(`${BASE}/studio/?e2e=1`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
 if ((await waitForSource(page, 'saved-routes')).length === 0)
   throw new Error('no saved routes arrived in 20 s');
-const line = await page.evaluate(async () => {
-  const fs = (await window.__src('saved-routes')).features;
-  return fs.sort((a, b) => b.geometry.coordinates.length - a.geometry.coordinates.length)[0]
-    .geometry.coordinates;
-});
+// The pinned subject line (lib/subject-line.mjs): the same roads every run.
+const subject = subjectLine(
+  await page.evaluate(async () => (await window.__src('saved-routes')).features),
+  overviews,
+);
+const line = subject.geometry.coordinates;
+assertNoOverview(overviews, subject.properties.id, 'extending its road vertices');
 check('a saved line to extend', line.length > 60, `${line.length} vertices`);
 
-const mid = Math.floor(line.length / 2);
+const mid = centreIndex(line);
 const join = line[mid];
 const kept = line.slice(mid);
 const draft = {
@@ -49,26 +54,37 @@ const draft = {
 };
 await page.evaluate((d) => localStorage.setItem('para.draft.v1', JSON.stringify(d)), draft);
 await page.reload({ waitUntil: 'load' });
-await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
+await waitForMapSettled(page);
 const readDraft = () =>
   page.evaluate(() => JSON.parse(localStorage.getItem('para.draft.v1') ?? 'null'));
 const same = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+// The map's height when the router's answers (fixtures/osrm/answers.json) were recorded: the
+// window's 800 less a 48 px bar above it.
+const RECORDED_MAP_HEIGHT = 752;
 // Frame some points. fitBounds reads a pair as [south-west, north-east]; two
-// points the other way round make a box around the whole planet.
+// points the other way round make a box around the whole planet. Its zoom
+// follows the map's height, and a click a fraction of a pixel off a recorded
+// one asks the router for a point it has no answer for. So the box the points
+// are fitted into stays as tall as it was then, whatever the bar above the map
+// takes: the same zoom, the same clicks.
 const frame = (pts, padding) =>
   page.evaluate(
-    ([pts, padding]) => {
+    ([pts, padding, recordedHeight]) => {
       const xs = pts.map((p) => p[0]),
         ys = pts.map((p) => p[1]);
+      const vertical = padding - (recordedHeight - window.__map.getCanvas().clientHeight) / 2;
       window.__map.fitBounds(
         [
           [Math.min(...xs), Math.min(...ys)],
           [Math.max(...xs), Math.max(...ys)],
         ],
-        { padding, duration: 0 },
+        {
+          padding: { top: vertical, bottom: vertical, left: padding, right: padding },
+          duration: 0,
+        },
       );
     },
-    [pts, padding],
+    [pts, padding, RECORDED_MAP_HEIGHT],
   );
 // The toolbar's count; the draft is removed when the last point goes.
 const pointsShown = async () =>
@@ -182,24 +198,79 @@ check(
 // ------------------------------------------------ follow a saved line, mid-drawing
 // A right-click on a saved line while drawing joins it there and copies the
 // rest of it: for a return trip that meets another route's line and rides it
-// home. Which line is followed depends on the data, so the check is that the
-// drawing now ends where *a* saved line ends, and borrows from that one.
+// home. The points are put down on the pinned followed line (lib/subject-line.mjs),
+// and the check is that the drawing now ends where the line it borrowed from ends.
 await page.evaluate(() => localStorage.removeItem('para.draft.v1'));
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.__map && window.__map.loaded(), null, { timeout: 30000 });
 if ((await waitForSource(page, 'saved-routes')).length === 0)
   throw new Error('no saved routes arrived in 20 s');
-const saved = await page.evaluate(async () =>
-  (await window.__src('saved-routes')).features.map((f) => ({
-    id: f.properties.id,
-    coords: f.geometry.coordinates,
-  })),
+const savedFeatures = await page.evaluate(
+  async () => (await window.__src('saved-routes')).features,
 );
+const saved = savedFeatures.map((f) => ({ id: f.properties.id, coords: f.geometry.coordinates }));
+// B, the right-click, falls on a stretch of the followed line that no other saved line comes
+// within ALONE_M of, so the click can only take that line (a shared road would let the
+// studio follow whichever line it found first there). A, the first point, is before it.
+// Where no line has such a stretch, as on a live run, whose lines copy one another's roads
+// (Extend), B may share its road with lines the click cannot wrongly take: one running the other
+// way (the studio takes the line running the drawing's way, lineToFollow in
+// studio/drawing/borrow.ts), or one drawn in full too, since the checks below compare the drawing
+// with whichever line the click borrowed.
+const ALONE_M = 40;
+/** Least turn, in degrees, from one line's way to another's for the click to pass it over. */
+const OTHER_WAY_DEG = 135;
+const bearing = ([aLng, aLat], [bLng, bLat]) =>
+  (Math.atan2((bLng - aLng) * Math.cos((aLat * Math.PI) / 180), bLat - aLat) * 180) / Math.PI;
+const turn = (from, to) => Math.abs(((((to - from) % 360) + 540) % 360) - 180);
+const M_PER_DEG = 111_320;
+const metresTo = ([lng, lat], [aLng, aLat], [bLng, bLat]) => {
+  const k = Math.cos((lat * Math.PI) / 180);
+  const [ax, ay, bx, by] = [(aLng - lng) * k, aLat - lat, (bLng - lng) * k, bLat - lat];
+  const [dx, dy] = [bx - ax, by - ay];
+  const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + t * dx, ay + t * dy) * M_PER_DEG;
+};
+// B's index on a line: its first point from 30% to 90% of the way along that is ALONE_M from
+// every other saved line, else the first whose road only lines the click cannot wrongly take
+// share, or -1. A live run follows a line that has one (lib/subject-line.mjs).
+const aloneIndex = (feature) => {
+  const coords = feature.geometry.coordinates;
+  const others = saved.filter((s) => s.id !== feature.properties.id);
+  const passes = (p, way, o) =>
+    o.coords.every(
+      (c, j) =>
+        j === 0 ||
+        metresTo(p, o.coords[j - 1], c) > ALONE_M ||
+        (way !== null && turn(way, bearing(o.coords[j - 1], c)) >= OTHER_WAY_DEG),
+    );
+  const isAlone = (p) => others.every((o) => passes(p, null, o));
+  const isUnmistaken = (p, i) =>
+    i + 1 < coords.length &&
+    others.every((o) => overviews.get(o.id) === null || passes(p, bearing(p, coords[i + 1]), o));
+  const first = Math.floor(coords.length * 0.3);
+  const within = (i) => i >= first && i < coords.length * 0.9;
+  const alone = coords.findIndex((p, i) => within(i) && isAlone(p));
+  return alone >= 0 ? alone : coords.findIndex((p, i) => within(i) && isUnmistaken(p, i));
+};
+const followedLine = subjectLine(
+  savedFeatures,
+  overviews,
+  SUBJECT_LINES.followed,
+  (f) => aloneIndex(f) >= 0,
+);
+const toFollow = followedLine.geometry.coordinates;
+assertNoOverview(overviews, followedLine.properties.id, "extend's point-for-point follow check");
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
 await page.getByRole('menuitem', { name: /Routes/ }).click();
 await page.waitForTimeout(300);
-const A = line[Math.floor(line.length * 0.1)];
-const B = line[Math.floor(line.length * 0.3)];
+const iB = aloneIndex(followedLine);
+if (iB < 0)
+  throw new Error(
+    `no stretch of ${followedLine.properties.id} is ${ALONE_M} m from every other line the click could take`,
+  );
+const A = toFollow[Math.max(0, iB - Math.floor(toFollow.length * 0.2))];
+const B = toFollow[iB];
 await frame([A, B], 200);
 await page.waitForTimeout(800);
 const [Ax, Ay] = await px(A);
@@ -262,7 +333,9 @@ check(
 // line's points unless it fell on one, then runs on the line's own points to
 // its end. Compared whole, joined as the studio joins it: its last segment
 // may hold fewer than 20 points, whose first then came twice in a flat list
-// (on 2026-09-29, a6dc5193's last segment has 19, 2eed1668's 12).
+// (on 2026-09-29, a6dc5193's last segment has 19, 2eed1668's 12). It assumes the
+// saved-routes geometry is the line's drawing, true only for a line with no
+// overview: hence the followed line is pinned to one (fixtures/route-tables.mjs).
 const followedPart = joined(d.segments.slice(1)).slice(1);
 check(
   'the followed part is that line, point for point',

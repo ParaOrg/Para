@@ -1,4 +1,4 @@
-import type { BorrowPart } from '@/features/routes/model/direction-schema';
+import type { BorrowPart } from '@/features/routes/model/direction-row-schema';
 import type { TransportMode } from '@/features/routes/model/routes';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 

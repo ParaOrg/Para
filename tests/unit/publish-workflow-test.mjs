@@ -2,7 +2,10 @@
 // runner's disk while third-party code runs: the checkout keeps no
 // credential, the install runs no package's scripts, and only the step that
 // checks the key is set and the step that pushes ever read the secret
-// (.github/workflows/publish-map.yml).
+// (.github/workflows/publish-map.yml). The signboards go up to R2 before the commit, and
+// only that step reads the bucket's secrets. And the copy onto staging carries only the files
+// the publish writes (write-files.mjs's dataPaths) but the signboards, which staging gets from
+// R2 through production (ADR 0016), never the rest of public/data.
 //
 //   node --test tests/unit/publish-workflow-test.mjs
 import { test } from 'node:test';
@@ -50,4 +53,46 @@ test('the commit step deletes the key however the step ends', () => {
   assert.match(commit, /trap 'rm -f "\$key"[^']*' EXIT/);
   assert.match(commit, /GIT_SSH_COMMAND=/);
   assert.match(commit, /StrictHostKeyChecking=yes/);
+});
+
+test('the signboards go up to R2 before the commit, and only that step reads their secrets', () => {
+  const names = STEPS.map((step) => step.match(/name: (.+)/)?.[1]);
+  const checks = names.indexOf('Check the older indexes');
+  const upload = names.indexOf('Upload the signboards to R2');
+  const commit = names.indexOf('Commit if the map changed');
+  assert.ok(checks >= 0 && upload >= 0 && commit >= 0, 'the three steps are there');
+  assert.ok(
+    checks < upload && upload < commit,
+    'the upload sits between the checks and the commit',
+  );
+  assert.match(STEPS[upload], /scripts\/publish\/upload-boards\.sh/);
+  assert.doesNotMatch(STEPS[upload], /continue-on-error|\bif:/);
+  // The upload's exit code reaches the step through its pipe only with pipefail, which GitHub
+  // sets when the shell is declared as bash.
+  assert.match(WORKFLOW, /\ndefaults:\n {2}run:\n {4}shell: bash\n/);
+  assert.doesNotMatch(STEPS[upload], /shell:/);
+  const readers = STEPS.filter((step) => step.includes('secrets.SIGNBOARDS_R2_')).map(
+    (step) => step.match(/name: (.+)/)?.[1],
+  );
+  assert.deepEqual(readers, ['Upload the signboards to R2']);
+  assert.doesNotMatch(WORKFLOW, /toJSON\(secrets\)|secrets\[/);
+});
+
+test('staging is given the files the publish writes but the signboards, and no other data', async () => {
+  const { dataPaths } = await import('../../scripts/publish/write-files.mjs');
+  const root = '/repo';
+  const { signboards, ...copied } = dataPaths(root);
+  assert.ok(signboards, 'the publish still writes the signboards');
+  const written = Object.values(copied)
+    .map((path) => path.slice(root.length + 1))
+    .sort();
+  const commit = stepNamed('Commit if the map changed');
+  const list = /published_paths=\(([^)]*)\)/.exec(commit)?.[1];
+  assert.ok(list, 'the commit step names the published paths');
+  assert.deepEqual(list.trim().split(/\s+/).sort(), written);
+  // The copy onto staging and the files it removes read that list, never public/data whole:
+  // landmarks, footbridges, establishments and Overture reach staging before main.
+  assert.match(commit, /checkout "\$published" -- "\$\{published_paths\[@\]\}"/);
+  assert.match(commit, /--diff-filter=D HEAD~1 HEAD -- "\$\{published_paths\[@\]\}"/);
+  assert.doesNotMatch(commit, /checkout "\$published" -- public\/data\b/);
 });

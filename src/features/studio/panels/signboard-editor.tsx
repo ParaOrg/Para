@@ -1,8 +1,12 @@
 import { useId, useRef, useState } from 'react';
 
-import { wayWord } from '@/features/routes/model/departures';
+import { VICE_VERSA, wayWord } from '@/features/routes/model/departures';
 import type { Direction } from '@/features/routes/model/routes';
+import { cn } from '@/shared/utils/cn';
 
+import { pickSvgs } from './signboard-files';
+import { SignboardItem } from './signboard-item';
+import { useSignboardDrop } from './use-signboard-drop';
 import * as live from '../data/signboards';
 
 /** What the editor does with the bucket and the row; the live ones unless a story passes its own. */
@@ -12,11 +16,10 @@ export type SignboardCalls = Pick<
 >;
 
 /**
- * The editor's Signboard for one direction, uploaded as SVG. Under the trip
- * card's facts, for the direction on show — SWITCH brings up the other way's.
- * Its look is the studio's own; there is no Figma design for it. Each board as
- * the public card shows it, 40 tall at its own width, with ‹ to move it earlier
- * and ✕ to take it off; "Add SVG" sends one or more, each cleaned first.
+ * The editor's Signboard for one direction, uploaded as SVG. Under the trip card's facts, for the
+ * direction on show — SWITCH brings up the other way's. Its look is the studio's own; there is no
+ * Figma design for it. Each board as the public card shows it, 40 tall at its own width, with ‹ to
+ * move it earlier and ✕ to take it off; "Add SVG" sends one or more, each cleaned first.
  * `onChanged` reloads the directions, so the card above shows the new list.
  */
 export function SignboardEditor({
@@ -34,7 +37,8 @@ export function SignboardEditor({
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const heading = useId();
-  const way = wayWord(direction.reversed, [direction]);
+  const word = wayWord([direction]); // A loop's or a train's word, else the glossary's for the way.
+  const way = word !== VICE_VERSA ? word : direction.reversed ? 'Pabalik' : 'Papunta';
 
   // Another direction, or the list read again: the boards as they stand, set
   // during render against the ones last shown.
@@ -71,57 +75,48 @@ export function SignboardEditor({
     }
   };
 
-  const add = (files: FileList | null) => {
-    const picked = [...(files ?? [])];
-    if (input.current) input.current.value = '';
-    if (!picked.length) return;
-    void run((now, step) => live.addSignboards(direction.id, now, picked, step, addSignboard));
+  // A drop skips the input's `accept`, so the button's picks and the drop's go through one filter.
+  const add = (files: File[]) => {
+    const { svgs, notice } = pickSvgs(files);
+    if (!svgs.length) return setProblem(notice);
+    void run((now, step) => {
+      setProblem(notice);
+      return live.addSignboards(direction.id, now, svgs, step, addSignboard);
+    });
   };
+  const { isDragging, dropProps } = useSignboardDrop(add, busy);
 
   return (
     <section
       data-testid="signboard-editor"
       aria-labelledby={heading}
       aria-busy={busy}
-      className="flex w-full flex-col gap-2 px-3 pb-4 font-sn-pro"
+      {...dropProps}
+      className={cn(
+        'flex w-full flex-col gap-2 rounded-lg px-3 pb-4 font-sn-pro',
+        isDragging &&
+          'bg-brand-surface-pale outline-2 -outline-offset-2 outline-brand-surface outline-dashed',
+      )}
     >
       <h3 id={heading} className="text-sm/5 font-medium text-content-tertiary">
         Signboard · {way}
+        {isDragging && ' · Drop SVG to add'}
       </h3>
       {names.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
           {names.map((n, i) => (
-            <li
+            <SignboardItem
               key={n}
-              data-testid="signboard-item"
-              className="flex items-center gap-1 rounded-lg bg-surface-secondary p-1"
-            >
-              <img
-                src={signboardUrl(n)}
-                alt={`Signboard ${i + 1}`}
-                className="block h-10 w-auto max-w-full"
-              />
-              {i > 0 && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void run((now) => moveSignboardEarlier(direction.id, now, n))}
-                  aria-label={`Move signboard ${i + 1} earlier`}
-                  className="rounded-md px-1.5 py-1 text-sm text-content-tertiary hover:bg-surface-tertiary disabled:opacity-60"
-                >
-                  ‹
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void run((now) => removeSignboard(direction.id, now, n))}
-                aria-label={`Remove signboard ${i + 1}`}
-                className="rounded-md px-1.5 py-1 text-sm text-content-error hover:bg-surface-error disabled:opacity-60"
-              >
-                ✕
-              </button>
-            </li>
+              src={signboardUrl(n)}
+              position={i + 1}
+              isBusy={busy}
+              onMoveEarlier={
+                i > 0
+                  ? () => void run((now) => moveSignboardEarlier(direction.id, now, n))
+                  : undefined
+              }
+              onRemove={() => void run((now) => removeSignboard(direction.id, now, n))}
+            />
           ))}
         </ul>
       ) : (
@@ -137,7 +132,7 @@ export function SignboardEditor({
           {busy ? 'Saving…' : 'Add SVG'}
         </button>
         <span className="text-xs text-content-quaternary">
-          SVG, up to 100 kB. Outline the text before exporting.
+          Drag SVGs here or add them. Up to 100 kB each; outline the text before exporting.
         </span>
       </div>
       <input
@@ -147,7 +142,11 @@ export function SignboardEditor({
         accept=".svg,image/svg+xml"
         multiple
         hidden
-        onChange={(e) => add(e.currentTarget.files)}
+        onChange={(e) => {
+          const picked = [...(e.currentTarget.files ?? [])];
+          e.currentTarget.value = '';
+          if (picked.length) add(picked);
+        }}
       />
       {problem && (
         <p role="alert" className="text-sm text-content-error">

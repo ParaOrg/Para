@@ -1,9 +1,10 @@
 // The contributor page's Account and History, driven by a phone signed in to an account: Account,
 // opened from the Account tab on Ready, shows the name, the email and the Commute Statistics
-// (get_my_stats), with Account settings inside it, and History is a tab of its own; Account settings changes the name
-// and number through set_profile, and Logout asks first and signs this phone out only. History lists
-// the account's uploads from the database, whichever phone sent them, merged with this phone's
-// own, and Remove works on any the account owns. Supabase is the in-memory stand-in
+// (get_my_stats), with History (Your recordings) and Account settings inside it; Account settings
+// changes the name and number through set_profile, and Logout asks first and signs this phone out
+// only. Ready's toolbar is the app's tabs: Map, a link to the public map, Record and Account.
+// History lists the account's uploads from the database, whichever phone sent them, merged with
+// this phone's own, and Remove works on any the account owns. Supabase is the in-memory stand-in
 // (lib/fake-contributions.mjs): every request to *.supabase.co lands there, and one it does not
 // know fails the run, so nothing reaches a real project.
 //
@@ -72,7 +73,7 @@ database.users.set(EDITOR_ID, {
  * A phone signed in to the account, on the shared database; `signedIn: false` has no session,
  * and `userId` signs in as another user (the editor).
  */
-async function phone({ signedIn = true, userId = ACCOUNT_ID } = {}) {
+async function phone({ signedIn = true, userId = ACCOUNT_ID, search = '' } = {}) {
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 },
     deviceScaleFactor: 2,
@@ -99,20 +100,29 @@ async function phone({ signedIn = true, userId = ACCOUNT_ID } = {}) {
   );
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`${BASE}/contribute/`, { waitUntil: 'load' });
+  await page.goto(`${BASE}/contribute/${search}`, { waitUntil: 'load' });
   return { page, fake, errors };
 }
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
-/** Ready's Account tab, in the toolbar under Start tracking: the way into Account. */
+/**
+ * The Account tab, in the toolbar under Start tracking: the way into Account. A button on Ready,
+ * and on History, where it is marked and takes History back to Account.
+ */
 const accountTab = (page) =>
   page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'Account' });
-/** The History tab, on Ready or on Account. */
-const historyTab = (page) =>
-  page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: 'History' });
-/** History, from Ready's History tab. */
+/** Account's Your recordings row: the way into History, which lives inside Account. */
+const yourRecordings = (page) => button(page, 'Your recordings');
+/** History, from Account's Your recordings, by way of the Account tab unless Account shows. */
 const openHistory = async (page) => {
-  await historyTab(page).click();
+  const isShowing = async (name) =>
+    (await page.getByRole('heading', { level: 1, name, exact: true }).count()) === 1;
+  if (await isShowing('History')) return;
+  if (!(await isShowing('Account'))) {
+    await accountTab(page).click();
+    await page.getByRole('heading', { level: 1, name: 'Account', exact: true }).waitFor();
+  }
+  await yourRecordings(page).click();
 };
 /** The tab focus is on, if focus is on one. */
 const focusedTab = (page) =>
@@ -215,13 +225,23 @@ async function seed(page, id, name, upload) {
   const { page, fake, errors } = await phone();
   await start(page).waitFor({ timeout: 30000 });
   const tab = await accountTab(page).boundingBox();
+  const toolbar = page.getByRole('navigation', { name: 'Screens' });
+  const tabs = await toolbar.evaluate((nav) => ({
+    order: [...nav.querySelectorAll('[data-tab]')].map((each) => each.dataset.tab).join(),
+    marked: [...nav.querySelectorAll('[aria-current="page"]')].map(
+      (each) => `${each.tagName} ${each.textContent}`,
+    ),
+  }));
   check(
-    'Ready has the History and Account tabs over Start, and no Account or History button elsewhere',
+    'Ready has the app tabs over Start: the Map link, Record marked, then Account; no History button anywhere',
     !!tab &&
+      tabs.order === 'map,record,account' &&
+      (await toolbar.getByRole('link', { name: 'Map', exact: true }).getAttribute('href')) ===
+        '/' &&
+      JSON.stringify(tabs.marked) === '["SPAN Record"]' &&
       (await page.getByRole('button', { name: 'Account' }).count()) === 1 &&
-      (await button(page, 'History').count()) === 1 &&
-      (await historyTab(page).count()) === 1,
-    JSON.stringify({ tab }),
+      (await page.getByRole('button', { name: 'History' }).count()) === 0,
+    JSON.stringify({ tab, ...tabs }),
   );
   await shot(page, '1-ready');
 
@@ -240,42 +260,86 @@ async function seed(page, id, name, upload) {
 
   await openHistory(page);
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
+  const markedOnHistory = await page
+    .getByRole('navigation', { name: 'Screens' })
+    .evaluate((nav) =>
+      [...nav.querySelectorAll('[aria-current="page"]')].map(
+        (each) => `${each.tagName} ${each.textContent}`,
+      ),
+    );
   check(
-    'History is a tab like Account: no Back, the toolbar with History marked, Record and Account beside it',
+    'History, inside Account: no Back, no History tab, Account marked and a button back to Account, Record beside it',
     (await button(page, 'Back').count()) === 0 &&
-      (await page
-        .getByRole('navigation', { name: 'Screens' })
-        .locator('[aria-current="page"]')
-        .textContent()) === 'History' &&
-      (await toolbarRecord(page).count()) === 1 &&
-      (await accountTab(page).count()) === 1,
+      (await page.locator('nav[aria-label="Screens"] [data-tab="history"]').count()) === 0 &&
+      JSON.stringify(markedOnHistory) === '["BUTTON Account"]' &&
+      (await toolbarRecord(page).count()) === 1,
+    JSON.stringify(markedOnHistory),
   );
   await toolbarRecord(page).click();
   await start(page).waitFor();
   await page
-    .waitForFunction(() => document.activeElement?.textContent === 'History', null, {
+    .waitForFunction(() => document.activeElement?.textContent === 'Account', null, {
       timeout: 5000,
     })
     .catch(() => {});
   check(
-    "Ready's History tab opens History; its Record tab returns to Ready, focus on the History tab",
-    (await page.evaluate(() => location.hash)) === '' && (await focusedTab(page)) === 'History',
+    "Account's Your recordings opens History; its Record tab returns to Ready, focus on the Account tab, the way it came",
+    (await page.evaluate(() => location.hash)) === '' && (await focusedTab(page)) === 'Account',
   );
 
   const isOnAccount = async () =>
     (await page.getByRole('heading', { level: 1, name: 'Account' }).count()) === 1 &&
     (await page.evaluate(() => location.hash)) === '#profile';
-  await accountTab(page).click();
-  await page.getByRole('heading', { level: 1, name: 'Account' }).waitFor();
-  await historyTab(page).click();
+  await openHistory(page);
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
   await accountTab(page).click();
   await page.getByRole('heading', { level: 1, name: 'Account' }).waitFor();
+  check("  History's Account tab returns to Account", await isOnAccount());
+  // A hold on Account over History: slid far above the bar it is called off and History stays;
+  // let go where it was held, it closes History as a tap does.
+  await yourRecordings(page).click();
+  await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
+  await page.waitForTimeout(600);
+  const heldTab = await accountTab(page).boundingBox();
+  const holdAccountTo = async (endY) => {
+    if (!heldTab) return;
+    const x = heldTab.x + heldTab.width / 2;
+    await page.mouse.move(x, heldTab.y + heldTab.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(450);
+    await page.mouse.move(x, endY, { steps: 5 });
+    await page.mouse.up();
+  };
+  await holdAccountTo((heldTab?.y ?? 0) - 200);
+  await page.waitForTimeout(800);
   check(
-    "  Account's History tab opens History; History's Account tab returns to Account",
-    await isOnAccount(),
+    '  a hold on Account over History slid far above the bar is called off: History stays',
+    (await page.getByRole('heading', { level: 1, name: 'History' }).count()) === 1,
+    await page.evaluate(() => location.hash),
   );
-  await historyTab(page).click();
+  await holdAccountTo((heldTab?.y ?? 0) + (heldTab?.height ?? 0) / 2);
+  await page
+    .getByRole('heading', { level: 1, name: 'Account' })
+    .waitFor({ timeout: 5000 })
+    .catch(() => {});
+  check(
+    '  let go on Account where it was held, History closes to Account',
+    await isOnAccount(),
+    await page.evaluate(() => location.hash),
+  );
+  // The browser's Back walks the same way: History to Account, then Account to Record.
+  await yourRecordings(page).click();
+  await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
+  await page.goBack();
+  await page.getByRole('heading', { level: 1, name: 'Account' }).waitFor();
+  const isBackOnAccount = await isOnAccount();
+  await page.goBack();
+  await start(page).waitFor();
+  check(
+    '  Back on History returns to Account, and Back on Account to Record',
+    isBackOnAccount && (await page.evaluate(() => location.hash)) === '',
+  );
+  await openHistory(page);
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
   await page.reload({ waitUntil: 'load' });
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor({ timeout: 30000 });
@@ -285,6 +349,14 @@ async function seed(page, id, name, upload) {
     '  after a reload on #history, Record returns to Ready',
     (await page.evaluate(() => location.hash)) === '',
   );
+  // Reloaded, History was not opened from Account this page load: its Account tab still goes there.
+  await openHistory(page);
+  await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
+  await page.reload({ waitUntil: 'load' });
+  await page.getByRole('heading', { level: 1, name: 'History' }).waitFor({ timeout: 30000 });
+  await accountTab(page).click();
+  await page.getByRole('heading', { level: 1, name: 'Account' }).waitFor();
+  check('  after a reload on #history, its Account tab goes to Account', await isOnAccount());
   await openHistory(page);
   await page.getByText('No recordings yet.').waitFor({ timeout: 15000 });
   await button(page, 'Record a route').click();
@@ -500,55 +572,83 @@ async function seed(page, id, name, upload) {
   await start(page).waitFor({ timeout: 30000 });
   const heading = (name) => page.getByRole('heading', { level: 1, name });
   // Each screen's code fetched once, so the moves below are the moves a phone makes after its first.
-  await historyTab(page).click();
+  await openHistory(page);
   await heading('History').waitFor();
-  await accountTab(page).click();
-  await heading('Account').waitFor();
   await toolbarRecord(page).click();
   await start(page).waitFor();
   await page.waitForTimeout(600);
 
-  /** What is moving 60 ms into a move: the view transition's parts and the toolbar's pill. */
+  /**
+   * What is moving once a move has begun: the view transition's parts and the toolbar's pill. The
+   * look waits for the transition's first frame rather than a fixed time after the tap, since on a
+   * busy machine the move starts later (32–36 ms after the tap alone, 44–55 ms beside another suite).
+   * A move that never starts is read after two seconds, as it stands, and its checks fail.
+   */
   const midMove = async (tap) => {
     await tap.click();
-    await page.waitForTimeout(60);
-    return page.evaluate(() => ({
-      direction: document.documentElement.dataset.tabMotion ?? null,
-      parts: document
-        .getAnimations()
-        .map((a) => a.effect?.pseudoElement)
-        .filter(Boolean),
-      pill: document
-        .getAnimations()
-        .some(
-          (a) =>
-            a.effect?.target?.getAttribute?.('aria-hidden') === 'true' &&
-            a.effect.target.parentElement?.classList.contains('tab-toolbar'),
-        ),
-    }));
+    return page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const since = performance.now();
+          const look = () => {
+            const animations = document.getAnimations();
+            const parts = animations.map((a) => a.effect?.pseudoElement).filter(Boolean);
+            if (parts.length === 0 && performance.now() - since < 2000) {
+              requestAnimationFrame(look);
+              return;
+            }
+            resolve({
+              direction: document.documentElement.dataset.tabMotion ?? null,
+              parts,
+              pill: animations.some(
+                (a) =>
+                  a.effect?.target?.getAttribute?.('aria-hidden') === 'true' &&
+                  a.effect.target.parentElement?.classList.contains('tab-toolbar'),
+              ),
+            });
+          };
+          look();
+        }),
+    );
   };
-  const toHistory = await midMove(historyTab(page));
+  const toAccount = await midMove(accountTab(page));
   check(
-    'Record to History: History slides in from the right over the map, and the pill slides to its tab',
-    toHistory.direction === 'forward' &&
-      toHistory.parts.includes('::view-transition-new(tab-screen)') &&
-      !toHistory.parts.includes('::view-transition-old(tab-screen)') &&
-      toHistory.pill,
-    JSON.stringify(toHistory),
+    'Record to Account: Account slides in from the right over the map, and the pill slides to its tab',
+    toAccount.direction === 'forward' &&
+      toAccount.parts.includes('::view-transition-new(tab-screen)') &&
+      !toAccount.parts.includes('::view-transition-old(tab-screen)') &&
+      toAccount.pill,
+    JSON.stringify(toAccount),
   );
   check(
     '  focus is on its heading at once, not after the move',
+    (await page.evaluate(() => document.activeElement?.textContent)) === 'Account',
+  );
+  await page.waitForTimeout(400);
+  const toHistory = await midMove(yourRecordings(page));
+  check(
+    '  Account to History, inside Account: History comes in from the right as Account goes out to the left, the pill staying under Account',
+    toHistory.direction === 'forward' &&
+      toHistory.parts.includes('::view-transition-new(tab-screen)') &&
+      toHistory.parts.includes('::view-transition-old(tab-screen)') &&
+      !toHistory.pill,
+    JSON.stringify(toHistory),
+  );
+  check(
+    '  focus is on History heading at once, not after the move',
     (await page.evaluate(() => document.activeElement?.textContent)) === 'History',
   );
   await page.waitForTimeout(400);
-  const toAccount = await midMove(accountTab(page));
+  const fromHistory = await midMove(accountTab(page));
   check(
-    '  History to Account: Account comes in from the right as History goes out to the left',
-    toAccount.direction === 'forward' &&
-      toAccount.parts.includes('::view-transition-new(tab-screen)') &&
-      toAccount.parts.includes('::view-transition-old(tab-screen)'),
-    JSON.stringify(toAccount),
+    "  History's Account tab goes back: Account comes in from the left as History goes out to the right",
+    fromHistory.direction === 'back' &&
+      fromHistory.parts.includes('::view-transition-new(tab-screen)') &&
+      fromHistory.parts.includes('::view-transition-old(tab-screen)') &&
+      !fromHistory.pill,
+    JSON.stringify(fromHistory),
   );
+  await heading('Account').waitFor();
   await page.waitForTimeout(400);
   const toSettings = await midMove(button(page, 'Account settings'));
   check(
@@ -622,18 +722,19 @@ async function seed(page, id, name, upload) {
     JSON.stringify(noMove),
   );
 
-  // Three taps faster than a move: each lands, and the last one is where the phone ends up.
-  await historyTab(page).click();
-  await page.waitForTimeout(40);
+  // Three taps faster than a move, between the page's two tabs: each lands, and the last one is
+  // where the phone ends up.
   await accountTab(page).click();
   await page.waitForTimeout(40);
-  await historyTab(page).click();
+  await toolbarRecord(page).click();
+  await page.waitForTimeout(40);
+  await accountTab(page).click();
   await page.waitForTimeout(600);
   check(
-    'taps faster than the moves land where the last one points: History, nothing else on top',
-    (await page.evaluate(() => location.hash)) === '#history' &&
-      (await heading('History').count()) === 1 &&
-      (await heading('Account').count()) === 0 &&
+    'taps faster than the moves land where the last one points: Account, nothing else on top',
+    (await page.evaluate(() => location.hash)) === '#profile' &&
+      (await heading('Account').count()) === 1 &&
+      (await heading('History').count()) === 0 &&
       (await page.evaluate(
         () => document.getAnimations().filter((a) => a.effect?.pseudoElement).length,
       )) === 0,
@@ -641,7 +742,7 @@ async function seed(page, id, name, upload) {
 
   // Less motion asked for: the screens and the pill just switch.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await accountTab(page).click();
+  await toolbarRecord(page).click();
   await page.waitForTimeout(40);
   const reduced = await page.evaluate(() =>
     document
@@ -651,9 +752,9 @@ async function seed(page, id, name, upload) {
       )
       .map((a) => a.effect?.pseudoElement || a.effect?.target?.tagName),
   );
-  await heading('Account').waitFor();
+  await start(page).waitFor();
   check(
-    'with less motion asked for, nothing slides or fades: Account just shows',
+    'with less motion asked for, nothing slides or fades: Record just shows, and the pill with it',
     reduced.length === 0,
     JSON.stringify(reduced),
   );
@@ -670,10 +771,8 @@ async function seed(page, id, name, upload) {
   await start(page).waitFor({ timeout: 30000 });
   const heading = (name) => page.getByRole('heading', { level: 1, name });
   // Each screen's code fetched once, so the moves below are a phone's after its first.
-  await historyTab(page).click();
+  await openHistory(page);
   await heading('History').waitFor();
-  await accountTab(page).click();
-  await heading('Account').waitFor();
   await toolbarRecord(page).click();
   await start(page).waitFor();
 
@@ -732,32 +831,33 @@ async function seed(page, id, name, upload) {
 
   await movesOver();
   const onRecord = await toolbarInk();
-  // The two moves from Record, where the screen exists only in the new page, and the moves
-  // between screens and back to Record as controls.
+  // The move from Record, where the screen exists only in the new page; History inside Account,
+  // where both screens are in the move; and the moves back to Account and to Record as controls.
   const ink = {
-    recordToHistory: await inkHalfway(historyTab(page)),
-    historyToAccount: await inkHalfway(accountTab(page)),
-    accountToHistory: await inkHalfway(historyTab(page)),
-    historyToRecord: await inkHalfway(toolbarRecord(page)),
     recordToAccount: await inkHalfway(accountTab(page)),
-    accountToRecord: await inkHalfway(toolbarRecord(page)),
+    accountToHistory: await inkHalfway(yourRecordings(page)),
+    historyToRecord: await inkHalfway(toolbarRecord(page)),
   };
+  // History again, to leave it the other way: back to Account, then Account to Record.
+  await openHistory(page);
+  await heading('History').waitFor();
+  ink.historyToAccount = await inkHalfway(accountTab(page));
+  ink.accountToRecord = await inkHalfway(toolbarRecord(page));
   const isInSight = (halfway) => halfway > 0.7 * onRecord;
   const said = JSON.stringify({ onRecord, ...ink });
   check(
-    'Record to History: halfway through the move the toolbar is in sight, not under History',
-    isInSight(ink.recordToHistory),
-    said,
-  );
-  check(
-    '  Record to Account: halfway, the toolbar is in sight too',
+    'Record to Account: halfway through the move the toolbar is in sight, not under Account',
     isInSight(ink.recordToAccount),
     said,
   );
   check(
-    '  and between History and Account, and back to Record from each, as before',
+    '  Account to History, inside Account: halfway, the toolbar is in sight too',
+    isInSight(ink.accountToHistory),
+    said,
+  );
+  check(
+    '  and History back to Account, and back to Record from each, as before',
     isInSight(ink.historyToAccount) &&
-      isInSight(ink.accountToHistory) &&
       isInSight(ink.historyToRecord) &&
       isInSight(ink.accountToRecord),
     said,
@@ -842,6 +942,10 @@ async function seed(page, id, name, upload) {
     null,
     { timeout: 15000, polling: 100 },
   );
+  // Account first, its own opening done: what is timed and watched below is History's alone.
+  await accountTab(page).click();
+  await page.getByRole('heading', { level: 1, name: 'Account', exact: true }).waitFor();
+  await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
   // A mid-range phone: four times slower than this machine.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -984,11 +1088,9 @@ async function seed(page, id, name, upload) {
   const { page, errors } = await phone();
   await start(page).waitFor({ timeout: 30000 });
   const heading = (name) => page.getByRole('heading', { level: 1, name });
-  // Each tab once, as a phone has after its first minute.
-  await historyTab(page).click();
+  // Each screen once, as a phone has after its first minute.
+  await openHistory(page);
   await heading('History').waitFor();
-  await accountTab(page).click();
-  await heading('Account').waitFor();
   await toolbarRecord(page).click();
   await start(page).waitFor();
   // Every tap's tab, from where it landed (a tap mid-move lands on the page, not the tab), and
@@ -1024,20 +1126,12 @@ async function seed(page, id, name, upload) {
   });
   const cdp = await page.context().newCDPSession(page);
   const points = {};
-  for (const name of ['record', 'history', 'account']) {
+  for (const name of ['record', 'account']) {
     const box = await page.locator(`nav[aria-label="Screens"] [data-tab="${name}"]`).boundingBox();
     points[name] = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   }
-  const RUN = [
-    'history',
-    'account',
-    'history',
-    'record',
-    'account',
-    'record',
-    'history',
-    'account',
-  ];
+  // Back and forth between the page's two tabs: Map is another page, and History is inside Account.
+  const RUN = ['account', 'record', 'account', 'record', 'account', 'record', 'account'];
   // A tap every 150 ms: the run's pace, not a wait on the page.
   const TAP_EVERY_MS = 150;
   for (const name of RUN) {
@@ -1177,7 +1271,7 @@ async function seed(page, id, name, upload) {
   database.rows.delete(GONE_ID);
 }
 
-// ------------------------------- the pill glides from tab to tab, two over included
+// ---------------- the pill glides from tab to tab, and stays under Account over History
 {
   const { page, errors } = await phone();
   await start(page).waitFor({ timeout: 30000 });
@@ -1240,12 +1334,22 @@ async function seed(page, id, name, upload) {
     isBetween(toRecord, 'account', 'record'),
     JSON.stringify(toRecord),
   );
-  const toHistory = await pillPartway(historyTab(page));
+  // History is inside Account, which stays marked over it: the pill has nowhere to go.
+  await accountTab(page).click();
+  await heading('Account').waitFor();
+  const toHistory = await pillPartway(yourRecordings(page));
   await heading('History').waitFor();
   check(
-    '  Record to History: a quarter in, the pill is between them',
-    isBetween(toHistory, 'record', 'history'),
+    '  Account to History: a quarter in, the pill stays under Account',
+    Math.abs(toHistory.pill - toHistory.account) <= 1,
     JSON.stringify(toHistory),
+  );
+  const historyToRecord = await pillPartway(toolbarRecord(page));
+  await start(page).waitFor();
+  check(
+    '  History to Record: a quarter in, the pill is between Account and Record',
+    isBetween(historyToRecord, 'account', 'record'),
+    JSON.stringify(historyToRecord),
   );
   check('  no page errors', errors.length === 0, errors.join(' | '));
   await page.context().close();
@@ -1399,16 +1503,16 @@ async function seed(page, id, name, upload) {
   };
   const isBetween = (value, a, b) => value > Math.min(a, b) + 4 && value < Math.max(a, b) - 4;
 
-  const shows = { history: () => heading('History'), record: () => start(page) };
+  const shows = { account: () => heading('Account'), record: () => start(page) };
   for (const [drift, to, from] of [
-    [9, 'history', 'record'],
-    [12, 'record', 'history'],
+    [9, 'account', 'record'],
+    [12, 'record', 'account'],
   ]) {
     const seen = await driftedTap(to, drift, from, shows[from]);
     await shows[to]().waitFor();
     const paintedCentre = seen?.painted ? (seen.painted.from + seen.painted.to) / 2 : null;
     check(
-      `${drift === 9 ? '' : '  '}a touch tap that drifts ${drift} px opens ${to === 'history' ? 'History' : 'Record'}, the pill a quarter into its glide between the tabs, not at the end`,
+      `${drift === 9 ? '' : '  '}a touch tap that drifts ${drift} px opens ${to === 'account' ? 'Account' : 'Record'}, the pill a quarter into its glide between the tabs, not at the end`,
       !!seen &&
         isBetween(seen.pill, seen.tabs[from].left, seen.tabs[to].left) &&
         paintedCentre !== null &&
@@ -1417,7 +1521,7 @@ async function seed(page, id, name, upload) {
     );
   }
 
-  // A burst: History, then Record while the pill is still on its way. Where the pill is as
+  // A burst: Account, then Record while the pill is still on its way. Where the pill is as
   // Record takes its tap, and the glide that follows: read from the pill's own animations, which
   // hold whether or not the page is drawing frames (a move's view transition pauses them).
   await noMove();
@@ -1429,22 +1533,32 @@ async function seed(page, id, name, upload) {
       (event) => {
         if (event.target.closest('[data-tab]')?.dataset.tab !== 'record') return;
         const pill = toolbar.querySelector(':scope > span[aria-hidden]');
+        const account = toolbar.querySelector('[data-tab="account"]');
+        const xOf = (keyframe) => Number(/translateX\(([-\d.]+)px\)/.exec(keyframe.transform)?.[1]);
+        // How far the glide to Account has gone, by its own clock: the check's premise.
+        const toAccount = pill
+          .getAnimations()
+          .find((glide) => xOf(glide.effect.getKeyframes().at(-1)) === account.offsetLeft);
+        const timing = toAccount?.effect.getComputedTiming();
         window.pillAtRecordTap = {
           x: pill.getBoundingClientRect().left - toolbar.getBoundingClientRect().left,
           isGliding: pill.getAnimations().some((glide) => glide.playState === 'running'),
+          progress: timing ? Number(timing.localTime) / Number(timing.duration) : null,
         };
       },
       true,
     );
   });
-  for (const name of ['history', 'record']) {
+  for (const name of ['account', 'record']) {
     const at = await centreOf(name);
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: [{ x: at.x, y: at.y, id: 1 }],
     });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    if (name === 'history') await page.waitForTimeout(120);
+    // A quarter of the way, and well short of Account: a slow runner's delay still leaves it
+    // mid-glide. (At 120 ms the pill is already 87% there on --ease-pill, and arrives ~40 ms later.)
+    if (name === 'account') await page.waitForTimeout(30);
   }
   const turn = await page
     .waitForFunction(
@@ -1452,7 +1566,7 @@ async function seed(page, id, name, upload) {
         const toolbar = document.querySelector('.tab-toolbar');
         const pill = toolbar.querySelector(':scope > span[aria-hidden]');
         const record = toolbar.querySelector('[data-tab="record"]');
-        const history = toolbar.querySelector('[data-tab="history"]');
+        const account = toolbar.querySelector('[data-tab="account"]');
         const xOf = (keyframe) => Number(/translateX\(([-\d.]+)px\)/.exec(keyframe.transform)?.[1]);
         const glides = pill.getAnimations();
         const toRecord = glides.find(
@@ -1462,7 +1576,7 @@ async function seed(page, id, name, upload) {
         return {
           from: Math.round(xOf(toRecord.effect.getKeyframes()[0])),
           to: record.offsetLeft,
-          history: history.offsetLeft,
+          account: account.offsetLeft,
           others: glides.length - 1,
         };
       },
@@ -1473,17 +1587,25 @@ async function seed(page, id, name, upload) {
     .catch(() => null);
   const atTap = await page.evaluate(() => window.pillAtRecordTap ?? null);
   await start(page).waitFor();
+  // The premise: Record is tapped while the glide to Account is well short of it. Past 60% the
+  // spring is near Account and soon over it; a tap that late says nothing of a turn mid-glide, so
+  // it fails as itself, never as the turn.
+  const PREMISE_PROGRESS = 0.6;
+  const isPremiseMet = typeof atTap?.progress === 'number' && atTap.progress <= PREMISE_PROGRESS;
   check(
-    '  a burst, History then Record mid-glide: the pill turns to Record from where it is, the glide to History let go',
-    !!atTap &&
+    '  a burst, Account then Record mid-glide: the pill turns to Record from where it is, the glide to Account let go',
+    isPremiseMet &&
+      !!atTap &&
       atTap.isGliding &&
       !!turn &&
-      // From where it was, give or take the frame before the screen is drawn; never from History,
+      // From where it was, give or take the frame before the screen is drawn; never from Account,
       // where it was headed and not yet.
       Math.abs(turn.from - atTap.x) <= 6 &&
-      turn.from < turn.history &&
+      turn.from < turn.account &&
       turn.others === 0,
-    JSON.stringify({ atTap, turn }),
+    isPremiseMet
+      ? JSON.stringify({ atTap, turn })
+      : `premise not met: Record tapped at ${atTap?.progress == null ? 'no' : Math.round(atTap.progress * 100) + '%'} of the glide to Account  ${JSON.stringify({ atTap, turn })}`,
   );
   check('  no page errors', errors.length === 0, errors.join(' | '));
   await page.context().close();
@@ -1506,8 +1628,8 @@ async function seed(page, id, name, upload) {
   );
   const general = page.locator('section[aria-labelledby="general-heading"]').getByRole('button');
   check(
-    '  General: Account settings and Logout',
-    (await general.allInnerTexts()).join('|') === 'Account settings|Logout',
+    '  General: Your recordings (History), Account settings and Logout',
+    (await general.allInnerTexts()).join('|') === 'Your recordings|Account settings|Logout',
     (await general.allInnerTexts()).join('|'),
   );
 
@@ -1737,6 +1859,14 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
   await page
     .getByRole('heading', { name: 'Welcome Contributor', level: 1 })
     .waitFor({ timeout: 30000 });
+  // Signed out, the page draws no tabs: Sign in's own link is the way back to the map.
+  check(
+    'Sign in has no tabs, and its Go to the map is a link to the public map',
+    (await page.getByRole('navigation', { name: 'Screens' }).count()) === 0 &&
+      (await page
+        .getByRole('link', { name: 'Go to the map', exact: true })
+        .getAttribute('href')) === '/',
+  );
   await field(page, 'Email').fill(ACCOUNT.email);
   await field(page, 'Password').fill(ACCOUNT.password);
   await button(page, 'Sign in').click();
@@ -2385,12 +2515,16 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
   );
   const onRecord = await toolbarBox();
   await watchToolbar();
+  await accountTab(page).click();
+  await page.getByRole('heading', { level: 1, name: 'Account', exact: true }).waitFor();
+  await moveOver();
+  // Only the move into History is watched: Account's own move came before.
   await watchTransition();
-  await openHistory(page);
+  await yourRecordings(page).click();
   await page.getByRole('heading', { name: 'History' }).waitFor();
   const onHistory = await toolbarBox();
   check(
-    'a first tap on History, fetched ahead, slides in the real History: it is drawn by the time the move starts',
+    'a first tap on Your recordings, History fetched ahead, slides in the real History: it is drawn by the time the move starts',
     (await page.evaluate(() => window.__screenAtReady)) === '#history',
     String(await page.evaluate(() => window.__screenAtReady)),
   );
@@ -2489,7 +2623,7 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
   const unavailable = page.getByRole('heading', { name: 'History could not be opened' });
   await unavailable.waitFor({ timeout: 10000 });
   check(
-    "History's code out of reach: the tap shows History could not be opened, with Try again, the page and its toolbar still there",
+    "History's code out of reach: Your recordings shows History could not be opened, with Try again, the page and its toolbar still there",
     (await page.getByRole('button', { name: 'Try again' }).count()) === 1 &&
       (await page.getByRole('navigation', { name: 'Screens' }).count()) === 1,
   );
@@ -2608,20 +2742,23 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
 
   const restingLeft = await pillLeft();
   const start = await hold('record');
-  await slideThrough(start, ['history', 'account', 'history', 'record']);
+  // Over Map, another page, and on to Account before it comes back: only a release opens a tab.
+  await slideThrough(start, ['map', 'account', 'record']);
   await letGo();
   check(
-    'held and slid along the toolbar and back to Record, it lets go where it started: still on Record',
-    (await isOn('')) && (await marked()) === 'record',
+    'held and slid along the toolbar, over Map and Account, and back to Record, it lets go where it started: still on Record',
+    (await isOn('')) &&
+      (await marked()) === 'record' &&
+      (await page.evaluate(() => location.pathname)) === '/contribute/',
   );
-  await tap('history');
+  await tap('account');
   check(
     '  and the very next tap on another tab opens it: the release kept no click',
-    await opens('#history'),
+    await opens('#profile'),
   );
   await backToRecord();
 
-  await slideThrough(await hold('record'), ['history', 'account']);
+  await slideThrough(await hold('record'), ['account']);
   await letGo();
   check(
     'held on Record and slid to Account, it opens Account on release, the pill under Account',
@@ -2629,7 +2766,7 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
   );
   await backToRecord();
 
-  await hold('history');
+  await hold('account');
   // The pill picked up glides to the finger from the tab it marked: held halfway, it is between.
   const pickedUp = await page.evaluate(() => {
     for (const animation of document.getAnimations()) {
@@ -2641,24 +2778,24 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
     const at = {
       pill: left(bar.firstElementChild),
       record: left(bar.querySelector('[data-tab="record"]')),
-      history: left(bar.querySelector('[data-tab="history"]')),
+      account: left(bar.querySelector('[data-tab="account"]')),
     };
     for (const animation of document.getAnimations()) animation.play();
     return at;
   });
   check(
     '  a still hold on another tab glides the pill there from Record, seen halfway between them',
-    pickedUp.pill > pickedUp.record && pickedUp.pill < pickedUp.history,
+    pickedUp.pill > pickedUp.record && pickedUp.pill < pickedUp.account,
     JSON.stringify(pickedUp),
   );
   await letGo();
   check(
     '  a still hold on another tab, let go there, opens it',
-    (await opens('#history')) && (await marked()) === 'history',
+    (await opens('#profile')) && (await marked()) === 'account',
   );
   await backToRecord();
 
-  await slideThrough(await hold('record'), ['history', 'account']);
+  await slideThrough(await hold('record'), ['account']);
   await letGo('touchCancel');
   await page.waitForFunction(
     (left) => {
@@ -2674,12 +2811,12 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
     (await isOn('')) && (await marked()) === 'record',
   );
 
-  await tap('history');
-  check('  a plain tap on a tab still opens its screen', await opens('#history'));
+  await tap('account');
+  check('  a plain tap on a tab still opens its screen', await opens('#profile'));
   await backToRecord();
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await slideThrough(await hold('record'), ['history']);
+  await slideThrough(await hold('record'), ['account']);
   await letGo('touchCancel');
   const pillAnimations = await bar.evaluate(
     (element) =>
@@ -2767,7 +2904,7 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
     return inFlight;
   };
 
-  // A quick load shows none: History and Account open on what loads at once, with no flash.
+  // A quick load shows none: Account and History open on what loads at once, with no flash.
   // "Quick" is by the page's own clock, held still while the loads are on their way: a slow
   // runner takes longer in real time, but the 300 ms timer cannot fire before the data is in.
   {
@@ -2779,15 +2916,7 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
     await page.clock.install();
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
     const heldAt = await page.evaluate(() => performance.now());
-    await openHistory(page);
-    await runHeldUntil(
-      page,
-      inFlight,
-      async () =>
-        (await page.getByRole('heading', { level: 1, name: 'History' }).count()) === 1 &&
-        (await page.locator('[aria-busy="true"]').count()) === 0,
-    );
-    await toolbarRecord(page).click();
+    // Account first, then History from its Your recordings, the way a phone goes.
     await accountTab(page).click();
     const statsIn = page
       .getByRole('region', { name: 'Commute Statistics' })
@@ -2798,11 +2927,19 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
       async () =>
         (await statsIn.count()) === 1 && (await page.locator('[aria-busy="true"]').count()) === 0,
     );
+    await yourRecordings(page).click();
+    await runHeldUntil(
+      page,
+      inFlight,
+      async () =>
+        (await page.getByRole('heading', { level: 1, name: 'History' }).count()) === 1 &&
+        (await page.locator('[aria-busy="true"]').count()) === 0,
+    );
     const heldFor = (await page.evaluate(() => performance.now())) - heldAt;
     // Then time moves on past the delay: a timer the loads left behind would show a skeleton now.
     await page.clock.runFor(1000);
     check(
-      'a load quicker than 300 ms shows no skeleton, on History or on Account',
+      'a load quicker than 300 ms shows no skeleton, on Account or on History',
       heldFor < 300 && (await page.evaluate(() => window.__sawSkeleton)) === false,
       JSON.stringify({ heldFor }),
     );
@@ -2815,6 +2952,34 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
     fake.stats = SOME_STATS;
     await page.goto(`${BASE}/contribute/?slowload`, { waitUntil: 'load' });
     await start(page).waitFor({ timeout: 30000 });
+    // Account: the profile card and the stats' tiles, the same height as what replaces them.
+    await accountTab(page).click();
+    const card = page.locator('[aria-busy="true"]').filter({ hasText: 'Loading your account' });
+    await card.waitFor({ timeout: 5000 });
+    await page.waitForTimeout(600);
+    const stats = page.getByRole('region', { name: 'Commute Statistics' });
+    const loading = {
+      seen: await seenSkeletons(page),
+      card: (await card.boundingBox())?.height,
+      stats: (await stats.boundingBox())?.height,
+    };
+    await shot(page, '5-account-skeleton');
+    await stats.getByText('Total time').waitFor({ timeout: 10000 });
+    const loaded = {
+      seen: await seenSkeletons(page),
+      card: (await page.getByText(ACCOUNT.email).locator('..').locator('..').boundingBox())?.height,
+      stats: (await stats.boundingBox())?.height,
+    };
+    check(
+      '?slowload: Account: the profile card and the stats shimmer while they load, then their content takes the same room',
+      loading.seen > 10 &&
+        loaded.seen === 0 &&
+        Math.abs(loading.card - loaded.card) < 1 &&
+        Math.abs(loading.stats - loaded.stats) < 2,
+      JSON.stringify({ loading, loaded }),
+    );
+
+    // History, from Account's Your recordings: its list's skeletons.
     await openHistory(page);
     const list = page.locator('[data-history-skeleton]');
     await list.waitFor({ timeout: 5000 });
@@ -2827,9 +2992,9 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
         null,
     }));
     const historyShimmers = await shimmers(page);
-    await shot(page, '5-history-skeleton');
+    await shot(page, '6-history-skeleton');
     check(
-      '?slowload: History shows four card skeletons, shimmering, in a busy region that says "Loading your rides"',
+      '  History, from Your recordings, shows four card skeletons, shimmering, in a busy region that says "Loading your rides"',
       history.cards === 4 &&
         history.busy &&
         history.said === 'Loading your rides' &&
@@ -2840,34 +3005,6 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
     check(
       '  and once the uploads are in, the skeleton is gone and nothing is busy',
       (await seenSkeletons(page)) === 0 && (await page.locator('[aria-busy="true"]').count()) === 0,
-    );
-
-    // Account: the profile card and the stats' tiles, the same height as what replaces them.
-    await toolbarRecord(page).click();
-    await accountTab(page).click();
-    const card = page.locator('[aria-busy="true"]').filter({ hasText: 'Loading your account' });
-    await card.waitFor({ timeout: 5000 });
-    await page.waitForTimeout(600);
-    const stats = page.getByRole('region', { name: 'Commute Statistics' });
-    const loading = {
-      seen: await seenSkeletons(page),
-      card: (await card.boundingBox())?.height,
-      stats: (await stats.boundingBox())?.height,
-    };
-    await shot(page, '6-account-skeleton');
-    await stats.getByText('Total time').waitFor({ timeout: 10000 });
-    const loaded = {
-      seen: await seenSkeletons(page),
-      card: (await page.getByText(ACCOUNT.email).locator('..').locator('..').boundingBox())?.height,
-      stats: (await stats.boundingBox())?.height,
-    };
-    check(
-      '  Account: the profile card and the stats shimmer while they load, then their content takes the same room',
-      loading.seen > 10 &&
-        loaded.seen === 0 &&
-        Math.abs(loading.card - loaded.card) < 1 &&
-        Math.abs(loading.stats - loaded.stats) < 2,
-      JSON.stringify({ loading, loaded }),
     );
 
     // Less motion asked for: the shapes stand still.
@@ -2889,6 +3026,87 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
     );
     check('  no page errors', errors.length === 0, errors.join(' | '));
   }
+}
+
+// --------------------------- the phone's Back on Account's questions (the Android app)
+// Back on a question before something that cannot be undone is its safe answer: nothing done,
+// and focus back where it was. Back as BackPlugin.java hands it to the page, through a
+// development build's `?e2e` hook (navigation/use-android-back.ts).
+{
+  const BACK_ID = 'ffffffff-0000-4000-8000-000000000004';
+  database.users.set(BACK_ID, {
+    email: 'back@example.com',
+    password: 'hunter2hunter2',
+    isAccount: true,
+    profile: { name: 'Back', phone: '+639170000004' },
+  });
+  const { page, fake, errors } = await phone({ userId: BACK_ID, search: '?e2e=1' });
+  await start(page).waitFor({ timeout: 30000 });
+  await page.waitForFunction(() => typeof window.__paraBack === 'function', null, {
+    timeout: 10000,
+  });
+  /** Back, as Android sends it; then the page's next frame. */
+  const back = async () => {
+    await page.evaluate(() => window.__paraBack());
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
+  };
+  const focused = () => page.evaluate(() => document.activeElement?.textContent);
+  const isSignedIn = () => page.evaluate((key) => localStorage.getItem(key) !== null, AUTH_KEY);
+  const gone = (locator) =>
+    locator.waitFor({ state: 'detached', timeout: 5000 }).then(
+      () => true,
+      () => false,
+    );
+
+  await accountTab(page).click();
+  await button(page, 'Logout').click();
+  const logoutSheet = logoutQuestion(page);
+  await logoutSheet.waitFor();
+  await back();
+  check(
+    "the phone's Back on Logout's question is Cancel: still signed in, focus back on Logout",
+    (await gone(logoutSheet)) &&
+      fake.logouts.length === 0 &&
+      (await isSignedIn()) &&
+      (await focused()) === 'Logout' &&
+      (await page.evaluate(() => window.__paraLeaves)) === 0,
+    `${fake.logouts.length} logout(s); focus on ${await focused()}`,
+  );
+
+  await button(page, 'Account settings').click();
+  await page.getByRole('heading', { level: 1, name: 'Account settings' }).waitFor();
+  // The countdown runs on the suite's clock, not the runner's speed.
+  await page.clock.install();
+  await button(page, 'Delete account').click();
+  const deleteScreen = page.getByRole('heading', { level: 1, name: 'Delete account' });
+  await deleteScreen.waitFor();
+  await page.clock.fastForward(5000);
+  await button(page, 'Delete account').waitFor({ timeout: 8000 });
+  await button(page, 'Delete account').click();
+  const deleteSheet = page.getByRole('alertdialog', {
+    name: 'Do you want to delete your account?',
+  });
+  await deleteSheet.waitFor();
+  await back();
+  check(
+    "the phone's Back on Delete account's question is No, I change my mind: nothing deleted, the account there, focus back on Delete account",
+    (await gone(deleteSheet)) &&
+      fake.deleteAccountRequests === 0 &&
+      database.users.has(BACK_ID) &&
+      (await isSignedIn()) &&
+      (await deleteScreen.count()) === 1 &&
+      (await focused()) === 'Delete account',
+    `${fake.deleteAccountRequests} request(s); focus on ${await focused()}`,
+  );
+  await back();
+  check(
+    "  the next Back is the screen's back arrow, to Account settings, still signed in",
+    (await gone(deleteScreen)) &&
+      (await page.getByRole('heading', { level: 1, name: 'Account settings' }).count()) === 1 &&
+      (await isSignedIn()),
+  );
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+  await page.context().close();
 }
 
 await browser.close();

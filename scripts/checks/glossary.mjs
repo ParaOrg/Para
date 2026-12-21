@@ -6,7 +6,7 @@
 //   node scripts/checks/glossary.mjs
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const READ = ['src', 'docs', 'CONTEXT.md'];
@@ -47,7 +47,7 @@ function* filesUnder(path) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { words, skip } = JSON.parse(
     readFileSync(join(root, 'scripts/checks/glossary-words.json'), 'utf8'),
   );

@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import type { HotspotRow } from '@/features/routes/model/hotspots';
+
 import { PlacePicker } from './place-picker';
 import type { Place } from './places';
 
@@ -9,7 +11,7 @@ const place = (label: string): Place => ({
   key: label.toLowerCase(),
   label,
   boxes: [],
-  terminal: null,
+  terminals: [],
 });
 
 const places = [place('SM Fairview'), place('Tala'), place('Lagro')];
@@ -92,4 +94,45 @@ export const Phone: Story = {
   args: ManyPlaces.args,
   parameters: { phone: true },
   globals: { viewport: { value: 'mobile1', isRotated: false } },
+};
+
+/** A terminal at Cubao, as the studio saves one: sample data, no area needed. */
+const cubaoTerminal = (id: string, name: string, lng: number): HotspotRow => ({
+  id,
+  name,
+  informal: 'Cubao',
+  aliases: [],
+  kind: 'terminal',
+  point: { type: 'Point', coordinates: [lng, 14.62] },
+  area: null,
+  note: null,
+  createdAt: '2026-12-15T00:00:00Z',
+});
+
+/**
+ * A place with two terminals: the place, then each by its ground name, so the route can end at
+ * the one its jeeps use. Picking one hands back its id; the place alone, its key.
+ */
+export const TwoTerminals: Story = {
+  args: {
+    value: 'sample-mercury',
+    places: [
+      {
+        ...place('Cubao'),
+        terminals: [
+          cubaoTerminal('sample-mercury', 'Cubao Mercury', 121.053),
+          cubaoTerminal('sample-ejeep', 'EJeep Cubao Terminal', 121.051),
+        ],
+      },
+      place('Tala'),
+    ],
+  },
+  play: async ({ args, canvasElement }) => {
+    const select = within(canvasElement).getByTestId('save-head');
+    await expect(select).toHaveDisplayValue('Cubao · Cubao Mercury');
+    await userEvent.selectOptions(select, 'Cubao · EJeep Cubao Terminal');
+    await expect(args.onChange).toHaveBeenCalledWith('sample-ejeep');
+    await userEvent.selectOptions(select, 'Cubao');
+    await expect(args.onChange).toHaveBeenCalledWith('cubao');
+  },
 };

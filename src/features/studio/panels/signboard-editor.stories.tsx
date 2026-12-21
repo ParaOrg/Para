@@ -19,19 +19,28 @@ const pictures: Record<string, string> = {
   'b.svg': svg('SM', 'FAIRVIEW'),
 };
 
-const direction = (signboards: string[], reversed = false) =>
-  ({
-    id: 'v1',
-    routeId: 'r1',
-    name: null,
-    originTerminal: null,
-    destinationTerminal: null,
-    shape: null,
-    reversed,
-    confidence: 'drawn',
-    route: { id: 'r1' },
-    signboards,
-  }) as unknown as Direction;
+const direction = (signboards: string[], reversed = false): Direction => ({
+  id: 'v1',
+  routeId: 'r1',
+  name: null,
+  originTerminal: null,
+  destinationTerminal: null,
+  shape: null,
+  reversed,
+  confidence: 'drawn',
+  route: {
+    id: 'r1',
+    signboard: null,
+    longName: null,
+    mode: 'jeepney',
+    fareNote: null,
+    headHotspotId: 'h1',
+    tailHotspotId: 'h2',
+    via: null,
+    name: 'Sample route',
+  },
+  signboards,
+});
 
 /** The bucket and the row, in memory: each call answers as the live one does, after a moment. */
 const standIn = (): SignboardCalls => ({
@@ -120,5 +129,31 @@ export const Refused: Story = {
       new File(['hello'], 'note.svg', { type: 'image/svg+xml' }),
     );
     await expect(await canvas.findByRole('alert')).toHaveTextContent('note.svg: Not an SVG file');
+  },
+};
+
+// fireEvent rebuilds `dataTransfer` from its own properties and so loses the files; a DragEvent
+// built here keeps the real DataTransfer.
+const dragEvent = (type: string, ...files: File[]) => {
+  const dataTransfer = new DataTransfer();
+  files.forEach((f) => dataTransfer.items.add(f));
+  return new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+};
+
+/** Files dragged over the section: it shows the drop state, and a drop adds only the SVGs. */
+export const DroppingFiles: Story = {
+  args: { direction: direction([]), calls: standIn() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const section = canvas.getByTestId('signboard-editor');
+    const svgFile = new File(['<svg/>'], 'c.svg', { type: 'image/svg+xml' });
+    const photo = new File(['x'], 'photo.png', { type: 'image/png' });
+    section.dispatchEvent(dragEvent('dragenter', svgFile, photo));
+    await waitFor(() => expect(canvas.getByRole('heading')).toHaveTextContent('Drop SVG to add'));
+    section.dispatchEvent(dragEvent('drop', svgFile, photo));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('skipped photo.png');
+    await waitFor(() => expect(args.onChanged).toHaveBeenCalled());
+    await expect(canvas.getAllByTestId('signboard-item')).toHaveLength(1);
+    await expect(canvas.queryByText(/Drop SVG to add/)).toBeNull();
   },
 };

@@ -24,3 +24,7 @@ Footbridges' ticket 04 (the walk hint) is folded in here.
   - the link for each platform;
   - the hint: a walk that crosses and one that doesn't, a footbridge on either side, none within reach, two roads crossed.
 - **Later, with the design:** stories and a phone-test check; CI green.
+
+## Comments
+
+2026-12-10: two of the three logic parts are built. `walkInWords` (`routes/model/walk-words.ts`) says a walk, and `mapsAppLink` with `mapsPlatformOf` (`routes/model/maps-app-link.ts`) hands it to the phone's maps app, each with unit checks. Android's `geo:` link names only the end, so the app routes from where the commuter is. The footbridge hint is not built. It needs the major roads (trunk, primary, secondary) as data beside `footbridges.v1.json`, which the repo doesn't have yet, and the ticket says to measure its size before it goes near the opening code. That is a build step in `scripts/landmarks/build.sh` and its own change.

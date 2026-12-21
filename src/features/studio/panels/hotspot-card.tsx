@@ -5,10 +5,12 @@ import { SwitchIcon } from '@/features/routes/cards/switch-icon';
 import { drawnDepartures } from '@/features/routes/model/departures';
 import { hotspotLabel, type Hotspot } from '@/features/routes/model/hotspots';
 import type { Livery } from '@/features/routes/model/liveries';
-import { placeSummary, siblingsOf } from '@/features/routes/model/places';
+import { siblingsOf } from '@/features/routes/model/places';
 import type { Direction } from '@/features/routes/model/routes';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
-import { SheetHeader } from '@/shared/ui/sheet-header';
+
+import { placeSummary } from './place-summary';
+import { SheetHeader } from './sheet-header';
 
 interface Props {
   hotspot: Hotspot;
@@ -33,10 +35,7 @@ interface Props {
   hotspots?: readonly Hotspot[];
   /** Show a sibling box on the map: select it and go there. */
   onPickSibling?: (id: string) => void;
-  /**
-   * Buttons along the bottom. The studio passes Edit and Delete when an editor
-   * is signed in.
-   */
+  /** Buttons along the bottom. The studio passes Edit and Delete when an editor is signed in. */
   actions?: ReactNode;
   onClose: () => void;
   /** Kept but not shown, while a trip picked from it is on top: ‹ comes back to it as it was left, every card at rest. */
@@ -70,14 +69,13 @@ export function HotspotCard({
   const siblings = siblingsOf(hotspot, hotspots);
   const byId = new Map(directions.map((v) => [v.id, v]));
   const linked = linkedDirectionIds.map((id) => byId.get(id)).filter((v): v is Direction => !!v);
-  // The routes through here as RouteCards, one way round, by the place each
-  // leaves from, ⇄ for the way back. Both directions of a route are linked to a
-  // box on a two-way road, so each route shows once either way round; a route
-  // linked one way only is a slot the other way, which the RouteCards leave out.
-  // A box on a one-way street, or beside one carriageway, is passed one way
-  // only: then that way is the one shown, and there is nothing to flip to. The
-  // RouteCards list drawn directions only, so for them a way round with nothing
-  // drawn is no way round at all.
+  // The routes through here as RouteCards, one way round, by the place each leaves from: outbound
+  // as drawn (HEAD_FIRST: editors think in drawn directions, not the public map's compass), ⇄ for
+  // the way back. Both directions of a route are linked to a box on a two-way road, so each route
+  // shows once either way round; a route linked one way only is a slot the other way, which the
+  // RouteCards leave out. A box on a one-way street, or beside one carriageway, is passed one way
+  // only: then that way is the one shown, and there is nothing to flip to. The RouteCards list drawn
+  // directions only, so for them a way round with nothing drawn is no way round at all.
   const [flipped, setFlipped] = useState(false);
   const there = drawnDepartures(linked, false).length > 0;
   const backToo = drawnDepartures(linked, true).length > 0;
@@ -200,8 +198,8 @@ export function HotspotCard({
             <RouteCardStack
               routes={linked}
               back={back}
-              selected={routeCards.selected}
-              onSelect={routeCards.onSelect}
+              // The studio's editors keep Selected; the public map's cards open on a tap.
+              selection={{ selected: routeCards.selected, onSelect: routeCards.onSelect }}
               onRoute={onSelectDirection}
               testId="card"
             />

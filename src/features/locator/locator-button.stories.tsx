@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
+
+import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
 
 import { LocatorButton } from './locator-button';
 
@@ -37,7 +39,7 @@ export const TrackedLocationTurned: Story = {
   args: { mode: 'TrackedLocation', heading: 60, 'aria-label': 'Turn the map the way I face' },
 };
 
-/** The camera tilted and turned with the phone: a tap puts north up again. */
+/** The camera turned with the phone: a tap puts north up again. */
 export const TracksTheMapBasedOnCompassFacing: Story = {
   args: { mode: 'TracksTheMapBasedOnCompassFacing', 'aria-label': 'Put north up' },
 };
@@ -56,4 +58,18 @@ export const Pressed: Story = {
       <LocatorButton {...args} mode="TracksTheMapBasedOnCompassFacing" aria-label="Put north up" />
     </div>
   ),
+};
+
+/**
+ * The Special voice's hover and pressed shadows, the filter's own (SPECIAL_SHADOW_LAYER), on the
+ * layer drawn over what the button holds. A story's pointer events set no CSS :hover, so the
+ * look itself under a real mouse is where-test's.
+ */
+export const HoverLook: Story = {
+  args: { mode: 'TrackOwnLocation' },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: 'Show where I am' });
+    const layer = button.querySelector(':scope > span.absolute');
+    await expect(layer?.className).toContain(SPECIAL_SHADOW_LAYER);
+  },
 };

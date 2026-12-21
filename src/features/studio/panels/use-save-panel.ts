@@ -8,16 +8,16 @@ import {
   type DirectionRow,
 } from '@/features/routes/model/routes';
 
+import { returnTripNotes } from './return-trip-notes';
 import { loopSaveRefusal, saveRefusal } from './save-checks';
 import type { SaveIntent } from './save-intent';
 import { useRouteSave } from './use-route-save';
 import { useSaveEnds } from './use-save-ends';
 import { useSaveFacts } from './use-save-facts';
-import { returnTripNotices } from '../drawing/loop-closing';
 import type { Drawing } from '../drawing/use-drawing';
 
 export interface UseSavePanelOptions {
-  draw: Drawing;
+  draw: Pick<Drawing, 'controlPoints' | 'line' | 'segments' | 'borrow' | 'metres' | 'cancel'>;
   /** The direction being edited, when this is an edit rather than a new save. */
   existing: DirectionRow | null;
   /** The parent route, when adding another direction to a route that exists. */
@@ -37,10 +37,10 @@ export interface UseSavePanelOptions {
    * and, in Edit route, for refusing ends another route already has.
    */
   directions?: DirectionRow[];
-  /** Hears the direction a save stored as a draft. */
-  onDrafted?: (directionId: string) => void;
-  /** Hears the direction a publish made published: the map has changed. */
-  onPublished?: (directionId: string) => void;
+  /** Hears the direction a save stored as a draft, and its route. */
+  onDrafted?: (directionId: string, routeId: string) => void;
+  /** Hears the direction published, and its route when this sidebar's save made the draft. */
+  onPublished?: (directionId: string, routeId?: string) => void;
   /** Hears of a place made from the pickers, so the map's own list is read again. */
   onPlaceSaved?: () => void;
 }
@@ -100,10 +100,8 @@ export function useSavePanel({
     isLoop,
     signboard,
   });
-  // A return trip that stops short of where the other way began or ended says so, and saves anyway.
-  const loop = existing
-    ? []
-    : returnTripNotices(directions, route?.id ?? null, hotspots, draw.line, slotReversed);
+  // A return trip short of where the other way began or ended notes it, and saves anyway.
+  const loop = existing ? [] : returnTripNotes(directions, route?.id ?? null, hotspots, draw.line);
   const { busy, error, setError, save } = useRouteSave({
     facts,
     draw,

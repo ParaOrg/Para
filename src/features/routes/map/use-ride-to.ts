@@ -7,6 +7,8 @@ import { lineLength } from '@/shared/utils/geo';
 import { APP_MOVE } from './map-view';
 import { glideFor } from './ride-glide';
 import { useRidePicks } from './use-ride-picks';
+import { restingPitch } from './view-mode';
+import { endLabelsAt } from '../model/end-labels';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
 import { tipOnRide, type TipOnRide } from '../model/loop-tip';
 import { boxTheOtherWay } from '../model/places';
@@ -65,9 +67,8 @@ export function useRideTo(
   // The camera as the first hintuan or end was picked: a second tap on the
   // picked row brings it back. Another row picked meanwhile keeps the first one's;
   // another ride lets it go.
-  const before = useRef<{ center: LngLat; zoom: number; bearing: number; pitch: number } | null>(
-    null,
-  );
+  // Not its tilt: that comes back as the view chosen now (restingPitch), 2D or 3D.
+  const before = useRef<{ center: LngLat; zoom: number; bearing: number } | null>(null);
 
   // A different direction is a different ride, and so is the same one opened
   // again: its picks are let go (useRidePicks), the camera kept for a second
@@ -76,9 +77,8 @@ export function useRideTo(
     before.current = null;
   }, [selected?.id]);
 
-  // The hintuan a jeep's SWITCH carried over: the camera frames the whole ride
-  // as SWITCH does (useSwitchOverview) and never glides in to it. A row picked
-  // after lets it go.
+  // The hintuan a jeep's SWITCH carried over: the camera stays where SWITCH
+  // leaves it and never glides in to it. A row picked after lets it go.
   const carried = useRef<string | null>(null);
 
   const tipId = opts.tipId ?? null;
@@ -118,14 +118,13 @@ export function useRideTo(
       center: [c.lng, c.lat],
       zoom: map.getZoom(),
       bearing: map.getBearing(),
-      pitch: map.getPitch(),
     };
   }, [map]);
   /** The picked row again: the camera back where it was. */
   const goBack = useCallback(() => {
     const was = before.current;
     before.current = null;
-    if (map && was) map.easeTo({ ...was, duration: 700 }, APP_MOVE);
+    if (map && was) map.easeTo({ ...was, pitch: restingPitch(), duration: 700 }, APP_MOVE);
   }, [map]);
 
   /** A hintuan row picks its ride (again puts it back); an end row passes null. */
@@ -168,11 +167,12 @@ export function useRideTo(
   );
 
   /**
-   * An end row: that end picked, and the map gliding in to it as to a picked
-   * hintuan; with no start, the whole ride again. With a start, it is the
-   * ride's end, the start kept, and the camera takes in the ride rather
-   * than gliding (useCardCamera's endOnTrip). A second tap lets it go, the
-   * camera back where it was, as a hintuan's does.
+   * An end row: that end picked, and the map gliding in to its label, on the
+   * route's own box (endLabelsAt), as to a picked hintuan; with no start, the
+   * whole ride again. With a start, it is the ride's end, the start kept, and
+   * the camera takes in the ride rather than gliding (useCardCamera's
+   * endOnTrip). A second tap lets it go, the camera back where it was, as a
+   * hintuan's does.
    */
   const toEnd = useCallback(
     (end: 'from' | 'to') => {
@@ -186,12 +186,12 @@ export function useRideTo(
         return remember();
       }
       if (!map || !selected) return;
-      const line = travelLine(selected, hotspots);
-      if (line.length < 2) return;
+      const labels = endLabelsAt(selected, hotspots);
+      if (!labels) return;
       remember();
       // A loop's two ends are its tip: the glide goes to its dot, not to where the line was drawn from.
       const tipAt = isLoop(selected) && tipId ? rideCut(selected, hotspots, tipId)?.at : undefined;
-      const at = tipAt ?? (end === 'from' ? line[0] : line[line.length - 1]);
+      const at = tipAt ?? labels[end];
       const glide = glideFor(map, at, onGlide.current?.() ?? [0, 0]);
       if (glide) map.easeTo({ ...glide, duration: 700 }, APP_MOVE);
     },

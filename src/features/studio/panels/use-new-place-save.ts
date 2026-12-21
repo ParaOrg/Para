@@ -1,16 +1,11 @@
 import { useRef, useState } from 'react';
 
 import type { Ring } from '@/features/routes/geo/ring';
-import {
-  hotspotLabel,
-  parseAliases,
-  type HotspotKind,
-  type HotspotRow,
-} from '@/features/routes/model/hotspots';
+import type { HotspotKind, HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
-import { hotspotRefusal } from './hotspot-checks';
-import { placeAlreadyNamed } from './places';
+import { hotspotRefusal, newPlaceRefusal } from './hotspot-checks';
+import { parseAliases } from './parse-aliases';
 import { useNearLines } from './use-near-lines';
 import { saveNewPlaceDraft } from '../data/draft-new-place';
 
@@ -53,23 +48,9 @@ export function useNewPlaceSave({ ring, hotspots, directions, onSaved }: UseNewP
       setError('Give the place the name written on the ground.');
       return;
     }
-    // A name already standing is that place: the route would end at its terminal,
-    // wherever it is, so the editor picks it from the list or names this one apart.
-    const named = placeAlreadyNamed(hotspots, { name, informal }, null);
-    if (named) {
-      setError(
-        `${hotspotLabel(named)} is already a place: pick it from the list, or give this one its own name.`,
-      );
-      return;
-    }
-    const refusal = hotspotRefusal({
-      ring,
-      kind,
-      hotspots,
-      hotspotId: null,
-      name,
-      informal,
-    });
+    const refusal =
+      newPlaceRefusal(hotspots, { kind, name, informal }) ??
+      hotspotRefusal({ ring, hotspots, hotspotId: null });
     if (refusal) {
       setError(refusal);
       return;
@@ -88,6 +69,8 @@ export function useNewPlaceSave({ ring, hotspots, directions, onSaved }: UseNewP
         // A terminal's routes are ticked by hand; none is drawn yet to tick.
         directionIds: kind === 'terminal' ? [] : undefined,
         directions: lined,
+        // Every saved hotspot: the new hintuan is linked to the directions it stands beside too.
+        hotspots,
       };
       draftId.current ??= crypto.randomUUID();
       onSaved(await saveNewPlaceDraft(input, draftId.current));

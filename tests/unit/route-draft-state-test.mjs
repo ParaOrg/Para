@@ -150,6 +150,7 @@ test("a hotspot's payload carries its row, the line it is given and its links", 
       note: '',
       ring,
       directions: [],
+      hotspots: [],
     },
     'LRT-1',
   );

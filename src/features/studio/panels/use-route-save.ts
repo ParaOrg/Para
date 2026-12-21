@@ -32,10 +32,10 @@ interface UseRouteSaveOptions {
   >;
   draw: Pick<Drawing, 'controlPoints' | 'segments'>;
   hotspots: HotspotRow[];
-  /** Hears the direction the draft holds, for what was made from it. The map is unchanged until approval. */
-  onDrafted?: (directionId: string) => void;
-  /** Hears the direction a publish made published: the map has changed. */
-  onPublished?: (directionId: string) => void;
+  /** Hears the direction the draft holds and its route, for what was made from it. The map is unchanged until approval. */
+  onDrafted?: (directionId: string, routeId: string) => void;
+  /** Hears the direction a publish made published and its route: the map has changed. */
+  onPublished?: (directionId: string, routeId: string) => void;
 }
 
 /**
@@ -74,7 +74,11 @@ export function useRouteSave({
         borrowedMetres: borrowed > 0 ? Math.round(borrowed) : null,
       };
       newRouteId.current ??= crypto.randomUUID();
-      const { result, directionId } = await saveRouteDraft(input, hotspots, newRouteId.current);
+      const { result, routeId, directionId } = await saveRouteDraft(
+        input,
+        hotspots,
+        newRouteId.current,
+      );
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
@@ -84,11 +88,11 @@ export function useRouteSave({
         const published = await review.mutateAsync({ action: 'publish', draft: result.draft });
         if (published.code !== 'approved')
           throw new Error(`${NOT_PUBLISHED} ${reviewMessage(published)}`);
-        if (onPublished) onPublished(directionId);
+        if (onPublished) onPublished(directionId, routeId);
         else setBusy(null);
         return;
       }
-      if (onDrafted) onDrafted(directionId);
+      if (onDrafted) onDrafted(directionId, routeId);
       else setBusy(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

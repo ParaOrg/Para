@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import { keptFixes } from '@/features/routes/model/ride-recording';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
+import type { RecordingTrail } from './recording-trail';
 import { historyKeys } from '../history/history-keys';
 import { fixOfRow } from '../recorder/recording-fixes';
 import { trailOf } from '../recorder/recording-rules';

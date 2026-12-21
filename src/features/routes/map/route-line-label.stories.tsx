@@ -40,7 +40,7 @@ const wornBy = (className: string, property: 'backgroundColor' | 'color' = 'back
 };
 
 /**
- * SN Pro Medium, 28 tall, never MapLibre's Helvetica Neue: a signed pill's name
+ * Livvic Medium, 28 tall, never MapLibre's Helvetica Neue: a signed pill's name
  * Figma's text-base/Lower/medium, 16, an unsigned one's text-sm/medium, 14.
  */
 const expectFigmaType = async (pill: HTMLElement) => {
@@ -48,7 +48,7 @@ const expectFigmaType = async (pill: HTMLElement) => {
   const isSigned = !!(pill.closest('[data-part="label"]') ?? pill).querySelector(
     '[data-part="start"], [data-part="end"]',
   );
-  await expect(style.fontFamily).toMatch(/^"?SN Pro/);
+  await expect(style.fontFamily).toMatch(/^"?Livvic/);
   await expect(style.fontSize).toBe(isSigned ? '16px' : '14px');
   await expect(style.fontWeight).toBe('500');
   await expect(pill.getBoundingClientRect().height).toBe(28);
@@ -191,5 +191,23 @@ export const LongName: Story = {
     const words = partOf(canvasElement, 'words');
     await expect(words.scrollWidth).toBeGreaterThan(words.clientWidth);
     await expect(partOf(canvasElement, 'end').textContent).toBe('End');
+  },
+};
+
+/**
+ * Over Satellite's photo (the map's container marked by photo-ground.ts): a dark pill with white
+ * words whatever the line, ringed in the line's colour, an E-Jeep's grey here.
+ */
+export const OnThePhoto: Story = {
+  args: { variant: 'default', livery: 'ejeep' },
+  play: async ({ canvasElement }) => {
+    canvasElement.setAttribute('data-photo-ground', '');
+    const pill = partOf(canvasElement, 'name');
+    await expectFigmaType(pill);
+    await expect(getComputedStyle(pill).backgroundColor).toBe(wornBy('bg-surface-inverse'));
+    await expect(getComputedStyle(pill).color).toBe(wornBy('text-content-inverse', 'color'));
+    await expect(getComputedStyle(pill).boxShadow).toContain(
+      wornBy('bg-card-ejeep-surface-border'),
+    );
   },
 };

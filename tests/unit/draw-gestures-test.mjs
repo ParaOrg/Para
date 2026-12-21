@@ -1,7 +1,7 @@
 // The studio drawing pointer's arithmetic (src/features/studio/drawing/draw-gestures.ts):
-// the ids under a tap, the point nearest a finger, the modes round a point,
-// a dragged point's rubber band, and the one router request for the gaps
-// round a moved or put-back point. The handlers that use them are
+// the ids under a tap, the point nearest a finger, when a mouse's press becomes
+// a drag, the modes round a point, a dragged point's rubber band, and the one
+// router request for the gaps round a moved or put-back point. The handlers that use them are
 // studio-phone-test's and the drawing suites'.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/draw-gestures-test.mjs
@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import {
   featureIds,
   gapsAround,
+  isPastDrag,
   modesAround,
   nearestWithin,
   rubberBand,
@@ -129,4 +130,12 @@ test('waitingGapsAround: only the stretches still waiting, as one request', () =
     from: 0,
     modes: ['straight'],
   });
+});
+
+test('isPastDrag: a wobble under the threshold is a click; at it or past it, a drag', () => {
+  const from = { x: 100, y: 100 };
+  assert.equal(isPastDrag(from, { x: 100, y: 100 }, 3), false);
+  assert.equal(isPastDrag(from, { x: 102, y: 101 }, 3), false);
+  assert.equal(isPastDrag(from, { x: 103, y: 100 }, 3), true);
+  assert.equal(isPastDrag(from, { x: 98, y: 97 }, 3), true);
 });

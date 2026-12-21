@@ -13,9 +13,19 @@
  */
 :root {
   --map-safe-top: env(safe-area-inset-top);
+  --map-safe-bottom: env(safe-area-inset-bottom);
 }
 [data-map-box] {
   --map-safe-top: 0px;
+}
+/*
+ * The same for the map's bottom-anchored things and a phone's home bar: 0 inside a map box whose
+ * foot stands on something that already clears the bar (`data-map-foot-box`: the public map
+ * above its App tabs). Readers write `var(--map-safe-bottom,env(safe-area-inset-bottom))`, so a
+ * story drawn without this file still clears the bar.
+ */
+[data-map-foot-box] {
+  --map-safe-bottom: 0px;
 }
 
 html,
@@ -48,11 +58,11 @@ body,
   z-index: 10;
 }
 .maplibregl-ctrl-bottom-left {
-  bottom: env(safe-area-inset-bottom);
+  bottom: var(--map-safe-bottom);
   left: env(safe-area-inset-left);
 }
 .maplibregl-ctrl-bottom-right {
-  bottom: env(safe-area-inset-bottom);
+  bottom: var(--map-safe-bottom);
   right: env(safe-area-inset-right);
 }
 
@@ -70,4 +80,51 @@ body,
  */
 [data-credits-hidden] .maplibregl-ctrl-bottom-left {
   left: calc(env(safe-area-inset-left) + 3rem);
+}
+
+/*
+ * The public map's scale bar stands directly under its ⓘ (MapCreditsDock's top-left corner: 16 in,
+ * 24 down, 28 across; at the top right where the card floats). It is part of the map, so every
+ * card and sheet drawn over the map covers it (z 10 and up), so a raised route
+ * card is never read through it. Over the bare map it stays in sight, at the z 5 of the map's
+ * other controls (the locator's dock, MapViewCorner): the map's own corner is in the page's
+ * stacking, under no layer of its own. While the place search bar shows, it drops with the ⓘ
+ * (`--search-drop`, 0 unless the page sets it), except at the top right, which the bar leaves clear.
+ */
+[data-scale-under-credits] .maplibregl-ctrl-bottom-left {
+  /* The ⓘ's 24 down and 28 across, and 4 under it. */
+  top: calc(
+    var(--map-safe-top, env(safe-area-inset-top)) + var(--spacing) * 14 + var(--search-drop, 0rem)
+  );
+  bottom: auto;
+  left: calc(env(safe-area-inset-left) + var(--spacing) * 4);
+  z-index: 5;
+}
+[data-scale-under-credits] .maplibregl-ctrl-bottom-left .maplibregl-ctrl {
+  margin: 0;
+}
+@container (width >= 64rem) {
+  [data-scale-under-credits] .maplibregl-ctrl-bottom-left {
+    top: calc(var(--map-safe-top, env(safe-area-inset-top)) + var(--spacing) * 14);
+    right: calc(env(safe-area-inset-right) + var(--spacing) * 4);
+    left: auto;
+  }
+}
+
+/*
+ * Where a docked sheet slides to (BottomSheet). Not passed down: a drag writes it each frame, and
+ * an inherited property would restyle everything the sheet holds each time.
+ */
+@property --sheet-y {
+  syntax: '*';
+  inherits: false;
+}
+
+/*
+ * Where the public map's explore cards slide to (useExploreSheet): not passed down either, as a
+ * drag writes it each frame.
+ */
+@property --explore-y {
+  syntax: '*';
+  inherits: false;
 }

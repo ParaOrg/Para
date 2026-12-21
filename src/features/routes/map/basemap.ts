@@ -10,20 +10,22 @@ import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import { basemapStyleUrl } from '@/shared/config/basemap-host';
 import { basemapHost } from '@/shared/config/env';
 
-import { daylightStyle } from './daylight';
+import { dressingsInTime, loadDressings, withLazyDressing } from './dressings-loader';
+import { BASEMAP_STORAGE_KEY, takeEarlyStyle } from './early-style';
 import { withLocationLabels } from './location-labels';
+import { inMapFonts } from './map-fonts';
 import { monochromeStyle } from './monochrome';
+import { PHOTO_LAYER } from './photo-ground';
 import { maskedStyle } from './station-mask';
-import { terrainStyle } from './terrain';
+import { leaveTerrain, terrainStyle } from './terrain';
 
 /**
  * The basemap designs a commuter can choose between: Monochrome, Coloured and
  * Dark (the ids `positron`, `liberty` and `fiord`). All of them are
- * OpenFreeMap's styles (Positron, Liberty, Fiord) over the same tiles, sprite
- * and glyphs, so a switch fetches one small style file
- * and nothing a phone has cached is wasted. They are read from the configured
- * basemap host (shared/config/env.ts): Para's own tiles server, which
- * serves the same three styles pointed at its tiles, or OpenFreeMap itself.
+ * OpenFreeMap's styles (Positron, Liberty, Fiord) over the same tiles, sprite and glyphs, so a
+ * switch fetches one small style file and nothing a phone has cached is wasted. They are read from
+ * the configured basemap host (shared/config/env.ts): Para's own tiles server, which serves the
+ * same three styles pointed at its tiles, or OpenFreeMap itself.
  *
  * Monochrome is the default: Positron, as detailed as its tiles allow and
  * still only grays, so the routes and hotspots painted on top carry all the
@@ -93,17 +95,10 @@ export const BASEMAPS: readonly Basemap[] = [MONOCHROME, COLOUR, FIORD];
 
 export const DEFAULT_BASEMAP = MONOCHROME;
 
-/**
- * Remembered on the device only, and only once a commuter has chosen: one
- * who never touches the control leaves the browser's storage empty, which the
- * commuter test asserts and the no-tracking promise relies on.
- */
-const STORAGE_KEY = 'para.basemap.v1';
-
 /** The remembered design among `offered`; one this page does not offer (the studio's satellite, on the public map) falls back to the default. */
 export function readBasemap(offered: readonly Basemap[]): Basemap {
   try {
-    const id = localStorage.getItem(STORAGE_KEY);
+    const id = localStorage.getItem(BASEMAP_STORAGE_KEY);
     return offered.find((b) => b.id === id) ?? DEFAULT_BASEMAP;
   } catch {
     return DEFAULT_BASEMAP;
@@ -112,8 +107,8 @@ export function readBasemap(offered: readonly Basemap[]): Basemap {
 
 export function rememberBasemap(b: Basemap): void {
   try {
-    if (b.id === DEFAULT_BASEMAP.id) localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, b.id);
+    if (b.id === DEFAULT_BASEMAP.id) localStorage.removeItem(BASEMAP_STORAGE_KEY);
+    else localStorage.setItem(BASEMAP_STORAGE_KEY, b.id);
   } catch {
     // Private mode or blocked storage: the choice lasts for this page only.
   }
@@ -121,7 +116,7 @@ export function rememberBasemap(b: Basemap): void {
 
 // ------------------------------------------------------------- the photo
 
-const IMAGERY_LAYER: LayerSpecification = { id: 'imagery', type: 'raster', source: 'imagery' };
+const IMAGERY_LAYER: LayerSpecification = { id: PHOTO_LAYER, type: 'raster', source: 'imagery' };
 
 /** A Positron label made to read on a photo: white, on a dark halo. */
 const onPhoto = (l: SymbolLayerSpecification): SymbolLayerSpecification => ({
@@ -160,25 +155,21 @@ function satelliteStyle(style: StyleSpecification, imagery: Imagery): StyleSpeci
   };
 }
 
-/** A design MapLibre can take by its URL, with nothing to add. */
-const isPlain = (b: Basemap): boolean => !b.dressing && !b.imagery && !b.elevation;
-
 const DRESSINGS: Record<Dressing, (style: StyleSpecification) => StyleSpecification> = {
-  monochrome: monochromeStyle,
-  daylight: daylightStyle,
+  monochrome: (style) => withLazyDressing('monochromeNames', monochromeStyle(style)),
+  daylight: (style) => withLazyDressing('daylight', style),
 };
 
-/** What a design does to the style it fetches: the photo, Monochrome's detail, Colour's palette, or Terrain's hills. */
+/** What a design does to the style it fetches (the photo, Monochrome's detail, Colour's palette, Terrain's hills), every name in Livvic. */
 function dressed(b: Basemap, style: StyleSpecification): StyleSpecification {
-  if (b.imagery) return satelliteStyle(style, b.imagery);
-  const drawn = b.dressing ? DRESSINGS[b.dressing](style) : style;
+  if (b.imagery) return satelliteStyle(inMapFonts(style), b.imagery);
+  const drawn = inMapFonts(b.dressing ? DRESSINGS[b.dressing](style) : style);
   return b.elevation ? terrainStyle(drawn, b.elevation) : drawn;
 }
 
 /**
- * What makes a fetched file a style worth dressing: MapLibre's version 8,
- * with its sources and its layers. The dressings read and rewrite the layers,
- * so anything else goes to MapLibre by its URL, as a failed fetch does.
+ * What makes a fetched file a style worth dressing: MapLibre's version 8, with its sources and
+ * layers. The dressings rewrite its layers; anything else goes by its URL, as a failed fetch does.
  */
 const styleOutlineSchema = z.looseObject({
   version: z.literal(8),
@@ -191,23 +182,24 @@ export function isStyle(raw: unknown): raw is StyleSpecification {
 }
 
 /**
- * What to build a map with. `Map` takes a style URL or a style object and has
- * no transform hook, so a design with something to add (`dressed`, or its
- * labels hidden: location-labels.ts) fetches its style here and is dressed
- * before the map exists — one request, the same one MapLibre would have made,
- * and no plain-gray flash first. If the fetch fails, or brings no style
- * (isStyle), the plain URL goes in instead, and MapLibre's own error path
- * reports what it can.
+ * What to build a map with. `Map` takes a style URL or a style object and has no transform hook,
+ * so a design with something to add (`dressed`, or its labels hidden: location-labels.ts) fetches
+ * its style here and is dressed before the map exists — one request, the same one MapLibre would
+ * have made, and no plain-gray flash first; on the public map, the one index.html made
+ * (early-style.ts). The dressings are waited for beside it (dressingsInTime); the contributor page
+ * only starts them (`shouldWaitForDressings`). If the fetch fails, or brings no style (isStyle),
+ * the plain URL goes in instead, and MapLibre's own error path reports what it can.
  */
 export async function initialStyle(
   b: Basemap,
   areLabelsShown: boolean,
+  shouldWaitForDressings = true,
 ): Promise<StyleSpecification | string> {
-  if (isPlain(b) && areLabelsShown) return b.url;
   try {
-    const r = await fetch(b.url);
-    if (!r.ok) return b.url;
-    const style: unknown = await r.json();
+    const [style]: unknown[] = await Promise.all([
+      takeEarlyStyle(b.url) ?? fetch(b.url).then((r) => (r.ok ? r.json() : undefined)),
+      shouldWaitForDressings ? dressingsInTime() : void loadDressings(),
+    ]);
     return isStyle(style) ? styleToDraw(b, style, areLabelsShown) : b.url;
   } catch {
     return b.url;
@@ -231,13 +223,13 @@ export function styleToDraw(
 /**
  * The hook MapLibre runs once a style has arrived and before it is committed.
  *
- * Two jobs. First, dress the design (`dressed`). Second, carry our
- * own drawing across: `setStyle` replaces the whole style, sources and layers
- * included, which would silently drop the routes, the hotspots and a
- * half-drawn line. Ours are exactly the GeoJSON sources (the basemaps use
- * vector and raster only) and the layers drawn from them. They go on top, in
- * the order they had, so casing-under-line and draw-above-saved still hold.
- * The route and hotspot hooks never notice.
+ * Two jobs. First, dress the design (`dressed`). Second, carry our own drawing across: `setStyle`
+ * replaces the whole style, sources and layers included, which would silently drop the routes, the
+ * hotspots and a half-drawn line. Ours are exactly the GeoJSON sources (the basemaps use vector and
+ * raster only) and the layers drawn from them. They go on top, in the order they had, so
+ * casing-under-line and draw-above-saved still hold. The route and hotspot hooks never notice. The
+ * places drawn among the establishments (the pawnshops, Overture's, the terminals) go back to their
+ * place among them once those are added again (establishments.ts, TIERS).
  */
 function styleTransform(b: Basemap, map: MapLibreMap, areLabelsShown: boolean) {
   return (
@@ -272,12 +264,12 @@ function styleTransform(b: Basemap, map: MapLibreMap, areLabelsShown: boolean) {
 }
 
 /**
- * Swap the basemap under everything drawn on it, its labels shown or hidden;
- * the same design again only shows or hides them, as setStyle's diff changes
- * no more than that. The new style is not checked against the spec as a
- * whole: setStyle takes the map's `validateStyle: false` (map-view.tsx) as
- * its default, so no option is passed here.
+ * Swap the basemap under everything drawn on it, its labels shown or hidden; the same design
+ * again only shows or hides them, as setStyle's diff changes no more than that. The new style is
+ * not checked against the spec as a whole: setStyle takes the map's `validateStyle: false`
+ * (map-view.tsx) as its default, so no option is passed here.
  */
 export function applyBasemap(map: MapLibreMap, b: Basemap, areLabelsShown: boolean): void {
+  leaveTerrain(map, b);
   map.setStyle(b.url, { transformStyle: styleTransform(b, map, areLabelsShown) });
 }

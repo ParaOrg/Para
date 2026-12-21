@@ -1,4 +1,5 @@
 import { LINE_SURFACE, LINE_WORDS } from './livery-line';
+import { PHOTO_LINE_RING, PHOTO_PILL } from './photo-looks';
 import { END_SIGN_LOOK, EndSign, SignCode } from '../cards/end-sign';
 import type { Livery } from '../model/liveries';
 
@@ -36,7 +37,7 @@ const KIND = {
  * 3846:11748, the RouteLineLabel): Default beside a hintuan's dot along a
  * trip, End beside the picked one, where the ride now ends, and CodeSignEnd
  * for a picked train station. Default wears the line's colour with white words
- * in SN Pro Medium 14/20, 28 tall, drawn flat — near-black on MRT-3's yellow
+ * in Livvic Medium 14/20, 28 tall, drawn flat — near-black on MRT-3's yellow
  * (LINE_WORDS). End is red and Start green, whatever the line: a white Badge
  * reads the word before the name, the name 16/24. CodeSignEnd is two pills, 6
  * apart: the code's Badge in one, the word's Badge and the name in the other.
@@ -50,7 +51,9 @@ export function RouteLineLabel({ variant, name, livery, codeSign = null }: Route
   const kind = KIND[variant];
   const sign = kind ? END_SIGN_LOOK[kind] : null;
   const code = kind ? codeSign : null;
-  const surface = sign ? sign.surface : LINE_SURFACE[livery];
+  const surface = sign
+    ? sign.surface
+    : `${LINE_SURFACE[livery]} ${PHOTO_PILL} ${PHOTO_LINE_RING[livery]}`;
   const words = sign ? 'text-content-inverse' : LINE_WORDS[livery];
   return (
     <span

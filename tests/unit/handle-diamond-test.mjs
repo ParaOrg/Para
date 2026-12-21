@@ -1,11 +1,35 @@
 // A curve's handle held is drawn as a diamond (src/features/studio/drawing/handle-diamond.ts):
-// the image the map draws for it.
+// the image the map draws for it, and the two layers' fixed filters, which pick the held handle by
+// its feature's `held`.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/handle-diamond-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { featureFilter } from '@maplibre/maplibre-gl-style-spec';
 
-import { diamondImage } from '../../src/features/studio/drawing/handle-diamond.ts';
+import { HANDLE_FILTERS, diamondImage } from '../../src/features/studio/drawing/handle-diamond.ts';
+test("the dot layer draws every handle's dot but the held one; the held layer, that one alone", () => {
+  // As the map hands a filter a feature: 1 a point, 2 a line.
+  const feature = (type, properties) => ({ type, properties });
+  const draws = (filter, f) => featureFilter(filter, 'filter').filter({ zoom: 16 }, f);
+  const dot = feature(1, { seg: 0, end: 1 });
+  const held = feature(1, { seg: 0, end: 1, held: true });
+  // The pen's handles, written as it drags (draw-pen.ts), carry no `held`.
+  const placing = feature(1, { seg: -1, end: 0 });
+  const arm = feature(2, { seg: 0, end: 1, held: true });
+  assert.deepEqual(
+    [dot, held, placing, arm].map((f) => [
+      draws(HANDLE_FILTERS.dot, f),
+      draws(HANDLE_FILTERS.held, f),
+    ]),
+    [
+      [true, false],
+      [false, true],
+      [true, false],
+      [false, false],
+    ],
+  );
+});
 
 const FILL = '#e7000b';
 const RIM = '#ffffff';

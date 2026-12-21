@@ -57,6 +57,18 @@ test('a key typed into a field is the field’s', () => {
   assert.equal(isTyping({ tagName: 'BUTTON', isContentEditable: false }), false);
 });
 
+test('a focused radio, checkbox or button types nothing: the map’s shortcuts still work there', () => {
+  const input = (type) => ({ tagName: 'INPUT', type, isContentEditable: false });
+  for (const type of ['text', 'search', 'number', 'email', 'password', 'date']) {
+    assert.equal(isTyping(input(type)), true, type);
+  }
+  for (const type of ['radio', 'checkbox', 'button', 'submit', 'range']) {
+    assert.equal(isTyping(input(type)), false, type);
+  }
+  assert.equal(isTyping(input('TEXT')), true, 'a type in capitals is still text');
+  assert.equal(isTyping({ tagName: 'SELECT', isContentEditable: false }), true);
+});
+
 test("whyCannotSave: Done's and the beside form's Save's one rule, a route's or a hotspot's", () => {
   const route = (points, extra = {}) => ({
     controlPoints: Array.from({ length: points }),

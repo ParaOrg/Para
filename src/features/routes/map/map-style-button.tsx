@@ -1,6 +1,8 @@
 import type { ComponentPropsWithoutRef } from 'react';
 
-import { MapTypeIcon } from './map-type-icon';
+import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
+
+import { LayersIcon } from './layers-icon';
 
 /**
  * Round on its own (4176:10679); only its top when the LocatorButton sits
@@ -31,7 +33,7 @@ interface MapStyleButtonProps extends Omit<
 
 /**
  * The "MayLayers or Theme" button (Figma 4176:10679): a 48 px Special pill
- * holding `map-type`, that opens the Map Style card. Pressed is
+ * holding `layers`, that opens the Map Style card. Pressed is
  * InnerShadow/SpecialButtonPressed while touched, as on the LocatorButton.
  * Disabled keeps its Rest look at opacity/60, as Button and IconButton do.
  */
@@ -51,13 +53,12 @@ export function MapStyleButton({ corners = 'all', currentLabel, ...rest }: MapSt
         CORNERS[corners]
       }
     >
-      <MapTypeIcon />
+      <LayersIcon />
       {/* Figma's shadow lies over what the button holds, as on the LocatorButton. */}
       <span
         aria-hidden
         className={
-          'pointer-events-none absolute inset-0 shadow-special-button-rest group-active:shadow-special-button-pressed ' +
-          CORNERS[corners]
+          'pointer-events-none absolute inset-0 ' + SPECIAL_SHADOW_LAYER + ' ' + CORNERS[corners]
         }
       />
     </button>

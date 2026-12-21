@@ -60,13 +60,13 @@ const knobbFill = (pill: HTMLElement) => {
 };
 
 /**
- * SN Pro Medium, 28 tall, never MapLibre's Helvetica Neue: a signed pill's name
+ * Livvic Medium, 28 tall, never MapLibre's Helvetica Neue: a signed pill's name
  * Figma's text-base/Lower/medium, 16, an unsigned one's text-sm/medium, 14.
  */
 const expectFigmaType = async (pill: HTMLElement) => {
   const style = getComputedStyle(pill);
   const isSigned = !!pill.querySelector('[data-part="start"], [data-part="end"]');
-  await expect(style.fontFamily).toMatch(/^"?SN Pro/);
+  await expect(style.fontFamily).toMatch(/^"?Livvic/);
   await expect(style.fontSize).toBe(isSigned ? '16px' : '14px');
   await expect(style.fontWeight).toBe('500');
   await expect(pill.getBoundingClientRect().height).toBe(28);
@@ -270,5 +270,35 @@ export const LongNameRailway: Story = {
     await expect(words).not.toBeNull();
     await expect(words?.scrollWidth).toBeGreaterThan(words?.clientWidth ?? 0);
     await expect(pill.querySelector('[data-part="code"]')?.textContent).toBe('YL06');
+  },
+};
+
+/** No name yet (the studio's flag on a drawing's end): the sign alone, no empty words after it. */
+export const HeadRouteNoName: Story = {
+  args: { variant: 'head', name: '' },
+  play: async ({ canvasElement }) => {
+    const pill = pillOf(canvasElement);
+    await expect(signOf(pill)).toBe('Start');
+    await expect(pill.querySelector('[data-part="words"]')).toBeNull();
+  },
+};
+
+/**
+ * Over Satellite's photo (the map's container marked by photo-ground.ts): an unmarked end's pill
+ * dark with white words, ringed in the line's colour, UV Express's grey here, its pointer the
+ * pill's dark.
+ */
+export const OnThePhoto: Story = {
+  args: { variant: 'default' },
+  play: async ({ canvasElement }) => {
+    canvasElement.setAttribute('data-photo-ground', '');
+    const pill = pillOf(canvasElement);
+    const dark = wornBy('bg-surface-inverse');
+    await expect(getComputedStyle(pill).backgroundColor).toBe(dark);
+    await expect(getComputedStyle(pill).color).toBe(wornBy('text-content-inverse', 'color'));
+    await expect(getComputedStyle(pill).boxShadow).toContain(
+      wornBy('bg-card-uv-express-surface-border'),
+    );
+    await expect(knobbFill(pill)).toBe(dark);
   },
 };

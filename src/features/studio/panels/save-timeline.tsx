@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import type { Timeline } from '@/features/routes/model/timeline';
+import type { EndsTimeline } from '@/features/routes/model/trip-timeline';
 
 import { RouteLine } from './route-line';
 
@@ -9,7 +9,7 @@ interface SaveTimelineProps {
   /** The places a loop goes round. */
   loopPlacesCount: number;
   /** What the line passes, by the rule the save will apply. */
-  preview: Timeline;
+  preview: EndsTimeline;
 }
 
 /**
@@ -19,7 +19,8 @@ interface SaveTimelineProps {
  */
 export function SaveTimeline({ isLoop, loopPlacesCount, preview }: SaveTimelineProps) {
   const headingId = useId();
-  const emptyHint = emptyTimelineHint(isLoop, loopPlacesCount, preview.between.length);
+  const passed = preview.before.length + preview.between.length + preview.after.length;
+  const emptyHint = emptyTimelineHint(isLoop, loopPlacesCount, passed);
   return (
     <section
       data-testid="save-timeline"

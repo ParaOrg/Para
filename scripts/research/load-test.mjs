@@ -5,7 +5,7 @@
 //   NODE_USE_ENV_PROXY=1 node scripts/research/load-test.mjs [options]
 //
 //   --site <origin>        the static site (default the staging site below)
-//   --tiles <origin>       the tiles Worker (default https://tiles.para-commute.org)
+//   --tiles <origin>       the tiles Worker (default https://tiles.para.ph)
 //   --peak <visits/s>      visits started per second once ramped up (default 0.5)
 //   --ramp <s>             seconds to climb from nothing to --peak (default 60)
 //   --hold <s>             seconds to stay at --peak (default 60)
@@ -18,7 +18,7 @@
 // in a cloud container; on a home connection leave it out.
 //
 // Each visit fetches what a first visit fetches: the page, the scripts and
-// styles it names, /data/index.v5.json and two or three line files from the
+// styles it names, /data/index.v6.json and two or three line files from the
 // site; then the positron style (the default basemap) and 29 tiles around one
 // hotspot from the published index, 2×2 at zoom 12, 3×3 at 13 and 4×4 at 14, from
 // the tiles host, at the address the style gives. The archive stops at zoom 14
@@ -35,8 +35,8 @@
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
-const DEFAULT_SITE = 'https://staging-parapo.villaralvorovic2.workers.dev';
-const DEFAULT_TILES = 'https://tiles.para-commute.org';
+const DEFAULT_SITE = 'https://staging-para.para-ph-info.workers.dev';
+const DEFAULT_TILES = 'https://tiles.para.ph';
 const STYLE_NAME = 'positron';
 // [zoom, tiles across]: 4 + 9 + 16 = 29 tiles a visit.
 const TILE_GRID = [
@@ -183,7 +183,7 @@ function pageFiles(html) {
 async function loadIndex() {
   // Read once before the clock starts, and kept out of the visits' numbers.
   const page = await timedGet('setup', `${site}/`);
-  const index = await timedGet('setup', `${site}/data/index.v5.json`);
+  const index = await timedGet('setup', `${site}/data/index.v6.json`);
   if (!page?.response.ok || !index?.response.ok) {
     throw new Error(`The site did not serve its page and index: ${site}`);
   }
@@ -210,7 +210,7 @@ async function visit({ files, spots, directionIds, tiles }) {
   const siteUrls = [
     `${site}/`,
     ...files,
-    `${site}/data/index.v5.json`,
+    `${site}/data/index.v6.json`,
     ...lines.map((id) => `${site}/data/lines/${id}.json`),
   ];
   await inBatches(siteUrls, (url) => timedGet('site', url));

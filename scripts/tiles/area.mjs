@@ -3,6 +3,7 @@
 // published route (the index and its line files) falls outside it.
 // Usage: node scripts/tiles/area.mjs    prints "west,south,east,north" for Planetiler's --bounds.
 import { readFileSync, readdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = new URL('../../', import.meta.url);
 const DATA = new URL('public/data/', ROOT);
@@ -29,7 +30,7 @@ export function publishedPositions() {
   const positions = [];
   const walk = (coords) =>
     typeof coords[0] === 'number' ? positions.push(coords) : coords.forEach(walk);
-  const index = JSON.parse(readFileSync(new URL('index.v5.json', DATA), 'utf8'));
+  const index = JSON.parse(readFileSync(new URL('index.v6.json', DATA), 'utf8'));
   for (const v of index.variants) if (v.overview) walk(v.overview.coordinates);
   for (const s of index.stops) walk(s.point.coordinates);
   for (const f of readdirSync(new URL('lines/', DATA))) {
@@ -45,7 +46,7 @@ export function positionsOutside(box, positions) {
   );
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const box = readPanningBox();
   const positions = publishedPositions();
   const outside = positionsOutside(box, positions);

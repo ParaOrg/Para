@@ -1,8 +1,10 @@
 // The glossary's banned words kept out of the code and the docs (scripts/checks/glossary.mjs).
 //
 //   node --test tests/unit/glossary-test.mjs
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 
 import { isSkipped, patternOf, usesIn } from '../../scripts/checks/glossary.mjs';
 
@@ -29,4 +31,10 @@ test('a skipped record is skipped by its path or its folder', () => {
   assert.equal(isSkipped('docs/research/a.md', skip), true);
   assert.equal(isSkipped('docs/plan.md', skip), true);
   assert.equal(isSkipped('docs/adr/0001.md', skip), false);
+});
+
+test('running the file as a script checks the tree', () => {
+  const script = fileURLToPath(new URL('../../scripts/checks/glossary.mjs', import.meta.url));
+  const run = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  assert.match(run.stdout, /^Glossary: /);
 });

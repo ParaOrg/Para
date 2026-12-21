@@ -3,7 +3,7 @@ import type { LngLat, Segment, SnapMode } from '@/shared/utils/geo';
 import { carryHandles, curveSegment } from './curves';
 
 /** A pixel on the map. */
-interface Pixel {
+export interface Pixel {
   x: number;
   y: number;
 }
@@ -43,6 +43,14 @@ export function nearestWithin(pixels: readonly Pixel[], at: Pixel, reach: number
     }
   });
   return best;
+}
+
+/**
+ * Whether a press at `from`, now at `to`, has gone far enough to be a drag: `px` or more. Less is
+ * a hand's wobble in a click, which moves nothing.
+ */
+export function isPastDrag(from: Pixel, to: Pixel, px: number): boolean {
+  return Math.hypot(to.x - from.x, to.y - from.y) >= px;
 }
 
 /** The modes of the stretches either side of point `i`. */

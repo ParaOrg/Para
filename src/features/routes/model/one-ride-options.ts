@@ -1,112 +1,143 @@
-import { haversine, lineLength, metresAlong, type LngLat } from '@/shared/utils/geo';
+import { haversine, type LngLat } from '@/shared/utils/geo';
 
-import type { Hotspot } from './hotspots';
+import type { Hotspot, HotspotLink } from './hotspots';
+import { isTurnedRound, rideLengthM } from './one-ride-passes';
+import { travelLine } from './ride';
+import { directionLine, isLoop, type Direction } from './routes';
+import { orderLinked } from './timeline';
 
-/**
- * Go here's one-ride options (.scratch/go-here, ticket 01): every direction that passes a hotspot
- * within walking reach of where the commuter is and, later along the same direction, one within
- * reach of the place, ranked by least walking. Straight-line walks (honest walking, 116); the
- * owner's answer to question 1 sets the reach. Computed once per chosen place, never per render:
- * the caller builds each direction's stops once a page (`DirectionStops`).
- */
+/** How far a commuter walks, straight-line, to board and from where they get off (go-here README, question 1). */
+export const ONE_RIDE_REACH_M = 600;
+/** The reach the search widens to, once, when nothing is within `ONE_RIDE_REACH_M`. */
+export const ONE_RIDE_WIDE_REACH_M = 1000;
 
-/** How far a commuter walks to board or from their stop, straight-line: about 8 minutes on foot. */
-export const WALK_REACH_M = 600;
-/** The reach when nothing is within WALK_REACH_M, said so on the list. */
-export const WIDER_REACH_M = 1000;
-
-/** A direction as Go here reads it: its line, and its hotspots in the order the line reaches them. */
-export interface DirectionStops<D> {
-  direction: D;
-  /** Its name, for the ranking's last tie-break. */
-  name: string;
-  /** Its line: the overview until the full one is read (index-schema.ts). */
-  line: readonly LngLat[];
-  /** Its hotspots in passing order (orderLinked). */
-  stops: readonly Hotspot[];
-  /** A loop: it comes round to its tip, so a stop before the boarding one is reached by riding on. */
-  isLoop: boolean;
+/** What the search reads: the published index's directions, hotspots and links. */
+export interface OneRideIndex {
+  directions: readonly Direction[];
+  hotspots: readonly Hotspot[];
+  links: readonly HotspotLink[];
 }
 
-/** One way there on one ride: where to board, where to get off, both walks and the ride's length. */
-export interface RideOption<D> {
-  direction: D;
-  name: string;
-  board: Hotspot;
-  stop: Hotspot;
+/** One way to get there on one ride: a direction, where to board it and where to get off. */
+export interface OneRideOption {
+  direction: Direction;
+  boardAt: Hotspot;
+  getOffAt: Hotspot;
+  /** Straight-line metres from the start to `boardAt`. */
   walkToBoardM: number;
+  /** Straight-line metres from `getOffAt` to the place. */
   walkFromStopM: number;
-  /** Along the direction's line from the boarding hotspot to the stop. */
+  totalWalkM: number;
+  /** Metres along the direction's overview line, from `boardAt` to `getOffAt`. */
   rideM: number;
 }
 
-const totalWalk = (option: RideOption<unknown>): number =>
-  option.walkToBoardM + option.walkFromStopM;
-
-/** Least total walk first, then the shorter ride, then by name. */
-export function byLeastWalking<D>(a: RideOption<D>, b: RideOption<D>): number {
-  return totalWalk(a) - totalWalk(b) || a.rideM - b.rideM || a.name.localeCompare(b.name);
+export interface OneRideResult {
+  /** Best first: least total walk, then the shorter walk to board, the shorter ride, the name. */
+  options: OneRideOption[];
+  reachM: number;
+  /** True when nothing was within the first reach and the wider one found these options. */
+  isWidened: boolean;
 }
 
-/**
- * A direction's best pair within `reachM`: the boarding hotspot and the stop after it (round the
- * tip on a loop) with the least total walk, the shorter ride on a tie; null when none.
- */
-export function bestRide<D>(
-  ride: DirectionStops<D>,
-  start: LngLat,
-  place: LngLat,
-  reachM: number,
-): RideOption<D> | null {
-  const { stops, line, isLoop } = ride;
-  const toBoard = stops.map((s) => haversine(start, s.point.coordinates));
-  const fromStop = stops.map((s) => haversine(s.point.coordinates, place));
-  const along = stops.map((s) => metresAlong(line, s.point.coordinates));
-  const length = lineLength(line);
-  let best: RideOption<D> | null = null;
-  for (let b = 0; b < stops.length; b++) {
-    if (toBoard[b] > reachM) continue;
-    for (let s = 0; s < stops.length; s++) {
-      if (s === b || fromStop[s] > reachM || (!isLoop && s < b)) continue;
-      const rideM = s > b ? along[s] - along[b] : length - along[b] + along[s];
-      const option: RideOption<D> = {
-        direction: ride.direction,
-        name: ride.name,
-        board: stops[b],
-        stop: stops[s],
-        walkToBoardM: toBoard[b],
-        walkFromStopM: fromStop[s],
-        rideM: Math.max(0, rideM),
-      };
-      if (!best || byLeastWalking(option, best) < 0) best = option;
+interface Pass {
+  hotspot: Hotspot;
+  toStartM: number;
+  toPlaceM: number;
+}
+
+interface Pair {
+  from: Pass;
+  to: Pass;
+  walkM: number;
+  between: number;
+}
+
+/** A direction's best pair of hintuans: the least total walk, then the fewest hintuans between. */
+function bestPair(passes: readonly Pass[], reachM: number, hasTip: boolean): Pair | null {
+  let best: Pair | null = null;
+  for (const [i, from] of passes.entries()) {
+    if (from.toStartM > reachM) continue;
+    for (const [j, to] of passes.entries()) {
+      if (to.toPlaceM > reachM || to.hotspot.id === from.hotspot.id) continue;
+      // A loop's order runs round its tip, so any later hintuan counts; a line's only those after.
+      if (j < i && !hasTip) continue;
+      const walkM = from.toStartM + to.toPlaceM;
+      const between = (j - i + passes.length) % passes.length;
+      if (!best || walkM < best.walkM || (walkM === best.walkM && between < best.between)) {
+        best = { from, to, walkM, between };
+      }
     }
   }
   return best;
 }
 
-/** Every direction's best ride within `reachM`, best first. */
-function optionsWithin<D>(
-  rides: readonly DirectionStops<D>[],
+function optionsWithin(
   start: LngLat,
   place: LngLat,
+  index: OneRideIndex,
   reachM: number,
-): RideOption<D>[] {
-  return rides
-    .map((ride) => bestRide(ride, start, place, reachM))
-    .filter((option) => option !== null)
-    .sort(byLeastWalking);
+): OneRideOption[] {
+  const hotspotOf = new Map(index.hotspots.map((hotspot) => [hotspot.id, hotspot]));
+  const linksOf = new Map<string, HotspotLink[]>();
+  for (const link of index.links) {
+    linksOf.set(link.directionId, [...(linksOf.get(link.directionId) ?? []), link]);
+  }
+  const options: OneRideOption[] = [];
+  for (const direction of index.directions) {
+    const drawn = directionLine(direction);
+    if (drawn.length < 2) continue;
+    const line = travelLine(direction, index.hotspots);
+    // The links run the way the line was drawn, ties apart by place (orderLinked), as the timeline.
+    const linked = (linksOf.get(direction.id) ?? []).flatMap((link) => {
+      const hotspot = hotspotOf.get(link.hotspotId);
+      return hotspot ? [{ hotspot, sequence: link.sequence }] : [];
+    });
+    const ordered = orderLinked(linked, drawn);
+    if (isTurnedRound(direction, drawn, hotspotOf)) ordered.reverse();
+    const passes = ordered.map((hotspot) => {
+      const at = hotspot.point.coordinates;
+      return { hotspot, toStartM: haversine(start, at), toPlaceM: haversine(place, at) };
+    });
+    const hasTip = isLoop(direction);
+    const pair = bestPair(passes, reachM, hasTip);
+    if (!pair) continue;
+    options.push({
+      direction,
+      boardAt: pair.from.hotspot,
+      getOffAt: pair.to.hotspot,
+      walkToBoardM: pair.from.toStartM,
+      walkFromStopM: pair.to.toPlaceM,
+      totalWalkM: pair.walkM,
+      rideM: rideLengthM(line, pair.from.hotspot, pair.to.hotspot, hasTip),
+    });
+  }
+  return options.sort(
+    (a, b) =>
+      a.totalWalkM - b.totalWalkM ||
+      a.walkToBoardM - b.walkToBoardM ||
+      a.rideM - b.rideM ||
+      (a.direction.name ?? '').localeCompare(b.direction.name ?? ''),
+  );
 }
 
 /**
- * The one-ride options from `start` to `place`, best first: within WALK_REACH_M, or, when none is,
- * within WIDER_REACH_M and `isWidened`, so the list can say so.
+ * Every way to get from `start` to `place` on one ride (go-here ticket 01): the directions that
+ * pass a hintuan within `reachM` of the start and, later along them, one within `reachM` of the
+ * place. One option per direction, its pair with the least total walk. When nothing is within
+ * reach the search runs again at 1 km and says so (`isWidened`). The fare over a ride is the trip
+ * card's own, from `rideM` (or the full line's length, once it is read).
  */
-export function oneRideOptions<D>(
-  rides: readonly DirectionStops<D>[],
+export function oneRideOptions(
   start: LngLat,
   place: LngLat,
-): { options: RideOption<D>[]; isWidened: boolean } {
-  const near = optionsWithin(rides, start, place, WALK_REACH_M);
-  if (near.length > 0) return { options: near, isWidened: false };
-  return { options: optionsWithin(rides, start, place, WIDER_REACH_M), isWidened: true };
+  index: OneRideIndex,
+  reachM: number = ONE_RIDE_REACH_M,
+): OneRideResult {
+  const options = optionsWithin(start, place, index, reachM);
+  if (options.length > 0 || reachM >= ONE_RIDE_WIDE_REACH_M) {
+    return { options, reachM, isWidened: false };
+  }
+  const wider = optionsWithin(start, place, index, ONE_RIDE_WIDE_REACH_M);
+  return { options: wider, reachM: ONE_RIDE_WIDE_REACH_M, isWidened: wider.length > 0 };
 }

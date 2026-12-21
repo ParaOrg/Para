@@ -1,114 +1,102 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 
-import { CommuterLocation, useGazeHush, type LocatorNote } from '@/features/locator';
+import {
+  CommuterLocation,
+  useGazeHush,
+  type CommuterLocationHandle,
+  type LocatorNote,
+} from '@/features/locator';
 import {
   InstallPrompt,
   loadProblemToast,
   loadProblems,
   reloadForNewerApp,
   reloadToUpdate,
-  useNeedRefresh,
+  useFirstScreenDrawn,
   useInstallPrompt,
+  useIsWhatsNewOpen,
   Notices,
-  useMapAge,
+  useMapFreshness,
   useOffline,
 } from '@/features/published-map';
 import { HintuanCard } from '@/features/routes/cards/hintuan-card';
-import { RouteCardList } from '@/features/routes/cards/route-card-list';
 import { TripCard } from '@/features/routes/cards/trip-card';
-import { useTripTimeline } from '@/features/routes/cards/use-trip-timeline';
-import { EndTitles } from '@/features/routes/map/end-titles';
-import { routesBounds } from '@/features/routes/map/framing';
-import { HintuanPin } from '@/features/routes/map/hintuan-pin';
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
 import { lookAt } from '@/features/routes/map/look-at';
 import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
-import { MapCreditsSheet } from '@/features/routes/map/map-credits-sheet';
 import { METRO_MANILA, MapView } from '@/features/routes/map/map-view';
-import { StationLabels } from '@/features/routes/map/station-labels';
-import { useCardCamera } from '@/features/routes/map/use-card-camera';
-import { useCardStack } from '@/features/routes/map/use-card-stack';
+import { openingView } from '@/features/routes/map/opening-view';
+import { useFacingRoutes, useHotspotBoxesCloseIn } from '@/features/routes/map/resting-map';
+import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
+import { followTrackpadWheel } from '@/features/routes/map/trackpad-wheel';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
-import { useLitRides } from '@/features/routes/map/use-lit-rides';
-import { useLoopTip } from '@/features/routes/map/use-loop-tip';
-import { useMapCredits } from '@/features/routes/map/use-map-credits';
+import type { MapCredits } from '@/features/routes/map/use-map-credits';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { directionsAtHotspots } from '@/features/routes/model/directions-at';
-import type { CommuterWhere } from '@/features/routes/model/loop-tip';
-import { placeKey } from '@/features/routes/model/places';
+import { fetchLine } from '@/features/routes/published/fetch-line';
 import {
   loadDirectionsFromFile,
   loadHotspotsFromFile,
-  openingDirections,
-} from '@/features/routes/published/fetch-index';
-import { fetchLine } from '@/features/routes/published/fetch-line';
+} from '@/features/routes/published/index-to-draw';
+import { isHotspotTapOn, isPlaceSearchShown, isRidePickingOn } from '@/shared/config/env';
 import { useTurn } from '@/shared/hooks/commit-turn';
-import { retryingLazy } from '@/shared/lib/retrying-lazy';
 import { cn } from '@/shared/utils/cn';
-import { retryingImport } from '@/shared/utils/retrying-import';
 
-import { ContributionCard } from './contribution-card';
-import type { SaidNote } from './page-toasts';
-import { PlaceSearchBar, sheetTopUnderSearch } from './place-search-bar';
+import { CreditsAndWhatsNew } from './credits-and-whats-new';
+import { DonationCard } from './donation-card';
+import { FilterOverLocate } from './filter-over-locate';
+import { HOTSPOT_MARKS } from './hotspot-marks';
+import { IdleSheet } from './idle-sheet';
+import { PageToasts, PlaceSearchBar } from './lazy-parts';
+import { MapViewCorner } from './map-view-corner';
+import type { PageToastsProps, SaidNote } from './page-toasts';
+import { routesNearOf } from './routes-near-of';
+import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
+import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
+import { useCommuterWhere } from './use-commuter-where';
+import { useNearerWay } from './use-nearer-way';
+import { useOpeningCamera } from './use-opening-camera';
+import { usePublicRouteCards } from './use-public-route-cards';
+import { isGhostOut, useRoutesNear } from './use-routes-near';
+import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
-// The toasts, fetched the first time the page has something to say: the opening page does not
-// carry them. Precached, so they come offline too; a fetch that fails all the same never blanks
-// the page, and is asked for again (retryingLazy).
-const PageToasts = retryingLazy(() =>
-  retryingImport(() => import('./page-toasts'))().then((module) => module.PageToasts),
-);
+/** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
+const CREDITS_HIDDEN_AT_FULL =
+  '@max-float:group-has-[:is([data-testid=card],[data-testid=chooser],[data-testid=near])[data-snap=full]:not([hidden])]/map:hidden';
 
-/**
- * The routes' framing the map opens on: their box as the index or the copy
- * kept from an earlier visit has them (openingDirections), the box the
- * routes' own fit frames (useSavedRoutes). Module-level, as the loaders below
- * are.
- */
-const openOnRoutes = () =>
-  openingDirections().then((directions) => (directions ? routesBounds(directions) : null));
-
-/**
- * Whether the commuter map draws the hotspots' pins zoomed in (a terminal's or hintuan's flag). Off
- * for now: the boxes and their names say where each one is, and a tap there opens it as before.
- * Zoomed out each keeps its small dot, so a hotspot stays in sight. The studio keeps its pins.
- */
-const SHOW_HOTSPOT_PINS = false;
-
-/**
- * While a docked card stands at full height, the toast sits 12 under the card's ✕, so the ✕ stays
- * in reach: the strip of map 24 (MAX_STRIP_PX), the handle's row 18 and the ✕ 40, then 12. A card
- * floating in the corner (`@float:`) keeps the toast at the top.
- */
-const TOAST_UNDER_FULL_CARD =
-  '@max-float:group-has-[[data-testid=card][data-snap=full]:not([hidden])]/map:[--toast-top:calc(env(safe-area-inset-top)+--spacing(23.5))]';
+interface PublicMapAppProps {
+  /** The ⓘ's sheet: held by the page around the map, whose tabs go out of reach with it. */
+  credits: MapCredits;
+}
 
 /** The too-new map's Reload: the newer app, through the worker (pwa.ts). */
 const handleReloadNewer = () => void reloadForNewerApp();
 
 /**
- * The public map at /. Everything published so far and a card for whatever is
- * tapped — nothing else. No sign-in, no drawing, no database: the map comes
- * from the published map (an index and its line files), and this page's
- * bundle carries neither editor code nor a Supabase client
+ * The public map at /. Everything published so far and a card for whatever is tapped — nothing
+ * else. No sign-in, no drawing, no database: the map comes from the published map (an index and
+ * its line files), and this page's bundle carries neither editor code nor a Supabase client
  * (scripts/checks/check-build.mjs proves both).
  *
  * On a phone the tap is the whole interface: the cards are bottom sheets, a
  * tap near a line counts, and a tap where routes share a road offers a choice.
  */
-export function PublicMapApp() {
+export function PublicMapApp({ credits }: PublicMapAppProps) {
   const [map, setMap] = useState<MapLibreMap | null>(null);
   // Its 'load' in and not failed: the map-style button waits for it (LocationAndMapControl).
   const [isMapLoaded, setIsMapLoaded] = useState(false);
-  // One index, fetched once, shared by both hooks; a direction's full line
-  // read as it is lit (fetch-line.ts).
-  const saved = useSavedRoutes(map, loadDirectionsFromFile, { loadLine: fetchLine });
+  const [mapLoad, setMapLoad] = useState<PageToastsProps['mapLoad']>('loading'); // MapView's opening.
+  const nearer = useNearerWay(); // A list's routes from the commuter's nearer end, else by compass.
+  // One index, fetched once, shared by both hooks; a line read as it is lit (fetch-line.ts).
+  const savedOpts = { loadLine: fetchLine, shouldKeepPicks: true, heldWay: nearer };
+  const saved = useSavedRoutes(map, loadDirectionsFromFile, savedOpts);
   // While a trip is open, the map lights only the trip.
   const hotspots = useSavedHotspots(map, loadHotspotsFromFile, {
     muted: !!saved.selected,
-    shouldShowPins: SHOW_HOTSPOT_PINS,
+    ...HOTSPOT_MARKS,
   });
   // A load problem, and a published map too new for this app (loadProblems).
   const problems = loadProblems([saved, hotspots]);
@@ -122,359 +110,234 @@ export function PublicMapApp() {
   const handleLocatorNote = (note: LocatorNote | null) => {
     setLocatorNote((last) => note && { note, saying: (last?.saying ?? 0) + 1 });
   };
-  // The toasts' code comes with the first of them, and stays.
-  const [hasToasts, setHasToasts] = useState(false);
+  const [hasToasts, setHasToasts] = useState(false); // Their code: fetched with the first, kept.
   const loadToast = loadProblemToast(problems, {
     tries: loadTries,
     onTryAgain: handleTryAgain,
     onReloadNewer: handleReloadNewer,
   });
-  if ((locatorNote || loadToast) && !hasToasts) setHasToasts(true);
+  if ((locatorNote || loadToast || mapLoad === 'drawn-slow') && !hasToasts) setHasToasts(true);
 
-  // Where the commuter is, as CommuterLocation tells it (the first fix, then
-  // each 50 m), kept in memory only, for the tip of a loop's trip: where its
-  // timeline leaves from, chosen once as the trip opens (useLoopTip). A ref,
-  // not state: a fix renders nothing, and only the trip's opening reads it.
-  const where = useRef<CommuterWhere | null>(null);
-  const tipId = useLoopTip(saved.selected, hotspots, { where, openedFrom: hotspots.selected });
-  const handleWhere = (at: CommuterWhere | null) => {
-    where.current = at;
-  };
-
-  // The route list, a hotspot's card and the trip opened from either: which
-  // is up, what stands behind what, their height and colours (useCardStack).
-  const cards = useCardStack(map, saved, hotspots);
-  // The camera with the cards: a hintuan picked on the trip, gliding there;
-  // a trip, a picked RouteCard and SWITCH taken in whole, again as the sheet
-  // settles; the camera from before a hotspot's card was picked, back as it
-  // is let go (useCardCamera).
-  const {
-    root,
-    tripDock,
-    hotspotDock,
-    ride,
-    clearOfOpen,
-    switchTrip,
-    flipList,
-    filterList,
-    otherRoute,
-    pickOnPlaceCard,
-    openPlace,
-    openTripFromPlace,
-    goHere,
-    letGoalGo,
-    goalLandmark,
-    walk,
-    openRide,
-    openTrip,
-    backFromTrip,
-    pickOnTrip,
-    endOnTrip,
-  } = useCardCamera(map, saved, hotspots, cards, { tipId });
-  // What the lit routes wear on the map, their ends named (useLitRides): a
-  // picked hintuan's ride flowing only as far as there.
-  const rides = useLitRides(map, saved, hotspots.hotspots, null, ride.ridden, ride.startId, tipId);
-
-  // The commuter's own position, the dot and the camera with them live in
-  // CommuterLocation, so a fix, the phone's compass and the dot's moods
-  // render it alone. Its camera moves here, at this page's turn: after the
-  // cards' camera above, which a sheet set to another height moves in the
-  // same commit (commit-turn.ts).
-  const locatorTurn = useTurn();
-  // The dot's gaze is hushed by ‹ and ✕: going back picks nothing (dot-gaze.ts).
+  // At rest far out the routes alone, each the way round its list shows it (resting-map).
+  useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
+  useHotspotBoxesCloseIn(map);
+  const locator = useRef<CommuterLocationHandle>(null); // "Turn on location"; the ghost's flights.
+  const near = useRoutesNear(locator); // Near the commuter, or the middle in sight (IdleSheet).
+  const { where, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
+  useOpeningCamera(map, locator, saved.directions.length > 0);
+  // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
+
+  // The route list, a hotspot's card, a trip from either or Routes near, their camera, lit routes.
+  const routeCards = usePublicRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
+  const { cards, camera } = routeCards;
+  nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
+  const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
+  const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
+
+  // CommuterLocation holds the commuter's place, dot and camera: a fix, the compass and the dot's
+  // moods render it alone. Its camera moves at the page's turn, after the cards' (commit-turn.ts).
+  const locatorTurn = useTurn();
   const offline = useOffline();
-  // The phone's status bar in the map's colour (status-bar.ts).
-  useStatusBarColour(map);
-  // The footbridges from street level in, fetched the first time it is reached (.scratch/footbridges).
-  useFootbridges(map);
-  const age = useMapAge(saved.directions);
-  const needRefresh = useNeedRefresh();
-  // The install prompt, once the routes are on the map (useInstallPrompt).
-  const install = useInstallPrompt(saved.directions.length > 0);
+  useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
+  useEffect(() => (map ? followTrackpadWheel(map) : undefined), [map]); // Apple Maps' trackpad.
+  const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
+  useFootbridges(map); // From street level in, fetched when first reached (.scratch/footbridges).
+  const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
+  const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 
-  const { tripLivery, litLivery, height } = cards;
-
-  // The open trip's hintuans, worked out once per trip (useTripTimeline).
-  const timeline = useTripTimeline(saved.selected, hotspots, tipId);
-
-  // Place search: what stops at a hotspot, by the published directions (.scratch/place-search).
-  const directionsAt = directionsAtHotspots(saved.directions, hotspots.linkedDirectionIds);
-
-  // The map's credits, the Map Data Source sheet, opened by the ⓘ: the map and the cards under it
-  // are out of reach while it is open.
-  const credits = useMapCredits(root);
+  // The ⓘ's sheet, the map's credits, and the What's new page: the map and its cards out of reach.
+  const isWhatsNewOpen = useIsWhatsNewOpen();
+  const install = useInstallPrompt(isFirstScreenDrawn && !cards.open && credits.state === 'shut');
 
   return (
-    // `data-directions`: how many the index brought, for the suites on a
-    // production build, where the map itself is out of their reach.
-    // `data-dock-host`: the open card's sheet says where its top is here
-    // at rest, and on what follows it (`data-dock-follower`, the LocatorButton,
-    // the map's ⓘ) as a finger drags it (BottomSheet). While "Update Para!"
-    // waits, a toast sits 12 under it rather than over it: the button's 24
-    // from the top and its 40 tall (Notices), `--toast-top` (ToastHost).
+    // `data-directions`, `data-hotspot-taps`, `data-place-search`: for the suites on a production
+    // build (the index's count; isHotspotTapOn; isPlaceSearchShown). `data-scale-under-credits`:
+    // the scale bar under the ⓘ, cards and sheets (map-frame.css). `data-dock-host`: the open
+    // card's sheet says where its top is here, and on what follows it (`data-dock-follower`) as a
+    // finger drags it (BottomSheet). What moves under the update card: UNDER_UPDATE.
     <div
       ref={root}
       data-dock-host
+      data-scale-under-credits
       data-directions={saved.directions.length}
+      data-hotspot-taps={isHotspotTapOn ? 'on' : 'off'}
+      data-place-search={isPlaceSearchShown ? 'on' : 'off'}
       className={cn(
         'group/map @container relative h-full w-full overflow-clip',
-        needRefresh && '[--toast-top:calc(env(safe-area-inset-top)+--spacing(19))]',
-        sheetTopUnderSearch(needRefresh, offline || age.stale),
+        update.isShown && UNDER_UPDATE,
+        // 16 over a sheet or the explore cards, 16 in, 16 up floating: controls, locate-me (4885:44805)
+        '[--dock-float-bottom:1rem] [--dock-gap:1rem] [--dock-right:1rem]',
+        sheetTopUnderSearch(update.isShown, offline || age.stale, cards.open),
       )}
     >
-      {/* Out of reach under the credits, the map and every card alike. */}
-      <div inert={credits.state === 'open'} className="contents">
-        {/*
-        No count of routes and hotspots in a corner, and no +, − or compass:
-        the owner leaves them off as clutter for commuters.
-      */}
-        {/*
-        Opened framed on the routes, and handed over to draw them as soon as
-        its style is in (`openOn`). MapLibre's corner credits step aside: the
-        map's own ⓘ (MapCreditsDock) opens them as the Map Data Source sheet,
-        always a tap away, as the licences need.
-      */}
+      {/* The page's one h1, for a screen reader to move to by heading; nothing is drawn. */}
+      <h1 className="sr-only">Para</h1>
+      {/* Out of reach under the credits and What's new, the map and every card alike. */}
+      <div inert={credits.state === 'open' || isWhatsNewOpen} className="contents">
+        {/* No count of routes and hotspots, no +, − or compass: clutter for commuters (the owner).
+        Opened on the busiest spot at about 1 km, drawn once its style is in (`openOn`), or on the
+        commuter once located. MapLibre's corner credits step aside: the map's ⓘ (MapCreditsDock)
+        opens them as the Map Data Source sheet. */}
         <MapView
           onReady={setMap}
           onLoadedChange={setIsMapLoaded}
           zoomButtons={false}
           maxBounds={METRO_MANILA}
-          openOn={openOnRoutes}
+          openOn={openingView}
           areCreditsShown={credits.isSheetMissing}
           hasMapStyleButton={false}
+          onLoadStateChange={setMapLoad}
         />
         {!credits.isSheetMissing && (
-          <MapCreditsDock
-            isDocked={cards.open}
-            onOpen={credits.open}
-            buttonRef={credits.buttonRef}
-          />
-        )}
-        {/*
-        The commuter's own position, and the camera with them, kept clear of
-        the card on show; the dot gazes at what was just picked.
-      */}
-        <CommuterLocation
-          map={map}
-          isMapLoaded={isMapLoaded}
-          snap={cards.snap}
-          offset={clearOfOpen}
-          docked={cards.open}
-          cameraTurn={locatorTurn}
-          picks={{
-            pickedId: ride.pickedId,
-            pinAt: ride.pinAt,
-            place: hotspots.selected,
-            trip: saved.selected,
-            highlight: saved.highlight,
-            candidates: saved.candidates,
-            litDirections: saved.litDirections,
-          }}
-          hushedAt={hushedAt}
-          onWhere={handleWhere}
-          onNote={handleLocatorNote}
-        />
-        {/*
-        Each lit ride's ends, named over their circles; with no trip open, a
-        tail opens its ride's.
-      */}
-        {map && (
-          <EndTitles
-            map={map}
-            rides={rides}
-            livery={litLivery}
-            onPick={openPlace}
-            onTrip={saved.selected ? undefined : openRide}
-          />
-        )}
-        {/*
-        The open trip's hintuans along its line, a train's stations and a
-        jeepney's hintuans alike, each named (RouteLineLabel). A tap picks one
-        as its row on the trip card does, the map gliding in to it, as the
-        studio's do.
-      */}
-        {map && saved.selected && tripLivery && timeline && (
-          <StationLabels
-            map={map}
-            selected={saved.selected}
-            hotspots={hotspots.hotspots}
-            rows={timeline.between}
-            livery={tripLivery}
-            pickedId={ride.pickedId}
-            startId={ride.startId}
-            endPicked={ride.endPicked}
-            hasRide={ride.ridden !== null}
-            onPick={pickOnTrip}
-          />
-        )}
-        {/*
-        Keyed on the pick: another hintuan pops a fresh circle. Its name,
-        tapped, lets the pick go and takes the camera back where it was, as
-        its row tapped again does.
-      */}
-        {map && ride.pinAt && tripLivery && (
-          <HintuanPin
-            key={ride.pickedId}
-            map={map}
-            at={ride.pinAt}
-            label={ride.pickedLabel}
-            code={ride.pickedCode}
-            livery={tripLivery}
-            onPick={() => ride.pick(ride.pickedId)}
-          />
-        )}
-        {/* The ride's start, picked by Set as start: its own circle, Start's pill beside it. */}
-        {map && ride.startPinAt && tripLivery && (
-          <HintuanPin
-            key={`start:${ride.startId}`}
-            map={map}
-            at={ride.startPinAt}
-            label={ride.startLabel}
-            code={ride.startCode}
-            livery={tripLivery}
-            marks="start"
-            onPick={ride.removeStart}
-          />
-        )}
-
-        {/* The landmark "Go here" made the goal: its pin stays while the goal holds (ticket 07). */}
-        {map && goalLandmark && (
-          <LandmarkPin key={goalLandmark.id} map={map} at={goalLandmark.point} />
-        )}
-        {/* Place search: a place opens as its name tapped does; wide, the cards float under it. */}
-        <PlaceSearchBar
-          map={map}
-          hotspots={hotspots.hotspots}
-          directionsAt={directionsAt}
-          whereNow={() => where.current?.at ?? null}
-          onPick={(hotspot) => openPlace(hotspot.id)}
-          onLookAt={(point) => lookAt(map, point)}
-          onGoHere={(landmark, near, hintuan) => goHere(landmark, near, hintuan.id)}
-          onSearchRestart={letGoalGo}
-          isUnderUpdate={needRefresh}
-          isUnderOfflinePill={offline || age.stale}
-          isCardOpen={cards.open}
-        />
-        {/* How old the map is, and a new version waiting. */}
-        <Notices offline={offline} age={age} needRefresh={needRefresh} onUpdate={reloadToUpdate} />
-        {/* What went wrong, at the top: the locator's note and a failed load. */}
-        {hasToasts && (
-          <div className={cn('contents', TOAST_UNDER_FULL_CARD)}>
-            <Suspense fallback={null}>
-              <PageToasts locatorNote={locatorNote} load={loadToast} />
-            </Suspense>
+          <div className={cn('contents', CREDITS_HIDDEN_AT_FULL)}>
+            <MapCreditsDock
+              isDocked={cards.open || nearPlaces.length > 0}
+              corner="top-left"
+              onOpen={credits.open}
+              buttonRef={credits.buttonRef}
+            />
           </div>
         )}
-        {/* Held while the credits are open: one dialog at a time. */}
-        {install.shouldShow && credits.state === 'shut' && (
-          <InstallPrompt onInstall={install.install} onLater={install.postpone} />
-        )}
-        {saved.selected && tripLivery && timeline && (
-          // One card for as long as a trip is open: SWITCH, and another
-          // route from its "Other routes", leave the hintuans open or folded
-          // as they were. A trip opened afresh opens folded.
-          <TripCard
-            direction={saved.selected}
-            directions={saved.directions}
-            timeline={timeline}
-            livery={tripLivery}
-            onBackToList={hush(backFromTrip)}
-            onSwitch={switchTrip}
-            onClose={cards.closeAll}
-            picked={ride.pickedId}
-            // The pesos to a picked hintuan are the full line's: none while
-            // only its overview is here.
-            pickedMetres={saved.fullIds.has(saved.selected.id) ? ride.rideTo?.metres : undefined}
-            pickedCode={ride.pickedCode}
-            start={ride.startId}
-            startCode={ride.startCode}
-            onSetStart={ride.setStart}
-            onRemoveStart={ride.removeStart}
-            walk={walk}
-            onPick={pickOnTrip}
-            onEnd={endOnTrip}
-            endPicked={ride.endPicked}
-            dockRef={tripDock}
-            height={height}
-            // "Other routes": that route's trip in this one's place, ‹ still to
-            // what this one was picked from; the camera takes it in as it opens.
-            // The sheet stays where it is; the hintuans stay open or folded.
-            onOtherRoute={otherRoute}
-          />
-        )}
-
-        {/*
-        A hotspot's card: HintuanCard (Figma 3854:12690), its place and every
-        box of it, the routes stopping at the Selected one as RouteCards; it
-        stays behind the trip picked from them, hidden, for the trip's ‹. It is
-        `card` to the suites too, and comes after the trip here on purpose:
-        their first `card` is then the trip while this one hides behind it.
-      */}
-        {hotspots.selected && (
-          // Keyed by the place: another of its boxes — a row, or SWITCH moving
-          // to it — keeps the card as it is, its way round with it.
-          <HintuanCard
-            key={placeKey(hotspots.selected)}
-            routeCards={{
-              selected: saved.highlight?.where === 'hotspot' ? saved.highlight.card : null,
-              onSelect: pickOnPlaceCard,
-              onShown: saved.showCard,
-              // The other way round, the camera kept where it is (HintuanCard's onSwitch).
-              onSwitch: (box) => box && hotspots.select(box),
-            }}
-            hidden={!!saved.selected}
-            height={height}
-            dockRef={hotspotDock}
-            hotspot={hotspots.selected}
-            hotspots={hotspots.hotspots}
-            linkedDirectionIds={hotspots.linkedDirectionIds}
-            directions={saved.directions}
-            onSelectDirection={openTripFromPlace}
-            // Its Selected row tapped again: no box is the one until a row is picked.
-            deselected={hotspots.letGone}
-            onDeselect={() => {
-              saved.highlightCard(null);
-              hotspots.letGo();
-            }}
-            // Another box: the map goes there, the box clear of the card,
-            // which stays at its height.
-            onPickBox={(id) => {
-              saved.highlightCard(null);
-              hotspots.show(id, cards.clearOf(hotspotDock));
-            }}
-            onBack={hush(cards.backToTrip)}
-            onClose={hush(cards.closeHotspot)}
-          />
-        )}
-
-        {/*
-        Several things under the tap: the route list, kept hidden behind the
-        trip picked from it. Picking a route leaves the hotspots under the tap
-        listed, so ‹ finds the list whole; a hotspot's row opens its card in
-        the list's place.
-      */}
-        {cards.choosing && (
-          <RouteCardList
-            key={cards.choice.map((c) => c.id).join()}
-            hidden={!!saved.selected || cards.tripBehind}
-            height={height}
-            routes={saved.candidates}
-            hotspots={hotspots.candidates}
-            back={saved.back}
-            listing={saved.listing}
-            onFlip={flipList}
-            modeFilter={{ filter: saved.modeFilter, onFilter: filterList }}
-            selected={saved.highlight?.where === 'list' ? saved.highlight.card : null}
-            onSelect={(p) => saved.highlightCard(p && { where: 'list', ...p })}
-            onRoute={openTrip}
-            onHotspot={(s) => cards.openHotspot(s.id)}
-            onClose={cards.closeAll}
-            end={(livery) => <ContributionCard livery={livery} />}
-          />
-        )}
+        <MapViewCorner map={map} isMapLoaded={isMapLoaded} />
+        <RouteCardLayer
+          map={map}
+          saved={saved}
+          hotspots={hotspots}
+          routeCards={routeCards}
+          besideControls={
+            // The commuter's position and the camera with them, clear of the card; the dot's gaze.
+            <CommuterLocation
+              ref={locator}
+              map={map}
+              isMapLoaded={isMapLoaded}
+              snap={cards.snap}
+              offset={clearOfOpen}
+              docked={cards.open || nearPlaces.length > 0}
+              hasMapStyle={false}
+              above={<FilterOverLocate saved={saved} routeCards={routeCards} />}
+              cameraTurn={locatorTurn}
+              picks={{
+                pickedId: ride.pickedId,
+                pinAt: ride.pinAt,
+                place: hotspots.selected,
+                trip: saved.selected,
+                highlight: saved.highlight,
+                candidates: saved.candidates,
+                litDirections: saved.litDirections,
+              }}
+              hushedAt={hushedAt}
+              onWhere={handleWhere}
+              onNote={handleLocatorNote}
+              onFollowingChange={near.handleFollowing}
+              isInUse={!isGhostOut(near, cards)}
+            />
+          }
+          underCards={
+            <>
+              {/* The landmark "Go here" made the goal: its pin stays while the goal holds (ticket 07). */}
+              {map && goalLandmark && (
+                <LandmarkPin key={goalLandmark.id} map={map} at={goalLandmark.point} />
+              )}
+              {/* Place search: a place opens as its name tapped does; wide, the cards float under it. */}
+              {isPlaceSearchShown && (
+                <Suspense fallback={null}>
+                  <PlaceSearchBar
+                    map={map}
+                    hotspots={hotspots.hotspots}
+                    directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
+                    whereNow={() => where.current?.at ?? null}
+                    onPick={(hotspot) => openPlace(hotspot.id)}
+                    onLookAt={(point) => lookAt(map, point)}
+                    onGoHere={(landmark, near, hintuan) => goHere(landmark, near, hintuan.id)}
+                    onSearchRestart={letGoalGo}
+                    isUnderUpdate={update.isShown}
+                    isUnderOfflinePill={offline || age.stale}
+                    isCardOpen={cards.open}
+                  />
+                </Suspense>
+              )}
+              {/* How old the map is, and a new version waiting. */}
+              <Notices
+                offline={offline}
+                age={age}
+                needRefresh={update.isShown}
+                onUpdate={reloadToUpdate}
+                onLater={update.putOff}
+              />
+              {/* What went wrong, at the top: the locator's note, a failed load and a slow map. */}
+              {hasToasts && (
+                <div className={cn('contents', TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP)}>
+                  <Suspense fallback={null}>
+                    <PageToasts locatorNote={locatorNote} load={loadToast} mapLoad={mapLoad} />
+                  </Suspense>
+                </div>
+              )}
+              {/* Held while the credits are open: one dialog at a time. */}
+              {install.shouldShow && credits.state === 'shut' && (
+                <InstallPrompt onInstall={install.install} onLater={install.postpone} />
+              )}
+            </>
+          }
+          renderTrip={(trip) => (
+            <TripCard
+              direction={trip.direction}
+              directions={trip.directions}
+              hotspots={hotspots.hotspots}
+              timeline={trip.timeline}
+              livery={trip.livery}
+              onSwitch={trip.switchTrip}
+              onClose={trip.leaveTrip}
+              picked={trip.ride.pickedId}
+              pickedMetres={trip.pickedMetres}
+              pickedCode={trip.ride.pickedCode}
+              start={trip.ride.startId}
+              startCode={trip.ride.startCode}
+              onSetStart={trip.picking?.setStart}
+              onRemoveStart={trip.picking?.removeStart}
+              walk={trip.walk}
+              onPick={trip.picking?.pick}
+              onEnd={trip.picking?.end}
+              endPicked={trip.ride.endPicked}
+              dockRef={trip.tripDock}
+              height={trip.height}
+              onOtherRoute={trip.otherRoute}
+            />
+          )}
+          // A hotspot's card: HintuanCard (Figma 3854:12690), its boxes, the Selected one's routes
+          // as RouteCards; hidden behind a trip picked from them, for the trip to go back to.
+          renderPlace={(place) => (
+            <HintuanCard
+              routeCards={{ onShown: place.showCard, onSwitch: place.switchBox }}
+              hidden={place.isHidden}
+              height={place.height}
+              dockRef={place.hotspotDock}
+              hotspot={place.hotspot}
+              hotspots={place.hotspots}
+              linkedDirectionIds={place.linkedDirectionIds}
+              directions={place.directions}
+              onSelectDirection={place.openTrip}
+              deselected={place.isDeselected}
+              onDeselect={place.deselect}
+              onPickBox={place.pickBox}
+              onBack={place.back}
+              onClose={place.close}
+            />
+          )}
+          listEnd={<DonationCard isListEnd />}
+        />
+        {/* With nothing open: routes near, ways to explore and the donation card (4852:35066). */}
+        <IdleSheet
+          map={map}
+          near={near}
+          places={nearPlaces}
+          cards={cards}
+          way={nearer.way}
+          camera={camera}
+          onLocate={() => locator.current?.locate()}
+        />
       </div>
-      <MapCreditsSheet credits={credits} />
+      <CreditsAndWhatsNew credits={credits} isWhatsNewOpen={isWhatsNewOpen} />
     </div>
   );
 }

@@ -1,0 +1,7 @@
+{"schema":1,"license":"ODbL-1.0","attribution":"© OpenStreetMap contributors","key":"jl","places":["Barangay 126","Manila","Navotas","Pasong Tamo","Quezon City","San Rafael Village"],
+"streets":[
+["w16355834","J. L. Escoda Bend Street",2,2,5,120.96204,14.63601,120.96299,14.63714,120.96206,14.63634],
+["w28296650","Josefa Llanes Escoda Street",2,4,3,121.05183,14.67393,121.05371,14.67599,121.05366,14.67503,["G. de Jesus","J. L. Escoda Street"]],
+["w53655763","Josefa Llanes Escoda Street",2,2,5,120.9624,14.63596,120.96366,14.64288,120.96351,14.63945,["J. L. Escoda Street","J. L. Escoda"]],
+["w833696241","Josefa Llanes Escoda Street",2,1,0,120.96331,14.63309,120.96504,14.63597,120.96422,14.63461,["J. L. Escoda Street","J. L. Escoda"]]
+]}

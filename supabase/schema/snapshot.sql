@@ -74,7 +74,8 @@ CREATE TYPE public.transport_mode AS ENUM (
     'tricycle',
     'lrt',
     'mrt',
-    'ferry'
+    'ferry',
+    'busway'
 );
 
 
@@ -1076,7 +1077,6 @@ begin
   return jsonb_build_object('code', case c
     when 'route_ends_unique' then 'ends_taken'
     when 'route_loop_unique' then 'loop_taken'
-    when 'stop_terminal_place_unique' then 'terminal_place_taken'
     when 'route_variant_one_per_direction' then 'direction_clash'
     when 'route_approved_ends' then 'blocked'
     when 'stop_takedown_guard' then 'blocked'
@@ -1416,57 +1416,6 @@ $$;
 
 
 --
--- Name: approve_draft(uuid); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.approve_draft(p_draft uuid) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare
-  d public.draft;
-begin
-  perform private.require_editor();
-  select * into d from public.draft where id = p_draft for update;
-  if not found then
-    -- Approved or discarded already: a retry after a lost answer lands here.
-    return jsonb_build_object('code', 'no_draft');
-  end if;
-  if d.status <> 'pending' then
-    return jsonb_build_object('code', 'not_pending');
-  end if;
-  return private.apply_draft(p_draft);
-exception
-  when deadlock_detected or lock_not_available then
-    return jsonb_build_object('code', 'busy');
-end;
-$$;
-
-
---
--- Name: approve_reviewed_draft(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.approve_reviewed_draft(p_draft uuid, p_revision integer) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare d public.draft;
-begin
-  perform private.require_editor();
-  select * into d from public.draft where id = p_draft for update;
-  if not found then return jsonb_build_object('code', 'no_draft'); end if;
-  if p_revision is null or d.revision <> p_revision then
-    return jsonb_build_object('code', 'revision_mismatch', 'current_revision', d.revision);
-  end if;
-  -- The row lock survives through the inner RPC and its atomic apply.
-  return public.approve_draft(p_draft);
-exception when deadlock_detected or lock_not_available or query_canceled then
-  return jsonb_build_object('code', 'busy');
-end $$;
-
-
---
 -- Name: begin_claim(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1610,6 +1559,9 @@ CREATE FUNCTION public.discard_draft(p_draft uuid, p_revision integer DEFAULT NU
     AS $$
 declare
   d public.draft;
+  last_change timestamptz;
+  -- Must match OTHER_EDITOR_DISCARD_DAYS in the studio.
+  stale_after constant interval := interval '7 days';
 begin
   perform private.require_editor();
   -- FOR UPDATE: a concurrent save must land before our revision read, or
@@ -1618,8 +1570,16 @@ begin
   if not found then
     return jsonb_build_object('code', 'no_draft');
   end if;
-  if d.editor_id is not null and d.editor_id <> (select auth.uid()) then
-    return jsonb_build_object('code', 'not_your_draft');
+  -- Another editor's draft (a maker-less one belongs to nobody): only once it
+  -- has gone the whole interval without a change.
+  last_change := greatest(least(d.updated_at, now()), least(d.created_at, now()));
+  if d.editor_id is not null
+     and d.editor_id is distinct from (select auth.uid())
+     and last_change + stale_after > now() then
+    return jsonb_build_object(
+      'code', 'draft_too_recent',
+      'discardable_from', last_change + stale_after
+    );
   end if;
   if p_revision is not null and d.revision <> p_revision then
     return jsonb_build_object('code', 'revision_mismatch', 'current_revision', d.revision);
@@ -1749,6 +1709,36 @@ end $$;
 
 
 --
+-- Name: get_my_uses(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.get_my_uses() RETURNS TABLE(contribution_id uuid, kind text, name text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select u.contribution_id, u.kind, v.direction_name
+  from public.contribution_use u
+  join public.contribution c on c.id = u.contribution_id
+  join public.route_variant v on v.id = u.subject_id
+  join public.route r on r.id = v.route_id
+  where u.kind = 'direction'
+    and c.contributor_id = (select auth.uid())
+    and c.hidden_at is null
+    and r.status = 'approved'
+  union
+  select u.contribution_id, u.kind, coalesce(nullif(s.informal, ''), s.name)
+  from public.contribution_use u
+  join public.contribution c on c.id = u.contribution_id
+  join public.stop s on s.id = u.subject_id
+  where u.kind = 'hintuan'
+    and c.contributor_id = (select auth.uid())
+    and c.hidden_at is null
+    and s.status = 'approved'
+  order by 1, 2, 3;
+$$;
+
+
+--
 -- Name: get_profile(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -1842,6 +1832,11 @@ begin
   perform private.require_editor();
   select * into d from public.draft where id = p_draft for update;
   if not found then return jsonb_build_object('code', 'no_draft'); end if;
+  -- The maker's own, or a maker-less draft (its maker's account is gone): the same rule as
+  -- save_draft and draft_update.
+  if d.editor_id is not null and d.editor_id is distinct from (select auth.uid()) then
+    return jsonb_build_object('code', 'not_your_draft');
+  end if;
   if p_revision is null or d.revision <> p_revision then
     return jsonb_build_object('code', 'revision_mismatch', 'current_revision', d.revision);
   end if;
@@ -2039,37 +2034,6 @@ $$;
 
 
 --
--- Name: send_back_draft(uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.send_back_draft(p_draft uuid, p_revision integer, p_note text) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare
-  d public.draft;
-begin
-  perform private.require_editor();
-  update public.draft
-  set status = 'draft', submitted_at = null, note = p_note
-  where id = p_draft and revision = p_revision and status = 'pending'
-  returning * into d;
-  if found then
-    return jsonb_build_object('code', 'sent_back', 'draft', row_to_json(d));
-  end if;
-  select * into d from public.draft where id = p_draft;
-  if not found then
-    return jsonb_build_object('code', 'no_draft');
-  end if;
-  if d.revision <> p_revision then
-    return jsonb_build_object('code', 'revision_mismatch', 'current_revision', d.revision);
-  end if;
-  return jsonb_build_object('code', 'not_pending');
-end;
-$$;
-
-
---
 -- Name: set_profile(text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -2099,37 +2063,6 @@ begin
     set name = clean, phone = set_profile.phone, profile_updated_at = now()
     where id = who;
 end $_$;
-
-
---
--- Name: submit_draft(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
---
-
-CREATE FUNCTION public.submit_draft(p_draft uuid, p_revision integer) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO ''
-    AS $$
-declare
-  d public.draft;
-begin
-  perform private.require_editor();
-  update public.draft
-  set status = 'pending', submitted_at = now()
-  where id = p_draft and revision = p_revision and status = 'draft'
-  returning * into d;
-  if found then
-    return jsonb_build_object('code', 'submitted', 'draft', row_to_json(d));
-  end if;
-  select * into d from public.draft where id = p_draft;
-  if not found then
-    return jsonb_build_object('code', 'no_draft');
-  end if;
-  if d.revision <> p_revision then
-    return jsonb_build_object('code', 'revision_mismatch', 'current_revision', d.revision);
-  end if;
-  return jsonb_build_object('code', 'already_pending');
-end;
-$$;
 
 
 --
@@ -2459,6 +2392,28 @@ CREATE TABLE public.hinto (
     CONSTRAINT hinto_seconds_check CHECK (((seconds >= 1) AND (seconds <= 21600))),
     CONSTRAINT hinto_seq_check CHECK ((seq >= 0))
 );
+
+
+--
+-- Name: osm_route_link; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.osm_route_link (
+    osm_relation_id bigint NOT NULL,
+    route_id uuid NOT NULL,
+    osm_version integer NOT NULL,
+    linked_by uuid DEFAULT auth.uid(),
+    linked_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT osm_route_link_osm_relation_id_check CHECK ((osm_relation_id > 0)),
+    CONSTRAINT osm_route_link_osm_version_check CHECK ((osm_version > 0))
+);
+
+
+--
+-- Name: TABLE osm_route_link; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.osm_route_link IS 'Which OpenStreetMap route relation a Para route was drawn from (the studio''s OSM routes page). route_id is the route''s id as its draft names it: no foreign key, since a new route has no row until it is published.';
 
 
 --
@@ -3347,7 +3302,7 @@ CREATE TABLE public.stop (
     last_saved_at timestamp with time zone,
     last_saved_by uuid,
     CONSTRAINT stop_line_hintuan CHECK (((line IS NULL) OR (kind = 'hintuan'::public.stop_kind))),
-    CONSTRAINT stop_line_named CHECK (((line IS NULL) OR (line = ANY (ARRAY['LRT-1'::text, 'LRT-2'::text, 'MRT-3'::text, 'PRFS'::text])))),
+    CONSTRAINT stop_line_named CHECK (((line IS NULL) OR (line = ANY (ARRAY['LRT-1'::text, 'LRT-2'::text, 'MRT-3'::text, 'PRFS'::text, 'EDSA-C'::text])))),
     CONSTRAINT stop_status_check CHECK ((status = ANY (ARRAY['approved'::text, 'taken_down'::text])))
 );
 
@@ -3356,7 +3311,7 @@ CREATE TABLE public.stop (
 -- Name: COLUMN stop.line; Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON COLUMN public.stop.line IS 'The line this hintuan is a station of: a train''s (LRT-1, LRT-2, MRT-3) or the ferry''s (PRFS); null for every other hotspot.';
+COMMENT ON COLUMN public.stop.line IS 'The line this hintuan is a station of: a train''s (LRT-1, LRT-2, MRT-3), the ferry''s (PRFS) or the EDSA Carousel''s (EDSA-C); null for every other hotspot.';
 
 
 --
@@ -3709,6 +3664,14 @@ ALTER TABLE ONLY public.hinto
 
 
 --
+-- Name: osm_route_link osm_route_link_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.osm_route_link
+    ADD CONSTRAINT osm_route_link_pkey PRIMARY KEY (osm_relation_id, route_id);
+
+
+--
 -- Name: point_batch point_batch_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4058,6 +4021,13 @@ CREATE INDEX hinto_cell ON public.hinto USING btree (cell);
 
 
 --
+-- Name: osm_route_link_route_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX osm_route_link_route_id_idx ON public.osm_route_link USING btree (route_id);
+
+
+--
 -- Name: route_ends_unique; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4146,13 +4116,6 @@ CREATE INDEX stop_owner_id_idx ON public.stop USING btree (owner_id);
 --
 
 CREATE INDEX stop_published_by_idx ON public.stop USING btree (published_by) WHERE (published_by IS NOT NULL);
-
-
---
--- Name: stop_terminal_place_unique; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX stop_terminal_place_unique ON public.stop USING btree (lower(COALESCE(NULLIF(btrim(informal), ''::text), name))) WHERE ((kind = 'terminal'::public.stop_kind) AND (status = 'approved'::text));
 
 
 --
@@ -4639,6 +4602,14 @@ ALTER TABLE ONLY public.hinto
 
 
 --
+-- Name: osm_route_link osm_route_link_linked_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.osm_route_link
+    ADD CONSTRAINT osm_route_link_linked_by_fkey FOREIGN KEY (linked_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: point_batch point_batch_contribution_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4830,13 +4801,6 @@ CREATE POLICY draft_select ON public.draft FOR SELECT TO authenticated USING (( 
 
 
 --
--- Name: draft draft_update; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY draft_update ON public.draft FOR UPDATE TO authenticated USING ((( SELECT private.is_editor() AS is_editor) AND ((editor_id = ( SELECT auth.uid() AS uid)) OR (editor_id IS NULL)))) WITH CHECK ((( SELECT private.is_editor() AS is_editor) AND ((editor_id = ( SELECT auth.uid() AS uid)) OR (editor_id IS NULL))));
-
-
---
 -- Name: editor_name; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -4896,6 +4860,33 @@ CREATE POLICY "editors read uses" ON public.contribution_use FOR SELECT TO authe
 --
 
 ALTER TABLE public.hinto ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: osm_route_link; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.osm_route_link ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: osm_route_link osm_route_link_delete; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY osm_route_link_delete ON public.osm_route_link FOR DELETE TO authenticated USING (( SELECT private.is_editor() AS is_editor));
+
+
+--
+-- Name: osm_route_link osm_route_link_insert; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY osm_route_link_insert ON public.osm_route_link FOR INSERT TO authenticated WITH CHECK ((( SELECT private.is_editor() AS is_editor) AND (linked_by = ( SELECT auth.uid() AS uid))));
+
+
+--
+-- Name: osm_route_link osm_route_link_select; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY osm_route_link_select ON public.osm_route_link FOR SELECT TO authenticated USING (( SELECT private.is_editor() AS is_editor));
+
 
 --
 -- Name: hinto phone adds hintos to its own; Type: POLICY; Schema: public; Owner: -
@@ -5131,20 +5122,6 @@ ALTER TABLE public.point_batch_default ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.route ENABLE ROW LEVEL SECURITY;
 
 --
--- Name: route route_delete; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY route_delete ON public.route FOR DELETE TO authenticated USING (( SELECT private.is_editor() AS is_editor));
-
-
---
--- Name: route route_insert; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY route_insert ON public.route FOR INSERT TO authenticated WITH CHECK (((( SELECT auth.uid() AS uid) = owner_id) AND ( SELECT private.is_editor() AS is_editor)));
-
-
---
 -- Name: route route_read_approved; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -5163,20 +5140,6 @@ CREATE POLICY route_read_editor ON public.route FOR SELECT TO authenticated USIN
 --
 
 ALTER TABLE public.route_stop ENABLE ROW LEVEL SECURITY;
-
---
--- Name: route_stop route_stop_delete; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY route_stop_delete ON public.route_stop FOR DELETE TO authenticated USING (( SELECT private.is_editor() AS is_editor));
-
-
---
--- Name: route_stop route_stop_insert; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY route_stop_insert ON public.route_stop FOR INSERT TO authenticated WITH CHECK (( SELECT private.is_editor() AS is_editor));
-
 
 --
 -- Name: route_stop route_stop_read_approved; Type: POLICY; Schema: public; Owner: -
@@ -5198,38 +5161,10 @@ CREATE POLICY route_stop_read_editor ON public.route_stop FOR SELECT TO authenti
 
 
 --
--- Name: route_stop route_stop_update; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY route_stop_update ON public.route_stop FOR UPDATE TO authenticated USING (( SELECT private.is_editor() AS is_editor)) WITH CHECK (( SELECT private.is_editor() AS is_editor));
-
-
---
--- Name: route route_update; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY route_update ON public.route FOR UPDATE TO authenticated USING (( SELECT private.is_editor() AS is_editor)) WITH CHECK (( SELECT private.is_editor() AS is_editor));
-
-
---
 -- Name: route_variant; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.route_variant ENABLE ROW LEVEL SECURITY;
-
---
--- Name: route_variant route_variant_delete; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY route_variant_delete ON public.route_variant FOR DELETE TO authenticated USING (( SELECT private.is_editor() AS is_editor));
-
-
---
--- Name: route_variant route_variant_insert; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY route_variant_insert ON public.route_variant FOR INSERT TO authenticated WITH CHECK (((( SELECT auth.uid() AS uid) = owner_id) AND ( SELECT private.is_editor() AS is_editor)));
-
 
 --
 -- Name: route_variant route_variant_read_approved; Type: POLICY; Schema: public; Owner: -
@@ -5248,31 +5183,10 @@ CREATE POLICY route_variant_read_editor ON public.route_variant FOR SELECT TO au
 
 
 --
--- Name: route_variant route_variant_update; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY route_variant_update ON public.route_variant FOR UPDATE TO authenticated USING (( SELECT private.is_editor() AS is_editor)) WITH CHECK (( SELECT private.is_editor() AS is_editor));
-
-
---
 -- Name: stop; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.stop ENABLE ROW LEVEL SECURITY;
-
---
--- Name: stop stop_delete; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY stop_delete ON public.stop FOR DELETE TO authenticated USING (( SELECT private.is_editor() AS is_editor));
-
-
---
--- Name: stop stop_insert; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY stop_insert ON public.stop FOR INSERT TO authenticated WITH CHECK (((( SELECT auth.uid() AS uid) = owner_id) AND ( SELECT private.is_editor() AS is_editor)));
-
 
 --
 -- Name: stop stop_read_approved; Type: POLICY; Schema: public; Owner: -
@@ -5286,13 +5200,6 @@ CREATE POLICY stop_read_approved ON public.stop FOR SELECT TO anon, authenticate
 --
 
 CREATE POLICY stop_read_editor ON public.stop FOR SELECT TO authenticated USING (( SELECT private.is_editor() AS is_editor));
-
-
---
--- Name: stop stop_update; Type: POLICY; Schema: public; Owner: -
---
-
-CREATE POLICY stop_update ON public.stop FOR UPDATE TO authenticated USING (( SELECT private.is_editor() AS is_editor)) WITH CHECK (( SELECT private.is_editor() AS is_editor));
 
 
 --
@@ -5609,22 +5516,7 @@ REVOKE ALL ON FUNCTION private.uuid_ok(v jsonb) FROM PUBLIC;
 
 REVOKE ALL ON FUNCTION public.am_i_editor() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.am_i_editor() TO authenticated;
-
-
---
--- Name: FUNCTION approve_draft(p_draft uuid); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.approve_draft(p_draft uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.approve_draft(p_draft uuid) TO authenticated;
-
-
---
--- Name: FUNCTION approve_reviewed_draft(p_draft uuid, p_revision integer); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.approve_reviewed_draft(p_draft uuid, p_revision integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.approve_reviewed_draft(p_draft uuid, p_revision integer) TO authenticated;
+GRANT ALL ON FUNCTION public.am_i_editor() TO service_role;
 
 
 --
@@ -5633,6 +5525,7 @@ GRANT ALL ON FUNCTION public.approve_reviewed_draft(p_draft uuid, p_revision int
 
 REVOKE ALL ON FUNCTION public.begin_claim() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.begin_claim() TO authenticated;
+GRANT ALL ON FUNCTION public.begin_claim() TO service_role;
 
 
 --
@@ -5641,6 +5534,7 @@ GRANT ALL ON FUNCTION public.begin_claim() TO authenticated;
 
 REVOKE ALL ON FUNCTION public.block_contributor(target uuid, note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.block_contributor(target uuid, note text) TO authenticated;
+GRANT ALL ON FUNCTION public.block_contributor(target uuid, note text) TO service_role;
 
 
 --
@@ -5649,6 +5543,7 @@ GRANT ALL ON FUNCTION public.block_contributor(target uuid, note text) TO authen
 
 REVOKE ALL ON FUNCTION public.claim_draft(p_kind text, p_subject_id uuid, p_is_new boolean, p_base_revision bigint, p_payload jsonb, p_note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.claim_draft(p_kind text, p_subject_id uuid, p_is_new boolean, p_base_revision bigint, p_payload jsonb, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.claim_draft(p_kind text, p_subject_id uuid, p_is_new boolean, p_base_revision bigint, p_payload jsonb, p_note text) TO service_role;
 
 
 --
@@ -5657,6 +5552,7 @@ GRANT ALL ON FUNCTION public.claim_draft(p_kind text, p_subject_id uuid, p_is_ne
 
 REVOKE ALL ON FUNCTION public.delete_my_account(delete_uploads boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.delete_my_account(delete_uploads boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.delete_my_account(delete_uploads boolean) TO service_role;
 
 
 --
@@ -5665,6 +5561,7 @@ GRANT ALL ON FUNCTION public.delete_my_account(delete_uploads boolean) TO authen
 
 REVOKE ALL ON FUNCTION public.discard_draft(p_draft uuid, p_revision integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.discard_draft(p_draft uuid, p_revision integer) TO authenticated;
+GRANT ALL ON FUNCTION public.discard_draft(p_draft uuid, p_revision integer) TO service_role;
 
 
 --
@@ -5673,6 +5570,7 @@ GRANT ALL ON FUNCTION public.discard_draft(p_draft uuid, p_revision integer) TO 
 
 REVOKE ALL ON FUNCTION public.finish_claim(token uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.finish_claim(token uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.finish_claim(token uuid) TO service_role;
 
 
 --
@@ -5681,6 +5579,16 @@ GRANT ALL ON FUNCTION public.finish_claim(token uuid) TO authenticated;
 
 REVOKE ALL ON FUNCTION public.get_my_stats() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.get_my_stats() TO authenticated;
+GRANT ALL ON FUNCTION public.get_my_stats() TO service_role;
+
+
+--
+-- Name: FUNCTION get_my_uses(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.get_my_uses() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.get_my_uses() TO authenticated;
+GRANT ALL ON FUNCTION public.get_my_uses() TO service_role;
 
 
 --
@@ -5689,6 +5597,7 @@ GRANT ALL ON FUNCTION public.get_my_stats() TO authenticated;
 
 REVOKE ALL ON FUNCTION public.get_profile() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.get_profile() TO authenticated;
+GRANT ALL ON FUNCTION public.get_profile() TO service_role;
 
 
 --
@@ -5697,6 +5606,7 @@ GRANT ALL ON FUNCTION public.get_profile() TO authenticated;
 
 REVOKE ALL ON FUNCTION public.publish_draft(p_draft uuid, p_revision integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.publish_draft(p_draft uuid, p_revision integer) TO authenticated;
+GRANT ALL ON FUNCTION public.publish_draft(p_draft uuid, p_revision integer) TO service_role;
 
 
 --
@@ -5705,6 +5615,7 @@ GRANT ALL ON FUNCTION public.publish_draft(p_draft uuid, p_revision integer) TO 
 
 REVOKE ALL ON FUNCTION public.put_back(p_kind text, p_subject_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.put_back(p_kind text, p_subject_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.put_back(p_kind text, p_subject_id uuid) TO service_role;
 
 
 --
@@ -5713,6 +5624,7 @@ GRANT ALL ON FUNCTION public.put_back(p_kind text, p_subject_id uuid) TO authent
 
 REVOKE ALL ON FUNCTION public.refresh_draft_base(p_draft uuid, p_revision integer, p_base_revision bigint) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.refresh_draft_base(p_draft uuid, p_revision integer, p_base_revision bigint) TO authenticated;
+GRANT ALL ON FUNCTION public.refresh_draft_base(p_draft uuid, p_revision integer, p_base_revision bigint) TO service_role;
 
 
 --
@@ -5721,6 +5633,7 @@ GRANT ALL ON FUNCTION public.refresh_draft_base(p_draft uuid, p_revision integer
 
 REVOKE ALL ON FUNCTION public.save_contribution(recording jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.save_contribution(recording jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.save_contribution(recording jsonb) TO service_role;
 
 
 --
@@ -5729,14 +5642,7 @@ GRANT ALL ON FUNCTION public.save_contribution(recording jsonb) TO authenticated
 
 REVOKE ALL ON FUNCTION public.save_draft(p_draft uuid, p_revision integer, p_payload jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.save_draft(p_draft uuid, p_revision integer, p_payload jsonb) TO authenticated;
-
-
---
--- Name: FUNCTION send_back_draft(p_draft uuid, p_revision integer, p_note text); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.send_back_draft(p_draft uuid, p_revision integer, p_note text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.send_back_draft(p_draft uuid, p_revision integer, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.save_draft(p_draft uuid, p_revision integer, p_payload jsonb) TO service_role;
 
 
 --
@@ -5745,14 +5651,7 @@ GRANT ALL ON FUNCTION public.send_back_draft(p_draft uuid, p_revision integer, p
 
 REVOKE ALL ON FUNCTION public.set_profile(name text, phone text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_profile(name text, phone text) TO authenticated;
-
-
---
--- Name: FUNCTION submit_draft(p_draft uuid, p_revision integer); Type: ACL; Schema: public; Owner: -
---
-
-REVOKE ALL ON FUNCTION public.submit_draft(p_draft uuid, p_revision integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.submit_draft(p_draft uuid, p_revision integer) TO authenticated;
+GRANT ALL ON FUNCTION public.set_profile(name text, phone text) TO service_role;
 
 
 --
@@ -5761,6 +5660,16 @@ GRANT ALL ON FUNCTION public.submit_draft(p_draft uuid, p_revision integer) TO a
 
 REVOKE ALL ON FUNCTION public.take_down(p_kind text, p_subject_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.take_down(p_kind text, p_subject_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.take_down(p_kind text, p_subject_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION touch_updated_at(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.touch_updated_at() TO anon;
+GRANT ALL ON FUNCTION public.touch_updated_at() TO authenticated;
+GRANT ALL ON FUNCTION public.touch_updated_at() TO service_role;
 
 
 --
@@ -5769,6 +5678,7 @@ GRANT ALL ON FUNCTION public.take_down(p_kind text, p_subject_id uuid) TO authen
 
 REVOKE ALL ON FUNCTION public.unblock_contributor(target uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.unblock_contributor(target uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.unblock_contributor(target uuid) TO service_role;
 
 
 --
@@ -5777,6 +5687,7 @@ GRANT ALL ON FUNCTION public.unblock_contributor(target uuid) TO authenticated;
 
 REVOKE ALL ON FUNCTION public.unpublish(p_kind text, p_subject_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.unpublish(p_kind text, p_subject_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.unpublish(p_kind text, p_subject_id uuid) TO service_role;
 
 
 --
@@ -5864,34 +5775,6 @@ GRANT SELECT,INSERT,DELETE ON TABLE public.draft TO authenticated;
 
 
 --
--- Name: COLUMN draft.status; Type: ACL; Schema: public; Owner: -
---
-
-GRANT UPDATE(status) ON TABLE public.draft TO authenticated;
-
-
---
--- Name: COLUMN draft.payload; Type: ACL; Schema: public; Owner: -
---
-
-GRANT UPDATE(payload) ON TABLE public.draft TO authenticated;
-
-
---
--- Name: COLUMN draft.note; Type: ACL; Schema: public; Owner: -
---
-
-GRANT UPDATE(note) ON TABLE public.draft TO authenticated;
-
-
---
--- Name: COLUMN draft.submitted_at; Type: ACL; Schema: public; Owner: -
---
-
-GRANT UPDATE(submitted_at) ON TABLE public.draft TO authenticated;
-
-
---
 -- Name: TABLE editor_name; Type: ACL; Schema: public; Owner: -
 --
 
@@ -5903,6 +5786,13 @@ GRANT SELECT ON TABLE public.editor_name TO authenticated;
 --
 
 GRANT SELECT,INSERT ON TABLE public.hinto TO authenticated;
+
+
+--
+-- Name: TABLE osm_route_link; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE ON TABLE public.osm_route_link TO authenticated;
 
 
 --
@@ -5977,6 +5867,15 @@ GRANT SELECT(taken_down_at) ON TABLE public.takedown TO anon;
 --
 
 GRANT SELECT(put_back_at) ON TABLE public.takedown TO anon;
+
+
+--
+-- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: public; Owner: -
+--
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIONS TO authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON FUNCTIONS TO service_role;
 
 
 --

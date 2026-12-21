@@ -1,7 +1,7 @@
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
 import { keptFixes, type Fix } from '@/features/routes/model/ride-recording';
 
 import type { AccountUpload } from '../api/account-uploads';
+import type { RecordingTrail } from '../map/recording-trail';
 import { distanceOf } from '../recorder/recording-figures';
 import { trailOf } from '../recorder/recording-rules';
 import type { Recording } from '../storage/recording-schema';

@@ -35,7 +35,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { locatorNote: null, load: null },
+  args: { locatorNote: null, load: null, mapLoad: 'loaded' },
   beforeEach: () => {
     onTryAgain.mockClear();
     onReloadNewer.mockClear();
@@ -106,5 +106,57 @@ export const Both: Story = {
     await waitFor(() =>
       expect(within(toast(canvasElement)).getByText('The routes could not load')).toBeVisible(),
     );
+  },
+};
+
+/**
+ * The routes are drawn but the map's streets are still coming after the load clock: a compact
+ * info toast, never a failure. The words follow the window as it first shows: cut to fit on a
+ * phone's width, whole on a wider one, and kept for its life. It goes by itself.
+ */
+export const SlowMap: Story = {
+  args: { mapLoad: 'drawn-slow' },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(within(toast(canvasElement)).getByText(/^Still loading/)).toBeVisible(),
+    );
+    await expect(toast(canvasElement)).toHaveAttribute('data-size', 'compact');
+    await expect(within(toast(canvasElement)).queryByRole('button')).toBeNull();
+  },
+};
+
+/** The same with the device offline: it says so, in the map loader's own words. */
+export const SlowMapOffline: Story = {
+  args: { mapLoad: 'drawn-slow' },
+  beforeEach: () => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    // Back to the browser's own answer, Navigator's getter, for the stories after.
+    return () => {
+      Reflect.deleteProperty(navigator, 'onLine');
+    };
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(within(toast(canvasElement)).getByText('You’re offline')).toBeVisible(),
+    );
+  },
+};
+
+/**
+ * The routes' load failed while the map's loader shows its own failure: the loader's Try again is
+ * the one on the screen, so the routes' toast waits until the map recovers. The locator's note
+ * still shows; closed, nothing follows it (in Both, the failed load comes next).
+ */
+export const LoadFailedUnderTheMapsFailure: Story = {
+  args: { ...LocationOff.args, load: FAILED, mapLoad: 'offline' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await waitFor(() =>
+      expect(within(toast(canvasElement)).getByText('Location is off for this site')).toBeVisible(),
+    );
+    await expect(page.queryByText('The routes could not load')).toBeNull();
+    await userEvent.click(within(toast(canvasElement)).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(page.queryByTestId('toast')).toBeNull());
+    await expect(page.queryByText('The routes could not load')).toBeNull();
   },
 };

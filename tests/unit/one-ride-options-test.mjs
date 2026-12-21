@@ -1,7 +1,5 @@
-// Go here's one-ride options (src/features/routes/model/one-ride-options.ts, .scratch/go-here
-// ticket 01): board before the stop (round the tip on a loop), each direction's best pair, ranked
-// by least walking, widened to 1 km only when nothing is within 600 m; and, on the published
-// index, fast enough to run once per chosen place.
+// The one-ride options for a start and a place (src/features/routes/model/one-ride-options.ts):
+// the directions that pass a hintuan near the start and, later along, one near the place.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/one-ride-options-test.mjs
 import { test } from 'node:test';
@@ -9,103 +7,258 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-  WALK_REACH_M,
-  bestRide,
+  ONE_RIDE_REACH_M,
+  ONE_RIDE_WIDE_REACH_M,
   oneRideOptions,
 } from '../../src/features/routes/model/one-ride-options.ts';
-import { directionStopsOf } from '../../src/features/routes/model/direction-stops.ts';
 import { indexSchema } from '../../src/features/routes/published/index-schema.ts';
+import { haversine } from '../../src/shared/utils/geo.ts';
 
-// Along latitude 14.6, 0.001 degrees of longitude is some 108 m.
-const at = (lng) => [lng, 14.6];
-const hotspot = (id, lng) => ({ id, point: { type: 'Point', coordinates: at(lng) } });
-const ride = (name, lngs, { isLoop = false } = {}) => ({
-  direction: { id: name },
+// Everything lies on one meridian, so a point's distance is its metres north of the origin.
+const METRES_PER_DEGREE = haversine([121, 14], [121, 15]);
+const at = (northM) => [121, 14 + northM / METRES_PER_DEGREE];
+const METRES_PER_DEGREE_EAST = haversine([121, 14], [122, 14]);
+
+const hotspot = (id, northM) => ({ id, point: { type: 'Point', coordinates: at(northM) } });
+const link = (directionId, hotspotId, sequence) => ({ directionId, hotspotId, sequence });
+const direction = (id, name, norths, extra = {}) => ({
+  id,
   name,
-  line: lngs.map(at),
-  stops: lngs.map((lng, i) => hotspot(`${name}-${i}`, lng)),
-  isLoop,
+  route: { isLoop: extra.isLoop === true },
+  shape: { type: 'LineString', coordinates: norths.map(at) },
+});
+const idsOf = (result) => result.options.map((option) => option.direction.id);
+
+/** One direction D through hintuans A (0 m), B (1000 m) and C (2000 m), north along its line. */
+const line = () => ({
+  directions: [direction('D', 'Line', [0, 1000, 2000])],
+  hotspots: [hotspot('A', 0), hotspot('B', 1000), hotspot('C', 2000)],
+  links: [link('D', 'A', 0), link('D', 'B', 1), link('D', 'C', 2)],
 });
 
-test('a ride boards before its stop, never after', () => {
-  const eastward = ride('East', [121.0, 121.01, 121.02]);
-  assert.equal(bestRide(eastward, at(121.0), at(121.02), WALK_REACH_M)?.stop.id, 'East-2');
-  // Going the other way on it would mean riding backwards.
-  assert.equal(bestRide(eastward, at(121.02), at(121.0), WALK_REACH_M), null);
+test('a direction is an option only when the place is past the start along it, never before', () => {
+  const index = line();
+  const forward = oneRideOptions(at(50), at(1950), index);
+  assert.deepEqual(idsOf(forward), ['D']);
+  assert.equal(forward.options[0].boardAt.id, 'A');
+  assert.equal(forward.options[0].getOffAt.id, 'C');
+  assert.deepEqual(idsOf(oneRideOptions(at(1950), at(50), index)), []);
 });
 
-test('a loop comes round its tip to a stop before the boarding one', () => {
-  const loop = ride('Loop', [121.0, 121.01, 121.02, 121.0], { isLoop: true });
-  const option = bestRide(loop, at(121.02), at(121.01), WALK_REACH_M);
-  assert.equal(option?.board.id, 'Loop-2');
-  assert.equal(option?.stop.id, 'Loop-1');
-  assert.ok(option.rideM > 0);
+test('each walk is the straight line to its hintuan, and the ride is its length along the line', () => {
+  const [option] = oneRideOptions(at(100), at(1900), line()).options;
+  assert.ok(Math.abs(option.walkToBoardM - 100) < 1);
+  assert.ok(Math.abs(option.walkFromStopM - 100) < 1);
+  assert.equal(option.totalWalkM, option.walkToBoardM + option.walkFromStopM);
+  assert.ok(Math.abs(option.rideM - 2000) < 5);
 });
 
-test("a direction's best pair is the one with the least walking", () => {
-  // Two hotspots near the start: 0 m and some 216 m away.
-  const two = ride('Two', [121.0, 121.002, 121.02]);
-  const option = bestRide(two, at(121.0), at(121.02), WALK_REACH_M);
-  assert.equal(option?.board.id, 'Two-0');
-  assert.ok(option.walkToBoardM < 1 && option.walkFromStopM < 1);
-});
-
-test('ranked by least walking, then the shorter ride, then the name', () => {
-  const near = ride('B Near', [121.0, 121.02]);
-  // The same two ends, but its line bends some 1.1 km north between them.
-  const sameWalkLonger = {
-    ...ride('A Longer', [121.0, 121.02]),
-    line: [at(121.0), [121.01, 14.61], at(121.02)],
+test('a loop counts its order round its tip: the place may lie before the start in its links', () => {
+  const index = {
+    directions: [direction('L', 'Ikot', [0, 1000, 2000, 1000, 0], { isLoop: true })],
+    hotspots: [hotspot('A', 0), hotspot('B', 1000), hotspot('C', 2000)],
+    links: [link('L', 'A', 0), link('L', 'B', 1), link('L', 'C', 2)],
   };
-  const sameWalkSameRide = ride('A Near', [121.0, 121.02]);
-  const farther = ride('Farther', [121.003, 121.02]);
-  const { options, isWidened } = oneRideOptions(
-    [farther, sameWalkLonger, near, sameWalkSameRide],
-    at(121.0),
-    at(121.02),
-  );
-  assert.equal(isWidened, false);
-  assert.deepEqual(
-    options.map((o) => o.name),
-    ['A Near', 'B Near', 'A Longer', 'Farther'],
-  );
+  const round = oneRideOptions(at(1990), at(10), index);
+  assert.deepEqual(idsOf(round), ['L']);
+  assert.equal(round.options[0].boardAt.id, 'C');
+  assert.equal(round.options[0].getOffAt.id, 'A');
+  assert.ok(round.options[0].rideM > 0, 'the ride goes on round the loop');
+  assert.deepEqual(idsOf(oneRideOptions(at(1990), at(10), line())), []);
 });
 
-test('widened to 1 km only when nothing is within 600 m', () => {
-  // The nearest hotspot is some 860 m from the start.
-  const far = ride('Far', [121.008, 121.02]);
-  const widened = oneRideOptions([far], at(121.0), at(121.02));
+test('two hintuans of one direction near the start: the pair with the least walk wins, one option', () => {
+  const index = {
+    directions: [direction('D', 'Line', [0, 300, 2000])],
+    hotspots: [hotspot('A', 0), hotspot('B', 300), hotspot('C', 2000)],
+    links: [link('D', 'A', 0), link('D', 'B', 1), link('D', 'C', 2)],
+  };
+  const result = oneRideOptions(at(290), at(2000), index);
+  assert.equal(result.options.length, 1);
+  assert.equal(result.options[0].boardAt.id, 'B');
+});
+
+test('options are ranked by total walk, then ride length, then name', () => {
+  const index = {
+    directions: [
+      direction('far', 'Far', [0, 4000]),
+      direction('near', 'Near', [0, 2000]),
+      direction('b', 'B route', [0, 2000]),
+      direction('a', 'A route', [0, 2000]),
+      direction('wide', 'Wide', [100, 2000]),
+    ],
+    hotspots: [hotspot('s0', 0), hotspot('s1', 100), hotspot('p2', 2000), hotspot('p4', 4000)],
+    links: [
+      link('far', 's0', 0),
+      link('far', 'p4', 1),
+      link('near', 's0', 0),
+      link('near', 'p2', 1),
+      link('b', 's0', 0),
+      link('b', 'p2', 1),
+      link('a', 's0', 0),
+      link('a', 'p2', 1),
+      link('wide', 's1', 0),
+      link('wide', 'p2', 1),
+    ],
+  };
+  const result = oneRideOptions(at(0), at(2000), index);
+  assert.deepEqual(idsOf(result), ['a', 'b', 'near', 'wide']);
+  // Same walk, different rides: B's line bends 500 m east on the way, so its ride is longer and it
+  // goes after Near, though its name comes first.
+  const bent = [at(0), [121 + 500 / METRES_PER_DEGREE_EAST, at(1000)[1]], at(2000)];
+  index.directions[2] = {
+    ...direction('b', 'B route', []),
+    shape: { type: 'LineString', coordinates: bent },
+  };
+  const bentResult = oneRideOptions(at(0), at(2000), index);
+  assert.deepEqual(idsOf(bentResult), ['a', 'near', 'b', 'wide']);
+  assert.ok(bentResult.options[2].rideM > bentResult.options[1].rideM + 200);
+});
+
+test('options of equal total walk go by the shorter walk to board, before ride and name', () => {
+  // Start and place are one spot, so both rides walk 100 m and 300 m in total, in either order.
+  const index = {
+    directions: [direction('y', 'A route', [300, 100]), direction('x', 'Z route', [100, 300])],
+    hotspots: [hotspot('h100', 100), hotspot('h300', 300)],
+    links: [link('y', 'h300', 0), link('y', 'h100', 1), link('x', 'h100', 0), link('x', 'h300', 1)],
+  };
+  const result = oneRideOptions(at(0), at(0), index);
+  assert.deepEqual(idsOf(result), ['x', 'y']);
+});
+
+test('a line drawn from its far end is ridden from its head, the way the route runs', () => {
+  // Route A → C, drawn from C, its links in the drawn order.
+  const index = {
+    directions: [
+      {
+        ...direction('E', 'A → C', [2000, 1000, 0]),
+        route: { isLoop: false, headHotspotId: 'A', tailHotspotId: 'C' },
+        reversed: false,
+      },
+    ],
+    hotspots: [hotspot('A', 0), hotspot('B', 1000), hotspot('C', 2000)],
+    links: [link('E', 'C', 0), link('E', 'B', 1), link('E', 'A', 2)],
+  };
+  const forward = oneRideOptions(at(50), at(1950), index);
+  assert.deepEqual(idsOf(forward), ['E']);
+  assert.equal(forward.options[0].boardAt.id, 'A');
+  assert.equal(forward.options[0].getOffAt.id, 'C');
+  assert.ok(Math.abs(forward.options[0].rideM - 2000) < 5, `${forward.options[0].rideM} m`);
+  assert.deepEqual(idsOf(oneRideOptions(at(1950), at(50), index)), []);
+});
+
+test('a closed line drawn from where the ride ends is turned round too', () => {
+  // Route H → T round a lasso: drawn T, E, H, W, T, so the ride runs T, W, H, E, T.
+  const east = (eastM, northM) => [121 + eastM / METRES_PER_DEGREE_EAST, at(northM)[1]];
+  const place = (id, eastM, northM) => ({
+    id,
+    point: { type: 'Point', coordinates: east(eastM, northM) },
+  });
+  const index = {
+    directions: [
+      {
+        ...direction('D', 'H → T', []),
+        shape: {
+          type: 'LineString',
+          coordinates: [east(0, 0), east(1500, 500), east(0, 1500), east(-1500, 500), east(0, 0)],
+        },
+        route: { isLoop: false, headHotspotId: 'H', tailHotspotId: 'T' },
+        reversed: false,
+      },
+    ],
+    hotspots: [
+      place('H', 0, 1500),
+      place('T', 0, 0),
+      place('E', 1500, 500),
+      place('W', -1500, 500),
+    ],
+    links: [link('D', 'E', 0), link('D', 'H', 1), link('D', 'W', 2)],
+  };
+  assert.deepEqual(idsOf(oneRideOptions(east(1500, 500), east(-1500, 500), index)), []);
+  const [option] = oneRideOptions(east(-1500, 500), east(1500, 500), index).options;
+  assert.equal(option.boardAt.id, 'W');
+  assert.equal(option.getOffAt.id, 'E');
+});
+
+test('links that share a sequence are ordered by where the line passes them', () => {
+  const index = {
+    directions: [direction('D', 'Line', [0, 2000])],
+    hotspots: [hotspot('A', 0), hotspot('B', 1500), hotspot('C', 500)],
+    // B and C share a sequence: C, 500 m along, comes first.
+    links: [link('D', 'A', 0), link('D', 'B', 1), link('D', 'C', 1)],
+  };
+  const [option] = oneRideOptions(at(500), at(1500), index).options;
+  assert.equal(option.boardAt.id, 'C');
+  assert.equal(option.getOffAt.id, 'B');
+});
+
+test('a ride is measured onward from where it boards, never back, on a road run both ways', () => {
+  // North 2 km, then back south 40 m east. B is on the way back, 1 km up, but nearer the way out.
+  const east = (eastM, northM) => [121 + eastM / METRES_PER_DEGREE_EAST, at(northM)[1]];
+  const index = {
+    directions: [
+      {
+        ...direction('O', 'Out and back', []),
+        shape: { type: 'LineString', coordinates: [at(0), at(2000), east(40, 2000), east(40, 0)] },
+      },
+    ],
+    hotspots: [
+      hotspot('A', 1500),
+      { id: 'B', point: { type: 'Point', coordinates: east(15, 1000) } },
+    ],
+    links: [link('O', 'A', 0), link('O', 'B', 1)],
+  };
+  const [option] = oneRideOptions(at(1500), east(15, 1000), index).options;
+  assert.equal(option.getOffAt.id, 'B');
+  // 500 m to the top, 40 m across, 1000 m down.
+  assert.ok(Math.abs(option.rideM - 1540) < 10, `${option.rideM} m`);
+});
+
+test('nothing within reach is no option, and nothing past the wider reach either', () => {
+  const none = oneRideOptions(at(-2000), at(4000), line());
+  assert.deepEqual(none.options, []);
+  assert.equal(none.isWidened, false);
+  assert.equal(none.reachM, ONE_RIDE_WIDE_REACH_M);
+});
+
+test('with nothing within 600 m the search widens to 1 km once, and says so', () => {
+  const index = line();
+  // 800 m from A, and 800 m past C.
+  const widened = oneRideOptions(at(-800), at(2800), index);
+  assert.deepEqual(idsOf(widened), ['D']);
   assert.equal(widened.isWidened, true);
-  assert.deepEqual(
-    widened.options.map((o) => o.name),
-    ['Far'],
-  );
-  const none = oneRideOptions([ride('None', [121.05, 121.06])], at(121.0), at(121.02));
-  assert.deepEqual(none, { options: [], isWidened: true });
+  assert.equal(widened.reachM, ONE_RIDE_WIDE_REACH_M);
+  const direct = oneRideOptions(at(-100), at(2100), index);
+  assert.equal(direct.isWidened, false);
+  assert.equal(direct.reachM, ONE_RIDE_REACH_M);
 });
 
-test('on the published index, built once and fast enough per chosen place', () => {
-  const index = indexSchema.parse(JSON.parse(readFileSync('public/data/index.v5.json', 'utf8')));
-  const rides = directionStopsOf(index.directions, index.hotspots, index.links);
-  assert.ok(rides.length > 0);
-  const points = index.hotspots.map((h) => h.point.coordinates);
-  const times = [];
-  let withOptions = 0;
-  for (let i = 0; i < 40; i++) {
-    const start = points[(i * 7) % points.length];
-    const place = points[(i * 13 + 5) % points.length];
-    const began = performance.now();
-    const { options } = oneRideOptions(rides, start, place);
-    times.push(performance.now() - began);
-    if (options.length > 0) withOptions++;
-  }
-  times.sort((a, b) => a - b);
-  const median = times[times.length >> 1];
-  // The ticket's target is 20 ms on a laptop; the bound here is loose, so a slow runner passes.
-  assert.ok(median < 50, `median ${median.toFixed(1)} ms over ${rides.length} directions`);
-  assert.ok(withOptions > 0, 'some real pairs have a one-ride option');
-  console.log(
-    `  one-ride options on the published index: median ${median.toFixed(2)} ms, ` +
-      `${rides.length} directions, ${withOptions} of 40 pairs with an option`,
+test('a direction with no line drawn, and a link to an unknown hintuan, are left out', () => {
+  const index = {
+    directions: [{ ...direction('D', 'Line', [0, 2000]), shape: null }],
+    hotspots: [hotspot('A', 0)],
+    links: [link('D', 'A', 0), link('D', 'gone', 1)],
+  };
+  assert.deepEqual(oneRideOptions(at(0), at(2000), index).options, []);
+});
+
+test('on the published index, options from real places come back in a fraction of a second', () => {
+  const index = indexSchema.parse(
+    JSON.parse(readFileSync(new URL('../../public/data/index.v6.json', import.meta.url), 'utf8')),
   );
+  const places = index.hotspots.slice(0, 40).map((hotspot) => hotspot.point.coordinates);
+  const began = performance.now();
+  let found = 0;
+  for (let i = 0; i < places.length - 1; i += 1) {
+    const result = oneRideOptions(places[i], places[i + 1], index);
+    for (const option of result.options) {
+      assert.ok(option.rideM >= 0 && Number.isFinite(option.totalWalkM));
+    }
+    found += result.options.length;
+  }
+  const each = (performance.now() - began) / (places.length - 1);
+  console.log(
+    `one-ride options: ${each.toFixed(2)} ms a search over ${index.directions.length} directions, ${found} options in all`,
+  );
+  assert.ok(each < 50, `${each} ms a search`);
 });

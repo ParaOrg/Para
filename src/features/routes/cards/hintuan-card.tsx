@@ -5,14 +5,17 @@ import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 import { HintuanCardBox } from './hintuan-card-box';
 import { HintuanCardCounter } from './hintuan-card-counter';
 import { HintuanCardHeader } from './hintuan-card-header';
-import { RouteCardStack, type PickedPlace } from './route-card-stack';
+import { RouteCardStack } from './route-card-stack';
 import { useTellShown } from './use-tell-shown';
-import { switchWord } from '../model/departures';
+import { compassWay } from '../model/compass-way';
+import { switchWord, wayWord } from '../model/departures';
 import { hintuanCardShows } from '../model/hintuan-card-shows';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
 import type { Livery } from '../model/liveries';
-import { isLoop } from '../model/routes';
-import type { Direction } from '../model/routes';
+import { isLoop, type Direction } from '../model/routes';
+
+/** A place's routes go by the compass alone: the card is not a list built where the commuter is. */
+const PLACE_WAY = compassWay(null);
 
 interface Props {
   /** The box picked: the one tapped on the map, or a row since. Its row is Selected. */
@@ -25,13 +28,10 @@ interface Props {
   /** Called with the direction picked, and the colour its card wore: its trip wears the same. */
   onSelectDirection: (v: Direction, livery?: Livery) => void;
   /**
-   * The routes stopping at the box as RouteCards, as the route list shows
-   * them: the place whose card is Selected, what to do when one is picked or
-   * let go, and where to say which directions they show, for the map to light.
+   * The routes stopping at the box as RouteCards, as the route list shows them, each opening its
+   * trip on a tap, and where to say which directions they show, for the map to light.
    */
   routeCards: {
-    selected: string | null;
-    onSelect: (place: PickedPlace | null) => void;
     /** What the RouteCards show while the card is open; null once it closes. */
     onShown: (ids: readonly string[] | null) => void;
     /**
@@ -112,13 +112,13 @@ export function HintuanCard({
     directions,
     deselected,
     flipped,
+    way: PLACE_WAY,
   });
 
   const shownKey = shown.join('\n');
   useTellShown(routeCards.onShown, shownKey);
 
-  // Figma's "2 routes passes here", its verb agreeing with the count. It
-  // counts the head routes, a card each, not their tails.
+  // Figma's "2 routes passes here", its verb agreeing; it counts head routes, a card each, not tails.
   const count = `${heads} ${heads === 1 ? 'route passes' : 'routes pass'} here`;
 
   return (
@@ -158,19 +158,19 @@ export function HintuanCard({
           <RouteCardStack
             routes={routes}
             back={back}
-            selected={routeCards.selected}
-            onSelect={routeCards.onSelect}
+            way={PLACE_WAY}
             onRoute={onSelectDirection}
             testId="card"
           />
           <HintuanCardCounter
             count={count}
-            word={showing.every(isLoop) ? null : switchWord(back, showing)}
+            words={
+              showing.every(isLoop) ? null : { way: wayWord(showing), wayTo: switchWord(showing) }
+            }
             isBack={back}
             canSwitch={!!switchTo}
             onFlip={() => {
               if (!switchTo) return;
-              routeCards.onSelect(null);
               setFlipped(!back);
               routeCards.onSwitch?.(switchTo.id !== hotspot.id ? switchTo.id : null);
             }}

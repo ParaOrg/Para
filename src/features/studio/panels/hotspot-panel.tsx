@@ -2,27 +2,35 @@ import { useId, useMemo, useState, type FormEvent } from 'react';
 
 import { TextField } from '@/design-system/primitives/text-field';
 import { coarse } from '@/features/routes/map/map-view';
-import { parseAliases, type HotspotRow } from '@/features/routes/model/hotspots';
+import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { isLoop, type DirectionRow } from '@/features/routes/model/routes';
 
+import { DraftAlert } from './draft-alert';
 import { DraftBadge } from './draft-badge';
-import { groupBySignboard, knownInformalNames, tickedDirections } from './hotspot-checks';
+import {
+  groupBySignboard,
+  knownInformalNames,
+  tickedDirections,
+  ticksAtOpening,
+} from './hotspot-checks';
 import { LineDetail } from './line-detail';
+import { parseAliases } from './parse-aliases';
 import { PassesThrough } from './passes-through';
 import { SaveFooter } from './save-footer';
 import type { SaveIntent } from './save-intent';
 import { BESIDE_BODY } from './sheet';
 import { TerminalChecklist } from './terminal-checklist';
+import { useHintuanLinks } from './use-hintuan-links';
 import { useHotspotSave } from './use-hotspot-save';
 import { useLineStamps } from './use-line-stamps';
 import { useNearLines } from './use-near-lines';
 import { useStoredDraft } from './use-stored-draft';
 import { useUnpublish } from './use-unpublish';
-import { linksThrough, directionsStartingIn } from '../data/hotspots-geometry';
+import { directionsStartingIn } from '../data/hotspots-geometry';
 import type { Drawing } from '../drawing/use-drawing';
 
 interface HotspotPanelProps {
-  draw: Drawing;
+  draw: Pick<Drawing, 'area' | 'controlPoints' | 'cancel'>;
   /** The hotspot being edited, or null for a new one. */
   existing: HotspotRow | null;
   /** For an existing terminal: the directions currently linked to it. */
@@ -103,16 +111,14 @@ export function HotspotPanel({
   const lined = useNearLines(ring, directions, setError);
   const lines = lined ?? directions;
 
-  const station = existing?.line ?? null;
-  const through = useMemo(() => linksThrough(ring, lines, station), [ring, lines, station]);
-  const throughIds = useMemo(() => new Set(through.map((l) => l.directionId)), [through]);
+  const [station, setStation] = useState(existing?.line ?? null);
+  const links = { ring, lines, station, hotspotId, name, informal, hotspots };
+  const { groups: hintuanGroups, besideIds } = useHintuanLinks(links);
 
   // A terminal's checklist is pre-ticked from the full lines, once they are
   // in; a box the owner ticks or unticks before then keeps the owner's
   // choice over the pre-tick. Set during render, once, as the lines arrive.
-  const [startTicks, setStartTicks] = useState<Set<string> | null>(() =>
-    existing ? new Set(existingLinks) : null,
-  );
+  const [startTicks, setStartTicks] = useState(() => ticksAtOpening(kind, existing, existingLinks));
   if (lined && startTicks === null)
     setStartTicks(
       new Set(
@@ -127,20 +133,15 @@ export function HotspotPanel({
 
   // An ikot links the terminals on it by itself (terminalLinks), so it is not a choice here.
   const groups = useMemo(() => groupBySignboard(lines.filter((v) => !isLoop(v))), [lines]);
-  const hintuanGroups = useMemo(
-    () => groupBySignboard(lines.filter((v) => throughIds.has(v.id))),
-    [lines, throughIds],
-  );
 
-  function toggle(id: string) {
-    setChosen((m) => new Map(m).set(id, !ticked.has(id)));
-  }
+  const passes = { groups: hintuanGroups, besideIds, station, onStationChange: setStation };
+  const toggle = (id: string) => setChosen((m) => new Map(m).set(id, !ticked.has(id)));
 
   const label = kind === 'terminal' ? 'Terminal' : 'Hintuan';
 
   // What Exit would lose: the outline or a field changed since the sidebar opened. Whether the
   // outline is as it opened is the caller's (isPublished): the form starts again on a read.
-  const fields = JSON.stringify([name, informal, [...ticked].sort()]);
+  const fields = JSON.stringify([name, informal, station, [...ticked].sort()]);
   const outline = JSON.stringify(ring);
   const [opened] = useState({ fields, outline });
   const isChanged = fields !== opened.fields || outline !== opened.outline;
@@ -167,7 +168,7 @@ export function HotspotPanel({
 
   const save = (intent: SaveIntent) =>
     void saveHotspot(
-      { ring, kind, hotspots, hotspotId, name, informal },
+      { ring, hotspots, hotspotId },
       {
         kind,
         name,
@@ -177,6 +178,7 @@ export function HotspotPanel({
         ring,
         directionIds: kind === 'terminal' ? [...ticked] : undefined,
         directions: lines,
+        line: station,
       },
       intent,
     );
@@ -249,8 +251,7 @@ export function HotspotPanel({
             </datalist>
             <p id={stopNameHintId} className="mt-1 text-[11px] text-content-disabled">
               Boxes that share a hotspot name are one hotspot, whatever is written on each. Route
-              names read it
-              {kind === 'terminal' ? '; a hotspot has one terminal.' : '.'}
+              names read it.
             </p>
           </div>
         </section>
@@ -258,7 +259,7 @@ export function HotspotPanel({
         {kind === 'terminal' ? (
           <TerminalChecklist groups={groups} ticked={ticked} onToggle={toggle} />
         ) : (
-          <PassesThrough groups={hintuanGroups} />
+          <PassesThrough {...passes} />
         )}
 
         <LineDetail points={ring.length} pointsTerm="Corners" status={status} {...stamps} />
@@ -268,11 +269,7 @@ export function HotspotPanel({
             {error}
           </p>
         )}
-        {(unpublishing.error ?? stored.error) && (
-          <p role="alert" className="text-sm text-content-error">
-            {unpublishing.error ?? stored.error}
-          </p>
-        )}
+        <DraftAlert error={unpublishing.error ?? stored.error} {...stored.keeping} />
         {blocked && <p className="text-sm text-content-quaternary">{blocked}</p>}
       </div>
 

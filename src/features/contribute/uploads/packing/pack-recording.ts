@@ -1,6 +1,8 @@
 import { keptFixes, mergeGaps, summarize, type Fix } from '@/features/routes/model/ride-recording';
-import { overviewOf, type LngLat } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
+import { overviewOf } from '@/shared/utils/line-precision';
 
+import { markEvent } from './mark-event';
 import { walkRideSplit } from './walk-ride-split';
 import type { ContributionPayload, PointBatch } from '../../api/contribution-payload-schema';
 import { VEHICLE_OF } from '../../api/contribution-vehicles';
@@ -11,9 +13,9 @@ import { RECORDING_VERSION, type Recording } from '../../storage/recording-schem
 
 /**
  * The rules that made the totals, the hintos and the line; bump when ride-recording.ts changes them.
- * 2 counts hintos only while on ride.
+ * 2 counts hintos only while on ride. 3 counts a hinto's moves past WANDER_M, so a walk adds up.
  */
-export const RULES_VERSION = 2;
+export const RULES_VERSION = 3;
 
 /** The Philippines, as the database checks it. */
 const BOX = { south: 4, north: 22, west: 116, east: 127 } as const;
@@ -160,10 +162,7 @@ export function packRecording(
   // The mode it started on and every switch: a contribution with none is all ride.
   const modes = recording.modes.map((m) => ({ time: m.time, kind: 'mode', to: m.to }));
   // The start, stop and save always go in, so marks are what yields to the limit.
-  const marks = marksThatFit(recording.marks ?? [], modes.length + 3).map((m) => ({
-    time: m.time,
-    kind: 'mark',
-  }));
+  const marks = marksThatFit(recording.marks ?? [], modes.length + 3).map(markEvent);
   // Array.sort is stable: a mode and a mark at the same millisecond keep that order.
   const between = [...modes, ...marks]
     .sort((a, b) => a.time - b.time)

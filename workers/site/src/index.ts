@@ -1,0 +1,86 @@
+import { servePage } from './coming-soon';
+import { oldAddressResponse } from './old-address';
+import { handleReport } from './report';
+import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
+import type { BoardBucket } from './signboards';
+import { submitRouteReport } from './submit';
+import { isTurnstileVerified } from './turnstile';
+
+/**
+ * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first):
+ * /api/report is the route report, /app/ redirects to the map, the old address's pages redirect to
+ * para.ph (old-address.ts), the signboards are read from R2 (signboards.ts), and any other address
+ * is the built file, with Coming soon in the map's place on the production site (coming-soon.ts).
+ */
+
+/** The slice of Cloudflare's runtime this Worker uses, so it bundles with no install step. */
+interface Env {
+  ASSETS: { fetch: (request: Request) => Promise<Response> };
+  /** The Workers Rate Limiting binding (wrangler.jsonc, `ratelimits`). */
+  REPORT_LIMIT: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+  /** The published signboards' R2 bucket (wrangler.jsonc). Absent, boards come from dist/ alone. */
+  SIGNBOARDS?: BoardBucket;
+  /**
+   * The reports' way to the database, as report_sender, encrypted and verified by Hyperdrive
+   * (wrangler.jsonc, `hyperdrive`). Absent, as on a Preview, reports are unavailable.
+   */
+  REPORT_DB?: Hyperdrive;
+  /** A secret the owner sets on the Worker; missing, reports are unavailable. */
+  TURNSTILE_SECRET_KEY?: string;
+}
+
+/** A Hyperdrive binding (wrangler.jsonc, `hyperdrive`): the address the Worker connects to. */
+interface Hyperdrive {
+  connectionString: string;
+}
+
+interface ExecutionContext {
+  waitUntil: (promise: Promise<unknown>) => void;
+}
+
+const notFound = (): Response =>
+  new Response(JSON.stringify({ code: 'not_found' }), {
+    status: 404,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  });
+
+/**
+ * The download page that was at /app/ is gone; old links and the posters' QR codes land on the map.
+ * A 302, not a 301: a browser keeps a 301 for good, and the address may hold a page again.
+ */
+const isRetiredDownloadPage = (pathname: string): boolean =>
+  pathname === '/app' || pathname.startsWith('/app/');
+
+const unavailable = (): Response =>
+  new Response(JSON.stringify({ code: 'unavailable' }), {
+    status: 503,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  });
+
+async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  const oldAddress = oldAddressResponse(request, isRetiredDownloadPage(pathname));
+  if (oldAddress) return oldAddress;
+  if (isRetiredDownloadPage(pathname)) return Response.redirect(new URL('/', url).toString(), 302);
+  if (pathname.startsWith(SIGNBOARDS_PATH)) {
+    return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);
+  }
+  if (!pathname.startsWith('/api/')) return servePage(request, env.ASSETS);
+  if (pathname !== '/api/report') return notFound();
+  const { REPORT_DB: database, TURNSTILE_SECRET_KEY: turnstileSecret } = env;
+  if (!database || !turnstileSecret) return unavailable();
+  return handleReport(request, {
+    // The address is handed to Cloudflare's limiter, in memory, and nowhere else: never stored,
+    // never logged (Q196).
+    isAllowed: async () =>
+      (await env.REPORT_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' }))
+        .success,
+    isVerified: (token) => isTurnstileVerified(turnstileSecret, token),
+    submit: (report) =>
+      submitRouteReport(database.connectionString, report, (promise) => ctx.waitUntil(promise)),
+  });
+}
+
+// The Workers runtime requires a default export.
+export default { fetch: handle };

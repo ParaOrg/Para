@@ -24,6 +24,8 @@ select 5, 'every Ikot has no ends and a signboard',
        count(*) || ' Ikot'
 from public.route where is_loop
 union all
+-- Once 20261215090000_many_terminals_per_place drops stop_terminal_place_unique, this row finds 2
+-- and is false on purpose: a place may then have many terminals.
 select 6, 'uniqueness reads approved rows (3 indexes)', count(*) = 3, string_agg(indexname, ', ')
 from pg_indexes
 where schemaname = 'public'

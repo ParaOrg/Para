@@ -1,21 +1,10 @@
 import type { ReactNode } from 'react';
 
-import {
-  hasFareRule,
-  manilaDate,
-  peso,
-  pesoRange,
-  ruleOn,
-  fareFor,
-} from '@/features/routes/model/fares';
-import {
-  MODES,
-  directionLine,
-  isLoop,
-  LOOP_WORD,
-  type Direction,
-} from '@/features/routes/model/routes';
-import { lineLength } from '@/shared/utils/geo';
+import { rulesFor, manilaDate, ruleOn, fareFor } from '@/features/routes/model/fares';
+import { peso, pesoRange } from '@/features/routes/model/peso';
+import { isLoop, LOOP_WORD, type Direction } from '@/features/routes/model/routes';
+
+import { MODES } from './mode-labels';
 
 /**
  * What only the editor sees of a direction, under the trip card the public
@@ -26,13 +15,22 @@ import { lineLength } from '@/shared/utils/geo';
  * estimate comes from. Then Edit, Extend and Delete, when the direction is the
  * editor's own.
  */
-export function RouteFacts({ direction, actions }: { direction: Direction; actions?: ReactNode }) {
+export function RouteFacts({
+  direction,
+  metres,
+  actions,
+}: {
+  direction: Direction;
+  /** The whole ride, from the Start to the End, as the trip card's Distance (tripFacts). */
+  metres: number;
+  actions?: ReactNode;
+}) {
   const r = direction.route;
   const mode = MODES.find((m) => m.value === r?.mode)?.label ?? r?.mode ?? '';
-  const today = hasFareRule(r?.mode) ? ruleOn(manilaDate()) : null;
+  const rules = rulesFor(r?.mode);
+  const today = rules ? ruleOn(manilaDate(), rules) : null;
   // The whole ride's, as the trip card's Expected fare prices it.
-  const whole =
-    today && fareFor(direction.metres ?? lineLength(directionLine(direction)), today.rule);
+  const whole = today && fareFor(metres, today.rule);
   const verified = direction.confidence === 'verified';
 
   return (
@@ -89,14 +87,14 @@ export function RouteFacts({ direction, actions }: { direction: Direction; actio
               {r?.fareNote && <p>{r.fareNote}</p>}
               {today && (
                 <p className="text-neutral-400">
-                  Estimate · {today.rule.source} · length of this line
+                  Estimate · {today.rule.source} · from the Start to the End
                 </p>
               )}
             </dd>
           </>
         )}
       </dl>
-      {actions && <div className="flex gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
   );
 }

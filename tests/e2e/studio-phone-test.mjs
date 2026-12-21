@@ -6,13 +6,14 @@
 //
 // Taps go through Playwright's touchscreen; drags, long-presses and pinches
 // are real touch events sent through the DevTools protocol, so MapLibre sees
-// what a phone sends it. Points are put down on the saved route with the most
-// coordinates, on its own vertices, so the router has a road to snap to. The
+// what a phone sends it. Points are put down on the pinned subject line
+// (lib/subject-line.mjs), on its own vertices, so the router has a road to snap to. The
 // router's requests are counted as the browser sends them (or as Node serves
 // them, with PARA_NODE_FETCH=1).
 import { chromium } from 'playwright';
 import { BASE, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
 import { drawing } from './lib/studio.mjs';
+import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
 
 const W = 390,
   H = 844;
@@ -25,6 +26,7 @@ const ctx = await b.newContext({
   deviceScaleFactor: 3,
 });
 const page = await ctx.newPage();
+const overviews = watchOverviews(page);
 let routerCalls = 0;
 const isRouter = (url) => /routing\.openstreetmap\.de|route\/v1\/driving/.test(url);
 if (process.env.PARA_NODE_FETCH)
@@ -107,13 +109,21 @@ const discard = async () => {
 await page.goto(`${BASE}/studio/?e2e=1`, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__map?.loaded(), null, { timeout: 30000 });
 const saved = await waitForSource(page, 'saved-routes', 20000);
-const line = (saved ?? [])
-  .map((f) => f.geometry?.coordinates ?? [])
-  .reduce((a, c) => (c.length > a.length ? c : a), []);
-const centre = line.length ? line[Math.floor(line.length / 2)] : [121.0527, 14.6187];
+// The pinned subject line (lib/subject-line.mjs): the same roads every run.
+const subject = saved?.length ? subjectLine(saved, overviews) : null;
+const line = subject?.geometry.coordinates ?? [];
+if (subject) {
+  assertNoOverview(overviews, subject.properties.id, 'putting points on its road vertices');
+}
+const centre = line.length ? line[centreIndex(line)] : [121.0527, 14.6187];
 box = await page.locator('canvas.maplibregl-canvas').boundingBox();
 const recentre = async (zoom = 15) => {
-  await page.evaluate(([c, z]) => window.__map.jumpTo({ center: c, zoom: z }), [centre, zoom]);
+  await page.evaluate(
+    ([c, z]) => {
+      window.__map.jumpTo({ center: c, zoom: z });
+    },
+    [centre, zoom],
+  );
   await page.waitForTimeout(500);
 };
 // The saved route's vertices on screen, `gap` px apart, clear of the
@@ -349,7 +359,11 @@ if (await bar.count()) {
 }
 
 c = await cp();
-const empty = [W / 2, H / 2 - 120];
+// Measured from the canvas centre, which recentre() put on the saved vertex, not from the
+// window: the tap 60 px below `empty` adds a point, and the router's answer for it was recorded
+// 36 px above that vertex. From the window's middle, a bar of another height above the map
+// would move it, and the stand-in would have no answer for it.
+const empty = [box.width / 2, box.height / 2 - 96];
 await touch('touchStart', [finger(...empty)]);
 await page.waitForTimeout(900);
 await touch('touchEnd', []);
@@ -395,7 +409,9 @@ check(
 // desktop's delete. Held on a point, it must not delete it: MapLibre drops a
 // contextmenu after a touch itself, and this keeps it doing so.
 c = await cp();
-await page.evaluate((p) => window.__map.jumpTo({ center: p }), c[1]);
+await page.evaluate((p) => {
+  window.__map.jumpTo({ center: p });
+}, c[1]);
 await page.waitForTimeout(300);
 const held = await proj(c[1]);
 // What Android sends: a bare contextmenu, no mousedown before it.
@@ -515,14 +531,25 @@ check(
 
 // Put back while the router is slow: the stretch it brings back is asked for again.
 {
-  let slow = false;
+  // The new stretch's first request is held, unanswered, until the check is made: Delete calls
+  // it off, so only the request Put back makes can route the stretch. Not a timer: a slow
+  // runner's Delete could come after it, and the stretch be routed with nothing asked again.
+  // Only the first: the request Put back makes leaves before the tap's promise returns, so a
+  // hold switched off after the tap would catch that one too.
   const held = /routing\.openstreetmap\.de|route\/v1\/driving/;
+  let isFirst = true;
+  let release = () => {};
+  const released = new Promise((resolve) => {
+    release = resolve;
+  });
   const handler = async (route) => {
-    if (slow) await new Promise((r) => setTimeout(r, 2500));
+    if (isFirst) {
+      isFirst = false;
+      await released;
+    }
     await route.fallback();
   };
   await page.route(held, handler);
-  slow = true;
   const [qx, qy] = (await roadPixels(6, 70))[3] ?? [W / 2, 250];
   await tap(qx, qy);
   await page.waitForTimeout(200);
@@ -531,34 +558,46 @@ check(
   await page.waitForTimeout(300);
   await bar.getByRole('button', { name: 'Delete' }).tap();
   await page.waitForTimeout(200);
+  // Waited on, not slept on: the stretch is routed once the router has answered the request
+  // Put back makes, and none comes if it makes none.
+  const reasked = page
+    .waitForResponse((response) => held.test(response.url()), { timeout: 15000 })
+    .then(
+      () => true,
+      () => false,
+    );
   await page.getByRole('button', { name: 'Put back' }).tap();
-  slow = false;
-  await page.waitForTimeout(3000);
+  const isReasked = await reasked;
   await settle();
   const lastLen =
     (await segs()).sort((a, z) => a.properties.index - z.properties.index).at(-1)?.geometry
       .coordinates.length ?? 0;
   check(
     'Put back while the router works asks for the stretch again',
-    (await cp()).length === n &&
+    isReasked &&
+      (await cp()).length === n &&
       lastLen > 2 &&
       (await page.getByRole('button', { name: /Done/ }).isEnabled()),
-    `${(await cp()).length} points, last stretch ${lastLen} coordinates`,
+    `${isReasked ? 'asked again' : 'not asked again'}, ${(await cp()).length} points, last stretch ${lastLen} coordinates`,
   );
+  release();
   await page.unroute(held, handler);
   await page.getByRole('button', { name: /Undo/ }).tap();
   await settle();
 }
 
-// A mouse click on a dot is the desktop's, and opens no bar.
+// A mouse click on a dot opens the same bar a tap does.
 at1 = await proj((await cp())[1]);
 await page.mouse.click(box.x + at1[0], box.y + at1[1]);
 await page.waitForTimeout(400);
 check(
-  'a mouse click on a point opens no bar',
-  (await bar.count()) === 0,
+  'a mouse click on a point opens its bar too',
+  (await bar.count()) === 1,
   `bar ${await bar.count()}`,
 );
+// Closed again, so that the tap below adds its point: with the bar open it would only close it.
+await bar.getByRole('button', { name: 'Close' }).tap();
+await page.waitForTimeout(300);
 
 // --------------------------------------------------------------- Snap | Draw
 const snapDraw = page.getByTestId('snap-draw');

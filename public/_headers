@@ -16,18 +16,46 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=(), usb=()
 
+# Each page's content policy, report-only for now: the browser notes in its
+# console what the policy would have stopped and stops nothing. It names what
+# the page may load and where from, so that when it is enforced a script or a
+# request the page never meant is refused. One policy per page and none under
+# /*: two would be joined into one header. The suites that run on a build fail
+# on anything a policy flags (tests/e2e/lib/policy.mjs), and the build guard
+# holds each page to one policy (scripts/checks/build/content-policy.mjs).
+#
+# The public map. Its own files; the basemap from Para's tiles host (the old
+# and the new one, tiles.para.ph, while the site moves to para.ph), or from
+# OpenFreeMap, the way back (ADR 0007). The hashes are the two inline scripts,
+# the early requests for the map file (map-file-early.ts) and for the opening
+# basemap style (basemap-style-early.ts): the build guard fails, and prints the
+# new hash, when either changes. The style-src hashes are index.html's inline
+# stylesheets: its fonts' faces and the map's loader (vite-plugins/map-loader.ts),
+# drawn before any stylesheet has arrived; the build guard prints a changed one's
+# hash too. Inline style attributes are allowed.
+/
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-qKqHBGqAGjui9ep31c2yV0dvTI9NfUSMxYsXmJ5nd/o=' 'sha256-dIzgEb6fU/ggd4oV69hG95VxbLHR9LEMHgUbsflPXWc='; connect-src 'self' https://tiles.para-commute.org https://tiles.para.ph https://tiles.openfreemap.org; worker-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'sha256-7m+olAbTm2unmzT6wEd4dF84yd8JOiF+WeDrvlrfel8=' 'sha256-pAfzCXANOk07stmxluilEOZBBPgn0xn7M50ZcUnEjKA='; style-src-attr 'unsafe-inline'
+
 # The editor is for one person. Keep it out of search results, and out of
 # other sites' frames, where a page could dress it up and steer its clicks.
+# Its policy adds what only it uses: the database, Turnstile's script and
+# frame on the sign-in, the router that snaps a drawn line to roads, and the
+# satellite and terrain pictures its basemaps can show.
 /studio/*
   X-Robots-Tag: noindex
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://smzwbqxttdyvohuizynl.supabase.co https://tiles.para-commute.org https://tiles.para.ph https://tiles.openfreemap.org https://router.project-osrm.org https://server.arcgisonline.com https://elevation-tiles-prod.s3.amazonaws.com; worker-src 'self' blob:; img-src 'self' data: blob:
 
 # The contributor page has a sign-in, a password, the consent and delete
-# buttons: keep it out of other sites' frames for the same reason.
+# buttons: keep it out of search results and other sites' frames for the
+# same reason. Its policy adds the database it uploads to and Turnstile's
+# script and frame.
 /contribute/*
+  X-Robots-Tag: noindex
   X-Frame-Options: DENY
   Content-Security-Policy: frame-ancestors 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://smzwbqxttdyvohuizynl.supabase.co https://tiles.para-commute.org https://tiles.para.ph https://tiles.openfreemap.org; worker-src 'self' blob:; img-src 'self' data: blob:
 
 # Signboards (0010): SVGs uploaded in the studio, cleaned twice
 # (signboardSvg.ts). Shown as pictures they run nothing; opened on their own
@@ -37,3 +65,15 @@
 /data/signboards/*
   Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox
   Cache-Control: public, max-age=31536000, immutable
+
+# Coming soon, which the production site answers / and its other pages with
+# (workers/site/src/coming-soon.ts): out of search results, and out of other
+# sites' frames. Its own site may frame it: the studio's Public map panel
+# frames /?studio-public=1, which on production is Coming soon. It loads
+# nothing but its favicon: no script at all, and its one inline stylesheet by
+# hash.
+/coming-soon/*
+  X-Robots-Tag: noindex
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+  Content-Security-Policy-Report-Only: default-src 'none'; img-src 'self'; style-src 'sha256-PjC+CxYCKw2sVyTuWmSG+BRrwaUrUXnienAcm0YW2Gg='

@@ -9,9 +9,9 @@ import { M_PER_DEG, type LngLat, type Segment } from '@/shared/utils/geo';
 
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
+import type { UseSavePanelOptions } from './use-save-panel';
 import { reviewKeys } from '../data/review-keys';
 import type { DraftRow } from '../data/review-schema';
-import type { Drawing } from '../drawing/use-drawing';
 
 /** Two terminals, one near each end of the sample line, so the pickers have something to guess. */
 function terminal(id: string, name: string, at: LngLat): HotspotRow {
@@ -52,11 +52,14 @@ const hotspots: HotspotRow[] = [
   },
 ];
 
+/** The parts of a drawing the panel reads (UseSavePanelOptions). */
+type SampleDrawing = UseSavePanelOptions['draw'];
+
 /**
  * Just the parts of a drawing the panel reads. Sample data only: a story has no
  * Supabase client, so pressing a save here shows an error and writes nothing.
  */
-function drawing(segments: Segment[]): Drawing {
+function drawing(segments: Segment[]): SampleDrawing {
   const controlPoints: LngLat[] = [
     [121.043326, 14.742006],
     [121.04184, 14.742003],
@@ -68,8 +71,9 @@ function drawing(segments: Segment[]): Drawing {
     line: controlPoints,
     segments,
     metres: 640,
-    uTurns: [],
-  } as unknown as Drawing;
+    borrow: null,
+    cancel: fn(),
+  };
 }
 
 const routed = (streets?: Segment['streets']): Segment => ({
@@ -81,14 +85,26 @@ const routed = (streets?: Segment['streets']): Segment => ({
   streets,
 });
 
-/** A query client, holding the route's stored draft when there is one. */
-function clientWith(draft: DraftRow | undefined) {
+/**
+ * A query client, holding the route's stored draft when there is one, or the read of a route that
+ * has none (`noDraftOf`, its id), so the signboards beside the map show without a request.
+ */
+function clientWith(draft: DraftRow | undefined, noDraftOf: string | undefined) {
   const client = createQueryClient();
   if (draft) client.setQueryData(reviewKeys.draftOf('route', draft.subject_id), draft);
+  if (noDraftOf) {
+    // Fresh for good: a story has no database to read it again from on mount.
+    client.setQueryDefaults(reviewKeys.draftOf('route', noDraftOf), { staleTime: Infinity });
+    client.setQueryData(reviewKeys.draftOf('route', noDraftOf), null);
+  }
   return client;
 }
 
 /** The footer's save, the form's submit. */
+/** The babaan guide's fold: under Destination for a new route only. */
+const babaanGuide = (canvas: ReturnType<typeof within>) =>
+  canvas.queryByRole('button', { name: 'Drawing the last stop (babaan)' });
+
 const saveButton = (canvas: ReturnType<typeof within>) =>
   canvas.getByRole('button', { name: 'Save as draft' });
 
@@ -101,7 +117,9 @@ const meta = {
   // `storedDraft` parameter puts a draft of the route in it, as Edit route's read leaves one.
   decorators: [
     (Story, ctx) => (
-      <QueryClientProvider client={clientWith(ctx.parameters.storedDraft)}>
+      <QueryClientProvider
+        client={clientWith(ctx.parameters.storedDraft, ctx.parameters.noDraftOf)}
+      >
         <Story />
       </QueryClientProvider>
     ),
@@ -140,8 +158,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A new route, every stretch routed since street names were recorded. */
-export const WithStreetNames: Story = {};
+/** A new route, every stretch routed since street names were recorded; the babaan guide under Destination. */
+export const WithStreetNames: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(babaanGuide(within(canvasElement))).toBeVisible();
+  },
+};
 
 /** One stretch drawn straight: the list says so rather than running across it. */
 export const WithAStraightStretch: Story = {
@@ -214,13 +236,13 @@ const talaFairview: RouteRow = {
 };
 
 /** The sample line, drawn the other way: from SM Fairview back to Tala. */
-function drawingBack(): Drawing {
+function drawingBack(): SampleDrawing {
   const d = drawing([
     routed([{ name: 'Assyria Street', metres: 55 }]),
     routed([{ name: 'Sinai Street', metres: 160 }]),
   ]);
   const controlPoints = [...d.controlPoints].reverse();
-  return { ...d, controlPoints, line: controlPoints } as Drawing;
+  return { ...d, controlPoints, line: controlPoints };
 }
 
 /**
@@ -230,6 +252,10 @@ function drawingBack(): Drawing {
  */
 export const TheReturnTrip: Story = {
   args: { route: talaFairview, slotReversed: true, draw: drawingBack() },
+  play: async ({ canvasElement }) => {
+    // The ends are the route's: no last stop to pick, so no babaan guide.
+    await expect(babaanGuide(within(canvasElement))).toBeNull();
+  },
 };
 
 /** The same slot, but the line was started from Tala again: warned, not blocked. */
@@ -339,6 +365,10 @@ export const EditRoute: Story = {
     hotspots: [...hotspots, lagro],
     directions: [talaFairviewOut, lagroFairviewOut],
   },
+  play: async ({ canvasElement }) => {
+    // A Destination changed here is the route's, for both directions: no babaan guide.
+    await expect(babaanGuide(within(canvasElement))).toBeNull();
+  },
 };
 
 /**
@@ -346,7 +376,7 @@ export const EditRoute: Story = {
  * footer offers Unpublish, until the line or a field changes: then Not saved, with the saves.
  */
 export const EditRoutePublished: Story = {
-  parameters: { beside: true },
+  parameters: { beside: true, noDraftOf: 'sample-route' },
   args: { ...EditRoute.args, isPublished: true, onCancel: undefined, saveBlocked: null },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -355,6 +385,21 @@ export const EditRoutePublished: Story = {
     await userEvent.type(canvas.getByLabelText('Via (if applicable)'), 'Zabarte');
     await expect(canvas.getByTestId('line-detail')).toHaveTextContent('StatusNot saved');
     await expect(canvas.getByRole('button', { name: 'Save as draft' })).toBeVisible();
+  },
+};
+
+/**
+ * Add signboard in Edit Route, beside the map: the direction's boards under Route Information, a
+ * placeholder until the owner draws it. On a phone the trip card keeps its own.
+ */
+export const EditRouteSignboards: Story = {
+  parameters: { beside: true, noDraftOf: 'sample-route' },
+  args: { ...EditRoute.args, onCancel: undefined, saveBlocked: null },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = canvas.getByTestId('signboard-editor');
+    await expect(editor).toHaveTextContent('Signboard · Papunta');
+    await expect(within(editor).getByText('Add SVG')).toBeVisible();
   },
 };
 
@@ -396,13 +441,17 @@ export const EditRouteWithDraft: Story = {
  * alert the screen reader announces.
  */
 export const EditRoutePublishedUnpublishRefused: Story = {
-  parameters: { beside: true },
+  parameters: { beside: true, noDraftOf: 'sample-route' },
   args: { ...EditRoute.args, isPublished: true, onCancel: undefined, saveBlocked: null },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     window.confirm = () => true;
     await userEvent.click(canvas.getByRole('button', { name: 'Unpublish' }));
-    await expect(await canvas.findByRole('alert')).toBeVisible();
+    // The refusal makes the drafts read again, and Add signboard's read has no database here:
+    // its own notice is an alert too. The Unpublish one is the other.
+    const alerts = await canvas.findAllByRole('alert');
+    const refused = alerts.find((alert) => !/signboards/.test(alert.textContent ?? ''));
+    await expect(refused).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Unpublish' })).toBeEnabled();
   },
 };
@@ -443,7 +492,7 @@ const ROUND: LngLat[] = [
   [121.0431, 14.7411],
   [121.043326, 14.742006],
 ];
-function ikotDrawing(line: LngLat[] = ROUND): Drawing {
+function ikotDrawing(line: LngLat[] = ROUND): SampleDrawing {
   const segments: Segment[] = line.slice(1).map((to, i) => ({
     snap: 'freehand',
     coordinates: [line[i], to],
@@ -453,8 +502,9 @@ function ikotDrawing(line: LngLat[] = ROUND): Drawing {
     line,
     segments,
     metres: 1200,
-    uTurns: [],
-  } as unknown as Drawing;
+    borrow: null,
+    cancel: fn(),
+  };
 }
 
 /** An ikot saved before, to be edited or to be named twice. */

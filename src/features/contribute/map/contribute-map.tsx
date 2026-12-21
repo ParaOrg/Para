@@ -2,33 +2,26 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 
 import { MapView } from '@/features/routes/map/map-view';
-import type { RecordingTrail } from '@/features/routes/map/recording-trail';
-import { useRecordingTrail } from '@/features/routes/map/use-recording-trail';
-import { basemapHost } from '@/shared/config/env';
 import { prefersReducedMotion } from '@/shared/utils/motion';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
-import { keepBasemapOnThePhone } from './basemap-cache';
-import { styleWithCopies } from './basemap-copies';
+import { BASEMAP_REQUESTS, MAKE_STYLE } from './basemap-options';
+import { useLateDressings } from './late-dressings';
 import type { MapWhere } from './map-where';
 import type { PausedFrostProps } from './paused-frost';
+import type { RecordingTrail } from './recording-trail';
 import { RIDE_FRAME_PADDING, trailBounds } from './trail-picture-frame';
+import { useKeepRideTiles } from './use-keep-ride-tiles';
 import { useMapReconnect } from './use-map-reconnect';
 import { usePublishedHotspots } from './use-published-hotspots';
 import { usePublishedRoutes } from './use-published-routes';
 import type { RecordingTrack } from './use-recording-track';
+import { useRecordingTrail } from './use-recording-trail';
 import type { MapNote } from '../notices/map-note';
-
-// The app keeps the basemaps' styles for a map made with no signal; the web page has its worker.
-const MAKE_STYLE = import.meta.env.MODE === 'apk' ? styleWithCopies : undefined;
-// And the basemap's tiles, sprite and glyphs it has seen, in its Cache Storage.
-const BASEMAP_REQUESTS =
-  import.meta.env.MODE === 'apk' ? keepBasemapOnThePhone(basemapHost) : undefined;
 
 // Fetched when a recording's form opens, not with the page.
 const loadCapture = retryingImport(() => import('./capture-trail-picture'));
-// The paused frost, out of the page's opening: fetched once a recording is on, before any pause,
-// so its first ease in plays.
+// The paused frost, out of the page's opening: fetched once a recording is on, before any pause, so its first ease in plays.
 const loadFrost = retryingImport(() => import('./paused-frost'));
 
 /** What the page draws on the map besides the trail: the shell's locator, which this feature may not import. */
@@ -77,10 +70,9 @@ interface ContributeMapProps {
 }
 
 /**
- * The map under every screen: the public map's own view, with the published
- * routes faint on it and the published hotspots (boxes and pins, display-only),
- * the recording's trail over them and the shell's locator
- * (the dot, and the button with the map-style picker) on top.
+ * The map under every screen: the public map's own view, with the published routes faint on it
+ * and the published hotspots (boxes and pins, display-only), the recording's trail over them and
+ * the shell's locator (the dot, and the button with the map-style picker) on top.
  */
 export function ContributeMap({
   track,
@@ -122,8 +114,10 @@ export function ContributeMap({
   // A map made with no signal is made again once there is one (use-map-reconnect.ts).
   const mapAttempt = useMapReconnect(map, isMapLoaded);
 
+  useLateDressings(map, isMapLoaded);
   usePublishedRoutes(map, isMapLoaded);
   usePublishedHotspots(map, isMapLoaded);
+  useKeepRideTiles(map, isMapLoaded, isRecording, where?.at);
   useRecordingTrail(map, ride?.trail ?? track.trail);
 
   // Once each time a ride's screen opens, its whole trail framed above the folded sheet. A ride
@@ -190,11 +184,13 @@ export function ContributeMap({
         onReady={setMap}
         onLoadedChange={setIsMapLoaded}
         zoomButtons={false}
+        hasTerminalMarkers={false}
         hasMapStyleButton={false}
         creditsAtBottom
         areCreditsShown={areCreditsShown}
         isCovered={isCovered}
         makeStyle={MAKE_STYLE}
+        labelsPlace="contribute"
         transformRequest={BASEMAP_REQUESTS}
       />
       {/* Over the map's canvas, under the locator's buttons (drawn after it) and every screen. */}

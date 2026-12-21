@@ -15,6 +15,7 @@ import { chromium } from 'playwright';
 
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
+import { openHistoryThroughAccount } from './lib/open-history.mjs';
 
 const { check, tally } = harness();
 const SHOTS = process.env.PARA_SHOTS;
@@ -201,18 +202,20 @@ const storedUpload = (page, id) =>
   );
 
 const row = (page, name) => page.getByRole('listitem').filter({ hasText: name });
-const statusOf = (page, name) => row(page, name).locator('[aria-live]').innerText();
-/** The History screen, opened by Ready's History tab unless it is already showing. */
+// textContent, not innerText: History's cards are content-visibility: auto, and for the frame after
+// History is shown again (ride sheet closed) a card's rendering is skipped and innerText reads ''.
+const statusOf = async (page, name) =>
+  ((await row(page, name).locator('[aria-live]').textContent()) ?? '').trim();
+/** The History screen, opened through Account's Your recordings unless it is already showing. */
 const openHistory = async (page) => {
   const heading = page.getByRole('heading', { level: 1, name: 'History' });
-  const tab = page
+  const accountTab = page
     .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'History' });
-  // A reload on #history lands on the screen itself; otherwise the tab opens it.
-  await heading.or(tab).waitFor({ timeout: 10000 });
+    .getByRole('button', { name: 'Account' });
+  // A reload on #history lands on the screen itself; otherwise Account opens it.
+  await heading.or(accountTab).first().waitFor({ timeout: 10000 });
   if (await heading.isVisible()) return;
-  await tab.click();
-  await heading.waitFor();
+  await openHistoryThroughAccount(page);
 };
 /** A card opened: its ride's screen, with the sheet folded. */
 const openRide = async (page, name) => {
@@ -471,6 +474,43 @@ const retryButton = (page, name) =>
   await retryButton(page, 'Refused ride').click();
   await waitForStatus(page, 'Refused ride', /20 recordings sent today/);
   check('  the day cap says it tries again later', fake.rows.size === 0);
+}
+
+// ------------------------------- a ride's own screen: reload, Back, and retry on its Status row
+{
+  const id = 'aaaaaaaa-0000-4000-8000-000000000030';
+  const { page, fake } = await phone();
+  fake.next.save = 'bad_points';
+  await seed(page, [savedRide(id, T0, { name: 'Own screen ride' })]);
+  await page.reload({ waitUntil: 'load' });
+  await waitForStatus(page, 'Own screen ride', /^Tap retry upload$/);
+  await openRide(page, 'Own screen ride');
+  const hashOf = () => page.evaluate(() => location.hash);
+  check('a ride opens at #ride/ and its id', (await hashOf()) === `#ride/${id}`);
+  // A page load sends a ride that has no upload mark again, so the refusal is set once more for it.
+  fake.next.save = 'bad_points';
+  await page.reload({ waitUntil: 'load' });
+  await page.getByTestId('dock-handle').waitFor();
+  check('  a reload stays on the ride', (await hashOf()) === `#ride/${id}`);
+  await page.goBack();
+  await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
+  check('  Back returns to History', (await hashOf()) === '#history');
+  await waitForStatus(page, 'Own screen ride', /^Tap retry upload$/);
+  await openRide(page, 'Own screen ride');
+  await raiseSheet(page);
+  const retry = page.getByRole('button', { name: /^Tap retry upload, / });
+  check(
+    "  its ride's sheet reads Tap retry upload on the Status row, a button",
+    (await retry.count()) === 1,
+  );
+  const sendsBefore = fake.saveRequests;
+  await retry.click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await waitForStatus(page, 'Own screen ride', UPLOADED);
+  check(
+    '  Tap retry upload sends it',
+    fake.rows.size === 1 && fake.saveRequests === sendsBefore + 1,
+  );
 }
 
 // ------------------------------- a save refused by Para's checks: said on Record, not only in History
@@ -817,11 +857,14 @@ const retryButton = (page, name) =>
   await page.getByRole('button', { name: /^Tap to upload, / }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   await waitForStatus(page, 'Earlier one', UPLOADED);
+  const sent = [...fake.rows.keys()];
+  const earlierTwo = await statusOf(page, 'Earlier two');
+  const isSentAlone = sent.length === 1 && sent[0] === a && earlierTwo === 'Only on this phone';
+  if (!isSentAlone) await page.screenshot({ path: 'upload-test-send-from-history.png' });
   check(
     "  it can still be sent from History, one at a time, from its ride's sheet",
-    fake.rows.size === 1 &&
-      fake.rows.has(a) &&
-      (await statusOf(page, 'Earlier two')) === 'Only on this phone',
+    isSentAlone,
+    JSON.stringify({ sent, earlierTwo }),
   );
 }
 
