@@ -22,11 +22,13 @@
 // from dist/ (a Preview, which has no binding, then asks production;
 // workers/site/src/signboards.ts), and serves every other address from dist/
 // with one read of the files. On the production site it answers every page
-// but the contributor page's with Coming soon, an address with no file among
-// them, and /sw.js with the retiring worker; the editor is served only on the
+// with Coming soon, an address with no file among them, and /sw.js with the
+// retiring worker; it redirects /contribute/ and everything under it to the
+// map, and answers /contribute/sw.js with that page's retiring worker
+// (workers/site/src/contributor-page-off.ts); the editor is served only on the
 // hosts where a Cloudflare Access login guards it (workers/site/src/coming-soon.ts,
 // STUDIO_HOSTS). Every Preview, staging's among them,
-// keeps the map and the editor. A file left to dist/ alone would skip the script, and a
+// keeps the map, the editor and the contributor page. A file left to dist/ alone would skip the script, and a
 // made-up address there would get the map's page (single-page-application),
 // so every address is a Worker request. The report's secret,
 // TURNSTILE_SECRET_KEY, is set by the owner in the dashboard (Workers & Pages →
