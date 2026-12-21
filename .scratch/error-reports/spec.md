@@ -12,20 +12,21 @@ What this will and won't catch: anything that throws, rejects, trips an error bo
 
 ## What launches, and in what order
 
-Error reports are a launch need: tickets 01 to 05 are all done before Coming soon lifts. Ticket 06 is after launch.
+Error reports are a launch need: tickets 01 to 05 and 07 are all done before Coming soon lifts. Ticket 06 is after launch.
 
 | #   | Ticket                                                                                                                | Who    | Status          | Blocked by                                              | Launch |
 | --- | --------------------------------------------------------------------------------------------------------------------- | ------ | --------------- | ------------------------------------------------------- | ------ |
 | 01  | [The decision's records](issues/01-the-decision-records.md): the ADR, the glossary, operations, the privacy paragraph | Sonnet | ready-for-agent | none                                                    | Needed |
 | 02  | [The Worker's `/api/errors`](issues/02-worker-api-errors.md)                                                          | Opus   | ready-for-agent | none                                                    | Needed |
 | 03  | [The page's reporter](issues/03-the-page-reporter.md)                                                                 | Opus   | needs-info      | 02; owner question 1 (the weight budget)                | Needed |
-| 04  | [The map's own failures](issues/04-map-failures.md)                                                                   | Opus   | ready-for-agent | 03                                                      | Needed |
+| 04  | [The map's own failures](issues/04-map-failures.md)                                                                   | Opus   | ready-for-agent | 03 (and so owner question 1)                            | Needed |
 | 05  | [Alarms and the weekly digest](issues/05-alarms-and-digest.md)                                                        | Opus   | ready-for-agent | 02; owner step 2 (the read token) for the live run only | Needed |
 | 06  | [Reports from the commuter app's Record tab](issues/06-contributor-app.md)                                            | Opus   | needs-info      | 03; the Record tab being planned                        | After  |
+| 07  | [Errors the code catches itself](issues/07-caught-errors.md): the published map's files, the studio's queries        | Opus   | ready-for-agent | 03                                                      | Needed |
 
-01 and 02 run side by side; 05 can start once 02 is merged, beside 03. 05 changes `.github/` and so merges alone (`docs/agents/how-we-work.md`).
+01 and 02 run side by side; 05 can start once 02 is merged, beside 03. 04 and 07 can run side by side once 03 is merged. 05 changes `.github/` and so merges alone (`docs/agents/how-we-work.md`).
 
-**Reaching `main`.** 02 and 05 can reach `main` in any release: the Worker keeps nothing until a page sends, and 05 only reads. 03 and 04 make the pages send, so they reach `main` only once the privacy text that names error reports is agreed (owner question 2). Until the lift, `para.ph` shows Coming soon, so on production only the studio would send; the public map's reports start with the lift itself.
+**Reaching `main`.** 02 and 05 can reach `main` in any release: the Worker keeps nothing until a page sends, and 05 only reads. 03, 04 and 07 make the pages send, so they reach `main` only once the privacy text that names error reports is agreed (owner question 2). Until the lift, `para.ph` shows Coming soon, so on production only the studio would send; the public map's reports start with the lift itself.
 
 ## The promise
 
@@ -34,8 +35,9 @@ A report never carries the commuter's location, the route or place they looked a
 | Field                               | Example                                                                                                                | Where it comes from                                                                           |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | The page                            | `public-map`, `studio`                                                                                                 | The page's own `main.tsx`                                                                     |
-| What kind of failure                | `error`, `rejection`, `boundary`, `webgl-none`, `map-style`, `webgl-lost`, `map-timeout`                               | Which listener caught it                                                                      |
-| The error                           | `TypeError`, its message cut to 300 characters, the stack cut to 12 frames and 2,000 characters                        | The error, scrubbed on the phone (below)                                                      |
+| What kind of failure                | `error`, `rejection`, `boundary`, `preload`, `webgl-none`, `map-style`, `webgl-lost`, `map-timeout`, `data`, `query`   | Which listener caught it                                                                      |
+| The error                           | `TypeError` (an identifier, nothing else), its message cut to 300 characters, the stack cut to 12 frames and 2,000 characters | The error, scrubbed on the phone (below)                                                      |
+| Whether the browser zoom changed (`webgl-lost` and `map-timeout` only) | `zoomed: true`, when the pixel ratio at the failure differs from the one at opening (ticket 04)   | The page's `devicePixelRatio`, compared on the phone; the ratio itself is the device class's bucket |
 | The app's version                   | `a1b2c3d`                                                                                                              | A new build constant, `__PARA_BUILD__`, the commit's short id                                 |
 | Browser and system family           | `Chrome 131`, `Android 14`                                                                                             | Worked out by the Worker from the request's `User-Agent`, which is then dropped: never stored |
 | Device class                        | pixel ratio 1, 1.5, 2 or 3; pointer coarse or fine; memory ≤2, 4 or ≥8 GB where the browser says; installed app or tab | Coarse buckets on the phone                                                                   |
@@ -47,7 +49,7 @@ Never sent or kept: the address (beyond the path's page), coordinates, route, di
 **The scrub, on the phone, before anything is queued** (`src/shared/utils/error-scrub.ts`, pure, and run again by the Worker, which never trusts the page):
 
 - Every URL loses its query and fragment; a URL that is not this site's own `/assets/…` keeps only its origin.
-- UUIDs become `<id>`; numbers with four or more decimals (a coordinate's shape) become `<n>`; runs of five or more digits become `<n>`; anything shaped like an email becomes `<email>`; text in quotes longer than 40 characters becomes `"…"`.
+- UUIDs become `<id>`; numbers with four or more decimals (a coordinate's shape) become `<n>`; runs of five or more digits become `<n>`; anything shaped like an email becomes `<email>`; every quoted string, of any length and in any of `"…"`, `'…'` or `` `…` ``, becomes `"…"` (a short quote can still be a place name or a search).
 - Stack frames keep `file:line:col` for this site's own `/assets/` files and drop every other frame's path. A report whose top frame is a browser extension (`chrome-extension:`, `moz-extension:`, `safari-web-extension:`) is dropped whole: not ours.
 - `Script error.` with no stack (a cross-origin script the browser hides) and `ResizeObserver loop …` (harmless) are dropped.
 
@@ -57,7 +59,7 @@ Never sent or kept: the address (beyond the path's page), coordinates, route, di
 
 `POST /api/errors` on the `para` Worker (`wrangler.jsonc`, `workers/site/`), beside `/api/report`. Not a new Worker.
 
-- `/api/*` already runs the script first (`run_worker_first`, which stays after the lift: launch-v1 ticket 01), so the route costs one `if` in `workers/site/src/index.ts` and a new module, `workers/site/src/errors.ts`. Today any other `/api/` address answers 404, so the new route goes before that line and before the route report's secrets check.
+- The script already runs first for every address (`"run_worker_first": true`, which stays after the lift: launch-v1 ticket 01), so the route costs one `if` in `workers/site/src/index.ts` and a new module, `workers/site/src/errors.ts`. Today any other `/api/` address answers 404, so the new route goes before that line and before the route report's secrets check.
 - Same origin as every page: no CORS, no new address, and every page's content policy already allows it (`connect-src 'self'`, `public/_headers`).
 - Cloudflare Access guards `para.ph/studio` only, so `/api/errors` needs no Access change, and the old address's rule (`old-address.ts`) never redirects `/api/`.
 - `deploy.yml` already deploys it, with a Preview for `staging` and every pull request. No new workflow, token or secret to write to it.
@@ -82,7 +84,7 @@ A Preview inherits no binding from the top of `wrangler.jsonc` (Cloudflare's Pre
 **The data point** (`workers/site/src/error-point.ts`):
 
 - `index1`: the fingerprint (the sampling key, so a flood of one error is sampled and a rare error never is).
-- `blob1`–`blob16`: channel (`production`, `staging`, `preview`), page, kind, error name, message, stack, build, browser, browser major, OS, OS major, pixel ratio, pointer, memory, graphics family, installed or tab.
+- `blob1`–`blob17`: channel (`production`, `staging`, `preview`), page, kind, error name, message, stack, build, browser, browser major, OS, OS major, pixel ratio, pointer, memory, graphics family, installed or tab, and zoomed (`yes` or empty, ticket 04).
 - `double1`: times it happened in the visit (capped at 50); `double2`: seconds from the page's opening to the first time.
 
 **The fingerprint**, worked out by the Worker only (`workers/site/src/error-fingerprint.ts`): FNV-1a, 32 bits, as 8 hex characters, of `page | kind | name | message`, the message with every digit made `0` and every quoted string made `''`. Not the stack: minified names and line numbers change with every build, and one bug should stay one fingerprint across releases. The build is in the blobs, so a digest still says which builds it happened on.
@@ -99,7 +101,7 @@ The channel is read from the request's host by one function both sides share, `r
 | any other `<name>-para.para-ph-info.workers.dev`             | `preview`    | A pull request's Preview: the pattern `PREVIEW_HOST` in `workers/site/src/coming-soon.ts` and `src/shared/config/map-hosts.ts`         |
 | `www.para-commute.org`, `para-commute.org`, any other host   | none         | The old address sends every page to `para.ph`, so no page built with the reporter runs there. `localhost` and `127.0.0.1` are off too  |
 
-The Preview pattern has two copies already. Ticket 02 writes it once more in `report-channel.ts` only if the lift (launch-v1 01) hasn't by then moved the host rules into a module of their own; if it has, `report-channel.ts` imports from that.
+The Preview pattern has two copies already. #1617 (the contributor page off) adds `isPreviewHost` in `workers/site/src/hosts.ts`: if it has landed when 02 is built, `report-channel.ts` imports `isPreviewHost` from there, and so does anything else that needs it; if not, 02 writes the pattern once in `report-channel.ts` and the later of the two PRs makes one import the other.
 
 ## Abuse limits
 
@@ -108,14 +110,17 @@ Checked in this order, cheapest first, like `/api/report`:
 1. **Method and route:** only `POST /api/errors`; anything else 405.
 2. **Channel by host** (the table above): no channel, 204 and nothing kept.
 3. **Type:** `text/plain` (what `sendBeacon` sends for a string) or `application/json`; else 415.
-4. **Same site:** a request whose `Sec-Fetch-Site` is present and is not `same-origin` is 403. Browsers set it and pages can't; a script elsewhere can't post as a commuter's phone.
+4. **Same site:** a request whose `Sec-Fetch-Site` is present and is not `same-origin` is 403. Browsers set it and pages can't, so another site's page can't post through a commuter's browser. It stops nothing else: curl sends no such header, or any header it likes.
 5. **Bots:** a `User-Agent` that names itself a bot, crawler, spider or headless browser, or that is empty: 204 and nothing kept.
-6. **Rate limit:** a second Rate Limiting binding, `ERROR_LIMIT`, 10 requests a minute per sender, keyed and forgotten as `REPORT_LIMIT` is. Past it, 429; the page never retries.
-7. **Size:** a body over 8 KB is 413, checked from `content-length` and again from the bytes read.
-8. **Shape:** `errorReportBatchSchema` (`src/shared/lib/error-report-schema.ts`, Zod, shared with the page): 1 to 5 notes, every field its length and one of its allowed values; anything else 400.
-9. **Write:** each note scrubbed again, fingerprinted, and written. The answer is always 204 with no body.
+6. **Rate limit, per address:** a second Rate Limiting binding, `ERROR_LIMIT`, **60 requests a minute per address**, keyed and forgotten as `REPORT_LIMIT` is. Many Philippine phones share one public address (carrier-grade NAT on Globe, Smart and DITO), so a per-address limit must leave room for a whole neighbourhood behind one; one phone sends at most 3 a visit. Past it, 429; the page never retries.
+7. **Rate limit, for everyone:** a third binding, `ERROR_ALL_LIMIT`, keyed by the one constant `all`: 120 requests a minute. Cloudflare's limiter counts per location, so this is 120 a minute at each of the few locations that serve the Philippines. Past it, 429. It bounds what a flood, real or forged, can write.
+8. **Size:** a body over 8 KB is 413, checked from `content-length` and again from the bytes read. The page packs its batches to fit (ticket 03), so a real batch never meets it.
+9. **Shape:** `errorReportBatchSchema` (`src/shared/lib/error-report-schema.ts`, Zod, shared with the page): 1 to 5 notes, every field its length and one of its allowed values, and `name` an identifier (`^[A-Za-z_$][A-Za-z0-9_$.]{0,59}$`: `TypeError`, `MapTimeout`, `DOMException`); anything else 400.
+10. **Write:** each note scrubbed again, fingerprinted, and written. The answer is always 204 with no body.
 
-A missing `ERRORS` or `ERROR_LIMIT` binding (a Preview made before the `previews` block named them) answers 204 and keeps nothing.
+A missing `ERRORS`, `ERROR_LIMIT` or `ERROR_ALL_LIMIT` binding (a Preview made before the `previews` block named them) answers 204 and keeps nothing.
+
+**Anyone can send a report.** Nothing here proves a request came from Para's page: the endpoint takes anonymous notes by design, and a script on any computer can send well-formed ones, from as many addresses as it has. Two addresses at the per-address limit clear an alarm's threshold within minutes. So the plan limits what a forged report can do rather than trying to refuse it: it can't write outside its fields (the shape), can't put markup, links or mentions in an issue (the alarm rules in "Reading it"), can't open more than 3 alarm issues a run, can't crowd out the watch's own alerts (a label of its own), and can't write more than the global limit allows. The owner can mute a fingerprint for good, and the WAF rule stops the lot.
 
 **The emergency stop** that costs no Worker request: a WAF custom rule on the `para.ph` zone, `URI Path equals /api/errors` → Block, made ahead of time and left off. Turning it on stops every report from `para.ph` within a minute, at Cloudflare's edge, before the Worker runs. The page drops what it can't send and carries on. The zone is on the Free plan, which allows 5 custom rules. The `workers.dev` addresses are not behind the zone and so not covered; they carry next to no visits.
 
@@ -123,42 +128,54 @@ A missing `ERRORS` or `ERROR_LIMIT` binding (a Preview made before the `previews
 
 Nothing here adds to the bill at launch traffic. From Cloudflare's pricing pages read 2026-12-22, and `docs/operations.md` (Costs and limits):
 
-- **Worker requests.** Workers Paid includes 10 million requests a month across the account, then $0.30 a million, with no daily cap. The site Worker already runs first for every file (`run_worker_first`), so a visit to the map already costs it tens of requests. A visit sends at most 3 reports, and most send none. At 100,000 visits a month, an error on every visit would add 300,000 requests: 3% of the included 10 million.
+- **Worker requests.** Workers Paid includes 10 million requests a month across the account, then $0.30 a million, with no daily cap. The site Worker already runs first for every address (`"run_worker_first": true`), so a visit to the map already costs it tens of requests. A visit sends at most 3 reports, and most send none. At 100,000 visits a month, an error on every visit would add 300,000 requests: 3% of the included 10 million.
 - **Analytics Engine.** Not billed yet. Once it is: 10 million data points written a month included; that worst case is 1.5 million (3 requests of 5 notes). Read queries: about 5 a run, hourly, about 3,600 a month against 1 million included.
-- **The Rate Limiting binding and the WAF rule:** no charge on these plans.
+- **The rate limits' cost.** The bindings and the WAF rule cost nothing. What a limit can't stop is a request reaching the Worker: a refused request is still a Worker request, as one to any address of the site already is (`run_worker_first`). What the limits bound is the writing. One address at 60 a minute could write up to 13 million notes a month (2.6 million requests of 5); the global limit holds every sender together to 120 requests a minute a location, up to about 26 million notes a month at one location if it were kept up all month. Analytics Engine isn't billed yet; once it is, that worst case is about $4 a month over the included 10 million ($0.25 a million), and the WAF rule ends it sooner. Real traffic stays far below either: 100,000 visits a month with an error on every one is about 7 requests a minute.
 - **GitHub Actions:** free for a public repository; one short job an hour.
 
 So the public map reports from every visit, and there is no sampling on the phone (the plan of 2026-12-16 sampled a quarter of visits on Workers Free). A flood of one error is sampled by Analytics Engine itself, above, and the WAF rule is the stop.
 
 ## The page's side
 
-One small module, `src/shared/lib/error-reports.ts`, started by each launch page's `main.tsx` with its page name: `startErrorReports('public-map')` and `startErrorReports('studio')`. The contributor page is off in production for launch (the owner, 2026-12-22) and doesn't start it; ticket 06 covers its successor, the commuter app's Record tab.
+One small module, `src/shared/lib/error-reports.ts`. Each launch page starts it from a one-line module of its own, `src/app/public-map/start-error-reports.ts` (`startErrorReports('public-map')`) and `src/app/studio/start-error-reports.ts` (`'studio'`), which is the **first import** of the page's `main.tsx`. ES modules run in the order they are imported, so the listeners are on before any other module of the page runs, and an error thrown while the rest load is heard. (`import-x/order` leaves side-effect imports where they are; ticket 03 checks it.) The contributor page is off in production for launch (the owner, 2026-12-22) and doesn't start it; ticket 06 covers its successor, the commuter app's Record tab.
 
 - **Off** in development (`import.meta.env.DEV`), and wherever `reportChannelOf` gives no channel (`vite preview`, the browser suites, `localhost`, the old address). Nothing is listened to, nothing is sent.
-- **Listens to** `window` `error` and `unhandledrejection`; and exports `reportError(error, kind)` for the rest:
+- **Listens to** `window` `error` and `unhandledrejection`, and to `vite:preloadError` (`preload`): a chunk fetched on demand that no longer exists, the common error after a release. It exports `reportError(error, kind)` for the rest:
   - `ErrorBoundary.componentDidCatch` (`src/shared/ui/error-boundary.tsx`): `boundary`. React 19 passes errors no boundary caught to `window`'s `error`, so those come through the listener.
   - The map's own failures (ticket 04): a map that could not be made (`webgl-none`), the style that failed with no fallback (`map-style`), a WebGL context lost and not restored within 10 seconds (`webgl-lost`), and the load clock running out with nothing drawn (`map-timeout`). A tile, glyph or sprite that didn't arrive is not reported: it's the phone's signal, not a bug, and today it only reaches the console (`map-errors.ts`).
+  - Errors the code catches itself (ticket 07): a published-map file that answered but failed its schema (`data`), and a studio query or mutation that failed while the phone was online (`query`). Never a request that failed because the phone is offline.
 - **Dedupes** per visit: the same kind, name and scrubbed message is one note whose count goes up. At most 10 different notes a visit.
-- **Sends** with `navigator.sendBeacon` (a string, so `text/plain`, no preflight), falling back to `fetch` with `keepalive`. 5 seconds after the first note is queued, and again when the page is hidden (`visibilitychange` to hidden, and `pagehide`), whichever has notes waiting. At most 3 sends a visit, 5 notes each. Nothing is retried, and nothing is kept between visits.
-- **Weighs** about 1 kB gzipped, and arrives with the page's first script, not loaded on demand. A common error after a release is a chunk that can no longer be fetched; a reporter that had to be fetched on demand would miss exactly that. It imports no Zod (the schema is `import type` only) and no user-agent parser (the Worker does that).
-- **The weight budget has no room for it.** Staging's build of 2026-12-21 weighed the `shared` chunk at 79.5 of its 80 kB, and MapLibre, React, Zod and the shared code at 419.3 of their 420 kB together (`scripts/checks/build-weight.mjs`). Left to `shared`, the reporter fails both checks. Owner question 1; ticket 03 waits on it.
+- **Sends** with `navigator.sendBeacon` (a string, so `text/plain`, no preflight), falling back to `fetch` with `keepalive`. 5 seconds after the first note is queued, and again when the page is hidden (`visibilitychange` to hidden, and `pagehide`), whichever has notes waiting. At most 3 sends a visit. Nothing is retried, and nothing is kept between visits.
+- **Packs** each send under the Worker's 8 KB: notes go into a batch, at most 5, while the batch's JSON stays under 8,000 bytes as UTF-8; the rest wait for the next send. A note too big on its own has its stack cut, then its message, until it fits. Chosen over raising the Worker's cap to 16 KB because the schema's limits count characters, not bytes: a stack in another script can take 3 or 4 bytes a character, so no fixed cap would hold 5 maximum notes for certain, while packing measures the real bytes, costs a few lines, and keeps the cap tight against abuse.
+- **Weighs** about 1 kB gzipped, and arrives with the page's first script, not loaded on demand: a reporter fetched on demand would miss the failed fetch it is there to report. It imports no Zod (the schema is `import type` only) and no user-agent parser (the Worker does that).
+- **The weight budget has no room for it.** Staging's build of 2026-12-21 weighed the `shared` chunk at 79.5 of its 80 kB, and MapLibre, React, Zod and the shared code at 419.2 of their 420 kB together (`scripts/checks/build-weight.mjs`): 0.5 kB and 0.8 kB left. Ticket 04 needs room in `shared` too, for the map's watching. Left to `shared`, 03 and 04 fail both checks. Owner question 1; ticket 03 waits on it.
+
+**What this won't catch:** an entry chunk, or a chunk it imports statically, that fails to load. The browser then runs none of the page's modules, the reporter's included, so nothing listens; the page shows the browser's blank screen. The watch's checks of the live site (ready-for-100k 04) are what see a release whose files don't load. Nor a gesture that silently does nothing (above), nor a native crash.
 
 ## Reading it: alarms and a weekly digest, as GitHub issues
 
-No new screen. The watch (ready-for-100k 04, `watch.yml`, `scripts/watch/`) already tells the owner about trouble with GitHub issues, and the owner already gets those by email and on the GitHub app. A new hourly workflow, `error-reports.yml`, runs `scripts/watch/errors.mjs`, which reads `para_errors` through Analytics Engine's SQL API with a read-only token and keeps its issues with the watch's own `alerts.mjs` and `github.mjs`. Its own workflow rather than a step in `watch.yml`, so the watch's job stays free of the token. A failed run opens an alert through the watch's existing `report-failed-run.mjs` (`FAILED_RUN_WORKFLOWS`), like every other scheduled workflow.
+No new screen. The watch (ready-for-100k 04, `watch.yml`, `scripts/watch/`) already tells the owner about trouble with GitHub issues, and the owner already gets those by email and on the GitHub app. A new hourly workflow, `error-reports.yml`, runs `scripts/watch/errors.mjs`, the entry that ties three pure-or-thin modules together: `error-query.mjs` reads `para_errors` through Analytics Engine's SQL API with a read-only token, `error-alarms.mjs` decides the alarms, and `error-digest.mjs` writes the weekly digest. Their issues are kept by the watch's own `alerts.mjs` and `github.mjs`, which ticket 05 extends (below). Its own workflow rather than a step in `watch.yml`, so the watch's job stays free of the token. A failed run opens an alert through the watch's existing `report-failed-run.mjs` (`FAILED_RUN_WORKFLOWS`), like every other scheduled workflow.
 
 GitHub runs schedules late: the watch, asked for every 15 minutes, has gone 7 hours between runs (#997). So each run reads the **last 3 hours**, not the last one, and an alarm is keyed by fingerprint, so a window that overlaps the run before edits the same issue rather than opening another.
 
-- **Every run:** production only. An **error alarm** is one issue per fingerprint, labelled `alert` and `error-report`, kept by `alerts.mjs`'s rules (one issue a problem, edited not duplicated, reopened within a day). It opens when a fingerprint not seen in the 7 days before has 20 or more reports in the window, or a known one has 5 times its 3-hour average over the last 7 days and at least 20. It closes itself after 7 days with none. The issue holds the page, kind, name and scrubbed message, the count, which builds, browsers, systems and device classes, and the top frames of the newest example. Never the raw blobs.
-- **Weekly** (Monday's first run, Manila time): one **error digest** issue, labelled `error-report`, closing last week's: the 20 commonest fingerprints with this week's count against last week's, the build they first appeared in, and one example each. Staging's and previews' are left out.
+- **Every run:** production only. An **error alarm** is one issue per fingerprint, labelled `error-alarm`, not `alert`: `github.mjs` reads the newest 100 `alert` issues, and error alarms under that label would push the watch's own out of the read. It opens when a fingerprint not seen in the 7 days before has 20 or more reports in the window, or a known one has 5 times its 3-hour average over the last 7 days and at least 20. **At most 3 new alarm issues a run**; any more are named, by fingerprint only, in a comment on the newest open alarm, and wait for the next run. It closes itself after 7 days with none, and a closed alarm labelled `wontfix` is muted for good: never reopened, never opened again.
+- **Weekly** (Monday's first run, Manila time): one **error digest** issue, labelled `error-digest`, closing last week's: the 20 commonest fingerprints with this week's count against last week's, the build they first appeared in, and one example each. Staging's and previews' are left out.
 
-These issues are public: the repository is (the owner, 2026-12-21: everything stays open source for now). Everything in them has been through the scrub twice and carries nothing about a person; it reads like any bug report. The alternative, a studio panel only the owner can open, needs the owner's design and more code. Owner question 3.
+**What an issue may hold.** A report is text from anyone (see "Anyone can send a report"), so nothing from it is trusted in an issue:
+
+- The **title** is built only from the page, the kind, the name and the fingerprint (`Error alarm: public-map boundary TypeError (3f9a01c2)`). The page and kind are from fixed lists and the name is an identifier (the shape), so no title carries free text.
+- The **message and the stack's top 5 frames** go in a code block whose fence is one backtick longer than the longest run of backticks in them (and at least 3), so they can't close it and write markdown below.
+- **Every `@`** in them becomes `＠` (U+FF20), so no text mentions a person or a team, inside the fence or out.
+- **Links:** none are made; a URL in the text stays inside the fence, where GitHub doesn't turn it into a link, and the scrub has already cut it to its origin.
+- The counts, builds, browsers, systems and device classes come from fixed lists or numbers. Never the raw blobs.
+
+These issues are public, because the repository is (the owner, 2026-12-21: everything stays open source for now), and GitHub keeps them for good, closed or not: they are not deleted after Analytics Engine's three months. Everything in them has been through the scrub twice and carries nothing about a person; it reads like any bug report. The alternative, a studio panel only the owner can open, needs the owner's design and more code. Owner question 3.
 
 ## Privacy text
 
 The policy is the owner's document, which the owner is sending; launch-v1 ticket 02 checks it against the code and builds `/privacy`. Ticket 01 hands over this paragraph, for the owner to add or rewrite:
 
-> **Error reports.** When something goes wrong in Para (the map fails to load, or a screen stops working), the app sends Para a short, anonymous report so we can fix it: what went wrong, which page, the app's version, the type of browser and system, and a rough description of the device (such as screen sharpness and whether it has a touchscreen). It never includes your location, the routes or places you looked at, anything you typed, or anything that identifies you or your phone. Your IP address is used only to stop too many reports from one place, and is not stored. Reports are kept for three months, by Cloudflare, which hosts Para.
+> **Error reports.** When something goes wrong in Para (the map fails to load, or a screen stops working), the app sends Para a short, anonymous report so we can fix it: what went wrong, which page, the app's version, the type of browser and system, and a rough description of the device (such as screen sharpness, whether it has a touchscreen, and whether the page was zoomed). It never includes your location, the routes or places you looked at, anything you typed, or anything that identifies you or your phone. Your IP address is used only to stop too many reports from one place; Para doesn't store it. Reports are kept for three months by Cloudflare, which hosts Para. When an error happens often, its report, with anything that could identify a person already removed, becomes a public issue in Para's open-source repository on GitHub, where it stays for good.
 
 The public map's promise changes too: ADR 0001 says "the public map still sends nothing". Ticket 01 records the new decision as an ADR of its own and amends 0001 and 0004 to point to it.
 
@@ -174,9 +191,9 @@ Workers Paid, the first step of the plan as written on 2026-12-16, is done (2026
 
 ## Owner questions
 
-1. **The weight budget** (blocks ticket 03). The reporter, about 1 kB gzipped, doesn't fit the 0.5 kB left in the `shared` chunk or the 0.7 kB left in the 420 kB budget. Either:
-   - **A. A chunk of its own** (recommended): `error-reports`, kept out of `shared` by `vite.config.ts`'s exclusions and statically imported by each page, so it arrives with the first script, with its own 2 kB cap in a build check, as `route-cards` has its own 4 kB. The phone's first download grows by about 1 kB, outside the 420 kB budget, which keeps meaning "MapLibre, React and what the map needs".
-   - **B. Raise the budgets** by 1 kB: `shared` to 81 and the total to 421.
-   - **C. Win the bytes back first,** in the tidy the 420 raise asked for, and build 03 after it.
-2. **May the reporter reach `main` before the lift?** Recommended: yes, once the paragraph is in your policy document and launch-v1 02's `/privacy` page is built with it. Until the lift only the studio sends from production, which proves the dataset, the limits and the alarms on real traffic before commuters arrive; the public map's reports start with the lift. The alternative is to hold 03 and 04 on `staging` and release them with the lift, so the first production report is a commuter's.
-3. **Alarms and digests as public GitHub issues**, scrubbed (recommended, in keeping with "all open source for now"), or a private studio panel later (needs your design). Their thresholds: a new error at 20 reports in 3 hours, a known one at 5 times its usual and at least 20 (recommended), or other numbers.
+1. **The weight budget** (blocks ticket 03, and so 04). The reporter, about 1 kB gzipped, and 04's map watching, a few hundred bytes more, don't fit the 0.5 kB left in the `shared` chunk or the 0.8 kB left in the 420 kB budget. Either:
+   - **A. A chunk of its own** (recommended): `error-reports`, kept out of `shared` by `vite.config.ts`'s exclusions, loaded with the page's first script (the first import of each page's `main.tsx`) and capped at 2 kB gzipped by a build check of its own, as `route-cards` has its own 4 kB. It holds the reporter, the scrub, the channel, the graphics family and the map's failure watching (a function that takes the map's events, with no MapLibre import), so the map view adds one call to `shared`. The phone's first download grows by about 1.5 kB, outside the 420 kB budget, which keeps meaning "MapLibre, React and what the map needs".
+   - **B. Raise the budgets** by 1.5 kB: `shared` to 81.5 and the total to 421.5.
+   - **C. Win the bytes back first,** in the tidy the 420 raise asked for, and build 03 and 04 after it.
+2. **May the reporter reach `main` before the lift?** Recommended: yes, once the paragraph is in your policy document and launch-v1 02's `/privacy` page is built with it. Until the lift only the studio sends from production, which proves the dataset, the limits and the alarms on real traffic before commuters arrive; the public map's reports start with the lift. The alternative is to hold 03, 04 and 07 on `staging` and release them with the lift, so the first production report is a commuter's.
+3. **Alarms and digests as public GitHub issues**, scrubbed, kept for good, and written only as "What an issue may hold" allows (recommended, in keeping with "all open source for now"), or a private studio panel later (needs your design). Their thresholds: a new error at 20 reports in 3 hours, a known one at 5 times its usual and at least 20 (recommended), or other numbers.

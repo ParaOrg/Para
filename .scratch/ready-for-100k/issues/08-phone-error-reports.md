@@ -24,7 +24,7 @@ In short:
 
 - **Where:** `POST /api/errors` on the site's own Worker, `para`, beside `/api/report`. Same origin as every page, so no CORS and no change to the content policies; deployed by `deploy.yml` as it is.
 - **Kept in:** Workers Analytics Engine, dataset `para_errors` (previews: `para_errors_preview`), for three months, then gone. Counts by fingerprint, and the newest examples, are SQL queries.
-- **Limits:** 10 requests a minute per sender (a Rate Limiting binding; the address is never stored), 8 KB a request, at most 5 notes a request and 3 requests a visit, bots and other sites refused, and a WAF rule on the `para.ph` zone, made and left off, as the emergency stop.
+- **Limits:** 60 requests a minute per address, since many phones share one, and 120 a minute for everyone (Rate Limiting bindings; the address is never stored), 8 KB a request, at most 5 notes a request and 3 requests a visit, bots and other sites refused, and a WAF rule on the `para.ph` zone, made and left off, as the emergency stop.
 - **Cost:** inside the $5 Workers Paid plan: a few per cent of its included requests at worst, and Analytics Engine is not billed yet (the spec's "Cost").
 - **On the phone:** one small module in `src/shared/lib/`, about 1 kB gzipped, off in development, on the public map and the studio. It listens to `error`, `unhandledrejection`, the error boundary and the map's own failures (a map that could not be made, its style, WebGL lost and not restored, nothing drawn), dedupes per visit and sends with `sendBeacon`.
 - **Read by the owner:** an hourly workflow opens an alarm issue when an error is new or spikes, and a weekly digest issue, with the watch's issue code (ticket 04; error-reports ticket 05).

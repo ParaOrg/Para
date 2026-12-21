@@ -3,7 +3,7 @@
 Status: ready-for-agent
 Type: task
 Who: Opus
-Blocked by: 03
+Blocked by: 03 (and so owner question 1, the weight budget, which covers this ticket's bytes too)
 Launch: needed (the blank map is the case the plan exists for). Reaches `main` with 03 or after it
 
 ## What to build
@@ -19,12 +19,12 @@ The map view already has the places these failures surface: the `catch` around m
    - `map-timeout`: the load state turns `failed` by time with nothing drawn (`map-load-state.ts`). Never `offline`, and never `drawn-slow`: those are the phone's signal, not a bug.
    - A tile, glyph or sprite that didn't arrive stays a console line (`map-errors.ts`, after the style): not reported.
 2. **The note's text** is fixed by the code, never the error's: for example name `MapTimeout`, message `nothing drawn after the load clock`. For `map-style` and `webgl-none`, MapLibre's message goes through the scrub like any other: it can hold the style's address (`tiles.para.ph/styles/…`), whose path the scrub keeps only as its origin.
-3. **The graphics family,** `gpu-family.ts`: a pure function from a renderer string to the spec's families (`Adreno`, `Mali`, `PowerVR`, `Intel`, `AMD`, `NVIDIA`, `Apple`, `SwiftShader`, `other`, `unknown`). The renderer is read from the map's own canvas, once, only when a map note is sent, with `WEBGL_debug_renderer_info` where the browser offers it. The full string never leaves the function. `diagnose.ts` (the studio's) stays as it is. It lives in `src/features/routes/map/`, unless the owner's answer to question 1 was a chunk of its own: then it goes in `src/shared/utils/` and rides in the `error-reports` chunk, so the map view adds only its listeners to `shared`.
-4. **The device's zoom.** The blank map after a browser zoom change on the owner's laptop is the case to catch: add the page's `devicePixelRatio` at the moment of the failure, bucketed like the device class, to `webgl-lost` and `map-timeout` notes only if it differs from the one at opening (`zoomed: true`). Add it to 02's schema in this PR, optional.
+3. **The graphics family,** `gpu-family.ts`: a pure function from a renderer string to the spec's families (`Adreno`, `Mali`, `PowerVR`, `Intel`, `AMD`, `NVIDIA`, `Apple`, `SwiftShader`, `other`, `unknown`). The renderer is read from the map's own canvas, once, only when a map note is sent, with `WEBGL_debug_renderer_info` where the browser offers it. The full string never leaves the function. `diagnose.ts` (the studio's) stays as it is. Where it lives follows the owner's answer to question 1. For A (a chunk of its own): `src/shared/utils/gpu-family.ts`, and the watching itself in `src/shared/lib/map-failure-reports.ts`, a function that takes the map's `on`/`off` and canvas through a small interface of its own (no MapLibre import) and returns its cleanup; both ride in the `error-reports` chunk, so `map-view.tsx` adds one call to `shared`. For B: both in `src/features/routes/map/`.
+4. **The device's zoom.** The blank map after a browser zoom change on the owner's laptop is the case to catch: add the page's `devicePixelRatio` at the moment of the failure, bucketed like the device class, to `webgl-lost` and `map-timeout` notes only if it differs from the one at opening (`zoomed: true`). 02's schema has it, optional.
 
 ## Rules
 
-- `features/routes/map/` imports `reportError` from `@/shared/lib/error-reports`, nothing else of it.
+- `features/routes/map/` imports from `@/shared/lib/error-reports` (and, for A, `@/shared/lib/map-failure-reports`) only what it calls.
 - No new listener on the map that keeps running after the map is removed: every `on` has its `off` in the same cleanup.
 - Nothing about the camera, the route, the direction or a place goes in a note, not even in the message.
 
@@ -36,7 +36,7 @@ The map view already has the places these failures surface: the `catch` around m
 
 ## Acceptance checks
 
-- Light checks here; `npm run check` on CI passes; the public page's `shared` chunk gains under 0.5 kB gzipped, or the PR stops and asks, as 03's budget rule says (say the numbers in the PR).
+- Light checks here; `npm run check` on CI passes; the sizes stay inside the owner's answer to question 1: for A, the `error-reports` chunk under its 2 kB cap and `shared` gaining under 0.1 kB for the one call; for B, under the raised budgets. Say the numbers in the PR.
 - On the PR's Preview, in Chrome's console: `document.querySelector('canvas.maplibregl-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()` (the canvas hands back the map's own context), wait 10 s, hide the tab: one `webgl-lost` note is sent. Run the same with `.restoreContext()` 2 s later: nothing is sent.
 
 ## Comments
