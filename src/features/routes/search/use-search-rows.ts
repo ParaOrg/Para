@@ -14,6 +14,7 @@ import type { AreaSource } from './use-areas';
 import type { LandmarksState } from './use-landmarks';
 import type { Hotspot } from '../model/hotspots';
 import { combineResults, searchLandmarks } from '../model/landmark-search';
+import { paraPlaceNames } from '../model/para-place-names';
 import {
   placeVehicles,
   searchPlaces,
@@ -67,6 +68,7 @@ export function useSearchRows(
   { areas, spots, limits = LIMITS }: MoreSources = {},
 ): SearchRows {
   const places = useMemo(() => searchablePlaces(hotspots), [hotspots]);
+  const placeNames = useMemo(() => paraPlaceNames(places), [places]);
   // The same set while the index stands (useAreas), so the memo below holds.
   const areaIds = areas?.status === 'ready' ? areas.ids : null;
   const landmarkList = useMemo(() => {
@@ -80,10 +82,10 @@ export function useSearchRows(
     return combineResults(
       searchPlaces(matchedQuery, places, from),
       landmarkList ? searchLandmarks(matchedQuery, landmarkList, from) : [],
-      places,
+      placeNames,
       limits.results,
     );
-  }, [matchedQuery, places, landmarkList, from, limits.results]);
+  }, [matchedQuery, places, placeNames, landmarkList, from, limits.results]);
   // The sources' own searches, each a new function once read: the memos key on them.
   const searchAreas = areas?.search;
   const areaMatches = useMemo(
