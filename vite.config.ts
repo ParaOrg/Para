@@ -236,7 +236,7 @@ export default defineConfig({
             //    the hotspots' pin images and their layer, which the public map
             //    and the studio fetch once the boxes are drawn and the
             //    contributor page with its hotspots: no opening view shows a
-            //    pin. Nor place search (routes/search, the place, area, landmark and
+            //    pin. Nor place search (routes/search, the place, area, landmark, Para-place and
             //    directions-at models, the typo count, look-at, the area outline):
             //    the studio imports it too, and in `shared` it would count against
             //    the public page's opening
@@ -277,7 +277,7 @@ export default defineConfig({
               test: (id: string) =>
                 !ROUTE_CARDS.test(id) &&
                 !WHATS_NEW.test(id) &&
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },
