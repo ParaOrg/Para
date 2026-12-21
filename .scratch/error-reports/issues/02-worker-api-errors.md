@@ -12,21 +12,7 @@ Launch: needed
 
 1. **The channel,** `src/shared/config/report-channel.ts`: `reportChannelOf(hostname)` → `'production' | 'staging' | 'preview' | null`, the spec's host table, lower-cased and without a trailing dot as `isComingSoonHost` does. Pure; the page (03) and the Worker both use it. The Preview pattern: if #1617 has landed, import its `isPreviewHost` from `workers/site/src/hosts.ts`; if not, write the pattern here once and say in the PR which of the two should import the other (the spec's note under the host table).
 2. **The schema,** `src/shared/lib/error-report-schema.ts` (Zod; the page imports its types only, ticket 03):
-   - `errorNoteSchema`: `page` (`public-map` | `studio`; ticket 06 adds the Record tab's name when it comes), `kind` (`error` | `rejection` | `boundary` | `preload` | `webgl-none` | `map-style` | `webgl-lost` | `map-timeout` | `data` | `query`), `name` (an identifier: `^[A-Za-z_$][A-Za-z0-9_$.]{0,59}# 02: The Worker's /api/errors
-
-Status: ready-for-agent
-Type: task
-Who: Opus (Cloudflare: always Opus, `docs/agents/how-we-work.md`)
-Blocked by: none (owner step 1, Analytics Engine on, before the Preview check below)
-Launch: needed
-
-## What to build
-
-`POST /api/errors` on the site's Worker, `para`, writing each note to Workers Analytics Engine. Read `../spec.md` ("Where it lives", "Storage", "The hosts, since para.ph", "Abuse limits") first, then `workers/site/README.md` and `workers/site/src/report.ts`, whose shape this follows.
-
-1. **The channel,** `src/shared/config/report-channel.ts`: `reportChannelOf(hostname)` → `'production' | 'staging' | 'preview' | null`, the spec's host table, lower-cased and without a trailing dot as `isComingSoonHost` does. Pure; the page (03) and the Worker both use it. The Preview pattern: if #1617 has landed, import its `isPreviewHost` from `workers/site/src/hosts.ts`; if not, write the pattern here once and say in the PR which of the two should import the other (the spec's note under the host table).
-2. **The schema,** `src/shared/lib/error-report-schema.ts` (Zod; the page imports its types only, ticket 03):
-   - `errorNoteSchema`: `page` (`public-map` | `studio`; ticket 06 adds the Record tab's name when it comes), ; the page turns any other name into `Error`), `message` (≤ 300), `stack` (≤ 2,000, optional), `build` (≤ 16, `[0-9a-z-]`), `count` (1–50), `firstAfterS` (0–86,400), and `device`: `pixelRatio` (`1` | `1.5` | `2` | `3`), `pointer` (`coarse` | `fine`), `memory` (`≤2` | `4` | `≥8` | `unknown`), `gpu` (the spec's families, or `unknown`), `isInstalled` (boolean), and `zoomed` (optional boolean, ticket 04's). No sampling share: the plan dropped it with Workers Paid.
+   - `errorNoteSchema`: `page` (`public-map` | `studio`; ticket 06 adds the Record tab's name when it comes), `kind` (`error` | `rejection` | `boundary` | `preload` | `webgl-none` | `map-style` | `webgl-lost` | `map-timeout` | `data` | `query`), `name` (an identifier, matching `^[A-Za-z_$][A-Za-z0-9_$.]{0,59}$`; the page turns any other name into `Error`), `message` (≤ 300), `stack` (≤ 2,000, optional), `build` (≤ 16, `[0-9a-z-]`), `count` (1–50), `firstAfterS` (0–86,400), and `device`: `pixelRatio` (`1` | `1.5` | `2` | `3`), `pointer` (`coarse` | `fine`), `memory` (`≤2` | `4` | `≥8` | `unknown`), `gpu` (the spec's families, or `unknown`), `isInstalled` (boolean), and `zoomed` (optional boolean, ticket 04's). No sampling share: the plan dropped it with Workers Paid.
    - `errorReportBatchSchema`: `{ notes: errorNote[] }`, 1 to 5 notes. Unknown fields are stripped.
 3. **The scrub,** `src/shared/utils/error-scrub.ts`: pure functions, no DOM, the rules in the spec's "The scrub" (every quoted string replaced, whatever its length). `scrubMessage`, `scrubStack`, `isForeignError` (extension frames, `Script error.`, `ResizeObserver loop`). Ticket 03's page uses the same file.
 4. **The handler,** `workers/site/src/errors.ts`: `handleErrors(request, deps)` with `deps` = `{ channelOf(host), isAllowed(), isAllAllowed(), write(point) }`, so the unit checks stand in for the host, the limiter and Analytics Engine, as `report.ts`'s do. The checks in the spec's order; always 204 with no body once past them.

@@ -8,7 +8,7 @@ Launch: needed (error reports are live before launch, the owner, 2026-12-22)
 
 ## What to write
 
-Docs only. The records the code in 02 to 05 will point at. Read `../spec.md` first; every sentence here must match it.
+Docs only. The records the code in 02 to 05 and 07 will point at. Read `../spec.md` first; every sentence here must match it.
 
 1. **The ADR,** `docs/adr/0020-pages-send-anonymous-error-reports.md`, `status: accepted`, dated the day it is written, in the shape of the others. The number is **0020**: on 2026-12-22, 0016 is the signboards' (on `staging`), 0017 is claimed by the paused route-votes PR #1558, 0018 by the walking router's draft and 0019 by #1617. If another lands first, take the next free one and say so in the PR.
    - The decision: the public map and the studio send a short anonymous error report to `/api/errors` on the site's own Worker, which keeps it in Workers Analytics Engine for three months. Option B of ready-for-100k 08, the owner's choice of 2026-12-16, over Sentry; made a launch need on 2026-12-22.

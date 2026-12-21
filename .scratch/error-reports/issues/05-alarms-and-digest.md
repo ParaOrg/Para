@@ -25,7 +25,7 @@ Anyone can send a report (the spec's "Anyone can send a report"), so every strin
 4. **`alerts.mjs` extended, not copied.** Today `planAlerts` closes an open issue on a passing result, reopens a closed one that fails again within 24 hours, and otherwise opens a new one, all under the label `alert`. It has no 7-day close, no mute and no cap. Extend it with options whose defaults keep the watch's behaviour exactly:
    - `label` (default `alert`): the error alarms use `error-alarm`, so they never fill `github.mjs`'s read of the newest 100 `alert` issues and push the watch's own out. `github.mjs`'s issue listing and label-making take the label as a parameter.
    - `mutedLabel` (default none): a closed issue carrying it (`wontfix`) for a key is never reopened, and no new issue is opened for that key, ever.
-   - `maxCreates` (default unlimited): at most this many `create` actions a run (3 for error alarms). The fingerprints over the cap are listed, by fingerprint only, in a comment on the newest open alarm, and come up again next run.
+   - `maxCreates` (default unlimited): at most this many `create` actions a run (3 for error alarms). The fingerprints over the cap are listed, by fingerprint only, in a comment on the third issue the run creates (a first flood may have no alarm open before it), and come up again next run.
    - The 7-day close needs no option of its own: `error-alarms.mjs` passes a result only after 7 quiet days (step 2), and `planAlerts` closes on it as it does today.
    - `AlertIssue` gains `labels`, read by `github.mjs`.
    - `tests/unit/watch-alerts-test.mjs` keeps passing unchanged (the defaults), and gains cases for each new option.
