@@ -1,4 +1,4 @@
-import { ExternalLinkIcon } from '@/features/routes/search/search-icons';
+import { ExternalLinkIcon } from '@/features/routes/cards/external-link-icon';
 
 import { parsePastedLocation } from './pasted-location';
 import { pastedProblem } from './pasted-problem';

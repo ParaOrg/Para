@@ -1,6 +1,7 @@
 import { ButtonLink } from '@/design-system/primitives/button-link';
 import type { LngLat } from '@/shared/utils/geo';
 
+import { ExternalLinkIcon } from './external-link-icon';
 import { mapsAppLink, mapsPlatformOf, type MapsPlatform } from '../model/maps-app-link';
 
 interface OpenInMapsLinkProps {
@@ -35,30 +36,5 @@ export function OpenInMapsLink({ from, to, toName, platform }: OpenInMapsLinkPro
         rel={isWeb ? 'noopener noreferrer' : undefined}
       />
     </div>
-  );
-}
-
-/**
- * The proposal's placeholder external link (frame 11, "Placeholder icon/external link"), until the
- * owner draws one into the Icons page: a 24 square, its strokes 1.75 wide, in currentColor.
- */
-// TODO: import the studio search's ExternalLinkIcon instead, once commuter search 02 (#1612) has
-// moved search-icons.tsx to routes/search; this page cannot import the studio.
-function ExternalLinkIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <g transform="translate(3.125 3.125)">
-        <path d="M10.875 0.875H16.875V6.875" />
-        <path d="M16.875 0.875L7.875 9.875" />
-        <path d="M14.875 10.875V15.875C14.875 16.4273 14.4273 16.875 13.875 16.875H1.875C1.32272 16.875 0.875 16.4273 0.875 15.875V3.875C0.875 3.32272 1.32272 2.875 1.875 2.875H6.875" />
-      </g>
-    </svg>
   );
 }
