@@ -58,10 +58,17 @@ export const IPhone: Story = {
   },
 };
 
-/** A long hintuan name changes only the link: the words on the button stay one line. */
-export const LongName: Story = {
+/**
+ * A long name with brackets, on Android: it is the `geo:` link's label, its brackets encoded so
+ * the label is not cut short. The button's words stay the same.
+ */
+export const LongNameWithBrackets: Story = {
   args: {
     platform: 'android',
     toName: 'Aurora Boulevard corner EDSA, in front of the Araneta City Bus Port (Cubao)',
+  },
+  play: async ({ canvasElement }) => {
+    const href = linkIn(canvasElement).getAttribute('href') ?? '';
+    await expect(href).toMatch(/\(Aurora%20Boulevard%20.*%28Cubao%29\)$/);
   },
 };

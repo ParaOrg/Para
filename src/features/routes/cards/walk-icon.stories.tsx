@@ -8,7 +8,7 @@ const meta = {
   component: WalkIcon,
   decorators: [
     (Story) => (
-      <div className="flex w-[393px] bg-bg-surface p-4">
+      <div className="flex w-[393px] bg-bg-surface p-4 text-text-primary">
         <Story />
       </div>
     ),
@@ -18,21 +18,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The icon alone, at 20. */
+/** At 20, in the words' colour around it (text/primary here). */
 export const Default: Story = {};
 
-/**
- * Beside a walk's words, as a step lays them out in frame 11 (12 apart, 14/20 words). Sample
- * words; the step itself is the trip card's (go-here ticket 11).
- */
-export const BesideAWalk: Story = {
-  render: () => (
-    <div className="flex gap-3">
-      <WalkIcon />
-      <div className="flex flex-col gap-0.5 font-sn-pro text-sm/5">
-        <p className="font-semibold text-text-primary">Walk to Aurora Blvd – Cubao</p>
-        <p className="text-text-secondary">About 180 m in a straight line</p>
+/** It takes whatever colour its words have: text/secondary here. */
+export const InSecondaryWords: Story = {
+  decorators: [
+    (Story) => (
+      <div className="flex text-text-secondary">
+        <Story />
       </div>
-    </div>
-  ),
+    ),
+  ],
 };

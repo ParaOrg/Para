@@ -4,21 +4,15 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/go-here-walks-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
 import { BASEMAP_COLOURS } from '../../src/design-system/foundation/basemap-colours.ts';
-import { MAP_PAINT } from '../../src/design-system/foundation/map-colours.ts';
+import { TEXT_COLOURS } from '../../src/design-system/foundation/map-colours.ts';
 import {
   GO_HERE_WALKS_SRC,
   WALK_HALO_LAYER,
   WALK_LINE_LAYER,
   goHereWalksData,
 } from '../../src/features/routes/map/go-here-walk-layers.ts';
-
-const tokens = readFileSync(
-  new URL('../../src/design-system/foundation/tokens.css', import.meta.url),
-  'utf8',
-);
 
 test('the walk is 3 wide, round at its caps and joins', () => {
   assert.equal(WALK_LINE_LAYER.paint['line-width'], 3);
@@ -33,12 +27,8 @@ test('its dashes are 2 px on and 6 off, counted in line widths as MapLibre count
   assert.ok(Math.abs(off * width - 6) < 1e-9, `off: ${off * width} px`);
 });
 
-test("its colour is text/secondary's primitive", () => {
-  const primitive = tokens.match(/--text-secondary:\s*var\(--color-([a-z0-9-]+)\);/)?.[1];
-  assert.ok(primitive, 'no --text-secondary in tokens.css');
-  const hex = tokens.match(new RegExp(`--color-${primitive}:\\s*(#[0-9a-f]{6});`, 'i'))?.[1];
-  assert.equal(WALK_LINE_LAYER.paint['line-color'], hex?.toLowerCase());
-  assert.equal(WALK_LINE_LAYER.paint['line-color'], MAP_PAINT['Paint/go-here-walk']);
+test('its colour is text/secondary, which map-colours-test holds to tokens.css', () => {
+  assert.equal(WALK_LINE_LAYER.paint['line-color'], TEXT_COLOURS['text/secondary']);
 });
 
 test("the halo lies under it, wider, in the map labels' halo, round as the line", () => {

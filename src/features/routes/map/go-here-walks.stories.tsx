@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useRef, useState } from 'react';
-import { expect, waitFor } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
 
@@ -121,5 +121,27 @@ export const NoTrip: Story = {
   play: async () => {
     await waitFor(() => expect(window.__storyMap?.loaded()).toBe(true));
     await expect(drawnWalks()).toEqual([]);
+  },
+};
+
+/** A trip that closes: the walks drawn, then gone, their source kept empty for the next trip. */
+function ClosingTrip() {
+  const [walks, setWalks] = useState<GoHereWalkEnds | null>(WALKS);
+  return (
+    <>
+      <OnAMap walks={walks} />
+      <button type="button" className="p-2" onClick={() => setWalks(null)}>
+        Close the trip
+      </button>
+    </>
+  );
+}
+
+export const TripClosed: Story = {
+  render: () => <ClosingTrip />,
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(drawnWalks()).toHaveLength(2));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Close the trip' }));
+    await waitFor(() => expect(drawnWalks()).toEqual([]));
   },
 };

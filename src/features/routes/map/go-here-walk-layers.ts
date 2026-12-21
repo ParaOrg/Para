@@ -1,7 +1,7 @@
 import type { GeoJSONSource, LineLayerSpecification, MapLibreMap } from 'maplibre-gl';
 
 import { BASEMAP_COLOURS } from '@/design-system/foundation/basemap-colours';
-import { MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { TEXT_COLOURS } from '@/design-system/foundation/map-colours';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { LAYERS } from './layers';
@@ -56,7 +56,7 @@ export const WALK_LINE_LAYER = {
   source: GO_HERE_WALKS_SRC,
   layout: LAYOUT,
   paint: {
-    'line-color': MAP_PAINT['Paint/go-here-walk'],
+    'line-color': TEXT_COLOURS['text/secondary'],
     'line-width': WALK_WIDTH_PX,
     'line-dasharray': WALK_DASH_PX.map((px) => px / WALK_WIDTH_PX),
   },

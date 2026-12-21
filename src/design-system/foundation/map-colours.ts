@@ -83,6 +83,15 @@ export const MODE_COLOURS = {
 } as const satisfies Record<`Card/${string}`, `#${string}`>;
 
 /**
+ * The text/… colours the map paints, in hex, keyed by their Figma names as MODE_COLOURS is: Go
+ * here's dashed straight walks are text/secondary (frame 11). Each hex is the primitive its token
+ * aliases, held to tokens.css by tests/unit/map-colours-test.mjs.
+ */
+export const TEXT_COLOURS = {
+  'text/secondary': '#404040', // neutral/10
+} as const satisfies Record<`text/${string}`, `#${string}`>;
+
+/**
  * Everything else the map paints — the public map's and the editor's: colours
  * no Figma variable names yet, but for Monochrome's palette, which is in
  * monochrome-colours.ts. Colours live here and beside it, never in the map's
@@ -117,7 +126,6 @@ export const MAP_PAINT = {
   'Paint/daylight-street-edge': '#ebe5da', // a whisper on the ground, no strong casing
   'Paint/footbridge': '#525252', // neutral/600: a footbridge over a road or rail, firmer than the basemap's dashed path
   'Paint/footbridge-elevator': '#262626', // neutral/800: an elevator up to a footbridge, ringed in Paint/casing
-  'Paint/go-here-walk': '#404040', // neutral-10, as text/secondary: Go here's dashed straight walks (frame 11)
   'Paint/draw-line': '#4900be', // parabrand/800: the line being drawn, its points' rims, a new hotspot's fill
   'Paint/draw-handle-arm': '#ff6467', // red/400: a curve's handle line
   'Paint/draw-handle-dot': '#e7000b', // red/600: the dot at a handle's end, what a drag holds
