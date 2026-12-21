@@ -59,6 +59,33 @@ test('a barangay whose city is missing from the index is named alone', () => {
   assert.equal(areaWordsAt([121.05, 14.62], [cubao])?.text, 'Cubao');
 });
 
+test('nested boxes: the smaller wins whichever is listed first', () => {
+  const inner = area('r10', 'Inner', 'barangay', [121.04, 14.61, 121.05, 14.62], 'r1');
+  const outer = area('r11', 'Outer', 'barangay', [121.03, 14.6, 121.07, 14.65], 'r1');
+  const point = [121.045, 14.615];
+  assert.equal(areaWordsAt(point, [inner, outer, qc])?.barangay, 'Inner');
+  assert.equal(areaWordsAt(point, [outer, inner, qc])?.barangay, 'Inner');
+});
+
+test('two boxes touching only at an edge: a point on the edge goes to the smaller, equal boxes to the lower id', () => {
+  const small = area('r21', 'Small', 'barangay', [121.1, 14.6, 121.11, 14.61], 'r1');
+  const big = area('r20', 'Big', 'barangay', [121.0, 14.6, 121.1, 14.7], 'r1');
+  const edge = [121.1, 14.605];
+  assert.equal(areaWordsAt(edge, [big, small])?.barangay, 'Small');
+  const left = area('r31', 'Left', 'barangay', [121.0, 14.6, 121.1, 14.7], 'r1');
+  const right = area('r30', 'Right', 'barangay', [121.1, 14.6, 121.2, 14.7], 'r1');
+  assert.equal(areaWordsAt([121.1, 14.65], [left, right])?.barangay, 'Right');
+  assert.equal(areaWordsAt([121.1, 14.65], [right, left])?.barangay, 'Right');
+  assert.equal(areaWordsAt([121.05, 14.65], [right, left])?.barangay, 'Left');
+});
+
+test('with no barangay, nested cities give the smallest city, whichever is listed first', () => {
+  const metro = area('r40', 'Metro', 'city', [120.9, 14.4, 121.3, 14.9]);
+  const town = area('r41', 'Town', 'municipality', [121.0, 14.5, 121.1, 14.6]);
+  assert.equal(areaWordsAt([121.05, 14.55], [town, metro])?.text, 'Town');
+  assert.equal(areaWordsAt([121.05, 14.55], [metro, town])?.text, 'Town');
+});
+
 test('the row says its kind alone until the index is read', () => {
   assert.equal(kindAndArea('Hintuan', null), 'Hintuan');
   assert.equal(

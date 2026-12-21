@@ -28,12 +28,16 @@ const boxArea = ({ bbox: [west, south, east, north] }: Area) => (east - west) * 
 const boxHolds = ({ bbox: [west, south, east, north] }: Area, [lng, lat]: LngLat) =>
   lng >= west && lng <= east && lat >= south && lat <= north;
 
+/** Smaller box first; equal boxes by id, so the pick never depends on the index's order. */
+const isSmaller = (a: Area, b: Area) =>
+  boxArea(a) < boxArea(b) || (boxArea(a) === boxArea(b) && a.id < b.id);
+
 /** The smallest of the areas of this kind whose box holds the point, or null. */
 function smallestHolding(point: LngLat, areas: readonly Area[], isBarangay: boolean): Area | null {
   let smallest: Area | null = null;
   for (const area of areas) {
     if ((area.kind === 'barangay') !== isBarangay || !boxHolds(area, point)) continue;
-    if (!smallest || boxArea(area) < boxArea(smallest)) smallest = area;
+    if (!smallest || isSmaller(area, smallest)) smallest = area;
   }
   return smallest;
 }
