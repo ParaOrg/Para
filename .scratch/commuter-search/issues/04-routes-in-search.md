@@ -1,6 +1,6 @@
 # 04: Routes in search
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/commuter-search-04-routes (matcher only; rows, pick and Recents come with 06 and 03)
 Type: task
 Blocked by: none. Its rows are drawn by 06; the pick and Recents come with 06 and 03.
 Design: frame 3's Routes group and frame 7 (Figma `5385:2707`).
