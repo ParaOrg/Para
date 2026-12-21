@@ -41,17 +41,17 @@ const LOW_FOOT = `calc(${LOW_PX}px + var(--map-safe-bottom,env(safe-area-inset-b
  * the foot the locate-me column stands on (`--dock-foot`, locator.tsx), at rest and as a finger
  * moves them; floating in the corner they are still and leave the foot alone. Where they rest goes
  * to `onRest` as the height a sheet opening over them takes: open, theirs as a share of the map;
- * at Low or floating, Low. They start where the page says (`startsAt`): whole on a first visit, at
- * Low as a card closes (the owner, 2026-11-26).
+ * at Low or floating, Low. They start where the page says (`startsAt`). Raised (the search's field
+ * focused) their top stands high, the column down behind them, and their height is not the next's.
  */
 export function useExploreSheet(
   own: RefObject<HTMLDivElement | null>,
   onRest?: (snap: Snap, rest: ExploreRest) => void,
   startsAt: ExploreRest = 'open',
+  isRaised = false,
 ): ExploreSheet {
   const [rest, setRest] = useState<ExploreRest>(startsAt);
-  // Never changed after: the moves write --explore-y themselves (place). Without it they would be
-  // drawn whole as the layout effect below measures them, and glide from there down to Low.
+  // Never changed after (the moves write --explore-y): drawn at their rest, never gliding to it.
   const [opensAt] = useState<CSSProperties>(() => ({
     '--explore-y': startsAt === 'low' ? LOW_Y : '0px',
   }));
@@ -62,21 +62,22 @@ export function useExploreSheet(
     const host = cards?.closest<HTMLElement>('[data-dock-host]');
     if (!cards || !host || isDragging) return;
     const settle = () => {
-      const isOpen = isAlongBottom(cards, host) && rest === 'open';
+      const isOpen = isAlongBottom(cards, host) && (rest === 'open' || isRaised);
       if (!isAlongBottom(cards, host)) place(cards, host, '0px', null);
-      else if (isOpen) place(cards, host, '0px', `${cards.offsetHeight}px`);
+      else if (isOpen) place(cards, host, '0px', isRaised ? LOW_FOOT : `${cards.offsetHeight}px`);
       else place(cards, host, LOW_Y, LOW_FOOT);
-      onRest?.(
-        isOpen && host.clientHeight > 0 ? cards.offsetHeight / host.clientHeight : 'low',
-        rest,
-      );
+      if (!isRaised)
+        onRest?.(
+          isOpen && host.clientHeight > 0 ? cards.offsetHeight / host.clientHeight : 'low',
+          rest,
+        );
     };
     settle();
     const watch = new ResizeObserver(settle);
     watch.observe(cards);
     watch.observe(host);
     return () => watch.disconnect();
-  }, [own, rest, isDragging, onRest]);
+  }, [own, rest, isDragging, onRest, isRaised]);
 
   // Gone (a card opened over the map): the foot goes with them.
   useLayoutEffect(() => {

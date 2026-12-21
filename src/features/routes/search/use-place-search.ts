@@ -26,14 +26,13 @@ export interface PlaceSearchInputs extends MoreSources {
   onGoHere?: (landmark: Landmark, near: readonly HintuanNearHere[], hintuan: Hotspot) => void;
   noteOf?: (place: SearchPlace) => string | null;
   loadLandmarks?: LoadLandmarks;
+  /** What is typed, when the caller holds it (the public map's field, drawn before this loads). */
+  field?: { query: string; onQueryChange: (text: string) => void };
 }
 
 const NO_NOTE = () => null;
 
-/**
- * Place search's state and keys (PlaceSearch draws them): what is typed, the row the arrows are
- * on, the rows, the landmarks as they load, and the landmark whose routes near here are open.
- */
+/** Place search's state and keys: what is typed, the row on, the rows, and the landmark open. */
 export function usePlaceSearch({
   hotspots,
   directionsAt,
@@ -45,10 +44,12 @@ export function usePlaceSearch({
   onGoHere,
   noteOf = NO_NOTE,
   loadLandmarks,
+  field,
   ...more
 }: PlaceSearchInputs) {
   const listId = useId();
-  const [query, setQuery] = useState('');
+  const [ownQuery, setOwnQuery] = useState('');
+  const query = field?.query ?? ownQuery;
   const [activeIndex, setActiveIndex] = useState(-1);
   // Where the commuter was at the last keystroke: read in the handler, never during render.
   const [from, setFrom] = useState<LngLat | null>(null);
@@ -77,7 +78,7 @@ export function usePlaceSearch({
   });
 
   const handleQueryChange = (text: string) => {
-    setQuery(text);
+    (field?.onQueryChange ?? setOwnQuery)(text);
     setActiveIndex(-1);
     setFrom(text.trim() === '' ? null : whereNow());
     if (text.trim() !== '') {

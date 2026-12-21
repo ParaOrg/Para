@@ -363,14 +363,14 @@ export const FloatingALongWay: Story = {
 
 /**
  * Docked under the public map's place search, as the list is: the page sets `--sheet-float-top`
- * (place-search-bar.tsx's 7.375rem). Figma's panel starts at the screen's top, with no search
+ * (the search field's 4.5rem). Figma's panel starts at the screen's top, with no search
  * drawn: the owner to confirm.
  */
 export const FloatingUnderTheSearch: Story = {
   parameters: { frame: 'wide' },
   decorators: [
     (Story) => (
-      <div className="contents [--sheet-float-top:7.375rem]">
+      <div className="contents [--sheet-float-top:4.5rem]">
         <Story />
       </div>
     ),
