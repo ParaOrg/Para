@@ -38,10 +38,20 @@ one app. The studio stays an app of its own.
   release under a new key would make testers uninstall.
 - ADR 0008's amendment (one app with three tabs) stands as the goal. Until Record returns, the public
   map on the production site has no tabs, and which app grows into the one in the stores is still open.
-- A ride a phone saved on the contributor page but had not sent when the page went off stays in that
-  phone's IndexedDB, unsent. The retiring worker clears Cache Storage alone, so those rides are still
-  there should they ever need rescuing, as at the old address (D4, `.scratch/para-ph-domain/README.md`).
+- **Two known costs, until Record returns:**
+  - **A ride saved but not yet sent stays unsent.** The page lets the retiring worker take over as soon
+    as no recording is open, and a saved ride counts as closed (`hasOpenRecording` in
+    `features/contribute/storage/open-recording.ts` looks only for `status !== 'saved'`). The reload is
+    redirected before the upload can retry, so the ride stays in that phone's IndexedDB on `para.ph`,
+    unsent, until Record returns and reads that store. The retiring worker clears Cache Storage alone,
+    never IndexedDB, as at the old address (D4, `.scratch/para-ph-domain/README.md`).
+  - **A signed-in contributor can't reach Account on production,** so can't sign out there, or delete
+    their contributions from History. Until Record returns, a deletion is asked for by writing to Para,
+    and the privacy page says how (`.scratch/launch-v1/spec.md`, item 3).
 - An old `www.para-commute.org/contribute/` link is sent to `para.ph/contribute/` first, then to the
   map: two hops, no loop. The old address's own rules are unchanged.
+- A contributor's email-change link that lands on the map (`type=email_change`) is no longer sent on to
+  `/contribute/` where the page is off: the Worker's 302 keeps the fragment, so it would loop. The map
+  clears the address and stays (`src/app/public-map/auth-forward.ts`).
 - To bring the page back, take `contributorPageOffResponse` out of `workers/site/src/index.ts` and the
   host check out of `contributor-page-hosts.ts`.

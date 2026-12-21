@@ -39,12 +39,13 @@ const hiddenFileResponse = (): Response =>
 export const COMING_SOON_PATH = '/coming-soon/';
 
 /**
- * The pages that keep working on the production site, by their exact address: the editor, the
- * contributor page, and Coming soon. Both apps move between their views by the query alone, so any
- * other page under their folders is the map's page, answered for an address with no file.
+ * The pages that keep working on the production site, by their exact address: the editor and
+ * Coming soon. The editor moves between its views by the query alone, so any other page under its
+ * folder is the map's page, answered for an address with no file. The contributor page is off
+ * there and answered before this (contributor-page-off.ts).
  */
 const STUDIO_PAGE = '/studio/';
-const KEPT_PAGES = [STUDIO_PAGE, '/contribute/', COMING_SOON_PATH];
+const KEPT_PAGES = [STUDIO_PAGE, COMING_SOON_PATH];
 
 /**
  * The Coming soon hosts that serve the editor: Cloudflare Access asks for a login on /studio on
