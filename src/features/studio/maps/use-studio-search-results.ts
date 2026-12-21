@@ -52,7 +52,8 @@ export interface StudioPlaceSearchInputs extends StudioSearchSources {
  * The studio search's results for what is typed, in their groups under the chip on: place
  * search's own rows (useSearchRows), more of each than the public map lists, so a group can say
  * how many it found; a major street both the landmarks and the street files hold is listed once.
- * `ask` starts reading every source not yet read, on the first letter.
+ * `ask` starts reading every source not yet read: the field calls it as it takes focus, so the
+ * landmarks are on their way before the first letter.
  */
 export function useStudioSearchResults(
   query: string,
