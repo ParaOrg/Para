@@ -7,6 +7,7 @@ import { CardBlob } from './card-blob';
 import { DonationCard } from './donation-card';
 import { LocationIcon, RouteIcon } from './explore-cards-icons';
 import { useExploreSheet, type ExploreRest } from './use-explore-sheet';
+import { useRaiseGlide } from './use-raise-glide';
 
 interface ExploreCardsProps {
   /** "Turn on location…" tapped: locate, or bring the camera back (CommuterLocationHandle). */
@@ -45,6 +46,7 @@ export function ExploreCards({ onLocate, onRest, startsAt, search }: ExploreCard
   const own = useRef<HTMLDivElement>(null);
   const isRaised = search?.isRaised ?? false;
   const sheet = useExploreSheet(own, onRest, startsAt, isRaised);
+  useRaiseGlide(own, isRaised);
   const isOpen = sheet.rest === 'open';
   return (
     <div

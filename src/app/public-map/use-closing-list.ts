@@ -1,27 +1,28 @@
 import { useState, type KeyboardEvent } from 'react';
 
-const LIST_KEYS = ['ArrowDown', 'ArrowUp', 'Enter'];
+import { listAfterText, listKeyOutcome } from './closing-list';
 
 /**
  * Escape in the commuter's field closes the list first, the text kept, and only a second Escape
- * empties the field (Figma 5393:3723). Typing something else, or an arrow, opens the list again.
+ * empties the field (Figma 5393:3723). Any change to the text, or an arrow, opens the list again.
  * The rest of the keys are the search's own (`searchKeyDown`).
  */
 export function useClosingList(
   query: string,
   searchKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void,
 ) {
-  // The text Escape closed the list on.
-  const [closedOn, setClosedOn] = useState<string | null>(null);
-  const isListShown = closedOn !== query;
+  const [list, setList] = useState({ isClosed: false, seen: query });
+  // The text changed since the last render: the list opens again (closing-list.ts).
+  const current = listAfterText(list, query);
+  if (current !== list) setList(current);
   const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape' && query.trim() !== '' && isListShown) {
-      event.preventDefault();
-      setClosedOn(query);
-    } else if (!isListShown && LIST_KEYS.includes(event.key)) {
-      event.preventDefault();
-      setClosedOn(null);
-    } else searchKeyDown(event);
+    const outcome = listKeyOutcome(event.key, query, current.isClosed);
+    if (outcome === 'search') {
+      searchKeyDown(event);
+      return;
+    }
+    event.preventDefault();
+    setList({ isClosed: outcome === 'close', seen: query });
   };
-  return { isListShown, keyDown };
+  return { isListShown: !current.isClosed, keyDown };
 }

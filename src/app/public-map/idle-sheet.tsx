@@ -67,7 +67,12 @@ export function IdleSheet({
   const [rest, setRest] = useState<ExploreRest>('open');
   if (cards.open && rest === 'open') setRest('low');
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
-  const isNearShown = !cards.open && places.length > 0;
+  // Which first card shows; kept while the field is raised or focused, so routes near coming or
+  // going never take the field away mid-search (the focus and a phone's keyboard with it).
+  const [first, setFirst] = useState(places.length > 0 ? 'near' : 'explore');
+  const wanted = places.length > 0 ? 'near' : 'explore';
+  if (first !== wanted && !search.isHeld) setFirst(wanted);
+  const isNearShown = !cards.open && first === 'near';
   const { setIdleSnap } = cards;
   const nearHeight = search.sheetHeight(nearSnap, setNearSnap); // Raised while the field is.
   // Its height is where the next card opens, and what the camera keeps the commuter clear of.
@@ -114,7 +119,7 @@ export function IdleSheet({
         </Suspense>
       )}
       {/* Hidden, not let go, behind a trip opened from it: the trip's focus goes back to its row. */}
-      {places.length > 0 && (
+      {first === 'near' && (
         <NearbySheet
           hidden={cards.open}
           places={places}
@@ -125,7 +130,7 @@ export function IdleSheet({
           search={sheetSearch}
         />
       )}
-      {!cards.open && places.length === 0 && (
+      {!cards.open && first === 'explore' && (
         <Suspense fallback={null}>
           <ExploreCards
             onLocate={onLocate}

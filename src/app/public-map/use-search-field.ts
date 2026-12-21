@@ -27,8 +27,8 @@ const NO_COMBO: SearchCombo = { listId: undefined, activeId: undefined, hasConte
  * The commuter's search field and what hangs on it, held by the page: the field is drawn before
  * any search code is fetched (in a phone's first card, or the wide map's panel), and the search
  * (SearchResultsPart) is fetched on its first focus, then answers through `keysRef` and `onCombo`.
- * On a phone a focus raises the first card's sheet (`raised`, its numeric snap), and Cancel, a
- * pick or a card opening lowers it again.
+ * On a phone a press, a focus or a letter typed raises the first card's sheet (`raised`, its
+ * numeric snap), and Cancel, a pick or a card opening lowers it again.
  */
 export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement | null>) {
   const isFloating = useIsFloating(host);
@@ -36,14 +36,16 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
   const [isAsked, setAsked] = useState(false);
   // Raised: the snap a phone's NearbySheet takes then (null: not measured, it keeps its own).
   const [raised, setRaised] = useState<{ snap: number | null } | null>(null);
+  const [isFocused, setFocused] = useState(false);
   const [combo, setCombo] = useState<SearchCombo>(NO_COMBO);
   const [bodyAt, setBodyAt] = useState<HTMLElement | null>(null);
   const keysRef = useRef<SearchKeys | null>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
   // Focus given back to the field by Cancel from the keyboard: it does not raise the sheet again.
   const isReturningFocus = useRef(false);
-  // A card opening over the first card lowers its sheet, as a pick does.
+  // A card opening lowers the first card's sheet, as a pick does, and takes the field, unblurred.
   if (isCardOpen && raised) setRaised(null);
+  if (isCardOpen && isFocused) setFocused(false);
 
   const change = (text: string) => {
     if (keysRef.current) keysRef.current.change(text);
@@ -57,6 +59,11 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
     fieldRef.current?.focus();
     isReturningFocus.current = false;
   };
+  // Pressed, focused or typed in on a phone: its sheet rises to 56, once.
+  const raise = (field: HTMLElement) => {
+    if (isFloating || raised) return;
+    setRaised({ snap: raisedSnapOn(field.closest('[data-dock-host]')) });
+  };
 
   return {
     /** The wide map's panel holds the field (`@float:`), not a phone's first card. */
@@ -66,6 +73,8 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
     isAsked,
     isRaised: raised !== null,
     raisedSnap: raised?.snap ?? null,
+    /** A phone's field raised or focused: its first card stays, though routes near come or go. */
+    isHeld: !isFloating && !isCardOpen && (raised !== null || isFocused),
     /**
      * A first card's height (NearbySheet's): raised while the field is, at the share of the map
      * 56 under the status bar; dragged then, it rests where it is let go, no longer raised.
@@ -95,8 +104,7 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
     /** Where the search draws its list: the raised sheet's body, or the wide map's panel. */
     bodyAt,
     setBodyAt,
-    /** Cancel: the field emptied and the sheet back where it was; focus back on the field from
-     * the keyboard, the field let go (the phone's keyboard down) from a tap. */
+    /** Cancel: the field emptied, the sheet down; focus back on it from the keys, let go from a tap. */
     cancel: (isFromKeyboard: boolean) => {
       change('');
       lower(isFromKeyboard ? 'return' : 'blur');
@@ -108,13 +116,19 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
     field: {
       ref: fieldRef,
       value: query,
-      onChange: (event: { target: { value: string } }) => change(event.target.value),
+      onChange: (event: { currentTarget: HTMLInputElement }) => {
+        raise(event.currentTarget);
+        change(event.currentTarget.value);
+      },
       onClear: () => change(''),
+      // Focused already (after Escape, or Cancel from the keys), a press brings no focus event.
+      onPointerDown: (event: { currentTarget: HTMLElement }) => raise(event.currentTarget),
       onFocus: (event: { currentTarget: HTMLElement }) => {
         setAsked(true);
-        if (isFloating || isReturningFocus.current || raised) return;
-        setRaised({ snap: raisedSnapOn(event.currentTarget.closest('[data-dock-host]')) });
+        setFocused(true);
+        if (!isReturningFocus.current) raise(event.currentTarget);
       },
+      onBlur: () => setFocused(false),
       onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
         keysRef.current?.keyDown(event);
         // Nothing typed, Escape lowers a raised sheet as Cancel does, the focus kept.
