@@ -6,6 +6,7 @@ import { APP_TAB_HREF, APP_TAB_LABEL, APP_TABS } from '@/shared/config/app-tabs'
 import { AppTabIcon } from '@/shared/ui/app-tab-icon';
 import { TabBar, type TabBarItem } from '@/shared/ui/tab-bar';
 
+import { isContributorPageOn } from './contributor-page-hosts';
 import { PublicMapApp } from './public-map-app';
 
 /** Map is this page; Record and Account are the contributor page's (APP_TAB_HREF). */
@@ -16,8 +17,14 @@ const TABS: readonly TabBarItem[] = APP_TABS.map((tab) => ({
   href: tab === 'map' ? undefined : APP_TAB_HREF[tab],
 }));
 
-/** The studio's Public map panel frames this page here (public-view-content.tsx): no tabs there. */
-const HAS_TABS = new URLSearchParams(window.location.search).get('studio-public') !== '1';
+/**
+ * No tabs in the studio's Public map panel, which frames this page here (public-view-content.tsx),
+ * nor where the contributor page is off, since Record and Account are its own screens: there the
+ * map stands alone, as in that panel.
+ */
+const HAS_TABS =
+  isContributorPageOn(window.location.hostname) &&
+  new URLSearchParams(window.location.search).get('studio-public') !== '1';
 
 /**
  * The public map with the app's tabs under it. The tabs stand in a strip of their own below the

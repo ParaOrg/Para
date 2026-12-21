@@ -1,6 +1,6 @@
 # Launch v1
 
-Status: ready-for-agent (the owner's decisions of 2026-12-21 below; two questions remain, at the end)
+Status: ready-for-agent (the owner's decisions of 2026-12-21 and 2026-12-22 below; no question is open)
 Type: plan
 Who: the owner (documents and dashboard steps), Opus sessions (the pull requests), editors (routes)
 
@@ -15,7 +15,12 @@ Put the public map on show at `para.ph`: lift Coming soon so commuters see the m
 - **Date: when the launch needs are done.** No fixed date.
 - **The privacy policy:** the owner has a document and sends it. A session checks it against what the code collects, then builds `/privacy` and `/terms` (ticket 02).
 - **What launches:** the public map and the studio. **The contributor Android app is shelved: it is not part of the launch, and 0.6.0 is not published.**
-- **Owner's wish (2026-12-21): `/contribute/` goes; the contributor flow returns in the commuter app's Record tab.** How it goes is question 1 at the end. Nothing is removed until it is answered.
+- **Owner's wish (2026-12-21): `/contribute/` goes; the contributor flow returns in the commuter app's Record tab.** How it goes was question 1, answered on 2026-12-22 (below).
+
+## The owner's decisions (2026-12-22)
+
+- **The contributor page and the Android app: off in production, code kept** (question 1). Take `/contribute/` and the Android app off now and keep their code. The contributor flow is merged into the commuter app later, with its account, as the Record tab: one app. The studio stays its own thing. Recorded in [ADR 0019](../../docs/adr/0019-the-contributor-page-and-app-are-off-for-launch.md); built by the pull requests `claude/contribute-off` (the site Worker: `/contribute/` redirects to the map on the production site, `/contribute/sw.js` retires the page's offline copy, the public map draws no App tabs there; staging and every Preview keep the page) and `claude/contributor-app-manual` (`contributor-app.yml` runs only by hand).
+- **Error reports from phones must be live before launch** (question 2). They are checklist item 15. The plan is being refreshed in #1526.
 - **Paused until after launch:** route stripes, route votes, the Apple-style plan's Group B, and CI speed phase 2 (the list is in "Paused and closed").
 - **Commuter search and Go here are in the launch** (later on 2026-12-21): the owner approved the Figma proposal "Proposal: Commuter search" (`5385:2707`) with every recommendation, and brought Go here back from "Paused". The plan and its tickets are in [commuter-search](../commuter-search/README.md); Go here's are in [go-here](../go-here/README.md). #903 (Go here's first ticket) is closed, superseded: the logic it held is on `staging` since 2026-12-10.
 - **Closed as stale**, their branches kept where they still exist: #877, #909, #914, #1577, #1585, #1010.
@@ -42,10 +47,11 @@ Everything that must be true before Coming soon is lifted. Status as read from t
 | 12 | **`staging` is tested as a whole** before the release: `npm run check` and every browser suite, on CI | Opus | Each release | `docs/agents/how-we-work.md` |
 | 13 | **Commuter search**: the field in the sheet, chips and recents, routes in search, grouped results and their states, one place card | Opus (02: Sonnet) | Planned 2026-12-21; tickets 01 to 09 ready-for-agent. The privacy page (item 3) says recent searches stay on the phone | [commuter-search](../commuter-search/README.md) |
 | 14 | **Go here**: the options list, honest walking, the trip from an option, other routes, re-plan, location off | Opus | Ticket 01 built (2026-12-10); 02, 03, 04, 05, 10 and 11 ready-for-agent, after item 13's ticket 08 | [go-here](../go-here/README.md) |
+| 15 | **Error reports from phones** are live (100k 08, option B, Para's own reports): a launch need since the owner's answer of 2026-12-22 | Opus | The plan is #1526, being refreshed; nothing is built | [100k 08](../ready-for-100k/issues/08-phone-error-reports.md), #1526 |
+| 16 | **The contributor page and the Android app: off in production, code kept** | Opus | Built 2026-12-22, on `staging` once its two pull requests merge; production changes with the next release | `claude/contribute-off`, `claude/contributor-app-manual`, [ADR 0019](../../docs/adr/0019-the-contributor-page-and-app-are-off-for-launch.md) |
 
 Not launch blockers, tracked here so they are not lost:
 
-- **Errors on commuters' phones** (100k 08). The owner chose option B, Para's own reports, on 2026-12-16. The plan is #1526, open and unmerged, and the ticket on `staging` still says needs-info. Nothing is built. Owner decision: must they be live before launch, or can they follow just after? (question 2 at the end).
 - **Coverage:** see the next section.
 
 ## The coverage push (ongoing)
@@ -84,6 +90,7 @@ The lift PR (01) is the inverse of #1560, adapted to today's Worker. Do not `git
    - `/sw.js` on para.ph is the map's offline worker, not the retiring worker; `/whats-new.json` answers 200;
    - `https://para.ph/studio/` still asks for the Access login, and `para.para-ph-info.workers.dev/studio/` doesn't serve the editor;
    - `www.para-commute.org` still redirects its pages, serves `/data/index.v6.json` with no redirect, and keeps both retiring workers;
+   - `https://para.ph/contribute/` answers 302 to `/`, `/contribute/sw.js` is the contributor page's retiring worker, and the map draws no App tabs;
    - the map draws its tiles from `tiles.para.ph` on a phone;
    - the watch is green.
 5. **Search Console** (owner): in the `para.ph` property, inspect `https://para.ph/` and request indexing. If the old domain's property is verified, use its Change of Address tool once the old redirects are 301 (Phase 3).
@@ -100,15 +107,19 @@ Paused until after launch (the PRs stay open as drafts):
 - The Apple-style plan's Group B (brighter category colours, area tints, label type, a train station marker), which waits on the owner's Figma anyway.
 - CI speed phase 2 (`.scratch/ci-speed/phase-2-plan.md`).
 - The walking router: #1588, #1589 (`.scratch/walking-router/`).
-- The contributor Android app: shelved, 0.6.0 not published.
+- The contributor page and the contributor Android app: off in production, code kept (ADR 0019); 0.6.0 not published.
 
 Closed as stale, branches kept where they still exist: #877 (the Expo app spike), #909 and #914 (route reports, replaced by votes), #1577 and #1585 (walking spikes, never meant to merge), #1010 (the first-timer tips draft).
 
 ## Owner decisions
 
-Decided on 2026-12-21: coverage (launch with what we have), the date (when the needs are done), the privacy policy (the owner sends the document), the Android app (shelved), and the wish that `/contribute/` goes and returns as the commuter app's Record tab. Still open:
+Decided on 2026-12-21: coverage (launch with what we have), the date (when the needs are done), the privacy policy (the owner sends the document), the Android app (shelved), and the wish that `/contribute/` goes and returns as the commuter app's Record tab.
 
-1. **How the contributor page goes:** take `/contribute/` and `android/` off now and keep the reusable code (the recorder, saving offline, upload, consent) for the Record tab, or delete everything now? Until you answer, nothing is removed and the lift PR leaves `/contribute/` as it is.
-2. **Error reports** (100k 08, option B, #1526): must they be live before launch, or can they follow just after?
+Decided on 2026-12-22 (the owner), the two questions that were open:
+
+1. **How the contributor page goes:** off in production, code kept. `/contribute/` and the Android app come off now; the code stays for the Record tab, which returns in the commuter app with its account (ADR 0019).
+2. **Error reports** (100k 08, option B, #1526): live before launch (checklist item 15).
+
+No question is open.
 
 ## Comments
