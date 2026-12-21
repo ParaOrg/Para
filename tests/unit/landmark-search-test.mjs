@@ -9,12 +9,11 @@ import { readFileSync } from 'node:fs';
 import {
   NEAR_HERE_M,
   combineResults,
-  isParaPlace,
-  paraPlaceNames,
   routesNearHere,
   searchLandmarks as searchFolded,
   searchableLandmarks,
 } from '../../src/features/routes/model/landmark-search.ts';
+import { isParaPlace, paraPlaceNames } from '../../src/features/routes/model/para-place-names.ts';
 import { nearestStopOn, walkToLandmark } from '../../src/features/routes/model/landmark-goal.ts';
 import {
   distanceToPlace,

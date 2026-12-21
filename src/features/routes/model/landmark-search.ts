@@ -2,15 +2,14 @@ import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import type { Hotspot } from './hotspots';
 import type { HintuanNearHere } from './landmark-goal';
+import { isParaPlace, type FoldedLandmark, type ParaPlaceNames } from './para-place-names';
 import {
-  distanceToPlace,
   foldForSearch,
   lettersOf,
   matchFolded,
   qualityRank,
   type MatchQuality,
   type PlaceMatch,
-  type SearchPlace,
 } from './place-search';
 import type { Landmark } from '../published/landmark-file-schema';
 
@@ -20,16 +19,8 @@ import type { Landmark } from '../published/landmark-file-schema';
  * place, the hintuans near it with their routes.
  */
 
-/** A landmark this close to a place of the same name is that place, not a second row. */
-export const SAME_PLACE_M = 250;
 /** How far "routes near here" looks: straight-line, not walking (decision 8). */
 export const NEAR_HERE_M = 500;
-
-/** A landmark beside its names folded once: what isParaPlace compares, never folded again. */
-export interface FoldedLandmark {
-  landmark: Landmark;
-  foldedNames: readonly string[];
-}
 
 export interface LandmarkMatch extends FoldedLandmark {
   quality: MatchQuality;
@@ -89,37 +80,6 @@ export function searchLandmarks(
       byOther(a) - byOther(b) ||
       (a.distanceM ?? 0) - (b.distanceM ?? 0) ||
       a.landmark.name.localeCompare(b.landmark.name),
-  );
-}
-
-/** Para's places by each of their names, folded: what a landmark's names are looked up in. */
-export type ParaPlaceNames = ReadonlyMap<string, readonly SearchPlace[]>;
-
-/**
- * The places by their folded names, gathered once per list of places: the studio checks every
- * landmark a short query matches (thousands for "s"), and folding every place's names again for
- * each of them would cost seconds a keystroke.
- */
-export function paraPlaceNames(places: readonly SearchPlace[]): ParaPlaceNames {
-  const byName = new Map<string, SearchPlace[]>();
-  for (const place of places) {
-    for (const term of place.terms) {
-      const folded = foldForSearch(term);
-      byName.set(folded, [...(byName.get(folded) ?? []), place]);
-    }
-  }
-  return byName;
-}
-
-/** Whether a landmark is a Para place already: one of its names is the place's, within SAME_PLACE_M. */
-export function isParaPlace(
-  { landmark, foldedNames }: FoldedLandmark,
-  placeNames: ParaPlaceNames,
-): boolean {
-  return foldedNames.some((folded) =>
-    (placeNames.get(folded) ?? []).some(
-      (place) => distanceToPlace(landmark.point, place) <= SAME_PLACE_M,
-    ),
   );
 }
 

@@ -68,7 +68,6 @@
   "src/features/routes/model/departures.ts": 305,
   "src/features/routes/model/direction-schema.ts": 151,
   "src/features/routes/model/display-path.ts": 221,
-  "src/features/routes/model/landmark-search.ts": 176,
   "src/features/routes/model/line-pass.ts": 197,
   "src/features/routes/model/place-search.ts": 251,
   "src/features/routes/model/rail-fares.ts": 316,

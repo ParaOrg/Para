@@ -13,7 +13,8 @@ import type { SpotSource } from './spot-source';
 import type { AreaSource } from './use-areas';
 import type { LandmarksState } from './use-landmarks';
 import type { Hotspot } from '../model/hotspots';
-import { combineResults, paraPlaceNames, searchLandmarks } from '../model/landmark-search';
+import { combineResults, searchLandmarks } from '../model/landmark-search';
+import { paraPlaceNames } from '../model/para-place-names';
 import {
   placeVehicles,
   searchPlaces,
