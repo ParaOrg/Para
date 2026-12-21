@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { cn } from '@/shared/utils/cn';
 
 import { nameParts } from './name-parts';
@@ -23,6 +25,8 @@ interface SearchResultRowProps {
   onPick: () => void;
   /** Room at the end for a button laid over the row beside it (a recent search's ✕). */
   hasEndButton?: boolean;
+  /** Drawn in place of the kind's glyph: the commuter's Recents lead each row with history. */
+  glyph?: ReactNode;
 }
 
 /**
@@ -37,6 +41,7 @@ export function SearchResultRow({
   isActive,
   onPick,
   hasEndButton = false,
+  glyph,
 }: SearchResultRowProps) {
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a combobox's keys stay on its field (useStudioPlaceSearch's arrows and Enter); the row only takes the pointer
@@ -55,7 +60,13 @@ export function SearchResultRow({
         isActive && 'bg-bg-surface-secondary',
       )}
     >
-      <SearchTypeIcon kind={facts.icon} />
+      {glyph ? (
+        <span aria-hidden className="block size-6 shrink-0 text-text-primary *:size-full">
+          {glyph}
+        </span>
+      ) : (
+        <SearchTypeIcon kind={facts.icon} />
+      )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-sm/5">

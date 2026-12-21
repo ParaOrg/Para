@@ -25,6 +25,7 @@ export interface PlaceSearchInputs extends MoreSources {
   onSearchRestart?: () => void;
   onGoHere?: (landmark: Landmark, near: readonly HintuanNearHere[], hintuan: Hotspot) => void;
   noteOf?: (place: SearchPlace) => string | null;
+  onPicked?: (row: SearchRow) => void;
   loadLandmarks?: LoadLandmarks;
   /** What is typed, when the caller holds it (the public map's field, drawn before this loads). */
   field?: { query: string; onQueryChange: (text: string) => void };
@@ -53,7 +54,6 @@ export function usePlaceSearch({
   const [activeIndex, setActiveIndex] = useState(-1);
   // Where the commuter was at the last keystroke: read in the handler, never during render.
   const [from, setFrom] = useState<LngLat | null>(null);
-  // The landmark whose routes near here are open, after it was chosen.
   const [landmark, setLandmark] = useState<Landmark | null>(null);
   const landmarks = useLandmarks(loadLandmarks);
   const found = useSearchRows(query, hotspots, landmarks.state, from, directionsAt, noteOf, more);
@@ -63,7 +63,6 @@ export function usePlaceSearch({
   const hasList = rows.length > 0;
   const isEmpty = isOpen && !hasList && !found.isStillLooking;
   const emptyMessage = isEmpty ? `No place called ‘${query.trim()}’ yet` : '';
-  // The hintuans near the landmark chosen, for its panel (decision 8).
   const near = landmark
     ? routesNearHere(landmark.reach, hotspots, (id) =>
         directionsAt(id).map((direction) => direction.id),
@@ -91,6 +90,7 @@ export function usePlaceSearch({
   };
 
   const handlePick = (row: SearchRow) => {
+    more.onPicked?.(row);
     handleQueryChange('');
     if (row.type === 'place') onPick(boxToOpen(row.match));
     else if (row.type === 'area') more.areas?.onPick(row.match.area);
