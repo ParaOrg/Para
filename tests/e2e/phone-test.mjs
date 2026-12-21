@@ -277,6 +277,17 @@ function pointerRecorder() {
       (e) => window.__odd.push(`${Math.round(performance.now())} ${t}@${tag(e)}`),
       true,
     );
+  // When and where the last finger lifted: MapLibre takes a tap that lands soon and near enough
+  // after it as a double tap (see waitOutDoubleTap).
+  window.__lastLift = null;
+  document.addEventListener(
+    'touchend',
+    (e) => {
+      const touch = e.changedTouches[0];
+      if (touch) window.__lastLift = { at: performance.now(), x: touch.clientX, y: touch.clientY };
+    },
+    true,
+  );
   window.__src = async (id) => {
     const s = window.__map?.getSource(id);
     return s ? await s.getData() : null;
@@ -587,6 +598,20 @@ const handSent = (what) => {
   console.log(`      by hand: Chromium made no pointer events from the touch on ${what}`);
 };
 
+/** How long ago, and how far from page point (x, y), the last finger lifted; null if none has. */
+const sinceLastLift = (x, y) =>
+  page.evaluate(
+    ([px, py]) => {
+      const last = window.__lastLift;
+      if (!last) return null;
+      return {
+        ms: Math.round(performance.now() - last.at),
+        px: Math.round(Math.hypot(last.x - px, last.y - py)),
+      };
+    },
+    [x, y],
+  );
+
 /** The sheets' heights, for a failure to name. */
 const snapsNow = () =>
   page.evaluate(
@@ -635,6 +660,8 @@ const mapTap = async (x, y) => {
     await missed(`the map at (${Math.round(x)}, ${Math.round(y)})`, `${onTop} is over it there`);
     return;
   }
+  const lift = await sinceLastLift(x, y);
+  const zoomBefore = await page.evaluate(() => window.__map.getZoom());
   const presses = await pointerPresses();
   await page.touchscreen.tap(x, y);
   // The page may be busy drawing for a while after the touch; only then does
@@ -643,9 +670,11 @@ const mapTap = async (x, y) => {
   const clicks = () => page.evaluate(() => window.__clicks);
   if ((await until(clicks, (n) => n !== before, 1500)) !== before) return;
   if ((await pointerPresses()) !== presses) {
+    const zoomNow = await page.evaluate(() => window.__map.getZoom());
+    const lifted = lift ? `${lift.ms} ms and ${lift.px} px from the last lift` : 'no lift before';
     await missed(
       `the map at (${Math.round(x)}, ${Math.round(y)})`,
-      'pressed, and no click in 1.5 s',
+      `pressed, and no click in 1.5 s (${lifted}; zoom ${zoomBefore.toFixed(2)} → ${zoomNow.toFixed(2)})`,
     );
     return;
   }
