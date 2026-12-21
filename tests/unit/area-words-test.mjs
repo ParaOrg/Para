@@ -108,6 +108,7 @@ test("each kind's words", () => {
   assert.equal(kindWords(place(box('hintuan'))), 'Hintuan');
   assert.equal(kindWords(place(box('hintuan'), box('terminal'))), 'Terminal');
   assert.equal(kindWords(place(box('hintuan', 'LRT-2'))), 'LRT-2 station');
+  assert.equal(kindWords(place(box('hintuan', 'PRFS'))), 'Ferry terminal');
   assert.equal(kindWords({ type: 'landmark', match: { landmark: { kind: 'mall' } } }), 'Mall');
   assert.equal(
     kindWords({ type: 'landmark', match: { landmark: { kind: 'university' } } }),
