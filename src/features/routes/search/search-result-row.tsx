@@ -1,7 +1,7 @@
 import { cn } from '@/shared/utils/cn';
 
-import { nameParts } from './search-match';
-import type { SearchRowFacts } from './search-row-facts';
+import { nameParts } from './name-parts';
+import type { SearchRowFacts } from './search-row-facts-type';
 import { SearchTypeIcon } from './search-type-icon';
 
 /** A station's line on a chip in the line's own fill (the proposal's Line badge, RouteBadge's look). */
