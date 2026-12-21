@@ -31,6 +31,8 @@ interface BeforeTypingInputs {
   chipFrom: () => LngLat | null;
   /** A row picked: opened as a result row opens it (usePlaceSearch's handlePick). */
   onPick: (row: SearchRow) => void;
+  /** Puts the caret back in the field, where Clear sends the keyboard's focus as it goes. */
+  focusField: () => void;
 }
 
 /**
@@ -114,6 +116,12 @@ export function useBeforeTyping(inputs: BeforeTypingInputs) {
     shownListId: isShown && count > 0 ? listId : undefined,
     pick,
     keyDown,
+    /** Empties Recents; `hadFocus`: Clear was the keyboard's, which goes back to the field. */
+    clear: (hadFocus: boolean) => {
+      setActiveIndex(-1);
+      recents.clear();
+      if (hadFocus) inputs.focusField();
+    },
     toggleChip: (kind: ChipKind) => {
       setActiveIndex(-1);
       if (picked?.kind === kind) {
@@ -136,4 +144,4 @@ function chipNotice(kind: ChipKind, count: number, state: LandmarksState): strin
 }
 
 /** What the page's search reads of it (useBeforeTyping). */
-export type BeforeTyping = ReturnType<typeof useBeforeTyping>;
+export type BeforeTypingState = ReturnType<typeof useBeforeTyping>;

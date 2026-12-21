@@ -42,7 +42,7 @@ export function CategoryChips({ picked, onToggle }: CategoryChipsProps) {
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onToggle(kind)}
             className={cn(
-              'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm/5 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-surface',
+              'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm/5 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-brand-surface focus-visible:ring-inset',
               isPicked
                 ? 'bg-bg-fill-inverse text-text-on-fill'
                 : 'bg-bg-fill-secondary text-text-primary',

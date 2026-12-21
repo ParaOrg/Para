@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { BeforeTyping } from './before-typing';
+import { resultId } from './place-search-results';
 import { rowOfRecentPick, withoutRecentPick, type RecentPick } from './recent-picks';
 import { useBeforeTyping } from './use-before-typing';
 import type { LandmarksState } from './use-landmarks';
@@ -100,11 +101,21 @@ const byId = (id: string) => HOTSPOTS.find((hotspot) => hotspot.id === id);
 
 interface HarnessProps {
   recents: RecentPick[];
+  /** The landmark file as the search has it: ready, still coming or failed. */
+  landmarks?: LandmarksState;
+  /** A field above, taking the keys as the page's does (↑↓, ↵, Delete). */
+  hasField?: boolean;
   onPick: () => void;
 }
 
 /** The search with nothing typed, its recent picks held here as the phone would keep them. */
-function Harness({ recents: start, onPick }: HarnessProps) {
+function Harness({
+  recents: start,
+  landmarks = LANDMARKS,
+  hasField = false,
+  onPick,
+}: HarnessProps) {
+  const fieldRef = useRef<HTMLInputElement>(null);
   const [recents, setRecents] = useState(start);
   const [notice, setNotice] = useState('');
   const picks: RecentPicks = {
@@ -130,12 +141,27 @@ function Harness({ recents: start, onPick }: HarnessProps) {
     isFloating: false,
     hotspots: HOTSPOTS,
     recents: picks,
-    landmarks: { state: LANDMARKS, ask: () => undefined, retry: () => undefined },
+    landmarks: { state: landmarks, ask: () => undefined, retry: () => undefined },
     chipFrom: () => [121.0527, 14.6225],
     onPick,
+    focusField: () => fieldRef.current?.focus(),
   });
   return (
     <>
+      {hasField && (
+        <div className="p-4">
+          <input
+            ref={fieldRef}
+            aria-label="Search"
+            aria-controls={typing.shownListId}
+            aria-activedescendant={
+              typing.activeIndex >= 0 ? resultId(typing.listId, typing.activeIndex) : undefined
+            }
+            onKeyDown={(event) => typing.keyDown(event)}
+            className="w-full rounded-full bg-bg-fill-secondary px-4 py-2 text-sm"
+          />
+        </div>
+      )}
       <BeforeTyping typing={typing} />
       <p role="status" className="sr-only">
         {typing.notice}
@@ -243,5 +269,89 @@ export const StationsPicked: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Stations' }));
     const list = canvas.getByRole('listbox', { name: 'Stations, nearest first' });
     await expect(within(list).getAllByRole('option')[0]).toHaveTextContent(/Araneta Center–Cubao/);
+  },
+};
+
+/** Schools: schools and universities together, nearest first. */
+export const SchoolsPicked: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Schools' }));
+    const list = canvas.getByRole('listbox', { name: 'Schools, nearest first' });
+    const options = within(list).getAllByRole('option');
+    await expect(options).toHaveLength(2);
+    await expect(options[0]).toHaveTextContent(/Cubao Elementary School/);
+  },
+};
+
+/** Terminals: Para's own terminals, which need no landmark file, so no OpenStreetMap credit. */
+export const TerminalsPicked: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Terminals' }));
+    const list = canvas.getByRole('listbox', { name: 'Terminals, nearest first' });
+    await expect(within(list).getAllByRole('option')).toHaveLength(2);
+    await expect(canvas.queryByText(/OpenStreetMap/)).toBeNull();
+  },
+};
+
+/** No mall in the landmark file: the chip picked, no rows, and the count said aloud. */
+export const ChipEmpty: Story = {
+  args: {
+    landmarks: {
+      status: 'ready',
+      landmarks: {
+        landmarks: searchableLandmarks([]),
+        attribution: '© OpenStreetMap contributors',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Malls' }));
+    await expect(canvas.queryByRole('listbox')).toBeNull();
+    await expect(canvas.getByRole('status')).toHaveTextContent('0 malls near, nearest first');
+  },
+};
+
+/** Malls picked while the landmark file is still coming: the line saying so, nothing said yet. */
+export const ChipLoading: Story = {
+  args: { landmarks: { status: 'loading' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Malls' }));
+    await expect(canvas.getByText('Looking through landmarks…')).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('');
+  },
+};
+
+/** Malls picked when the landmark file failed: the line saying so, with Try again. */
+export const ChipFailed: Story = {
+  args: { landmarks: { status: 'failed' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Malls' }));
+    await expect(canvas.getByRole('button', { name: 'Try again' })).toBeVisible();
+  },
+};
+
+/** The keyboard's way: ↓ onto a recent, Delete takes it off, and Clear hands focus back. */
+export const ByKeyboard: Story = {
+  args: { hasField: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole('textbox', { name: 'Search' });
+    await userEvent.click(field);
+    await userEvent.keyboard('{ArrowDown}');
+    const first = canvas.getAllByRole('option')[0];
+    await expect(first).toHaveAttribute('aria-selected', 'true');
+    await expect(field).toHaveAttribute('aria-activedescendant', first.id);
+    await userEvent.keyboard('{Delete}');
+    await expect(canvas.getAllByRole('option')).toHaveLength(2);
+    await expect(canvas.getByRole('status')).toHaveTextContent(/^Removed Araneta Center–Cubao/);
+    canvas.getByRole('button', { name: 'Clear recent searches' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.queryByRole('listbox')).toBeNull();
+    await expect(field).toHaveFocus();
   },
 };

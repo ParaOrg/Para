@@ -2,13 +2,13 @@ import type { MapLibreMap } from 'maplibre-gl';
 import { createPortal } from 'react-dom';
 
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
+import { centerOf } from '@/features/routes/map/look-at';
 import { AreaBoundary } from '@/features/routes/search/area-boundary';
 import { BeforeTyping } from '@/features/routes/search/before-typing';
 import { PlaceSearchResults, resultId } from '@/features/routes/search/place-search-results';
 import { RoutesNearHere } from '@/features/routes/search/routes-near-here';
 import { useBeforeTyping } from '@/features/routes/search/use-before-typing';
 import { useRecentPicks } from '@/features/routes/search/use-recent-picks';
-import type { LngLat } from '@/shared/utils/geo';
 
 import { BoundarySpot } from './boundary-spot';
 import { useClosingList } from './use-closing-list';
@@ -24,10 +24,6 @@ interface SearchResultsPartProps extends PagePlaceSearchInputs {
   /** The page's field (useSearchField): what is typed, and where the list goes. */
   search: SearchField;
 }
-
-/** Where a chip lists from with location off: the middle of the map in sight. */
-const middleOf = (map: MapLibreMap | null): LngLat | null =>
-  map ? [map.getCenter().lng, map.getCenter().lat] : null;
 
 /**
  * The commuter's search behind the field, fetched on the field's first focus: with nothing typed
@@ -56,8 +52,9 @@ export function SearchResultsPart({
     hotspots: inputs.hotspots,
     recents,
     landmarks: found.landmarks,
-    chipFrom: () => inputs.whereNow() ?? middleOf(map),
+    chipFrom: () => inputs.whereNow() ?? centerOf(map),
     onPick: found.handlePick,
+    focusField: () => search.fieldRef.current?.focus(),
   });
   // A source still loading or failed says so under the rows, even with none listed yet.
   const spotStatus = streets.statusFor?.(query) ?? streets.status;

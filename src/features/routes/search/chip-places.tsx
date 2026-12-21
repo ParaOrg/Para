@@ -51,27 +51,31 @@ function factsOf(place: ChipPlace, row: ChipRow): SearchRowFacts {
  */
 export function ChipPlaces({ id, kind, places, activeIndex, source, onPick }: ChipPlacesProps) {
   const label = SEARCH_CHIPS.find((chip) => chip.kind === kind)?.label ?? '';
+  const listed = places.map((place) => ({ place, row: rowOfChipPlace(place) }));
   return (
     <>
       {places.length > 0 && (
         <div id={id} role="listbox" aria-label={`${label}, nearest first`}>
-          {places.map((place, index) => {
-            const row = rowOfChipPlace(place);
-            return (
-              <SearchResultRow
-                key={place.type === 'hotspot' ? place.hotspot.id : place.landmark.id}
-                id={resultId(id, index)}
-                facts={factsOf(place, row)}
-                typed=""
-                isActive={index === activeIndex}
-                onPick={() => onPick(row)}
-                glyph={kind === 'schools' ? <SchoolIcon /> : undefined}
-              />
-            );
-          })}
+          {listed.map(({ place, row }, index) => (
+            <SearchResultRow
+              key={place.type === 'hotspot' ? place.hotspot.id : place.landmark.id}
+              id={resultId(id, index)}
+              facts={factsOf(place, row)}
+              typed=""
+              isActive={index === activeIndex}
+              onPick={() => onPick(row)}
+              glyph={kind === 'schools' ? <SchoolIcon /> : undefined}
+            />
+          ))}
         </div>
       )}
-      {source && <SearchSourceNotes rows={[]} landmarks={source.state} onRetry={source.retry} />}
+      {source && (
+        <SearchSourceNotes
+          rows={listed.map(({ row }) => row)}
+          landmarks={source.state}
+          onRetry={source.retry}
+        />
+      )}
     </>
   );
 }

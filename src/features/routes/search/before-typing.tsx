@@ -1,7 +1,7 @@
 import { CategoryChips } from './category-chips';
 import { ChipPlaces } from './chip-places';
 import { RecentPicksList } from './recent-picks-list';
-import type { BeforeTyping as BeforeTypingState } from './use-before-typing';
+import type { BeforeTypingState } from './use-before-typing';
 
 interface BeforeTypingProps {
   /** The search's state with nothing typed (useBeforeTyping). */
@@ -34,7 +34,7 @@ export function BeforeTyping({ typing }: BeforeTypingProps) {
           activeIndex={activeIndex}
           onPick={typing.pick}
           onForget={typing.recents.forget}
-          onClear={typing.recents.clear}
+          onClear={typing.clear}
         />
       )}
     </div>

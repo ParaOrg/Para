@@ -14,3 +14,10 @@ const LOOK_ZOOM = 16;
 export function lookAt(map: MapLibreMap | null, point: LngLat): void {
   map?.flyTo({ center: point, zoom: Math.max(map.getZoom(), LOOK_ZOOM) }, APP_MOVE);
 }
+
+/** Where the camera is centred, for a list "near the map's centre"; null before the map loads. */
+export function centerOf(map: MapLibreMap | null): LngLat | null {
+  if (!map) return null;
+  const { lng, lat } = map.getCenter();
+  return [lng, lat];
+}

@@ -9,7 +9,7 @@ import { useLandmarks, type LoadLandmarks } from './use-landmarks';
 import { useSearchRows, type MoreSources } from './use-search-rows';
 import type { Hotspot } from '../model/hotspots';
 import type { HintuanNearHere } from '../model/landmark-goal';
-import { routesNearHere } from '../model/landmark-search';
+import { hintuansNearLandmark } from '../model/landmark-search';
 import type { SearchPlace } from '../model/place-search';
 import type { Direction } from '../model/routes';
 import type { Landmark } from '../published/landmark-file-schema';
@@ -54,6 +54,7 @@ export function usePlaceSearch({
   const [activeIndex, setActiveIndex] = useState(-1);
   // Where the commuter was at the last keystroke: read in the handler, never during render.
   const [from, setFrom] = useState<LngLat | null>(null);
+  // The landmark whose routes near here are open, after it was chosen.
   const [landmark, setLandmark] = useState<Landmark | null>(null);
   const landmarks = useLandmarks(loadLandmarks);
   const found = useSearchRows(query, hotspots, landmarks.state, from, directionsAt, noteOf, more);
@@ -63,11 +64,8 @@ export function usePlaceSearch({
   const hasList = rows.length > 0;
   const isEmpty = isOpen && !hasList && !found.isStillLooking;
   const emptyMessage = isEmpty ? `No place called ‘${query.trim()}’ yet` : '';
-  const near = landmark
-    ? routesNearHere(landmark.reach, hotspots, (id) =>
-        directionsAt(id).map((direction) => direction.id),
-      )
-    : [];
+  // The hintuans near the landmark chosen, for its panel (decision 8).
+  const near = hintuansNearLandmark(landmark, hotspots, directionsAt);
   const announcement = announce({
     isOpen,
     emptyMessage,

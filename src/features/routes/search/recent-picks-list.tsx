@@ -13,7 +13,8 @@ interface RecentPicksListProps {
   activeIndex: number;
   onPick: (row: SearchRow) => void;
   onForget: (recent: RecentPick) => void;
-  onClear: () => void;
+  /** `hadFocus`: Clear was pressed from the keyboard, its focus to go back to the field. */
+  onClear: (hadFocus: boolean) => void;
 }
 
 /**
@@ -43,7 +44,7 @@ export function RecentPicksList({
         <button
           type="button"
           onMouseDown={(event) => event.preventDefault()}
-          onClick={onClear}
+          onClick={(event) => onClear(event.currentTarget === document.activeElement)}
           className="rounded-sm text-text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-surface"
         >
           Clear<span className="sr-only"> recent searches</span>
