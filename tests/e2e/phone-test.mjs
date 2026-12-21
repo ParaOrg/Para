@@ -611,6 +611,22 @@ const sinceLastLift = (x, y) =>
     },
     [x, y],
   );
+/**
+ * MapLibre takes a finger's tap within 500 ms and 30 px of the last lift as the second of a double
+ * tap (MAX_TAP_INTERVAL and MAX_DIST in its tap_recognizer.ts): it zooms the map in and cancels the
+ * tap's click (tap_zoom.ts). A person leaves a trip, and then the list it leaves to, with taps
+ * seconds apart; this suite taps the same empty point for both a few hundred ms apart, so a tap
+ * there first waits until the last one can no longer pair with it.
+ */
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 30;
+const waitOutDoubleTap = async (x, y) => {
+  const lift = await sinceLastLift(x, y);
+  if (!lift || lift.px >= DOUBLE_TAP_PX || lift.ms >= DOUBLE_TAP_MS) return;
+  const ms = DOUBLE_TAP_MS - lift.ms + 50;
+  console.log(`      waited ${ms} ms: the last lift, ${lift.px} px off, would make a double tap`);
+  await page.waitForTimeout(ms);
+};
 
 /** The sheets' heights, for a failure to name. */
 const snapsNow = () =>
@@ -660,6 +676,7 @@ const mapTap = async (x, y) => {
     await missed(`the map at (${Math.round(x)}, ${Math.round(y)})`, `${onTop} is over it there`);
     return;
   }
+  await waitOutDoubleTap(x, y);
   const lift = await sinceLastLift(x, y);
   const zoomBefore = await page.evaluate(() => window.__map.getZoom());
   const presses = await pointerPresses();
