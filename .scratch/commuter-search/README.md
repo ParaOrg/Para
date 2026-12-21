@@ -48,7 +48,7 @@ The owner's goal for launch: search the way Apple Maps does it. The field lives 
 
 | Part | Today | After |
 | --- | --- | --- |
-| Where the field sits | `app/public-map/place-search-bar.tsx`: a card over the top of the map; hidden on a phone while a card is open; the wide map's cards start under it (`--sheet-float-top`, `sheet-top-under-search.ts`) | In the idle sheet's head on a phone, at the top of the docked panel on a wide map. The floating bar, `sheet-top-under-search.ts` and the two CSS variables go |
+| Where the field sits | `app/public-map/place-search-bar.tsx`: a card over the top of the map; hidden on a phone while a card is open; the wide map's cards start under it (`--sheet-float-top`, `sheet-top-under-search.ts`) | In the idle sheet's head on a phone, at the top of the docked panel on a wide map, the cards still starting under it there (`--sheet-float-top`, new values). The floating bar and `--search-drop` go |
 | The field | The design system's `TextField`, label "Search places" | A new `CommuterSearchField` (Rest, Focused, Typing), still a combobox |
 | Nothing typed | Nothing | Chips and Recents |
 | Results | One flat list (`PlaceSearchResults`): Para places, areas, landmarks, streets, `MAX_RESULTS` 8 | Four groups, 3 each and "View all (N)", bold matches, skeletons |
@@ -94,7 +94,9 @@ Rules for every ticket:
   | `shared/ui/bottom-sheet.tsx` | 394 | 385 | 9 lines |
 
 - **The sheet's new height.** "56 from the top" is no snap the sheets have today (`Snap` is `low`, `full` or a number; full leaves 24 under the safe area). The idle state is two different sheets, NearbySheet (a `BottomSheet`) and ExploreCards (its own sheet, `use-explore-sheet.ts`), and both need the field and the rise. Ticket 01 does this without changing `bottom-sheet.tsx` (a `header` slot and a numeric snap already exist).
-- **The old bar's CSS variables.** `--sheet-float-top` and `--search-drop` are set only by `sheet-top-under-search.ts`, and read by `shared/ui/bottom-sheet.tsx` (which the studio's sheets use too), `map-credits-dock.tsx`, `map-view-corner.tsx`, `styles/map-frame.css` and three stories. Ticket 01 stops setting them (every reader falls back to 0); ticket 09 takes the readers out, on its own, with a check that the studio's sheets are unchanged.
+- **The old bar's CSS variables.** Both are set only by `sheet-top-under-search.ts`.
+  - `--sheet-float-top` is read by `shared/ui/bottom-sheet.tsx`'s `corner` and `dock` kinds (which the studio's sheets use too, never setting it) and set by hand in three stories. It stays: on a wide map the field stays at the panel's top over an open card (open question 13), so ticket 01 keeps setting it, as one static class, to the field's height there.
+  - `--search-drop` is read by `map-credits-dock.tsx`, `map-view-corner.tsx` and `styles/map-frame.css`, and set by no story. With no bar over a phone's map it has nothing to do: ticket 01 stops setting it (its readers fall back to 0), and ticket 09 takes the readers out, with a check that the studio's map corners are unchanged.
 - **Area words.** The rows and the place card say "kind · area" ("Hintuan · Cubao, Quezon City"). Hotspots and landmarks carry no area today; the area index has each area's box and parent but no outline. Ticket 05 works it out on the phone, an approximation near borders (open question 6). It names a barangay and a city, never a street, though frame 3 draws one street name in a hintuan's words.
 - **The suites.** `tests/e2e/phone-test.mjs` and `loop-test.mjs` (about line 681, "Escape in place search over a place's card") find the field as the combobox "Search places". Both, and the suites' check for a search build, read the page root's flag `data-place-search="on"` (`public-map-app.tsx`), which must stay. Ticket 01 updates the field's name in both; the suites run on CI only.
 - **Releases.** Each ticket merges into `staging` alone; a release to `main` in the middle would show a half-built search. Open question 1.
@@ -130,7 +132,7 @@ Each is one pull request into `staging`, built by Opus unless it says otherwise,
 | 06 | [Grouped results](issues/06-grouped-results.md) | ready-for-agent | 01, 02, 03, 04, 05 | Yes | Yes |
 | 07 | [Search states: loading, failed, no match, location off](issues/07-search-states.md) | ready-for-agent | 06 | Yes | Yes |
 | 08 | [One place card](issues/08-place-card.md) | ready-for-agent | 03, 05, 06 | Yes | Yes |
-| 09 | [Remove the old search bar's CSS variables](issues/09-remove-search-bar-variables.md) (a refactor) | ready-for-agent | 01 | Updated | No |
+| 09 | [Remove the old search bar's `--search-drop`](issues/09-remove-search-drop.md) (a refactor: three readers; `--sheet-float-top` stays) | ready-for-agent | 01 | No (no story sets it) | No |
 | GH 02 | [Go here: the options list](../go-here/issues/02-options-list.md) | ready-for-agent | 08 | Yes | Yes |
 | GH 05 | [Go here: honest walking (the dashed walks, the maps link)](../go-here/issues/05-honest-walking.md) | ready-for-agent | – | Yes | Yes |
 | GH 11 | [Go here: the trip from an option](../go-here/issues/11-go-here-trip.md) | ready-for-agent | GH 02, GH 05 | Yes | Yes |
@@ -147,7 +149,7 @@ Go here's ticket 01 (finding and ranking) is built (2026-12-10). Its Phase 2 (06
 - **04** adds `routes/search/route-search.ts`; **05** adds `routes/search/area-words.ts`.
 - **GH 05** owns `routes/map/go-here-walks*` and `routes/cards/open-in-maps-link.tsx`.
 
-01, 02, 04 and 05 all add to `routes/search/`, but each only new files, and none edits another's. The one shared file is `routes/search/use-place-search.ts`, which only 01 may change in that wave. Then 03, 06, 07 and 08 in order, since they change the same search files; 09 any time after 01, apart from 01's own files. Then the Go here tickets.
+01, 02, 04 and 05 all add to `routes/search/`, but each only new files, and none edits another's. The one shared file is `routes/search/use-place-search.ts`, which only 01 may change in that wave. Then 03, 06, 07 and 08 in order, since they change the same search files; 09 any time after 01 (it touches `map-credits-dock.tsx`, `map-view-corner.tsx`, `map-frame.css` and `sheet-top-under-search.ts`, none of which 03 to 08 change). Then the Go here tickets.
 
 ## Open questions for the owner (each with a recommendation)
 
