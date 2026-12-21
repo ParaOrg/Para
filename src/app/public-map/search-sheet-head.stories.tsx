@@ -113,7 +113,11 @@ export const OverExploreCardsNoMatch: Story = {
     await userEvent.click(field);
     await userEvent.type(field, 'Zxqvw');
     await expect(
-      await canvas.findByText(/^No place called ‘Zxqvw’ yet/, undefined, { timeout: 10000 }),
+      await within(canvas.getByTestId('explore-cards')).findByText(
+        /^No place called ‘Zxqvw’ yet/,
+        undefined,
+        { timeout: 10000 },
+      ),
     ).toBeVisible();
     await expect(canvas.queryByRole('option')).toBeNull();
   },

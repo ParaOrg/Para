@@ -1168,8 +1168,9 @@ if (runsPart(3)) {
   {
     const { p, release } = await heldBack();
     const before = await camOf(p);
+    // Over the map, above the first card's sheet, which the search field's head makes taller.
     const x = 195;
-    const y = 422;
+    const y = 300;
     const pdc = await context.newCDPSession(p);
     let how = 'touch';
     try {
@@ -6208,17 +6209,31 @@ if (runsPart(2) && isPlaceSearchShown) {
     const field = page.getByRole('combobox', { name: 'Search', exact: true });
     await field.waitFor({ timeout: 10000 });
     // The field tops the first card's sheet (Figma 5388:2720): a tap raises the sheet to 56 from
-    // the top (5388:2784), the field 8 + 5 + 10 under it, with Cancel at its right, which lowers
-    // it back and lets the field go.
+    // the map's top (5388:2784), with Cancel at the field's right, which lowers it back and lets
+    // the field go.
     await closeCard();
     const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
     const fieldTop = async () => (await field.boundingBox())?.y ?? Number.NaN;
-    await buttonTap(field, async () => (await fieldTop()) < 100);
-    const raisedTop = await until(fieldTop, (y) => Math.abs(y - 79) < 2, 2000);
+    // The first card's sheet (the ways to explore, or the routes near): its top under the map's.
+    const sheetOf = () =>
+      field.evaluate((el) => {
+        const sheet = el.closest('[data-testid="explore-cards"], [data-testid="near"]');
+        const map = el.closest('[data-dock-host]');
+        return {
+          sheet: sheet?.getAttribute('data-testid') ?? 'none',
+          top: Math.round(
+            (sheet?.getBoundingClientRect().top ?? Number.NaN) -
+              (map?.getBoundingClientRect().top ?? 0),
+          ),
+          field: Math.round(el.getBoundingClientRect().top),
+        };
+      });
+    await buttonTap(field, async () => (await fieldTop()) < 120);
+    const raised = await until(sheetOf, ({ top }) => Math.abs(top - 56) < 2, 2000);
     check(
       'a tap on the search field raises its sheet to 56 from the top, Cancel at its right',
-      Math.abs(raisedTop - 79) < 2 && (await cancel.isVisible()),
-      `field at ${raisedTop}`,
+      Math.abs(raised.top - 56) < 2 && (await cancel.isVisible()),
+      JSON.stringify(raised),
     );
     await buttonTap(cancel, async () => (await fieldTop()) > 200);
     const loweredTop = await until(fieldTop, (y) => y > 200, 2000);
