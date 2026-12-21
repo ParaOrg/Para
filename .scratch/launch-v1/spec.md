@@ -14,10 +14,11 @@ Put the public map on show at `para.ph`: lift Coming soon so commuters see the m
 - **Coverage: launch with the routes we have.** There is no route-count bar before launch. The coverage push (below) goes on as ongoing work, before and after launch. On 2026-12-20 the published map (`public/data/index.v6.json` on `main`) held 41 routes, 81 directions and 241 hotspots, and it grows about 3 routes a week.
 - **Date: when the launch needs are done.** No fixed date.
 - **The privacy policy:** the owner has a document and sends it. A session checks it against what the code collects, then builds `/privacy` and `/terms` (ticket 02).
-- **What launches:** the public map and the studio. **The contributor Android app is shelved: it is not part of the launch, and 0.6.0 is not published.** No removal work is planned until the owner answers the questions at the end.
+- **What launches:** the public map and the studio. **The contributor Android app is shelved: it is not part of the launch, and 0.6.0 is not published.**
+- **Owner's wish (2026-12-21): `/contribute/` goes; the contributor flow returns in the commuter app's Record tab.** How it goes is question 1 at the end. Nothing is removed until it is answered.
 - **Paused until after launch:** route stripes, route votes, Go here, the Apple-style plan's Group B, and CI speed phase 2 (the list is in "Paused and closed").
-- **Closed as stale**, their branches kept: #877, #909, #914, #1577, #1585, #1010.
-- **The walking router** (#1588, #1589) ships before launch only if it is about one day from done; a review is under way. Otherwise it is parked, and the phone's own walk (`src/features/routes/geo/street-walk.ts`, shipped with #1575) covers launch.
+- **Closed as stale**, their branches kept where they still exist: #877, #909, #914, #1577, #1585, #1010.
+- **The walking router** (#1588, #1589) is parked until after launch: its review found 12 to 18 hours of work before commuters would see it. The phone's own walk (`src/features/routes/geo/street-walk.ts`, shipped with #1575) covers launch.
 - **The name:** the web launch is "Para". The owner sees the IP lawyer about the PARA trademark before Google Play (`.scratch/commuter-app/issues/10-google-play-account-and-first-upload.md`).
 
 ## The launch checklist
@@ -26,7 +27,7 @@ Everything that must be true before Coming soon is lifted. Status as read from t
 
 | # | Item | Who | Status | Ticket or PR |
 | --- | --- | --- | --- | --- |
-| 1 | **para.ph is the site's address**, and every old address leads to it | Owner, Opus | Done in the 2026-12-20 release (#1599). Live on 2026-12-21: `www.para.ph`, `para-commute.org` and `www.para-commute.org` each answer 302 to `para.ph` with the path kept. Not checkable from here: Supabase's Site URL and the email sender at para.ph (O15, O16), owner to confirm. The redirects become 301 from about 2026-12-27 (Phase 3: O19 and PR 9) | [para-ph-domain](../para-ph-domain/README.md) |
+| 1 | **para.ph is the site's address**, and every old address leads to it | Owner, Opus | Done. The 2026-12-20 release (#1599) made para.ph the address. The owner's steps were done on 2026-12-20 and 21: Supabase's Site URL is `https://para.ph` (O15); email comes from `no-reply@para.ph` through Resend, and a test email arrived (O16); the bare `para-commute.org` redirects to para.ph (O17); Always Use HTTPS is on. Live on 2026-12-21: `www.para.ph`, `para-commute.org` and `www.para-commute.org` each answer 302 to `para.ph` with the path kept. Open: the switch from 302 to 301, due from about 2026-12-27 (Phase 3: O19 and PR 9) | [para-ph-domain](../para-ph-domain/README.md) |
 | 2 | **The lift pull request** is built, reviewed and waiting on `staging` | Opus | Not started | [01](issues/01-lift-coming-soon.md) |
 | 3 | **The privacy policy and terms** are on the site, checked against the code | Owner sends the document; then Opus | Waiting on the document (needs-info since 2026-10-28). No policy page exists in the repo | [100k 06](../ready-for-100k/issues/06-privacy-policy-draft.md), [02](issues/02-privacy-and-terms-pages.md) |
 | 4 | **Workers Paid** is on | Owner | Done 2026-12-18 (`docs/operations.md`, Costs and limits) | [100k 07](../ready-for-100k/issues/07-owner-launch-settings.md) |
@@ -41,8 +42,7 @@ Everything that must be true before Coming soon is lifted. Status as read from t
 
 Not launch blockers, tracked here so they are not lost:
 
-- **Errors on commuters' phones** (100k 08). The owner chose option B, Para's own reports, on 2026-12-16. The plan is #1526, open and unmerged, and the ticket on `staging` still says needs-info. Nothing is built. Whether it must be live at launch is a question below.
-- **The walking router:** see the decisions.
+- **Errors on commuters' phones** (100k 08). The owner chose option B, Para's own reports, on 2026-12-16. The plan is #1526, open and unmerged, and the ticket on `staging` still says needs-info. Nothing is built. Owner decision: must they be live before launch, or can they follow just after? (question 2 at the end).
 - **Coverage:** see the next section.
 
 ## The coverage push (ongoing)
@@ -71,7 +71,7 @@ Once a week, a session appends the count to [03](issues/03-coverage-push.md). Ol
 
 ## Launch day
 
-The lift PR (01) is the inverse of #1560, adapted to today's Worker. It reaches `main` in a release the owner merges.
+The lift PR (01) is the inverse of #1560, adapted to today's Worker. Do not `git revert` #1560: it predates `old-address.ts`, `STUDIO_HOSTS` and the para.ph move. It reaches `main` in a release the owner merges.
 
 1. Every checklist item is done. The owner gives the go.
 2. The lift PR merges into `staging`. On staging, the watch's dry-run against production fails until the release, as expected.
@@ -86,7 +86,7 @@ The lift PR (01) is the inverse of #1560, adapted to today's Worker. It reaches 
 5. **Search Console** (owner): in the `para.ph` property, inspect `https://para.ph/` and request indexing. If the old domain's property is verified, use its Change of Address tool once the old redirects are 301 (Phase 3).
 6. **For the first 48 hours,** the owner and the coordinator watch the alert issues, and the Workers and R2 usage on Cloudflare's dashboard. The watch can run hours late (#997), so check by hand on launch day.
 
-**Rollback:** revert the lift PR on `staging` and release it. That puts Coming soon, `noindex` and the retiring worker back on para.ph, as #1560 did on 2026-12-17. A phone that installed the map meanwhile finds the retiring worker at its next update check and returns to Coming soon.
+**Rollback:** revert the lift PR on `staging` and release it. That puts Coming soon, `noindex` and the retiring worker back on para.ph, as #1560 did on 2026-12-17. A phone that installed the map meanwhile finds the retiring worker at its next update check and returns to Coming soon. Never `git revert` #1560 itself, to lift or to roll back: it predates `old-address.ts`, `STUDIO_HOSTS` and the para.ph move.
 
 ## Paused and closed
 
@@ -97,15 +97,16 @@ Paused until after launch (the PRs stay open as drafts):
 - Go here: #903 (`.scratch/go-here/`).
 - The Apple-style plan's Group B (brighter category colours, area tints, label type, a train station marker), which waits on the owner's Figma anyway.
 - CI speed phase 2 (`.scratch/ci-speed/phase-2-plan.md`).
+- The walking router: #1588, #1589 (`.scratch/walking-router/`).
 - The contributor Android app: shelved, 0.6.0 not published.
 
-Closed as stale, branches kept: #877 (the Expo app spike), #909 and #914 (route reports, replaced by votes), #1577 and #1585 (walking spikes, never meant to merge), #1010 (the first-timer tips draft).
+Closed as stale, branches kept where they still exist: #877 (the Expo app spike), #909 and #914 (route reports, replaced by votes), #1577 and #1585 (walking spikes, never meant to merge), #1010 (the first-timer tips draft).
 
 ## Owner decisions
 
-Decided on 2026-12-21: coverage (launch with what we have), the date (when the needs are done), the privacy policy (the owner sends the document), and the Android app (shelved). Still open:
+Decided on 2026-12-21: coverage (launch with what we have), the date (when the needs are done), the privacy policy (the owner sends the document), the Android app (shelved), and the wish that `/contribute/` goes and returns as the commuter app's Record tab. Still open:
 
-1. **The contributor page on the web:** does `/contribute/` stay on para.ph at launch, or go with the Android app? And is `android/` removed from the repo, or only shelved? Until you answer, nothing is removed and the lift PR leaves `/contribute/` as it is.
-2. **Error reports** (100k 08, option B, #1526): live before launch, or right after it?
+1. **How the contributor page goes:** take `/contribute/` and `android/` off now and keep the reusable code (the recorder, saving offline, upload, consent) for the Record tab, or delete everything now? Until you answer, nothing is removed and the lift PR leaves `/contribute/` as it is.
+2. **Error reports** (100k 08, option B, #1526): must they be live before launch, or can they follow just after?
 
 ## Comments
