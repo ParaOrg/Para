@@ -1,0 +1,114 @@
+// Commuter search, ticket 05: the "kind · area" words under a row, from the area index's boxes.
+//
+//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/area-words-test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  areaWordsAt,
+  kindAndArea,
+  kindWords,
+} from '../../src/features/routes/search/area-words.ts';
+import { areaIndexSchema } from '../../src/features/routes/published/area-file-schema.ts';
+
+const area = (id, name, kind, bbox, parent) => ({
+  id,
+  name,
+  kind,
+  ...(parent ? { parent } : {}),
+  bbox,
+  label: [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2],
+});
+const qc = area('r1', 'Quezon City', 'city', [121.0, 14.6, 121.15, 14.8]);
+const manila = area('r2', 'Manila', 'city', [120.95, 14.55, 121.0, 14.65]);
+const cubao = area('r3', 'Cubao', 'barangay', [121.04, 14.61, 121.06, 14.63], 'r1');
+const bigNeighbour = area('r4', 'Socorro', 'barangay', [121.03, 14.6, 121.08, 14.65], 'r1');
+const number45 = area('r5', '45', 'barangay', [120.97, 14.58, 120.98, 14.59], 'r2');
+const areas = [qc, manila, bigNeighbour, cubao, number45];
+
+test('a point inside one barangay names it and its city', () => {
+  const words = areaWordsAt([121.07, 14.64], areas);
+  assert.deepEqual(words, {
+    barangay: 'Socorro',
+    city: 'Quezon City',
+    text: 'Socorro, Quezon City',
+  });
+});
+
+test('inside two overlapping boxes the smaller wins', () => {
+  assert.equal(areaWordsAt([121.05, 14.62], areas)?.barangay, 'Cubao');
+});
+
+test('outside every barangay but inside a city gives the city alone', () => {
+  assert.deepEqual(areaWordsAt([121.12, 14.75], areas), {
+    barangay: null,
+    city: 'Quezon City',
+    text: 'Quezon City',
+  });
+});
+
+test('outside all gives null', () => {
+  assert.equal(areaWordsAt([125, 10], areas), null);
+});
+
+test('a barangay named by its number is labelled as the area search labels it', () => {
+  assert.equal(areaWordsAt([120.975, 14.585], areas)?.text, 'Barangay 45, Manila');
+});
+
+test('a barangay whose city is missing from the index is named alone', () => {
+  assert.equal(areaWordsAt([121.05, 14.62], [cubao])?.text, 'Cubao');
+});
+
+test('the row says its kind alone until the index is read', () => {
+  assert.equal(kindAndArea('Hintuan', null), 'Hintuan');
+  assert.equal(
+    kindAndArea('Hintuan', areaWordsAt([121.05, 14.62], areas)),
+    'Hintuan · Cubao, Quezon City',
+  );
+});
+
+const box = (kind, line = null) => ({
+  id: 'h',
+  name: 'X',
+  informal: null,
+  aliases: [],
+  kind,
+  line,
+});
+const place = (...hotspots) => ({ type: 'place', match: { place: { hotspots } } });
+
+test("each kind's words", () => {
+  assert.equal(kindWords(place(box('hintuan'))), 'Hintuan');
+  assert.equal(kindWords(place(box('hintuan'), box('terminal'))), 'Terminal');
+  assert.equal(kindWords(place(box('hintuan', 'LRT-2'))), 'LRT-2 station');
+  assert.equal(kindWords({ type: 'landmark', match: { landmark: { kind: 'mall' } } }), 'Mall');
+  assert.equal(
+    kindWords({ type: 'landmark', match: { landmark: { kind: 'university' } } }),
+    'University',
+  );
+  assert.equal(kindWords({ type: 'landmark', match: { landmark: { kind: 'street' } } }), 'Street');
+  assert.equal(kindWords({ type: 'route', match: { vehicle: 'Jeepney' } }), 'Jeep');
+  assert.equal(kindWords({ type: 'route', match: { vehicle: null } }), 'Route');
+});
+
+test('over the published hotspots a row takes well under 1 ms', () => {
+  const { areas: published } = areaIndexSchema.parse(
+    JSON.parse(
+      readFileSync(new URL('../../public/data/areas/v1/index.json', import.meta.url), 'utf8'),
+    ),
+  );
+  const { stops } = JSON.parse(
+    readFileSync(new URL('../../public/data/index.v6.json', import.meta.url), 'utf8'),
+  );
+  const points = stops.map((stop) => stop.point.coordinates);
+  const rounds = [0, 1, 2].map(() => {
+    const started = performance.now();
+    for (const point of points) areaWordsAt(point, published);
+    return (performance.now() - started) / points.length;
+  });
+  const perRowMs = Math.min(...rounds);
+  console.error(`areaWordsAt over ${published.length} areas: ${perRowMs.toFixed(3)} ms a row`);
+  assert.ok(perRowMs < 1, `${perRowMs} ms a row`);
+  const named = points.filter((point) => areaWordsAt(point, published)?.barangay).length;
+  assert.ok(named > points.length / 2, `${named} of ${points.length} hotspots name a barangay`);
+});
