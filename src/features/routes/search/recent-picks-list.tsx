@@ -20,9 +20,9 @@ interface RecentPicksListProps {
 /**
  * Recents (frame 2): "Recents" with Clear on its right, then the last picks, newest first, each
  * the history glyph, its name and kind, and ✕ that takes it off the list. Nothing at all with none.
- * Clear stands outside the list, a button the keyboard reaches; a row's ✕ lies over its row as the
- * row's sibling, the pointer's and a screen reader's, as the keyboard takes the row the arrows are
- * on off with Delete, and the list says so.
+ * Clear stands outside the list, a button the keyboard reaches. A row's ✕ lies over its row as the
+ * row's sibling: it is for the pointer and for a screen reader (a phone's has no Delete key), and
+ * the keyboard uses Delete on the row the arrows are on, which the list says.
  */
 export function RecentPicksList({
   id,

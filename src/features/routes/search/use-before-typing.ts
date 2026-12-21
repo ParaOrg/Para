@@ -140,6 +140,9 @@ export function useBeforeTyping(inputs: BeforeTypingInputs) {
 function chipNotice(kind: ChipKind, count: number, state: LandmarksState): string {
   const label = SEARCH_CHIPS.find((chip) => chip.kind === kind)?.label ?? '';
   if (chipNeedsLandmarks(kind) && state.status === 'loading') return '';
+  // A failed file is no "0 near": said as the line under the rows says it.
+  if (chipNeedsLandmarks(kind) && state.status === 'failed')
+    return 'Landmarks didn’t load. Para’s own places still show.';
   return `${count} ${label.toLowerCase()} near, nearest first`;
 }
 

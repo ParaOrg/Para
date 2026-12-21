@@ -259,6 +259,7 @@ export const ChipPicked: Story = {
       .map((option) => option.textContent);
     await expect(names[0]).toMatch(/^Gateway Mall/);
     await expect(names).toHaveLength(3);
+    await expect(canvas.getByRole('link', { name: /OpenStreetMap/ })).toBeVisible();
   },
 };
 
@@ -332,6 +333,7 @@ export const ChipFailed: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Malls' }));
     await expect(canvas.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(canvas.getByRole('status')).not.toHaveTextContent(/0 malls/);
   },
 };
 
