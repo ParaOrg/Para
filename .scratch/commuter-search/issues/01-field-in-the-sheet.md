@@ -2,7 +2,7 @@
 
 Status: built by the pull request for branch claude/commuter-search-01-field
 Type: task
-Blocked by: none. Open questions 1, 7 and 13 in `../README.md`; recommended answers assumed.
+Blocked by: none. Open questions 1, 7 and 13 in `../README.md`; recommended answer approved by the owner, 2026-12-22.
 Design: frames 1, 2 and 12 (Figma `5385:2707`); the part `CommuterSearchField` (Rest, Focused, Typing) and `SheetGrabber`.
 
 ## What to build

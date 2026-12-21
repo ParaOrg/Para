@@ -1,6 +1,6 @@
-import {
-  type SearchIconKind,
-  type SearchRowFacts,
+import type {
+  SearchIconKind,
+  SearchRowFacts,
 } from '@/features/routes/search/search-row-facts-type';
 import {
   LANDMARK_KIND_LABEL,
