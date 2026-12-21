@@ -15,8 +15,7 @@ import { useWithStreets } from './use-with-streets';
  * The studio search's spots: Overture's and OpenStreetMap's stores (useStores), OpenStreetMap's
  * named streets (useStreets) and pasted coordinates or links (useWithPastedLocation), after the
  * hotspots and landmarks. Camera-only, as a landmark: a pick moves the camera, fitting a street's
- * whole length, and leaves the search's dot. `askStores` starts reading the stores and the
- * streets' index before the first letter; `statusFor` is the line under a query's results.
+ * whole length, and leaves the search's dot. `statusFor` is the line under a query's results.
  */
 export function useStoreSpots(
   map: MapLibreMap | null,
@@ -41,5 +40,5 @@ export function useStoreSpots(
     streets,
   );
   const spots = useWithPastedLocation(withStreets);
-  return { spots, askStores: withStreets.ask, statusFor };
+  return { spots, statusFor };
 }

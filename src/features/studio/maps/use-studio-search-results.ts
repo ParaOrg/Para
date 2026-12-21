@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
@@ -50,7 +52,8 @@ export interface StudioPlaceSearchInputs extends StudioSearchSources {
  * The studio search's results for what is typed, in their groups under the chip on: place
  * search's own rows (useSearchRows), more of each than the public map lists, so a group can say
  * how many it found; a major street both the landmarks and the street files hold is listed once.
- * `ask` starts reading every source not yet read, on the first letter.
+ * `ask` starts reading every source not yet read: the field calls it as it takes focus, so the
+ * landmarks are on their way before the first letter.
  */
 export function useStudioSearchResults(
   query: string,
@@ -69,7 +72,9 @@ export function useStudioSearchResults(
     sources.noteOf,
     { areas, spots, limits: STUDIO_LIMITS },
   );
-  const groups = groupRows(withoutRepeatedStreets(rows), scope);
+  // Over every match, thousands of rows for a letter or two: worked out again only when the rows or
+  // the chip change, not on the renders a key's own update, an arrow or the focus makes.
+  const groups = useMemo(() => groupRows(withoutRepeatedStreets(rows), scope), [rows, scope]);
   const listed = listedRows(groups);
   return {
     landmarks,
