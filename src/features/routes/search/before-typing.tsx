@@ -17,7 +17,11 @@ export function BeforeTyping({ typing }: BeforeTypingProps) {
   const { listId, picked, activeIndex } = typing;
   return (
     <div className="flex flex-col pb-2">
-      <CategoryChips picked={picked} onToggle={typing.toggleChip} />
+      <CategoryChips
+        picked={picked}
+        canListNear={typing.canListNear}
+        onToggle={typing.toggleChip}
+      />
       {picked ? (
         <ChipPlaces
           id={listId}
@@ -35,6 +39,7 @@ export function BeforeTyping({ typing }: BeforeTypingProps) {
           onPick={typing.pick}
           onForget={typing.recents.forget}
           onClear={typing.clear}
+          onFocusField={typing.focusField}
         />
       )}
     </div>

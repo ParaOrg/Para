@@ -3,6 +3,8 @@ import { haversine, type LngLat } from '@/shared/utils/geo';
 import type { SearchRow } from './search-rows';
 import { BUSWAY_LINES } from '../model/busway';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
+import { isParaPlace, paraPlaceNames, type FoldedLandmark } from '../model/para-place-names';
+import { searchablePlaces } from '../model/place-search';
 import { isRailLine } from '../model/routes';
 import type { Landmark, LandmarkKind } from '../published/landmark-file-schema';
 
@@ -49,23 +51,27 @@ const nameOf = (place: ChipPlace): string =>
 
 /**
  * The places a chip lists, nearest `from` first (equal ones by name), MAX_CHIP_PLACES at most:
- * Para's boxes of its kind and the landmarks of its kinds together.
+ * Para's boxes of its kind and the landmarks of its kinds together. A landmark that is one of
+ * those boxes (isParaPlace: a name of the box's place within SAME_PLACE_M, as typed search has it)
+ * is left out, so a station is listed once, as Para's, before the cap counts it; for Stations, so
+ * is the ferry's, which Para has as a ferry terminal, not a station.
  */
 export function chipPlaces(
   kind: ChipKind,
   hotspots: readonly Hotspot[],
-  landmarks: readonly { landmark: Landmark }[],
+  landmarks: readonly FoldedLandmark[],
   from: LngLat,
 ): ChipPlace[] {
   const kinds = LANDMARK_KINDS[kind];
-  const boxes = hotspots
-    .filter((hotspot) => isChipBox(kind, hotspot))
-    .map((hotspot): ChipPlace => {
-      const distanceM = haversine(from, hotspot.point.coordinates);
-      return { type: 'hotspot', hotspot, distanceM };
-    });
+  const chipBoxes = hotspots.filter((hotspot) => isChipBox(kind, hotspot));
+  const twinBoxes = kind === 'stations' ? hotspots.filter((hotspot) => hotspot.line) : chipBoxes;
+  const boxNames = paraPlaceNames(searchablePlaces(twinBoxes));
+  const boxes = chipBoxes.map((hotspot): ChipPlace => {
+    const distanceM = haversine(from, hotspot.point.coordinates);
+    return { type: 'hotspot', hotspot, distanceM };
+  });
   const marks = landmarks
-    .filter(({ landmark }) => kinds.includes(landmark.kind))
+    .filter((folded) => kinds.includes(folded.landmark.kind) && !isParaPlace(folded, boxNames))
     .map(({ landmark }): ChipPlace => {
       const distanceM = haversine(from, landmark.point);
       return { type: 'landmark', landmark, distanceM };

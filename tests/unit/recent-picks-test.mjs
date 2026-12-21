@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {
   MAX_RECENT_PICKS,
   RECENT_PICKS_KEY,
+  listRecentPicks,
   readRecentPicks,
   recentPickOf,
   rowOfRecentPick,
@@ -148,6 +149,34 @@ test('one whose hotspot is gone from the published map is dropped; the rest open
   const mall = rowOfRecentPick(mallPick('w1', 'Gateway Mall'), byId);
   assert.equal(mall?.type, 'landmark');
   assert.equal(mall.match.landmark.name, 'Gateway Mall');
+});
+
+test('a pick whose box is gone is pruned, and takes none of the 8 a new pick joins', () => {
+  const live = new Map(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((id) => [id, box(id, id)]));
+  const byId = (id) => live.get(id);
+  // Eight kept, two of them boxes since taken off the published map.
+  const kept = [
+    hotspotPick('h1'),
+    hotspotPick('gone1'),
+    hotspotPick('h2'),
+    hotspotPick('h3'),
+    hotspotPick('gone2'),
+    hotspotPick('h4'),
+    hotspotPick('h5'),
+    hotspotPick('h6'),
+  ];
+  const listed = listRecentPicks(kept, byId);
+  assert.deepEqual(
+    listed.map(({ recent }) => recent.open.hotspotId),
+    ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
+  );
+  const next = withRecentPick(
+    listed.map(({ recent }) => recent),
+    mallPick('w1'),
+  );
+  // Seven: every box still on the map stays; only the gone ones made room.
+  assert.equal(next.length, 7);
+  assert.equal(next.at(-1).open.hotspotId, 'h6');
 });
 
 test('a picked row is kept by what it opens, with its kind as the row said it', () => {

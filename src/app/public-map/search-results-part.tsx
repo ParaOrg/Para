@@ -9,6 +9,7 @@ import { PlaceSearchResults, resultId } from '@/features/routes/search/place-sea
 import { RoutesNearHere } from '@/features/routes/search/routes-near-here';
 import { useBeforeTyping } from '@/features/routes/search/use-before-typing';
 import { useRecentPicks } from '@/features/routes/search/use-recent-picks';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { BoundarySpot } from './boundary-spot';
 import { useClosingList } from './use-closing-list';
@@ -23,6 +24,8 @@ interface SearchResultsPartProps extends PagePlaceSearchInputs {
   isUnderUpdate: boolean;
   /** The page's field (useSearchField): what is typed, and where the list goes. */
   search: SearchField;
+  /** The commuter's first fix since location came on (useCommuterWhere); null with it off. */
+  whereFix: LngLat | null;
 }
 
 /**
@@ -36,6 +39,7 @@ export function SearchResultsPart({
   map,
   isUnderUpdate,
   search,
+  whereFix,
   ...inputs
 }: SearchResultsPartProps) {
   const recents = useRecentPicks(inputs.hotspots);
@@ -52,7 +56,10 @@ export function SearchResultsPart({
     hotspots: inputs.hotspots,
     recents,
     landmarks: found.landmarks,
-    chipFrom: () => inputs.whereNow() ?? centerOf(map),
+    whereNow: inputs.whereNow,
+    centreNow: () => centerOf(map),
+    whereFix,
+    canListNear: map !== null || whereFix !== null,
     onPick: found.handlePick,
     focusField: () => search.fieldRef.current?.focus(),
   });

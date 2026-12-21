@@ -20,9 +20,8 @@ import { landmarkKindSchema } from '../published/landmark-file-schema';
  * newest first, kept on this phone only. Never a Go here trip.
  */
 
-/** Where the list is kept in this browser. */
+/** Where the list is kept in this browser, and the most it keeps. */
 export const RECENT_PICKS_KEY = 'para-recent-searches';
-
 export const MAX_RECENT_PICKS = 8;
 
 /** What a recent pick opens again: a Para box, a landmark, an area or a street. */
@@ -133,3 +132,19 @@ export function rowOfRecentPick(
   const spot = { id: open.id, label: name, detail, point: open.point, box: open.box };
   return { type: 'spot', match: { spot, distanceM: null } };
 }
+
+/** A recent pick that still opens, beside the row it opens as. */
+export interface ListedPick {
+  recent: RecentPick;
+  row: SearchRow;
+}
+
+/** The picks that still open, newest first: a gone box is pruned, so it takes none of the 8. */
+export const listRecentPicks = (
+  list: readonly RecentPick[],
+  hotspotById: (id: string) => Hotspot | undefined,
+): ListedPick[] =>
+  list.flatMap((recent) => {
+    const row = rowOfRecentPick(recent, hotspotById);
+    return row ? [{ recent, row }] : [];
+  });

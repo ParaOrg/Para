@@ -6407,12 +6407,10 @@ if (runsPart(2) && isPlaceSearchShown) {
   // ------------------------------- 6d. Recents: a pick kept on this phone
   // A place picked in search (commuter search, ticket 03) is first in Recents once the field is
   // tapped again with nothing typed; a reload keeps it (localStorage, `para-recent-searches`), and
-  // its ✕ takes it off the list. A mall of its own name in today's landmark file.
+  // its ✕ takes it off the list. The made-up map's west terminal, served here as the page's own
+  // map (serveTwoWayMap), so no live file decides what is found.
   {
-    const file = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
-    const named = new Map();
-    for (const l of file.landmarks) named.set(l.name, (named.get(l.name) ?? 0) + 1);
-    const mall = file.landmarks.find((l) => l.kind === 'mall' && named.get(l.name) === 1);
+    const name = 'Kanluran Terminal';
     const field = page.getByRole('combobox', { name: 'Search', exact: true });
     const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
     const recents = page.getByRole('listbox', { name: 'Recents' });
@@ -6421,54 +6419,42 @@ if (runsPart(2) && isPlaceSearchShown) {
         ? ((await recents.getByRole('option').first().textContent()) ?? '')
         : '';
     await closeCard();
-    if (!mall) {
-      console.log('SKIP  Recents: no mall of its own name in the landmark file');
-    } else {
-      await field.fill(mall.name);
-      const row = page
-        .getByRole('option')
-        .filter({ hasText: mall.name })
-        .filter({ hasText: 'Landmark' })
-        .first();
-      await row.waitFor({ timeout: 10000 });
-      const near = page.getByRole('region', { name: mall.name });
-      await buttonTap(row, async () => (await near.count()) > 0);
-      // Its routes near here let go, and the field tapped again with nothing typed.
-      await buttonTap(
-        near.getByRole('button', { name: 'Close' }),
-        async () => (await near.count()) === 0,
-      );
-      await buttonTap(field, async () => (await recents.count()) > 0);
-      const picked = await until(firstRecent, (text) => text.startsWith(mall.name), 3000);
-      check(
-        'a place picked in search is first in Recents when the field is tapped again',
-        picked.startsWith(mall.name),
-        `"${picked}"`,
-      );
-      await page.reload({ waitUntil: 'load' });
-      await page.waitForFunction(() => window.__map && window.__map.loaded(), null, {
-        timeout: 30000,
-      });
-      await field.waitFor({ timeout: 10000 });
-      await buttonTap(field, async () => (await recents.count()) > 0);
-      const kept = await until(firstRecent, (text) => text.startsWith(mall.name), 5000);
-      check('  a reload keeps it', kept.startsWith(mall.name), `"${kept}"`);
-      const remove = page.getByRole('button', { name: `Remove from recent: ${mall.name}` });
-      await buttonTap(remove, async () => (await remove.count()) === 0);
-      check(
-        '  its ✕ takes it off the list',
-        (await remove.count()) === 0 && !(await firstRecent()).startsWith(mall.name),
-        `"${await firstRecent()}"`,
-      );
-      await buttonTap(cancel, async () => (await cancel.count()) === 0);
-    }
+    await field.fill(name);
+    const row = page.getByRole('option').filter({ hasText: name }).first();
+    await row.waitFor({ timeout: 10000 });
+    await buttonTap(row, async () => (await card().count()) > 0);
+    await closeCard();
+    await buttonTap(field, async () => (await recents.count()) > 0);
+    const picked = await until(firstRecent, (text) => text.startsWith(name), 3000);
+    check(
+      'a place picked in search is first in Recents when the field is tapped again',
+      picked.startsWith(name),
+      `"${picked}"`,
+    );
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__map && window.__map.loaded(), null, {
+      timeout: 30000,
+    });
+    await field.waitFor({ timeout: 10000 });
+    await buttonTap(field, async () => (await recents.count()) > 0);
+    const kept = await until(firstRecent, (text) => text.startsWith(name), 5000);
+    check('  a reload keeps it', kept.startsWith(name), `"${kept}"`);
+    const remove = page.getByRole('button', { name: `Remove from recent: ${name}` });
+    await buttonTap(remove, async () => (await remove.count()) === 0);
+    check(
+      '  its ✕ takes it off the list',
+      (await remove.count()) === 0 && !(await firstRecent()).startsWith(name),
+      `"${await firstRecent()}"`,
+    );
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
   }
 
   // ------------------------------- 6e. the first card held while the field is raised
   // With the field raised on a phone, the first card that was showing stays put as routes near the
   // commuter leave or come (`search.isHeld`, idle-sheet.tsx): the field, its focus and a phone's
   // keyboard are never taken away mid-search. Cancel lets it change. A pretend GPS at one of the
-  // made-up map's hintuans, then 5 km north of it, where none is near.
+  // made-up map's hintuans, then 5 km north of it, where none is near. Each check waits for the
+  // page's own count of routes near (`routes-near-count`) to show the move arrived first.
   {
     const hintuan = TWO_WAY_MAP.stops.find((st) => st.kind === 'hintuan');
     const [longitude, latitude] = hintuan.point.coordinates;
@@ -6480,6 +6466,13 @@ if (runsPart(2) && isPlaceSearchShown) {
         if (document.querySelector('[data-testid="near"]:not([hidden])')) return 'near';
         return document.querySelector('[data-testid="explore-cards"]') ? 'explore' : 'none';
       });
+    const nearCount = () =>
+      page.evaluate(() =>
+        Number(
+          document.querySelector('[data-testid="routes-near-count"]')?.getAttribute('data-count') ??
+            -1,
+        ),
+      );
     const isFocused = () => field.evaluate((el) => el === document.activeElement);
     await closeCard();
     await context.grantPermissions(['geolocation']);
@@ -6493,12 +6486,12 @@ if (runsPart(2) && isPlaceSearchShown) {
     } else {
       await buttonTap(field, async () => (await cancel.count()) > 0);
       await context.setGeolocation({ longitude, latitude: latitude + 0.045, accuracy: 20 });
-      await page.waitForTimeout(3000);
+      const gone = await until(nearCount, (count) => count === 0, 10000);
       const held = await firstCard();
       check(
         'with the field raised, routes near leaving keep their sheet, the field focused',
-        held === 'near' && (await isFocused()) && (await cancel.count()) > 0,
-        `${held}, focused ${await isFocused()}`,
+        gone === 0 && held === 'near' && (await isFocused()) && (await cancel.count()) > 0,
+        `${gone} near, ${held}, focused ${await isFocused()}`,
       );
       await buttonTap(cancel, async () => (await cancel.count()) === 0);
       const letGo = await until(firstCard, (card) => card === 'explore', 8000);
@@ -6509,12 +6502,12 @@ if (runsPart(2) && isPlaceSearchShown) {
       );
       await buttonTap(field, async () => (await cancel.count()) > 0);
       await context.setGeolocation({ longitude, latitude, accuracy: 20 });
-      await page.waitForTimeout(3000);
+      const come = await until(nearCount, (count) => count > 0, 10000);
       const kept = await firstCard();
       check(
         '  and routes near coming keep Ways to explore while the field is raised',
-        kept === 'explore' && (await isFocused()),
-        `${kept}, focused ${await isFocused()}`,
+        come > 0 && kept === 'explore' && (await isFocused()),
+        `${come} near, ${kept}, focused ${await isFocused()}`,
       );
       await buttonTap(cancel, async () => (await cancel.count()) === 0);
       const back = await until(firstCard, (card) => card === 'near', 8000);

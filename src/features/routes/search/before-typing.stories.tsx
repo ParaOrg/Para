@@ -4,7 +4,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { BeforeTyping } from './before-typing';
 import { resultId } from './place-search-results';
-import { rowOfRecentPick, withoutRecentPick, type RecentPick } from './recent-picks';
+import { listRecentPicks, withoutRecentPick, type RecentPick } from './recent-picks';
 import { useBeforeTyping } from './use-before-typing';
 import type { LandmarksState } from './use-landmarks';
 import type { RecentPicks } from './use-recent-picks';
@@ -105,6 +105,8 @@ interface HarnessProps {
   landmarks?: LandmarksState;
   /** A field above, taking the keys as the page's does (↑↓, ↵, Delete). */
   hasField?: boolean;
+  /** The map not made yet and no fix: the chips have nowhere to list near. */
+  isMapLoading?: boolean;
   onPick: () => void;
 }
 
@@ -113,16 +115,14 @@ function Harness({
   recents: start,
   landmarks = LANDMARKS,
   hasField = false,
+  isMapLoading = false,
   onPick,
 }: HarnessProps) {
   const fieldRef = useRef<HTMLInputElement>(null);
   const [recents, setRecents] = useState(start);
   const [notice, setNotice] = useState('');
   const picks: RecentPicks = {
-    listed: recents.flatMap((recent) => {
-      const row = rowOfRecentPick(recent, byId);
-      return row ? [{ recent, row }] : [];
-    }),
+    listed: listRecentPicks(recents, byId),
     notice,
     remember: () => undefined,
     forget: (recent) => {
@@ -142,7 +142,10 @@ function Harness({
     hotspots: HOTSPOTS,
     recents: picks,
     landmarks: { state: landmarks, ask: () => undefined, retry: () => undefined },
-    chipFrom: () => [121.0527, 14.6225],
+    whereNow: () => null,
+    centreNow: () => (isMapLoading ? null : [121.0527, 14.6225]),
+    whereFix: null,
+    canListNear: !isMapLoading,
     onPick,
     focusField: () => fieldRef.current?.focus(),
   });
@@ -355,5 +358,34 @@ export const ByKeyboard: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(canvas.queryByRole('listbox')).toBeNull();
     await expect(field).toHaveFocus();
+  },
+};
+
+/** Before the map is made: each chip says why it does nothing yet, and a tap lists nothing. */
+export const MapLoading: Story = {
+  args: { isMapLoading: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const malls = canvas.getByRole('button', { name: 'Malls' });
+    await expect(malls).toHaveAttribute('aria-disabled', 'true');
+    await expect(malls).toHaveAccessibleDescription('The map is still loading.');
+    await userEvent.click(malls);
+    await expect(malls).toHaveAttribute('aria-pressed', 'false');
+    await expect(canvas.getByRole('listbox', { name: 'Recents' })).toBeVisible();
+  },
+};
+
+/** A ✕ pressed from the keyboard hands focus to the next ✕, then the one before, then the field. */
+export const RemoveByKeyboard: Story = {
+  args: { hasField: true, recents: THREE.slice(0, 2) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const remove = (name: RegExp) => canvas.getByRole('button', { name });
+    remove(/^Remove from recent: Araneta/).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(remove(/^Remove from recent: SM North EDSA/)).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('textbox', { name: 'Search' })).toHaveFocus();
+    await expect(canvas.queryByRole('listbox')).toBeNull();
   },
 };

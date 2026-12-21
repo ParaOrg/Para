@@ -4,12 +4,14 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/search-chips-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import {
   MAX_CHIP_PLACES,
   chipPlaces,
   rowOfChipPlace,
 } from '../../src/features/routes/search/search-chips.ts';
+import { searchableLandmarks } from '../../src/features/routes/model/landmark-search.ts';
 
 const box = (id, name, at, extra = {}) => ({
   id,
@@ -25,9 +27,8 @@ const box = (id, name, at, extra = {}) => ({
   ...extra,
 });
 
-const mark = (id, name, kind, at) => ({
-  landmark: { id, name, kind, point: at, reach: [at], aliases: [] },
-});
+const mark = (id, name, kind, at, aliases = []) =>
+  searchableLandmarks([{ id, name, kind, point: at, reach: [at], aliases }])[0];
 
 const CUBAO = [121.0527, 14.6225];
 const FAIRVIEW = [121.06, 14.733];
@@ -110,4 +111,57 @@ test('a place opens as its result row does: a box its card, a landmark its route
   assert.equal(row.match.place.hotspots[0].id, 's-lrt');
   const [mall] = chipPlaces('malls', HOTSPOTS, LANDMARKS, CUBAO);
   assert.equal(rowOfChipPlace(mall).type, 'landmark');
+});
+
+test("a landmark that is one of Para's stations is listed once, as Para's", () => {
+  const mrt = box('s-mrt-cubao', 'MRT-3 Cubao Station', [121.051071, 14.61947], {
+    informal: 'Cubao',
+    line: 'MRT-3',
+  });
+  const lrt = box('s-lrt-cubao', 'LRT-2 Araneta Center - Cubao Station', [121.052596, 14.622701], {
+    informal: 'Cubao',
+    aliases: ['Araneta Center - Cubao'],
+    line: 'LRT-2',
+  });
+  // OpenStreetMap's two Cubao stations, as the landmark file has them.
+  const osm = [
+    mark('n11329697351', 'Araneta Center - Cubao', 'station', [121.05107, 14.61948], ['Cubao']),
+    mark('w184582280', 'Araneta Center - Cubao', 'station', [121.05291, 14.6228]),
+    mark('w82900131', 'Baliwag Transit Cubao', 'station', [121.04939, 14.6246]),
+  ];
+  assert.deepEqual(names(chipPlaces('stations', [mrt, lrt], osm, CUBAO)), [
+    'LRT-2 Araneta Center - Cubao Station',
+    'MRT-3 Cubao Station',
+    'Baliwag Transit Cubao',
+  ]);
+});
+
+test('a station listed twice would take a row of the 40: the twins are left out first', () => {
+  const stations = Array.from({ length: 45 }, (_, i) =>
+    box(`s${i}`, `Station ${i}`, [121 + i / 1000, 14.6], { line: 'LRT-1' }),
+  );
+  const twins = stations.map((station, i) =>
+    mark(`n${i}`, station.name, 'station', station.point.coordinates),
+  );
+  const places = chipPlaces('stations', stations, twins, [121, 14.6]);
+  assert.equal(places.length, 40);
+  assert.ok(places.every((place) => place.type === 'hotspot'));
+});
+
+test('over the published stations, no train station is listed twice', () => {
+  const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+  const { stops } = read('../../public/data/index.v6.json');
+  const { landmarks } = read('../../public/data/landmarks.v1.json');
+  const hotspots = stops.map((stop) => ({ ...stop, line: stop.line ?? null }));
+  const marks = searchableLandmarks(
+    landmarks.map((l) => ({ aliases: [], reach: [l.point], ...l })),
+  );
+  for (const from of [CUBAO, [120.9842, 14.5995], [121.0244, 14.5547]]) {
+    const listed = chipPlaces('stations', hotspots, marks, from);
+    const paraNames = new Set(
+      listed.flatMap((p) => (p.type === 'hotspot' ? [p.hotspot.informal ?? p.hotspot.name] : [])),
+    );
+    const twins = listed.filter((p) => p.type === 'landmark' && paraNames.has(p.landmark.name));
+    assert.deepEqual(names(twins), [], `from ${from}`);
+  }
 });
