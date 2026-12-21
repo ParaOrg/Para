@@ -377,11 +377,14 @@ export const MapLoading: Story = {
 
 /** A ✕ pressed from the keyboard hands focus to the next ✕, then the one before, then the field. */
 export const RemoveByKeyboard: Story = {
-  args: { hasField: true, recents: THREE.slice(0, 2) },
+  args: { hasField: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const remove = (name: RegExp) => canvas.getByRole('button', { name });
     remove(/^Remove from recent: Araneta/).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(remove(/^Remove from recent: SM North EDSA/)).toHaveFocus();
+    remove(/^Remove from recent: University/).focus();
     await userEvent.keyboard('{Enter}');
     await expect(remove(/^Remove from recent: SM North EDSA/)).toHaveFocus();
     await userEvent.keyboard('{Enter}');

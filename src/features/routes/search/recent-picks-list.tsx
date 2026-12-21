@@ -30,7 +30,8 @@ const hadFocus = (event: MouseEvent<HTMLButtonElement>) =>
  * The rows are a listbox of options alone, as the field's arrows need (aria-activedescendant), and
  * Delete takes off the row they are on. The ✕s are a list of their own after it, each a button in
  * the tab order, for a screen reader (a phone's has no Delete key) and the pointer: the two share
- * one grid's rows (subgrid), so each ✕ sits on its row whatever the rows' height. A button pressed
+ * one grid's rows (subgrid), so each ✕ sits on its row whatever the rows' height; the list takes
+ * no taps but the ✕s', so a tap beside one still picks its row. A button pressed
  * from the keyboard hands its focus on as it leaves: to the next ✕, else the one before, else the
  * field, never to the page.
  */
@@ -102,7 +103,7 @@ export function RecentPicksList(props: RecentPicksListProps) {
         </div>
         <ul
           aria-label="Remove a recent search"
-          className="col-start-1 row-span-full grid grid-rows-subgrid justify-self-end pr-3"
+          className="pointer-events-none col-start-1 row-span-full grid grid-rows-subgrid justify-self-end pr-3"
         >
           {listed.map(({ recent }, index) => (
             <li key={recent.key} className="flex items-center">
@@ -113,7 +114,7 @@ export function RecentPicksList(props: RecentPicksListProps) {
                 title="Remove from recent"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={(event) => handleForget(event, index)}
-                className="block size-6 rounded-full p-1 text-text-primary outline-none *:size-full hover:bg-bg-fill-secondary focus-visible:ring-2 focus-visible:ring-brand-surface"
+                className="pointer-events-auto block size-6 rounded-full p-1 text-text-primary outline-none *:size-full hover:bg-bg-fill-secondary focus-visible:ring-2 focus-visible:ring-brand-surface"
               >
                 <CrossIcon />
               </button>

@@ -55,7 +55,7 @@ export function CategoryChips({ picked, canListNear, onToggle }: CategoryChipsPr
               if (canListNear) onToggle(kind);
             }}
             className={cn(
-              'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm/5 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-inset aria-disabled:text-content-disabled',
+              'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm/5 font-semibold outline-none focus-visible:ring-2 focus-visible:ring-inset aria-disabled:text-text-quaternary',
               // The ring in the fill's own foreground, so it shows on the dark picked fill too.
               isPicked
                 ? 'bg-bg-fill-inverse text-text-on-fill focus-visible:ring-text-on-fill'
