@@ -7,6 +7,11 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The studio's own chunks and stylesheets (scripts/node/vite-plugins/studio-files.ts), hashed the
+# same way, behind its Access login: kept by the browser alone, never by a cache between.
+/studio/assets/*
+  Cache-Control: private, max-age=31536000, immutable
+
 # Every file. When several rules match a path their headers are all sent, so
 # nothing here may also appear in a rule below (a second nosniff or CSP would
 # be joined onto this one). Location stays this site's only: no frame or

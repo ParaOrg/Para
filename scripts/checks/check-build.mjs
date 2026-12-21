@@ -8,6 +8,7 @@
 //
 // Each proof is a file of its own under build/, numbered as they were listed:
 //   1  modules.mjs            no studio or contribute source, nor the beside rule, reaches the public page
+//   1b studio-files.mjs       what only the studio loads is under studio/, behind its login
 //   2  strings.mjs            no editor-only word in the public chunks
 //   3  packages.mjs           no Supabase client on the public page, no Capacitor anywhere
 //      development-only.mjs   no e2e switch and no window.__map in a built file
@@ -43,11 +44,13 @@ import { provePackages } from './build/packages.mjs';
 import { provePublicWorker } from './build/public-worker.mjs';
 import { proveRouteCardsWeight } from './build/route-cards-weight.mjs';
 import { proveStrings } from './build/strings.mjs';
+import { proveStudioFiles } from './build/studio-files.mjs';
 import { proveStylesheetOrder } from './build/stylesheet-order.mjs';
 import { proveWeight } from './build/weight.mjs';
 
 const PROOFS = [
   proveModules,
+  proveStudioFiles,
   proveStrings,
   provePackages,
   proveDevelopmentOnly,

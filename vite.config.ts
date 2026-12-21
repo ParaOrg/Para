@@ -21,6 +21,7 @@ import { maplibreWorkerWithThePage } from './scripts/node/vite-plugins/maplibre-
 import { onlyTheMapHasAManifest } from './scripts/node/vite-plugins/only-the-map-has-a-manifest.ts';
 import { previewPolicies } from './scripts/node/vite-plugins/preview-policies.ts';
 import { servedSource } from './scripts/node/vite-plugins/served-source.ts';
+import { studioFilesUnderStudio } from './scripts/node/vite-plugins/studio-files.ts';
 import { stylesheetsFirst } from './scripts/node/vite-plugins/stylesheets-first.ts';
 import { releaseMoment } from './src/features/published-map/release-day.ts';
 import { whatsNewSchema } from './src/features/published-map/whats-new-schema.ts';
@@ -76,6 +77,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     chunkModules(),
+    // The studio's own chunks and stylesheets in studio/assets/, behind its login.
+    studioFilesUnderStudio(),
     mapFileEarly(MAP_FILE_URL, EARLY_MAP_FILE),
     // The public map's loader, the jeepney and its words, drawn by index.html from its first paint.
     mapLoaderInPage(),

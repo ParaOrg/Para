@@ -213,6 +213,35 @@ test("on the Worker's workers.dev host, the editor and any page under it are Com
   assert.equal(await contributor.text(), 'the map');
 });
 
+const STUDIO_FILES = {
+  '/studio/assets/studio-abc.js': { body: 'the editor', type: 'text/javascript' },
+  '/studio/assets/studio-abc.css': { body: 'its styles', type: 'text/css' },
+};
+
+test("where the editor's page is shut, its built files are not found, never stored, and never read", async () => {
+  for (const host of [WORKERS_DEV, 'www.para.ph', 'para.ph.']) {
+    for (const path of Object.keys(STUDIO_FILES)) {
+      const binding = assets(STUDIO_FILES);
+      const response = await servePage(new Request(`https://${host}${path}`), binding);
+      assert.equal(response.status, 404, `${host}${path}`);
+      assert.equal(response.headers.get('cache-control'), 'no-store', `${host}${path}`);
+      assert.deepEqual(binding.asked, [], `${host}${path}`);
+    }
+  }
+});
+
+test('where Access guards the editor, and on a Preview, its built files are served as built', async () => {
+  for (const host of ['para.ph', WWW, 'staging-para.para-ph-info.workers.dev']) {
+    for (const [path, { body }] of Object.entries(STUDIO_FILES)) {
+      const binding = assets(STUDIO_FILES);
+      const response = await servePage(new Request(`https://${host}${path}`), binding);
+      assert.equal(response.status, 200, `${host}${path}`);
+      assert.equal(await response.text(), body, `${host}${path}`);
+      assert.deepEqual(binding.asked, [path], `${host}${path}`);
+    }
+  }
+});
+
 test("on the Worker's workers.dev host, a browser that kept the editor gets Coming soon, never a 304", async () => {
   const binding = assets(COMING_SOON, { etag: '"editor"', etagPath: '/studio/' });
   const request = new Request(`https://${WORKERS_DEV}/studio/`, {

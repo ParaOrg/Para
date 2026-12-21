@@ -7,8 +7,8 @@
  * (<name>-para.para-ph-info.workers.dev), the staging site among them, and a local server. The list
  * is of the map's hosts, not production's, so a name no one thought of (para.ph. with its trailing
  * dot) shows Coming soon. The contributor page (/contribute/) works as before on every host; the
- * editor (/studio/) is served only where a Cloudflare Access login guards it (below), and on every
- * Preview.
+ * editor (/studio/, its page and its files) is served only where a Cloudflare Access login guards
+ * it (below), and on every Preview.
  *
  * The map's installed copy (its offline worker, /sw.js) is retired there too: see
  * retiring-worker.ts.
@@ -101,6 +101,14 @@ const pageRequest = (url: URL | string, request: Request, headers = request.head
  */
 const isFileAddress = (pathname: string): boolean => /\.(?!html?$)[a-z0-9]+$/i.test(pathname);
 
+/**
+ * Whether a file under /studio/ is shut: the editor's own code is built there (studio/assets/,
+ * scripts/node/vite-plugins/studio-files.ts), so a host that shuts the editor's page shuts its
+ * files too, and only a host whose Access login guards /studio serves them.
+ */
+const isShutStudioFile = (pathname: string, hostname: string): boolean =>
+  pathname.startsWith(STUDIO_PAGE) && isFileAddress(pathname) && !STUDIO_HOSTS.includes(hostname);
+
 /** The request without its validators, so the files answer with the file and its type, not 304. */
 function unconditional(request: Request): Request {
   const headers = new Headers(request.headers);
@@ -111,15 +119,17 @@ function unconditional(request: Request): Request {
 
 /**
  * Any page address: the built file as usual. On the production site, /sw.js is the retiring
- * worker, the files that describe the map are not found, and a page that is not kept is answered
- * with Coming soon in its place, at the same address (200, not a redirect), so a link to / still
- * lands on it.
+ * worker, the files that describe the map are not found, and so are the editor's where its page is
+ * shut, and a page that is not kept is answered with Coming soon in its place, at the same address
+ * (200, not a redirect), so a link to / still lands on it.
  */
 export async function servePage(request: Request, assets: Assets): Promise<Response> {
   const url = new URL(request.url);
   if (!isComingSoonHost(url.hostname)) return assets.fetch(request);
   if (url.pathname === MAP_WORKER_PATH) return retiringWorkerResponse();
-  if (HIDDEN_FILES.includes(url.pathname)) return hiddenFileResponse();
+  if (HIDDEN_FILES.includes(url.pathname) || isShutStudioFile(url.pathname, url.hostname)) {
+    return hiddenFileResponse();
+  }
   let response = await assets.fetch(request);
   // A browser that kept the map's page asks with its validator: a 304 would show it that copy. A
   // file's 304, or any 200 that is not a page, is answered with this one fetch.
