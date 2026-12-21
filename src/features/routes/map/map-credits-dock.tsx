@@ -40,9 +40,8 @@ export function MapCreditsDock({
 }: MapCreditsDockProps) {
   // In the corner it stays put, over the sheet (z-20 to its z-10): a card at full height leaves
   // only a strip of 24 under the status bar, and the ⓘ, the licences' credit, must stay
-  // reachable; it then stands over the sheet's corner, left of its handle. The public map's
-  // place search bar starts in that corner too, so while it shows the ⓘ drops under it
-  // (`--search-drop`, 0 unless the page sets it); from @float the ⓘ is at the top right, clear.
+  // reachable; it then stands over the sheet's corner, left of its handle. From @float the ⓘ is at
+  // the top right.
   const isInCorner = corner === 'top-left';
   const y = isInCorner ? '0' : isDocked ? `max(var(--dock-y, 100%), ${HIGHEST})` : '100%';
   return (
@@ -60,7 +59,7 @@ export function MapCreditsDock({
         className={
           'pointer-events-auto absolute flex ' +
           (isInCorner
-            ? 'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem+var(--search-drop,0rem))] left-[calc(1rem+env(safe-area-inset-left))] ' +
+            ? 'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem)] left-[calc(1rem+env(safe-area-inset-left))] ' +
               '@float:top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem)] @float:right-[calc(1rem+env(safe-area-inset-right))] @float:left-auto'
             : 'bottom-full left-[calc(0.75rem+env(safe-area-inset-left))] @float:top-auto @float:bottom-[max(0.75rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))] @float:mb-0 ' +
               (isDocked
