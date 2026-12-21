@@ -1,8 +1,8 @@
 # 06: Grouped results
 
-Status: ready-for-agent after 01, 02, 04 and 05
+Status: ready-for-agent
 Type: task
-Blocked by: 01, 02, 04, 05. Open questions 1 and 2 in `../README.md`, recommended answers assumed.
+Blocked by: 01, 02, 03, 04, 05. Open questions 1 and 2 in `../README.md`, recommended answers assumed.
 Design: frames 3 and 12 (Figma `5385:2707`); the studio's `SearchResultRow` and `SearchGroupHeader` (moved by 02), `KeyHints` on a wide map.
 
 ## What to build

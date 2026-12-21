@@ -75,7 +75,7 @@ Rules for every ticket:
 
 - **The `SearchRow` union stays as it is.** Route matches are a list of their own beside it, so the studio's exhaustive switches (`groupOf`, `searchRowFacts`, `recentSearchOf`) need no new case.
 - **The studio's look and behaviour don't change.** Its stories and `tests/unit/studio-search-*-test.mjs` stay green untouched.
-- **Parts both searches draw move down, never get copied.** The Figma reuses the studio search's row, group header, key hints and icons, and the commuter needs its bold match and its recents' storage. The public page can't import the studio, so ticket 02 moves those to `routes/search/` (`git mv`, no behaviour change), and the studio imports them from there.
+- **Parts both searches draw move down, never get copied.** The Figma reuses the studio search's row, group header, key hints and icons, and the commuter needs its bold match and its recents' storage. The public page can't import the studio, so ticket 02 moves those to `routes/search/` (`git mv` for whole files, extracted where a file keeps the rest; no behaviour change), and the studio imports them from there.
 
 ## Risks
 
@@ -84,10 +84,19 @@ Rules for every ticket:
   - The resting field shows on the first screen now, not after a lazy load. Keep it a small component that imports no search code, and load the search (rows, sources, chips, recents) on first focus. Each search ticket's PR says the `shared` and opening weights before and after (the build prints them).
   - Go here loads as a lazy chunk on its first "Go here" (`app/public-map/lazy-parts.ts`), with `one-ride-options.ts` and its helpers.
 - **No TanStack Query on the public page.** Search and Go here read only the published map and the OpenStreetMap files, through the existing readers and hooks. `check-build.mjs` fails a build that carries TanStack Query to `/`.
-- **Long files.** `public-map-app.tsx` (343), `use-card-camera.ts` (326), `use-place-search.ts` (162) and `shared/ui/bottom-sheet.tsx` (394) are held at or under their lengths in `scripts/checks/long-files-baseline.json` and may not grow. New wiring goes in new files of 150 lines or less (`check:long-files` fails CI; it does not run on this PC).
-- **The sheet's new height.** "56 from the top" is no snap the sheets have today (`Snap` is `low`, `full` or a number; full leaves 24 under the safe area). The idle state is two different sheets, NearbySheet (a `BottomSheet`) and ExploreCards (its own sheet, `use-explore-sheet.ts`), and both need the field and the rise. Ticket 01 does this without growing `bottom-sheet.tsx` (a `header` slot and a numeric snap already exist).
-- **Area words.** The rows and the place card say "kind · area" ("Hintuan · Aurora Blvd, Quezon City"). Hotspots and landmarks carry no area today; the area index has each area's box and parent but no outline. Ticket 05 works it out on the phone, an approximation near borders (open question 6).
-- **The suites.** `tests/e2e/phone-test.mjs` finds the field as the combobox "Search places" and by `data-testid="place-search"`. Ticket 01 updates those lines; the suites run on CI only.
+- **Long files** (`scripts/checks/long-files-baseline.json`; each file may not pass its baseline, and the list only shrinks). New wiring goes in new files of 150 lines or less (`check:long-files` fails CI; it does not run on this PC). On staging today:
+
+  | File | Baseline | Now | Room |
+  | --- | --- | --- | --- |
+  | `app/public-map/public-map-app.tsx` | 343 | 343 | none: it may only shrink |
+  | `routes/search/use-place-search.ts` | 162 | 161 | 1 line |
+  | `routes/map/use-card-camera.ts` | 326 | 296 | 30 lines |
+  | `shared/ui/bottom-sheet.tsx` | 394 | 385 | 9 lines |
+
+- **The sheet's new height.** "56 from the top" is no snap the sheets have today (`Snap` is `low`, `full` or a number; full leaves 24 under the safe area). The idle state is two different sheets, NearbySheet (a `BottomSheet`) and ExploreCards (its own sheet, `use-explore-sheet.ts`), and both need the field and the rise. Ticket 01 does this without changing `bottom-sheet.tsx` (a `header` slot and a numeric snap already exist).
+- **The old bar's CSS variables.** `--sheet-float-top` and `--search-drop` are set only by `sheet-top-under-search.ts`, and read by `shared/ui/bottom-sheet.tsx` (which the studio's sheets use too), `map-credits-dock.tsx`, `map-view-corner.tsx`, `styles/map-frame.css` and three stories. Ticket 01 stops setting them (every reader falls back to 0); ticket 09 takes the readers out, on its own, with a check that the studio's sheets are unchanged.
+- **Area words.** The rows and the place card say "kind · area" ("Hintuan · Cubao, Quezon City"). Hotspots and landmarks carry no area today; the area index has each area's box and parent but no outline. Ticket 05 works it out on the phone, an approximation near borders (open question 6). It names a barangay and a city, never a street, though frame 3 draws one street name in a hintuan's words.
+- **The suites.** `tests/e2e/phone-test.mjs` and `loop-test.mjs` (about line 681, "Escape in place search over a place's card") find the field as the combobox "Search places". Both, and the suites' check for a search build, read the page root's flag `data-place-search="on"` (`public-map-app.tsx`), which must stay. Ticket 01 updates the field's name in both; the suites run on CI only.
 - **Releases.** Each ticket merges into `staging` alone; a release to `main` in the middle would show a half-built search. Open question 1.
 - **Privacy.** Recents are a list of places picked, kept on the phone (`localStorage`). They never leave it (ADR 0004), but the privacy page should say so (Launch v1 ticket 02).
 - **ADR 0014** (proposed, not accepted) would cut the index into tiles. Route search and Go here read the whole index, as the hotspots and lines do today; if 0014 is accepted, they move with the rest.
@@ -111,26 +120,34 @@ Rules for every ticket:
 
 Each is one pull request into `staging`, built by Opus unless it says otherwise, reviewed by another Opus session. Search first, then Go here.
 
-| # | Ticket | Status | Story | ds-reviewer |
-| --- | --- | --- | --- | --- |
-| 01 | [The field in the sheet and the desktop panel](issues/01-field-in-the-sheet.md) | ready-for-agent | Yes | Yes |
-| 02 | [Move the studio search's shared parts down to `routes/search`](issues/02-move-shared-search-parts.md) | ready-for-agent (Sonnet: a move, no behaviour change) | Moved stories only | No |
-| 03 | [Before typing: chips and recents](issues/03-chips-and-recents.md) | ready-for-agent after 01 and 02 | Yes | Yes |
-| 04 | [Routes in search](issues/04-routes-in-search.md) | ready-for-agent (the model now; its rows with 06) | No (model) | No |
-| 05 | [Area words for a row](issues/05-area-words.md) | ready-for-agent (model; open question 6 may change it) | No (model) | No |
-| 06 | [Grouped results](issues/06-grouped-results.md) | ready-for-agent after 01, 02, 04 and 05 | Yes | Yes |
-| 07 | [Search states: loading, failed, no match, location off](issues/07-search-states.md) | ready-for-agent after 06 | Yes | Yes |
-| 08 | [One place card](issues/08-place-card.md) | ready-for-agent after 06 | Yes | Yes |
-| GH 02 | [Go here: the options list](../go-here/issues/02-options-list.md) | ready-for-agent after 08 | Yes | Yes |
-| GH 05 | [Go here: honest walking (the dashed walks, the maps link)](../go-here/issues/05-honest-walking.md) | ready-for-agent | Yes | Yes |
-| GH 11 | [Go here: the trip from an option](../go-here/issues/11-go-here-trip.md) | ready-for-agent after GH 02 and GH 05 | Yes | Yes |
-| GH 03 | [Go here: other routes for this ride](../go-here/issues/03-other-routes-for-this-ride.md) | ready-for-agent after GH 11 | Updated | No |
-| GH 04 | [Go here: re-plan from here](../go-here/issues/04-replan-from-here.md) | ready-for-agent after GH 11 | Updated | No |
-| GH 10 | [Go here with location off: the ask and a picked start](../go-here/issues/10-location-off-and-picked-start.md) | ready-for-agent after GH 02 and 06 | Yes | Yes |
+| # | Ticket | Status | Blocked by | Story | ds-reviewer |
+| --- | --- | --- | --- | --- | --- |
+| 01 | [The field in the sheet and the desktop panel](issues/01-field-in-the-sheet.md) | ready-for-agent | – | Yes | Yes |
+| 02 | [Move the studio search's shared parts down to `routes/search`](issues/02-move-shared-search-parts.md) (Sonnet: a move, no behaviour change) | ready-for-agent | – | Moved stories only | No |
+| 03 | [Before typing: chips and recents](issues/03-chips-and-recents.md) | ready-for-agent | 01, 02 | Yes | Yes |
+| 04 | [Routes in search](issues/04-routes-in-search.md) (the matcher; its rows come with 06) | ready-for-agent | – | No (pure) | No |
+| 05 | [Area words for a row](issues/05-area-words.md) (open question 6 may change its source) | ready-for-agent | – | No (pure) | No |
+| 06 | [Grouped results](issues/06-grouped-results.md) | ready-for-agent | 01, 02, 03, 04, 05 | Yes | Yes |
+| 07 | [Search states: loading, failed, no match, location off](issues/07-search-states.md) | ready-for-agent | 06 | Yes | Yes |
+| 08 | [One place card](issues/08-place-card.md) | ready-for-agent | 03, 05, 06 | Yes | Yes |
+| 09 | [Remove the old search bar's CSS variables](issues/09-remove-search-bar-variables.md) (a refactor) | ready-for-agent | 01 | Updated | No |
+| GH 02 | [Go here: the options list](../go-here/issues/02-options-list.md) | ready-for-agent | 08 | Yes | Yes |
+| GH 05 | [Go here: honest walking (the dashed walks, the maps link)](../go-here/issues/05-honest-walking.md) | ready-for-agent | – | Yes | Yes |
+| GH 11 | [Go here: the trip from an option](../go-here/issues/11-go-here-trip.md) | ready-for-agent | GH 02, GH 05 | Yes | Yes |
+| GH 03 | [Go here: other routes for this ride](../go-here/issues/03-other-routes-for-this-ride.md) | ready-for-agent | GH 11 | Updated | No |
+| GH 04 | [Go here: re-plan from here](../go-here/issues/04-replan-from-here.md) | ready-for-agent | GH 11 | Updated | No |
+| GH 10 | [Go here with location off: the ask and a picked start](../go-here/issues/10-location-off-and-picked-start.md) | ready-for-agent | GH 02, 03, 06 | Yes | Yes |
 
 Go here's ticket 01 (finding and ranking) is built (2026-12-10). Its Phase 2 (06, 07: the get-off countdown and reminder) and its later items (08, 09) stay after launch.
 
-**What can run side by side** (at most about four builders, each owning its folders): 01 (`app/public-map`, the sheets), 02 (`studio/maps` → `routes/search`), 04 and 05 (`routes/model`, pure), and GH 05 (`routes/map`, `routes/model`). Then 03, 06, 07 and 08 in order, since they share `routes/search`. Then the Go here tickets.
+**What can run side by side** (at most about four builders; no two edit the same file at once):
+
+- **01** owns `app/public-map/` and the first cards' sheets, and adds `routes/search/commuter-search-field.tsx`.
+- **02** moves files from `studio/maps/` into `routes/search/`.
+- **04** adds `routes/search/route-search.ts`; **05** adds `routes/search/area-words.ts`.
+- **GH 05** owns `routes/map/go-here-walks*` and `routes/cards/open-in-maps-link.tsx`.
+
+01, 02, 04 and 05 all add to `routes/search/`, but each only new files, and none edits another's. The one shared file is `routes/search/use-place-search.ts`, which only 01 may change in that wave. Then 03, 06, 07 and 08 in order, since they change the same search files; 09 any time after 01, apart from 01's own files. Then the Go here tickets.
 
 ## Open questions for the owner (each with a recommendation)
 
@@ -148,5 +165,6 @@ Not on the Figma page or in the decisions above, so not built until answered. Ea
 10. **Re-plan from here with location off.** Recommended: it runs the location ask (frame 9a), and with a refusal, the picked start (frame 9b).
 11. **Routes near's street walk.** With nothing open, a route near's walk follows the streets (`geo/street-walk.ts`), while Go here's walks are straight dashed lines (decision 22). Recommended: keep the two as decided for launch; the map then shows two walk looks for two features.
 12. **The Go here trip's ✕** (frame 11 draws it, and doesn't say where it leads). Recommended: it closes Go here, back to the place card. "Other routes for this ride" is the way back to the list.
+13. **A wide map with a card open: does the field stay at the panel's top?** Frame 7 hides the field under a card on a phone; frame 12 doesn't draw a card on a wide map. Recommended: on a wide map the field stays at the panel's top, over the card, as the bar stays over the cards today.
 
 ## Comments

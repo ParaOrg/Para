@@ -40,7 +40,7 @@ Everything that must be true before Coming soon is lifted. Status as read from t
 | 10 | **Two-factor and recovery codes** on every account | Owner | Unticked (`docs/operations.md`, Account safety checklist) | [100k 07](../ready-for-100k/issues/07-owner-launch-settings.md) |
 | 11 | **Search Console** has a Domain property for `para.ph`, checked by a DNS TXT record | Owner | Unknown (an optional step, O14) | [para-ph-domain O14](../para-ph-domain/README.md) |
 | 12 | **`staging` is tested as a whole** before the release: `npm run check` and every browser suite, on CI | Opus | Each release | `docs/agents/how-we-work.md` |
-| 13 | **Commuter search**: the field in the sheet, chips and recents, routes in search, grouped results and their states, one place card | Opus (02: Sonnet) | Planned 2026-12-21; tickets 01 to 08 ready-for-agent. The privacy page (item 3) says recent searches stay on the phone | [commuter-search](../commuter-search/README.md) |
+| 13 | **Commuter search**: the field in the sheet, chips and recents, routes in search, grouped results and their states, one place card | Opus (02: Sonnet) | Planned 2026-12-21; tickets 01 to 09 ready-for-agent. The privacy page (item 3) says recent searches stay on the phone | [commuter-search](../commuter-search/README.md) |
 | 14 | **Go here**: the options list, honest walking, the trip from an option, other routes, re-plan, location off | Opus | Ticket 01 built (2026-12-10); 02, 03, 04, 05, 10 and 11 ready-for-agent, after item 13's ticket 08 | [go-here](../go-here/README.md) |
 
 Not launch blockers, tracked here so they are not lost:

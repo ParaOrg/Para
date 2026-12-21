@@ -1,6 +1,6 @@
 # 11: The trip from an option
 
-Status: ready-for-agent after 02 and 05
+Status: ready-for-agent
 Type: task
 Blocked by: 02, 05. Open questions 8, 9 and 12 in `../../commuter-search/README.md`, recommended answers assumed.
 Design: frame 11 (Figma `5385:2707`, [open](https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/Para-Po?node-id=5385-2707)).

@@ -1,6 +1,6 @@
 # 07: Search states: loading, failed, no match, location off
 
-Status: ready-for-agent after 06
+Status: ready-for-agent
 Type: task
 Blocked by: 06
 Design: frames 4a, 4b and 5 (Figma `5385:2707`); the parts `SkeletonRow` and `LocationOffNotice`.

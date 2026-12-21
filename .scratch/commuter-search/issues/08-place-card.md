@@ -1,8 +1,8 @@
 # 08: One place card
 
-Status: ready-for-agent after 06
+Status: ready-for-agent
 Type: task
-Blocked by: 06 (and 05 for the area words). Open questions 4 and 5 in `../README.md`, recommended answers assumed.
+Blocked by: 03, 05, 06. Open questions 4 and 5 in `../README.md`, recommended answers assumed.
 Design: frame 6 (Figma `5385:2707`); the landmark pin, Button (Primary, full width), the Hintuan and Terminal icons.
 
 ## What to build

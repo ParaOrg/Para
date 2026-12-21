@@ -1,6 +1,7 @@
 # 05: Honest walking
 
-Status: ready-for-agent (the walk's words and the maps link are built; the map's dashed walks and the button now)
+Status: ready-for-agent
+Built already: the walk's words and the maps link (2026-12-10).
 Type: task
 Blocked by: none. Open question 9 in `../../commuter-search/README.md` (where the walking icon goes).
 Design: frame 11 (Figma `5385:2707`, [open](https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/Para-Po?node-id=5385-2707)).

@@ -1,6 +1,6 @@
 # 04: Re-plan from here
 
-Status: ready-for-agent after 11
+Status: ready-for-agent
 Type: task
 Blocked by: 11. Open question 10 in `../../commuter-search/README.md` (location off), recommended answer assumed.
 Design: frame 11 (Figma `5385:2707`): "Re-plan from here", a plain row with a chevron.

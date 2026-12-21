@@ -1,6 +1,6 @@
 # 02: The options list
 
-Status: ready-for-agent after commuter search 08
+Status: ready-for-agent
 Type: task
 Blocked by: 01 (built), commuter search 08 (the place card's "Go here"). Open questions 1, 8 and 9 in `../../commuter-search/README.md`, recommended answers assumed.
 Design: frames 8, 8b and 10 (Figma `5385:2707`, [open](https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/Para-Po?node-id=5385-2707)); the parts `FromToBox` and `GoHereOption`.

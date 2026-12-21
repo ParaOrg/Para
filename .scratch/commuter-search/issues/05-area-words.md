@@ -1,14 +1,16 @@
 # 05: Area words for a row
 
-Status: ready-for-agent (model; open question 6 in `../README.md` may change the source)
+Status: ready-for-agent
 Type: task
-Blocked by: none
+Blocked by: none. Open question 6 in `../README.md` may change the source.
 
 ## What to build
 
 Rows and the place card say "kind · area" (frames 3 and 6):
-- "Hintuan · Aurora Blvd, Quezon City"
+- "Hintuan · Cubao, Quezon City"
 - "Mall · Cubao, Quezon City"
+
+Frame 3 also draws a street name in a hintuan's words ("Hintuan · Aurora Blvd, Quezon City"). A barangay's box can't give a street, so this ticket gives the barangay and city only.
 - "University · Sampaloc, Manila"
 
 Today a hotspot and a landmark carry no area. An area row already has its own words (`areaDetail`: "Barangay · Quezon City").

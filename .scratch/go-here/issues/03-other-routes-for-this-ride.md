@@ -1,6 +1,6 @@
 # 03: Other routes for this ride
 
-Status: ready-for-agent after 11
+Status: ready-for-agent
 Type: task
 Blocked by: 11
 Design: frame 11 (Figma `5385:2707`): "Other routes for this ride", a plain row with a chevron.

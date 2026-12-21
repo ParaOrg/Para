@@ -1,8 +1,8 @@
 # 04: Routes in search
 
-Status: ready-for-agent (the model now; its rows are drawn by 06)
+Status: ready-for-agent
 Type: task
-Blocked by: none for the model. The group's rows come with 06; the pick needs 01.
+Blocked by: none. Its rows are drawn by 06; the pick and Recents come with 06 and 03.
 Design: frame 3's Routes group and frame 7 (Figma `5385:2707`).
 
 ## What to build

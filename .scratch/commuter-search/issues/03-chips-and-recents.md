@@ -1,6 +1,6 @@
 # 03: Before typing: chips and recents
 
-Status: ready-for-agent after 01 and 02
+Status: ready-for-agent
 Type: task
 Blocked by: 01, 02. Open question 3 in `../README.md`, recommended answer assumed.
 Design: frame 2 (Figma `5385:2707`); the parts `CategoryChip` and the studio's `SearchResultRow`; the history icon from Icons.
@@ -26,8 +26,10 @@ With the field focused and nothing typed, the raised sheet shows two things.
   - a list that can't be read or doesn't parse reads as none (`console.warn`, never an empty catch);
   - a hotspot or route no longer on the published map is left out.
 - **A row:** the history icon, the name, "kind · area" under it (frame 2: "LRT-2 station · Quezon City", "Route · Jeep"), and ✕ named "Remove from recent: {name}".
+- The detail is kept as the row said it when picked; before ticket 05 lands that is the kind alone.
 - "Recents" heading with "Clear" on its right. Each says what it did in the live region.
-- A recent tapped opens what it names as a result row does (ticket 08's place card, or a route's cards).
+- A recent tapped opens what it names as a result row opens it today: a Para place its HintuanCard, a landmark its routes near here, an area its outline, a street its camera. Ticket 08 later points every one at the place card; ticket 06 adds routes, which open their cards.
+- Until 06 lands, only today's kinds of pick are added; a route joins Recents with 06.
 
 **Keys:** ↑↓ move through the recents as through results, Delete removes the one on, as the studio's recents do (`search-keys.ts`).
 
