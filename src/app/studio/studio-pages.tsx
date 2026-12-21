@@ -14,8 +14,12 @@ interface StudioPagesProps {
   children: ReactNode;
 }
 
-/** The line under the error screen's heading: a stand-in until the owner writes it. */
-const PAGE_ERROR_DESCRIPTION = 'Check your signal, then try again.';
+/**
+ * The line under the error screen's heading: a stand-in until the owner writes it. The page's code
+ * sits behind the studio's login, so a sign-in that has run out fails its fetch as no signal would.
+ */
+const PAGE_ERROR_DESCRIPTION =
+  'Check your signal, then try again. If it still fails, reload the page to sign in again.';
 
 /** How long after the studio opens the page's chunk is fetched ahead. */
 const PRELOAD_AFTER_MS = 3000;

@@ -25,16 +25,17 @@ them) and a local server's, so on `para.ph`, `www.para.ph`, `www.para-commute.or
   destination for each host). On the Worker's own `para.para-ph-info.workers.dev`, `www.para.ph` and any
   other Coming soon host the Worker shows Coming soon itself, so the editor stays shut there even if
   Access's switch for that address is off or changed. A host joins `STUDIO_HOSTS` only once Access guards
-  its `/studio`. The bare `para-commute.org` never reaches the Worker: a zone rule redirects it. Its scripts
-  under `/assets/` stay readable by their hashed names, which the code in this public repository gives away
-  anyway (`.scratch/studio-private/README.md`).
+  its `/studio`. The bare `para-commute.org` never reaches the Worker: a zone rule redirects it. The
+  editor's own scripts, stylesheets and workers are built under `/studio/assets/`
+  (`scripts/node/vite-plugins/studio-files.ts`), so the same login guards them; only what it shares with the map and the contributor page is in `/assets/`.
+  On a host that keeps the editor shut, a file under `/studio/` is not found (404, `no-store`).
 - **`/sw.js`** is the retiring worker (`src/retiring-worker.ts`): a phone that installed the map finds it at
   its next update check, and it deletes the map's stores, removes itself and reloads the map's open tabs
   onto Coming soon. The contributor page's worker and stores, and the editor's open tabs, are left alone.
 - **`/whats-new.json`**, the release notes, which describe the map, is not found (404, `no-store`). Only the
   map's page reads it, and the retiring worker deletes the store an installed map kept it in.
-- **Files** (scripts, styles, pictures, `/data/`, `/robots.txt`) and `/api/*` are served as on any host, with
-  one read of `dist/` each. Every address is a Worker request, the files' too (`docs/operations.md`,
+- **Files** (scripts, styles, pictures, `/data/`, `/robots.txt`) and `/api/*` are served as on any host, but
+  for the editor's under `/studio/` where it is shut (above), with one read of `dist/` each. Every address is a Worker request, the files' too (`docs/operations.md`,
   Costs and limits).
 - **The studio's Public map panel** frames `/?studio-public=1`, so on production it shows Coming soon:
   Coming soon may be framed by its own site, never by another. Check the published map in that panel on

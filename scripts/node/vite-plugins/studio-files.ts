@@ -2,23 +2,22 @@ import { relative, resolve } from 'node:path';
 
 import type { Plugin, Rolldown } from 'vite';
 
-/**
- * The studio's own built files in studio/assets/, beside its page, so the Cloudflare Access login
- * on /studio guards its code as well as its page (docs/operations.md). In assets/ anyone could
- * download the editor from para.ph without signing in.
- *
- * A chunk goes there when the studio's page reaches its modules and no other entry reaches any of
- * them: the public map, the contributor page and MapLibre's worker load assets/ only, and on
- * para.ph a file under /studio/ answers them with the login. So what the studio shares with them
- * (React, MapLibre, the shared code, the route cards) stays in assets/; it is public anyway. A
- * chunk's stylesheet goes where the chunk goes. Fonts and pictures stay in assets/: they hold no
- * code. scripts/checks/build/studio-files.mjs proves the result from the manifest.
- */
 const STUDIO_PAGE = 'studio/index.html';
 const STUDIO_FOLDER = 'studio/assets';
 const SHARED_FOLDER = 'assets';
 
 const slash = (path: string): string => path.replaceAll('\\', '/');
+
+/** Whether a module is the studio's own source: src/app/studio/ or src/features/studio/. */
+export const isStudioSource = (id: string): boolean =>
+  /\/src\/(app|features)\/studio\//.test(slash(id));
+
+/**
+ * Where a Web Worker's files go. Vite builds each worker apart from the page, so the page's module
+ * graph does not cover it: a worker holding the studio's own source is the studio's.
+ */
+export const workerFileName = (chunk: { moduleIds: readonly string[] }): string =>
+  `${chunk.moduleIds.some(isStudioSource) ? STUDIO_FOLDER : SHARED_FOLDER}/[name]-[hash].js`;
 
 /** The links of a module the walk follows: its static and its lazy imports. */
 interface ModuleLinks {
@@ -61,6 +60,20 @@ export function isStudioOnly(
 const namesStudioPage = (input: Rolldown.InputOption | undefined): boolean =>
   (typeof input === 'string' ? [input] : Object.values(input ?? {})).includes(STUDIO_PAGE);
 
+/**
+ * The studio's own built files in studio/assets/, beside its page, so the Cloudflare Access login
+ * on /studio guards its code as well as its page (docs/operations.md). In assets/ anyone could
+ * download the editor from para.ph without signing in.
+ *
+ * A chunk goes there when the studio's page reaches its modules and no other entry reaches any of
+ * them: the public map, the contributor page and MapLibre's worker load assets/ only, and on
+ * para.ph a file under /studio/ answers them with the login. So what the studio shares with them
+ * (React, MapLibre, the shared code, the route cards) stays in assets/; it is public anyway. A
+ * chunk's stylesheet goes where the chunk goes. A Web Worker of the studio's own (the store search,
+ * built by Vite on its own) goes there too; MapLibre's worker is a chunk of the page's build
+ * (maplibre-worker.ts) and follows the rule above. Fonts and pictures stay in assets/: they hold
+ * no code. scripts/checks/build/studio-files.mjs proves the result from the built files.
+ */
 export function studioFilesUnderStudio(): Plugin {
   let root = process.cwd();
   let studioReaches = new Set<string>();
@@ -99,10 +112,18 @@ export function studioFilesUnderStudio(): Plugin {
             },
           },
         },
+        worker: {
+          rolldownOptions: {
+            output: { entryFileNames: workerFileName, chunkFileNames: workerFileName },
+          },
+        },
       };
     },
     configResolved(config) {
       root = config.root;
+    },
+    buildStart() {
+      studioFacades.clear();
     },
     // The whole module graph is known here, before any chunk is named.
     buildEnd(error) {
