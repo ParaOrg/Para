@@ -48,11 +48,12 @@ const directionsOf = (r) =>
     route: r,
   }));
 const hotspots = [cubao, divisoria];
+const NONE = [];
 const r1 = route('r1', cubao, divisoria, { signboard: 'Quiapo Via Espana' });
 const r2 = route('r2', divisoria, cubao, { mode: 'bus' });
 const loop = route('r3', null, null, { signboard: 'UP Ikot', isLoop: true });
 const directions = [...directionsOf(r1), ...directionsOf(r2), ...directionsOf(loop)];
-const ids = (query, picks) =>
+const ids = (query, picks = NONE) =>
   searchRoutes(query, directions, hotspots, picks).map((m) => m.routeId);
 
 test('a route is found by either end informal name', () => {
@@ -61,7 +62,7 @@ test('a route is found by either end informal name', () => {
 });
 
 test('a route is found by an alias of an end, and the alias is the matched name', () => {
-  const [match] = searchRoutes('araneta', directions, hotspots);
+  const [match] = searchRoutes('araneta', directions, hotspots, NONE);
   assert.equal(match.matchedTerm, 'Araneta Center');
   assert.deepEqual(ids('araneta'), ['r1', 'r2']);
 });
@@ -81,10 +82,10 @@ test('accents and a small typo are ignored', () => {
 });
 
 test('a route is one row whatever its directions, and a loop counts one', () => {
-  const rows = searchRoutes('cubao', directions, hotspots);
+  const rows = searchRoutes('cubao', directions, hotspots, NONE);
   assert.equal(rows.length, 2);
   assert.equal(rows[0].directionCount, 2);
-  assert.equal(searchRoutes('ikot', directions, hotspots)[0].directionCount, 1);
+  assert.equal(searchRoutes('ikot', directions, hotspots, NONE)[0].directionCount, 1);
 });
 
 test('a mode the filter hides is left out', () => {
@@ -92,22 +93,45 @@ test('a mode the filter hides is left out', () => {
   assert.deepEqual(ids('cubao', ['train']), []);
 });
 
-test('rows rank by match quality, then name', () => {
-  // "cubao" whole-matches both routes' end; the whole name "Cubao – Divisoria" starts with it too.
-  const a = searchRoutes('divisoria', directions, hotspots).map((m) => m.name);
+test('rows rank by match quality before name', () => {
+  // The better match (the signboard starts with the query) has the later name.
+  const startsWith = route('r4', cubao, divisoria, { signboard: 'Pasay Loop' });
+  startsWith.name = 'Zeta – Yankee';
+  const insideWord = route('r5', cubao, divisoria, { signboard: 'Via Pasay' });
+  insideWord.name = 'Alpha – Beta';
+  const own = [...directionsOf(insideWord), ...directionsOf(startsWith)];
+  const rows = searchRoutes('pasay', own, hotspots, NONE);
   assert.deepEqual(
-    a,
-    [...a].sort((x, y) => x.localeCompare(y)),
+    rows.map((m) => [m.routeId, m.quality]),
+    [
+      ['r4', 'start'],
+      ['r5', 'word'],
+    ],
   );
-  const rows = searchRoutes('ikot', directions, hotspots);
-  assert.equal(rows[0].quality, 'word');
   assert.deepEqual(ids(''), []);
 });
 
+test('equal matches rank by name', () => {
+  const names = searchRoutes('divisoria', directions, hotspots, NONE).map((m) => m.name);
+  assert.deepEqual(
+    names,
+    [...names].sort((x, y) => x.localeCompare(y)),
+  );
+});
+
+test('a mode with no vehicle says Route, as the kind words do', () => {
+  const tricycle = directionsOf(route('r6', cubao, divisoria, { mode: 'tricycle' }));
+  const [row] = searchRoutes('cubao', tricycle, hotspots, NONE);
+  assert.equal(routeDetail(row), 'Route · 2 directions');
+});
+
 test('a row says its mode and its directions', () => {
-  const [row] = searchRoutes('cubao divisoria', directions, hotspots);
+  const [row] = searchRoutes('cubao divisoria', directions, hotspots, NONE);
   assert.equal(routeDetail(row), 'Jeep · 2 directions');
-  assert.equal(routeDetail(searchRoutes('ikot', directions, hotspots)[0]), 'Jeep · 1 direction');
+  assert.equal(
+    routeDetail(searchRoutes('ikot', directions, hotspots, NONE)[0]),
+    'Jeep · 1 direction',
+  );
 });
 
 test('over the published index a query answers within 5 ms', () => {
@@ -117,7 +141,7 @@ test('over the published index a query answers within 5 ms', () => {
   const queries = ['cubao', 'divisoria', 'fairveiw', 'sm north', 'ikot', 'e'];
   const rounds = [0, 1, 2].map(() => {
     const started = performance.now();
-    for (const query of queries) searchRoutes(query, file.directions, file.hotspots);
+    for (const query of queries) searchRoutes(query, file.directions, file.hotspots, NONE);
     return (performance.now() - started) / queries.length;
   });
   const perQueryMs = Math.min(...rounds);

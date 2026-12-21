@@ -1,6 +1,6 @@
 import { MODE_LABEL } from '../cards/route-modes';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
-import { NO_PICKS, passesModePicks, type ModePicks } from '../model/mode-filter';
+import { passesModePicks, type ModePicks } from '../model/mode-filter';
 import { foldForSearch, matchFolded, qualityRank, type MatchQuality } from '../model/place-search';
 import type { Direction } from '../model/routes';
 import { vehicleOf, type Vehicle } from '../model/vehicles';
@@ -45,7 +45,7 @@ export function searchRoutes(
   query: string,
   directions: readonly Direction[],
   hotspots: readonly Hotspot[],
-  picks: ModePicks = NO_PICKS,
+  picks: ModePicks,
 ): RouteMatch[] {
   const foldedQuery = foldForSearch(query);
   if (foldedQuery === '') return [];
@@ -82,5 +82,5 @@ export function searchRoutes(
 /** A row's line under its name: the mode's label and the directions, "Jeep · 2 directions". */
 export function routeDetail({ vehicle, directionCount }: RouteMatch): string {
   const count = `${directionCount} ${directionCount === 1 ? 'direction' : 'directions'}`;
-  return vehicle ? `${MODE_LABEL[vehicle]} · ${count}` : count;
+  return `${vehicle ? MODE_LABEL[vehicle] : 'Route'} · ${count}`;
 }
