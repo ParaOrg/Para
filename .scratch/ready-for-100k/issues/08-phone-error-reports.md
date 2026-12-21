@@ -16,7 +16,7 @@ Either way, a report never carries the commuter's location, the route they looke
 
 ## Answer
 
-**Decision: B, our own error reports** (the owner, 2026-12-16). No Sentry, no new company, no new npm package. The plan and its tickets are in [`.scratch/error-reports/`](../../error-reports/spec.md).
+**Decision: B, our own error reports** (the owner, 2026-12-16). No Sentry, no new company, no new npm package. The plan and its tickets are in [`.scratch/error-reports/`](../../error-reports/spec.md). On 2026-12-22 the owner made them a launch need: live before Coming soon lifts on `para.ph` (`.scratch/launch-v1/spec.md`).
 
 Why now: a trackpad pinch on the owner's laptop broke the map for every Windows touchpad user, and nobody reported it. Most commuters are on budget Android phones, where a failure is seen by the commuter alone.
 
@@ -24,10 +24,11 @@ In short:
 
 - **Where:** `POST /api/errors` on the site's own Worker, `para`, beside `/api/report`. Same origin as every page, so no CORS and no change to the content policies; deployed by `deploy.yml` as it is.
 - **Kept in:** Workers Analytics Engine, dataset `para_errors` (previews: `para_errors_preview`), for three months, then gone. Counts by fingerprint, and the newest examples, are SQL queries.
-- **Limits:** 10 requests a minute per sender (a Rate Limiting binding; the address is never stored), 8 KB a request, at most 5 notes a request and 3 requests a visit, bots and other sites refused, and a WAF rule, made and left off, as the emergency stop.
-- **On the phone:** one small module in `src/shared/lib/`, about 1 kB gzipped, off in development. It listens to `error`, `unhandledrejection`, the error boundary and the map's own failures (a map that could not be made, its style, WebGL lost and not restored, nothing drawn), dedupes per visit and sends with `sendBeacon`.
-- **Read by the owner:** an hourly workflow opens an alarm issue when an error is new or spikes, and a weekly digest issue, with the watch's issue code (ticket 04).
+- **Limits:** 10 requests a minute per sender (a Rate Limiting binding; the address is never stored), 8 KB a request, at most 5 notes a request and 3 requests a visit, bots and other sites refused, and a WAF rule on the `para.ph` zone, made and left off, as the emergency stop.
+- **Cost:** inside the $5 Workers Paid plan: a few per cent of its included requests at worst, and Analytics Engine is not billed yet (the spec's "Cost").
+- **On the phone:** one small module in `src/shared/lib/`, about 1 kB gzipped, off in development, on the public map and the studio. It listens to `error`, `unhandledrejection`, the error boundary and the map's own failures (a map that could not be made, its style, WebGL lost and not restored, nothing drawn), dedupes per visit and sends with `sendBeacon`.
+- **Read by the owner:** an hourly workflow opens an alarm issue when an error is new or spikes, and a weekly digest issue, with the watch's issue code (ticket 04; error-reports ticket 05).
 
-**The privacy rules, which every ticket keeps:** a report carries only the error (name, message, a trimmed stack), the page, the app's version, the browser and system family, and a coarse device class. Never the commuter's location, the route, direction or place they looked at, what they typed, an account, the full user-agent string, the IP address or the country. The scrub runs on the phone before anything is queued, and again in the Worker. A new ADR 0016 amends the public map's promise in ADR 0001 (error-reports ticket 01), and the owner adds a paragraph to the privacy policy (the spec's "Privacy text") before the page side ships.
+**The privacy rules, which every ticket keeps:** a report carries only the error (name, message, a trimmed stack), the page, the app's version, the browser and system family, and a coarse device class. Never the commuter's location, the route, direction or place they looked at, what they typed, an account, the full user-agent string, the IP address or the country. The scrub runs on the phone before anything is queued, and again in the Worker. A new ADR amends the public map's promise in ADR 0001 (error-reports ticket 01), and the owner adds a paragraph to the privacy policy (the spec's "Privacy text"), which the `/privacy` page carries (launch-v1 ticket 02), before the page side reaches `main`.
 
 ## Comments

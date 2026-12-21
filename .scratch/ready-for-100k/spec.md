@@ -31,4 +31,4 @@ The basemap question is settled: Para serves its own tiles (ADR 0007). A readine
 | 05 | [The operations handbook](issues/05-operations-handbook.md) | Opus | – |
 | 06 | [The privacy policy](issues/06-privacy-policy-draft.md) (the owner's document, 2026-10-29) | Owner, then Opus checks it against the code | – |
 | 07 | [The owner's launch settings](issues/07-owner-launch-settings.md) | Owner | Rate limit: 03 |
-| 08 | [Errors on commuters' phones](issues/08-phone-error-reports.md) (resolved: B, our own; built in `.scratch/error-reports/`) | – | – |
+| 08 | [Errors on commuters' phones](issues/08-phone-error-reports.md) (resolved: B, our own; a launch need since 2026-12-22; built in `.scratch/error-reports/`) | Opus | – |
