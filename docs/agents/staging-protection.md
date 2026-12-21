@@ -124,7 +124,7 @@ The contributor app is shelved for launch, its code kept (ADR 0019): `contributo
 
 None of the emulator jobs is a required check: the ruleset asks only for the three above, and they don't wait for the Contributor app workflow. Keep it so. A required emulator job would never report on a pull request, and the merge would hang.
 
-**If a manual emulator run on `staging` fails, merges freeze until the cause is named.** No pull request is queued or merged into `staging` until the run's cause is written down, in the failure ledger (`.scratch/ci-speed/failure-ledger.md`) with the run link, and either fixed or shown to be unrelated to the code (a runner or an emulator download that failed). The "Staging red" alert issue (`staging-red.yml`) opens for the failed run; it closes by itself when the next run passes. A fix to the cause is the one pull request that merges meanwhile.
+**If a manual emulator run on `staging` fails, merges freeze until the cause is named.** No pull request is queued or merged into `staging` until the run's cause is written down, in the failure ledger (`.scratch/ci-speed/failure-ledger.md`) with the run link, and either fixed or shown to be unrelated to the code (a runner or an emulator download that failed). No alert opens for it: "Staging red" (`staging-red.yml`) acts only on runs a push to `staging` started, and a manual run is not one, so whoever started the run reads its result. A fix to the cause is the one pull request that merges meanwhile.
 
 ## A later step: the secrets scan
 
