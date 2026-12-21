@@ -25,8 +25,13 @@ export const SAME_PLACE_M = 250;
 /** How far "routes near here" looks: straight-line, not walking (decision 8). */
 export const NEAR_HERE_M = 500;
 
-export interface LandmarkMatch {
+/** A landmark beside its names folded once: what isParaPlace compares, never folded again. */
+export interface FoldedLandmark {
   landmark: Landmark;
+  foldedNames: readonly string[];
+}
+
+export interface LandmarkMatch extends FoldedLandmark {
   quality: MatchQuality;
   /** The name that matched: the landmark's name, or one of its aliases. */
   matchedTerm: string;
@@ -35,21 +40,20 @@ export interface LandmarkMatch {
 }
 
 /** A landmark with its names folded once, so a keystroke over thousands folds only the query. */
-export interface SearchLandmark {
-  landmark: Landmark;
+export interface SearchLandmark extends FoldedLandmark {
   /** Its name, then its aliases, each beside its fold and that fold's letters. */
   terms: { term: string; folded: string; letters: number }[];
 }
 
 /** The landmarks ready to search: each name folded once, when the file is read. */
 export function searchableLandmarks(landmarks: readonly Landmark[]): SearchLandmark[] {
-  return landmarks.map((landmark) => ({
-    landmark,
-    terms: [landmark.name, ...landmark.aliases].map((term) => {
+  return landmarks.map((landmark) => {
+    const terms = [landmark.name, ...landmark.aliases].map((term) => {
       const folded = foldForSearch(term);
       return { term, folded, letters: lettersOf(folded) };
-    }),
-  }));
+    });
+    return { landmark, foldedNames: terms.map(({ folded }) => folded), terms };
+  });
 }
 
 /** The landmarks the query matches, ranked as places are: match, own name, distance, name. */
@@ -61,7 +65,7 @@ export function searchLandmarks(
   const foldedQuery = foldForSearch(query);
   if (foldedQuery === '') return [];
   const matches: LandmarkMatch[] = [];
-  for (const { landmark, terms } of landmarks) {
+  for (const { landmark, foldedNames, terms } of landmarks) {
     let best: { quality: MatchQuality; term: string } | null = null;
     for (const { term, folded, letters } of terms) {
       const quality = matchFolded(foldedQuery, folded, letters);
@@ -72,6 +76,7 @@ export function searchLandmarks(
     if (!best) continue;
     matches.push({
       landmark,
+      foldedNames,
       quality: best.quality,
       matchedTerm: best.term,
       distanceM: from ? haversine(from, landmark.point) : null,
@@ -87,13 +92,34 @@ export function searchLandmarks(
   );
 }
 
+/** Para's places by each of their names, folded: what a landmark's names are looked up in. */
+export type ParaPlaceNames = ReadonlyMap<string, readonly SearchPlace[]>;
+
+/**
+ * The places by their folded names, gathered once per list of places: the studio checks every
+ * landmark a short query matches (thousands for "s"), and folding every place's names again for
+ * each of them would cost seconds a keystroke.
+ */
+export function paraPlaceNames(places: readonly SearchPlace[]): ParaPlaceNames {
+  const byName = new Map<string, SearchPlace[]>();
+  for (const place of places) {
+    for (const term of place.terms) {
+      const folded = foldForSearch(term);
+      byName.set(folded, [...(byName.get(folded) ?? []), place]);
+    }
+  }
+  return byName;
+}
+
 /** Whether a landmark is a Para place already: one of its names is the place's, within SAME_PLACE_M. */
-export function isParaPlace(landmark: Landmark, places: readonly SearchPlace[]): boolean {
-  const names = new Set([landmark.name, ...landmark.aliases].map(foldForSearch));
-  return places.some(
-    (place) =>
-      place.terms.some((term) => names.has(foldForSearch(term))) &&
-      distanceToPlace(landmark.point, place) <= SAME_PLACE_M,
+export function isParaPlace(
+  { landmark, foldedNames }: FoldedLandmark,
+  placeNames: ParaPlaceNames,
+): boolean {
+  return foldedNames.some((folded) =>
+    (placeNames.get(folded) ?? []).some(
+      (place) => distanceToPlace(landmark.point, place) <= SAME_PLACE_M,
+    ),
   );
 }
 
@@ -109,7 +135,7 @@ export interface SearchResults {
 export function combineResults(
   placeMatches: readonly PlaceMatch[],
   landmarkMatches: readonly LandmarkMatch[],
-  places: readonly SearchPlace[],
+  placeNames: ParaPlaceNames,
   max: number,
 ): SearchResults {
   const shownPlaces = placeMatches.slice(0, max);
@@ -117,7 +143,7 @@ export function combineResults(
   const shownLandmarks: LandmarkMatch[] = [];
   for (const match of landmarkMatches) {
     if (shownLandmarks.length >= room) break;
-    if (!isParaPlace(match.landmark, places)) shownLandmarks.push(match);
+    if (!isParaPlace(match, placeNames)) shownLandmarks.push(match);
   }
   return { places: shownPlaces, landmarks: shownLandmarks };
 }
