@@ -1,6 +1,7 @@
-// The watch, every 15 minutes from .github/workflows/watch.yml: checks the live site, its map
-// file, a style and a tile, and the last good publish, backup and tiles build, then opens,
-// updates or closes one `alert` issue per problem. It writes nothing but issues.
+// The watch, every 15 minutes from .github/workflows/watch.yml: checks the live site, the
+// addresses that lead to it and its map file (site-alerts.mjs), a style and a tile, and the last
+// good publish, backup and tiles build, then opens, updates or closes one `alert` issue per
+// problem. It writes nothing but issues.
 //
 //   GITHUB_REPOSITORY=ParaOrg/Para GITHUB_TOKEN=... node scripts/watch/watch.mjs
 //
@@ -17,8 +18,6 @@ import {
   TILES_BUILD_MAX_AGE_DAYS,
   checkDeployedMap,
   checkLastSuccess,
-  checkPublishedMap,
-  checkSite,
   checkWatchGap,
   lastRunSucceeded,
   tilesCheck,
@@ -26,6 +25,7 @@ import {
 } from './checks.mjs';
 import { FAILED_RUN_WORKFLOWS } from './failed-run.mjs';
 import { gitHub } from './github.mjs';
+import { siteAlerts } from './site-alerts.mjs';
 
 const env = process.env;
 const now = new Date().toISOString();
@@ -35,20 +35,7 @@ const shouldCheckTiles = env.WATCH_ALL === '1' || Number(env.GITHUB_RUN_NUMBER ?
 
 // Each check: its key, its issue's title, the first thing to try, and the check itself.
 const checks = [
-  {
-    key: 'site',
-    title: 'Alert: the site is down',
-    hint: 'Open https://www.para-commute.org/ on a phone. If it is down, check the site Worker in the Cloudflare dashboard (Workers & Pages, its latest deployment) and the DNS records of para-commute.org.',
-    runbook: runbookLink('the-domain-or-https-is-wrong'),
-    run: () => checkSite(fetch),
-  },
-  {
-    key: 'published-map',
-    title: 'Alert: the published map is missing',
-    hint: 'The site answers but its map file does not. Open https://www.para-commute.org/data/index.v6.json; if it is missing, the last deploy of the site left it out.',
-    runbook: runbookLink('the-map-is-blank'),
-    run: () => checkPublishedMap(fetch),
-  },
+  ...siteAlerts(fetch),
   {
     key: 'deployed-map',
     title: 'Alert: a publish did not reach the live site',

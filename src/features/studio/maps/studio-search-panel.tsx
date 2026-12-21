@@ -1,3 +1,4 @@
+import { SearchKeyHints } from '@/features/routes/search/search-key-hints';
 import type { SearchRow } from '@/features/routes/search/search-rows';
 import { SearchSourceNotes } from '@/features/routes/search/search-source-notes';
 import type { SpotSource } from '@/features/routes/search/spot-source';
@@ -13,7 +14,6 @@ import {
   type SearchGroupKind,
   type SearchScope,
 } from './search-groups';
-import { SearchKeyHints } from './search-key-hints';
 import { SearchLookUp } from './search-look-up';
 import { SearchScopeChips } from './search-scope-chips';
 import { StudioSearchRecents } from './studio-search-recents';
@@ -46,7 +46,9 @@ interface StudioSearchPanelProps {
  * The list under the studio search's field (Studio search proposal, states 2, 3, 4, 8 and 9):
  * the scope chips, then the editor's recent searches before anything is typed, or the results in
  * their groups, or "No results"; where the sources stand and their credits; a link to look the
- * text up in Google Maps; and the keys. Pasted coordinates list their one row, with no chips.
+ * text up in Google Maps; and the keys. Pasted coordinates list their one row, with no chips. On a
+ * phone (the Studio bar's own width, `bar`) it fills the screen under the bar, with no corners,
+ * shadow or keys (Figma 5301:3863); its rows scroll under the chips.
  */
 export function StudioSearchPanel(props: StudioSearchPanelProps) {
   const { listId, query, isTyping, groups, isEmpty } = props;
@@ -54,10 +56,10 @@ export function StudioSearchPanel(props: StudioSearchPanelProps) {
   const rows = listedRows(groups);
 
   return (
-    <div className="flex w-full flex-col rounded-xl bg-bg-surface pt-1 shadow-large">
+    <div className="flex min-h-0 w-full flex-1 flex-col bg-bg-surface pt-1 @bar-wide/bar:flex-none @bar-wide/bar:rounded-xl @bar-wide/bar:shadow-large">
       {!isPasted && <SearchScopeChips scope={props.scope} onScopeChange={props.onScopeChange} />}
-      {/* The list scrolls within the map; the chips and the keys stay put. */}
-      <div className="max-h-[calc(100dvh-18rem)] overflow-y-auto">
+      {/* The list scrolls within the window; the chips and the keys stay put. */}
+      <div className="min-h-0 flex-1 overflow-y-auto @bar-wide/bar:max-h-[calc(100dvh-14rem)] @bar-wide/bar:flex-none">
         {!isTyping && props.recents.length > 0 && (
           <StudioSearchRecents
             id={listId}
@@ -110,7 +112,9 @@ export function StudioSearchPanel(props: StudioSearchPanelProps) {
         )}
         {isTyping && <SearchLookUp query={query} />}
       </div>
-      <SearchKeyHints canForget={!isTyping && props.recents.length > 0} />
+      <div className="hidden @bar-wide/bar:block">
+        <SearchKeyHints canForget={!isTyping && props.recents.length > 0} />
+      </div>
     </div>
   );
 }

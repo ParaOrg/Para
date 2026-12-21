@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { fitArea } from '@/features/routes/map/area-outline';
 import { lookAt } from '@/features/routes/map/look-at';
 import type { Hotspot } from '@/features/routes/model/hotspots';
+import type { SearchRowFacts } from '@/features/routes/search/search-row-facts-type';
 import { boxToOpen, type SearchRow } from '@/features/routes/search/search-rows';
 import type { SpotSource } from '@/features/routes/search/spot-source';
 import type { AreaSource } from '@/features/routes/search/use-areas';
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { RecentSearch } from './recent-searches';
-import { searchRowFacts, type SearchRowFacts } from './search-row-facts';
+import { searchRowFacts } from './search-row-facts';
 import type { SearchableHotspots } from '../data/search-hotspots';
 
 interface SearchPicksInputs {

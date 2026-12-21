@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { NO_CAPTCHA } from './account-stories-args';
+import { ContinueWithGoogle } from './continue-with-google';
 import { SignInScreen } from './sign-in-screen';
 
 const meta = {
@@ -76,5 +77,18 @@ export const CheckAsksForTap: Story = {
       isReady: false,
       needsTap: true,
     },
+  },
+};
+
+const GOOGLE_BUTTON = <ContinueWithGoogle isOpening={false} isDisabled={false} onClick={fn()} />;
+
+/** A build that offers Google: Continue with Google under Sign in. */
+export const WithGoogle: Story = { args: { googleButton: GOOGLE_BUTTON } };
+
+/** Back from Google with an account that already has a Para account: the line says what to do. */
+export const GoogleTaken: Story = {
+  args: {
+    googleButton: GOOGLE_BUTTON,
+    error: 'That Google account has a Para account. Tap Continue with Google again to log in.',
   },
 };

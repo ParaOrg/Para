@@ -257,6 +257,25 @@ export const Hidden: Story = {
   },
 };
 
+/**
+ * Resting on the map (the public map's routes near): no dialog, so it takes no focus as it comes;
+ * Escape and a pull down from Low leave it where it is.
+ */
+export const Resting: Story = {
+  render: (args) => <Keeping {...args} startsAt="low" />,
+  args: { isResting: true, height: { snap: 'low', onSnap: fn() } },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const sheet = canvas.getByTestId('card');
+    await expect(sheet).toHaveAttribute('role', 'region');
+    await expect(sheet).not.toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    pullDown(canvas.getByTestId('dock-handle'), 200);
+    await waitFor(() => expect(sheet).toHaveAttribute('data-snap', 'low'));
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
 /** A wide map: the route list's and a trip's panel, flush in the top-left corner, 384 wide. */
 export const Corner: Story = { parameters: { phone: false } };
 

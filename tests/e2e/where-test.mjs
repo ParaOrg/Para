@@ -14,8 +14,13 @@
 // What it proves: the button shows LocationOff at the map's foot and
 // there is no overlay until asked; asking shows the overlay at the fix over
 // a circle the size of its accuracy, and brings the camera to it 200 m on the scale bar
-// across, north up (TrackedLocation); a walk turns the beam its way and the
-// camera follows; a drag lets go (TrackOwnLocation) and a tap comes back; the
+// across, north up (TrackedLocation); the routes near them rest at the middle, a tap on the
+// empty map closing nothing, and keep them in one place as the list changes; one opened shows the
+// walk to where it is boarded and its line split there, Vice Versa turning it; a walk turns the
+// beam its way and the camera follows; a drag lets go (TrackOwnLocation), the routes near then
+// following the middle of the map in sight out at a city's zoom, a ghost on it with no ring,
+// out of their own dot, see-through mid-drag and solid at rest, their dot dead meanwhile, and a
+// tap comes back, the ghost flying home into the dot before it comes alive; the
 // next tap turns the camera the way the compass says, 200 m on the bar, at the
 // chosen view's tilt (TracksTheMapBasedOnCompassFacing), and turns with it; the
 // next puts north up again, and the next turns it again; an app camera move lets go; a route
@@ -24,11 +29,12 @@
 // that refuses says so in one toast, however often tapped, and ✕ closes it;
 // a GPS with no fix says so without a second watch;
 // with no compass read, TrackedLocation's tap only comes back;
-// and with a mouse there is no compass, the button sitting bottom right.
+// and with a mouse there is no compass, the button sitting bottom right, and once the map is
+// moved the routes near follow the middle of the screen, the panel on the left drawn over it.
 import { chromium } from 'playwright';
 import { mkdirSync, renameSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASE, bareStyle, cardsSettled, harness, mapIdle } from './lib/harness.mjs';
+import { BASE, bareStyle, cardsSettled, emptyMapPoint, harness, mapIdle } from './lib/harness.mjs';
 
 const NO_TILES = !!process.env.PARA_NO_TILES;
 const VIDEO = process.env.PARA_VIDEO;
@@ -69,6 +75,59 @@ const camera = (page) =>
       bearing: m.getBearing(),
     };
   });
+/** The walk to a route opened from Routes near: its line, whether drawn lighter, and why straight. */
+const walkOn = (page) =>
+  page.evaluate(async () => {
+    const map = window.__map;
+    const feature = (await map?.getSource('walk-to-board')?.getData())?.features?.[0];
+    const opacity = map?.getLayer('walk-to-board-line')
+      ? map.getPaintProperty('walk-to-board-line', 'line-opacity')
+      : null;
+    return {
+      line: feature?.geometry.coordinates ?? [],
+      isLighter: typeof opacity === 'number' && opacity < 1,
+      because: feature?.properties?.straightBecause ?? null,
+    };
+  });
+/**
+ * What the street walk had to go on round `start` and `end` (walkWaysAround): the zoom, the
+ * basemap's sources and the one its streets come from, how many street features each zoom's tiles
+ * hold, and whether the deepest loaded at both ends are.
+ */
+const streetsAround = (page, start, end) =>
+  page.evaluate(
+    ([a, b]) => {
+      const map = window.__map;
+      const style = map.getStyle();
+      const streetSources = [
+        ...new Set(
+          style.layers.filter((l) => l['source-layer'] === 'transportation').map((l) => l.source),
+        ),
+      ];
+      const features = map.getSource('openmaptiles')
+        ? map.querySourceFeatures('openmaptiles', { sourceLayer: 'transportation' })
+        : [];
+      const byZoom = {};
+      for (const f of features) byZoom[f._z] = (byZoom[f._z] ?? 0) + 1;
+      const z = features.reduce((deep, f) => Math.max(deep, f._z), 14);
+      const deepest = new Set(features.filter((f) => f._z === z).map((f) => `${f._x}/${f._y}`));
+      const tileOf = ([lng, lat]) => {
+        const n = 2 ** z;
+        const rad = (lat * Math.PI) / 180;
+        const x = Math.floor(((lng + 180) / 360) * n);
+        const y = Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n);
+        return `${x}/${y}`;
+      };
+      return {
+        zoom: Math.round(map.getZoom() * 100) / 100,
+        sources: Object.keys(style.sources),
+        streetSources,
+        byZoom,
+        endsLoaded: [deepest.has(tileOf(a)), deepest.has(tileOf(b))],
+      };
+    },
+    [start, end],
+  );
 /** Where the fix is on the screen, against where the camera aims (the map's centre, offset clear of any card). */
 const onScreen = (page, p) =>
   page.evaluate(
@@ -97,9 +156,56 @@ const overlayOn = async (page, p) => {
   );
   return Math.hypot(box.x + box.width / 2 - at.x, box.y + box.height / 2 - at.y) < 4;
 };
+/**
+ * The ghost at the middle in sight (MiddleInSight), once drawn: how far it is from `p` on the
+ * screen, its size, whether it stands alone, with no border or shading round it as a ring, and
+ * whether a tap on it reaches the map under it.
+ */
+const middleDot = (page, p) =>
+  page.evaluate(
+    ([lng, lat]) => {
+      const dot = document.querySelector('[data-testid="middle-in-sight-dot"]');
+      const box = dot?.parentElement;
+      if (!dot || !box || !dot.checkVisibility({ visibilityProperty: true })) return null;
+      const r = dot.getBoundingClientRect();
+      const canvas = window.__map.getContainer().getBoundingClientRect();
+      const at = window.__map.project([lng, lat]);
+      const off = Math.hypot(
+        r.left + r.width / 2 - canvas.left - at.x,
+        r.top + r.height / 2 - canvas.top - at.y,
+      );
+      const [dotLook, boxLook] = [getComputedStyle(dot), getComputedStyle(box)];
+      return {
+        off: Math.round(off * 10) / 10,
+        size: [r.width, r.height],
+        isAlone:
+          box.children.length === 1 &&
+          dotLook.borderTopWidth === '0px' &&
+          boxLook.borderTopWidth === '0px' &&
+          boxLook.backgroundColor === 'rgba(0, 0, 0, 0)',
+        isTapThrough:
+          dotLook.pointerEvents === 'none' &&
+          document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== dot,
+      };
+    },
+    [p.longitude, p.latitude],
+  );
+const isDotOn = (dot) =>
+  dot?.off <= 2 && dot.size[0] === 28 && dot.size[1] === 28 && dot.isAlone && dot.isTapThrough;
+/**
+ * How far the fix is from where the camera following it keeps it: the map's centre, or with a
+ * docked sheet up (a card, the list, the routes near at the middle) the middle of the map left
+ * above the sheet, as clearOfRects (sheet-room.ts) puts it.
+ */
 const centred = async (page, p) => {
   const s = await onScreen(page, p);
-  return Math.hypot(s.x - s.w / 2, s.y - s.h / 2);
+  const top = await page.evaluate(() => {
+    const sheet = document.querySelector('[data-floats]:not([hidden])');
+    const map = window.__map.getContainer().getBoundingClientRect();
+    return sheet ? sheet.getBoundingClientRect().top - map.top : null;
+  });
+  if (top === null) return Math.hypot(s.x - s.w / 2, s.y - s.h / 2);
+  return Math.hypot(s.x - s.w / 2, s.y - top / 2);
 };
 /** The zoom at which the map's scale bar reads `metres` per 100 px here: the app's zoomForScale, worked out independently. */
 const zoomFor = (page, metres) =>
@@ -286,6 +392,9 @@ check(
   Math.abs(haloPx - (2 * 40) / mpp) <= 3,
   `${haloPx} px for 80 m across, ${mpp.toFixed(2)} m/px`,
 );
+// The routes near come up at the middle as it lands, and the camera keeps the commuter above them.
+await until(async () => (await centred(page, P0)) < 4);
+await mapIdle(page);
 let cam = await camera(page);
 const trackedZoom = await zoomFor(page, 200);
 check(
@@ -301,6 +410,366 @@ check(
   (await mode()) === 'TrackedLocation' && (await button.getAttribute('data-state')) === 'on',
   `${await mode()}`,
 );
+// The camera on them, the routes near them rest at the middle (NearbySheet), as the route list
+// opens: its sheet, plain RouteCards nearest first with no title, place, walk or footnote of their
+// own, then Help make Para better, and no Ways to explore. Read child by child.
+const nearShape = () =>
+  page.evaluate(() => {
+    const sheet = document.querySelector('[data-testid="near"]:not([hidden])');
+    const near = sheet?.querySelector('[data-testid="nearby-routes"]');
+    if (!near) return null;
+    const last = near.parentElement?.lastElementChild;
+    return {
+      children: [...near.children].map((el) =>
+        el.tagName === 'H2' && el.classList.contains('sr-only')
+          ? 'sr-heading'
+          : (el.getAttribute('data-testid') ?? el.tagName),
+      ),
+      rows: near.querySelectorAll('[data-testid="near-item"]').length,
+      // The routes listed, in their order: a jeep's line keeps it near over a long way, so the
+      // list can change by its order alone.
+      order: [...near.querySelectorAll('[data-testid="near-item"]')]
+        .map((el) => (el.textContent ?? '').slice(0, 60))
+        .join('|'),
+      isDonationLast: last !== near && /Help make Para better/.test(last?.textContent ?? ''),
+    };
+  });
+/** The routes near's sheet: its snap, and the share of the map it shows. */
+const nearRest = () =>
+  page.evaluate(() => {
+    const sheet = document.querySelector('[data-testid="near"]:not([hidden])');
+    const host = sheet?.offsetParent?.getBoundingClientRect();
+    if (!host) return null;
+    const share = (host.bottom - sheet.getBoundingClientRect().top) / host.height;
+    return { snap: sheet.dataset.snap, share: Math.round(share * 1000) / 1000 };
+  });
+const restsMid = (rest) => rest?.snap === 'free' && Math.abs(rest.share - 0.45) < 0.01;
+const waysToExplore = page.getByRole('heading', { name: 'Ways to explore our app' });
+await until(async () => !!(await nearShape())?.children.includes('near-origin'), 8000);
+await until(async () => restsMid(await nearRest()));
+check(
+  '  the routes near them rest at the middle, as the route list opens',
+  restsMid(await nearRest()),
+  JSON.stringify(await nearRest()),
+);
+const shape = await nearShape();
+check(
+  '  plain RouteCards near them, Help make Para better last; no Ways to explore, no middle dot; a screen reader told they are near them',
+  shape?.children[0] === 'sr-heading' &&
+    shape.children.length > 1 &&
+    shape.children.slice(1).every((child) => child === 'near-origin') &&
+    shape.isDonationLast &&
+    (await waysToExplore.count()) === 0 &&
+    !(await page.getByTestId('middle-in-sight-dot').isVisible()) &&
+    (await page.getByTestId('near-from').textContent()) === 'Routes near you',
+  JSON.stringify(shape),
+);
+// It rests on the map: a tap on the empty map above it closes nothing and moves it nowhere.
+const emptyAt = await emptyMapPoint(page);
+if (!emptyAt) {
+  check('  a tap on the empty map leaves it resting', false, 'no empty map in sight');
+} else {
+  await page.mouse.click(emptyAt.x, emptyAt.y);
+  await page.waitForTimeout(600);
+  check(
+    '  a tap on the empty map leaves it resting',
+    restsMid(await nearRest()) &&
+      (await page.locator('[data-testid="chooser"]:not([hidden])').count()) === 0,
+    `${JSON.stringify(await nearRest())} after a tap at ${Math.round(emptyAt.x)},${Math.round(emptyAt.y)}`,
+  );
+}
+// As the commuter walks, the routes near change and the sheet stays where it rests: the camera
+// keeps them in one place on the screen however many routes are listed.
+const seen = [];
+for (const at of [P0, east(P0, 250), north(P0, 250), east(P0, -250), north(P0, -250), P0]) {
+  await ctx.setGeolocation({ ...at, accuracy: 30 });
+  await until(() => overlayOn(page, at), 8000);
+  await until(async () => (await nearShape()) !== null && (await centred(page, at)) < 4, 8000);
+  await mapIdle(page);
+  const shown = await nearShape();
+  if (!shown) continue;
+  const s = await onScreen(page, at);
+  seen.push({
+    rows: shown.rows,
+    order: shown.order,
+    x: Math.round(s.x),
+    y: Math.round(s.y),
+    rest: await nearRest(),
+  });
+}
+check(
+  '  the list changes under them, and they stay where they were on the screen, the sheet too',
+  new Set(seen.map((v) => v.order)).size > 1 &&
+    seen.every(
+      (v) => Math.abs(v.x - seen[0].x) <= 2 && Math.abs(v.y - seen[0].y) <= 2 && restsMid(v.rest),
+    ),
+  JSON.stringify(seen.map(({ rows, order, x, y }) => ({ rows, first: order.split('|')[0], x, y }))),
+);
+// With nothing within 400 m the explore cards come back, and with routes near again they go.
+// North 1 km of Tala the nearest hotspot is over 900 m away.
+const nearRoutes = page.getByTestId('nearby-routes');
+const nearShown = async () => [await waysToExplore.count(), await nearRoutes.count()].join(' ');
+await ctx.setGeolocation({ ...north(P0, 1000), accuracy: 30 });
+check(
+  '  nothing near: Ways to explore comes back, and no routes near',
+  await until(async () => (await nearShown()) === '1 0', 8000),
+  await nearShown(),
+);
+await ctx.setGeolocation({ ...P0, accuracy: 30 });
+check(
+  '  back by routes: they rest at the middle again',
+  (await until(async () => (await nearShown()) === '0 1', 8000)) &&
+    (await until(async () => restsMid(await nearRest()))),
+  `${await nearShown()}, ${JSON.stringify(await nearRest())}`,
+);
+// A route near opened and its trip closed: the trip gives the focus back to the row it was opened
+// from, the routes near kept behind it as the route list is. A row whose trip goes back to a list
+// of the routes sharing an end gives it to that list instead, so the first that closes is read.
+const tripUp = page.locator('[data-testid="card"]:not([hidden])');
+const listUp = page.locator('[data-testid="chooser"]:not([hidden])');
+let focusBack = null;
+for (let i = 0; i < 4 && focusBack === null; i++) {
+  const row = page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
+  if (!(await row.count())) break;
+  // Tapped, as a commuter does: focus from the keyboard would raise the sheet to full first.
+  await row.click();
+  if (!(await until(async () => (await tripUp.count()) > 0, 3000))) break;
+  await cardsSettled(page).catch(() => {});
+  await page.keyboard.press('Escape');
+  await until(async () => (await tripUp.count()) === 0, 3000);
+  if ((await listUp.count()) > 0) {
+    await page.keyboard.press('Escape');
+    await until(async () => (await listUp.count()) === 0, 3000);
+    await until(async () => restsMid(await nearRest()));
+    continue;
+  }
+  await until(async () => restsMid(await nearRest()));
+  focusBack = {
+    row: i,
+    isOnRow: await row.evaluate((el) => el === document.activeElement),
+    rest: await nearRest(),
+    active: await page.evaluate(
+      () => document.activeElement?.dataset?.testid ?? document.activeElement?.tagName,
+    ),
+  };
+}
+check(
+  "  a route near's trip closed: the focus is back on its row, the sheet where it rested",
+  focusBack?.isOnRow === true && restsMid(focusBack.rest),
+  JSON.stringify(focusBack),
+);
+await until(async () => (await centred(page, P0)) < 4);
+await mapIdle(page);
+
+// A route near opened from them (useFromYou): a dotted walk from their place to where the route is
+// boarded, along the streets the tiles hold or straight and lighter, its time at 80 m a minute, the
+// line behind that place in the trip's pale, the camera on the walk above the sheet; Vice Versa
+// splits the other direction, the walk going from the same place to where that one is boarded; and
+// closed, the camera is back on them, following. Read off the map's own sources. The walk ends on
+// the kerb on the right of travel, KERB_M out from the line (kerb.ts), a little past the 400 m its
+// place is measured to.
+const lines = (id) =>
+  page.evaluate(async (id) => {
+    const data = await window.__map?.getSource(id)?.getData();
+    return (data?.features ?? []).flatMap((f) =>
+      f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates],
+    );
+  }, id);
+/** Metres between two points here, flat. */
+const metres = (a, b) => Math.hypot((a[0] - b[0]) / M_LNG, (a[1] - b[1]) / M_LAT);
+/** Metres from `p` to the nearest point of any of `paths`. */
+const offPaths = (p, paths) => {
+  let best = Infinity;
+  for (const path of paths)
+    for (let i = 1; i < path.length; i++) {
+      const [a, c] = [path[i - 1], path[i]];
+      const [dx, dy] = [(c[0] - a[0]) / M_LNG, (c[1] - a[1]) / M_LAT];
+      const [px, py] = [(p[0] - a[0]) / M_LNG, (p[1] - a[1]) / M_LAT];
+      const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
+      best = Math.min(best, Math.hypot(px - t * dx, py - t * dy));
+    }
+  return best;
+};
+/** How far out from its line a road route is boarded (KERB_M, kerb.ts), and the room either side. */
+const KERB = { m: 6, within: 2 };
+/**
+ * Whether `p` is the kerb of `path`'s end, the way behind a split, which runs into it: KERB.m out,
+ * on the right of travel.
+ */
+const onKerb = (path, p) => {
+  const [a, c] = [path.at(-2) ?? path[0], path.at(-1)];
+  const [dx, dy] = [(c[0] - a[0]) / M_LNG, (c[1] - a[1]) / M_LAT];
+  const [rx, ry] = [(p[0] - c[0]) / M_LNG, (p[1] - c[1]) / M_LAT];
+  return Math.abs(metres(c, p) - KERB.m) < KERB.within && dx * ry - dy * rx < 0;
+};
+/** Whether a point is on the map in sight, above the sheet on show. */
+const inSight = (p) =>
+  page.evaluate(([lng, lat]) => {
+    const at = window.__map.project([lng, lat]);
+    const map = window.__map.getContainer().getBoundingClientRect();
+    const sheet = document.querySelector('[data-floats]:not([hidden])')?.getBoundingClientRect();
+    return (
+      at.x >= 0 && at.x <= map.width && at.y >= 0 && at.y <= (sheet?.top ?? map.bottom) - map.top
+    );
+  }, p);
+const closeCards = async () => {
+  for (let i = 0; i < 3 && (await tripUp.count()) + (await listUp.count()) > 0; i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+  }
+};
+let fromYou = null;
+/**
+ * What the from-you view draws besides the walk's line: its feet, the ring where it ends, the way
+ * behind over the trip's pale and its colour, and whether the other routes' resting line is on.
+ */
+const fromYouLook = () =>
+  page.evaluate(async () => {
+    const map = window.__map;
+    const ring = (await map.getSource('walk-to-board-end')?.getData())?.features ?? [];
+    const behind = (await map.getSource('from-you-behind')?.getData())?.features ?? [];
+    return {
+      hasFeet: !!map.getLayer('walk-to-board-feet') && map.hasImage('walk-foot'),
+      ring: ring[0]?.geometry.coordinates ?? null,
+      behind: behind.length,
+      behindColour: map.getLayer('from-you-behind-line')
+        ? map.getPaintProperty('from-you-behind-line', 'line-color')
+        : null,
+      othersOn: map.getPaintProperty('saved-routes-line', 'line-layer-opacity') ?? 1,
+    };
+  });
+/** The walk's line and whether it is drawn lighter (no walk along the streets found). */
+const walkNow = () => walkOn(page);
+/** The pale and the walk once both hold still: the trip's full line and the street walk come late. */
+const settledSplit = async () => {
+  // The street walk is looked for once the camera stops: more than its ends, or straight and lighter.
+  await until(async () => {
+    const { line, isLighter } = await walkNow();
+    return line.length > 2 || (line.length === 2 && isLighter);
+  }, 8000);
+  let now = { pale: await lines('ride-rest'), walk: await walkNow() };
+  for (let held = 0, tries = 0; held < 3 && tries < 24; tries++) {
+    await page.waitForTimeout(250);
+    const next = { pale: await lines('ride-rest'), walk: await walkNow() };
+    held = JSON.stringify(next) === JSON.stringify(now) ? held + 1 : 0;
+    now = next;
+  }
+  return now;
+};
+for (let i = 0; i < 6 && fromYou === null; i++) {
+  const row = page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
+  if (!(await row.count())) break;
+  await row.click();
+  if (!(await until(async () => (await tripUp.count()) > 0, 3000))) break;
+  await cardsSettled(page).catch(() => {});
+  await mapIdle(page);
+  const { pale, walk } = await settledSplit();
+  const flip = tripUp.getByTestId('trip-ends-switch');
+  if (
+    walk.line.length >= 2 &&
+    pale.length > 0 &&
+    (await flip.count()) &&
+    (await flip.isEnabled())
+  ) {
+    const time = await page.getByTestId('walk-time').textContent();
+    const sighted = [await inSight(walk.line[0]), await inSight(walk.line.at(-1))];
+    const streets = await streetsAround(page, walk.line[0], walk.line.at(-1));
+    const look = await fromYouLook();
+    await flip.click();
+    // Turned once where the way behind left from is no longer on the pale.
+    await until(async () => {
+      const turned = await lines('ride-rest');
+      return turned.length > 0 && offPaths(pale[0][0], turned) > 30;
+    }, 5000);
+    const after = await settledSplit();
+    fromYou = {
+      walk,
+      pale,
+      time,
+      sighted,
+      streets,
+      look,
+      turned: after.pale,
+      walkAfter: after.walk,
+    };
+  }
+  await closeCards();
+  await until(async () => restsMid(await nearRest()), 3000);
+  if (fromYou) fromYou.othersOnAfter = (await fromYouLook()).othersOn;
+}
+/** Metres along a line, flat. */
+const along = (line) => line.slice(1).reduce((sum, p, k) => sum + metres(line[k], p), 0);
+/** Whether `time` is the walk's at 80 m a minute, allowing for the walk's own reckoning of metres. */
+const timeFits = (time, m) =>
+  [0.97, 1, 1.03].some((k) => time === `${Math.max(1, Math.round((m * k) / 80))} min walk`);
+const P0_AT = [P0.longitude, P0.latitude];
+const walkLine = fromYou?.walk.line ?? [];
+const walkM = along(walkLine);
+check(
+  '  a route near opened: a walk from their place to where it is boarded, its time at 80 m a minute',
+  !!fromYou &&
+    metres(walkLine[0], P0_AT) < 5 &&
+    metres(walkLine[0], walkLine.at(-1)) <= 450 &&
+    timeFits(fromYou.time, walkM),
+  JSON.stringify(fromYou && { walk: walkLine, walkM: Math.round(walkM), time: fromYou.time }),
+);
+check(
+  '  the walk along the streets, or straight and drawn lighter when none is found',
+  !!fromYou && (walkLine.length > 2 ? !fromYou.walk.isLighter : fromYou.walk.isLighter),
+  JSON.stringify(
+    fromYou && {
+      points: walkLine.length,
+      isLighter: fromYou.walk.isLighter,
+      because: fromYou.walk.because,
+      streets: fromYou.streets,
+    },
+  ),
+);
+check(
+  '  the line behind that place in the pale, the walk at its kerb on the right; the camera on the walk, above the sheet',
+  !!fromYou &&
+    fromYou.pale.some((path) => onKerb(path, walkLine.at(-1))) &&
+    fromYou.sighted.every(Boolean),
+  JSON.stringify(fromYou && { ends: fromYou.pale.map((p) => p.at(-1)), sighted: fromYou.sighted }),
+);
+check(
+  '  the walk in footprints with a ring where it is boarded, the way behind in its own paler colour, the other routes off the map',
+  !!fromYou &&
+    fromYou.look.hasFeet &&
+    !!fromYou.look.ring &&
+    metres(fromYou.look.ring, walkLine.at(-1)) < 1 &&
+    fromYou.look.behind > 0 &&
+    !!fromYou.look.behindColour &&
+    fromYou.look.behindColour !== '#c1bfff' &&
+    fromYou.look.othersOn === 0 &&
+    fromYou.othersOnAfter === 1,
+  JSON.stringify(fromYou && { ...fromYou.look, othersOnAfter: fromYou.othersOnAfter }),
+);
+const walkAfter = fromYou?.walkAfter.line ?? [];
+check(
+  '  Vice Versa: the split turns, the way that was behind now ahead, the walk from the same start to its kerb',
+  !!fromYou &&
+    fromYou.turned.length > 0 &&
+    offPaths(fromYou.pale[0][0], fromYou.turned) > 30 &&
+    metres(walkAfter[0] ?? [0, 0], P0_AT) < 5 &&
+    fromYou.turned.some((path) => onKerb(path, walkAfter.at(-1) ?? [0, 0])),
+  JSON.stringify(
+    fromYou && {
+      behindFrom: fromYou.pale[0][0],
+      offTurned: Math.round(offPaths(fromYou.pale[0][0], fromYou.turned)),
+      turnedEnds: fromYou.turned.map((p) => p.at(-1)),
+      walkAfter: [walkAfter[0], walkAfter.at(-1)],
+    },
+  ),
+);
+check(
+  '  closed: the routes near again, the camera back on them, following',
+  (await until(async () => (await centred(page, P0)) < 4, 8000)) &&
+    (await mode()) === 'TrackedLocation' &&
+    restsMid(await nearRest()),
+  `${(await centred(page, P0)).toFixed(1)} px off, ${await mode()}`,
+);
+await mapIdle(page);
 
 // A walk east at 2 m/s: one fix a second.
 let p = P0;
@@ -371,13 +840,143 @@ check(
 );
 
 // The commuter drags the map: it lets go. A tap comes back.
+/**
+ * Which point the page works from, as drawn (placeholder looks): at the middle (MiddleInSight), the
+ * ghost with the commuter's dot's eyes looking about, one still shape, solid at rest and see-through
+ * while the map moves, and whether a flight draws it elsewhere; and the commuter's dot alive or
+ * dead (data-in-use, LocatorOnMap): solid, grey, its eyes an X each, still.
+ */
+const inUse = () =>
+  page.evaluate(() => {
+    const isShown = (el) => !!el?.checkVisibility({ visibilityProperty: true });
+    const dot = document.querySelector('[data-testid="middle-in-sight-dot"]');
+    const ghost = document.querySelector('[data-testid="middle-in-sight-ghost"]');
+    const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
+    const body = own?.querySelector('.locator-dot .bg-brand-surface');
+    const eye = own?.querySelector('.locator-eye');
+    const colourOf = (css) => {
+      const probe = document.createElement('span');
+      probe.style.color = css;
+      document.body.append(probe);
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    };
+    const disabled = colourOf('var(--color-content-disabled)');
+    const circle = own?.querySelector('[data-part="circle"]');
+    const beam = own?.querySelector('.text-map-locator-indicator-overlay-border');
+    return {
+      ghost: isShown(ghost),
+      ghostOpacity: ghost ? Number(getComputedStyle(ghost.querySelector('svg')).opacity) : null,
+      ghostShapes: ghost ? ghost.querySelectorAll('svg path').length : 0,
+      ghostShape: ghost?.querySelector('svg path')?.getAttribute('d') ?? null,
+      isFlying: !!dot?.style.transform,
+      ghostEyes: ghost?.querySelectorAll('.locator-eye').length ?? 0,
+      ghostLook: ghost?.querySelector('.locator-eyes')
+        ? getComputedStyle(ghost.querySelector('.locator-eyes')).animationName
+        : null,
+      own: own?.getAttribute('data-in-use') ?? null,
+      ownOpacity: own ? Number(getComputedStyle(own).opacity) : null,
+      isGrey: !!body && getComputedStyle(body).backgroundColor === disabled,
+      // Its accuracy circle's edge (75% as its blue is) and its beam, when drawn: null when not.
+      isCircleGrey: circle
+        ? getComputedStyle(circle).borderTopColor ===
+          colourOf('color-mix(in oklab, var(--color-content-disabled) 75%, transparent)')
+        : null,
+      isBeamGrey: beam ? getComputedStyle(beam).color === disabled : null,
+      isCrossEyed: !!eye && getComputedStyle(eye, '::before').content !== 'none',
+      isStill:
+        !!own && getComputedStyle(own.querySelector('.locator-eyes')).animationName === 'none',
+    };
+  });
 const dotBox = await overlay(page).locator('button.locator-dot').boundingBox();
 const from = { x: dotBox.x + dotBox.width / 2, y: dotBox.y + dotBox.height / 2 };
 await page.mouse.move(from.x, from.y);
 await page.mouse.down();
-await page.mouse.move(from.x - 75, from.y - 100, { steps: 8 });
+/** Each frame for up to `ms`, till the ghost shows: whether a flight drew it then. */
+const ghostFirstSeen = (ms) =>
+  page.evaluate(
+    (ms) =>
+      new Promise((resolve) => {
+        const start = performance.now();
+        const look = () => {
+          const ghost = document.querySelector('[data-testid="middle-in-sight-dot"]');
+          if (ghost?.checkVisibility()) return resolve({ isFlying: !!ghost.style.transform });
+          if (performance.now() - start > ms) return resolve(null);
+          requestAnimationFrame(look);
+        };
+        look();
+      }),
+    ms,
+  );
+const firstSeen = ghostFirstSeen(2000);
+await page.mouse.move(from.x - 40, from.y - 50, { steps: 4 });
+check(
+  'the first pan off them: the ghost pops out of their dot, flying to the middle',
+  (await firstSeen)?.isFlying === true,
+  JSON.stringify(await firstSeen),
+);
+// Held mid-drag: the ghost see-through, one shape, its eyes looking about, the map not yet at rest.
+const isGhost = (look) =>
+  look.ghost &&
+  look.ghostOpacity <= 0.55 &&
+  look.ghostShapes === 1 &&
+  look.ghostEyes === 2 &&
+  look.ghostLook === 'locator-glance';
+await until(async () => isGhost(await inUse()), 2000);
+const midDrag = await inUse();
+await page.mouse.move(from.x - 75, from.y - 100, { steps: 4 });
+// Where the let-go lands, and whether the map hears it: MapLibre ends a mouse's pan on its own
+// container's mouseup, and a run whose map never rests after this drag needs to say why.
+await page.evaluate(() => {
+  const name = (el) =>
+    el instanceof Element
+      ? `${el.tagName.toLowerCase()}${el.dataset.testid ? '#' + el.dataset.testid : ''}.${[...el.classList].slice(0, 2).join('.')}`
+      : String(el);
+  window.__letGo = {};
+  document.addEventListener('mouseup', (e) => (window.__letGo.on = name(e.target)), {
+    capture: true,
+    once: true,
+  });
+  window.__map
+    .getCanvasContainer()
+    .addEventListener('mouseup', () => (window.__letGo.isHeard = true), { once: true });
+});
 await page.mouse.up();
+/** The let-go, and what MapLibre is still doing after it. */
+const letGo = () =>
+  page.evaluate(() => {
+    const m = window.__map;
+    const handlers = Object.entries(m.handlers?._handlersById ?? {});
+    return {
+      ...window.__letGo,
+      isMoving: m.isMoving(),
+      active: handlers.filter(([, h]) => h.isActive?.()).map(([handler]) => handler),
+    };
+  });
 await until(async () => (await mode()) === 'TrackOwnLocation', 3000);
+check(
+  '  mid-drag, the ghost see-through, one shape, with eyes that look about',
+  isGhost(midDrag),
+  JSON.stringify(midDrag),
+);
+// At rest, the routes near read: the ghost solid and still, the commuter's dot dead, not in use.
+const isFromMiddle = (look) =>
+  look.ghost &&
+  look.ghostOpacity >= 0.99 &&
+  look.ghostShape === midDrag.ghostShape &&
+  !look.isFlying &&
+  look.own === 'false' &&
+  look.ownOpacity >= 0.99 &&
+  look.isGrey &&
+  look.isCrossEyed &&
+  look.isStill;
+await until(async () => isFromMiddle(await inUse()), 3000);
+check(
+  "  at rest, the ghost solid, its shape as it was on the move; and the commuter's own dot dead, grey with X eyes, the routes near no longer theirs",
+  isFromMiddle(await inUse()),
+  `${JSON.stringify(await inUse())}; let go: ${JSON.stringify(await letGo())}`,
+);
 // The drag starts on the commuter's dot, mid-screen: it pans all the same.
 check(
   'dragging the map, from the dot itself, lets go: TrackOwnLocation',
@@ -398,6 +997,63 @@ check(
     (await overlay(page).count()) === 1,
   `the overlay ${overlayMoved ? 'on the new fix' : 'not on the new fix'}`,
 );
+// Moved off them, the routes near are those within 400 m of the middle of the map in sight, above
+// the routes near or the explore cards, read as the map comes to rest at any zoom: out at a city's
+// view they still follow it. A 28 px ghost is drawn there, and no ring; taps go through it.
+/** The middle of the map in sight, on the map's canvas: above what stands along its foot. */
+const sightMiddle = () =>
+  page.evaluate(() => {
+    const map = window.__map.getContainer().getBoundingClientRect();
+    const foot = document.querySelector(
+      '[data-testid="near"]:not([hidden]), [data-testid="explore-cards"]',
+    );
+    const bottom = foot ? foot.getBoundingClientRect().top - map.top : map.height;
+    return [map.width / 2, bottom / 2];
+  });
+/** The camera at `zoom` with `at` under the middle of the map in sight, left at rest. */
+const lookAt = async (at, zoom) => {
+  const middle = await sightMiddle();
+  await page.evaluate(
+    ([lng, lat, z, [x, y]]) => {
+      const m = window.__map;
+      m.jumpTo({ center: [lng, lat], zoom: z });
+      // `at` is at the canvas's centre now: the map moved by what lies between it and the middle.
+      const c = m.project([lng, lat]);
+      m.jumpTo({ center: m.unproject([2 * c.x - x, 2 * c.y - y]) });
+    },
+    [at.longitude, at.latitude, zoom, middle],
+  );
+  await mapIdle(page);
+};
+const CITY_ZOOM = 11;
+await lookAt(north(P0, 1000), CITY_ZOOM);
+check(
+  '  moved off them, out at the city: nothing within 400 m of the middle in sight, Ways to explore',
+  await until(async () => (await nearShown()) === '1 0', 8000),
+  await nearShown(),
+);
+await lookAt(P0, CITY_ZOOM);
+const nearFrom = () => page.getByTestId('near-from').textContent();
+check(
+  '  their corner under the middle in sight, as far out: the routes near it, at the middle, a screen reader told so',
+  (await until(async () => (await nearShown()) === '0 1', 8000)) &&
+    (await until(async () => restsMid(await nearRest()))) &&
+    (await nearFrom()) === 'Routes near the middle of the map',
+  `${await nearShown()}, ${JSON.stringify(await nearRest())}, ${await nearFrom()}`,
+);
+const dotAtP0 = await middleDot(page, P0);
+check(
+  '  the ghost on the middle in sight, 28 across, no ring round it, taps going through it',
+  isDotOn(dotAtP0),
+  JSON.stringify(dotAtP0),
+);
+await page.evaluate(
+  ([lng, lat, zoom]) => {
+    window.__map.jumpTo({ center: [lng, lat], zoom });
+  },
+  [after.longitude, after.latitude, after.zoom],
+);
+await mapIdle(page);
 // Google Maps' way (the owner's screenshots, 2026-10-01): the circle is the
 // fix's metres, so zoomed out it shrinks under the dot and is gone.
 await page.evaluate(() => {
@@ -439,13 +1095,64 @@ check(
 );
 // The phone's compass, facing east-south-east.
 await face(page, 120);
+await until(async () => (await inUse()).isBeamGrey !== null, 3000);
+check(
+  '  still dead, its accuracy circle and the beam a heading draws are grey too',
+  await until(async () => {
+    const look = await inUse();
+    return look.isCircleGrey === true && look.isBeamGrey === true;
+  }, 3000),
+  JSON.stringify(await inUse()),
+);
+/**
+ * Each frame for up to `ms`, from before the tap till the ghost is gone: whether a flight drew it,
+ * and whether the commuter's dot came alive while it was still out.
+ */
+const homing = (ms) =>
+  page.evaluate(
+    (ms) =>
+      new Promise((resolve) => {
+        const start = performance.now();
+        const seen = { isFlying: false, isAliveTooSoon: false, isGone: false };
+        const look = () => {
+          const ghost = document.querySelector('[data-testid="middle-in-sight-dot"]');
+          const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
+          if (!ghost?.checkVisibility()) return resolve({ ...seen, isGone: true });
+          seen.isFlying ||= !!ghost.style.transform;
+          seen.isAliveTooSoon ||= own?.getAttribute('data-in-use') === 'true';
+          if (performance.now() - start > ms) return resolve(seen);
+          requestAnimationFrame(look);
+        };
+        look();
+      }),
+    ms,
+  );
+const home = homing(4000);
 await button.click();
+check(
+  '  a tap: the ghost flies home into their dot, which comes alive only once it is gone',
+  (await home).isFlying && !(await home).isAliveTooSoon && (await home).isGone,
+  JSON.stringify(await home),
+);
 await until(async () => (await mode()) === 'TrackedLocation', 3000);
 await mapIdle(page);
 check(
   '  a tap comes back: TrackedLocation, on the fix',
   (await mode()) === 'TrackedLocation' && (await centred(page, p)) < 4,
   `${await mode()}, ${(await centred(page, p)).toFixed(1)} px off`,
+);
+const isFromCommuter = (look) =>
+  !look.ghost &&
+  look.own === 'true' &&
+  !look.isGrey &&
+  !look.isCircleGrey &&
+  !look.isBeamGrey &&
+  !look.isCrossEyed;
+await until(async () => isFromCommuter(await inUse()), 3000);
+check(
+  '  their dot alive again, as drawn, and no ghost',
+  isFromCommuter(await inUse()),
+  JSON.stringify(await inUse()),
 );
 check(
   "  at the zoom it was at, under 2 km on the scale bar: the height is the commuter's",
@@ -542,6 +1249,49 @@ check(
   '  and the next turns it again',
   (await mode()) === 'TracksTheMapBasedOnCompassFacing' && (await camera(page)).pitch < 0.5,
   `${await mode()}`,
+);
+
+// After the pan and the tap back, a route near opened from them, the camera still following: its
+// camera on the walk lets the locator go, yet the routes near stay theirs, so as its cards close
+// and the camera comes back no ghost shows or flies, and their dot is never dead. Watched each
+// frame, past the ghost's flight.
+await page.evaluate(() => {
+  const seen = { isGhost: false, isDead: false };
+  window.__outSeen = seen;
+  const look = () => {
+    if (window.__outSeen !== seen) return;
+    const ghost = document.querySelector('[data-testid="middle-in-sight-dot"]');
+    const own = document.querySelector('[data-testid="locator-overlay"][data-in-use]');
+    seen.isGhost ||= !!ghost?.checkVisibility();
+    seen.isDead ||= own?.getAttribute('data-in-use') === 'false';
+    requestAnimationFrame(look);
+  };
+  look();
+});
+await page.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').first().click();
+const isTripOpen = await until(async () => (await tripUp.count()) > 0, 3000);
+await cardsSettled(page).catch(() => {});
+await mapIdle(page);
+const tripMode = await mode();
+await closeCards();
+const isFollowing = async () =>
+  ['TrackedLocation', 'TracksTheMapBasedOnCompassFacing'].includes(await mode());
+await until(isFollowing, 5000);
+await mapIdle(page);
+await page.waitForTimeout(1000);
+const outSeen = await page.evaluate(() => {
+  const seen = window.__outSeen;
+  window.__outSeen = null;
+  return seen;
+});
+check(
+  '  a route near opened from them after that, then closed: no ghost at any frame, their dot never dead',
+  isTripOpen &&
+    tripMode === 'TrackOwnLocation' &&
+    (await isFollowing()) &&
+    !outSeen.isGhost &&
+    !outSeen.isDead,
+  JSON.stringify({ isTripOpen, tripMode, now: await mode(), ...outSeen }),
 );
 
 // The app moves the camera for the commuter (a hintuan picked, an end tapped:
@@ -1045,6 +1795,30 @@ check(
   '  a tap comes to the commuter: TrackedLocation',
   (await where4.getAttribute('data-mode')) === 'TrackedLocation',
 );
+// Followed beside the routes near's panel, the commuter is at the whole map's middle, under the
+// ghost's point (MiddleInSight's box), not to the panel's right: a nudge keeps the routes near.
+const underGhost4 = await page4.evaluate(
+  ([lng, lat]) => {
+    const m = window.__map;
+    const at = m.project([lng, lat]);
+    const map = m.getContainer().getBoundingClientRect();
+    const box = document.querySelector('[data-testid="middle-in-sight"]').getBoundingClientRect();
+    const near = document.querySelector('[data-testid="nearby-routes"]');
+    return {
+      off: [
+        map.left + at.x - (box.left + box.width / 2),
+        map.top + at.y - (box.top + box.height / 2),
+      ],
+      isNearUp: !!near?.checkVisibility(),
+    };
+  },
+  [P0.longitude, P0.latitude],
+);
+check(
+  "  on a wide screen, the commuter under the ghost's point, the routes near up",
+  Math.hypot(...underGhost4.off) <= 3 && underGhost4.isNearUp,
+  JSON.stringify(underGhost4),
+);
 check(
   '  its label says so, no compass offered',
   (await where4.getAttribute('aria-label')) === 'Show where I am',
@@ -1093,6 +1867,130 @@ check(
   '  the next tap stays TrackedLocation, flat: no compass to turn by',
   (await where4.getAttribute('data-mode')) === 'TrackedLocation' && flat < 0.5,
   `${await where4.getAttribute('data-mode')}, pitch ${flat.toFixed(1)}`,
+);
+// Moved, on a wide screen: the routes near are those within 400 m of the screen's middle, not of the
+// middle of the map beside the 384-wide panel on the left. Turned east up, the screen's middle is
+// 192 px left of that, so north; at 1 km for 192 px, where nothing is near.
+const cardUp4 = page4.locator(
+  '[data-testid="card"]:not([hidden]), [data-testid="chooser"]:not([hidden])',
+);
+for (let i = 0; i < 3 && (await cardUp4.count()) > 0; i++) {
+  await page4.keyboard.press('Escape');
+  await page4.waitForTimeout(400);
+}
+await page4.mouse.move(900, 300);
+await page4.mouse.down();
+await page4.mouse.move(820, 260, { steps: 8 });
+await page4.mouse.up();
+await until(async () => (await where4.getAttribute('data-mode')) === 'TrackOwnLocation', 3000);
+const shown4 = async () =>
+  [
+    await page4.getByRole('heading', { name: 'Ways to explore our app' }).count(),
+    await page4.getByTestId('nearby-routes').count(),
+  ].join(' ');
+/** `at` under the middle of the map right of the panel, or the screen's, turned east up, 1 km to 192 px. */
+const under = async (at, { isBesidePanel }) => {
+  await page4.evaluate(
+    ([lng, lat, isBeside]) => {
+      const m = window.__map;
+      const { clientWidth: w, clientHeight: h } = m.getContainer();
+      const metresPerPx = 1000 / 192;
+      const zoom = Math.log2(
+        (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * metresPerPx),
+      );
+      m.jumpTo({ center: [lng, lat], zoom, bearing: 90, pitch: 0 });
+      const [x, y] = [isBeside ? 384 + (w - 384) / 2 : w / 2, h / 2];
+      // `at` is at the canvas's centre now: the map moved by what lies between it and the middle.
+      const c = m.project([lng, lat]);
+      m.jumpTo({ center: m.unproject([2 * c.x - x, 2 * c.y - y]) });
+    },
+    [at.longitude, at.latitude, isBesidePanel],
+  );
+  await mapIdle(page4);
+};
+await under(P0, { isBesidePanel: true });
+check(
+  '  moved, on a wide screen: their corner under the middle beside the panel, the screen centred 1 km north: nothing near, Ways to explore',
+  await until(async () => (await shown4()) === '1 0', 8000),
+  await shown4(),
+);
+await under(P0, { isBesidePanel: false });
+check(
+  "  their corner under the screen's middle: the routes near it",
+  await until(async () => (await shown4()) === '0 1', 8000),
+  await shown4(),
+);
+const middleDot4 = await middleDot(page4, P0);
+// The whole map's middle: the screen's across; down, the map's, above the tab bar under it.
+const mapMiddle4 = await page4.evaluate(() => {
+  const r = document.querySelector('[data-testid="middle-in-sight-dot"]').getBoundingClientRect();
+  const map = window.__map.getContainer().getBoundingClientRect();
+  return [r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - (map.top + map.height / 2)];
+});
+check(
+  "  the ghost on that middle, the screen's across, no ring",
+  isDotOn(middleDot4) && Math.hypot(...mapMiddle4) <= 2,
+  `${JSON.stringify(middleDot4)}; ${mapMiddle4.map((d) => d.toFixed(1)).join(', ')} px off`,
+);
+// A route near opened there, on the wide screen and from the middle, not the commuter: the walk
+// from that middle to where the route is boarded, settled along the streets or straight and
+// lighter, and the line behind there in the pale, meeting the walk.
+/** The walk, whether it is drawn lighter, and the pale, off the map's own sources. */
+const fromYou4 = () =>
+  page4.evaluate(async () => {
+    const m = window.__map;
+    const paths = async (id) =>
+      ((await m.getSource(id)?.getData())?.features ?? []).flatMap((f) =>
+        f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [f.geometry.coordinates],
+      );
+    const opacity = m.getLayer('walk-to-board-line')
+      ? m.getPaintProperty('walk-to-board-line', 'line-opacity')
+      : null;
+    return {
+      walk: (await paths('walk-to-board'))[0] ?? [],
+      isLighter: typeof opacity === 'number' && opacity < 1,
+      pale: await paths('ride-rest'),
+    };
+  });
+/** The walk looked for along the streets: more than its two ends, or the lighter straight line. */
+const isWalkSettled = (seen) => seen.walk.length > 2 || (seen.walk.length === 2 && seen.isLighter);
+let opened4 = null;
+for (let i = 0; i < 6 && opened4 === null; i++) {
+  const row = page4.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]').nth(i);
+  if (!(await row.count())) break;
+  await row.click();
+  if (!(await until(async () => (await cardUp4.count()) > 0, 3000))) break;
+  await until(async () => isWalkSettled(await fromYou4()), 8000);
+  const seen = await fromYou4();
+  // A loop has no way behind: the next route near.
+  if (seen.pale.length > 0 || i === 5) opened4 = seen;
+  for (let k = 0; k < 3 && opened4 === null && (await cardUp4.count()) > 0; k++) {
+    await page4.keyboard.press('Escape');
+    await page4.waitForTimeout(400);
+  }
+}
+const P0_AT4 = [P0.longitude, P0.latitude];
+check(
+  '  a route near opened there: a walk from that middle, along the streets or straight and lighter',
+  !!opened4 &&
+    opened4.walk.length >= 2 &&
+    metres(opened4.walk[0], P0_AT4) < 15 &&
+    isWalkSettled(opened4) &&
+    opened4.walk.length > 2 !== opened4.isLighter,
+  JSON.stringify(
+    opened4 && {
+      from: opened4.walk[0],
+      points: opened4.walk.length,
+      isLighter: opened4.isLighter,
+    },
+  ),
+);
+check(
+  '  its line split where it is boarded: the pale behind, the walk at its kerb on the right',
+  !!opened4 && opened4.pale.some((path) => onKerb(path, opened4.walk.at(-1))),
+  JSON.stringify(
+    opened4 && { walkEnd: opened4.walk.at(-1), paleEnds: opened4.pale.map((p) => p.at(-1)) },
+  ),
 );
 await ctx4.close();
 
@@ -1300,6 +2198,79 @@ check(
   `${await where8.getAttribute('data-mode')}; ${(await centred(page8, P0)).toFixed(1)} px off, zoom ${cam8.zoom.toFixed(2)} for ${opening8.toFixed(2)}`,
 );
 await ctx8.close();
+
+// ---------------------------------------------------------- a walk along real streets
+// Where the basemap is the real one (a live run): at Quiapo Church, whose streets the street walk's
+// own tests walk on the real tiles (street-walk-test.mjs), a route near opened walks along them,
+// not the straight line.
+if (process.env.PARA_LIVE_SERVICES) {
+  const QUIAPO = { longitude: 120.9837, latitude: 14.5987 };
+  const ctx9 = await b.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    geolocation: { ...QUIAPO, accuracy: 10 },
+    permissions: ['geolocation'],
+  });
+  const page9 = await ctx9.newPage();
+  await open(page9);
+  const rows9 = page9.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]');
+  await until(async () => (await rows9.count()) > 0, 10000);
+  await rows9.first().click();
+  const isSettled9 = (w) => w.line.length > 2 || (w.line.length === 2 && w.isLighter);
+  await until(async () => isSettled9(await walkOn(page9)), 15000);
+  const walk9 = await walkOn(page9);
+  const streets9 =
+    walk9.line.length >= 2 ? await streetsAround(page9, walk9.line[0], walk9.line.at(-1)) : null;
+  check(
+    'on the real basemap, a route near Quiapo Church opened: its walk along the streets',
+    walk9.line.length > 2 && !walk9.isLighter,
+    JSON.stringify({
+      points: walk9.line.length,
+      ends: walk9.line.length >= 2 ? [walk9.line[0], walk9.line.at(-1)] : null,
+      because: walk9.because,
+      streets: streets9,
+    }),
+  );
+  await ctx9.close();
+
+  // Deep in Ninoy Aquino Parks & Wildlife Center (Quezon Avenue by Agham Road), where the owner saw
+  // a straight walk: a walk is drawn, and why it is straight, if it is, is reported (straightBecause).
+  // Not a check of the street walk: its footpaths there are for our own walking router to take on.
+  const PARK = { longitude: 121.0436, latitude: 14.6511 };
+  const ctx10 = await b.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    geolocation: { ...PARK, accuracy: 10 },
+    permissions: ['geolocation'],
+  });
+  const page10 = await ctx10.newPage();
+  await open(page10);
+  const rows10 = page10.locator('[data-testid="near"]:not([hidden]) [data-testid="near-item"]');
+  const hasRows10 = await until(async () => (await rows10.count()) > 0, 10000);
+  if (hasRows10) {
+    await rows10.first().click();
+    await until(async () => isSettled9(await walkOn(page10)), 15000);
+  }
+  const walk10 = await walkOn(page10);
+  check(
+    'on the real basemap, a start deep in Ninoy Aquino Parks: a walk drawn, why straight reported',
+    walk10.line.length >= 2,
+    JSON.stringify({
+      hasRows: hasRows10,
+      points: walk10.line.length,
+      isLighter: walk10.isLighter,
+      because: walk10.because,
+      ends: walk10.line.length >= 2 ? [walk10.line[0], walk10.line.at(-1)] : null,
+      streets:
+        walk10.line.length >= 2
+          ? await streetsAround(page10, walk10.line[0], walk10.line.at(-1))
+          : null,
+    }),
+  );
+  await ctx10.close();
+}
 
 await b.close();
 tally();

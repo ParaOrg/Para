@@ -30,7 +30,7 @@ test('every hash starts with #, but Record, which has none', () => {
 
 test('orderOf finds a screen by its hash, and nothing for any other', () => {
   assert.equal(orderOf(''), 0);
-  assert.equal(orderOf('#history'), 1);
+  assert.equal(orderOf('#history'), 2.5);
   assert.equal(orderOf('#delete-account'), 4);
   assert.equal(orderOf('#nowhere'), undefined);
 });

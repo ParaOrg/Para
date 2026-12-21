@@ -1,14 +1,15 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 
 import type { Hotspot } from '@/features/routes/model/hotspots';
+import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
+import type { StreetLoaders } from '@/features/routes/search/street-files';
+import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
 import type { AreaLoaders } from '@/features/routes/search/use-areas';
 import type { LoadLandmarks } from '@/features/routes/search/use-landmarks';
 
-import type { StreetLoaders } from './street-files';
 import { StudioSearchView } from './studio-search-view';
-import { useAreaBoundary } from './use-area-boundary';
 import { useSearchPicks } from './use-search-picks';
 import { useSlashToFocus } from './use-slash-to-focus';
 import { useStoreSpots } from './use-store-spots';
@@ -23,6 +24,8 @@ const NO_DRAFTS: readonly DraftRow[] = [];
 
 interface StudioSearchProps {
   map: MapLibreMap | null;
+  /** The Studio bar's place for the field (StudioTopBar's search slot); none, and none is drawn. */
+  barSlot: HTMLElement | null;
   /** The studio's hotspots as the database holds them, unpublished ones too. */
   hotspots: readonly Hotspot[];
   /** Signed in: the drafts are read too, new places among them marked "Draft". */
@@ -51,15 +54,24 @@ interface StudioSearchProps {
 
 /**
  * Place search in the studio (Studio search proposal, Figma 5114:2707), on the workshop and the
- * Contributors map, on a computer: results in groups, Transit, Areas, Places, Streets, narrowed by
- * the scope chips, and the editor's recent searches before anything is typed. A saved hotspot
- * opens its card in the workshop; anything else, or anything found while a line is drawn, only
- * moves the camera and says under the field what was picked, with the search's dot (or a city's
- * outline) until the search starts over. It never touches the drawing or a draft.
+ * Contributors map, its field in the Studio bar (5300:3087): results in groups, Transit, Areas,
+ * Places, Streets, narrowed by the scope chips, and the editor's recent searches before anything
+ * is typed. A saved hotspot opens its card in the workshop; anything else, or anything found
+ * while a line is drawn, only moves the camera and says on the map what was picked, with the
+ * search's dot (or a city's outline) until the search starts over. It never touches the drawing
+ * or a draft.
  */
-export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: StudioSearchProps) {
+export function StudioSearch({
+  map,
+  barSlot,
+  hotspots,
+  isSignedIn,
+  editorId,
+  ...props
+}: StudioSearchProps) {
   const fieldRef = useRef<HTMLInputElement>(null);
-  useSlashToFocus(fieldRef);
+  const openerRef = useRef<HTMLButtonElement>(null);
+  useSlashToFocus(fieldRef, openerRef);
 
   // Signed out, none: a disabled query still answers with what an earlier sign-in left cached.
   const draftsRead = useReviewQuery({ isEnabled: isSignedIn }).data;
@@ -68,9 +80,16 @@ export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: 
   // match costs up to some 20 ms, while the workshop renders far more often than this changes.
   const searchable = useMemo(() => searchableHotspots(hotspots, drafts), [hotspots, drafts]);
 
+  // Stable while the drafts are: the search's rows memo keys on it (useSearchRows).
+  const noteOf = useCallback(
+    (place: SearchPlace) =>
+      place.hotspots.every((hotspot) => searchable.draftIds.has(hotspot.id)) ? 'Draft' : null,
+    [searchable.draftIds],
+  );
+
   const picks = useSearchPicks({ map, searchable, ...props });
   const area = useAreaBoundary({ map, onMark: picks.showMark, load: props.loadAreas });
-  const { spots, askStores, statusFor } = useStoreSpots(
+  const { spots, statusFor } = useStoreSpots(
     map,
     picks.showMark,
     props.loadStores,
@@ -82,8 +101,7 @@ export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: 
     directionsAt: props.directionsAt,
     // Equal matches list nearest the map's centre: a chain's nearest branches first.
     whereNow: () => (map ? [map.getCenter().lng, map.getCenter().lat] : null),
-    noteOf: (place) =>
-      place.hotspots.every((hotspot) => searchable.draftIds.has(hotspot.id)) ? 'Draft' : null,
+    noteOf,
     loadLandmarks: props.loadLandmarks,
     areas: area.areas,
     spots,
@@ -100,13 +118,15 @@ export function StudioSearch({ map, hotspots, isSignedIn, editorId, ...props }: 
   return (
     <StudioSearchView
       map={map}
+      barSlot={barSlot}
       search={search}
       fieldRef={fieldRef}
+      openerRef={openerRef}
       area={area}
       spots={{ ...spots, ...statusFor(search.query) }}
       picked={picks.picked}
       mark={picks.mark}
-      onFocus={askStores}
+      onFocus={search.ask}
       onSubjectChanged={isSignedIn ? props.onSubjectChanged : undefined}
     />
   );

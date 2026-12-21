@@ -125,7 +125,11 @@ export function useStudioPlaceSearch({
     handleKeyDown,
     handleClear: () => clear(true),
     handleFieldClick: () => setIsDismissed(false),
+    /** The list closed with the field left as it is, as Esc closes it: the field folded away. */
+    handleClose: () => show(query, false),
     handleFocus: focus.handleFocus,
+    /** Start reading every source not yet read: the field's focus, so they are often in by a letter. */
+    ask: results.ask,
     handleBlur: focus.handleBlur,
     handleScopeChange: (next: SearchScope) => {
       setScope(next);

@@ -2,12 +2,14 @@
 // read through its schema: a good answer gives routed segments with their
 // streets, a refusal straightens the gaps it names, and an answer of any other
 // shape is one the router could not give, so every gap is drawn straight
-// rather than the drawing breaking. Requests are a second apart, as the
-// public router asks.
+// rather than the drawing breaking. A request called off while its answer is
+// still being read is an abort, not an answer of another shape. Requests are a
+// second apart, as the public router asks.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/snap-reply-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ReadableStream } from 'node:stream/web';
 import { snapSegments } from '../../src/features/studio/drawing/snap.ts';
 
 const A = [121.05, 14.7];
@@ -55,4 +57,27 @@ test('an answer of another shape draws every gap straight, and does not throw', 
       ['freehand', [B, C]],
     ],
   );
+});
+
+test('called off while the answer is read, it throws the abort: the gap is not drawn straight', async () => {
+  let markSent = () => {};
+  const sent = new Promise((resolve) => {
+    markSent = resolve;
+  });
+  // The answer's head has come and its body is still on its way; a call-off then errors the body,
+  // as a browser's fetch does.
+  globalThis.fetch = async (_url, { signal }) => {
+    const body = new ReadableStream({
+      start(controller) {
+        signal.addEventListener('abort', () => controller.error(signal.reason), { once: true });
+      },
+    });
+    markSent();
+    return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const click = new AbortController();
+  const snapping = snapSegments([A, B], click.signal);
+  await sent;
+  click.abort();
+  await assert.rejects(snapping, { name: 'AbortError' });
 });

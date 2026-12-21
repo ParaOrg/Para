@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../../workers/tiles/src/app.ts';
 import { isAllowedOrigin } from '../../workers/tiles/src/cors.ts';
 import { rewriteStyle } from '../../workers/tiles/src/styles.ts';
+import { readWranglerConfig } from './fixtures/run-worker-first.mjs';
 import { buildPmtiles, fakeBucket } from './tiles-worker-fixture.mjs';
 
 const OWN = 'https://tiles.example';
@@ -181,12 +182,19 @@ test('the extra origins from vars are allowed too, exactly', () => {
   assert.equal(isAllowedOrigin('https://para.example', ''), false);
 });
 
-test("the site's own domain, in EXTRA_ORIGINS, is allowed and look-alikes are not", () => {
-  const extra = 'https://www.para-commute.org,https://para-commute.org';
-  for (const origin of ['https://www.para-commute.org', 'https://para-commute.org']) {
+test("the site's own domains, in wrangler.jsonc's EXTRA_ORIGINS, are allowed and look-alikes are not", () => {
+  const extra = readWranglerConfig('workers/tiles/wrangler.jsonc').vars.EXTRA_ORIGINS;
+  for (const origin of [
+    'https://para.ph',
+    'https://www.para-commute.org',
+    'https://para-commute.org',
+  ]) {
     assert.equal(isAllowedOrigin(origin, extra), true, origin);
   }
   for (const origin of [
+    'https://para.ph.evil.example',
+    'http://para.ph',
+    'https://evilpara.ph',
     'https://www.para-commute.org.evil.example',
     'http://www.para-commute.org',
     'https://evil-para-commute.org',

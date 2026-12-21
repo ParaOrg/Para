@@ -5,7 +5,7 @@
 //   NODE_USE_ENV_PROXY=1 node scripts/research/load-test.mjs [options]
 //
 //   --site <origin>        the static site (default the staging site below)
-//   --tiles <origin>       the tiles Worker (default https://tiles.para-commute.org)
+//   --tiles <origin>       the tiles Worker (default https://tiles.para.ph)
 //   --peak <visits/s>      visits started per second once ramped up (default 0.5)
 //   --ramp <s>             seconds to climb from nothing to --peak (default 60)
 //   --hold <s>             seconds to stay at --peak (default 60)
@@ -36,7 +36,7 @@ import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 const DEFAULT_SITE = 'https://staging-para.para-ph-info.workers.dev';
-const DEFAULT_TILES = 'https://tiles.para-commute.org';
+const DEFAULT_TILES = 'https://tiles.para.ph';
 const STYLE_NAME = 'positron';
 // [zoom, tiles across]: 4 + 9 + 16 = 29 tiles a visit.
 const TILE_GRID = [

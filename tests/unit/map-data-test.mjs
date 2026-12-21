@@ -815,3 +815,64 @@ test('a beside stretch in a line file that is not its line between its metres, w
   assert.deepEqual(checkMapData(file).problems.filter(isOff), []);
   assert.equal(checkMapData(moved).problems.filter(isOff).length, 1);
 });
+
+/**
+ * good() with `extra` hintuan linked, its line `line` on `routeOf`, and the line file the
+ * publish writes for it, beside stretches by the rule (or `beside`, when given): the check's
+ * problems and warnings that say the app prices no ride to it.
+ */
+const uncut = (extra, { line = road(0, 1000), routeOf = route, beside } = {}) => {
+  const m = good();
+  m.variants = [direction(line, { route: routeOf })];
+  m.stops.push(extra);
+  m.links.push({ route_variant_id: 'd', stop_id: extra.id, stop_sequence: 12 });
+  const v = toDirection(m.variants[0]);
+  const hotspots = m.stops.map(toHotspot);
+  const stretches = beside ?? besideStretches(v, hotspots);
+  const { pass, passKey, beside: listed } = linePass(v, passBoxes(hotspots), stretches);
+  m.variants[0] = { ...m.variants[0], pass, passKey, ...(listed.length ? { beside: listed } : {}) };
+  const r = checkMapData(m);
+  const isUncut = (p) => p.includes(`"${extra.id}"`) && p.includes('prices no ride to it');
+  return {
+    besideIds: stretches.map((b) => b.hotspot.id),
+    problems: r.problems.filter(isUncut),
+    warnings: r.warnings.filter(isUncut),
+  };
+};
+
+test('a row linked 5.2 m from its published line, with no beside stretch in its file, is a problem; with one, none', () => {
+  // A box on the right of the road (south, going east), its edge 5.2 m off: no 5 m pass on the
+  // published line, whatever the half metre the studio's links allow. The app cuts a ride there
+  // only from a beside stretch its line file brings, which the rule owes it.
+  const near = stop('Near', 'hintuan', 300, -20.2);
+  const without = uncut(near, { beside: [] });
+  assert.equal(without.problems.length, 1, without.problems.join(' | '));
+  assert.match(without.problems[0], /passes no box of the place within 5 m/);
+  const withIt = uncut(near);
+  assert.deepEqual(withIt.besideIds, ['Near']);
+  assert.deepEqual([...withIt.problems, ...withIt.warnings], []);
+});
+
+test('a row 5.2 m off that the rule finds no beside stop at stays a warning: the left, a sharp turn, a train', () => {
+  // No publish can write a stretch for these, so they are the owner's to look at, not a stopped
+  // publish: the box across the road, one at a corner where the line turns 90°, and a station.
+  const cases = [
+    ['on the left', stop('Left', 'hintuan', 300, 20.2), {}],
+    [
+      'at a sharp turn',
+      stop('Corner', 'hintuan', 497, -8.2, { area: box(497, -8.2, 3) }),
+      { line: [...road(0, 500), at(500, 25), at(500, 50), at(500, 75), at(500, 100)] },
+    ],
+    [
+      'a station',
+      stop('Station', 'hintuan', 300, -20.2, { line: 'LRT-1' }),
+      { routeOf: train('LRT-1') },
+    ],
+  ];
+  for (const [what, s, options] of cases) {
+    const r = uncut(s, options);
+    assert.deepEqual(r.besideIds, [], `${what}: no beside stretch`);
+    assert.deepEqual(r.problems, [], `${what}: no problem`);
+    assert.equal(r.warnings.length, 1, `${what}: ${r.warnings.join(' | ')}`);
+  }
+});

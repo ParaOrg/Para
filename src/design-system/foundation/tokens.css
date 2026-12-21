@@ -164,9 +164,9 @@
   --color-map-area-commercial: #ece7df;
   --color-map-area-university: #efe3d6;
   --color-map-area-hospital: #f6e4ea;
-  --color-map-label-street-minor: #585762;
-  --color-map-label-street-major: #4f4d57;
-  --color-map-label-district: #65626f;
+  --color-map-label-street-minor: #45434c;
+  --color-map-label-street-major: #3c3a43;
+  --color-map-label-district: #4c4a54;
   --color-map-halo: #edecee;
   --color-map-road-band: #8f8aa3;
 
@@ -235,6 +235,7 @@
   --surface-transparent-secondary: color-mix(in srgb, var(--color-white) 70%, transparent);
 
   /* Red and green mean a ride's End and Start, never a route: no card wears them as its colour.
+     The middle in sight's ghost wears End's red too: it is no route, so it is never read as one.
      Figma keeps them in Card (Depreciated). */
   --card-red-surface: var(--color-red-800);
   --card-red-surface-pale: var(--color-red-300);

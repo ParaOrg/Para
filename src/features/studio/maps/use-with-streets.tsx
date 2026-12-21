@@ -1,32 +1,11 @@
 import { useMemo } from 'react';
 
 import type { Spot, SpotSource } from '@/features/routes/search/spot-source';
+import { StreetCredit } from '@/features/routes/search/street-credit';
+import { isStreetSpot } from '@/features/routes/search/street-search';
+import type { StreetSearch } from '@/features/routes/search/use-streets';
 
-import { isStreetSpot } from './street-search';
 import { searchWithStreets, spotsStatus } from './street-spots';
-import type { StreetSearch } from './use-streets';
-
-/** The OpenStreetMap credit while a street is listed, in the stores' credit line's look. */
-interface StreetCreditProps {
-  /** "© OpenStreetMap contributors", from the street index. */
-  attribution: string;
-}
-
-function StreetCredit({ attribution }: StreetCreditProps) {
-  return (
-    <p className="px-4 pt-1 pb-2 text-xs text-content-tertiary">
-      Streets{' '}
-      <a
-        href="https://www.openstreetmap.org/copyright"
-        target="_blank"
-        rel="noreferrer"
-        className="underline"
-      >
-        {attribution}
-      </a>
-    </p>
-  );
-}
 
 /**
  * The studio's spots with the streets among them: asked for, read again and searched together,

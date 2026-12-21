@@ -15,6 +15,7 @@ import { chromium } from 'playwright';
 
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
+import { openHistoryThroughAccount } from './lib/open-history.mjs';
 
 const { check, tally } = harness();
 const SHOTS = process.env.PARA_SHOTS;
@@ -205,17 +206,16 @@ const row = (page, name) => page.getByRole('listitem').filter({ hasText: name })
 // History is shown again (ride sheet closed) a card's rendering is skipped and innerText reads ''.
 const statusOf = async (page, name) =>
   ((await row(page, name).locator('[aria-live]').textContent()) ?? '').trim();
-/** The History screen, opened by Ready's History tab unless it is already showing. */
+/** The History screen, opened through Account's Your recordings unless it is already showing. */
 const openHistory = async (page) => {
   const heading = page.getByRole('heading', { level: 1, name: 'History' });
-  const tab = page
+  const accountTab = page
     .getByRole('navigation', { name: 'Screens' })
-    .getByRole('button', { name: 'History' });
-  // A reload on #history lands on the screen itself; otherwise the tab opens it.
-  await heading.or(tab).waitFor({ timeout: 10000 });
+    .getByRole('button', { name: 'Account' });
+  // A reload on #history lands on the screen itself; otherwise Account opens it.
+  await heading.or(accountTab).first().waitFor({ timeout: 10000 });
   if (await heading.isVisible()) return;
-  await tab.click();
-  await heading.waitFor();
+  await openHistoryThroughAccount(page);
 };
 /** A card opened: its ride's screen, with the sheet folded. */
 const openRide = async (page, name) => {

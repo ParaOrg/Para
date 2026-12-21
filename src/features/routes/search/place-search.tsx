@@ -54,9 +54,9 @@ interface PlaceSearchProps {
   renderLandmarkPin?: (landmark: Landmark) => ReactNode;
   /** Rendered under the results, from what is typed. */
   renderAfterResults?: (query: string) => ReactNode;
-  /** Cities, municipalities and barangays, after Para's places: the studio's. */
+  /** Cities, municipalities and barangays, after Para's places. */
   areas?: AreaSource;
-  /** More results after the landmarks, camera-only: the studio's stores. */
+  /** More results after the landmarks, camera-only: the streets, and the studio's stores. */
   spots?: SpotSource;
 }
 
@@ -64,10 +64,10 @@ const NOWHERE = () => null;
 
 /**
  * Place search (.scratch/place-search): a field, and under it Para's places the text matches,
- * then the caller's areas (the studio's) and OpenStreetMap landmarks, read on the first keystroke.
- * A combobox: the arrows move through the results, Enter opens the one on, Escape empties the
- * field. A place opens as a tap on the map does; a landmark takes the camera there and lists the
- * Para routes near it; an area is the caller's to show.
+ * then the caller's areas, the OpenStreetMap landmarks and the caller's spots (the streets), read on
+ * the first keystroke. A combobox: the arrows move through the results, Enter opens the one on,
+ * Escape empties the field. A place opens as a tap on the map does; a landmark takes the camera
+ * there and lists the Para routes near it; an area or a spot is the caller's to show.
  */
 export function PlaceSearch({
   whereNow = NOWHERE,
@@ -76,9 +76,14 @@ export function PlaceSearch({
   ...inputs
 }: PlaceSearchProps) {
   const search = usePlaceSearch({ ...inputs, whereNow });
-  const { directionsAt, areas, spots } = inputs;
+  const { directionsAt, areas } = inputs;
   const { listId, query, rows, landmarks, landmark, near, isOpen, hasList, activeIndex } = search;
   const hasActive = activeIndex >= 0;
+  // The spots as this query finds them: a street file only another query needs is not its failure.
+  const spots = inputs.spots && {
+    ...inputs.spots,
+    status: inputs.spots.statusFor?.(query) ?? inputs.spots.status,
+  };
   // A source still loading or failed says so under the rows, even with none listed yet.
   const isSourcePending = [landmarks.state, areas, spots].some(
     (source) => source && source.status !== 'ready',

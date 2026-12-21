@@ -1,6 +1,6 @@
 # 01: One-ride options: finding and ranking
 
-Status: ready-for-agent (logic only; the owner's answers to questions 1, 3 and 5 in `../README.md`)
+Status: resolved (built 2026-12-10 in `routes/model/one-ride-options.ts`; the fare over a ride moved to ticket 02)
 Type: task
 
 ## What to build

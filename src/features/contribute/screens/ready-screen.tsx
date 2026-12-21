@@ -47,8 +47,8 @@ interface ReadyScreenProps {
 }
 
 /**
- * Before a recording, Figma's Record (4520:3197): at the foot, Start tracking over the Record,
- * History and Account tabs, on the map fading into white, and the map's ⓘ (4494:10300) in the
+ * Before a recording, Figma's Record (4520:3197): at the foot, Start tracking over the App tabs
+ * (Map where the map is on show, Record, Account), on the map fading into white, and the map's ⓘ (4494:10300) in the
  * bottom left corner. The map-type and locator column stands at the right, 20 in and 24 over
  * Start tracking. Along the top (Figma's Frame 259, 20 in and 24 under the status bar): Para's mark
  * at the left, and at the right the tutorial's ?, laid over the map: nothing else moves for it.

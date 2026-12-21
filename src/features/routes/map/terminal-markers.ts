@@ -12,6 +12,7 @@ import {
 import { ESTABLISHMENT_ANCHOR } from './establishment-loader';
 import { FAMILY_TEXT_COLOUR } from './establishment-name-colour';
 import { keepLayerUnder } from './layer-order';
+import { MAP_FONTS } from './map-fonts';
 import { NAMES_FROM } from './saved-hotspots-labels';
 import {
   COMMUTER_TERMINAL_KINDS,
@@ -36,7 +37,10 @@ import { fetchTerminals } from '../published/fetch-terminals';
  */
 export const TERMINAL_MARKER_ZOOM = NAMES_FROM;
 
-/** A shade under an establishment's marker (a flat 1), so Para's own pins stay the larger. */
+/**
+ * A shade under an establishment's marker (a flat 1), so Para's own pins stay the larger. Its name
+ * upright in Livvic Medium, as the hotspots' and the hintuans' are: italic is the basemap's voice.
+ */
 export const TERMINAL_LAYER: SymbolLayerSpecification = {
   id: TERMINAL_SOURCE,
   type: 'symbol',
@@ -54,7 +58,7 @@ export const TERMINAL_LAYER: SymbolLayerSpecification = {
       0.85,
     ],
     'text-field': ['step', ['zoom'], '', TERMINAL_NAME_ZOOM, ['get', 'name']],
-    'text-font': ['Noto Sans Italic'],
+    'text-font': MAP_FONTS.medium,
     'text-size': 11,
     'text-anchor': 'left',
     'text-offset': [0.8, 0],

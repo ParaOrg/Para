@@ -13,18 +13,19 @@ import { basemapHost } from '@/shared/config/env';
 import { dressingsInTime, loadDressings, withLazyDressing } from './dressings-loader';
 import { BASEMAP_STORAGE_KEY, takeEarlyStyle } from './early-style';
 import { withLocationLabels } from './location-labels';
+import { inMapFonts } from './map-fonts';
 import { monochromeStyle } from './monochrome';
+import { PHOTO_LAYER } from './photo-ground';
 import { maskedStyle } from './station-mask';
 import { leaveTerrain, terrainStyle } from './terrain';
 
 /**
  * The basemap designs a commuter can choose between: Monochrome, Coloured and
  * Dark (the ids `positron`, `liberty` and `fiord`). All of them are
- * OpenFreeMap's styles (Positron, Liberty, Fiord) over the same tiles, sprite
- * and glyphs, so a switch fetches one small style file
- * and nothing a phone has cached is wasted. They are read from the configured
- * basemap host (shared/config/env.ts): Para's own tiles server, which
- * serves the same three styles pointed at its tiles, or OpenFreeMap itself.
+ * OpenFreeMap's styles (Positron, Liberty, Fiord) over the same tiles, sprite and glyphs, so a
+ * switch fetches one small style file and nothing a phone has cached is wasted. They are read from
+ * the configured basemap host (shared/config/env.ts): Para's own tiles server, which serves the
+ * same three styles pointed at its tiles, or OpenFreeMap itself.
  *
  * Monochrome is the default: Positron, as detailed as its tiles allow and
  * still only grays, so the routes and hotspots painted on top carry all the
@@ -115,7 +116,7 @@ export function rememberBasemap(b: Basemap): void {
 
 // ------------------------------------------------------------- the photo
 
-const IMAGERY_LAYER: LayerSpecification = { id: 'imagery', type: 'raster', source: 'imagery' };
+const IMAGERY_LAYER: LayerSpecification = { id: PHOTO_LAYER, type: 'raster', source: 'imagery' };
 
 /** A Positron label made to read on a photo: white, on a dark halo. */
 const onPhoto = (l: SymbolLayerSpecification): SymbolLayerSpecification => ({
@@ -159,17 +160,16 @@ const DRESSINGS: Record<Dressing, (style: StyleSpecification) => StyleSpecificat
   daylight: (style) => withLazyDressing('daylight', style),
 };
 
-/** What a design does to the style it fetches: the photo, Monochrome's detail, Colour's palette, or Terrain's hills. */
+/** What a design does to the style it fetches (the photo, Monochrome's detail, Colour's palette, Terrain's hills), every name in Livvic. */
 function dressed(b: Basemap, style: StyleSpecification): StyleSpecification {
-  if (b.imagery) return satelliteStyle(style, b.imagery);
-  const drawn = b.dressing ? DRESSINGS[b.dressing](style) : style;
+  if (b.imagery) return satelliteStyle(inMapFonts(style), b.imagery);
+  const drawn = inMapFonts(b.dressing ? DRESSINGS[b.dressing](style) : style);
   return b.elevation ? terrainStyle(drawn, b.elevation) : drawn;
 }
 
 /**
- * What makes a fetched file a style worth dressing: MapLibre's version 8,
- * with its sources and its layers. The dressings read and rewrite the layers,
- * so anything else goes to MapLibre by its URL, as a failed fetch does.
+ * What makes a fetched file a style worth dressing: MapLibre's version 8, with its sources and
+ * layers. The dressings rewrite its layers; anything else goes by its URL, as a failed fetch does.
  */
 const styleOutlineSchema = z.looseObject({
   version: z.literal(8),

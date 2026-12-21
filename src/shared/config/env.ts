@@ -16,8 +16,9 @@ export const basemapHost: string = parseBasemapHost(import.meta.env.VITE_BASEMAP
 export const isMapExposed: boolean = import.meta.env.DEV || import.meta.env.VITE_EXPOSE_MAP === '1';
 
 /**
- * Whether the public map shows place search: only in a build made with `VITE_PLACE_SEARCH=1`. A
- * plain comparison, as `isMapExposed`'s, so a build without it drops the search's code.
+ * Whether the public map shows place search: only in a build made with `VITE_PLACE_SEARCH=1`
+ * (committed on in `.env.production`). A plain comparison, as `isMapExposed`'s, so a build without
+ * it drops the search's code.
  */
 export const isPlaceSearchShown: boolean = import.meta.env.VITE_PLACE_SEARCH === '1';
 

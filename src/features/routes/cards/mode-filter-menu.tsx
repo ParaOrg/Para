@@ -87,7 +87,7 @@ export function ModeFilterMenu({ picks, onPicks, routeCount, onClose }: ModeFilt
         ))}
       </ul>
       {/* Clear of a phone's home indicator at the foot of the screen; the wide card floats. */}
-      <div className="flex items-center justify-between border-t-0-6 border-stroke-tertiary px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:pb-4">
+      <div className="flex items-center justify-between border-t-0-6 border-stroke-tertiary px-5 pt-4 pb-[calc(1rem+var(--map-safe-bottom,env(safe-area-inset-bottom)))] lg:pb-4">
         <Button variant="plain" label="Clear all" onClick={() => onPicks([])} />
         <Button
           variant="primary"

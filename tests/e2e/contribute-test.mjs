@@ -641,14 +641,29 @@ const buttons = (page) =>
   );
   {
     const history = historyTab(page);
+    const tabNames = await page
+      .getByRole('navigation', { name: 'Screens' })
+      .locator('[data-tab]')
+      .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('data-tab')));
     check(
-      '  with no accounts in the build the tabs under Start tracking are Record and History, no Account; the top right empty, nothing of History shows',
-      (await history.count()) === 1 &&
+      '  with no accounts in the build the tabs under Start tracking are Map, Record and History, no Account; the top right empty, nothing of History shows',
+      tabNames.join() === 'map,record,history' &&
+        (await history.count()) === 1 &&
         (await page.getByRole('button', { name: 'History' }).count()) === 1 &&
         (await page.getByRole('button', { name: 'Account' }).count()) === 0 &&
         (await page.getByRole('heading', { name: 'History' }).count()) === 0 &&
         (await page.getByRole('button', { name: 'Start Tracking' }).count()) === 1 &&
         (await page.getByText('Start Tracking').count()) === 1,
+      tabNames.join(),
+    );
+    const mapTab = page.getByRole('navigation', { name: 'Screens' }).getByRole('link', {
+      name: 'Map',
+    });
+    check(
+      '  the first tab, Map, is a link to the public map, not a button of this page',
+      (await mapTab.count()) === 1 &&
+        (await mapTab.getAttribute('href')) === '/' &&
+        (await mapTab.getAttribute('aria-current')) === null,
     );
     const start = await page.getByRole('button', { name: 'Start Tracking' }).boundingBox();
     const tabs = await page.getByRole('navigation', { name: 'Screens' }).boundingBox();
@@ -831,7 +846,7 @@ const buttons = (page) =>
       dashes: paintOf('recording-trail-walk', 'line-dasharray'),
       cap: window.__map.getLayoutProperty('recording-trail-walk', 'line-cap'),
       foot: window.__map.getLayoutProperty('recording-trail-feet', 'icon-image'),
-      hasFoot: window.__map.hasImage('recording-trail-foot'),
+      hasFoot: window.__map.hasImage('walk-foot'),
     });
   });
   check(
@@ -842,7 +857,7 @@ const buttons = (page) =>
         walk: '#1447e6',
         dashes: [0.5, 2],
         cap: 'round',
-        foot: 'recording-trail-foot',
+        foot: 'walk-foot',
         hasFoot: true,
       }),
     paint,
@@ -3272,7 +3287,7 @@ const REFUSING_LOCATION = () => {
   const hasOneBack = async () => (await back.count()) === 1;
   await page.getByRole('button', { name: 'Start Tracking' }).waitFor();
   check(
-    "Ready has no Back to the map (the browser goes back), no scale bar, and the map's credits behind its ⓘ",
+    "Ready has no Back to the map (its Map tab goes there), no scale bar, and the map's credits behind its ⓘ",
     (await back.count()) === 0 &&
       (await page.locator('.maplibregl-ctrl-scale').isVisible()) === false &&
       !(await page.locator('.maplibregl-ctrl-attrib').isVisible()) &&

@@ -26,7 +26,8 @@ function countsLine(routes: number, hotspots: number): string {
  * The account menu under its button (AccountMenu, Figma 5245:2773): who is signed in and what is
  * saved, which is not a choice but the menu's name, then Change password and, apart, Sign out.
  * Under the bar, 8 below it: right-aligned and 280 across where the bar (the nearest container)
- * is 768 or wider, its width less 16 each side on a phone. Its keyboard is its button's (AccountMenu, useNewMenu).
+ * has its computer layout (`@bar-wide`), its width less 16 each side on a phone. Its keyboard is
+ * its button's (AccountMenu, useNewMenu).
  */
 export function AccountMenuList({
   ref,
@@ -48,7 +49,7 @@ export function AccountMenuList({
       tabIndex={-1}
       aria-labelledby={headerId}
       onKeyDown={onKeyDown}
-      className="absolute inset-x-4 top-full z-10 mt-2 flex flex-col rounded-xl border-0-6 border-border-primary bg-surface py-1 shadow-large @3xl:left-auto @3xl:w-70"
+      className="absolute inset-x-4 top-full z-10 mt-2 flex flex-col rounded-xl border-0-6 border-border-primary bg-surface py-1 shadow-large @bar-wide:left-auto @bar-wide:w-70"
     >
       <div id={headerId} className="flex flex-col gap-0.5 px-5 pt-2.5 pb-3 font-sn-pro">
         <p className="text-xs text-content-quaternary">Signed in as</p>

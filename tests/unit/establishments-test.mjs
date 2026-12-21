@@ -33,6 +33,8 @@ import {
   MALL_ZOOM,
   TIER_ZOOM,
 } from '../../src/features/routes/map/establishment-kinds.ts';
+import { BARANGAY_NAMES } from '../../src/features/routes/map/basemap-name-tiers.ts';
+import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
 import { ESTABLISHMENT_ANCHOR } from '../../src/features/routes/map/establishment-loader.ts';
 import { FAMILY_TEXT_COLOUR } from '../../src/features/routes/map/establishment-name-colour.ts';
 import { EVERYDAY_PLACE_LAYOUT } from '../../src/features/routes/map/establishment-spacing.ts';
@@ -60,6 +62,9 @@ registerHooks({
 globalThis.fetch = () => new Promise(() => {});
 const { addEstablishmentLayers: drawEveryPlace } =
   await import('../../src/features/routes/map/establishment-drawing.ts');
+// Monochrome's dressings, its names in their tiers (basemap-names.ts), as the page awaits them
+// before it makes the map: the order below is the one the map draws.
+await loadDressings();
 
 /** A place as the tiles give it: OpenMapTiles' class and subclass, a name and a rank. */
 const place = (klass, subclass = klass) => ({
@@ -148,7 +153,7 @@ test('every tier: the marker and its name together, from the tier’s zoom, size
     assert.equal(evaluate(layer, 'layout', 'text-field', feature, at).toString(), 'A place');
     assert.equal(layer.layout['text-size'], textSize, `tier ${tier}`);
     assert.equal(layer.layout['icon-size'], iconSize, `tier ${tier}`);
-    assert.deepEqual(layer.layout['text-font'], ['Noto Sans Regular']);
+    assert.deepEqual(layer.layout['text-font'], ['Livvic Medium', 'Noto Sans Regular']);
     assert.equal('text-variable-anchor' in layer.layout, isEitherSide, `tier ${tier}`);
     assert.equal(layer.paint['text-halo-width'], 1.5);
   }
@@ -332,6 +337,7 @@ const drawnStyle = (b, name) => styleToDraw(b, servedStyle(name), true);
 
 /** The layers the label tiers place: the design's names and its own places (Monochrome's). */
 const TIER_NAMES = new Set([
+  BARANGAY_NAMES,
   'highway-name-minor',
   'highway-name-major',
   'label_other',
@@ -354,11 +360,14 @@ const tierOrder = (ids) =>
   ids.filter((id) => id.startsWith('establishments') || TIER_NAMES.has(id));
 
 /**
- * Monochrome (Positron's names): the places of tiers 4 and 5 and its own places under its main road
- * names, its rail stations over those and its district names, under the malls (tier 2) under its
- * town names.
+ * Monochrome (Positron's names, in their tiers): its barangay and village names under its street
+ * names; the places of tiers 4 and 5 and its own places over the streets, under its main road
+ * names; its district names over those; its rail stations over the districts, under the malls
+ * (tier 2) under its town names.
  */
 const MONOCHROME_IN_TIERS = [
+  BARANGAY_NAMES,
+  'label_village',
   'highway-name-minor',
   'detail-house-numbers',
   'detail-places',
@@ -369,7 +378,6 @@ const MONOCHROME_IN_TIERS = [
   'establishments-1',
   'highway-name-major',
   'label_other',
-  'label_village',
   RAIL_STOPS.id,
   'establishments-0',
   'label_town',

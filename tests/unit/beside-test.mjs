@@ -14,6 +14,7 @@ import { join } from 'node:path';
 
 import { besideAt } from '../../src/features/routes/geo/beside.ts';
 import { passIndex } from '../../src/features/routes/geo/pass.ts';
+import { passStretches } from '../../src/features/routes/geo/pass-runs.ts';
 import { passesAlong } from '../../src/features/routes/geo/passes-along.ts';
 import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
 import {
@@ -172,7 +173,7 @@ test('a place the line already passes a box of gains nothing beside', () => {
       'Ortigas Ave. → Quezon City Hall',
       'Philcoa underpass to Memorial Circle',
     ],
-    ['9c8e6422-0faa-4a1a-87bb-d0305125671c', 'Novaliches → Tala', 'Malaria'],
+    ['e1b4eef9-7ee0-40cd-93a9-9e148f21c7bc', 'Novaliches → Tala', 'Malaria'],
   ];
   for (const [id, name, box] of cases) {
     const v = directionById(id, name);
@@ -821,4 +822,68 @@ test('beside: a snapped line’s backtrack of 0.4 m is no turn, and the stop sta
   const found = besideAt(line, boxAt(121.0 + 105 * dLng, -12), 1);
   assert.ok(found, 'beside');
   assert.ok(found.to - found.from > 25, `${found.to - found.from} m, the box's 30`);
+});
+
+test('the publish gives a beside stretch to a box its full line passes but its thinned line misses, so the app cuts a ride there', () => {
+  // East along the equator, a point every 2 m, bulging 0.25 m south from 90 to 140 m; the box
+  // 5.2 m south of the road from 100 to 130 m, on the right. The full line comes 4.95 m from it,
+  // a pass; the thinning drops the bulge, and the published line, which the app's 5 m pass reads,
+  // stays 5.2 m off. The app cuts a ride only at a pass or a beside stretch, so the publish must
+  // judge the pass where the app does, or the box has neither.
+  const full = [];
+  for (let x = 0; x <= 300; x += 2) full.push([deg(x), x >= 90 && x <= 140 ? -deg(0.25) : 0]);
+  const thinned = simplifyLine(full, SIMPLIFY_M).map(roundLngLat);
+  const box = hotspotOf('Box', rect(deg(100), -deg(9.2), 30, 4));
+  const hotspots = [...endsOf(full), box];
+  assert.ok(passIndex(full, hotspotRing(box)) >= 0, 'the full line passes it');
+  assert.ok(passIndex(thinned, hotspotRing(box)) < 0, 'the thinned line misses it');
+  const file = JSON.parse(lineFileText(jeepAlong(thinned), passBoxes(hotspots), hotspots, full));
+  assert.deepEqual(
+    (file.beside ?? []).map((b) => b.id),
+    ['Box'],
+  );
+  const read = jeepAlong(thinned);
+  keepLinePass(read.shape, file);
+  setBeside(besideReader(null));
+  try {
+    const cut = rideCut(read, hotspots, 'Box');
+    assert.ok(cut, 'the public page cuts a ride at the box');
+    assert.ok(Math.abs(cut.metres - 115) < 2, `${cut.metres} m, level with the box`);
+  } finally {
+    setBeside(besideReader(besideStops));
+  }
+});
+
+test('the publish passes a place by the app’s own 5 m stretches, not the exact distance: a box corner 4.99 m off', () => {
+  // A diamond south of the road, on the right, its top corner 4.99 m from the line at 50.5 m. The
+  // exact distance passes it; the app's stretches, the line walked a metre at a time, find it
+  // just over 5 m from both 50 and 51 m and paint none, so a ride to it is cut from a beside
+  // stretch or not at all.
+  const line = [
+    [0, 0],
+    [deg(300), 0],
+  ];
+  const diamond = [
+    [deg(50.5), -deg(4.99)],
+    [deg(60.5), -deg(14.99)],
+    [deg(50.5), -deg(24.99)],
+    [deg(40.5), -deg(14.99)],
+  ];
+  const corner = hotspotOf('Corner', diamond);
+  const hotspots = [...endsOf(line), corner];
+  assert.ok(passIndex(line, hotspotRing(corner)) >= 0, 'the exact distance passes it');
+  assert.deepEqual(passStretches(line, hotspotRing(corner)), [], 'the app paints no pass');
+  const file = JSON.parse(lineFileText(jeepAlong(line), passBoxes(hotspots), hotspots, line));
+  assert.deepEqual(
+    (file.beside ?? []).map((b) => b.id),
+    ['Corner'],
+  );
+  const read = jeepAlong(line);
+  keepLinePass(read.shape, file);
+  setBeside(besideReader(null));
+  try {
+    assert.ok(rideCut(read, hotspots, 'Corner'), 'the public page cuts a ride at the corner');
+  } finally {
+    setBeside(besideReader(besideStops));
+  }
 });

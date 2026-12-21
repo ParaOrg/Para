@@ -3,7 +3,8 @@
 //   index.v5.json, index.v4.json, index.v3.json, index.json
 //                      the older shapes, for installed apps (publish-map.mjs's header)
 //   lines/<id>.json    each direction's full line, with its orange stretches
-//   signboards/<name>  each direction's boards
+//   signboards/<name>  each direction's boards, which upload-boards.sh then puts
+//                      in R2, where the site serves them from (ADR 0016)
 // A line or board is written only when it changed, and the files of directions
 // and boards gone are removed, so an unchanged map touches nothing.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

@@ -21,3 +21,11 @@ export const PlaceSearchBar = retryingLazy(() =>
 export const ExploreCards = retryingLazy(() =>
   retryingImport(() => import('./explore-cards'))().then((module) => module.ExploreCards),
 );
+
+// The walk to a route near and the way behind where it is boarded, fetched as one is first opened:
+// the opening page does not carry them. Precached, as the toasts.
+export const WalkToBoard = retryingLazy(() =>
+  retryingImport(() => import('@/features/routes/map/walk-to-board'))().then(
+    (module) => module.WalkToBoard,
+  ),
+);
