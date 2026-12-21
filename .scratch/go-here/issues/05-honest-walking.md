@@ -1,6 +1,6 @@
 # 05: Honest walking
 
-Status: built by the pull request from `claude/go-here-05-walks` (the pieces; ticket 11 wires them into the trip)
+Status: built by #1614 (the pieces; ticket 11 wires them into the trip)
 Built already: the walk's words and the maps link (2026-12-10).
 Type: task
 Blocked by: none. Open question 9 in `../../commuter-search/README.md` (where the walking icon goes).
