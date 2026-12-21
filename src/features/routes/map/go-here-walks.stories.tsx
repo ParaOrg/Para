@@ -47,8 +47,13 @@ function OnAMap({ walks }: OnAMapProps) {
     const created = new MapLibreMap({
       container: containerRef.current,
       style: { version: 8, sources: {}, layers: [] },
-      center: [121.054, 14.617],
-      zoom: 15.5,
+      // The whole trip in view, walks and all, as the trip's camera fits it.
+      // South-west then north-east: the start is the north-west end, the place the south-east.
+      bounds: [
+        [WALKS.start[0], WALKS.place[1]],
+        [WALKS.place[0], WALKS.start[1]],
+      ],
+      fitBoundsOptions: { padding: 40 },
       attributionControl: false,
     });
     created.once('load', () => {
@@ -140,7 +145,7 @@ function ClosingTrip() {
 export const TripClosed: Story = {
   render: () => <ClosingTrip />,
   play: async ({ canvasElement }) => {
-    await waitFor(() => expect(drawnWalks()).toHaveLength(2));
+    await waitFor(() => expect(new Set(drawnWalks())).toEqual(new Set(['to-board', 'from-stop'])));
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Close the trip' }));
     await waitFor(() => expect(drawnWalks()).toEqual([]));
   },
