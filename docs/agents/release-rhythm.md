@@ -20,7 +20,8 @@ the map the editor and the suites see on `staging`, and the bigger the merge at 
 - **A release every other Thursday, skipped when nothing is ready.** The hub writes the release
   summary (`.scratch/releases/`), tests `staging` as a whole (`npm run check` and every browser
   suite, as `how-we-work.md` says), and opens `staging` → `main`. The owner merges it. A contributor
-  app release (`app-v*` tag) follows when the batch changed the app.
+  app release (`app-v*` tag, then "Run workflow" on that tag) follows when the batch changed the
+  app; none while the app is shelved (ADR 0019).
 - **What's new, beside the summary.** When the release changes what a commuter sees, the hub adds
   its entry at the top of `public/whats-new.json`, in the same pull request as the summary: its
   `release`, the summary's name in `.scratch/releases/` without `.md` (`2026-12-15`, or
