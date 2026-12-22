@@ -7,14 +7,17 @@ import { replaceQuoted } from '../../../src/shared/utils/quoted-text';
  * build, and one bug stays one fingerprint across releases.
  */
 
-const FNV_OFFSET = 0x811c9dc5;
-const FNV_PRIME = 0x01000193;
+/** 128 bits: well inside Analytics Engine's 96 bytes for an index, and too many to match by search. */
+const HEX_LENGTH = 32;
 
-/** FNV-1a, 32 bits, as 8 hex characters. */
-function fnv1a(text: string): string {
-  let hash = FNV_OFFSET;
-  for (const byte of new TextEncoder().encode(text)) hash = Math.imul(hash ^ byte, FNV_PRIME);
-  return (hash >>> 0).toString(16).padStart(8, '0');
+/**
+ * The start of SHA-256, as hex. Not a shorter or simpler hash: anyone can send a report, and one
+ * made to share a real error's fingerprint would hide that error behind it.
+ */
+async function sha256(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0'));
+  return hex.join('').slice(0, HEX_LENGTH);
 }
 
 /**
@@ -33,6 +36,7 @@ export function errorFingerprint({
   kind,
   name,
   message,
-}: Pick<ErrorNote, 'page' | 'kind' | 'name' | 'message'>): string {
-  return fnv1a([page, kind, name, levelled(message)].join('|'));
+}: Pick<ErrorNote, 'page' | 'kind' | 'name' | 'message'>): Promise<string> {
+  // As JSON, so that no value can move the boundary between two fields.
+  return sha256(JSON.stringify([page, kind, name, levelled(message)]));
 }

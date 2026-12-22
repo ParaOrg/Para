@@ -180,7 +180,8 @@ checked in this order:
 8. **Shape:** 1 to 5 notes (`src/shared/lib/error-report-schema.ts`, the schema the page's types come from), or
    400.
 9. **The write:** each note is scrubbed again (`src/shared/utils/error-scrub.ts` and `error-stack.ts`), given its
-   fingerprint and written to Analytics Engine, not waited for. The answer is 204 with no body.
+   fingerprint (32 hex characters of SHA-256) and written to Analytics Engine. The answer waits for the
+   fingerprint, not for the write. The answer is 204 with no body.
 
 If a binding is missing, or the write or a limit fails, the answer is 204 and nothing is kept.
 
