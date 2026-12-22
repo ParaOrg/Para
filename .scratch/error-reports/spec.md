@@ -46,11 +46,15 @@ A report never carries the commuter's location, the route or place they looked a
 
 Never sent or kept: the address (beyond the path's page), coordinates, route, direction, place or hotspot ids, search text, the full user-agent string, the IP address (it reaches Cloudflare's rate limiter in memory only, as the route report's does, and is never stored or logged), the country, any account id or email, cookies (the studio's requests carry Cloudflare Access's cookie; the Worker never reads it) or storage contents.
 
-**The scrub, on the phone, before anything is queued** (`src/shared/utils/error-scrub.ts`, pure, and run again by the Worker, which never trusts the page):
+**The scrub, on the phone, before anything is queued** (`src/shared/utils/error-scrub.ts` for the message, `error-stack.ts` for the stack; pure, and run again by the Worker, which never trusts the page). Where it can't tell, it removes more:
 
-- Every URL loses its query and fragment; a URL that is not this site's own `/assets/…` keeps only its origin.
-- UUIDs become `<id>`; numbers with four or more decimals (a coordinate's shape) become `<n>`; runs of five or more digits become `<n>`; anything shaped like an email becomes `<email>`; every quoted string, of any length and in any of `"…"`, `'…'` or `` `…` ``, becomes `"…"` (a short quote can still be a place name or a search).
-- Stack frames keep `file:line:col` for this site's own `/assets/` files and drop every other frame's path. A report whose top frame is a browser extension (`chrome-extension:`, `moz-extension:`, `safari-web-extension:`) is dropped whole: not ours.
+- A URL keeps only its origin, and a path with no origin only its first segment (`/data/search/streets/qu.json` becomes `/data`: the rest can hold what was typed). This site's own `/assets/…` files are kept whole, with their line, and lose their query and fragment.
+- Numbers become `<n>`: two or more numbers with decimals near each other when any has two or more decimals (a latitude and a longitude), one alone with three or more, seven or more digits spaced or dashed as a phone number is, and any run of five or more digits.
+- UUIDs, web tokens (JWTs) and any word of 20 or more characters with a digit in it become `<id>`. Anything shaped like an email, in any alphabet, becomes `<email>`.
+- Every quoted string, of any length and in straight, curly, guillemet or CJK quotes, becomes `"…"` (a short quote can still be a place name or a search). An apostrophe inside one doesn't end it; where a quote could end in two places, or never ends, everything from the message's first quote on is removed.
+- The number in React's `Minified React error #N` is kept: it is a public code, and it is what tells one React crash from another.
+- **The scrub can't know a name written with no quotes.** So "nothing you typed" also depends on the code: an error that may be reported is thrown with fixed words, never with a name, a search or a file's name in it.
+- Stack frames keep `file:line:col` for this site's own `/assets/` files and drop every other frame's path. A stack's line that isn't surely a frame is left out: it is the message again, which is sent on its own. A report whose top frame is a browser extension (`chrome-extension:`, `moz-extension:`, `safari-web-extension:`) is dropped whole: not ours.
 - `Script error.` with no stack (a cross-origin script the browser hides) and `ResizeObserver loop …` (harmless) are dropped.
 
 **The privacy pages.** The policy and terms are built as `/privacy` and `/terms` by [launch-v1 ticket 02](../launch-v1/issues/02-privacy-and-terms-pages.md), from the owner's document. Because error reports ship before launch, that page must carry the paragraph in "Privacy text" below (or the owner's own words for it), checked against this table. Ticket 01 hands the paragraph over.
@@ -84,10 +88,10 @@ A Preview inherits no binding from the top of `wrangler.jsonc` (Cloudflare's Pre
 **The data point** (`workers/site/src/error-point.ts`):
 
 - `index1`: the fingerprint (the sampling key, so a flood of one error is sampled and a rare error never is).
-- `blob1`–`blob17`: channel (`production`, `staging`, `preview`), page, kind, error name, message, stack, build, browser, browser major, OS, OS major, pixel ratio, pointer, memory, graphics family, installed or tab, and zoomed (`yes` or empty, ticket 04).
+- `blob1`–`blob17`: channel (`production`, `staging`, `preview`), page, kind, error name, message, stack, build, browser, browser major, OS, OS major, pixel ratio, pointer, memory, graphics family (map failures only, else empty), installed or tab, and zoomed (`yes` or empty, `webgl-lost` and `map-timeout` only, ticket 04).
 - `double1`: times it happened in the visit (capped at 50); `double2`: seconds from the page's opening to the first time.
 
-**The fingerprint**, worked out by the Worker only (`workers/site/src/error-fingerprint.ts`): FNV-1a, 32 bits, as 8 hex characters, of `page | kind | name | message`, the message with every digit made `0` and every quoted string made `''`. Not the stack: minified names and line numbers change with every build, and one bug should stay one fingerprint across releases. The build is in the blobs, so a digest still says which builds it happened on.
+**The fingerprint**, worked out by the Worker only (`workers/site/src/error-fingerprint.ts`): FNV-1a, 32 bits, as 8 hex characters, of `page | kind | name | message`, the message with every number made `0` and every quoted string made `''`, except the number in `Minified React error #N`, which stays, so each React crash has an alarm of its own. Not the stack: minified names and line numbers change with every build, and one bug should stay one fingerprint across releases. The build is in the blobs, so a digest still says which builds it happened on.
 
 ## The hosts, since para.ph
 

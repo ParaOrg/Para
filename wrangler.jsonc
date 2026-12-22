@@ -16,8 +16,9 @@
 // (run_worker_first). On the old address, www.para-commute.org, it redirects
 // every page to para.ph, same path and query, and serves its files and /data/
 // as before (workers/site/src/old-address.ts). It answers a commuter's route
-// report at /api/report, redirects /app and /app/*, the download page that
-// was, to the map, reads
+// report at /api/report, keeps the pages' anonymous error reports from
+// /api/errors in Analytics Engine (workers/site/src/errors.ts), redirects /app
+// and /app/*, the download page that was, to the map, reads
 // /data/signboards/* from the R2 bucket para-signboards and, failing that,
 // from dist/ (a Preview, which has no binding, then asks production;
 // workers/site/src/signboards.ts), and serves every other address from dist/
@@ -49,14 +50,30 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": true,
   },
-  // Five reports a minute from one sender. The limiter is keyed by the
+  // The error reports (docs/adr/0020): a dataset, made by the first write and
+  // kept three months. The deploy needs Analytics Engine turned on for the
+  // account.
+  "analytics_engine_datasets": [{ "binding": "ERRORS", "dataset": "para_errors" }],
+  // Five route reports a minute from one sender. The limiter is keyed by the
   // sender's address in Cloudflare's memory; the address is never stored or
-  // logged.
+  // logged. Error reports have two limits: 60 requests a minute from one
+  // address, since many phones share one, and 120 a minute from everyone at
+  // each Cloudflare location. 1002 to 1004 are kept for the route votes.
   "ratelimits": [
     {
       "name": "REPORT_LIMIT",
       "namespace_id": "1001",
       "simple": { "limit": 5, "period": 60 },
+    },
+    {
+      "name": "ERROR_LIMIT",
+      "namespace_id": "1010",
+      "simple": { "limit": 60, "period": 60 },
+    },
+    {
+      "name": "ERROR_ALL_LIMIT",
+      "namespace_id": "1011",
+      "simple": { "limit": 120, "period": 60 },
     },
   ],
   // The published signboards, uploaded by the publish. A deploy fails if the
@@ -68,6 +85,24 @@
   // refuse to run without this block, and inherit no binding from the
   // settings above. The signboards' bucket is left out on purpose: a binding
   // can write, and a Preview runs code no one has reviewed yet. A Preview
-  // serves the boards in dist/, and reads any other from production.
-  "previews": {},
+  // serves the boards in dist/, and reads any other from production. The error
+  // reports are here because they get a dataset of their own, which only
+  // Previews write, so production's counts hold production alone. Their limits
+  // have namespaces of their own too: two bindings with one namespace share
+  // its counts, and a busy Preview would use up production's.
+  "previews": {
+    "analytics_engine_datasets": [{ "binding": "ERRORS", "dataset": "para_errors_preview" }],
+    "ratelimits": [
+      {
+        "name": "ERROR_LIMIT",
+        "namespace_id": "1012",
+        "simple": { "limit": 60, "period": 60 },
+      },
+      {
+        "name": "ERROR_ALL_LIMIT",
+        "namespace_id": "1013",
+        "simple": { "limit": 120, "period": 60 },
+      },
+    ],
+  },
 }
