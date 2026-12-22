@@ -174,3 +174,28 @@ test("an issue whose marker isn't an alarm's is never touched", () => {
   const odd = "<!-- alert: error:x'or'1 since=x failures=1 -->";
   assert.deepEqual(openFingerprints([{ state: 'open', body: odd }]), []);
 });
+
+test('an alarm held back by the limit is reopened later, however long after, never made again', () => {
+  const rows = ['a', 'b', 'c', 'd'].map((letter, i) =>
+    row({ fingerprint: letter.repeat(32), reports: 90 - i }),
+  );
+  const closed = rows.map((each, i) =>
+    issueOf(plan([each])[0], i + 1, { state: 'closed', closedAt: T0 }),
+  );
+  const first = plan(rows, closed, T1);
+  assert.deepEqual(
+    first.map(({ type, number }) => [type, number]),
+    [1, 2, 3].map((number) => ['reopen', number]),
+  );
+  const later = closed.map((issue, i) => (i < 3 ? { ...issue, state: 'open' } : issue));
+  const next = plan(rows, later, '2026-12-25T00:41:00Z');
+  assert.deepEqual(
+    next.map(({ type, number }) => [type, number]),
+    [
+      ['update', 1],
+      ['update', 2],
+      ['update', 3],
+      ['reopen', 4],
+    ],
+  );
+});

@@ -23,8 +23,8 @@ import {
 
 const HOUR_MS = 60 * 60 * 1000;
 
-// GitHub runs a schedule hours late, so each run reads three hours, not one. A window that
-// overlaps the run before edits the same issue.
+// GitHub runs a schedule hours late, so each run reads three hours: a window that overlaps the run
+// before edits the same issue.
 export const WINDOW_MS = 3 * HOUR_MS;
 /** How long an error must be quiet for its alarm to close. */
 export const QUIET_MS = 7 * 24 * HOUR_MS;
@@ -138,11 +138,13 @@ function alarmBody({ key, row }, since, runs, now) {
 export const ALARM_OPTIONS = {
   mutedLabel: 'wontfix',
   maxOpens: MAX_NEW_ALARMS,
+  // One error is one issue for good: the limit can hold an alarm back past any window.
+  reopenWithinMs: Infinity,
   wording: {
     body: alarmBody,
     passing: (now) => `No report of this error in the 7 days to ${now}.`,
     failingAgain: (now) =>
-      `Still alarming at ${now}, within a day of closing. To mute it, add the label \`wontfix\` and close it.`,
+      `Alarming again at ${now}. To mute it, add the label \`wontfix\` and close it.`,
     leftOver: (results) =>
       `At most ${MAX_NEW_ALARMS} alarms open in one run. These errors alarm too, and wait for the next: ${results.map(({ row }) => code(row.fingerprint)).join(', ')}`,
   },

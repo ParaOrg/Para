@@ -47,6 +47,7 @@ export function runbookLink(anchor) {
  * @typedef {object} PlanOptions How another set of issues differs from the watch's.
  * @property {string} [mutedLabel] A closed issue with it is never reopened or opened again.
  * @property {number} [maxOpens] The most issues opened, new or again, in one run; the rest wait.
+ * @property {number} [reopenWithinMs] How long after closing an issue is opened again, not a new one.
  * @property {Partial<typeof WATCH_WORDING>} [wording]
  */
 
@@ -80,7 +81,7 @@ function lastClosed(issues, key) {
  * @param {PlanOptions} [options]
  */
 export function planAlerts(results, issues, now, options = {}) {
-  const { mutedLabel, maxOpens = Infinity } = options;
+  const { mutedLabel, maxOpens = Infinity, reopenWithinMs = REOPEN_WITHIN_MS } = options;
   const wording = { ...WATCH_WORDING, ...options.wording };
   const isMuted = (key) =>
     issues.some(
@@ -114,7 +115,7 @@ export function planAlerts(results, issues, now, options = {}) {
     const closed = lastClosed(issues, result.key);
     const closedAgo = closed ? Date.parse(now) - Date.parse(closed.closedAt ?? '') : Infinity;
     const body = wording.body(result, now, 1, now);
-    if (closed && closedAgo <= REOPEN_WITHIN_MS) {
+    if (closed && closedAgo <= reopenWithinMs) {
       const comment = wording.failingAgain(now);
       opened.push({ type: 'reopen', number: closed.number, body, comment });
     } else {
