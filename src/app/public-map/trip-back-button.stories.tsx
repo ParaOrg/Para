@@ -107,6 +107,9 @@ export const ToTheRouteList: Story = {
 /** Opened from a hintuan's card. */
 export const ToThePlace: Story = { args: { backsTo: 'place' } };
 
+/** Opened from Routes near, whose sheet comes back. */
+export const ToTheRoutesNearby: Story = { args: { backsTo: 'near' } };
+
 /** Under the update card: 12 below its folded 76, the ⓘ beside it still. */
 export const UnderTheUpdateCard: Story = {
   args: { isUnderUpdate: true },

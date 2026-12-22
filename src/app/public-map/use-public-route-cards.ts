@@ -1,4 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
+import { useState } from 'react';
 
 import { backMove } from '@/features/routes/cards/card-stack';
 import { LIVERY_LINE } from '@/features/routes/map/livery-line';
@@ -12,10 +13,11 @@ import type { Behind } from '@/features/routes/map/walk-drawing';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Direction } from '@/features/routes/model/routes';
 
+import { useLeftTrips, useTripBehind } from './trip-behind';
 import { useSearchPick } from './use-search-pick';
 
-/** What an open trip goes back to: the card kept behind it, or the map with none. */
-export type TripBacksTo = 'list' | 'place' | 'map';
+/** What an open trip goes back to: the card kept behind it, the routes near, or the map. */
+export type TripBacksTo = 'list' | 'place' | 'near' | 'map';
 
 /** A route near's trip as IdleSheet has it: with the way behind where it is boarded, while drawn. */
 export interface PublicFromYou extends FromYouState {
@@ -34,7 +36,8 @@ export interface PublicFromYou extends FromYouState {
  *
  * A trip here is left by its back button (TripBackButton), Escape or the phone's Back, all three to
  * the same place (`backMove`): the card it was picked from, or the map. Never, as the studio's is,
- * to a list of the routes sharing its ends, which nobody asked for.
+ * to a list of the routes sharing its ends, which nobody asked for. A place's card opened over it
+ * gives it back however it is closed (useTripBehind).
  *
  * The place card of a pick in search (useSearchPick) is one of the cards here: `cards.open` while
  * it is up, closed by Back, and let go as any other card opens. It stands at the height the first
@@ -49,14 +52,24 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   const fromYou = useFromYou(saved.selected, hotspots.hotspots, hotspots.hotspotsAlong);
   const searchPick = useSearchPick();
   const { picked, letGo } = searchPick;
-  const ownCard = picked && { close: options.hush(() => searchPick.back()), leave: letGo };
+  const isTripOpen = saved.selected !== null;
+  const isPlaceBehind = hotspots.selected !== null;
+  const leftTrips = useLeftTrips(saved.selected, hotspots.selected);
+  const { isTripBehind } = leftTrips;
+  const placeOverTrip = isTripBehind ? { close: options.hush(leftTrips.goBack) } : null;
+  const ownCard = picked
+    ? { close: options.hush(() => searchPick.back()), leave: letGo }
+    : placeOverTrip;
   const routeCards = useRouteCards(map, saved, hotspots, { ...options, fromYou, ownCard });
   if (picked && routeCards.cards.open) letGo();
-  const isTripOpen = saved.selected !== null;
-  useOthersHidden(map, isTripOpen);
+  const { openPlace, backToTrip } = useTripBehind(leftTrips, saved, hotspots, routeCards, fromYou);
+  useOthersHidden(map, isTripOpen, isTripBehind);
+  // Kept while the trip is open: "Other routes" lets the walk go, and the sheet still comes back.
+  const [isFromNear, setIsFromNear] = useState(false);
+  const isNearHeld = isTripOpen && (isFromNear || fromYou.held !== null);
+  if (isNearHeld !== isFromNear) setIsFromNear(isNearHeld);
   const { ride, backFromTrip } = routeCards.camera;
   const { tripLivery, choosing, closeAll } = routeCards.cards;
-  const isPlaceBehind = hotspots.selected !== null;
   const move = backMove({
     trip: isTripOpen,
     place: isPlaceBehind,
@@ -65,7 +78,8 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   });
   const hasCardBehind = move === 'trip-to-behind';
   const cardBehind: TripBacksTo = isPlaceBehind ? 'place' : 'list';
-  const tripBacksTo: TripBacksTo = hasCardBehind ? cardBehind : 'map';
+  const firstCard: TripBacksTo = isNearHeld ? 'near' : 'map';
+  const tripBacksTo: TripBacksTo = hasCardBehind ? cardBehind : firstCard;
   // The split's pale is the trip's only while no start or ride is picked (useRouteCards).
   const isSplitDrawn = ride.startId === null && !ride.ridden;
   const behind =
@@ -75,8 +89,16 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   const shown: PublicFromYou = { ...fromYou, behind };
   return {
     ...routeCards,
-    cards: { ...routeCards.cards, open: routeCards.cards.open || picked !== null },
-    camera: { ...routeCards.camera, fromYou: shown },
+    cards: {
+      ...routeCards.cards,
+      open: routeCards.cards.open || picked !== null,
+      tripBehind: isTripBehind,
+    },
+    camera: { ...routeCards.camera, fromYou: shown, openPlace },
+    // The list the trip was picked from stays hidden behind the place's card, its controls too.
+    listUp: isTripBehind ? null : routeCards.listUp,
+    backToTrip: options.hush(backToTrip),
+    closePlace: options.hush(backToTrip) ?? routeCards.closePlace,
     leaveTrip: options.hush(hasCardBehind ? backFromTrip : null) ?? closeAll,
     /** Null with no trip open. */
     backsTo: isTripOpen ? tripBacksTo : null,

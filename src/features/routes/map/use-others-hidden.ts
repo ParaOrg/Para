@@ -1,29 +1,38 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useEffect } from 'react';
 
-import { holdTaps } from './held-taps';
+import { holdTaps, type TapHold } from './held-taps';
 import { RESTING_LAYERS } from './rail-rest-layers';
 
 /**
  * While a trip is open, the other routes off the map: every resting line switched off, the trip's
- * own lit line left, and the map's taps held (held-taps.ts), so a stray one neither opens a hidden
- * line nor loses the trip: its back button is the way out. Back on as the trip closes. The public
- * map's: the studio keeps every route in sight, and in reach, while it edits.
+ * own lit line left, back on as the trip closes. And the map's taps held (held-taps.ts), so a stray
+ * one neither opens a line nor loses the trip: over the trip they are dropped, its back button
+ * being the way out, and over a place's card with the trip behind it (`isTripBehind`) each closes
+ * that card, whatever it lands on. The public map's: the studio keeps every route in sight, and in
+ * reach, while it edits.
  *
  * Switched by the layers' own opacity at 0 or 1 with no fade, as the lit layers are
  * (layer-switch.ts): at 0 MapLibre draws nothing of them, at 1 exactly as before, by the program
  * they already have, and a query for the lines on screen still finds them (use-saved-routes.ts).
  */
-export function useOthersHidden(map: MapLibreMap | null, isTripOpen: boolean): void {
+export function useOthersHidden(
+  map: MapLibreMap | null,
+  isTripOpen: boolean,
+  isTripBehind: boolean,
+): void {
   useEffect(() => {
     if (!map) return;
     showResting(map, !isTripOpen);
-    holdTaps(map, isTripOpen);
-    return () => {
-      showResting(map, true);
-      holdTaps(map, false);
-    };
+    return () => showResting(map, true);
   }, [map, isTripOpen]);
+  const openHold: TapHold | null = isTripOpen ? 'dropped' : null;
+  const hold = isTripBehind && !isTripOpen ? 'as-empty' : openHold;
+  useEffect(() => {
+    if (!map) return;
+    holdTaps(map, hold);
+    return () => holdTaps(map, null);
+  }, [map, hold]);
 }
 
 function showResting(map: MapLibreMap, isShown: boolean): void {

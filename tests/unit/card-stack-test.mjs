@@ -1,11 +1,14 @@
 // The cards that stand in for one another over the map, and what each does
 // to the others (src/features/routes/cards/card-stack.ts): the list asking, a trip's ‹,
 // the shared height and where a line's tap takes it, a trip behind a place's card, a row let go, what
-// the card on show frames for its Overview button, and what the browser's Back does.
+// the card on show frames for its Overview button, and what the browser's Back does. Then the public
+// map's own cards, in its hooks: a place's card opened over a trip gives the trip back.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/card-stack-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { act, createElement } from 'react';
 import {
   TRIP_OPENS_AT,
   backMove,
@@ -218,4 +221,263 @@ test('Back after Back always ends with no card up: it can never hold a commuter 
             );
           }
         }
+});
+
+// ------------------------------------------------------------ the public map's cards themselves
+// A trip stepped behind a place's card (src/app/public-map/trip-behind.ts), in the page's own hooks
+// with no map: real React in Node, the browser's history a stand-in.
+
+// Two files that draw, which Node cannot load: the cards take one mark of a move from the first, and
+// fetch the trip's timeline ahead through the second.
+const DRAWN = {
+  './map-view': 'export const APP_MOVE = {};',
+  '../cards/timeline-chunk': 'export const prefetchTimeline = () => Promise.resolve();',
+};
+registerHooks({
+  resolve: (specifier, context, next) =>
+    DRAWN[specifier]
+      ? { url: `data:text/javascript,${DRAWN[specifier]}`, shortCircuit: true }
+      : next(specifier, context),
+});
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.HTMLIFrameElement ??= class {};
+const noop = () => {};
+const container = {
+  nodeType: 1,
+  nodeName: 'DIV',
+  tagName: 'DIV',
+  namespaceURI: 'http://www.w3.org/1999/xhtml',
+  addEventListener: noop,
+  removeEventListener: noop,
+};
+const page = new EventTarget();
+globalThis.document = {
+  nodeType: 9,
+  addEventListener: noop,
+  removeEventListener: noop,
+  defaultView: globalThis,
+  documentElement: container,
+  body: container,
+  activeElement: null,
+};
+container.ownerDocument = globalThis.document;
+/** The browser's history: the page's own entry, `before` it another page's. */
+const history = {
+  entries: ['page'],
+  state: null,
+  pushState(state) {
+    this.entries.push(state);
+    this.state = state;
+  },
+  /** Back: off the top entry, or, with only the page's own, off the page. */
+  back() {
+    if (this.entries.length === 1) {
+      this.hasLeft = true;
+      return;
+    }
+    this.entries.pop();
+    this.state = null;
+    const event = new Event('popstate');
+    event.state = null;
+    page.dispatchEvent(event);
+  },
+};
+globalThis.window = Object.assign(globalThis, {
+  history,
+  addEventListener: page.addEventListener.bind(page),
+  removeEventListener: page.removeEventListener.bind(page),
+});
+const { createRoot } = await import('react-dom/client');
+const { useSavedHotspots } = await import('../../src/features/routes/map/use-saved-hotspots.ts');
+const { useSavedRoutes } = await import('../../src/features/routes/map/use-saved-routes.ts');
+const { usePublicRouteCards } = await import('../../src/app/public-map/use-public-route-cards.ts');
+
+const box = (id, lng) => ({
+  id,
+  name: id,
+  informal: null,
+  aliases: [],
+  kind: 'hintuan',
+  point: { type: 'Point', coordinates: [lng, 14.6] },
+  area: null,
+  note: null,
+  createdAt: '2026-01-01T00:00:00Z',
+  line: null,
+});
+const BOXES = [box('west', 121), box('middle', 121.01), box('east', 121.02)];
+const drawn = (id, routeId, reversed) => ({
+  id,
+  routeId,
+  name: reversed ? 'East → West' : 'West → East',
+  reversed,
+  shape: {
+    type: 'LineString',
+    coordinates: BOXES.map((b) => b.point.coordinates)[reversed ? 'toReversed' : 'slice'](),
+  },
+  route: {
+    id: routeId,
+    name: `West – East ${routeId}`,
+    mode: 'jeepney',
+    signboard: null,
+    via: null,
+    headHotspotId: 'west',
+    tailHotspotId: 'east',
+  },
+});
+const DIRECTIONS = [
+  drawn('a-out', 'a', false),
+  drawn('a-back', 'a', true),
+  drawn('b-out', 'b', false),
+];
+const LINKS = DIRECTIONS.flatMap((v) =>
+  BOXES.map((b, i) => ({ hotspotId: b.id, directionId: v.id, sequence: i + 1 })),
+);
+const loadRoutes = async () => DIRECTIONS;
+const loadHotspots = async () => ({ hotspots: BOXES, links: LINKS });
+const hush = (go) => go;
+
+/** The public map's cards, from the plain map: `does` is one press, `up` the card on show. */
+async function publicCards() {
+  let now = null;
+  const Page = () => {
+    const saved = useSavedRoutes(null, loadRoutes);
+    const hotspots = useSavedHotspots(null, loadHotspots);
+    const routeCards = usePublicRouteCards(null, saved, hotspots, { hush, isRidePickingOn: true });
+    now = { saved, hotspots, ...routeCards };
+    return null;
+  };
+  const root = createRoot({ ...container });
+  await act(async () => root.render(createElement(Page)));
+  Object.assign(history, { entries: ['page'], state: null, hasLeft: false });
+  const does = (press) => act(async () => press(now));
+  return {
+    does,
+    now: () => now,
+    back: () => does(() => history.back()),
+    up: () => {
+      if (now.saved.selected) return `trip ${now.saved.selected.id}`;
+      if (now.hotspots.selected) return `place ${now.hotspots.selected.id}`;
+      return now.cards.choosing ? 'list' : 'map';
+    },
+    trip: () => ({
+      direction: now.saved.selected?.id,
+      height: now.cards.snap,
+      livery: now.cards.tripLivery,
+      start: now.camera.ride.startId,
+      end: now.camera.ride.pickedId,
+      backsTo: now.backsTo,
+    }),
+    done: () => act(async () => root.unmount()),
+  };
+}
+
+/** A trip opened from the list, turned round, its ride picked and its sheet raised. */
+async function tripFromList(cards) {
+  await cards.does(({ saved }) => saved.openList(DIRECTIONS, DIRECTIONS[0], 'every-line'));
+  await cards.does(({ cards: c }) => c.height.onSnap(0.6));
+  await cards.does(({ camera }) => camera.openTrip(DIRECTIONS[0], 'bus'));
+  await cards.does(({ camera }) => camera.switchTrip(DIRECTIONS[1]));
+  await cards.does(({ camera }) => camera.ride.pick('east'));
+  await cards.does(({ camera }) => camera.ride.setStart());
+  await cards.does(({ camera }) => camera.pickOnTrip('middle'));
+  await cards.does(({ cards: c }) => c.height.onSnap('full'));
+  const was = cards.trip();
+  assert.deepEqual(was, {
+    direction: 'a-back',
+    height: 'full',
+    livery: 'bus',
+    start: 'east',
+    end: 'middle',
+    backsTo: 'list',
+  });
+  return was;
+}
+
+/** Every way a place's card is closed: its ✕, Escape and pull down are the one `close`. */
+const CLOSES = {
+  'its ✕, Escape or a pull down': (cards) => cards.does((now) => now.closePlace()),
+  'its ‹': (cards) => cards.does((now) => now.backToTrip()),
+  Back: (cards) => cards.back(),
+};
+
+for (const [name, close] of Object.entries(CLOSES))
+  test(`a place's card over a trip closed by ${name} gives the trip back as it was`, async () => {
+    const cards = await publicCards();
+    const was = await tripFromList(cards);
+    await cards.does(({ camera }) => camera.openPlace('west'));
+    assert.equal(cards.up(), 'place west');
+    assert.equal(cards.now().listUp, null, 'the list behind the trip stays hidden');
+    assert.equal(cards.now().cards.tripBehind, true);
+    await cards.does(({ cards: c }) => c.height.onSnap('low'));
+    // Another place's name tapped from there: its card in this one's place, the trip still behind.
+    await cards.does(({ camera }) => camera.openPlace('east'));
+    assert.equal(cards.up(), 'place east');
+    await close(cards);
+    assert.deepEqual(cards.trip(), was);
+
+    // And no Back is dead or counts twice: the trip, the list, then off the page.
+    await cards.back();
+    assert.equal(cards.up(), 'list');
+    assert.equal(cards.now().cards.snap, 0.6, 'at the height it was left');
+    await cards.back();
+    assert.equal(cards.up(), 'map');
+    assert.equal(history.hasLeft, false);
+    await cards.back();
+    assert.equal(history.hasLeft, true);
+    await cards.done();
+  });
+
+test("a route opened on that card is one step more: its trip goes back to the card, the card to the first trip, that one's list still behind it", async () => {
+  const cards = await publicCards();
+  const was = await tripFromList(cards);
+  await cards.does(({ camera }) => camera.openPlace('west'));
+  await cards.does(({ camera }) => camera.openTrip(DIRECTIONS[2], 'ejeep'));
+  assert.equal(cards.up(), 'trip b-out');
+  assert.equal(cards.now().backsTo, 'place');
+  // A name tapped on that trip too: every step back is the one it was opened over.
+  await cards.does(({ camera }) => camera.openPlace('east'));
+  const seen = [cards.up()];
+  for (let i = 0; i < 5; i++) {
+    await cards.back();
+    seen.push(cards.up());
+    if (cards.up() === 'trip a-back') assert.deepEqual(cards.trip(), was);
+  }
+  assert.deepEqual(seen, ['place east', 'trip b-out', 'place west', 'trip a-back', 'list', 'map']);
+  assert.equal(cards.now().cards.snap, 'low');
+  assert.equal(history.hasLeft, false);
+  assert.equal(history.entries.length, 1, 'no entry of ours left behind');
+  await cards.done();
+});
+
+test("everything closed at once, as a pick in search does, lets the trip behind a place's card go", async () => {
+  const cards = await publicCards();
+  await tripFromList(cards);
+  await cards.does(({ camera }) => camera.openPlace('west'));
+  await cards.does(({ cards: c }) => c.closeAll());
+  assert.equal(cards.up(), 'map');
+  await cards.does(({ camera }) => camera.openPlace('east'));
+  await cards.does((now) => now.closePlace());
+  assert.equal(cards.up(), 'map', 'a card opened after has no trip behind it');
+  await cards.done();
+});
+
+test('a trip from Routes near goes back to them, by name, and after a place opened over it', async () => {
+  const cards = await publicCards();
+  const from = { start: [121.001, 14.601], isFromCommuter: true, board: BOXES[0] };
+  await cards.does(({ camera }) => {
+    camera.openTrip(DIRECTIONS[0]);
+    camera.fromYou.open(DIRECTIONS[0], from);
+  });
+  assert.equal(cards.now().backsTo, 'near');
+  await cards.does(({ camera }) => camera.openPlace('east'));
+  await cards.does((now) => now.closePlace());
+  assert.equal(cards.up(), 'trip a-out');
+  assert.equal(cards.now().backsTo, 'near');
+  assert.deepEqual(cards.now().camera.fromYou.held?.start, from.start, 'its walk too');
+  await cards.does((now) => now.leaveTrip());
+  assert.equal(cards.up(), 'map');
+  // The same trip opened from its line: the map.
+  await cards.does(({ saved }) => saved.select('a-out'));
+  assert.equal(cards.now().backsTo, 'map');
+  await cards.done();
 });

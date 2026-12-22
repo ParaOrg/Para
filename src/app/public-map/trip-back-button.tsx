@@ -17,6 +17,7 @@ interface TripBackButtonProps {
 const LABEL = {
   list: 'Back to the route list',
   place: 'Back to the place',
+  near: 'Back to the routes nearby',
   map: 'Back to the map',
 } satisfies Record<TripBacksTo, string>;
 

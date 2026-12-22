@@ -249,6 +249,12 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
                   isUnderOfflinePill: offline || age.stale,
                 }}
               />
+              {/* Over the ⓘ and the sheet, and before the update card, which opens over it. */}
+              <TripBackButton
+                map={map}
+                backsTo={backsTo === 'near' && nearPlaces.length === 0 ? 'map' : backsTo}
+                onBack={routeCards.leaveTrip}
+              />
               {/* How old the map is, and a new version waiting. */}
               <Notices
                 offline={offline}
@@ -269,7 +275,6 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               {install.shouldShow && credits.state === 'shut' && (
                 <InstallPrompt onInstall={install.install} onLater={install.postpone} />
               )}
-              <TripBackButton map={map} backsTo={backsTo} onBack={routeCards.leaveTrip} />
             </>
           }
           renderTrip={(trip) => (

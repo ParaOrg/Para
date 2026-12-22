@@ -1,7 +1,7 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 
-import { areTapsHeld } from './held-taps';
+import { tapHoldOf } from './held-taps';
 import { resolveTap, tapTargets } from './tap';
 
 /**
@@ -25,8 +25,8 @@ export function isEmptyTapAnswered(map: MapLibreMap): boolean {
  * one; null hands such a tap back to the routes' and the hotspots' own taps, which close what is
  * open. The studio's open trip, which has no ‹: the empty map tapped does what ‹ does, back to the
  * list or the place's card it was opened from, or, opened on its own, its route listed with those
- * sharing an end, where one runs its way. Not while the map's taps are held (held-taps.ts), as the
- * public map holds them over a trip.
+ * sharing an end, where one runs its way. Held (held-taps.ts), the map drops the tap, as the public
+ * map does over a trip, or takes any tap as an empty one.
  */
 export function useEmptyMapTap(
   map: MapLibreMap | null,
@@ -45,8 +45,9 @@ export function useEmptyMapTap(
     if (!map || !isAnswering) return;
     answered.add(map);
     const handleClick = (e: MapMouseEvent) => {
-      if (areTapsHeld(map)) return;
-      if (resolveTap(tapTargets(map, e.point, e.originalEvent)).kind !== 'none') return;
+      const hold = tapHoldOf(map);
+      if (hold === 'dropped') return;
+      if (!hold && resolveTap(tapTargets(map, e.point, e.originalEvent)).kind !== 'none') return;
       const own = layers.current.filter((layer) => map.getLayer(layer));
       if (own.length > 0 && map.queryRenderedFeatures(e.point, { layers: own }).length > 0) return;
       latest.current?.();
