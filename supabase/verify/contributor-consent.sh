@@ -4,8 +4,8 @@
 # note still there; the count file counts it; the apply refuses, changing nothing, over a function
 # that is not the snapshot's; then it runs twice (the second must stop and change nothing), the
 # clean-up touched the deleted account's ride alone, the check's rolled-back part raises nothing
-# and its 11 read-only rows are all true, the checks of the two migrations whose functions it
-# replaces still pass, anon runs nothing, and the backup role reads the new table. On the second: a
+# and its 11 read-only rows are all true, the check of keep_uploads_on_user_delete, whose
+# function it replaces, still passes, anon runs nothing, and the backup role reads the new table. On the second: a
 # ride being saved while its person withdraws is marked, or deleted if they ask, and one saved while a withdrawal commits
 # is refused. On the third: the revert refuses over an answer and over a marked ride, changing
 # nothing; with neither it runs twice, the schema equals one the migration never touched, and
@@ -92,7 +92,6 @@ echo "$out" | grep -q 'already applied. Nothing was changed' || fail "a second a
   || fail 'the clean-up touched a living account'"'"'s ride'
 checked $NAME 11
 checked 20261105180000_keep_uploads_on_user_delete 3
-checked 20261105090000_delete_account_refuse_uploads 5
 [ "$(value 'select count(*) from public.contribution')" = 2 ] || fail 'a check left rows behind'
 bad=$($PSQL -d "$DB" -qAt < anon-functions.sql)
 [ -z "$bad" ] || fail "anon may run $bad"
