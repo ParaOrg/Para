@@ -39,6 +39,9 @@ export function SearchPlaceCard({
   const focusCard = () => card.current?.focus();
   const isAreaOpen = picked?.row.type === 'area';
   const { boundary, announcement, onRetry } = area.control;
+  // Another pick makes both afresh. Siblings, so each has a key of its own: one shared by the two
+  // would leave the pin on the map once the card is closed.
+  const placeKey = picked && resultKey(picked.row);
   return (
     <>
       <BoundarySpot isUnderUpdate={isUnderUpdate}>
@@ -52,7 +55,7 @@ export function SearchPlaceCard({
       </BoundarySpot>
       {picked && map && (
         <LandmarkPin
-          key={resultKey(picked.row)}
+          key={`pin:${placeKey}`}
           map={map}
           at={placeSpot(picked.row).point}
           name={picked.name}
@@ -60,7 +63,7 @@ export function SearchPlaceCard({
       )}
       {picked && (
         <PlaceCard
-          key={resultKey(picked.row)}
+          key={`card:${placeKey}`}
           ref={card}
           name={picked.name}
           detail={commuterRowFacts(picked.row, area.areas.list).detail}
