@@ -86,7 +86,7 @@ interface ContributePageProps {
  */
 export function ContributePage({ locator }: ContributePageProps) {
   const { recording, accountGate, uploads, earlierQuestion } = useRecorderHost();
-  const canSend = accountGate === 'ready';
+  const isSignedIn = accountGate === 'ready';
   const track = useRecordingTrack(
     recording.kept,
     recording.current?.modes,
@@ -155,8 +155,8 @@ export function ContributePage({ locator }: ContributePageProps) {
   // going back is a show, with no fetch, read or layout again. Hidden, their effects and queries
   // rest. Signed out, they go.
   // A ride's screen is History's too: it finds the ride among History's.
-  const isHistoryKept = useLatch(layout.isHistoryShown || layout.isRideDetailShown, !canSend);
-  const isProfileKept = useLatch(layout.isProfileShown, !canSend);
+  const isHistoryKept = useLatch(layout.isHistoryShown || layout.isRideDetailShown, !isSignedIn);
+  const isProfileKept = useLatch(layout.isProfileShown, !isSignedIn);
   // The recording card folded away, by the recording it was folded on: each recording opens with
   // its card out, and the contributor's choice holds through its switches, pauses and the form.
   const [foldedRecordingId, setFoldedRecordingId] = useState<string | null>(null);
@@ -169,18 +169,18 @@ export function ContributePage({ locator }: ContributePageProps) {
   // loaded; closing then would shut History on every reload.
   useEffect(() => {
     if (accountGate === 'loading') return;
-    if (history.isOpen && (!canSend || (phase !== 'loading' && phase !== 'ready'))) {
+    if (history.isOpen && (!isSignedIn || (phase !== 'loading' && phase !== 'ready'))) {
       history.close();
     }
-  }, [accountGate, phase, canSend, history]);
+  }, [accountGate, phase, isSignedIn, history]);
 
   // A ride's address, as #history's: a stale one must not open the ride later.
   useEffect(() => {
     if (accountGate === 'loading') return;
-    if (ride.rideId !== null && (!canSend || (phase !== 'loading' && phase !== 'ready'))) {
+    if (ride.rideId !== null && (!isSignedIn || (phase !== 'loading' && phase !== 'ready'))) {
       ride.replaceWith(SCREENS.record.hash);
     }
-  }, [accountGate, phase, canSend, ride]);
+  }, [accountGate, phase, isSignedIn, ride]);
 
   // Signing out, or leaving Ready, must not leave #profile or a screen inside Account settings to
   // reopen Account after the next sign-in.

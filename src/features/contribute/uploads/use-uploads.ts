@@ -43,8 +43,8 @@ export function useUploads(saved: readonly Recording[], gate: UploadGate): Uploa
   const queryClient = useQueryClient();
 
   /**
-   * The account's identity a send goes under. Never an anonymous one (CONSENT_VERSION 4: nothing
-   * is sent until an account is signed in): a session gone since Supabase last said (the account
+   * The account's identity a send goes under. Never an anonymous one (nothing is sent until an
+   * account that agreed is signed in): a session gone since Supabase last said (the account
    * deleted, or signed out on another phone) has the page ask again, which shows Sign in, and the
    * recording waits on the phone.
    */
@@ -67,11 +67,11 @@ export function useUploads(saved: readonly Recording[], gate: UploadGate): Uploa
   });
   const { statusOf } = sending;
 
-  // Only asked once something was uploaded: the client is loaded on first need. Nothing is asked
-  // of the database before consent to the current text.
+  // Only asked once something was uploaded: the client is loaded on first need. The account's own
+  // uploads, so signing in is enough: someone yet to agree still sees where theirs stand.
   const hasUploads = saved.some((r) => r.upload?.state === 'uploaded');
   useUploadsStillThere({
-    shouldAsk: isAvailable && hasUploads && gate.hasConsent,
+    shouldAsk: isAvailable && hasUploads && gate.isSignedIn,
     savedRef: sending.savedRef,
     isBusy: sending.isBusy,
     setStatus: sending.setStatus,

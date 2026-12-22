@@ -104,6 +104,7 @@ const { connectContributions } =
 const { setContributeClient } =
   await import('../../src/features/contribute/api/contribute-client.ts');
 const { accountKeys } = await import('../../src/features/contribute/api/account-keys.ts');
+const { useUploads } = await import('../../src/features/contribute/uploads/use-uploads.ts');
 const { hasOpenRecording } =
   await import('../../src/features/contribute/storage/open-recording.ts');
 
@@ -113,6 +114,8 @@ const sent = [];
 let session = { user: ACCOUNT };
 setContributeClient({
   auth: { getSession: async () => ({ data: { session }, error: null }) },
+  // Para holds none of the account's uploads: an editor deleted them.
+  from: () => ({ select: async () => ({ data: [], error: null, status: 200 }) }),
   rpc: (name, args) => {
     if (name === 'save_contribution') sent.push(args);
     const data = name === 'save_contribution' ? 'saved' : null;
@@ -269,6 +272,7 @@ test('pause, resume, finish and save, with the screen away between each', async 
   assert.equal(fixes().length, 5);
   assert.equal(await hasOpenRecording(), false, 'saved, the update may go on');
   assert.equal(sent.length, 1, 'and it is sent, once');
+  assert.equal(sent[0].recording.consent_version, 4, 'under the terms its account agreed to');
 });
 
 test('a discard takes the ride and its fixes off the phone, and stops the watch', async () => {
@@ -313,4 +317,27 @@ test('a session ended during a ride: Sign in is asked for, the ride goes on and 
   await page.tap('save', null);
   assert.equal(rides()[0].status, 'saved');
   assert.deepEqual(sent, [], 'nothing leaves the phone with no account');
+});
+
+test('signed in but not agreed: nothing is sent, and the account’s uploads are still asked about', async () => {
+  const mine = { state: 'uploaded', at: 1, by: ACCOUNT.id };
+  const saved = [
+    { id: 'aaaaaaaa-0000-4000-8000-000000000001', consentVersion: 4, upload: mine },
+    { id: 'aaaaaaaa-0000-4000-8000-000000000002', consentVersion: 4 },
+  ];
+  let uploads = null;
+  function Probe() {
+    uploads = useUploads(saved, { isSignedIn: true, hasAgreed: false, earlier: null });
+    return null;
+  }
+  const root = createRoot({ ...container });
+  const client = new QueryClient();
+  await act(async () => root.render(h(QueryClientProvider, { client }, h(Probe))));
+  await settled();
+  await act(async () => uploads.upload(saved[1]));
+  await settled();
+  assert.deepEqual(sent, [], 'not on its own, nor when asked for');
+  assert.equal(uploads.statusOf(saved[1]).state, 'held');
+  assert.deepEqual(uploads.statusOf(saved[0]), { state: 'removed', byEditor: true });
+  await act(async () => root.unmount());
 });

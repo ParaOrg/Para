@@ -19,7 +19,7 @@
   "src/features/contribute/native-bridge/native-contract.ts": 152,
   "src/features/contribute/native/use-start-gate.ts": 156,
   "src/features/contribute/notices/page-toasts.tsx": 173,
-  "src/features/contribute/page-layout.ts": 161,
+  "src/features/contribute/page-layout.ts": 152,
   "src/features/contribute/recorder/use-recording.ts": 219,
   "src/features/contribute/screens/recording-screen.tsx": 158,
   "src/features/contribute/screens/ride-sheet.tsx": 185,
