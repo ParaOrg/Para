@@ -1,6 +1,6 @@
 # 01: The decision's records
 
-Status: ready-for-agent
+Status: built by the pull request from `claude/error-reports-01-records`, 2026-12-22
 Type: task
 Who: Sonnet
 Blocked by: none
@@ -36,3 +36,5 @@ Docs only. The records the code in 02 to 05 and 07 will point at. Read `../spec.
 - No sentence promises more than the spec: nothing says "no data at all" or "nothing leaves the phone" about the public map any more.
 
 ## Comments
+
+- 2026-12-22: the owner's three questions are not answered, so ADR 0020 lists them as proposed. Once they are, move each into its "Decision", and correct the runbook "An error alarm opened" and the privacy paragraph's last sentence if the alarms are not public issues. The glossary's **Error report** sits under "Planned, decided, not built": ticket 03 moves it to "People and surfaces" when the pages send.

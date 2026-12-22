@@ -5,7 +5,7 @@ date: 2026-09-22
 
 # Commuters read a published file, never the database
 
-> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07). Since 2026-12-05 `map.json` is no longer written ([amendment](#amendment-2026-12-05)).
+> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07). Since 2026-12-05 `map.json` is no longer written ([amendment](#amendment-2026-12-05)). Since 2026-12-22 the public map may send one thing, an anonymous error report ([amendment](#amendment-2026-12-22)).
 
 The public map at `/` reads one static file, `public/data/map.json`, rebuilt
 from the studio's tables by a nightly workflow (and by hand on demand) and
@@ -61,3 +61,9 @@ without the Carousel.
 that did ran only on the old `parapo` Worker, deleted on 2026-11-23. It was the largest file the
 publish wrote and the first to pass Cloudflare's 25 MiB limit as the map grows (ADR 0014, stage
 0).
+
+## Amendment, 2026-12-22
+
+The public map no longer sends nothing: when something fails, it sends an anonymous error report to
+Para's own Worker ([ADR 0020](0020-pages-send-anonymous-error-reports.md)). The rest of the decision
+stands: it never sends a coordinate or an identity, and never makes a request to the database.

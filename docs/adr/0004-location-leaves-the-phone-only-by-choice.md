@@ -10,7 +10,9 @@ ever sending a coordinate or an identity. On 2026-10-17 the owner opened Para
 to contributors: anyone may make a contribution and send it, so the studio
 learns where jeeps really go and stand.
 
-The public map still sends nothing. A person's location leaves the phone only
+The public map still sends nothing *(superseded in part on 2026-12-22: it sends
+an anonymous error report when something fails, never a location; see the
+amendment)*. A person's location leaves the phone only
 on the contributor page, a page of its own at `/contribute/`, only after a
 consent screen that says what is recorded, for what (including machine
 learning), who sees it, for how long and where, and only when they tap Save.
@@ -59,3 +61,9 @@ recording only after it is saved.
   words they typed cleared (commit 71d6f805).
 - **Deleting a ride in the contributor app deletes it on that phone only** (#683). The upload stays
   on Para.
+
+## Amendment, 2026-12-22
+
+The public map now sends an anonymous error report when something fails
+([ADR 0020](0020-pages-send-anonymous-error-reports.md)). It still never sends a coordinate, an identity or
+a request to the database, so a location still leaves the phone only on the contributor page.

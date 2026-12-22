@@ -523,6 +523,14 @@ page now (App tabs).
 
 ### Planned, decided, not built
 
+**Error report**:
+A short, anonymous note the public map or the studio sends Para by itself when
+something fails: what went wrong, on which page and version, and on what kind
+of browser and device. It never holds a location, a route or place looked at,
+what was typed, or who it was (ADR 0020). Not the route report, which a
+commuter writes and sends on purpose about a problem with a route.
+_Avoid_: crash report, telemetry, log
+
 **Short turn**:
 A direction that ends early at a hotspot its parent already passes — "Tala to
 Malaria only" — with no line of its own, only a window onto the parent's.
