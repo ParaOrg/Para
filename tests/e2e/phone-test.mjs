@@ -895,6 +895,11 @@ check(
     (await keysPage.getByRole('button', { name: 'Map data sources' }).count()) === 0 &&
     !(await keysPage.locator('.maplibregl-ctrl-attrib').isVisible());
   await layers.click();
+  await row.waitFor();
+  // Read at rest: the card pops in, its rows scaled meanwhile (map-style.css).
+  await styleCard.evaluate((card) =>
+    Promise.all(card.getAnimations().map((a) => a.finished)).then(() => {}),
+  );
   const rowBox = await row.boundingBox();
   const labelsBox = await styleCard.getByRole('switch', { name: 'Location Labels' }).boundingBox();
   check(
@@ -1199,14 +1204,13 @@ if (runsPart(1)) {
   await wide.page.mouse.up();
   const moved = await gone(wide.page);
   check(
-    '  on a wide map it is at the bottom right, clear of the floating cards and of locate-me',
+    '  on a wide map it is at the bottom right, level with locate-me and clear of it and of the floating cards',
     !!onWide.line &&
       !!onWide.locate &&
       !!onWide.cards &&
       onWide.line.left >= onWide.cards.right &&
       onWide.line.right <= onWide.locate.left &&
-      onWide.line.bottom <= 800 &&
-      onWide.line.bottom > 760,
+      Math.abs(onWide.line.bottom - onWide.locate.bottom) < 1,
     JSON.stringify(onWide),
   );
   check(
