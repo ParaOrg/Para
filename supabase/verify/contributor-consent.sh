@@ -21,7 +21,7 @@ source ./ledger.sh
 ANA=7e7e7e90-0000-0000-0000-0000000000f1
 BEN=7e7e7e90-0000-0000-0000-0000000000f2
 CAR=7e7e7e90-0000-0000-0000-0000000000f3
-RIDE=7e7e7e90-0000-0000-0000-0000000000d
+RIDE=7e7e7e90-0000-0000-0000-000000000d
 fail() { echo "FAILED: $*"; exit 1; }
 fresh() {
   $PSQL -d postgres -qc "set client_min_messages = warning" -c "drop database if exists $DB" -c "create database $DB"
