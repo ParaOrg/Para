@@ -157,7 +157,7 @@ export const AllGroups: Story = {
 export const BoldInAreaWords: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await typeIn(canvasElement, 'cubao');
-    const mall = await canvas.findByRole('option', { name: /Gateway Mall/ });
+    const mall = await canvas.findByRole('option', { name: /Ali Mall/ });
     await waitFor(() => expect(mall).toHaveTextContent('Mall · Cubao, Quezon City'));
     const bold = [...mall.querySelectorAll('strong')].map((part) => part.textContent);
     await expect(bold).toEqual(['Cubao', 'Cubao']);

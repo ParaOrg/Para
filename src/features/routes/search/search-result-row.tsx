@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
@@ -40,7 +40,7 @@ function MatchedText({ text, typed }: { text: string; typed: string }) {
         {part.text}
       </strong>
     ) : (
-      <span key={index}>{part.text}</span>
+      <Fragment key={index}>{part.text}</Fragment>
     ),
   );
 }
