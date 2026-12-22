@@ -15,6 +15,8 @@ const PUBLIC_AREAS = [
   'src/shared/',
   'src/styles/',
   'src/design-system/',
+  // The hosts' list, which the page's error reports and the Worker read a host's channel with.
+  'workers/site/src/hosts.ts',
 ];
 const STUDIO_AREAS = ['src/app/studio/', 'src/features/studio/'];
 // The beside rule (ADR 0013): the studio's, which registers it, the publish's and the check's. The

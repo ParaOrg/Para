@@ -75,5 +75,12 @@ On 2026-12-22 the owner also answered the plan's three open questions, each as r
 - **The emergency stop is a WAF rule** on the `para.ph` zone, "Stop error reports", made by the owner and
   left off. Turned on, it blocks `/api/errors` before the Worker runs. It doesn't cover the `workers.dev`
   addresses.
+- **The reporter is two chunks**, because the scrub alone is about 1.9 kB gzipped. The one under the 2 kB
+  cap, loaded with the page's first script, only listens and keeps what failed in memory, raw. The second,
+  under 4 kB and fetched once the page is idle or at once when something has failed, scrubs and sends.
+  Nothing raw leaves the page, is stored or is logged. So a failure is lost when the page closes before the
+  second chunk comes, or when that chunk can't be fetched, with no signal or after a release replaced it.
+- **A report's version is git's id of the `src/` folder**, not the commit's, so a night that publishes only a
+  new map file doesn't offer every phone a new version of the app.
 - **What it won't catch:** a first script that never loads, a gesture that does nothing without an error,
   and a crash of the browser itself.

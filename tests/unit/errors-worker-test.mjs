@@ -71,7 +71,7 @@ test('a report is written once a note, and answered 204 with no body', async () 
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.equal(seen.points.length, 1);
   const [{ indexes, blobs, doubles }] = seen.points;
-  assert.match(indexes[0], /^[0-9a-f]{8}$/);
+  assert.match(indexes[0], /^[0-9a-f]{32}$/);
   assert.deepEqual(blobs, [
     'production',
     'public-map',
@@ -316,6 +316,18 @@ test('a write or a limiter that throws is still 204, and the log is one line wit
     console.error = original;
   }
   assert.deepEqual(lines, Array(2).fill('errors: a report was not kept'));
+});
+
+test('a fingerprint that fails is still 204, with nothing written and the one line logged', async (t) => {
+  const { env, seen } = bindings();
+  const lines = [];
+  t.mock.method(console, 'error', (...args) => lines.push(args.join(' ')));
+  t.mock.method(crypto.subtle, 'digest', async () => {
+    throw new Error('failed on x is null');
+  });
+  assert.equal((await send(request(batch(NOTE)), env)).status, 204);
+  assert.deepEqual(seen.points, []);
+  assert.deepEqual(lines, ['errors: a report was not kept']);
 });
 
 test('wrangler.jsonc: Previews write to a dataset and count under limits of their own', () => {
