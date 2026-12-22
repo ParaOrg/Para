@@ -106,7 +106,17 @@ export const Street: Story = {
 
 /** A barangay with no hintuan inside it: those near its edge, each with its distance from it. */
 export const Barangay: Story = {
-  args: { name: 'Sampaloc', detail: 'Barangay · Manila', near: [LERMA] },
+  args: {
+    name: 'Forbes Park',
+    detail: 'Barangay · Makati',
+    near: [
+      { ...LERMA, icon: 'terminal', name: 'Buendia', detail: 'Terminal · 80 m from its edge' },
+      { ...LEGARDA, name: 'Ayala', detail: 'Carousel station · 550 m from its edge' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('Terminal · 80 m from its edge')).toBeVisible();
+  },
 };
 
 /** A city: every hintuan inside its outline, by name, with no distance. The list scrolls. */
@@ -124,7 +134,7 @@ export const City: Story = {
   play: async ({ canvasElement }) => {
     const card = within(within(canvasElement).getByRole('dialog', { name: 'Manila' }));
     await expect(card.getAllByRole('listitem')).toHaveLength(80);
-    await expect(card.queryByText(/away/)).toBeNull();
+    await expect(card.queryByText(/away|edge/)).toBeNull();
   },
 };
 
