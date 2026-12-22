@@ -1,10 +1,10 @@
 import type { LngLat } from '@/shared/utils/geo';
 
-import { hotspotRing, type Hotspot } from './hotspots';
+import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
-import { directionEndHotspots, isLoop, servedBy, type Direction, type ServedRoute } from './routes';
-import { skipsBox } from './skips-box';
-import { metresOf, passesAlong } from '../geo/passes-along';
+import { directionEndHotspots, isLoop, servedBy, type Direction } from './routes';
+import { stopPasses, type Rider } from './skips-box';
+import { metresOf } from '../geo/passes-along';
 
 /*
  * Where a direction's own ends lie along its travel line: the Start on the
@@ -15,7 +15,7 @@ import { metresOf, passesAlong } from '../geo/passes-along';
  * stops there (ride.ts): one rule for the map, the ride and the fare.
  */
 
-/** One pass of a box a direction stops at, in metres along its travel line; `m`, its middle. */
+/** One pass of a box a direction stops at (stopPasses), in metres along its travel line; `m`, its middle. */
 export interface BoxPass {
   hotspot: Hotspot;
   from: number;
@@ -56,22 +56,23 @@ function placePasses(passes: readonly BoxPass[], own: Hotspot | undefined): BoxP
  * line's own first or last point when the line starts or stops in that box,
  * or passes no box of the place; both stay when the End would come before the
  * Start.
- * `ends` null, a loop or a direction with no route: no ends to move.
+ * `ends` null, a loop or a direction with no route: no ends to move. Its
+ * `rider` is the direction: only the passes it stops at count.
  */
 export function endBoxesAlong(
   line: readonly LngLat[],
   hotspots: readonly Hotspot[],
-  ends: { route: ServedRoute; head?: Hotspot; tail?: Hotspot } | null,
+  ends: { rider: Rider; head?: Hotspot; tail?: Hotspot } | null,
 ): EndBoxes {
   const along = metresOf(line);
   const lineM = along[along.length - 1];
   const tips = { fromM: 0, toM: lineM, lineM, passes: [] };
   if (!ends) return tips;
-  const { route, head, tail } = ends;
+  const { rider, head, tail } = ends;
   const passes = hotspots
-    .filter((s) => s.area && servedBy(s, route))
+    .filter((s) => s.area && rider.route && servedBy(s, rider.route))
     .flatMap((s) =>
-      passesAlong(line, hotspotRing(s)).map((p) => ({
+      stopPasses(line, s, rider).map((p) => ({
         hotspot: s,
         ...p,
         m: (p.from + p.to) / 2,
@@ -97,9 +98,6 @@ export function directionEndBoxes(
   const { fromHotspot, toHotspot } = directionEndHotspots(v);
   const find = (id: string | null) => hotspots.find((s) => s.id === id);
   const ends =
-    isLoop(v) || !v.route
-      ? null
-      : { route: v.route, head: find(fromHotspot), tail: find(toHotspot) };
-  const stops = hotspots.filter((s) => !skipsBox(s, v));
-  return endBoxesAlong(line, stops, ends);
+    isLoop(v) || !v.route ? null : { rider: v, head: find(fromHotspot), tail: find(toHotspot) };
+  return endBoxesAlong(line, hotspots, ends);
 }

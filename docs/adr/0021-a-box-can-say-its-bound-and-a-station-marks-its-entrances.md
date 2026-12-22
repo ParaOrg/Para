@@ -26,7 +26,9 @@ Amends [ADR 0010](0010-road-routes-list-the-stations-they-pass.md), [ADR 0012](0
 
 - **The studio decides at save.** Publishing a hotspot rewrites the box's own list of routes, so no route has to be saved again for the box itself.
 - **The box alone is not enough: the save rewrites its place's other boxes too.** A direction that skips a box may be owed a stop at another box of the place, beside its line, that it was not linked to while it passed this one. Were only this box's list rewritten, the direction would lose the place. So a save that sets, changes or takes off a bound works out the links of every box of the place again, all with the bounds they then have, and writes them together; the links come out the same whatever order the boxes are saved in.
-- **The public page works none of it out.** A box with a bound that a direction is not linked to, and that is not its own start or end, is skipped (`skipsBox`): no green stretch, no babaan side, no ride cut there.
+- **The public page reads from the links whether a direction stops at a box.** One with a bound that it is not linked to, and that is not its own start or end, is skipped (`skipsBox`): no green stretch, no babaan side, no ride cut there. So the map and the list agree.
+- **A terminal is the exception:** off a loop its links are an editor's ticks, which say nothing of the way a line goes, so a direction that is not ticked is judged by its line.
+- **At which pass, the line says** (`stopPasses`, `src/features/routes/model/skips-box.ts`). A ride ends, and the Start and End sit, at a pass going the box's way, so the distance and the fare are those of the stop listed. The way a line goes is therefore worked out on the public page too, for boxes with a bound alone.
 
 ### Entry points
 
@@ -39,7 +41,7 @@ Amends [ADR 0010](0010-road-routes-list-the-stations-they-pass.md), [ADR 0012](0
 
 - **With no bound saved, nothing changes.** On the published map this was built on (70 drawn directions, 241 hotspots), every link comes out as it did, 915 worked out from the routes' side of the save and 914 from the boxes', and so does every line file.
 - **Measured with each bound tried on each of its 161 road hintuans** (663 links): no direction is skipped by both bounds of an axis, the two sides of the save never disagree, and two directions are listed at a later pass. For three boxes the place would be lost without its other box's new link: Philcoa set Northbound (five directions), Malaria (two) and Fairview Center Mall (one). Directions running the same way past a box get one answer in 197 of 202 groups. In the other five the bound is set square across the road (Northbound where it runs due east), so the wider reading decides and they differ. The studio is to list who skips a box, so a bound on the wrong axis is seen.
-- **A line that passes a bounded box both ways** is listed at the right pass, but the green stretch is drawn on both and a ride is cut at the first. University Avenue Station on Ortigas Ave. → Quezon City Hall is one. The studio is to warn of it.
+- **A line that passes a bounded box both ways** is listed, and its ride cut, at the pass going the box's way: with University Avenue Station set Southbound, a ride there on Ortigas Ave. → Quezon City Hall ends 834 m further on. The green stretch is still drawn on both passes. The studio is to warn of it.
 - **The published index stays shape 6.** Both facts are optional fields on a stop's row, left out when there are none; an app reads a bad value as none.
 - **Installed apps** that have not updated list the right stops, since they read the links, and may still paint a skipped box green, as ADRs 0010 and 0013 accept.
 - **Real bounds wait for a release.** A studio from before the rule links without it, so its next save of that box would bring the other way back.

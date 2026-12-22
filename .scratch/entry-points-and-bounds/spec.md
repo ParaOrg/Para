@@ -6,7 +6,7 @@ Written 2026-12-22. The owner approved the feature, all of it before launch. The
 
 - **Entry points** are rows of their own, keyed to the station's box, saved through the hotspot's existing draft.
 - **A box's bound** is one nullable column on `stop`.
-- **The studio works out the bound**, from the line's shape, when it writes the links (`route_stop`). The public page never does the geometry: a box with a bound that a direction isn't linked to is skipped.
+- **The studio works out the bound**, from the line's shape, when it writes the links (`route_stop`). The public page reads the links: a box with a bound that a direction isn't linked to is skipped. It asks the line only at which pass a direction stops, and of terminals, whose links are ticks.
 - **The published index stays shape 6**, with two optional fields.
 - **Order:** the migration, the code on `staging`, a release to `main`, one publish, then real bounds. Entry points can be entered earlier, from staging's studio.
 
@@ -59,12 +59,12 @@ A row belongs to the box, not a route (both directions share the station), and i
 
 The rule is ADR 0021's, in `src/features/routes/geo/box-bound.ts` and `src/features/routes/model/bound-rule.ts`. `boundOfStep` won't do: it picks the larger compass part, so a road running east-north-east would be neither Northbound nor Southbound.
 
-**How readers learn of it.** Once the links are loaded, each box with a bound knows the directions linked to it. One small test, `skipsBox(hotspot, direction)`, is true when the box has a bound, the direction isn't linked to it, and it isn't the direction's own start or end. No per-direction field in the file: the links already say it.
+**How readers learn of it.** Once the links are loaded, each box with a bound knows the directions linked to it. One small test, `skipsBox(hotspot, direction)`, is true when the box has a bound, the direction isn't linked to it, and it isn't the direction's own start or end. No per-direction field in the file: the links already say it. A terminal off a loop is judged by the line instead, its links being an editor's ticks. `stopPasses`, beside it, gives the passes a direction stops at, so a line that passes a box both ways is cut at the one going the box's way.
 
 | Reader | Effect | Work |
 | --- | --- | --- |
 | Stops, trip timeline, signboard | No row | None: they read links |
-| Ride start and end, distance, fare | Can't be picked there; other rides unchanged | `skipsBox` in `ride.ts`, `row-run.ts`, `end-boxes.ts` |
+| Ride start and end, distance, fare | Can't be picked there; other rides unchanged | `stopPasses` in `ride.ts`, `row-run.ts`, `end-boxes.ts` (the studio's drawn line too, `drawn-timeline.ts`), `one-ride-passes.ts` |
 | Green stretch, babaan side | Not drawn there | `skipsBox` in `line-pass.ts`, `babaan-sides.ts` |
 | Routes near, hintuan card, place card | The box lists only its own way; SWITCH already moves to the other box of the place | None |
 | Go here | Won't board or get off there that way; uses the other box if there is one | None |
@@ -73,7 +73,7 @@ The rule is ADR 0021's, in `src/features/routes/geo/box-bound.ts` and `src/featu
 | Beside stops (ADR 0013) | The bound applies to them too | `stops-along.ts` |
 | Studio preview, nightly map check | The same rule, or every skipped box warns "passes but is not linked" | `hotspots-geometry.ts`, `check-map-data.mjs` |
 
-**Known gap:** on a line that passes a bounded box both ways, the green shows on both passes and a ride is cut at the first. The studio warns of it.
+**Known gap:** on a line that passes a bounded box both ways, the green shows on both passes. The studio warns of it.
 
 **Existing routes pick up a new bound when the hotspot is published, but its own route list (`linksThrough`) is not all that changes.** A direction that skips the box may now be owed a link at another box of the same place, beside its line, so that save must rewrite the links of the place's other boxes too, or the direction loses the place. On today's map with a Northbound bound: Philcoa on five directions, Malaria on two, Fairview Center Mall on one (ticket 06 names them). It is the same when a bound is changed or taken off.
 

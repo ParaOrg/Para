@@ -9,11 +9,14 @@ import assert from 'node:assert/strict';
 
 import { directionEndBoxes } from '../../src/features/routes/model/end-boxes.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
+import { rideLengthM } from '../../src/features/routes/model/one-ride-passes.ts';
 import { rideCut, rideSpan } from '../../src/features/routes/model/ride.ts';
 import { otherStopsM } from '../../src/features/routes/model/row-run.ts';
 import { skipsBox, withDirections } from '../../src/features/routes/model/skips-box.ts';
 import { besideStops, hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
+import { tripTimeline } from '../../src/features/routes/model/trip-timeline.ts';
 import { linksThrough, terminalLinks } from '../../src/features/studio/data/hotspots-geometry.ts';
+import { drawnTimeline } from '../../src/features/studio/panels/drawn-timeline.ts';
 
 const M = 1 / 111_320;
 const LAT = 14.65;
@@ -249,7 +252,8 @@ test('a skipped box does not count as its place passed: the place’s box beside
 });
 
 // The readers walk the line, not the links, so they ask the links whether a bounded box is a stop
-// (model/skips-box.ts): the ride's cut, where its ends sit, and the stops between two rows.
+// (model/skips-box.ts), and the line at which of its passes: the ride's cut, where its ends sit,
+// and the stops between two rows.
 
 /** A jeep along `line`, from the box `start` to the box `end` unless `route` says otherwise. */
 const jeep = (line, route = {}) => ({
@@ -325,4 +329,69 @@ test('a loop with no tip picked leaves from the first box it stops at', () => {
   assert.ok(Math.abs(from(boxes) - 900) < 4, `${from(boxes)}`);
   const skipping = withDirections(boxes, [linkTo('first'), linkTo('last')]);
   assert.ok(Math.abs(from(skipping) - 700) < 4, `${from(skipping)}`);
+});
+
+/** Out past a box at 500 m going north, round, and back south past it at 1508 m, on to 2000 m. */
+const OUT_AND_BACK = road([0, 0], [0, 1000], [8, 1000], [8, 8]);
+
+test('a ride to a box its line passes both ways ends at the pass going the box’s way, the fare’s metres with it', () => {
+  const v = jeep(OUT_AND_BACK);
+  const from = box('from', [0, 200]);
+  const far = box('end', [8, 0], { kind: 'terminal' });
+  const cutAt = (bound) => {
+    const stop = box('stop', [4, 500], { bound });
+    const hotspots = withDirections([START, from, stop, far], [linkTo('from'), linkTo('stop')]);
+    const { metres } = rideCut(v, hotspots, 'stop');
+    const listed = stopsAt(OUT_AND_BACK, stop, { end: far, others: [from] });
+    const oneRide = rideLengthM(v, OUT_AND_BACK, hotspots[1], hotspots[2], false);
+    if (bound) assert.ok(Math.abs(oneRide - (metres - 200)) < 2, `one ride of ${oneRide}`);
+    assert.ok(Math.abs(rideSpan(v, hotspots, 'from', 'stop').metres - (metres - 200)) < 2);
+    // The links list it at that same pass.
+    assert.equal(listed * 20 > 1000, metres > 1000);
+    return Math.round(metres / 10) * 10;
+  };
+  assert.equal(cutAt(undefined), 500);
+  assert.equal(cutAt('Northbound'), 500);
+  assert.equal(cutAt('Southbound'), 1510);
+});
+
+test('a terminal is judged by the way the line goes, since its links are an editor’s ticks', () => {
+  const north = road([0, 0], [0, 1000]);
+  const v = jeep(north, { headHotspotId: 'head' });
+  const head = box('head', [0, 500], { kind: 'terminal' });
+  const passed = (bound, links) => {
+    const stop = box('interchange', [0, 200], { bound, kind: 'terminal' });
+    const hotspots = withDirections([head, stop, END], links);
+    return directionEndBoxes(v, hotspots, north).passes.some((p) => p.hotspot.id === stop.id);
+  };
+  assert.equal(passed('Northbound', []), true, 'going its way, though never ticked');
+  assert.equal(passed('Southbound', []), false);
+  assert.equal(passed('Eastbound', []), true, 'across the bound: kept');
+  assert.equal(passed('Southbound', [linkTo('interchange')]), true, 'ticked, so it stops');
+});
+
+test('the save panel’s timeline of a line being drawn is the saved trip’s', () => {
+  const v = jeep(road([0, 0], [0, 1000]), { headHotspotId: 'head' });
+  const line = v.shape.coordinates;
+  const head = box('head', [-300, 0], { kind: 'terminal', informal: 'Lagro' });
+  const boxes = [
+    head,
+    box('before', [0, 60]),
+    box('wrong', [0, 100], { informal: 'Lagro', bound: 'Southbound' }),
+    box('between', [0, 150]),
+    box('right', [0, 200], { informal: 'Lagro' }),
+    END,
+  ];
+  const along = hintuansAlong(line, boxes, v.route, { from: head, to: END }).map((a) => a.hotspot);
+  const links = along.map((s) => linkTo(s.id));
+  const saved = tripTimeline(v, withDirections(boxes, links), along);
+  const drawn = drawnTimeline([head, END], false, along, line, boxes, v.route);
+  const ids = (rows) => rows.map((r) => r.id);
+  assert.deepEqual(
+    ids(saved.before),
+    ['before', 'between'],
+    'the Start is at the box going its way',
+  );
+  assert.deepEqual(ids(drawn.before), ids(saved.before));
+  assert.deepEqual(ids(drawn.between), ids(saved.between));
 });

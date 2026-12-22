@@ -1,7 +1,7 @@
 import type { GeoJSONSource, MapLibreMap } from 'maplibre-gl';
 import { useEffect, useMemo } from 'react';
 
-import { bboxOf, bboxesOverlap, lineBounds } from '@/shared/utils/geo';
+import { bboxOf, bboxesOverlap, lineBounds, sliceLine } from '@/shared/utils/geo';
 
 import { HOTSPOT_COLOUR } from './colours';
 import { LAYERS, useLayerReady } from './layers';
@@ -10,7 +10,7 @@ import { ringToPolygon, type Ring } from '../geo/ring';
 import { hotspotRing, type Hotspot } from '../model/hotspots';
 import { travelLine } from '../model/ride';
 import { isLineMode, type Direction } from '../model/routes';
-import { skipsBox } from '../model/skips-box';
+import { skipsBox, stopPasses } from '../model/skips-box';
 import { inPassingOrder, listedAlong, passedAt } from '../model/timeline';
 
 /**
@@ -113,7 +113,9 @@ export function babaanSideFeatures(chosen: Direction | null, hotspots: readonly 
     if (hotspot.line || !listedAlong(hotspot, chosen.route) || skipsBox(hotspot, chosen)) continue;
     const ring = hotspotRing(hotspot);
     if (!bboxesOverlap(reach, bboxOf(ring, 1))) continue;
-    const side = rightOfLine(ring, line);
+    // Of a line that passes a bounded box both ways, the half it stops at.
+    const [pass] = hotspot.bound ? stopPasses(line, hotspot, chosen) : [];
+    const side = rightOfLine(ring, pass ? sliceLine(line, pass.from, pass.to) : line);
     const where = side && passedAt(line, ring, hotspot);
     if (side && where) cut.push({ hotspot, side, ...where });
   }

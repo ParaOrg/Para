@@ -12,7 +12,7 @@ The two optional fields in the reader, and `skipsBox` in every reader of the spe
 
 ## Files
 
-`model/hotspot-schema.ts`, new `model/skips-box.ts`, `published/index-schema.ts`, `model/ride.ts`, `model/row-run.ts`, `model/end-boxes.ts`, `model/line-pass.ts`, `map/babaan-sides.ts` (all in `src/features/routes/`), `src/features/studio/data/hotspots-read.ts`.
+`model/hotspot-schema.ts`, new `model/skips-box.ts`, `published/index-schema.ts`, `model/ride.ts`, `model/row-run.ts`, `model/end-boxes.ts`, `model/line-pass.ts`, `model/one-ride-passes.ts`, `map/babaan-sides.ts` (all in `src/features/routes/`); `data/hotspots-read.ts` and `panels/drawn-timeline.ts` in `src/features/studio/`.
 
 ## Acceptance checks
 

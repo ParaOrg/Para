@@ -557,3 +557,32 @@ test('a box bound the other way has no babaan side for a direction that does not
     all.filter((f) => f.properties.id !== id),
   );
 });
+
+test('of a line that passes a bounded box both ways, the side is the one of the pass it stops at', () => {
+  // Up through the box's west part and back down through its east part, 0.6 of a box over.
+  const [x, y, size] = [121, 14.6, 0.0004];
+  const at = (e, n) => [x + e * size, y + n * size];
+  const ring = [at(0, 0), at(1, 0), at(1, 1), at(0, 1), at(0, 0)];
+  const line = [at(0.2, -3), at(0.2, 4), at(0.8, 4), at(0.8, -4)];
+  const stop = {
+    id: 's',
+    name: 's',
+    informal: null,
+    kind: 'hintuan',
+    point: { type: 'Point', coordinates: at(0.5, 0.5) },
+    area: { type: 'Polygon', coordinates: [ring] },
+  };
+  const route = { mode: 'jeepney', isLoop: true, headHotspotId: null, tailHotspotId: null };
+  const v = { id: 'v', reversed: false, route, shape: { coordinates: line } };
+  const side = (bound) => {
+    const [feature] = babaanSideFeatures(v, [{ ...stop, bound, directionIds: ['v'] }]);
+    return area(feature.geometry.coordinates[0].slice(0, -1)) / size ** 2;
+  };
+  const isNear = (share, expected) => assert.ok(Math.abs(share - expected) < 1e-6, `${share}`);
+  isNear(side('Northbound'), 0.8);
+  isNear(side('Southbound'), 0.8);
+  assert.deepStrictEqual(
+    babaanSideFeatures(v, [{ ...stop, bound: 'Southbound', directionIds: ['v'] }])[0].geometry,
+    babaanSideFeatures({ ...v, shape: { coordinates: line.slice(2) } }, [stop])[0].geometry,
+  );
+});

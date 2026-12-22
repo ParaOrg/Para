@@ -13,7 +13,7 @@ import type { Ring } from '../geo/ring';
  * When a direction stops at a box that says its bound (box-bound.ts, ADR
  * 0021): only going the box's way, but for the direction's own start and end.
  * stops-along.ts and the studio's save ask it; the public page reads the
- * links they write.
+ * links they write (skips-box.ts).
  */
 
 /** What a box may carry: the one way of travel it serves. Without one it serves every direction. */
