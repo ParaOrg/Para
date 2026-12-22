@@ -97,6 +97,8 @@ export function IdleSheet({
   };
   return (
     <>
+      {/* For the suites: how many places routes near lists now, the card held or not (phone-test). */}
+      <span hidden data-testid="routes-near-count" data-count={places.length} />
       <MiddleInSight
         map={map}
         isUsed={isGhostOut(near, cards)}

@@ -1,6 +1,7 @@
 import { Suspense, type ComponentProps } from 'react';
 
 import { isPlaceSearchShown } from '@/shared/config/env';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { SearchResultsPart } from './lazy-parts';
 import { SearchPanel } from './search-panel';
@@ -8,8 +9,10 @@ import { searchPanelTop } from './sheet-top-under-search';
 
 interface CommuterSearchProps extends Omit<
   ComponentProps<typeof SearchResultsPart>,
-  'isUnderUpdate'
+  'isUnderUpdate' | 'whereNow' | 'whereFix'
 > {
+  /** Where the commuter is: read now, and the first fix since location came on (useCommuterWhere). */
+  where: { now: () => LngLat | null; fix: LngLat | null };
   /** The notices the wide map's panel steps down under (Notices). */
   notices: { isUnderUpdate: boolean; isUnderOfflinePill: boolean };
 }
@@ -20,7 +23,7 @@ interface CommuterSearchProps extends Omit<
  * and nothing is drawn here but the search itself. The search (SearchResultsPart) is fetched on the
  * field's first focus, then kept. Nothing at all where place search is off (VITE_PLACE_SEARCH).
  */
-export function CommuterSearch({ notices, search, ...part }: CommuterSearchProps) {
+export function CommuterSearch({ notices, search, where, ...part }: CommuterSearchProps) {
   if (!isPlaceSearchShown) return null;
   return (
     <>
@@ -32,7 +35,13 @@ export function CommuterSearch({ notices, search, ...part }: CommuterSearchProps
       )}
       {search.isAsked && (
         <Suspense fallback={null}>
-          <SearchResultsPart {...part} search={search} isUnderUpdate={notices.isUnderUpdate} />
+          <SearchResultsPart
+            {...part}
+            search={search}
+            whereNow={where.now}
+            whereFix={where.fix}
+            isUnderUpdate={notices.isUnderUpdate}
+          />
         </Suspense>
       )}
     </>

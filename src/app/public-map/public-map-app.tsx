@@ -124,7 +124,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   useHotspotBoxesCloseIn(map);
   const locator = useRef<CommuterLocationHandle>(null); // "Turn on location"; the ghost's flights.
   const near = useRoutesNear(locator); // Near the commuter, or the middle in sight (IdleSheet).
-  const { where, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
+  const { where, whereFix, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
@@ -247,7 +247,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
                 map={map}
                 hotspots={hotspots.hotspots}
                 directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
-                whereNow={() => where.current?.at ?? null}
+                where={{ now: () => where.current?.at ?? null, fix: whereFix }}
                 onPick={(hotspot) => openPlace(hotspot.id)}
                 onGoHere={(landmark, near, hintuan) => goHere(landmark, near, hintuan.id)}
                 onSearchRestart={letGoalGo}
