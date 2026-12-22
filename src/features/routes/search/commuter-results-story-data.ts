@@ -92,6 +92,10 @@ export const STORY_LANDMARKS: LandmarkFileRead = {
     landmark('w3', 'Cubao Cathedral', 'worship', [121.0476, 14.6215]),
     landmark('w4', 'Ali Mall Cubao', 'mall', [121.0549, 14.6207]),
     landmark('w5', 'Marikina Riverbanks', 'mall', [121.0829, 14.6318]),
+    // Seven more at Cubao, eleven in all: a "View all" wider than the other groups'.
+    ...['Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'].map((count, at) =>
+      landmark(`g${at}`, `Gateway Tower ${count} Cubao`, 'mall', [121.0532, 14.6219]),
+    ),
   ],
 };
 

@@ -33,7 +33,13 @@ function glyphOf(result: CommuterResult): ReactNode {
     return result.match.vehicle && <VehicleIcon vehicle={result.match.vehicle} />;
   if (result.type !== 'landmark') return undefined;
   const { kind } = result.match.landmark;
-  return kind === 'school' || kind === 'university' ? <SchoolIcon /> : undefined;
+  if (kind !== 'school' && kind !== 'university') return undefined;
+  // In the places' grey, as the glyphs of the rows around it (SearchTypeIcon).
+  return (
+    <span className="block text-text-secondary *:size-full">
+      <SchoolIcon />
+    </span>
+  );
 }
 
 /**

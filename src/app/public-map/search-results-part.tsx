@@ -109,7 +109,8 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
     back.goBack(rowId, isFromKeyboard);
   };
   const announcement = announce({
-    isOpen,
+    // Put away for a route's cards, the list says nothing, though the text stays.
+    isOpen: isListUp,
     emptyMessage: results.emptyMessage,
     count: results.count,
     activePlace: results.activePlace,

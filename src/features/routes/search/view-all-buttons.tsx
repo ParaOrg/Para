@@ -19,7 +19,7 @@ interface ViewAllButtonsProps {
  */
 export function ViewAllButtons({ groups, gridRows, onViewAll }: ViewAllButtonsProps) {
   return (
-    <div className="pointer-events-none col-start-1 row-span-full grid grid-rows-subgrid justify-self-end pr-4">
+    <div className="pointer-events-none col-start-1 row-span-full grid grid-rows-subgrid justify-items-end justify-self-end pr-4">
       {groups.map(
         ({ kind, results, total }, at) =>
           total > results.length && (

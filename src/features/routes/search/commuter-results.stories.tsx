@@ -145,7 +145,13 @@ export const AllGroups: Story = {
     );
     const routes = canvas.getByRole('group', { name: 'Routes' });
     await expect(within(routes).getAllByRole('option')).toHaveLength(3);
-    await expect(canvas.getByRole('button', { name: 'View all (4) routes' })).toBeVisible();
+    const viewRoutes = canvas.getByRole('button', { name: 'View all (4) routes' });
+    const viewPlaces = canvas.getByRole('button', { name: 'View all (11) places' });
+    await expect(viewRoutes).toBeVisible();
+    // Each ends at the right edge, and is no wider than its own words.
+    const [ofRoutes, ofPlaces] = [viewRoutes, viewPlaces].map((el) => el.getBoundingClientRect());
+    await expect(ofRoutes.right).toBeCloseTo(ofPlaces.right);
+    await expect(ofRoutes.width).toBeLessThan(ofPlaces.width);
     await expect(canvas.getByText('LRT-2 station', { exact: false })).toBeVisible();
     await expect(canvas.getAllByRole('link', { name: /OpenStreetMap/ })).toHaveLength(1);
     await userEvent.click(within(routes).getAllByRole('option')[0]);

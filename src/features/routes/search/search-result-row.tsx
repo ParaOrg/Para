@@ -27,7 +27,7 @@ interface SearchResultRowProps {
   onPick: () => void;
   /** Room at the end for a button laid over the row beside it (a recent search's ✕). */
   hasEndButton?: boolean;
-  /** Drawn in place of the kind's glyph: the commuter's Recents lead each row with history. */
+  /** Drawn in place of the kind's glyph: a recent search's history, a route's vehicle, a school. */
   glyph?: ReactNode;
 }
 

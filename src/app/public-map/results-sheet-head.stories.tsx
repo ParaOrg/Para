@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
+import { NEARBY_STORY_PLACES } from '@/features/routes/cards/nearby-routes-story-data';
+import { RouteCardList } from '@/features/routes/cards/route-card-list';
+import type { Direction } from '@/features/routes/model/routes';
+
 import { ResultsSheetHead } from './results-sheet-head';
 
 /** The top of a picked route's cards on a phone (Figma frame 7, 5385:2707). */
@@ -44,4 +49,72 @@ export const Wide: Story = {
       </div>
     ),
   ],
+};
+
+const [there] = NEARBY_STORY_PLACES[1].directions;
+const BOTH_WAYS: Direction[] = [
+  there,
+  { ...there, id: `${there.id}-back`, name: 'SM Fairview → Tala', reversed: true },
+];
+/** A loop: one direction, called by its signboard. */
+const LOOP: Direction[] = [
+  {
+    ...there,
+    name: 'UP – Ikot',
+    route: {
+      ...there.route,
+      name: 'UP – Ikot',
+      signboard: 'UP – Ikot',
+      headHotspotId: null,
+      tailHotspotId: null,
+      isLoop: true,
+    },
+  },
+];
+
+/** The cards of a route picked in search, the head over them, on a map of this width. */
+function OverCards({ routes, width }: { routes: Direction[]; width: string }) {
+  return (
+    <div className={`@container relative h-[852px] overflow-clip bg-surface-secondary ${width}`}>
+      <RouteCardList
+        routes={routes}
+        back={false}
+        listing="both-ways"
+        head={<ResultsSheetHead title={routes[0].route.name} onBack={fn()} />}
+        height={{ snap: TRIP_OPENS_AT, onSnap: fn() }}
+        onRoute={fn()}
+        onHotspot={fn()}
+        onClose={fn()}
+      />
+    </div>
+  );
+}
+
+/** Over the route's two directions, a card each: one sheet, named "1 Route" for a screen reader. */
+export const OverBothWays: Story = {
+  parameters: { layout: 'fullscreen' },
+  render: () => <OverCards routes={BOTH_WAYS} width="w-98.25" />,
+  play: async ({ canvasElement }) => {
+    const sheet = within(canvasElement).getByRole('dialog', { name: '1 Route' });
+    await expect(within(sheet).getByRole('button', { name: 'Back to Results' })).toBeVisible();
+    await expect(within(sheet).getAllByTestId('chooser-select')).toHaveLength(2);
+  },
+};
+
+/** A loop has one direction, so one card. */
+export const OverALoop: Story = {
+  parameters: { layout: 'fullscreen' },
+  render: () => <OverCards routes={LOOP} width="w-98.25" />,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getAllByTestId('chooser-select')).toHaveLength(1);
+  },
+};
+
+/** On a wide map, docked: the row over the cards, no grabber. */
+export const OverBothWaysWide: Story = {
+  parameters: { layout: 'fullscreen' },
+  render: () => <OverCards routes={BOTH_WAYS} width="w-280" />,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getAllByTestId('chooser-select')).toHaveLength(2);
+  },
 };
