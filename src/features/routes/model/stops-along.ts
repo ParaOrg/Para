@@ -34,7 +34,7 @@ export type { TravelEnds } from './beside-source';
  * which way it runs and which places are its ends: a road route that is not
  * a loop has no beside stops without them.
  */
-export function hintuansAlong<S extends Hotspot & Bounded>(
+export function hintuansAlong<S extends Hotspot>(
   line: readonly LngLat[],
   hotspots: readonly S[],
   route: ServedRoute,
@@ -64,7 +64,7 @@ export function hintuansAlong<S extends Hotspot & Bounded>(
  */
 export function besideStops(
   line: readonly LngLat[],
-  hotspots: readonly (Hotspot & Bounded)[],
+  hotspots: readonly Hotspot[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
   passLine?: readonly LngLat[],
@@ -89,7 +89,7 @@ export function besideStops(
  */
 export function placesPassed(
   line: readonly LngLat[],
-  hotspots: readonly (Hotspot & Bounded)[],
+  hotspots: readonly Hotspot[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
   withinM = PASS_WITHIN_M,
@@ -104,7 +104,7 @@ export function placesPassed(
 }
 
 /** The boxes the line stops at beside it, of the places not `passed`: by default, those it passes no box of. */
-function besideFrom<S extends Hotspot & Bounded>(
+function besideFrom<S extends Hotspot>(
   line: readonly LngLat[],
   hotspots: readonly S[],
   route: ServedRoute,
@@ -136,7 +136,7 @@ export function besideIndex(
   line: readonly LngLat[],
   ring: Ring,
   box: Pick<Hotspot, 'id' | 'name' | 'informal' | 'line'> & Bounded,
-  hotspots: readonly (Hotspot & Bounded)[],
+  hotspots: readonly Hotspot[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
   withinM?: number,

@@ -540,3 +540,20 @@ test('step 8: made-up directions — ties on one segment, stations, terminals, b
   }
   assert.ok(sides > 300 && ties > 50, `${sides} sides, ${ties} ties`);
 });
+
+test('a box bound the other way has no babaan side for a direction that does not stop there', () => {
+  const file = published();
+  // A box that is no direction's own end: those are stops whichever way they are bound.
+  const isOwnEnd = (id, { route }) => id === route.headHotspotId || id === route.tailHotspotId;
+  const [v, id] = file.directions
+    .flatMap((d) => babaanSideFeatures(d, file.hotspots).map((f) => [d, f.properties.id]))
+    .find(([d, box]) => !isOwnEnd(box, d));
+  const boundTo = (directionIds) =>
+    file.hotspots.map((s) => (s.id === id ? { ...s, directionIds } : s));
+  const all = babaanSideFeatures(v, file.hotspots);
+  assert.deepStrictEqual(babaanSideFeatures(v, boundTo([v.id])), all);
+  assert.deepStrictEqual(
+    babaanSideFeatures(v, boundTo(['back'])),
+    all.filter((f) => f.properties.id !== id),
+  );
+});

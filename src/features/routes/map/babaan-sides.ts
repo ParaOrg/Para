@@ -10,6 +10,7 @@ import { ringToPolygon, type Ring } from '../geo/ring';
 import { hotspotRing, type Hotspot } from '../model/hotspots';
 import { travelLine } from '../model/ride';
 import { isLineMode, type Direction } from '../model/routes';
+import { skipsBox } from '../model/skips-box';
 import { inPassingOrder, listedAlong, passedAt } from '../model/timeline';
 
 /**
@@ -109,7 +110,7 @@ export function babaanSideFeatures(chosen: Direction | null, hotspots: readonly 
   const reach = lineBounds(line);
   const cut: { hotspot: Hotspot; side: Ring; index: number; at: number }[] = [];
   for (const hotspot of hotspots) {
-    if (hotspot.line || !listedAlong(hotspot, chosen.route)) continue;
+    if (hotspot.line || !listedAlong(hotspot, chosen.route) || skipsBox(hotspot, chosen)) continue;
     const ring = hotspotRing(hotspot);
     if (!bboxesOverlap(reach, bboxOf(ring, 1))) continue;
     const side = rightOfLine(ring, line);

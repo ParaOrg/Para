@@ -431,6 +431,21 @@ test('step 13: a hintuan moved, added, gone, of another id, or a station the roa
   assert.deepStrictEqual(stretchesOf(train, passBoxes(stops)), []);
 });
 
+test('a box bound the other way has no stretch and is not in the key; one the direction stops at is', () => {
+  const { v, stops } = smallMap();
+  const bounded = stops.map((s) => (s.id === 'On' ? { ...s, bound: 'Westbound' } : s));
+  const stoppedAt = (directionIds) =>
+    linePass(v, passBoxes(bounded.map((s) => (s.id === 'On' ? { ...s, directionIds } : s))));
+  assert.deepStrictEqual(stoppedAt([v.id]), linePass(v, passBoxes(stops)));
+  const without = stops.filter((s) => s.id !== 'On');
+  assert.deepStrictEqual(stoppedAt(['back']), linePass(v, passBoxes(without)));
+  // A file worked out before the box had its bound is not taken.
+  const { v: read } = asRead(v, lineFileText(v, passBoxes(stops)));
+  const now = passBoxes(bounded.map((s) => ({ ...s, directionIds: s.bound ? [] : undefined })));
+  assert.equal(publishedStretches(read, now), null);
+  assert.equal(stretchesOf(read, now).length, 1);
+});
+
 test('step 13: what does not change the stretches does not change the key', () => {
   const { v, stops } = smallMap();
   const key = linePass(v, passBoxes(stops)).passKey;

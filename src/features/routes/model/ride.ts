@@ -6,6 +6,7 @@ import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { directionLine, isLoop, type Direction } from './routes';
 import { otherStopsM, runEnd } from './row-run';
+import { skipsBox } from './skips-box';
 import { drawnFromTheEnd, firstPassed, listedAlong, loopTimeline, timelineFor } from './timeline';
 import type { Timeline } from './timeline';
 import { passStretches } from '../geo/pass-runs';
@@ -87,7 +88,7 @@ export function rideCut(
   const key = placeKey(row);
   const dots: RideDot[] = [];
   for (const s of hotspots) {
-    if (!listedAlong(s, v.route) || placeKey(s) !== key) continue;
+    if (!listedAlong(s, v.route) || skipsBox(s, v) || placeKey(s) !== key) continue;
     const piece = passStretches(ride, hotspotRing(s))[0];
     if (!piece) continue;
     const metres = distanceAlong(ride, piece[0]) + lineLength(piece) / 2;
@@ -212,7 +213,8 @@ function closedRing(line: readonly LngLat[]): readonly LngLat[] {
 function tipMetres(v: Direction, hotspots: readonly Hotspot[], tipId: string | null) {
   if (tipId !== null) return rideCut(v, hotspots, tipId)?.metres;
   const line = directionLine(v);
-  const first = firstPassed(line, hotspots, v.route);
+  const stops = hotspots.filter((s) => !skipsBox(s, v));
+  const first = firstPassed(line, stops, v.route);
   const besides = (beside()?.dots(v, line, hotspots, null) ?? []).map((d) => d.metres);
   const cuts = [first && rideCut(v, hotspots, first.id)?.metres, ...besides];
   const found = cuts.filter((m): m is number => m !== undefined);

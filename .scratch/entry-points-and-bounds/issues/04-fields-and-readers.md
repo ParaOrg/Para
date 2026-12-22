@@ -1,6 +1,6 @@
 # 04: The fields in the file, and readers skip
 
-Status: ready-for-agent
+Status: built by the pull request from `claude/box-bound-fields`, 2026-12-23
 Type: task
 Blocked by: 03
 

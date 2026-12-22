@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 
-import { pointSchema, polygonSchema } from './geojson-schema';
+import { lngLatSchema, pointSchema, polygonSchema } from './geojson-schema';
 
 /**
  * A hotspot's rows as they enter the app: from the published index (the
@@ -16,6 +16,15 @@ import { pointSchema, polygonSchema } from './geojson-schema';
 const hotspotKindSchema = z.enum(['terminal', 'hintuan']);
 export type HotspotKind = z.infer<typeof hotspotKindSchema>;
 
+const boundSchema = z.enum(['Northbound', 'Southbound', 'Eastbound', 'Westbound']);
+
+/** A station's entrance: where it is, and the bound it leads to. */
+const entryPointSchema = z.object({
+  bound: z.union([boundSchema, z.literal('Both')]),
+  at: lngLatSchema,
+});
+export type EntryPoint = z.infer<typeof entryPointSchema>;
+
 /** A hotspot as the index carries it (and the `stop` table). */
 const rawHotspotSchema = z.object({
   id: z.string(),
@@ -28,6 +37,9 @@ const rawHotspotSchema = z.object({
   note: z.nullable(z.string()),
   created_at: z.string(),
   line: z.optional(z.nullable(z.string())),
+  // A value this app cannot read drops the field: the box is on the map without it.
+  bound: z.catch(z.optional(z.nullable(boundSchema)), undefined),
+  entry_points: z.catch(z.optional(z.array(entryPointSchema)), undefined),
 });
 type RawHotspot = z.infer<typeof rawHotspotSchema>;
 
@@ -59,11 +71,18 @@ export const toHotspot = (raw: RawHotspot) => ({
    * too (servedBy). Absent from files published before.
    */
   ...(raw.line === undefined ? {} : { line: raw.line }),
+  /** The one way of travel a road box serves (ADR 0021); absent when it serves every way. */
+  ...(raw.bound ? { bound: raw.bound } : {}),
+  /** A station's entrances; absent when none are marked. */
+  ...(raw.entry_points ? { entryPoints: raw.entry_points } : {}),
 });
 
 /** A hotspot as the public map shows it. */
 export const hotspotSchema = z.pipe(rawHotspotSchema, z.transform(toHotspot));
-export type Hotspot = ReturnType<typeof toHotspot>;
+export type Hotspot = ReturnType<typeof toHotspot> & {
+  /** The directions that stop here, on a box with a bound once the links are read (withDirections). */
+  directionIds?: readonly string[];
+};
 
 /** The `stop` row as the editor reads it: the same hotspot, every editor may change every row (0015). */
 export const hotspotRowSchema = hotspotSchema;

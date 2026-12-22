@@ -7,7 +7,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { directionEndBoxes } from '../../src/features/routes/model/end-boxes.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
+import { rideCut, rideSpan } from '../../src/features/routes/model/ride.ts';
+import { otherStopsM } from '../../src/features/routes/model/row-run.ts';
+import { skipsBox, withDirections } from '../../src/features/routes/model/skips-box.ts';
 import { besideStops, hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { linksThrough, terminalLinks } from '../../src/features/studio/data/hotspots-geometry.ts';
 
@@ -219,4 +223,83 @@ test('a skipped box does not count as its place passed: the place’s box beside
     found.map((b) => b.hotspot.id),
     ['near'],
   );
+});
+
+// The readers walk the line, not the links, so they ask the links whether a bounded box is a stop
+// (model/skips-box.ts): the ride's cut, where its ends sit, and the stops between two rows.
+
+/** A jeep along `line`, from the box `start` to the box `end` unless `route` says otherwise. */
+const jeep = (line, route = {}) => ({
+  id: 'd',
+  reversed: false,
+  route: { mode: 'jeepney', headHotspotId: 'start', tailHotspotId: 'end', ...route },
+  shape: { type: 'LineString', coordinates: line },
+});
+const linkTo = (hotspotId, directionId = 'd') => ({ hotspotId, directionId, sequence: 0 });
+const END = box('end', [0, 1000], { kind: 'terminal' });
+
+test('only a box with a bound carries its directions, and only a direction it lacks skips it', () => {
+  const plain = box('plain', [0, 300]);
+  const south = box('south', [0, 500], { bound: 'Southbound' });
+  const unbounded = [START, plain, END];
+  assert.equal(withDirections(unbounded, [linkTo('plain')]), unbounded, 'the very same list');
+  const v = jeep(road([0, 0], [0, 1000]));
+  const [samePlain, linked] = withDirections([plain, south], [linkTo('south'), linkTo('plain')]);
+  assert.equal(samePlain, plain);
+  assert.deepEqual(linked, { ...south, directionIds: ['d'] });
+  assert.equal(skipsBox(linked, v), false);
+  const [other] = withDirections([south], [linkTo('south', 'back')]);
+  assert.equal(skipsBox(other, v), true);
+  assert.equal(skipsBox(south, v), false, 'its links not read: a stop');
+  const [own] = withDirections([{ ...south, id: 'start' }], []);
+  assert.equal(skipsBox(own, v), false, 'the direction’s own start');
+});
+
+test('a ride is not cut at a box bound the other way, nor does it count as a stop on the way', () => {
+  const v = jeep(road([0, 0], [0, 1000]));
+  const boxes = [
+    START,
+    box('right', [0, 400], { informal: 'Lagro' }),
+    box('wrong', [0, 460], { informal: 'Lagro', bound: 'Southbound' }),
+    box('lone', [0, 700], { bound: 'Southbound' }),
+    END,
+  ];
+  const skipping = withDirections(boxes, [linkTo('right')]);
+  assert.equal(rideCut(v, boxes, 'right').endHotspotId, 'wrong', 'the place’s last box, unskipped');
+  assert.equal(rideCut(v, skipping, 'right').endHotspotId, 'right');
+  assert.ok(Math.abs(rideCut(v, skipping, 'right').metres - 400) < 2);
+  assert.ok(rideCut(v, boxes, 'lone'));
+  assert.equal(rideCut(v, skipping, 'lone'), null);
+  const ride = v.shape.coordinates;
+  assert.equal(otherStopsM(v, ride, boxes, 'x').length, 3);
+  assert.equal(otherStopsM(v, ride, skipping, 'x').length, 1);
+});
+
+test('the Start sits on its place’s first box going the direction’s way', () => {
+  const v = jeep(road([0, 0], [0, 1000]), { headHotspotId: 'head' });
+  const head = box('head', [-300, 0], { kind: 'terminal', informal: 'Lagro' });
+  const boxes = [
+    head,
+    box('wrong', [0, 100], { informal: 'Lagro', bound: 'Southbound' }),
+    box('right', [0, 200], { informal: 'Lagro' }),
+    END,
+  ];
+  const line = v.shape.coordinates;
+  assert.equal(directionEndBoxes(v, boxes, line).headPass.hotspot.id, 'wrong');
+  const skipping = withDirections(boxes, [linkTo('right')]);
+  assert.equal(directionEndBoxes(v, skipping, line).headPass.hotspot.id, 'right');
+});
+
+test('a loop with no tip picked leaves from the first box it stops at', () => {
+  const ring = road([0, 0], [0, 400], [400, 400], [400, 0], [0, 0]);
+  const v = jeep(ring, { isLoop: true, headHotspotId: null, tailHotspotId: null });
+  const boxes = [
+    box('wrong', [0, 100], { bound: 'Southbound' }),
+    box('first', [0, 300]),
+    box('last', [400, 200]),
+  ];
+  const from = (hotspots) => rideSpan(v, hotspots, null, 'last').metres;
+  assert.ok(Math.abs(from(boxes) - 900) < 4, `${from(boxes)}`);
+  const skipping = withDirections(boxes, [linkTo('first'), linkTo('last')]);
+  assert.ok(Math.abs(from(skipping) - 700) < 4, `${from(skipping)}`);
 });

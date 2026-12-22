@@ -4,6 +4,7 @@ import { beside } from './beside-slot';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { isLoop, type Direction } from './routes';
+import { skipsBox } from './skips-box';
 import { listedAlong } from './timeline';
 import { passesAlong } from '../geo/passes-along';
 
@@ -64,7 +65,7 @@ export function otherStopsM(
   const skip = endPlaces(v, hotspots).add(place);
   const isOther = (s: Hotspot | undefined) => !!s && !skip.has(placeKey(s));
   const passed = hotspots
-    .filter((s) => listedAlong(s, v.route) && isOther(s))
+    .filter((s) => listedAlong(s, v.route) && !skipsBox(s, v) && isOther(s))
     .flatMap((s) => passesAlong(ride, hotspotRing(s)).slice(0, 1))
     .map((p) => (p.from + p.to) / 2);
   const besides = (beside()?.dots(v, ride, hotspots, null) ?? [])

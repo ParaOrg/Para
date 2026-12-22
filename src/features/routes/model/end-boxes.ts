@@ -3,6 +3,7 @@ import type { LngLat } from '@/shared/utils/geo';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { directionEndHotspots, isLoop, servedBy, type Direction, type ServedRoute } from './routes';
+import { skipsBox } from './skips-box';
 import { metresOf, passesAlong } from '../geo/passes-along';
 
 /*
@@ -99,5 +100,6 @@ export function directionEndBoxes(
     isLoop(v) || !v.route
       ? null
       : { route: v.route, head: find(fromHotspot), tail: find(toHotspot) };
-  return endBoxesAlong(line, hotspots, ends);
+  const stops = hotspots.filter((s) => !skipsBox(s, v));
+  return endBoxesAlong(line, stops, ends);
 }
