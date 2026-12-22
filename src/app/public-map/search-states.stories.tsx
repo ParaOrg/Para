@@ -100,7 +100,7 @@ export const NothingMatchedSheetMoved: Story = {
     await expect(words).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Terminals' }));
     await expect(field).toHaveValue('');
-    await expect(await canvas.findByRole('option', { name: /Lagro Hintuan 1/ })).toBeVisible();
+    await expect(await canvas.findByRole('option', { name: /SM Fairview Terminal/ })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeVisible();
   },
 };

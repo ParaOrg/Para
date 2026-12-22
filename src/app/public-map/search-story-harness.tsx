@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import { NEARBY_STORY_PLACES } from '@/features/routes/cards/nearby-routes-story-data';
 import { HEAD_FIRST } from '@/features/routes/model/departures';
+import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
@@ -15,7 +16,12 @@ import { firstCardSearch } from './search-sheet-head';
 import { searchPanelTop, sheetTopUnderSearch } from './sheet-top-under-search';
 import { useSearchField } from './use-search-field';
 
-const HOTSPOTS = NEARBY_STORY_PLACES.map((place) => place.hotspot);
+const HINTUANS = NEARBY_STORY_PLACES.map((place) => place.hotspot);
+/** The places to board near, and a terminal, which the Terminals chip lists. */
+const HOTSPOTS: Hotspot[] = [
+  ...HINTUANS,
+  { ...HINTUANS[0], id: 'sm-terminal', name: 'SM Fairview Terminal', kind: 'terminal' },
+];
 const LINKS = NEARBY_STORY_PLACES.flatMap(({ hotspot, directions }) =>
   directions.map(({ id }, sequence) => ({ hotspotId: hotspot.id, directionId: id, sequence })),
 );
