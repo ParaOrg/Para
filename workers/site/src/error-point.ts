@@ -19,14 +19,14 @@ const ZOOM_KINDS: readonly string[] = ['webgl-lost', 'map-timeout'];
  * a new one goes at the end. The fingerprint is the index, which Analytics Engine samples by: a flood
  * of one error is sampled, and a rare one never is.
  */
-export function errorPoint(
+export async function errorPoint(
   channel: ReportChannel,
   note: ErrorNote,
   family: BrowserFamily,
-): ErrorPoint {
+): Promise<ErrorPoint> {
   const { device } = note;
   return {
-    indexes: [errorFingerprint(note)],
+    indexes: [await errorFingerprint(note)],
     blobs: [
       channel,
       note.page,
