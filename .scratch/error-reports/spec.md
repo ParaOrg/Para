@@ -87,7 +87,7 @@ A Preview inherits no binding from the top of `wrangler.jsonc` (Cloudflare's Pre
 - `blob1`–`blob17`: channel (`production`, `staging`, `preview`), page, kind, error name, message, stack, build, browser, browser major, OS, OS major, pixel ratio, pointer, memory, graphics family, installed or tab, and zoomed (`yes` or empty, ticket 04).
 - `double1`: times it happened in the visit (capped at 50); `double2`: seconds from the page's opening to the first time.
 
-**The fingerprint**, worked out by the Worker only (`workers/site/src/error-fingerprint.ts`): FNV-1a, 32 bits, as 8 hex characters, of `page | kind | name | message`, the message with every digit made `0` and every quoted string made `''`. Not the stack: minified names and line numbers change with every build, and one bug should stay one fingerprint across releases. The build is in the blobs, so a digest still says which builds it happened on.
+**The fingerprint**, worked out by the Worker only (`workers/site/src/error-fingerprint.ts`): FNV-1a, 32 bits, as 8 hex characters, of `page | kind | name | message`, the message with every number made `0` and every quoted string made `''`. Not the stack: minified names and line numbers change with every build, and one bug should stay one fingerprint across releases. The build is in the blobs, so a digest still says which builds it happened on.
 
 ## The hosts, since para.ph
 

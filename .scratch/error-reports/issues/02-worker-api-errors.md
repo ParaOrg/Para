@@ -1,6 +1,6 @@
 # 02: The Worker's /api/errors
 
-Status: ready-for-agent
+Status: built by the draft pull request from `claude/error-reports-02-worker`, 2026-12-22; not to be merged until the owner has turned on Analytics Engine
 Type: task
 Who: Opus (Cloudflare: always Opus, `docs/agents/how-we-work.md`)
 Blocked by: none (owner step 1, Analytics Engine on, before the Preview check below)
@@ -52,3 +52,8 @@ Launch: needed
 - The PR lists the owner's steps it needs, and whether the deploy token needed another permission for the binding (if the first Preview deploy fails on it, the error names it).
 
 ## Comments
+
+- 2026-12-22, where the build differs from the text above:
+  - The Previews' two limits have namespaces of their own, `"1012"` and `"1013"`. Bindings with one `namespace_id` share its counts across the account's Workers (Cloudflare's Rate Limiting documentation, read 2026-12-22), so a Preview on `"1011"` would use up production's 120 a minute.
+  - The fingerprint makes each run of digits one `0`, and the scrub's `<n>` too, not each digit: else 9 and 10 seconds would be two bugs.
+  - A note `isForeignError` names is dropped by the Worker too.

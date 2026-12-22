@@ -394,6 +394,7 @@ flowchart TD
   features_studio_panels --> shared_utils
   features_studio_public_view --> design_system_primitives
   features_studio_public_view --> features_studio_data
+  shared_lib --> shared_utils
   shared_ui --> design_system_primitives
   shared_ui --> shared_config
   shared_ui --> shared_hooks
@@ -450,7 +451,7 @@ flowchart TD
 | `features/studio/public-view` | `design-system/primitives`, `features/studio/data` |
 | `shared/config` | — |
 | `shared/hooks` | — |
-| `shared/lib` | — |
+| `shared/lib` | `shared/utils` |
 | `shared/types` | — |
 | `shared/ui` | `design-system/primitives`, `shared/config`, `shared/hooks`, `shared/utils` |
 | `shared/utils` | — |

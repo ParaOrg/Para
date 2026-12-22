@@ -1,8 +1,9 @@
 # para (the site's Worker)
 
 The Worker that serves the site, `para` (`wrangler.jsonc` at the repo root). Every address runs this script
-first (`"run_worker_first": true`) and is served from `dist/` as before, but for what follows. It answers one
-address, `/api/report`, a commuter's route report, redirects `/app` and everything under it to the map
+first (`"run_worker_first": true`) and is served from `dist/` as before, but for what follows. It answers two
+addresses, `/api/report`, a commuter's route report, and `/api/errors`, the pages' anonymous error reports,
+redirects `/app` and everything under it to the map
 (302): the download page that was there is gone, and old links and the posters' QR codes still land
 somewhere. It serves the published signboards (below). On the production site it shows Coming soon
 and keeps the contributor page off (below), and on the old address it sends pages to `para.ph` (below). Its record and ADR are in open draft
@@ -150,7 +151,57 @@ A POST of JSON, checked in this order:
 
 Nothing logs the body, the token or the database's error.
 
-## The owner's steps
+## /api/errors
+
+The anonymous reports the public map and the studio send when something fails (`src/errors.ts`; the plan is
+`.scratch/error-reports/spec.md`, the decision ADR 0020). A POST of JSON, sent as text by `sendBeacon`,
+checked in this order:
+
+1. **Method:** only a POST, or 405.
+2. **Host:** the channel the report is kept under (`src/shared/config/report-channel.ts`). A host with none is
+   answered 204, and nothing is kept.
+
+   | Host | Channel |
+   | --- | --- |
+   | `para.ph`, `para.para-ph-info.workers.dev` | `production` |
+   | `staging-para.para-ph-info.workers.dev` | `staging` |
+   | any other `<name>-para.para-ph-info.workers.dev` | `preview` |
+   | the old address, a local server, any other name | none |
+
+3. **Type:** `text/plain` or `application/json`, or 415.
+4. **Same site:** a `Sec-Fetch-Site` other than `same-origin` is 403. No header is let through: curl and old
+   browsers send none.
+5. **Bots:** a user-agent that is empty, or names itself a bot, crawler, spider or headless browser, is answered
+   204, and nothing is kept.
+6. **Rate limits:** `ERROR_LIMIT` allows 60 requests a minute from one address, since many phones share one,
+   and `ERROR_ALL_LIMIT` 120 a minute from everyone at each Cloudflare location. Past either, 429. The address
+   is passed only to the first, in Cloudflare's memory, and is never stored or logged (Q196).
+7. **Size:** a body over 8 KB is 413.
+8. **Shape:** 1 to 5 notes (`src/shared/lib/error-report-schema.ts`, the schema the page's types come from), or
+   400.
+9. **The write:** each note is scrubbed again (`src/shared/utils/error-scrub.ts`), given its fingerprint and
+   written to Analytics Engine, not waited for. The answer is 204 with no body.
+
+If a binding is missing, or the write or a limit fails, the answer is 204 and nothing is kept.
+
+**What is written** (`src/error-point.ts`), to the dataset `para_errors` in production and
+`para_errors_preview` on staging and every Preview, kept three months: the fingerprint; the channel, page, kind,
+error name, scrubbed message and stack, build, browser and system family with their major versions, and the
+coarse device class; how often it happened, and how long after opening. **Never written or logged:** the
+address, the user-agent string, cookies, the country, the page's address, or the body as it came.
+
+**Anyone can send a report,** so nothing read back from the dataset is to be trusted as the page's own words.
+
+The owner's steps for it:
+
+1. **Before this is merged:** Cloudflare (the Para account) → Workers & Pages → **Analytics Engine**; if it offers
+   to set it up, accept. Until then a deploy with the binding may be refused. The datasets are made by the first
+   report.
+2. **The emergency stop, made and left off:** Cloudflare → `para.ph` → Security → WAF → Custom rules → Create: name
+   "Stop error reports", URI Path equals `/api/errors`, action Block, then turn it off. Turned on, it stops
+   every report to `para.ph` before the Worker runs. The `workers.dev` addresses are not covered.
+
+## The owner's steps, for the route report
 
 These run only after the route_report migration is applied (`supabase/apply/README.md`, "Applying route_report",
 steps 1–4).
@@ -201,7 +252,9 @@ From the repo root:
 - `npm run typecheck`, which includes `tsc -p workers/site`;
 - `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
   `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs`,
-  `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs` and `report-database-tls-test.mjs`;
+  `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs`, `report-database-tls-test.mjs`,
+  `errors-worker-test.mjs`, `error-scrub-test.mjs`, `error-fingerprint-test.mjs`, `browser-family-test.mjs` and
+  `report-channel-test.mjs`;
 - `npm run check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.
