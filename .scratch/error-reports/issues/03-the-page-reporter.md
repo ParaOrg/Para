@@ -1,6 +1,6 @@
 # 03: The page's reporter
 
-Status: ready-for-agent
+Status: built by the pull request from `claude/error-reports-03-reporter`, 2026-12-22; not to reach `main` before the privacy policy covers error reports
 Type: task
 Who: Opus
 Blocked by: 02
@@ -49,3 +49,9 @@ The module that catches what fails on a page and sends it to `/api/errors`, star
 - Before this reaches `main`: the privacy paragraph in the policy (launch-v1 02). Ask the coordinator. The owner answered on 2026-12-22 that it is released before the lift.
 
 ## Comments
+
+**2026-12-22, as built.** Where it differs from the steps above, and why (the spec's "The page's side" has it as built):
+
+- **Two chunks, not one** (the coordinator's decision): the scrub alone is about 1.9 kB gzipped. `error-reports` listens, under 2 kB; `error-report-sender` scrubs, dedupes, packs and sends, under 4 kB, fetched when the page is idle or at once if a failure waits.
+- **`error-reports` listens as it loads**, before `startErrorReports` is called. The build runs React's, MapLibre's and the shared chunks before the page's own script, so a listener added by the page's first import would come after them.
+- **`__PARA_BUILD__` is the `src/` folder's git id**, not the commit's, which would have offered every phone a new version after each publish of the map alone.

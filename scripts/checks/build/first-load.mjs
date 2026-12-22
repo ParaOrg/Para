@@ -1,4 +1,4 @@
-// 5c. What each page downloads before it runs: its script and every chunk that imports, gzipped.
+// 5d. What each page downloads before it runs: its script and every chunk that imports, gzipped.
 //     Printed, not held to a budget: the budgets above weigh chunk by chunk, and a pull request that
 //     adds to a page's opening says this figure before and after.
 import { gzipBytes } from '../build-weight.mjs';

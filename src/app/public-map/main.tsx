@@ -1,3 +1,6 @@
+// First, so what fails while the page's other modules load is heard (error-reports.ts).
+import './start-error-reports';
+
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 
