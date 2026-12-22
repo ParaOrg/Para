@@ -20,4 +20,5 @@ The publish reads the new column and table and writes the two fields; the nightl
 - Shapes 2 to 5 never carry the fields.
 - A line file's stretches and key are worked out with the links, so they are the ones the app works out for a direction that skips a box.
 - A box skipped by its bound warns of nothing; a direction linked to a box bound the other way does.
+- A place lost warns: a direction that skips a box, is owed a stop at another box of its place, and is not linked to it ("SM Fairview → Buendia no longer stops at Philcoa").
 - Tests: `publish-assemble`, `publish-shapes`.

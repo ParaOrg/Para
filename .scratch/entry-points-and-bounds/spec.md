@@ -75,7 +75,9 @@ The rule is ADR 0021's, in `src/features/routes/geo/box-bound.ts` and `src/featu
 
 **Known gap:** on a line that passes a bounded box both ways, the green shows on both passes and a ride is cut at the first. The studio warns of it.
 
-**Existing routes pick up a new bound when the hotspot is published**, since that save rewrites the box's whole route list (`linksThrough`). A route draft open then gets the usual conflict; if its editor keeps the draft, the old link returns, and the nightly check must warn "linked to a box bound the other way".
+**Existing routes pick up a new bound when the hotspot is published, but its own route list (`linksThrough`) is not all that changes.** A direction that skips the box may now be owed a link at another box of the same place, beside its line, so that save must rewrite the links of the place's other boxes too, or the direction loses the place. On today's map with a Northbound bound: Philcoa on five directions, Malaria on two, Fairview Center Mall on one (ticket 06 names them). It is the same when a bound is changed or taken off.
+
+A route draft open then gets the usual conflict; if its editor keeps the draft, the old link returns, and the nightly check must warn "linked to a box bound the other way".
 
 ## c. The published map
 
@@ -115,7 +117,7 @@ Each entry point is a real button on the map with a spoken name, and moves are a
 | --- | --- |
 | A bound no line matches | Warning: "No saved route goes Northbound past this box" |
 | The wrong bound | The panel lists who stops, and under it "Skipped, going the other way" |
-| The place's only box is bounded | Warning: "3 directions will no longer stop at Lagro" |
+| A place is lost: a direction skips the box, and no other box of the place is its stop | Warning: "3 directions will no longer stop at Lagro" |
 | Direction unclear | "Kept: the road runs across this bound" beside that route |
 | A route starts or ends here going the other way | Warning; it still stops |
 | A line passes the box both ways | Warning |

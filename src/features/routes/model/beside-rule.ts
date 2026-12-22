@@ -58,6 +58,6 @@ export function besideOf(
   const passes = passesAlong(line, ring);
   const mayStop = (metres: number) =>
     !passes.some((p) => metres >= p.from - 1 && metres <= p.to + 1) &&
-    wayPast(line, metres, bound, riding) !== 'other-way';
+    wayPast(line, { from: metres, to: metres }, bound, riding) !== 'other-way';
   return besideAt(line, ring, side, withinM, mayStop);
 }

@@ -14,7 +14,8 @@ Amends [ADR 0010](0010-road-routes-list-the-stations-they-pass.md), [ADR 0012](0
 - **A hotspot's box may say its bound:** Northbound, Southbound, Eastbound or Westbound. Only a direction travelling that way as it passes stops there; one going the other way skips it. A box with no bound works as before, and most have none.
 - **Train and ferry stations take no bound** (the owner). Each is one box serving both ways, so a bound would have half the trains skip it. Any other hotspot may have one, an EDSA Carousel station too.
 - **Travel is judged along the box's own axis**, north against south or east against west, in travel order whichever way the line was drawn. A direction more than 15° to the box's side of square across goes its way; more than 15° to the other, the other way. So a road running north-east is both Northbound and Eastbound.
-- **It is read at the box first:** over 40 m of the line centred on the pass; if that is unclear, over 120 m; if still unclear, over the whole direction from its line's start to its end. The last settles EDSA by Balintawak, which runs due east there: a bus from Monumento to PITX is Southbound. A loop has no whole direction, so it stops at 120 m.
+- **Going the box's way for 40 m anywhere in the pass is enough.** A line may turn corners inside a long box: Ligaya → SPED comes into "Pasig Palengke, SPED" going east and leaves it, 635 m on, going west.
+- **Otherwise it is read at the box first:** over 40 m of the line centred on the pass; if that is unclear, over 120 m; if still unclear, over the whole direction from its line's start to its end. The last settles EDSA by Balintawak, which runs due east there: a bus from Monumento to PITX is Southbound. A loop has no whole direction, so it stops at 120 m.
 - **Still unclear, the box stays a stop.** One stop too many is seen sooner than one missing. A line that turns back on itself at the box rides both ways there, so it is unclear at once and stops.
 - **A line that passes the box twice** stops if any pass goes the box's way, and is listed where that pass is.
 - **A direction's own start and end are never skipped**, whichever bound their boxes say. A route an editor ticked for a terminal stays ticked; the ikots a terminal's box is linked to by their line follow the rule.
@@ -23,7 +24,8 @@ Amends [ADR 0010](0010-road-routes-list-the-stations-they-pass.md), [ADR 0012](0
 
 ### The links carry it
 
-- **The studio decides at save.** Publishing a hotspot already rewrites the box's whole list of routes, so a new bound reaches every route without saving any of them again.
+- **The studio decides at save.** Publishing a hotspot rewrites the box's own list of routes, so no route has to be saved again for the box itself.
+- **The box alone is not enough: the save rewrites its place's other boxes too.** A direction that skips a box may be owed a stop at another box of the place, beside its line, that it was not linked to while it passed this one. Were only this box's list rewritten, the direction would lose the place. So a save that sets, changes or takes off a bound works out the links of every box of the place again, all with the bounds they then have, and writes them together; the links come out the same whatever order the boxes are saved in.
 - **The public page works none of it out.** A box with a bound that a direction is not linked to, and that is not its own start or end, is skipped (`skipsBox`): no green stretch, no babaan side, no ride cut there.
 
 ### Entry points
@@ -36,7 +38,7 @@ Amends [ADR 0010](0010-road-routes-list-the-stations-they-pass.md), [ADR 0012](0
 ## Consequences
 
 - **With no bound saved, nothing changes.** On the published map this was built on (70 drawn directions, 241 hotspots), every link comes out as it did, 915 worked out from the routes' side of the save and 914 from the boxes', and so does every line file.
-- **Measured with each bound tried on each of its 161 road hintuans** (663 links): no direction is skipped by both bounds of an axis, the two sides of the save never disagree, and three directions are listed at a later pass. Directions running the same way past a box get one answer in 197 of 202 groups. In the other five the bound is set square across the road (Northbound where it runs due east), so the wider reading decides and they differ. The studio is to list who skips a box, so a bound on the wrong axis is seen.
+- **Measured with each bound tried on each of its 161 road hintuans** (663 links): no direction is skipped by both bounds of an axis, the two sides of the save never disagree, and three directions are listed at a later pass. For three boxes the place would be lost without its other box's new link: Philcoa set Northbound (five directions), Malaria (two) and Fairview Center Mall (one). Directions running the same way past a box get one answer in 197 of 202 groups. In the other five the bound is set square across the road (Northbound where it runs due east), so the wider reading decides and they differ. The studio is to list who skips a box, so a bound on the wrong axis is seen.
 - **A line that passes a bounded box both ways** is listed at the right pass, but the green stretch is drawn on both and a ride is cut at the first. University Avenue Station on Ortigas Ave. → Quezon City Hall is one. The studio is to warn of it.
 - **The published index stays shape 6.** Both facts are optional fields on a stop's row, left out when there are none; an app reads a bad value as none.
 - **Installed apps** that have not updated list the right stops, since they read the links, and may still paint a skipped box green, as ADRs 0010 and 0013 accept.

@@ -28,7 +28,9 @@ export interface Riding {
 }
 
 /** How much of the line, centred on the pass, its way is read over, in metres: the road at the box, then the road around it. */
-const SPANS_M = [40, 120];
+const SPANS_M = [40, 120] as const;
+/** How far apart along a pass its way is read, in metres. */
+const STEP_M = 10;
 /** A line nearer than this to square across the box's axis, in degrees, goes neither way for sure. */
 const ACROSS_DEG = 15;
 const LEAST_ALONG = Math.sin((ACROSS_DEG * Math.PI) / 180);
@@ -52,16 +54,19 @@ function wayFrom(a: LngLat, b: LngLat, bound: Bound): WayPast {
 }
 
 /**
- * Which way the line goes past a box of this bound, `metres` along it as
- * drawn: over the road at the box, then over more of it, then, where the road
- * runs square across the bound (EDSA by Balintawak runs due east), the whole
- * line from its start to its end. A line that turns back on itself at the box
- * is ridden both ways there, so it is unclear at once. Unclear is for the
- * caller to keep as a stop: one stop too many is seen sooner than one missing.
+ * Which way the line goes past a box of this bound on one `pass` of it, in
+ * metres along the line as drawn. Its way, when it goes that way for 40 m
+ * anywhere in the pass: a line may turn corners inside a long box, and leave
+ * the box's way though it came another. Else the way of the road at the
+ * pass's middle, then of more of that road, then, where the road runs square
+ * across the bound (EDSA by Balintawak runs due east), of the whole line from
+ * its start to its end. A line that turns back on itself there is ridden both
+ * ways, so it is unclear at once. Unclear is for the caller to keep as a
+ * stop: one stop too many is seen sooner than one missing.
  */
 export function wayPast(
   line: readonly LngLat[],
-  metres: number,
+  pass: { from: number; to: number },
   bound: Bound,
   { sense, isLoop }: Riding,
 ): WayPast {
@@ -70,14 +75,20 @@ export function wayPast(
   const lineM = along[along.length - 1];
   const way = (from: LngLat, to: LngLat) =>
     sense === 1 ? wayFrom(from, to, bound) : wayFrom(to, from, bound);
-  for (const span of SPANS_M) {
+  /** The way over `span` metres round `middle`; null where the line turns back on itself. */
+  const wayOver = (middle: number, span: number): WayPast | null => {
     // Moved along, not cut short, by a line's end: a box at the start is read on the road ahead of it.
-    const from = Math.max(0, Math.min(metres - span / 2, lineM - span));
+    const from = Math.max(0, Math.min(middle - span / 2, lineM - span));
     const to = Math.min(lineM, from + span);
     const [a, b] = [pointAlong(line, along, from), pointAlong(line, along, to)];
-    if (haversine(a, b) < (to - from) / 2) return 'unclear';
-    const here = way(a, b);
-    if (here !== 'unclear') return here;
+    return haversine(a, b) < (to - from) / 2 ? null : way(a, b);
+  };
+  const [atBox] = SPANS_M;
+  for (let m = pass.from + atBox / 2; m <= pass.to - atBox / 2; m += STEP_M)
+    if (wayOver(m, atBox) === 'its-way') return 'its-way';
+  for (const span of SPANS_M) {
+    const here = wayOver((pass.from + pass.to) / 2, span);
+    if (here !== 'unclear') return here ?? 'unclear';
   }
   return isLoop ? 'unclear' : way(line[0], line[line.length - 1]);
 }

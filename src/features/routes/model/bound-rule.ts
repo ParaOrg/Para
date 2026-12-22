@@ -56,7 +56,7 @@ export function boundIndex(
     ? walked
     : [{ from: along[first], to: along[first + 1] ?? along[first] }];
   const riding = ridingOf(line, route, ends);
-  const ways = passes.map(({ from, to }) => wayPast(line, (from + to) / 2, bound, riding));
+  const ways = passes.map((pass) => wayPast(line, pass, bound, riding));
   const isOwnEnd = box.id === ends?.from?.id || box.id === ends?.to?.id;
   const goesItsWay = ways.indexOf('its-way');
   const pass = goesItsWay >= 0 ? goesItsWay : ways.indexOf('unclear');
