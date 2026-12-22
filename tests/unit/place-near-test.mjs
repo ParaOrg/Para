@@ -73,6 +73,16 @@ test('a landmark lists the hintuans near it, nearest first, each route once and 
   ]);
 });
 
+test('a hintuan at a landmark’s very point still says how far: a landmark holds none', () => {
+  const near = hintuansNearPlace(
+    landmarkRow(mall),
+    [box('At it', 0)],
+    at({ 'At it': [THERE] }),
+    [],
+  );
+  assert.deepEqual(said(near), [['At it', 'Hintuan · 10 m away', 1]]);
+});
+
 test('a hintuan whose routes are not drawn yet is left out: its names would open nothing', () => {
   assert.deepEqual(
     hintuansNearPlace(landmarkRow(mall), [box('Near', 88)], at({ Near: [UNDRAWN] }), []),
