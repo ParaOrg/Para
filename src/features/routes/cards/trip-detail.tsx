@@ -30,11 +30,6 @@ export type TripDetailProps = Omit<TimelineRouteDetailProps, 'pickedPesos'> & {
   via?: string;
   /** Under the stops, a line's own fixed words (LINE_NOTES): the ferry's days and where to check for a suspension. */
   note?: string;
-  /**
-   * Under the stops, first: the walk from the ride's end to a landmark the commuter is going to
-   * (ticket 07), "About 300 m to SM North EDSA, in a straight line".
-   */
-  walk?: string | null;
 };
 
 /**
@@ -53,7 +48,6 @@ export function TripDetail({
   signboards = [],
   via,
   note,
-  walk,
   ...stops
 }: TripDetailProps) {
   // An end picked: the tiles read the ride to it. A start alone is no ride yet.
@@ -93,7 +87,7 @@ export function TripDetail({
           {...stops}
           pickedPesos={pickedFare && farePesos(pickedFare, tiles.isDiscounted)}
         />
-        <TripNotes walk={walk} note={note} />
+        <TripNotes note={note} />
       </div>
     </>
   );
