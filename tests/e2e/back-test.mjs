@@ -533,11 +533,23 @@ const back = async (page) => {
     if (!isMap) throw new Error(`the map is not under the finger at ${JSON.stringify(at)}`);
     await page.touchscreen.tap(at.x, at.y);
   };
+  /** Where a line is under the bare map: along the block's north road, clear of names and controls. */
+  const clearLinePoint = () =>
+    page.evaluate(([west, lat]) => {
+      const m = window.__map;
+      for (let lng = west; lng < 121.078; lng += 0.0001) {
+        const p = m.project([lng, lat]);
+        const isBare = document.elementFromPoint(p.x, p.y) === m.getCanvas();
+        const lines = isBare
+          ? m.queryRenderedFeatures([p.x, p.y], { layers: ['saved-routes-hit'] })
+          : [];
+        if (lines.length > 0) return { x: p.x, y: p.y };
+      }
+      return null;
+    }, RING[1]);
   const closes = {
     'the empty map': async () => tapMap(await emptyMapPoint(page)),
-    // 100 m along its road from the place the map flew to.
-    "another route's line": async () =>
-      tapMap(await screenOf(page, [GARDEN.at[0] - 0.001, 14.656])),
+    "another route's line": async () => tapMap(await clearLinePoint()),
     '✕': () => press(page.locator('[data-testid="card"]').getByRole('button', { name: 'Close' })),
     Escape: () => page.keyboard.press('Escape'),
     Back: () => page.goBack(),
