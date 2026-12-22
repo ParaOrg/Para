@@ -15,8 +15,9 @@
 -- stored as it is, so the studio already out, which sends neither, cannot clear them. An entrance
 -- that does not fit its station's line answers `refused`, as any unmapped constraint does.
 --
--- Safe with the studio and the publish already out: they name the columns they read, and every
--- function keeps its name, arguments and answers. Every box is as it was: no row changes.
+-- Safe with the studio and the publish already out: the publish names the columns it reads, the
+-- studio reads all of stop's but keeps only those it knows, and every function keeps its name,
+-- arguments and answers. Every box is as it was: no row changes.
 --
 -- Written, not applied: the owner applies it, as postgres, from supabase/apply/20261223100000_box_bound_and_entry_points_apply.sql.
 -- Undo: supabase/apply/20261223100000_box_bound_and_entry_points_revert.sql.

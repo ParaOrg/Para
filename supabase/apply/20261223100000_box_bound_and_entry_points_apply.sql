@@ -5,12 +5,17 @@
 -- step 1 and changes nothing. Afterwards: 20261223100000_box_bound_and_entry_points_check.sql.
 -- Undo: 20261223100000_box_bound_and_entry_points_revert.sql.
 --
+-- "canceling statement due to lock timeout" means a table was busy for more than 5 seconds. Nothing
+-- was changed: wait a minute and run the whole file again.
+--
 --   1. Checks the project is as this expects.
 --   2. The migration: one empty column, one empty table, functions. It changes no row.
 --   3. Checks the result.
 --   4. The ledger row.
 
 begin;
+-- Stops rather than keep the map waiting behind a busy table.
+set local lock_timeout = '5s';
 
 -- 1. Before: this has not run, and every function it replaces is the one it was written from.
 do $$
@@ -55,8 +60,9 @@ end $$;
 -- stored as it is, so the studio already out, which sends neither, cannot clear them. An entrance
 -- that does not fit its station's line answers `refused`, as any unmapped constraint does.
 --
--- Safe with the studio and the publish already out: they name the columns they read, and every
--- function keeps its name, arguments and answers. Every box is as it was: no row changes.
+-- Safe with the studio and the publish already out: the publish names the columns it reads, the
+-- studio reads all of stop's but keeps only those it knows, and every function keeps its name,
+-- arguments and answers. Every box is as it was: no row changes.
 --
 -- Written, not applied: the owner applies it, as postgres, from supabase/apply/20261223100000_box_bound_and_entry_points_apply.sql.
 -- Undo: supabase/apply/20261223100000_box_bound_and_entry_points_revert.sql.

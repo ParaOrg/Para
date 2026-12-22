@@ -19,6 +19,7 @@ export type Database = {
     Tables: {
       contribution: {
         Row: {
+          account_deleted_at: string | null
           consent_version: number
           consent_withdrawn_at: string | null
           contributor_id: string | null
@@ -59,6 +60,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_deleted_at?: string | null
           consent_version: number
           consent_withdrawn_at?: string | null
           contributor_id?: string | null
@@ -98,6 +100,7 @@ export type Database = {
           west?: number | null
         }
         Update: {
+          account_deleted_at?: string | null
           consent_version?: number
           consent_withdrawn_at?: string | null
           contributor_id?: string | null
@@ -222,9 +225,11 @@ export type Database = {
           consent_version: number | null
           contributor_id: string
           id: number
-          is_adult: boolean
+          is_adult: boolean | null
           may_sell: boolean
+          may_sell_since: string | null
           may_train: boolean
+          may_train_since: string | null
           recorded_at: string
           withdrawn_at: string | null
         }
@@ -234,9 +239,11 @@ export type Database = {
           consent_version?: number | null
           contributor_id: string
           id?: never
-          is_adult: boolean
+          is_adult?: boolean | null
           may_sell?: boolean
+          may_sell_since?: string | null
           may_train?: boolean
+          may_train_since?: string | null
           recorded_at?: string
           withdrawn_at?: string | null
         }
@@ -245,9 +252,11 @@ export type Database = {
           consent_version?: number | null
           contributor_id?: string
           id?: never
-          is_adult?: boolean
+          is_adult?: boolean | null
           may_sell?: boolean
+          may_sell_since?: string | null
           may_train?: boolean
+          may_train_since?: string | null
           recorded_at?: string
           withdrawn_at?: string | null
         }
@@ -2175,9 +2184,11 @@ export type Database = {
           consent_version: number | null
           contributor_id: string
           id: number
-          is_adult: boolean
+          is_adult: boolean | null
           may_sell: boolean
+          may_sell_since: string | null
           may_train: boolean
+          may_train_since: string | null
           recorded_at: string
           withdrawn_at: string | null
         }
@@ -2212,9 +2223,11 @@ export type Database = {
           consent_version: number | null
           contributor_id: string
           id: number
-          is_adult: boolean
+          is_adult: boolean | null
           may_sell: boolean
+          may_sell_since: string | null
           may_train: boolean
+          may_train_since: string | null
           recorded_at: string
           withdrawn_at: string | null
         }
@@ -2245,9 +2258,11 @@ export type Database = {
           consent_version: number | null
           contributor_id: string
           id: number
-          is_adult: boolean
+          is_adult: boolean | null
           may_sell: boolean
+          may_sell_since: string | null
           may_train: boolean
+          may_train_since: string | null
           recorded_at: string
           withdrawn_at: string | null
         }

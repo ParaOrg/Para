@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # The box_bound_and_entry_points migration on databases of its own, each built as live had it before
 # it (ledger.sh). On the first: the apply refuses, changing nothing, over a function that is not the
-# snapshot's; then it runs twice (the second must stop and change nothing), the publish's own reads
-# answer the same rows as before it, the check's rolled-back part raises nothing and its 6 read-only
-# rows are all true, anon runs nothing new, and the backup role reads the new table. On the second:
-# the revert refuses, changing nothing, over a bound, over an entry point and over a draft that holds
-# them; with none it runs twice, the schema equals one the migration never touched, and re-applying
-# passes the check.
+# snapshot's, and gives up while the table it changes is busy; then it runs twice (the second must
+# stop and change nothing), the publish's own reads answer the same rows as before it, the check's
+# rolled-back part raises nothing and its 6 read-only rows are all true, anon runs nothing new, the
+# backup role reads the new table, and the studio's own code reads a box with a bound and a station
+# with an entry point, published and as the drafts unpublishing leaves. On the second: the revert
+# refuses, changing nothing, over a bound, over an entry point and over a draft that holds them; with
+# none it runs twice, the schema equals one the migration never touched, and re-applying passes the
+# check.
 #   PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/entry-points.sh
 set -euo pipefail
 cd "$(dirname "$0")"
+ROOT=$(cd ../.. && pwd)
 export PSQL=${PSQL:?set PSQL to a psql command for a disposable server}
 PG_DUMP=${PG_DUMP:-${PSQL/psql/pg_dump}}
 NAME=20261223100000_box_bound_and_entry_points
@@ -19,6 +22,7 @@ OWNER=7e7e7e91-0000-0000-0000-0000000000f1
 ROAD=7e7e7e91-0000-0000-0000-0000000000f2
 STATION=7e7e7e91-0000-0000-0000-0000000000f3
 POINT='{"type":"Point","coordinates":[121.4,14.6]}'
+AREA='{"type":"Polygon","coordinates":[[[121.39,14.59],[121.41,14.59],[121.41,14.61],[121.39,14.61],[121.39,14.59]]]}'
 fail() { echo "FAILED: $*"; exit 1; }
 fresh() {
   $PSQL -d postgres -qc "set client_min_messages = warning" -c "drop database if exists $DB" -c "create database $DB"
@@ -30,9 +34,9 @@ fresh() {
   fi
   apply_ledger "$NAME"
   apply -c "insert into auth.users (id, is_anonymous) values ('$OWNER', false)" \
-    -c "insert into public.stop (id, owner_id, name, kind, line, point) values
-          ('$ROAD', '$OWNER', 'Verify road', 'hintuan', null, '$POINT'),
-          ('$STATION', '$OWNER', 'Verify station', 'hintuan', 'LRT-1', '$POINT')"
+    -c "insert into public.stop (id, owner_id, name, kind, line, point, area) values
+          ('$ROAD', '$OWNER', 'Verify road', 'hintuan', null, '$POINT', '$AREA'),
+          ('$STATION', '$OWNER', 'Verify station', 'hintuan', 'LRT-1', '$POINT', '$AREA')"
 }
 # The check: part one rolled back with no error, part two 6 rows, every one t.
 checked() {
@@ -69,6 +73,15 @@ echo "$out" | grep -q 'payload_of(text, uuid) is not as the schema snapshot has 
 [ -z "$(value "select to_regclass('public.stop_entry_point')")" ] || fail 'a refused apply left the table'
 apply -c 'drop function private.payload_of(text, uuid)' \
   -c 'alter function private.payload_of_away(text, uuid) rename to payload_of'
+echo 'begin; lock table public.stop in access share mode; select pg_sleep(9); commit;' \
+  | $PSQL -d "$DB" -v ON_ERROR_STOP=1 -q -o /dev/null &
+busy=$!
+sleep 1
+out=$(apply < ../apply/${NAME}_apply.sql || true)
+echo "$out" | grep -q 'canceling statement due to lock timeout' || fail "the apply waited on a busy table: $out"
+[ "$(ledger)" = 0 ] || fail 'an apply that gave up wrote the ledger row'
+[ -z "$(value "select to_regclass('public.stop_entry_point')")" ] || fail 'an apply that gave up left the table'
+wait $busy
 out=$(apply < ../apply/${NAME}_apply.sql || true)
 [ -z "$out" ] || fail "applying: $out"
 out=$(apply < ../apply/${NAME}_apply.sql || true)
@@ -82,8 +95,27 @@ bad=$($PSQL -d "$DB" -qAt < anon-functions.sql)
 apply < ../migrations/20261022100000_backup_reader.sql
 [ "$(value "select has_table_privilege('backup_reader', 'public.stop_entry_point', 'select')")" = t ] \
   || fail 'the backup role cannot read stop_entry_point'
+# The studio already out: its list of hotspots reads every column of stop, its Edit a draft's payload.
+apply -c "update public.stop set bound = 'Northbound' where id = '$ROAD'" \
+  -c "insert into public.stop_entry_point values ('$STATION', 1, 'Both', '$POINT')" \
+  -c "insert into private.editor (user_id) values ('$OWNER')"
+value "select json_agg(s) from public.stop s" | (cd "$ROOT" && node --experimental-strip-types \
+  --import ./scripts/node/ts-resolve.mjs --input-type=module -e "
+    import { readFileSync } from 'node:fs';
+    import { hotspotRowSchema } from './src/features/routes/model/hotspot-schema.ts';
+    const rows = JSON.parse(readFileSync(0, 'utf8'));
+    if (rows.length !== 2 || !rows.some((row) => row.bound === 'Northbound')) throw new Error('not the rows expected');
+    if (rows.some((row) => 'bound' in hotspotRowSchema.parse(row))) throw new Error('it kept the bound');
+  ") || fail 'the studio cannot read a box with a bound'
+out=$($PSQL -d "$DB" -v ON_ERROR_STOP=1 -qAt -c 'set role authenticated' -c "set request.jwt.claim.sub = '$OWNER'" \
+  -c "select count(*) from public.stop where public.unpublish('hotspot', id) ->> 'code' = 'unpublished'")
+[ "$out" = 2 ] || fail "unpublished $out of 2 hotspots"
+[ "$(value "select count(*) from public.draft where payload -> 'stop' ->> 'bound' = 'Northbound' or payload -> 'entry_points' <> '[]'")" = 2 ] \
+  || fail 'the drafts do not hold the bound and the entry point'
+value "select json_agg(d) from public.draft d" | (cd "$ROOT" && node --experimental-strip-types \
+  --import ./scripts/node/ts-resolve.mjs supabase/verify/unpublished-drafts.mjs) || fail 'the studio cannot read the drafts'
 $PSQL -d postgres -qc "drop database $DB" -c 'drop role backup_reader'
-echo 'box_bound_and_entry_points: refused over a changed function, applied (a second run stops whole), the publish reads as before, the check passed, the backup reads it'
+echo 'box_bound_and_entry_points: refused over a changed function and a busy table, applied (a second run stops whole), the publish and the studio read as before, the check passed, the backup reads it'
 
 DB=verify_entry_points_revert
 fresh

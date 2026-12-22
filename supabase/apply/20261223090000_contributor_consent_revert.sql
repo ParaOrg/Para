@@ -1,17 +1,18 @@
 -- Para — undo 20261223090000_contributor_consent.sql on the live project.
 --
 -- Paste this whole file into the SQL editor (role: postgres) and run it. One transaction: the
--- table, the three columns and the new functions go, the six edited functions come back as they
+-- table, the four columns and the new functions go, the six edited functions come back as they
 -- were, and so does the ledger's state. Safe to run twice.
 --
 -- Refuses, changing nothing, once anyone has agreed or withdrawn, or a ride carries a yes or a
 -- withdrawal: that is what people told Para, and it is kept nowhere else. A ride left by a deleted
 -- account does not stop it: such a ride stays marked `unlinked`, and applying again marks it anew.
 --
--- What it cannot bring back: rides people deleted, and the notes erased from rides of deleted accounts. An account saved with
--- no phone number keeps none, and must give one the next time it saves its profile.
+-- What it cannot bring back: rides people deleted, and the notes erased from rides of deleted
+-- accounts. An account saved with no phone number keeps none, and must give one the next time it saves its profile.
 
 begin;
+set local lock_timeout = '5s';
 
 do $$
 begin
@@ -23,7 +24,8 @@ begin
     raise exception 'contributor_consent revert: people have agreed or withdrawn. Nothing was changed.';
   end if;
   if exists (select 1 from public.contribution
-             where may_sell or may_train or (consent_withdrawn_at is not null and not unlinked)) then
+             where may_sell or may_train or consent_withdrawn_at is not null
+               or (account_deleted_at is not null and not unlinked)) then
     raise exception 'contributor_consent revert: rides carry a choice or a withdrawal. Nothing was changed.';
   end if;
 end $$;
@@ -206,6 +208,8 @@ drop function if exists public.set_consent_choices(boolean, boolean);
 drop function if exists public.withdraw_consent(boolean);
 drop function if exists public.delete_my_rides();
 drop function if exists private.delete_rides_of(uuid);
+drop trigger if exists contribution_use_not_withdrawn on public.contribution_use;
+drop function if exists private.refuse_withdrawn_use();
 drop function if exists private.unlink_rides_of(uuid);
 drop function if exists private.events_without_notes(jsonb);
 drop function if exists private.lock_own_contributor();
@@ -221,7 +225,8 @@ alter table public.contribution
   drop constraint if exists contribution_withdrawn_uses,
   drop column if exists may_sell,
   drop column if exists may_train,
-  drop column if exists consent_withdrawn_at;
+  drop column if exists consent_withdrawn_at,
+  drop column if exists account_deleted_at;
 drop table if exists public.contributor_consent;
 drop function if exists private.consent_not_edited();
 

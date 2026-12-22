@@ -6,8 +6,10 @@
 --
 -- Refuses, changing nothing, while any box has a bound, any station has an entry point, or a draft
 -- holds either: they would be lost. Clear them in the studio first.
+-- "canceling statement due to lock timeout": nothing was changed, run it again in a minute.
 
 begin;
+set local lock_timeout = '5s';
 
 do $$
 begin
