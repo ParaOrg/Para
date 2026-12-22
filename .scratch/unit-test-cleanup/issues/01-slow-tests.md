@@ -1,6 +1,6 @@
 # 01: Make the slow tests fast
 
-Status: claimed (branch `claude/unit-tests-01-slow`, 2026-12-22)
+Status: claimed (in review: pull request #1635)
 Type: task
 Blocked by: nothing
 
@@ -43,3 +43,9 @@ It waits on real timers (`nextTurn` sleeps 1,050 ms). Use `mock.timers` from `no
 - [ ] The unit step's time, before and after, is in the pull request. The aim is under 60 s; report what it really is.
 - [ ] Each removed or shrunk case is proven as `../spec.md`, rule 3 asks.
 - [ ] No timing threshold was raised, and no test was skipped.
+
+## Comments
+
+2026-12-22: Built in #1635. On one PC, `map-data` went from 89 s to 5.5 s, `snap-preview-reuse` from 16 s to 0.3 s, and `basemap-cache` from 17 s to 1.4 s. The unit step did not reach 60 s: it took 101 and 107 s in CI, on runners where it took 179 to 189 s before. Compare runs by their formatting time, since the runners differ.
+
+The slowest tests left are in `pass-stretches` (18 s), `store-search-worker` (14 s), `store-search` (12 s), `pass-index` (12 s) and `landmark-search` (7 s). 02 has `pass-stretches`, `pass-index` and `landmark-search`; 06 has the two `store-search` files.

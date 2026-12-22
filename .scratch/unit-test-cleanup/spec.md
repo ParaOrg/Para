@@ -15,7 +15,7 @@ Measured on `staging` at `0b842884a`, with times from CI run 51003990355.
 | Test files, all in one folder | 387 (60 on 2026-10-15, 290 on 2026-12-01) |
 | Tests | 3,226, all passing |
 | Lines | 59,623, beside about 112,000 lines in `src/` without stories |
-| The unit step in CI | 126 s |
+| The unit step in CI | 126 to 189 s over nine runs; 126 s in the run measured here |
 | `map-data-test.mjs` alone | 92 s of test time, 44% of the whole suite's |
 | Files of 60 lines or fewer | 88 |
 | Files over 300 lines | 31, holding 15,816 lines |
@@ -33,7 +33,7 @@ About 30 of the 387 files were read for this plan, some only in part; the rest w
 - `tests/unit/` mirrors the code's folders, and its top level holds folders, not tests.
 - One test file per subject. A new case goes into the file that is there.
 - No copy of replaced code, and no regex on app source outside the short list in ticket 03.
-- The unit step takes under 60 s in CI. This is a target, not a measurement.
+- The unit step takes under 60 s in CI. This is a target, not a measurement. Ticket 01 brought it to 101 and 107 s, on runners where it took 179 to 189 s before.
 - Every rule tested today is still tested, or its removal is named in a pull request.
 
 No target is set for the number of tests or lines: a target would push sessions to delete good tests. Each ticket reports its own before and after.
