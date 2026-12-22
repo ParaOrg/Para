@@ -140,6 +140,7 @@ async function onTheTerminalsChip() {
     isEngaged: true,
     wakes: 0,
     returns: 0,
+    isCardOpen: false,
     isFloating: false,
     hotspots: [terminal('t1', 'Araneta', 121.05), terminal('t2', 'Five Star', 121.06)],
     recents: { listed: [], notice: '', forget: noop, clear: noop },
@@ -160,22 +161,40 @@ async function onTheTerminalsChip() {
   await act(async () => typing.now().keyDown(event));
   await act(async () => typing.now().keyDown({ ...event, key: 'Enter' }));
   assert.equal(typing.now().isShown, false, 'put away for the card');
-  return typing;
+  const next = async (changed) => {
+    typing.props = { ...typing.props, ...changed };
+    await typing.render(typing.props);
+  };
+  await next({ isCardOpen: true });
+  return { ...typing, next };
 }
 
 test('back from a chip’s place, the chip is still picked and its row the one to go to', async () => {
   const typing = await onTheTerminalsChip();
   assert.equal(typing.now().pickedIndex, 1);
-  await typing.render({ ...typing.props, returns: 1 });
+  await typing.next({ returns: 1, isCardOpen: false });
   assert.equal(typing.now().isShown, true);
   assert.equal(typing.now().picked, 'terminals');
   assert.equal(typing.now().activeIndex, 1);
   await typing.unmount();
 });
 
-test('the field come back to by hand starts over at Recents', async () => {
+test('a route opened from the place keeps the chip, though its card gave the field the focus', async () => {
   const typing = await onTheTerminalsChip();
-  await typing.render({ ...typing.props, wakes: 1 });
+  // The place's card closes for the route's: the focus is given back to the field, then taken.
+  await typing.next({ wakes: 1 });
+  await typing.next({ wakes: 2, returns: 1, isCardOpen: false });
+  assert.equal(typing.now().isShown, true);
+  assert.equal(typing.now().picked, 'terminals');
+  assert.equal(typing.now().activeIndex, 1);
+  await typing.unmount();
+});
+
+test('the card closed for good, the field come back to by hand starts over at Recents', async () => {
+  const typing = await onTheTerminalsChip();
+  await typing.next({ isCardOpen: false });
+  assert.equal(typing.now().isShown, false);
+  await typing.next({ wakes: 1 });
   assert.equal(typing.now().isShown, true);
   assert.equal(typing.now().picked, null);
   await typing.unmount();

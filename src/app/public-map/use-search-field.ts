@@ -58,6 +58,7 @@ export function useSearchField(
   return {
     /** The wide map's panel holds the field (`@float:`), not a phone's first card. */
     isFloating,
+    isCardOpen,
     query,
     setQuery,
     isAsked,
