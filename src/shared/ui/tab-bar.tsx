@@ -6,7 +6,8 @@ import { TAB_ATTR } from './tab-attr';
 
 export interface TabBarItem<TName extends string = string> {
   name: TName;
-  label: string;
+  /** Its words; a node only where one of them is drawn its own way (AppTabBar's running time). */
+  label: ReactNode;
   /** A 24-square drawing in currentColor (AppTabIcon). */
   icon: ReactNode;
   /** Another page: the tab is a link. */

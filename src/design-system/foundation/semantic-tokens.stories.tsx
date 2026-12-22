@@ -103,6 +103,9 @@ export const Semantics: Story = {
         <Swatch figma="direction/end/fill" kind="bg" cls="bg-direction-end-fill" />
         <Swatch figma="direction/end/surface" kind="bg" cls="bg-direction-end-surface" />
       </Group>
+      <Group title="Recording (no variable of its own in Figma yet)">
+        <Swatch figma="recording/fill-inverse" kind="bg" cls="bg-recording-fill-inverse" />
+      </Group>
       <Group title="Card">
         <Swatch figma="card/jeep/fill" kind="bg" cls="bg-card-jeep-fill" />
         <Swatch figma="card/UVExpress/fill" kind="bg" cls="bg-card-uv-express-fill" />
