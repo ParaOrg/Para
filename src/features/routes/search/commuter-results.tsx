@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 
 import {
   COMMUTER_GROUP_TITLE,
@@ -9,7 +9,9 @@ import {
 import { CommuterOsmCredit } from './commuter-osm-credit';
 import { CommuterResultGroup } from './commuter-result-group';
 import { ResultsBackRow } from './results-back-row';
+import { SearchFailedLine } from './search-failed-line';
 import { SearchKeyHints } from './search-key-hints';
+import { SkeletonRows } from './skeleton-rows';
 import type { CommuterResultsState } from './use-commuter-results';
 import { ViewAllButtons } from './view-all-buttons';
 import type { Area } from '../published/area-file-schema';
@@ -23,8 +25,8 @@ interface CommuterResultsProps {
   areas: readonly Area[];
   /** A wide map: the keys, at the panel's foot. */
   hasKeyHints: boolean;
-  /** Under the rows: what is still coming, or failed (SearchSourceNotes). */
-  notes: ReactNode;
+  /** Asks for every file that failed again. */
+  onRetry: () => void;
   /** A finger moving the list: a phone's keyboard is put away. */
   onTouchMove?: () => void;
   /** Puts the caret back in the field: where focus goes when the button it was on leaves. */
@@ -47,18 +49,19 @@ function placesOf(groups: readonly CommuterGroup[]) {
  * of a group that found more, which opens it alone, "‹ Results" over it.
  *
  * One listbox, a group each; the "View all" buttons share its grid (ViewAllButtons).
- * OpenStreetMap's credit is under the rows while any is its.
+ * OpenStreetMap's credit is under the rows while any is its. Under every group, whatever is in
+ * already kept: skeletons while one of its files is on its way (frame 4b), or that one failed.
  */
 export function CommuterResults({
   results,
   typed,
   areas,
   hasKeyHints,
-  notes,
+  onRetry,
   onTouchMove,
   onFocusField,
 }: CommuterResultsProps) {
-  const { listId, groups, viewed, view } = results;
+  const { listId, groups, viewed, view, outcome } = results;
   const root = useRef<HTMLDivElement>(null);
   const lastViewed = useRef(viewed);
   // A group opened alone, or left, starts at its top, wherever the list was scrolled to.
@@ -89,13 +92,18 @@ export function CommuterResults({
           />
         </div>
       )}
-      {groups.length > 0 && (
+      {results.hasList && (
         // A row each, by count: known only as the list is drawn.
-        <div className="grid grid-cols-1" style={{ gridTemplateRows: `repeat(${gridRows}, auto)` }}>
+        <div
+          className="grid grid-cols-1"
+          style={{ gridTemplateRows: `repeat(${Math.max(gridRows, 1)}, auto)` }}
+        >
           <div
             id={listId}
             role="listbox"
             aria-label="Search results"
+            // Busy, it may stand empty: its rows are on their way.
+            aria-busy={results.isBusy}
             className="col-start-1 row-span-full grid grid-cols-1 grid-rows-subgrid"
           >
             {groups.map((group, at) => (
@@ -122,7 +130,10 @@ export function CommuterResults({
         </div>
       )}
       {listsOsmRow(groups) && <CommuterOsmCredit />}
-      {notes}
+      {!isAlone && outcome === 'loading' && <SkeletonRows />}
+      {!isAlone && outcome === 'failed' && (
+        <SearchFailedLine onRetry={onRetry} onFocusField={onFocusField} />
+      )}
       {hasKeyHints && (
         <div className="sticky bottom-0 mt-auto bg-bg-surface">
           <SearchKeyHints canForget={false} />

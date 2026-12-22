@@ -123,6 +123,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   useFacingRoutes(map, saved.directions, saved.modePicks, saved.lit, nearer.way);
   useHotspotBoxesCloseIn(map);
   const locator = useRef<CommuterLocationHandle>(null); // "Turn on location"; the ghost's flights.
+  const locate = () => locator.current?.locate();
   const near = useRoutesNear(locator); // Near the commuter, or the middle in sight (IdleSheet).
   const { where, whereFix, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
   useOpeningCamera(map, locator, saved.directions.length > 0);
@@ -248,7 +249,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
                 saved={saved}
                 hotspots={hotspots}
                 routeCards={routeCards}
-                where={{ now: () => where.current?.at ?? null, fix: whereFix }}
+                where={{ now: () => where.current?.at ?? null, fix: whereFix, turnOn: locate }}
                 notices={{
                   isUnderUpdate: update.isShown,
                   isUnderOfflinePill: offline || age.stale,
@@ -332,7 +333,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
           cards={cards}
           way={nearer.way}
           camera={camera}
-          onLocate={() => locator.current?.locate()}
+          onLocate={locate}
           search={search}
         />
       </div>

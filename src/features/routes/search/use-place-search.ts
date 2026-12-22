@@ -94,6 +94,17 @@ export function usePlaceSearch({
   return {
     rows,
     isStillLooking,
+    /** Whether a file this text needs did not load: a street file fails only its own queries. */
+    hasFailedFor: (text: string): boolean =>
+      [landmarks.state.status, areas.status, spots.statusFor?.(text) ?? spots.status].includes(
+        'failed',
+      ),
+    /** Every file that failed asked for again; the others are left as they are. */
+    retryFailed: () => {
+      landmarks.retry();
+      areas.retry();
+      spots.retry();
+    },
     landmarks,
     landmark,
     near,

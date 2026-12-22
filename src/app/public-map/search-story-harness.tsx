@@ -30,7 +30,14 @@ interface SearchStoryProps {
   isUnderUpdate?: boolean;
   /** The offline pill up, with no update card: they step down under that. */
   isUnderOfflinePill?: boolean;
+  /** Location off, and not allowed in the browser yet: "Location is off" under the field. */
+  isLocationOff?: boolean;
+  /** "Turn on" tapped. */
+  onTurnOn?: () => void;
 }
+
+const isAllowed = () => Promise.resolve(true);
+const isNotAllowed = () => Promise.resolve(false);
 
 /**
  * The commuter's search on a story's map, wired as the page wires it (useSearchField, IdleSheet,
@@ -42,6 +49,8 @@ export function SearchStory({
   width,
   isUnderUpdate = false,
   isUnderOfflinePill = false,
+  isLocationOff = false,
+  onTurnOn = NOTHING,
 }: SearchStoryProps) {
   const host = useRef<HTMLDivElement>(null);
   const search = useSearchField(false, host);
@@ -82,6 +91,7 @@ export function SearchStory({
           links={LINKS}
           whereNow={() => null}
           whereFix={null}
+          location={{ isGranted: isLocationOff ? isNotAllowed : isAllowed, turnOn: onTurnOn }}
           onPick={NOTHING}
           onPickRoute={NOTHING}
           onCloseCards={NOTHING}

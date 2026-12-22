@@ -6574,6 +6574,96 @@ if (runsPart(2) && isPlaceSearchShown) {
     await buttonTap(cancel, async () => (await cancel.count()) === 0);
   }
 
+  // ------------------------------- 6d3. the search's states
+  // A file on its way, one that failed, nothing matched, and location off (commuter search,
+  // ticket 07). The landmark file is held back, then broken, by this page's own route: broken as a
+  // file that does not parse, since the browser logs an error of its own for one that never came.
+  // Location is not allowed here yet, and 6e allows it.
+  {
+    const LANDMARKS = '**/data/landmarks.v1.json';
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    // Each by its button: the live region says the same words.
+    const pill = page.getByRole('button', { name: 'Turn on location', exact: true });
+    const skeleton = page.getByTestId('search-skeleton');
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    const failed = page
+      .locator('p')
+      .filter({ hasText: 'Places couldn’t load. Check your connection.', has: retry });
+    const hintuans = page.getByRole('group', { name: 'Hintuans & stations' });
+    const chips = page.getByRole('button', { name: 'Terminals', exact: true });
+    const { landmarks } = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
+    const mall = landmarks.find(
+      (l) => l.kind === 'mall' && landmarks.filter(({ name }) => name === l.name).length === 1,
+    ).name;
+    const seen = (locator, isUp = true) =>
+      until(
+        async () => (await locator.count()) > 0 && (await locator.first().isVisible()),
+        (isSeen) => isSeen === isUp,
+        10000,
+      );
+    const reopened = async () => {
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => window.__map && window.__map.loaded(), null, {
+        timeout: 30000,
+      });
+      await field.waitFor({ timeout: 10000 });
+      await buttonTap(field, async () => (await cancel.count()) > 0);
+    };
+
+    await closeCard();
+    let letThrough = () => {};
+    const held = new Promise((resolve) => (letThrough = resolve));
+    await page.route(LANDMARKS, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await reopened();
+    check('with location off, the pill says search still works', await seen(pill));
+    await field.fill(mall);
+    check('  it goes as something is typed', !(await seen(pill, false)));
+    check('a landmark file on its way shows grey rows', await seen(skeleton));
+    letThrough();
+    const isIn = await seen(landmarkRow(mall));
+    check(
+      '  its places take their place as it comes in',
+      isIn && !(await seen(skeleton, false)),
+      `"${mall}" listed: ${isIn}`,
+    );
+    await field.fill('');
+    check(
+      '  with the field emptied, the pill stays away for the visit',
+      (await seen(chips)) && (await pill.count()) === 0,
+      `${await pill.count()} pill(s)`,
+    );
+    await field.fill('qqxyz');
+    const said = await seen(page.getByText('No place called “qqxyz” yet'));
+    check(
+      'nothing matched says so, with the chips to browse instead',
+      said && (await seen(chips)),
+      `said: ${said}`,
+    );
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
+
+    await page.unroute(LANDMARKS);
+    await page.route(LANDMARKS, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: 'not the file' }),
+    );
+    await reopened();
+    await field.fill('Papunta');
+    const isFailed = await seen(failed);
+    check(
+      'a landmark file that failed says so, and Para’s own places stay',
+      isFailed && (await seen(hintuans)),
+      `said: ${isFailed}`,
+    );
+    await page.unroute(LANDMARKS);
+    await buttonTap(retry, async () => (await retry.count()) === 0);
+    await field.fill(mall);
+    check('  Try again brings the places in', await seen(landmarkRow(mall)));
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
+  }
+
   // ------------------------------- 6e. the first card held while the field is raised
   // With the field raised on a phone, the first card that was showing stays put as routes near the
   // commuter leave or come (`search.isHeld`, idle-sheet.tsx): the field, its focus and a phone's
