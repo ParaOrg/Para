@@ -4,6 +4,7 @@
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/errors-worker-test.mjs
 import assert from 'node:assert/strict';
+import { ReadableStream } from 'node:stream/web';
 import { test } from 'node:test';
 
 import { handleErrors, MAX_ERRORS_BYTES } from '../../workers/site/src/errors.ts';
@@ -86,7 +87,7 @@ test('a report is written once a note, and answered 204 with no body', async () 
     '2',
     'coarse',
     '4',
-    'unknown',
+    '',
     'tab',
     '',
   ]);
@@ -101,13 +102,31 @@ test('five notes are five points; six are refused', async () => {
   assert.equal(seen.points.length, 5);
 });
 
-test('the channel is the host’s, and an installed, zoomed page says so', async () => {
+test('the channel is the host’s, and an installed page says so', async () => {
   const { env, seen } = bindings();
-  const device = { ...NOTE.device, isInstalled: true, zoomed: true };
+  const device = { ...NOTE.device, isInstalled: true };
   const host = 'staging-para.para-ph-info.workers.dev';
   await send(request(batch({ ...NOTE, device }), { host }), env);
   assert.equal(seen.points[0].blobs[0], 'staging');
-  assert.deepEqual(seen.points[0].blobs.slice(-2), ['installed', 'yes']);
+  assert.deepEqual(seen.points[0].blobs.slice(-2), ['installed', '']);
+});
+
+test("the graphics family and the zoom are kept for the map's failures alone", async () => {
+  const device = { ...NOTE.device, gpu: 'Mali', zoomed: true };
+  const kept = {
+    error: ['', ''],
+    query: ['', ''],
+    'webgl-none': ['Mali', ''],
+    'map-style': ['Mali', ''],
+    'webgl-lost': ['Mali', 'yes'],
+    'map-timeout': ['Mali', 'yes'],
+  };
+  for (const [kind, expected] of Object.entries(kept)) {
+    const { env, seen } = bindings();
+    await send(request(batch({ ...NOTE, kind, device })), env);
+    const { blobs } = seen.points[0];
+    assert.deepEqual([blobs[14], blobs[16]], expected, kind);
+  }
 });
 
 test('the sender reaches the limiter alone: no point holds the address, the user-agent or a cookie', async () => {
@@ -190,6 +209,52 @@ test('over 8 KB: 413, by the header and by the bytes read', async () => {
   assert.deepEqual(seen.points, []);
 });
 
+test('a body with no declared size is read no further than the limit', async () => {
+  const { env, seen } = bindings();
+  let pulled = 0;
+  let isCancelled = false;
+  const body = new ReadableStream({
+    pull(controller) {
+      pulled += 1;
+      if (pulled > 1000) controller.close();
+      else controller.enqueue(new Uint8Array(1024).fill(32));
+    },
+    cancel() {
+      isCancelled = true;
+    },
+  });
+  const made = new Request('https://para.ph/api/errors', {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain', 'user-agent': USER_AGENT },
+    body,
+    duplex: 'half',
+  });
+  assert.equal((await send(made, env)).status, 413);
+  assert.ok(isCancelled);
+  assert.ok(pulled < 20, `${pulled} KB were read`);
+  assert.deepEqual(seen.points, []);
+});
+
+test('a report at every limit is taken', async () => {
+  const { env, seen } = bindings();
+  const most = {
+    ...NOTE,
+    name: `E${'x'.repeat(59)}`,
+    message: 'x'.repeat(300),
+    stack: 'x'.repeat(2000),
+    build: 'a'.repeat(16),
+    count: 50,
+    firstAfterS: 86_400,
+  };
+  for (const note of [most, { ...NOTE, name: '$a_.B9', firstAfterS: 0, count: 1 }]) {
+    assert.equal((await send(request(batch(note)), env)).status, 204);
+  }
+  assert.deepEqual(
+    seen.points.map(({ blobs }) => blobs[3]),
+    [most.name, '$a_.B9'],
+  );
+});
+
 test('what is not a report is 400', async () => {
   const { env, seen } = bindings();
   const wrong = [
@@ -199,6 +264,15 @@ test('what is not a report is 400', async () => {
     batch({ ...NOTE, kind: 'crash' }),
     batch({ ...NOTE, name: 'See @someone' }),
     batch({ ...NOTE, name: '1Error' }),
+    batch({ ...NOTE, name: 'Type Error' }),
+    batch({ ...NOTE, name: 'Type-Error' }),
+    batch({ ...NOTE, name: 'TypeError\n' }),
+    batch({ ...NOTE, name: '' }),
+    batch({ ...NOTE, stack: 'x'.repeat(2001) }),
+    batch({ ...NOTE, build: 'a'.repeat(17) }),
+    batch({ ...NOTE, count: 0 }),
+    batch({ ...NOTE, count: 1.5 }),
+    batch({ ...NOTE, firstAfterS: 86_401 }),
     batch({ ...NOTE, name: 'E'.repeat(61) }),
     batch({ ...NOTE, message: 'x'.repeat(301) }),
     batch({ ...NOTE, build: 'A1B2 C3' }),

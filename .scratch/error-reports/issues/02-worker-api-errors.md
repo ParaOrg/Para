@@ -57,3 +57,8 @@ Launch: needed
   - The Previews' two limits have namespaces of their own, `"1012"` and `"1013"`. Bindings with one `namespace_id` share its counts across the account's Workers (Cloudflare's Rate Limiting documentation, read 2026-12-22), so a Preview on `"1011"` would use up production's 120 a minute.
   - The fingerprint makes each run of digits one `0`, and the scrub's `<n>` too, not each digit: else 9 and 10 seconds would be two bugs.
   - A note `isForeignError` names is dropped by the Worker too.
+- 2026-12-22, after the review:
+  - The body is read piece by piece and dropped past 8 KB, so a large one that doesn't say its size is never read to its end.
+  - The scrub removes more (`../spec.md`, "The scrub"). `scrubStack` and `isForeignError` moved to `src/shared/utils/error-stack.ts`, and the quotes to `quoted-text.ts`.
+  - The number in `Minified React error #N` is kept, in the message and in the fingerprint.
+  - The graphics family and `zoomed` are written for map failures only.

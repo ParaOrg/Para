@@ -10,6 +10,10 @@ export interface ErrorPoint {
   doubles: number[];
 }
 
+/** The kinds the graphics family is kept for, and the ones the browser's zoom is. */
+const MAP_KINDS: readonly string[] = ['webgl-none', 'map-style', 'webgl-lost', 'map-timeout'];
+const ZOOM_KINDS: readonly string[] = ['webgl-lost', 'map-timeout'];
+
 /**
  * A note as a data point. The queries read the columns by their place (`blob1` is the channel), so
  * a new one goes at the end. The fingerprint is the index, which Analytics Engine samples by: a flood
@@ -38,9 +42,9 @@ export function errorPoint(
       device.pixelRatio,
       device.pointer,
       device.memory,
-      device.gpu,
+      MAP_KINDS.includes(note.kind) ? device.gpu : '',
       device.isInstalled ? 'installed' : 'tab',
-      device.zoomed ? 'yes' : '',
+      device.zoomed && ZOOM_KINDS.includes(note.kind) ? 'yes' : '',
     ],
     doubles: [note.count, note.firstAfterS],
   };

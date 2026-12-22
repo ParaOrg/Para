@@ -1,5 +1,5 @@
 import type { ErrorNote } from '../../../src/shared/lib/error-report-schema';
-import { replaceQuoted } from '../../../src/shared/utils/error-scrub';
+import { replaceQuoted } from '../../../src/shared/utils/quoted-text';
 
 /**
  * What makes two reports the same bug: the page, the kind, the name and the message, with its
@@ -17,8 +17,16 @@ function fnv1a(text: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-/** A run of digits is one 0, and so is the scrub's `<n>`: 9 and 10 seconds are the same bug. */
-const levelled = (message: string): string => replaceQuoted(message, "''").replace(/<n>|\d+/g, '0');
+/**
+ * A run of digits is one 0, and so is the scrub's `<n>`: 9 and 10 seconds are the same bug. React's
+ * number stays: production React says every error in the same words, and only its public code tells
+ * one from another.
+ */
+const levelled = (message: string): string =>
+  replaceQuoted(message, "''").replace(
+    /(Minified React error #\d+)|<n>|\d+/g,
+    (_, reactError?: string) => reactError ?? '0',
+  );
 
 export function errorFingerprint({
   page,

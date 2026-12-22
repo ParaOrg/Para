@@ -1,136 +1,115 @@
+import { isLetter, replaceQuoted } from './quoted-text';
+
 /**
  * Takes out of an error's text whatever could say who or where the commuter is, or what they looked
  * at or typed. The page runs it before a report is queued, and the Worker again, since it never
- * trusts the page; scrubbing twice gives the same text. Pure: no DOM and no imports. No lookbehind
- * in a pattern: Safari before 16.4 refuses the whole script for one.
+ * trusts the page. Where it can't tell, it takes out more. It can't know a place's name written with
+ * no quotes, so a message is safe only if whoever throws it uses fixed words too.
+ *
+ * Pure: no DOM. Each pattern's time grows with the text's length alone, and none looks behind:
+ * Safari before 16.4 refuses the whole script for a lookbehind.
  */
 
-/** The most characters of a message, and of a stack, that a report holds. */
+/** The most characters of a message that a report holds. */
 export const MESSAGE_MAX = 300;
-export const STACK_MAX = 2000;
-const STACK_FRAMES_MAX = 12;
 
-/** Longer text is cut before it is scrubbed, at a space so no half of an id or number is left. */
+/** Longer text is cut before it is scrubbed. */
 const SCRUBBED_MAX = 2000;
-const FRAME_LINE_MAX = 500;
-const FRAME_NAME_MAX = 60;
 
-/** Where a frame's path was. */
-const ELSEWHERE = '<other>';
+const ENDINGS = ').,;:]';
+const NUMBER_PARTS = ' \n\t\u00a0()+-.,;0123456789';
 
-/**
- * A quoted string, in any of the three quotes, or a contraction ("can't"), whose apostrophe opens
- * none. A quote closes only where no letter follows, so the one in 'St. Mary's' doesn't, and one
- * that never closes runs to the end: more is taken out rather than less.
- */
-const QUOTED = /([a-z]'(?:t|s|re|ve|ll|d|m)(?![\w']))|(["'`])[^]*?(?:\2(?!\w)|$)/gi;
-
-/**
- * The JSON a browser quotes back as it was, its own quotes unescaped: from the first quote not
- * already scrubbed to the last.
- */
-const QUOTED_JSON = /^((?:[^"]|"…")*)"[^]*"(\.{0,3} is not valid JSON)/;
-
-/** An address with its scheme; this site's own asset; a query; an email; a UUID; a long number. */
-const TELLING =
-  /[a-z][a-z\d+.-]*:\/\/\S+|\/assets\/[\w.-]+\.[a-z][a-z\d]{1,4}(?::\d{1,7}){0,2}|data:\S+|[?#][^\s=]*=\S*|[^\s@<>()"]+@[^\s@<>()"]+\.[a-z]{2,}|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[-+]?\d+[.,]\d{4,}(?:e[-+]?\d+)?|[-+]?\d{5,}(?:\.\d+)?/gi;
-
+const SCHEME = /[a-z][a-z\d+.-]{0,30}:\/\//i;
 const OWN_ASSET = /^(\/assets\/[\w.-]+\.[a-z][a-z\d]{1,4})(?:[?#][^\s:]*)?((?::\d{1,7}){0,2})$/i;
 
+/** A web token, or a long word that may be a key or an id: it is one if it has a digit. */
+const OPAQUE = /eyJ[\w-]*(?:\.[\w-]*)+|[\w-]{20,}(?:\.[\w-]+)*/g;
+
+/**
+ * In order: this site's own script, kept with its line; seven or more digits spaced as a phone number
+ * is; numbers with decimals, near each other or alone; five or more digits.
+ */
+const NUMBERS =
+  /(\/assets\/[\w.-]+\.[a-z][a-z\d]{1,4}(?::\d{1,7}){0,2})|[-+(]{0,2}\d(?:[ \u00a0().\u2010-\u2015-]{0,3}\d){6,}|([-+]?\d+[.,]\d+(?:\D{1,15}?[-+]?\d+[.,]\d+)*(?:e[-+]?\d+)?)|[-+]?\d{5,}/gi;
+
+function trimEnd(text: string, characters: string): string {
+  let end = text.length;
+  while (end > 0 && characters.includes(text[end - 1])) end -= 1;
+  return text.slice(0, end);
+}
+
 /** A script of this site's, as `/assets/file.js:line:column`, or null for any other address. */
-function ownAsset(address: string, ownOrigin: string): string | null {
+export function ownAsset(address: string, ownOrigin: string): string | null {
   const isOwn = address.startsWith(`${ownOrigin}/`);
   const match = OWN_ASSET.exec(isOwn ? address.slice(ownOrigin.length) : address);
   return match ? `${match[1]}${match[2]}` : null;
 }
 
+/** An address with its scheme, cut to its origin. */
 function scrubAddress(address: string, ownOrigin: string): string {
+  const own = ownAsset(address, ownOrigin);
+  if (own) return own;
+  const origin = /^([a-z][a-z\d+.-]*:\/\/)(?:[^/?#]*@)?([\w.:[\]<>-]*)/i.exec(address);
+  return `${origin?.[1] ?? ''}${origin?.[2] ?? ''}`;
+}
+
+/** A word with a path in it, cut to the path's first segment. `text/html` and `and/or` are none. */
+function scrubPath(word: string, ownOrigin: string): string {
+  const slash = word.search(/[/\\]/);
+  if (slash < 0) return word;
+  const before = word.slice(0, slash);
+  const path = word.slice(slash);
+  if (isLetter(word[slash - 1])) return /^\/[\w-]+$/.test(path) ? word : before;
+  return before + (ownAsset(path, ownOrigin) ?? /^\/{1,2}[^/?#]*/.exec(path)?.[0] ?? '');
+}
+
+const scrubOpaque = (word: string): string =>
+  word.replace(OPAQUE, (found) => (/\d/.test(found) || found.startsWith('eyJ') ? '<id>' : found));
+
+function scrubWord(word: string, ownOrigin: string): string {
   // The punctuation of the sentence around it: "(see https://react.dev/errors/418)."
-  const end = /[).,;:]*$/.exec(address)?.[0] ?? '';
-  const bare = address.slice(0, address.length - end.length);
-  const own = ownAsset(bare, ownOrigin);
-  if (own) return own + end;
-  const origin = /^([a-z][a-z\d+.-]*:\/\/)(?:[^/?#]*@)?([\w.:[\]-]*)/i.exec(bare);
-  return `${origin?.[1] ?? ''}${origin?.[2] ?? ''}${end}`;
+  const bare = trimEnd(word, ENDINGS);
+  const end = word.slice(bare.length);
+  const scheme = SCHEME.exec(bare);
+  if (scheme) {
+    const before = scrubWord(bare.slice(0, scheme.index), ownOrigin);
+    return before + scrubAddress(bare.slice(scheme.index), ownOrigin) + end;
+  }
+  if (/[^\s][@＠]./.test(bare)) return `<email>${end}`;
+  if (/(?:^|[^a-z])data:./i.test(bare)) return 'data:';
+  const query = bare.search(/[?#]/);
+  const address = query >= 0 && bare.includes('=', query) ? bare.slice(0, query) : bare;
+  const path = scrubPath(address, ownOrigin);
+  return (path.includes('/assets/') ? path : scrubOpaque(path)) + end;
 }
 
-function scrubTelling(found: string, ownOrigin: string): string {
-  if (found.includes('://')) return scrubAddress(found, ownOrigin);
-  if (found.startsWith('/assets/')) return found;
-  if (/^data:/i.test(found)) return 'data:';
-  if (/^[?#]/.test(found)) return '';
-  if (found.includes('@')) return '<email>';
-  return /^[\da-f]{8}-/i.test(found) ? '<id>' : '<n>';
-}
+/**
+ * Numbers near each other may be a latitude and a longitude, so they go at two decimals, about a
+ * kilometre; one alone goes at three.
+ */
+const isPlace = (numbers: string): boolean =>
+  (/\d[.,]\d+\D+\d/.test(numbers) ? /[.,]\d{2}/ : /[.,]\d{3}/).test(numbers);
 
-/** `text` with every quoted string made `replacement`, its quotes included. */
-export function replaceQuoted(text: string, replacement: string): string {
-  return text
-    .replace(QUOTED_JSON, (_, before: string, after: string) => `${before}${replacement}${after}`)
-    .replace(QUOTED, (_, contraction: string | undefined) => contraction ?? replacement);
-}
+/** `text` without its coordinates, phone numbers and long numbers. */
+export const scrubNumbers = (text: string): string =>
+  text.replace(NUMBERS, (found, asset?: string, decimals?: string) =>
+    asset || (decimals && !isPlace(decimals)) ? found : '<n>',
+  );
 
-function cutAtSpace(text: string): string {
+function cutLong(text: string): string {
   if (text.length <= SCRUBBED_MAX) return text;
   const cut = text.slice(0, SCRUBBED_MAX);
-  return cut.slice(0, Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('\n'), 0));
+  const space = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('\n'), 0);
+  // Half a phone number or a coordinate would pass for a short number.
+  return trimEnd(cut.slice(0, space), NUMBER_PARTS);
 }
-
-const scrubText = (text: string, ownOrigin: string): string =>
-  replaceQuoted(cutAtSpace(text), '"…"').replace(TELLING, (found) =>
-    scrubTelling(found, ownOrigin),
-  );
 
 /** An error's message, scrubbed and cut. `ownOrigin` is the page's: `https://para.ph`. */
 export function scrubMessage(message: string, ownOrigin: string): string {
-  return scrubText(message, ownOrigin).slice(0, MESSAGE_MAX);
-}
-
-interface Frame {
-  name: string;
-  location: string;
-}
-
-/** What a frame's location ends in, or is: a line of the message that looks like one is no frame. */
-const LOCATION = /:\d+\)?$|^(?:<other>|<anonymous>|native|\[native code\]|index \d+)$/;
-
-/** The frames of a stack, as Chrome (`at name (place)`) or Safari and Firefox (`name@place`) write. */
-function framesOf(stack: string): Frame[] {
-  return stack.split('\n').flatMap((line) => {
-    if (line.length > FRAME_LINE_MAX) return [];
-    const match =
-      /^\s*at (?:async )?(?:(.*?) \()?(.*?)\)?$/.exec(line) ?? /^([^@]*)@(.*)$/.exec(line);
-    const location = match?.[2] ?? '';
-    return LOCATION.test(location) ? [{ name: match?.[1] ?? '', location }] : [];
-  });
-}
-
-/**
- * An error's stack, one frame a line: the function's name, and the place for this site's own files
- * alone. The message a browser writes above the frames is left out, since the report has it.
- */
-export function scrubStack(stack: string, ownOrigin: string): string {
-  const lines = framesOf(stack)
-    .slice(0, STACK_FRAMES_MAX)
-    .map(({ name, location }) => {
-      const place = ownAsset(location, ownOrigin) ?? ELSEWHERE;
-      const safeName = scrubText(name, ownOrigin)
-        .replace(/[^\w$.<>[\] ]/g, '')
-        .slice(0, FRAME_NAME_MAX)
-        .trim();
-      return safeName ? `at ${safeName} (${place})` : `at ${place}`;
-    });
-  while (lines.join('\n').length > STACK_MAX) lines.pop();
-  return lines.join('\n');
-}
-
-/**
- * Whether an error isn't Para's to hear about: thrown by a browser extension, hidden by the browser
- * because another site's script threw it, or the harmless ResizeObserver one.
- */
-export function isForeignError(message: string, stack = ''): boolean {
-  if (message.includes('ResizeObserver loop')) return true;
-  if (!stack && /^(?:Uncaught )?Script error\.?$/.test(message.trim())) return true;
-  const top = framesOf(stack)[0]?.location ?? '';
-  return /^(?:chrome|moz|safari-web)-extension:/.test(top);
+  const words = replaceQuoted(cutLong(message), '"…"').replace(/\S+/g, (word) =>
+    scrubWord(word, ownOrigin),
+  );
+  const cut = scrubNumbers(words).slice(0, MESSAGE_MAX);
+  // Half of a "…" would read as an open quote when the Worker scrubs it again.
+  return cut.split('"').length % 2 ? cut : cut.slice(0, cut.lastIndexOf('"'));
 }

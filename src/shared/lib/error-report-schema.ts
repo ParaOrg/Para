@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
-import { MESSAGE_MAX, STACK_MAX } from '../utils/error-scrub';
+import { MESSAGE_MAX } from '../utils/error-scrub';
+import { STACK_MAX } from '../utils/error-stack';
 
 /**
  * An error report as a page sends it to /api/errors and as the Worker there checks it: one schema

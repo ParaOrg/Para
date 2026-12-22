@@ -176,18 +176,19 @@ checked in this order:
 6. **Rate limits:** `ERROR_LIMIT` allows 60 requests a minute from one address, since many phones share one,
    and `ERROR_ALL_LIMIT` 120 a minute from everyone at each Cloudflare location. Past either, 429. The address
    is passed only to the first, in Cloudflare's memory, and is never stored or logged (Q196).
-7. **Size:** a body over 8 KB is 413.
+7. **Size:** a body over 8 KB is 413. It is read piece by piece and dropped past that, whatever size it says it is.
 8. **Shape:** 1 to 5 notes (`src/shared/lib/error-report-schema.ts`, the schema the page's types come from), or
    400.
-9. **The write:** each note is scrubbed again (`src/shared/utils/error-scrub.ts`), given its fingerprint and
-   written to Analytics Engine, not waited for. The answer is 204 with no body.
+9. **The write:** each note is scrubbed again (`src/shared/utils/error-scrub.ts` and `error-stack.ts`), given its
+   fingerprint and written to Analytics Engine, not waited for. The answer is 204 with no body.
 
 If a binding is missing, or the write or a limit fails, the answer is 204 and nothing is kept.
 
 **What is written** (`src/error-point.ts`), to the dataset `para_errors` in production and
 `para_errors_preview` on staging and every Preview, kept three months: the fingerprint; the channel, page, kind,
 error name, scrubbed message and stack, build, browser and system family with their major versions, and the
-coarse device class; how often it happened, and how long after opening. **Never written or logged:** the
+coarse device class; how often it happened, and how long after opening. The graphics family and whether the
+browser's zoom had changed are written for map failures only. **Never written or logged:** the
 address, the user-agent string, cookies, the country, the page's address, or the body as it came.
 
 **Anyone can send a report,** so nothing read back from the dataset is to be trusted as the page's own words.
@@ -253,8 +254,8 @@ From the repo root:
 - `npm run test:unit`, which runs `tests/unit/report-worker-test.mjs`, `report-stand-in-test.mjs`,
   `route-report-schema-test.mjs`, `site-worker-test.mjs`, `site-signboards-test.mjs`,
   `site-old-address-test.mjs`, `site-retiring-contribute-worker-test.mjs`, `report-database-tls-test.mjs`,
-  `errors-worker-test.mjs`, `error-scrub-test.mjs`, `error-fingerprint-test.mjs`, `browser-family-test.mjs` and
-  `report-channel-test.mjs`;
+  `errors-worker-test.mjs`, `error-scrub-test.mjs`, `error-stack-test.mjs`, `error-fingerprint-test.mjs`,
+  `browser-family-test.mjs` and `report-channel-test.mjs`;
 - `npm run check`.
 
 `tests/e2e/report-stand-in.mjs` serves this handler on a loopback address for the commuter's report tab's suite.

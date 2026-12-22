@@ -31,6 +31,13 @@ test('other numbers and other quoted values are the same bug', () => {
   assert.equal(of({ message: 'No line "…" after <n> ms' }), of({}));
 });
 
+test("React's production errors differ by their number alone, so each number is a bug of its own", () => {
+  const react = (code, args) =>
+    of({ message: `Minified React error #${code}; visit https://react.dev, ${args} args` });
+  assert.notEqual(react(418, 1), react(423, 1));
+  assert.equal(react(418, 1), react(418, 12));
+});
+
 test('another page, kind, name or message is another bug', () => {
   const all = [
     of({}),
