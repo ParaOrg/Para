@@ -1,0 +1,21 @@
+import { useLayoutEffect } from 'react';
+
+import type { SearchCombo, SearchField, SearchKeys } from './use-search-field';
+
+/**
+ * The fetched search answering the page's field (useSearchField): its handling of the letters and
+ * keys while it is mounted, and what it shows under the field, for the field's combobox and for
+ * the sheet or panel that holds the list.
+ */
+export function useSearchAnswer(search: SearchField, keys: SearchKeys, combo: SearchCombo) {
+  const { keysRef, onCombo } = search;
+  useLayoutEffect(() => {
+    keysRef.current = keys;
+  });
+  useLayoutEffect(() => () => void (keysRef.current = null), [keysRef]);
+  const { listId, activeId, hasContent } = combo;
+  useLayoutEffect(
+    () => onCombo({ listId, activeId, hasContent }),
+    [onCombo, listId, activeId, hasContent],
+  );
+}
