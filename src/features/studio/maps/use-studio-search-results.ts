@@ -5,6 +5,7 @@ import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
 import type { SearchRow } from '@/features/routes/search/search-rows';
 import type { SpotSource } from '@/features/routes/search/spot-source';
+import { withoutRepeatedStreets } from '@/features/routes/search/street-rows';
 import type { AreaSource } from '@/features/routes/search/use-areas';
 import { useLandmarks, type LoadLandmarks } from '@/features/routes/search/use-landmarks';
 import { useSearchRows, type SearchLimits } from '@/features/routes/search/use-search-rows';
@@ -13,7 +14,6 @@ import type { LngLat } from '@/shared/utils/geo';
 import { pastedProblem } from './pasted-problem';
 import type { RecentSearch } from './recent-searches';
 import { groupRows, listedRows, type SearchScope } from './search-groups';
-import { withoutRepeatedStreets } from './street-rows';
 
 /**
  * Every match, uncut: the groups count and cut their own (groupRows), so a chip lists its group's

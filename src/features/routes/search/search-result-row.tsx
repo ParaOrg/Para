@@ -21,12 +21,28 @@ interface SearchResultRowProps {
   facts: SearchRowFacts;
   /** What is typed: bold where it appears in the name. Empty for a recent search. */
   typed: string;
+  /** Bold in the line under the name too: the commuter's, which says where a result is. */
+  isDetailMatched?: boolean;
   isActive: boolean;
   onPick: () => void;
   /** Room at the end for a button laid over the row beside it (a recent search's ✕). */
   hasEndButton?: boolean;
   /** Drawn in place of the kind's glyph: the commuter's Recents lead each row with history. */
   glyph?: ReactNode;
+}
+
+/** A text with what is typed bold where it first appears in it. */
+function MatchedText({ text, typed }: { text: string; typed: string }) {
+  return nameParts(text, typed).map((part, index) =>
+    part.isMatch ? (
+      // A text is cut in at most three parts, in order: the index is their key.
+      <strong key={index} className="font-bold">
+        {part.text}
+      </strong>
+    ) : (
+      <span key={index}>{part.text}</span>
+    ),
+  );
 }
 
 /**
@@ -38,6 +54,7 @@ export function SearchResultRow({
   id,
   facts,
   typed,
+  isDetailMatched = false,
   isActive,
   onPick,
   hasEndButton = false,
@@ -70,16 +87,7 @@ export function SearchResultRow({
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-sm/5">
-            {nameParts(facts.label, typed).map((part, index) =>
-              part.isMatch ? (
-                // A name is cut in at most three parts, in order: the index is their key.
-                <strong key={index} className="font-bold">
-                  {part.text}
-                </strong>
-              ) : (
-                <span key={index}>{part.text}</span>
-              ),
-            )}
+            <MatchedText text={facts.label} typed={typed} />
           </span>
           {facts.line && (
             <span
@@ -97,7 +105,9 @@ export function SearchResultRow({
             </span>
           )}
         </span>
-        <span className="truncate text-sm/5 text-text-secondary">{facts.detail}</span>
+        <span className="truncate text-sm/5 text-text-secondary">
+          {isDetailMatched ? <MatchedText text={facts.detail} typed={typed} /> : facts.detail}
+        </span>
       </span>
     </div>
   );

@@ -6197,6 +6197,13 @@ if (runsPart(2) && !isPlaceSearchShown) {
   console.log('SKIP  place search: hidden in this build (VITE_PLACE_SEARCH)');
 }
 if (runsPart(2) && isPlaceSearchShown) {
+  // A landmark's row: in Places, or in Areas & streets for a barangay; never a hintuan's.
+  const landmarkRow = (name) =>
+    page
+      .getByRole('group', { name: /^(Places|Areas & streets)$/ })
+      .getByRole('option')
+      .filter({ hasText: name })
+      .first();
   {
     const file = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
     const named = new Map();
@@ -6247,11 +6254,7 @@ if (runsPart(2) && isPlaceSearchShown) {
     const pins = page.locator('[data-testid="landmark-pin"]');
     const pick = async (landmark) => {
       await field.fill(landmark.name);
-      const row = page
-        .getByRole('option')
-        .filter({ hasText: landmark.name })
-        .filter({ hasText: 'Landmark' })
-        .first();
+      const row = landmarkRow(landmark.name);
       await row.waitFor({ timeout: 10000 });
       await buttonTap(
         row,
@@ -6344,11 +6347,7 @@ if (runsPart(2) && isPlaceSearchShown) {
     } else {
       const field = page.getByRole('combobox', { name: 'Search', exact: true });
       await field.fill(nearest.name);
-      const row = page
-        .getByRole('option')
-        .filter({ hasText: nearest.name })
-        .filter({ hasText: 'Landmark' })
-        .first();
+      const row = landmarkRow(nearest.name);
       await row.waitFor({ timeout: 10000 });
       await buttonTap(
         row,
@@ -6445,6 +6444,90 @@ if (runsPart(2) && isPlaceSearchShown) {
       '  its ✕ takes it off the list',
       (await remove.count()) === 0 && !(await firstRecent()).startsWith(name),
       `"${await firstRecent()}"`,
+    );
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
+  }
+
+  // ------------------------------- 6d2. the results in their groups
+  // Typing lists the results in groups, in one order, three rows each (commuter search, ticket 06):
+  // "View all" opens a group alone and "‹ Results" goes back; the arrows pass over the headings; a
+  // route opens its cards, and "‹ Results" over them brings the results back, the text kept. The
+  // made-up map's one route and its places; the landmark file may add a group after them.
+  {
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    const results = page.getByRole('listbox', { name: 'Search results' });
+    const options = results.getByRole('option');
+    const back = page.getByRole('button', { name: 'Back to Results' });
+    const chooser = page.locator('[data-testid="chooser"]:not([hidden])');
+    const ORDER = ['Routes', 'Hintuans & stations', 'Places', 'Areas & streets'];
+    const headings = () =>
+      results
+        .getByRole('group')
+        .evaluateAll((groups) =>
+          groups.map(
+            (group) =>
+              group.getAttribute('aria-label') ??
+              document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent,
+          ),
+        );
+    await closeCard();
+    await buttonTap(field, async () => (await cancel.count()) > 0);
+    await field.fill('Papunta');
+    const all = page.getByRole('button', { name: /^View all \(4\) hintuans/ });
+    await all.waitFor({ timeout: 10000 }).catch(() => {});
+    const hintuans = results.getByRole('group', { name: 'Hintuans & stations' });
+    const cut = await hintuans.getByRole('option').count();
+    await buttonTap(all, async () => (await back.count()) > 0);
+    const alone = await headings();
+    const whole = await options.count();
+    check(
+      'a group of the results lists three rows, and View all opens all of it alone',
+      cut === 3 && whole === 4 && alone.join() === 'Hintuans & stations',
+      `${cut} rows, then ${whole} in "${alone.join(', ')}"`,
+    );
+    await buttonTap(back, async () => (await back.count()) === 0);
+    check(
+      '  ‹ Results goes back to the groups, the text kept',
+      (await hintuans.getByRole('option').count()) === 3 &&
+        (await field.inputValue()) === 'Papunta',
+      `${await hintuans.getByRole('option').count()} rows, "${await field.inputValue()}"`,
+    );
+    await field.fill('Kanluran');
+    const route = results.getByRole('group', { name: 'Routes' }).getByRole('option').first();
+    await route.waitFor({ timeout: 10000 }).catch(() => {});
+    const named = await headings();
+    check(
+      'typing lists the results in groups, in order: the routes, then the hintuans & stations',
+      named[0] === ORDER[0] &&
+        named[1] === ORDER[1] &&
+        named.join() === ORDER.filter((title) => named.includes(title)).join(),
+      named.join(', '),
+    );
+    await field.press('ArrowDown');
+    await field.press('ArrowDown');
+    const active = await field.getAttribute('aria-activedescendant');
+    const second = await options.nth(1).getAttribute('id');
+    check('  the arrows pass over the headings', active !== null && active === second, active);
+    await buttonTap(route, async () => (await chooser.count()) > 0);
+    const listed = await until(
+      () => chooser.count(),
+      (n) => n > 0,
+      5000,
+    );
+    check(
+      "a route picked in search opens its cards, '‹ Results' over them",
+      listed > 0 && (await back.isVisible()),
+      `${listed} list(s), ${await back.count()} back`,
+    );
+    await buttonTap(back, async () => (await chooser.count()) === 0);
+    await route.waitFor({ timeout: 10000 }).catch(() => {});
+    check(
+      '  ‹ Results brings the results back, the text kept',
+      (await chooser.count()) === 0 &&
+        (await route.isVisible()) &&
+        (await field.inputValue()) === 'Kanluran',
+      `"${await field.inputValue()}", ${await options.count()} rows`,
     );
     await buttonTap(cancel, async () => (await cancel.count()) === 0);
   }

@@ -1,6 +1,5 @@
-import * as z from 'zod/mini';
-
 import { kindWords } from './area-words';
+import type { CommuterResult } from './commuter-groups';
 import {
   readKeptList,
   withKept,
@@ -9,51 +8,21 @@ import {
   type GetKeptStorage,
   type KeptListSpec,
 } from './kept-list';
-import { areaDetail, boxToOpen, type SearchRow } from './search-rows';
-import { lngLatSchema } from '../model/geojson-schema';
+import { recentPickSchema, type RecentPick } from './recent-pick-schema';
+import type { RouteMatch } from './route-search';
+import { areaDetail, boxToOpen } from './search-rows';
 import type { Hotspot } from '../model/hotspots';
-import { areaSchema } from '../published/area-file-schema';
-import { landmarkKindSchema } from '../published/landmark-file-schema';
 
 /*
- * The commuter's recent picks (commuter search, ticket 03): the last places picked in search,
- * newest first, kept on this phone only. Never a Go here trip.
+ * The commuter's recent picks (commuter search, ticket 03): the last places and routes picked in
+ * search, newest first, kept on this phone only. Never a Go here trip.
  */
 
 /** Where the list is kept in this browser, and the most it keeps. */
 export const RECENT_PICKS_KEY = 'para-recent-searches';
 export const MAX_RECENT_PICKS = 8;
 
-/** What a recent pick opens again: a Para box, a landmark, an area or a street. */
-const recentOpenSchema = z.union([
-  z.object({ kind: z.literal('hotspot'), hotspotId: z.string() }),
-  z.object({
-    kind: z.literal('landmark'),
-    id: z.string(),
-    landmarkKind: landmarkKindSchema,
-    point: lngLatSchema,
-    /** Where its routes near here look from: its point, and a street's points along it. */
-    reach: z.array(lngLatSchema),
-  }),
-  z.object({ kind: z.literal('area'), area: areaSchema, parentName: z.nullable(z.string()) }),
-  z.object({
-    kind: z.literal('street'),
-    id: z.string(),
-    point: lngLatSchema,
-    box: z.optional(z.tuple([z.number(), z.number(), z.number(), z.number()])),
-  }),
-]);
-
-/** One pick, as its row said it when it was picked, and what it opens. */
-const recentPickSchema = z.object({
-  /** What it opens, as one key: the same place picked again takes the old entry's place. */
-  key: z.string(),
-  name: z.string(),
-  /** Its kind in words ("LRT-2 station", "Mall"), as the row said it. */
-  detail: z.string(),
-  open: recentOpenSchema,
-});
-export type RecentPick = z.infer<typeof recentPickSchema>;
+export type { RecentPick };
 
 const SPEC: KeptListSpec<RecentPick> = {
   key: RECENT_PICKS_KEY,
@@ -79,7 +48,13 @@ export const withoutRecentPick = (list: readonly RecentPick[], key: string): Rec
   withoutKept(list, key);
 
 /** A picked row as a recent pick: its name and kind as the row said them, and what it opens. */
-export function recentPickOf(row: SearchRow): RecentPick {
+export function recentPickOf(row: CommuterResult): RecentPick {
+  if (row.type === 'route') {
+    const { routeId, name, vehicle } = row.match;
+    const open = { kind: 'route', routeId } as const;
+    const detail = vehicle ? `Route · ${kindWords(row)}` : kindWords(row);
+    return { key: `route:${routeId}`, name, detail, open };
+  }
   if (row.type === 'place') {
     const box = boxToOpen(row.match);
     const open = { kind: 'hotspot', hotspotId: box.id } as const;
@@ -100,15 +75,22 @@ export function recentPickOf(row: SearchRow): RecentPick {
   return { key: `street:${id}`, name: label, detail, open: { kind: 'street', id, point, box } };
 }
 
+const NO_ROUTE = () => null;
+
 /**
- * A recent pick as the row it was, to open as a result row opens it; null for a box no longer on
- * the published map, which the list then leaves out.
+ * A recent pick as the row it was, to open as a result row opens it; null for a box or a route no
+ * longer on the published map, which the list then leaves out.
  */
 export function rowOfRecentPick(
   { name, detail, open }: RecentPick,
   hotspotById: (id: string) => Hotspot | undefined,
-): SearchRow | null {
+  routeById: (id: string) => RouteMatch | null = NO_ROUTE,
+): CommuterResult | null {
   const match = { quality: 'whole', distanceM: null } as const;
+  if (open.kind === 'route') {
+    const route = routeById(open.routeId);
+    return route && { type: 'route', match: route };
+  }
   if (open.kind === 'hotspot') {
     const hotspot = hotspotById(open.hotspotId);
     if (!hotspot) return null;
@@ -136,15 +118,16 @@ export function rowOfRecentPick(
 /** A recent pick that still opens, beside the row it opens as. */
 export interface ListedPick {
   recent: RecentPick;
-  row: SearchRow;
+  row: CommuterResult;
 }
 
-/** The picks that still open, newest first: a gone box is pruned, so it takes none of the 8. */
+/** The picks that still open, newest first: a gone one is pruned, so it takes none of the 8. */
 export const listRecentPicks = (
   list: readonly RecentPick[],
   hotspotById: (id: string) => Hotspot | undefined,
+  routeById?: (id: string) => RouteMatch | null,
 ): ListedPick[] =>
   list.flatMap((recent) => {
-    const row = rowOfRecentPick(recent, hotspotById);
+    const row = rowOfRecentPick(recent, hotspotById, routeById);
     return row ? [{ recent, row }] : [];
   });

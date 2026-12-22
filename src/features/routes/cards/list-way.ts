@@ -13,7 +13,10 @@ import { isLoop, type Direction } from '../model/routes';
 
 /** The way round a route list shows, for the control that turns it: Vice Versa. */
 export interface ListWay {
-  /** The way showing (wayWord), or null when only loops show: they have no way back, so no control. */
+  /**
+   * The way showing (wayWord), or null for no control: only loops show, which have no way back, or
+   * both ways round do.
+   */
   way: string | null;
   /** Where a tap leads (switchWord), the control's spoken hint. */
   wayTo: string;
@@ -53,7 +56,8 @@ export function listWay(
     p.directions.map((d) => d.v),
   );
   return {
-    way: shown.length > 0 && shown.every(isLoop) ? null : wayWord(shown),
+    way:
+      listing === 'both-ways' || (shown.length > 0 && shown.every(isLoop)) ? null : wayWord(shown),
     wayTo: switchWord(shown),
     isSwitchable: otherWayHasRoutes(filtered, back, way),
   };

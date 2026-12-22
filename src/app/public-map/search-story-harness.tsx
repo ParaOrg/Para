@@ -17,6 +17,7 @@ import { useSearchField } from './use-search-field';
 const HOTSPOTS = NEARBY_STORY_PLACES.map((place) => place.hotspot);
 const directionsAt = (id: string) =>
   NEARBY_STORY_PLACES.find((place) => place.hotspot.id === id)?.directions ?? [];
+const DIRECTIONS = NEARBY_STORY_PLACES.flatMap((place) => [...place.directions]);
 const NOTHING = () => undefined;
 
 interface SearchStoryProps {
@@ -75,10 +76,14 @@ export function SearchStory({
         <SearchResultsPart
           map={null}
           hotspots={HOTSPOTS}
+          directions={DIRECTIONS}
+          modePicks={[]}
           directionsAt={directionsAt}
           whereNow={() => null}
           whereFix={null}
           onPick={NOTHING}
+          onPickRoute={NOTHING}
+          onCloseCards={NOTHING}
           onGoHere={NOTHING}
           onSearchRestart={NOTHING}
           isUnderUpdate={isUnderUpdate}

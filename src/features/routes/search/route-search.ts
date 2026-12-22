@@ -79,6 +79,16 @@ export function searchRoutes(
   );
 }
 
+/** One route of the map as a match, whatever was typed: a recent pick's row; null once it is gone. */
+export function routeMatchOf(routeId: string, directions: readonly Direction[]): RouteMatch | null {
+  const own = directions.filter((direction) => direction.routeId === routeId);
+  if (own.length === 0) return null;
+  const { name } = own[0].route;
+  const vehicle = vehicleOf(own[0]);
+  const match = { quality: 'whole', matchedTerm: name } as const;
+  return { routeId, name, vehicle, directionCount: own.length, ...match };
+}
+
 /** A row's line under its name: the mode's label and the directions, "Jeep · 2 directions". */
 export function routeDetail({ vehicle, directionCount }: RouteMatch): string {
   const count = `${directionCount} ${directionCount === 1 ? 'direction' : 'directions'}`;

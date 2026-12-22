@@ -35,6 +35,8 @@ export interface AreaSource {
   search: (query: string, from: LngLat | null) => AreaMatch[];
   /** The credit the data's licence asks for; empty until ready. */
   attribution: string;
+  /** Every area as the index holds it, for the "kind · area" words (area-words.ts); empty until ready. */
+  list: readonly Area[];
   /** Every area's OpenStreetMap id, the landmark file's own kind of id; empty until ready. */
   ids: ReadonlySet<string>;
   onPick: (area: Area) => void;
@@ -42,9 +44,16 @@ export interface AreaSource {
 
 type AreasState =
   | { status: 'idle' | 'loading' | 'failed' }
-  | { status: 'ready'; search: AreaSource['search']; attribution: string; ids: Set<string> };
+  | {
+      status: 'ready';
+      search: AreaSource['search'];
+      attribution: string;
+      list: readonly Area[];
+      ids: Set<string>;
+    };
 
 const NONE = () => [];
+const NO_AREAS: readonly Area[] = [];
 const NO_IDS: ReadonlySet<string> = new Set();
 
 /**
@@ -64,6 +73,7 @@ export function useAreas(onPick: (area: Area) => void, load: AreaLoaders = AREA_
           status: 'ready',
           search: (query, from) => searchAreas(query, areas, from),
           attribution: read.attribution,
+          list: read.areas,
           ids: new Set(read.areas.map((area) => area.id)),
         });
       },
@@ -84,6 +94,7 @@ export function useAreas(onPick: (area: Area) => void, load: AreaLoaders = AREA_
     },
     search: state.status === 'ready' ? state.search : NONE,
     attribution: state.status === 'ready' ? state.attribution : '',
+    list: state.status === 'ready' ? state.list : NO_AREAS,
     ids: state.status === 'ready' ? state.ids : NO_IDS,
     onPick,
   };

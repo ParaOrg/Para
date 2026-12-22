@@ -160,17 +160,17 @@ export function useSavedRoutes<T extends Direction>(
   }, []);
 
   /**
-   * Lists `directions` as a tap where they all run would, the way round `showing` goes, with
-   * nothing chosen: the ‹ of a trip opened on its own, whose route shares its head or its tail with
-   * others (the public map's, by the owner's call; PublicMapApp says which).
+   * Lists `directions` with nothing chosen: the way round `showing` goes, at All, as the ‹ of a
+   * trip opened on its own lists those sharing its head or tail (the public map's, by the owner's
+   * call); or a route picked in search `both-ways`, the filter that let it be found kept.
    */
   const openList = useCallback(
-    (directions: readonly T[], showing: T) => {
+    (directions: readonly T[], showing: T, as: Listing = 'way-round') => {
       setSelectedId(null);
       setCandidates([...directions]);
-      setModePicks(NO_PICKS);
+      if (as === 'way-round') setModePicks(NO_PICKS);
       setBack(way(showing, directions)); // By the rule held, as the ‹ that offered it (tripBack).
-      setListing('way-round');
+      setListing(as);
       setHighlight(null);
     },
     [setBack, way],

@@ -3,25 +3,8 @@ import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 
 import { raisedSnapOn } from './raised-snap';
+import { NO_COMBO, type SearchCombo, type SearchKeys } from './search-combo';
 import { useIsFloating } from './use-is-floating';
-
-/** What the search, once fetched, says of the list under the field (SearchResultsPart). */
-export interface SearchCombo {
-  /** The listbox's id while it shows: the field's aria-controls. */
-  listId: string | undefined;
-  /** The row the arrows are on: the field's aria-activedescendant. */
-  activeId: string | undefined;
-  /** Something stands in the first card's place: rows, "No place called…", a landmark's routes. */
-  hasContent: boolean;
-}
-
-/** The search's own handling of the field, once fetched: the field passes its letters and keys on. */
-export interface SearchKeys {
-  change: (text: string) => void;
-  keyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
-}
-
-const NO_COMBO: SearchCombo = { listId: undefined, activeId: undefined, hasContent: false };
 
 /**
  * The commuter's search field and what hangs on it, held by the page: the field is drawn before
@@ -39,6 +22,7 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
   const [isFocused, setFocused] = useState(false);
   const [combo, setCombo] = useState<SearchCombo>(NO_COMBO);
   const [bodyAt, setBodyAt] = useState<HTMLElement | null>(null);
+  const [headAt, setHeadAt] = useState<HTMLElement | null>(null);
   const keysRef = useRef<SearchKeys | null>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
   // Focus given back to the field by Cancel from the keyboard: it does not raise the sheet again.
@@ -104,6 +88,9 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
     /** Where the search draws its list: the raised sheet's body, or the wide map's panel. */
     bodyAt,
     setBodyAt,
+    /** Where it draws "‹ Results": over the cards of a route picked in it, while they are up. */
+    headAt,
+    setHeadAt,
     /** Cancel: the field emptied, the sheet down; focus back on it from the keys, let go from a tap. */
     cancel: (isFromKeyboard: boolean) => {
       change('');
@@ -111,6 +98,10 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
     },
     /** A pick made: the sheet goes back down, the phone's keyboard with it. */
     afterPick: () => lower(isFloating ? 'keep' : 'blur'),
+    /** "‹ Results": a phone's sheet raised again over the list, its text kept. */
+    raiseAgain: () => {
+      if (!isFloating) setRaised({ snap: raisedSnapOn(host.current) });
+    },
     /** Focus back on the field once what had it is gone ("Hide boundary"), the sheet left down. */
     returnFocus: () => lower('return'),
     field: {

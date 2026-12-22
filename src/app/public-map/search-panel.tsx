@@ -34,7 +34,8 @@ export function SearchPanel({ search, topClass }: SearchPanelProps) {
       <div
         ref={setBodyAt}
         hidden={!hasContent}
-        className="min-h-0 flex-1 overflow-y-auto text-text-primary"
+        // Scrolled to by the arrows, a row stops above the key hints that stay at the foot.
+        className="min-h-0 flex-1 scroll-pb-10 overflow-y-auto text-text-primary"
       />
     </div>
   );

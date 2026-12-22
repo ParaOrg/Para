@@ -1,7 +1,7 @@
 import { kmLabel } from '@/shared/utils/geo';
 
 import { kindWords } from './area-words';
-import { resultId } from './place-search-results';
+import { resultId } from './result-id';
 import {
   rowOfChipPlace,
   SEARCH_CHIPS,

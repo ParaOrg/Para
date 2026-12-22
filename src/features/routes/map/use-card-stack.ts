@@ -7,7 +7,7 @@ import { LIT_LINE, LIVERY_LINE, type LineLook } from './livery-line';
 import { clearOfSheet } from './sheet-room';
 import type { Highlight } from './use-saved-routes';
 import { useSharedHeight } from './use-shared-height';
-import { isChoosing, tripBack, tripBehindHolds } from '../cards/card-stack';
+import { isChoosing, isPickedRoute, tripBack, tripBehindHolds } from '../cards/card-stack';
 import { useTripLivery } from '../cards/use-trip-livery';
 import { routeCards, sharingAnEnd, type Listing, type WayRule } from '../model/departures';
 import type { Livery } from '../model/liveries';
@@ -54,7 +54,8 @@ export function useCardStack<V extends Direction, S extends { id: string }>(
   // first, then the routes as RouteCards. It stays behind a trip picked from it, hidden, for the
   // trip's ‹ — and so does a hotspot's card (the owner's call).
   const choice = [...saved.candidates, ...hotspots.candidates];
-  const choosing = isChoosing(saved.candidates, hotspots.candidates);
+  // A route picked in search is listed even alone: a loop has one way, one card.
+  const choosing = isChoosing(saved.candidates, hotspots.candidates) || isPickedRoute(saved);
 
   // One height for the sheets that stand in for one another (useSharedHeight).
   const anyOpen = !!saved.selected || !!hotspots.selected || choosing;

@@ -1,8 +1,9 @@
-import type { SearchRow } from '@/features/routes/search/search-rows';
-import type { Spot } from '@/features/routes/search/spot-source';
-import { foldStreetName } from '@/features/routes/search/street-names';
-import { isStreetSpot } from '@/features/routes/search/street-search';
 import { bboxContains, type BBox } from '@/shared/utils/geo';
+
+import type { SearchRow } from './search-rows';
+import type { Spot } from './spot-source';
+import { foldStreetName } from './street-names';
+import { isStreetSpot } from './street-search';
 
 /** How far past a street's box the landmark file's point of it may lie: about 100 m. */
 const NEAR_DEG = 0.001;

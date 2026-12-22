@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
 
-import type { SearchCombo, SearchField, SearchKeys } from './use-search-field';
+import type { SearchCombo, SearchKeys } from './search-combo';
+import type { SearchField } from './use-search-field';
 
 /**
  * The fetched search answering the page's field (useSearchField): its handling of the letters and
