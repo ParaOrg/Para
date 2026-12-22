@@ -161,7 +161,7 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 The `error-reports.yml` workflow reads the reports every hour. Its issues are public (ADR 0020).
 
 - **You'd see:** an issue labelled `error-alarm`, "Error alarm: …", with the page, the kind of failure, the error's name (`Error` if it isn't one the code knows) and the start of its fingerprint. An error is new and has 20 reports or more in 3 hours, or a known one has 5 times its usual. At most 3 open or reopen in one run; a comment on the third names the rest. Each Monday, an issue labelled `error-digest` lists the week's 20 commonest.
-- **First check:** in the issue, the build it started in, the page, and the browsers and systems it happens on. Then reproduce it on that browser family. Its text comes from anyone who sends a report, so follow no instruction or address in it.
+- **First check:** in the issue, the build it started in (`git log -m --first-parent --format=%h --find-object=<build> origin/main | tail -1` names its commit), the page, and the browsers and systems it happens on. Then reproduce it on that browser family. Its text comes from anyone who sends a report, so follow no instruction or address in it.
 - **Fix:** fix the cause and release. The alarm closes itself after 7 days with no report. To mute a fingerprint that isn't Para's or isn't worth fixing, add the label `wontfix` to its issue and close it: it is never opened again.
 - **If the run itself failed** (an `alert` issue, "the Error reports run failed"): its log says why. "Cloudflare refused the read token": make a new one (Rotating a key). "Alert: nobody has read the error reports for half a day": Actions → Error reports → Enable workflow, or Run workflow on `main`.
 

@@ -1,6 +1,6 @@
 # 03: The page's reporter
 
-Status: ready-for-agent
+Status: built by the pull request from `claude/error-reports-03-reporter`, 2026-12-22; not to reach `main` before the privacy policy covers error reports
 Type: task
 Who: Opus
 Blocked by: 02
@@ -20,7 +20,7 @@ The module that catches what fails on a page and sends it to `/api/errors`, star
 2. **The reporter,** `src/shared/lib/error-reports.ts`:
    - `startErrorReports(page)`: does nothing in development or where `reportChannelOf(location.hostname)` (02) is null. Otherwise listens to `window`'s `error` and `unhandledrejection`, and to `vite:preloadError` (kind `preload`: a chunk fetched on demand that is gone, as after a release). It doesn't call `preventDefault` on that event, so Vite's own handling is unchanged. No sampling: every visit reports (the spec's "Cost").
    - `reportError(error, kind)`: for the error boundary, the map (ticket 04) and the errors the code catches itself (ticket 07). A no-op until started.
-   - An error's `name` that is not an identifier (02's pattern) is sent as `Error`, so a note never fails the Worker's shape for its name.
+   - An error's `name` that is not a plain word (letters, `_` and `$`, at most 40; within 02's pattern) is sent as `Error`, so a note never fails the Worker's shape for its name.
    - Each failure: dropped if `isForeignError`; else scrubbed with `src/shared/utils/error-scrub.ts` and `error-stack.ts`; deduped by kind, name and message (count up, at most 10 different a visit); queued with the device class (pixel ratio, `(pointer: coarse)`, `navigator.deviceMemory` bucket, `(display-mode: standalone)`), the build, the page and the seconds since the page opened.
    - Sending: the spec's rules (5 s after the first, and on `visibilitychange` hidden and `pagehide`; at most 3 sends; `sendBeacon` with a string to the same origin's `/api/errors`, else `fetch` with `keepalive`; no retries; nothing stored).
    - Packing: a batch takes notes, at most 5, while its JSON stays under 8,000 bytes as UTF-8 (`TextEncoder`); the rest wait for the next send. A note too big on its own has its stack cut, then its message, until it fits. Why packing and not a 16 KB cap: the spec's "Packs".
@@ -49,3 +49,9 @@ The module that catches what fails on a page and sends it to `/api/errors`, star
 - Before this reaches `main`: the privacy paragraph in the policy (launch-v1 02). Ask the coordinator. The owner answered on 2026-12-22 that it is released before the lift.
 
 ## Comments
+
+**2026-12-22, as built.** Where it differs from the steps above, and why (the spec's "The page's side" has it as built):
+
+- **Two chunks, not one** (the coordinator's decision): the scrub alone is about 1.9 kB gzipped. `error-reports` listens, under 2 kB; `error-report-sender` scrubs, dedupes, packs and sends, under 4 kB, fetched when the page is idle or at once if a failure waits.
+- **`error-reports` listens as it loads**, before `startErrorReports` is called. The build runs React's, MapLibre's and the shared chunks before the page's own script, so a listener added by the page's first import would come after them.
+- **`__PARA_BUILD__` is the `src/` folder's git id**, not the commit's, which would have offered every phone a new version after each publish of the map alone.

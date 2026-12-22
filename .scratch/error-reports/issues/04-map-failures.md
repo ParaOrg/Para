@@ -40,3 +40,5 @@ The map view already has the places these failures surface: the `catch` around m
 - On the PR's Preview, in Chrome's console: `document.querySelector('canvas.maplibregl-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()` (the canvas hands back the map's own context), wait 10 s, hide the tab: one `webgl-lost` note is sent. Run the same with `.restoreContext()` 2 s later: nothing is sent.
 
 ## Comments
+
+**2026-12-22, from 03.** The reporter was built as two chunks. The watching goes in `error-reports` (its cap holds this ticket's bytes too), and the graphics family can go in `error-report-sender`, which makes every note (`error-report-device.ts` sends `gpu: 'unknown'` today): the renderer's string then waits in memory beside the raw failure. Each new file is added to its chunk's list in `scripts/checks/build/error-reports-weight.mjs`, and one in `error-reports` to `ERROR_REPORTS` in `vite.config.ts` too.
