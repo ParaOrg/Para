@@ -20,7 +20,7 @@ Error reports are a launch need: tickets 01 to 05 and 07 are all done before Com
 | 02  | [The Worker's `/api/errors`](issues/02-worker-api-errors.md)                                                          | Opus   | ready-for-agent | none                                                    | Needed |
 | 03  | [The page's reporter](issues/03-the-page-reporter.md)                                                                 | Opus   | ready-for-agent | 02                                                      | Needed |
 | 04  | [The map's own failures](issues/04-map-failures.md)                                                                   | Opus   | ready-for-agent | 03                                                      | Needed |
-| 05  | [Alarms and the weekly digest](issues/05-alarms-and-digest.md)                                                        | Opus   | ready-for-agent | 02; owner step 2 (the read token) for the live run only | Needed |
+| 05  | [Alarms and the weekly digest](issues/05-alarms-and-digest.md)                                                        | Opus   | built           | 02; owner step 2 (the read token) for the live run only | Needed |
 | 06  | [Reports from the commuter app's Record tab](issues/06-contributor-app.md)                                            | Opus   | needs-info      | 03; the Record tab being planned                        | After  |
 | 07  | [Errors the code catches itself](issues/07-caught-errors.md): the published map's files, the studio's queries        | Opus   | ready-for-agent | 03                                                      | Needed |
 
