@@ -1,0 +1,222 @@
+// A box may say its bound, and a direction going the other way does not stop there (ADR 0021):
+// travel is judged along the box's own axis, over 40 m, then 120 m, then the whole direction, and
+// a box it stays unclear at is a stop (src/features/routes/geo/box-bound.ts, model/bound-rule.ts).
+// Both sides of the studio's save ask it: the route's (hintuansAlong) and the box's (linksThrough).
+//
+//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/box-bound-test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
+import { besideStops, hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
+import { linksThrough, terminalLinks } from '../../src/features/studio/data/hotspots-geometry.ts';
+
+const M = 1 / 111_320;
+const LAT = 14.65;
+/** A point `east` and `north` metres from the middle of the test's ground. */
+const at = (east, north) => [
+  121 + (east * M) / Math.cos((LAT * Math.PI) / 180),
+  Number((LAT + north * M).toFixed(9)),
+];
+/** A line through these points, with a point every 20 m, as a snapped road has. */
+const road = (...corners) =>
+  corners.flatMap(([east, north], i) => {
+    if (i === 0) return [at(east, north)];
+    const [e0, n0] = corners[i - 1];
+    const steps = Math.ceil(Math.hypot(east - e0, north - n0) / 20);
+    return Array.from({ length: steps }, (_, k) =>
+      at(e0 + ((east - e0) * (k + 1)) / steps, n0 + ((north - n0) * (k + 1)) / steps),
+    );
+  });
+
+/** A square box `size` metres wide round a point. */
+const box = (id, [east, north], { bound, size = 16, kind = 'hintuan', informal = null } = {}) => {
+  const h = size / 2;
+  const ring = [at(east - h, north - h), at(east + h, north - h), at(east + h, north + h)];
+  ring.push(at(east - h, north + h));
+  return {
+    id,
+    name: id,
+    informal,
+    kind,
+    point: { type: 'Point', coordinates: at(east, north) },
+    area: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
+    line: null,
+    ...(bound ? { bound } : {}),
+  };
+};
+
+const BOUNDS = ['Northbound', 'Southbound', 'Eastbound', 'Westbound'];
+const START = box('start', [0, 0], { kind: 'terminal' });
+
+/**
+ * Where a jeep along `line`, from START to `end`, stops at `stop`: its index on the line, or null.
+ * Asked of both sides of the save, which must agree.
+ */
+function stopsAt(line, stop, { end, others = [], isReversed = false } = {}) {
+  const last = box('end', [0, 0], { kind: 'terminal' });
+  last.point.coordinates = isReversed ? line[0] : line.at(-1);
+  const tail = end ?? last;
+  const hotspots = [START, tail, stop, ...others].filter((h, i, all) => all.indexOf(h) === i);
+  const route = { mode: 'jeepney', headHotspotId: START.id, tailHotspotId: tail.id };
+  const ends = { from: START, to: tail };
+  const mine = hintuansAlong(line, hotspots, route, ends).find((a) => a.hotspot.id === stop.id);
+  const direction = { id: 'd', reversed: false, route, shape: { coordinates: line } };
+  const asked = { box: stop, hotspots };
+  const [link] = linksThrough(hotspotRing(stop), [direction], null, asked, stop.bound);
+  assert.equal(link?.sequence, mine?.index, 'the box and the route link the same way');
+  return mine?.index ?? null;
+}
+/** The bounds a box may say and still be a stop of this line. */
+const stoppingBounds = (line, where, opts) =>
+  BOUNDS.filter((bound) => stopsAt(line, box('stop', where, { bound }), opts) !== null);
+
+test('a box with no bound is a stop whichever way the line goes', () => {
+  const north = road([0, 0], [0, 1000]);
+  assert.notEqual(stopsAt(north, box('stop', [0, 500])), null);
+  assert.notEqual(stopsAt([...north].reverse(), box('stop', [0, 500])), null);
+});
+
+test('a straight road: the box going its way is a stop, the one bound the other way is not', () => {
+  assert.deepEqual(stoppingBounds(road([0, 0], [0, 1000]), [0, 500]), [
+    'Northbound',
+    'Eastbound',
+    'Westbound',
+  ]);
+  assert.deepEqual(stoppingBounds(road([0, 0], [-1000, 0]), [-500, 0]), [
+    'Northbound',
+    'Southbound',
+    'Westbound',
+  ]);
+});
+
+test('a road between two compass points goes both: north-east is Northbound and Eastbound', () => {
+  assert.deepEqual(stoppingBounds(road([0, 0], [700, 700]), [350, 350]), [
+    'Northbound',
+    'Eastbound',
+  ]);
+  // East-north-east, 20° off east: still northbound to a Northbound box.
+  const [e, n] = [Math.cos(Math.PI / 9) * 1000, Math.sin(Math.PI / 9) * 1000];
+  assert.deepEqual(stoppingBounds(road([0, 0], [e, n]), [e / 2, n / 2]), [
+    'Northbound',
+    'Eastbound',
+  ]);
+});
+
+test('the road at the box decides, not where the route goes: a bend back south on the way north', () => {
+  const line = road([0, 0], [0, 600], [300, 600], [300, 300], [600, 300], [600, 2000]);
+  assert.ok(!stoppingBounds(line, [300, 450]).includes('Northbound'));
+  assert.ok(stoppingBounds(line, [300, 450]).includes('Southbound'));
+});
+
+test('a road square across the bound is read over more of the road, then over the whole direction', () => {
+  // A 50 m jog east on a road going north: 40 m says nothing of north, 120 m does.
+  const jog = road([0, 0], [0, 500], [50, 500], [50, 400]);
+  assert.ok(stoppingBounds(jog, [25, 500]).includes('Southbound'), 'the 120 m decide');
+  // EDSA by Balintawak runs due east for a kilometre and more; Monumento to PITX is Southbound.
+  const edsa = road([0, 0], [1500, 0], [1500, -6000]);
+  assert.deepEqual(stoppingBounds(edsa, [750, 0]), ['Southbound', 'Eastbound']);
+  const back = [...edsa].reverse();
+  assert.deepEqual(
+    BOUNDS.filter((bound) => {
+      const stop = box('stop', [750, 0], { bound });
+      const far = box('far', [1500, -6000], { kind: 'terminal' });
+      const hotspots = [START, far, stop];
+      return hintuansAlong(back, hotspots, { mode: 'bus' }, { from: far, to: START }).length === 1;
+    }),
+    ['Northbound', 'Westbound'],
+  );
+});
+
+test('still unclear, it stays a stop: a road and a route both square across the bound', () => {
+  const east = road([0, 0], [1000, 0]);
+  assert.ok(stoppingBounds(east, [500, 0]).includes('Northbound'));
+  assert.ok(stoppingBounds(east, [500, 0]).includes('Southbound'));
+  // With no ends known, nothing says which way the line is ridden.
+  const north = road([0, 0], [0, 1000]);
+  const stop = box('stop', [0, 500], { bound: 'Southbound' });
+  assert.equal(hintuansAlong(north, [stop], { mode: 'jeepney' }, undefined).length, 1);
+});
+
+test('a line that passes twice stops at the pass going the box’s way, and is listed there', () => {
+  // Out past the box to the north, round, and back south past it on its way west.
+  const line = road([0, 0], [0, 1000], [8, 1000], [8, 100], [-900, 100]);
+  const north = stopsAt(line, box('stop', [4, 500], { bound: 'Northbound' }));
+  const south = stopsAt(line, box('stop', [4, 500], { bound: 'Southbound' }));
+  assert.equal(north, stopsAt(line, box('stop', [4, 500])), 'the first pass, as with no bound');
+  assert.ok(south > north + 20, `the way back, at ${south}, not the way out, at ${north}`);
+});
+
+test('a line that turns back at the box rides both ways there, so it stops for either', () => {
+  const line = road([0, 0], [0, 500], [3, 500], [3, -900]);
+  const both = stoppingBounds(line, [1, 495]);
+  assert.ok(both.includes('Northbound') && both.includes('Southbound'));
+});
+
+test('a line drawn from the far end is read the way it is ridden', () => {
+  const drawn = road([0, 1000], [0, 0]);
+  const bounds = stoppingBounds(drawn, [0, 500], { isReversed: true });
+  assert.ok(bounds.includes('Northbound') && !bounds.includes('Southbound'));
+});
+
+test('a direction’s own start and end are stops whichever bound they say', () => {
+  const line = road([0, 0], [0, 1000]);
+  const end = box('stop', [0, 990], { bound: 'Southbound' });
+  assert.notEqual(stopsAt(line, end, { end }), null);
+  assert.equal(stopsAt(line, end), null, 'another route going north past it');
+});
+
+test('a loop goes the way it was drawn, has no whole direction, and a terminal on it follows the rule', () => {
+  const ring = road([0, 0], [0, 400], [400, 400], [400, 0], [0, 0]);
+  const loop = { mode: 'jeepney', isLoop: true };
+  const stops = (where, bound) =>
+    hintuansAlong(ring, [box('stop', where, { bound })], loop, undefined).length;
+  assert.equal(stops([0, 200], 'Northbound'), 1);
+  assert.equal(stops([0, 200], 'Southbound'), 0);
+  assert.equal(stops([200, 400], 'Northbound'), 1, 'across the bound: kept');
+  assert.equal(stops([200, 400], 'Southbound'), 1, 'across the bound: kept');
+  const direction = { id: 'ikot', reversed: false, route: loop, shape: { coordinates: ring } };
+  const terminal = hotspotRing(box('t', [400, 200], { kind: 'terminal' }));
+  assert.equal(terminalLinks(terminal, [], [direction], 'Southbound').length, 1);
+  assert.equal(terminalLinks(terminal, [], [direction], 'Northbound').length, 0);
+});
+
+test('a terminal’s ticked routes stay ticked, whichever bound it says', () => {
+  const line = road([0, 0], [0, 1000]);
+  const route = { mode: 'jeepney', headHotspotId: 'a', tailHotspotId: 'b' };
+  const direction = { id: 'd', reversed: false, route, shape: { coordinates: line } };
+  const ring = hotspotRing(box('t', [0, 500], { kind: 'terminal' }));
+  assert.equal(terminalLinks(ring, ['d'], [direction], 'Southbound').length, 1);
+});
+
+test('beside the line too: a box bound the other way is neither passed nor beside', () => {
+  const north = road([0, 0], [0, 1000]);
+  assert.notEqual(stopsAt(north, box('stop', [20, 500], { bound: 'Northbound' })), null);
+  assert.equal(stopsAt(north, box('stop', [20, 500], { bound: 'Southbound' })), null);
+  // Round a bend the line passes the box going south overall there; its nearest point is not asked again.
+  const bend = road([0, 0], [0, 400], [120, 280], [120, -900]);
+  const stop = box('stop', [66, 340], { bound: 'Northbound', size: 60 });
+  assert.equal(stopsAt(bend, stop), null);
+});
+
+test('a skipped box does not count as its place passed: the place’s box beside the line is the stop', () => {
+  const north = road([0, 0], [0, 1000]);
+  const across = box('across', [-10, 500], { bound: 'Southbound', informal: 'Lagro' });
+  const near = box('near', [20, 500], { informal: 'Lagro' });
+  assert.equal(stopsAt(north, across, { others: [near] }), null);
+  assert.notEqual(stopsAt(north, near, { others: [across] }), null);
+  // With no bound on the box it passes, the place is passed there and the one beside adds nothing.
+  const plain = box('across', [-10, 500], { informal: 'Lagro' });
+  assert.equal(stopsAt(north, near, { others: [plain] }), null);
+  // The publish, which asks what the thinned line passes, finds the same.
+  const end = box('end', [0, 1000], { kind: 'terminal' });
+  const ends = { from: START, to: end };
+  const found = besideStops(north, [across, near], { mode: 'jeepney' }, ends, [
+    north[0],
+    north.at(-1),
+  ]);
+  assert.deepEqual(
+    found.map((b) => b.hotspot.id),
+    ['near'],
+  );
+});
