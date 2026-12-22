@@ -50,9 +50,10 @@ const WHATS_NEW =
 
 // What hears a page's failures (.scratch/error-reports): a chunk of its own, `error-reports`, that
 // runs before the page's other chunks (see the groups below). hosts.ts is the Worker's, which both
-// sides read a host's channel with.
+// sides read a host's channel with. Vite's modulepreload polyfill is with them: every page's script
+// begins with it, so in `shared` it would have `shared` run first.
 const ERROR_REPORTS =
-  /[\\/](src[\\/]shared[\\/](lib[\\/]error-reports|config[\\/]report-channel)|workers[\\/]site[\\/]src[\\/]hosts)\.ts$/;
+  /^\0vite\/modulepreload-polyfill\.js$|[\\/](src[\\/]shared[\\/](lib[\\/]error-reports|config[\\/]report-channel)|workers[\\/]site[\\/]src[\\/]hosts)\.ts$/;
 
 // The basemap host the offline worker caches from, read the way the app reads it
 // (shared/config/env.ts). A worker is only built by `vite build`, so its mode is

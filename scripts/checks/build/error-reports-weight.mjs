@@ -1,7 +1,8 @@
 // 5c. The error reporter's two chunks (.scratch/error-reports, ADR 0020). `error-reports` listens: it
 //     comes with each page's first script and runs ahead of every other chunk of ours, so it hears
 //     what fails in them. `error-report-sender` scrubs and sends: fetched later, never in a first
-//     load. Each holds only its own files and no package, and stays under a cap of its own.
+//     load. Vite's modulepreload polyfill comes with the first, or `shared` would run ahead of it
+//     (vite.config.ts). Each holds only its own files and no package, and stays under a cap of its own.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipBytes } from '../build-weight.mjs';
