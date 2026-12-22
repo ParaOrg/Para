@@ -5,7 +5,7 @@ date: 2026-09-22
 
 # Commuters read a published file, never the database
 
-> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07). Since 2026-12-05 `map.json` is no longer written ([amendment](#amendment-2026-12-05)). Since 2026-12-22 the public map may send one thing, an anonymous error report ([amendment](#amendment-2026-12-22)).
+> Amended 2026-10-07: the one `map.json` became the published map, an index and line files. See [the amendment](#amendment-2026-10-07). Since 2026-12-05 `map.json` is no longer written ([amendment](#amendment-2026-12-05)). The public map will send two things, neither built into the page yet: the route report, when a commuter chooses to, and, decided 2026-12-22, an anonymous error report by itself when something fails ([amendment](#amendment-2026-12-22)).
 
 The public map at `/` reads one static file, `public/data/map.json`, rebuilt
 from the studio's tables by a nightly workflow (and by hand on demand) and
@@ -64,6 +64,14 @@ publish wrote and the first to pass Cloudflare's 25 MiB limit as the map grows (
 
 ## Amendment, 2026-12-22
 
-The public map no longer sends nothing: when something fails, it sends an anonymous error report to
-Para's own Worker ([ADR 0020](0020-pages-send-anonymous-error-reports.md)). The rest of the decision
-stands: it never sends a coordinate or an identity, and never makes a request to the database.
+The public map sends nothing yet. It will send two things, both to Para's own Worker and never to the
+database:
+
+- **The route report**, when a commuter chooses to send one. The Worker's side is built
+  (`/api/report`, `workers/site/README.md`); the page's is not.
+- **An anonymous error report**, by itself, when something fails
+  ([ADR 0020](0020-pages-send-anonymous-error-reports.md)), once the page's reporter ships
+  (`.scratch/error-reports/issues/03-the-page-reporter.md`).
+
+Neither carries a coordinate or an identity, and the map itself still never makes a request to the
+database.

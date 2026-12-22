@@ -39,7 +39,13 @@ This records the decision; the plan and what is built so far are in `.scratch/er
   address beyond the page, the full user-agent string, the IP address, the country, an account, a cookie
   or anything stored on the phone. The IP address reaches Cloudflare's rate limiter in memory only.
 - **The scrub runs twice**: on the phone before anything is queued, and again in the Worker, which never
-  trusts the page. It cuts addresses, ids, coordinates, long numbers, emails and every quoted string.
+  trusts the page. It cuts addresses, ids, phone numbers, emails and every quoted string. Of numbers, it
+  cuts two or more with decimals near each other when any has two or more decimals (a latitude and a
+  longitude), one alone with three or more decimals, and any run of five or more digits. Where it can't
+  tell, it cuts more.
+- **"Nothing you typed" depends on the code as well as on the scrub.** The scrub can't know a name
+  written with no quotes. So an error that may be reported is thrown with fixed words, never with a
+  person's name, a place or a search in it.
 
 On 2026-12-22 the owner also answered the plan's three open questions, each as recommended:
 
@@ -55,8 +61,9 @@ On 2026-12-22 the owner also answered the plan's three open questions, each as r
 
 ## Consequences
 
-- **The public map no longer sends nothing.** On its own it sends this one thing, and only when something
-  fails. It still never sends a coordinate or an identity, and never calls the database.
+- **The public map will send something by itself** once its reporter ships (ticket 03 of the plan): this one
+  thing, and only when something fails. The route report is apart from it: a commuter writes and sends it on
+  purpose, and its page side isn't built yet either. An error report never carries a coordinate or an identity, and the map still never calls the database.
 - **The privacy policy must say so** before a page that sends reports reaches production.
 - **The cost stays inside the Workers Paid plan.** At 100,000 visits a month with an error on every one,
   reports would be about 3% of its included requests. Analytics Engine isn't billed yet.

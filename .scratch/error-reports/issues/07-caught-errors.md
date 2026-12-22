@@ -28,11 +28,12 @@ Read `../spec.md` ("The promise", "The page's side") first.
 
 - `query-client.ts` stays out of the public page's chunks (`vite.config.ts` keeps it out of `shared` today); check that the build's guards still pass.
 - The published readers import only `reportError` from `@/shared/lib/error-reports`.
+- **Callers use fixed messages.** The scrub cuts what is quoted, but it can't know a name written with no quotes. An error that may reach `reportError` is thrown with fixed words: no person's name, place, search or file's name in it. One breaks this today: `lockRefusal` in `src/features/studio/data/draft-lock.ts:30` puts an editor's name, unquoted, into its message. Before the `query` note is wired, follow where each such message is thrown, and report it under fixed words (or not at all: a refused save is not a bug) while the editor still reads the name on the screen. Look for others in `features/studio/data/`; `signboards.ts` puts a file's name in three.
 - Nothing in a note says which route, line or place failed: a line file's id is a route's id. The message carries the schema's paths, not the file's address.
 
 ## Tests
 
-- `tests/unit/caught-errors-test.mjs`: with a stand-in `reportError`: an index or line body that fails its schema reports one `data` note with paths and no values; a body that isn't JSON reports one; a rejected `fetch`, an abort and a 404 report nothing; the query cache reports `query` for a server error, `data` for a schema failure, and nothing offline; no note holds a query key, a variable or a received value.
+- `tests/unit/caught-errors-test.mjs`: with a stand-in `reportError`: an index or line body that fails its schema reports one `data` note with paths and no values; a body that isn't JSON reports one; a rejected `fetch`, an abort and a 404 report nothing; the query cache reports `query` for a server error, `data` for a schema failure, and nothing offline; no note holds a query key, a variable, a received value or an editor's name (a refused save under another editor's lock).
 
 ## Acceptance checks
 
