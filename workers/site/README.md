@@ -50,7 +50,7 @@ Every Preview, staging's among them, keeps the map. To put the map on show, take
 ## The contributor page, unlisted on the production site
 
 `/contribute/` and its offline worker, `/contribute/sw.js`, are served as built on `para.ph` as on any host.
-Nothing there links to the page: its HTML says `noindex`, and the public map draws no App tabs
+Nothing on the public map links to the page: its HTML says `noindex`, and the public map draws no App tabs
 (`src/app/public-map/app-tabs-hosts.ts`). It stays until Record and Account are inside the commuter app
 (`docs/adr/0019`), so rides a phone has not sent can still be sent, and a contributor can manage their
 account.

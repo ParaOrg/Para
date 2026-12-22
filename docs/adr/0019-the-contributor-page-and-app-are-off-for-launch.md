@@ -68,7 +68,11 @@ no phone on the production site met it.
 - **This replaces the Decision's first four points and the two known costs.** `/contribute/` and its own
   offline worker are served on `para.ph` as on any host; there is no redirect and no retiring worker
   there. The old address keeps its own rules.
-- **Unlisted:** nothing on the production site links to the page, and it keeps `noindex`. The public
-  map draws no App tabs there (`src/app/public-map/app-tabs-hosts.ts`); staging, every Preview and a
-  local server have them.
+- **Unlisted:** nothing on the public map links to the page, and it keeps `noindex`. The map draws no
+  App tabs on production (`src/app/public-map/app-tabs-hosts.ts`); staging, every Preview and a local
+  server have them. The studio's "This account isn't an editor" screen, behind Cloudflare Access, does
+  link to it.
+- **This also replaces the last three points under Consequences.** An old
+  `www.para-commute.org/contribute/` link ends on `para.ph/contribute/`. The map sends an email-change
+  link on to `/contribute/` (`src/app/public-map/auth-forward.ts`). There is no page to bring back.
 - **The Android app stays off,** and nothing is deleted.

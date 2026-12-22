@@ -500,7 +500,7 @@ _Avoid_: pause; lost signal (only one of its causes)
 The page at `/contribute/` where a contribution is recorded: Start, Recording
 (on Lakad or Sakay), Paused, Saved, and Account (the profile, with History
 inside it). A page of its own, so the public map carries none of it. On the
-production site it is served but unlisted, nothing there linking to it, until
+production site it is served but unlisted, nothing on the public map linking to it, until
 Record and Account are inside the commuter app (ADR 0019).
 _Avoid_: driver app, driver link, tracker
 

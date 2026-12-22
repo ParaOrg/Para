@@ -1,7 +1,7 @@
 /*
  * Where the public map draws the App tabs, whose Record and Account link to the contributor page.
  * On the production site that page is served but unlisted until Record and Account are inside the
- * commuter app (docs/adr/0019), so nothing there links to it: only a branch's Preview
+ * commuter app (docs/adr/0019), so nothing on the public map links to it: only a branch's Preview
  * (`<name>-para.para-ph-info.workers.dev`, staging's among them) and a local server have the tabs.
  */
 
