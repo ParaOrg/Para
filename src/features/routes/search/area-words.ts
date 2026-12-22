@@ -3,6 +3,7 @@ import type { LngLat } from '@/shared/utils/geo';
 import { LANDMARK_KIND_LABEL, boxToOpen } from './search-rows';
 import { MODE_LABEL } from '../cards/route-modes';
 import { areaLabel } from '../model/area-search';
+import { BUSWAY_LINES } from '../model/busway';
 import type { LandmarkMatch } from '../model/landmark-search';
 import type { PlaceMatch } from '../model/place-search';
 import { FERRY_LINES, isRailLine } from '../model/routes';
@@ -69,14 +70,15 @@ export type KindRow =
   | { type: 'route'; match: { vehicle: Vehicle | null } };
 
 /**
- * The kind before the dot: "Terminal" or "Hintuan", a station's line ("LRT-2 station"), "Ferry
- * terminal" for a ferry's stop; a landmark's kind, "Street" for a street; a route's mode.
+ * The kind before the dot: "Terminal" or "Hintuan", a station's line ("LRT-2 station"),
+ * "Carousel station" for the busway's stop, "Ferry terminal" for a ferry's stop; a landmark's kind, "Street" for a street; a route's mode.
  */
 export function kindWords(row: KindRow): string {
   if (row.type === 'landmark') return LANDMARK_KIND_LABEL[row.match.landmark.kind];
   if (row.type === 'route') return row.match.vehicle ? MODE_LABEL[row.match.vehicle] : 'Route';
   const box = boxToOpen(row.match);
   if (isRailLine(box.line)) return `${box.line} station`;
+  if (BUSWAY_LINES.some((line) => line === box.line)) return 'Carousel station';
   if (FERRY_LINES.some((line) => line === box.line)) return 'Ferry terminal';
   return box.kind === 'terminal' ? 'Terminal' : 'Hintuan';
 }

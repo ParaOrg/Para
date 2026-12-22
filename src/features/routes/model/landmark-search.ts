@@ -133,3 +133,15 @@ export function routesNearHere(
     (a, b) => a.distanceM - b.distanceM || a.hintuan.name.localeCompare(b.hintuan.name),
   );
 }
+
+/** The hintuans near a landmark chosen (routesNearHere over its reach); none without one. */
+export function hintuansNearLandmark(
+  landmark: Landmark | null,
+  hotspots: readonly Hotspot[],
+  directionsAt: (hotspotId: string) => readonly { id: string }[],
+): HintuanNearHere[] {
+  if (!landmark) return [];
+  return routesNearHere(landmark.reach, hotspots, (id) =>
+    directionsAt(id).map((direction) => direction.id),
+  );
+}
