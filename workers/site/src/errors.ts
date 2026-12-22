@@ -100,7 +100,8 @@ async function answerErrors(request: Request, deps: ErrorsDeps): Promise<Respons
   const family = browserFamily(userAgent);
   for (const note of notes) {
     if (isForeignError(note.message, note.stack)) continue;
-    deps.write(errorPoint(channel, scrubbed(note, origin), family));
+    // Waited for: a hash takes far less than a millisecond, and its failure is then caught below.
+    deps.write(await errorPoint(channel, scrubbed(note, origin), family));
   }
   return errorsTaken();
 }
