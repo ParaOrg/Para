@@ -16,6 +16,7 @@ New `panels/box-bound-field.tsx` and `panels/skipped-directions.tsx` with storie
 
 ## Acceptance checks
 
-- The preview matches what is saved.
+- The preview matches what is saved, the links the place's other boxes gain or lose included (ticket 06).
+- It warns when a place is lost: a direction that skips the box and stops at no other box of its place.
 - Everything works by keyboard alone.
 - Tests: `tests/e2e/hotspot-test.mjs`.

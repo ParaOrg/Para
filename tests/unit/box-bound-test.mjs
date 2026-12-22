@@ -109,6 +109,23 @@ test('the road at the box decides, not where the route goes: a bend back south o
   assert.ok(stoppingBounds(line, [300, 450]).includes('Southbound'));
 });
 
+test('a line that turns corners inside a long box stops when any part of the pass goes its way', () => {
+  // Pasig Palengke, SPED on Ligaya → SPED: in going 110°, on at 20°, and out the last 200 m at 290°.
+  const turn = (deg, metres, [e, n]) => [
+    e + metres * Math.sin((deg * Math.PI) / 180),
+    n + metres * Math.cos((deg * Math.PI) / 180),
+  ];
+  const corner = turn(110, 700, [0, 0]);
+  const next = turn(20, 160, corner);
+  const line = road([0, 0], corner, next, turn(290, 1500, next));
+  const palengke = (bound) => box('stop', [corner[0] - 80, corner[1] + 100], { bound, size: 330 });
+  assert.notEqual(stopsAt(line, palengke('Westbound')), null, 'the way it leaves');
+  assert.notEqual(stopsAt(line, palengke('Eastbound')), null, 'the way it comes in');
+  // Passing the same box straight through, it goes one way alone.
+  const through = road([0, 0], turn(110, 1500, [0, 0]));
+  assert.equal(stopsAt(through, palengke('Westbound')), null);
+});
+
 test('a road square across the bound is read over more of the road, then over the whole direction', () => {
   // A 50 m jog east on a road going north: 40 m says nothing of north, 120 m does.
   const jog = road([0, 0], [0, 500], [50, 500], [50, 400]);
