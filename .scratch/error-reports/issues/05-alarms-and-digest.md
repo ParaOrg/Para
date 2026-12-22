@@ -1,6 +1,6 @@
 # 05: Alarms and the weekly digest
 
-Status: ready-for-agent
+Status: built by the pull request from `claude/error-reports-05-alarms`; the live run waits for the owner's read token
 Type: task
 Who: Opus (CI: always Opus)
 Blocked by: 02; the owner's step 2 (the read token) for the live run only
@@ -58,3 +58,16 @@ Anyone can send a report (the spec's "Anyone can send a report"), so every strin
 - The PR says what the owner sees on their phone when an alarm opens (the GitHub app's notification) and how to mute one fingerprint (close the issue with the label `wontfix`).
 
 ## Comments
+
+**As built (2026-12-22).** What differs from the steps above, and why:
+
+- A title shows the error's name only if it is on a list (`scripts/watch/error-names.mjs`), else `Error`: an identifier can still be a sentence, or `evil.com`. A name added to the code for `reportError` goes on that list. The name is always in the code block.
+- A fingerprint is 32 hex characters (a SHA-256's start, `workers/site/src/error-fingerprint.ts`). A title shows 12; only the whole one is matched.
+- The example is the 3 commonest messages, not the newest.
+- The cap of 3 covers reopened alarms too. A closed alarm is reopened however long after, not only within 24 hours: one held back by the cap would otherwise come back as a second issue. A run writes at most 60 times, a second apart, and closes issues last.
+- The digest is written by the first run that finds none for the last whole week, not only on Monday's first run, so a Monday GitHub skips is made up. That leaves the `digest` input nothing to do, so there is none.
+- The counts, the example and the spreads come from one query, with a second for the open alarms, not one or more for each alarm. The baseline is the median of the 7 days before, not their average, which one day's flood could raise.
+- Before its first report the dataset doesn't exist, and a query of it fails, so each run asks for the list of datasets first and ends green without it.
+- The workflow writes only from `main`, in a job of its own; the dry run's job has read permissions alone.
+- A failed run brings its one `alert` issue up to date with no comment, since an hourly workflow would send an email an hour for one cause.
+- The watch's check of the last run passes when there has been no run yet, or it would alert the moment this reaches `main`.

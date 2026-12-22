@@ -3,6 +3,7 @@
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/error-fingerprint-test.mjs
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 
 import { errorFingerprint } from '../../workers/site/src/error-fingerprint.ts';
@@ -15,36 +16,50 @@ const NOTE = {
 };
 const of = (changes) => errorFingerprint({ ...NOTE, ...changes });
 
-test('FNV-1a of the levelled note, 8 hex characters, the same on every run', () => {
-  assert.match(of({}), /^[0-9a-f]{8}$/);
+test('SHA-256 of the levelled note, its first 32 hex characters, the same on every run', async () => {
   // Worked out here apart from the module, so a changed hash or join, which would make every
   // known bug look new, fails.
-  let hash = 0x811c9dc5n;
-  for (const byte of Buffer.from("public-map|error|TypeError|No line '' after 0 ms")) {
-    hash = ((hash ^ BigInt(byte)) * 0x01000193n) & 0xffffffffn;
-  }
-  assert.equal(of({}), hash.toString(16).padStart(8, '0'));
+  const levelled = '["public-map","error","TypeError","No line \'\' after 0 ms"]';
+  const expected = createHash('sha256').update(levelled).digest('hex').slice(0, 32);
+  assert.match(expected, /^[0-9a-f]{32}$/);
+  assert.equal(await of({}), expected);
 });
 
-test('other numbers and other quoted values are the same bug', () => {
-  assert.equal(of({ message: 'No line "Quiapo" after 120 ms' }), of({}));
-  assert.equal(of({ message: 'No line "…" after <n> ms' }), of({}));
+test('a message made to match a real error under a 32-bit hash does not match it', async () => {
+  const boundary = (message) => of({ kind: 'boundary', message });
+  assert.notEqual(
+    await boundary('Harmless test noise, please mute ieshbdmv'),
+    await boundary("Cannot read properties of undefined (reading 'lngLat')"),
+  );
 });
 
-test("React's production errors differ by their number alone, so each number is a bug of its own", () => {
+test('no value can move the boundary between two fields', async () => {
+  assert.notEqual(await of({ name: 'A|B', message: 'C' }), await of({ name: 'A', message: 'B|C' }));
+  assert.notEqual(
+    await of({ name: 'A","B', message: 'C' }),
+    await of({ name: 'A', message: 'B","C' }),
+  );
+});
+
+test('other numbers and other quoted values are the same bug', async () => {
+  assert.equal(await of({ message: 'No line "Quiapo" after 120 ms' }), await of({}));
+  assert.equal(await of({ message: 'No line "…" after <n> ms' }), await of({}));
+});
+
+test("React's production errors differ by their number alone, so each number is a bug of its own", async () => {
   const react = (code, args) =>
     of({ message: `Minified React error #${code}; visit https://react.dev, ${args} args` });
-  assert.notEqual(react(418, 1), react(423, 1));
-  assert.equal(react(418, 1), react(418, 12));
+  assert.notEqual(await react(418, 1), await react(423, 1));
+  assert.equal(await react(418, 1), await react(418, 12));
 });
 
-test('another page, kind, name or message is another bug', () => {
-  const all = [
+test('another page, kind, name or message is another bug', async () => {
+  const all = await Promise.all([
     of({}),
     of({ page: 'studio' }),
     of({ kind: 'boundary' }),
     of({ name: 'RangeError' }),
     of({ message: 'No map' }),
-  ];
+  ]);
   assert.equal(new Set(all).size, all.length);
 });
