@@ -80,6 +80,7 @@ function rideTab({ state, elapsedSeconds }: RideClock): Pick<TabBarItem, 'icon' 
 /**
  * Figma's TabBar (5417:4142): the app's own tabs, Map, Record and Account, on the bar every page
  * draws them with (TabBar), and the ride's time on Record while one is on.
+ * The wrapper that places it at the page's foot owns the phone's safe-area inset.
  */
 export function AppTabBar({ marked, targets = {}, tabs = APP_TABS, ride, ...bar }: AppTabBarProps) {
   const items = tabs.map((tab): TabBarItem<AppTab> => {

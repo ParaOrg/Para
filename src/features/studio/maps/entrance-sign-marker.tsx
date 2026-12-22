@@ -1,17 +1,25 @@
 import type { ComponentPropsWithRef } from 'react';
 
+import { EntranceSign } from '@/features/routes/cards/entrance-sign';
+import type { EntranceSignSize } from '@/features/routes/cards/entrance-sign-svg';
+import type { Entrance } from '@/features/routes/model/entrance';
 import { cn } from '@/shared/utils/cn';
 
-import { EntranceSign, type EntranceSignProps } from './entrance-sign';
-
-type EntranceSignMarkerProps = Omit<
+interface EntranceSignMarkerProps extends Omit<
   ComponentPropsWithRef<'button'>,
-  'type' | 'children' | 'className' | 'style' | 'dangerouslySetInnerHTML' | 'aria-pressed'
-> &
-  Omit<EntranceSignProps, 'isDecorative'> & {
-    /** Picked, or being dragged: the thick brand frame. */
-    isSelected?: boolean;
-  };
+  | 'type'
+  | 'children'
+  | 'className'
+  | 'style'
+  | 'dangerouslySetInnerHTML'
+  | 'aria-pressed'
+  | 'disabled'
+> {
+  entrance: Entrance;
+  size?: EntranceSignSize;
+  /** Picked, or being dragged: the thick brand frame. */
+  isSelected?: boolean;
+}
 
 /** The frame takes the room the button's own padding has at rest, so the sign never shifts. */
 const FRAME = {
@@ -20,13 +28,12 @@ const FRAME = {
 };
 
 /**
- * An EntranceSign that can be picked and moved on a map (5422:3306): a button named by the sign's
- * full words, unless an `aria-label` says more. From the keyboard it wears two outlines, white
- * inside dark, so one of them shows on any ground.
+ * A station's entry point on the studio's map, to pick and move (5422:3306): the EntranceSign
+ * commuters see, in a button named by its full words unless an `aria-label` says more. From the
+ * keyboard it wears two outlines, white inside dark, so one of them shows on any ground.
  */
 export function EntranceSignMarker({
-  line,
-  way,
+  entrance,
   size,
   isSelected = false,
   ...button
@@ -42,7 +49,7 @@ export function EntranceSignMarker({
         isSelected ? FRAME.selected : FRAME.rest,
       )}
     >
-      <EntranceSign line={line} way={way} size={size} />
+      <EntranceSign entrance={entrance} size={size} />
     </button>
   );
 }

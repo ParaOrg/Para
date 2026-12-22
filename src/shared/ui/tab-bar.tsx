@@ -35,7 +35,9 @@ interface TabBarProps<TName extends string> {
   barClassName?: string;
 }
 
-const TAB = 'relative flex min-w-18 flex-col items-center rounded-full py-1 text-xs/4 font-medium';
+/** 72 wide, or as wide as its words need: at large text the tabs give up width before the bar outgrows the phone. */
+const TAB =
+  'relative flex w-18 min-w-min flex-col items-center rounded-full py-1 text-xs/4 font-medium';
 
 /**
  * The bar of tabs at a page's foot (Figma's BottomToolbar, 4496:10482): an icon over each tab's
@@ -55,7 +57,7 @@ export function TabBar<TName extends string>({
         ref={barRef}
         // No pan, scroll or text selection from a finger on the bar: a page may slide its pill.
         className={cn(
-          'relative flex touch-none items-center rounded-full bg-surface p-1 font-sn-pro shadow-large select-none',
+          'relative flex min-w-0 touch-none items-center rounded-full bg-surface p-1 font-sn-pro shadow-large select-none',
           barClassName,
         )}
       >

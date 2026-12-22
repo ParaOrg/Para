@@ -55,26 +55,29 @@ export const Disabled: Story = {
 export const WithDescription: Story = {
   args: {
     label: 'Also delete the rides I sent',
-    description: 'They leave our records. This cannot be undone.',
+    description: 'Leave this empty to keep them for the map only.',
   },
   play: async ({ canvas }) => {
     await expect(
       canvas.getByRole('checkbox', { name: 'Also delete the rides I sent' }),
-    ).toHaveAccessibleDescription('They leave our records. This cannot be undone.');
+    ).toHaveAccessibleDescription('Leave this empty to keep them for the map only.');
   },
 };
 
 /**
- * A phone's width: words that wrap keep the box at their first line, and a link about the same
- * thing sits beside the Checkbox, outside what ticks it (5417:4150).
+ * A phone's width: the consent screen's row, whose link sits beside the Checkbox, outside what
+ * ticks it (5417:4150), and words that wrap, which keep the box at their first line.
  */
 export const PhoneSpecimen: Story = {
   render: () => (
     <div className="@container flex w-[393px] flex-col gap-4 bg-bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
         <Checkbox label="I am 18 or older" />
-        <a href="#why" className="font-sn-pro text-sm/5 text-text-tertiary underline">
-          Why we ask
+        <a
+          href="#under-18"
+          className="shrink-0 font-sn-pro text-sm/5 font-semibold text-brand-surface underline"
+        >
+          I’m under 18
         </a>
       </div>
       <Checkbox label="A long line of words that has to wrap onto a second line at a phone’s width" />

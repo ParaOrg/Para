@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent } from 'storybook/test';
 
-import { EntranceSign } from './entrance-sign';
+import { EntranceSign } from '@/features/routes/cards/entrance-sign';
+
 import { EntranceSignMarker } from './entrance-sign-marker';
 
 const meta = {
-  title: 'Features/Routes/EntranceSignMarker',
+  title: 'Features/Studio/EntranceSignMarker',
   component: EntranceSignMarker,
   // A quiet ground, as the studio's map would be.
   decorators: [
@@ -15,7 +16,7 @@ const meta = {
       </div>
     ),
   ],
-  args: { line: 'LRT-1', way: 'Southbound', onClick: fn() },
+  args: { entrance: { line: 'LRT-1', way: 'Southbound' }, onClick: fn() },
 } satisfies Meta<typeof EntranceSignMarker>;
 
 export default meta;
@@ -58,7 +59,7 @@ export const Dragged: Story = {
   render: (args) => (
     <div className="flex items-end gap-16">
       <span aria-hidden className="opacity-40">
-        <EntranceSign line={args.line} way={args.way} isDecorative />
+        <EntranceSign entrance={args.entrance} isDecorative />
       </span>
       <EntranceSignMarker {...args} isSelected />
     </div>

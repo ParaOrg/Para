@@ -9,10 +9,10 @@ import { entranceSignSvg } from '../../src/features/routes/cards/entrance-sign-s
 import { entranceName } from '../../src/features/routes/model/entrance.ts';
 
 test('an entrance is named by its way in full, both ways, or the ferry', () => {
-  assert.equal(entranceName('LRT-1', 'Northbound'), 'Northbound entrance');
-  assert.equal(entranceName('LRT-2', 'Westbound'), 'Westbound entrance');
-  assert.equal(entranceName('MRT-3', 'Both'), 'Entrance for both ways');
-  assert.equal(entranceName('PRFS', 'Both'), 'Ferry station entrance');
+  assert.equal(entranceName({ line: 'LRT-1', way: 'Northbound' }), 'Northbound entrance');
+  assert.equal(entranceName({ line: 'LRT-2', way: 'Westbound' }), 'Westbound entrance');
+  assert.equal(entranceName({ line: 'MRT-3', way: 'Both' }), 'Entrance for both ways');
+  assert.equal(entranceName({ line: 'PRFS', way: 'Both' }), 'Ferry station entrance');
 });
 
 test('each sign is as wide as Figma draws it, in its line’s colour', () => {
@@ -29,7 +29,7 @@ test('each sign is as wide as Figma draws it, in its line’s colour', () => {
     ['PRFS', 'Both', 45, '#003399'],
   ];
   for (const [line, way, width, colour] of rows) {
-    const svg = entranceSignSvg(line, way);
+    const svg = entranceSignSvg({ line, way });
     assert.match(svg, new RegExp(`viewBox="0 0 ${width} 24"`), `${line} ${way}`);
     assert.ok(svg.includes(`fill="${colour}"`), `${line} ${way}`);
   }
@@ -37,9 +37,10 @@ test('each sign is as wide as Figma draws it, in its line’s colour', () => {
 
 test('a picture for the map is the same drawing at whole pixels', () => {
   const inside = (svg) => svg.slice(svg.indexOf('>') + 1);
-  const card = entranceSignSvg('MRT-3', 'Both');
+  const entrance = { line: 'MRT-3', way: 'Both' };
+  const card = entranceSignSvg(entrance);
   for (const height of [40, 48, 56]) {
-    const picture = entranceSignSvg('MRT-3', 'Both', height);
+    const picture = entranceSignSvg(entrance, height);
     assert.match(picture, new RegExp(`width="\\d+" height="${height}"`));
     assert.equal(inside(picture), inside(card));
   }

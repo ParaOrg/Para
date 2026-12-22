@@ -31,7 +31,9 @@ const expectSize = async (nav: HTMLElement) => {
 export const OnMap: Story = {
   play: async ({ canvas }) => {
     await expectSize(canvas.getByRole('navigation', { name: 'Screens' }));
+    // The current tab goes nowhere, and says it is the one showing.
     await expect(canvas.queryByRole('link', { name: 'Map' })).toBeNull();
+    await expect(canvas.getByText('Map')).toHaveAttribute('aria-current', 'page');
     await expect(canvas.getByRole('link', { name: 'Record' })).toHaveAttribute(
       'href',
       '/contribute/',
@@ -40,8 +42,14 @@ export const OnMap: Story = {
   },
 };
 
-/** Record marked. */
-export const OnRecord: Story = { args: { marked: 'record' } };
+/** Record marked, and said to be the current one. */
+export const OnRecord: Story = {
+  args: { marked: 'record' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Record')).toHaveAttribute('aria-current', 'page');
+    await expect(canvas.getByRole('link', { name: 'Map' })).not.toHaveAttribute('aria-current');
+  },
+};
 
 /** Account marked. */
 export const OnAccount: Story = { args: { marked: 'account' } };
@@ -90,6 +98,22 @@ export const Paused: Story = {
 export const LongRide: Story = {
   args: { ride: { state: 'recording', elapsedSeconds: 36_754 } },
   play: async ({ canvas }) => expectSize(canvas.getByRole('navigation', { name: 'Screens' })),
+};
+
+/** The phone's text at twice its size: the bar still fits, its tabs giving up their spare width. */
+export const LargeText: Story = {
+  args: { ride: { state: 'recording', elapsedSeconds: 36_754 } },
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '200%';
+    return () => document.documentElement.style.removeProperty('font-size');
+  },
+  play: async ({ canvas }) => {
+    await document.fonts.ready;
+    const nav = canvas.getByRole('navigation', { name: 'Screens' });
+    const bar = nav.firstElementChild;
+    await expect(bar?.getBoundingClientRect().width).toBeLessThanOrEqual(nav.clientWidth);
+    await expect(bar?.scrollWidth).toBeLessThanOrEqual(bar?.clientWidth ?? 0);
+  },
 };
 
 /** Where the map is not on show: Record and Account alone. */

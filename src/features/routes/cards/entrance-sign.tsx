@@ -1,15 +1,10 @@
 import { cn } from '@/shared/utils/cn';
 
-import { entranceSignUrl, entranceSignWidth } from './entrance-sign-svg';
-import { entranceName, type EntranceLine, type EntranceWay } from '../model/entrance';
+import { entranceSignUrl, entranceSignWidth, type EntranceSignSize } from './entrance-sign-svg';
+import { entranceName, type Entrance } from '../model/entrance';
 
-/** The sign's heights on the map: with a station's trip open, as usual, and close in. */
-export type EntranceSignSize = 20 | 24 | 28;
-
-export interface EntranceSignProps {
-  line: EntranceLine;
-  /** The way the entrance serves. The ferry's sign shows a boat whichever it is. */
-  way: EntranceWay;
+interface EntranceSignProps {
+  entrance: Entrance;
   size?: EntranceSignSize;
   /** The words beside the sign already say which entrance it is, so it is not named again. */
   isDecorative?: boolean;
@@ -26,13 +21,13 @@ const HEIGHT_CLASS = {
  * serves, on its line's colour. The same picture the map draws (entrance-sign-svg.ts), named by the
  * full words for a screen reader.
  */
-export function EntranceSign({ line, way, size = 24, isDecorative = false }: EntranceSignProps) {
+export function EntranceSign({ entrance, size = 24, isDecorative = false }: EntranceSignProps) {
   return (
     <img
-      src={entranceSignUrl(line, way)}
-      alt={isDecorative ? '' : entranceName(line, way)}
+      src={entranceSignUrl(entrance)}
+      alt={isDecorative ? '' : entranceName(entrance)}
       // The picture's own shape, so the sign's room is kept before it loads.
-      width={entranceSignWidth(line, way)}
+      width={entranceSignWidth(entrance)}
       height={24}
       draggable={false}
       className={cn('block w-auto max-w-none shrink-0 rounded-lg shadow-sm', HEIGHT_CLASS[size])}

@@ -58,6 +58,23 @@ export const LongRide: Story = {
   args: { ride: { state: 'recording', elapsedSeconds: 3723 } },
 };
 
+/** The phone's text at twice its size: the clock goes under the word, and the sign still fits. */
+export const LargeText: Story = {
+  beforeEach: () => {
+    document.documentElement.style.fontSize = '200%';
+    return () => document.documentElement.style.removeProperty('font-size');
+  },
+  play: async ({ canvas }) => {
+    await document.fonts.ready;
+    const sign = canvas.getByRole('button');
+    const room = sign.parentElement?.getBoundingClientRect();
+    const { left, right } = sign.getBoundingClientRect();
+    await expect(left).toBeGreaterThanOrEqual(room?.left ?? Infinity);
+    await expect(right).toBeLessThanOrEqual(room?.right ?? 0);
+    await expect(sign.scrollWidth).toBeLessThanOrEqual(sign.clientWidth);
+  },
+};
+
 /** From the keyboard: the browser's own ring, as on Button, until a focus look is drawn. */
 export const Focused: Story = {
   play: async ({ canvas }) => {
