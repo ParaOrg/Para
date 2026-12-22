@@ -55,6 +55,8 @@ import { routesNearOf } from './routes-near-of';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
+import { TripBackButton } from './trip-back-button';
+import { CREDITS_HIDDEN_AT_FULL, tripBackRoom, tripSheet } from './trip-back-room';
 import { useCommuterWhere } from './use-commuter-where';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
@@ -62,10 +64,6 @@ import { usePublicRouteCards } from './use-public-route-cards';
 import { isGhostOut, useRoutesNear } from './use-routes-near';
 import { useSearchField } from './use-search-field';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
-
-/** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
-const CREDITS_HIDDEN_AT_FULL =
-  '@max-float:group-has-[:is([data-testid=card],[data-testid=chooser],[data-testid=near])[data-snap=full]:not([hidden])]/map:hidden';
 
 interface PublicMapAppProps {
   /** The ⓘ's sheet: held by the page around the map, whose tabs go out of reach with it. */
@@ -131,7 +129,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
 
   // The route list, a hotspot's card, a trip from either or Routes near, their camera, lit routes.
   const routeCards = usePublicRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
-  const { cards, camera, searchPick } = routeCards;
+  const { cards, camera, backsTo, searchPick } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen } = camera;
   const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
@@ -171,6 +169,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
         // 16 over a sheet or the explore cards, 16 in, 16 up floating: controls, locate-me (4885:44805)
         '[--dock-float-bottom:1rem] [--dock-gap:1rem] [--dock-right:1rem]',
         sheetTopUnderSearch(update.isShown, offline || age.stale),
+        tripBackRoom(backsTo !== null, update.isShown, offline || age.stale),
       )}
     >
       {/* The page's one h1, for a screen reader to move to by heading; nothing is drawn. */}
@@ -270,6 +269,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               {install.shouldShow && credits.state === 'shut' && (
                 <InstallPrompt onInstall={install.install} onLater={install.postpone} />
               )}
+              <TripBackButton map={map} backsTo={backsTo} onBack={routeCards.leaveTrip} />
             </>
           }
           renderTrip={(trip) => (
@@ -281,6 +281,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               livery={trip.livery}
               onSwitch={trip.switchTrip}
               onClose={trip.leaveTrip}
+              sheet={tripSheet(update.isShown)}
               picked={trip.ride.pickedId}
               pickedMetres={trip.pickedMetres}
               pickedCode={trip.ride.pickedCode}

@@ -3,7 +3,7 @@ import type { ReactNode, Ref } from 'react';
 import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { rideFactsOf } from './ride-facts-of';
-import { TimelineRouteDetailCard } from './timeline-route-detail-card';
+import { TimelineRouteDetailCard, type TripSheet } from './timeline-route-detail-card';
 import { fareFor, pickedFareFor, publishedSignboard, tripFacts } from './trip-facts';
 import { useFareKind } from './use-fare-kind';
 import { switchWord } from '../model/departures';
@@ -45,6 +45,7 @@ export function TripCard({
   extras,
   onDrawOtherWay,
   onClose,
+  sheet,
 }: {
   direction: Direction;
   directions: readonly Direction[];
@@ -54,8 +55,9 @@ export function TripCard({
   /** The colour it opened in, kept through SWITCH; its line wears it too. */
   livery: Livery;
   onSwitch: (sibling: Direction) => void;
-  /** Escape and a pull down from Low (TimelineRouteDetailCard's). */
+  /** Escape, and a pull down where the sheet closes on one (TimelineRouteDetailCard's). */
   onClose: () => void;
+  sheet?: TripSheet;
   /** The hintuan picked on the timeline (useRideTo), the ride's end, and how far the ride between the picks runs, when the line reaches them. */
   picked: string | null;
   pickedMetres: number | undefined;
@@ -131,6 +133,7 @@ export function TripCard({
         else if (canDrawOtherWay) onDrawOtherWay?.();
       }}
       onClose={onClose}
+      sheet={sheet}
       ride={ride}
       signboards={(direction.signboards ?? []).map(signboardUrl)}
       note={LINE_NOTES[direction.route?.routeCode ?? '']}

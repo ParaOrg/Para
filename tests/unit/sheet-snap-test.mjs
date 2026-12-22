@@ -169,6 +169,13 @@ test('a full height that fills the screen slides to the top, and a drag never pa
   );
 });
 
+test('a strip of its own: full height stops under it, as high as a drag goes', () => {
+  const shape = { lowPx: 80, isMaxFull: false, stripPx: 84 };
+  assert.deepEqual(heightsFor(H, shape), { low: 80, full: H - 84 });
+  assert.equal(slide('full', shape), 'calc(var(--map-safe-top) + 84px)');
+  assert.match(slideShowing(300, shape), /^max\(calc\(var\(--map-safe-top\) \+ 84px\), /);
+});
+
 test('every other card keeps its shape: CARD_SHAPE is the default', () => {
   assert.deepEqual(heightsFor(H, CARD_SHAPE), heightsFor(H));
   assert.equal(slide('full', CARD_SHAPE), slide('full'));
