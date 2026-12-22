@@ -1,7 +1,8 @@
 import { CommuterResults } from '@/features/routes/search/commuter-results';
+import { NoMatch } from '@/features/routes/search/no-match';
 import { RoutesNearHere } from '@/features/routes/search/routes-near-here';
-import { SearchSourceNotes } from '@/features/routes/search/search-source-notes';
-import type { SpotSource } from '@/features/routes/search/spot-source';
+import type { ChipKind } from '@/features/routes/search/search-chips';
+import type { BeforeTypingState } from '@/features/routes/search/use-before-typing';
 
 import type { usePagePlaceSearch } from './use-page-place-search';
 import type { SearchField } from './use-search-field';
@@ -10,10 +11,10 @@ interface TypedResultsProps {
   search: SearchField;
   /** Place search and its groups (usePagePlaceSearch). */
   placeSearch: Pick<ReturnType<typeof usePagePlaceSearch>, 'found' | 'results' | 'area'>;
-  /** The streets as this query finds them (SpotSource's `statusFor`). */
-  streets: SpotSource;
   /** The results are up: something typed, and not put away. */
   isListUp: boolean;
+  /** The chips under "No place called…", as with nothing typed (useBeforeTyping). */
+  chips: Pick<BeforeTypingState, 'canListNear' | 'toggleChip'>;
 }
 
 /**
@@ -23,8 +24,8 @@ interface TypedResultsProps {
 export function TypedResults({
   search,
   placeSearch: { found, results, area },
-  streets,
   isListUp,
+  chips,
 }: TypedResultsProps) {
   const { landmark } = found;
   if (search.query.trim() === '') {
@@ -43,12 +44,23 @@ export function TypedResults({
     );
   }
   if (!isListUp) return null;
-  if (results.emptyMessage) {
+  const focusField = () => search.fieldRef.current?.focus();
+  if (results.unmatched) {
+    // The text let go, the chip's places show where they do with nothing typed: on a wide map while
+    // the field has focus, on a phone in its raised sheet, which a drag may have lowered.
+    const handleChip = (kind: ChipKind) => {
+      if (search.isFloating) focusField();
+      search.raiseAgain();
+      found.handleQueryChange('');
+      chips.toggleChip(kind);
+    };
     return (
-      <>
-        <SourceNotes found={found} area={area} streets={streets} />
-        <p className="px-4 pt-3 pb-7 text-base-lower text-text-secondary">{results.emptyMessage}</p>
-      </>
+      <NoMatch
+        typed={results.unmatched}
+        canListNear={chips.canListNear}
+        onChip={handleChip}
+        onFocusField={focusField}
+      />
     );
   }
   return (
@@ -57,27 +69,10 @@ export function TypedResults({
       typed={search.query}
       areas={area.areas.list}
       hasKeyHints={search.isFloating}
-      notes={<SourceNotes found={found} area={area} streets={streets} />}
+      onRetry={found.retryFailed}
       // A phone's keyboard makes room for the list as a finger moves it.
       onTouchMove={search.isFloating ? undefined : () => search.fieldRef.current?.blur()}
-      onFocusField={() => search.fieldRef.current?.focus()}
-    />
-  );
-}
-
-/** What is still coming, or failed; the credits are the groups' own (CommuterOsmCredit). */
-function SourceNotes({
-  found,
-  area,
-  streets,
-}: Pick<TypedResultsProps, 'streets'> & Pick<TypedResultsProps['placeSearch'], 'found' | 'area'>) {
-  return (
-    <SearchSourceNotes
-      rows={[]}
-      landmarks={found.landmarks.state}
-      areas={area.areas}
-      spots={streets}
-      onRetry={found.landmarks.retry}
+      onFocusField={focusField}
     />
   );
 }

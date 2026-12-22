@@ -64,7 +64,8 @@ export function useBeforeTyping(inputs: BeforeTypingInputs) {
     setActiveKey(null);
     if (query !== '') chips.letGo();
     if (query !== '') setAway(false);
-    else if (isFloating) setAway(true);
+    // Emptied for a chip tapped under "No place called…", its places show instead.
+    else if (isFloating && !chips.picked) setAway(true);
   }
   const isShown = query === '' && inputs.isEngaged && !isAway;
   const rows = chips.picked

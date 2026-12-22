@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
+import type { CommuterGroupKind } from './commuter-groups';
 import { boxToOpen, type SearchRow } from './search-rows';
 import type { SpotSource } from './spot-source';
 import type { AreaSource } from './use-areas';
@@ -94,6 +95,23 @@ export function usePlaceSearch({
   return {
     rows,
     isStillLooking,
+    /**
+     * Whether a file this text needs did not load (a street file fails only its own queries), of
+     * those the group viewed alone lists from: Places from the landmark file, Areas & streets from
+     * all three, Para's own from none.
+     */
+    hasFailedFor: (text: string, viewed: CommuterGroupKind | null): boolean => {
+      if (viewed === 'routes' || viewed === 'transit') return false;
+      if (landmarks.state.status === 'failed') return true;
+      if (viewed === 'places') return false;
+      return areas.status === 'failed' || (spots.statusFor?.(text) ?? spots.status) === 'failed';
+    },
+    /** Every file that failed asked for again; the others are left as they are. */
+    retryFailed: () => {
+      landmarks.retry();
+      areas.retry();
+      spots.retry();
+    },
     landmarks,
     landmark,
     near,

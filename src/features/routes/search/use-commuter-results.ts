@@ -9,6 +9,7 @@ import {
 } from './commuter-groups';
 import { resultId } from './result-id';
 import { searchRoutes } from './route-search';
+import { searchOutcome } from './search-outcome';
 import type { SearchRow } from './search-rows';
 import type { Hotspot } from '../model/hotspots';
 import type { ModePicks } from '../model/mode-filter';
@@ -19,6 +20,8 @@ interface CommuterResultsInputs {
   /** Place search's rows for it (usePlaceSearch), uncut, and whether more may still come. */
   rows: readonly SearchRow[];
   isStillLooking: boolean;
+  /** Whether a file a text needs did not load, for every group or the one viewed (usePlaceSearch). */
+  hasFailedFor: (text: string, viewed: CommuterGroupKind | null) => boolean;
   /** The map's routes, the places they run between, and the kinds of ride its filter keeps. */
   directions: readonly Direction[];
   hotspots: readonly Hotspot[];
@@ -55,7 +58,13 @@ export function useCommuterResults(inputs: CommuterResultsInputs) {
   const groups = useMemo(() => commuterGroups(routes, rows, viewed), [routes, rows, viewed]);
   const listed = groups.flatMap((group) => group.results);
   const activeIndex = listed.findIndex((result) => resultKey(result) === activeKey);
-  const isEmpty = query.trim() !== '' && listed.length === 0 && !inputs.isStillLooking;
+  // Of the text the rows answer, not of a letter just typed, which nothing has looked for yet.
+  const outcome = searchOutcome({
+    typed: matchedQuery,
+    foundCount: routes.length + rows.length,
+    isStillLooking: inputs.isStillLooking,
+    hasFailed: inputs.hasFailedFor(matchedQuery, viewed),
+  });
 
   const pick = (result: CommuterResult) => {
     setActiveKey(resultKey(result));
@@ -88,8 +97,15 @@ export function useCommuterResults(inputs: CommuterResultsInputs) {
     groups,
     viewed,
     activeIndex,
-    hasList: listed.length > 0,
-    emptyMessage: isEmpty ? `No place called ‘${query.trim()}’ yet` : '',
+    /** The listbox is up: with rows, or busy, its rows on their way. */
+    hasList: listed.length > 0 || inputs.isStillLooking,
+    /** A source is still on its way: more rows may come. */
+    isBusy: inputs.isStillLooking,
+    outcome,
+    /** A file failed, though a group viewed alone may list nothing from it. */
+    hasFailed: inputs.hasFailedFor(matchedQuery, null),
+    /** What was typed, trimmed, once nothing matched it; else empty. */
+    unmatched: outcome === 'no-match' ? matchedQuery.trim() : '',
     /** How many were found, for a screen reader: each group's, not only the rows listed. */
     count: groups.reduce((sum, group) => sum + group.total, 0),
     /** The row the arrows are on, by its group: "Routes, 1 of 4"; empty with none on. */

@@ -95,11 +95,12 @@ export function usePagePlaceSearch(
     query,
     rows: found.rows,
     isStillLooking: found.isStillLooking,
+    hasFailedFor: found.hasFailedFor,
     directions: inputs.directions,
     hotspots: inputs.hotspots,
     modePicks: inputs.modePicks,
     onPick: pick,
     onEscape: found.handleEscape,
   });
-  return { found, results, area, streets, pick };
+  return { found, results, area, pick };
 }

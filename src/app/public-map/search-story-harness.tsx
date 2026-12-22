@@ -3,8 +3,10 @@ import { useRef, useState } from 'react';
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import { NEARBY_STORY_PLACES } from '@/features/routes/cards/nearby-routes-story-data';
 import { HEAD_FIRST } from '@/features/routes/model/departures';
+import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import { cn } from '@/shared/utils/cn';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { ExploreCards } from './explore-cards';
 import { NearbySheet } from './nearby-sheet';
@@ -14,7 +16,12 @@ import { firstCardSearch } from './search-sheet-head';
 import { searchPanelTop, sheetTopUnderSearch } from './sheet-top-under-search';
 import { useSearchField } from './use-search-field';
 
-const HOTSPOTS = NEARBY_STORY_PLACES.map((place) => place.hotspot);
+const HINTUANS = NEARBY_STORY_PLACES.map((place) => place.hotspot);
+/** The places to board near, and a terminal, which the Terminals chip lists. */
+const HOTSPOTS: Hotspot[] = [
+  ...HINTUANS,
+  { ...HINTUANS[0], id: 'sm-terminal', name: 'SM Fairview Terminal', kind: 'terminal' },
+];
 const LINKS = NEARBY_STORY_PLACES.flatMap(({ hotspot, directions }) =>
   directions.map(({ id }, sequence) => ({ hotspotId: hotspot.id, directionId: id, sequence })),
 );
@@ -30,7 +37,16 @@ interface SearchStoryProps {
   isUnderUpdate?: boolean;
   /** The offline pill up, with no update card: they step down under that. */
   isUnderOfflinePill?: boolean;
+  /** Location off, and not allowed in the browser yet: "Location is off" under the field. */
+  isLocationOff?: boolean;
+  /** Where the commuter is; null with location off. */
+  whereAt?: LngLat | null;
+  /** "Turn on" tapped. */
+  onTurnOn?: () => void;
 }
+
+const isAllowed = () => Promise.resolve(true);
+const isNotAllowed = () => Promise.resolve(false);
 
 /**
  * The commuter's search on a story's map, wired as the page wires it (useSearchField, IdleSheet,
@@ -42,6 +58,9 @@ export function SearchStory({
   width,
   isUnderUpdate = false,
   isUnderOfflinePill = false,
+  isLocationOff = false,
+  whereAt = null,
+  onTurnOn = NOTHING,
 }: SearchStoryProps) {
   const host = useRef<HTMLDivElement>(null);
   const search = useSearchField(false, host);
@@ -80,8 +99,9 @@ export function SearchStory({
           directions={DIRECTIONS}
           modePicks={[]}
           links={LINKS}
-          whereNow={() => null}
-          whereFix={null}
+          whereNow={() => whereAt}
+          whereFix={whereAt}
+          location={{ isGranted: isLocationOff ? isNotAllowed : isAllowed, turnOn: onTurnOn }}
           onPick={NOTHING}
           onPickRoute={NOTHING}
           onCloseCards={NOTHING}

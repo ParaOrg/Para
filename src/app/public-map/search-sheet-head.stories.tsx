@@ -105,7 +105,7 @@ export const OverNearbySheetTyping: Story = {
   },
 };
 
-/** Nothing found: today's words in the results' place, until ticket 07 draws the empty state. */
+/** Nothing found: said in the results' place (NoMatch). */
 export const OverExploreCardsNoMatch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -114,7 +114,7 @@ export const OverExploreCardsNoMatch: Story = {
     await userEvent.type(field, 'Zxqvw');
     await expect(
       await within(canvas.getByTestId('explore-cards')).findByText(
-        /^No place called ‘Zxqvw’ yet/,
+        /^No place called “Zxqvw” yet/,
         undefined,
         { timeout: 10000 },
       ),

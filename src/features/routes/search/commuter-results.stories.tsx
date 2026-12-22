@@ -12,7 +12,6 @@ import {
   STORY_STREETS,
 } from './commuter-results-story-data';
 import { resultId } from './result-id';
-import { SearchSourceNotes } from './search-source-notes';
 import type { StreetLoaders } from './street-files';
 import { useAreas } from './use-areas';
 import { useCommuterResults } from './use-commuter-results';
@@ -62,6 +61,7 @@ function Harness({
     query,
     rows: found.rows,
     isStillLooking: found.isStillLooking,
+    hasFailedFor: found.hasFailedFor,
     directions: STORY_DIRECTIONS,
     hotspots: STORY_HOTSPOTS,
     modePicks: [],
@@ -92,15 +92,7 @@ function Harness({
             typed={query}
             areas={areas.list}
             hasKeyHints={isWide}
-            notes={
-              <SearchSourceNotes
-                rows={[]}
-                landmarks={found.landmarks.state}
-                areas={areas}
-                spots={{ ...spots, status: spots.statusFor?.(query) ?? spots.status }}
-                onRetry={found.landmarks.retry}
-              />
-            }
+            onRetry={found.retryFailed}
             onFocusField={() => field.current?.focus()}
           />
         </div>
@@ -252,7 +244,10 @@ export const ViewAllByKeyboard: Story = {
   },
 };
 
-/** The landmark file on its way: what is in shows now, and a line says landmarks are coming. */
+/**
+ * The landmark file on its way (Figma frame 4b): what is in shows now, and three grey rows stand for
+ * what is to come, once it has taken a moment.
+ */
 export const LoadingLandmarks: Story = {
   args: {
     loadLandmarks: () =>
@@ -263,7 +258,24 @@ export const LoadingLandmarks: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await typeIn(canvasElement, 'cubao');
     await expect(await canvas.findByRole('group', { name: 'Routes' })).toBeVisible();
-    await expect(canvas.getByText('Looking through landmarks…')).toBeVisible();
+    await expect(canvas.getByRole('listbox')).toHaveAttribute('aria-busy', 'true');
+    const skeleton = canvas.getByTestId('search-skeleton');
+    await expect(skeleton.querySelectorAll('div')).toHaveLength(3);
+    await waitFor(() => expect(getComputedStyle(skeleton).opacity).toBe('1'));
+  },
+};
+
+/** Nothing of Para's matches while the file is on its way: the grey rows alone, the list busy. */
+export const LoadingAlone: Story = {
+  args: LoadingLandmarks.args,
+  play: async ({ canvasElement }) => {
+    const canvas = await typeIn(canvasElement, 'gateway');
+    await expect(canvas.getByRole('combobox')).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByRole('listbox')).toHaveAttribute('aria-busy', 'true');
+    await expect(canvas.queryByRole('option')).toBeNull();
+    await waitFor(() =>
+      expect(getComputedStyle(canvas.getByTestId('search-skeleton')).opacity).toBe('1'),
+    );
   },
 };
 
@@ -274,7 +286,47 @@ export const LandmarksFailed: Story = {
     const canvas = await typeIn(canvasElement, 'cubao');
     await userEvent.click(await canvas.findByRole('button', { name: 'Try again' }));
     await expect(args.loadLandmarks).toHaveBeenCalledTimes(2);
+    await expect(await canvas.findByText(/^Places couldn’t load\./)).toBeVisible();
+    await expect(canvas.queryByTestId('search-skeleton')).toBeNull();
+    await expect(canvas.getByRole('listbox')).toHaveAttribute('aria-busy', 'false');
     await expect(canvas.getByRole('group', { name: 'Hintuans & stations' })).toBeVisible();
+  },
+};
+
+let failStreets: () => void = NOTHING;
+
+/** A street file that fails while its group is open alone: said there too, with Try again. */
+export const FailedInViewAll: Story = {
+  args: {
+    loadLandmarks: () =>
+      Promise.resolve({
+        ...STORY_LANDMARKS,
+        landmarks: ['East', 'West', 'North', 'South'].map((side) => ({
+          id: side,
+          name: `Aurora ${side}`,
+          kind: 'barangay' as const,
+          point: [121.0566, 14.6218] as const,
+          reach: [[121.0566, 14.6218]] as const,
+          aliases: [],
+        })),
+      }),
+    streets: {
+      ...STORY_STREETS,
+      file: () =>
+        new Promise((_, reject) => {
+          failStreets = () => reject(new Error('offline'));
+        }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await typeIn(canvasElement, 'aurora');
+    await userEvent.click(await canvas.findByRole('button', { name: /^View all \(4\) areas/ }));
+    await expect(canvas.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await waitFor(() => expect(failStreets).not.toBe(NOTHING));
+    failStreets();
+    await expect(await canvas.findByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Back to Results' })).toBeVisible();
+    await expect(canvas.getAllByRole('option')).toHaveLength(4);
   },
 };
 
@@ -283,6 +335,6 @@ export const StreetsFailed: Story = {
   args: { streets: { ...STORY_STREETS, file: () => Promise.reject(new Error('offline')) } },
   play: async ({ canvasElement }) => {
     const canvas = await typeIn(canvasElement, 'aurora');
-    await expect(await canvas.findByText(/The streets didn’t load\./)).toBeVisible();
+    await expect(await canvas.findByText(/^Places couldn’t load\./)).toBeVisible();
   },
 };

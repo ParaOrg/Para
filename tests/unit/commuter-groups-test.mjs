@@ -283,10 +283,10 @@ test('a screen reader hears the count, then each row by its group', () => {
   const said = (facts) =>
     announce({
       isOpen: true,
-      emptyMessage: '',
+      unmatched: '',
       count: 0,
       activePlace: '',
-      hasFailed: false,
+      isFailureSaid: false,
       landmark: null,
       nearCount: 0,
       ...facts,
@@ -294,11 +294,6 @@ test('a screen reader hears the count, then each row by its group', () => {
   assert.equal(said({ count: 12 }), '12 results');
   assert.equal(said({ count: 1 }), '1 result');
   assert.equal(said({ count: 12, activePlace: 'Routes, 1 of 4' }), 'Routes, 1 of 4');
-  assert.equal(said({ emptyMessage: 'No place called ‘x’ yet' }), 'No place called ‘x’ yet');
-  assert.equal(
-    said({ count: 2, hasFailed: true }),
-    '2 results. Landmarks didn’t load; Try again is below.',
-  );
 });
 
 test('a route picked in search is listed both its ways, under the place each leaves from', () => {

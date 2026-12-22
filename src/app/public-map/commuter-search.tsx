@@ -1,6 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { Suspense } from 'react';
 
+import { isLocationGranted } from '@/features/locator';
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
@@ -22,8 +23,11 @@ interface CommuterSearchProps {
   hotspots: ReturnType<typeof useSavedHotspots>;
   /** What a pick opens: a place's card, a route's cards, a trip near a landmark. */
   routeCards: ReturnType<typeof usePublicRouteCards>;
-  /** Where the commuter is: read now, and the first fix since location came on (useCommuterWhere). */
-  where: { now: () => LngLat | null; fix: LngLat | null };
+  /**
+   * Where the commuter is: read now, and the first fix since location came on (useCommuterWhere);
+   * and asking for it, as the locate button does.
+   */
+  where: { now: () => LngLat | null; fix: LngLat | null; turnOn: () => void };
   /** The notices the wide map's panel steps down under (Notices). */
   notices: { isUnderUpdate: boolean; isUnderOfflinePill: boolean };
 }
@@ -71,6 +75,7 @@ export function CommuterSearch({
             links={hotspots.links}
             whereNow={where.now}
             whereFix={where.fix}
+            location={{ isGranted: isLocationGranted, turnOn: where.turnOn }}
             onPick={(hotspot) => camera.openPlace(hotspot.id)}
             onPickRoute={handlePickRoute}
             onCloseCards={cards.closeAll}

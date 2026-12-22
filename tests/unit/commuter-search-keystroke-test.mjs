@@ -110,6 +110,7 @@ async function searching() {
       query,
       rows: found.rows,
       isStillLooking: found.isStillLooking,
+      hasFailedFor: found.hasFailedFor,
       directions: DIRECTIONS,
       hotspots: HOTSPOTS,
       modePicks: NO_PICKS,

@@ -98,7 +98,7 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
     },
     /** A pick made: the sheet goes back down, the phone's keyboard with it. */
     afterPick: () => lower(isFloating ? 'keep' : 'blur'),
-    /** "‹ Results": a phone's sheet raised again over the list, its text kept. */
+    /** "‹ Results", or a chip under "No place called…": a phone's sheet raised again. */
     raiseAgain: () => {
       if (!isFloating) setRaised({ snap: raisedSnapOn(host.current) });
     },

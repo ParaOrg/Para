@@ -6,8 +6,8 @@ import { LandmarkPin } from '@/features/routes/map/landmark-pin';
 import { centerOf } from '@/features/routes/map/look-at';
 import { AreaBoundary } from '@/features/routes/search/area-boundary';
 import { BeforeTyping } from '@/features/routes/search/before-typing';
+import { LocationOffPill } from '@/features/routes/search/location-off-pill';
 import { resultId } from '@/features/routes/search/result-id';
-import { announce } from '@/features/routes/search/search-announcement';
 import { useBeforeTyping } from '@/features/routes/search/use-before-typing';
 import { useRecentPicks } from '@/features/routes/search/use-recent-picks';
 import type { LngLat } from '@/shared/utils/geo';
@@ -17,10 +17,12 @@ import { ResultsSheetHead } from './results-sheet-head';
 import { TypedResults } from './typed-results';
 import { useBackToResults } from './use-back-to-results';
 import { useClosingList } from './use-closing-list';
+import { useLocationOffPill } from './use-location-off-pill';
 import { usePagePlaceSearch, type PagePlaceSearchInputs } from './use-page-place-search';
 import { useSearchAnswer } from './use-search-answer';
 import type { SearchField } from './use-search-field';
 import { useSearchFocus } from './use-search-focus';
+import { useSearchNotice } from './use-search-notice';
 
 interface SearchResultsPartProps extends PagePlaceSearchInputs {
   map: MapLibreMap | null;
@@ -30,26 +32,28 @@ interface SearchResultsPartProps extends PagePlaceSearchInputs {
   search: SearchField;
   /** The commuter's first fix since location came on (useCommuterWhere); null with it off. */
   whereFix: LngLat | null;
+  /** Whether the browser already allows location, and asking for it as the locate button does. */
+  location: { isGranted: () => Promise<boolean>; turnOn: () => void };
   /** "‹ Results": the picked route's cards closed. */
   onCloseCards: () => void;
 }
 
 /**
  * The commuter's search behind the field, fetched on the field's first focus: with nothing typed
- * the chips and Recents (BeforeTyping), then the results in their groups (TypedResults), drawn in
+ * the chips and Recents (BeforeTyping), "Location is off" over them once a visit, then the results in their groups (TypedResults), drawn in
  * the first card's place (the page's `bodyAt`: a phone's raised sheet, the wide map's panel).
  * Escape closes the list, a second empties the field. A route picked puts the list away for its
  * cards, whose "‹ Results" is drawn here too (`headAt`). A landmark's pin, an area's outline with
  * "Hide boundary" and the street's camera are drawn on the map.
  */
 export function SearchResultsPart(props: SearchResultsPartProps) {
-  const { map, isUnderUpdate, search, whereFix, onCloseCards, ...inputs } = props;
+  const { map, isUnderUpdate, search, whereFix, location, onCloseCards, ...inputs } = props;
   const { query, bodyAt, fieldRef, isFloating } = search;
   const [routeName, setRouteName] = useState('');
   const recents = useRecentPicks(inputs.hotspots, inputs.directions);
   const focus = useSearchFocus(fieldRef, bodyAt);
   const list = useClosingList(query, focus.presses);
-  const { found, results, area, streets, pick } = usePagePlaceSearch(map, search, inputs, {
+  const { found, results, area, pick } = usePagePlaceSearch(map, search, inputs, {
     onPicked: recents.remember,
     onRoutePicked: ({ name }) => {
       setRouteName(name);
@@ -59,6 +63,7 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
   const { landmark } = found;
   const isOpen = query.trim() !== '';
   const back = useBackToResults(search);
+  const focusField = () => fieldRef.current?.focus();
   const typing = useBeforeTyping({
     query,
     // A phone's chips and Recents are the raised sheet's; a wide map's, the focused field's.
@@ -73,15 +78,10 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
     whereFix,
     canListNear: map !== null || whereFix !== null,
     onPick: pick,
-    focusField: () => fieldRef.current?.focus(),
+    focusField,
   });
-  // A source still loading or failed says so under the rows, even with none listed yet.
-  const streetsNow = { ...streets, status: streets.statusFor?.(query) ?? streets.status };
-  const isSourcePending = [found.landmarks.state, area.areas, streetsNow].some(
-    ({ status }) => status !== 'ready',
-  );
-  const isListUp =
-    isOpen && list.isListShown && (results.hasList || isSourcePending || !!results.emptyMessage);
+  const isPillShown = useLocationOffPill(typing.isShown, whereFix !== null, location.isGranted);
+  const isListUp = isOpen && list.isListShown;
   const typedListId = isListUp && results.hasList ? results.listId : undefined;
   const listId = typing.isShown ? typing.shownListId : typedListId;
   const activeAt = typing.isShown ? typing.activeIndex : results.activeIndex;
@@ -108,25 +108,26 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
       : resultId(typing.listId, 0);
     back.goBack(rowId, isFromKeyboard);
   };
-  const announcement = announce({
+  const notice = useSearchNotice({
+    typing,
+    isLocationOffShown: isPillShown,
+    hasFailed: isListUp && results.hasFailed,
+    isFailureShown: results.outcome === 'failed',
     // Put away for a route's cards, the list says nothing, though the text stays.
-    isOpen: isListUp,
-    emptyMessage: results.emptyMessage,
-    count: results.count,
-    activePlace: results.activePlace,
-    hasFailed: found.landmarks.state.status === 'failed',
-    landmark,
-    nearCount: found.near.length,
+    results: { ...results, isOpen: isListUp, landmark, nearCount: found.near.length },
   });
 
   const body = typing.isShown ? (
-    <BeforeTyping typing={typing} />
+    <>
+      {isPillShown && <LocationOffPill onTurnOn={location.turnOn} onFocusField={focusField} />}
+      <BeforeTyping typing={typing} />
+    </>
   ) : (
     <TypedResults
       search={search}
       placeSearch={{ found, results, area }}
-      streets={streetsNow}
       isListUp={isListUp}
+      chips={typing}
     />
   );
   return (
@@ -142,7 +143,7 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
       </BoundarySpot>
       {/* Mounted while the search is, so a screen reader hears its text change. */}
       <p role="status" className="sr-only">
-        {typing.isShown ? typing.notice : announcement}
+        {notice}
       </p>
     </>
   );
