@@ -1,13 +1,13 @@
 import { useRef } from 'react';
 
 import { useIsWhatsNewOpen } from '@/features/published-map';
-import { useMapCredits } from '@/features/routes/map/use-map-credits';
 import { APP_TAB_HREF, APP_TAB_LABEL, APP_TABS } from '@/shared/config/app-tabs';
 import { AppTabIcon } from '@/shared/ui/app-tab-icon';
 import { TabBar, type TabBarItem } from '@/shared/ui/tab-bar';
 
 import { isContributorPageOn } from './contributor-page-hosts';
 import { PublicMapApp } from './public-map-app';
+import { usePublicMapCredits } from './use-public-map-credits';
 
 /** Map is this page; Record and Account are the contributor page's (APP_TAB_HREF). */
 const TABS: readonly TabBarItem[] = APP_TABS.map((tab) => ({
@@ -35,7 +35,7 @@ const HAS_TABS =
  */
 export function PublicMapWithTabs() {
   const mapBox = useRef<HTMLDivElement>(null);
-  const credits = useMapCredits(mapBox);
+  const credits = usePublicMapCredits(mapBox);
   const isWhatsNewOpen = useIsWhatsNewOpen();
   return (
     <div className="flex h-full flex-col bg-surface">

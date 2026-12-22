@@ -8,6 +8,8 @@ export interface MapCredit {
   href: string;
   /** A credit the licences ask for, which the map's corner shows too; not a link to act on. */
   isCredit: boolean;
+  /** What the map itself is drawn from: in sight on the public map as it opens (credits-line.ts). */
+  isOnOpeningLine?: true;
 }
 
 /**
@@ -27,18 +29,21 @@ export function mapCredits(basemapHost: string): readonly MapCredit[] {
       description: 'Jeepney, bus and train routes, drawn by Para’s riders',
       href: 'https://github.com/ParaOrg/Para#data-and-licence',
       isCredit: true,
+      isOnOpeningLine: true,
     },
     {
       title: '© OpenStreetMap contributors',
       description: 'Streets, places and buildings',
       href: 'https://www.openstreetmap.org/copyright',
       isCredit: true,
+      isOnOpeningLine: true,
     },
     {
       title: isOpenFreeMap ? 'OpenFreeMap' : '© OpenMapTiles',
       description: 'How the map is drawn and styled',
       href: isOpenFreeMap ? 'https://openfreemap.org' : 'https://openmaptiles.org',
       isCredit: true,
+      isOnOpeningLine: true,
     },
     {
       title: 'OSRM',

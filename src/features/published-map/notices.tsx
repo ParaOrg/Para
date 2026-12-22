@@ -35,7 +35,7 @@ export function Notices({ offline, age, needRefresh, onUpdate, onLater }: Notice
       {/*
         Honesty about age. With no signal, or a network too slow to answer in
         time, the map is whatever the phone kept, and the date comes from inside
-        the file itself, so it is exact. It sits bottom left over the map's ⓘ on a
+        the file itself, so it is exact. It sits bottom left on a
         phone, top left on a wide map.
       */}
       {(offline || age.stale) && (
