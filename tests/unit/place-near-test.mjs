@@ -230,8 +230,8 @@ test('an area with nothing inside lists what is near its edge, nearest first, no
       said(near),
       [
         ['At the edge', 'Hintuan', 1],
-        ['In the hole', 'Hintuan · 400 m away', 1],
-        ['Within reach', 'Hintuan · 580 m away', 1],
+        ['In the hole', 'Hintuan · 400 m from its edge', 1],
+        ['Within reach', 'Hintuan · 580 m from its edge', 1],
       ],
       kind,
     );
@@ -272,7 +272,7 @@ test('over the published map, Quezon City lists the hintuans inside it', () => {
   const directionsAt = directionsAtHotspots(directions, links);
   const near = hintuansNearPlace(areaRow(city), hotspots, directionsAt, [], geometry);
   assert.ok(near.length > 0);
-  assert.ok(near.every(({ detail }) => !detail.includes('away')));
+  assert.ok(near.every(({ detail }) => !/away|edge/.test(detail)));
 });
 
 test('a street’s routes near wait for the landmark file, and are not "none" once it failed', () => {

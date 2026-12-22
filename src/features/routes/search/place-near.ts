@@ -33,7 +33,7 @@ export interface PlaceNear {
   id: string;
   icon: SearchIconKind;
   name: string;
-  /** "Hintuan · 90 m away"; the kind alone for the place's own, or one inside the area. */
+  /** "Hintuan · 90 m away", or by an area "50 m from its edge"; the kind alone for the place's own, or one inside the area. */
   detail: string;
   /** By name, each once whichever ways round stop there. */
   routes: NearRoute[];
@@ -105,7 +105,7 @@ function byOutline(
 /**
  * The hintuans and terminals near a picked place with a route to open, nearest first
  * (routesNearHere), a Para place's own boxes before any other. An area lists by its `outline`
- * (byOutline), so a distance is from its edge; from its point only with no outline to go by. The
+ * (byOutline), so a distance is said from its edge; from its point only with no outline to go by. The
  * place's own boxes and what is in the area say their kind alone; a landmark or a street has none,
  * so all say how far, one at its very point too. A hintuan's boxes on both sides of the road are
  * one, as the map labels them (labelGroups).
@@ -121,6 +121,7 @@ export function hintuansNearPlace(
   const idsAt = (id: string) => drawnAt(id).map((direction) => direction.id);
   const own = ownBoxes(row, hotspots);
   const canHold = outline !== null || own.length > 0;
+  const fromWhere = outline ? 'from its edge' : 'away';
   const near = outline
     ? byOutline(outline, hotspots, ({ id }) => idsAt(id).length > 0)
     : routesNearHere(reachOf(row, own, landmarks), hotspots, idsAt);
@@ -135,7 +136,8 @@ export function hintuansNearPlace(
         id: hotspot.id,
         icon: boxIcon(hotspot),
         name,
-        detail: canHold && distanceM === 0 ? kind : `${kind} · ${roundedWalkM(distanceM)} m away`,
+        detail:
+          canHold && distanceM === 0 ? kind : `${kind} · ${roundedWalkM(distanceM)} m ${fromWhere}`,
         routes: routesOf(ids.flatMap(drawnAt)),
       },
     ];
