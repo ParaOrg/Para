@@ -1,14 +1,16 @@
 # 03: The page's reporter
 
-Status: needs-info (owner: where do the reporter's 1 kB and 04's map watching go? `../spec.md`, owner question 1)
+Status: ready-for-agent
 Type: task
 Who: Opus
-Blocked by: 02; owner question 1
-Launch: needed. Reaches `main` only once owner question 2 is answered and the privacy text names error reports
+Blocked by: 02
+Launch: needed. Reaches `main` before Coming soon lifts, once the privacy text names error reports (the owner, 2026-12-22)
 
-## The question for the owner
+## The owner's answer (2026-12-22)
 
-The reporter is about 1 kB gzipped and must arrive with the page's first script; 04's map watching adds a few hundred bytes. Staging's build of 2026-12-21 left 0.5 kB in the `shared` chunk (79.5 of 80) and 0.8 kB in the 420 kB budget (419.2 of 420). Put both in a chunk of their own, loaded with the page's first script and capped at 2 kB, outside the 420 (recommended), raise `shared` to 81.5 and the total to 421.5, or win the bytes back first? Once answered, this is `ready-for-agent` with step 5 below set to the answer.
+**A chunk of its own**, loaded with the page's first script and capped at 2 kB gzipped, 04's bytes counted in it: step 5's A. The question was:
+
+The reporter is about 1 kB gzipped and must arrive with the page's first script; 04's map watching adds a few hundred bytes. Staging's build of 2026-12-21 left 0.5 kB in the `shared` chunk (79.5 of 80) and 0.8 kB in the 420 kB budget (419.2 of 420). Put both in a chunk of their own, loaded with the page's first script and capped at 2 kB, outside the 420 (recommended), raise `shared` to 81.5 and the total to 421.5, or win the bytes back first?
 
 ## What to build
 
@@ -19,14 +21,14 @@ The module that catches what fails on a page and sends it to `/api/errors`, star
    - `startErrorReports(page)`: does nothing in development or where `reportChannelOf(location.hostname)` (02) is null. Otherwise listens to `window`'s `error` and `unhandledrejection`, and to `vite:preloadError` (kind `preload`: a chunk fetched on demand that is gone, as after a release). It doesn't call `preventDefault` on that event, so Vite's own handling is unchanged. No sampling: every visit reports (the spec's "Cost").
    - `reportError(error, kind)`: for the error boundary, the map (ticket 04) and the errors the code catches itself (ticket 07). A no-op until started.
    - An error's `name` that is not an identifier (02's pattern) is sent as `Error`, so a note never fails the Worker's shape for its name.
-   - Each failure: dropped if `isForeignError`; else scrubbed with `src/shared/utils/error-scrub.ts`; deduped by kind, name and message (count up, at most 10 different a visit); queued with the device class (pixel ratio, `(pointer: coarse)`, `navigator.deviceMemory` bucket, `(display-mode: standalone)`), the build, the page and the seconds since the page opened.
+   - Each failure: dropped if `isForeignError`; else scrubbed with `src/shared/utils/error-scrub.ts` and `error-stack.ts`; deduped by kind, name and message (count up, at most 10 different a visit); queued with the device class (pixel ratio, `(pointer: coarse)`, `navigator.deviceMemory` bucket, `(display-mode: standalone)`), the build, the page and the seconds since the page opened.
    - Sending: the spec's rules (5 s after the first, and on `visibilitychange` hidden and `pagehide`; at most 3 sends; `sendBeacon` with a string to the same origin's `/api/errors`, else `fetch` with `keepalive`; no retries; nothing stored).
    - Packing: a batch takes notes, at most 5, while its JSON stays under 8,000 bytes as UTF-8 (`TextEncoder`); the rest wait for the next send. A note too big on its own has its stack cut, then its message, until it fits. Why packing and not a 16 KB cap: the spec's "Packs".
    - Imports `errorReportBatchSchema`'s types with `import type` only: no Zod at run time here. No user-agent parsing on the phone.
    - It must never throw, and never report its own failure (a guard against a loop).
 3. **The error boundary,** `src/shared/ui/error-boundary.tsx`: `componentDidCatch` also calls `reportError(error, 'boundary')`. The console line and `onCatch` stay as they are.
 4. **The two launch pages:** `src/app/public-map/start-error-reports.ts` and `src/app/studio/start-error-reports.ts`, one line each (`startErrorReports('public-map')`, `startErrorReports('studio')`), are the **first import** of their page's `main.tsx`, a side-effect import above `react`'s, so the listeners are on before any other module of the page runs (ES modules run in import order). Check that `import-x/order` leaves it first (it ignores side-effect imports by default) and say so in the PR; if it doesn't, a single-line disable with its reason, as `.claude/CLAUDE.md` allows. Not the contributor page (off in production for launch, the owner, 2026-12-22) and not its APK build: ticket 06.
-5. **The weight,** as the owner answers question 1. For A: a manual chunk `error-reports` in `vite.config.ts`, above `shared` in the groups and kept out of `shared`'s test, with a check in `scripts/checks/build/` that it is named, loaded by the public page with its first script, holds only the reporter, the scrub, the channel and (from 04) the graphics family and the map's failure watching, and is under 2 kB gzipped (the shape of `route-cards-weight.mjs`). For B: raise `SHARED_MAX_GZ_KB` and `shared`'s `maxGzKb` by 1.5 with a dated line in `build-weight.mjs`'s comment, as the 420 raise has. Either way the PR says the public page's first-load gzipped sizes before and after, from CI's build log.
+5. **The weight,** as the owner answered (A): a manual chunk `error-reports` in `vite.config.ts`, above `shared` in the groups and kept out of `shared`'s test, with a check in `scripts/checks/build/` that it is named, loaded by the public page with its first script, holds only the reporter, the scrub, the channel and (from 04) the graphics family and the map's failure watching, and is under 2 kB gzipped (the shape of `route-cards-weight.mjs`). The PR says the public page's first-load gzipped sizes before and after, from CI's build log.
 
 ## Rules
 
@@ -44,6 +46,6 @@ The module that catches what fails on a page and sends it to `/api/errors`, star
 
 - Light checks here; `npm run check` and the browser suites on CI pass, and the PR says the public page's first-load sizes before and after.
 - On the PR's Preview: throw from the console (`setTimeout(() => { throw new Error('error report check 1234.56789') })`), hide the tab, and the request to `/api/errors` carries `<n>` in place of the number and nothing else from the page; it answers 204. The same on the Preview's `/studio/`.
-- Before this reaches `main`: the owner's answer to question 2, and the privacy paragraph in the policy (launch-v1 02). Ask the coordinator.
+- Before this reaches `main`: the privacy paragraph in the policy (launch-v1 02). Ask the coordinator. The owner answered on 2026-12-22 that it is released before the lift.
 
 ## Comments

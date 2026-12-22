@@ -23,3 +23,7 @@ Blocked by: [ready-for-100k 06](../../ready-for-100k/issues/06-privacy-policy-dr
 - The pages answer 200 on staging, and on `para.ph` once Coming soon lifts.
 
 ## Comments
+
+- 2026-12-22, error-reports 01: error reports ship before launch, so `/privacy` must carry this paragraph, or the owner's own words for it, checked against the table in [the error reports' spec](../../error-reports/spec.md) ("The promise"):
+
+  > **Error reports.** When something goes wrong in Para (the map fails to load, or a screen stops working), the app sends Para a short, anonymous report so we can fix it: what went wrong, which page, the app's version, the type of browser and system, and a rough description of the device (such as screen sharpness, whether it has a touchscreen, and whether the page was zoomed). It never includes your location, the routes or places you looked at, anything you typed, or anything that identifies you or your phone. Your IP address is used only to stop too many reports from one place; Para doesn't store it. Reports are kept for three months by Cloudflare, which hosts Para. When an error happens often, its report, with anything that could identify a person already removed, becomes a public issue in Para's open-source repository on GitHub, where it stays for good.

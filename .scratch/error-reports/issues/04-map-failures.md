@@ -3,7 +3,7 @@
 Status: ready-for-agent
 Type: task
 Who: Opus
-Blocked by: 03 (and so owner question 1, the weight budget, which covers this ticket's bytes too)
+Blocked by: 03 (its 2 kB chunk holds this ticket's bytes too: the owner, 2026-12-22)
 Launch: needed (the blank map is the case the plan exists for). Reaches `main` with 03 or after it
 
 ## What to build
@@ -36,7 +36,7 @@ The map view already has the places these failures surface: the `catch` around m
 
 ## Acceptance checks
 
-- Light checks here; `npm run check` on CI passes; the sizes stay inside the owner's answer to question 1: for A, the `error-reports` chunk under its 2 kB cap and `shared` gaining under 0.1 kB for the one call; for B, under the raised budgets. Say the numbers in the PR.
+- Light checks here; `npm run check` on CI passes; the sizes stay inside the owner's answer of 2026-12-22: the `error-reports` chunk under its 2 kB cap, and `shared` gaining under 0.1 kB for the one call. Say the numbers in the PR.
 - On the PR's Preview, in Chrome's console: `document.querySelector('canvas.maplibregl-canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()` (the canvas hands back the map's own context), wait 10 s, hide the tab: one `webgl-lost` note is sent. Run the same with `.restoreContext()` 2 s later: nothing is sent.
 
 ## Comments
