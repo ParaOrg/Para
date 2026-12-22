@@ -6245,13 +6245,16 @@ if (runsPart(2) && !isPlaceSearchShown) {
 if (runsPart(2) && isPlaceSearchShown) {
   // A picked place's card, named for it.
   const placeCard = (name) => page.getByRole('dialog', { name, exact: true });
-  // A landmark's row: in Places, or in Areas & streets for a barangay; never a hintuan's.
-  const landmarkRow = (name) =>
-    page
+  // A landmark's row: in Places, or in Areas & streets for a barangay; never a hintuan's. By its
+  // whole name: "Batis" also finds "Barangay Batis Chapel", which is listed above it.
+  const landmarkRow = (name) => {
+    const whole = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+    return page
       .getByRole('group', { name: /^(Places|Areas & streets)$/ })
       .getByRole('option')
-      .filter({ hasText: name })
+      .filter({ has: page.locator('span', { hasText: whole }) })
       .first();
+  };
   {
     const file = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
     const named = new Map();
