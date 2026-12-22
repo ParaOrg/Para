@@ -185,6 +185,12 @@ test('a direction’s own start and end are stops whichever bound they say', () 
   const end = box('stop', [0, 990], { bound: 'Southbound' });
   assert.notEqual(stopsAt(line, end, { end }), null);
   assert.equal(stopsAt(line, end), null, 'another route going north past it');
+  // Pasay Road → MCU leaves its own box going south, and comes back past it north: it starts there all the same.
+  const back = road([0, 0], [0, -400], [6, -400], [6, 900]);
+  const start = { ...START, bound: 'Northbound' };
+  const ends = { from: start, to: box('end', [6, 900], { kind: 'terminal' }) };
+  const own = { ...start, kind: 'hintuan' };
+  assert.equal(hintuansAlong(back, [own], { mode: 'jeepney' }, ends)[0].index, 0);
 });
 
 test('a loop goes the way it was drawn, has no whole direction, and a terminal on it follows the rule', () => {

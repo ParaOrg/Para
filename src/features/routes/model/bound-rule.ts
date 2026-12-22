@@ -34,10 +34,10 @@ export function ridingOf(
 
 /**
  * Where a direction stops at a box its line passes, `first` being where it
- * first passes it (passIndex): `first` itself for a box with no bound; for
- * one with a bound, the first pass that goes the box's way, else the first
- * that is unclear, and -1 when every pass goes the other way. The box the
- * direction leaves from or goes to is a stop whichever way its line runs.
+ * first passes it (passIndex): `first` itself for a box with no bound, and for
+ * the box the direction leaves from or goes to, a stop whichever way its line
+ * runs; for any other, the first pass that goes the box's way, else the first
+ * that is unclear, and -1 when every pass goes the other way.
  */
 export function boundIndex(
   line: readonly LngLat[],
@@ -48,7 +48,8 @@ export function boundIndex(
   ends: TravelEnds | undefined,
 ): number {
   const { bound } = box;
-  if (!bound || first < 0) return first;
+  const isOwnEnd = box.id === ends?.from?.id || box.id === ends?.to?.id;
+  if (!bound || first < 0 || isOwnEnd) return first;
   const along = lineMetres(line);
   const walked = passesAlong(line, ring);
   // The walk goes a metre at a time, so it can miss a corner that passIndex, which is exact, finds.
@@ -57,9 +58,8 @@ export function boundIndex(
     : [{ from: along[first], to: along[first + 1] ?? along[first] }];
   const riding = ridingOf(line, route, ends);
   const ways = passes.map((pass) => wayPast(line, pass, bound, riding));
-  const isOwnEnd = box.id === ends?.from?.id || box.id === ends?.to?.id;
   const goesItsWay = ways.indexOf('its-way');
   const pass = goesItsWay >= 0 ? goesItsWay : ways.indexOf('unclear');
-  if (pass < 0) return isOwnEnd ? first : -1;
+  if (pass < 0) return -1;
   return pass === 0 ? first : segmentAt(along, passes[pass].from);
 }
