@@ -104,7 +104,7 @@ export const Street: Story = {
   args: { name: 'España Boulevard', detail: 'Street · Sampaloc, Manila' },
 };
 
-/** A barangay with no hintuan inside it: those near its point, each with its distance. */
+/** A barangay with no hintuan inside it: those near its edge, each with its distance from it. */
 export const Barangay: Story = {
   args: { name: 'Sampaloc', detail: 'Barangay · Manila', near: [LERMA] },
 };

@@ -1,6 +1,6 @@
 import type { BBox, LngLat } from '@/shared/utils/geo';
 
-import { hotspotsInside } from './area-hotspots';
+import { hotspotsInside, hotspotsNearEdge } from './area-hotspots';
 import { boxKindWords } from './area-words';
 import { boxIcon } from './commuter-row-facts';
 import type { SearchIconKind } from './search-row-facts-type';
@@ -88,10 +88,27 @@ function routesOf(directions: readonly Direction[]): NearRoute[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** An area's hotspots with a route: those inside it by name, or with none, those near its edge. */
+function byOutline(
+  outline: AreaOutlineGeometry,
+  hotspots: readonly Hotspot[],
+  isServed: (hotspot: Hotspot) => boolean,
+) {
+  const inside = hotspotsInside(outline, hotspots).filter(isServed);
+  if (inside.length === 0)
+    return hotspotsNearEdge(outline, hotspots).filter(({ hotspot }) => isServed(hotspot));
+  return inside
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((hotspot) => ({ hotspot, distanceM: 0 }));
+}
+
 /**
  * The hintuans and terminals near a picked place with a route to open, nearest first
- * (routesNearHere), a Para place's own boxes before any other. An area lists those inside
- * its `outline`, by name; with none inside, those near its point. A hintuan's boxes on both sides of the road are one, as the map labels them (labelGroups).
+ * (routesNearHere), a Para place's own boxes before any other. An area lists by its `outline`
+ * (byOutline), so a distance is from its edge; from its point only with no outline to go by. The
+ * place's own boxes and what is in the area say their kind alone; a landmark or a street has none,
+ * so all say how far, one at its very point too. A hintuan's boxes on both sides of the road are
+ * one, as the map labels them (labelGroups).
  */
 export function hintuansNearPlace(
   row: SearchRow,
@@ -103,14 +120,10 @@ export function hintuansNearPlace(
   const drawnAt = (id: string) => directionsAt(id).filter(isDrawn);
   const idsAt = (id: string) => drawnAt(id).map((direction) => direction.id);
   const own = ownBoxes(row, hotspots);
-  const inside = (outline ? hotspotsInside(outline, hotspots) : [])
-    .filter(({ id }) => idsAt(id).length > 0)
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const idsWithin = new Set([...own, ...inside].map(({ id }) => id));
-  const near =
-    inside.length > 0
-      ? inside.map((hotspot) => ({ hotspot, distanceM: 0 }))
-      : routesNearHere(reachOf(row, own, landmarks), hotspots, idsAt);
+  const canHold = outline !== null || own.length > 0;
+  const near = outline
+    ? byOutline(outline, hotspots, ({ id }) => idsAt(id).length > 0)
+    : routesNearHere(reachOf(row, own, landmarks), hotspots, idsAt);
   return labelGroups(near.map(({ hotspot }) => hotspot)).flatMap(({ ids, name }) => {
     // Nearest first, so a group's first box is its nearest.
     const nearest = near.find(({ hotspot }) => ids.includes(hotspot.id));
@@ -122,9 +135,7 @@ export function hintuansNearPlace(
         id: hotspot.id,
         icon: boxIcon(hotspot),
         name,
-        detail: ids.some((id) => idsWithin.has(id))
-          ? kind
-          : `${kind} · ${roundedWalkM(distanceM)} m away`,
+        detail: canHold && distanceM === 0 ? kind : `${kind} · ${roundedWalkM(distanceM)} m away`,
         routes: routesOf(ids.flatMap(drawnAt)),
       },
     ];

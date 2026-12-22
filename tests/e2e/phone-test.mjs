@@ -6335,7 +6335,8 @@ if (runsPart(2) && isPlaceSearchShown) {
   // ------------------------------- 6c. the place card's routes near here
   // The card lists the hintuans near a picked place with their routes (commuter search, ticket
   // 08): a route's name opens its cards, and "‹ Results" over them goes back to the results. Today's
-  // landmark file, the made-up map's hintuans: the landmark nearest any of them, within 400 m.
+  // landmark file, the made-up map's hintuans: the landmark nearest any of them, within 400 m. Not a
+  // barangay: it is searched as an area, and a hintuan inside an area says no distance.
   {
     const file = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
     const named = new Map();
@@ -6347,7 +6348,7 @@ if (runsPart(2) && isPlaceSearchShown) {
       return 6371000 * Math.hypot(x, (by - ay) * k);
     };
     const nearest = file.landmarks
-      .filter((l) => named.get(l.name) === 1 && l.kind !== 'street')
+      .filter((l) => named.get(l.name) === 1 && l.kind !== 'street' && l.kind !== 'barangay')
       .map((l) => ({
         l,
         d: Math.min(...hintuans.map((h) => metres(l.point, h.point.coordinates))),
