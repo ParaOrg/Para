@@ -5,6 +5,7 @@ import { boxIcon } from './commuter-row-facts';
 import type { SearchIconKind } from './search-row-facts-type';
 import { boxToOpen, type SearchRow } from './search-rows';
 import { reachOfSpot } from './street-rows';
+import type { LandmarksState } from './use-landmarks';
 import type { Hotspot } from '../model/hotspots';
 import { routesNearHere, type HintuanNearHere } from '../model/landmark-search';
 import type { FoldedLandmark } from '../model/para-place-names';
@@ -33,6 +34,21 @@ export interface PlaceNear {
   detail: string;
   /** By name, each once whichever ways round stop there. */
   routes: NearRoute[];
+}
+
+/**
+ * Whether the routes near a place can be told yet: not before the map's own routes are in, nor, for
+ * a street, before the landmark file, which has the points along it. That file failed, a street is
+ * looked for from its one point, so finding none there is no "none".
+ */
+export function nearStateOf(
+  row: SearchRow,
+  hasRoutes: boolean,
+  landmarks: LandmarksState['status'],
+): 'waiting' | 'incomplete' | 'whole' {
+  if (!hasRoutes) return 'waiting';
+  if (row.type !== 'spot' || landmarks === 'ready') return 'whole';
+  return landmarks === 'failed' ? 'incomplete' : 'waiting';
 }
 
 /** Where a picked place is: its point, for the pin, and an area's or a street's box to fit. */

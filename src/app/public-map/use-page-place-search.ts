@@ -6,7 +6,7 @@ import type { ModePicks } from '@/features/routes/model/mode-filter';
 import type { Direction } from '@/features/routes/model/routes';
 import type { CommuterResult } from '@/features/routes/search/commuter-groups';
 import { commuterRowFacts } from '@/features/routes/search/commuter-row-facts';
-import { hintuansNearPlace, placeSpot } from '@/features/routes/search/place-near';
+import { hintuansNearPlace, nearStateOf, placeSpot } from '@/features/routes/search/place-near';
 import type { RouteMatch } from '@/features/routes/search/route-search';
 import type { SearchRow } from '@/features/routes/search/search-rows';
 import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
@@ -88,18 +88,18 @@ export function usePagePlaceSearch(
     onPick: pick,
     onEscape: found.handleEscape,
   });
-  const { state } = found.landmarks;
-  const landmarks = state.status === 'ready' ? state.landmarks.landmarks : [];
-  return {
-    found,
-    results,
-    area,
-    pick,
-    pickRoute,
-    /** The hintuans near a picked place; null until the map's own routes are in, not "none". */
-    nearPlace: (row: SearchRow) =>
-      inputs.directions.length > 0
-        ? hintuansNearPlace(row, inputs.hotspots, found.directionsAt, landmarks)
-        : null,
+  /** The hintuans near a picked place: null while they can't be told yet, and what asks again. */
+  const nearPlace = (row: SearchRow) => {
+    const { state, retry } = found.landmarks;
+    const landmarks = state.status === 'ready' ? state.landmarks.landmarks : [];
+    const nearState = nearStateOf(row, inputs.directions.length > 0, state.status);
+    return {
+      near:
+        nearState === 'waiting'
+          ? null
+          : hintuansNearPlace(row, inputs.hotspots, found.directionsAt, landmarks),
+      onRetry: nearState === 'incomplete' ? retry : undefined,
+    };
   };
+  return { found, results, area, pick, pickRoute, nearPlace };
 }

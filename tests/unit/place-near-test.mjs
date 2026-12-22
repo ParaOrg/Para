@@ -6,7 +6,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { searchableLandmarks } from '../../src/features/routes/model/landmark-search.ts';
-import { hintuansNearPlace, placeSpot } from '../../src/features/routes/search/place-near.ts';
+import {
+  hintuansNearPlace,
+  nearStateOf,
+  placeSpot,
+} from '../../src/features/routes/search/place-near.ts';
 import { rowOfChipPlace } from '../../src/features/routes/search/search-chips.ts';
 
 const AT = [121, 14.6];
@@ -127,4 +131,15 @@ test('an area is pinned at its own point and fitted by its box', () => {
   assert.deepEqual(said(hintuansNearPlace(row, [box('Near', 88)], at({ Near: [THERE] }), [])), [
     ['Near', 'Hintuan · 90 m away', 1],
   ]);
+});
+
+test('a street’s routes near wait for the landmark file, and are not "none" once it failed', () => {
+  const street = { type: 'spot' };
+  assert.equal(nearStateOf(street, true, 'idle'), 'waiting');
+  assert.equal(nearStateOf(street, true, 'loading'), 'waiting');
+  assert.equal(nearStateOf(street, true, 'failed'), 'incomplete');
+  assert.equal(nearStateOf(street, true, 'ready'), 'whole');
+  // Any other place needs only the map's own routes.
+  assert.equal(nearStateOf({ type: 'area' }, true, 'failed'), 'whole');
+  assert.equal(nearStateOf({ type: 'area' }, false, 'ready'), 'waiting');
 });

@@ -6345,7 +6345,12 @@ if (runsPart(2) && isPlaceSearchShown) {
         (await pins.count()) === 1 && firstOff < 2,
         `${first.name}: ${await pins.count()} pin(s), ${firstOff.toFixed(1)} px off`,
       );
-      await buttonTap(toResults, async () => (await pins.count()) === 0);
+      await buttonTap(toResults, async () => (await toResults.count()) === 0);
+      const left = await until(
+        () => pins.count(),
+        (n) => n === 0,
+        3000,
+      );
       const isRowFocused = await until(
         () =>
           landmarkRow(first.name)
@@ -6356,8 +6361,8 @@ if (runsPart(2) && isPlaceSearchShown) {
       );
       check(
         '  its ✕ goes back to the results: the text kept, the focus on its row, the pin gone',
-        isRowFocused && (await field.inputValue()) === first.name && (await pins.count()) === 0,
-        `"${await field.inputValue()}", row focused: ${isRowFocused}, ${await pins.count()} pin(s)`,
+        isRowFocused && (await field.inputValue()) === first.name && left === 0,
+        `"${await field.inputValue()}", row focused: ${isRowFocused}, ${left} pin(s)`,
       );
       await pick(second);
       const secondOff = await until(
@@ -6370,7 +6375,7 @@ if (runsPart(2) && isPlaceSearchShown) {
         (await pins.count()) === 1 && secondOff < 2,
         `${second.name}: ${await pins.count()} pin(s), ${secondOff.toFixed(1)} px off`,
       );
-      await buttonTap(toResults, async () => (await pins.count()) === 0);
+      await buttonTap(toResults, async () => (await toResults.count()) === 0);
       await buttonTap(cancel, async () => (await cancel.count()) === 0);
     }
   }

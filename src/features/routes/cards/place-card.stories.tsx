@@ -44,6 +44,7 @@ const meta = {
     near: [MORAYTA, LERMA, LEGARDA],
     onRoute: fn(),
     onBack: fn(),
+    onFocusCard: fn(),
     height: { snap: TRIP_OPENS_AT, onSnap: fn() },
   },
   decorators: [
@@ -83,6 +84,9 @@ export const LandmarkWithThreeNear: Story = {
     back.focus();
     await userEvent.keyboard('{Enter}');
     await expect(args.onBack).toHaveBeenLastCalledWith(true);
+    await userEvent.keyboard('{Escape}');
+    await expect(args.onBack).toHaveBeenCalledTimes(3);
+    await expect(args.onBack).toHaveBeenLastCalledWith(true);
   },
 };
 
@@ -113,7 +117,18 @@ export const NoneNear: Story = {
   },
 };
 
-/** The map's own routes still on their way: nothing is said of them yet. */
+/** A street whose landmark file didn't load: not "none", but that it couldn't, and Try again. */
+export const StreetFileFailed: Story = {
+  args: { name: 'España Boulevard', detail: 'Street', near: [], onRetry: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText('No Para routes near here yet')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(args.onRetry).toHaveBeenCalledOnce();
+  },
+};
+
+/** The map's own routes, or a street's file, still on their way: nothing is said of them yet. */
 export const RoutesNotInYet: Story = {
   args: { near: null },
   play: async ({ canvasElement }) => {

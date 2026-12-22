@@ -36,6 +36,7 @@ export function SearchPlaceCard({
   isUnderUpdate,
 }: SearchPlaceCardProps) {
   const card = useRef<HTMLDivElement>(null);
+  const focusCard = () => card.current?.focus();
   const isAreaOpen = picked?.row.type === 'area';
   const { boundary, announcement, onRetry } = area.control;
   return (
@@ -46,7 +47,7 @@ export function SearchPlaceCard({
           boundary={isAreaOpen ? boundary : null}
           announcement={isAreaOpen ? announcement : ''}
           onRetry={onRetry}
-          onReturnFocus={() => card.current?.focus()}
+          onReturnFocus={focusCard}
         />
       </BoundarySpot>
       {picked && map && (
@@ -63,7 +64,8 @@ export function SearchPlaceCard({
           ref={card}
           name={picked.name}
           detail={commuterRowFacts(picked.row, area.areas.list).detail}
-          near={nearPlace(picked.row)}
+          {...nearPlace(picked.row)}
+          onFocusCard={focusCard}
           onRoute={pickRoute}
           onBack={back}
           height={height}

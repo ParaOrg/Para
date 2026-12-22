@@ -50,8 +50,12 @@ export function useAreaBoundary({ map, onMark, load = AREA_FILES }: AreaBoundary
 
   /** The area outlined, the camera left alone; a barangay has no outline, so the last one goes. */
   const show = (area: Area) => {
-    if (area.kind === 'barangay') setBoundary(null);
-    else outline(area);
+    if (area.kind !== 'barangay') {
+      outline(area);
+      return;
+    }
+    setBoundary(null);
+    setAnnouncement('');
   };
 
   const areas = useAreas((area) => {
