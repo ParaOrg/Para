@@ -4,6 +4,7 @@ import { showPlace } from '@/features/routes/map/place-camera';
 import type { Hotspot, HotspotLink } from '@/features/routes/model/hotspots';
 import type { ModePicks } from '@/features/routes/model/mode-filter';
 import type { Direction } from '@/features/routes/model/routes';
+import { outlineOf } from '@/features/routes/search/area-hotspots';
 import type { CommuterResult } from '@/features/routes/search/commuter-groups';
 import { commuterRowFacts } from '@/features/routes/search/commuter-row-facts';
 import { hintuansNearPlace, nearStateOf, placeSpot } from '@/features/routes/search/place-near';
@@ -92,13 +93,14 @@ export function usePagePlaceSearch(
   const nearPlace = (row: SearchRow) => {
     const { state, retry } = found.landmarks;
     const landmarks = state.status === 'ready' ? state.landmarks.landmarks : [];
-    const nearState = nearStateOf(row, inputs.directions.length > 0, state.status);
+    const outline = outlineOf(row, area.boundary);
+    const nearState = nearStateOf(row, inputs.directions.length > 0, state.status, outline);
+    if (nearState === 'waiting') return { near: null };
+    const edge = typeof outline === 'object' ? outline : null;
+    const askAgain = row.type === 'area' ? area.control.onRetry : retry;
     return {
-      near:
-        nearState === 'waiting'
-          ? null
-          : hintuansNearPlace(row, inputs.hotspots, found.directionsAt, landmarks),
-      onRetry: nearState === 'incomplete' ? retry : undefined,
+      near: hintuansNearPlace(row, inputs.hotspots, found.directionsAt, landmarks, edge),
+      onRetry: nearState === 'incomplete' ? askAgain : undefined,
     };
   };
   return { found, results, area, pick, pickRoute, nearPlace };

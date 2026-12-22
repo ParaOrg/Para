@@ -7,11 +7,14 @@ import { AREA_FILES, useAreas, type AreaLoaders } from './use-areas';
 import { fitArea } from '../map/area-outline';
 import type { Area, AreaOutlineGeometry } from '../published/area-file-schema';
 
-/** The city or municipality outlined, and its outline as it loads. */
+/** The area picked, and its outline as it loads. */
 export interface Boundary {
   area: Area;
   outline: AreaOutlineGeometry | 'loading' | 'failed';
 }
+
+/** Only a city's or a municipality's outline is drawn on the map. */
+const isDrawn = (area: Area) => area.kind !== 'barangay';
 
 interface AreaBoundaryInputs {
   map: MapLibreMap | null;
@@ -25,7 +28,8 @@ interface AreaBoundaryInputs {
  * city or municipality is outlined, its outline read only now; a barangay gets the search's dot and
  * no outline. One area at a time: the next area picked takes the outline's place, and "Hide
  * boundary" takes it away. What a screen reader hears of it is `announcement`. The public map moves
- * its own camera, clear of its place card, and only outlines the area here (`show`).
+ * its own camera, clear of its place card, and only has the area's outline read here (`show`): a
+ * barangay's too, never drawn, for what its card lists inside it.
  */
 export function useAreaBoundary({ map, onMark, load = AREA_FILES }: AreaBoundaryInputs) {
   const [boundary, setBoundary] = useState<Boundary | null>(null);
@@ -35,48 +39,46 @@ export function useAreaBoundary({ map, onMark, load = AREA_FILES }: AreaBoundary
   const settle = (area: Area, outline: Boundary['outline']) =>
     setBoundary((now) => (now?.area.id === area.id ? { area, outline } : now));
 
-  const outline = (area: Area) => {
+  /** The area's outline read, and drawn if it is one that is; the camera is left alone. */
+  const show = (area: Area) => {
     setBoundary({ area, outline: 'loading' });
-    setAnnouncement(`Showing ${area.name}’s boundary.`);
+    setAnnouncement(isDrawn(area) ? `Showing ${area.name}’s boundary.` : '');
     load.outline(area.id).then(
       (read) => settle(area, read),
       (error: unknown) => {
         console.warn('Area search could not read an outline.', error);
         settle(area, 'failed');
-        setAnnouncement(`${area.name}’s boundary didn’t load.`);
+        if (isDrawn(area)) setAnnouncement(`${area.name}’s boundary didn’t load.`);
       },
     );
   };
 
-  /** The area outlined, the camera left alone; a barangay has no outline, so the last one goes. */
-  const show = (area: Area) => {
-    if (area.kind !== 'barangay') {
-      outline(area);
+  const areas = useAreas((area) => {
+    fitArea(map, area.bbox);
+    if (isDrawn(area)) {
+      show(area);
       return;
     }
     setBoundary(null);
     setAnnouncement('');
-  };
-
-  const areas = useAreas((area) => {
-    fitArea(map, area.bbox);
-    show(area);
-    if (area.kind === 'barangay') onMark?.(area.label);
+    onMark?.(area.label);
   }, load);
 
   return {
     areas,
     show,
+    /** The last area shown, drawn or not: what its place card lists by. */
+    boundary,
     /** What AreaBoundary draws and its handlers. */
     control: {
-      boundary,
+      boundary: boundary && isDrawn(boundary.area) ? boundary : null,
       announcement,
       onHide: () => {
         setBoundary(null);
         setAnnouncement('Boundary hidden.');
       },
       onRetry: () => {
-        if (boundary) outline(boundary.area);
+        if (boundary) show(boundary.area);
       },
     },
   };

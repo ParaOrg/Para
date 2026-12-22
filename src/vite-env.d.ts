@@ -8,3 +8,5 @@
 declare const __PARA_NOTES_RELEASE__: string;
 /** That release's day and time as a commuter reads them, "11 Dec 2026, 2:08 PM" (releaseMoment). */
 declare const __PARA_NOTES_UPDATED__: string;
+/** Which code this build was made from, "6075e720bf", for an error report (scripts/node/build-id.ts). */
+declare const __PARA_BUILD__: string;

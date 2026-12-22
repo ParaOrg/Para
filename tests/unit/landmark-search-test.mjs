@@ -159,7 +159,7 @@ test('results list Para places first, then landmarks that are not places, up to 
   );
 });
 
-test('routes near here: hintuans with routes within 600 m, nearest first', () => {
+test('routes near here: hintuans and terminals with routes within 600 m, nearest first', () => {
   const at = [121.0, 14.6];
   const near = hotspot('Near Hintuan', { at: [121.001, 14.6] });
   const nearer = hotspot('Nearer Hintuan', { at: [121.0005, 14.6] });
@@ -168,6 +168,7 @@ test('routes near here: hintuans with routes within 600 m, nearest first', () =>
   const edge = hotspot('Edge Hintuan', { at: [121.005, 14.6] });
   const far = hotspot('Far Hintuan', { at: [121.006, 14.6] });
   const terminal = hotspot('A Terminal', { kind: 'terminal', at: [121.0001, 14.6] });
+  const idle = hotspot('No Routes Terminal', { kind: 'terminal', at: [121.0001, 14.6] });
   const links = [
     { directionId: 'd2', hotspotId: near.id, sequence: 3 },
     { directionId: 'd1', hotspotId: near.id, sequence: 1 },
@@ -176,14 +177,12 @@ test('routes near here: hintuans with routes within 600 m, nearest first', () =>
     { directionId: 'd6', hotspotId: edge.id, sequence: 1 },
     { directionId: 'd5', hotspotId: terminal.id, sequence: 1 },
   ];
-  const result = routesNearHere(
-    [at],
-    [edge, near, nearer, unserved, far, terminal],
-    byLinks(links),
-  );
+  const all = [edge, near, nearer, unserved, far, terminal, idle];
+  const result = routesNearHere([at], all, byLinks(links));
   assert.deepEqual(
-    result.map(({ hintuan, directionIds }) => [hintuan.name, directionIds]),
+    result.map(({ hotspot, directionIds }) => [hotspot.name, directionIds]),
     [
+      ['A Terminal', ['d5']],
       ['Nearer Hintuan', ['d3']],
       ['Near Hintuan', ['d1', 'd2']],
       ['Edge Hintuan', ['d6']],
@@ -208,7 +207,7 @@ test("a street's routes near here look from every point along it", () => {
     byLinks(links),
   );
   assert.deepEqual(
-    near.map(({ hintuan }) => hintuan.name),
+    near.map(({ hotspot }) => hotspot.name),
     ['Halfway Hintuan'],
   );
   assert.ok(near[0].distanceM < 120);

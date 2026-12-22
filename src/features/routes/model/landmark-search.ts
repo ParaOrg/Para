@@ -14,15 +14,15 @@ import type { Landmark } from '../published/landmark-file-schema';
 
 /*
  * Place search's step 2 (.scratch/place-search, decisions 8 and 9): OpenStreetMap landmarks
- * matched as places are, listed after Para's own places, and for a landmark that is not a Para
- * place, the hintuans near it with their routes.
+ * matched as places are, listed after Para's own places, and the hintuans and terminals near a
+ * picked place with their routes.
  */
 
 /** How far "routes near here" looks: straight-line, not walking (decision 8). */
 export const NEAR_HERE_M = 600;
 
-export interface HintuanNearHere {
-  hintuan: Hotspot;
+export interface HotspotNearHere {
+  hotspot: Hotspot;
   /** Straight-line metres from the place. */
   distanceM: number;
   /** The directions that stop there, as the map's hotspots tell them (linkedDirectionIds). */
@@ -116,27 +116,29 @@ export function combineResults(
 }
 
 /**
- * The hintuans within NEAR_HERE_M of any of the points, straight-line, nearest first, each with
- * the directions that stop there; a hintuan no direction stops at is left out. A landmark's
- * points are its `reach`: its point, and a street's points along it. Empty means "No Para
- * routes near here yet".
+ * The hintuans and terminals within NEAR_HERE_M of any of the points, straight-line, nearest first,
+ * each with the directions that stop there; one no direction stops at is left out. A landmark's
+ * points are its `reach`: its point, and a street's points along it. Empty means "No Para routes near here yet", so a terminal counts: routes start there.
  */
 export function routesNearHere(
   points: readonly LngLat[],
   hotspots: readonly Hotspot[],
   directionIdsAt: (hotspotId: string) => string[],
-): HintuanNearHere[] {
-  const near: HintuanNearHere[] = [];
+): HotspotNearHere[] {
+  const near: HotspotNearHere[] = [];
   for (const hotspot of hotspots) {
-    if (hotspot.kind !== 'hintuan') continue;
-    const distanceM = Math.min(
-      ...points.map((point) => haversine(point, hotspot.point.coordinates)),
-    );
+    const at = hotspot.point.coordinates;
+    const distanceM = Math.min(...points.map((point) => haversine(point, at)));
     if (distanceM > NEAR_HERE_M) continue;
     const directionIds = directionIdsAt(hotspot.id);
-    if (directionIds.length > 0) near.push({ hintuan: hotspot, distanceM, directionIds });
+    if (directionIds.length > 0) near.push({ hotspot, distanceM, directionIds });
   }
+  // Level only among a picked place's own boxes: its terminals first, as its card lists them.
+  const byKind = ({ hotspot }: HotspotNearHere) => (hotspot.kind === 'terminal' ? 0 : 1);
   return near.sort(
-    (a, b) => a.distanceM - b.distanceM || a.hintuan.name.localeCompare(b.hintuan.name),
+    (a, b) =>
+      a.distanceM - b.distanceM ||
+      byKind(a) - byKind(b) ||
+      a.hotspot.name.localeCompare(b.hotspot.name),
   );
 }

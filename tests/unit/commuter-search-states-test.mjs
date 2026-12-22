@@ -274,6 +274,7 @@ test('a chip tapped with nothing matched shows its places as the text goes', asy
     isEngaged: true,
     wakes: 0,
     returns: 0,
+    isCardOpen: false,
     isFloating: true,
     hotspots: HOTSPOTS,
     recents: { listed: [], notice: '', forget: noop, clear: noop },

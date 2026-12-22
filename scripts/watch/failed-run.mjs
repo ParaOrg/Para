@@ -23,6 +23,8 @@ const HINTS = {
     'Open the run and see which job failed. "No secrets in the history": a key may have been committed; do not delete the file, tell the owner first, because the key has to be changed before anything else. "No known holes in production dependencies": a package Para ships has a new advisory; `npm audit --omit=dev` names it and the version that fixes it.',
   'codeql.yml':
     'Open the run and read the failed step. This is the scan itself failing to run, not a finding: findings show under the repository\'s Security tab and never turn the run red. Press "Re-run failed jobs" once; if it fails again, tell the hub.',
+  'error-reports.yml':
+    'Open the run and read the failed step. "Cloudflare refused the read token" means the secret CLOUDFLARE_ANALYTICS_TOKEN is wrong or its token was deleted: make a new one (docs/operations.md, Rotating a key). Any other answer is usually Cloudflare or GitHub for a moment, and the next hour\'s run passes. The reports are kept meanwhile.',
 };
 
 const RUNBOOKS = {
@@ -34,7 +36,11 @@ const RUNBOOKS = {
   'database.yml': runbookLink('the-database-check-failed'),
   'security.yml': runbookLink('a-secret-or-a-vulnerable-package-was-found'),
   'codeql.yml': runbookLink('a-secret-or-a-vulnerable-package-was-found'),
+  'error-reports.yml': runbookLink('an-error-alarm-opened'),
 };
+
+// Run every hour: a comment on each failure would be an email an hour for one cause.
+const HOURLY = ['error-reports.yml'];
 
 /** The workflow files whose failed run opens an alert. */
 export const FAILED_RUN_WORKFLOWS = Object.keys(HINTS);
@@ -48,6 +54,6 @@ export function failedRunResult(env) {
     answer: `Run ${env.RUN_URL} failed (${env.GITHUB_EVENT_NAME ?? 'unknown'} on ${env.GITHUB_REF_NAME ?? 'unknown'}).`,
     hint: HINTS[env.WORKFLOW_FILE],
     runbook: RUNBOOKS[env.WORKFLOW_FILE],
-    isEvent: true,
+    isEvent: !HOURLY.includes(env.WORKFLOW_FILE),
   };
 }
