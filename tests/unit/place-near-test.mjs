@@ -196,14 +196,44 @@ test('a city lists what is inside its outline, in every piece, by name and with 
   ]);
 });
 
-test('an area with nothing inside still lists what is near its point, never farther', () => {
-  const outline = outlineFrom([ringOf(1000, 2000)]);
-  const hotspots = [box('Near', 88), box('Far', 2500)];
-  const byBox = at({ Near: [THERE], Far: [THERE] });
+test('an area with nothing inside lists what is near its edge, nearest first, not its point', () => {
+  const outline = outlineFrom([ringOf(1000, 5000), ringOf(2500, 4500)]);
+  const wide = ringOf(4900, 5300);
+  const hotspots = [
+    box('Near its point', 88),
+    box('Within reach', 420),
+    box('In the hole', 2900),
+    box('At the edge', 5200, { area: { type: 'Polygon', coordinates: [wide] } }),
+    box('Unserved', 995),
+    box('Past reach', 5700),
+  ];
+  const byBox = at({
+    'Near its point': [THERE],
+    'Within reach': [THERE],
+    'In the hole': [THERE],
+    'At the edge': [THERE],
+    'Past reach': [THERE],
+  });
   for (const kind of ['municipality', 'barangay']) {
     const near = hintuansNearPlace(areaRow({ kind }), hotspots, byBox, [], outline);
-    assert.deepEqual(said(near), [['Near', 'Hintuan · 90 m away', 1]], kind);
+    assert.deepEqual(
+      said(near),
+      [
+        ['At the edge', 'Hintuan', 1],
+        ['In the hole', 'Hintuan · 400 m away', 1],
+        ['Within reach', 'Hintuan · 580 m away', 1],
+      ],
+      kind,
+    );
   }
+});
+
+test('an area whose outline failed lists what is near its point, with distances', () => {
+  const hotspots = [box('Near', 88), box('Far', 2500)];
+  const byBox = at({ Near: [THERE], Far: [THERE] });
+  assert.deepEqual(said(hintuansNearPlace(areaRow(), hotspots, byBox, [])), [
+    ['Near', 'Hintuan · 90 m away', 1],
+  ]);
 });
 
 test('an area’s routes near wait for its own outline, and are not "none" once it failed', () => {
