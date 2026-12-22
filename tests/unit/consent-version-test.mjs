@@ -6,7 +6,11 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { agreedVersion, keepAgreement } from '../../src/features/contribute/consent/agreement.ts';
+import {
+  agreedVersion,
+  forgetAgreement,
+  keepAgreement,
+} from '../../src/features/contribute/consent/agreement.ts';
 import {
   CONSENT_VERSION,
   hasAgreed,
@@ -23,6 +27,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   value: {
     getItem: (key) => stored.get(key) ?? null,
     setItem: (key, value) => stored.set(key, String(value)),
+    removeItem: (key) => stored.delete(key),
   },
 });
 beforeEach(() => stored.clear());
@@ -51,7 +56,7 @@ test('having an account agrees to 4 with nothing kept, and to no later text', ()
 });
 
 test('an agreement counts for its own account and its own text only', () => {
-  keepAgreement(5, ANA, 1_000);
+  keepAgreement(5, ANA, { agreedAt: 1_000, maySell: false, mayTrain: true });
   assert.equal(agreedVersion(ANA, 5), 5);
   assert.equal(hasAgreed(agreedVersion(ANA, 5), 5), true);
   assert.equal(agreedVersion(BEN, 5), 4, 'not for the next person on a shared phone');
@@ -63,6 +68,15 @@ test('the first consent screens’ yes is never read as an agreement, and is lef
   stored.set(`para.contribute.consent.${ANA}`, 'yes');
   assert.equal(agreedVersion(ANA, 5), 4);
   assert.equal(stored.get('para.contribute.consent'), 'yes');
+});
+
+test('an agreement taken off the phone is none, and the next person’s stays', () => {
+  for (const id of [ANA, BEN]) {
+    keepAgreement(5, id, { agreedAt: 1_000, maySell: false, mayTrain: false });
+  }
+  forgetAgreement(5, ANA);
+  assert.equal(hasAgreed(agreedVersion(ANA, 5), 5), false);
+  assert.equal(hasAgreed(agreedVersion(BEN, 5), 5), true);
 });
 
 test('an agreement the phone cannot read is none', () => {

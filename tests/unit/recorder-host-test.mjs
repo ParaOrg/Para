@@ -100,6 +100,15 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { RecorderHostContext, useRecorderHost, useRecorderHostState } =
   await import('../../src/features/contribute/use-recorder-host.ts');
+const {
+  RideSecondsContext,
+  RideStateContext,
+  rideSecondsOf,
+  rideStateOf,
+  useRideSeconds,
+  useRideState,
+} = await import('../../src/features/contribute/recorder/ride-status.ts');
+const { useAgreement } = await import('../../src/features/contribute/consent/use-agreement.ts');
 const { connectContributions } =
   await import('../../src/features/contribute/api/contribute-config.ts');
 const { setContributeClient } =
@@ -131,8 +140,11 @@ connectContributions();
 const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
 const open = new Set();
-/** The page opened: its host, with Record's screen under it, which can go while the host stays. */
-async function openPage() {
+/**
+ * The page opened: its host, with Record's screen under it, which can go while the host stays. The
+ * host is recorder-host.tsx's, which Node cannot read, with `outside` drawn beside the screen.
+ */
+async function openPage(outside = null) {
   const queryClient = new QueryClient();
   let seen = null;
   let isRecordShown = true;
@@ -141,13 +153,23 @@ async function openPage() {
     return null;
   }
   function Host({ children }) {
-    return h(RecorderHostContext, { value: useRecorderHostState() }, children);
+    const value = useRecorderHostState();
+    const [state, seconds] = [rideStateOf(value.recording.phase), rideSecondsOf(value.recording)];
+    return h(
+      RideStateContext,
+      { value: state },
+      h(RideSecondsContext, { value: seconds }, h(RecorderHostContext, { value }, children)),
+    );
   }
   const root = createRoot({ ...container });
   const draw = () =>
     act(async () =>
       root.render(
-        h(QueryClientProvider, { client: queryClient }, h(Host, null, isRecordShown && h(Record))),
+        h(
+          QueryClientProvider,
+          { client: queryClient },
+          h(Host, null, outside, isRecordShown && h(Record)),
+        ),
       ),
     );
   await draw();
@@ -340,5 +362,52 @@ test('signed in but not agreed: nothing is sent, and the account’s uploads are
   assert.deepEqual(sent, [], 'not on its own, nor when asked for');
   assert.equal(uploads.statusOf(saved[1]).state, 'held');
   assert.deepEqual(uploads.statusOf(saved[0]), { state: 'removed', byEditor: true });
+  await act(async () => root.unmount());
+});
+
+test('outside Record the ride’s state and time are told, and only their own readers are redrawn', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.now() });
+  const drawn = { state: [], seconds: [], neither: 0 };
+  const State = () => void drawn.state.push(useRideState());
+  const Seconds = () => void drawn.seconds.push(useRideSeconds());
+  const Neither = () => void (drawn.neither += 1);
+  const page = await openPage([State, Seconds, Neither].map((part, key) => h(part, { key })));
+  assert.deepEqual([drawn.state, drawn.seconds], [['idle'], [0]]);
+  await page.tap('start');
+  await page.showRecord(false);
+  const drawnBefore = drawn.neither;
+  await ride(20);
+  for (let second = 0; second < 2; second += 1) await act(async () => t.mock.timers.tick(1000));
+  assert.equal(drawn.neither, drawnBefore, 'what reads neither is not redrawn');
+  assert.deepEqual([...new Set(drawn.state)], ['idle', 'recording']);
+  assert.deepEqual([...new Set(drawn.seconds)], [0, 1, 2], 'the time goes on with Record away');
+  const stateDrawn = drawn.state.length;
+  assert.ok(stateDrawn < 6, `20 fixes and 2 ticks redrew the state's reader ${stateDrawn} times`);
+  await page.showRecord(true);
+  await page.tap('stop');
+  assert.equal(drawn.state.at(-1), 'paused');
+  assert.equal(drawn.seconds.at(-1), 2, 'and the time stands while paused');
+  await page.tap('openSave');
+  assert.equal(drawn.state.at(-1), 'idle');
+  assert.equal(await hasOpenRecording(), true, 'the form’s ride is still open: no withdrawing yet');
+  await page.close();
+});
+
+test('agreeing and withdrawing are known at once, for the account that is signed in', async () => {
+  let agreement = null;
+  const Probe = ({ id }) => {
+    agreement = useAgreement(id, 5);
+    return null;
+  };
+  const root = createRoot({ ...container });
+  const draw = (id) => act(async () => root.render(h(Probe, { id })));
+  await draw(null);
+  assert.throws(() => agreement.agree({ maySell: false, mayTrain: false }), /Nobody is signed in/);
+  await draw(ACCOUNT.id);
+  assert.deepEqual([agreement.hasAgreed, agreement.version], [false, 4]);
+  await act(async () => agreement.agree({ maySell: false, mayTrain: true }));
+  assert.deepEqual([agreement.hasAgreed, agreement.version], [true, 5]);
+  await act(async () => agreement.forget());
+  assert.deepEqual([agreement.hasAgreed, agreement.version], [false, 4]);
   await act(async () => root.unmount());
 });

@@ -11,11 +11,25 @@ import { ACCOUNT_CONSENT_VERSION, CONSENT_VERSION } from './consent-version';
 const agreementKey = (version: number, accountId: string): string =>
   `para.contributor-consent.${version}.${accountId}`;
 
-const agreementSchema = z.object({ agreedAt: z.number() });
+const agreementSchema = z.object({
+  agreedAt: z.number(),
+  maySell: z.boolean(),
+  mayTrain: z.boolean(),
+});
 
-/** Keeps that `accountId` agreed to the text `version`, at `agreedAt`. Throws if the phone refuses. */
-export function keepAgreement(version: number, accountId: string, agreedAt: number): void {
-  localStorage.setItem(agreementKey(version, accountId), JSON.stringify({ agreedAt }));
+type Agreement = z.infer<typeof agreementSchema>;
+
+/** The two free choices beside the agreement: may be sold or licensed, may train machine learning. */
+export type ConsentChoices = Pick<Agreement, 'maySell' | 'mayTrain'>;
+
+/** Keeps that `accountId` agreed to the text `version`, and how. Throws if the phone refuses. */
+export function keepAgreement(version: number, accountId: string, agreement: Agreement): void {
+  localStorage.setItem(agreementKey(version, accountId), JSON.stringify(agreement));
+}
+
+/** Takes `accountId`'s agreement to the text `version` off the phone. Throws if the phone refuses. */
+export function forgetAgreement(version: number, accountId: string): void {
+  localStorage.removeItem(agreementKey(version, accountId));
 }
 
 function isAgreementKept(version: number, accountId: string): boolean {

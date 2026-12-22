@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
 
+import {
+  RideSecondsContext,
+  RideStateContext,
+  rideSecondsOf,
+  rideStateOf,
+} from './recorder/ride-status';
 import { RecorderHostContext, useRecorderHostState } from './use-recorder-host';
 
 interface RecorderHostProps {
@@ -14,5 +20,11 @@ interface RecorderHostProps {
  */
 export function RecorderHost({ children }: RecorderHostProps) {
   const host = useRecorderHostState();
-  return <RecorderHostContext value={host}>{children}</RecorderHostContext>;
+  return (
+    <RideStateContext value={rideStateOf(host.recording.phase)}>
+      <RideSecondsContext value={rideSecondsOf(host.recording)}>
+        <RecorderHostContext value={host}>{children}</RecorderHostContext>
+      </RideSecondsContext>
+    </RideStateContext>
+  );
 }
