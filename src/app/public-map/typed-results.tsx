@@ -1,4 +1,3 @@
-import type { Direction } from '@/features/routes/model/routes';
 import { CommuterResults } from '@/features/routes/search/commuter-results';
 import { RoutesNearHere } from '@/features/routes/search/routes-near-here';
 import { SearchSourceNotes } from '@/features/routes/search/search-source-notes';
@@ -15,7 +14,6 @@ interface TypedResultsProps {
   streets: SpotSource;
   /** The results are up: something typed, and not put away. */
   isListUp: boolean;
-  directionsAt: (hotspotId: string) => readonly Direction[];
 }
 
 /**
@@ -27,7 +25,6 @@ export function TypedResults({
   placeSearch: { found, results, area },
   streets,
   isListUp,
-  directionsAt,
 }: TypedResultsProps) {
   const { landmark } = found;
   if (search.query.trim() === '') {
@@ -37,7 +34,7 @@ export function TypedResults({
         <RoutesNearHere
           landmark={landmark}
           near={found.near}
-          directionsAt={directionsAt}
+          directionsAt={found.directionsAt}
           onPick={found.handlePickHintuan}
           onGoHere={found.handleGoHere}
           onClose={found.closeLandmark}

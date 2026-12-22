@@ -2,7 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import { fitArea } from '@/features/routes/map/area-outline';
 import { lookAt } from '@/features/routes/map/look-at';
-import type { Hotspot } from '@/features/routes/model/hotspots';
+import type { Hotspot, HotspotLink } from '@/features/routes/model/hotspots';
 import type { HintuanNearHere } from '@/features/routes/model/landmark-goal';
 import type { ModePicks } from '@/features/routes/model/mode-filter';
 import type { Direction } from '@/features/routes/model/routes';
@@ -23,7 +23,8 @@ export interface PagePlaceSearchInputs {
   /** The map's routes, and the kinds of ride its filter keeps: a route it hides is not found. */
   directions: readonly Direction[];
   modePicks: ModePicks;
-  directionsAt: (hotspotId: string) => readonly Direction[];
+  /** Where each direction stops. */
+  links: readonly HotspotLink[];
   whereNow: () => LngLat | null;
   onPick: (hotspot: Hotspot) => void;
   /** A route picked: its cards, one for each way round. */
@@ -85,6 +86,7 @@ export function usePagePlaceSearch(
       found.handlePick(result);
       return;
     }
+    found.closeLandmark(); // As any other pick does (usePlaceSearch).
     onRoutePicked(result.match);
     inputs.onPickRoute(result.match.routeId);
     afterPick();

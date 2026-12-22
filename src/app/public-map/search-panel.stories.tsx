@@ -57,6 +57,30 @@ export const WithResults: Story = {
   },
 };
 
+/**
+ * A landmark's routes near here open in the panel; a route picked from Recents then lets the
+ * landmark go, so its panel does not stand over the route's cards.
+ */
+export const RecentRouteAfterALandmark: Story = {
+  play: async ({ canvasElement }) => {
+    const panel = within(within(canvasElement).getByTestId('search-panel'));
+    const field = panel.getByRole('combobox', { name: 'Search' });
+    await userEvent.click(field);
+    await userEvent.type(field, 'Tala');
+    const route = within(await panel.findByRole('group', { name: 'Routes' }));
+    await userEvent.click(route.getByRole('option'));
+    await userEvent.click(panel.getByRole('button', { name: 'Clear search' }));
+    await userEvent.type(field, 'Lagro');
+    const places = await panel.findByRole('group', { name: 'Places' }, { timeout: 10000 });
+    await userEvent.click(within(places).getAllByRole('option')[0]);
+    await expect(await panel.findByRole('region')).toBeVisible();
+    await userEvent.click(field);
+    const recents = within(await panel.findByRole('listbox', { name: 'Recents' }));
+    await userEvent.click(recents.getByRole('option', { name: /^Tala – SM Fairview/ }));
+    await waitFor(() => expect(panel.queryByRole('region')).toBeNull());
+  },
+};
+
 /** Over the routes near, docked under the panel as the route list is. */
 export const OverRoutesNear: Story = {
   args: { over: 'near' },

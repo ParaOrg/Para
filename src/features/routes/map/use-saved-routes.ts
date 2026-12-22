@@ -162,13 +162,13 @@ export function useSavedRoutes<T extends Direction>(
   /**
    * Lists `directions` with nothing chosen: the way round `showing` goes, at All, as the ‹ of a
    * trip opened on its own lists those sharing its head or tail (the public map's, by the owner's
-   * call); or a route picked in search `both-ways`, the filter that let it be found kept.
+   * call); or a route picked in search `both-ways`, the filter kept unless it hides that route.
    */
   const openList = useCallback(
     (directions: readonly T[], showing: T, as: Listing = 'way-round') => {
       setSelectedId(null);
       setCandidates([...directions]);
-      if (as === 'way-round') setModePicks(NO_PICKS);
+      setModePicks((picks) => picksForNewList(picks, directions, as === 'both-ways'));
       setBack(way(showing, directions)); // By the rule held, as the ‹ that offered it (tripBack).
       setListing(as);
       setHighlight(null);

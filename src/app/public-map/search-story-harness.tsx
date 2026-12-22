@@ -15,8 +15,9 @@ import { searchPanelTop, sheetTopUnderSearch } from './sheet-top-under-search';
 import { useSearchField } from './use-search-field';
 
 const HOTSPOTS = NEARBY_STORY_PLACES.map((place) => place.hotspot);
-const directionsAt = (id: string) =>
-  NEARBY_STORY_PLACES.find((place) => place.hotspot.id === id)?.directions ?? [];
+const LINKS = NEARBY_STORY_PLACES.flatMap(({ hotspot, directions }) =>
+  directions.map(({ id }, sequence) => ({ hotspotId: hotspot.id, directionId: id, sequence })),
+);
 const DIRECTIONS = NEARBY_STORY_PLACES.flatMap((place) => [...place.directions]);
 const NOTHING = () => undefined;
 
@@ -78,7 +79,7 @@ export function SearchStory({
           hotspots={HOTSPOTS}
           directions={DIRECTIONS}
           modePicks={[]}
-          directionsAt={directionsAt}
+          links={LINKS}
           whereNow={() => null}
           whereFix={null}
           onPick={NOTHING}

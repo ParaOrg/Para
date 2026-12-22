@@ -127,7 +127,6 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
       placeSearch={{ found, results, area }}
       streets={streetsNow}
       isListUp={isListUp}
-      directionsAt={inputs.directionsAt}
     />
   );
   return (

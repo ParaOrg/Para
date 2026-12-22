@@ -1,6 +1,7 @@
 import type { RouteMatch } from './route-search';
 import { rowKey, type SearchRow } from './search-rows';
 import { withoutRepeatedStreets } from './street-rows';
+import { qualityRank } from '../model/place-search';
 
 /*
  * The commuter's results in their groups (commuter search, ticket 06). The commuter's alone: the
@@ -52,9 +53,19 @@ export function commuterGroupOf(result: CommuterResult): CommuterGroupKind {
   return kind === 'barangay' || kind === 'street' ? 'areas' : 'places';
 }
 
+/** How well a result matched; one whose source does not say counts as a whole match. */
+const rankOf = ({ match }: CommuterResult): number => qualityRank(match.quality ?? 'whole');
+
 /**
- * The routes and the rows in their groups, each keeping its own order (best first): all of them,
- * ROWS_PER_GROUP rows each, or the one viewed alone, ROWS_IN_VIEW_ALL. A group with no rows is
+ * Areas & streets lists three sources, each in its own order: best match first across them, and of
+ * equal matches the areas, then the landmark file's, then the street files'.
+ */
+const inGroupOrder = (kind: CommuterGroupKind, own: CommuterResult[]): CommuterResult[] =>
+  kind === 'areas' ? own.sort((a, b) => rankOf(a) - rankOf(b)) : own;
+
+/**
+ * The routes and the rows in their groups, best match first: all of them, ROWS_PER_GROUP rows
+ * each, or the one viewed alone, ROWS_IN_VIEW_ALL. A group with no rows is
  * left out, and a major street both the landmark file and a street file hold is listed once.
  */
 export function commuterGroups(
@@ -66,12 +77,20 @@ export function commuterGroups(
     ...routes.map((match) => ({ type: 'route' as const, match })),
     ...withoutRepeatedStreets(rows),
   ];
+  // One pass: a single letter finds thousands.
+  const byKind = new Map<CommuterGroupKind, CommuterResult[]>();
+  for (const result of found) {
+    const kind = commuterGroupOf(result);
+    const own = byKind.get(kind);
+    if (own) own.push(result);
+    else byKind.set(kind, [result]);
+  }
   const most = viewed ? ROWS_IN_VIEW_ALL : ROWS_PER_GROUP;
   return GROUP_ORDER.filter((kind) => !viewed || kind === viewed).flatMap((kind) => {
-    const own = found.filter((result) => commuterGroupOf(result) === kind);
-    if (own.length === 0) return [];
+    const own = byKind.get(kind);
+    if (!own) return [];
     const total = Math.min(own.length, ROWS_IN_VIEW_ALL);
-    return [{ kind, results: own.slice(0, most), total }];
+    return [{ kind, results: inGroupOrder(kind, own).slice(0, most), total }];
   });
 }
 

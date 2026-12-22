@@ -48,7 +48,13 @@ const direction = (routeId: string, name: string, mode: RouteSummary['mode']): D
   name,
   originTerminal: null,
   destinationTerminal: null,
-  shape: null,
+  shape: {
+    type: 'LineString',
+    coordinates: [
+      [121.0532, 14.6219],
+      [120.9722, 14.6046],
+    ],
+  },
   reversed: false,
   confidence: 'drawn',
   route: {

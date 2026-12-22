@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { searchAreas, searchableAreas } from '../../src/features/routes/model/area-search.ts';
 import { listedDepartures } from '../../src/features/routes/model/departures.ts';
 import {
   combineResults,
@@ -23,6 +24,11 @@ import {
 import { commuterRowFacts } from '../../src/features/routes/search/commuter-row-facts.ts';
 import { announce } from '../../src/features/routes/search/search-announcement.ts';
 import { searchRowsOf } from '../../src/features/routes/search/search-rows.ts';
+import { streetQueryForms } from '../../src/features/routes/search/street-names.ts';
+import {
+  searchStreets,
+  searchableStreets,
+} from '../../src/features/routes/search/street-search.ts';
 
 const box = (id, name, extra = {}) => ({
   id,
@@ -127,6 +133,56 @@ test('each row to its group, the groups in their order, the rows in their own', 
     ['transit', ['place:h1']],
     ['places', ['landmark:w1', 'landmark:n2']],
     ['areas', ['area:r2', 'landmark:w3', 'landmark:w4']],
+  ]);
+});
+
+/** The Areas & streets of a query, from areas, landmarks and a street file, as place search has them. */
+const areasOf = (query, areas, marks, streets = []) => {
+  const file = { places: ['Manila'], streets };
+  const rows = searchRowsOf(
+    { places: [], landmarks: searchLandmarks(query, searchableLandmarks(marks)) },
+    searchAreas(query, searchableAreas(areas)),
+    searchStreets(streetQueryForms(query), searchableStreets(file), null),
+    () => ({ vehicles: [], note: null }),
+  );
+  return commuterGroups([], rows, 'areas').flatMap(({ results }) =>
+    results.map((result) => commuterRowFacts(result, []).label),
+  );
+};
+const barangay = (id, name) => ({
+  id,
+  name,
+  kind: 'barangay',
+  bbox: [121, 14.5, 121.1, 14.6],
+  label: [121.05, 14.55],
+});
+const streetRow = (id, name, size = 0) => {
+  const box = [120.98, 14.55, 121, 14.59];
+  return [id, name, size, 0, -1, ...box, 120.99, 14.57];
+};
+
+test('“Taft”: the avenue before the areas only a typo away', () => {
+  const areas = [barangay('r1', 'Taytay'), barangay('r2', 'Tatalon')];
+  const marks = [mark('w1', 'Taft Avenue', 'street')];
+  const streets = [streetRow('w2', 'Taft Street', 2)];
+  assert.deepEqual(areasOf('taft', areas, marks, streets), [
+    'Taft Avenue',
+    'Taft Street',
+    'Tatalon',
+    'Taytay',
+  ]);
+});
+
+test('“Quirino”: the exact name first; of equal matches, the areas before the streets', () => {
+  const areas = [barangay('r1', 'Quirino 2-A'), barangay('r2', 'Quirino 2-B')];
+  const marks = [mark('w1', 'Quirino Avenue', 'street'), mark('w2', 'Quirino', 'barangay')];
+  const streets = [streetRow('w3', 'Quirino Highway')];
+  assert.deepEqual(areasOf('quirino', areas, marks, streets), [
+    'Quirino',
+    'Quirino 2-A',
+    'Quirino 2-B',
+    'Quirino Avenue',
+    'Quirino Highway',
   ]);
 });
 

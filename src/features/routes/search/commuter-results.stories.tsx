@@ -19,10 +19,11 @@ import { useCommuterResults } from './use-commuter-results';
 import type { LoadLandmarks } from './use-landmarks';
 import { usePlaceSearch } from './use-place-search';
 import { useStreetSpots } from './use-street-spots';
+import type { HotspotLink } from '../model/hotspots';
 
 const NOTHING = () => undefined;
 const NOWHERE = () => null;
-const NO_DIRECTIONS = () => [];
+const NO_LINKS: HotspotLink[] = [];
 
 interface HarnessProps {
   /** A wide map's panel, the keys at its foot; else a phone's sheet, 393 across. */
@@ -46,7 +47,8 @@ function Harness({
   const found = usePlaceSearch({
     field: { query, onQueryChange: setQuery },
     hotspots: STORY_HOTSPOTS,
-    directionsAt: NO_DIRECTIONS,
+    directions: STORY_DIRECTIONS,
+    links: NO_LINKS,
     whereNow: NOWHERE,
     areas,
     spots,

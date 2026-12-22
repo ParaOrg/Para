@@ -4,17 +4,19 @@ import type { SearchRow } from './search-rows';
 import type { Spot } from './spot-source';
 import { foldStreetName } from './street-names';
 import { isStreetSpot } from './street-search';
+import type { Landmark } from '../published/landmark-file-schema';
 
 /** How far past a street's box the landmark file's point of it may lie: about 100 m. */
 const NEAR_DEG = 0.001;
 
-// A street's spot is the same object while its file is held, so its name is folded once.
-const folds = new WeakMap<Spot, string>();
-const foldOf = (spot: Spot): string => {
-  const held = folds.get(spot);
+// A street's spot, and a landmark, is the same object while its file is held, so its name is
+// folded once: one letter finds hundreds.
+const folds = new WeakMap<Spot | Landmark, string>();
+const foldOf = (street: Spot | Landmark): string => {
+  const held = folds.get(street);
   if (held !== undefined) return held;
-  const folded = foldStreetName(spot.label);
-  folds.set(spot, folded);
+  const folded = foldStreetName('label' in street ? street.label : street.name);
+  folds.set(street, folded);
   return folded;
 };
 
@@ -34,7 +36,7 @@ export function withoutRepeatedStreets(rows: readonly SearchRow[]): SearchRow[] 
   const landmarkStreets = new Set<string>();
   for (const row of rows) {
     if (row.type === 'landmark' && row.match.landmark.kind === 'street')
-      landmarkStreets.add(foldStreetName(row.match.landmark.name));
+      landmarkStreets.add(foldOf(row.match.landmark));
   }
   if (landmarkStreets.size === 0) return [...rows];
   const boxesByName = new Map<string, BBox[]>();
@@ -46,8 +48,8 @@ export function withoutRepeatedStreets(rows: readonly SearchRow[]): SearchRow[] 
   }
   return rows.filter((row) => {
     if (row.type !== 'landmark' || row.match.landmark.kind !== 'street') return true;
-    const { name, point } = row.match.landmark;
-    const boxes = boxesByName.get(foldStreetName(name)) ?? [];
-    return !boxes.some((box) => bboxContains(box, point));
+    const { landmark } = row.match;
+    const boxes = boxesByName.get(foldOf(landmark)) ?? [];
+    return !boxes.some((box) => bboxContains(box, landmark.point));
   });
 }

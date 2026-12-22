@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -7,7 +7,8 @@ import type { SpotSource } from './spot-source';
 import type { AreaSource } from './use-areas';
 import { useLandmarks, type LoadLandmarks } from './use-landmarks';
 import { useSearchRows, type SearchLimits } from './use-search-rows';
-import type { Hotspot } from '../model/hotspots';
+import { directionsAtHotspots } from '../model/directions-at';
+import type { Hotspot, HotspotLink } from '../model/hotspots';
 import type { HintuanNearHere } from '../model/landmark-goal';
 import { hintuansNearLandmark } from '../model/landmark-search';
 import type { Direction } from '../model/routes';
@@ -17,7 +18,9 @@ export interface PlaceSearchInputs {
   /** What is typed, held by the page: its field is drawn before this loads. */
   field: { query: string; onQueryChange: (text: string) => void };
   hotspots: readonly Hotspot[];
-  directionsAt: (hotspotId: string) => readonly Direction[];
+  /** The map's directions and where each stops, for the routes at a hotspot. */
+  directions: readonly Direction[];
+  links: readonly HotspotLink[];
   /** Where the commuter is now, read as they type: equal matches list nearest first. */
   whereNow: () => LngLat | null;
   areas: AreaSource;
@@ -46,7 +49,8 @@ const NO_NOTE = () => null;
 export function usePlaceSearch({
   field: { query, onQueryChange },
   hotspots,
-  directionsAt,
+  directions,
+  links,
   whereNow,
   areas,
   spots,
@@ -61,6 +65,8 @@ export function usePlaceSearch({
   // The landmark whose routes near here are open, after it was chosen.
   const [landmark, setLandmark] = useState<Landmark | null>(null);
   const landmarks = useLandmarks(loadLandmarks);
+  // One lookup while the map's lists stand: the rows, thousands for a letter, are kept by it.
+  const directionsAt = useMemo(() => directionsAtHotspots(directions, links), [directions, links]);
   const { rows, isStillLooking } = useSearchRows(
     query,
     hotspots,
@@ -91,16 +97,16 @@ export function usePlaceSearch({
     landmarks,
     landmark,
     near,
+    directionsAt,
     handleQueryChange,
     handlePick: (row: SearchRow) => {
       handleQueryChange('');
+      // Any pick lets the last landmark go: its routes near here would stand over what opens.
+      setLandmark(row.type === 'landmark' ? row.match.landmark : null);
       if (row.type === 'place') onPick(boxToOpen(row.match));
       else if (row.type === 'area') areas.onPick(row.match.area);
       else if (row.type === 'spot') spots.onPick(row.match.spot);
-      else {
-        onLookAt(row.match.landmark.point);
-        setLandmark(row.match.landmark);
-      }
+      else onLookAt(row.match.landmark.point);
     },
     /** Escape: the field emptied, or, empty already, what the last pick left let go. */
     handleEscape: () => {

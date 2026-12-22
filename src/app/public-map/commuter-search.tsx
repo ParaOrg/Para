@@ -4,7 +4,6 @@ import { Suspense } from 'react';
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
-import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import { isPlaceSearchShown } from '@/shared/config/env';
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -69,7 +68,7 @@ export function CommuterSearch({
             hotspots={hotspots.hotspots}
             directions={saved.directions}
             modePicks={saved.modePicks}
-            directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
+            links={hotspots.links}
             whereNow={where.now}
             whereFix={where.fix}
             onPick={(hotspot) => camera.openPlace(hotspot.id)}
