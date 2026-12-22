@@ -381,6 +381,22 @@ read-only rows be `t`. On a second database the revert refuses while two termina
 changing nothing; with one gone it runs twice, the schema equals one the migration never touched, a second
 terminal is refused again, and re-applying passes the check.
 
+## contributor-consent.sh
+
+`migrations/20261223090000_contributor_consent.sql` on databases of its own, run by `run.sh` or alone:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/contributor-consent.sh
+
+Each database is built as live had it before the migration. The first holds a living account's ride and one left by a
+deleted account, its note still there. The count file must count it, and the apply must refuse, changing nothing, while a
+function it replaces is not the snapshot's. Then it runs twice (the second run must stop), the clean-up must have
+touched the deleted account's ride alone, `…_check.sql` must pass (10 rows), and so must the checks of
+`keep_uploads_on_user_delete` and `delete_account_refuse_uploads`, whose functions it replaces; anon may run nothing and
+`backup_reader` reads the new table. The second runs two races: a ride being saved while its person withdraws is marked,
+and one sent while a withdrawal commits is refused. On the third the revert refuses over an answer and over a marked
+ride; with neither it runs twice, the schema equals one the migration never touched, no ride is lost, and re-applying
+passes the check.
+
 ## schema-snapshot.sh
 
 `../schema/snapshot.sql` is the `public` and `private` schemas as the live project has them, in one file:
