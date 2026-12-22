@@ -53,11 +53,10 @@ let waiting: RawFailure[] = [];
 let send: SendFailure | null = null;
 let fetchSender: (() => void) | null = null;
 
-/**
- * What a browser writes for an error it doesn't hand over. Anything else it says then may be a thrown
- * string's own words: "Uncaught Quiapo Church".
- */
+/** What a browser writes for an error it doesn't hand over. Else it may quote a thrown string. */
 const BROWSER_WORDS = /^(?:Uncaught )?(?:\w*Error: |Script error|ResizeObserver loop)/;
+
+const text = (word: unknown): string => (typeof word === 'string' ? word : '');
 
 /**
  * The words of what was thrown. Only an Error's are read: a rejection may hold anything, a place or a
@@ -65,8 +64,7 @@ const BROWSER_WORDS = /^(?:Uncaught )?(?:\w*Error: |Script error|ResizeObserver 
  */
 function wordsOf(thrown: unknown, said: string): Pick<RawFailure, 'name' | 'message' | 'stack'> {
   if (thrown instanceof Error) {
-    const { name, message, stack = '' } = thrown;
-    return { name: String(name), message: String(message), stack: String(stack) };
+    return { name: text(thrown.name), message: text(thrown.message), stack: text(thrown.stack) };
   }
   const type = thrown === null ? 'null' : typeof thrown;
   const isSaid = (thrown ?? null) === null && BROWSER_WORDS.test(said);
@@ -87,10 +85,8 @@ function hear(thrown: unknown, kind: ErrorKind, said = ''): void {
       send(failure);
       return;
     }
-    const same = waiting.find(
-      ({ kind: k, name, message }) =>
-        k === kind && name === failure.name && message === failure.message,
-    );
+    const { name, message } = failure;
+    const same = waiting.find((w) => w.kind === kind && w.name === name && w.message === message);
     if (same) same.count += 1;
     else if (waiting.length < WAITING_MAX) waiting.push(failure);
     fetchSender?.();

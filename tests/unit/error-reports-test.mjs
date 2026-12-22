@@ -218,7 +218,7 @@ test("an Error's own name is sent only as a plain word; a DOMException is an Err
     for (const name of ['juan.delacruz', 'eyJhbGciOi.abc.def', 'a1b2c3d4e5', 'x'.repeat(41)])
       reportError(named(name), 'error');
     reportError(named('PostgrestError'), 'error');
-    reportError(new DOMException('stopped', 'AbortError'), 'error');
+    reportError(new globalThis.DOMException('stopped', 'AbortError'), 'error');
   });
   assert.deepEqual(
     notes.map(({ name }) => name),
