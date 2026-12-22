@@ -16,17 +16,17 @@ Error reports are a launch need: tickets 01 to 05 and 07 are all done before Com
 
 | #   | Ticket                                                                                                                | Who    | Status          | Blocked by                                              | Launch |
 | --- | --------------------------------------------------------------------------------------------------------------------- | ------ | --------------- | ------------------------------------------------------- | ------ |
-| 01  | [The decision's records](issues/01-the-decision-records.md): the ADR, the glossary, operations, the privacy paragraph | Sonnet | ready-for-agent | none                                                    | Needed |
+| 01  | [The decision's records](issues/01-the-decision-records.md): the ADR, the glossary, operations, the privacy paragraph | Sonnet | built           | none                                                    | Needed |
 | 02  | [The Worker's `/api/errors`](issues/02-worker-api-errors.md)                                                          | Opus   | ready-for-agent | none                                                    | Needed |
-| 03  | [The page's reporter](issues/03-the-page-reporter.md)                                                                 | Opus   | needs-info      | 02; owner question 1 (the weight budget)                | Needed |
-| 04  | [The map's own failures](issues/04-map-failures.md)                                                                   | Opus   | ready-for-agent | 03 (and so owner question 1)                            | Needed |
+| 03  | [The page's reporter](issues/03-the-page-reporter.md)                                                                 | Opus   | ready-for-agent | 02                                                      | Needed |
+| 04  | [The map's own failures](issues/04-map-failures.md)                                                                   | Opus   | ready-for-agent | 03                                                      | Needed |
 | 05  | [Alarms and the weekly digest](issues/05-alarms-and-digest.md)                                                        | Opus   | ready-for-agent | 02; owner step 2 (the read token) for the live run only | Needed |
 | 06  | [Reports from the commuter app's Record tab](issues/06-contributor-app.md)                                            | Opus   | needs-info      | 03; the Record tab being planned                        | After  |
 | 07  | [Errors the code catches itself](issues/07-caught-errors.md): the published map's files, the studio's queries        | Opus   | ready-for-agent | 03                                                      | Needed |
 
 01 and 02 run side by side; 05 can start once 02 is merged, beside 03. 04 and 07 can run side by side once 03 is merged. 05 changes `.github/` and so merges alone (`docs/agents/how-we-work.md`).
 
-**Reaching `main`.** 02 and 05 can reach `main` in any release: the Worker keeps nothing until a page sends, and 05 only reads. 03, 04 and 07 make the pages send, so they reach `main` only once the privacy text that names error reports is agreed (owner question 2). Until the lift, `para.ph` shows Coming soon, so on production only the studio would send; the public map's reports start with the lift itself.
+**Reaching `main`.** 02 and 05 can reach `main` in any release: the Worker keeps nothing until a page sends, and 05 only reads. 03, 04 and 07 make the pages send, so they reach `main` only once the privacy text that names error reports is agreed, and before the lift (the owner, 2026-12-22). Until the lift, `para.ph` shows Coming soon, so on production only the studio would send; the public map's reports start with the lift itself.
 
 ## The promise
 
@@ -148,7 +148,7 @@ One small module, `src/shared/lib/error-reports.ts`. Each launch page starts it 
 - **Sends** with `navigator.sendBeacon` (a string, so `text/plain`, no preflight), falling back to `fetch` with `keepalive`. 5 seconds after the first note is queued, and again when the page is hidden (`visibilitychange` to hidden, and `pagehide`), whichever has notes waiting. At most 3 sends a visit. Nothing is retried, and nothing is kept between visits.
 - **Packs** each send under the Worker's 8 KB: notes go into a batch, at most 5, while the batch's JSON stays under 8,000 bytes as UTF-8; the rest wait for the next send. A note too big on its own has its stack cut, then its message, until it fits. Chosen over raising the Worker's cap to 16 KB because the schema's limits count characters, not bytes: a stack in another script can take 3 or 4 bytes a character, so no fixed cap would hold 5 maximum notes for certain, while packing measures the real bytes, costs a few lines, and keeps the cap tight against abuse.
 - **Weighs** about 1 kB gzipped, and arrives with the page's first script, not loaded on demand: a reporter fetched on demand would miss the failed fetch it is there to report. It imports no Zod (the schema is `import type` only) and no user-agent parser (the Worker does that).
-- **The weight budget has no room for it.** Staging's build of 2026-12-21 weighed the `shared` chunk at 79.5 of its 80 kB, and MapLibre, React, Zod and the shared code at 419.2 of their 420 kB together (`scripts/checks/build-weight.mjs`): 0.5 kB and 0.8 kB left. Ticket 04 needs room in `shared` too, for the map's watching. Left to `shared`, 03 and 04 fail both checks. Owner question 1; ticket 03 waits on it.
+- **The weight budget has no room for it.** Staging's build of 2026-12-21 weighed the `shared` chunk at 79.5 of its 80 kB, and MapLibre, React, Zod and the shared code at 419.2 of their 420 kB together (`scripts/checks/build-weight.mjs`): 0.5 kB and 0.8 kB left. Ticket 04 needs room in `shared` too, for the map's watching. Left to `shared`, 03 and 04 fail both checks. So they get a chunk of their own (owner question 1, answered 2026-12-22).
 
 **What this won't catch:** an entry chunk, or a chunk it imports statically, that fails to load. The browser then runs none of the page's modules, the reporter's included, so nothing listens; the page shows the browser's blank screen. The watch's checks of the live site (ready-for-100k 04) are what see a release whose files don't load. Nor a gesture that silently does nothing (above), nor a native crash.
 
@@ -169,7 +169,7 @@ GitHub runs schedules late: the watch, asked for every 15 minutes, has gone 7 ho
 - **Links:** none are made; a URL in the text stays inside the fence, where GitHub doesn't turn it into a link, and the scrub has already cut it to its origin.
 - The counts, builds, browsers, systems and device classes come from fixed lists or numbers. Never the raw blobs.
 
-These issues are public, because the repository is (the owner, 2026-12-21: everything stays open source for now), and GitHub keeps them for good, closed or not: they are not deleted after Analytics Engine's three months. Everything in them has been through the scrub twice and carries nothing about a person; it reads like any bug report. The alternative, a studio panel only the owner can open, needs the owner's design and more code. Owner question 3.
+These issues are public, because the repository is (the owner, 2026-12-21: everything stays open source for now), and GitHub keeps them for good, closed or not: they are not deleted after Analytics Engine's three months. Everything in them has been through the scrub twice and carries nothing about a person; it reads like any bug report. The alternative, a studio panel only the owner can open, needs the owner's design and more code. The owner chose the public issues on 2026-12-22 (question 3).
 
 ## Privacy text
 
@@ -187,9 +187,11 @@ Workers Paid, the first step of the plan as written on 2026-12-16, is done (2026
 2. **A read-only token for the alarms:** Cloudflare → My Profile → API Tokens → Create Custom Token, named "Para error reports (read)": Account → Account Analytics → Read, for the Para account only. Then GitHub → ParaOrg/Para → Settings → Secrets and variables → Actions → New repository secret `CLOUDFLARE_ANALYTICS_TOKEN`. A repository secret, not an environment's: an environment would add a deployment record to the repository every hour, and this token can only read counts. The account id is already a repository secret (`CLOUDFLARE_ACCOUNT_ID`). For ticket 05's live run.
 3. **The emergency stop, made and left off:** Cloudflare → `para.ph` → Security → WAF → Custom rules → Create: name "Stop error reports", URI Path equals `/api/errors`, action Block, then turn it off.
 4. **The privacy text:** add the paragraph above (or your own words) to your document, so `/privacy` carries it (launch-v1 02).
-5. **Three answers,** below.
+5. **Three answers,** below: given on 2026-12-22.
 
-## Owner questions
+## Owner questions, answered
+
+The owner answered all three on 2026-12-22, each as recommended: **1, A**, a chunk of its own under a 2 kB cap, with 04's bytes counted in it; **2, yes**, released before Coming soon lifts; **3, public GitHub issues**, scrubbed. [ADR 0020](../../docs/adr/0020-pages-send-anonymous-error-reports.md) records them. The questions as they were asked:
 
 1. **The weight budget** (blocks ticket 03, and so 04). The reporter, about 1 kB gzipped, and 04's map watching, a few hundred bytes more, don't fit the 0.5 kB left in the `shared` chunk or the 0.8 kB left in the 420 kB budget. Either:
    - **A. A chunk of its own** (recommended): `error-reports`, kept out of `shared` by `vite.config.ts`'s exclusions, loaded with the page's first script (the first import of each page's `main.tsx`) and capped at 2 kB gzipped by a build check of its own, as `route-cards` has its own 4 kB. It holds the reporter, the scrub, the channel, the graphics family and the map's failure watching (a function that takes the map's events, with no MapLibre import), so the map view adds one call to `shared`. The phone's first download grows by about 1.5 kB, outside the 420 kB budget, which keeps meaning "MapLibre, React and what the map needs".
