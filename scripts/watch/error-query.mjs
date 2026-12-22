@@ -18,13 +18,19 @@ const MAX_ROWS = 200;
 
 const at = (ms) => `toDateTime(${Math.floor(ms / 1000)})`;
 
-/** The newest report of each error, for an example. Analytics Engine samples a flood, so every
- * count is a sum of `_sample_interval`, never of rows. */
-const EXAMPLE = `argMax(blob2, timestamp) AS page, argMax(blob3, timestamp) AS kind,
-  argMax(blob4, timestamp) AS name, argMax(blob5, timestamp) AS message,
-  argMax(blob6, timestamp) AS stack`;
+/** Analytics Engine samples a flood, so a count is a sum of `_sample_interval`, never of rows. */
+const common = (count, column) => `topKWeighted(${count})(${column}, _sample_interval)`;
 
-const topFive = (column) => `topKWeighted(5)(${column}, _sample_interval)`;
+/**
+ * An error in its own words. The page, kind and name are the same in every report of a fingerprint;
+ * the messages are the commonest, so one odd report can't choose what an issue shows.
+ */
+const EXAMPLE = `argMax(blob2, timestamp) AS page, argMax(blob3, timestamp) AS kind,
+  argMax(blob4, timestamp) AS name, ${common(3, 'blob5')} AS messages,
+  ${common(1, 'blob6')} AS stacks`;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 /** The rows of a reader's query, as objects by column. */
 export function errorReader({ accountId, token, source, fetchImpl = fetch, retries }) {
@@ -75,24 +81,31 @@ export function errorReader({ accountId, token, source, fetchImpl = fetch, retri
       return tables.some((row) => Object.values(row).includes(dataset));
     },
 
-    /** Each error with `minReports` or more since `from`, with its count in the time before. */
-    async frequent({ since, from, minReports }) {
-      return byFingerprint(
+    /** Each error with `minReports` or more since `from`, with its count on each of 7 days before. */
+    async frequent({ from, minReports }) {
+      const start = (day) => at(from - day * DAY_MS);
+      const counts = DAYS.map(
+        (day) =>
+          `  sumIf(_sample_interval, timestamp >= ${start(day)} AND timestamp < ${start(day - 1)}) AS day_${day},`,
+      );
+      const rows = byFingerprint(
         await rowsOf(`SELECT index1 AS fingerprint,
   sumIf(_sample_interval, timestamp >= ${at(from)}) AS reports,
-  sumIf(_sample_interval, timestamp < ${at(from)}) AS before,
+${counts.join('\n')}
   ${EXAMPLE},
   argMin(blob7, timestamp) AS first_build,
-  ${topFive('blob7')} AS builds, ${topFive('blob8')} AS browsers, ${topFive('blob10')} AS systems,
-  ${topFive('blob12')} AS pixel_ratios, ${topFive('blob13')} AS pointers,
-  ${topFive('blob14')} AS memories, ${topFive('blob15')} AS gpus
+  ${common(5, 'blob7')} AS builds, ${common(5, 'blob8')} AS browsers,
+  ${common(5, 'blob10')} AS systems, ${common(5, 'blob12')} AS pixel_ratios,
+  ${common(5, 'blob13')} AS pointers, ${common(5, 'blob14')} AS memories,
+  ${common(5, 'blob15')} AS gpus
 FROM ${dataset}
-WHERE ${channel} AND timestamp >= ${at(since)}
+WHERE ${channel} AND timestamp >= ${start(DAYS.length)}
 GROUP BY fingerprint
 HAVING reports >= ${minReports}
 ORDER BY reports DESC
 LIMIT ${MAX_ROWS}`),
       );
+      return rows.map((row) => ({ ...row, days: DAYS.map((day) => row[`day_${day}`]) }));
     },
 
     /** Which of `fingerprints` have had a report since `since`. */

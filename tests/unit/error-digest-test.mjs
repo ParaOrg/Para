@@ -9,14 +9,14 @@ import { digestIssue, digestIssues, digestWeek } from '../../scripts/watch/error
 
 const NOW = '2026-12-21T16:41:00Z';
 const row = (changes = {}) => ({
-  fingerprint: '3f9a01c2',
+  fingerprint: '3f9a01c2'.repeat(4),
   reports: 5,
   before: 2,
   page: 'studio',
   kind: 'query',
   name: 'PostgrestError',
-  message: 'failed',
-  stack: '',
+  messages: ['failed'],
+  stacks: [''],
   ...changes,
 });
 const issueOf = (rows, builds = new Map()) => digestIssue(rows, builds, '2026-12-14', NOW);
@@ -32,9 +32,9 @@ test('a week is Monday to Sunday in Manila, 8 hours ahead of UTC', () => {
 });
 
 test('the commonest first, against the week before, with the build each was first seen in', () => {
-  const rare = row({ fingerprint: 'aaaaaaaa', reports: '9', before: '0' });
-  const common = row({ fingerprint: 'bbbbbbbb', reports: '10', before: '3' });
-  const { title, body } = issueOf([rare, common], new Map([['bbbbbbbb', 'a1b2c3d']]));
+  const rare = row({ fingerprint: 'a'.repeat(32), reports: '9', before: '0' });
+  const common = row({ fingerprint: 'b'.repeat(32), reports: '10', before: '3' });
+  const { title, body } = issueOf([rare, common], new Map([['b'.repeat(32), 'a1b2c3d']]));
   assert.equal(title, 'Error digest, week of 2026-12-14');
   assert.ok(body.indexOf('bbbbbbbb') < body.indexOf('aaaaaaaa'));
   assert.match(body, /10 this week, 3 the week before\. First seen in build `a1b2c3d`/);
@@ -52,9 +52,9 @@ test('20 long, hostile examples stay in their blocks and under what GitHub takes
   );
   const rows = Array.from({ length: 30 }, (_, i) =>
     row({
-      fingerprint: String(i).padStart(8, '0'),
-      message: evil,
-      stack: evil,
+      fingerprint: String(i).padStart(32, '0'),
+      messages: [evil, evil, evil],
+      stacks: [evil],
       name: '@owner',
       page: '<img>',
     }),

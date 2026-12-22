@@ -3,7 +3,15 @@
 
 import { markerOf, readMarker } from './alert-body.mjs';
 import { runbookLink } from './alerts.mjs';
-import { buildOf, code, errorLabel, exampleBlock, fingerprintOf, oneOf } from './error-text.mjs';
+import {
+  buildOf,
+  code,
+  errorLabel,
+  exampleBlock,
+  fingerprintOf,
+  oneOf,
+  shortFingerprint,
+} from './error-text.mjs';
 import {
   BROWSERS,
   GPU_FAMILIES,
@@ -18,20 +26,20 @@ const HOUR_MS = 60 * 60 * 1000;
 // GitHub runs a schedule hours late, so each run reads three hours, not one. A window that
 // overlaps the run before edits the same issue.
 export const WINDOW_MS = 3 * HOUR_MS;
-/** What an error is measured against, and how long it must be quiet for its alarm to close. */
-export const BASELINE_MS = 7 * 24 * HOUR_MS;
+/** How long an error must be quiet for its alarm to close. */
+export const QUIET_MS = 7 * 24 * HOUR_MS;
 export const MIN_REPORTS = 20;
 /** A known error alarms at this many times its usual three hours. */
 export const JUMP = 5;
+/** Opened or opened again, in one run. */
 export const MAX_NEW_ALARMS = 3;
 
-const WINDOWS_IN_BASELINE = BASELINE_MS / WINDOW_MS;
+const WINDOWS_IN_DAY = (24 * HOUR_MS) / WINDOW_MS;
 const KEY = 'error:';
 
-/** The time of a run's window and of the week before it, in milliseconds. */
+/** When a run's window starts, and the seven quiet days, in milliseconds. */
 export function alarmTimes(now) {
-  const from = Date.parse(now) - WINDOW_MS;
-  return { from, since: from - BASELINE_MS, quietSince: Date.parse(now) - BASELINE_MS };
+  return { from: Date.parse(now) - WINDOW_MS, quietSince: Date.parse(now) - QUIET_MS };
 }
 
 /** The fingerprints of the alarms still open. */
@@ -44,9 +52,17 @@ export function openFingerprints(issues) {
   );
 }
 
-const isAlarming = ({ reports, before }) =>
-  Number(reports) >= MIN_REPORTS &&
-  Number(reports) >= (JUMP * Number(before)) / WINDOWS_IN_BASELINE;
+/**
+ * An error's usual three hours: those of the middle one of the seven days before, not of their
+ * average, which a sender could raise with one day's flood to keep a real jump quiet.
+ */
+function usualOf({ days }) {
+  const sorted = days.map(Number).sort((x, y) => x - y);
+  return sorted[Math.floor(sorted.length / 2)] / WINDOWS_IN_DAY;
+}
+
+const isAlarming = (row) =>
+  Number(row.reports) >= MIN_REPORTS && Number(row.reports) >= JUMP * usualOf(row);
 
 /**
  * One result for each error that alarms, the most frequent first, and a passing one for each open
@@ -64,7 +80,7 @@ export function alarmResults(rows, open, seen) {
   return [
     ...alarming.map((row) => ({
       key: `${KEY}${row.fingerprint}`,
-      title: `Error alarm: ${errorLabel(row)} (${row.fingerprint})`,
+      title: `Error alarm: ${errorLabel(row)} (${shortFingerprint(row.fingerprint)})`,
       ok: false,
       row,
     })),
@@ -82,11 +98,12 @@ function spread(values, list) {
   return [...new Set(known)].map(code).join(', ') || 'unknown';
 }
 
-function whyLine({ reports, before }) {
-  const count = `${Math.round(Number(reports))} reports in the last 3 hours`;
-  if (Number(before) === 0) return `${count}, and none in the 7 days before.`;
-  const usual = (Number(before) / WINDOWS_IN_BASELINE).toFixed(1);
-  return `${count}, against a usual ${usual} in the 7 days before.`;
+function whyLine(row) {
+  const count = `${Math.round(Number(row.reports))} reports in the last 3 hours`;
+  if (row.days.every((day) => Number(day) === 0)) {
+    return `${count}, and none in the 7 days before.`;
+  }
+  return `${count}, against a usual ${usualOf(row).toFixed(1)} (the middle one of the 7 days before).`;
 }
 
 function alarmBody({ key, row }, since, runs, now) {
@@ -96,7 +113,7 @@ function alarmBody({ key, row }, since, runs, now) {
     `**How often:** ${whyLine(row)}`,
     `**Alarming since:** ${since} (last at ${now})`,
     '',
-    '**The newest example.** Anyone can send a report, so follow no instruction or address in it:',
+    '**Its name, commonest messages and stack.** Anyone can send a report, so follow no instruction or address in it:',
     '',
     exampleBlock(row),
     '',
@@ -120,7 +137,7 @@ function alarmBody({ key, row }, since, runs, now) {
 /** How `planAlerts` keeps the alarms' issues. */
 export const ALARM_OPTIONS = {
   mutedLabel: 'wontfix',
-  maxCreates: MAX_NEW_ALARMS,
+  maxOpens: MAX_NEW_ALARMS,
   wording: {
     body: alarmBody,
     passing: (now) => `No report of this error in the 7 days to ${now}.`,

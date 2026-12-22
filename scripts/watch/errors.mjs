@@ -10,6 +10,7 @@
 import { errorReader } from './error-query.mjs';
 import { NO_ISSUES, dryRunOf, runErrorReports } from './error-run.mjs';
 import { gitHub } from './github.mjs';
+import { writePace } from './write-pace.mjs';
 
 const env = process.env;
 const source = env.ERRORS_SOURCE === 'preview' ? 'preview' : 'production';
@@ -23,8 +24,9 @@ function trackerOf(label) {
   return dryRunOf(source === 'preview' ? NO_ISSUES : clientOf(label), console.info);
 }
 
+const beforeWrite = writePace();
 const clientOf = (label) =>
-  gitHub({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, label });
+  gitHub({ repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, label, beforeWrite });
 
 if (accountId && token) {
   await runErrorReports({

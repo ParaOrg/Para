@@ -2,7 +2,7 @@
 // Manila. Pure: no network and no clock.
 
 import { markerOf, readMarker } from './alert-body.mjs';
-import { buildOf, code, errorLabel, exampleBlock } from './error-text.mjs';
+import { buildOf, code, errorLabel, exampleBlock, shortFingerprint } from './error-text.mjs';
 
 export const DIGEST_ERRORS = 20;
 
@@ -42,7 +42,7 @@ function entry(row, index, firstBuilds) {
   const reports = Math.round(Number(row.reports));
   const before = Math.round(Number(row.before));
   return [
-    `### ${index + 1}. ${code(errorLabel(row))} ${code(row.fingerprint)}`,
+    `### ${index + 1}. ${code(errorLabel(row))} ${code(shortFingerprint(row.fingerprint))}`,
     '',
     `${reports} this week, ${before} the week before. First seen in build ${code(buildOf(firstBuilds.get(row.fingerprint)))}.`,
     '',

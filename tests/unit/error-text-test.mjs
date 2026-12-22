@@ -14,6 +14,7 @@ import {
   exampleBlock,
   fingerprintOf,
   logText,
+  shortFingerprint,
 } from '../../scripts/watch/error-text.mjs';
 import * as values from '../../scripts/watch/error-values.mjs';
 import { ERROR_KINDS, ERROR_PAGES, GPU_FAMILIES } from '@/shared/lib/error-report-schema';
@@ -60,9 +61,12 @@ const HOSTILE = [
 test('no message or stack gets out of its code block', () => {
   for (const text of HOSTILE) {
     for (const row of [
-      { message: text },
-      { message: 'x', stack: text },
-      { message: text, stack: text },
+      { messages: [text] },
+      { messages: ['x', text, 'y'] },
+      { messages: ['x'], stacks: [text] },
+      { name: text },
+      { name: text, messages: [text, text], stacks: [text] },
+      { messages: text, stacks: text },
     ]) {
       const block = exampleBlock(row);
       assert.equal(outsideFences(`before\n\n${block}\n\nafter`), 'before\n\n\nafter', text);
@@ -74,7 +78,8 @@ test('no message or stack gets out of its code block', () => {
 });
 
 test('the fence is one longer than the longest run in the text, and at least 3', () => {
-  const fenceOf = (message, stack) => /^`+/.exec(exampleBlock({ message, stack }))[0].length;
+  const fenceOf = (message, stack) =>
+    /^`+/.exec(exampleBlock({ messages: [message], stacks: [stack] }))[0].length;
   assert.equal(fenceOf('plain'), 3);
   assert.equal(fenceOf('a ` b'), 3);
   assert.equal(fenceOf('a ``` b'), 4);
@@ -85,13 +90,20 @@ test('the fence is one longer than the longest run in the text, and at least 3',
 
 test('an example is the message and the top 5 frames, each cut', () => {
   const stack = Array.from({ length: 12 }, (_, i) => `at f${i} (${'x'.repeat(900)})`).join('\n');
-  const lines = exampleBlock({ message: 'm'.repeat(9000), stack }).split('\n');
-  assert.equal(lines.length, 2 + 1 + 5);
-  assert.equal(lines[1].length, 300);
-  assert.match(lines[6], /^at f4 /);
-  assert.ok(lines.slice(2, 7).every((line) => line.length === 200));
-  assert.equal(exampleBlock({}), '```\n(no message)\n```');
-  assert.equal(exampleBlock({ message: '@a' }), '```\n＠a\n```');
+  const lines = exampleBlock({ name: 'E', messages: ['m'.repeat(9000)], stacks: [stack] }).split(
+    '\n',
+  );
+  assert.equal(lines.length, 2 + 2 + 5);
+  assert.equal(lines[1], 'E');
+  assert.equal(lines[2].length, 300);
+  assert.match(lines[7], /^at f4 /);
+  assert.ok(lines.slice(3, 8).every((line) => line.length === 200));
+  assert.equal(exampleBlock({}), '```\nError\n(no message)\n```');
+  assert.equal(
+    exampleBlock({ name: 'E', messages: ['a', '@b', 'c', 'd'] }),
+    '```\nE\na\n＠b\nc\n```',
+    'the 3 commonest messages',
+  );
 });
 
 test('an error is named by its fixed parts alone', () => {
@@ -111,12 +123,29 @@ test('an error is named by its fixed parts alone', () => {
   ];
   for (const name of [...names, undefined, null, ['TypeError'], 'x'.repeat(61), 'TypeError\n'])
     assert.equal(errorLabel({ ...real, name }), 'public-map boundary Error', String(name));
-  assert.equal(errorLabel({ page: '@owner', kind: '#1', name: 'E' }), 'other other E');
+  assert.equal(errorLabel({ page: '@owner', kind: '#1', name: 'E' }), 'other other Error');
+  // An identifier can still say something: only a name that is known is shown.
+  for (const name of ['Para_is_a_scam_call_0917', 'visit_evil_dot_com', 'typeerror', 'toString'])
+    assert.equal(errorLabel({ ...real, name }), 'public-map boundary Error', name);
+  for (const name of ['ZodError', 'AbortError', 'PostgrestError', 'MapTimeout', 'IndexInvalid'])
+    assert.equal(errorLabel({ ...real, name }), `public-map boundary ${name}`);
 });
 
 test('a fingerprint and a build are what the Worker writes, or nothing', () => {
-  assert.equal(fingerprintOf('3f9a01c2'), '3f9a01c2');
-  for (const bad of ["3f9a01c2' OR 1=1", '3F9A01C2', '3f9a01c', '3f9a01c2\n', '', null, 12345678])
+  const real = '3f9a01c2b4d5e6f708192a3b4c5d6e7f';
+  assert.equal(fingerprintOf(real), real);
+  assert.equal(shortFingerprint(real), '3f9a01c2b4d5');
+  for (const bad of [
+    '3f9a01c2',
+    real.slice(1),
+    `${real}0`,
+    `${real}\n`,
+    real.toUpperCase(),
+    `${real.slice(12)}' OR 1=1 --`,
+    '',
+    null,
+    12345678,
+  ])
     assert.equal(fingerprintOf(bad), null, String(bad));
   assert.equal(buildOf('a1b2c3d'), 'a1b2c3d');
   for (const bad of ['`x`', '@me', 'a\n', 'x'.repeat(17), undefined])

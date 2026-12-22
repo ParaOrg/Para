@@ -190,9 +190,9 @@ test('a closed issue with the muted label is never reopened, nor its problem ope
   assert.equal(planAlerts([down], [muted], NOW)[0].type, 'reopen');
 });
 
-test('at most maxCreates new issues a run, the rest named in a comment on the last', () => {
+test('at most maxOpens new issues a run, the rest named in a comment on the last', () => {
   const results = ['a', 'b', 'c', 'd', 'e'].map(failing);
-  const actions = planAlerts(results, [], NOW, { maxCreates: 3 });
+  const actions = planAlerts(results, [], NOW, { maxOpens: 3 });
   assert.deepEqual(
     actions.map(({ type, title }) => [type, title]),
     [
@@ -211,13 +211,32 @@ test('at most maxCreates new issues a run, the rest named in a comment on the la
     body,
     closedAt: null,
   }));
-  const next = planAlerts(results, issues, NOW, { maxCreates: 3 });
+  const next = planAlerts(results, issues, NOW, { maxOpens: 3 });
   assert.deepEqual(
     next.map(({ type }) => type),
     ['update', 'update', 'update', 'create', 'create'],
   );
   assert.ok(next.every(({ comment }) => comment === undefined));
   assert.equal(planAlerts(results, [], NOW).length, 5, 'the watch has no limit');
+});
+
+test('a reopened issue counts toward maxOpens, and its comment can carry the rest', () => {
+  const closed = ['a', 'b'].map((key, i) => {
+    const [{ body }] = planAlerts([failing(key)], [], NOW);
+    return { number: i + 1, state: 'closed', body, closedAt: NOW };
+  });
+  const results = ['x', 'a', 'b', 'c'].map(failing);
+  const actions = planAlerts(results, closed, NOW, { maxOpens: 3 });
+  assert.deepEqual(
+    actions.map(({ type }) => type),
+    ['create', 'reopen', 'reopen'],
+  );
+  assert.match(actions[2].comment, /^Failing again at .*\n\nWaiting for the next run: c$/);
+  const one = planAlerts(results, closed, NOW, { maxOpens: 1 });
+  assert.deepEqual(
+    one.map(({ type, comment }) => [type, comment]),
+    [['create', 'Waiting for the next run: a, b, c']],
+  );
 });
 
 test("an issue's own marker is its last, whatever it quotes before it", () => {

@@ -25,9 +25,13 @@ const API = 'https://api.github.com';
 // A file's own bytes from the contents API, not a description of it.
 const RAW = 'application/vnd.github.raw+json';
 
-/** A client for one repository (`owner/name`) and one label's issues. */
-export function gitHub({ repository, token, label = ALERT_LABEL }) {
+/**
+ * A client for one repository (`owner/name`) and one label's issues. `beforeWrite` is waited for
+ * before each write.
+ */
+export function gitHub({ repository, token, label = ALERT_LABEL, beforeWrite }) {
   async function call(method, path, body, accept = 'application/vnd.github+json') {
+    if (method !== 'GET') await beforeWrite?.();
     const response = await fetch(`${API}/repos/${repository}${path}`, {
       method,
       headers: {

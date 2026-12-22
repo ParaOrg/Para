@@ -2,36 +2,35 @@
 // every value of one is a stranger's text: shown as one of a fixed list, a number or an
 // identifier, or inside a fence it can't close. Pure.
 
+import { KNOWN_NAMES } from './error-names.mjs';
 import { ERROR_KINDS, ERROR_PAGES } from './error-values.mjs';
 
 // As the scrub cuts them (src/shared/utils/error-scrub.ts), and again here: a row may be older.
 const MESSAGE_MAX = 300;
+const MESSAGES_MAX = 3;
+const NAME_MAX = 60;
 const FRAMES_MAX = 5;
 const FRAME_MAX = 200;
 
-/** An error's fingerprint, or null for anything that isn't one. */
+/**
+ * An error's fingerprint, or null for anything that isn't one: 32 hex characters, long enough that
+ * nobody can write a message that shares a real error's.
+ */
 export function fingerprintOf(value) {
-  return typeof value === 'string' && /^[0-9a-f]{8}$/.test(value) ? value : null;
+  return typeof value === 'string' && /^[0-9a-f]{32}$/.test(value) ? value : null;
 }
+
+/** A fingerprint's start, for a title. Two are only ever matched whole. */
+export const shortFingerprint = (fingerprint) => fingerprint.slice(0, 12);
 
 /** `value` if it is one of `list`, else `other`. */
 export function oneOf(list, value) {
   return list.includes(value) ? value : 'other';
 }
 
-/**
- * The error's name, if it is an identifier. The Worker allows a dot too, but `evil.com` is then a
- * name, and a phone's notification makes a link of it.
- */
-function nameOf(value) {
-  return typeof value === 'string' && /^[A-Za-z_$][A-Za-z0-9_$]{0,59}$/.test(value)
-    ? value
-    : 'Error';
-}
-
-/** `public-map boundary TypeError`: an error in fixed words. */
+/** `public-map boundary TypeError`: an error in fixed words, `Error` for a name not known. */
 export function errorLabel({ page, kind, name }) {
-  return `${oneOf(ERROR_PAGES, page)} ${oneOf(ERROR_KINDS, kind)} ${nameOf(name)}`;
+  return `${oneOf(ERROR_PAGES, page)} ${oneOf(ERROR_KINDS, kind)} ${KNOWN_NAMES.includes(name) ? name : 'Error'}`;
 }
 
 /**
@@ -54,15 +53,26 @@ function fenced(text) {
   return [fence, text, fence].join('\n');
 }
 
-/** An example's message and its stack's first frames, in a code block. */
-export function exampleBlock({ message, stack }) {
-  const words = plain(String(message ?? '').slice(0, MESSAGE_MAX)).trim() || '(no message)';
-  const frames = plain(String(stack ?? ''))
+/** Text cut and made plain, or empty. */
+const cut = (value, max) => plain(String(value ?? '').slice(0, max)).trim();
+
+/**
+ * An error's name, its commonest messages and the first frames of its commonest stack, in a code
+ * block.
+ */
+export function exampleBlock({ name, messages, stacks }) {
+  const words = [messages]
+    .flat()
+    .slice(0, MESSAGES_MAX)
+    .map((message) => cut(message, MESSAGE_MAX))
+    .filter(Boolean);
+  const frames = plain(String([stacks].flat()[0] ?? ''))
     .split('\n')
     .filter((line) => line.trim())
     .slice(0, FRAMES_MAX)
     .map((line) => plain(line.slice(0, FRAME_MAX)));
-  return fenced([words, ...frames].join('\n'));
+  const lines = [cut(name, NAME_MAX) || 'Error', ...(words.length ? words : ['(no message)'])];
+  return fenced([...lines, ...frames].join('\n'));
 }
 
 /** The commit a page was built from, or `unknown`. */

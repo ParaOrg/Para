@@ -46,7 +46,7 @@ export function runbookLink(anchor) {
 /**
  * @typedef {object} PlanOptions How another set of issues differs from the watch's.
  * @property {string} [mutedLabel] A closed issue with it is never reopened or opened again.
- * @property {number} [maxCreates] The most new issues in one run; the rest wait for the next.
+ * @property {number} [maxOpens] The most issues opened, new or again, in one run; the rest wait.
  * @property {Partial<typeof WATCH_WORDING>} [wording]
  */
 
@@ -54,7 +54,7 @@ const WATCH_WORDING = {
   body: alertBody,
   passing: (now) => `Passing again at ${now}.`,
   failingAgain: (now) => `Failing again at ${now}, within a day of passing.`,
-  /** On the last new issue, when there were more than `maxCreates`. */
+  /** Added to the last issue opened, when there were more than `maxOpens`. */
   leftOver: (results) => `Waiting for the next run: ${results.map(({ key }) => key).join(', ')}`,
 };
 
@@ -80,7 +80,7 @@ function lastClosed(issues, key) {
  * @param {PlanOptions} [options]
  */
 export function planAlerts(results, issues, now, options = {}) {
-  const { mutedLabel, maxCreates = Infinity } = options;
+  const { mutedLabel, maxOpens = Infinity } = options;
   const wording = { ...WATCH_WORDING, ...options.wording };
   const isMuted = (key) =>
     issues.some(
@@ -88,7 +88,7 @@ export function planAlerts(results, issues, now, options = {}) {
         state === 'closed' && labels?.includes(mutedLabel) && readMarker(body)?.key === key,
     );
   const actions = [];
-  const creates = [];
+  const opened = [];
   const leftOver = [];
   for (const result of results) {
     const open = findIssue(issues, result.key, 'open');
@@ -107,28 +107,25 @@ export function planAlerts(results, issues, now, options = {}) {
       continue;
     }
     if (isMuted(result.key)) continue;
-    const closed = lastClosed(issues, result.key);
-    const closedAgo = closed ? Date.parse(now) - Date.parse(closed.closedAt ?? '') : Infinity;
-    if (closed && closedAgo <= REOPEN_WITHIN_MS) {
-      const body = wording.body(result, now, 1, now);
-      const comment = wording.failingAgain(now);
-      actions.push({ type: 'reopen', number: closed.number, body, comment });
-      continue;
-    }
-    if (creates.length >= maxCreates) {
+    if (opened.length >= maxOpens) {
       leftOver.push(result);
       continue;
     }
-    const create = {
-      type: 'create',
-      title: result.title,
-      body: wording.body(result, now, 1, now),
-      ...(result.labels && { labels: result.labels }),
-    };
-    creates.push(create);
-    actions.push(create);
+    const closed = lastClosed(issues, result.key);
+    const closedAgo = closed ? Date.parse(now) - Date.parse(closed.closedAt ?? '') : Infinity;
+    const body = wording.body(result, now, 1, now);
+    if (closed && closedAgo <= REOPEN_WITHIN_MS) {
+      const comment = wording.failingAgain(now);
+      opened.push({ type: 'reopen', number: closed.number, body, comment });
+    } else {
+      const labels = result.labels && { labels: result.labels };
+      opened.push({ type: 'create', title: result.title, body, ...labels });
+    }
+    actions.push(opened.at(-1));
   }
-  const lastCreate = creates.at(-1);
-  if (lastCreate && leftOver.length > 0) lastCreate.comment = wording.leftOver(leftOver);
+  const last = opened.at(-1);
+  if (last && leftOver.length > 0) {
+    last.comment = [last.comment, wording.leftOver(leftOver)].filter(Boolean).join('\n\n');
+  }
   return actions;
 }

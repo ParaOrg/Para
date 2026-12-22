@@ -12,18 +12,21 @@ import { errorReader } from '../../scripts/watch/error-query.mjs';
 import { checkErrorReports } from '../../scripts/watch/error-reports-alert.mjs';
 import { NO_ISSUES, dryRunOf, runErrorReports } from '../../scripts/watch/error-run.mjs';
 import { gitHub } from '../../scripts/watch/github.mjs';
+import { writePace } from '../../scripts/watch/write-pace.mjs';
 
 const NOW = '2026-12-22T00:41:00Z';
 const TOKEN = 'made-up-read-token';
+const FP = '3f9a01c2b4d5e6f708192a3b4c5d6e7f';
 const ROW = {
-  fingerprint: '3f9a01c2',
+  fingerprint: FP,
   reports: 25,
   before: 0,
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((day) => [`day_${day}`, 0])),
   page: 'public-map',
   kind: 'error',
   name: 'TypeError',
-  message: '::error::x @owner',
-  stack: '',
+  messages: ['::error::x @owner'],
+  stacks: [''],
 };
 
 /** Cloudflare's SQL API, answering each query from `answers` by a word in it. */
@@ -90,14 +93,90 @@ test('before the first report there is nothing to query, and no digest', async (
 
 test('an open alarm is asked about by its fingerprint', async () => {
   const { queries, read } = cloudflare({ rows: [] });
-  const body = '<!-- alert: error:3f9a01c2 since=x failures=1 -->';
+  const body = `<!-- alert: error:${FP} since=x failures=1 -->`;
   const alarms = tracker([{ number: 1, state: 'open', body, labels: [] }]);
   await runErrorReports({ reader: read(), alarms, digests: tracker(), now: NOW, log: quiet });
-  assert.ok(queries.some((query) => query.body.includes("index1 IN ('3f9a01c2')")));
+  assert.ok(queries.some((query) => query.body.includes(`index1 IN ('${FP}')`)));
   assert.deepEqual(
     alarms.applied.map(({ type }) => type),
     ['close'],
   );
+});
+
+const fingerprint = (n) => String(n).padStart(32, '0');
+const openAlarm = (n) => ({
+  number: n,
+  state: 'open',
+  body: `<!-- alert: error:${fingerprint(n)} since=x failures=1 -->`,
+  labels: [],
+});
+// Those seen in the last 7 days are the rows themselves, so an open alarm with no row closes.
+
+test('new alarms come first, then the digest, then the open ones, and closing last', async () => {
+  const rows = [2, 3, 900].map((n) => ({ ...ROW, fingerprint: fingerprint(n) }));
+  const { read } = cloudflare({ rows });
+  const order = [];
+  const noted = (name, issues) => ({
+    alertIssues: async () => issues,
+    apply: async (action) => {
+      order.push(`${name} ${action.type}`);
+      return action.number ?? 1000;
+    },
+  });
+  const digest = { ...openAlarm(5), body: '<!-- alert: digest:2026-12-07 since=x failures=1 -->' };
+  await runErrorReports({
+    reader: read(),
+    alarms: noted('alarm', [1, 2, 3].map(openAlarm)),
+    digests: noted('digest', [digest]),
+    now: NOW,
+    log: quiet,
+  });
+  assert.deepEqual(order, [
+    'alarm create',
+    'digest create',
+    'alarm update',
+    'alarm update',
+    'alarm close',
+    'digest close',
+  ]);
+});
+
+test('a flood of open alarms is cut to 60 writes a run, with room left for closing', async () => {
+  const loud = Array.from({ length: 200 }, (_, i) => i + 1);
+  const { read } = cloudflare({ rows: loud.map((n) => ({ ...ROW, fingerprint: fingerprint(n) })) });
+  const alarms = tracker(Array.from({ length: 300 }, (_, i) => openAlarm(i + 1)));
+  const digests = tracker();
+  const lines = [];
+  const log = (line) => lines.push(line);
+  await runErrorReports({ reader: read(), alarms, digests, now: NOW, log });
+  const writes = [...alarms.applied, ...digests.applied].reduce(
+    (sum, { comment }) => sum + (comment ? 2 : 1),
+    0,
+  );
+  assert.ok(writes <= 60 && writes >= 59, String(writes));
+  assert.equal(digests.applied.length, 1);
+  assert.equal(alarms.applied.filter(({ type }) => type === 'update').length, 30);
+  assert.ok(alarms.applied.some(({ type }) => type === 'close'));
+  assert.ok(lines.some((line) => /left for the next run/.test(line)));
+});
+
+test('writes to GitHub wait a second after the one before, across labels; reads do not', async (t) => {
+  let clock = 0;
+  const waits = [];
+  const sleep = async (ms) => {
+    waits.push(ms);
+    clock += ms;
+  };
+  const beforeWrite = writePace({ now: () => clock, sleep });
+  t.mock.method(globalThis, 'fetch', async () => Response.json([]));
+  const [one, two] = ['error-alarm', 'error-digest'].map((label) =>
+    gitHub({ repository: 'a/b', token: 'x', label, beforeWrite }),
+  );
+  await one.alertIssues();
+  await one.apply({ type: 'update', number: 1, body: 'b' });
+  await two.alertIssues();
+  await two.apply({ type: 'close', number: 2, comment: 'c' });
+  assert.deepEqual(waits, [1000, 1000]);
 });
 
 test('a dry run prints, writes nothing, and prints no command to the runner', async () => {
@@ -114,7 +193,7 @@ test('a dry run prints, writes nothing, and prints no command to the runner', as
   });
   assert.deepEqual(real.applied, []);
   assert.ok(
-    lines.includes('Would create #new: Error alarm: public-map error TypeError (3f9a01c2)'),
+    lines.includes('Would create #new: Error alarm: public-map error TypeError (3f9a01c2b4d5)'),
   );
   assert.ok(lines.includes('| ::error::x ＠owner'));
   assert.ok(lines.every((line) => !line.trim().startsWith('::')));
