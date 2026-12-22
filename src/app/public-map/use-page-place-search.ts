@@ -93,7 +93,7 @@ export function usePagePlaceSearch(
   const nearPlace = (row: SearchRow) => {
     const { state, retry } = found.landmarks;
     const landmarks = state.status === 'ready' ? state.landmarks.landmarks : [];
-    const outline = outlineOf(row, area.control.boundary);
+    const outline = outlineOf(row, area.boundary);
     const nearState = nearStateOf(row, inputs.directions.length > 0, state.status, outline);
     if (nearState === 'waiting') return { near: null };
     const edge = typeof outline === 'object' ? outline : null;

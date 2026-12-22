@@ -41,7 +41,7 @@ export interface PlaceNear {
 
 /**
  * Whether the routes near a place can be told yet: not before the map's own routes are in, nor
- * before the file the place needs, a street's landmark file, with the points along it, or a city's
+ * before the file the place needs, a street's landmark file, with the points along it, or an area's
  * outline (outlineOf). That file failed, both are looked for from their one point, so finding none
  * there is no "none".
  */
@@ -88,16 +88,10 @@ function routesOf(directions: readonly Direction[]): NearRoute[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Only the box says where a barangay is, and a box takes in its neighbours' ground too. */
-const boxToSearch = (row: SearchRow): BBox | null =>
-  row.type === 'area' && row.match.area.kind === 'barangay' ? row.match.area.bbox : null;
-
 /**
  * The hintuans and terminals near a picked place with a route to open, nearest first
- * (routesNearHere), a Para place's own boxes before any other. A city lists those inside its
- * `outline`, by name; with none inside, those near its point. A barangay lists those in its box as
- * well as near its point, each with its distance, as being in the box is not being in the barangay.
- * A hintuan's boxes on both sides of the road are one, as the map labels them (labelGroups).
+ * (routesNearHere), a Para place's own boxes before any other. An area lists those inside
+ * its `outline`, by name; with none inside, those near its point. A hintuan's boxes on both sides of the road are one, as the map labels them (labelGroups).
  */
 export function hintuansNearPlace(
   row: SearchRow,
@@ -116,7 +110,7 @@ export function hintuansNearPlace(
   const near =
     inside.length > 0
       ? inside.map((hotspot) => ({ hotspot, distanceM: 0 }))
-      : routesNearHere(reachOf(row, own, landmarks), hotspots, idsAt, boxToSearch(row));
+      : routesNearHere(reachOf(row, own, landmarks), hotspots, idsAt);
   return labelGroups(near.map(({ hotspot }) => hotspot)).flatMap(({ ids, name }) => {
     // Nearest first, so a group's first box is its nearest.
     const nearest = near.find(({ hotspot }) => ids.includes(hotspot.id));

@@ -4,12 +4,9 @@ import { pointInRing } from '../geo/ring';
 import type { Hotspot } from '../model/hotspots';
 import type { AreaOutlineGeometry } from '../published/area-file-schema';
 
-/**
- * A picked city's or municipality's outline as the map has it: read when it is picked, and drawn
- * from the same file. Null for any other row, a barangay's too: none is read for it.
- */
+/** A picked area's outline, read as it is picked (useAreaBoundary); null for any other row. */
 export function outlineOf(row: SearchRow, boundary: Boundary | null): Boundary['outline'] | null {
-  if (row.type !== 'area' || row.match.area.kind === 'barangay') return null;
+  if (row.type !== 'area') return null;
   return boundary?.area.id === row.match.area.id ? boundary.outline : 'loading';
 }
 

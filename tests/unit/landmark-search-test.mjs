@@ -188,12 +188,6 @@ test('routes near here: hintuans and terminals with routes within 600 m, nearest
       ['Edge Hintuan', ['d6']],
     ],
   );
-  // In the box given, however far: the far one too, still nearest first.
-  const boxed = routesNearHere([at], all, byLinks(links), [121.0055, 14.5, 121.1, 14.7]);
-  assert.deepEqual(
-    boxed.map(({ hotspot }) => hotspot.name),
-    [...result.map(({ hotspot }) => hotspot.name), 'Far Hintuan'],
-  );
   assert.equal(NEAR_HERE_M, 600);
   assert.ok(result.every(({ distanceM }) => distanceM <= NEAR_HERE_M));
   assert.ok(result[0].distanceM < result[1].distanceM);

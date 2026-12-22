@@ -157,16 +157,16 @@ const ringOf = (from, to) => [
 ];
 const outlineFrom = (...coordinates) => ({ type: 'MultiPolygon', coordinates });
 
-test('a barangay lists what is near its point or in its box, each with its distance', () => {
-  const row = areaRow({ bbox: [...ringOf(-900, 900)[0], ...ringOf(-900, 900)[2]] });
-  const hotspots = [box('In box', 880), box('Near', 88), box('Past it', 950)];
-  const byBox = at({ 'In box': [THERE], Near: [THERE], 'Past it': [THERE] });
-  assert.deepEqual(placeSpot(row).point, AT);
-  assert.deepEqual(placeSpot(row).box, row.match.area.bbox);
-  // The box takes in a neighbour's ground, so nothing in it is said to be the barangay's.
-  assert.deepEqual(said(hintuansNearPlace(row, hotspots, byBox, [])), [
-    ['Near', 'Hintuan · 90 m away', 1],
-    ['In box', 'Hintuan · 880 m away', 1],
+test('an area is pinned at its own point and fitted by its box', () => {
+  assert.deepEqual(placeSpot(areaRow()), { point: AT, box: [1, 2, 3, 4] });
+});
+
+test('a barangay lists what is inside it alone, not what its box or its point is near', () => {
+  const outline = outlineFrom([ringOf(700, 900)]);
+  const hotspots = [box('Inside', 800), box('Near its point', 88)];
+  const byBox = at({ Inside: [THERE], 'Near its point': [THERE] });
+  assert.deepEqual(said(hintuansNearPlace(areaRow(), hotspots, byBox, [], outline)), [
+    ['Inside', 'Hintuan', 1],
   ]);
 });
 
@@ -196,27 +196,29 @@ test('a city lists what is inside its outline, in every piece, by name and with 
   ]);
 });
 
-test('a city with nothing inside still lists what is near its point', () => {
-  const row = areaRow({ kind: 'municipality' });
+test('an area with nothing inside still lists what is near its point, never farther', () => {
   const outline = outlineFrom([ringOf(1000, 2000)]);
-  assert.deepEqual(
-    said(hintuansNearPlace(row, [box('Near', 88)], at({ Near: [THERE] }), [], outline)),
-    [['Near', 'Hintuan · 90 m away', 1]],
-  );
+  const hotspots = [box('Near', 88), box('Far', 2500)];
+  const byBox = at({ Near: [THERE], Far: [THERE] });
+  for (const kind of ['municipality', 'barangay']) {
+    const near = hintuansNearPlace(areaRow({ kind }), hotspots, byBox, [], outline);
+    assert.deepEqual(said(near), [['Near', 'Hintuan · 90 m away', 1]], kind);
+  }
 });
 
-test('a city’s routes near wait for its own outline, and are not "none" once it failed', () => {
-  const row = areaRow({ kind: 'city' });
-  const { area } = row.match;
-  const other = { area: { ...area, id: 'r2' }, outline: outlineFrom([ringOf(0, 9)]) };
-  const stateWith = (boundary) => nearStateOf(row, true, 'idle', outlineOf(row, boundary));
-  assert.equal(stateWith(null), 'waiting');
-  assert.equal(stateWith(other), 'waiting', 'the last city’s outline is not this one’s');
-  assert.equal(stateWith({ area, outline: 'loading' }), 'waiting');
-  assert.equal(stateWith({ area, outline: 'failed' }), 'incomplete');
-  assert.equal(stateWith({ area, outline: other.outline }), 'whole');
-  // A barangay's outline is never read, so there is none to wait for.
-  assert.equal(outlineOf(areaRow(), null), null);
+test('an area’s routes near wait for its own outline, and are not "none" once it failed', () => {
+  for (const kind of ['city', 'barangay']) {
+    const row = areaRow({ kind });
+    const { area } = row.match;
+    const other = { area: { ...area, id: 'r2' }, outline: outlineFrom([ringOf(0, 9)]) };
+    const stateWith = (boundary) => nearStateOf(row, true, 'idle', outlineOf(row, boundary));
+    assert.equal(stateWith(null), 'waiting');
+    assert.equal(stateWith(other), 'waiting', 'the last area’s outline is not this one’s');
+    assert.equal(stateWith({ area, outline: 'loading' }), 'waiting');
+    assert.equal(stateWith({ area, outline: 'failed' }), 'incomplete');
+    assert.equal(stateWith({ area, outline: other.outline }), 'whole');
+  }
+  assert.equal(outlineOf(landmarkRow(mall), null), null);
 });
 
 test('over the published map, Quezon City lists the hintuans inside it', () => {

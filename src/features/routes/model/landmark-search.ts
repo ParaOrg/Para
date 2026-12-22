@@ -1,4 +1,4 @@
-import { bboxContains, haversine, type BBox, type LngLat } from '@/shared/utils/geo';
+import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import type { Hotspot } from './hotspots';
 import { isParaPlace, type FoldedLandmark, type ParaPlaceNames } from './para-place-names';
@@ -118,20 +118,18 @@ export function combineResults(
 /**
  * The hintuans and terminals within NEAR_HERE_M of any of the points, straight-line, nearest first,
  * each with the directions that stop there; one no direction stops at is left out. A landmark's
- * points are its `reach`: its point, and a street's points along it. In `box`, one is near however
- * far it is. Empty means "No Para routes near here yet", so a terminal counts: routes start there.
+ * points are its `reach`: its point, and a street's points along it. Empty means "No Para routes near here yet", so a terminal counts: routes start there.
  */
 export function routesNearHere(
   points: readonly LngLat[],
   hotspots: readonly Hotspot[],
   directionIdsAt: (hotspotId: string) => string[],
-  box: BBox | null = null,
 ): HotspotNearHere[] {
   const near: HotspotNearHere[] = [];
   for (const hotspot of hotspots) {
     const at = hotspot.point.coordinates;
     const distanceM = Math.min(...points.map((point) => haversine(point, at)));
-    if (distanceM > NEAR_HERE_M && !(box && bboxContains(box, at))) continue;
+    if (distanceM > NEAR_HERE_M) continue;
     const directionIds = directionIdsAt(hotspot.id);
     if (directionIds.length > 0) near.push({ hotspot, distanceM, directionIds });
   }

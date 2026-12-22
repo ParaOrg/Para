@@ -5,6 +5,7 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/commuter-search-pick-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { act, createElement as h } from 'react';
 
 import { usePickBack } from '../../src/app/public-map/use-pick-back.ts';
@@ -198,4 +199,62 @@ test('the card closed for good, the field come back to by hand starts over at Re
   assert.equal(typing.now().isShown, true);
   assert.equal(typing.now().picked, null);
   await typing.unmount();
+});
+
+// ------------------------------------------------------------ An area's outline
+// The camera reads one constant of the map's view, which is JSX: Node can't, so it is stood in for.
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier === './map-view'
+      ? { url: 'data:text/javascript,export const APP_MOVE = {};', shortCircuit: true }
+      : next(specifier, context),
+});
+const { useAreaBoundary } = await import('../../src/features/routes/search/use-area-boundary.ts');
+const TUMANA = { id: 'r1', name: 'Tumana', kind: 'barangay', bbox: [1, 2, 3, 4], label: [2, 3] };
+const MARIKINA = { ...TUMANA, id: 'r2', name: 'Marikina', kind: 'city' };
+const OUTLINE = { type: 'MultiPolygon', coordinates: [] };
+
+async function outlining(outline) {
+  const asked = [];
+  const load = {
+    index: () => new Promise(noop),
+    outline: (id) => {
+      asked.push(id);
+      return outline();
+    },
+  };
+  const hook = await rendered(useAreaBoundary, { map: null, load });
+  return { ...hook, asked, does: (step) => act(async () => step(hook.now())) };
+}
+
+test('a barangay picked on the public map has its one outline read, and nothing drawn or said', async () => {
+  const area = await outlining(() => Promise.resolve(OUTLINE));
+  await area.does(({ show }) => show(TUMANA));
+  assert.deepEqual(area.asked, ['r1']);
+  assert.deepEqual(area.now().boundary, { area: TUMANA, outline: OUTLINE });
+  assert.equal(area.now().control.boundary, null);
+  assert.equal(area.now().control.announcement, '');
+  await area.does(({ show }) => show(MARIKINA));
+  assert.deepEqual(area.now().control.boundary, { area: MARIKINA, outline: OUTLINE });
+  // In the studio a barangay has no card to list from, so its outline is not read.
+  await area.does(({ areas }) => areas.onPick(TUMANA));
+  assert.deepEqual(area.asked, ['r1', 'r2']);
+  assert.equal(area.now().boundary, null);
+  await area.unmount();
+});
+
+test('a barangay’s outline that failed is asked for again, and the map says nothing of it', async (t) => {
+  t.mock.method(console, 'warn', noop);
+  let isOffline = true;
+  const area = await outlining(() =>
+    isOffline ? Promise.reject(new Error('offline')) : Promise.resolve(OUTLINE),
+  );
+  await area.does(({ show }) => show(TUMANA));
+  assert.equal(area.now().boundary.outline, 'failed');
+  assert.equal(area.now().control.boundary, null);
+  assert.equal(area.now().control.announcement, '');
+  isOffline = false;
+  await area.does(({ control }) => control.onRetry());
+  assert.equal(area.now().boundary.outline, OUTLINE);
+  await area.unmount();
 });
