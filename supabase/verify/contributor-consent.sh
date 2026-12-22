@@ -4,9 +4,9 @@
 # note still there; the count file counts it; the apply refuses, changing nothing, over a function
 # that is not the snapshot's; then it runs twice (the second must stop and change nothing), the
 # clean-up touched the deleted account's ride alone, the check's rolled-back part raises nothing
-# and its 10 read-only rows are all true, the checks of the two migrations whose functions it
+# and its 11 read-only rows are all true, the checks of the two migrations whose functions it
 # replaces still pass, anon runs nothing, and the backup role reads the new table. On the second: a
-# ride being saved while its person withdraws is marked, and one saved while a withdrawal commits
+# ride being saved while its person withdraws is marked, or deleted if they ask, and one saved while a withdrawal commits
 # is refused. On the third: the revert refuses over an answer and over a marked ride, changing
 # nothing; with neither it runs twice, the schema equals one the migration never touched, and
 # re-applying passes the check.
@@ -20,6 +20,7 @@ apply() { $PSQL -d "$DB" -v ON_ERROR_STOP=1 -q "$@" 2>&1 | { grep -v '^NOTICE\|^
 source ./ledger.sh
 ANA=7e7e7e90-0000-0000-0000-0000000000f1
 BEN=7e7e7e90-0000-0000-0000-0000000000f2
+CAR=7e7e7e90-0000-0000-0000-0000000000f3
 RIDE=7e7e7e90-0000-0000-0000-0000000000d
 fail() { echo "FAILED: $*"; exit 1; }
 fresh() {
@@ -31,7 +32,7 @@ fresh() {
     apply < bootstrap.sql
   fi
   apply_ledger "$NAME"
-  apply -c "insert into auth.users (id, is_anonymous) values ('$ANA', false), ('$BEN', false)"
+  apply -c "insert into auth.users (id, is_anonymous) values ('$ANA', false), ('$BEN', false), ('$CAR', false)"
 }
 # A paste-file check: its rolled-back part raises nothing, and its read-only rows are all t.
 checked() {
@@ -89,7 +90,7 @@ echo "$out" | grep -q 'already applied. Nothing was changed' || fail "a second a
   || fail 'the clean-up of a deleted account'"'"'s ride'
 [ "$(value "select events -> 0 ->> 'note' from public.contribution where not unlinked and consent_withdrawn_at is null and not may_sell and not may_train")" = 'verify words' ] \
   || fail 'the clean-up touched a living account'"'"'s ride'
-checked $NAME 10
+checked $NAME 11
 checked 20261105180000_keep_uploads_on_user_delete 3
 checked 20261105090000_delete_account_refuse_uploads 5
 [ "$(value 'select count(*) from public.contribution')" = 2 ] || fail 'a check left rows behind'
@@ -105,8 +106,8 @@ echo 'contributor_consent: counted, refused over a changed function, applied (a 
 DB=verify_contributor_consent_race
 fresh
 apply < ../apply/${NAME}_apply.sql
-# Both already contributors, so the two meet at the row's lock and not at its insert.
-apply -c "insert into public.contributor (id) values ('$ANA'), ('$BEN')"
+# All already contributors, so the two meet at the row's lock and not at its insert.
+apply -c "insert into public.contributor (id) values ('$ANA'), ('$BEN'), ('$CAR')"
 { echo 'begin;'; as $ANA; send 03; echo 'select pg_sleep(3); commit;'; } | quiet &
 saver=$!
 sleep 1
@@ -114,6 +115,14 @@ sleep 1
 wait $saver
 [ "$(value "select consent_withdrawn_at is not null from public.contribution where id = '${RIDE}03'")" = t ] \
   || fail 'a ride saved during the withdrawal was not marked'
+# The same meeting with the deletion: it waits for the ride being saved, then deletes that too.
+{ echo 'begin;'; as $CAR; send 05; echo 'select pg_sleep(3); commit;'; } | quiet &
+saver=$!
+sleep 1
+{ as $CAR; echo 'select public.withdraw_consent(delete_rides => true);'; } | quiet
+wait $saver
+[ "$(value "select count(*) from public.contribution where id = '${RIDE}05'")" = 0 ] \
+  || fail 'a ride saved during the withdrawal outlived the deletion of the rides'
 # A withdrawal still committing when a ride is sent: the ride waits, then is refused.
 { echo 'begin;'; as $BEN; echo 'select public.withdraw_consent(); select pg_sleep(3); commit;'; } | quiet &
 leaver=$!
@@ -122,7 +131,7 @@ out=$({ as $BEN; send 04; } | quiet 2>&1 || true)
 wait $leaver
 echo "$out" | grep -q 'consent_withdrawn' || fail "a ride sent during a withdrawal was not refused: $out"
 [ "$(value "select count(*) from public.contribution where id = '${RIDE}04'")" = 0 ] || fail 'the refused ride was stored'
-echo 'contributor_consent: a ride saved while its person withdraws is marked, one sent while a withdrawal commits is refused'
+echo 'contributor_consent: a ride saved while its person withdraws is marked, or deleted if they ask, one sent while a withdrawal commits is refused'
 
 DB=verify_contributor_consent_revert
 fresh
@@ -147,5 +156,5 @@ diff -q /tmp/contributor-consent-before.sql /tmp/contributor-consent-after.sql >
 [ "$(ledger)" = 0 ] || fail 'revert left the ledger row'
 [ "$(value 'select count(*) from public.contribution')" = 2 ] || fail 'revert lost a ride'
 apply < ../apply/${NAME}_apply.sql
-checked $NAME 10
+checked $NAME 11
 echo 'contributor_consent revert: refused over an answer and a marked ride, then schema as before (twice), rides kept, ledger row gone, re-apply passes the check'

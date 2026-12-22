@@ -16,10 +16,12 @@
 --     points and hintos are refused, and it still reads its rides;
 --   - agreeing again needs to be said, and leaves the marks;
 --   - an account that never agreed can withdraw, and a phone's rides it then claims are marked;
+--   - withdrawing with delete_rides, or delete_my_rides later, deletes the account's own rides with
+--     their points, hintos and uses, no one else's, and a hintuan drawn from one stays;
 --   - deleting an account, or its user, marks its rides, clears the notes on their stops, keeps
 --     each stop's time, and takes its answers;
 --   - set_profile needs no number, and still refuses a wrong one.
--- Part two is read-only: 10 rows, every `ok` should be t.
+-- Part two is read-only: 11 rows, every `ok` should be t.
 
 -- Part one: the behaviour, rolled back.
 begin;
@@ -66,7 +68,7 @@ grant execute on function pg_temp.answers(text) to authenticated;
 insert into auth.users (id, is_anonymous) values
   ('7e7e7e90-0000-0000-0000-0000000000a1', false), ('7e7e7e90-0000-0000-0000-0000000000a2', false),
   ('7e7e7e90-0000-0000-0000-0000000000a3', false), ('7e7e7e90-0000-0000-0000-0000000000a4', true),
-  ('7e7e7e90-0000-0000-0000-0000000000a5', false);
+  ('7e7e7e90-0000-0000-0000-0000000000a5', false), ('7e7e7e90-0000-0000-0000-0000000000a6', false);
 create temporary table claim_token_held (token uuid);
 grant all on claim_token_held to authenticated;
 set role authenticated;
@@ -167,6 +169,42 @@ select pg_temp.check(w.withdrawn_at is not null and w.agreed_at is null and w.co
 select pg_temp.check(public.finish_claim((select token from claim_token_held)) = 1, 'the claim still works');
 select pg_temp.check(pg_temp.uses('c7') = 'ffw', 'a ride claimed by a withdrawn account is marked');
 
+-- Deleting the rides sent: with the withdrawal, and by themselves.
+select pg_temp.become('a6');
+select pg_temp.check(pg_temp.send('d1', 4) = 'saved' and pg_temp.send('d2', 4) = 'saved', 'two rides to delete');
+reset role;
+insert into public.point_batch (contribution_id, seq, month, first_at, first_lat, first_lng,
+  point_count, dt_ms, dlat, dlng, accuracy_m)
+values ('7e7e7e90-0000-0000-0000-0000000000d1', 0, date_trunc('month', now())::date, now() - interval '2 hours',
+  14600000, 121000000, 2, '{0,1000}', '{0,10}', '{0,10}', '{5,5}');
+insert into public.hinto (contribution_id, seq, started_at, seconds, lat, lng, rules_version)
+values ('7e7e7e90-0000-0000-0000-0000000000d1', 0, now() - interval '2 hours', 10, 14.6, 121.0, 2);
+insert into public.stop (id, owner_id, name, kind, point) values ('7e7e7e90-0000-0000-0000-0000000000b1',
+  '7e7e7e90-0000-0000-0000-0000000000a5', 'Consent check', 'hintuan', '{"type":"Point","coordinates":[121.31,14.6]}');
+insert into public.contribution_use (contribution_id, kind, subject_id, editor_id)
+values ('7e7e7e90-0000-0000-0000-0000000000d1', 'hintuan', '7e7e7e90-0000-0000-0000-0000000000b1', null);
+set role authenticated;
+select pg_temp.check(w.withdrawn_at is not null, 'withdrawing and deleting the rides at once')
+  from public.withdraw_consent(delete_rides => true) w;
+reset role;
+select pg_temp.check(not exists (select 1 from public.contribution where contributor_id = '7e7e7e90-0000-0000-0000-0000000000a6')
+    and not exists (select 1 from public.point_batch where contribution_id = '7e7e7e90-0000-0000-0000-0000000000d1')
+    and not exists (select 1 from public.hinto where contribution_id = '7e7e7e90-0000-0000-0000-0000000000d1')
+    and not exists (select 1 from public.contribution_use where contribution_id = '7e7e7e90-0000-0000-0000-0000000000d1'),
+  'the rides go with their points, hintos and uses');
+select pg_temp.check(exists (select 1 from public.stop where id = '7e7e7e90-0000-0000-0000-0000000000b1' and status = 'approved'),
+  'a published hintuan drawn from one stays');
+delete from public.stop where id = '7e7e7e90-0000-0000-0000-0000000000b1';
+select pg_temp.check(pg_temp.uses('c5') = 'ft-' and pg_temp.uses('c6') = 'tt-', 'no one else''s ride goes');
+set role authenticated;
+select pg_temp.check(pg_temp.try($q$select pg_temp.send('d1', 4)$q$) = 'P0001 consent_withdrawn',
+  'a deleted ride is not taken again from a phone that still has it');
+select pg_temp.check(public.delete_my_rides() = 0, 'nothing left to delete is no error');
+select pg_temp.become('a3');
+select pg_temp.check(public.delete_my_rides() = 1, 'and later, by themselves');
+select pg_temp.check((select withdrawn_at is not null from public.contributor_consent order by id desc limit 1),
+  'the answer stays when the rides go');
+
 -- The number is optional.
 select pg_temp.check(pg_temp.try($q$select public.set_profile('Juan', '+639171234567')$q$) = 'ok'
     and pg_temp.try($q$select public.set_profile('Juan', '0917')$q$) = '22023 bad_phone'
@@ -215,19 +253,19 @@ select * from (values
    and not has_table_privilege('authenticated', 'public.contributor_consent', 'insert, update, delete, truncate')
    and not has_table_privilege('anon', 'public.contributor_consent', 'select, insert, update, delete, truncate')
    and not has_table_privilege('service_role', 'public.contributor_consent', 'select, insert, update, delete, truncate')),
-  (3, 'the three calls: definers, pinned path, signed-in users only',
-   (select count(*) = 3 and bool_and(prosecdef and proconfig = array['search_path=""']
+  (3, 'the four calls: definers, pinned path, signed-in users only',
+   (select count(*) = 4 and bool_and(prosecdef and proconfig = array['search_path=""']
        and has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute'))
       from pg_proc where pronamespace = 'public'::regnamespace
-        and proname in ('give_consent', 'set_consent_choices', 'withdraw_consent'))),
+        and proname in ('give_consent', 'set_consent_choices', 'withdraw_consent', 'delete_my_rides'))),
   (4, 'the helpers: pinned path, run by no API role',
-   (select count(*) = 6 and bool_and(proconfig = array['search_path=""']
+   (select count(*) = 7 and bool_and(proconfig = array['search_path=""']
        and not has_function_privilege('anon', oid, 'execute')
        and not has_function_privilege('authenticated', oid, 'execute')
        and not has_function_privilege('service_role', oid, 'execute'))
       from pg_proc where pronamespace = 'private'::regnamespace
         and proname in ('consent_not_edited', 'current_consent', 'lock_own_contributor', 'record_consent',
-          'events_without_notes', 'unlink_rides_of'))),
+          'events_without_notes', 'unlink_rides_of', 'delete_rides_of'))),
   (5, 'an answer cannot be edited: the trigger is on',
    exists (select 1 from pg_trigger where tgrelid = 'public.contributor_consent'::regclass
            and tgname = 'contributor_consent_not_edited' and tgenabled = 'O')),
@@ -246,6 +284,10 @@ select * from (values
    (select pronargdefaults = 1 and not has_function_privilege('anon', oid, 'execute')
        and has_function_privilege('authenticated', oid, 'execute')
       from pg_proc where oid = 'public.set_profile(text, text)'::regprocedure)),
-  (10, 'the ledger has contributor_consent once',
+  (10, 'only a ride''s own points, hintos and uses refer to it, and go with it',
+   not exists (select 1 from pg_constraint
+               where contype = 'f' and confrelid = 'public.contribution'::regclass
+                 and (confdeltype <> 'c' or conrelid::regclass::text !~ '^(public\.)?(contribution_use|hinto|point_batch(_.*)?)$'))),
+  (11, 'the ledger has contributor_consent once',
    (select count(*) = 1 from supabase_migrations.schema_migrations where name = 'contributor_consent'))
 ) as c(n, what, ok) order by n;

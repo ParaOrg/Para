@@ -2109,6 +2109,7 @@ export type Database = {
         Args: { delete_uploads?: boolean }
         Returns: undefined
       }
+      delete_my_rides: { Args: Record<PropertyKey, never>; Returns: number }
       discard_draft: {
         Args: { p_draft: string; p_revision?: number }
         Returns: Json
@@ -2238,7 +2239,7 @@ export type Database = {
         Returns: Json
       }
       withdraw_consent: {
-        Args: Record<PropertyKey, never>
+        Args: { delete_rides?: boolean }
         Returns: {
           agreed_at: string | null
           consent_version: number | null

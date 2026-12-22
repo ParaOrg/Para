@@ -8,7 +8,7 @@
 -- withdrawal: that is what people told Para, and it is kept nowhere else. A ride left by a deleted
 -- account does not stop it: such a ride stays marked `unlinked`, and applying again marks it anew.
 --
--- What it cannot bring back: the notes erased from rides of deleted accounts. An account saved with
+-- What it cannot bring back: rides people deleted, and the notes erased from rides of deleted accounts. An account saved with
 -- no phone number keeps none, and must give one the next time it saves its profile.
 
 begin;
@@ -203,7 +203,9 @@ grant execute on function public.set_profile(text, text) to authenticated;
 
 drop function if exists public.give_consent(smallint, boolean, boolean, boolean, boolean);
 drop function if exists public.set_consent_choices(boolean, boolean);
-drop function if exists public.withdraw_consent();
+drop function if exists public.withdraw_consent(boolean);
+drop function if exists public.delete_my_rides();
+drop function if exists private.delete_rides_of(uuid);
 drop function if exists private.unlink_rides_of(uuid);
 drop function if exists private.events_without_notes(jsonb);
 drop function if exists private.lock_own_contributor();
