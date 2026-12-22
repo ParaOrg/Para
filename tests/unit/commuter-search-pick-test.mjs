@@ -258,3 +258,33 @@ test('a barangay’s outline that failed is asked for again, and the map says no
   assert.equal(area.now().boundary.outline, OUTLINE);
   await area.unmount();
 });
+
+test('an earlier outline that fails late leaves the later one, and says nothing on its card', async (t) => {
+  t.mock.method(console, 'warn', noop);
+  const failing = [];
+  let isSlow = true;
+  const area = await outlining(() =>
+    isSlow ? new Promise((_, reject) => failing.push(reject)) : Promise.resolve(OUTLINE),
+  );
+  const failLate = () => area.does(() => failing.shift()(new Error('timed out')));
+  // Two slow asks for Marikina, then one that answers at once, before either has failed.
+  await area.does(({ show }) => show(MARIKINA));
+  await area.does(({ show }) => show(MARIKINA));
+  isSlow = false;
+  await area.does(({ show }) => show(MARIKINA));
+  await failLate();
+  assert.deepEqual(area.now().boundary, { area: MARIKINA, outline: OUTLINE });
+  assert.equal(area.now().control.announcement, 'Showing Marikina’s boundary.');
+  await area.does(({ show }) => show(TUMANA));
+  await failLate();
+  assert.deepEqual(area.now().boundary, { area: TUMANA, outline: OUTLINE });
+  assert.equal(area.now().control.announcement, '');
+  // Hidden while on its way: it stays hidden.
+  isSlow = true;
+  await area.does(({ show }) => show(MARIKINA));
+  await area.does(({ control }) => control.onHide());
+  await failLate();
+  assert.equal(area.now().boundary, null);
+  assert.equal(area.now().control.announcement, 'Boundary hidden.');
+  await area.unmount();
+});

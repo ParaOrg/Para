@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -35,22 +35,32 @@ export function useAreaBoundary({ map, onMark, load = AREA_FILES }: AreaBoundary
   const [boundary, setBoundary] = useState<Boundary | null>(null);
   const [announcement, setAnnouncement] = useState('');
 
-  // Kept only while the same area is still the one outlined: a later pick may have replaced it.
-  const settle = (area: Area, outline: Boundary['outline']) =>
-    setBoundary((now) => (now?.area.id === area.id ? { area, outline } : now));
+  // The last request, or what let it go: an earlier one that ends late changes and says nothing.
+  const asked = useRef(0);
 
   /** The area's outline read, and drawn if it is one that is; the camera is left alone. */
   const show = (area: Area) => {
+    asked.current += 1;
+    const own = asked.current;
     setBoundary({ area, outline: 'loading' });
     setAnnouncement(isDrawn(area) ? `Showing ${area.name}’s boundary.` : '');
     load.outline(area.id).then(
-      (read) => settle(area, read),
+      (outline) => {
+        if (own === asked.current) setBoundary({ area, outline });
+      },
       (error: unknown) => {
         console.warn('Area search could not read an outline.', error);
-        settle(area, 'failed');
+        if (own !== asked.current) return;
+        setBoundary({ area, outline: 'failed' });
         if (isDrawn(area)) setAnnouncement(`${area.name}’s boundary didn’t load.`);
       },
     );
+  };
+
+  const letGo = (said: string) => {
+    asked.current += 1;
+    setBoundary(null);
+    setAnnouncement(said);
   };
 
   const areas = useAreas((area) => {
@@ -59,8 +69,7 @@ export function useAreaBoundary({ map, onMark, load = AREA_FILES }: AreaBoundary
       show(area);
       return;
     }
-    setBoundary(null);
-    setAnnouncement('');
+    letGo('');
     onMark?.(area.label);
   }, load);
 
@@ -73,10 +82,7 @@ export function useAreaBoundary({ map, onMark, load = AREA_FILES }: AreaBoundary
     control: {
       boundary: boundary && isDrawn(boundary.area) ? boundary : null,
       announcement,
-      onHide: () => {
-        setBoundary(null);
-        setAnnouncement('Boundary hidden.');
-      },
+      onHide: () => letGo('Boundary hidden.'),
       onRetry: () => {
         if (boundary) show(boundary.area);
       },
