@@ -11,16 +11,20 @@
 --                  the same on each ride, because deleting an account unlinks its rides from the
 --                  person, so a mark on the account alone would be lost.
 --
--- The calls, all for a signed-in account, all answering the account's row as it now stands:
+-- The calls, all for a signed-in account, and all but the last answering its row as it now stands
+-- (the app also reads that row itself, for "You agreed on" and "You withdrew on"):
 --   give_consent(consent_version, is_adult, may_sell, may_train, agree_again)
 --                  Both choices are no unless said. The same answer sent again adds nothing, and an
 --                  answer to an older text than the one agreed to changes nothing. After a
 --                  withdrawal it needs agree_again: an answer kept on a phone with no signal must
 --                  not undo a withdrawal made since on another.
 --   set_consent_choices(may_sell, may_train)
---   withdraw_consent()
+--   withdraw_consent(delete_rides)
 --                  Also for an account that never agreed here: "agreed by having an account"
---                  (version 4) can be withdrawn too.
+--                  (version 4) can be withdrawn too. With delete_rides, no unless said, every ride
+--                  it sent is deleted in the same step.
+--   delete_my_rides()
+--                  The same deletion by itself, for later. Answers how many went.
 -- Errors: not_signed_in, not_an_account (42501); bad_consent_version, not_adult (22023);
 -- consent_withdrawn, no_consent (P0001).
 --
@@ -34,6 +38,11 @@
 -- refused, which keeps the ride on the phone. A resend of a ride already on Para still answers
 -- "already saved". Routes drawn from the rides, and the account's own view of them, stay.
 -- An account that never agreed is still taken, as today.
+--
+-- Deleting rides takes everything recorded in them: points, hintos, stops, notes, and the record of
+-- what they were used for. Nothing on the map refers to a ride, so a published route, a hotspot or a
+-- draft drawn from one stays as it is. Only rides still the account's own go: one past its 24
+-- months, or left by a deleted account, is no one's.
 --
 -- Deleting an account, or its user from the dashboard, now counts as withdrawing: its rides are
 -- marked. It also clears the notes typed on stops (events[].note), which it left behind until now;
@@ -169,6 +178,18 @@ returns void language sql security definer set search_path = '' as $$
 $$;
 revoke all on function private.unlink_rides_of(uuid) from public, anon, authenticated, service_role;
 
+-- Every ride of one account, with all that hangs on it (on delete cascade). How many went.
+create function private.delete_rides_of(who uuid)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare
+  gone integer;
+begin
+  delete from public.contribution where contributor_id = who;
+  get diagnostics gone = row_count;
+  return gone;
+end $$;
+revoke all on function private.delete_rides_of(uuid) from public, anon, authenticated, service_role;
+
 -- ------------------------------------------------------------------- the calls
 
 create function public.give_consent(
@@ -230,12 +251,15 @@ begin
   return private.record_consent(answer);
 end $$;
 
-create function public.withdraw_consent()
+create function public.withdraw_consent(delete_rides boolean default false)
 returns public.contributor_consent language plpgsql security definer set search_path = '' as $$
 declare
   who uuid := private.lock_own_contributor();
   answer public.contributor_consent := private.current_consent(who);
 begin
+  if withdraw_consent.delete_rides then
+    perform private.delete_rides_of(who);
+  end if;
   if answer.withdrawn_at is not null then
     return answer;
   end if;
@@ -247,13 +271,21 @@ begin
   return private.record_consent(answer);
 end $$;
 
+create function public.delete_my_rides()
+returns integer language plpgsql security definer set search_path = '' as $$
+begin
+  return private.delete_rides_of(private.lock_own_contributor());
+end $$;
+
 -- Taken back from anon by name: the project gives it every new function in public.
 revoke all on function public.give_consent(smallint, boolean, boolean, boolean, boolean) from public, anon;
 revoke all on function public.set_consent_choices(boolean, boolean) from public, anon;
-revoke all on function public.withdraw_consent() from public, anon;
+revoke all on function public.withdraw_consent(boolean) from public, anon;
+revoke all on function public.delete_my_rides() from public, anon;
 grant execute on function public.give_consent(smallint, boolean, boolean, boolean, boolean) to authenticated;
 grant execute on function public.set_consent_choices(boolean, boolean) to authenticated;
-grant execute on function public.withdraw_consent() to authenticated;
+grant execute on function public.withdraw_consent(boolean) to authenticated;
+grant execute on function public.delete_my_rides() to authenticated;
 
 -- ------------------------------------------------- functions already there, edited
 -- Each is whole, as schema/snapshot.sql has it but for the edit named. Grants are kept.
