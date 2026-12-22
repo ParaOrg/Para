@@ -1,6 +1,6 @@
 // Place search's step 2 (src/features/routes/model/landmark-search.ts, .scratch/place-search
 // decisions 8 and 9): landmarks matched as places are, a landmark that is a Para place kept out of
-// the list, Para's places first, and the hintuans with routes within 500 m, nearest first.
+// the list, Para's places first, and the hintuans with routes within 600 m, nearest first.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/landmark-search-test.mjs
 import { test } from 'node:test';
@@ -14,7 +14,6 @@ import {
   searchableLandmarks,
 } from '../../src/features/routes/model/landmark-search.ts';
 import { isParaPlace, paraPlaceNames } from '../../src/features/routes/model/para-place-names.ts';
-import { nearestStopOn, walkToLandmark } from '../../src/features/routes/model/landmark-goal.ts';
 import {
   distanceToPlace,
   foldForSearch,
@@ -160,28 +159,37 @@ test('results list Para places first, then landmarks that are not places, up to 
   );
 });
 
-test('routes near here: hintuans with routes within 500 m, nearest first', () => {
+test('routes near here: hintuans with routes within 600 m, nearest first', () => {
   const at = [121.0, 14.6];
   const near = hotspot('Near Hintuan', { at: [121.001, 14.6] });
   const nearer = hotspot('Nearer Hintuan', { at: [121.0005, 14.6] });
   const unserved = hotspot('No Routes Hintuan', { at: [121.0002, 14.6] });
-  const far = hotspot('Far Hintuan', { at: [121.01, 14.6] });
+  // About 540 m and 650 m along the parallel: inside the reach, and past it.
+  const edge = hotspot('Edge Hintuan', { at: [121.005, 14.6] });
+  const far = hotspot('Far Hintuan', { at: [121.006, 14.6] });
   const terminal = hotspot('A Terminal', { kind: 'terminal', at: [121.0001, 14.6] });
   const links = [
     { directionId: 'd2', hotspotId: near.id, sequence: 3 },
     { directionId: 'd1', hotspotId: near.id, sequence: 1 },
     { directionId: 'd3', hotspotId: nearer.id, sequence: 2 },
     { directionId: 'd4', hotspotId: far.id, sequence: 1 },
+    { directionId: 'd6', hotspotId: edge.id, sequence: 1 },
     { directionId: 'd5', hotspotId: terminal.id, sequence: 1 },
   ];
-  const result = routesNearHere([at], [near, nearer, unserved, far, terminal], byLinks(links));
+  const result = routesNearHere(
+    [at],
+    [edge, near, nearer, unserved, far, terminal],
+    byLinks(links),
+  );
   assert.deepEqual(
     result.map(({ hintuan, directionIds }) => [hintuan.name, directionIds]),
     [
       ['Nearer Hintuan', ['d3']],
       ['Near Hintuan', ['d1', 'd2']],
+      ['Edge Hintuan', ['d6']],
     ],
   );
+  assert.equal(NEAR_HERE_M, 600);
   assert.ok(result.every(({ distanceM }) => distanceM <= NEAR_HERE_M));
   assert.ok(result[0].distanceM < result[1].distanceM);
 });
@@ -282,30 +290,4 @@ test('every landmark one letter matches is checked against the places within a k
   const checkMs = Math.min(...rounds);
   console.error(`isParaPlace over ${matches.length} matches: ${checkMs.toFixed(1)} ms`);
   assert.ok(checkMs < 100, `${checkMs} ms`);
-});
-
-// Ticket 07: "Go here" from a landmark. A trip opened for it ends at its direction's hintuan
-// nearest the landmark, and the card says how far the walk is from there.
-test("a direction's stop for a landmark is the nearest hintuan it stops at", () => {
-  const far = hotspot('Far Hintuan');
-  const near = hotspot('Near Hintuan');
-  const stops = [
-    { hintuan: near, distanceM: 120, directionIds: ['d1'] },
-    { hintuan: far, distanceM: 410, directionIds: ['d1', 'd2'] },
-  ];
-  assert.equal(nearestStopOn('d1', stops)?.hintuan.id, near.id);
-  // d2 stops only at the farther one: that is its end, though a nearer hintuan exists.
-  assert.equal(nearestStopOn('d2', stops)?.hintuan.id, far.id);
-  // A direction stopping at none of them has no stop for the landmark.
-  assert.equal(nearestStopOn('d3', stops), null);
-});
-
-test('the walk to a landmark is rounded to 10 m, never under 10', () => {
-  assert.equal(
-    walkToLandmark(296, 'SM North EDSA'),
-    'About 300 m to SM North EDSA, in a straight line',
-  );
-  assert.equal(walkToLandmark(304.9, 'X'), 'About 300 m to X, in a straight line');
-  assert.equal(walkToLandmark(3, 'X'), 'About 10 m to X, in a straight line');
-  assert.equal(walkToLandmark(0, 'X'), 'About 10 m to X, in a straight line');
 });

@@ -5,15 +5,21 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import { raisedSnapOn } from './raised-snap';
 import { NO_COMBO, type SearchCombo, type SearchKeys } from './search-combo';
 import { useIsFloating } from './use-is-floating';
+import type { SearchPick } from './use-search-pick';
 
 /**
  * The commuter's search field and what hangs on it, held by the page: the field is drawn before
  * any search code is fetched (in a phone's first card, or the wide map's panel), and the search
  * (SearchResultsPart) is fetched on its first focus, then answers through `keysRef` and `onCombo`.
  * On a phone a press, a focus or a letter typed raises the first card's sheet (`raised`, its
- * numeric snap), and Cancel, a pick or a card opening lowers it again.
+ * numeric snap), and Cancel, a pick or a card opening lowers it again. While a picked place's card
+ * is open the field says its name; pressed then, on a wide map, it goes back to what was typed.
  */
-export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement | null>) {
+export function useSearchField(
+  isCardOpen: boolean,
+  host: RefObject<HTMLElement | null>,
+  { picked, back }: Pick<SearchPick, 'picked' | 'back'>,
+) {
   const isFloating = useIsFloating(host);
   const [query, setQuery] = useState('');
   const [isAsked, setAsked] = useState(false);
@@ -102,18 +108,19 @@ export function useSearchField(isCardOpen: boolean, host: RefObject<HTMLElement 
     raiseAgain: () => {
       if (!isFloating) setRaised({ snap: raisedSnapOn(host.current) });
     },
-    /** Focus back on the field once what had it is gone ("Hide boundary"), the sheet left down. */
-    returnFocus: () => lower('return'),
     field: {
       ref: fieldRef,
-      value: query,
+      value: picked?.name ?? query,
       onChange: (event: { currentTarget: HTMLInputElement }) => {
         raise(event.currentTarget);
         change(event.currentTarget.value);
       },
       onClear: () => change(''),
       // Focused already (after Escape, or Cancel from the keys), a press brings no focus event.
-      onPointerDown: (event: { currentTarget: HTMLElement }) => raise(event.currentTarget),
+      onPointerDown: (event: { currentTarget: HTMLElement }) => {
+        if (picked) back();
+        else raise(event.currentTarget);
+      },
       onFocus: (event: { currentTarget: HTMLElement }) => {
         setAsked(true);
         setFocused(true);

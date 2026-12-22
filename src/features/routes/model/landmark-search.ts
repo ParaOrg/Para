@@ -1,7 +1,6 @@
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import type { Hotspot } from './hotspots';
-import type { HintuanNearHere } from './landmark-goal';
 import { isParaPlace, type FoldedLandmark, type ParaPlaceNames } from './para-place-names';
 import {
   foldForSearch,
@@ -20,7 +19,15 @@ import type { Landmark } from '../published/landmark-file-schema';
  */
 
 /** How far "routes near here" looks: straight-line, not walking (decision 8). */
-export const NEAR_HERE_M = 500;
+export const NEAR_HERE_M = 600;
+
+export interface HintuanNearHere {
+  hintuan: Hotspot;
+  /** Straight-line metres from the place. */
+  distanceM: number;
+  /** The directions that stop there, as the map's hotspots tell them (linkedDirectionIds). */
+  directionIds: string[];
+}
 
 export interface LandmarkMatch extends FoldedLandmark {
   quality: MatchQuality;
@@ -131,17 +138,5 @@ export function routesNearHere(
   }
   return near.sort(
     (a, b) => a.distanceM - b.distanceM || a.hintuan.name.localeCompare(b.hintuan.name),
-  );
-}
-
-/** The hintuans near a landmark chosen (routesNearHere over its reach); none without one. */
-export function hintuansNearLandmark(
-  landmark: Landmark | null,
-  hotspots: readonly Hotspot[],
-  directionsAt: (hotspotId: string) => readonly { id: string }[],
-): HintuanNearHere[] {
-  if (!landmark) return [];
-  return routesNearHere(landmark.reach, hotspots, (id) =>
-    directionsAt(id).map((direction) => direction.id),
   );
 }

@@ -4,8 +4,8 @@ import { listAfterText, listKeyOutcome } from './closing-list';
 
 /**
  * Escape in the commuter's field closes the list first, the text kept, and only a second Escape
- * empties the field (Figma 5393:3723). A route picked puts it away too (`close`), its text kept
- * for "‹ Results". Any change to the text, an arrow, or the field pressed (`presses`, a count)
+ * empties the field (Figma 5393:3723). A pick puts it away too (`close`), its text kept
+ * for the way back from its card. Any change to the text, an arrow, or the field pressed (`presses`, a count)
  * opens the list again.
  */
 export function useClosingList(query: string, presses: number) {

@@ -22,7 +22,6 @@ import {
 } from '@/features/published-map';
 import { HintuanCard } from '@/features/routes/cards/hintuan-card';
 import { TripCard } from '@/features/routes/cards/trip-card';
-import { LandmarkPin } from '@/features/routes/map/landmark-pin';
 import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
 import { METRO_MANILA, MapView } from '@/features/routes/map/map-view';
 import { openingView } from '@/features/routes/map/opening-view';
@@ -132,11 +131,11 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
 
   // The route list, a hotspot's card, a trip from either or Routes near, their camera, lit routes.
   const routeCards = usePublicRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
-  const { cards, camera } = routeCards;
+  const { cards, camera, searchPick } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
-  const { root, ride, clearOfOpen, goalLandmark } = camera;
+  const { root, ride, clearOfOpen } = camera;
   const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
-  const search = useSearchField(cards.open, root); // In a phone's first card, a wide map's panel.
+  const search = useSearchField(cards.open, root, searchPick); // In a phone's first card, a wide map's panel.
 
   // CommuterLocation holds the commuter's place, dot and camera: a fix, the compass and the dot's
   // moods render it alone. Its camera moves at the page's turn, after the cards' (commit-turn.ts).
@@ -238,11 +237,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
           }
           underCards={
             <>
-              {/* The landmark "Go here" made the goal: its pin stays while the goal holds (ticket 07). */}
-              {map && goalLandmark && (
-                <LandmarkPin key={goalLandmark.id} map={map} at={goalLandmark.point} />
-              )}
-              {/* Place search: a place opens as its name tapped does; wide, the cards float under it. */}
+              {/* Place search: a place opens the place card; wide, the cards float under it. */}
               <CommuterSearch
                 search={search}
                 map={map}
@@ -293,7 +288,6 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               startCode={trip.ride.startCode}
               onSetStart={trip.picking?.setStart}
               onRemoveStart={trip.picking?.removeStart}
-              walk={trip.walk}
               onPick={trip.picking?.pick}
               onEnd={trip.picking?.end}
               endPicked={trip.ride.endPicked}

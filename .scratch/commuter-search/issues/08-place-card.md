@@ -1,6 +1,6 @@
 # 08: One place card
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/commuter-search-08-place-card
 Type: task
 Blocked by: 03, 05, 06. Open questions 4 and 5 in `../README.md`, recommended answer approved by the owner, 2026-12-22.
 Design: frame 6 (Figma `5385:2707`); the landmark pin, Button (Primary, full width), the Hintuan and Terminal icons.

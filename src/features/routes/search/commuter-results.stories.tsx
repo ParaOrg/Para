@@ -42,7 +42,7 @@ function Harness({
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
   const areas = useAreas(NOTHING, STORY_AREAS);
-  const spots = useStreetSpots(NOTHING, streets);
+  const spots = useStreetSpots(streets);
   const found = usePlaceSearch({
     field: { query, onQueryChange: setQuery },
     hotspots: STORY_HOTSPOTS,
@@ -51,10 +51,6 @@ function Harness({
     whereNow: NOWHERE,
     areas,
     spots,
-    onPick: NOTHING,
-    onLookAt: NOTHING,
-    onSearchRestart: NOTHING,
-    onGoHere: NOTHING,
     loadLandmarks,
   });
   const results = useCommuterResults({

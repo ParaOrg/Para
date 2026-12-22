@@ -15,7 +15,7 @@ export interface Boundary {
 
 interface AreaBoundaryInputs {
   map: MapLibreMap | null;
-  /** A barangay picked: the studio's search dot at its point. The public map has no dot. */
+  /** A barangay picked: the studio's search dot at its point. */
   onMark?: (at: LngLat) => void;
   load?: AreaLoaders;
 }
@@ -24,7 +24,8 @@ interface AreaBoundaryInputs {
  * Area search, in the studio and on the public map: a pick takes the camera to the area's box. A
  * city or municipality is outlined, its outline read only now; a barangay gets the search's dot and
  * no outline. One area at a time: the next area picked takes the outline's place, and "Hide
- * boundary" takes it away. What a screen reader hears of it is `announcement`.
+ * boundary" takes it away. What a screen reader hears of it is `announcement`. The public map moves
+ * its own camera, clear of its place card, and only outlines the area here (`show`).
  */
 export function useAreaBoundary({ map, onMark, load = AREA_FILES }: AreaBoundaryInputs) {
   const [boundary, setBoundary] = useState<Boundary | null>(null);
@@ -47,18 +48,21 @@ export function useAreaBoundary({ map, onMark, load = AREA_FILES }: AreaBoundary
     );
   };
 
+  /** The area outlined, the camera left alone; a barangay has no outline, so the last one goes. */
+  const show = (area: Area) => {
+    if (area.kind === 'barangay') setBoundary(null);
+    else outline(area);
+  };
+
   const areas = useAreas((area) => {
     fitArea(map, area.bbox);
-    if (area.kind !== 'barangay') {
-      outline(area);
-      return;
-    }
-    setBoundary(null);
-    onMark?.(area.label);
+    show(area);
+    if (area.kind === 'barangay') onMark?.(area.label);
   }, load);
 
   return {
     areas,
+    show,
     /** What AreaBoundary draws and its handlers. */
     control: {
       boundary,

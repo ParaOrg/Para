@@ -1,4 +1,7 @@
-import { roundedWalkM } from './landmark-goal';
+/** A walk's straight-line metres to the nearest 10 and never under 10, so "about" is honest. */
+export function roundedWalkM(distanceM: number): number {
+  return Math.max(10, Math.round(distanceM / 10) * 10);
+}
 
 /**
  * A walk in Go here, said as much as Para knows (go-here ticket 05): the straight-line metres,

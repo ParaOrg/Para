@@ -43,7 +43,6 @@ export function TripCard({
   onOtherRoute,
   signboardUrl = publishedSignboard,
   extras,
-  walk = null,
   onDrawOtherWay,
   onClose,
 }: {
@@ -85,8 +84,6 @@ export function TripCard({
   signboardUrl?: (name: string) => string;
   /** At the foot, the studio's alone: its facts and its Edit, Extend and Delete. */
   extras?: ReactNode;
-  /** The walk from the ride's end to the landmark "Go here" was for (ticket 07), or null. */
-  walk?: string | null;
   /** The studio's: with the other way not drawn, SWITCH starts drawing it, not resting disabled. */
   onDrawOtherWay?: () => void;
 }) {
@@ -137,7 +134,6 @@ export function TripCard({
       ride={ride}
       signboards={(direction.signboards ?? []).map(signboardUrl)}
       note={LINE_NOTES[direction.route?.routeCode ?? '']}
-      walk={walk}
       otherRoutes={others.map((v) => ({ id: v.id, ...directionRowParts(v) }))}
       onOtherRoute={(id) => {
         const v = others.find((o) => o.id === id);

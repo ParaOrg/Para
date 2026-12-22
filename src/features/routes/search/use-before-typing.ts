@@ -2,9 +2,9 @@ import { useId, useState, type KeyboardEvent } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import type { CommuterResult } from './commuter-groups';
+import { resultKey, type CommuterResult } from './commuter-groups';
 import { resultId } from './result-id';
-import { rowOfChipPlace, type ChipKind, type ChipPlace } from './search-chips';
+import { rowOfChipPlace, type ChipKind } from './search-chips';
 import { useChipPick } from './use-chip-pick';
 import type { LandmarksState } from './use-landmarks';
 import type { RecentPicks } from './use-recent-picks';
@@ -16,6 +16,8 @@ interface BeforeTypingInputs {
   isEngaged: boolean;
   /** Counts the field pressed or focused: each brings back what a pick or Escape put away. */
   wakes: number;
+  /** Counts the ways back from a picked place's card: each brings back the chip it was picked from. */
+  returns: number;
   /** A wide map, where emptying the field brings the first card back (frame 12). */
   isFloating: boolean;
   hotspots: readonly Hotspot[];
@@ -35,17 +37,13 @@ interface BeforeTypingInputs {
   focusField: () => void;
 }
 
-/** A chip's place by what it opens: the key the highlight stays on as the rows reorder. */
-const keyOfPlace = (place: ChipPlace): string =>
-  place.type === 'hotspot' ? `hotspot:${place.hotspot.id}` : `landmark:${place.landmark.id}`;
-
 /**
  * What the field shows with nothing typed (commuter search, ticket 03): the chips, and Recents or
  * the picked chip's places. Shown while the field is engaged and empty, until a pick, Escape or
  * (on a wide map) the field emptied puts it away; the field pressed or focused again (`wakes`)
- * brings it back. A chip is let go by a second tap or by typing. ↑↓ move through the rows, ↵ opens
- * the one on, Delete takes a recent off the list. The highlight stays on its place, by key, when
- * the landmarks come in and the rows reorder.
+ * brings it back. A chip is let go by a second tap, by typing, or once its picked place is left.
+ * ↑↓ move through the rows, ↵ opens the one on, Delete takes a recent off the list. The highlight
+ * stays on its place, by key, when the landmarks come in and the rows reorder.
  */
 export function useBeforeTyping(inputs: BeforeTypingInputs) {
   const { query, isFloating, recents } = inputs;
@@ -54,9 +52,11 @@ export function useBeforeTyping(inputs: BeforeTypingInputs) {
   const [isAway, setAway] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [seen, setSeen] = useState(query);
-  const [wakes, setWakes] = useState(inputs.wakes);
-  if (wakes !== inputs.wakes) {
-    setWakes(inputs.wakes);
+  const [woken, setWoken] = useState({ wakes: inputs.wakes, returns: inputs.returns });
+  if (woken.wakes !== inputs.wakes || woken.returns !== inputs.returns) {
+    setWoken({ wakes: inputs.wakes, returns: inputs.returns });
+    // The field come back to by hand after a chip's place was picked starts over at Recents.
+    if (isAway && woken.returns === inputs.returns) chips.letGo();
     setAway(false);
   }
   if (seen !== query) {
@@ -69,7 +69,7 @@ export function useBeforeTyping(inputs: BeforeTypingInputs) {
   }
   const isShown = query === '' && inputs.isEngaged && !isAway;
   const rows = chips.picked
-    ? chips.places.map((place) => ({ key: keyOfPlace(place), row: rowOfChipPlace(place) }))
+    ? chips.places.map(rowOfChipPlace).map((row) => ({ key: resultKey(row), row }))
     : recents.listed.map(({ recent, row }) => ({ key: recent.key, row }));
   const activeIndex = isShown ? rows.findIndex(({ key }) => key === activeKey) : -1;
 
@@ -78,8 +78,10 @@ export function useBeforeTyping(inputs: BeforeTypingInputs) {
     chips.letGo();
     setActiveKey(null);
   };
+  // A chip's place keeps its chip and its row, for the way back from its card.
   const pick = (row: CommuterResult) => {
-    putAway();
+    setAway(true);
+    setActiveKey(chips.picked ? resultKey(row) : null);
     inputs.onPick(row);
   };
   const moveTo = (index: number) => {
@@ -119,6 +121,13 @@ export function useBeforeTyping(inputs: BeforeTypingInputs) {
     /** What a screen reader hears: the chip's count, or the last change to Recents. */
     notice: chips.notice ?? recents.notice,
     activeIndex,
+    /** The row the last pick was made from: a chip's place, else Recents' first, where a pick goes. */
+    pickedIndex: chips.picked
+      ? Math.max(
+          rows.findIndex(({ key }) => key === activeKey),
+          0,
+        )
+      : 0,
     /** The listbox's id while it lists rows: the field's aria-controls. */
     shownListId: isShown && rows.length > 0 ? listId : undefined,
     pick,
