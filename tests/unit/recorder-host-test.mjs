@@ -1,0 +1,316 @@
+// The recorder above the contributor page's screens (src/features/contribute/use-recorder-host.ts):
+// a ride goes on while the screens come and go, and is on the phone whatever ends the page: a
+// reload, a session ended during it. One phone, its storage, GPS and wake lock stand-ins; the
+// recorder's lock is the browser's own, as Node has it.
+//
+//   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/recorder-host-test.mjs
+import { registerHooks } from 'node:module';
+import { afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { indexedDbStandIn } from './fixtures/indexed-db.mjs';
+
+// ------------------------------------------------------------ a build with accounts
+// Read as env.ts loads, so the page knows a database here; the client is a stand-in below.
+const ENV = {
+  VITE_CONTRIBUTIONS: '1',
+  VITE_SUPABASE_URL: 'https://db.para.test',
+  VITE_SUPABASE_PUBLISHABLE_KEY: 'public',
+};
+registerHooks({
+  load(url, context, next) {
+    const loaded = next(url, context);
+    if (!url.endsWith('/contribute/api/env.ts')) return loaded;
+    return { ...loaded, source: `import.meta.env = ${JSON.stringify(ENV)}; ${loaded.source}` };
+  },
+});
+
+// ------------------------------------------------------------ the phone
+const phone = indexedDbStandIn();
+const kept = new Map();
+const watches = new Map();
+let watchesMade = 0;
+let locksHeld = 0;
+const setGlobal = (name, value) =>
+  Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+setGlobal('indexedDB', phone.indexedDB);
+setGlobal('IDBKeyRange', phone.IDBKeyRange);
+setGlobal('localStorage', {
+  getItem: (key) => kept.get(key) ?? null,
+  setItem: (key, value) => kept.set(key, String(value)),
+  removeItem: (key) => kept.delete(key),
+});
+setGlobal('navigator', {
+  onLine: true,
+  locks: globalThis.navigator.locks,
+  geolocation: {
+    watchPosition: (onFix) => {
+      watchesMade += 1;
+      watches.set(watchesMade, onFix);
+      return watchesMade;
+    },
+    clearWatch: (id) => watches.delete(id),
+  },
+  wakeLock: {
+    request: async () => {
+      locksHeld += 1;
+      return {
+        released: false,
+        async release() {
+          this.released = true;
+          locksHeld -= 1;
+        },
+      };
+    },
+  },
+});
+
+// ------------------------------------------------------------ React in Node
+const heard = new EventTarget();
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+setGlobal('window', globalThis);
+globalThis.addEventListener = heard.addEventListener.bind(heard);
+globalThis.removeEventListener = heard.removeEventListener.bind(heard);
+globalThis.HTMLIFrameElement ??= class {};
+const noop = () => {};
+const container = {
+  nodeType: 1,
+  nodeName: 'DIV',
+  tagName: 'DIV',
+  namespaceURI: 'http://www.w3.org/1999/xhtml',
+  addEventListener: noop,
+  removeEventListener: noop,
+};
+const doc = {
+  nodeType: 9,
+  visibilityState: 'visible',
+  addEventListener: noop,
+  removeEventListener: noop,
+  defaultView: globalThis,
+  documentElement: container,
+  body: container,
+  activeElement: null,
+};
+container.ownerDocument = doc;
+setGlobal('document', doc);
+
+const { act, createElement: h } = await import('react');
+const { createRoot } = await import('react-dom/client');
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { RecorderHostContext, useRecorderHost, useRecorderHostState } =
+  await import('../../src/features/contribute/use-recorder-host.ts');
+const { connectContributions } =
+  await import('../../src/features/contribute/api/contribute-config.ts');
+const { setContributeClient } =
+  await import('../../src/features/contribute/api/contribute-client.ts');
+const { accountKeys } = await import('../../src/features/contribute/api/account-keys.ts');
+const { hasOpenRecording } =
+  await import('../../src/features/contribute/storage/open-recording.ts');
+
+const ACCOUNT = { id: 'cccccccc-0000-4000-8000-000000000001', email: 'ana@example.com' };
+/** What the phone asked Para to save: nothing may be, while no account is signed in. */
+const sent = [];
+let session = { user: ACCOUNT };
+setContributeClient({
+  auth: { getSession: async () => ({ data: { session }, error: null }) },
+  rpc: (name, args) => {
+    if (name === 'save_contribution') sent.push(args);
+    const data = name === 'save_contribution' ? 'saved' : null;
+    const answer = Promise.resolve({ data, error: null, status: 200 });
+    answer.abortSignal = () => answer;
+    return answer;
+  },
+});
+connectContributions();
+
+/** Lets the store's answers, the lock's and React's own work through. */
+const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+const open = new Set();
+/** The page opened: its host, with Record's screen under it, which can go while the host stays. */
+async function openPage() {
+  const queryClient = new QueryClient();
+  let seen = null;
+  let isRecordShown = true;
+  function Record() {
+    seen = useRecorderHost();
+    return null;
+  }
+  function Host({ children }) {
+    return h(RecorderHostContext, { value: useRecorderHostState() }, children);
+  }
+  const root = createRoot({ ...container });
+  const draw = () =>
+    act(async () =>
+      root.render(
+        h(QueryClientProvider, { client: queryClient }, h(Host, null, isRecordShown && h(Record))),
+      ),
+    );
+  await draw();
+  await settled();
+  const page = {
+    /** What Record's screen last read of the host. */
+    host: () => seen,
+    phase: () => seen.recording.phase,
+    /** Runs one of the recorder's actions, as a tap does. */
+    tap: async (action, ...args) => {
+      await act(async () => seen.recording[action](...args));
+      await settled();
+    },
+    showRecord: async (isShown) => {
+      isRecordShown = isShown;
+      await draw();
+    },
+    endSession: async () => {
+      session = null;
+      await act(async () => queryClient.setQueryData(accountKeys.session(), null));
+      await settled();
+    },
+    close: async () => {
+      open.delete(page);
+      await act(async () => root.unmount());
+      queryClient.clear();
+    },
+  };
+  open.add(page);
+  return page;
+}
+
+/** One fix a second for `seconds`, 5 m further north each, to whoever is watching. */
+let clock = Date.now();
+let north = 14.6;
+async function ride(seconds) {
+  for (let i = 0; i < seconds; i += 1) {
+    clock += 1000;
+    north += 5 / 111_320;
+    const fix = {
+      timestamp: clock,
+      coords: { latitude: north, longitude: 121.05, accuracy: 5 },
+    };
+    await act(async () => watches.forEach((onFix) => onFix(fix)));
+  }
+  await settled();
+}
+
+const rides = () => phone.rowsOf('recordings');
+const fixes = () => phone.rowsOf('fixes');
+
+afterEach(async () => {
+  for (const page of [...open]) await page.close();
+  phone.clear();
+  session = { user: ACCOUNT };
+  sent.length = 0;
+});
+
+test('a second tab records nothing, and is handed the recorder once the first goes', async () => {
+  let letGo;
+  const firstTab = new Promise((resolve) => {
+    letGo = resolve;
+  });
+  await new Promise((resolve) => {
+    void globalThis.navigator.locks.request('para-recorder', () => {
+      resolve();
+      return firstTab;
+    });
+  });
+  const page = await openPage();
+  await page.tap('start');
+  assert.equal(page.phase(), 'ready', 'Start is refused while the first tab holds the recorder');
+  assert.equal(watches.size, 0);
+  assert.equal(rides().length, 0);
+  assert.ok(page.host().recording.problem, 'and the tab says why');
+  letGo();
+  await settled();
+  assert.equal(page.host().recording.problem, null);
+  await page.tap('start');
+  assert.equal(page.phase(), 'recording');
+});
+
+test('a ride goes on while its screen is away: one watch, one wake lock, every fix kept', async () => {
+  const page = await openPage();
+  await page.tap('start');
+  const made = watchesMade;
+  await ride(10);
+  const { id } = page.host().recording.current;
+  await page.showRecord(false);
+  assert.equal(watches.size, 1, 'the GPS watch is not let go with the screen');
+  assert.equal(locksHeld, 1, 'nor is the screen let sleep');
+  await ride(20);
+  await page.showRecord(true);
+  const { recording } = page.host();
+  assert.equal(recording.phase, 'recording');
+  assert.equal(recording.current.id, id);
+  assert.equal(recording.fixes.length, 30, 'the fixes of its time away are in the ride');
+  assert.equal(watchesMade, made, 'and it is the same watch, never started again');
+  assert.equal(fixes().length, 30);
+  assert.deepEqual(rides()[0].gaps, [], 'with no gap');
+});
+
+test('pause, resume, finish and save, with the screen away between each', async () => {
+  const page = await openPage();
+  await page.tap('start');
+  await ride(5);
+  for (const [action, phase, watching] of [
+    ['stop', 'paused', 0],
+    ['resume', 'recording', 1],
+    ['openSave', 'form', 0],
+  ]) {
+    await page.tap(action);
+    await page.showRecord(false);
+    await page.showRecord(true);
+    assert.equal(page.phase(), phase);
+    assert.equal(watches.size, watching);
+    assert.equal(locksHeld, watching, 'the wake lock goes with the watch');
+    assert.equal(await hasOpenRecording(), true, `an app update waits while ${phase}`);
+  }
+  await page.tap('save', null);
+  assert.equal(page.phase(), 'ready');
+  assert.equal(rides()[0].status, 'saved');
+  assert.equal(fixes().length, 5);
+  assert.equal(await hasOpenRecording(), false, 'saved, the update may go on');
+  assert.equal(sent.length, 1, 'and it is sent, once');
+});
+
+test('a discard takes the ride and its fixes off the phone, and stops the watch', async () => {
+  const page = await openPage();
+  await page.tap('start');
+  await ride(3);
+  await page.tap('stop');
+  await page.tap('cancel');
+  assert.equal(page.phase(), 'ready');
+  assert.deepEqual([rides().length, fixes().length, watches.size, locksHeld], [0, 0, 0, 0]);
+});
+
+test('a reload during a ride brings it back as Unfinished with every fix, and Resume adds to it', async () => {
+  const before = await openPage();
+  await before.tap('start');
+  await ride(12);
+  await before.close();
+  assert.equal(watches.size, 0);
+  const page = await openPage();
+  assert.equal(page.phase(), 'unfinished');
+  assert.equal(page.host().recording.fixes.length, 12);
+  await page.tap('resume');
+  await ride(3);
+  assert.equal(rides().length, 1, 'the same ride, not a second one');
+  assert.equal(fixes().length, 15);
+  assert.deepEqual(
+    rides()[0].gaps.map((gap) => gap.reasons),
+    [['resumed']],
+  );
+});
+
+test('a session ended during a ride: Sign in is asked for, the ride goes on and is not sent', async () => {
+  const page = await openPage();
+  await page.tap('start');
+  await ride(4);
+  await page.endSession();
+  assert.equal(page.host().accountGate, 'needs-account');
+  assert.equal(page.phase(), 'recording');
+  await ride(4);
+  assert.equal(fixes().length, 8);
+  await page.tap('openSave');
+  await page.tap('save', null);
+  assert.equal(rides()[0].status, 'saved');
+  assert.deepEqual(sent, [], 'nothing leaves the phone with no account');
+});

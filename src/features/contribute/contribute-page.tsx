@@ -1,15 +1,11 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Activity, Suspense, useEffect, useRef, useState, type ComponentProps } from 'react';
 
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
 
-import { useAccountGate } from './account/use-account-gate';
 import { canUpload } from './api/contribute-config';
-import { isAccountConfirmed, useAccountQuery } from './api/use-account-query';
 import { OPENABLE_SCREENS_ATTR, YOUR_RECORDINGS_ATTR } from './common/data-attributes';
 import { useLatch } from './common/use-latch';
-import { useEarlierQuestion } from './consent/use-earlier-question';
 import { FlagStopMark } from './flag-stop-mark';
 import {
   AccountGate,
@@ -25,7 +21,6 @@ import {
   UnfinishedScreen,
   UploadCheck,
   lazyScreens,
-  loadForgetOtherAccounts,
   makeLazyScreens,
 } from './lazy-screens';
 import { ContributeMap, type ContributeLocatorSlot } from './map/contribute-map';
@@ -39,7 +34,6 @@ import { useAndroidBack } from './navigation/use-android-back';
 import { useReturnFocus } from './navigation/use-return-focus';
 import { useRideView, useScreenView } from './navigation/use-screen-view';
 import { pageLayout, pageScreens } from './page-layout';
-import { useRecording } from './recorder/use-recording';
 import { accountChunk, historyChunk, warmScreen } from './screen-loaders';
 import { ReadyScreen } from './screens/ready-screen';
 import { ScreenUnavailable } from './screens/screen-unavailable';
@@ -51,9 +45,9 @@ import { ToolbarHoldProvider } from './toolbar/toolbar-hold';
 import { ToolbarSlot } from './toolbar/toolbar-slot';
 import type { ScreenTab } from './toolbar/toolbar-tabs';
 import { useTutorialEntry } from './tutorial/use-tutorial-entry';
-import { useUploads } from './uploads/use-uploads';
 import { useCreditsSheet } from './use-credits-sheet';
 import { usePageNotices } from './use-page-notices';
+import { useRecorderHost } from './use-recorder-host';
 import { useScreenWarmup } from './use-screen-warmup';
 
 type HistoryViewProps = ComponentProps<typeof lazyScreens.history>;
@@ -86,46 +80,13 @@ interface ContributePageProps {
   locator?: ContributeLocatorSlot;
 }
 
-/** The contributor's page: a map with the recording drawn on it, and the screen for where the recording is. */
+/**
+ * The contributor's page: a map with the recording drawn on it, and the screen for where the
+ * recording is. The recording itself is the RecorderHost's, around the page.
+ */
 export function ContributePage({ locator }: ContributePageProps) {
-  const recording = useRecording();
-  const accountQuery = useAccountQuery();
-  const accountId = accountQuery.data?.id ?? null;
-  const accountGate = useAccountGate();
-  // Only a later check (online again, back to the front) can find another account: the watch is
-  // fetched as the page opens, not carried by its opening. Not fetched for want of signal, it is
-  // asked for again as the signal comes back, so it is never missing for the page's life.
-  const queryClient = useQueryClient();
-  useEffect(() => {
-    let stop: (() => void) | null = null;
-    let isLeft = false;
-    const watch = () => {
-      loadForgetOtherAccounts().then(
-        ({ forgetOtherAccounts }) => {
-          if (!isLeft) stop = forgetOtherAccounts(queryClient);
-        },
-        // No signal: asked for again when it comes back.
-        () => window.addEventListener('online', watch, { once: true }),
-      );
-    };
-    watch();
-    return () => {
-      isLeft = true;
-      window.removeEventListener('online', watch);
-      stop?.();
-    };
-  }, [queryClient]);
-  // Having an account is the agreement (CONSENT_VERSION 4): nothing is sent until one is signed
-  // in, and recordings made before wait on the phone. Start shows on the session the phone
-  // stored; nothing is sent until the session check has its answer (use-account-query.ts), and a
-  // send never signs in anonymously.
+  const { recording, accountGate, uploads, earlierQuestion } = useRecorderHost();
   const canSend = accountGate === 'ready';
-  const canSendNow = canSend && isAccountConfirmed(accountQuery);
-  const earlier = useEarlierQuestion(recording.saved, canSend, accountId);
-  const uploads = useUploads(recording.saved, {
-    hasConsent: canSendNow,
-    earlier: earlier.choice,
-  });
   const track = useRecordingTrack(
     recording.kept,
     recording.current?.modes,
@@ -339,7 +300,7 @@ export function ContributePage({ locator }: ContributePageProps) {
               <PermissionsOnboarding onDone={() => setIsPermissionsPending(false)} />
             </Suspense>
           )}
-          {tutorial.isOfferShown && !earlier.question && (
+          {tutorial.isOfferShown && !earlierQuestion && (
             <Suspense fallback={null}>
               <TrackRoutesOffer
                 onTutorial={tutorial.open}
@@ -353,7 +314,7 @@ export function ContributePage({ locator }: ContributePageProps) {
             // behind them. The tutorial's spotlight only shows Start; it is never pressed there.
             <div inert={layout.isStartOutOfReach} className="contents">
               <ReadyScreen
-                earlierQuestion={earlier.question}
+                earlierQuestion={earlierQuestion}
                 onStart={() => {
                   // A ride begun: the next Start opens fresh, focus on its heading, not the tab.
                   setOpenedTab(null);

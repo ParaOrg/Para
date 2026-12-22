@@ -5,6 +5,7 @@
 import './account/clear-auth-result';
 
 export { ContributePage } from './contribute-page';
+export { RecorderHost } from './recorder-host';
 export type { ContributeLocatorSlot } from './map/contribute-map';
 export { connectContributions } from './api/contribute-config';
 export { hasOpenRecording } from './storage/open-recording';
