@@ -6496,9 +6496,10 @@ if (runsPart(2) && isPlaceSearchShown) {
 
   // ------------------------------- 6d2. the results in their groups
   // Typing lists the results in groups, in one order, three rows each (commuter search, ticket 06):
-  // "View all" opens a group alone and "‹ Results" goes back; the arrows pass over the headings; a
-  // route opens its cards, and "‹ Results" over them brings the results back, the text kept. The
-  // made-up map's one route and its places; the landmark file may add a group after them.
+  // "View all" opens a group alone and "‹ Results" goes back; a route opens its cards, and
+  // "‹ Results" over them brings the results back, the text kept. The made-up map's one route and
+  // its places; the landmark file may add a group after them. The arrows are loop-test's: this
+  // phone has no keys.
   {
     const field = page.getByRole('combobox', { name: 'Search', exact: true });
     const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
@@ -6550,11 +6551,6 @@ if (runsPart(2) && isPlaceSearchShown) {
         named.join() === ORDER.filter((title) => named.includes(title)).join(),
       named.join(', '),
     );
-    await field.press('ArrowDown');
-    await field.press('ArrowDown');
-    const active = await field.getAttribute('aria-activedescendant');
-    const second = await options.nth(1).getAttribute('id');
-    check('  the arrows pass over the headings', active !== null && active === second, active);
     await buttonTap(route, async () => (await chooser.count()) > 0);
     const listed = await until(
       () => chooser.count(),

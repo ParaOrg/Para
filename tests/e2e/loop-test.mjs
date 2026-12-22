@@ -688,6 +688,28 @@ const closeTrip = async (page) => {
   // A build without place search (VITE_PLACE_SEARCH) has no field: nothing here to check. Read
   // from the build's flag on the page, not the field.
   const isPlaceSearchShown = (await page.locator('[data-place-search="on"]').count()) > 0;
+  if (isPlaceSearchShown) {
+    // The arrows go through every group's rows in turn, passing over the headings: the loop's own
+    // Palma Hall, then the landmark file's.
+    await field.click();
+    await field.pressSequentially('Palma');
+    await page.getByRole('group', { name: 'Places' }).waitFor({ timeout: 10000 });
+    await page.waitForTimeout(500);
+    const rows = await page.getByRole('option').evaluateAll((all) => all.map((el) => el.id));
+    const visited = [];
+    while (visited.length < rows.length) {
+      await page.keyboard.press('ArrowDown');
+      visited.push(await field.getAttribute('aria-activedescendant'));
+    }
+    const groups = await page.getByRole('listbox').getByRole('group').count();
+    check(
+      'the arrows go through the results in turn, passing over the headings',
+      groups > 1 && visited.join() === rows.join(),
+      `${groups} groups; ${visited.join(', ')} of ${rows.join(', ')}`,
+    );
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    await field.evaluate((el) => el.blur());
+  }
   if (!isPlaceSearchShown) {
     console.log('SKIP  Escape in place search: hidden in this build (VITE_PLACE_SEARCH)');
   } else if (!isHotspotTapOn) {
