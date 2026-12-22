@@ -6,7 +6,7 @@ addresses, `/api/report`, a commuter's route report, and `/api/errors`, the page
 redirects `/app` and everything under it to the map
 (302): the download page that was there is gone, and old links and the posters' QR codes still land
 somewhere. It serves the published signboards (below). On the production site it shows Coming soon
-and keeps the contributor page off (below), and on the old address it sends pages to `para.ph` (below). Its record and ADR are in open draft
+and on the old address it sends pages to `para.ph` (below). Its record and ADR are in open draft
 PR #909, not yet merged; ADR 0010 is now another decision, so #909's ADR takes the next free number, 0012,
 when it resumes.
 
@@ -18,7 +18,7 @@ them) and a local server's, so on `para.ph`, `www.para.ph`, `www.para-commute.or
 (`src/coming-soon.ts`):
 
 - **Every page** (an HTML answer) is answered with `public/coming-soon/index.html` at its own address, 200,
-  with `X-Robots-Tag: noindex`, but for `/coming-soon/` itself, and `/studio/` on
+  with `X-Robots-Tag: noindex`, but for `/contribute/` and `/coming-soon/` themselves, and `/studio/` on
   `www.para-commute.org` and `para.ph` alone, behind Access (below). An address with no file, which the
   map's page answers, is Coming soon too, under any folder.
 - **The editor** (`/studio/`) is served on `www.para-commute.org` and `para.ph` alone (`STUDIO_HOSTS`),
@@ -47,26 +47,13 @@ them) and a local server's, so on `para.ph`, `www.para.ph`, `www.para-commute.or
 Every Preview, staging's among them, keeps the map. To put the map on show, take `servePage` out of
 `src/index.ts`, and `run_worker_first` back to the paths the script needs.
 
-## The contributor page, off on the production site
+## The contributor page, unlisted on the production site
 
-The contributor page is off until recording returns as the commuter app's Record tab, with its account
-(`docs/adr/0019`). Its code is kept and built, and every Preview, staging's among them, and a local server
-serve it as before, so its browser suites keep running. On every other host (`para.ph`, `www.para.ph`,
-`para.para-ph-info.workers.dev` and any other name; `src/contributor-page-off.ts`, the host rule in
-`src/hosts.ts`):
-
-- **`/contribute/` and every address under it** answer a **302** to the host's own `/`, the query dropped,
-  with `Cache-Control: no-store`. A 302, not a 301: a browser keeps a 301 for good, and Record comes back.
-- **`/contribute/sw.js`** is the contributor page's retiring worker (`src/retiring-contribute-worker.ts`,
-  below), so a phone that kept the page removes its offline copy once no recording is open, and its
-  reload lands on the map. Rides it had not sent stay in that phone's IndexedDB.
-- **The public map draws no App tabs there** (`src/app/public-map/contributor-page-hosts.ts`, which
-  mirrors `src/hosts.ts`), since Record and Account are the contributor page's screens.
-- **The old address** sends `/contribute/` to `para.ph/contribute/` first, as any page, so an old link ends
-  on `para.ph/` in two hops.
-
-To put the page back, take `contributorPageOffResponse` out of `src/index.ts` and the host check out of
-`contributor-page-hosts.ts`.
+`/contribute/` and its offline worker, `/contribute/sw.js`, are served as built on `para.ph` as on any host.
+Nothing there links to the page: its HTML says `noindex`, and the public map draws no App tabs
+(`src/app/public-map/app-tabs-hosts.ts`). It stays until Record and Account are inside the commuter app
+(`docs/adr/0019`), so rides a phone has not sent can still be sent, and a contributor can manage their
+account.
 
 ## The old address, www.para-commute.org
 
@@ -101,8 +88,7 @@ Worker (a zone rule redirects it today), in any case and with a trailing dot (`s
   IndexedDB, so the ride is still there should it ever need rescuing.
 - **Any other method** (a POST) is not redirected, since a 302 would turn it into a GET.
 
-`para.ph`, `www.para.ph`, `para.para-ph-info.workers.dev` and every Preview are untouched by this rule (the
-contributor page's own is above). To undo it, revert
+`para.ph`, `www.para.ph`, `para.para-ph-info.workers.dev` and every Preview are untouched. To undo it, revert
 the pull request that added `src/old-address.ts`: the 302s were never stored, so the old address serves
 everything again at once.
 
