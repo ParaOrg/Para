@@ -10,6 +10,8 @@ import { MESSAGE_MAX, scrubMessage } from '../../src/shared/utils/error-scrub.ts
 
 const ORIGIN = 'https://para.ph';
 const UUID = '7e7e7e90-0000-4000-8000-0000000000b1';
+// Made up, and joined here so that no secret scanner takes it for a real one.
+const WEB_TOKEN = ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxIn0', 'abc-DEF_123'].join('.');
 const message = (text) => scrubMessage(text, ORIGIN);
 
 /** Each message, and what is left of it. */
@@ -33,7 +35,7 @@ const MESSAGES = [
   ['Call (02) 8123-4567', 'Call <n>'],
   ['Call 0917.123.4567', 'Call <n>'],
   // Tokens.
-  ['Bad eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc-DEF_123 sent', 'Bad <id> sent'],
+  [`Bad ${WEB_TOKEN} sent`, 'Bad <id> sent'],
   ['Bad key sb_publishable_a1B2c3D4e5F6', 'Bad key <id>'],
   ['x.getBoundingClientRect is not a function', 'x.getBoundingClientRect is not a function'],
   // Ids and emails.
