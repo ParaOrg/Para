@@ -53,21 +53,33 @@ let waiting: RawFailure[] = [];
 let send: SendFailure | null = null;
 let fetchSender: (() => void) | null = null;
 
-/** One of an error's words, whatever was thrown: a rejection may hold anything. */
-function wordOf(error: unknown, key: 'name' | 'message' | 'stack'): string {
-  const word: unknown = Reflect.get(Object(error), key);
-  return typeof word === 'string' ? word : '';
+/**
+ * What a browser writes for an error it doesn't hand over. Anything else it says then may be a thrown
+ * string's own words: "Uncaught Quiapo Church".
+ */
+const BROWSER_WORDS = /^(?:Uncaught )?(?:\w*Error: |Script error|ResizeObserver loop)/;
+
+/**
+ * The words of what was thrown. Only an Error's are read: a rejection may hold anything, a place or a
+ * person's row, and of that the type alone is told. An Error of another frame counts as none.
+ */
+function wordsOf(thrown: unknown, said: string): Pick<RawFailure, 'name' | 'message' | 'stack'> {
+  if (thrown instanceof Error) {
+    const { name, message, stack = '' } = thrown;
+    return { name: String(name), message: String(message), stack: String(stack) };
+  }
+  const type = thrown === null ? 'null' : typeof thrown;
+  const isSaid = (thrown ?? null) === null && BROWSER_WORDS.test(said);
+  return { name: 'Error', message: isSaid ? said : `not an Error: ${type}`, stack: '' };
 }
 
-/** Reports `error`, if this page reports at all. It never throws. */
-export function reportError(error: unknown, kind: ErrorKind): void {
+/** `said` is the browser's own message, for a failure it tells of without its error. */
+function hear(thrown: unknown, kind: ErrorKind, said = ''): void {
   if (!isOn) return;
   try {
     const failure: RawFailure = {
       kind,
-      name: wordOf(error, 'name'),
-      message: typeof error === 'string' ? error : wordOf(error, 'message'),
-      stack: wordOf(error, 'stack'),
+      ...wordsOf(thrown, said),
       count: 1,
       firstAfterS: Math.round(performance.now() / 1000),
     };
@@ -87,16 +99,21 @@ export function reportError(error: unknown, kind: ErrorKind): void {
   }
 }
 
+/** Reports `error`, if this page reports at all. It never throws. */
+export function reportError(error: unknown, kind: ErrorKind): void {
+  hear(error, kind);
+}
+
 if (isOn) {
   window.addEventListener('error', ({ error, message }) => {
-    reportError(error ?? message, 'error');
+    hear(error, 'error', message);
   });
   window.addEventListener('unhandledrejection', ({ reason }) => {
-    reportError(reason, 'rejection');
+    hear(reason, 'rejection');
   });
   // A chunk fetched on demand that is gone, as after a release. Vite's own handling goes on.
   window.addEventListener('vite:preloadError', ({ payload }) => {
-    reportError(payload, 'preload');
+    hear(payload, 'preload');
   });
 }
 

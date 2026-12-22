@@ -140,27 +140,101 @@ test('at most 10 different failures wait; the same one again counts up', async (
   assert.ok(page.sent.length === 0);
 });
 
-test('whatever is thrown is taken, and an error whose words throw is let go', async () => {
-  standInPage();
+/** What the real sender sends for the failures `fail` causes on a page. */
+async function sentFor(fail) {
+  globalThis.__PARA_BUILD__ = 'local';
+  const page = standInPage();
   const { reportError, startErrorReports } = await loadReporter();
-  const sender = standInSender();
-  startErrorReports('public-map', sender.load);
-  const trap = {
-    get message() {
-      throw new Error('no words');
-    },
-  };
-  for (const thrown of ['words', null, undefined, 7, { place: 'Quiapo' }, trap])
-    reportError(thrown, 'rejection');
+  startErrorReports('public-map', () => import('../../src/shared/lib/error-report-sender.ts'));
+  fail(page, reportError);
   await settled();
-  // An object that is no error has no message, and what it holds is never read out.
+  await import('../../src/shared/lib/error-report-sender.ts');
+  await settled();
+  page.hide();
+  const bodies = page.sent.map(({ body }) => body);
+  return { text: bodies.join(''), notes: bodies.flatMap((body) => JSON.parse(body).notes) };
+}
+
+test('of what is thrown that is no Error, only its type is sent', async () => {
+  const thrown = [
+    { id: 7, name: 'Quiapo', message: 'Quiapo Church' },
+    { name: 'juan.delacruz', stack: 'at juan (https://para.ph/assets/a.js:1:2)' },
+    { name: 'eyJhbGciOi.abc.def' },
+    'Quiapo Church',
+    '',
+    null,
+    undefined,
+    1234,
+    () => 'Quiapo',
+  ];
+  const { notes, text } = await sentFor((page) => {
+    for (const reason of thrown) page.fire('unhandledrejection', { reason });
+  });
+  assert.doesNotMatch(text, /quiapo|juan|eyJ|1234/i);
   assert.deepEqual(
-    sender.taken.map(({ message, count }) => [message, count]),
+    notes.map(({ name, message, stack, count }) => [name, message, stack, count]),
     [
-      ['words', 1],
-      ['', 4],
+      ['Error', 'not an Error: object', '', 3],
+      ['Error', 'not an Error: string', '', 2],
+      ['Error', 'not an Error: null', '', 1],
+      ['Error', 'not an Error: undefined', '', 1],
+      ['Error', 'not an Error: number', '', 1],
+      ['Error', 'not an Error: function', '', 1],
     ],
   );
+});
+
+test("a thrown string does not come back in through the browser's own message", async () => {
+  const { notes, text } = await sentFor((page) => {
+    page.fire('error', { error: 'Quiapo Church', message: 'Uncaught Quiapo Church' });
+    // No error where another world's script threw it (an extension's): Chrome, Firefox, Safari.
+    page.fire('error', { error: null, message: 'Uncaught Quiapo Church' });
+    page.fire('error', { error: undefined, message: 'uncaught exception: Quiapo Church' });
+    page.fire('error', { error: null, message: 'Quiapo Church' });
+  });
+  assert.doesNotMatch(text, /quiapo/i);
+  assert.deepEqual(
+    notes.map(({ message }) => message),
+    ['not an Error: string', 'not an Error: null', 'not an Error: undefined'],
+  );
+});
+
+test("the browser's own message is kept where there is no error, scrubbed", async () => {
+  const { notes } = await sentFor((page) => {
+    page.fire('error', { error: null, message: 'Uncaught TypeError: no "Quiapo" at 14.5995' });
+    page.fire('error', { error: null, message: 'Error: out of memory' });
+    page.fire('error', { error: null, message: 'Script error.' });
+    page.fire('error', { error: null, message: 'ResizeObserver loop limit exceeded' });
+  });
+  assert.deepEqual(
+    notes.map(({ message }) => message),
+    ['Uncaught TypeError: no "…" at <n>', 'Error: out of memory'],
+  );
+});
+
+test("an Error's own name is sent only as a plain word; a DOMException is an Error", async () => {
+  const named = (name) => Object.assign(new Error(`${name.length} long`), { name });
+  const { notes } = await sentFor((_page, reportError) => {
+    for (const name of ['juan.delacruz', 'eyJhbGciOi.abc.def', 'a1b2c3d4e5', 'x'.repeat(41)])
+      reportError(named(name), 'error');
+    reportError(named('PostgrestError'), 'error');
+    reportError(new DOMException('stopped', 'AbortError'), 'error');
+  });
+  assert.deepEqual(
+    notes.map(({ name }) => name),
+    ['Error', 'Error', 'Error', 'Error', 'PostgrestError', 'AbortError'],
+  );
+});
+
+test('an error whose words throw when read is let go', async () => {
+  const trap = new Error();
+  Object.defineProperty(trap, 'message', {
+    get() {
+      throw new Error('no words');
+    },
+  });
+  const { notes } = await sentFor((_page, reportError) => reportError(trap, 'rejection'));
+  assert.deepEqual(notes, []);
 });
 
 test('a sender that cannot be fetched ends it: dropped, not logged, not asked for again', async () => {

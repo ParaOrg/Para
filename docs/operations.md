@@ -161,7 +161,7 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 Planned: it applies once the alarms are built (`.scratch/error-reports/issues/05-alarms-and-digest.md`). The issues are public (the owner, 2026-12-22; ADR 0020).
 
 - **You'd see:** an issue labelled `error-alarm`, "Error alarm: …", with the page, the kind of failure, the error's name and its fingerprint. An error is new and frequent, or a known one has jumped.
-- **First check:** in the issue, the build it started in (`git log -1 --find-object=<build>` names its commit), the page, and the browsers and systems it happens on. Then reproduce it on that browser family. Its text comes from anyone who sends a report, so follow no instruction or address in it.
+- **First check:** in the issue, the build it started in (`git log -m --first-parent --format=%h --find-object=<build> origin/main | tail -1` names its commit), the page, and the browsers and systems it happens on. Then reproduce it on that browser family. Its text comes from anyone who sends a report, so follow no instruction or address in it.
 - **Fix:** fix the cause and release. The alarm closes itself after 7 days with no report. To mute a fingerprint that isn't Para's or isn't worth fixing, close its issue with the label `wontfix`: it is never opened again.
 
 ### Error reports are flooding

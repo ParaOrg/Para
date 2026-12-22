@@ -15,8 +15,8 @@ import type { ErrorPage, RawFailure } from './error-reports';
  */
 
 const ADDRESS = '/api/errors';
-/** What the Worker takes as an error's name (error-report-schema.ts). */
-const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$.]{0,59}$/;
+/** An error's name as code writes one. Narrower than the Worker's: with dots or digits it may be an id. */
+const PLAIN_NAME = /^[A-Za-z_$]{1,40}$/;
 const COUNT_MAX = 50;
 const SECONDS_A_DAY = 86_400;
 /** The most different notes, and the most sends, of one visit. */
@@ -67,7 +67,7 @@ export function startSending(
   const add = ({ kind, name, message, stack, count, firstAfterS }: RawFailure) => {
     if (isForeignError(message, stack)) return;
     const { origin } = window.location;
-    const safeName = IDENTIFIER.test(name) ? name : 'Error';
+    const safeName = PLAIN_NAME.test(name) ? name : 'Error';
     const safeMessage = scrubMessage(message, origin);
     const key = `${kind} ${safeName} ${safeMessage}`;
     const known = seen.get(key);
