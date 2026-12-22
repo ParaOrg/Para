@@ -5,7 +5,7 @@ import { SearchFailedLine } from '../search/search-failed-line';
 import { SearchTypeIcon } from '../search/search-type-icon';
 
 interface PlaceCardRoutesNearProps {
-  /** The hintuans near, nearest first. */
+  /** The hintuans near, nearest first; a city's own, by name. */
   near: readonly PlaceNear[];
   onRoute: (route: NearRoute) => void;
   /** A file of theirs didn't load, so there may be more: asks for it again. */
@@ -16,7 +16,7 @@ interface PlaceCardRoutesNearProps {
 
 /**
  * The place card's "Routes near here" (Figma frame 6, 5390:3253): each hintuan near with how far
- * it is, straight-line, and under it the names of its routes, each opening its cards.
+ * it is, straight-line (none for one inside the city picked), and under it the names of its routes, each opening its cards.
  */
 export function PlaceCardRoutesNear({
   near,

@@ -11,11 +11,11 @@ interface PlaceCardProps {
   name: string;
   /** Its kind and area: "University · Sampaloc, Manila". */
   detail: string;
-  /** The hintuans near it with their routes, nearest first; null until the map's routes are in. */
+  /** The hintuans near it with their routes, in order; null while they can't be told yet. */
   near: readonly PlaceNear[] | null;
   /** A route's name pressed: its cards. */
   onRoute: (route: NearRoute) => void;
-  /** The landmark file a street's hintuans need didn't load: asks for it again. */
+  /** The file a street's or a city's hintuans need didn't load: asks for it again. */
   onRetry?: () => void;
   /** Puts the focus on the card, as "Try again" goes. */
   onFocusCard: () => void;

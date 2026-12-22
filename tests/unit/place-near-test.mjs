@@ -5,7 +5,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { readFileSync } from 'node:fs';
+
+import { directionsAtHotspots } from '../../src/features/routes/model/directions-at.ts';
 import { searchableLandmarks } from '../../src/features/routes/model/landmark-search.ts';
+import {
+  areaIndexSchema,
+  areaOutlineSchema,
+} from '../../src/features/routes/published/area-file-schema.ts';
+import { indexSchema } from '../../src/features/routes/published/index-schema.ts';
+import { outlineOf } from '../../src/features/routes/search/area-hotspots.ts';
 import {
   hintuansNearPlace,
   nearStateOf,
@@ -124,13 +133,104 @@ test('a street looks from every point the landmark file has along it', () => {
   assert.deepEqual(placeSpot(row), { point: spot.point, box: spot.box });
 });
 
-test('an area is pinned at its own point and fitted by its box', () => {
-  const area = { id: 'r1', name: 'Cubao', kind: 'barangay', bbox: [1, 2, 3, 4], label: AT };
-  const row = { type: 'area', match: { area, label: 'Cubao', parentName: 'Quezon City' } };
-  assert.deepEqual(placeSpot(row), { point: AT, box: [1, 2, 3, 4] });
-  assert.deepEqual(said(hintuansNearPlace(row, [box('Near', 88)], at({ Near: [THERE] }), [])), [
-    ['Near', 'Hintuan · 90 m away', 1],
+test('a landmark near only a terminal lists it: a terminal has routes too', () => {
+  const terminal = box('Jeep Terminal', 519, { kind: 'terminal' });
+  const row = landmarkRow(mall);
+  assert.deepEqual(said(hintuansNearPlace(row, [terminal], at({ 'Jeep Terminal': [THERE] }), [])), [
+    ['Jeep Terminal', 'Terminal · 520 m away', 1],
   ]);
+  assert.deepEqual(hintuansNearPlace(row, [terminal], at({}), []), []);
+});
+
+// ------------------------------------------------------------ An area
+const areaRow = (extra = {}) => {
+  const area = { id: 'r1', name: 'Cubao', kind: 'barangay', bbox: [1, 2, 3, 4], label: AT };
+  return { type: 'area', match: { area: { ...area, ...extra }, label: 'Cubao', parentName: null } };
+};
+/** An outline's ring, `from` to `to` metres east of AT and about 1 km north and south of it. */
+const ringOf = (from, to) => [
+  [east(from)[0], 14.59],
+  [east(to)[0], 14.59],
+  [east(to)[0], 14.61],
+  [east(from)[0], 14.61],
+  [east(from)[0], 14.59],
+];
+const outlineFrom = (...coordinates) => ({ type: 'MultiPolygon', coordinates });
+
+test('a barangay lists what is near its point or in its box, each with its distance', () => {
+  const row = areaRow({ bbox: [...ringOf(-900, 900)[0], ...ringOf(-900, 900)[2]] });
+  const hotspots = [box('In box', 880), box('Near', 88), box('Past it', 950)];
+  const byBox = at({ 'In box': [THERE], Near: [THERE], 'Past it': [THERE] });
+  assert.deepEqual(placeSpot(row).point, AT);
+  assert.deepEqual(placeSpot(row).box, row.match.area.bbox);
+  // The box takes in a neighbour's ground, so nothing in it is said to be the barangay's.
+  assert.deepEqual(said(hintuansNearPlace(row, hotspots, byBox, [])), [
+    ['Near', 'Hintuan · 90 m away', 1],
+    ['In box', 'Hintuan · 880 m away', 1],
+  ]);
+});
+
+test('a city lists what is inside its outline, in every piece, by name and with no distance', () => {
+  const row = areaRow({ kind: 'city' });
+  const outline = outlineFrom([ringOf(1000, 5000), ringOf(2000, 3000)], [ringOf(8000, 9000)]);
+  const hotspots = [
+    box('Terminal', 4000, { kind: 'terminal' }),
+    box('Other piece', 8500),
+    box('In the hole', 2500),
+    box('Near its point', 88),
+    box('Unserved', 1500),
+  ];
+  const byBox = at({
+    Terminal: [THERE],
+    'Other piece': [OTHER, THERE],
+    'In the hole': [THERE],
+    'Near its point': [THERE],
+  });
+  assert.deepEqual(said(hintuansNearPlace(row, hotspots, byBox, [], outline)), [
+    ['Other piece', 'Hintuan', 2],
+    ['Terminal', 'Terminal', 1],
+  ]);
+  // The map read again: the new list is what is looked in.
+  assert.deepEqual(said(hintuansNearPlace(row, [box('Terminal', 4000)], byBox, [], outline)), [
+    ['Terminal', 'Hintuan', 1],
+  ]);
+});
+
+test('a city with nothing inside still lists what is near its point', () => {
+  const row = areaRow({ kind: 'municipality' });
+  const outline = outlineFrom([ringOf(1000, 2000)]);
+  assert.deepEqual(
+    said(hintuansNearPlace(row, [box('Near', 88)], at({ Near: [THERE] }), [], outline)),
+    [['Near', 'Hintuan · 90 m away', 1]],
+  );
+});
+
+test('a city’s routes near wait for its own outline, and are not "none" once it failed', () => {
+  const row = areaRow({ kind: 'city' });
+  const { area } = row.match;
+  const other = { area: { ...area, id: 'r2' }, outline: outlineFrom([ringOf(0, 9)]) };
+  const stateWith = (boundary) => nearStateOf(row, true, 'idle', outlineOf(row, boundary));
+  assert.equal(stateWith(null), 'waiting');
+  assert.equal(stateWith(other), 'waiting', 'the last city’s outline is not this one’s');
+  assert.equal(stateWith({ area, outline: 'loading' }), 'waiting');
+  assert.equal(stateWith({ area, outline: 'failed' }), 'incomplete');
+  assert.equal(stateWith({ area, outline: other.outline }), 'whole');
+  // A barangay's outline is never read, so there is none to wait for.
+  assert.equal(outlineOf(areaRow(), null), null);
+});
+
+test('over the published map, Quezon City lists the hintuans inside it', () => {
+  const read = (path) =>
+    JSON.parse(readFileSync(new URL(`../../public/data/${path}`, import.meta.url), 'utf8'));
+  const { hotspots, directions, links } = indexSchema.parse(read('index.v6.json'));
+  const city = areaIndexSchema
+    .parse(read('areas/v1/index.json'))
+    .areas.find(({ name, kind }) => name === 'Quezon City' && kind === 'city');
+  const { geometry } = areaOutlineSchema.parse(read(`areas/v1/${city.id}.json`));
+  const directionsAt = directionsAtHotspots(directions, links);
+  const near = hintuansNearPlace(areaRow(city), hotspots, directionsAt, [], geometry);
+  assert.ok(near.length > 0);
+  assert.ok(near.every(({ detail }) => !detail.includes('away')));
 });
 
 test('a street’s routes near wait for the landmark file, and are not "none" once it failed', () => {
