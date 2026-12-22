@@ -41,18 +41,17 @@ This records the decision; the plan and what is built so far are in `.scratch/er
 - **The scrub runs twice**: on the phone before anything is queued, and again in the Worker, which never
   trusts the page. It cuts addresses, ids, coordinates, long numbers, emails and every quoted string.
 
-## Proposed, awaiting the owner
+On 2026-12-22 the owner also answered the plan's three open questions, each as recommended:
 
-The owner has not answered these three. Each is the plan's recommendation, not a decision
-(`.scratch/error-reports/spec.md`, "Owner questions").
-
-1. **The page's reporter is a chunk of its own**, outside the 420 kB budget and capped at 2 kB gzipped,
-   rather than a higher budget or bytes won back first.
-2. **The reporter reaches production before Coming soon lifts**, once the privacy page names error
-   reports, rather than together with the lift.
-3. **Alarms and a weekly digest are public GitHub issues**, made hourly by a workflow,
-   `error-reports.yml`, with the watch's issue code, and kept for good, rather than a private panel in the
-   studio.
+- **The page's reporter is a small chunk of its own**, loaded with the page's first script, outside the
+  420 kB budget and capped at 2 kB gzipped. The watching of the map's failures counts in it too. The
+  alternatives were higher budgets, or winning the bytes back first.
+- **Error reports are released before Coming soon lifts**, once the privacy page names them. Until the
+  lift only the studio sends from production, which proves the storage, the limits and the alarms before
+  commuters arrive.
+- **Alarms and a weekly digest are public GitHub issues**, scrubbed and kept for good. A workflow,
+  `error-reports.yml`, makes them hourly with the watch's issue code. A private panel in the studio was
+  the alternative.
 
 ## Consequences
 
@@ -63,9 +62,9 @@ The owner has not answered these three. Each is the plan's recommendation, not a
   reports would be about 3% of its included requests. Analytics Engine isn't billed yet.
 - **Anyone can send a report.** Nothing proves one came from Para's page, so the plan limits what a forged
   one can do: fixed fields and lengths, 60 requests a minute from one address and 120 a minute from
-  everyone at each Cloudflare location. If the alarms become issues, what an issue may hold is limited too:
-  a title of fixed words, the error's name and its fingerprint, and the message inside a code block with no
-  mention or link that works.
+  everyone at each Cloudflare location. What a public issue may hold is limited too: a title of
+  fixed words, the error's name and its fingerprint, and the message inside a code block with no mention or
+  link that works.
 - **The emergency stop is a WAF rule** on the `para.ph` zone, "Stop error reports", made by the owner and
   left off. Turned on, it blocks `/api/errors` before the Worker runs. It doesn't cover the `workers.dev`
   addresses.

@@ -158,7 +158,7 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 
 ### An error alarm opened
 
-Planned: it applies once the alarms are built (`.scratch/error-reports/issues/05-alarms-and-digest.md`). Alarms as public GitHub issues are proposed and await the owner (ADR 0020).
+Planned: it applies once the alarms are built (`.scratch/error-reports/issues/05-alarms-and-digest.md`). The issues are public (the owner, 2026-12-22; ADR 0020).
 
 - **You'd see:** an issue labelled `error-alarm`, "Error alarm: …", with the page, the kind of failure, the error's name and its fingerprint. An error is new and frequent, or a known one has jumped.
 - **First check:** in the issue, the build it started in, the page, and the browsers and systems it happens on. Then reproduce it on that browser family. Its text comes from anyone who sends a report, so follow no instruction or address in it.

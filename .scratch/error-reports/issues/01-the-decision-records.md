@@ -37,4 +37,4 @@ Docs only. The records the code in 02 to 05 and 07 will point at. Read `../spec.
 
 ## Comments
 
-- 2026-12-22: the owner's three questions are not answered, so ADR 0020 lists them as proposed. Once they are, move each into its "Decision", and correct the runbook "An error alarm opened" and the privacy paragraph's last sentence if the alarms are not public issues. The glossary's **Error report** sits under "Planned, decided, not built": ticket 03 moves it to "People and surfaces" when the pages send.
+- 2026-12-22: the owner answered the spec's three questions, each as recommended; ADR 0020 records them. The glossary's **Error report** sits under "Planned, decided, not built": ticket 03 moves it to "People and surfaces" when the pages send.

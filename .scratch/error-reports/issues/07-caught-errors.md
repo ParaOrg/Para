@@ -36,7 +36,7 @@ Read `../spec.md` ("The promise", "The page's side") first.
 
 ## Acceptance checks
 
-- Light checks here; `npm run check` on CI passes; the public page's first-load sizes stay inside the owner's answer to question 1 (say the numbers in the PR).
+- Light checks here; `npm run check` on CI passes; the public page's first-load sizes stay inside the owner's answer of 2026-12-22, the `error-reports` chunk under its 2 kB cap (say the numbers in the PR).
 - On the PR's Preview, with the browser's devtools overriding `/data/index.v6.json` with `{}`: one `data` note is sent and the page shows its usual error state. With the network offline: nothing is sent.
 
 ## Comments
