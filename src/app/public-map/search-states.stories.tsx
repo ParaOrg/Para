@@ -26,12 +26,19 @@ const focusField = async (canvasElement: HTMLElement) => {
   return { canvas, field };
 };
 
+/** The search's own live region: a search for an area has another. */
+const heard = (canvasElement: HTMLElement) =>
+  within(canvasElement)
+    .getAllByRole('status')
+    .map((region) => region.textContent)
+    .join('');
+
 /** Location off, nothing typed: the pill over the chips; Turn on asks, and it is said aloud once. */
 export const LocationOff: Story = {
   play: async ({ args, canvasElement }) => {
     const { canvas, field } = await focusField(canvasElement);
     const turnOn = await canvas.findByRole('button', { name: 'Turn on location' });
-    await expect(canvas.getByRole('status')).toHaveTextContent(PILL);
+    await expect(heard(canvasElement)).toContain(PILL);
     await expect(canvas.getByRole('button', { name: 'Malls' })).toBeVisible();
     await userEvent.click(turnOn);
     await expect(args.onTurnOn).toHaveBeenCalledOnce();
@@ -72,8 +79,28 @@ export const NothingMatched: Story = {
     await waitFor(() => expect(canvas.getByText('No place called “qqxyz” yet')).toBeVisible(), {
       timeout: 10000,
     });
-    await expect(canvas.getByRole('status')).toHaveTextContent('No place called qqxyz yet.');
+    await expect(heard(canvasElement)).toContain('No place called qqxyz yet.');
     await expect(field).toHaveAttribute('aria-expanded', 'false');
     await expect(canvas.getByRole('button', { name: 'Schools' })).toBeVisible();
+  },
+};
+
+/** The sheet moved by its handle, so no longer raised: a chip still brings its places up. */
+export const NothingMatchedSheetMoved: Story = {
+  args: { over: 'near', isLocationOff: false, whereAt: [121.08, 14.7] },
+  play: async ({ canvasElement }) => {
+    const { canvas, field } = await focusField(canvasElement);
+    await userEvent.type(field, 'qqxyz');
+    const words = await canvas.findByText('No place called “qqxyz” yet', undefined, {
+      timeout: 10000,
+    });
+    canvas.getByTestId('dock-handle').focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Cancel' })).toBeNull());
+    await expect(words).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Terminals' }));
+    await expect(field).toHaveValue('');
+    await expect(await canvas.findByRole('option', { name: /Lagro Hintuan 1/ })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeVisible();
   },
 };

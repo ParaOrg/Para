@@ -6,8 +6,9 @@ interface SearchNoticeInputs {
   typing: { isShown: boolean; notice: string };
   /** "Location is off" stands under the field (useLocationOffPill). */
   isLocationOffShown: boolean;
-  /** The typed results have a file that failed, on show (searchOutcome). */
+  /** The typed results are up and a file of theirs failed; and whether the page says so now. */
   hasFailed: boolean;
+  isFailureShown: boolean;
   /** The typed results, or the routes near a landmark picked. */
   results: Omit<AnnouncementFacts, 'isFailureSaid'>;
 }
@@ -17,9 +18,10 @@ interface SearchNoticeInputs {
  * once each, beside whatever else it says then, not again with every new count or row.
  */
 export function useSearchNotice(inputs: SearchNoticeInputs): string {
-  const { typing, isLocationOffShown, hasFailed, results } = inputs;
+  const { typing, isLocationOffShown, hasFailed, isFailureShown, results } = inputs;
   const isOffSaid = useSaidOnce(isLocationOffShown, typing.notice);
-  const isFailureSaid = useSaidOnce(hasFailed, announce({ ...results, isFailureSaid: false }));
+  const beside = announce({ ...results, isFailureSaid: false });
+  const isFailureSaid = useSaidOnce(hasFailed, beside, isFailureShown);
   if (!typing.isShown) return announce({ ...results, isFailureSaid });
   const off = isOffSaid ? 'Location is off. Search still works.' : '';
   return [off, typing.notice].filter(Boolean).join(' ');

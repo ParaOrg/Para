@@ -20,8 +20,8 @@ interface CommuterResultsInputs {
   /** Place search's rows for it (usePlaceSearch), uncut, and whether more may still come. */
   rows: readonly SearchRow[];
   isStillLooking: boolean;
-  /** Whether a file a text needs did not load (usePlaceSearch). */
-  hasFailedFor: (text: string) => boolean;
+  /** Whether a file a text needs did not load, for every group or the one viewed (usePlaceSearch). */
+  hasFailedFor: (text: string, viewed: CommuterGroupKind | null) => boolean;
   /** The map's routes, the places they run between, and the kinds of ride its filter keeps. */
   directions: readonly Direction[];
   hotspots: readonly Hotspot[];
@@ -63,7 +63,7 @@ export function useCommuterResults(inputs: CommuterResultsInputs) {
     typed: matchedQuery,
     foundCount: routes.length + rows.length,
     isStillLooking: inputs.isStillLooking,
-    hasFailed: inputs.hasFailedFor(matchedQuery),
+    hasFailed: inputs.hasFailedFor(matchedQuery, viewed),
   });
 
   const pick = (result: CommuterResult) => {
@@ -102,6 +102,8 @@ export function useCommuterResults(inputs: CommuterResultsInputs) {
     /** A source is still on its way: more rows may come. */
     isBusy: inputs.isStillLooking,
     outcome,
+    /** A file failed, though a group viewed alone may list nothing from it. */
+    hasFailed: inputs.hasFailedFor(matchedQuery, null),
     /** What was typed, trimmed, once nothing matched it; else empty. */
     unmatched: outcome === 'no-match' ? matchedQuery.trim() : '',
     /** How many were found, for a screen reader: each group's, not only the rows listed. */

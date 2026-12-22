@@ -50,7 +50,8 @@ function placesOf(groups: readonly CommuterGroup[]) {
  *
  * One listbox, a group each; the "View all" buttons share its grid (ViewAllButtons).
  * OpenStreetMap's credit is under the rows while any is its. Under every group, whatever is in
- * already kept: skeletons while one of its files is on its way (frame 4b), or that one failed.
+ * already kept: skeletons while one of its files is on its way (frame 4b), or that one failed,
+ * which a group alone says too when it lists from that file.
  */
 export function CommuterResults({
   results,
@@ -131,9 +132,7 @@ export function CommuterResults({
       )}
       {listsOsmRow(groups) && <CommuterOsmCredit />}
       {!isAlone && outcome === 'loading' && <SkeletonRows />}
-      {!isAlone && outcome === 'failed' && (
-        <SearchFailedLine onRetry={onRetry} onFocusField={onFocusField} />
-      )}
+      {outcome === 'failed' && <SearchFailedLine onRetry={onRetry} onFocusField={onFocusField} />}
       {hasKeyHints && (
         <div className="sticky bottom-0 mt-auto bg-bg-surface">
           <SearchKeyHints canForget={false} />

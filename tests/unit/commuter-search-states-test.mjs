@@ -254,6 +254,24 @@ test('a street file that failed fails only the queries that need it', async () =
   await search.unmount();
 });
 
+test('a group open alone says so only when it lists from the file that failed', async () => {
+  const search = await searching({
+    load: () => Promise.resolve({ attribution: '', landmarks: [MALL] }),
+    areas: { status: 'failed' },
+  });
+  await search.type('cubao');
+  const outcomeIn = async (kind) => {
+    await act(async () => search.now().results.view(kind));
+    return search.now().results.outcome;
+  };
+  assert.equal(await outcomeIn('areas'), 'failed');
+  assert.equal(await outcomeIn('places'), 'answered', 'Places come from the landmark file');
+  assert.equal(await outcomeIn('transit'), 'answered', 'Para’s own come from no file');
+  assert.equal(search.now().results.hasFailed, true, 'failed all the same');
+  assert.equal(await outcomeIn(null), 'failed');
+  await search.unmount();
+});
+
 // ------------------------------------------------------------ A chip under "No place called…"
 test('a chip tapped with nothing matched shows its places as the text goes', async () => {
   const typing = await rendered(useBeforeTyping, {
@@ -321,6 +339,20 @@ test('a failure is said once: not again as the count or the row on changes', asy
   await hook.render({ hasFailed: false, beside: '2 results' });
   await hook.render({ hasFailed: true, beside: '2 results' });
   assert.equal(hook.now(), true, 'tried again and failed again: said again');
+  await hook.unmount();
+});
+
+test('a failure the page does not show waits to be said, and is still said once', async () => {
+  const hook = await rendered(
+    ({ hasFailed, isShown }) => useSaidOnce(hasFailed, '2 results', isShown),
+    { hasFailed: true, isShown: false },
+  );
+  assert.equal(hook.now(), false, 'a group that lists nothing from it is open alone');
+  await hook.render({ hasFailed: true, isShown: true });
+  assert.equal(hook.now(), true, 'back at every group');
+  await hook.render({ hasFailed: true, isShown: false });
+  await hook.render({ hasFailed: true, isShown: true });
+  assert.equal(hook.now(), false, 'back again: said already');
   await hook.unmount();
 });
 

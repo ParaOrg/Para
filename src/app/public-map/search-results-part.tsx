@@ -111,7 +111,8 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
   const notice = useSearchNotice({
     typing,
     isLocationOffShown: isPillShown,
-    hasFailed: isListUp && results.outcome === 'failed',
+    hasFailed: isListUp && results.hasFailed,
+    isFailureShown: results.outcome === 'failed',
     // Put away for a route's cards, the list says nothing, though the text stays.
     results: { ...results, isOpen: isListUp, landmark, nearCount: found.near.length },
   });

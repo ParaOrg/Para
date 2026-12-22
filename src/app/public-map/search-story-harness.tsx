@@ -5,6 +5,7 @@ import { NEARBY_STORY_PLACES } from '@/features/routes/cards/nearby-routes-story
 import { HEAD_FIRST } from '@/features/routes/model/departures';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import { cn } from '@/shared/utils/cn';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { ExploreCards } from './explore-cards';
 import { NearbySheet } from './nearby-sheet';
@@ -32,6 +33,8 @@ interface SearchStoryProps {
   isUnderOfflinePill?: boolean;
   /** Location off, and not allowed in the browser yet: "Location is off" under the field. */
   isLocationOff?: boolean;
+  /** Where the commuter is; null with location off. */
+  whereAt?: LngLat | null;
   /** "Turn on" tapped. */
   onTurnOn?: () => void;
 }
@@ -50,6 +53,7 @@ export function SearchStory({
   isUnderUpdate = false,
   isUnderOfflinePill = false,
   isLocationOff = false,
+  whereAt = null,
   onTurnOn = NOTHING,
 }: SearchStoryProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -89,8 +93,8 @@ export function SearchStory({
           directions={DIRECTIONS}
           modePicks={[]}
           links={LINKS}
-          whereNow={() => null}
-          whereFix={null}
+          whereNow={() => whereAt}
+          whereFix={whereAt}
           location={{ isGranted: isLocationOff ? isNotAllowed : isAllowed, turnOn: onTurnOn }}
           onPick={NOTHING}
           onPickRoute={NOTHING}

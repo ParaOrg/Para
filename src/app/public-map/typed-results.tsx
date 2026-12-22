@@ -46,9 +46,11 @@ export function TypedResults({
   if (!isListUp) return null;
   const focusField = () => search.fieldRef.current?.focus();
   if (results.unmatched) {
-    // The text let go, the chip's places show where they do with nothing typed.
+    // The text let go, the chip's places show where they do with nothing typed: on a wide map while
+    // the field has focus, on a phone in its raised sheet, which a drag may have lowered.
     const handleChip = (kind: ChipKind) => {
-      if (search.isFloating) focusField(); // A wide map's show while the field has focus.
+      if (search.isFloating) focusField();
+      search.raiseAgain();
       found.handleQueryChange('');
       chips.toggleChip(kind);
     };

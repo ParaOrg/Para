@@ -293,6 +293,43 @@ export const LandmarksFailed: Story = {
   },
 };
 
+let failStreets: () => void = NOTHING;
+
+/** A street file that fails while its group is open alone: said there too, with Try again. */
+export const FailedInViewAll: Story = {
+  args: {
+    loadLandmarks: () =>
+      Promise.resolve({
+        ...STORY_LANDMARKS,
+        landmarks: ['East', 'West', 'North', 'South'].map((side) => ({
+          id: side,
+          name: `Aurora ${side}`,
+          kind: 'barangay' as const,
+          point: [121.0566, 14.6218] as const,
+          reach: [[121.0566, 14.6218]] as const,
+          aliases: [],
+        })),
+      }),
+    streets: {
+      ...STORY_STREETS,
+      file: () =>
+        new Promise((_, reject) => {
+          failStreets = () => reject(new Error('offline'));
+        }),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = await typeIn(canvasElement, 'aurora');
+    await userEvent.click(await canvas.findByRole('button', { name: /^View all \(4\) areas/ }));
+    await expect(canvas.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await waitFor(() => expect(failStreets).not.toBe(NOTHING));
+    failStreets();
+    await expect(await canvas.findByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Back to Results' })).toBeVisible();
+    await expect(canvas.getAllByRole('option')).toHaveLength(4);
+  },
+};
+
 /** A street file that would not load: the line under the rows says so, with Try again. */
 export const StreetsFailed: Story = {
   args: { streets: { ...STORY_STREETS, file: () => Promise.reject(new Error('offline')) } },
