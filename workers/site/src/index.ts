@@ -1,4 +1,5 @@
 import { servePage } from './coming-soon';
+import { contributorPageOffResponse } from './contributor-page-off';
 import { oldAddressResponse } from './old-address';
 import { handleReport } from './report';
 import { handleSignboard, SIGNBOARDS_PATH } from './signboards';
@@ -9,7 +10,8 @@ import { isTurnstileVerified } from './turnstile';
 /**
  * The site's Worker, `para`. wrangler.jsonc sends every address here first (run_worker_first):
  * /api/report is the route report, /app/ redirects to the map, the old address's pages redirect to
- * para.ph (old-address.ts), the signboards are read from R2 (signboards.ts), and any other address
+ * para.ph (old-address.ts), the contributor page redirects to the map on the production site
+ * (contributor-page-off.ts), the signboards are read from R2 (signboards.ts), and any other address
  * is the built file, with Coming soon in the map's place on the production site (coming-soon.ts).
  */
 
@@ -63,6 +65,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
   const oldAddress = oldAddressResponse(request, isRetiredDownloadPage(pathname));
   if (oldAddress) return oldAddress;
   if (isRetiredDownloadPage(pathname)) return Response.redirect(new URL('/', url).toString(), 302);
+  const contributorPageOff = contributorPageOffResponse(url);
+  if (contributorPageOff) return contributorPageOff;
   if (pathname.startsWith(SIGNBOARDS_PATH)) {
     return handleSignboard(request, env.ASSETS, env.SIGNBOARDS);
   }

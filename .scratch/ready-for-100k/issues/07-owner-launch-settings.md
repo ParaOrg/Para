@@ -16,5 +16,6 @@ Clicks only the owner can make. About an hour in total, in this order. Tick each
 - [ ] **DNSSEC** (optional, recommended): Cloudflare → para-commute.org → DNS → Settings → Enable DNSSEC, then add the DS record it shows at Namecheap.
 - [ ] **The restore rehearsal,** once 05 is written: restore one backup on your computer, following `docs/operations.md`.
 - [ ] **Send the privacy policy document** (06), so a session can check it against the code.
+- [ ] **Error reports** (08, decided B; live before launch, the owner, 2026-12-22): the steps in `.scratch/error-reports/spec.md`, "The owner's steps": check Analytics Engine is on, a read-only analytics token as a GitHub secret, the emergency-stop WAF rule on the `para.ph` zone made and left off, the privacy paragraph, and three answers. Workers Paid (on since 2026-12-18) covers their cost.
 
 ## Comments

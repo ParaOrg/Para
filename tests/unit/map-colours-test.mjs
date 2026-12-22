@@ -16,6 +16,7 @@ import {
   MAP_COLOURS as MAP_COLOURS_ALONE,
   MAP_PAINT,
   MODE_COLOURS,
+  TEXT_COLOURS,
 } from '../../src/design-system/foundation/map-colours.ts';
 import {
   MONOCHROME_LEAN,
@@ -111,6 +112,19 @@ test('each mode colour is the primitive its Card/<Mode>/… token aliases', () =
   );
   for (const [figma, hex] of Object.entries(MODE_COLOURS)) {
     const css = modeCssName(figma);
+    const primitive = tokens.match(
+      new RegExp(`^\\s*--${css}:\\s*var\\(--color-([a-z0-9-]+)\\);`, 'm'),
+    )?.[1];
+    assert.ok(primitive, `no --${css} in tokens.css`);
+    const want = primitiveHex(primitive);
+    assert.ok(near(hex, want), `${figma} is ${hex}, but --${css} is ${primitive}, ${want}`);
+  }
+});
+
+test('each text colour is the primitive its text/… token aliases', () => {
+  assert.ok(Object.keys(TEXT_COLOURS).length > 0, 'no text/… colours');
+  for (const [figma, hex] of Object.entries(TEXT_COLOURS)) {
+    const css = cssName(figma);
     const primitive = tokens.match(
       new RegExp(`^\\s*--${css}:\\s*var\\(--color-([a-z0-9-]+)\\);`, 'm'),
     )?.[1];

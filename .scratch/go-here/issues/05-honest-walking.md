@@ -1,6 +1,6 @@
 # 05: Honest walking
 
-Status: ready-for-agent
+Status: built by #1614 (the pieces; ticket 11 wires them into the trip)
 Built already: the walk's words and the maps link (2026-12-10).
 Type: task
 Blocked by: none. Open question 9 in `../../commuter-search/README.md` (where the walking icon goes).
@@ -50,3 +50,5 @@ New: `src/features/routes/map/go-here-walks.ts`, `go-here-walks.tsx` (the compon
 2026-12-10: two of the three logic parts are built. `walkInWords` (`routes/model/walk-words.ts`) says a walk, and `mapsAppLink` with `mapsPlatformOf` (`routes/model/maps-app-link.ts`) hands it to the phone's maps app, each with unit checks. Android's `geo:` link names only the end, so the app routes from where the commuter is. The footbridge hint is not built. It needs the major roads (trunk, primary, secondary) as data beside `footbridges.v1.json`, which the repo doesn't have yet, and the ticket says to measure its size before it goes near the opening code. That is a build step in `scripts/landmarks/build.sh` and its own change.
 
 2026-12-21: rewritten from the owner's approved Figma (frame 11) and answers. The maps link is for the walk to board only; the footbridge hint waits until after launch.
+
+2026-12-22: built. The dashed walks are `routes/map/go-here-walk-layers.ts` (the look, the data, adding and clearing) and `go-here-walks.tsx` (GoHereWalks, drawn while its `walks` prop is set), under the routes' rim, checked by `tests/unit/go-here-walks-test.mjs`. Their colour is text/secondary, a new Figma-keyed `TEXT_COLOURS` in `map-colours.ts` that `map-colours-test.mjs` holds to tokens.css; the halo is Map/Label/halo at 90%, 7 wide, as frame 11 binds it. `walkInWords` now starts with a capital. `routes/cards/open-in-maps-link.tsx` is the Secondary ButtonLink. The walking icon is `routes/cards/walk-icon.tsx`: Temaki's pedestrian (CC0) path inlined in currentColor, as the cards' other icons are, so it takes its words' colour; at 20 until the owner draws its size and colour. Ticket 11 mounts GoHereWalks and places the link and the icon.

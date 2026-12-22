@@ -1,7 +1,8 @@
 // The Studio search proposal's glyphs (Figma 5114:2718 and 5103:2720), each the file's own paths
 // placed in a 24 square as the file places them, stroked in currentColor. Station, ferry, city,
-// barangay, street, pin and external link are the proposal's placeholders until the owner draws
-// them into the Icons page; shop is the codebase's Maki shop (CC0) as the proposal shows it.
+// barangay, street and pin are the proposal's placeholders until the owner draws
+// them into the Icons page; shop is the codebase's Maki shop (CC0) as the proposal shows it. Its
+// external link is the cards' (routes/cards/external-link-icon.tsx), which the cards draw too.
 
 import type { ReactNode } from 'react';
 
@@ -84,16 +85,6 @@ export function PinIcon() {
     <Glyph at="4.125 1.625">
       <path d="M7.875 19.375C7.875 19.375 0.875 13.175 0.875 7.875C0.875 6.01848 1.6125 4.23801 2.92525 2.92525C4.23801 1.6125 6.01848 0.875 7.875 0.875C9.73152 0.875 11.512 1.6125 12.8247 2.92525C14.1375 4.23801 14.875 6.01848 14.875 7.875C14.875 13.175 7.875 19.375 7.875 19.375Z" />
       <path d="M10.375 7.875C10.375 9.25571 9.25571 10.375 7.875 10.375C6.49429 10.375 5.375 9.25571 5.375 7.875C5.375 6.49429 6.49429 5.375 7.875 5.375C9.25571 5.375 10.375 6.49429 10.375 7.875Z" />
-    </Glyph>
-  );
-}
-
-export function ExternalLinkIcon() {
-  return (
-    <Glyph at="3.125 3.125">
-      <path d="M10.875 0.875H16.875V6.875" />
-      <path d="M16.875 0.875L7.875 9.875" />
-      <path d="M14.875 10.875V15.875C14.875 16.4273 14.4273 16.875 13.875 16.875H1.875C1.32272 16.875 0.875 16.4273 0.875 15.875V3.875C0.875 3.32272 1.32272 2.875 1.875 2.875H6.875" />
     </Glyph>
   );
 }

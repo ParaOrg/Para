@@ -1,6 +1,6 @@
 # 09: Remove the old search bar's `--search-drop`
 
-Status: ready-for-agent
+Status: built by the PR "Remove --search-drop"
 Type: task (refactor)
 Blocked by: 01
 
