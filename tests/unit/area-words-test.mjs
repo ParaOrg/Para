@@ -119,6 +119,10 @@ test("each kind's words", () => {
   assert.equal(kindWords({ type: 'route', match: { vehicle: null } }), 'Route');
 });
 
+test('a stop on the busway reads as a Carousel station, not a hintuan', () => {
+  assert.equal(kindWords(place(box('hintuan', 'EDSA-C'))), 'Carousel station');
+});
+
 test('over the published hotspots a row takes well under 1 ms', () => {
   const { areas: published } = areaIndexSchema.parse(
     JSON.parse(

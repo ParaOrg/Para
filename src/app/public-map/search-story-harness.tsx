@@ -77,6 +77,7 @@ export function SearchStory({
           hotspots={HOTSPOTS}
           directionsAt={directionsAt}
           whereNow={() => null}
+          whereFix={null}
           onPick={NOTHING}
           onGoHere={NOTHING}
           onSearchRestart={NOTHING}

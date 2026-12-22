@@ -1,106 +1,97 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useLayoutEffect } from 'react';
 import { createPortal } from 'react-dom';
 
-import { fitArea } from '@/features/routes/map/area-outline';
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
-import { lookAt } from '@/features/routes/map/look-at';
-import type { Hotspot } from '@/features/routes/model/hotspots';
-import type { HintuanNearHere } from '@/features/routes/model/landmark-goal';
-import type { Direction } from '@/features/routes/model/routes';
-import type { Landmark } from '@/features/routes/published/landmark-file-schema';
+import { centerOf } from '@/features/routes/map/look-at';
 import { AreaBoundary } from '@/features/routes/search/area-boundary';
+import { BeforeTyping } from '@/features/routes/search/before-typing';
 import { PlaceSearchResults, resultId } from '@/features/routes/search/place-search-results';
 import { RoutesNearHere } from '@/features/routes/search/routes-near-here';
-import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
-import { usePlaceSearch } from '@/features/routes/search/use-place-search';
-import { useStreetSpots } from '@/features/routes/search/use-street-spots';
+import { useBeforeTyping } from '@/features/routes/search/use-before-typing';
+import { useRecentPicks } from '@/features/routes/search/use-recent-picks';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { BoundarySpot } from './boundary-spot';
 import { useClosingList } from './use-closing-list';
+import { usePagePlaceSearch, type PagePlaceSearchInputs } from './use-page-place-search';
+import { useSearchAnswer } from './use-search-answer';
 import type { SearchField } from './use-search-field';
+import { useSearchFocus } from './use-search-focus';
 
-interface SearchResultsPartProps {
+interface SearchResultsPartProps extends PagePlaceSearchInputs {
   map: MapLibreMap | null;
-  hotspots: readonly Hotspot[];
-  directionsAt: (hotspotId: string) => readonly Direction[];
-  whereNow: () => LngLat | null;
-  onPick: (hotspot: Hotspot) => void;
-  /** "Go here" on a hintuan near a landmark (place search ticket 07). */
-  onGoHere: (landmark: Landmark, near: readonly HintuanNearHere[], hintuan: Hotspot) => void;
-  /** The search started over: a landmark's "Go here" is let go. */
-  onSearchRestart: () => void;
   /** The update card is up: "Hide boundary" stands under it on a wide map. */
   isUnderUpdate: boolean;
   /** The page's field (useSearchField): what is typed, and where the list goes. */
   search: SearchField;
+  /** The commuter's first fix since location came on (useCommuterWhere); null with it off. */
+  whereFix: LngLat | null;
 }
 
 /**
- * The commuter's search behind the field, fetched on the field's first focus: Para's places, the
- * areas, the landmarks and the streets (usePlaceSearch), drawn in the first card's place (the
- * page's `bodyAt`: a phone's raised sheet, the wide map's panel). Escape closes the list, a second
- * empties the field. A landmark's pin, an area's outline with "Hide boundary" and the street's
- * camera are drawn on the map.
+ * The commuter's search behind the field, fetched on the field's first focus: with nothing typed
+ * the chips and Recents (BeforeTyping), then Para's places, the areas, the landmarks and the
+ * streets (usePlaceSearch), drawn in the first card's place (the page's `bodyAt`: a phone's raised
+ * sheet, the wide map's panel). Escape closes the list, a second empties the field. A landmark's
+ * pin, an area's outline with "Hide boundary" and the street's camera are drawn on the map.
  */
 export function SearchResultsPart({
   map,
   isUnderUpdate,
   search,
+  whereFix,
   ...inputs
 }: SearchResultsPartProps) {
-  const { afterPick } = search;
-  const area = useAreaBoundary({ map });
-  const streets = useStreetSpots((spot) => {
-    if (spot.box) fitArea(map, spot.box);
-    else lookAt(map, spot.point);
-    afterPick();
-  });
-  const found = usePlaceSearch({
-    ...inputs,
-    onPick: (hotspot) => {
-      inputs.onPick(hotspot);
-      afterPick();
-    },
-    onLookAt: (point) => {
-      lookAt(map, point);
-      afterPick();
-    },
-    areas: {
-      ...area.areas,
-      onPick: (picked) => {
-        area.areas.onPick(picked);
-        afterPick();
-      },
-    },
-    spots: streets,
-    field: { query: search.query, onQueryChange: search.setQuery },
-  });
+  const recents = useRecentPicks(inputs.hotspots);
+  const { found, area, streets } = usePagePlaceSearch(map, search, inputs, recents.remember);
   const { query, rows, landmark, isOpen, hasList } = found;
   const { isListShown, keyDown } = useClosingList(query, found.handleKeyDown);
+  const focus = useSearchFocus(search.fieldRef, search.bodyAt);
+  const typing = useBeforeTyping({
+    query,
+    // A phone's chips and Recents are the raised sheet's; a wide map's, the focused field's.
+    isEngaged: search.isFloating ? focus.isIn : search.isRaised,
+    wakes: focus.wakes,
+    isFloating: search.isFloating,
+    hotspots: inputs.hotspots,
+    recents,
+    landmarks: found.landmarks,
+    whereNow: inputs.whereNow,
+    centreNow: () => centerOf(map),
+    whereFix,
+    canListNear: map !== null || whereFix !== null,
+    onPick: found.handlePick,
+    focusField: () => search.fieldRef.current?.focus(),
+  });
   // A source still loading or failed says so under the rows, even with none listed yet.
   const spotStatus = streets.statusFor?.(query) ?? streets.status;
   const isSourcePending = [found.landmarks.state.status, area.areas.status, spotStatus].some(
     (status) => status !== 'ready',
   );
   const isListUp = isOpen && isListShown && (hasList || isSourcePending);
-  const listId = isListShown && hasList ? found.listId : undefined;
-  const hasContent = isListUp || (!isOpen && !!landmark) || (isListShown && !!found.emptyMessage);
-
-  const { keysRef, onCombo } = search;
-  useLayoutEffect(() => {
-    keysRef.current = { change: found.handleQueryChange, keyDown };
-  });
-  useLayoutEffect(() => () => void (keysRef.current = null), [keysRef]);
-  const activeId =
-    listId && found.activeIndex >= 0 ? resultId(listId, found.activeIndex) : undefined;
-  useLayoutEffect(
-    () => onCombo({ listId, activeId, hasContent }),
-    [onCombo, listId, activeId, hasContent],
+  const typedList = isListShown && hasList ? found.listId : undefined;
+  const listId = typing.isShown ? typing.shownListId : typedList;
+  const activeAt = typing.isShown ? typing.activeIndex : found.activeIndex;
+  const hasContent =
+    typing.isShown || isListUp || (!isOpen && !!landmark) || (isListShown && !!found.emptyMessage);
+  useSearchAnswer(
+    search,
+    {
+      change: found.handleQueryChange,
+      keyDown: (event) => {
+        if (!typing.keyDown(event)) keyDown(event);
+      },
+    },
+    {
+      listId,
+      activeId: listId && activeAt >= 0 ? resultId(listId, activeAt) : undefined,
+      hasContent,
+    },
   );
 
-  const body = (
+  const body = typing.isShown ? (
+    <BeforeTyping typing={typing} />
+  ) : (
     <div className="flex flex-col gap-2 px-4 pb-4">
       {isListUp && (
         <PlaceSearchResults
@@ -140,7 +131,7 @@ export function SearchResultsPart({
       </BoundarySpot>
       {/* Mounted while the search is, so a screen reader hears its text change. */}
       <p role="status" className="sr-only">
-        {found.announcement}
+        {typing.isShown ? typing.notice : found.announcement}
       </p>
     </>
   );
