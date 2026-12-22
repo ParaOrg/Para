@@ -389,15 +389,10 @@ jobs:
           PHONE_PART: ${{ matrix.phone }}
         run: |
           status=0
-          # TEMPORARY (claude/phone-tap-flake): phone-test's parts run 6 times over; removed before merge.
-          rounds=1
-          [ "$SUITES" = phone-test ] && rounds=6
-          for round in $(seq 1 $rounds); do
           for suite in $SUITES; do
-            echo "::group::$suite (round $round)"
-            node "tests/e2e/$suite.mjs" || { echo "::error::$suite failed in round $round"; status=1; }
+            echo "::group::$suite"
+            node "tests/e2e/$suite.mjs" || { echo "::error::$suite failed"; status=1; }
             echo "::endgroup::"
-          done
           done
           exit $status
       - name: Keep the screenshots and the dev server log
