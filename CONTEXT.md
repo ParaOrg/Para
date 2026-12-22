@@ -499,7 +499,9 @@ _Avoid_: pause; lost signal (only one of its causes)
 **Contributor page**:
 The page at `/contribute/` where a contribution is recorded: Start, Recording
 (on Lakad or Sakay), Paused, Saved, and Account (the profile, with History
-inside it). A page of its own, so the public map carries none of it.
+inside it). A page of its own, so the public map carries none of it. Off on
+the production site, its code kept, until recording returns as the commuter
+app's Record tab (ADR 0019); staging and every Preview still serve it.
 _Avoid_: driver app, driver link, tracker
 
 **App tabs**:
@@ -511,7 +513,8 @@ contributor page History is inside Account (Your recordings); a build with no
 accounts has History in Account's place. Map is there only where the public
 map is on show: not where the site shows Coming soon, and not in the Android
 app until the app carries the public map itself; there the bar has two tabs.
-The studio's Public map panel draws the map with no tabs.
+The studio's Public map panel draws the map with no tabs, and so does the
+public map wherever the contributor page is off (ADR 0019).
 _Avoid_: navbar, bottom nav, menu
 
 **Contributor button**:

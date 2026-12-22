@@ -121,7 +121,7 @@ Read the ruleset with `gh api repos/ParaOrg/Para/rulesets/26126587`, add the lin
 
 ## Why CI skips the publish commit
 
-A deploy-key push starts other workflows, unlike `GITHUB_TOKEN`. `ci.yml` ignores a push that only touches `public/data/**` (`paths-ignore`): a full run on `main` includes the drawing suites, which go through the shared OSRM router, for a file the publish already checked with `check-map-data.mjs`; CI's own nightly run at 05:00 covers `main` right after. Pull requests are not filtered. The contributor app's release runs on `app-v*` tags only, and nothing in the publish pushes a tag.
+A deploy-key push starts other workflows, unlike `GITHUB_TOKEN`. `ci.yml` ignores a push that only touches `public/data/**` (`paths-ignore`): a full run on `main` includes the drawing suites, which go through the shared OSRM router, for a file the publish already checked with `check-map-data.mjs`; CI's own nightly run at 05:00 covers `main` right after. Pull requests are not filtered. The contributor app's workflow runs only by hand (ADR 0019), its release only on an `app-v*` tag, and nothing in the publish starts it.
 
 ## Releases are merge commits (proposed, the owner's decision)
 

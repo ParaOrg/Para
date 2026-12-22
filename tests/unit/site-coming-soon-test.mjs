@@ -48,10 +48,10 @@ test('every Preview keeps the map, staging and version previews among them, and 
 const WWW = 'www.para-commute.org';
 const WORKERS_DEV = 'para.para-ph-info.workers.dev';
 
-test('a page takes it, but the editor, the contributor page and Coming soon itself are kept', () => {
+test('a page takes it, but the editor and Coming soon itself are kept', () => {
   for (const path of ['/', '/index.html', '/route/123', '/studio/review', '/contribute/x'])
     assert.equal(showsComingSoon(path, 'text/html; charset=utf-8', WWW), true, path);
-  for (const path of ['/studio/', '/contribute/', COMING_SOON_PATH])
+  for (const path of ['/studio/', COMING_SOON_PATH])
     assert.equal(showsComingSoon(path, 'text/html', WWW), false, path);
 });
 
@@ -69,8 +69,6 @@ test('the editor is kept on www.para-commute.org and para.ph alone, where Access
     'tiles.para.ph',
   ])
     assert.equal(showsComingSoon('/studio/', 'text/html', host), true, host);
-  for (const host of [WORKERS_DEV, 'www.para-commute.org.', 'para.ph'])
-    assert.equal(showsComingSoon('/contribute/', 'text/html', host), false, host);
 });
 
 test('files are served as they are: scripts, data, pictures, robots.txt', () => {
@@ -164,26 +162,20 @@ test('on a Preview, / is the map, asked once', async () => {
   assert.deepEqual(binding.asked, ['/']);
 });
 
-test('on the production site, the editor, the contributor page and their files are served as they are', async () => {
+test('on the production site, the editor and the files are served as they are', async () => {
   const binding = assets({
     '/contribute/sw.js': { body: 'contributor worker', type: 'text/javascript' },
     '/old-app-cleanup.js': { body: 'cleanup', type: 'text/javascript' },
   });
   for (const [path, body] of [
     ['/studio/', 'the map'],
-    ['/contribute/', 'the map'],
     ['/contribute/sw.js', 'contributor worker'],
     ['/old-app-cleanup.js', 'cleanup'],
   ]) {
     const response = await servePage(new Request(`https://www.para-commute.org${path}`), binding);
     assert.equal(await response.text(), body, path);
   }
-  assert.deepEqual(binding.asked, [
-    '/studio/',
-    '/contribute/',
-    '/contribute/sw.js',
-    '/old-app-cleanup.js',
-  ]);
+  assert.deepEqual(binding.asked, ['/studio/', '/contribute/sw.js', '/old-app-cleanup.js']);
 });
 
 test('on para.ph the editor is served as built, and any other page under it is Coming soon', async () => {
@@ -206,11 +198,6 @@ test("on the Worker's workers.dev host, the editor and any page under it are Com
     assert.equal(await response.text(), 'coming soon', path);
     assert.equal(response.headers.get('x-robots-tag'), 'noindex', path);
   }
-  const contributor = await servePage(
-    new Request(`https://${WORKERS_DEV}/contribute/`),
-    assets(COMING_SOON),
-  );
-  assert.equal(await contributor.text(), 'the map');
 });
 
 test("on the Worker's workers.dev host, a browser that kept the editor gets Coming soon, never a 304", async () => {
