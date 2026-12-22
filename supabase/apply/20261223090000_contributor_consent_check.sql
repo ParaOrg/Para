@@ -5,16 +5,23 @@
 -- with ROLLBACK and no error. It proves:
 --   - an account that never agreed sends a ride as today's app does, no for both uses;
 --   - give_consent refuses an old text and anyone not 18 or over, takes no for both unless told
---     yes, and adds nothing for the same answer again or an answer to an older text;
---   - a ride takes the account's two choices, and one made under text 4 stays no; what the caller
---     itself says about a ride's uses is not read;
+--     yes, and adds nothing for the same answer again;
+--   - an answer that arrives late, to the text agreed to or an older one, never turns a choice on,
+--     and a no in it still turns one off;
+--   - a ride takes a choice only if it began with that choice already on: not one begun before,
+--     nor one made under text 4, nor one from a phone whose clock is wrong; what the caller itself
+--     says about a ride's uses is not read, and an editor can't change them;
 --   - a choice turned off goes to no on every ride sent, and back on it changes none of them;
 --   - people read their own answers only and write none but through the calls, and an answer is
 --     never edited, not even by postgres;
 --   - withdrawing marks every ride of that account and no one else's; its rides are then refused
 --     with consent_withdrawn (P0001), a resend of a stored one still answers "already saved", its
 --     points and hintos are refused, and it still reads its rides;
---   - agreeing again needs to be said, and leaves the marks;
+--   - an editor's new use of a withdrawn ride is refused, uses already recorded stay, and a hintuan's
+--     other rides are still recorded; the studio reads which rides are withdrawn;
+--   - a deleted account's ride may still be used, also past its 24 months, unless its person had
+--     withdrawn before;
+--   - agreeing again needs to be said, not to an older text, and leaves the marks;
 --   - an account that never agreed can withdraw, and a phone's rides it then claims are marked;
 --   - withdrawing with delete_rides, or delete_my_rides later, deletes the account's own rides with
 --     their points, hintos and uses, no one else's, and a hintuan drawn from one stays;
@@ -42,19 +49,48 @@ create function pg_temp.become(who text) returns void language sql as $$
 $$;
 grant execute on function pg_temp.become(text) to authenticated;
 -- A ride as the app sends it: a stop with a note, a stop without, a change of what they rode.
-create function pg_temp.send(ride text, consent integer) returns text language sql as $$
+-- Its times are by the phone's clock, from now: a clock an hour fast says sent '1 hour'.
+create function pg_temp.send(ride text, consent integer, began interval default '-2 hours',
+  ended interval default '-1 hour', sent interval default '0') returns text language sql as $$
   select public.save_contribution(jsonb_build_object(
     'id', '7e7e7e90-0000-0000-0000-0000000000' || ride, 'format_version', 2, 'rules_version', 2,
-    'consent_version', consent, 'started_at', now() - interval '2 hours',
-    'ended_at', now() - interval '1 hour', 'sent_at', now(), 'distance_m', 100, 'moving_s', 60,
+    'consent_version', consent, 'started_at', now() + began,
+    'ended_at', now() + ended, 'sent_at', now() + sent, 'distance_m', 100, 'moving_s', 60,
     'standing_s', 10, 'lost_s', 0, 'point_count', 0, 'start_name', 'Cubao',
     'events', '[{"kind":"mark","at":10,"note":"check words"},{"kind":"mark","at":20}]'::jsonb));
 $$;
-grant execute on function pg_temp.send(text, integer) to authenticated;
--- may_sell, may_train and withdrawn, as three letters: "tf-" may be sold, may not train, not withdrawn.
+grant execute on function pg_temp.send(text, integer, interval, interval, interval) to authenticated;
+-- The account's answer as if its choices were turned on that long ago; null, off. One transaction
+-- has one now(), so no ride here could begin after a choice turned on here.
+create function pg_temp.on_since(who text, version integer, sell interval, train interval) returns void
+language sql security definer as $$
+  insert into public.contributor (id) values (('7e7e7e90-0000-0000-0000-0000000000' || who)::uuid) on conflict do nothing;
+  insert into public.contributor_consent (contributor_id, consent_version, is_adult, may_sell, may_train,
+    may_sell_since, may_train_since, agreed_at)
+  values (('7e7e7e90-0000-0000-0000-0000000000' || who)::uuid, version, true, sell is not null, train is not null,
+    now() - sell, now() - train, now() - interval '1 day');
+$$;
+grant execute on function pg_temp.on_since(text, integer, interval, interval) to authenticated;
+-- Records that an editor used a ride, as the studio does.
+create function pg_temp.use(ride text, what text, onto text) returns text language plpgsql as $$
+begin
+  insert into public.contribution_use (contribution_id, kind, subject_id)
+  values (('7e7e7e90-0000-0000-0000-0000000000' || ride)::uuid, what, ('7e7e7e90-0000-0000-0000-0000000000' || onto)::uuid)
+  on conflict (contribution_id, kind, subject_id) do nothing;
+  return 'ok';
+exception when others then
+  return sqlstate || ' ' || split_part(sqlerrm, ':', 1);
+end $$;
+grant execute on function pg_temp.use(text, text, text) to authenticated;
+create function pg_temp.used(ride text) returns bigint language sql as $$
+  select count(*) from public.contribution_use where contribution_id = ('7e7e7e90-0000-0000-0000-0000000000' || ride)::uuid;
+$$;
+grant execute on function pg_temp.used(text) to authenticated;
+-- may_sell, may_train and the mark, as three letters: "tf-" may be sold, may not train, no mark; w
+-- its person withdrew, d the account was deleted.
 create function pg_temp.uses(ride text) returns text language sql as $$
   select left(may_sell::text, 1) || left(may_train::text, 1)
-    || case when consent_withdrawn_at is null then '-' else 'w' end
+    || case when consent_withdrawn_at is not null then 'w' when account_deleted_at is not null then 'd' else '-' end
   from public.contribution where id = ('7e7e7e90-0000-0000-0000-0000000000' || ride)::uuid;
 $$;
 grant execute on function pg_temp.uses(text) to authenticated;
@@ -68,7 +104,9 @@ grant execute on function pg_temp.answers(text) to authenticated;
 insert into auth.users (id, is_anonymous) values
   ('7e7e7e90-0000-0000-0000-0000000000a1', false), ('7e7e7e90-0000-0000-0000-0000000000a2', false),
   ('7e7e7e90-0000-0000-0000-0000000000a3', false), ('7e7e7e90-0000-0000-0000-0000000000a4', true),
-  ('7e7e7e90-0000-0000-0000-0000000000a5', false), ('7e7e7e90-0000-0000-0000-0000000000a6', false);
+  ('7e7e7e90-0000-0000-0000-0000000000a5', false), ('7e7e7e90-0000-0000-0000-0000000000a6', false),
+  ('7e7e7e90-0000-0000-0000-0000000000e1', false);
+insert into private.editor (user_id) values ('7e7e7e90-0000-0000-0000-0000000000e1');
 create temporary table claim_token_held (token uuid);
 grant all on claim_token_held to authenticated;
 set role authenticated;
@@ -93,30 +131,68 @@ select public.give_consent(5::smallint, true);
 select pg_temp.check(pg_temp.answers('a1') = 1, 'the same answer again adds nothing');
 select pg_temp.check(pg_temp.send('c2', 5) = 'saved' and pg_temp.uses('c2') = 'ff-', 'no for both is copied');
 
--- The choices, copied to rides as they are sent.
+-- The choices, taken by a ride only if it began with them on.
 select pg_temp.check(s.may_sell and s.may_train and s.consent_version = 5, 'both choices turned on')
   from public.set_consent_choices(true, true) s;
 select pg_temp.check(pg_temp.uses('c2') = 'ff-', 'a yes does not reach rides already sent');
-select pg_temp.check(pg_temp.send('c3', 5) = 'saved' and pg_temp.uses('c3') = 'tt-', 'yes for both is copied');
-select pg_temp.check(pg_temp.send('c4', 4) = 'saved' and pg_temp.uses('c4') = 'ff-',
-  'a ride made under text 4 stays no for both');
-select public.give_consent(6::smallint, true, true, true);
-select pg_temp.check(g.consent_version = 6 and g.may_sell, 'an answer to an older text changes nothing')
-  from public.give_consent(5::smallint, true, false, false) g;
-select pg_temp.check(pg_temp.answers('a1') = 3, 'three answers so far');
-select public.set_consent_choices(false, true);
-select pg_temp.check(pg_temp.uses('c3') = 'ft-', 'sale turned off reaches a ride already sent, training stays');
-select public.set_consent_choices(true, null);
-select pg_temp.check(pg_temp.uses('c3') = 'ff-', 'turned on again it does not; a choice left out is no');
+select pg_temp.check(pg_temp.send('c3', 5) = 'saved' and pg_temp.uses('c3') = 'ff-',
+  'nor one begun before the yes and sent after it');
+select pg_temp.on_since('a1', 5, '3 hours', '90 minutes');
+select pg_temp.check(pg_temp.send('d3', 5) = 'saved' and pg_temp.uses('d3') = 'tf-', 'each choice counts from its own time');
+select pg_temp.on_since('a1', 5, '3 hours', '3 hours');
+select pg_temp.check(pg_temp.send('c4', 5) = 'saved' and pg_temp.uses('c4') = 'tt-', 'a ride begun with both on takes both');
+select pg_temp.check(pg_temp.send('d4', 5, '-4 hours', '-2 hours') = 'saved' and pg_temp.uses('d4') = 'ff-',
+  'one begun before and ended after does not');
+select pg_temp.check(pg_temp.send('d5', 4) = 'saved' and pg_temp.uses('d5') = 'ff-', 'one made under text 4 stays no for both');
+
+-- A phone with a wrong clock.
+select pg_temp.check(pg_temp.send('d6', 5, '1 hour', '2 hours') = 'saved' and pg_temp.uses('d6') = 'ff-',
+  'a ride that begins in the future is no');
+select pg_temp.check(pg_temp.send('d7', 5, '19 hours', '20 hours', '24 hours') = 'saved' and pg_temp.uses('d7') = 'ff-',
+  'so is one from a clock a day fast');
+select pg_temp.check(pg_temp.send('d8', 5, '-179 minutes', '-1 hour', '50 seconds') = 'saved' and pg_temp.uses('d8') = 'tt-'
+    and pg_temp.send('d9', 5, '-179 minutes -40 seconds', '-1 hour', '50 seconds') = 'saved' and pg_temp.uses('d9') = 'ff-',
+  'a clock seconds fast is allowed, and gains nothing by it');
+select pg_temp.check(pg_temp.send('da', 5, '-2 hours', '5 minutes') = 'saved' and pg_temp.uses('da') = 'ff-',
+  'one that ends after it was sent is no: the clock was put back');
+select pg_temp.check(pg_temp.send('db', 5, '-2 hours', '-90 minutes', '-1 hour') = 'saved' and pg_temp.uses('db') = 'ff-',
+  'so is one from a clock an hour slow');
+
+-- An editor uses the ride while it may, and can't change what may be done with it.
+select pg_temp.become('e1');
+select pg_temp.check(pg_temp.use('c4', 'direction', 'b2') = 'ok', 'an editor records a use, as today');
+select pg_temp.check(pg_temp.try('update public.contribution set may_sell = true') like '42501 %'
+    and pg_temp.try('update public.contribution set may_train = true') like '42501 %'
+    and pg_temp.try('update public.contribution set consent_withdrawn_at = null') like '42501 %'
+    and pg_temp.try('update public.contribution set account_deleted_at = null') like '42501 %',
+  'an editor cannot change a ride''s uses or marks');
+select pg_temp.become('a1');
+
+-- Answers that arrive late, from a phone that had no signal.
+select pg_temp.check(g.consent_version = 6 and g.may_sell and g.may_sell_since < now() - interval '2 hours',
+  'a newer text keeps a choice on since it was turned on') from public.give_consent(6::smallint, true, true, true) g;
+select pg_temp.check(g.consent_version = 6 and not g.may_sell and g.may_train, 'a no to an older text still turns the choice off')
+  from public.give_consent(5::smallint, true, false, true) g;
+select pg_temp.check(pg_temp.uses('c4') = 'ft-', 'on the rides already sent too, the other choice stays');
+select pg_temp.check(not g.may_sell and g.may_train, 'a yes to an older text turns nothing on')
+  from public.give_consent(5::smallint, true, true, true) g;
+select pg_temp.check(not g.may_sell and g.may_train, 'nor does a yes to the same text')
+  from public.give_consent(6::smallint, true, true, true) g;
+select pg_temp.check(pg_temp.answers('a1') = 6, 'and neither is recorded as an answer');
+select pg_temp.check(not g.may_sell and not g.may_train and g.agreed_at is not null, 'a no to the same text turns the choice off')
+  from public.give_consent(6::smallint, true) g;
+select pg_temp.check(s.may_sell and not s.may_train and s.may_sell_since > now(), 'the choice itself turns it on again, from now')
+  from public.set_consent_choices(true, null) s;
+select pg_temp.check(pg_temp.uses('c4') = 'ff-' and pg_temp.answers('a1') = 8, 'and changes no ride already sent');
 
 -- What the caller says about a ride's uses is not read.
+select pg_temp.on_since('a2', 5, null, '3 hours');
 select pg_temp.become('a2');
-select public.give_consent(5::smallint, true, false, true);
 insert into public.contribution (id, contributor_id, format_version, rules_version, consent_version,
   started_at, ended_at, sent_at, distance_m, moving_s, standing_s, lost_s, point_count, events, gaps,
-  may_sell, may_train, consent_withdrawn_at)
+  may_sell, may_train, consent_withdrawn_at, account_deleted_at)
 values ('7e7e7e90-0000-0000-0000-0000000000c5', '7e7e7e90-0000-0000-0000-0000000000a2', 2, 2, 5,
-  now() - interval '2 hours', now() - interval '1 hour', now(), 100, 60, 10, 0, 0, '[]', '[]', true, false, null);
+  now() - interval '2 hours', now() - interval '1 hour', now(), 100, 60, 10, 0, 0, '[]', '[]', true, false, now(), now());
 select pg_temp.check(pg_temp.uses('c5') = 'ft-', 'a ride inserted directly takes the account''s choices, not its own');
 
 -- Own rows only, and no direct writes.
@@ -132,9 +208,9 @@ select pg_temp.check(w.withdrawn_at is not null and w.agreed_at is not null and 
   'withdrawing answers the withdrawn row') from public.withdraw_consent() w;
 select pg_temp.check(pg_temp.uses('c1') = 'ffw' and pg_temp.uses('c2') = 'ffw' and pg_temp.uses('c3') = 'ffw'
     and pg_temp.uses('c4') = 'ffw', 'every ride of the account is marked, and its owner still reads them');
-select pg_temp.check(pg_temp.answers('a1') = 6, 'withdrawing adds one answer');
+select pg_temp.check(pg_temp.answers('a1') = 9, 'withdrawing adds one answer');
 select public.withdraw_consent();
-select pg_temp.check(pg_temp.answers('a1') = 6, 'withdrawing twice adds nothing');
+select pg_temp.check(pg_temp.answers('a1') = 9, 'withdrawing twice adds nothing');
 select pg_temp.check(pg_temp.try($q$select pg_temp.send('c6', 4)$q$) = 'P0001 consent_withdrawn'
     and pg_temp.try($q$select pg_temp.send('c6', 5)$q$) = 'P0001 consent_withdrawn',
   'a withdrawn account''s ride is refused with its own error');
@@ -150,12 +226,34 @@ select pg_temp.check(pg_temp.try('select public.set_consent_choices(true, true)'
 select pg_temp.become('a2');
 select pg_temp.check(pg_temp.uses('c5') = 'ft-', 'another account''s ride keeps its choices');
 
+-- The studio, after the withdrawal.
+select pg_temp.become('e1');
+select pg_temp.check((select consent_withdrawn_at is not null from public.contribution
+    where id = '7e7e7e90-0000-0000-0000-0000000000c4'), 'an editor reads which rides are withdrawn');
+select pg_temp.check(pg_temp.used('c4') = 1 and pg_temp.use('c4', 'direction', 'b2') = 'ok' and pg_temp.used('c4') = 1,
+  'a use recorded before stays, and saving it again is no error');
+select pg_temp.check(pg_temp.use('c4', 'direction', 'b3') = 'P0001 ride_withdrawn' and pg_temp.used('c4') = 1,
+  'a new use of a withdrawn ride is refused');
+insert into public.contribution_use (contribution_id, kind, subject_id)
+select id, 'hintuan', '7e7e7e90-0000-0000-0000-0000000000b4' from public.contribution
+where id in ('7e7e7e90-0000-0000-0000-0000000000c4', '7e7e7e90-0000-0000-0000-0000000000c5')
+on conflict (contribution_id, kind, subject_id) do nothing;
+select pg_temp.check(pg_temp.used('c4') = 1 and pg_temp.used('c5') = 1,
+  'a hintuan is recorded against the other rides it came from, not the withdrawn one');
+select pg_temp.check(pg_temp.use('c5', 'direction', 'b3') = 'ok' and pg_temp.used('c5') = 2, 'any other ride is used as before');
+
 -- Agreeing again.
 select pg_temp.become('a1');
+select pg_temp.check(pg_temp.try('select public.give_consent(5::smallint, true, agree_again => true)') = '22023 bad_consent_version',
+  'not to an older text than before');
 select pg_temp.check(g.withdrawn_at is null and g.may_sell and g.agreed_at is not null, 'agreeing again')
   from public.give_consent(6::smallint, true, true, true, true) g;
 select pg_temp.check(pg_temp.uses('c1') = 'ffw' and pg_temp.uses('c3') = 'ffw', 'the marked rides stay marked');
+select pg_temp.on_since('a1', 6, '3 hours', '3 hours');
 select pg_temp.check(pg_temp.send('c6', 6) = 'saved' and pg_temp.uses('c6') = 'tt-', 'a new ride takes the new choices');
+select pg_temp.become('e1');
+select pg_temp.check(pg_temp.use('c4', 'direction', 'b3') = 'P0001 ride_withdrawn' and pg_temp.use('c6', 'direction', 'b3') = 'ok',
+  'the rides from before stay out of new drawing, the new one does not');
 
 -- Never agreed, withdraws, then claims a phone's ride.
 select pg_temp.become('a4');
@@ -164,8 +262,8 @@ select pg_temp.check(pg_temp.try('select public.withdraw_consent()') = '42501 no
   'the calls are for accounts');
 insert into claim_token_held select public.begin_claim();
 select pg_temp.become('a3');
-select pg_temp.check(w.withdrawn_at is not null and w.agreed_at is null and w.consent_version is null,
-  'an account that never agreed can withdraw') from public.withdraw_consent() w;
+select pg_temp.check(w.withdrawn_at is not null and w.agreed_at is null and w.consent_version is null
+    and w.is_adult is null, 'an account that never agreed can withdraw, its age never asked') from public.withdraw_consent() w;
 select pg_temp.check(public.finish_claim((select token from claim_token_held)) = 1, 'the claim still works');
 select pg_temp.check(pg_temp.uses('c7') = 'ffw', 'a ride claimed by a withdrawn account is marked');
 
@@ -220,7 +318,7 @@ set role authenticated;
 
 -- Deleting: by the person, and by the dashboard.
 select pg_temp.become('a5');
-select public.give_consent(5::smallint, true, true, true);
+select pg_temp.on_since('a5', 5, '3 hours', '3 hours');
 select pg_temp.check(pg_temp.send('c8', 5) = 'saved' and pg_temp.uses('c8') = 'tt-', 'a ride of the account to delete');
 select pg_temp.check(pg_temp.try('select public.delete_my_account()') = 'P0001 delete_uploads_refused'
     and pg_temp.try('select public.delete_my_account(true)') = 'P0001 delete_uploads_refused',
@@ -229,8 +327,19 @@ select public.delete_my_account(false);
 reset role;
 delete from auth.users where id = '7e7e7e90-0000-0000-0000-0000000000a2';
 delete from auth.users where id = '7e7e7e90-0000-0000-0000-0000000000a1';
-select pg_temp.check(pg_temp.uses('c8') = 'ffw' and pg_temp.uses('c5') = 'ffw' and pg_temp.uses('c6') = 'ffw',
+select pg_temp.check(pg_temp.uses('c8') = 'ffd' and pg_temp.uses('c5') = 'ffd' and pg_temp.uses('c6') = 'ffd',
   'deleting an account marks its rides, both ways');
+select pg_temp.check(pg_temp.uses('c4') = 'ffw' and (select account_deleted_at is not null from public.contribution
+    where id = '7e7e7e90-0000-0000-0000-0000000000c4'), 'a ride withdrawn before stays withdrawn');
+-- As retirement leaves a ride at 24 months.
+update public.contribution set unlinked = false
+  where id in ('7e7e7e90-0000-0000-0000-0000000000c5', '7e7e7e90-0000-0000-0000-0000000000c4');
+set role authenticated;
+select pg_temp.become('e1');
+select pg_temp.check(pg_temp.use('c8', 'direction', 'b5') = 'ok' and pg_temp.use('c5', 'direction', 'b5') = 'ok',
+  'a deleted account''s ride may still be drawn from, also past 24 months');
+select pg_temp.check(pg_temp.use('c4', 'direction', 'b5') = 'P0001 ride_withdrawn', 'one withdrawn before may not');
+reset role;
 select pg_temp.check((select bool_and(unlinked and contributor_id is null and start_name is null
       and events = '[{"kind":"mark","at":10},{"kind":"mark","at":20}]'::jsonb)
     from public.contribution where id in ('7e7e7e90-0000-0000-0000-0000000000c8',
@@ -262,27 +371,32 @@ select * from (values
       from pg_proc where pronamespace = 'public'::regnamespace
         and proname in ('give_consent', 'set_consent_choices', 'withdraw_consent', 'delete_my_rides'))),
   (4, 'the helpers: pinned path, run by no API role',
-   (select count(*) = 7 and bool_and(proconfig = array['search_path=""']
+   (select count(*) = 8 and bool_and(proconfig = array['search_path=""']
        and not has_function_privilege('anon', oid, 'execute')
        and not has_function_privilege('authenticated', oid, 'execute')
        and not has_function_privilege('service_role', oid, 'execute'))
       from pg_proc where pronamespace = 'private'::regnamespace
         and proname in ('consent_not_edited', 'current_consent', 'lock_own_contributor', 'record_consent',
-          'events_without_notes', 'unlink_rides_of', 'delete_rides_of'))),
-  (5, 'an answer cannot be edited: the trigger is on',
-   exists (select 1 from pg_trigger where tgrelid = 'public.contributor_consent'::regclass
-           and tgname = 'contributor_consent_not_edited' and tgenabled = 'O')),
-  (6, 'contribution has the two uses, no unless said, and the mark',
+          'events_without_notes', 'unlink_rides_of', 'delete_rides_of',
+          'refuse_withdrawn_use'))),
+  (5, 'an answer is not edited, and a withdrawn ride takes no new use: both triggers are on',
+   (select count(*) = 2 from pg_trigger where tgenabled = 'O'
+      and ((tgrelid = 'public.contributor_consent'::regclass and tgname = 'contributor_consent_not_edited')
+        or (tgrelid = 'public.contribution_use'::regclass and tgname = 'contribution_use_not_withdrawn')))),
+  (6, 'contribution has the two uses, no unless said, and the two marks',
    (select count(*) = 2 from information_schema.columns
       where table_schema = 'public' and table_name = 'contribution' and column_name in ('may_sell', 'may_train')
         and is_nullable = 'NO' and column_default = 'false')
+   and (select count(*) = 2 from information_schema.columns
+        where table_schema = 'public' and table_name = 'contribution'
+          and column_name in ('consent_withdrawn_at', 'account_deleted_at'))
    and exists (select 1 from pg_constraint where conrelid = 'public.contribution'::regclass
                and conname = 'contribution_withdrawn_uses')),
   (7, 'every ride made under texts 1 to 4 is no for both',
    not exists (select 1 from public.contribution where consent_version < 5 and (may_sell or may_train))),
   (8, 'every ride of a deleted account is marked and holds no note',
    not exists (select 1 from public.contribution
-               where unlinked and (consent_withdrawn_at is null or jsonb_path_exists(events, '$[*].note')))),
+               where unlinked and (account_deleted_at is null or jsonb_path_exists(events, '$[*].note')))),
   (9, 'set_profile: the number may be left out, signed-in users only',
    (select pronargdefaults = 1 and not has_function_privilege('anon', oid, 'execute')
        and has_function_privilege('authenticated', oid, 'execute')

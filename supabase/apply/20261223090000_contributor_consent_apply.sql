@@ -6,15 +6,20 @@
 -- at step 1 and changes nothing. Afterwards: 20261223090000_contributor_consent_check.sql.
 -- Undo: 20261223090000_contributor_consent_revert.sql.
 --
+-- "canceling statement due to lock timeout" means a table was busy for more than 5 seconds. Nothing
+-- was changed: wait a minute and run the whole file again.
+--
 --   1. Checks the project is as this expects.
---   2. The migration: a table, three columns, functions. It changes no ride.
+--   2. The migration: a table, four columns, functions. It changes no ride.
 --   3. ONE-TIME CLEAN-UP. The only step that changes rides already stored, and only those left by
 --      accounts already deleted: it erases the notes typed on their stops, for good, and marks them
---      withdrawn. The revert does not bring the notes back.
+--      as a deleted account's. The revert does not bring the notes back.
 --   4. Checks the result.
 --   5. The ledger row.
 
 begin;
+-- Stops rather than keep the app waiting behind a busy table.
+set local lock_timeout = '5s';
 
 -- 1. Before: this has not run, and every function it replaces is the one it was written from.
 do $$
@@ -53,18 +58,22 @@ end $$;
 --                  one row for every answer an account gives, never edited: the text's version, 18
 --                  or over, may be sold or licensed, may train machine learning, and when. The row
 --                  with the highest id is the account's answer now; no row, it was never asked.
---   contribution.may_sell, .may_train, .consent_withdrawn_at
+--                  Beside each choice, since when it has been on without a break.
+--   contribution.may_sell, .may_train, .consent_withdrawn_at, .account_deleted_at
 --                  the same on each ride, because deleting an account unlinks its rides from the
---                  person, so a mark on the account alone would be lost.
+--                  person, so a mark on the account alone would be lost. Two marks, because they
+--                  differ: a withdrawn ride is not drawn from again, one of a deleted account may
+--                  be (ADR 0004). A person who withdrew and then deleted the account leaves both.
 --
 -- The calls, all for a signed-in account, and all but the last answering its row as it now stands
 -- (the app also reads that row itself, for "You agreed on" and "You withdrew on"):
 --   give_consent(consent_version, is_adult, may_sell, may_train, agree_again)
---                  Both choices are no unless said. The same answer sent again adds nothing, and an
---                  answer to an older text than the one agreed to changes nothing. After a
---                  withdrawal it needs agree_again: an answer kept on a phone with no signal must
---                  not undo a withdrawal made since on another.
+--                  Both choices are no unless said. For an account that already agreed to this text
+--                  or a newer one it only ever turns a choice off: it may have waited on a phone
+--                  with no signal while another said no. After a withdrawal it needs agree_again,
+--                  and a text no older than the one agreed to before.
 --   set_consent_choices(may_sell, may_train)
+--                  The one way to turn a choice on once its text is agreed to.
 --   withdraw_consent(delete_rides)
 --                  Also for an account that never agreed here: "agreed by having an account"
 --                  (version 4) can be withdrawn too. With delete_rides, no unless said, every ride
@@ -74,10 +83,11 @@ end $$;
 -- Errors: not_signed_in, not_an_account (42501); bad_consent_version, not_adult (22023);
 -- consent_withdrawn, no_consent (P0001).
 --
--- A ride takes the account's two choices as it is sent, and only if it was made under text 5 or
--- later. Turning a choice off, or withdrawing, sets it to no on every ride already sent. Nothing
--- sets it back to yes: not turning the choice on, not agreeing again. Every ride already in the
--- table is no for both.
+-- A ride takes the account's two choices as it is sent, each only if the ride was made under text 5
+-- or later and began with that choice already on, by the server's clock. A ride that began while it
+-- was no stays no, and so does one whose times can't be trusted. Turning a choice off, or
+-- withdrawing, sets it to no on every ride already sent. Nothing sets it back to yes: not turning
+-- the choice on, not agreeing again. Every ride already in the table is no for both.
 --
 -- Withdrawn, an account's rides are refused with its own error, consent_withdrawn, on every phone.
 -- P0001 and not 42501: the app on phones today reads 42501 as "this phone is blocked", and P0001 as
@@ -90,9 +100,14 @@ end $$;
 -- draft drawn from one stays as it is. Only rides still the account's own go: one past its 24
 -- months, or left by a deleted account, is no one's.
 --
--- Deleting an account, or its user from the dashboard, now counts as withdrawing: its rides are
--- marked. It also clears the notes typed on stops (events[].note), which it left behind until now;
--- each stop keeps its time, which is what places it on the ride's points.
+-- An editor may draw nothing new from a withdrawn ride: contribution_use, the record of what each
+-- ride was used for, refuses it (ride_withdrawn, P0001). Uses already recorded stay. A hintuan is
+-- recorded against every ride that waited inside its outline, in one statement, so there a withdrawn
+-- ride is left out and the others are kept.
+--
+-- Deleting an account, or its user from the dashboard, now counts as withdrawing for both uses: its
+-- rides are no for both, and marked. It also clears the notes typed on stops (events[].note), which
+-- it left behind until now; each stop keeps its time, which is what places it on the ride's points.
 --
 -- set_profile no longer needs a phone number: left out, null or blank stores none. One given is held to
 -- the same form as before.
@@ -111,14 +126,19 @@ create table public.contributor_consent (
   contributor_id uuid not null references public.contributor (id) on delete cascade,
   -- Texts 1 to 4 are only ever on rides: they asked nothing this table records.
   consent_version smallint check (consent_version >= 5),
-  is_adult boolean not null,
+  -- Null: never asked. An account that never agreed can withdraw.
+  is_adult boolean,
   may_sell boolean not null default false,
   may_train boolean not null default false,
+  may_sell_since timestamptz,
+  may_train_since timestamptz,
   agreed_at timestamptz,
   withdrawn_at timestamptz,
-  recorded_at timestamptz not null default now(),
+  recorded_at timestamptz not null default clock_timestamp(),
   constraint contributor_consent_agreed
-    check ((agreed_at is null) = (consent_version is null) and (agreed_at is null or is_adult)),
+    check ((agreed_at is null) = (consent_version is null) and (agreed_at is null or is_adult is true)),
+  constraint contributor_consent_since
+    check (may_sell = (may_sell_since is not null) and may_train = (may_train_since is not null)),
   constraint contributor_consent_answered check (agreed_at is not null or withdrawn_at is not null),
   constraint contributor_consent_withdrawn check (withdrawn_at is null or not (may_sell or may_train))
 );
@@ -149,8 +169,13 @@ alter table public.contribution
   add column may_sell boolean not null default false,
   add column may_train boolean not null default false,
   add column consent_withdrawn_at timestamptz,
+  add column account_deleted_at timestamptz,
   add constraint contribution_withdrawn_uses
-    check (consent_withdrawn_at is null or not (may_sell or may_train));
+    check ((consent_withdrawn_at is null and account_deleted_at is null) or not (may_sell or may_train));
+comment on column public.contribution.consent_withdrawn_at is
+  'When its person withdrew their consent. Set, nothing new is drawn from the ride. Never cleared, not by agreeing again.';
+comment on column public.contribution.account_deleted_at is
+  'When its person''s account was deleted. Kept past the 24 months that clear unlinked.';
 
 -- --------------------------------------------------------------------- helpers
 
@@ -188,9 +213,10 @@ declare
   made public.contributor_consent;
 begin
   insert into public.contributor_consent
-    (contributor_id, consent_version, is_adult, may_sell, may_train, agreed_at, withdrawn_at)
+    (contributor_id, consent_version, is_adult, may_sell, may_train, may_sell_since, may_train_since,
+      agreed_at, withdrawn_at)
   values (answer.contributor_id, answer.consent_version, answer.is_adult, answer.may_sell,
-    answer.may_train, answer.agreed_at, answer.withdrawn_at)
+    answer.may_train, answer.may_sell_since, answer.may_train_since, answer.agreed_at, answer.withdrawn_at)
   returning * into made;
   update public.contribution c set
     may_sell = c.may_sell and made.may_sell,
@@ -212,14 +238,15 @@ returns jsonb language sql immutable set search_path = '' as $$
 $$;
 revoke all on function private.events_without_notes(jsonb) from public, anon, authenticated, service_role;
 
--- What is left of a person's rides when the person goes: no owner, no words of theirs, withdrawn.
+-- What is left of a person's rides when the person goes: no owner, no words of theirs, no for both
+-- uses, and marked. A withdrawal made before stays on them.
 create function private.unlink_rides_of(who uuid)
 returns void language sql security definer set search_path = '' as $$
   update public.contribution set
     contributor_id = null, unlinked = true, start_name = null, end_name = null, description = null,
     events = private.events_without_notes(events),
     may_sell = false, may_train = false,
-    consent_withdrawn_at = coalesce(consent_withdrawn_at, now())
+    account_deleted_at = now()
   where contributor_id = who;
 $$;
 revoke all on function private.unlink_rides_of(uuid) from public, anon, authenticated, service_role;
@@ -236,6 +263,33 @@ begin
 end $$;
 revoke all on function private.delete_rides_of(uuid) from public, anon, authenticated, service_role;
 
+-- Nothing new is drawn from a withdrawn ride. Locked, so a withdrawal committing now is seen.
+create function private.refuse_withdrawn_use()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+  withdrawn timestamptz;
+begin
+  select consent_withdrawn_at into withdrawn from public.contribution
+    where id = new.contribution_id for share;
+  -- A use already recorded is not a new one: a save sent again still finds it there.
+  if withdrawn is null or exists (
+    select 1 from public.contribution_use u
+    where u.contribution_id = new.contribution_id and u.kind = new.kind and u.subject_id = new.subject_id
+  ) then
+    return new;
+  end if;
+  -- Left out, not refused: the studio sends every ride that waited in the outline at once.
+  if new.kind = 'hintuan' then
+    return null;
+  end if;
+  raise exception 'ride_withdrawn: its person withdrew their consent, so nothing new is drawn from it'
+    using errcode = 'P0001';
+end $$;
+revoke all on function private.refuse_withdrawn_use() from public, anon, authenticated, service_role;
+create trigger contribution_use_not_withdrawn
+  before insert on public.contribution_use
+  for each row execute function private.refuse_withdrawn_use();
+
 -- ------------------------------------------------------------------- the calls
 
 create function public.give_consent(
@@ -249,6 +303,10 @@ returns public.contributor_consent language plpgsql security definer set search_
 declare
   who uuid := private.lock_own_contributor();
   answer public.contributor_consent := private.current_consent(who);
+  -- Taken once the lock is held: a choice is on from when it is recorded, not from when it began to wait.
+  moment timestamptz := clock_timestamp();
+  sell boolean := coalesce(give_consent.may_sell, false);
+  train boolean := coalesce(give_consent.may_train, false);
 begin
   if give_consent.consent_version is null or give_consent.consent_version < 5 then
     raise exception 'bad_consent_version: 5 or later' using errcode = '22023';
@@ -260,18 +318,28 @@ begin
     if give_consent.agree_again is distinct from true then
       raise exception 'consent_withdrawn: agree_again is needed after a withdrawal' using errcode = 'P0001';
     end if;
-  elsif give_consent.consent_version < answer.consent_version
-     or (give_consent.consent_version = answer.consent_version
-       and coalesce(give_consent.may_sell, false) = answer.may_sell
-       and coalesce(give_consent.may_train, false) = answer.may_train) then
-    return answer;
+    if give_consent.consent_version < answer.consent_version then
+      raise exception 'bad_consent_version: older than the text agreed to before' using errcode = '22023';
+    end if;
+  elsif give_consent.consent_version <= answer.consent_version then
+    -- Agreed already: only a no is taken from it.
+    if not ((answer.may_sell and not sell) or (answer.may_train and not train)) then
+      return answer;
+    end if;
+    answer.may_sell := answer.may_sell and sell;
+    answer.may_train := answer.may_train and train;
+    answer.may_sell_since := case when answer.may_sell then answer.may_sell_since end;
+    answer.may_train_since := case when answer.may_train then answer.may_train_since end;
+    return private.record_consent(answer);
   end if;
   answer.contributor_id := who;
   answer.consent_version := give_consent.consent_version;
   answer.is_adult := true;
-  answer.may_sell := coalesce(give_consent.may_sell, false);
-  answer.may_train := coalesce(give_consent.may_train, false);
-  answer.agreed_at := now();
+  answer.may_sell := sell;
+  answer.may_train := train;
+  answer.may_sell_since := case when sell then coalesce(answer.may_sell_since, moment) end;
+  answer.may_train_since := case when train then coalesce(answer.may_train_since, moment) end;
+  answer.agreed_at := moment;
   answer.withdrawn_at := null;
   return private.record_consent(answer);
 end $$;
@@ -281,6 +349,7 @@ returns public.contributor_consent language plpgsql security definer set search_
 declare
   who uuid := private.lock_own_contributor();
   answer public.contributor_consent := private.current_consent(who);
+  moment timestamptz := clock_timestamp();
 begin
   if answer.withdrawn_at is not null then
     raise exception 'consent_withdrawn: agree again first' using errcode = 'P0001';
@@ -294,6 +363,8 @@ begin
   end if;
   answer.may_sell := coalesce(set_consent_choices.may_sell, false);
   answer.may_train := coalesce(set_consent_choices.may_train, false);
+  answer.may_sell_since := case when answer.may_sell then coalesce(answer.may_sell_since, moment) end;
+  answer.may_train_since := case when answer.may_train then coalesce(answer.may_train_since, moment) end;
   return private.record_consent(answer);
 end $$;
 
@@ -310,10 +381,11 @@ begin
     return answer;
   end if;
   answer.contributor_id := who;
-  answer.is_adult := coalesce(answer.is_adult, false);
   answer.may_sell := false;
   answer.may_train := false;
-  answer.withdrawn_at := now();
+  answer.may_sell_since := null;
+  answer.may_train_since := null;
+  answer.withdrawn_at := clock_timestamp();
   return private.record_consent(answer);
 end $$;
 
@@ -351,6 +423,7 @@ create or replace function private.contribution_stamp()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   consent public.contributor_consent;
+  began timestamptz;
 begin
   new.contributor_id := (select auth.uid());
   new.received_at := now();
@@ -366,9 +439,17 @@ begin
       using errcode = 'P0001';
   end if;
   new.consent_withdrawn_at := null;
-  -- A ride made under text 1 to 4 was never asked about either use, whatever was agreed since.
-  new.may_sell := coalesce(consent.may_sell, false) and new.consent_version >= 5;
-  new.may_train := coalesce(consent.may_train, false) and new.consent_version >= 5;
+  new.account_deleted_at := null;
+  -- When the ride began, if that can be told: its times are the phone's clock. A clock wrong as the
+  -- ride is sent, or put back since it ended, leaves this null, and one a little fast counts the
+  -- ride as begun that much sooner. Texts 1 to 4 never asked about either use.
+  if new.consent_version >= 5 and new.ended_at <= new.sent_at
+     and new.sent_at between now() - interval '10 minutes' and now() + interval '1 minute' then
+    began := least(new.started_at, new.started_at + (now() - new.sent_at));
+  end if;
+  -- Yes only for a ride begun with the choice already on. Anything untold is no.
+  new.may_sell := coalesce(began >= consent.may_sell_since, false);
+  new.may_train := coalesce(began >= consent.may_train_since, false);
   if (
     select count(*) from public.contribution
     where contributor_id = new.contributor_id and received_at > now() - interval '24 hours'
@@ -534,7 +615,7 @@ end $$;
 --    each account was deleted is not stored.
 update public.contribution
 set events = private.events_without_notes(events),
-    consent_withdrawn_at = coalesce(consent_withdrawn_at, now())
+    account_deleted_at = now()
 where unlinked;
 
 -- 4. After: the record is closed to all but its own reader, the calls to all but signed-in users, no
@@ -569,7 +650,7 @@ begin
     raise exception 'contributor_consent: a stored ride became sellable or trainable. Nothing was changed.';
   end if;
   if exists (select 1 from public.contribution
-             where unlinked and (consent_withdrawn_at is null or jsonb_path_exists(events, '$[*].note'))) then
+             where unlinked and (account_deleted_at is null or jsonb_path_exists(events, '$[*].note'))) then
     raise exception 'contributor_consent: the clean-up left a note or an unmarked ride. Nothing was changed.';
   end if;
 end $$;

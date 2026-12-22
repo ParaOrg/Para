@@ -1179,21 +1179,25 @@ After it, `0018_check.sql`'s row 6 (three uniqueness indexes) reads false: expec
 # Applying contributor_consent to the live project
 
 **Not applied live.** Ticket C1 of the plan to put Record and Account inside the commuter app. It records what each
-account agreed to, lets it withdraw and delete the rides it sent, and carries its choices to every ride, since a deleted account's rides no longer say
-whose they were. It also makes the phone number optional, and closes a gap: deleting an account left the notes typed
-on stops. The pages and apps already out keep working unchanged: an account that never agreed still sends rides.
+account agreed to, lets it withdraw and delete the rides it sent, and marks each ride, since a deleted account's rides
+no longer say whose they were. A ride may be sold or train only if it began with that choice on, and nothing new is
+drawn from a withdrawn one (ADR 0004). It also makes the phone number optional, and closes a gap: deleting an account
+left the notes typed on stops. The pages and apps already out keep working: an account that never agreed still sends
+rides, and the studio still uses every ride that isn't withdrawn.
 
 | File | What it does |
 | --- | --- |
 | `20261223090000_contributor_consent_count.sql` | Read-only, run first. One row: rides stored, rides from deleted accounts, how many of those hold notes, and how many notes the clean-up will erase. Shows no one's words. |
-| `20261223090000_contributor_consent_apply.sql` | One transaction. Checks this has not run and that the six functions it replaces are the ones in `schema/snapshot.sql`. Applies `migrations/20261223090000_contributor_consent.sql` (carried unchanged; `verify/contributor-consent.sh` checks the copy). Then, as its own step 3, the **one-time clean-up**: on rides of accounts already deleted, and no others, it erases the notes on stops and marks the ride withdrawn. Checks the result and writes the ledger row `contributor_consent`. Any failed check raises and nothing is changed. A second run stops at the first check. |
+| `20261223090000_contributor_consent_apply.sql` | One transaction. Checks this has not run and that the six functions it replaces are the ones in `schema/snapshot.sql`. Applies `migrations/20261223090000_contributor_consent.sql` (carried unchanged; `verify/contributor-consent.sh` checks the copy). Then, as its own step 3, the **one-time clean-up**: on rides of accounts already deleted, and no others, it erases the notes on stops and marks the ride as a deleted account's. Checks the result and writes the ledger row `contributor_consent`. Any failed check raises and nothing is changed. A second run stops at the first check. |
 | `20261223090000_contributor_consent_check.sql` | Part one adds test users with rides, goes through agreeing, choosing, withdrawing, claiming, deleting rides and deleting accounts, and rolls all of it back. Part two is read-only: 11 rows, all `ok` should be `t`. |
-| `20261223090000_contributor_consent_revert.sql` | One transaction: the table, the columns and the calls go, the six functions come back as they were, and the ledger row goes. Refuses, changing nothing, once anyone has agreed or withdrawn. Safe to run twice. It does not bring back the notes the clean-up erased, or rides people deleted. |
+| `20261223090000_contributor_consent_revert.sql` | One transaction: the table, the columns and the calls go, the six functions come back as they were, and the ledger row goes. Refuses, changing nothing, once anyone has agreed or withdrawn, or a ride carries a yes or a withdrawal. Safe to run twice. It does not bring back the notes the clean-up erased, or rides people deleted. |
 
 ## Steps
 
 1. Run `20261223090000_contributor_consent_count.sql` and read its last two numbers: that is all the clean-up erases.
 2. Run `20261223090000_contributor_consent_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+   "canceling statement due to lock timeout" means a table was busy for more than 5 seconds: wait a minute and run
+   the whole file again.
 3. Run `20261223090000_contributor_consent_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 11 rows, all `ok = t`.
 4. If `backup_reader` has been applied by then, run `migrations/20261022100000_backup_reader.sql` again: it now names
    the new table. `.github/workflows/backup.yml` names its tables too and needs the new one added.
