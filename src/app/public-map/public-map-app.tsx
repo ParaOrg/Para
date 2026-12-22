@@ -33,7 +33,6 @@ import { useFootbridges } from '@/features/routes/map/use-footbridges';
 import type { MapCredits } from '@/features/routes/map/use-map-credits';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
-import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import { fetchLine } from '@/features/routes/published/fetch-line';
 import {
   loadDirectionsFromFile,
@@ -52,6 +51,7 @@ import { IdleSheet } from './idle-sheet';
 import { PageToasts } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
 import type { PageToastsProps, SaidNote } from './page-toasts';
+import { ResultsHeadSlot } from './results-head-slot';
 import { routesNearOf } from './routes-near-of';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
@@ -133,7 +133,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   const routeCards = usePublicRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
   const { cards, camera } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
-  const { root, ride, clearOfOpen, openPlace, goHere, letGoalGo, goalLandmark } = camera;
+  const { root, ride, clearOfOpen, goalLandmark } = camera;
   const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
   const search = useSearchField(cards.open, root); // In a phone's first card, a wide map's panel.
 
@@ -245,12 +245,10 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               <CommuterSearch
                 search={search}
                 map={map}
-                hotspots={hotspots.hotspots}
-                directionsAt={directionsAtHotspots(saved.directions, hotspots.links)}
+                saved={saved}
+                hotspots={hotspots}
+                routeCards={routeCards}
                 where={{ now: () => where.current?.at ?? null, fix: whereFix }}
-                onPick={(hotspot) => openPlace(hotspot.id)}
-                onGoHere={(landmark, near, hintuan) => goHere(landmark, near, hintuan.id)}
-                onSearchRestart={letGoalGo}
                 notices={{
                   isUnderUpdate: update.isShown,
                   isUnderOfflinePill: offline || age.stale,
@@ -323,6 +321,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               onClose={place.close}
             />
           )}
+          listHead={<ResultsHeadSlot search={search} />}
           listEnd={<DonationCard isListEnd />}
         />
         {/* With nothing open: routes near, ways to explore and the donation card (4852:35066). */}

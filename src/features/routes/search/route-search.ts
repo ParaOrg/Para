@@ -2,7 +2,7 @@ import { MODE_LABEL } from '../cards/route-modes';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
 import { passesModePicks, type ModePicks } from '../model/mode-filter';
 import { foldForSearch, matchFolded, qualityRank, type MatchQuality } from '../model/place-search';
-import type { Direction } from '../model/routes';
+import { isDrawn, type Direction } from '../model/routes';
 import { vehicleOf, type Vehicle } from '../model/vehicles';
 
 /*
@@ -18,7 +18,7 @@ export interface RouteMatch {
   name: string;
   /** What the route rides; null for a mode the design draws no vehicle for (P2P, tricycle). */
   vehicle: Vehicle | null;
-  /** One for a loop, two for any other route; fewer when only one is in the list. */
+  /** How many of its directions a pick opens, a card each: the drawn ones. One for a loop. */
   directionCount: number;
   quality: MatchQuality;
   /** The name that matched, for the bold of the row: an end's name or alias, the name, or the signboard. */
@@ -39,7 +39,8 @@ function termsOf(direction: Direction, hotspotsById: ReadonlyMap<string, Hotspot
 
 /**
  * The routes the query matches, best match first, then by name. A route is listed when any of its
- * directions rides a mode `picks` keeps (the map's filter, as Routes near reads it).
+ * directions rides a mode `picks` keeps (the map's filter, as Routes near reads it) and is drawn:
+ * a pick would open nothing of the others.
  */
 export function searchRoutes(
   query: string,
@@ -52,7 +53,7 @@ export function searchRoutes(
   const hotspotsById = new Map(hotspots.map((hotspot) => [hotspot.id, hotspot]));
   const byRoute = new Map<string, Direction[]>();
   for (const direction of directions) {
-    if (!passesModePicks(direction, picks)) continue;
+    if (!isDrawn(direction) || !passesModePicks(direction, picks)) continue;
     byRoute.set(direction.routeId, [...(byRoute.get(direction.routeId) ?? []), direction]);
   }
   const matches: RouteMatch[] = [];
@@ -77,6 +78,16 @@ export function searchRoutes(
   return matches.sort(
     (a, b) => qualityRank(a.quality) - qualityRank(b.quality) || a.name.localeCompare(b.name),
   );
+}
+
+/** One route of the map as a match, whatever was typed: a recent pick's row; null once it is gone. */
+export function routeMatchOf(routeId: string, directions: readonly Direction[]): RouteMatch | null {
+  const own = directions.filter((one) => one.routeId === routeId && isDrawn(one));
+  if (own.length === 0) return null;
+  const { name } = own[0].route;
+  const vehicle = vehicleOf(own[0]);
+  const match = { quality: 'whole', matchedTerm: name } as const;
+  return { routeId, name, vehicle, directionCount: own.length, ...match };
 }
 
 /** A row's line under its name: the mode's label and the directions, "Jeep · 2 directions". */

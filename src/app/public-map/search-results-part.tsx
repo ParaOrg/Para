@@ -1,17 +1,21 @@
 import type { MapLibreMap } from 'maplibre-gl';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
 import { centerOf } from '@/features/routes/map/look-at';
 import { AreaBoundary } from '@/features/routes/search/area-boundary';
 import { BeforeTyping } from '@/features/routes/search/before-typing';
-import { PlaceSearchResults, resultId } from '@/features/routes/search/place-search-results';
-import { RoutesNearHere } from '@/features/routes/search/routes-near-here';
+import { resultId } from '@/features/routes/search/result-id';
+import { announce } from '@/features/routes/search/search-announcement';
 import { useBeforeTyping } from '@/features/routes/search/use-before-typing';
 import { useRecentPicks } from '@/features/routes/search/use-recent-picks';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { BoundarySpot } from './boundary-spot';
+import { ResultsSheetHead } from './results-sheet-head';
+import { TypedResults } from './typed-results';
+import { useBackToResults } from './use-back-to-results';
 import { useClosingList } from './use-closing-list';
 import { usePagePlaceSearch, type PagePlaceSearchInputs } from './use-page-place-search';
 import { useSearchAnswer } from './use-search-answer';
@@ -26,33 +30,41 @@ interface SearchResultsPartProps extends PagePlaceSearchInputs {
   search: SearchField;
   /** The commuter's first fix since location came on (useCommuterWhere); null with it off. */
   whereFix: LngLat | null;
+  /** "‹ Results": the picked route's cards closed. */
+  onCloseCards: () => void;
 }
 
 /**
  * The commuter's search behind the field, fetched on the field's first focus: with nothing typed
- * the chips and Recents (BeforeTyping), then Para's places, the areas, the landmarks and the
- * streets (usePlaceSearch), drawn in the first card's place (the page's `bodyAt`: a phone's raised
- * sheet, the wide map's panel). Escape closes the list, a second empties the field. A landmark's
- * pin, an area's outline with "Hide boundary" and the street's camera are drawn on the map.
+ * the chips and Recents (BeforeTyping), then the results in their groups (TypedResults), drawn in
+ * the first card's place (the page's `bodyAt`: a phone's raised sheet, the wide map's panel).
+ * Escape closes the list, a second empties the field. A route picked puts the list away for its
+ * cards, whose "‹ Results" is drawn here too (`headAt`). A landmark's pin, an area's outline with
+ * "Hide boundary" and the street's camera are drawn on the map.
  */
-export function SearchResultsPart({
-  map,
-  isUnderUpdate,
-  search,
-  whereFix,
-  ...inputs
-}: SearchResultsPartProps) {
-  const recents = useRecentPicks(inputs.hotspots);
-  const { found, area, streets } = usePagePlaceSearch(map, search, inputs, recents.remember);
-  const { query, rows, landmark, isOpen, hasList } = found;
-  const { isListShown, keyDown } = useClosingList(query, found.handleKeyDown);
-  const focus = useSearchFocus(search.fieldRef, search.bodyAt);
+export function SearchResultsPart(props: SearchResultsPartProps) {
+  const { map, isUnderUpdate, search, whereFix, onCloseCards, ...inputs } = props;
+  const { query, bodyAt, fieldRef, isFloating } = search;
+  const [routeName, setRouteName] = useState('');
+  const recents = useRecentPicks(inputs.hotspots, inputs.directions);
+  const focus = useSearchFocus(fieldRef, bodyAt);
+  const list = useClosingList(query, focus.presses);
+  const { found, results, area, streets, pick } = usePagePlaceSearch(map, search, inputs, {
+    onPicked: recents.remember,
+    onRoutePicked: ({ name }) => {
+      setRouteName(name);
+      list.close();
+    },
+  });
+  const { landmark } = found;
+  const isOpen = query.trim() !== '';
+  const back = useBackToResults(search);
   const typing = useBeforeTyping({
     query,
     // A phone's chips and Recents are the raised sheet's; a wide map's, the focused field's.
-    isEngaged: search.isFloating ? focus.isIn : search.isRaised,
-    wakes: focus.wakes,
-    isFloating: search.isFloating,
+    isEngaged: isFloating ? focus.isIn : search.isRaised,
+    wakes: focus.wakes + back.returns,
+    isFloating,
     hotspots: inputs.hotspots,
     recents,
     landmarks: found.landmarks,
@@ -60,69 +72,68 @@ export function SearchResultsPart({
     centreNow: () => centerOf(map),
     whereFix,
     canListNear: map !== null || whereFix !== null,
-    onPick: found.handlePick,
-    focusField: () => search.fieldRef.current?.focus(),
+    onPick: pick,
+    focusField: () => fieldRef.current?.focus(),
   });
   // A source still loading or failed says so under the rows, even with none listed yet.
-  const spotStatus = streets.statusFor?.(query) ?? streets.status;
-  const isSourcePending = [found.landmarks.state.status, area.areas.status, spotStatus].some(
-    (status) => status !== 'ready',
+  const streetsNow = { ...streets, status: streets.statusFor?.(query) ?? streets.status };
+  const isSourcePending = [found.landmarks.state, area.areas, streetsNow].some(
+    ({ status }) => status !== 'ready',
   );
-  const isListUp = isOpen && isListShown && (hasList || isSourcePending);
-  const typedList = isListShown && hasList ? found.listId : undefined;
-  const listId = typing.isShown ? typing.shownListId : typedList;
-  const activeAt = typing.isShown ? typing.activeIndex : found.activeIndex;
-  const hasContent =
-    typing.isShown || isListUp || (!isOpen && !!landmark) || (isListShown && !!found.emptyMessage);
+  const isListUp =
+    isOpen && list.isListShown && (results.hasList || isSourcePending || !!results.emptyMessage);
+  const typedListId = isListUp && results.hasList ? results.listId : undefined;
+  const listId = typing.isShown ? typing.shownListId : typedListId;
+  const activeAt = typing.isShown ? typing.activeIndex : results.activeIndex;
   useSearchAnswer(
     search,
     {
       change: found.handleQueryChange,
       keyDown: (event) => {
-        if (!typing.keyDown(event)) keyDown(event);
+        if (!typing.keyDown(event)) list.keyDown(event, results.keyDown);
       },
     },
     {
       listId,
       activeId: listId && activeAt >= 0 ? resultId(listId, activeAt) : undefined,
-      hasContent,
+      hasContent: typing.isShown || isListUp || (!isOpen && !!landmark),
     },
   );
+  const handleBack = (isFromKeyboard: boolean) => {
+    onCloseCards();
+    list.open();
+    // Picked in Recents, the route is their first row now.
+    const rowId = isOpen
+      ? resultId(results.listId, Math.max(results.activeIndex, 0))
+      : resultId(typing.listId, 0);
+    back.goBack(rowId, isFromKeyboard);
+  };
+  const announcement = announce({
+    // Put away for a route's cards, the list says nothing, though the text stays.
+    isOpen: isListUp,
+    emptyMessage: results.emptyMessage,
+    count: results.count,
+    activePlace: results.activePlace,
+    hasFailed: found.landmarks.state.status === 'failed',
+    landmark,
+    nearCount: found.near.length,
+  });
 
   const body = typing.isShown ? (
     <BeforeTyping typing={typing} />
   ) : (
-    <div className="flex flex-col gap-2 px-4 pb-4">
-      {isListUp && (
-        <PlaceSearchResults
-          id={found.listId}
-          rows={rows}
-          activeIndex={found.activeIndex}
-          landmarks={found.landmarks.state}
-          areas={area.areas}
-          spots={{ ...streets, status: spotStatus }}
-          onPick={found.handlePick}
-          onRetry={found.landmarks.retry}
-        />
-      )}
-      {!isOpen && landmark && (
-        <RoutesNearHere
-          landmark={landmark}
-          near={found.near}
-          directionsAt={inputs.directionsAt}
-          onPick={found.handlePickHintuan}
-          onGoHere={found.handleGoHere}
-          onClose={found.closeLandmark}
-        />
-      )}
-      {isListShown && found.emptyMessage && (
-        <p className="py-3 text-base-lower text-text-secondary">{found.emptyMessage}</p>
-      )}
-    </div>
+    <TypedResults
+      search={search}
+      placeSearch={{ found, results, area }}
+      streets={streetsNow}
+      isListUp={isListUp}
+    />
   );
   return (
     <>
-      {search.bodyAt && createPortal(body, search.bodyAt)}
+      {bodyAt && createPortal(body, bodyAt)}
+      {search.headAt &&
+        createPortal(<ResultsSheetHead title={routeName} onBack={handleBack} />, search.headAt)}
       {map && !isOpen && landmark && (
         <LandmarkPin key={landmark.id} map={map} at={landmark.point} />
       )}
@@ -131,7 +142,7 @@ export function SearchResultsPart({
       </BoundarySpot>
       {/* Mounted while the search is, so a screen reader hears its text change. */}
       <p role="status" className="sr-only">
-        {typing.isShown ? typing.notice : found.announcement}
+        {typing.isShown ? typing.notice : announcement}
       </p>
     </>
   );

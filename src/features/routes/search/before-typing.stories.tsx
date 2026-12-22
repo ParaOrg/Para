@@ -3,8 +3,8 @@ import { useRef, useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { BeforeTyping } from './before-typing';
-import { resultId } from './place-search-results';
 import { listRecentPicks, withoutRecentPick, type RecentPick } from './recent-picks';
+import { resultId } from './result-id';
 import { useBeforeTyping } from './use-before-typing';
 import type { LandmarksState } from './use-landmarks';
 import type { RecentPicks } from './use-recent-picks';

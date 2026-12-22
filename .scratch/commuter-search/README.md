@@ -129,7 +129,7 @@ Each is one pull request into `staging`, built by Opus unless it says otherwise,
 | 03 | [Before typing: chips and recents](issues/03-chips-and-recents.md) | ready-for-agent | 01, 02 | Yes | Yes |
 | 04 | [Routes in search](issues/04-routes-in-search.md) (the matcher; its rows come with 06) | ready-for-agent | – | No (pure) | No |
 | 05 | [Area words for a row](issues/05-area-words.md) (open question 6 may change its source) | ready-for-agent | – | No (pure) | No |
-| 06 | [Grouped results](issues/06-grouped-results.md) | ready-for-agent | 01, 02, 03, 04, 05 | Yes | Yes |
+| 06 | [Grouped results](issues/06-grouped-results.md) | built (branch claude/commuter-search-06-grouped) | 01, 02, 03, 04, 05 | Yes | Yes |
 | 07 | [Search states: loading, failed, no match, location off](issues/07-search-states.md) | ready-for-agent | 06 | Yes | Yes |
 | 08 | [One place card](issues/08-place-card.md) | ready-for-agent | 03, 05, 06 | Yes | Yes |
 | 09 | [Remove the old search bar's `--search-drop`](issues/09-remove-search-drop.md) (a refactor: three readers; `--sheet-float-top` stays) | ready-for-agent | 01 | No (no story sets it) | No |

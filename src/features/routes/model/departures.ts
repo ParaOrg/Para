@@ -123,9 +123,10 @@ function byPlace<V extends Direction>(chosen: readonly V[]): Departures<V>[] {
 
 /**
  * Which directions a list of routes lists: the way round shown alone (drawnDepartures), or, under
- * a tap, every line, a route with none drawn that way by its other (chooserDepartures).
+ * a tap, every line, a route with none drawn that way by its other (chooserDepartures); or, for a
+ * route picked in search, both its ways at once, each under the place it leaves from.
  */
-export type Listing = 'way-round' | 'every-line';
+export type Listing = 'way-round' | 'every-line' | 'both-ways';
 
 /** The places a list of routes shows and the directions under each, by its `listing`. */
 export function listedDepartures<V extends Direction>(
@@ -134,6 +135,7 @@ export function listedDepartures<V extends Direction>(
   listing: Listing,
   way: WayRule = HEAD_FIRST,
 ): Departures<V>[] {
+  if (listing === 'both-ways') return byPlace(directions.filter(isDrawn));
   return listing === 'every-line'
     ? chooserDepartures(directions, back, way)
     : drawnDepartures(directions, back, way);

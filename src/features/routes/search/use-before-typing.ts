@@ -2,9 +2,9 @@ import { useId, useState, type KeyboardEvent } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { resultId } from './place-search-results';
+import type { CommuterResult } from './commuter-groups';
+import { resultId } from './result-id';
 import { rowOfChipPlace, type ChipKind, type ChipPlace } from './search-chips';
-import type { SearchRow } from './search-rows';
 import { useChipPick } from './use-chip-pick';
 import type { LandmarksState } from './use-landmarks';
 import type { RecentPicks } from './use-recent-picks';
@@ -29,8 +29,8 @@ interface BeforeTypingInputs {
   whereFix: LngLat | null;
   /** Whether a chip has somewhere to list from yet: the map made, or the commuter's fix. */
   canListNear: boolean;
-  /** A row picked: opened as a result row opens it (usePlaceSearch's handlePick). */
-  onPick: (row: SearchRow) => void;
+  /** A row picked: opened as a result row opens it. */
+  onPick: (row: CommuterResult) => void;
   /** Puts the caret back in the field, where a row's ✕ or Clear sends focus as it goes. */
   focusField: () => void;
 }
@@ -77,7 +77,7 @@ export function useBeforeTyping(inputs: BeforeTypingInputs) {
     chips.letGo();
     setActiveKey(null);
   };
-  const pick = (row: SearchRow) => {
+  const pick = (row: CommuterResult) => {
     putAway();
     inputs.onPick(row);
   };

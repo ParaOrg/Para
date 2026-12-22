@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
 
-import type { SearchCombo, SearchField, SearchKeys } from './use-search-field';
+import type { SearchCombo, SearchKeys } from './search-combo';
+import type { SearchField } from './use-search-field';
 
 /**
  * The fetched search answering the page's field (useSearchField): its handling of the letters and
@@ -8,9 +9,12 @@ import type { SearchCombo, SearchField, SearchKeys } from './use-search-field';
  * the sheet or panel that holds the list.
  */
 export function useSearchAnswer(search: SearchField, keys: SearchKeys, combo: SearchCombo) {
-  const { keysRef, onCombo } = search;
+  const { keysRef, onCombo, query } = search;
   useLayoutEffect(() => {
+    const isFirst = keysRef.current === null;
     keysRef.current = keys;
+    // Letters typed while this was still on its way: heard now, so what they search is asked for.
+    if (isFirst && query.trim() !== '') keys.change(query);
   });
   useLayoutEffect(() => () => void (keysRef.current = null), [keysRef]);
   const { listId, activeId, hasContent } = combo;

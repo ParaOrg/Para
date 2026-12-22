@@ -5,7 +5,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { routeDetail, searchRoutes } from '../../src/features/routes/search/route-search.ts';
+import {
+  routeDetail,
+  routeMatchOf,
+  searchRoutes,
+} from '../../src/features/routes/search/route-search.ts';
 import { indexSchema } from '../../src/features/routes/published/index-schema.ts';
 
 let next = 0;
@@ -35,6 +39,13 @@ const route = (id, head, tail, { mode = 'jeepney', signboard = null, isLoop = fa
   via: null,
   name: isLoop ? signboard : `${head.informal} – ${tail.informal}`,
 });
+const LINE = {
+  type: 'LineString',
+  coordinates: [
+    [121, 14.6],
+    [121.1, 14.7],
+  ],
+};
 const directionsOf = (r) =>
   (r.isLoop ? [false] : [false, true]).map((reversed) => ({
     id: `${r.id}${reversed ? 'b' : 'a'}`,
@@ -42,7 +53,7 @@ const directionsOf = (r) =>
     name: null,
     originTerminal: null,
     destinationTerminal: null,
-    shape: null,
+    shape: LINE,
     reversed,
     confidence: 'drawn',
     route: r,
@@ -86,6 +97,19 @@ test('a route is one row whatever its directions, and a loop counts one', () => 
   assert.equal(rows.length, 2);
   assert.equal(rows[0].directionCount, 2);
   assert.equal(searchRoutes('ikot', directions, hotspots, NONE)[0].directionCount, 1);
+});
+
+test('a way round not drawn yet opens no card, so it is not counted', () => {
+  const [there, back] = directionsOf(r1);
+  const own = [there, { ...back, shape: null }];
+  assert.equal(searchRoutes('cubao', own, hotspots, NONE)[0].directionCount, 1);
+  assert.equal(routeMatchOf('r1', own).directionCount, 1);
+});
+
+test('a route with nothing drawn opens nothing, so it is not listed', () => {
+  const own = directionsOf(r1).map((one) => ({ ...one, shape: null }));
+  assert.deepEqual(searchRoutes('cubao', own, hotspots, NONE), []);
+  assert.equal(routeMatchOf('r1', own), null);
 });
 
 test('a mode the filter hides is left out', () => {

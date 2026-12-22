@@ -199,3 +199,34 @@ test('a picked row is kept by what it opens, with its kind as the row said it', 
   const again = recentPickOf(rowOfRecentPick(pick, () => station));
   assert.equal(again.key, pick.key);
 });
+
+test('a picked route is kept, opens again, and is dropped once off the map', () => {
+  const match = {
+    routeId: 'r1',
+    name: 'Cubao – Divisoria',
+    vehicle: 'Jeepney',
+    directionCount: 2,
+    quality: 'start',
+    matchedTerm: 'Cubao',
+  };
+  const pick = recentPickOf({ type: 'route', match });
+  assert.deepEqual(pick, {
+    key: 'route:r1',
+    name: 'Cubao – Divisoria',
+    detail: 'Route · Jeep',
+    open: { kind: 'route', routeId: 'r1' },
+  });
+  const storage = memoryStorage();
+  writeRecentPicks(storage, [pick]);
+  assert.deepEqual(readRecentPicks(storage), [pick]);
+  const onMap = (id) => (id === 'r1' ? match : null);
+  const noBox = () => undefined;
+  assert.deepEqual(
+    listRecentPicks([pick], noBox, onMap).map(({ row }) => row),
+    [{ type: 'route', match }],
+  );
+  assert.deepEqual(
+    listRecentPicks([pick], noBox, () => null),
+    [],
+  );
+});

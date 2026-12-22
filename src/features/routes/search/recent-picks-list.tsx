@@ -1,18 +1,18 @@
 import type { MouseEvent } from 'react';
 
+import type { CommuterResult } from './commuter-groups';
 import { CrossIcon } from './cross-icon';
-import { resultId } from './place-search-results';
 import type { ListedPick, RecentPick } from './recent-picks';
+import { resultId } from './result-id';
 import { HistoryIcon } from './search-icons';
 import { SearchResultRow } from './search-result-row';
-import type { SearchRow } from './search-rows';
 
 interface RecentPicksListProps {
   /** The listbox's id: the field's aria-controls names it. */
   id: string;
   listed: readonly ListedPick[];
   activeIndex: number;
-  onPick: (row: SearchRow) => void;
+  onPick: (row: CommuterResult) => void;
   onForget: (recent: RecentPick) => void;
   onClear: () => void;
   /** Puts the caret back in the field: where focus goes when the button it was on leaves. */

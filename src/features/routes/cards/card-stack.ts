@@ -1,7 +1,7 @@
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LngLat } from '@/shared/utils/geo';
 
-import { HEAD_FIRST, sharingAnEnd, type WayRule } from '../model/departures';
+import { HEAD_FIRST, sharingAnEnd, type Listing, type WayRule } from '../model/departures';
 import { isDrawn, directionLine, type Direction } from '../model/routes';
 
 /*
@@ -14,6 +14,11 @@ import { isDrawn, directionLine, type Direction } from '../model/routes';
 /** Several things under one tap — routes, hotspots or both: the route list asks which. */
 export function isChoosing(routes: readonly unknown[], hotspots: readonly unknown[]): boolean {
   return routes.length + hotspots.length > 1;
+}
+
+/** The list holds one route picked in search, both its ways round: its cards have a "‹ Results". */
+export function isPickedRoute(list: { candidates: readonly unknown[]; listing: Listing }): boolean {
+  return list.listing === 'both-ways' && list.candidates.length > 0;
 }
 
 /**
