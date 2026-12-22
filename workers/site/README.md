@@ -136,7 +136,8 @@ A POST of JSON, checked in this order:
 2. **Rate limit:** the `REPORT_LIMIT` binding allows 5 reports a minute from one sender, or 429 `too_many`.
    The sender's address is passed only to that binding, in Cloudflare's memory. It is never stored or logged
    (Q196).
-3. **Size:** a body over 4 KB is 413.
+3. **Size:** a body over 4 KB is 413. It is read piece by piece and dropped past that
+   (`src/bounded-body.ts`), whatever size it says it is.
 4. **Shape:** the same schema the page uses (`src/features/routes/model/route-report-schema.ts`), or 400
    `bad_request`.
 5. **Turnstile:** checked with Cloudflare's siteverify, or 403 `not_verified`. The sender's address is not sent.
@@ -176,7 +177,7 @@ checked in this order:
 6. **Rate limits:** `ERROR_LIMIT` allows 60 requests a minute from one address, since many phones share one,
    and `ERROR_ALL_LIMIT` 120 a minute from everyone at each Cloudflare location. Past either, 429. The address
    is passed only to the first, in Cloudflare's memory, and is never stored or logged (Q196).
-7. **Size:** a body over 8 KB is 413. It is read piece by piece and dropped past that, whatever size it says it is.
+7. **Size:** a body over 8 KB is 413, read as `/api/report`'s is.
 8. **Shape:** 1 to 5 notes (`src/shared/lib/error-report-schema.ts`, the schema the page's types come from), or
    400.
 9. **The write:** each note is scrubbed again (`src/shared/utils/error-scrub.ts` and `error-stack.ts`), given its

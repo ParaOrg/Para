@@ -1,3 +1,4 @@
+import { readBoundedText } from './bounded-body';
 import { browserFamily, isBot } from './browser-family';
 import { errorPoint } from './error-point';
 import type { ErrorPoint } from './error-point';
@@ -36,32 +37,9 @@ const answer = (status: number, headers: Record<string, string> = {}): Response 
 /** The answer to a report, kept or not: the page can do nothing with the difference. */
 export const errorsTaken = (): Response => answer(204);
 
-/**
- * The body as text, or null once it passes the limit: read a piece at a time, since a body may name
- * no size, and dropped there, so a sender can't have the Worker read more.
- */
-async function readBody(request: Request): Promise<string | null> {
-  const reader = request.body?.getReader();
-  if (!reader) return '';
-  const decoder = new TextDecoder();
-  let text = '';
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return text + decoder.decode();
-    size += value.byteLength;
-    if (size > MAX_ERRORS_BYTES) {
-      await reader.cancel();
-      return null;
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-}
-
 /** The notes in the body, or the status that refuses it. */
 async function readNotes(request: Request): Promise<ErrorNote[] | 400 | 413> {
-  if (Number(request.headers.get('content-length') ?? '0') > MAX_ERRORS_BYTES) return 413;
-  const text = await readBody(request);
+  const text = await readBoundedText(request, MAX_ERRORS_BYTES);
   if (text === null) return 413;
   try {
     const body: unknown = JSON.parse(text);
