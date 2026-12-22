@@ -222,6 +222,9 @@ set role authenticated;
 select pg_temp.become('a5');
 select public.give_consent(5::smallint, true, true, true);
 select pg_temp.check(pg_temp.send('c8', 5) = 'saved' and pg_temp.uses('c8') = 'tt-', 'a ride of the account to delete');
+select pg_temp.check(pg_temp.try('select public.delete_my_account()') = 'P0001 delete_uploads_refused'
+    and pg_temp.try('select public.delete_my_account(true)') = 'P0001 delete_uploads_refused',
+  'an old app that promises the uploads go is still refused');
 select public.delete_my_account(false);
 reset role;
 delete from auth.users where id = '7e7e7e90-0000-0000-0000-0000000000a2';
