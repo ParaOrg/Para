@@ -8,18 +8,30 @@ export interface MapCredit {
   href: string;
   /** A credit the licences ask for, which the map's corner shows too; not a link to act on. */
   isCredit: boolean;
-  /** What the map itself is drawn from: in sight on the public map as it opens (credits-line.ts). */
-  isOnOpeningLine?: true;
+  /**
+   * Its words on the line the public map opens with (credits-line.ts), for what the map itself is
+   * drawn from. The line has no links, so a licence that takes a name with a link is spelled out.
+   */
+  onOpeningLine?: string;
 }
+
+/** Whose server the map comes from while it is not Para's own. */
+const OPENFREEMAP_CREDIT: MapCredit = {
+  title: 'OpenFreeMap',
+  description: 'Where the map is served from',
+  href: 'https://openfreemap.org',
+  isCredit: true,
+  onOpeningLine: 'OpenFreeMap',
+};
 
 /**
  * The map's credits, the one place they are kept: the contributor page's Map
  * Data Source sheet lists them all, and the map's corner elsewhere shows the
  * credits among them (mapAttribution). The route data's credit is the ODbL's:
  * every copy has to keep it. Our tiles server's styles carry none on their
- * sources (workers/tiles), so these are the whole of it. With OpenFreeMap's
- * tiles OpenFreeMap is credited; with ours it is not the provider, but the
- * schema and the styles are still OpenMapTiles', so that credit is spelled out.
+ * sources (workers/tiles), so these are the whole of it. The schema and the
+ * styles are OpenMapTiles' whoever serves the tiles, so it is always credited;
+ * OpenFreeMap only while the tiles are its own.
  */
 export function mapCredits(basemapHost: string): readonly MapCredit[] {
   const isOpenFreeMap = basemapHost === OPENFREEMAP_HOST;
@@ -29,21 +41,22 @@ export function mapCredits(basemapHost: string): readonly MapCredit[] {
       description: 'Jeepney, bus and train routes, drawn by Para’s riders',
       href: 'https://github.com/ParaOrg/Para#data-and-licence',
       isCredit: true,
-      isOnOpeningLine: true,
+      onOpeningLine: '© Para contributors',
     },
     {
       title: '© OpenStreetMap contributors',
-      description: 'Streets, places and buildings',
+      description: 'Streets, places and buildings, under the ODbL',
       href: 'https://www.openstreetmap.org/copyright',
       isCredit: true,
-      isOnOpeningLine: true,
+      onOpeningLine: '© OpenStreetMap contributors',
     },
+    ...(isOpenFreeMap ? [OPENFREEMAP_CREDIT] : []),
     {
-      title: isOpenFreeMap ? 'OpenFreeMap' : '© OpenMapTiles',
+      title: '© OpenMapTiles',
       description: 'How the map is drawn and styled',
-      href: isOpenFreeMap ? 'https://openfreemap.org' : 'https://openmaptiles.org',
+      href: 'https://openmaptiles.org',
       isCredit: true,
-      isOnOpeningLine: true,
+      onOpeningLine: '© OpenMapTiles.org',
     },
     {
       title: 'OSRM',

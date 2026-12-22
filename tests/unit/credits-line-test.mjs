@@ -9,6 +9,9 @@ import assert from 'node:assert/strict';
 import {
   CREDITS_LINE_MS,
   creditsLine,
+  creditsLineTime,
+  isCreditsLineShown,
+  isUnderFirstSheet,
   watchCreditsLine,
 } from '../../src/app/public-map/credits-line.ts';
 import { mapCredits } from '../../src/features/routes/map/map-attribution.ts';
@@ -19,27 +22,74 @@ const OURS = 'https://tiles.para.ph';
 test("on Para's own tiles: OpenStreetMap, OpenMapTiles, then Para, with no licence names", () => {
   assert.equal(
     creditsLine(OURS).join(' · '),
-    '© OpenStreetMap contributors · © OpenMapTiles · © Para contributors',
+    '© OpenStreetMap contributors · © OpenMapTiles.org · © Para contributors',
   );
 });
 
-test("on OpenFreeMap's tiles the line names OpenFreeMap, as the sheet does", () => {
+test("on OpenFreeMap's tiles the line names OpenFreeMap and OpenMapTiles, as the sheet does", () => {
   assert.equal(
     creditsLine(OPENFREEMAP_HOST).join(' · '),
-    '© OpenStreetMap contributors · OpenFreeMap · © Para contributors',
+    '© OpenStreetMap contributors · OpenFreeMap · © OpenMapTiles.org · © Para contributors',
   );
 });
 
-test("every one of the line's words is a credit of the sheet's", () => {
-  const titles = mapCredits(OURS)
-    .filter((credit) => credit.isCredit)
-    .map(({ title }) => title);
-  for (const words of creditsLine(OURS)) {
-    assert.ok(
-      titles.some((title) => title.startsWith(words)),
-      words,
-    );
+test("the line's words are the sheet's credits: a title without its licence, or with its address", () => {
+  for (const host of [OURS, OPENFREEMAP_HOST]) {
+    for (const { title, isCredit, onOpeningLine } of mapCredits(host)) {
+      if (!onOpeningLine) continue;
+      assert.equal(isCredit, true);
+      assert.equal(onOpeningLine.replace(/\.org$/, ''), title.replace(/ · .*/, ''));
+    }
   }
+});
+
+/** The page with the map loaded and nothing over it. */
+const CLEAR = { mapLoad: 'loaded', isMapLoaded: true, isCovered: false, isCardOpen: false };
+/** The routes drawn, the basemap's tiles still on their way. */
+const EARLY = { ...CLEAR, mapLoad: 'drawn', isMapLoaded: false };
+/** The line's time after the page has been through each of `pages`, and whether it shows there. */
+const after = (...pages) => {
+  const time = pages.reduce(creditsLineTime, 'not-begun');
+  return [time, isCreditsLineShown(time, pages.at(-1))];
+};
+
+test("the line shows with the map's first sight, and its time begins at the map's 'load'", () => {
+  assert.deepEqual(after({ ...EARLY, mapLoad: 'loading' }), ['not-begun', false]);
+  assert.deepEqual(after(EARLY), ['not-begun', true]);
+  assert.deepEqual(after(EARLY, CLEAR), ['counting', true]);
+});
+
+test("a card opened before 'load' holds the line back: its whole time comes once the card closes", () => {
+  const card = { isCardOpen: true };
+  assert.deepEqual(after({ ...EARLY, ...card }), ['not-begun', false]);
+  assert.deepEqual(after({ ...EARLY, ...card }, { ...CLEAR, ...card }), ['not-begun', false]);
+  assert.deepEqual(after({ ...EARLY, ...card }, { ...CLEAR, ...card }, CLEAR), ['counting', true]);
+  assert.deepEqual(after({ ...EARLY, ...card }, EARLY, CLEAR), ['counting', true]);
+});
+
+test("with no 'load' at all the line is there whenever no card is", () => {
+  const slow = { ...EARLY, mapLoad: 'drawn-slow' };
+  assert.deepEqual(after(slow, { ...slow, isCardOpen: true }, slow), ['not-begun', true]);
+  assert.deepEqual(after(slow, { ...slow, isCovered: true }, slow), ['not-begun', true]);
+});
+
+test('covered, its time waits and counts afresh after; a card then ends it for good', () => {
+  const covered = { ...CLEAR, isCovered: true };
+  const card = { ...CLEAR, isCardOpen: true };
+  assert.deepEqual(after(covered), ['not-begun', true]);
+  assert.deepEqual(after(CLEAR, covered), ['waiting', true]);
+  assert.deepEqual(after(CLEAR, covered, CLEAR), ['counting', true]);
+  assert.deepEqual(after(CLEAR, card), ['over', false]);
+  assert.deepEqual(after(CLEAR, covered, card, CLEAR), ['over', false]);
+});
+
+test('routes near cover the line above the middle, the explore cards once they leave it no room', () => {
+  const near = (snap) => isUnderFirstSheet({ snap, isDocked: true, mapPx: 700 });
+  assert.deepEqual(['low', 0.5, 0.55, 0.6, 'full'].map(near), [false, false, false, true, true]);
+  const explore = (px, mapPx) => isUnderFirstSheet({ snap: px / mapPx, isDocked: false, mapPx });
+  assert.equal(explore(360, 700), false);
+  assert.equal(explore(360, 460), false, 'a small phone in its browser: the line is at the top');
+  assert.equal(explore(300, 320), true, 'a phone on its side, the cards over all of the map');
 });
 
 /** Listeners by type, as the map and the page hold them. */

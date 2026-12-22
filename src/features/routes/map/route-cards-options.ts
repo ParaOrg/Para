@@ -42,7 +42,7 @@ export interface RouteCardsOptions {
   hiddenDirectionId?: string | null;
   /**
    * On a phone the cards' controls (MapSheetControls) stand right of the map's ⓘ, which the
-   * studio keeps at the bottom left. Default false: 16 in, the public map's ⓘ in its top corner.
+   * studio keeps at the bottom left. Default false: 16 in, as the public map has no ⓘ.
    */
   isBesideCredits?: boolean;
   /**

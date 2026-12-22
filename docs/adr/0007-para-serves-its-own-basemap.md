@@ -57,7 +57,9 @@ configured host.
   the Map Style card's last row, Map data sources, opens the sheet. That is what
   OpenStreetMap's attribution guidelines allow a map that can be moved: the
   credit in sight with nothing tapped, gone after five seconds or at the
-  reader's own move of the map, and findable in a menu from then on. Where the
+  reader's own move of the map, and findable in a menu from then on.
+  OpenMapTiles' licence asks for a visible credit and does not say whether it
+  may fade: the fade rests on OpenStreetMap's guidelines alone. Where the
   sheet's or the card's code can't be fetched, MapLibre's corner comes back.
 - **Satellite and Terrain stay as they were.** The studio's two extra designs
   read their own providers (`studio-basemaps.ts`).

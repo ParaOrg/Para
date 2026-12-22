@@ -62,7 +62,7 @@ const NEWEST_NOTES = whatsNewSchema.parse(
 ).releases[0];
 
 export default defineConfig({
-  // The release's day and time as the ⓘ sheet's What's new row says them ("Updated 11 Dec 2026,
+  // The release's day and time as the Map Data Source sheet's What's new row says them ("Updated 11 Dec 2026,
   // 2:08 PM"), spelled here so the page's opening code carries no date code: the changelog's, in its
   // own chunk, is the only one.
   define: {

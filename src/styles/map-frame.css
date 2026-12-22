@@ -99,7 +99,17 @@ body,
 [data-scale-at-top] .maplibregl-ctrl-bottom-left .maplibregl-ctrl {
   margin: 0;
 }
+/*
+ * The credits back in MapLibre's corner (usePublicMapCredits), on a phone at the top right: left of
+ * the map view pill there, its 16 in, 48 across and 8 between, or they would take its taps.
+ */
+[data-scale-at-top] .maplibregl-ctrl-top-right {
+  right: calc(env(safe-area-inset-right) + var(--spacing) * 18);
+}
 @container (width >= 64rem) {
+  [data-scale-at-top] .maplibregl-ctrl-top-right {
+    right: env(safe-area-inset-right);
+  }
   [data-scale-at-top] .maplibregl-ctrl-bottom-left {
     top: calc(var(--map-safe-top, env(safe-area-inset-top)) + var(--spacing) * 14);
     right: calc(env(safe-area-inset-right) + var(--spacing) * 4);

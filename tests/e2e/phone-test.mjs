@@ -1096,6 +1096,48 @@ check(
   await keysPhone.context.close();
 }
 
+/**
+ * A stand-in basemap for `p`, once `styleHeld` is in: its gray, and one source of its own whose
+ * tiles are held till `tilesIn()`, so the map's 'load' waits for them as for a real basemap's.
+ */
+const holdTiles = async (p, styleHeld = Promise.resolve()) => {
+  let tilesIn;
+  const tilesHeld = new Promise((r) => (tilesIn = r));
+  let asked = 0;
+  await p.route(/tiles\.openfreemap\.org\/styles\//, async (route) => {
+    await styleHeld;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        version: 8,
+        sources: {
+          held: {
+            type: 'vector',
+            tiles: ['https://tiles.openfreemap.org/held/{z}/{x}/{y}.pbf'],
+            maxzoom: 14,
+          },
+        },
+        layers: [
+          { id: 'bg', type: 'background', paint: { 'background-color': '#eee' } },
+          { id: 'held', type: 'line', source: 'held', 'source-layer': 'transportation' },
+        ],
+      }),
+    });
+  });
+  await p.route(/tiles\.openfreemap\.org\/held\//, async (route) => {
+    asked++;
+    await tilesHeld;
+    // An empty tile: nothing to draw, nothing to ask again.
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/x-protobuf',
+      body: Buffer.alloc(0),
+    });
+  });
+  return { tilesIn, asked: () => asked };
+};
+
 // The credits as the map opens: one line of small text in the map's bottom corner, with nothing
 // tapped, as the licences ask. It goes after five seconds in sight or at the commuter's own move of
 // the map, never at the app's, and does not come back.
@@ -1123,13 +1165,20 @@ if (runsPart(1)) {
     };
     requestAnimationFrame(read);
   };
-  const openNoted = async (options) => {
+  /** A page whose line is noted; `holdMs`: its 'load' held back that long after the line shows. */
+  const openNoted = async (options, holdMs = 0) => {
     const notedContext = await b.newContext(options);
     const noted = await notedContext.newPage();
     watch(noted);
     await nodeFetch(noted);
     await noted.addInitScript(noteCredits);
+    const held = holdMs > 0 ? await holdTiles(noted) : null;
     await noted.goto(`${BASE}/`, { waitUntil: 'load' });
+    if (held) {
+      await noted.waitForFunction(() => window.__credits.shownAt, null, { timeout: 30000 });
+      await noted.waitForTimeout(holdMs);
+      held.tilesIn();
+    }
     await noted.waitForFunction(
       () =>
         window.__credits.shownAt &&
@@ -1153,6 +1202,7 @@ if (runsPart(1)) {
         locate: boxOf('[data-testid="where"]'),
         cards: boxOf('[data-testid="explore-cards"], [data-testid="near"]:not([hidden])'),
         scale: boxOf('.maplibregl-ctrl-scale'),
+        pill: boxOf('[data-testid="map-view-pill"]'),
       };
     });
   const gone = (p) =>
@@ -1161,7 +1211,8 @@ if (runsPart(1)) {
       .then(() => p.evaluate(() => window.__credits));
 
   const phoneSize = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-  const still = await openNoted({ ...phoneSize, deviceScaleFactor: 3 });
+  // The 'load' held back, so the time from it and from the line's first sight are well apart.
+  const still = await openNoted({ ...phoneSize, deviceScaleFactor: 3 }, 2500);
   const onPhone = await readLine(still.page);
   // The dev server draws from OpenFreeMap unless told otherwise, and the words follow the host.
   const isOpenFreeMap = await still.page.evaluate(() =>
@@ -1169,7 +1220,7 @@ if (runsPart(1)) {
       .getEntriesByType('resource')
       .some((entry) => /^https:\/\/tiles\.openfreemap\.org\/styles\//.test(entry.name)),
   );
-  const wanted = `© OpenStreetMap contributors · ${isOpenFreeMap ? 'OpenFreeMap' : '© OpenMapTiles'} · © Para contributors`;
+  const wanted = `© OpenStreetMap contributors · ${isOpenFreeMap ? 'OpenFreeMap · ' : ''}© OpenMapTiles.org · © Para contributors`;
   check(
     'the map opens with its credits in sight at the bottom left: over the sheet, left of locate-me, clear of the scale bar',
     onPhone.words === wanted &&
@@ -1190,11 +1241,46 @@ if (runsPart(1)) {
   const timed = await gone(still.page);
   const heldFor = timed.goneAt - timed.loadedAt;
   check(
-    "  the app's own camera moves leave it; it goes five seconds after the map has loaded",
-    timed.appMoves > 0 && timed.movedAt === 0 && heldFor > 4800 && heldFor < 9000,
+    "  the app's own camera moves leave it; it goes five seconds after the map has loaded, however long it stood before",
+    timed.appMoves > 0 &&
+      timed.movedAt === 0 &&
+      timed.loadedAt - timed.shownAt > 2000 &&
+      heldFor > 4800 &&
+      heldFor < 9000,
     JSON.stringify(timed),
   );
   await still.context.close();
+
+  // Too short for the line between the scale bar and the explore cards: it stands over the bar. The
+  // cards may cover all of a phone on its side; lowered, the line is there, its time not run out.
+  for (const [name, viewport] of [
+    ['a small phone in its browser', { width: 375, height: 560 }],
+    ['a phone on its side', { width: 844, height: 390 }],
+  ]) {
+    const short = await openNoted({ ...phoneSize, viewport });
+    await short.page.waitForTimeout(500);
+    const opened = await readLine(short.page);
+    const isUnderCards = !!opened.cards && !!opened.line && opened.cards.top < opened.line.bottom;
+    if (isUnderCards) {
+      await short.page.getByRole('button', { name: 'Lower these cards' }).press('Enter');
+      await short.page.waitForTimeout(800);
+    }
+    const at = await readLine(short.page);
+    check(
+      `  on ${name} it is whole at the map's top, clear of the scale bar, the map view pill and the cards`,
+      !!at.line &&
+        !!at.scale &&
+        !!at.pill &&
+        !!at.cards &&
+        at.line.top >= 0 &&
+        at.line.bottom <= at.scale.top &&
+        at.line.right <= at.pill.left &&
+        at.line.bottom <= at.cards.top &&
+        (await short.page.getByTestId('opening-credits').getAttribute('data-shown')) !== null,
+      JSON.stringify({ isUnderCards, ...at }),
+    );
+    await short.context.close();
+  }
 
   const wide = await openNoted({ viewport: { width: 1280, height: 800 } });
   const onWide = await readLine(wide.page);
@@ -1525,46 +1611,12 @@ if (runsPart(3)) {
   watch(ap);
   await nodeFetch(ap);
   await ap.addInitScript(liftRecorder);
-  // The basemap's style held till `styleIn()`; then a stand-in's gray and
-  // one source of its own, whose tiles are held till `tilesIn()`, so the
-  // map's 'load' waits for them as it waits for a real basemap's (the
-  // owner's answer to question A, 2026-10-06).
+  // The basemap's style held till `styleIn()`, its tiles till `tilesIn()` (the owner's answer to
+  // question A, 2026-10-06).
   let styleIn;
   const styleHeld = new Promise((r) => (styleIn = r));
-  let tilesIn;
-  const tilesHeld = new Promise((r) => (tilesIn = r));
-  let tilesAsked = 0;
-  await ap.route(/tiles\.openfreemap\.org\/styles\//, async (route) => {
-    await styleHeld;
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        version: 8,
-        sources: {
-          held: {
-            type: 'vector',
-            tiles: ['https://tiles.openfreemap.org/held/{z}/{x}/{y}.pbf'],
-            maxzoom: 14,
-          },
-        },
-        layers: [
-          { id: 'bg', type: 'background', paint: { 'background-color': '#eee' } },
-          { id: 'held', type: 'line', source: 'held', 'source-layer': 'transportation' },
-        ],
-      }),
-    });
-  });
-  await ap.route(/tiles\.openfreemap\.org\/held\//, async (route) => {
-    tilesAsked++;
-    await tilesHeld;
-    // An empty tile: nothing to draw, nothing to ask again.
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/x-protobuf',
-      body: Buffer.alloc(0),
-    });
-  });
+  const basemap = await holdTiles(ap, styleHeld);
+  const { tilesIn } = basemap;
   await ap.goto(`${BASE}/`, { waitUntil: 'load' });
   await ap.waitForSelector('[data-directions]', { timeout: 30000 }).catch(() => {});
   const app = await loadingLook(ap);
@@ -1584,7 +1636,7 @@ if (runsPart(3)) {
     .waitForFunction(() => window.__lift, null, { timeout: 30000 })
     .then((h) => h.jsonValue())
     .catch(() => null);
-  const asked = tilesAsked;
+  const asked = basemap.asked();
   check(
     "  and it goes at the first frame that draws the routes, the basemap's tiles still on their way: before the map's 'load' (the owner's answer to A)",
     !!lift && !lift.loaded && lift.drawn > 0 && asked > 0,
@@ -6295,6 +6347,30 @@ if (runsPart(1)) {
         (await cpage.getByTestId('opening-credits').count()) === 0,
     );
     await cpage.close();
+
+    // By finger, where MapLibre puts them at the top right: beside the map view pill, not over it.
+    const touch = await b.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const tpage = await touch.newPage();
+    await nodeFetch(tpage);
+    await tpage.route(/\/map-style(\.tsx|-[\w-]{8}\.js)/, (route) =>
+      route.abort('internetdisconnected'),
+    );
+    await tpage.goto(`${BASE}/`, { waitUntil: 'load' });
+    await tpage.getByRole('button', { name: 'Map design' }).tap({ timeout: 30000 });
+    const corner = tpage.locator('.maplibregl-ctrl-attrib');
+    await corner.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+    const cornerBox = await corner.boundingBox();
+    const pillBox = await tpage.getByTestId('map-view-pill').boundingBox();
+    check(
+      '  on a phone they stand left of the map view pill, whole',
+      !!cornerBox && !!pillBox && cornerBox.x >= 0 && cornerBox.x + cornerBox.width <= pillBox.x,
+      JSON.stringify({ cornerBox, pillBox }),
+    );
+    await touch.close();
   }
 
   if (!routeA) {

@@ -193,8 +193,11 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
             mapLoad={mapLoad}
             isMapLoaded={isMapLoaded}
             isDocked={cards.open || nearPlaces.length > 0}
+            snap={search.isFloating ? 'low' : cards.snap}
             isCardOpen={cards.open}
-            isCovered={install.shouldShow || isWhatsNewOpen || credits.state !== 'shut'}
+            isCovered={
+              install.shouldShow || isWhatsNewOpen || credits.state !== 'shut' || search.isRaised
+            }
           />
         )}
         <MapViewCorner map={map} isMapLoaded={isMapLoaded} credits={credits} />

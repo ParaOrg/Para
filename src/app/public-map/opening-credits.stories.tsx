@@ -30,6 +30,7 @@ const meta = {
     isMapLoaded: true,
     isCovered: false,
     isDocked: false,
+    snap: 'low',
     isCardOpen: false,
   },
   decorators: [mapOf('w-98.25 [--dock-foot:220px]', 'inset-x-0 bottom-0 h-55')],
@@ -44,7 +45,7 @@ export const OnPhone: Story = {
     const canvas = within(canvasElement);
     const line = canvas.getByTestId('opening-credits');
     await expect(line).toHaveTextContent(
-      /^© OpenStreetMap contributors · .* · © Para contributors$/,
+      /^© OpenStreetMap contributors · .*© OpenMapTiles\.org · © Para contributors$/,
     );
     const cards = canvas.getByTestId('cards').getBoundingClientRect();
     await waitFor(() =>
@@ -84,6 +85,16 @@ const movedBy = (originalEvent?: Event): MovingMap => ({
 /** The app's own camera moves the map: the line stays. */
 export const AppMovesTheMap: Story = {
   args: { map: movedBy() },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('opening-credits')).toHaveAttribute(
+      'data-shown',
+    );
+  },
+};
+
+/** Under a sheet at full height the line's time waits, so not even the commuter's move ends it. */
+export const UnderAFullSheet: Story = {
+  args: { map: movedBy(new Event('mousemove')), isDocked: true, snap: 'full' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('opening-credits')).toHaveAttribute(
       'data-shown',
