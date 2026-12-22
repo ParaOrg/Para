@@ -62,10 +62,9 @@ export interface LocatorWhere {
  * along the bottom, by half of what the page stands there (`--dock-foot`, as
  * Locator keeps its button clear of them), so they sit in the middle of what shows.
  */
-function clearOfBars(): [number, number] {
-  const foot = parseFloat(
-    getComputedStyle(document.documentElement).getPropertyValue('--dock-foot'),
-  );
+function clearOfBars(map: MapLibreMap | null): [number, number] {
+  if (!map) return [0, 0];
+  const foot = parseFloat(getComputedStyle(map.getContainer()).getPropertyValue('--dock-foot'));
   return [0, Number.isFinite(foot) ? -foot / 2 : 0];
 }
 
@@ -89,7 +88,8 @@ export function ContributorLocation({
   checkLocationOn,
   remembersLastPlace = false,
 }: ContributorLocationProps) {
-  const locator = useLocator(map, { compass: coarse, snap: 'low', offset: clearOfBars });
+  const offset = () => clearOfBars(map);
+  const locator = useLocator(map, { compass: coarse, snap: 'low', offset });
   const { mood, face, beat, poke } = useLocatorMood(locator);
   const { tap, status, camera, fix } = locator;
 
