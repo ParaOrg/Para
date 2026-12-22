@@ -1,7 +1,7 @@
 // The recorder above the contributor page's screens (src/features/contribute/use-recorder-host.ts):
 // a ride goes on while the screens come and go, and is on the phone whatever ends the page: a
-// reload, a session ended during it. One phone, its storage, GPS and wake lock stand-ins; the
-// recorder's lock is the browser's own, as Node has it.
+// reload, a session ended during it. One phone: its storage, GPS, wake lock and the recorder's lock
+// are stand-ins.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/recorder-host-test.mjs
 import { registerHooks } from 'node:module';
@@ -9,6 +9,7 @@ import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { indexedDbStandIn } from './fixtures/indexed-db.mjs';
+import { webLocksStandIn } from './fixtures/web-locks.mjs';
 
 // ------------------------------------------------------------ a build with accounts
 // Read as env.ts loads, so the page knows a database here; the client is a stand-in below.
@@ -42,7 +43,7 @@ setGlobal('localStorage', {
 });
 setGlobal('navigator', {
   onLine: true,
-  locks: globalThis.navigator.locks,
+  locks: webLocksStandIn(),
   geolocation: {
     watchPosition: (onFix) => {
       watchesMade += 1;
