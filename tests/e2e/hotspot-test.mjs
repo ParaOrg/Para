@@ -502,11 +502,15 @@ async function editBox(editor, [lng, lat]) {
   return panel;
 }
 const saidIn = async (locator) => (await locator.innerText()).replace(/\s+/g, ' ').trim();
-const saveAsDraft = async (editor, panel) => {
+const draftOf = (db, n) => db.tables.draft.find((d) => d.subject_id === stopId(n))?.payload;
+/** Saves hintuan `n` as a draft, and gives the draft stored; undefined where none was. */
+const saveAsDraft = async (editor, panel, db, n) => {
   await panel.getByRole('button', { name: 'Save as draft', exact: true }).click();
   await editor.getByText('Saved as a draft').first().waitFor({ timeout: 10000 });
+  // The notice may still be the save before's, so the draft itself is waited for too.
+  for (let i = 0; i < 100 && !draftOf(db, n); i++) await editor.waitForTimeout(100);
+  return draftOf(db, n);
 };
-const draftOf = (db, n) => db.tables.draft.find((d) => d.subject_id === stopId(n))?.payload;
 const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort() ?? [];
 
 {
@@ -533,8 +537,7 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
   );
   let panel = await editBox(editor, ZABARTE);
   await editor.getByPlaceholder('SM Fairview Ilalim').fill('Zabarte Road');
-  await saveAsDraft(editor, panel);
-  const renamed = draftOf(db, 7);
+  const renamed = await saveAsDraft(editor, panel, db, 7);
   check(
     "bound: a name fixed on a page from before another editor's bound leaves that bound, and its links",
     renamed?.stop.name === 'Zabarte Road' &&
@@ -553,8 +556,7 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
   await panel.getByRole('radio', { name: 'Southbound' }).check({ force: true });
   await panel.getByRole('radio', { name: 'None' }).check({ force: true });
   await editor.getByPlaceholder('SM Fairview Ilalim').fill('Regalado Avenue');
-  await saveAsDraft(editor, panel);
-  const plain = draftOf(db, 4);
+  const plain = await saveAsDraft(editor, panel, db, 4);
   check(
     'bound: with None the draft holds what it held before bounds: no bound, and both directions',
     plain?.stop.name === 'Regalado Avenue' &&
@@ -610,8 +612,7 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
     passes,
   );
   await editor.screenshot({ path: 'hotspot-bound.png' });
-  await saveAsDraft(editor, panel);
-  const saved = draftOf(db, 3);
+  const saved = await saveAsDraft(editor, panel, db, 3);
   check(
     '  and its draft holds just that: the bound, and the way north alone',
     saved?.stop.bound === 'Northbound' && linkedIn(saved).join() === NORTH,
