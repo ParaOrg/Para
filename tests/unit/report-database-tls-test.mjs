@@ -15,6 +15,7 @@ const source = (path) => readFileSync(new URL(`../../${path}`, import.meta.url),
 /** Every `postgres(` call in a file, with what it is handed. */
 const postgresCalls = (text) => [...text.matchAll(/postgres\(([^)]*)\)/g)].map((m) => m[1]);
 
+// Read as text: a connection string would work as well in every suite, and go unencrypted.
 test('the Worker sends reports only through the Hyperdrive binding, never a connection string of its own', () => {
   const index = source('workers/site/src/index.ts');
   assert.doesNotMatch(index, /REPORT_DATABASE_URL/);

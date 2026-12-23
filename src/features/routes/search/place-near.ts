@@ -1,8 +1,7 @@
 import type { BBox, LngLat } from '@/shared/utils/geo';
 
 import { hotspotsInside, hotspotsNearEdge } from './area-hotspots';
-import { boxKindWords } from './area-words';
-import { boxIcon } from './commuter-row-facts';
+import { boxIcon, boxKindWords } from './box-kind';
 import type { SearchIconKind } from './search-row-facts-type';
 import { boxToOpen, type SearchRow } from './search-rows';
 import { reachOfSpot } from './street-rows';

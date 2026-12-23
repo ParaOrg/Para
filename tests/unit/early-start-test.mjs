@@ -1,10 +1,9 @@
 // MapLibre's worker, started as map-view.tsx is read rather than when the map
-// is made, and the basemap's host connected to from the map's page before
-// its script has run (the cheap-phone plan, step 6, 2026-10-04). map-view.tsx
-// itself cannot be loaded here (Vite's `?worker&url`), so the first check
-// reads it; the second runs MapLibre's own prewarm() and Style against a
-// stand-in Worker, so an upgrade that changes what prewarm() does says so;
-// the third reads index.html's preconnect against basemap.ts.
+// is made, and the basemap's host connected to from the map's page before its
+// script has run. The first check reads map-view.tsx, which Node cannot load;
+// the second runs MapLibre's own prewarm() and Style against a stand-in Worker,
+// so an upgrade that changes what prewarm() does says so; the third reads
+// index.html's preconnect against basemap.ts.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/early-start-test.mjs
 import { test } from 'node:test';
@@ -14,6 +13,8 @@ import { BASEMAPS } from '../../src/features/routes/map/basemap.ts';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
+// Read as text: Node cannot load it (Vite's `?worker&url`), and no browser suite times the worker's
+// start; the map draws the same without it, later.
 test('map-view.tsx starts the worker as it is read, after giving MapLibre its address', () => {
   const src = read('../../src/features/routes/map/map-view.tsx');
   // At the top of the module, unindented: not in the component or an effect.

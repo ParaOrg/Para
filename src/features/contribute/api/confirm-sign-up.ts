@@ -9,6 +9,7 @@ import {
   confirmedLanding,
   isEmailOf,
   setSignUpPassword,
+  stopIfSignedIn,
   type SignUpInput,
 } from './sign-up';
 
@@ -94,6 +95,7 @@ export async function resendSignUpCode(input: ResendSignUpCodeInput): Promise<vo
   try {
     const client = await requireClient();
     dropGoogleAttempt();
+    await stopIfSignedIn(client);
     const { error } = await client.auth.updateUser(
       { email: input.email },
       { emailRedirectTo: confirmedLanding() },

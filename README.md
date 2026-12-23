@@ -34,7 +34,8 @@ them. SWITCH turns the card to the other direction, and names it: Pabalik on
 a Papunta card, the other bound on a train. The layers button at the top
 right opens the Map Style card: Monochrome, Colour (Apple Maps' light
 palette) or Fiord. Each route's row on a card ends with its vehicle, and
-the map's credits start folded to their ⓘ; a tap opens them. "Where am I"
+the map's credits show in one line as it opens, then from the Map Style
+card's last row. "Where am I"
 shows the commuter as a blue dot with a heading cone, in a circle the size of
 the fix's accuracy; the position never leaves the phone. It installs
 as an app and keeps the last map it saw, so it works offline.

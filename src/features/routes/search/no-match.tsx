@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 
 import { CategoryChips } from './category-chips';
+import { NoMatchWords } from './no-match-words';
 import type { ChipKind } from './search-chips';
 
 interface NoMatchProps {
@@ -26,15 +27,10 @@ export function NoMatch({ typed, canListNear, onChip, onFocusField }: NoMatchPro
   };
   return (
     <div ref={root}>
-      <div className="flex flex-col gap-1.5 p-4">
-        <p className="text-base-lower font-semibold wrap-anywhere text-text-primary">
-          No place called “{typed}” yet
-        </p>
-        <p className="text-sm/5 text-text-secondary">
-          Check the spelling, or try a nearby landmark, a hintuan, or a route’s signboard like
-          “Cubao – Divisoria”.
-        </p>
-      </div>
+      <NoMatchWords
+        typed={typed}
+        tip="Check the spelling, or try a nearby landmark, a hintuan, or a route’s signboard like “Cubao – Divisoria”."
+      />
       <CategoryChips picked={null} canListNear={canListNear} onToggle={handleChip} />
     </div>
   );

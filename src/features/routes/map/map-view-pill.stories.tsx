@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
 
@@ -74,6 +74,24 @@ export const CardOpen: Story = {
     const card = await waitFor(() => canvas.getByRole('dialog'));
     const pill = canvas.getByRole('button', { name: 'Map design' }).getBoundingClientRect();
     await expect(card.getBoundingClientRect().top).toBeGreaterThan(pill.bottom);
+  },
+};
+
+/**
+ * With the map's credits handed to it, as the public map does: the card's last row closes the card
+ * and opens them, the focus on the layers button, where it comes back to when they close.
+ */
+export const MapDataSources: Story = {
+  args: { credits: { onOpen: fn(), buttonRef: { current: null }, onCardMissing: fn() } },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Map design' }));
+    const row = await waitFor(() => canvas.getByRole('button', { name: 'Map data sources' }));
+    await userEvent.click(row);
+    await expect(args.credits?.onOpen).toHaveBeenCalledOnce();
+    await expect(args.credits?.onCardMissing).not.toHaveBeenCalled();
+    await expect(canvas.getByRole('button', { name: 'Map design' })).toHaveFocus();
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull());
   },
 };
 

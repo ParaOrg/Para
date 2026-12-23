@@ -462,7 +462,7 @@ check(
   );
 }
 
-// ---- 2c. The map's ⓘ, as on the public map: at the map's bottom left, opening Map Data Source
+// ---- 2c. The map's ⓘ: at the map's bottom left, opening Map Data Source
 {
   check(
     'the top bar has no Drafts button: drafts open from the map',

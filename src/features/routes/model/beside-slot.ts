@@ -8,8 +8,8 @@ import type { Direction, ServedRoute } from './routes';
  * The one door to the beside stops (ADR 0013) in the code every page opens
  * with: what reads them is given here, so none of it rides on the opening.
  * The studio gives its reader at its start, the rule behind it; the public
- * page the line files' reader as a trip's timeline is fetched (timeline-
- * chunk.tsx), which is when it first has a row to cut a ride at.
+ * page the line files' reader as a trip's body is fetched (trip-detail.tsx),
+ * which is when it first has a row to cut a ride at.
  */
 
 /** What reads a page's beside stops (beside-source.ts, besideReader). */
@@ -40,7 +40,7 @@ export function setBeside(reader: BesideReader | null): void {
   given = reader;
 }
 
-/** Gives this page the line files' reader, unless it has one already: the public page's timeline. */
+/** Gives this page the line files' reader, unless it has one already: the public page's trips. */
 export function offerBeside(reader: BesideReader): void {
   given ??= reader;
 }

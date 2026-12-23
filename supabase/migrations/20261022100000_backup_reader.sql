@@ -14,7 +14,7 @@
 -- the same reason (it points at private.editor); the editors write it again.
 --
 -- Covered:
---   contributor, contribution, point_batch and every monthly piece and the
+--   contributor, contributor_consent, contribution, point_batch and every monthly piece and the
 --   default, hinto, contribution_use
 --   route, route_variant, stop, route_stop, draft, takedown, gps_session
 --
@@ -63,7 +63,7 @@ begin
       and c.relkind in ('r', 'p')
       and (
         c.relname in (
-          'contributor', 'contribution', 'hinto', 'contribution_use',
+          'contributor', 'contributor_consent', 'contribution', 'hinto', 'contribution_use',
           'route', 'route_variant', 'stop', 'route_stop', 'draft', 'takedown', 'gps_session'
         )
         or c.relname = 'point_batch'

@@ -68,7 +68,7 @@ export function PasswordResetFlow({
         error={messageOf(setNewPassword.error)}
         onSubmit={({ password }) =>
           setNewPassword.mutate(
-            { password },
+            { accountId: verifiedAccount.id, password },
             {
               onSuccess: () => {
                 writeSession(verifiedAccount);

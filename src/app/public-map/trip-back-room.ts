@@ -7,7 +7,7 @@ import type { TripSheet } from '@/features/routes/cards/timeline-route-detail-ca
  */
 
 /**
- * On the page's root while a trip is open. The ⓘ and the scale bar, and on a wide map the cards'
+ * On the page's root while a trip is open. The scale bar, and on a wide map the cards'
  * controls, step right of the button (`--trip-back`: its 48 and 12). All of them stand under the
  * update card's folded 76 (`--trip-drop`, as `--update-drop`), and between a phone and a wide map
  * under the offline pill, which is at the top left there. A toast stands 12 under the button. The
@@ -55,10 +55,3 @@ export function tripSheet(isUnderUpdate: boolean, isUnderTopPill: boolean): Trip
   if (isUnderUpdate) return TRIP_SHEET_UNDER_UPDATE;
   return isUnderTopPill ? TRIP_SHEET_UNDER_PILL : TRIP_SHEET;
 }
-
-/**
- * The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered;
- * not over a trip, whose sheet leaves it its strip of map.
- */
-export const CREDITS_HIDDEN_AT_FULL =
-  '@max-float:group-has-[:is([data-testid=card]:not([data-floats=dock]),[data-testid=chooser],[data-testid=near])[data-snap=full]:not([hidden])]/map:hidden';

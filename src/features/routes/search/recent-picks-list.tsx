@@ -3,9 +3,8 @@ import type { MouseEvent } from 'react';
 import type { CommuterResult } from './commuter-groups';
 import { CrossIcon } from './cross-icon';
 import type { ListedPick, RecentPick } from './recent-picks';
+import { RecentRow } from './recent-row';
 import { resultId } from './result-id';
-import { HistoryIcon } from './search-icons';
-import { SearchResultRow } from './search-result-row';
 
 interface RecentPicksListProps {
   /** The listbox's id: the field's aria-controls names it. */
@@ -83,21 +82,13 @@ export function RecentPicksList(props: RecentPicksListProps) {
           className="col-start-1 row-span-full grid grid-rows-subgrid"
         >
           {listed.map(({ recent, row }, index) => (
-            <SearchResultRow
+            <RecentRow
               key={recent.key}
               id={resultId(id, index)}
-              facts={{
-                icon: 'place',
-                label: recent.name,
-                detail: recent.detail,
-                line: null,
-                note: null,
-              }}
-              typed=""
+              recent={recent}
               isActive={index === activeIndex}
               onPick={() => onPick(row)}
               hasEndButton
-              glyph={<HistoryIcon />}
             />
           ))}
         </div>

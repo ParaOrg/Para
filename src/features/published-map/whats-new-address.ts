@@ -52,7 +52,7 @@ interface LinkClick extends ClickKeys {
 }
 
 /**
- * A click on a link to the page outside the ⓘ sheet (the update card's See all changes): a plain
+ * A click on a link to the page outside the credits' sheet (the update card's See all changes): a plain
  * one opens the page in place, the focus back on the link as it closes; any other, the browser's.
  */
 export function openWhatsNewFromLink(event: LinkClick): void {

@@ -1,5 +1,6 @@
-import type { KeyboardEvent, MouseEvent, Ref } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type Ref } from 'react';
 
+import { Button } from '@/design-system/primitives/button';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { PlaceCardRoutesNear } from './place-card-routes-near';
@@ -13,6 +14,13 @@ interface PlaceCardProps {
   detail: string;
   /** The hintuans near it with their routes, in order; null while they can't be told yet. */
   near: readonly PlaceNear[] | null;
+  /**
+   * "Go here" pressed: every one-ride way there. None where it cannot be answered yet, the map's
+   * routes not in, and no button then.
+   */
+  onGoHere?: () => void;
+  /** Kept but not shown, behind Go here: its button has the focus again as the card comes back. */
+  isHidden?: boolean;
   /** A route's name pressed: its cards. */
   onRoute: (route: NearRoute) => void;
   /** The file a street's or an area's hintuans need didn't load: asks for it again. */
@@ -29,13 +37,15 @@ interface PlaceCardProps {
 /**
  * The one card for any place picked in search (Figma frame 6, 5390:3253): a hintuan, a station, a
  * landmark, an area or a street. Its name, the card's heading and what the map's pin says; its
- * kind and area; ✕ back to the results; and the Para routes near it. A phone's sheet with the
+ * kind and area; ✕ back to the results; "Go here"; and the Para routes near it. A phone's sheet with the
  * search's own grabber; from `@float:` docked under the panel's field (frame 12).
  */
 export function PlaceCard({
   name,
   detail,
   near,
+  onGoHere,
+  isHidden = false,
   onRoute,
   onRetry,
   onFocusCard,
@@ -43,6 +53,17 @@ export function PlaceCard({
   height,
   ref,
 }: PlaceCardProps) {
+  const goHereFrom = useRef<HTMLElement | null>(null);
+  // After the sheet's own focus (useDialogFocus), which runs first as its child's.
+  useEffect(() => {
+    if (isHidden) return;
+    goHereFrom.current?.focus({ preventScroll: true });
+    goHereFrom.current = null;
+  }, [isHidden]);
+  const handleGoHere = (event: MouseEvent<HTMLButtonElement>) => {
+    goHereFrom.current = event.currentTarget;
+    onGoHere?.();
+  };
   // From the keyboard, a click has no pointer: `detail` is 0.
   const handleBack = (event: MouseEvent<HTMLButtonElement>) => onBack(event.detail === 0);
   // Taken before the sheet's own Escape, which can't tell a key from a pull down.
@@ -58,6 +79,7 @@ export function PlaceCard({
         testId="card"
         label={name}
         onClose={() => onBack(false)}
+        hidden={isHidden}
         height={height}
         floats="dock"
         shape={ROUTE_SHEET_SHAPE}
@@ -87,7 +109,11 @@ export function PlaceCard({
           </div>
         }
       >
-        {/* TODO: "Go here", full width, stands here first once its options list is built (go-here ticket 02). */}
+        {onGoHere && (
+          <div className="flex flex-col px-4 pb-4">
+            <Button variant="primary" label="Go here" onClick={handleGoHere} />
+          </div>
+        )}
         {near && (
           <PlaceCardRoutesNear
             near={near}
