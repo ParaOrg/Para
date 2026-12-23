@@ -10,9 +10,10 @@ import { isPlaceSearchShown } from '@/shared/config/env';
 import { SearchResultsPart } from './lazy-parts';
 import { SearchPanel } from './search-panel';
 import { searchPanelTop } from './sheet-top-under-search';
+import type { StartWhere } from './use-go-here-start';
 import type { usePublicRouteCards } from './use-public-route-cards';
 import type { SearchField } from './use-search-field';
-import { useSearchGoHere, type SearchWhere } from './use-search-go-here';
+import { useSearchGoHere } from './use-search-go-here';
 import type { PickedPlace } from './use-search-pick';
 
 interface CommuterSearchProps {
@@ -29,7 +30,7 @@ interface CommuterSearchProps {
    * and asking for it, as the locate button does, with what the locator said last of a fix it
    * cannot get.
    */
-  where: SearchWhere;
+  where: StartWhere;
   /** The notices the wide map's panel steps down under (Notices). */
   notices: { isUnderUpdate: boolean; isUnderOfflinePill: boolean };
 }

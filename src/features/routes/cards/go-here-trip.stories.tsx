@@ -31,7 +31,7 @@ const LONG_NAME = 'Polytechnic University of the Philippines Sta. Mesa Gate 2';
 
 /**
  * A way of Go here's opened (Figma frame 11, 5392:3705): the ride, its signboard and fare, and the
- * three steps there. A phone's sheet here, at the height a trip opens at; docked on a wide map
+ * three steps there. A phone's sheet here, as it opens: its whole card in sight; docked on a wide map
  * (Wide). Its marks on the map are GoHereWayMap's. Sample routes, not the map.
  */
 const meta = {
@@ -44,7 +44,7 @@ const meta = {
     loadLine: EIGHT_WAYS.loadLine,
     isDiscounted: false,
     sheet: { shape: { ...ROUTE_SHEET_SHAPE, isMaxFull: false, stripPx: 84 }, closesOnPull: false },
-    height: { snap: 0.45, onSnap: fn() },
+    height: { snap: 'full', onSnap: fn() },
     onBack: fn(),
     onClose: fn(),
     onShown: fn(),
@@ -53,7 +53,7 @@ const meta = {
     (Story, { parameters }) => (
       <div
         data-dock-host
-        className={`@container relative h-[852px] overflow-clip bg-surface-secondary ${parameters.isWide ? 'w-280' : 'w-98.25'}`}
+        className={`@container relative overflow-clip bg-surface-secondary ${parameters.isShort ? 'h-90' : 'h-[852px]'} ${parameters.isWide ? 'w-280' : 'w-98.25'}`}
       >
         <Story />
       </div>
@@ -96,6 +96,35 @@ export const JeepTrip: Story = {
   },
 };
 
+/** Where the sheet's top rests on the map, and where its last row ends. */
+const placedOf = (canvasElement: HTMLElement) => {
+  const sheet = within(canvasElement).getByRole('dialog');
+  const map = sheet.closest('[data-dock-host]')?.getBoundingClientRect();
+  const last = within(sheet).getByTestId('go-here-trip').lastElementChild;
+  return {
+    topPx: sheet.getBoundingClientRect().top - (map?.top ?? 0),
+    lastPx: (last?.getBoundingClientRect().bottom ?? Infinity) - (map?.top ?? 0),
+    mapPx: map?.height ?? 0,
+  };
+};
+
+/** It opens as tall as it is, its last row in sight, and the map with the ride in sight over it. */
+export const WholeCard: Story = {
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(placedOf(canvasElement).topPx).toBeGreaterThan(852 / 3));
+    const { lastPx, mapPx } = placedOf(canvasElement);
+    await expect(lastPx).toBeLessThanOrEqual(mapPx);
+  },
+};
+
+/** A phone on its side has no room for it all: it scrolls, a strip of map kept over it. */
+export const ShortMap: Story = {
+  parameters: { isShort: true },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(placedOf(canvasElement).topPx).toBeCloseTo(84, 0));
+  },
+};
+
 /** A train's: no signboard to look for, only its fare. */
 export const TrainTrip: Story = {
   args: { way: wayOf(passing(TRAIN, 'Pureza')) },
@@ -126,7 +155,6 @@ export const LongNames: Story = {
     },
     stops: { hotspots: LONG_WAY.index.hotspots, hotspotsAlong: LONG_WAY.hotspotsAlong },
     loadLine: LONG_WAY.loadLine,
-    height: { snap: 'full', onSnap: fn() },
   },
 };
 

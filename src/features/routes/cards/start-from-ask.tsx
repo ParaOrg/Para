@@ -3,21 +3,21 @@ import type { Ref } from 'react';
 import { Button } from '@/design-system/primitives/button';
 
 import { NavigationOffIcon } from '../search/navigation-off-icon';
+import { FINDING_YOU, type StartLocation } from '../search/start-location';
 
-interface StartFromAskProps {
+interface StartFromAskProps extends Pick<StartLocation, 'isFinding' | 'onTurnOn'> {
   /** Its heading, which takes the focus. */
   headingRef?: Ref<HTMLHeadingElement>;
-  /** Asks for location, as the locate button does. Called in the tap: a browser may need one. */
-  onTurnOn: () => void;
   /** "Pick a start instead". */
   onPickStart: () => void;
 }
 
 /**
  * Para's own question before the browser's, as Go here opens with location off (Figma frame 9a,
- * 5391:3566): start from where the commuter is, or from a place they pick.
+ * 5391:3566): start from where the commuter is, or from a place they pick. While they are being
+ * found its button says so and does nothing, keeping its focus; a start can still be picked.
  */
-export function StartFromAsk({ headingRef, onTurnOn, onPickStart }: StartFromAskProps) {
+export function StartFromAsk({ headingRef, isFinding, onTurnOn, onPickStart }: StartFromAskProps) {
   return (
     <>
       <div className="flex flex-col gap-2 px-4 py-3">
@@ -37,7 +37,12 @@ export function StartFromAsk({ headingRef, onTurnOn, onPickStart }: StartFromAsk
         </p>
       </div>
       <div className="flex flex-col gap-2 px-4 pt-2 pb-6">
-        <Button variant="primary" label="Turn on location" onClick={onTurnOn} />
+        <Button
+          variant="primary"
+          label={isFinding ? FINDING_YOU : 'Turn on location'}
+          aria-disabled={isFinding || undefined}
+          onClick={isFinding ? undefined : onTurnOn}
+        />
         <Button variant="plain" label="Pick a start instead" onClick={onPickStart} />
       </div>
     </>

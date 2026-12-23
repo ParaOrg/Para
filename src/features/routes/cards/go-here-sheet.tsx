@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
@@ -6,18 +7,19 @@ import { GoHerePlan, type GoHerePlanProps } from './go-here-plan';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
 import { StartFromAsk } from './start-from-ask';
 import { CrossIcon } from '../search/cross-icon';
+import { FINDING_YOU, type StartLocation } from '../search/start-location';
 
 /** Where Go here starts from, and what answers its question with location off. */
-export interface GoHereStart {
+export interface GoHereStart extends StartLocation {
   /** Asking whether to start from where they are; a start searched for; or the commuter located. */
   step: 'ask' | 'search' | 'known';
   /** Where the commuter was as "Go here" was pressed, or as location came on; null until then. */
   from: GoHerePlanProps['from'];
-  onTurnOn: () => void;
+  /** "Pick a start instead". */
   onPickStart: () => void;
 }
 
-interface GoHereSheetProps extends Omit<GoHerePlanProps, 'from' | 'onFocusHeading'> {
+interface GoHereSheetProps extends Omit<GoHerePlanProps, 'from' | 'location' | 'onFocusHeading'> {
   start: GoHereStart;
   /** Behind the trip a way opened: kept as it was left, for the trip's way back. */
   isHidden: boolean;
@@ -35,7 +37,8 @@ interface GoHereSheetProps extends Omit<GoHerePlanProps, 'from' | 'onFocusHeadin
  * the place's card is.
  */
 export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHereSheetProps) {
-  const { step, from, onTurnOn, onPickStart } = start;
+  const { step, from, isFinding, onTurnOn, onPickStart } = start;
+  const { aloudAt } = plan;
   const heading = useRef<HTMLHeadingElement>(null);
   const openedFrom = useRef<HTMLElement | null>(null);
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
@@ -105,10 +108,22 @@ export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHer
         }
       >
         <div role="presentation" onClickCapture={handleClick}>
+          {isFinding && aloudAt && createPortal(FINDING_YOU, aloudAt)}
           {step === 'ask' ? (
-            <StartFromAsk headingRef={heading} onTurnOn={onTurnOn} onPickStart={onPickStart} />
+            <StartFromAsk
+              headingRef={heading}
+              isFinding={isFinding}
+              onTurnOn={onTurnOn}
+              onPickStart={onPickStart}
+            />
           ) : (
-            <GoHerePlan {...plan} from={from} onFocusHeading={focusHeading} onClose={onClose} />
+            <GoHerePlan
+              {...plan}
+              from={from}
+              location={start}
+              onFocusHeading={focusHeading}
+              onClose={onClose}
+            />
           )}
         </div>
       </BottomSheet>

@@ -1,6 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useState, type RefObject } from 'react';
 
+import type { Snap } from '@/shared/ui/sheet-gesture';
+
 import { useRideColours } from './direction-arrows';
 import { useLitLineColour } from './lighting';
 import { LIT_LINE, LIVERY_LINE, type LineLook } from './livery-line';
@@ -49,6 +51,7 @@ export function useCardStack<V extends Direction, S extends { id: string }>(
   map: MapLibreMap | null,
   saved: Routes<V>,
   hotspots: Hotspots<S>,
+  tripOpensAt?: Snap,
 ) {
   // One tap, several things: routes, hotspots or both, in the owner's route list — the hotspots
   // first, then the routes as RouteCards. It stays behind a trip picked from it, hidden, for the
@@ -57,10 +60,9 @@ export function useCardStack<V extends Direction, S extends { id: string }>(
   // A route picked in search is listed even alone: a loop has one way, one card.
   const choosing = isChoosing(saved.candidates, hotspots.candidates) || isPickedRoute(saved);
 
-  // One height for the sheets that stand in for one another (useSharedHeight).
   const anyOpen = !!saved.selected || !!hotspots.selected || choosing;
   const opened = { trip: !!saved.selected, place: !!hotspots.selected, choosing };
-  const shared = useSharedHeight({ ...opened, lineTaps: saved.lineTaps });
+  const shared = useSharedHeight({ ...opened, lineTaps: saved.lineTaps, tripOpensAt });
   const { snap, height } = shared;
   /** Where a point the camera glides to should sit, clear of a card at the shared height. */
   const clearOf = (dock: RefObject<HTMLElement | null>) => (): [number, number] =>
@@ -81,9 +83,8 @@ export function useCardStack<V extends Direction, S extends { id: string }>(
       ? routeCards(saved.candidates, saved.back, saved.listing, saved.way)
       : [];
   const onlyLivery = onlyPlace.length === 1 ? onlyPlace[0].livery : null;
-  // What is lit wears the colour of the card it answers: the open trip's, the
-  // picked RouteCard's, or a list's only card's; a list of several with none
-  // picked lights its routes in the selected blue (the owner's call).
+  // What is lit wears its card's colour: the open trip's, the picked RouteCard's or a list's only
+  // card's; a list of several, none picked, lights its routes in the selected blue.
   const litLivery: Livery | null = tripLivery ?? saved.highlight?.livery ?? onlyLivery ?? null;
   const look: LineLook = litLivery ? LIVERY_LINE[litLivery] : LIT_LINE;
   useLitLineColour(map, look.line);

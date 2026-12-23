@@ -55,6 +55,11 @@ New: `src/features/routes/cards/go-here-trip.tsx`, `go-here-step-list.tsx`, `go-
 
 ## Comments
 
+2026-12-23, the owner:
+
+- **The trip opens as tall as its whole card,** as frame 11 draws it, where the map has room; else as tall as a trip's sheet goes, the strip of map under the back button kept. The camera takes the ride in over it. Every other trip still opens at the middle.
+- **The four name tags may overlap** where two places are close: they stay so for launch.
+
 2026-12-23: **the ride is lit from box to box.** The two hintuans stay marked where the walks are shortest, and the ride is cut at those very boxes (`isExactBox` in `ride.ts`), where a trip card's row rides on to the last box of its place. The fare follows, so in rare pairs it is one step away from the trip card's.
 
 **Data to fix, not code.** These boxes are drawn so large that their middle, where the mark goes, is 200 m or more from the line's stop in them:

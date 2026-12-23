@@ -67,7 +67,7 @@ export function SearchStory({
   const sheet = firstCardSearch(search);
   const raise = () => setCardSnap(RAISED);
   const fix = whereAt && { at: whereAt, accuracyM: 10, sharpenedAt: null };
-  const where = { fix, turnOn: onTurnOn, note: null };
+  const where = { fix, now: () => fix, turnOn: onTurnOn, note: null };
   const start = useGoHereStart(where, searchPick.isGoHereOpen, raise);
   const handleGoHere = () => {
     raise();
