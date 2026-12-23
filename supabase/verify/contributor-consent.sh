@@ -8,10 +8,10 @@
 # keep_uploads_on_user_delete, whose function it replaces, still passes, anon runs nothing, and the
 # backup role reads the new table. On the second, in time that passes: a ride takes a choice turned
 # on before it began, and no other; and two calls at once: a ride being saved against withdrawing,
-# deleting the rides and turning a choice off, a claim against withdrawing, and an editor's use
-# against withdrawing. On the third: the revert refuses over an answer and over a marked ride,
-# changing nothing; with neither it runs twice, the schema equals one the migration never touched,
-# and re-applying passes the check.
+# deleting the rides and turning a choice off, one phone turning selling off against another turning
+# training on, a claim against withdrawing, and an editor's use against withdrawing. On the third: the
+# revert refuses over an answer and over a marked ride, changing nothing; with neither it runs twice,
+# the schema equals one the migration never touched, and re-applying passes the check.
 #   PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/contributor-consent.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -154,6 +154,22 @@ sleep 1
 wait $other
 [ "$(uses 14)" = 'false false' ] || fail "a ride sent while a choice is turned off: $(uses 14)"
 
+# Two phones, one box each: selling is on, one turns it off while the other, which still shows it on,
+# turns training on. The second waits, then builds on the first. Told of neither, nothing is added.
+choices() { value "select may_sell || ' ' || may_train from public.contributor_consent where contributor_id = '$DAN' order by id desc limit 1"; }
+answers() { value "select count(*) from public.contributor_consent where contributor_id = '$DAN'"; }
+{ as $DAN; echo 'select public.set_consent_choices(may_sell => true);'; } | quiet
+[ "$(choices)" = 'true false' ] || fail "selling turned on alone: $(choices)"
+{ as $DAN; echo 'select public.set_consent_choices(may_sell => false);'; } | slowly &
+other=$!
+sleep 1
+{ as $DAN; echo 'select public.set_consent_choices(may_train => true);'; } | quiet
+wait $other
+[ "$(choices)" = 'false true' ] || fail "selling turned off on one phone while another turns training on: $(choices)"
+before=$(answers)
+{ as $DAN; echo 'select public.set_consent_choices(); select public.set_consent_choices(null, null);'; } | quiet
+[ "$(answers)" = "$before" ] && [ "$(choices)" = 'false true' ] || fail "no choice named: $before answers, then $(answers)"
+
 # A ride being saved when its person withdraws: the withdrawal waits, then marks it.
 { as $ANA; send 03; } | slowly &
 other=$!
@@ -202,7 +218,7 @@ wait $other
 wait $claimer
 [ "$(withdrawn 22)" = t ] || fail 'a ride claimed as a withdrawal commits was not marked'
 echo "$out" | grep -q 'ride_withdrawn' || fail "a ride was used while its person withdraws: $out"
-echo 'contributor_consent: a ride takes a choice turned on before it began; saving, choosing, claiming and using each hold against a choice turned off or a withdrawal at the same moment'
+echo 'contributor_consent: a ride takes a choice turned on before it began; saving, choosing, claiming and using each hold against a choice turned off or a withdrawal at the same moment; one choice changed leaves the other'
 
 DB=verify_contributor_consent_revert
 fresh

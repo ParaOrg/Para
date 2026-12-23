@@ -73,7 +73,9 @@ end $$;
 --                  with no signal while another said no. After a withdrawal it needs agree_again,
 --                  and a text no older than the one agreed to before.
 --   set_consent_choices(may_sell, may_train)
---                  The one way to turn a choice on once its text is agreed to.
+--                  The one way to turn a choice on once its text is agreed to. A choice left out,
+--                  or null, stays as it stands here: a phone sends only the box that was tapped,
+--                  so it never undoes a no given on another phone that it has not heard of.
 --   withdraw_consent(delete_rides)
 --                  Also for an account that never agreed here: "agreed by having an account"
 --                  (version 4) can be withdrawn too. With delete_rides, no unless said, every ride
@@ -344,12 +346,16 @@ begin
   return private.record_consent(answer);
 end $$;
 
-create function public.set_consent_choices(may_sell boolean, may_train boolean)
+-- A choice not named is kept, not read as no: the lock is held before the answer is read, so of two
+-- phones changing one each, the second builds on the first.
+create function public.set_consent_choices(may_sell boolean default null, may_train boolean default null)
 returns public.contributor_consent language plpgsql security definer set search_path = '' as $$
 declare
   who uuid := private.lock_own_contributor();
   answer public.contributor_consent := private.current_consent(who);
   moment timestamptz := clock_timestamp();
+  sell boolean := coalesce(set_consent_choices.may_sell, answer.may_sell);
+  train boolean := coalesce(set_consent_choices.may_train, answer.may_train);
 begin
   if answer.withdrawn_at is not null then
     raise exception 'consent_withdrawn: agree again first' using errcode = 'P0001';
@@ -357,12 +363,11 @@ begin
   if answer.agreed_at is null then
     raise exception 'no_consent: agree first' using errcode = 'P0001';
   end if;
-  if coalesce(set_consent_choices.may_sell, false) = answer.may_sell
-     and coalesce(set_consent_choices.may_train, false) = answer.may_train then
+  if sell = answer.may_sell and train = answer.may_train then
     return answer;
   end if;
-  answer.may_sell := coalesce(set_consent_choices.may_sell, false);
-  answer.may_train := coalesce(set_consent_choices.may_train, false);
+  answer.may_sell := sell;
+  answer.may_train := train;
   answer.may_sell_since := case when answer.may_sell then coalesce(answer.may_sell_since, moment) end;
   answer.may_train_since := case when answer.may_train then coalesce(answer.may_train_since, moment) end;
   return private.record_consent(answer);
