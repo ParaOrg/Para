@@ -140,6 +140,9 @@ export const BackFromATrip: Story = {
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     await userEvent.click(await sheet.findByRole('button', { name: 'More ways (3)' }));
+    // Every fare in first (the bus has none): each narrows its row's words, and the list grows with them.
+    await waitFor(() => expect(sheet.getAllByText(/^₱/)).toHaveLength(7));
+    await document.fonts.ready;
     const way = within(sheet.getAllByRole('listitem')[7]).getByRole('button');
     const scroller = way.closest('.overflow-y-auto');
     scroller?.scrollTo(0, scroller.scrollHeight);
