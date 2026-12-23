@@ -127,6 +127,7 @@ test("a landmark of a Para place's name within 250 m is that place; farther, or 
     ['just inside 250 m', 'SM City Fairview', 249, [], true],
     ['just outside 250 m', 'SM City Fairview', 251, [], false],
     ["only the landmark's alias is the place's name", 'Fairview Mall', 0, ['SM Fairview'], true],
+    ['its own name is, its alias is not', 'SM Fairview', 0, ['Fairview Mall'], true],
     ['part of the name', 'Fairview', 0, [], false],
     ['another name', 'Fairview Terraces', 0, [], false],
     ['no accent, by the first of two places', 'penafrancia', 1100, [], true],
@@ -140,6 +141,11 @@ test("a landmark of a Para place's name within 250 m is that place; farther, or 
       isPlace,
       what,
     );
+  // Judged by its own point, 3.2 km along the parallel, and not by where else a street runs.
+  const far = landmark('w', 'SM Fairview', 'street', [lng + 0.03, lat]);
+  assert.equal(isParaPlace(folded(far), names), false, 'far to the east');
+  const street = { ...far, reach: [far.point, [lng, lat]] };
+  assert.equal(isParaPlace(folded(street), names), false, 'a street far off that runs past it');
 });
 
 test('results list Para places first, then landmarks that are not places, up to the limit', () => {

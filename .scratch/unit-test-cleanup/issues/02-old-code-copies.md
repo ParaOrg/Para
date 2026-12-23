@@ -40,5 +40,5 @@ If the made-up input misses something the real map caught, keep that one real ca
 
 ## Done when
 
-- [x] No `old…` or `legacy…` copy of app code is left in `tests/unit/`. `olderTampered`, `beforeBoxes` and the like are test data, not copies.
+- [x] No `old…` or `legacy…` copy of app code is left in `tests/unit/`. `olderTampered`, `beforeBoxes` and the like are test data, not copies. Copies under other names are left in four files: `dot-gaze-test.mjs` and `layer-switch-test.mjs` (`before`; ticket 03), and `map-sources-test.mjs` (`routesBefore`, `hotspotsBefore`; after the paused #1517) and `direction-row-name-test.mjs` (`before`), both ticket 06.
 - [x] For each file, a deliberate mistake in the source still fails a test. Say in the pull request which mistake you tried.

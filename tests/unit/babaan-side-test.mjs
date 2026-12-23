@@ -199,6 +199,7 @@ test('which pass of a box a line cuts it along, and where a line only touches it
     ['from corner to corner', square, ['-1 -1', '2 2'], 0.5, 0.5],
     ['points of the line on both edges', square, ['-1 .3', '0 .3', '1 .3', '2 .3'], 0.3, 0.7],
     ['in and out by one edge', square, ['-1 .2', '.5 .2', '.5 .6', '-1 .6'], 0.8, 0.2],
+    ['turning due north, ending in it', square, ['-1 .2', '.3 .2', '.3 .6'], 0.76, 0.24],
     // The notch is out of the box: the line is in, out and in again.
     ['a notched box, along the first of two', notched, ['-1 .7', '2 .7'], 0.6625, 0.0375],
     ['twice, no end in the box: the first', square, ['-1 .2', '2 .2', '2 .7', '-1 .7'], 0.2, 0.7],
@@ -313,6 +314,19 @@ test('the babaan sides: each hintuan the line cuts, its half on the right, in th
   assert.deepEqual(sides(west), eastbound, 'drawn from its far end, it still runs east');
   assert.deepEqual(sides(east, { reversed: true }), westbound);
   assert.deepEqual(sides(west, { reversed: true }), westbound);
+  const unknownEnd = { ...route, tailHotspotId: null };
+  assert.deepEqual(
+    sides(east, { route: unknownEnd }),
+    eastbound,
+    'with an end not known, as drawn',
+  );
+  // Past two boxes on their north, 3 m clear, then back through them: cut where it crosses.
+  const beside = [at(100, 13), at(200, 13), at(200, 0), at(100, 0)];
+  assert.deepEqual(
+    sides(beside),
+    ['first: 0 to 10', 'second: 0 to 10'],
+    'beside them, then back across them',
+  );
   const train = { ...route, mode: 'lrt', routeCode: 'LRT-1' };
   assert.deepEqual(sides(east, { route: train }), [], 'a train, at its own station');
   assert.deepEqual(babaanSideFeatures(null, hotspots), [], 'nothing chosen');
