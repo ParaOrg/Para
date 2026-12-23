@@ -68,3 +68,17 @@ Once the page's reporter ships (`.scratch/error-reports/issues/03-the-page-repor
 will send an anonymous error report when something fails
 ([ADR 0020](0020-pages-send-anonymous-error-reports.md)). The report never carries a coordinate or an
 identity, so a location will still leave the phone only on the contributor page.
+
+## Amendment, 2026-12-23
+
+What a contributor agrees to, and what withdrawing does. The database side is
+`supabase/migrations/20261223090000_contributor_consent.sql`, applied on 2026-12-23.
+
+- **Agreeing** takes one tick, "I am 18 or older". Two more boxes start empty and are free choices: rides may be sold
+  or licensed, and may train machine learning. A ride counts as yes only if it began with that choice already on;
+  whatever can't be told is no.
+- **Withdrawing** stops new rides from that account on every phone. Its rides are no longer sold or used for training,
+  and editors draw nothing new from them. Routes already drawn stay. The person may also delete every ride they sent.
+- **Agreeing again** covers new rides only. Those sent before the withdrawal stay out of all three.
+- **Deleting an account** also ends selling and training for its rides. Unlike a withdrawal, it leaves them usable for
+  drawing, as above. A ride withdrawn before the account was deleted stays withdrawn.
