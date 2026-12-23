@@ -6,15 +6,18 @@ import type { ContributeClient } from './contribute-client';
 export type RpcName =
   | 'begin_claim'
   | 'delete_my_account'
+  | 'delete_my_rides'
   | 'finish_claim'
   | 'get_my_stats'
   | 'get_my_uses'
   | 'get_profile'
   | 'give_consent'
   | 'save_contribution'
-  | 'set_profile';
+  | 'set_consent_choices'
+  | 'set_profile'
+  | 'withdraw_consent';
 
-type RpcArgs<TName extends RpcName> = Database['public']['Functions'][TName]['Args'];
+export type RpcArgs<TName extends RpcName> = Database['public']['Functions'][TName]['Args'];
 
 /** The function answered. `data` is unchecked: each caller validates it with its own schema. */
 export interface RpcAnswer {

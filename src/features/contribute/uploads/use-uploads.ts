@@ -45,8 +45,11 @@ export function useUploads(saved: readonly Recording[], gate: UploadGate): Uploa
     gate,
     isAvailable,
     events: {
-      // The page asks who is signed in again, and the recording waits on the phone.
-      onOwnerGone: () => void queryClient.invalidateQueries({ queryKey: accountKeys.session() }),
+      // The page asks again who is signed in and what they agreed to; the recording waits here.
+      onAccountChanged: () => {
+        void queryClient.invalidateQueries({ queryKey: accountKeys.session() });
+        void queryClient.invalidateQueries({ queryKey: accountKeys.consent(gate.accountId) });
+      },
       onCheckRefused: () => {
         setCheckRound((round) => round + 1);
         setIsCheckNeeded(true);

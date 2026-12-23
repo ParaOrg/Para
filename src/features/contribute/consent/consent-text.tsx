@@ -8,6 +8,7 @@ import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
 import { cn } from '@/shared/utils/cn';
 
 import type { ConsentChoices } from './agreement';
+import { ConsentSections } from './consent-sections';
 import { CONSENT_PROBLEMS, CONSENT_TEXT, PRIVACY_POLICY_URL } from './consent-words';
 import type { ConsentRefusal } from './use-consent-view';
 
@@ -55,7 +56,7 @@ export function ConsentText({
     }
   };
 
-  const { sections, choices } = CONSENT_TEXT;
+  const { choices } = CONSENT_TEXT;
   return (
     <section
       aria-labelledby="consent-heading"
@@ -71,12 +72,7 @@ export function ConsentText({
           {CONSENT_TEXT.title}
         </h1>
         <p className="text-sm/5 text-content-tertiary">{CONSENT_TEXT.intro}</p>
-        {sections.map(({ title, text }) => (
-          <div key={title} className="flex flex-col gap-0.5 text-sm/5">
-            <h2 className="font-bold">{title}</h2>
-            <p className="text-content-secondary">{text}</p>
-          </div>
-        ))}
+        <ConsentSections />
         {policyUrl !== null && (
           <a href={policyUrl} target="_blank" rel="noreferrer" className={cn('w-fit', UNDERLINED)}>
             {CONSENT_TEXT.policyLink}

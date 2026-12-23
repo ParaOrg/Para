@@ -1,6 +1,7 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
+import { cn } from '@/shared/utils/cn';
 
 import raisedHand from './raised-hand.svg';
 import { useQuestionFocus } from './use-question-focus';
@@ -18,6 +19,8 @@ interface HandQuestionProps {
   text: string | null;
   /** One line about an answer that failed, or null: said here, where the person is. */
   error: string | null;
+  /** More to read, or to choose, before the answers: its words are read out with the question. */
+  children?: ReactNode;
   /** The answer that goes ahead, and how it looks (`HandAnswerLook`). */
   confirmLabel: string;
   confirmVariant: HandAnswerLook;
@@ -41,6 +44,7 @@ export function HandQuestion({
   title,
   text,
   error,
+  children,
   confirmLabel,
   confirmVariant,
   busyLabel,
@@ -53,19 +57,29 @@ export function HandQuestion({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
   const textId = useId();
+  const childrenId = useId();
   useQuestionFocus(dialogRef, headingRef, isBusy, onCancel);
 
+  const errorLine = error && (
+    <p role="alert" className="text-center text-sm/5 text-content-error">
+      {error}
+    </p>
+  );
   return (
     <section
       ref={dialogRef}
       role="alertdialog"
       aria-modal="true"
       aria-labelledby={titleId}
-      aria-describedby={text ? textId : undefined}
-      className="absolute inset-0 z-50 flex items-center overflow-y-auto bg-surface/80 px-5 py-[max(1.5rem,env(safe-area-inset-top))] font-sn-pro text-content-primary backdrop-blur-md"
+      aria-describedby={cn(text && textId, children ? childrenId : null) || undefined}
+      className={cn(
+        'absolute inset-0 z-50 flex overflow-y-auto bg-surface/80 px-5 py-[max(1.5rem,env(safe-area-inset-top))] font-sn-pro text-content-primary backdrop-blur-md',
+        children ? 'items-start' : 'items-center',
+      )}
     >
-      {/* The frames set the question 40 above the middle: its own margin below, twice that. */}
-      <div className="mb-20 flex w-full flex-col gap-12">
+      {/* The frames set a short question 40 above the middle: its own margin below, twice that. A
+          longer one stands in the middle, and scrolls from its top where it does not fit. */}
+      <div className={cn('flex w-full flex-col', children ? 'my-auto gap-5' : 'mb-20 gap-12')}>
         <div className="flex flex-col items-center gap-4">
           <img src={raisedHand} alt="" className="size-20" />
           <div className="flex w-full flex-col gap-2 text-center">
@@ -82,13 +96,15 @@ export function HandQuestion({
                 {text}
               </p>
             )}
-            {error && (
-              <p role="alert" className="text-sm/5 text-content-error">
-                {error}
-              </p>
-            )}
+            {!children && errorLine}
           </div>
         </div>
+        {children && (
+          <div id={childrenId} className="flex flex-col gap-5">
+            {children}
+          </div>
+        )}
+        {children && errorLine}
         {confirmVariant === 'plain-error' ? (
           <div className="flex flex-col gap-3">
             <Button

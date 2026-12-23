@@ -34,7 +34,7 @@ import { hasSeenPermissionsScreen } from './native-bridge/permissions-screen-fla
 import { SCREENS } from './navigation/screen-routes';
 import { useAndroidBack } from './navigation/use-android-back';
 import { useReturnFocus } from './navigation/use-return-focus';
-import { useRideView, useScreenView } from './navigation/use-screen-view';
+import { useRideView, useScreensInsideAccount, useScreenView } from './navigation/use-screen-view';
 import { useStaleScreens } from './navigation/use-stale-screens';
 import { pageLayout, pageScreens } from './page-layout';
 import { accountChunk, historyChunk, warmScreen } from './screen-loaders';
@@ -98,9 +98,7 @@ export function ContributePage({ locator }: ContributePageProps) {
   const history = useScreenView('history');
   const ride = useRideView();
   const profile = useScreenView('profile');
-  const settings = useScreenView('accountSettings');
-  const changePassword = useScreenView('changePassword');
-  const deleteAccount = useScreenView('deleteAccount');
+  const insideAccount = useScreensInsideAccount();
   const { phase, figures } = recording;
   // The Android app's permissions screen, once per phone, after sign-in: the screen itself closes
   // at once if every permission is granted.
@@ -124,7 +122,7 @@ export function ContributePage({ locator }: ContributePageProps) {
   // Account is a tab, History inside it; a build with no accounts has History as the tab.
   const hasAccount = canUpload();
   const consent = useConsentView({
-    state: agreement.state,
+    agreement,
     isSignedIn,
     isAway: history.isOpen || ride.rideId !== null || profile.isOpen,
   });
@@ -137,9 +135,7 @@ export function ContributePage({ locator }: ContributePageProps) {
     isHistoryOpen: history.isOpen,
     isRideDetailOpen: ride.rideId !== null,
     isProfileOpen: profile.isOpen,
-    isAccountSettingsOpen: settings.isOpen,
-    isChangePasswordOpen: changePassword.isOpen,
-    isDeleteAccountOpen: deleteAccount.isOpen,
+    isInsideAccount: insideAccount.some((screen) => screen.isOpen),
   });
   const tutorial = useTutorialEntry(screens.isReadyClear);
   const credits = useCreditsSheet();
@@ -178,7 +174,7 @@ export function ContributePage({ locator }: ContributePageProps) {
     phase,
     history,
     ride,
-    account: [profile, settings, changePassword, deleteAccount],
+    account: [profile, ...insideAccount],
   });
 
   const handleOpenHistory = () => {
@@ -358,7 +354,11 @@ export function ContributePage({ locator }: ContributePageProps) {
                 }
               >
                 <Suspense fallback={null}>
-                  <AccountView recordings={recording.saved} statusOf={uploads.statusOf} />
+                  <AccountView
+                    recordings={recording.saved}
+                    statusOf={uploads.statusOf}
+                    onReadAgreement={consent.readAgain}
+                  />
                 </Suspense>
               </ErrorBoundary>
             </Activity>

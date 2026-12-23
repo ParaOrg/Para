@@ -1,6 +1,6 @@
 /*
- * Every word of the consent step, in one place: the text, the choices, the cards after "Not now"
- * and "I'm under 18", and what History says of the rides that wait for an answer, or for their
+ * Every word of the consent step, in one place: the text, the choices, the cards after "Not now",
+ * "I'm under 18" and a withdrawal, and what History says of the rides that wait for an answer, or for their
  * account.
  *
  * TODO: waiting for the owner's and the lawyer's OK. A word of CONSENT_TEXT changed after someone
@@ -61,7 +61,7 @@ export const CONSENT_PROBLEMS = {
     'This phone couldn’t keep your answer, so nothing was agreed. Free some space, or leave private browsing, then tap Agree again.',
 } as const;
 
-/** In Start tracking's place, once the person said "Not now" or "I'm under 18". */
+/** In Start tracking's place, once the person said "Not now" or "I'm under 18", or withdrew. */
 export const CONSENT_CARDS = {
   'not-now': {
     title: 'Recording is off for now',
@@ -72,6 +72,11 @@ export const CONSENT_CARDS = {
     title: 'Recording is for people 18 or older',
     text: 'You can still use the map, search and routes. Para records and sends nothing.',
     back: 'I am 18 or older',
+  },
+  withdrawn: {
+    title: 'Recording is off',
+    text: 'You withdrew your consent. To record rides again, read the agreement and agree to it.',
+    back: 'Read the agreement',
   },
   goToMap: 'Go to the map',
 } as const;
@@ -94,6 +99,9 @@ export const WAITS_FOR_AGREEMENT = {
   card: 'Waiting for your agreement to reach Para',
   toast: 'Kept on this phone. It sends once Para has your agreement.',
 } as const;
+
+/** A ride gone from Para for good, once its person withdrew, on History's card. */
+export const DELETED_FROM_PARA = 'Deleted from Para';
 
 /** At History's foot: other accounts' rides on this phone. Nothing more is said of them. */
 export function othersWaitingWords(count: number): string {

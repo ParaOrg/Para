@@ -5,12 +5,12 @@ import { retryingImport } from '@/shared/utils/retrying-import';
 
 import {
   agreementKey,
-  forgetAgreement,
   keepAgreement,
   readAgreement,
+  type Agreement,
   type ConsentChoices,
 } from './agreement';
-import { consentStanding } from './consent-rules';
+import { consentStanding, type ConsentRecord } from './consent-rules';
 import { ACCOUNT_CONSENT_VERSION, CONSENT_VERSION } from './consent-version';
 import { accountKeys } from '../api/account-keys';
 import { canUpload } from '../api/contribute-config';
@@ -38,8 +38,13 @@ export interface AccountAgreement {
   isRecorded: boolean;
   /** Keeps the account's yes, and sends it. Throws if there is no account, or the phone refuses. */
   agree: (choices: ConsentChoices) => void;
-  /** Takes that yes off this phone and asks Para again, for an account that withdrew it. */
-  forget: () => void;
+  /** What the phone keeps, and what Para holds: undefined until it answered, null for nothing. */
+  kept: Agreement | null;
+  record: ConsentRecord | null | undefined;
+  /** Whether Para is being asked now. */
+  isAsking: boolean;
+  /** Asks Para again. */
+  askAgain: () => void;
 }
 
 /**
@@ -93,10 +98,12 @@ export function useAgreement(accountId: string | null): AccountAgreement {
     return () => window.removeEventListener('storage', handleStorage);
   }, [accountId, queryClient]);
 
-  const record = asked.data ?? null;
+  const record = asked.data;
   const kept = accountId === null ? null : readAgreement(CONSENT_VERSION, accountId);
-  const { hasAgreed, isRecorded } = consentStanding(kept, record, CONSENT_VERSION);
+  const { hasAgreed, isRecorded } = consentStanding(kept, record ?? null, CONSENT_VERSION);
   const isChecking = isWaiting && knownFor !== accountId;
+  const askAgain = () =>
+    void queryClient.invalidateQueries({ queryKey: accountKeys.consent(accountId) });
   return {
     state: hasAgreed || !canUpload() ? 'agreed' : isChecking ? 'checking' : 'needed',
     version: hasAgreed ? CONSENT_VERSION : ACCOUNT_CONSENT_VERSION,
@@ -107,16 +114,14 @@ export function useAgreement(accountId: string | null): AccountAgreement {
         agreedAt: Date.now(),
         ...choices,
         isRecorded: false,
-        afterWithdrawal: record?.isWithdrawn ? record.id : null,
+        afterWithdrawal: record && record.withdrawnAt !== null ? record.id : null,
       });
       readAgain();
-      void queryClient.invalidateQueries({ queryKey: accountKeys.consent(accountId) });
+      askAgain();
     },
-    forget: () => {
-      if (accountId === null) return;
-      forgetAgreement(CONSENT_VERSION, accountId);
-      readAgain();
-      void queryClient.resetQueries({ queryKey: accountKeys.consent(accountId) });
-    },
+    kept,
+    record,
+    isAsking: asked.isFetching,
+    askAgain,
   };
 }

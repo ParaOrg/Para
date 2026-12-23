@@ -25,9 +25,8 @@ export interface PageScreensState {
   /** A ride's screen, inside History (useRideView). */
   isRideDetailOpen: boolean;
   isProfileOpen: boolean;
-  isAccountSettingsOpen: boolean;
-  isChangePasswordOpen: boolean;
-  isDeleteAccountOpen: boolean;
+  /** Account settings or a screen inside it (useScreensInsideAccount). */
+  isInsideAccount: boolean;
 }
 
 export interface PageScreens {
@@ -57,10 +56,8 @@ export interface PageScreens {
 
 /** The screens over the map: the one the phase and the URL's hash call for, if it may show. */
 export function pageScreens(state: PageScreensState): PageScreens {
-  const { phase, accountGate, hasAccount } = state;
+  const { phase, accountGate, hasAccount, isInsideAccount } = state;
   const isSignedIn = accountGate === 'ready';
-  const isInsideAccount =
-    state.isAccountSettingsOpen || state.isChangePasswordOpen || state.isDeleteAccountOpen;
   const isReady = isSignedIn && phase === 'ready';
   const isAgreed = state.consent === null;
   // Once per phone, after consent: the screen itself closes at once if every permission is granted.

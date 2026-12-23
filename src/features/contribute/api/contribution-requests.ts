@@ -52,3 +52,18 @@ export async function uploadsStillThere(): Promise<Set<string>> {
       .map((row) => row.id),
   );
 }
+
+/** When `accountId` last withdrew its consent, whatever it answered since, or null for never. */
+export async function lastWithdrawal(accountId: string): Promise<number | null> {
+  const client = await requireClient();
+  const { data, error, status } = await client
+    .from('contributor_consent')
+    .select('withdrawn_at')
+    .eq('contributor_id', accountId)
+    .not('withdrawn_at', 'is', null)
+    .order('id', { ascending: false })
+    .limit(1);
+  if (error) throw answerError(error, status);
+  const [last] = z.array(z.object({ withdrawn_at: z.string() })).parse(data);
+  return last ? Date.parse(last.withdrawn_at) : null;
+}

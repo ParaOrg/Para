@@ -10,6 +10,7 @@ export function openableScreens(isSignedIn: boolean, hasAccount: boolean): strin
     isSignedIn && SCREENS.ride.hash,
     hasAccount && SCREENS.profile.hash,
     hasAccount && SCREENS.accountSettings.hash,
+    hasAccount && SCREENS.agreement.hash,
     hasAccount && SCREENS.changePassword.hash,
     hasAccount && SCREENS.deleteAccount.hash,
   ]

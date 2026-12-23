@@ -16,9 +16,7 @@ const READY = {
   isHistoryOpen: false,
   isRideDetailOpen: false,
   isProfileOpen: false,
-  isAccountSettingsOpen: false,
-  isChangePasswordOpen: false,
-  isDeleteAccountOpen: false,
+  isInsideAccount: false,
 };
 
 const NOTHING_OVER = {
@@ -68,12 +66,10 @@ test('Account shows with Account marked; a screen inside it shows with no toolba
   assert.equal(account.isProfileShown, true);
   assert.equal(account.toolbarTab, 'account');
   assert.equal(account.isMapCovered, true);
-  for (const inside of ['isAccountSettingsOpen', 'isChangePasswordOpen', 'isDeleteAccountOpen']) {
-    const layout = layoutOf({ [inside]: true });
-    assert.equal(layout.isInsideAccount, true, inside);
-    assert.equal(layout.isProfileShown, true, inside);
-    assert.equal(layout.toolbarTab, null, inside);
-  }
+  const inside = layoutOf({ isInsideAccount: true });
+  assert.equal(inside.isInsideAccount, true);
+  assert.equal(inside.isProfileShown, true);
+  assert.equal(inside.toolbarTab, null);
 });
 
 test('a build with no accounts never shows Account, nor lists its screens as openable', () => {
@@ -86,11 +82,11 @@ test('a build with no accounts never shows Account, nor lists its screens as ope
 test('the openable screens: History and a ride once signed in, Account and its screens with accounts', () => {
   assert.equal(
     layoutOf({}).openableScreens,
-    '#history #ride #profile #account-settings #change-password #delete-account',
+    '#history #ride #profile #account-settings #agreement #change-password #delete-account',
   );
   assert.equal(
     layoutOf({ accountGate: 'loading' }).openableScreens,
-    '#profile #account-settings #change-password #delete-account',
+    '#profile #account-settings #agreement #change-password #delete-account',
   );
   assert.equal(layoutOf({ accountGate: 'loading', hasAccount: false }).openableScreens, '');
 });
@@ -109,7 +105,7 @@ test('the permissions screen, pending, takes Ready before History or Account', (
 });
 
 test('before consent Record has no Start and no locator; History and Account open as ever', () => {
-  for (const consent of ['checking', 'text', 'not-now', 'under-18']) {
+  for (const consent of ['checking', 'text', 'not-now', 'under-18', 'withdrawn']) {
     const layout = layoutOf({ consent, isPermissionsPending: true });
     assert.equal(layout.consentShown, consent);
     assert.equal(layout.isStartShown, false, consent);

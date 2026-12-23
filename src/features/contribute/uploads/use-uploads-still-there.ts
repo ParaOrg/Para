@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 
-import { isGoneFromPara } from './upload-rules';
+import { isGoneFromPara, removedMarkOf } from './upload-rules';
 import type { UploadStatus } from './upload-state';
 import { loadContributionRequests } from '../api/load-contribution-requests';
 import type { Recording } from '../storage/recording-schema';
@@ -16,8 +16,9 @@ interface UploadsStillThereOptions {
 }
 
 /**
- * Which of this phone's uploads an editor has since deleted in the studio: those are marked
- * removed on the phone, so they can be sent again.
+ * Which of this phone's uploads are gone from Para, each marked removed on the phone: an editor
+ * deleted it in the studio, and it can be sent again, or its person had their rides deleted, here or
+ * on another phone, and it cannot.
  */
 export function useUploadsStillThere({
   shouldAsk,
@@ -29,17 +30,19 @@ export function useUploadsStillThere({
     if (!shouldAsk) return;
     let isCurrent = true;
     const settle = async () => {
-      const { currentIdentity, uploadsStillThere } = await loadContributionRequests();
+      const { currentIdentity, uploadsStillThere, lastWithdrawal } =
+        await loadContributionRequests();
       const id = await currentIdentity();
       if (!isCurrent || !id) return;
       const there = await uploadsStillThere();
-      for (const recording of savedRef.current) {
-        if (!isGoneFromPara(recording, id, there) || isBusy(recording.id)) continue;
-        await updateRecording(recording.id, (stored) => ({
-          ...stored,
-          upload: { state: 'removed', at: Date.now(), byEditor: true },
-        }));
-        if (isCurrent) setStatus(recording.id, { state: 'removed', byEditor: true });
+      const gone = savedRef.current.filter(
+        (recording) => isGoneFromPara(recording, id, there) && !isBusy(recording.id),
+      );
+      const withdrawnAt = gone.length > 0 ? await lastWithdrawal(id) : null;
+      for (const recording of gone) {
+        const upload = removedMarkOf(recording, withdrawnAt, Date.now());
+        await updateRecording(recording.id, (stored) => ({ ...stored, upload }));
+        if (isCurrent) setStatus(recording.id, upload);
       }
     };
     // With no signal the list stays as this phone last knew it.

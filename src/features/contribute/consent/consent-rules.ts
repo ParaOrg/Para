@@ -11,13 +11,15 @@ export interface ConsentRecord {
   consentVersion: number | null;
   maySell: boolean;
   mayTrain: boolean;
-  /** When Para took this answer, by its own clock. */
-  recordedAt: number;
-  isWithdrawn: boolean;
+  /** When it was agreed to, by Para's own clock; null when it never was. */
+  agreedAt: number | null;
+  /** When it was withdrawn, or null while it stands. */
+  withdrawnAt: number | null;
 }
 
-const covers = (record: ConsentRecord, inForce: number): boolean =>
-  !record.isWithdrawn && record.consentVersion !== null && record.consentVersion >= inForce;
+/** Whether Para's record is a yes, still standing, to the text `inForce` or a later one. */
+export const covers = (record: ConsentRecord, inForce: number): boolean =>
+  record.withdrawnAt === null && record.consentVersion !== null && record.consentVersion >= inForce;
 
 /** Whether an account has agreed to the text in force, and whether Para holds that yes. */
 export interface ConsentStanding {
@@ -31,7 +33,7 @@ export function consentStanding(
   record: ConsentRecord | null,
   inForce: number,
 ): ConsentStanding {
-  if (record?.isWithdrawn) {
+  if (record !== null && record.withdrawnAt !== null) {
     // Only a yes given after seeing this withdrawal outlives it.
     const hasAgreed = kept !== null && kept.afterWithdrawal === record.id;
     return { hasAgreed, isRecorded: hasAgreed && kept.isRecorded };
@@ -57,7 +59,7 @@ export function consentSync(
   record: ConsentRecord | null,
   inForce: number,
 ): ConsentSync {
-  if (record?.isWithdrawn) {
+  if (record !== null && record.withdrawnAt !== null) {
     if (kept === null) return 'none';
     return !kept.isRecorded && kept.afterWithdrawal === record.id ? 'give-again' : 'forget';
   }

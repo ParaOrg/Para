@@ -7,6 +7,8 @@ export const accountKeys = {
   uses: () => [...accountKeys.all, 'uses'] as const,
   /** What the account agreed to; its own id in the key, so one's is never read as another's. */
   consent: (accountId: string | null) => [...accountKeys.all, 'consent', accountId] as const,
+  /** Withdrawing, and deleting the rides sent: Your agreement stays up while one is on its way. */
+  withdrawal: () => [...accountKeys.all, 'withdrawal'] as const,
   /** Delete account's mutation: Account keeps its screen up while one is on its way. */
   deleteAccount: () => [...accountKeys.all, 'delete-account'] as const,
 };

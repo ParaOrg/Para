@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 
@@ -21,17 +21,19 @@ const SHARE_DIAGNOSTICS_FAILED = 'Para could not open sharing. Try again.';
 interface AccountSettingsViewProps {
   /** The password was just changed, on Change password. */
   isPasswordChanged: boolean;
+  agreementRow: ReactNode;
   onOpenChangePassword: () => void;
   onOpenDeleteAccount: () => void;
   onBack: () => void;
 }
 
 /**
- * Account settings with its data: the stored name and number, and saving them. Change password
- * and Delete account are screens of their own.
+ * Account settings with its data: the stored name and number, and saving them. Your agreement,
+ * Change password and Delete account are screens of their own.
  */
 export function AccountSettingsView({
   isPasswordChanged,
+  agreementRow,
   onOpenChangePassword,
   onOpenDeleteAccount,
   onBack,
@@ -80,6 +82,7 @@ export function AccountSettingsView({
       isSaving={update.isPending}
       saveError={messageOf(update.error)}
       isPasswordChanged={isPasswordChanged}
+      agreementRow={agreementRow}
       onRetry={() => {
         giveUp.restart();
         void askAgain(queryClient, accountKeys.profile(), profile.refetch);

@@ -58,17 +58,19 @@ export const markSchema = z.object({ time: z.number(), note: z.optional(z.string
 export type MarkRow = z.infer<typeof markSchema>;
 
 /**
- * What became of a saved recording's upload, as this phone last knew it. Absent
- * until the first upload goes through. `by` is the phone's identity at the time: only that identity can
- * tell whether Para still has it. `removed` keeps the phone's copy, sent again only when asked.
+ * What became of a saved recording's upload, as this phone last knew it. Absent until it first goes
+ * through. `by` is the phone's identity then: only it can tell whether Para still has the upload.
+ * `removed` keeps the phone's copy, sent again only when asked.
  */
 export const uploadMarkSchema = z.union([
   z.object({ state: z.literal('uploaded'), at: z.number(), by: z.string() }),
   z.object({
     state: z.literal('removed'),
     at: z.number(),
-    /** Set when an editor deleted it in the studio, not the contributor here. */
+    /** An editor deleted it in the studio, not the contributor here. */
     byEditor: z.optional(z.boolean()),
+    /** Its person had Para delete the rides they sent: it is not offered to be sent again. */
+    forGood: z.optional(z.boolean()),
   }),
 ]);
 
@@ -112,10 +114,7 @@ const recordingShape = {
 export const recordingSchema = z.object({
   ...recordingShape,
   version: z.literal(RECORDING_VERSION),
-  /**
-   * The mode it started on, then each tap on the mode button, in order. Empty on a recording made
-   * before modes, which is all ride.
-   */
+  /** The mode it started on, then each tap on the mode button; empty before modes: all ride. */
   modes: z.array(modeSchema),
 });
 export type Recording = z.infer<typeof recordingSchema>;

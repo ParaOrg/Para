@@ -1,0 +1,169 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+
+import { AgreementChoices } from './agreement-choices';
+import { AgreementScreen } from './agreement-screen';
+import { waitForHeadingFocus } from '../common/heading-focus-play';
+import type { ConsentFacts } from '../consent/consent-facts';
+import { CONSENT_TEXT } from '../consent/consent-words';
+import {
+  AGREEMENT_WORDS,
+  CONSENT_CHANGE_PROBLEMS,
+  DELETE_RIDES_QUESTION,
+  WITHDRAW_QUESTION,
+} from '../consent/withdrawal-words';
+
+const DAY = Date.UTC(2026, 11, 23, 3, 0, 0);
+const AGREED: ConsentFacts = {
+  state: 'agreed',
+  at: DAY,
+  choices: { maySell: true, mayTrain: false },
+};
+const WITHDRAWN: ConsentFacts = { state: 'withdrawn', at: DAY };
+
+const meta = {
+  title: 'Features/Contribute/AgreementScreen',
+  component: AgreementScreen,
+  parameters: { layout: 'fullscreen' },
+  args: {
+    facts: AGREED,
+    isAsking: false,
+    choices: (
+      <AgreementChoices
+        choices={{ maySell: true, mayTrain: false }}
+        error={null}
+        isSaved={false}
+        onChange={fn()}
+      />
+    ),
+    isBusy: false,
+    error: null,
+    areRidesDeleted: false,
+    onTryAgain: fn(),
+    onAsked: fn(),
+    onWithdraw: fn(),
+    onDeleteRides: fn(),
+    onReadAgreement: fn(),
+    onBack: fn(),
+  },
+  decorators: [
+    (Story) => (
+      <div className="relative h-[852px] w-[393px] overflow-hidden">
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof AgreementScreen>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Agreed (Figma 5425:3632), with the two choices, and the text to read again in place. */
+export const Agreed: Story = {
+  play: async ({ canvasElement }) => {
+    await waitForHeadingFocus(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.readText }));
+    await expect(canvas.getByText(CONSENT_TEXT.sections[0].title)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.hideText }));
+    await expect(canvas.queryByText(CONSENT_TEXT.sections[0].title)).toBeNull();
+  },
+};
+
+/** The question (Figma 5425:3676): focus on the safe answer, the box empty, and back to the button. */
+export const Withdraws: Story = {
+  play: async ({ canvasElement, args }) => {
+    await waitForHeadingFocus(canvasElement);
+    const canvas = within(canvasElement);
+    const asker = canvas.getByRole('button', { name: AGREEMENT_WORDS.withdraw.button });
+    await userEvent.click(asker);
+    const question = within(canvas.getByRole('alertdialog', { name: WITHDRAW_QUESTION.title }));
+    const keep = question.getByRole('button', { name: WITHDRAW_QUESTION.cancel });
+    await waitFor(() => expect(keep).toHaveFocus());
+    await userEvent.click(keep);
+    await waitFor(() => expect(asker).toHaveFocus());
+    await userEvent.click(asker);
+    const tick = canvas.getByRole('checkbox', { name: WITHDRAW_QUESTION.deleteRides });
+    await expect(tick).not.toBeChecked();
+    await userEvent.click(tick);
+    await userEvent.click(canvas.getByRole('button', { name: WITHDRAW_QUESTION.confirm }));
+    await expect(args.onWithdraw).toHaveBeenCalledWith(true);
+  },
+};
+
+/** The question with a withdrawal that did not go through. */
+export const NoSignal: Story = {
+  args: { error: CONSENT_CHANGE_PROBLEMS.offline },
+  play: async ({ canvasElement }) => {
+    await waitForHeadingFocus(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.withdraw.button }));
+    await expect(canvas.getByRole('alert')).toHaveTextContent(CONSENT_CHANGE_PROBLEMS.offline);
+  },
+};
+
+/** Answered, the question goes and focus is on the line that says so. */
+export const Answered: Story = {
+  render: function Render(args) {
+    const [facts, setFacts] = useState<ConsentFacts>(AGREED);
+    return <AgreementScreen {...args} facts={facts} onWithdraw={() => setFacts(WITHDRAWN)} />;
+  },
+  play: async ({ canvasElement }) => {
+    await waitForHeadingFocus(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.withdraw.button }));
+    await userEvent.click(canvas.getByRole('button', { name: WITHDRAW_QUESTION.confirm }));
+    await waitFor(() => expect(canvas.getByRole('heading', { level: 2 })).toHaveFocus());
+    await expect(canvas.queryByRole('alertdialog')).toBeNull();
+  },
+};
+
+/** After withdrawing (Figma 5425:3814): what holds now, the way back, and the rides to delete. */
+export const Withdrawn: Story = {
+  args: { facts: WITHDRAWN },
+  play: async ({ canvasElement, args }) => {
+    await waitForHeadingFocus(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.deleteRides }));
+    const question = within(canvas.getByRole('alertdialog', { name: DELETE_RIDES_QUESTION.title }));
+    await userEvent.click(question.getByRole('button', { name: DELETE_RIDES_QUESTION.confirm }));
+    await expect(args.onDeleteRides).toHaveBeenCalled();
+    await userEvent.click(question.getByRole('button', { name: DELETE_RIDES_QUESTION.cancel }));
+    await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.readAgain }));
+    await expect(args.onReadAgreement).toHaveBeenCalled();
+  },
+};
+
+/** The rides sent are gone from Para: said, and no longer offered. */
+export const RidesDeleted: Story = { args: { facts: WITHDRAWN, areRidesDeleted: true } };
+
+/** An account that has not agreed can still withdraw for the rides it sent before. */
+export const NotAgreed: Story = { args: { facts: { state: 'none' } } };
+
+/** Para is being asked. */
+export const Asking: Story = { args: { facts: { state: 'unknown' }, isAsking: true } };
+
+/** Para did not answer, and the phone keeps nothing to go by. */
+export const NoAnswer: Story = {
+  args: { facts: { state: 'unknown' } },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.tryAgain }));
+    await expect(args.onTryAgain).toHaveBeenCalled();
+  },
+};
+
+/** A choice Para did not take: the ticks are as they were, and the line says why. */
+export const ChoiceNotSaved: Story = {
+  args: {
+    choices: (
+      <AgreementChoices
+        choices={{ maySell: true, mayTrain: false }}
+        error={CONSENT_CHANGE_PROBLEMS['no-answer']}
+        isSaved={false}
+        onChange={fn()}
+      />
+    ),
+  },
+};

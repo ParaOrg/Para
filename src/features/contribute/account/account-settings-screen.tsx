@@ -1,18 +1,16 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { TextField } from '@/design-system/primitives/text-field';
 import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
-import { cn } from '@/shared/utils/cn';
 
 import type { ProfileFields } from './account-fields';
 import { AppSettingRow } from './app-setting-row';
 import { PasswordButtonField } from './password-button-field';
 import { ProfileForm } from './profile-form';
+import { ProfileFormSkeleton } from './profile-form-skeleton';
 import { SettingsHeader } from './settings-header';
 import { SCREEN_HASH_ATTR } from '../common/data-attributes';
-import { Skeleton } from '../common/skeleton';
-import { useIsSlowLoad } from '../common/use-is-slow-load';
 import { useScreenEntry } from '../motion/use-screen-entry';
 import { SCREENS } from '../navigation/screen-routes';
 
@@ -27,6 +25,8 @@ interface AccountSettingsScreenProps {
   saveError: string | null;
   /** The password was just changed, on Change password: said once, under Password. */
   isPasswordChanged: boolean;
+  /** The way into Your agreement (AgreementRow). */
+  agreementRow: ReactNode;
   onRetry: () => void;
   onSave: (fields: ProfileFields) => void;
   onOpenChangePassword: () => void;
@@ -47,9 +47,8 @@ interface AccountSettingsScreenProps {
  * Save changes and Cancel rising once either is changed; the email as it is; Password, which
  * opens Change password; in the app, Keep Para recording, which opens the maker's Autostart screen,
  * and Share ride diagnostics, which opens Android's share sheet with the ride's own log (ADR 0004:
- * it leaves the phone only where the contributor sends it); and Delete account, which opens
- * Delete account. Shown only on Ready, so never
- * while a recording runs.
+ * it leaves the phone only where the contributor sends it); Your agreement (5425:3525); and Delete
+ * account, which opens Delete account. Shown only on Ready, so never while a recording runs.
  */
 export function AccountSettingsScreen({
   email,
@@ -58,6 +57,7 @@ export function AccountSettingsScreen({
   isSaving,
   saveError,
   isPasswordChanged,
+  agreementRow,
   onRetry,
   onSave,
   onOpenChangePassword,
@@ -142,6 +142,7 @@ export function AccountSettingsScreen({
               error={shareDiagnosticsError}
             />
           )}
+          {agreementRow}
           <div className="*:w-full">
             <Button
               variant="plain"
@@ -155,26 +156,3 @@ export function AccountSettingsScreen({
     </section>
   );
 }
-
-/** The name and number fields while the profile loads (profile-form.tsx), in their sizes. */
-function ProfileFormSkeleton() {
-  const isShown = useIsSlowLoad(true);
-  return (
-    <div aria-busy="true" className="flex flex-col gap-5">
-      <p role="status" className="sr-only">
-        Loading your account
-      </p>
-      {FIELD_LABEL_WIDTHS.map((width) => (
-        <span key={width} aria-hidden className="flex flex-col gap-1.5">
-          <span className="flex h-5 items-center">
-            <Skeleton isShown={isShown} className={cn('h-3.5 rounded-full', width)} />
-          </span>
-          <Skeleton isShown={isShown} className="h-11 rounded-xl" />
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** Name, then Phone number: each label's length, roughly. */
-const FIELD_LABEL_WIDTHS = ['w-12', 'w-28'];

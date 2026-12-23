@@ -240,6 +240,9 @@ export const RemovedByAnEditor: Story = {
   },
 };
 
+/** Deleted with the rides its person had Para delete: its ride's screen offers nothing. */
+export const DeletedForGood: Story = { args: { status: { state: 'removed', forGood: true } } };
+
 /**
  * With its picture: what most cards show. The stand-in here is a plain drawing, not a map; the
  * real one is cut from the map as the form opens (#574).

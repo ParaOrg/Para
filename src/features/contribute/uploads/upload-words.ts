@@ -1,5 +1,9 @@
 import type { UploadStatus } from './upload-state';
-import { WAITS_FOR_AGREEMENT, WAITS_FOR_CONSENT } from '../consent/consent-words';
+import {
+  DELETED_FROM_PARA,
+  WAITS_FOR_AGREEMENT,
+  WAITS_FOR_CONSENT,
+} from '../consent/consent-words';
 
 // Each said for more than one state, so written once.
 const WAITING_FOR_SIGNAL = 'Waiting for signal';
@@ -37,7 +41,7 @@ export const UPLOAD_WORDS = {
     toast: { online: ON_ITS_WAY, offline: SENDS_WHEN_ONLINE },
   },
   removed: {
-    card: { byEditor: 'Removed by an editor', byYou: ONLY_ON_PHONE },
+    card: { byEditor: 'Removed by an editor', byYou: ONLY_ON_PHONE, forGood: DELETED_FROM_PARA },
     toast: KEPT_ON_PHONE,
   },
   held: {

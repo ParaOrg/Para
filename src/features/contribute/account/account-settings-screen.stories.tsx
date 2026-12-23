@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { AccountSettingsScreen } from './account-settings-screen';
+import { AgreementRow } from './agreement-row';
 import { waitForHeadingFocus } from '../common/heading-focus-play';
 
 const meta = {
@@ -15,6 +16,16 @@ const meta = {
     isSaving: false,
     saveError: null,
     isPasswordChanged: false,
+    agreementRow: (
+      <AgreementRow
+        facts={{
+          state: 'agreed',
+          at: Date.UTC(2026, 11, 23, 3, 0, 0),
+          choices: { maySell: false, mayTrain: false },
+        }}
+        onOpen={fn()}
+      />
+    ),
     onRetry: fn(),
     onSave: fn(),
     onOpenChangePassword: fn(),

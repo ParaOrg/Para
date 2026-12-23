@@ -10,6 +10,7 @@ const SCREEN_VIEWS = {
   history: createHashView(SCREENS.history.hash),
   profile: createHashView(SCREENS.profile.hash),
   accountSettings: createHashView(SCREENS.accountSettings.hash),
+  agreement: createHashView(SCREENS.agreement.hash),
   changePassword: createHashView(SCREENS.changePassword.hash),
   deleteAccount: createHashView(SCREENS.deleteAccount.hash),
 };
@@ -19,6 +20,15 @@ type HashScreenName = keyof typeof SCREEN_VIEWS;
 /** Whether `screen` is showing, kept in the URL's hash, with the moves to and from it. */
 export function useScreenView(screen: HashScreenName): HashView {
   return SCREEN_VIEWS[screen]();
+}
+
+/** Account settings and the screens inside it: each shows in Account's place, with no toolbar. */
+export function useScreensInsideAccount(): readonly HashView[] {
+  const settings = useScreenView('accountSettings');
+  const agreement = useScreenView('agreement');
+  const changePassword = useScreenView('changePassword');
+  const deleteAccount = useScreenView('deleteAccount');
+  return [settings, agreement, changePassword, deleteAccount];
 }
 
 const RIDE_VIEW = createRideView();

@@ -17,7 +17,7 @@ interface ScreenRoute {
 /**
  * The contributor page's screens reached by the URL's hash: Record (also with no hash, see
  * RECORD_ADDRESS), Account, History and Account settings inside Account, a ride inside History, and
- * Change password and Delete account inside Account settings. A build with no accounts has History
+ * Your agreement, Change password and Delete account inside Account settings. A build with no accounts has History
  * as a tab of its own. A ride's hash carries its id after a slash: `#ride/<id>`.
  */
 export const SCREENS = {
@@ -28,6 +28,7 @@ export const SCREENS = {
   // Past History, short of Account settings: opened from History, it slides in from the right.
   ride: { hash: '#ride', order: 2.75 },
   accountSettings: { hash: '#account-settings', order: 3 },
+  agreement: { hash: '#agreement', order: 4 },
   changePassword: { hash: '#change-password', order: 4 },
   deleteAccount: { hash: '#delete-account', order: 4 },
 } as const satisfies Record<string, ScreenRoute>;

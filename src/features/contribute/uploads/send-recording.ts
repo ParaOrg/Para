@@ -9,8 +9,11 @@ import type { Recording } from '../storage/recording-schema';
 import { loadFixes, updateRecording } from '../storage/recording-store';
 
 export interface SendRecordingEvents {
-  /** The recording's account is no longer the one signed in: nothing was sent. */
-  onOwnerGone: () => void;
+  /**
+   * The recording's account is no longer the one signed in, or withdrew its consent on another
+   * phone: Para took nothing, and the recording waits.
+   */
+  onAccountChanged: () => void;
   /** Para refused the person check's token: a fresh check must come first. */
   onCheckRefused: () => void;
 }
@@ -22,7 +25,7 @@ export interface SendRecordingEvents {
  */
 export async function sendRecording(
   recording: Recording,
-  { onOwnerGone, onCheckRefused }: SendRecordingEvents,
+  { onAccountChanged, onCheckRefused }: SendRecordingEvents,
 ): Promise<UploadStatus> {
   try {
     const rows = await loadFixes(recording.id);
@@ -36,7 +39,7 @@ export async function sendRecording(
     if (!packed.ok) return { state: 'failed', ...FAILED[packed.reason] };
     const by = await currentIdentity();
     if (by === null || by !== recording.owner) {
-      onOwnerGone();
+      onAccountChanged();
       return { state: 'waiting' };
     }
     await uploadContribution(packed.payload);
@@ -47,6 +50,10 @@ export async function sendRecording(
   } catch (error) {
     if (!(error instanceof UploadError)) console.error('An upload failed.', error);
     const problem = problemOfError(error);
+    if (problem === 'withdrawn') {
+      onAccountChanged();
+      return { state: 'waiting' };
+    }
     if (problem !== 'check-failed') return { state: 'failed', ...FAILED[problem] };
     onCheckRefused();
     return { state: 'checking' };

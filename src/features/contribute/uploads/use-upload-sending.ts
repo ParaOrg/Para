@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { loadSendRecording } from './load-send-recording';
 import type { SendRecordingEvents } from './send-recording';
 import {
+  isDeletedForGood,
   isSentOnItsOwn,
   isTriedAgain,
   maySend,
@@ -60,7 +61,8 @@ export function useUploadSending({
   );
 
   function statusOf(recording: Recording): UploadStatus {
-    const status = overlay[recording.id] ?? storedUploadStatus(recording, isAvailable, gate);
+    const seen = isDeletedForGood(recording) ? undefined : overlay[recording.id];
+    const status = seen ?? storedUploadStatus(recording, isAvailable, gate);
     return statusUnderConsent(status, gate);
   }
 
