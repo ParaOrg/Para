@@ -1,5 +1,5 @@
 // The layers that draw only what is lit or marked, switched off as a whole
-// while nothing is (the cheap-phone plan, step 18, 2026-10-04): the lit
+// while nothing is: the lit
 // routes' casing and copy, their orange stretches, the hotspots' siblings and
 // stripes. src/features/routes/map/layer-switch.ts.
 //
@@ -163,16 +163,15 @@ test('twinsOf: each layer on the map, its type and its paint as it is, but the s
   ]);
 });
 
-test("a box's feature state for its mark is what the effect set before", () => {
-  // Before 2026-10-04, word for word: the mark, or 'none'.
-  const before = (state) => ({
-    lit: state === 'lit' || state === 'lit+sibling' || state === 'chosen',
-    sibling: state.includes('sibling'),
-    chosen: state === 'chosen',
-  });
-  for (const mark of ['lit', 'sibling', 'lit+sibling', 'chosen'])
-    assert.deepEqual(boxState(mark), before(mark), mark);
-  assert.deepEqual(boxState(undefined), before('none'));
+test("a box's flags for its mark: chosen is striped too, lit and sibling can be both, no mark is none", () => {
+  for (const [mark, lit, sibling, chosen] of [
+    ['lit', true, false, false],
+    ['sibling', false, true, false],
+    ['lit+sibling', true, true, false],
+    ['chosen', true, false, true],
+    [undefined, false, false, false],
+  ])
+    assert.deepEqual(boxState(mark), { lit, sibling, chosen }, mark);
 });
 
 test('MapLibre 6.7 draws nothing of a layer at 0, and at 1 as without it: the texture pass is for the values between', () => {

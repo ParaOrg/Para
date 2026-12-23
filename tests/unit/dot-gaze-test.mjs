@@ -1,6 +1,6 @@
-// The dot's gaze at what was just picked (src/features/locator/dot-gaze.ts, the
-// owner's ask of 2026-10-01): which way it gazes, where its eyes go for it,
-// where on the routes it gazes, and what the public map hands it to gaze at.
+// The dot's gaze at what was just picked (src/features/locator/dot-gaze.ts):
+// which way it gazes, where its eyes go for it, where on the routes it gazes,
+// and what the public map hands it to gaze at.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/dot-gaze-test.mjs
 import { test } from 'node:test';
@@ -13,8 +13,6 @@ import {
   gazeToward,
   nearestOnLines,
 } from '../../src/features/locator/dot-gaze.ts';
-import { placeKey } from '../../src/features/routes/model/places.ts';
-import { directionLine } from '../../src/features/routes/model/routes.ts';
 
 const here = [121.05, 14.7];
 const m = 1 / 111_320;
@@ -62,129 +60,114 @@ test('on the routes, the point nearest the dot, between their points too', () =>
 });
 
 // ------------------------------------------------- what the public map gazes at
-// gazeSubjects (2026-10-05): the subjects CommuterLocation hands the dot,
-// built as CommuterApp built them before the locator moved off it (the
-// cheap-phone plan, step 15) — that code, word for word but for its names,
-// is `before` here.
-function before(ride, stops, saved, locator) {
-  const nearestLit = (lines) => (locator.fix ? nearestOnLines(locator.fix.at, lines) : null);
-  const routesOf = (vs) => [...new Set(vs.map((v) => v.routeId))].sort().join() || null;
-  return [
-    { key: ride.pickedId, at: () => ride.pinAt },
-    {
-      key: stops.selected && placeKey(stops.selected),
-      at: () => stops.selected?.point.coordinates ?? null,
-    },
-    {
-      key: saved.selected?.routeId ?? null,
-      at: () => nearestLit(saved.selected ? [directionLine(saved.selected)] : []),
-    },
-    {
-      key: saved.highlight && `${saved.highlight.where}:${saved.highlight.from}`,
-      at: () => nearestLit(saved.litDirections.map(directionLine)),
-    },
-    {
-      key: routesOf(saved.candidates),
-      at: () => nearestLit(saved.litDirections.map(directionLine)),
-    },
-  ];
-}
 
-test("the public map's subjects: the same keys, gazed at the same places, as PublicMapApp's were", () => {
-  const line = (id, routeId, pts) => ({
-    id,
-    routeId,
-    reversed: false,
-    shape: { type: 'LineString', coordinates: pts },
-  });
-  const a = line('a1', 'A', [
-    [here[0] - 0.01, here[1] + 0.002],
-    [here[0] + 0.01, here[1] + 0.002],
-  ]);
-  const a2 = line('a2', 'A', [
-    [here[0] + 0.01, here[1] + 0.003],
-    [here[0] - 0.01, here[1] + 0.003],
-  ]);
-  const b = line('b1', 'B', [
-    [here[0] + 0.004, here[1] - 0.01],
-    [here[0] + 0.004, here[1] + 0.01],
-  ]);
-  const place = {
-    id: 's1',
-    kind: 'hintuan',
-    name: 'SM Fairview',
-    informal: null,
-    aliases: [],
-    point: { type: 'Point', coordinates: [here[0] + 0.001, here[1] - 0.001] },
-  };
-  const nothing = {
-    pickedId: null,
-    pinAt: null,
-    place: null,
-    trip: null,
-    highlight: null,
-    candidates: [],
-    litDirections: [],
-  };
-  const states = [
-    nothing,
-    { ...nothing, candidates: [b, a, a2], litDirections: [b, a, a2] },
-    {
-      ...nothing,
-      candidates: [a, b],
-      litDirections: [a],
-      highlight: { where: 'list', card: 'Tala', from: 'Tala', ids: ['a1'], livery: 'jeep' },
-    },
-    {
-      ...nothing,
-      place,
-      candidates: [],
-      litDirections: [a, b],
-      highlight: {
-        where: 'hotspot',
-        card: 'SM Fairview',
-        from: 'SM Fairview',
-        ids: ['a1'],
-        livery: 'blue',
-      },
-    },
-    { ...nothing, trip: a2, litDirections: [a2], candidates: [a, a2, b] },
-    {
-      ...nothing,
-      trip: a,
-      litDirections: [a],
+/** The point this many degrees east and north of `here`. */
+const at = (east, north) => [here[0] + east, here[1] + north];
+const line = (routeId, ...coordinates) => ({
+  id: `${routeId}-${coordinates.length}`,
+  routeId,
+  reversed: false,
+  shape: { type: 'LineString', coordinates },
+});
+// Route A runs past `here` to its north, one way and back; route B passes to its east.
+const aOut = line('A', at(-0.01, 0.002), at(0.01, 0.002));
+const aBack = line('A', at(0.01, 0.003), at(-0.01, 0.003));
+const b = line('B', at(0.004, -0.01), at(0.004, 0.01));
+const place = {
+  id: 's1',
+  kind: 'hintuan',
+  name: 'SM Fairview',
+  informal: null,
+  aliases: [],
+  point: { type: 'Point', coordinates: at(0.001, -0.001) },
+};
+const NOTHING = {
+  pickedId: null,
+  pinAt: null,
+  place: null,
+  trip: null,
+  highlight: null,
+  candidates: [],
+  litDirections: [],
+};
+const card = (where, name) => ({ where, card: name, from: 'Tala', ids: [], livery: 'jeep' });
+
+/** The five subjects, first wins: a hintuan on the trip card, a place, a trip, a card, a list. */
+const keysOf = (picks) => gazeSubjects({ ...NOTHING, ...picks }, here).map((s) => s.key);
+const HINTUAN = 0;
+const PLACE = 1;
+const TRIP = 2;
+const CARD = 3;
+const LIST = 4;
+
+test('each thing picked has its own key, in the order that wins; nothing picked has none', () => {
+  assert.deepEqual(keysOf({}), [null, null, null, null, null]);
+  assert.deepEqual(
+    keysOf({
       pickedId: 'h7',
-      pinAt: [here[0] + 0.002, here[1] + 0.002],
-    },
-  ];
-  for (const fix of [null, { at: here }, { at: [here[0] + 0.003, here[1] + 0.004] }]) {
-    for (const p of states) {
-      const old = before(
-        { pickedId: p.pickedId, pinAt: p.pinAt },
-        { selected: p.place },
-        {
-          selected: p.trip,
-          highlight: p.highlight,
-          candidates: p.candidates,
-          litDirections: p.litDirections,
-        },
-        { fix },
-      );
-      const now = gazeSubjects(p, fix?.at ?? null);
-      assert.deepEqual(
-        now.map((s) => s.key),
-        old.map((s) => s.key),
-      );
-      assert.deepEqual(
-        now.map((s) => s.at()),
-        old.map((s) => s.at()),
-      );
+      place,
+      trip: aBack,
+      highlight: card('list', 'Tala'),
+      candidates: [b],
+    }),
+    ['h7', 'sm fairview', 'A', 'list:Tala', 'B'],
+  );
+});
+
+test("a card's key tells the list from a hotspot's card, and one of a station's cards from the next", () => {
+  assert.equal(keysOf({ highlight: card('hotspot', 'Tala') })[CARD], 'hotspot:Tala');
+  assert.equal(keysOf({ highlight: card('hotspot', 'Tala MRT-7') })[CARD], 'hotspot:Tala MRT-7');
+});
+
+test('a list of routes is keyed by route, in any order, so SWITCH and a second direction are no pick', () => {
+  assert.equal(keysOf({ candidates: [b, aOut, aBack] })[LIST], 'A,B');
+  assert.equal(keysOf({ candidates: [aBack, b] })[LIST], 'A,B');
+});
+
+test('each subject is gazed at where it is, a route where it comes nearest the fix', () => {
+  const eastward = at(0.0035, 0.004);
+  for (const [subject, picks, fromHere, fromEastward] of [
+    [HINTUAN, { pickedId: 'h7', pinAt: at(0.002, 0.002) }, at(0.002, 0.002), at(0.002, 0.002)],
+    [PLACE, { place }, at(0.001, -0.001), at(0.001, -0.001)],
+    // The open trip's own line, whatever else is lit.
+    [TRIP, { trip: aBack, litDirections: [aBack, b] }, at(0, 0.003), at(0.0035, 0.003)],
+    // What is lit, the nearest of it: not all that is listed.
+    [
+      CARD,
+      { highlight: card('list', 'Tala'), litDirections: [aBack] },
+      at(0, 0.003),
+      at(0.0035, 0.003),
+    ],
+    [LIST, { candidates: [aOut, b], litDirections: [aOut, b] }, at(0, 0.002), at(0.004, 0.004)],
+    [LIST, { candidates: [aOut, b], litDirections: [b] }, at(0.004, 0), at(0.004, 0.004)],
+  ]) {
+    for (const [fix, want] of [
+      [here, fromHere],
+      [eastward, fromEastward],
+    ]) {
+      const got = gazeSubjects({ ...NOTHING, ...picks }, fix)[subject].at();
+      const off = Math.hypot(got[0] - want[0], got[1] - want[1]);
+      assert.ok(off < 1e-9, `subject ${subject} from ${fix}: ${got}, not ${want}`);
     }
   }
-  // Keyed by route: the list of A's two directions and B is "A,B", either way round.
-  assert.equal(gazeSubjects(states[1], here)[4].key, 'A,B');
+});
+
+test('with no fix a pin and a place are still somewhere, a route is not; nothing picked is nowhere', () => {
+  const all = {
+    pickedId: 'h7',
+    pinAt: at(0.002, 0.002),
+    place,
+    trip: aOut,
+    highlight: card('list', 'Tala'),
+    candidates: [aOut],
+    litDirections: [aOut],
+  };
   assert.deepEqual(
-    gazeSubjects(nothing, here).map((s) => s.key),
+    gazeSubjects(all, null).map((s) => s.at()),
+    [at(0.002, 0.002), at(0.001, -0.001), null, null, null],
+  );
+  assert.deepEqual(
+    gazeSubjects(NOTHING, here).map((s) => s.at()),
     [null, null, null, null, null],
   );
 });
