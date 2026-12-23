@@ -95,7 +95,7 @@ bad=$($PSQL -d "$DB" -qAt < anon-functions.sql)
 apply < ../migrations/20261022100000_backup_reader.sql
 [ "$(value "select has_table_privilege('backup_reader', 'public.stop_entry_point', 'select')")" = t ] \
   || fail 'the backup role cannot read stop_entry_point'
-# The studio already out: its list of hotspots reads every column of stop, its Edit a draft's payload.
+# The studio's own code: its list of hotspots reads every column of stop, its Edit a draft's payload.
 apply -c "update public.stop set bound = 'Northbound' where id = '$ROAD'" \
   -c "insert into public.stop_entry_point values ('$STATION', 1, 'Both', '$POINT')" \
   -c "insert into private.editor (user_id) values ('$OWNER')"
@@ -105,7 +105,7 @@ value "select json_agg(s) from public.stop s" | (cd "$ROOT" && node --experiment
     import { hotspotRowSchema } from './src/features/routes/model/hotspot-schema.ts';
     const rows = JSON.parse(readFileSync(0, 'utf8'));
     if (rows.length !== 2 || !rows.some((row) => row.bound === 'Northbound')) throw new Error('not the rows expected');
-    if (rows.some((row) => 'bound' in hotspotRowSchema.parse(row))) throw new Error('it kept the bound');
+    if (rows.some((row) => (hotspotRowSchema.parse(row).bound ?? null) !== row.bound)) throw new Error('it read another bound');
   ") || fail 'the studio cannot read a box with a bound'
 out=$($PSQL -d "$DB" -v ON_ERROR_STOP=1 -qAt -c 'set role authenticated' -c "set request.jwt.claim.sub = '$OWNER'" \
   -c "select count(*) from public.stop where public.unpublish('hotspot', id) ->> 'code' = 'unpublished'")
