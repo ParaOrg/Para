@@ -27,7 +27,6 @@ import type {
   Target,
 } from './drawing-types';
 import { removePoints } from './remove-points';
-import { toggled, withAdded } from './selection';
 import type { ReadHotspots } from './tap-point';
 import { useCursorLine } from './use-cursor-line';
 import { useDrawEvents } from './use-draw-events';
@@ -38,6 +37,7 @@ import { useHistory } from './use-history';
 import { useLineBorrowing } from './use-line-borrowing';
 import { usePointBar } from './use-point-bar';
 import { useRestCursor } from './use-rest-cursor';
+import { useSelection } from './use-selection';
 import { useSnapPreview } from './use-snap-preview';
 import { findUTurns } from './uturns';
 
@@ -49,7 +49,7 @@ import { findUTurns } from './uturns';
  * array arithmetic behind the edits drawing-edits.ts; Undo and Redo are
  * use-history.ts; the point bar's Delete, Put back and follow offer are
  * use-point-bar.ts, Extend's keep and the right-click's join
- * use-line-borrowing.ts; what it paints is the draw-*
+ * use-line-borrowing.ts; the points selected use-selection.ts; what it paints is the draw-*
  * layers (draw-layers.ts), fed by use-draw-rendering.ts; how the pointer
  * drives it is use-draw-events.ts, the router's answers use-gap-resolver.ts, and
  * the draft on this device draft.ts.
@@ -85,10 +85,6 @@ export function useDrawing(
   const [upload, setUpload] = useState<DrawnUpload | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
-  /** The points selected, ascending: one tapped or clicked, more with Shift or Ctrl/⌘. */
-  const [selected, setSelected] = useState<number[]>([]);
-  /** The point whose handles show: the one the mouse pressed, as a pen tool selects it. */
-  const [handlesAt, setHandlesAt] = useState<number | null>(null);
 
   // Map event handlers are registered once and must always see current state,
   // so every mutator updates these refs synchronously.
@@ -127,7 +123,8 @@ export function useDrawing(
     followRef.current = opts.onFollow;
     hotspotsRef.current = opts.hotspots;
   });
-  const selectedRef = useRef<number[]>([]);
+  const { selected, selectedRef, handlesAt, showHandlesAt, select, toggleSelect, selectAlso } =
+    useSelection();
   /** Every ref above, in one object: what the map's handlers and the drawing's parts read. */
   const drawRefs = useMemo(
     () => ({
@@ -145,14 +142,12 @@ export function useDrawing(
       pendingOut: pendingOutRef,
       holding: holdingRef,
     }),
-    [],
+    [selectedRef],
   );
 
   // The segments and the router's answers for them.
   const gaps = useGapResolver(drawRefs, setSegments);
   const { writeSegments, resolveGaps, isStandIn, markStandIn, settled, resumeWaiting } = gaps;
-
-  const showHandlesAt = useCallback((i: number | null) => setHandlesAt(i), []);
 
   /** Snap (false) or Draw (true) for the stretches to come; either leaves Move. */
   const setFreehand = useCallback((isStraight: boolean) => {
@@ -162,28 +157,6 @@ export function useDrawing(
 
   /** Move, where clicks select and drag but never add a point; or back to Snap | Draw. */
   const setMoving = useCallback((isMoving: boolean) => setMovingState(isMoving), []);
-
-  /** With Shift or Ctrl/⌘ (`isAdding`), the handles stay only on a point selected alone. */
-  const writeSelection = useCallback((next: number[], isAdding = false) => {
-    selectedRef.current = next;
-    setSelected(next);
-    if (isAdding) setHandlesAt((at) => (next.length === 1 && next[0] === at ? at : null));
-  }, []);
-  /** Point `i` selected alone, or (null) none. */
-  const select = useCallback(
-    (i: number | null) => writeSelection(i === null ? [] : [i]),
-    [writeSelection],
-  );
-  /** Shift+click or Ctrl/⌘+click: point `i` added to the selection, or taken out. */
-  const toggleSelect = useCallback(
-    (i: number) => writeSelection(toggled(selectedRef.current, i), true),
-    [writeSelection],
-  );
-  /** A Shift+drag or Ctrl/⌘+drag box: its points added to the selection. */
-  const selectAlso = useCallback(
-    (indices: readonly number[]) => writeSelection(withAdded(selectedRef.current, indices), true),
-    [writeSelection],
-  );
 
   // A point added or taken away moves every index after it, so a selection
   // lasts only while the drawing keeps its number of points.
