@@ -17,6 +17,7 @@ const hotspotDraftFieldsSchema = z.object({
     note: z.nullable(z.string()),
     area: polygonSchema,
     point: pointSchema,
+    line: z.optional(z.nullable(z.string())),
     bound: z.optional(z.nullable(boundSchema)),
   }),
   links: z.array(z.object({ route_variant_id: z.string() })),
@@ -34,21 +35,22 @@ export interface HotspotToEdit {
  * The hotspot as the editor's own draft of it has it, else as approved. A
  * save builds on the draft (draft-reads.ts hotspotDraftBase), so opening the
  * approved outline and names would save them over the draft's changes. The
- * station line is not edited here and stays the row's. A bound or entry points
- * the draft does not say, as one from before them, stay the row's too: saving
- * and publishing it leaves them. Another editor's draft
- * never reaches this: the card offers no Edit on it.
+ * station line is the draft's, none where it says none, as publishing it would
+ * have it. A bound or entry points the draft does not say, as one from before
+ * them, stay the row's: saving and publishing it leaves them. Another editor's
+ * draft never reaches this: the card offers no Edit on it.
  */
 export function hotspotToEdit(approved: HotspotRow, draft: DraftRow | null): HotspotToEdit {
   if (!draft) return { hotspot: approved, linkedDirectionIds: null };
   const { stop, links, entry_points: drafted } = hotspotDraftFieldsSchema.parse(draft.payload);
   const { bound: savedBound, entryPoints: savedPoints, ...saved } = approved;
-  const { bound = savedBound, ...columns } = stop;
+  const { bound = savedBound, line = null, ...columns } = stop;
   const entryPoints = drafted?.map(toEntryPoint) ?? savedPoints ?? [];
   return {
     hotspot: {
       ...saved,
       ...columns,
+      line,
       ...(bound ? { bound } : {}),
       ...(entryPoints.length > 0 ? { entryPoints } : {}),
     },

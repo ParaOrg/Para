@@ -80,6 +80,14 @@ test("a draft's bound and entry points are what Edit opens", () => {
   ]);
 });
 
+test('the station line set in a draft is what Edit opens, and so is one taken off', () => {
+  const lineOf = (saved, drafted) =>
+    hotspotToEdit({ ...approved, line: saved }, draftOf(stopOf({ line: drafted }), [])).hotspot
+      .line;
+  assert.equal(lineOf(null, 'EDSA-C'), 'EDSA-C');
+  assert.equal(lineOf('EDSA-C', null), null);
+});
+
 test('a draft from before them opens with the saved bound and entry points', () => {
   const saved = { ...approved, bound: 'Northbound', entryPoints: [{ bound: 'Both', at: [1, 1] }] };
   const { hotspot } = hotspotToEdit(saved, draftOf(stopOf(), []));
