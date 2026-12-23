@@ -15,6 +15,12 @@ const CONTACT_ADDRESS: string | null = null;
 
 const orWriteToUs = CONTACT_ADDRESS === null ? '' : `, or write to us at ${CONTACT_ADDRESS}`;
 
+/**
+ * Who answers for the data: Para's registered name and how to reach it, as whole sentences.
+ * TODO: null until the owner gives them; "Who is responsible" is drawn only then.
+ */
+const WHO_IS_RESPONSIBLE: string | null = null;
+
 export const CONSENT_TEXT = {
   title: 'Before you record',
   intro:
@@ -30,12 +36,19 @@ export const CONSENT_TEXT = {
     },
     {
       title: 'Who sees it',
-      text: 'Para’s editors see your name and rides. Only Para’s owner sees your email. The public map never names you.',
+      text: 'Para’s editors see your name and rides. Only Para’s owner sees your email and, if you give one, your phone number. The public map never names you.',
     },
     {
       title: 'How long',
-      text: 'We keep the exact points for 24 months. After that we keep only a cleaned line, the times and the waits at each hintuan, cut short at both ends and no longer linked to you. Routes drawn from your rides stay on the map.',
+      text: 'We keep the exact points for 24 months. After that we keep only a cleaned line, the times and the waits at each hintuan, cut short at both ends and no longer linked to you. Your account keeps your totals, such as rides and distance. Encrypted backups are kept for up to 60 days. Routes drawn from your rides stay on the map.',
     },
+    {
+      title: 'Where it is kept',
+      text: 'Supabase’s servers in Singapore, and an encrypted backup at Cloudflare.',
+    },
+    ...(WHO_IS_RESPONSIBLE === null
+      ? []
+      : [{ title: 'Who is responsible', text: WHO_IS_RESPONSIBLE }]),
     {
       title: 'Changed your mind?',
       text: `Go to Account settings and choose Withdraw consent${orWriteToUs}. Drawn routes stay. We stop all other uses, and we delete your rides if you ask.`,

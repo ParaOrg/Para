@@ -79,8 +79,22 @@ export const CouldNotKeep: Story = {
 /** With the policy's address known, its link follows the text. */
 export const WithPolicyLink: Story = { args: { policyUrl: 'https://example.com/privacy' } };
 
-/** A short, narrow phone: the text scrolls, and the tick and Agree stay in view. */
+/** A short, narrow phone: the text scrolls to its last choice, and the tick and Agree stay in view. */
 export const ShortPhone: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const isSeen = (element: HTMLElement) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      const drawn = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+      return element.contains(drawn);
+    };
+    const lastChoice = canvas.getByRole('checkbox', { name: CONSENT_TEXT.choices.mayTrain });
+    await expect(isSeen(lastChoice)).toBe(false);
+    lastChoice.scrollIntoView({ block: 'nearest' });
+    await expect(isSeen(lastChoice)).toBe(true);
+    await expect(isSeen(canvas.getByRole('checkbox', { name: CONSENT_TEXT.isAdult }))).toBe(true);
+    await expect(isSeen(canvas.getByRole('button', { name: CONSENT_TEXT.agree }))).toBe(true);
+  },
   decorators: [
     (Story) => (
       <div className="relative h-[560px] w-[360px] overflow-hidden bg-surface-secondary">
