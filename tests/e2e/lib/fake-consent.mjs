@@ -8,7 +8,7 @@
 //   fake.consents.get(id)          its answers, oldest first, as the table's rows
 //   fake.consentsGiven             each give_consent's arguments, in order
 //   fake.consentChanges            each other call's [function, arguments], in order
-//   fake.next.consentChange = 'lostAnswer'   the next of them is done, then its answer is lost
+//   fake.next.consentChange = 'offline'   the next of them fails as with no signal, nothing changed
 //   fake.hasConsentTable = false   as before the migration is applied: neither is there
 
 /** The text in force (consent-version.ts). */
@@ -94,7 +94,7 @@ function changeAnswer(fake, name, args, userId) {
 
 /**
  * The answer to a request about consent, `{ status, body }`, or null when it is about something
- * else; `isLost` when it never reaches the page. `userId` is who the request's token says is asking.
+ * else; `isOffline` when there is none to give. `userId` is who the request's token says is asking.
  */
 export function consentAnswer(fake, request, userId) {
   const url = new URL(request.url());
@@ -119,9 +119,9 @@ export function consentAnswer(fake, request, userId) {
   const args = request.postDataJSON() ?? {};
   if (change) {
     fake.consentChanges.push([change, args]);
-    const isLost = fake.next.consentChange === 'lostAnswer';
+    const isOffline = fake.next.consentChange === 'offline';
     delete fake.next.consentChange;
-    return { ...changeAnswer(fake, change, args, userId), isLost };
+    return isOffline ? { isOffline } : changeAnswer(fake, change, args, userId);
   }
   fake.consentsGiven.push(args);
   if (args.is_adult !== true) return failure('22023', 'not_adult');

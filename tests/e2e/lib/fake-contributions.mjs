@@ -643,7 +643,7 @@ export async function fakeContributions(page) {
     }
 
     const aboutConsent = consentAnswer(fake, request, userOf(request));
-    if (aboutConsent?.isLost) return route.abort('connectionreset');
+    if (aboutConsent?.isOffline) return route.abort('internetdisconnected');
     if (aboutConsent) return json(route, aboutConsent.status, aboutConsent.body);
 
     if (url.pathname === '/rest/v1/rpc/begin_claim' && method === 'POST') {
