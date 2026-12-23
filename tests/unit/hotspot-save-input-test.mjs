@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { hotspotColumns, hotspotLinks } from '../../src/features/studio/data/hotspot-save-input.ts';
-import { hintuansToCheck, owedLinks } from '../../src/features/studio/data/place-links.ts';
+import { owedLinks, placeToCheck } from '../../src/features/studio/data/place-links.ts';
 
 const ring = [
   [121.04, 14.7],
@@ -275,6 +275,11 @@ const savedLinks = (hotspots) =>
         h.bound,
       ).map((l) => ({ ...l, hotspotId: h.id })),
     );
+/** The boxes to look at once `id` is published among `hotspots`, having been `before`. */
+const toCheck = (id, before, hotspots) => {
+  const { check } = placeToCheck({ now: hotspots.find((h) => h.id === id), before }, hotspots);
+  return hotspots.filter((h) => check.includes(h.id));
+};
 const linkedTo = (links, id) => idsOf(links.filter((l) => l.hotspotId === id));
 
 test('a box with a bound is linked only to the directions going its way; the draft says it', () => {
@@ -307,8 +312,7 @@ test('a bound gives the direction that now skips the box to the other box of its
     ...savedLinks(bounded).filter((l) => l.hotspotId === 'Philcoa'),
   ];
   assert.deepEqual(linkedTo(saved, 'Underpass'), []);
-  const published = { id: 'Philcoa', before: box('Philcoa', [0, 0]) };
-  const hintuans = hintuansToCheck(published, bounded);
+  const hintuans = toCheck('Philcoa', box('Philcoa', [0, 0]), bounded);
   assert.deepEqual(hintuans.map((h) => h.id).sort(), ['Philcoa', 'Underpass']);
   const owed = owedLinks(hintuans, bounded, BOTH_WAYS, saved);
   assert.deepEqual(
@@ -334,7 +338,7 @@ test("the place's links are the same whichever box is saved first, and what each
       ...savedLinks(placeOf(null)).filter((l) => l.hotspotId !== id),
       ...savedLinks(bounded).filter((l) => l.hotspotId === id),
     ];
-    const hintuans = hintuansToCheck({ id, before: box(id, [0, 0]) }, bounded);
+    const hintuans = toCheck(id, box(id, [0, 0]), bounded);
     for (const owed of owedLinks(hintuans, bounded, BOTH_WAYS, links))
       links = [
         ...links.filter((l) => l.hotspotId !== owed.hotspot.id),
@@ -351,7 +355,7 @@ test('the bound taken off, the other box gives the direction back', () => {
     ...savedLinks(free).filter((l) => l.hotspotId === 'Philcoa'),
     ...savedLinks(placeOf('Northbound')).filter((l) => l.hotspotId === 'Underpass'),
   ];
-  const hintuans = hintuansToCheck({ id: 'Philcoa', before: placeOf('Northbound')[2] }, free);
+  const hintuans = toCheck('Philcoa', placeOf('Northbound')[2], free);
   assert.deepEqual(
     owedLinks(hintuans, free, BOTH_WAYS, saved).map((o) => [o.hotspot.id, o.links]),
     [['Underpass', []]],
@@ -361,14 +365,18 @@ test('the bound taken off, the other box gives the direction back', () => {
 test('a bounded box moved to another place by its name: both places are looked at', () => {
   const moved = [...placeOf('Northbound', { informal: 'Quezon Memorial' })];
   moved.push(box('Circle', [40, 0], { informal: 'Quezon Memorial' }));
-  const hintuans = hintuansToCheck({ id: 'Philcoa', before: placeOf('Northbound')[2] }, moved);
+  const hintuans = toCheck('Philcoa', placeOf('Northbound')[2], moved);
   assert.deepEqual(hintuans.map((h) => h.id).sort(), ['Circle', 'Philcoa', 'Underpass']);
 });
 
-test('with no bound at the place, no other box is looked at', () => {
-  const [, , philcoa] = placeOf(null);
-  assert.deepEqual(hintuansToCheck({ id: 'Philcoa', before: philcoa }, placeOf(null)), []);
-  assert.deepEqual(hintuansToCheck({ id: 'Philcoa', before: null }, placeOf(null)), []);
+test('with no bound at the place the published hintuan alone is looked at, and a box with no other never', () => {
+  const free = placeOf(null);
+  const idsToCheck = (id, before) => toCheck(id, before, free).map((h) => h.id);
+  assert.deepEqual(idsToCheck('Philcoa', free[2]), ['Philcoa']);
+  assert.deepEqual(idsToCheck('Philcoa', null), ['Philcoa']);
+  assert.deepEqual(idsToCheck('north-end', NORTH_END), []);
+  const lone = [box('Philcoa', [0, 0], { bound: 'Northbound' })];
+  assert.deepEqual(toCheck('Philcoa', null, lone), []);
 });
 
 test("another box's link to a route not on the map now is kept", () => {

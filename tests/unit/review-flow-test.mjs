@@ -44,8 +44,8 @@ test('Publish sends the draft revision on screen to publish_draft, in one call',
   );
 });
 test('a refused publish is the answer', async () => {
-  const { client } = fakeSupabase(() => ({
-    data: { code: 'revision_mismatch', current_revision: 5 },
+  const { client } = fakeSupabase((q) => ({
+    data: q.table === 'rpc' ? { code: 'revision_mismatch', current_revision: 5 } : [],
   }));
   setSupabase(client);
   const result = await runReviewCommand({ action: 'publish', draft });

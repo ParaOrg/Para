@@ -6,8 +6,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
-import { notifyBoxesLeft } from '../../src/features/studio/data/review-events.ts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { notifyPlaceChecked } from '../../src/features/studio/data/review-events.ts';
+import { setSupabase } from '../../src/features/studio/data/supabase.ts';
+import { useBoxesLeft } from '../../src/features/studio/panels/use-boxes-left.ts';
 import { useSaveFlow } from '../../src/features/studio/panels/use-save-flow.ts';
+import { fakeSupabase } from './fixtures/fake-supabase.mjs';
 
 // ------------------------------------------------------------ React in Node
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -61,36 +65,34 @@ test('a drawing that ends with its save panel open closes the panel; the next on
   await act(async () => root.unmount());
 });
 
-test('what a publish left at its place is said after its notice, until the next notice or a dismissal', async () => {
-  let flow;
+test('the boxes publishes left are kept until each is looked at again; Try again redoes them and says so', async () => {
+  let boxes;
+  let retried = 0;
   function Probe() {
-    flow = useSaveFlow({
-      isDrawing: true,
-      recoveryError: null,
-      cancelDrawing: noop,
-      reloadRoutes: noop,
-      reloadHotspots: noop,
-    });
+    boxes = useBoxesLeft(() => (retried += 1));
     return null;
   }
+  setSupabase(fakeSupabase(() => ({ data: [] })).client);
   const root = createRoot({ ...container });
-  await act(async () => root.render(h(Probe)));
-  const LEFT = 'Not updated: Underpass (has a draft).';
-  // Approve on a card says nothing of its own.
-  await act(async () => flow.setNotice('An older notice'));
-  await act(async () => notifyBoxesLeft(LEFT));
-  assert.equal(flow.toast.text, LEFT);
-  await act(async () => flow.onPublished());
-  assert.match(flow.toast.text, /^Published\. .* Not updated: Underpass/);
-  await act(async () => flow.setToast(null));
-  assert.equal(flow.toast, null);
-  await act(async () => notifyBoxesLeft(LEFT));
-  await act(async () => flow.setNotice('A newer notice'));
-  assert.equal(flow.toast.text, 'A newer notice');
-  // The next hotspot published leaves nothing: only its own notice.
-  await act(async () => notifyBoxesLeft(LEFT));
-  await act(async () => notifyBoxesLeft(null));
-  await act(async () => flow.onPublished());
-  assert.doesNotMatch(flow.toast.text, /Not updated/);
+  const client = new QueryClient();
+  await act(async () => root.render(h(QueryClientProvider, { client }, h(Probe))));
+  const box = (id, why) => ({ id, name: id, why, again: { check: [id], place: [id, 'other'] } });
+  const tell = (checked, left) =>
+    act(async () => notifyPlaceChecked({ checked, left, isRetry: false }));
+  const said = () => [boxes.left.map((b) => b.id), boxes.saying, boxes.isUpdated];
+
+  await tell(['A', 'B'], [box('A', 'failed'), box('B', 'draft')]);
+  assert.deepEqual(said(), [['A', 'B'], 1, false]);
+  // A publish at another place takes nothing back and says nothing again.
+  await tell(['C'], []);
+  assert.deepEqual(said(), [['A', 'B'], 1, false]);
+  await tell(['B'], []);
+  assert.deepEqual(said(), [['A'], 1, false]);
+  // Nothing is on the map now, so there is nothing left to write.
+  await act(async () => boxes.onRetry());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  assert.deepEqual(said(), [[], 2, true]);
+  assert.equal(retried, 1);
   await act(async () => root.unmount());
+  client.clear();
 });

@@ -32,6 +32,7 @@
 // suite that needs the map to move on before its next step. A direct update
 // of a draft changes it only for its maker, as draft_update does (RLS hides
 // the row, so the update matches none).
+import { isDeepStrictEqual } from 'node:util';
 
 const TABLES = [
   'contribution',
@@ -385,10 +386,12 @@ export function draftWorkflow(tables, { newId, fill, now }) {
     } else {
       const { stop, links, entry_points: points } = d.payload;
       const row = tables.stop.find((x) => x.id === d.subject_id);
-      if (row) bump(Object.assign(row, stop));
+      // A column the payload leaves out is cleared; only the bound stays.
+      const columns = { line: null, note: null, informal: null, area: null, ...stop };
+      if (row) bump(Object.assign(row, columns));
       else
         tables.stop.push(
-          fill('stop', { id: d.subject_id, ...stop, status: 'approved', revision: 1 }),
+          fill('stop', { id: d.subject_id, ...columns, status: 'approved', revision: 1 }),
         );
       // 20261223100000: left out, they stay, as a bound left out of `stop` does above.
       if (points)
@@ -422,6 +425,28 @@ export function draftWorkflow(tables, { newId, fill, now }) {
     if (bound && line !== null && line !== 'EDSA-C') return true;
     const fits = ENTRY_BOUNDS[line] ?? [];
     return (points ?? entryPointsOf(id)).some((e) => !fits.includes(e.bound));
+  };
+
+  /**
+   * The links Keep my draft leaves a hotspot's draft with (20261223100000's refresh_draft_base):
+   * the box's as they are now where its outline, line and bound are the draft's too, a terminal's
+   * ticks staying the draft's own; else the draft's.
+   */
+  const keptLinksOf = ({ payload: { stop, links } }, live) => {
+    const isSame =
+      isDeepStrictEqual(stop.area ?? null, live.area ?? null) &&
+      (stop.line ?? null) === (live.line ?? null) &&
+      (!('bound' in stop) || (stop.bound ?? null) === (live.bound ?? null));
+    if (!isSame) return links;
+    const isIkot = ({ route_variant_id: id }) => {
+      const direction = tables.route_variant.find((v) => v.id === id);
+      return tables.route.find((r) => r.id === direction?.route_id)?.is_loop === true;
+    };
+    const now = tables.route_stop
+      .filter((l) => l.stop_id === live.id)
+      .map(({ route_variant_id, stop_sequence }) => ({ route_variant_id, stop_sequence }));
+    if (stop.kind !== 'terminal') return now;
+    return [...links.filter((l) => !isIkot(l)), ...now.filter(isIkot)];
   };
 
   /** A row's whole state as a draft's payload v1, as draft_published's private.payload_of builds it. */
@@ -521,6 +546,15 @@ export function draftWorkflow(tables, { newId, fill, now }) {
           status: 200,
           body: { code: 'revision_mismatch', current_revision: kept.revision },
         };
+      if (kept.is_new) return { status: 200, body: { code: 'subject_exists' } };
+      const live = (kept.kind === 'route' ? tables.route : tables.stop).find(
+        (x) => x.id === kept.subject_id,
+      );
+      if (!live) return { status: 200, body: { code: 'subject_gone' } };
+      if (live.revision !== body.p_base_revision)
+        return { status: 200, body: { code: 'conflict', current_revision: live.revision } };
+      if (kept.kind === 'hotspot')
+        kept.payload = { ...kept.payload, links: keptLinksOf(kept, live) };
       Object.assign(kept, {
         base_revision: body.p_base_revision,
         revision: kept.revision + 1,

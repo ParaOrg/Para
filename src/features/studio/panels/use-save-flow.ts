@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import type { SaveToast } from './save-toasts';
 import { DRAFTED } from '../data/draft-save';
 import { reviewMessage } from '../data/review-commands';
-import { subscribeBoxesLeft } from '../data/review-events';
 
 /** What the toast says once a route is unpublished. */
 const UNPUBLISHED = 'Unpublished. It leaves the public map at the next publish.';
@@ -41,27 +40,9 @@ export function useSaveFlow({
   // notice, since the user is plainly signed out and can ask for another. The
   // link is read once, on arrival, so its error is known before this mounts
   // and never comes later.
-  const [said, setSaid] = useState<SaveToast | null>(() =>
+  const [toast, setToast] = useState<SaveToast | null>(() =>
     recoveryError ? { text: `Reset link problem: ${recoveryError}` } : null,
   );
-  // What the last hotspot published left to do at its place (place-publish.ts), heard before the
-  // press that published it settles, on whichever card or panel it was: said after its notice.
-  const [boxesLeft, setBoxesLeft] = useState<string | null>(null);
-  useEffect(
-    () =>
-      subscribeBoxesLeft((message) => {
-        setBoxesLeft(message);
-        if (message !== null) setSaid(null);
-      }),
-    [],
-  );
-  const toast: SaveToast | null =
-    boxesLeft === null ? said : { text: said ? `${said.text} ${boxesLeft}` : boxesLeft };
-  // A newer notice, or a dismissal, takes what was left with it.
-  const setToast = (next: SaveToast | null) => {
-    setBoxesLeft(null);
-    setSaid(next);
-  };
   const setNotice = (text: string | null) => setToast(text === null ? null : { text });
 
   // A save is a draft, so nothing on the map is read again.
@@ -77,7 +58,7 @@ export function useSaveFlow({
     cancelDrawing();
     void reloadRoutes();
     void reloadHotspots();
-    setSaid({ text: reviewMessage({ code: 'approved' }) });
+    setNotice(reviewMessage({ code: 'approved' }));
   };
 
   // A route unpublished: it leaves the map, so both are read again.

@@ -17,29 +17,43 @@ import { linksThrough } from './hotspots-geometry';
  * one when the bound goes. Pure: place-publish.ts reads and writes.
  */
 
-/** A box just published, and its names and bound as they were; null for one not on the map before. */
+/** What a box's place, and its part in the place's links, are read from. */
+export interface PlaceBox extends Pick<Hotspot, 'id' | 'name' | 'informal' | 'kind'>, Bounded {}
+
+/** A box just published, as it is now and as it was; null for one that had no row. */
 export interface PublishedBox {
-  id: string;
-  before: (Pick<Hotspot, 'name' | 'informal'> & Bounded) | null;
+  now: PlaceBox;
+  before: PlaceBox | null;
+  /** Whether a bound may have been taken off that `before` does not show: its publish's answer was lost. */
+  mayHaveLostBound?: boolean;
+}
+
+/** Which boxes' links to work out again, and every box of their place, by id. */
+export interface PlaceCheck {
+  check: string[];
+  place: string[];
 }
 
 /**
- * The hintuans whose links the publish may change: those of the box's place,
- * and of the place it left when its name changed. None where no box says its
- * bound, or did: nothing is then written but the box itself. A terminal's are
- * an editor's ticks and the ikots through it, which no other box changes. The
- * published box is among them, for a draft worked out before another box of
- * the place was published.
+ * What to look at once a box is published, `others` being the boxes on the
+ * map. Where a box of its place says its bound, or this one did: every hintuan
+ * of the place, and of the place it left when its name changed. Where none
+ * does: the published box alone, whose draft may be from before a bound at the
+ * place went. A place of one box has nothing to look at. A terminal's links
+ * are an editor's ticks and the ikots through it, which no other box changes.
  */
-export function hintuansToCheck(
-  { id, before }: PublishedBox,
-  hotspots: readonly HotspotRow[],
-): HotspotRow[] {
-  const now = hotspots.find((h) => h.id === id);
-  const places = new Set([before, now].flatMap((box) => (box ? [placeKey(box)] : [])));
-  const boxes = hotspots.filter((h) => places.has(placeKey(h)));
-  if (!before?.bound && !boxes.some((h) => h.bound)) return [];
-  return boxes.filter((h) => h.kind === 'hintuan' && h.area);
+export function placeToCheck(
+  { now, before, mayHaveLostBound = false }: PublishedBox,
+  others: readonly PlaceBox[],
+): PlaceCheck {
+  const places = new Set([now, ...(before ? [before] : [])].map(placeKey));
+  const rest = others.filter((box) => box.id !== now.id && places.has(placeKey(box)));
+  const boxes = [now, ...rest];
+  const place = boxes.map((box) => box.id);
+  if (rest.length === 0) return { check: [], place };
+  const hasBound = mayHaveLostBound || !!before?.bound || boxes.some((box) => box.bound);
+  const looked = hasBound ? boxes : [now];
+  return { check: looked.filter((box) => box.kind === 'hintuan').map((box) => box.id), place };
 }
 
 /** A hintuan whose saved links are not what the rule gives, and every link it should have. */

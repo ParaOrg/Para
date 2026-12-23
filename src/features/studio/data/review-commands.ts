@@ -1,7 +1,6 @@
 import { OTHER_EDITOR_DISCARD_DAYS, discardWaitMessage } from './draft-discard';
 import { discardDraft, publishDraft } from './drafts';
 import { publishHotspotDraft } from './place-publish';
-import { notifyBoxesLeft } from './review-events';
 import type { DraftRow, ReviewResult } from './review-schema';
 
 export type ReviewAction = 'discard' | 'publish';
@@ -14,12 +13,10 @@ export interface ReviewCommand {
 /**
  * Every operation carries the draft revision the editor actually read, so
  * Publish publishes the draft on screen and nothing saved since. A hotspot's
- * publish writes the other boxes of its place too, where a bound changes them.
+ * publish looks at its place's links too (place-publish.ts).
  */
 export async function runReviewCommand({ action, draft }: ReviewCommand): Promise<ReviewResult> {
   if (action === 'discard') return discardDraft(draft.id, draft.revision);
-  // What an earlier publish left is not this one's to say.
-  notifyBoxesLeft(null);
   if (draft.kind === 'hotspot') return publishHotspotDraft(draft);
   return publishDraft(draft.id, draft.revision);
 }

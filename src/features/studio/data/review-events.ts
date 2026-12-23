@@ -1,5 +1,7 @@
+import type { PlaceTold } from './boxes-left';
+
 const changes = new EventTarget();
-const boxesLeft = new Set<(message: string | null) => void>();
+const placeListeners = new Set<(told: PlaceTold) => void>();
 
 export function notifyReviewChange(): void {
   changes.dispatchEvent(new Event('change'));
@@ -10,14 +12,14 @@ export function subscribeReviewChanges(onChange: () => void): () => void {
   return () => changes.removeEventListener('change', onChange);
 }
 
-/** A hotspot was published: what its place's other boxes still need (boxes-left.ts), null for nothing. */
-export function notifyBoxesLeft(message: string | null): void {
-  for (const hear of boxesLeft) hear(message);
+/** The other boxes of a place were looked at after a publish there (place-publish.ts). */
+export function notifyPlaceChecked(told: PlaceTold): void {
+  for (const hear of placeListeners) hear(told);
 }
 
-export function subscribeBoxesLeft(hear: (message: string | null) => void): () => void {
-  boxesLeft.add(hear);
+export function subscribePlaceChecked(hear: (told: PlaceTold) => void): () => void {
+  placeListeners.add(hear);
   return () => {
-    boxesLeft.delete(hear);
+    placeListeners.delete(hear);
   };
 }

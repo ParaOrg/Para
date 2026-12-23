@@ -24,12 +24,14 @@ export const hotspotsOfRows = (rows: readonly unknown[]): HotspotRow[] =>
     'hotspot',
   );
 
-/** Every `stop` row on the map with its entry points, as the table has them now: never a read begun before. */
-export async function readHotspotRows(client: StudioClient): Promise<unknown[]> {
+/** Every `stop` row on the map with its entry points, or those of `ids`, as the table has them now: never a read begun before. */
+export async function readHotspotRows(
+  client: StudioClient,
+  ids?: readonly string[],
+): Promise<unknown[]> {
+  const query = () => client.from('stop').select(`*, ${ENTRY_POINTS_SELECT}`, { count: 'exact' });
   const rows = await readAll<unknown>((from, to) =>
-    client
-      .from('stop')
-      .select(`*, ${ENTRY_POINTS_SELECT}`, { count: 'exact' })
+    (ids ? query().in('id', ids) : query())
       .order('created_at', { ascending: false })
       .order('id')
       .range(from, to),
