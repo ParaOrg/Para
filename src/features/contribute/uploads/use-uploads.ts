@@ -8,8 +8,6 @@ import { useUploadsStillThere } from './use-uploads-still-there';
 import { accountKeys } from '../api/account-keys';
 import { canUpload } from '../api/contribute-config';
 import { turnstileSiteKey } from '../api/env';
-import { currentIdentity } from '../api/upload-contribution';
-import { UploadError } from '../api/upload-problem';
 import type { Recording } from '../storage/recording-schema';
 
 export interface Uploads {
@@ -42,27 +40,17 @@ export function useUploads(saved: readonly Recording[], gate: UploadGate): Uploa
   const tokenRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
 
-  /**
-   * The identity a send goes under: `owner`, the recording's own account, or none. Asked as it
-   * goes, since the session may have changed under this page: gone (the account deleted, or signed
-   * out on another phone), or another account's by a sign-in in another tab. The page then asks who
-   * is signed in again, and the recording waits on the phone.
-   */
-  async function identityForUpload(owner: string | undefined): Promise<string | null> {
-    const known = await currentIdentity();
-    if (known !== null && known === owner) return known;
-    void queryClient.invalidateQueries({ queryKey: accountKeys.session() });
-    throw new UploadError('signed-out', 'The account of this recording is not signed in now.');
-  }
-
   const sending = useUploadSending({
     saved,
     gate,
     isAvailable,
-    identityForUpload,
-    onCheckNeeded: (isRefused) => {
-      if (isRefused) setCheckRound((round) => round + 1);
-      setIsCheckNeeded(true);
+    events: {
+      // The page asks who is signed in again, and the recording waits on the phone.
+      onOwnerGone: () => void queryClient.invalidateQueries({ queryKey: accountKeys.session() }),
+      onCheckRefused: () => {
+        setCheckRound((round) => round + 1);
+        setIsCheckNeeded(true);
+      },
     },
   });
   const { statusOf } = sending;

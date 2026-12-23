@@ -93,7 +93,6 @@ const CASES = [
 const FAILED_CARDS = {
   offline: ['quiet', 'Waiting for signal'],
   'day-cap': ['quiet', '20 recordings sent today'],
-  'signed-out': ['quiet', 'Signed out'],
   'not-accepting': ['quiet', "Para isn't taking uploads now"],
   refused: ['retry', 'Tap retry upload'],
   blocked: ['retry', 'Tap retry upload'],

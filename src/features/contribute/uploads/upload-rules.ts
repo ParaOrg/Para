@@ -1,4 +1,3 @@
-import { FAILED } from './upload-failures';
 import type { UploadGate, UploadStatus } from './upload-state';
 import { isEarlierRecording } from '../consent/consent-version';
 import type { Recording } from '../storage/recording-schema';
@@ -37,14 +36,6 @@ const goesUnasked = (recording: Recording, gate: UploadGate): boolean =>
 /** Whether this recording is sent without being asked for. */
 export function isSentOnItsOwn(recording: Recording, gate: UploadGate): boolean {
   return maySend(recording, gate) && goesUnasked(recording, gate);
-}
-
-/** Whether this visit's status came of the gate, not of the send: open again, it goes. */
-export function isStoppedByGate(status: UploadStatus): boolean {
-  return (
-    status.state === 'waiting' ||
-    (status.state === 'failed' && status.brief === FAILED['signed-out'].brief)
-  );
 }
 
 /** Whether this visit's status, if there is one, may pass by itself: it is tried again. */

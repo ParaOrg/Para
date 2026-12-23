@@ -58,7 +58,10 @@ test('a recording made before the current consent goes on its own only when the 
   assert.equal(isSentOnItsOwn(earlier, consented), false);
   assert.equal(isSentOnItsOwn(earlier, { ...consented, earlier: 'keep' }), false);
   assert.equal(isSentOnItsOwn(earlier, { ...consented, earlier: 'send' }), true);
-  assert.equal(isSentOnItsOwn({ id: 'ride-x', owner: 'ana' }, { ...consented, earlier: 'send' }), true);
+  assert.equal(
+    isSentOnItsOwn({ id: 'ride-x', owner: 'ana' }, { ...consented, earlier: 'send' }),
+    true,
+  );
 });
 
 test('the stored mark says an upload arrived or was removed, whatever the page can do', () => {
@@ -146,7 +149,7 @@ test('an upload error stands for its own problem, and anything else for no signa
 
 test('every failure has a sentence and a brief reason, and only passing ones are tried again', () => {
   const retried = Object.keys(FAILED).filter((reason) => FAILED[reason].willRetry);
-  assert.deepEqual(retried.sort(), ['day-cap', 'not-accepting', 'offline', 'signed-out']);
+  assert.deepEqual(retried.sort(), ['day-cap', 'not-accepting', 'offline']);
   for (const failure of Object.values(FAILED)) {
     assert.ok(failure.message.length > 0 && failure.brief.length > 0);
   }

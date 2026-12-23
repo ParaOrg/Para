@@ -10,14 +10,7 @@
  *   its settings turn uploads away. Tried again later.
  */
 export type UploadProblem =
-  | 'offline'
-  | 'day-cap'
-  | 'refused'
-  | 'blocked'
-  | 'check-failed'
-  | 'unavailable'
-  | 'not-accepting'
-  | 'signed-out';
+  'offline' | 'day-cap' | 'refused' | 'blocked' | 'check-failed' | 'unavailable' | 'not-accepting';
 
 export class UploadError extends Error {
   readonly problem: UploadProblem;

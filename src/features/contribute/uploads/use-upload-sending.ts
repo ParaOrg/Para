@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
-import { loadPacking } from './packing/load-packing';
-import { FAILED, problemOfError } from './upload-failures';
+import { loadSendRecording } from './load-send-recording';
+import type { SendRecordingEvents } from './send-recording';
 import {
   isSentOnItsOwn,
-  isStoppedByGate,
   isTriedAgain,
   maySend,
   statusUnderConsent,
@@ -12,21 +11,13 @@ import {
 } from './upload-rules';
 import type { UploadGate, UploadStatus } from './upload-state';
 import { useSendAgain } from './use-send-again';
-import { loadContributionRequests } from '../api/load-contribution-requests';
-import { UploadError } from '../api/upload-problem';
-import { sentConsentVersion } from '../consent/consent-version';
-import { fixOfRow } from '../recorder/recording-fixes';
 import type { Recording } from '../storage/recording-schema';
-import { loadFixes, updateRecording } from '../storage/recording-store';
 
 interface UploadSendingOptions {
   saved: readonly Recording[];
   gate: UploadGate;
   isAvailable: boolean;
-  /** The identity a send for `owner` goes under, or null while the person check must come first. */
-  identityForUpload: (owner: string | undefined) => Promise<string | null>;
-  /** Hears that a send waits on the person check; `isRefused` when its token was refused. */
-  onCheckNeeded: (isRefused: boolean) => void;
+  events: SendRecordingEvents;
 }
 
 export interface UploadSending {
@@ -50,8 +41,7 @@ export function useUploadSending({
   saved,
   gate,
   isAvailable,
-  identityForUpload,
-  onCheckNeeded,
+  events,
 }: UploadSendingOptions): UploadSending {
   const [overlay, setOverlay] = useState<Record<string, UploadStatus>>({});
   const inFlight = useRef(new Set<string>());
@@ -84,43 +74,12 @@ export function useUploadSending({
     inFlight.current.add(recording.id);
     setStatus(recording.id, { state: 'uploading' });
     try {
-      const rows = await loadFixes(recording.id);
-      // Not fetched (offline before the worker kept them): the catch takes it as no signal.
-      const [{ packRecording }, { uploadContribution }] = await Promise.all([
-        loadPacking(),
-        loadContributionRequests(),
-      ]);
-      const packed = packRecording(
-        recording,
-        rows.map(fixOfRow),
-        // Sent under the terms it was made with, never under later ones.
-        sentConsentVersion(recording.consentVersion),
-        Date.now(),
-      );
-      if (!packed.ok) {
-        setStatus(recording.id, { state: 'failed', ...FAILED[packed.reason] });
-        return;
-      }
-      const by = await identityForUpload(recording.owner);
-      if (!by) {
-        onCheckNeeded(false);
-        setStatus(recording.id, { state: 'checking' });
-        return;
-      }
-      await uploadContribution(packed.payload);
-      const mark = { state: 'uploaded', at: Date.now(), by } as const;
-      // The answer arrived; if keeping the mark fails, the next send answers 'already saved'.
-      await updateRecording(recording.id, (stored) => ({ ...stored, upload: mark }));
-      setStatus(recording.id, { ...mark });
+      const { sendRecording } = await loadSendRecording();
+      setStatus(recording.id, await sendRecording(recording, events));
     } catch (error) {
-      if (!(error instanceof UploadError)) console.error('An upload failed.', error);
-      if (problemOfError(error) === 'check-failed') {
-        // The token was refused: a fresh check, then this one waits on it again.
-        onCheckNeeded(true);
-        setStatus(recording.id, { state: 'checking' });
-      } else {
-        setStatus(recording.id, { state: 'failed', ...FAILED[problemOfError(error)] });
-      }
+      // Its code could not be fetched: no signal, so it waits for it.
+      console.warn('The code that sends a recording did not load.', error);
+      setStatus(recording.id, { state: 'waiting' });
     } finally {
       inFlight.current.delete(recording.id);
     }
@@ -149,7 +108,7 @@ export function useUploadSending({
     for (const recording of saved) {
       const shown = overlayRef.current[recording.id];
       const mayGo = shown
-        ? isStoppedByGate(shown) && maySend(recording, gate)
+        ? shown.state === 'waiting' && maySend(recording, gate)
         : recording.upload === undefined && isSentOnItsOwn(recording, gate);
       if (mayGo) void send(recording);
     }

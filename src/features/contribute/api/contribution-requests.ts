@@ -4,9 +4,23 @@ import { callRpc } from './call-rpc';
 import type { ContributionPayload } from './contribution-payload-schema';
 import { requireClient } from './require-client';
 import { answerError } from './upload-contribution';
-import { UploadError } from './upload-problem';
+import { UploadError, signInProblemOf } from './upload-problem';
 
 const saveAnswerSchema = z.enum(['saved', 'already saved']);
+
+/**
+ * The phone's identity now, or null when no one is signed in. A session that could not be renewed
+ * for want of signal (an expired token, offline) is no answer, not no session: that throws as
+ * offline, so a send waits for the signal rather than saying the account is signed out.
+ */
+export async function currentIdentity(): Promise<string | null> {
+  const client = await requireClient();
+  const { data, error } = await client.auth.getSession();
+  if (error && signInProblemOf(error) === 'offline') {
+    throw new UploadError('offline', `The session could not be renewed: ${error.message}`);
+  }
+  return data.session?.user.id ?? null;
+}
 
 /**
  * Sends one recording. Safe to repeat: the database keys it by the id the phone
