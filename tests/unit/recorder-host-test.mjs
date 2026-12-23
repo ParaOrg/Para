@@ -140,7 +140,8 @@ const { accountKeys } = await import('../../src/features/contribute/api/account-
 // Here before the page asks for it, so an answer never comes after its page has closed.
 const { settleConsent } = await import('../../src/features/contribute/consent/settle-consent.ts');
 await import('../../src/features/contribute/api/forget-other-accounts.ts');
-const { putRecording } = await import('../../src/features/contribute/storage/recording-store.ts');
+const { putRecording, updateRecording } =
+  await import('../../src/features/contribute/storage/recording-store.ts');
 const { checkUploads } = await import('../../src/features/contribute/uploads/check-uploads.ts');
 const { useHeldChoices } =
   await import('../../src/features/contribute/account/use-held-choices.ts');
@@ -1790,6 +1791,22 @@ test('a ride with no owner that this account sent is asked about too, and known 
   const marked = await checkUploads();
   assert.deepEqual([...marked.keys()], [unowned(1).id]);
   assert.deepEqual(uploadsAsked, [[unowned(1).id]], 'and not about another’s');
+});
+
+test('an upload is known gone though the phone’s clock was put back, and one landing as Para is asked is not', async () => {
+  const ahead = { ...uploaded(ACCOUNT.id), at: Date.now() + 3_600_000 };
+  await putRecording(unowned(1, { owner: ACCOUNT.id, upload: ahead }));
+  await putRecording(unowned(2, { owner: ACCOUNT.id }));
+  const letGo = hold('uploads');
+  const check = checkUploads();
+  await settled();
+  await updateRecording(unowned(2).id, (ride) => ({ ...ride, upload: uploaded(ACCOUNT.id) }));
+  letGo();
+  assert.deepEqual([...(await check)], [[unowned(1).id, { state: 'removed', byEditor: true }]]);
+  assert.deepEqual(
+    rides().map(({ upload }) => upload.state),
+    ['removed', 'uploaded'],
+  );
 });
 
 test('Para is asked about this phone’s own rides, some at a time; with any left unanswered none is marked', async () => {
