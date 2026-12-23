@@ -264,7 +264,9 @@ const shot = (name) =>
   process.env.PARA_SHOTS
     ? page.screenshot({ path: `${process.env.PARA_SHOTS}/${name}.png` })
     : null;
-const writes = () => db.log.filter((r) => r.method !== 'GET' && r.method !== 'HEAD');
+// am_i_editor is asked by POST as the page opens, and writes nothing.
+const writes = () =>
+  db.log.filter((r) => r.method !== 'GET' && r.method !== 'HEAD' && r.table !== 'am_i_editor');
 
 // -------------------------------------------------------- Block, Unblock
 await open('SM Fairview to Cubao');
@@ -679,9 +681,15 @@ check(
 );
 await page.reload({ waitUntil: 'load' });
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 30000 });
+const reloaded = {
+  isHintShown: await hint.isVisible(),
+  isRefused: await isSaveRefused(),
+  written: writes().length - beforeRefusal,
+};
 check(
   '  nor after a reload, which keeps the drawing and that it is from an upload',
-  (await hint.isVisible()) && (await isSaveRefused()) && writes().length === beforeRefusal,
+  reloaded.isHintShown && reloaded.isRefused && reloaded.written === 0,
+  JSON.stringify(reloaded),
 );
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();
