@@ -23,7 +23,8 @@ const NO_LAYERS: readonly string[] = [];
  * The route cards' shared state, for the public map and the studio: the route list, a
  * hotspot's card and the trip opened from either (useCardStack), the camera with them
  * (useCardCamera), what the lit routes wear (useLitRides), the open trip's timeline and a loop's
- * tip, and what Back, Escape and the empty map tapped close. RouteCardLayer draws it.
+ * tip, and what Back, Escape and the empty map tapped close. RouteCardLayer draws it. The public
+ * map leaves a trip its own way (usePublicRouteCards).
  *
  * The page calls it before its own useTurn: the cards' camera (useCardCamera) then moves before
  * the locator's camera, which runs at the page's turn after it (commit-turn.ts) and so moves last.

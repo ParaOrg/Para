@@ -31,7 +31,7 @@ export interface OpenTrip<V extends Direction, S extends Hotspot> {
    * "Other routes": that route's trip in this one's place, back to what this one was picked from.
    */
   otherRoute: Camera<V, S>['otherRoute'];
-  /** The trip's ‹ or ✕: back to what it was picked from, or everything closed. */
+  /** Back to what the trip was picked from, or everything closed: Escape, and the page's own ways. */
   leaveTrip: () => void;
   /** A row or an end picked, and a ride's start set or removed; null where ride picking is off. */
   picking: {

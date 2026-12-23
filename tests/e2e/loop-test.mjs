@@ -22,7 +22,7 @@
 // the loop's line under it, and what needs the card skips.
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
-import { BASE, bareStyle, emptyMapPoint, harness } from './lib/harness.mjs';
+import { BASE, bareStyle, harness, tripBack } from './lib/harness.mjs';
 
 const NO_TILES = !!process.env.PARA_NO_TILES;
 const { check, tally } = harness();
@@ -289,16 +289,14 @@ const bareCircles = (page) =>
 const near = (value, metres) => Math.abs(value - metres / 1000) <= 0.16;
 /** A click on a row the sheet has scrolled out of the screen: the button's own handler, as a tap would reach it. */
 const press = (locator) => locator.evaluate((el) => el.click());
-// The trip closed as a commuter closes it: it has no ✕ (the owner, 2026-11-21), so a finger on the
-// empty map, until nothing it was opened over (a list of the routes sharing its end) is left.
+// The trip closed as a commuter closes it: the back button, and Escape for what it was opened over,
+// until nothing is left.
 const closeTrip = async (page) => {
   const open = page.locator(
     '[data-testid="card"]:not([hidden]), [data-testid="chooser"]:not([hidden])',
   );
   for (let i = 0; i < 3 && (await open.count()) > 0; i++) {
-    // At full height no map shows to tap: Escape then, which leaves a trip as the empty map does.
-    const at = await emptyMapPoint(page);
-    if (at) await page.touchscreen.tap(at.x, at.y);
+    if ((await tripBack(page).count()) > 0) await tripBack(page).tap();
     else await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
   }

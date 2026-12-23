@@ -47,3 +47,21 @@ export const InTheTopLeftCorner: Story = {
     }
   },
 };
+
+/** Beside an open trip's back button, which takes the corner: 12 right of its 48. */
+export const BesideABackButton: Story = {
+  args: { corner: 'top-left', isDocked: true },
+  decorators: [
+    (Story) => (
+      <div className="contents [--trip-back:3.75rem]">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const host = canvasElement.querySelector('[data-dock-host]')?.getBoundingClientRect();
+    const button = within(canvasElement).getByRole('button').getBoundingClientRect();
+    await expect(Math.round(button.left - (host?.left ?? 0))).toBe(76);
+    await expect(Math.round(button.top - (host?.top ?? 0))).toBe(24);
+  },
+};
