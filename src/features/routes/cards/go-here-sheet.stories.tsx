@@ -46,6 +46,24 @@ function SheetOnMap({ page, isHidden, start, ...rest }: ComponentProps<typeof Go
 /** FaresAfterOffline's connection. */
 let isOffline = true;
 const NEVER = new Promise<never>(() => undefined);
+/** The full lines of WITH_LINES_HELD, read as its play says so. */
+let areLinesRead: Promise<void> = NEVER;
+let readLines: () => void = () => undefined;
+const WITH_LINES_HELD = {
+  args: {
+    height: { snap: 'full', onSnap: fn() },
+    page: {
+      ...EIGHT_WAYS,
+      onOpenWay,
+      loadLine: (id) => areLinesRead.then(() => EIGHT_WAYS.loadLine(id)),
+    },
+  },
+  beforeEach: () => {
+    areLinesRead = new Promise((resolve) => {
+      readLines = resolve;
+    });
+  },
+} satisfies Pick<StoryObj<typeof GoHereSheet>, 'args' | 'beforeEach'>;
 
 /**
  * "Go here" on a place's card (Figma frames 8, 8b and 10): every way there on one ride, from where
@@ -85,6 +103,9 @@ type Story = StoryObj<typeof meta>;
 const aloudOf = (canvasElement: HTMLElement) => within(canvasElement).getByRole('status');
 const sheetOf = (canvasElement: HTMLElement) =>
   within(within(canvasElement).getByRole('dialog', { name: 'Go here' }));
+/** The fares in: the room kept for each until then is not one (GoHereOption). */
+const faresOf = (canvasElement: HTMLElement) =>
+  sheetOf(canvasElement).queryAllByText(/^₱/, { ignore: '[aria-hidden]' });
 
 /** Five of eight ways, least walking first; More ways shows the rest, the focus on the first. */
 export const FiveAndMoreWays: Story = {
@@ -95,7 +116,7 @@ export const FiveAndMoreWays: Story = {
     await expect(sheet.getAllByRole('listitem')).toHaveLength(5);
     await expect(aloudOf(canvasElement)).toHaveTextContent('8 ways');
     const first = sheet.getByRole('button', { name: /^Jeep · Cubao to Divisoria/ });
-    await waitFor(() => expect(first).toHaveTextContent(/₱\d+/));
+    await waitFor(() => expect(first).toHaveAccessibleName(/₱\d+/));
     await userEvent.click(more);
     await expect(sheet.getAllByRole('listitem')).toHaveLength(8);
     await expect(sheet.queryByRole('button', { name: /More ways/ })).toBeNull();
@@ -119,15 +140,13 @@ export const FiveAndMoreWays: Story = {
 
 /**
  * A way opens its trip over the list; back from it, the list as it was: More ways open, scrolled to
- * that way, the focus on it.
+ * that way, the focus on it, though the fares came meanwhile.
  */
 export const BackFromATrip: Story = {
-  args: { height: { snap: 'full', onSnap: fn() } },
+  ...WITH_LINES_HELD,
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     await userEvent.click(await sheet.findByRole('button', { name: 'More ways (3)' }));
-    // Every fare in first (the bus has none): each narrows its row's words, and the list grows with them.
-    await waitFor(() => expect(sheet.getAllByText(/^₱/)).toHaveLength(7));
     await document.fonts.ready;
     const way = within(sheet.getAllByRole('listitem')[7]).getByRole('button');
     const scroller = way.closest('.overflow-y-auto');
@@ -137,8 +156,10 @@ export const BackFromATrip: Story = {
     await userEvent.click(way);
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('dialog', { name: 'Go here' })).toBeNull();
+    readLines();
     await userEvent.click(canvas.getByRole('button', { name: 'Back to Go here' }));
     await waitFor(() => expect(way).toHaveFocus());
+    await waitFor(() => expect(faresOf(canvasElement)).toHaveLength(7));
     await expect(sheet.getAllByRole('listitem')).toHaveLength(8);
     await expect(scroller?.scrollTop).toBe(scrolledTo);
   },
@@ -194,7 +215,27 @@ export const FaresLoading: Story = {
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     await expect(await sheet.findAllByRole('listitem')).toHaveLength(5);
-    await expect(sheet.queryByText(/₱/)).toBeNull();
+    await expect(faresOf(canvasElement)).toHaveLength(0);
+  },
+};
+
+/** The fares come under a thumb: no row moves for them, nor does the list, scrolled to its end. */
+export const FaresComing: Story = {
+  ...WITH_LINES_HELD,
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await userEvent.click(await sheet.findByRole('button', { name: 'More ways (3)' }));
+    await document.fonts.ready;
+    const rows = sheet.getAllByRole('listitem');
+    const scroller = rows[0].closest('.overflow-y-auto');
+    scroller?.scrollTo(0, scroller.scrollHeight);
+    await expect(scroller?.scrollTop).toBeGreaterThan(0);
+    const tops = () => rows.map((row) => row.offsetTop - (scroller?.scrollTop ?? 0));
+    const before = tops();
+    await expect(faresOf(canvasElement)).toHaveLength(0);
+    readLines();
+    await waitFor(() => expect(faresOf(canvasElement)).toHaveLength(7));
+    await expect(tops()).toEqual(before);
   },
 };
 
@@ -213,9 +254,9 @@ export const AFareFailed: Story = {
   },
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
-    await waitFor(() => expect(sheet.getAllByText(/^₱/)).toHaveLength(3));
+    await waitFor(() => expect(faresOf(canvasElement)).toHaveLength(3));
     const failed = sheet.getByRole('button', { name: /^Jeep · Cubao to Divisoria/ });
-    await expect(failed).not.toHaveTextContent('₱');
+    await expect(failed).not.toHaveAccessibleName(/₱/);
     onOpenWay.mockClear();
     await userEvent.click(failed);
     await expect(onOpenWay).toHaveBeenCalledOnce();
@@ -236,10 +277,10 @@ export const FaresAfterOffline: Story = {
     isOffline = true;
     const sheet = sheetOf(canvasElement);
     await expect(await sheet.findAllByRole('listitem')).toHaveLength(5);
-    await expect(sheet.queryByText(/₱/)).toBeNull();
+    await expect(faresOf(canvasElement)).toHaveLength(0);
     isOffline = false;
     window.dispatchEvent(new Event('online'));
-    await waitFor(() => expect(sheet.getAllByText(/^₱/)).toHaveLength(4));
+    await waitFor(() => expect(faresOf(canvasElement)).toHaveLength(4));
   },
 };
 

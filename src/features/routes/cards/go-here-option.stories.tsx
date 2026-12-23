@@ -100,8 +100,21 @@ export const Via: Story = {
 /** A mode with no drawing of its own: no icon and no word for it. */
 export const NoVehicle: Story = { args: { option: as('Cubao → BGC', { mode: 'p2p' }) } };
 
-/** The fare not in yet, or not to be had. */
+/** No fare to be had: the words have the row to themselves. */
 export const NoFare: Story = { args: { fare: null } };
+
+/** The fare on its way: its room is kept, unseen, and nothing is said of it. */
+export const FareComing: Story = {
+  args: { fare: null, fareRoom: '₱00–00' },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByRole('button');
+    await expect(row).not.toHaveAccessibleName(expect.stringContaining('₱'));
+    await expect(within(row).getByText('₱00–00')).not.toBeVisible();
+  },
+};
+
+/** The same row as the fare comes, its words where they were. */
+export const FareCome: Story = { args: { fare: '₱22–24', fareRoom: '₱00–00' } };
 
 /** Long words wrap, none cut; the fare keeps to the first line. */
 export const LongWords: Story = {
