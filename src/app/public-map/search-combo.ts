@@ -6,7 +6,7 @@ export interface SearchCombo {
   listId: string | undefined;
   /** The row the arrows are on: the field's aria-activedescendant. */
   activeId: string | undefined;
-  /** Something stands in the first card's place: rows, "No place called…", a landmark's routes. */
+  /** Something stands in the first card's place: rows, "No place called…". */
   hasContent: boolean;
 }
 

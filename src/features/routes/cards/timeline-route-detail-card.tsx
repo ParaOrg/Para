@@ -1,11 +1,20 @@
 import type { ReactNode, Ref } from 'react';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
+import type { SheetShape } from '@/shared/ui/sheet-gesture';
 
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
 import { TripDetail, type TripDetailProps } from './trip-detail';
 import { TripEndsCard } from './trip-ends-card';
 import { TripMoreRoutes, type OtherRoute } from './trip-more-routes';
+
+/** How a page wants the trip's sheet; the studio leaves it as the route list's. */
+export interface TripSheet {
+  /** Its Low and full height, where they are not the route list's (ROUTE_SHEET_SHAPE). */
+  shape: SheetShape;
+  /** Whether a pull down from Low closes it (BottomSheet's). */
+  closesOnPull: boolean;
+}
 
 type Props = TripDetailProps & {
   onSwitch: () => void; // ⇅ on the ends card: the same route the other way, unless not `switchable`.
@@ -18,8 +27,9 @@ type Props = TripDetailProps & {
   label?: string;
   /** A loop's name, for its ends card (TripEndsCard); absent on any other trip. */
   loopName?: string;
-  /** Escape and a pull down from Low, as for any sheet. It has no ✕ (Figma 4831:51289): the map tapped takes it away. */
+  /** Escape, and a pull down from Low where that closes it. It has no ✕ (Figma 4831:51289). */
   onClose: () => void;
+  sheet?: TripSheet;
   /** The dock the card sits in, for the map to glide clear of it. */
   dockRef?: Ref<HTMLDivElement>;
   /** Its height, shared with the list or card it was opened from (BottomSheet). */
@@ -44,6 +54,7 @@ export function TimelineRouteDetailCard({
   label,
   loopName,
   onClose,
+  sheet,
   dockRef,
   height,
   otherRoutes = [],
@@ -62,7 +73,8 @@ export function TimelineRouteDetailCard({
       onClose={onClose}
       // Docked the map's whole height on the left on a wide screen, as the list is (Figma 4796:33161).
       floats="dock"
-      shape={ROUTE_SHEET_SHAPE}
+      shape={sheet?.shape ?? ROUTE_SHEET_SHAPE}
+      closesOnPull={sheet?.closesOnPull}
       // No notch drawn, as Figma draws none (4885:42925); the handle stays for the keyboard.
       handle="hidden"
       header={null}

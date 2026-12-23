@@ -22,7 +22,7 @@ import type { OvertureCell, OvertureKind } from '../published/overture-file-sche
  * names OSM's have (the owner's answer 3), under them, so OSM's win where both would show. Their
  * credit, "© Overture Maps Foundation", rides on the source, so MapLibre's attribution control
  * shows it in the map's corner while the layer is drawn; where the corner steps aside for a page's
- * own ⓘ, the Map Data Source sheet names it (data-source-credits.ts).
+ * own credits, the Map Data Source sheet names it (data-source-credits.ts).
  */
 
 export const OVERTURE_SOURCE = 'establishments-overture';

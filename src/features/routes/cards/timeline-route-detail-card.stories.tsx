@@ -190,8 +190,8 @@ const pickedAsDrawn: Story['play'] = async (ctx) => {
 
 /**
  * On a phone, Figma's frame (3778:3183, Variant2): Tala → Novaliches, its Distance and Expected
- * fare, then every stop. No bar, no ‹ and no ✕ (4831:51289); Escape, as a
- * tap on the empty map does there, takes it away (`onClose`).
+ * fare, then every stop. No bar, no ‹ and no ✕ (4831:51289); Escape takes it away (`onClose`), as
+ * the public map's back button over the map does (TripBackButton).
  */
 export const Default: Story = {
   play: async ({ args, canvasElement }) => {
@@ -854,35 +854,5 @@ export const SignboardsAndOtherRoutes: Story = {
     await expect(
       boards.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
-  },
-};
-
-/**
- * A trip opened by "Go here" from a landmark (ticket 07): its end picked at the hintuan nearest
- * the landmark, and under the stops, first, how far the walk is from there, in a straight line.
- * With a line's own note too, the walk comes before it.
- */
-export const WalkToALandmark: Story = {
-  args: {
-    ...Ferry.args,
-    picked: 'h3',
-    walk: 'About 300 m to SM North EDSA, in a straight line',
-  },
-  play: async ({ canvasElement, args }) => {
-    const card = within(canvasElement);
-    const walk = card.getByTestId('trip-walk');
-    await expect(walk.textContent).toBe(args.walk);
-    const note = card.getByTestId('trip-note');
-    await expect(
-      walk.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  },
-};
-
-/** No goal: no walk line. */
-export const NoWalk: Story = {
-  args: { picked: 'h3' },
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('trip-walk')).toBeNull();
   },
 };

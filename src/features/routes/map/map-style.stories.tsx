@@ -71,6 +71,24 @@ export const Phone: Story = {
   ],
 };
 
+/**
+ * On the public map, which has no ⓘ: the way to the map's credits, under every other row. The
+ * other pages hand none, and the card has no such row (Default).
+ */
+export const WithMapDataSources: Story = {
+  args: { onOpenCredits: fn() },
+  play: async ({ args, canvasElement }) => {
+    const card = within(canvasElement);
+    const row = card.getByRole('button', { name: 'Map data sources' });
+    const labels = card.getByRole('switch', { name: 'Location Labels' });
+    await expect(
+      labels.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await userEvent.click(row);
+    await expect(args.onOpenCredits).toHaveBeenCalledOnce();
+  },
+};
+
 /** The studio's Footbridges switch (.scratch/footbridges, ticket 03), as its page adds it. */
 function WithFootbridgesRow({ children }: { children: ReactNode }) {
   const [isOn, setIsOn] = useState(false);

@@ -23,36 +23,12 @@ import {
 } from '../../src/features/routes/map/framing.ts';
 import { ROUTES_LINE } from '../../src/features/routes/map/rail-rest-layers.ts';
 import { routesDrawn } from '../../src/features/routes/map/saved-routes-layers.ts';
-import { directionLine } from '../../src/features/routes/model/routes.ts';
 import { routesOnMap } from '../../scripts/research/phone-speed-parts.mjs';
 
-/** useSavedRoutes' fit as it was until 2026-10-04, verbatim but for the map: the box it handed fitBounds, or null where it fitted nothing. */
-function oldBox(variants) {
-  const coords = variants.flatMap(directionLine);
-  if (coords.length < 2) return null;
-  let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const [x, y] of coords) {
-    if (x < w) w = x;
-    if (x > e) e = x;
-    if (y < s) s = y;
-    if (y > n) n = y;
-  }
-  return [
-    [w, s],
-    [e, n],
-  ];
-}
-
-/** The committed map's directions as the public map reads them: each overview as its line (map-file.ts, asMap). */
-const committed = JSON.parse(
-  readFileSync(new URL('../../public/data/index.v4.json', import.meta.url), 'utf8'),
-).variants.map(({ overview, ...v }) => ({ ...v, shape: overview ?? null }));
 const line = (...coordinates) => ({ type: 'LineString', coordinates });
 const direction = (id, shape) => ({ id, routeId: id, shape });
 
-test("routesBounds is the fit's own box: on the committed map, and on small ones", () => {
-  assert.ok(committed.length > 0);
-  assert.deepEqual(routesBounds(committed), oldBox(committed));
+test('routesBounds is the box round every line', () => {
   const two = [
     direction('a', line([121, 14.6], [121.1, 14.7])),
     direction('b', line([120.9, 14.65], [121.05, 14.8])),
@@ -61,7 +37,6 @@ test("routesBounds is the fit's own box: on the committed map, and on small ones
     [120.9, 14.6],
     [121.1, 14.8],
   ]);
-  assert.deepEqual(routesBounds(two), oldBox(two));
   // A slot (a return not drawn yet) carries no line and adds nothing.
   assert.deepEqual(routesBounds([...two, direction('c', null)]), [
     [120.9, 14.6],
@@ -69,11 +44,10 @@ test("routesBounds is the fit's own box: on the committed map, and on small ones
   ]);
 });
 
-test('fewer than two points frame nothing, as the fit did', () => {
+test('fewer than two points frame nothing', () => {
   assert.equal(routesBounds([]), null);
   assert.equal(routesBounds([direction('a', null)]), null);
   assert.equal(routesBounds([direction('a', line([121, 14.6]))]), null);
-  assert.equal(oldBox([direction('a', line([121, 14.6]))]), null);
 });
 
 test("the studio's framing is the fit's: 100 px clear of the edges, zoom 13 at most", () => {

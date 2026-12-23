@@ -160,9 +160,9 @@ export function useSavedRoutes<T extends Direction>(
   }, []);
 
   /**
-   * Lists `directions` with nothing chosen: the way round `showing` goes, at All, as the ‹ of a
-   * trip opened on its own lists those sharing its head or tail (the public map's, by the owner's
-   * call); or a route picked in search `both-ways`, the filter kept unless it hides that route.
+   * Lists `directions` with nothing chosen: the way round `showing` goes, at All, as the studio
+   * leaves a trip opened on its own for those sharing its head or tail (the public map goes back to
+   * the map); or a route picked in search `both-ways`, the filter kept unless it hides that route.
    */
   const openList = useCallback(
     (directions: readonly T[], showing: T, as: Listing = 'way-round') => {

@@ -1,14 +1,15 @@
 import type { MapLibreMap } from 'maplibre-gl';
 
-import { fitArea } from '@/features/routes/map/area-outline';
-import { lookAt } from '@/features/routes/map/look-at';
+import { showPlace } from '@/features/routes/map/place-camera';
 import type { Hotspot, HotspotLink } from '@/features/routes/model/hotspots';
-import type { HintuanNearHere } from '@/features/routes/model/landmark-goal';
 import type { ModePicks } from '@/features/routes/model/mode-filter';
 import type { Direction } from '@/features/routes/model/routes';
-import type { Landmark } from '@/features/routes/published/landmark-file-schema';
+import { outlineOf } from '@/features/routes/search/area-hotspots';
 import type { CommuterResult } from '@/features/routes/search/commuter-groups';
+import { commuterRowFacts } from '@/features/routes/search/commuter-row-facts';
+import { hintuansNearPlace, nearStateOf, placeSpot } from '@/features/routes/search/place-near';
 import type { RouteMatch } from '@/features/routes/search/route-search';
+import type { SearchRow } from '@/features/routes/search/search-rows';
 import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
 import { useCommuterResults } from '@/features/routes/search/use-commuter-results';
 import { usePlaceSearch } from '@/features/routes/search/use-place-search';
@@ -16,6 +17,7 @@ import { useStreetSpots } from '@/features/routes/search/use-street-spots';
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { SearchField } from './use-search-field';
+import type { PickedPlace } from './use-search-pick';
 
 /** What the page gives place search: what it searches, and what a pick opens on the page. */
 export interface PagePlaceSearchInputs {
@@ -26,26 +28,23 @@ export interface PagePlaceSearchInputs {
   /** Where each direction stops. */
   links: readonly HotspotLink[];
   whereNow: () => LngLat | null;
-  onPick: (hotspot: Hotspot) => void;
+  /** A place picked, of any kind: its card. */
+  onPickPlace: (place: PickedPlace) => void;
   /** A route picked: its cards, one for each way round. */
   onPickRoute: (routeId: string) => void;
-  /** "Go here" on a hintuan near a landmark (place search ticket 07). */
-  onGoHere: (landmark: Landmark, near: readonly HintuanNearHere[], hintuan: Hotspot) => void;
-  /** The search started over: a landmark's "Go here" is let go. */
-  onSearchRestart: () => void;
 }
 
-/** What hears a pick: any row (Recents), and a route (its cards' "‹ Results"). */
+/** What hears a pick: any row (Recents, the list put away), and a route (its cards' "‹ Results"). */
 interface PickListeners {
   onPicked: (result: CommuterResult) => void;
-  onRoutePicked: (route: RouteMatch) => void;
+  onRoutePicked: (route: Pick<RouteMatch, 'routeId' | 'name'>) => void;
 }
 
 /**
  * Place search on the public map (usePlaceSearch), with its areas and streets, in the commuter's
- * groups with the routes (useCommuterResults): a pick opens what it names on the map, a route's
- * cards, an area's outline or the camera on a street, and then lets the field go (afterPick). A
- * route keeps the text typed, for "‹ Results"; any other pick empties the field.
+ * groups with the routes (useCommuterResults): a pick opens a route's cards, or the camera on a
+ * place, an area outlined, and its card; and then lets the field go (afterPick), the text typed
+ * kept for the way back to the results.
  */
 export function usePagePlaceSearch(
   map: MapLibreMap | null,
@@ -55,40 +54,28 @@ export function usePagePlaceSearch(
 ) {
   const { query, setQuery, afterPick } = search;
   const area = useAreaBoundary({ map });
-  const streets = useStreetSpots((spot) => {
-    if (spot.box) fitArea(map, spot.box);
-    else lookAt(map, spot.point);
-    afterPick();
-  });
   const found = usePlaceSearch({
     ...inputs,
-    onPick: (hotspot) => {
-      inputs.onPick(hotspot);
-      afterPick();
-    },
-    onLookAt: (point) => {
-      lookAt(map, point);
-      afterPick();
-    },
-    areas: {
-      ...area.areas,
-      onPick: (picked) => {
-        area.areas.onPick(picked);
-        afterPick();
-      },
-    },
-    spots: streets,
+    areas: area.areas,
+    spots: useStreetSpots(),
     field: { query, onQueryChange: setQuery },
   });
+  const pickRoute = (route: Pick<RouteMatch, 'routeId' | 'name'>) => {
+    onRoutePicked(route);
+    inputs.onPickRoute(route.routeId);
+  };
   const pick = (result: CommuterResult) => {
     onPicked(result);
-    if (result.type !== 'route') {
-      found.handlePick(result);
-      return;
+    if (result.type === 'route') pickRoute(result.match);
+    else {
+      // From Recents or a chip nothing was typed: the card's words need the area index, and a
+      // street's hintuans the landmark file.
+      area.areas.ask();
+      if (result.type === 'spot') found.landmarks.ask();
+      if (result.type === 'area') area.show(result.match.area);
+      showPlace(map, placeSpot(result), search.isFloating);
+      inputs.onPickPlace({ row: result, name: commuterRowFacts(result, []).label });
     }
-    found.closeLandmark(); // As any other pick does (usePlaceSearch).
-    onRoutePicked(result.match);
-    inputs.onPickRoute(result.match.routeId);
     afterPick();
   };
   const results = useCommuterResults({
@@ -102,5 +89,19 @@ export function usePagePlaceSearch(
     onPick: pick,
     onEscape: found.handleEscape,
   });
-  return { found, results, area, pick };
+  /** The hintuans near a picked place: null while they can't be told yet, and what asks again. */
+  const nearPlace = (row: SearchRow) => {
+    const { state, retry } = found.landmarks;
+    const landmarks = state.status === 'ready' ? state.landmarks.landmarks : [];
+    const outline = outlineOf(row, area.boundary);
+    const nearState = nearStateOf(row, inputs.directions.length > 0, state.status, outline);
+    if (nearState === 'waiting') return { near: null };
+    const edge = typeof outline === 'object' ? outline : null;
+    const askAgain = row.type === 'area' ? area.control.onRetry : retry;
+    return {
+      near: hintuansNearPlace(row, inputs.hotspots, found.directionsAt, landmarks, edge),
+      onRetry: nearState === 'incomplete' ? askAgain : undefined,
+    };
+  };
+  return { found, results, area, pick, pickRoute, nearPlace };
 }

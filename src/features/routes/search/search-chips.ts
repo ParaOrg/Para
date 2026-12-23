@@ -88,8 +88,8 @@ export const chipNeedsLandmarks = (kind: ChipKind): boolean => LANDMARK_KINDS[ki
 export type ChipRow = Extract<SearchRow, { type: 'place' | 'landmark' }>;
 
 /**
- * A chip's place as a search result, so a pick opens it as a result row opens the same place: a
- * box its card, a landmark its routes near here.
+ * A chip's place as a search result, so a pick opens it as a result row opens the same place:
+ * its place card.
  */
 export function rowOfChipPlace(place: ChipPlace): ChipRow {
   const match = { quality: 'whole', distanceM: place.distanceM } as const;

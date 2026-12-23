@@ -123,7 +123,7 @@ export function UpdateCard({
             <ReleaseNotesList notes={notes} />
           </div>
           {/* Every version, the newest's among them (Figma 5097:3266): a link to the page's
-          address, as the ⓘ sheet's row is, so it opens in a new tab too; a plain tap, in place. */}
+          address, as the credits' sheet's row is, so it opens in a new tab too; a plain tap, in place. */}
           <div className="flex">
             <ButtonLink
               href={allChangesHref}

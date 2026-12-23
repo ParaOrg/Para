@@ -2,17 +2,28 @@ import { lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/
 
 import type { Hotspot } from './hotspots';
 import { isLoop, type Direction } from './routes';
+import { stopPasses } from './skips-box';
 import { drawnFromTheEnd } from './timeline';
 
-/** The ride along the travel line: boarding's nearest place on it to the get-off's nearest after. */
+/**
+ * The ride along the travel line: boarding's nearest place on it to the get-off's nearest after.
+ * A box with a bound is where the direction stops at it, which may not be the nearest pass.
+ */
 export function rideLengthM(
+  direction: Direction,
   line: readonly LngLat[],
   from: Hotspot,
   to: Hotspot,
   hasTip: boolean,
 ): number {
   const whole = lineLength(line);
-  const boardM = metresAlong(line, from.point.coordinates);
+  const stopM = (s: Hotspot) => {
+    const [pass] = s.bound ? stopPasses(line, s, direction) : [];
+    return pass ? (pass.from + pass.to) / 2 : undefined;
+  };
+  const boardM = stopM(from) ?? metresAlong(line, from.point.coordinates);
+  const offM = stopM(to);
+  if (offM !== undefined && (hasTip || offM > boardM)) return (offM - boardM + whole) % whole;
   const onward = hasTip
     ? [...sliceLine(line, boardM, whole), ...sliceLine(line, 0, boardM)]
     : sliceLine(line, boardM, whole);

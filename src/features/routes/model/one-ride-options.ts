@@ -109,7 +109,7 @@ function optionsWithin(
       walkToBoardM: pair.from.toStartM,
       walkFromStopM: pair.to.toPlaceM,
       totalWalkM: pair.walkM,
-      rideM: rideLengthM(line, pair.from.hotspot, pair.to.hotspot, hasTip),
+      rideM: rideLengthM(direction, line, pair.from.hotspot, pair.to.hotspot, hasTip),
     });
   }
   return options.sort(

@@ -192,9 +192,9 @@ interface Props {
    */
   creditsAtBottom?: boolean;
   /**
-   * False while the page shows the credits itself: the contributor page's ⓘ,
-   * which opens them as the Map Data Source sheet. The corner ⓘ comes back
-   * the moment it is true again, so the licences' credit is always a tap away.
+   * False while the page shows the credits itself, as the Map Data Source sheet: from the
+   * studio's or the contributor page's ⓘ, or the public map's Map Style card. The corner ⓘ is
+   * back the moment it is true again, so the licences' credit is always a tap away.
    */
   areCreditsShown?: boolean;
   /**
