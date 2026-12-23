@@ -29,8 +29,9 @@ const discOf = ({ kind }: Hotspot) => (kind === 'terminal' ? <TerminalIcon /> : 
 
 /**
  * What the map draws of a Go here trip beside its ride (Figma frame 11, 5392:3705): the two walks,
- * dashed and along the streets once they are found (watchForStreets), S and E at their far ends, and the two hintuans the ride is boarded and left at, each
- * tag towards the middle of the four, where the map the camera fits them in has room for it.
+ * dashed and along the streets once they are found (watchForStreets), S and E at their far ends,
+ * and the two hintuans the ride is boarded and left at, each tag towards the middle of the four,
+ * where the map the camera fits them in has room for it.
  */
 export function GoHereWayMap({ map, way, onMarked, streetWalks, onStreetWalk }: GoHereWayMapProps) {
   // After its marks' own effects, which run first as its children's.

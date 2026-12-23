@@ -71,34 +71,67 @@ test('a walk found along the streets is that line, the other straight still', ()
 
 /**
  * A trip open on a stand-in map: `stopsAt` stops its camera, `draws` draws a frame, as the trip's
- * arrows do each tick. `answers` is why each search finds nothing, null for a walk found.
+ * arrows do each tick, and `drawsIfAsked` one only if the map was asked for it. `answers` is what
+ * each search finds, in turn: a way's metres, or why there is none; past them, a way of 2190 m.
+ * `at.tiles` are the tiles in, and `at.isWhole` says they are all of them.
  */
-function tripOn({ zoom, inSight, answers = [] }) {
-  const at = { zoom, inSight, isMoving: false, isLoaded: true };
+function tripOn({ zoom, inSight, answers = [], ends = ENDS, tiles = 'all', isWhole = true }) {
+  const at = {
+    zoom,
+    inSight,
+    tiles,
+    isWhole,
+    isMoving: false,
+    isLoaded: true,
+    hasSource: true,
+    asked: 0,
+  };
   const heard = new Map();
   const searched = [];
   const found = [];
+  let isAsked = false;
   const map = {
     on: (name, handle) => heard.set(name, handle),
     off: (name, handle) => heard.get(name) === handle && heard.delete(name),
-    triggerRepaint: () => {},
+    triggerRepaint: () => (isAsked = true),
     isMoving: () => at.isMoving,
-    getSource: () => ({}),
+    getSource: () => (at.hasSource ? {} : undefined),
     isSourceLoaded: () => at.isLoaded,
     getZoom: () => at.zoom,
     getBounds: () => ({ contains: (point) => at.inSight.includes(point) }),
   };
-  const streetWalkAround = (_, start) => {
-    searched.push(start === ENDS.start ? 'to-board' : 'from-stop');
-    return { ...along, straightBecause: answers.shift() ?? null };
+  const streetAnswerAround = (_, start, end, seen) => {
+    at.asked += 1;
+    if (seen.has(at.tiles)) return null;
+    searched.push(start === ends.start ? 'to-board' : 'from-stop');
+    const answer = answers.shift() ?? ROUND.metres;
+    const isFound = typeof answer === 'number';
+    return {
+      walk: {
+        coordinates: isFound ? ROUND.coordinates : [start, end],
+        metres: isFound ? answer : 100,
+        straightBecause: isFound ? null : answer,
+      },
+      tilesName: at.tiles,
+      isWhole: at.isWhole,
+    };
   };
   let isOffline = false;
   const load = () =>
-    isOffline ? Promise.reject(new Error('offline')) : Promise.resolve({ streetWalkAround });
-  const close = watchForStreets(map, ENDS, (walk) => found.push(walk), load);
+    isOffline ? Promise.reject(new Error('offline')) : Promise.resolve({ streetAnswerAround });
+  const close = watchForStreets(
+    map,
+    ends,
+    (walk, { metres }) => found.push(`${walk} ${metres}`),
+    load,
+  );
   const draws = async () => {
+    isAsked = false;
     heard.get('render')?.();
     await new Promise((resolve) => setImmediate(resolve));
+  };
+  const drawsIfAsked = async () => {
+    if (isAsked) await draws();
   };
   return {
     at,
@@ -107,11 +140,18 @@ function tripOn({ zoom, inSight, answers = [] }) {
     found,
     close,
     draws,
+    drawsIfAsked,
     goesOffline: (is) => (isOffline = is),
     stopsAt: async (view) => {
       Object.assign(at, view);
       heard.get('moveend')?.();
-      await draws();
+      await drawsIfAsked();
+    },
+    /** A tile of `sourceId` comes in, the camera at rest. */
+    tileComes: async (view, sourceId = 'openmaptiles') => {
+      Object.assign(at, view);
+      heard.get('sourcedata')?.({ sourceId, tile: {} });
+      await drawsIfAsked();
     },
   };
 }
@@ -124,18 +164,28 @@ test('the zoom a walk is looked for at is the one the streets are read from', ()
 
 test('from far away no walk is looked for; zoomed in on one, that one is, and once', async () => {
   const trip = tripOn({ zoom: 12, inSight: ALL });
-  await trip.draws();
+  await trip.drawsIfAsked();
   assert.deepEqual(trip.searched, []);
   await trip.stopsAt({ zoom: 16, inSight: TO_BOARD });
-  assert.deepEqual(trip.found, ['to-board']);
+  assert.deepEqual(trip.found, ['to-board 2190']);
   // Panned about, and out again: the walk found stands.
   await trip.stopsAt({ zoom: 16.5 });
   await trip.draws();
   await trip.stopsAt({ zoom: 12, inSight: ALL });
   assert.deepEqual(trip.searched, ['to-board']);
   await trip.stopsAt({ zoom: 15 });
-  assert.deepEqual(trip.found, ['to-board', 'from-stop']);
+  assert.deepEqual(trip.found, ['to-board 2190', 'from-stop 2190']);
   assert.equal(trip.heard.size, 0, 'both answered: nothing listens');
+});
+
+test('a map at rest is asked for the frame a walk is looked for at, as the trip opens and at each stop', async () => {
+  const near = tripOn({ zoom: 16, inSight: TO_BOARD });
+  await near.drawsIfAsked();
+  assert.deepEqual(near.found, ['to-board 2190']);
+  const far = tripOn({ zoom: 12, inSight: ALL });
+  await far.draws();
+  await far.stopsAt({ zoom: 16, inSight: TO_BOARD });
+  assert.deepEqual(far.found, ['to-board 2190']);
 });
 
 test('one end alone in sight is not looked for', async () => {
@@ -153,7 +203,17 @@ test('never looked for while the camera moves or the tiles come in, but once the
   assert.deepEqual(trip.searched, []);
   trip.at.isLoaded = true;
   await trip.draws();
-  assert.deepEqual(trip.found, ['to-board']);
+  assert.deepEqual(trip.found, ['to-board 2190']);
+});
+
+test('with the basemap switched off its source, it is looked for once the source is back', async () => {
+  const trip = tripOn({ zoom: 16, inSight: TO_BOARD });
+  trip.at.hasSource = false;
+  await trip.draws();
+  assert.deepEqual(trip.searched, []);
+  trip.at.hasSource = true;
+  await trip.draws();
+  assert.deepEqual(trip.found, ['to-board 2190']);
 });
 
 test('moved on while the search is fetched, it waits for the next stop', async () => {
@@ -164,20 +224,79 @@ test('moved on while the search is fetched, it waits for the next stop', async (
   assert.deepEqual(trip.searched, []);
   trip.at.isMoving = false;
   await trip.draws();
-  assert.deepEqual(trip.found, ['to-board']);
+  assert.deepEqual(trip.found, ['to-board 2190']);
 });
 
-test('streets that give no way are the answer; streets not there yet are looked for again', async () => {
-  const none = tripOn({ zoom: 16, inSight: TO_BOARD, answers: ['no-path'] });
-  await none.draws();
-  await none.stopsAt({ zoom: 17 });
-  assert.deepEqual([none.searched, none.found], [['to-board'], []]);
-  const later = tripOn({ zoom: 16, inSight: TO_BOARD, answers: ['no-streets'] });
-  await later.draws();
-  await later.draws();
-  assert.deepEqual([later.searched, later.found], [['to-board'], []], 'once a stop');
-  await later.stopsAt({ zoom: 17 });
-  assert.deepEqual(later.found, ['to-board']);
+test('no way in part of the tiles is looked for again as more come in, never twice in the same', async () => {
+  for (const because of ['no-path', 'detour', 'no-streets']) {
+    const trip = tripOn({
+      zoom: 16,
+      inSight: TO_BOARD,
+      tiles: 'some',
+      isWhole: false,
+      answers: [because],
+    });
+    await trip.draws();
+    await trip.draws();
+    assert.equal(trip.at.asked, 1, 'its tiles are not even read at each frame the arrows draw');
+    await trip.stopsAt({ zoom: 17 });
+    await trip.stopsAt({ zoom: 16 });
+    assert.deepEqual([trip.searched.length, trip.found], [1, []], because);
+    await trip.stopsAt({ tiles: 'all', isWhole: true });
+    assert.deepEqual(trip.found, ['to-board 2190'], because);
+  }
+});
+
+test('no way with every tile in is the answer', async () => {
+  const trip = tripOn({ zoom: 16, inSight: TO_BOARD, answers: ['no-path'] });
+  await trip.draws();
+  await trip.stopsAt({ tiles: 'all, one zoom deeper' });
+  assert.deepEqual([trip.searched, trip.found], [['to-board'], []]);
+});
+
+test('a tile that comes in with the camera at rest is looked in; another source’s is not', async () => {
+  const trip = tripOn({
+    zoom: 16,
+    inSight: TO_BOARD,
+    tiles: '',
+    isWhole: false,
+    answers: ['no-streets'],
+  });
+  await trip.draws();
+  await trip.tileComes({ tiles: 'all' }, 'saved-routes');
+  assert.deepEqual(trip.found, []);
+  await trip.tileComes({});
+  assert.deepEqual(trip.found, ['to-board 2190']);
+});
+
+test('a way found in part of the tiles gives way once, to a shorter one', async () => {
+  const part = { zoom: 16, inSight: TO_BOARD, tiles: '1', isWhole: false };
+  const trip = tripOn({ ...part, answers: [849, 845, 'no-path', 755, 600] });
+  await trip.draws();
+  assert.deepEqual(trip.found, ['to-board 849']);
+  await trip.stopsAt({ tiles: '2' });
+  await trip.stopsAt({ tiles: '3' });
+  assert.deepEqual(trip.found, ['to-board 849'], 'neither a few metres less nor straight again');
+  trip.at.isMoving = true;
+  await trip.tileComes({ tiles: '4' });
+  assert.deepEqual(trip.found, ['to-board 849'], 'not while the map moves');
+  await trip.stopsAt({ isMoving: false });
+  assert.deepEqual(trip.found, ['to-board 849', 'to-board 755']);
+  await trip.stopsAt({ tiles: '5' });
+  assert.deepEqual(trip.found, ['to-board 849', 'to-board 755'], 'once');
+});
+
+test('a walk under 30 m stays straight, never looked for', async () => {
+  const north = (metres) => [ENDS.start[0], ENDS.start[1] + metres / 111_195];
+  for (const [metres, isSought] of [
+    [29, false],
+    [31, true],
+  ]) {
+    const ends = { ...ENDS, boardAt: north(metres) };
+    const trip = tripOn({ zoom: 16, inSight: [ends.start, ends.boardAt], ends });
+    await trip.draws();
+    assert.equal(trip.searched.length > 0, isSought, `${metres} m`);
+  }
 });
 
 test('a search that cannot be fetched is asked for again at the next stop', async (t) => {
@@ -188,7 +307,7 @@ test('a search that cannot be fetched is asked for again at the next stop', asyn
   assert.equal(warn.mock.callCount(), 1);
   trip.goesOffline(false);
   await trip.stopsAt({ zoom: 16 });
-  assert.deepEqual(trip.found, ['to-board']);
+  assert.deepEqual(trip.found, ['to-board 2190']);
 });
 
 test('the trip closed, nothing is told of a search still on its way', async () => {

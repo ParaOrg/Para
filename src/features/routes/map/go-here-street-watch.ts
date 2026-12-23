@@ -1,9 +1,10 @@
-import type { MapLibreMap } from 'maplibre-gl';
+import type { MapLibreMap, MapSourceDataEvent } from 'maplibre-gl';
 
+import { haversine, type LngLat } from '@/shared/utils/geo';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
 import type { GoHereWalk, GoHereWalkEnds } from './go-here-walk-layers';
-import type { streetWalkAround } from './street-walk-around';
+import type { streetAnswerAround } from './street-walk-around';
 import type { WalkEnds } from './use-street-walk';
 import type { StreetWalk } from '../geo/street-walk';
 
@@ -17,12 +18,28 @@ const BASEMAP = 'openmaptiles';
  * written here as importing it would bring that file out of the search's chunk.
  */
 export const LOOK_ZOOM = 14;
+/**
+ * A walk shorter than this stays straight: over so few metres, going out to the middle of the
+ * street and back is most of the way found, and makes a few steps look like a walk.
+ */
+const MIN_WALK_M = 30;
+/** How much shorter a way must be to take the place of one shown: what the trip's words can tell. */
+const WORTH_CHANGING_M = 10;
 
-/** The camera still and the basemap's tiles in sight all in. */
+/** A walk still looked for. */
+interface Sought extends WalkEnds {
+  walk: GoHereWalk;
+  /** The tiles it was looked for in: not searched again until others are in. */
+  seen: Set<string>;
+  /** The length of the way shown; null while it is straight. */
+  shownM: number | null;
+}
+
+/** The camera still and the basemap's tiles in sight all in, or failed. */
 const isSettled = (map: MapLibreMap): boolean =>
   !map.isMoving() && !!map.getSource(BASEMAP) && map.isSourceLoaded(BASEMAP);
 
-/** Both ends in sight at street level, so the streets round them and between are loaded. */
+/** Both ends in sight at street level, so the streets round them are asked for. */
 const isInSight = (map: MapLibreMap, { start, end }: WalkEnds): boolean => {
   if (map.getZoom() < LOOK_ZOOM) return false;
   const bounds = map.getBounds();
@@ -31,59 +48,79 @@ const isInSight = (map: MapLibreMap, { start, end }: WalkEnds): boolean => {
 
 /**
  * Looks for each of a Go here trip's walks along the streets, and tells `onFound` of one that is.
- * The map holds the streets only where it is looked at closely, so a walk is looked for each time
- * the camera stops with both its ends in sight, until the streets have answered; the answer stands
- * for as long as the trip is open, so the line never goes back and forth. Looked for once the
- * camera is still, never during a pan, and at a frame drawn rather than at MapLibre's `idle`,
- * which never comes while the trip's arrows flow. Gives what stops it.
+ * The map holds the streets only where it is looked at closely, so a walk is looked for as the
+ * camera stops with both its ends in sight, and again as more tiles round it come in, until all of
+ * them are. A way found in part of them is shown at once, and gives way once at most, to a shorter
+ * one; it never goes back to the straight line. Looked for once the camera is still, never during
+ * a pan, and at a frame drawn rather than at MapLibre's `idle`, which never comes while the trip's
+ * arrows flow. Gives what stops it.
  */
 export function watchForStreets(
   map: MapLibreMap,
   { start, boardAt, getOffAt, place }: GoHereWalkEnds,
   onFound: (walk: GoHereWalk, found: StreetWalk) => void,
-  load: () => Promise<{ streetWalkAround: typeof streetWalkAround }> = loadStreetWalk,
+  load: () => Promise<{ streetAnswerAround: typeof streetAnswerAround }> = loadStreetWalk,
 ): () => void {
-  const unanswered = new Map<GoHereWalk, WalkEnds>([
-    ['to-board', { start, end: boardAt }],
-    ['from-stop', { start: getOffAt, end: place }],
-  ]);
-  const inSight = () => [...unanswered].filter(([, ends]) => isInSight(map, ends));
+  const seek = (walk: GoHereWalk, from: LngLat, to: LngLat): Sought => ({
+    walk,
+    start: from,
+    end: to,
+    seen: new Set(),
+    shownM: null,
+  });
+  let left = [seek('to-board', start, boardAt), seek('from-stop', getOffAt, place)].filter(
+    (walk) => haversine(walk.start, walk.end) >= MIN_WALK_M,
+  );
+  const inSight = () => left.filter((walk) => isInSight(map, walk));
   let isDue = true;
   const handleMoveEnd = () => {
     isDue = true;
     // A map at rest draws no frame till asked.
     map.triggerRepaint();
   };
+  // A tile can come in after the map says all are, once another has failed.
+  const handleSourceData = ({ sourceId, tile }: MapSourceDataEvent) => {
+    if (sourceId === BASEMAP && tile) handleMoveEnd();
+  };
   const handleRender = () => {
     if (!isDue || !isSettled(map)) return;
     isDue = false;
     if (inSight().length === 0) return;
     load()
-      .then(({ streetWalkAround: search }) => {
+      .then(({ streetAnswerAround: search }) => {
         // Moved on while the search was fetched: looked for at its next stop.
         if (!isSettled(map)) {
           isDue = true;
           return;
         }
-        for (const [walk, ends] of inSight()) {
-          const found = search(map, ends.start, ends.end);
-          // The tiles round both ends are not in, or could not be: no answer yet.
-          if (found.straightBecause === 'no-streets') continue;
-          unanswered.delete(walk);
-          if (found.straightBecause === null) onFound(walk, found);
-        }
-        if (unanswered.size === 0) stop();
+        for (const walk of inSight()) look(walk, search);
+        if (left.length === 0) stop();
       })
       .catch((error: unknown) => {
         console.warn('A walk could not be looked for along the streets; it stays straight.', error);
       });
   };
+  const look = (sought: Sought, search: typeof streetAnswerAround) => {
+    const answer = search(map, sought.start, sought.end, sought.seen);
+    if (!answer) return;
+    sought.seen.add(answer.tilesName);
+    const { metres, straightBecause } = answer.walk;
+    const isChange = sought.shownM !== null;
+    const isBetter = sought.shownM === null || metres <= sought.shownM - WORTH_CHANGING_M;
+    const isShown = straightBecause === null && isBetter;
+    if (answer.isWhole || (isShown && isChange)) left = left.filter((other) => other !== sought);
+    if (!isShown) return;
+    sought.shownM = metres;
+    onFound(sought.walk, answer.walk);
+  };
   const stop = () => {
-    unanswered.clear();
+    left = [];
     map.off('moveend', handleMoveEnd);
+    map.off('sourcedata', handleSourceData);
     map.off('render', handleRender);
   };
   map.on('moveend', handleMoveEnd);
+  map.on('sourcedata', handleSourceData);
   map.on('render', handleRender);
   map.triggerRepaint();
   return stop;
