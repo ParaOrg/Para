@@ -55,6 +55,9 @@ test('on the routes, the point nearest the dot, between their points too', () =>
   ];
   const p = nearestOnLines(here, [far, across]);
   assert.ok(Math.abs(p[0] - here[0]) < 1e-9 && Math.abs(p[1] - (here[1] + 0.001)) < 1e-9, p.join());
+  // A degree east is shorter than one north: 0.004 of the one is nearer than 0.0039 of the other.
+  const east = [here[0] + 0.004, here[1]];
+  assert.deepEqual(nearestOnLines(here, [[[here[0], here[1] + 0.0039]], [east]]), east);
   assert.equal(nearestOnLines(here, []), null);
   assert.deepEqual(nearestOnLines(here, [[[1, 2]]]), [1, 2]);
 });
@@ -76,8 +79,8 @@ const b = line('B', at(0.004, -0.01), at(0.004, 0.01));
 const place = {
   id: 's1',
   kind: 'hintuan',
-  name: 'SM Fairview',
-  informal: null,
+  name: 'SM Fairview Terminal',
+  informal: 'SM Fairview',
   aliases: [],
   point: { type: 'Point', coordinates: at(0.001, -0.001) },
 };
@@ -134,9 +137,9 @@ test('each subject is gazed at where it is, a route where it comes nearest the f
     // What is lit, the nearest of it: not all that is listed.
     [
       CARD,
-      { highlight: card('list', 'Tala'), litDirections: [aBack] },
+      { highlight: card('list', 'Tala'), litDirections: [aBack, b] },
       at(0, 0.003),
-      at(0.0035, 0.003),
+      at(0.004, 0.004),
     ],
     [LIST, { candidates: [aOut, b], litDirections: [aOut, b] }, at(0, 0.002), at(0.004, 0.004)],
     [LIST, { candidates: [aOut, b], litDirections: [b] }, at(0.004, 0), at(0.004, 0.004)],
