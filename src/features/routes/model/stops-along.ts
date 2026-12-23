@@ -2,6 +2,7 @@ import { nearestOnSegment, type LngLat } from '@/shared/utils/geo';
 
 import { besideOf, besideSide } from './beside-rule';
 import type { BesideStop, TravelEnds } from './beside-source';
+import { boundIndex, type Bounded } from './bound-rule';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { placeKey } from './places';
 import type { ServedRoute } from './routes';
@@ -17,9 +18,9 @@ export type { TravelEnds } from './beside-source';
  * 5 m rule), and, for a road route, each place it passes no box of whose box
  * stands beside the line on the right of travel (beside.ts). One rule for the
  * links the studio writes from either side, the timeline, the green
- * stretches, a ride's cut and the nightly map-data check (ADR 0013). The
- * public page never loads it: it reads what the publish worked out
- * (beside-source.ts).
+ * stretches, a ride's cut and the nightly map-data check (ADR 0013). A box bound
+ * the other way is neither (bound-rule.ts, ADR 0021). The public page never
+ * loads it: it reads what the publish worked out (beside-source.ts).
  */
 
 /**
@@ -39,7 +40,10 @@ export function hintuansAlong<S extends Hotspot>(
   route: ServedRoute,
   ends: TravelEnds | undefined,
 ): { hotspot: S; index: number }[] {
-  const passed = passedAlong(line, hotspots, route);
+  const passed = passedAlong(line, hotspots, route).flatMap(({ hotspot, index: first }) => {
+    const index = boundIndex(line, hotspotRing(hotspot), hotspot, first, route, ends);
+    return index < 0 ? [] : [{ hotspot, index, at: atOn(line, index, hotspot) }];
+  });
   const beside = besideFrom(line, hotspots, route, ends).map((b) => ({
     hotspot: b.hotspot,
     index: b.index,
@@ -66,34 +70,36 @@ export function besideStops(
   passLine?: readonly LngLat[],
 ): BesideStop[] {
   if (!passLine) return besideFrom(line, hotspots, route, ends);
-  const cut = hotspots.filter(
-    (o) => listedAlong(o, route) && passStretches(passLine, hotspotRing(o)).length > 0,
-  );
+  const cut = hotspots.filter((o) => {
+    const ring = hotspotRing(o);
+    if (!listedAlong(o, route) || passStretches(passLine, ring).length === 0) return false;
+    return boundIndex(passLine, ring, o, 0, route, ends) >= 0;
+  });
   return besideFrom(line, hotspots, route, ends, new Set(cut.map(placeKey)));
 }
 
 /**
  * The places the line passes a box of, by the 5 m rule unless `withinM` says
  * otherwise (the map-data check allows for a thinned line): every box the
- * route stops at counts (listedAlong), a loop's terminal too, but
- * `exceptId`'s, a box being drawn anew. A place passed has no beside stop,
- * on the studio's save and in the check (besideIndex), by this exact
- * distance; the publish judges it on the published line by the app's own
- * stretches instead (passStretches, besideStops), as a ride's cut does.
+ * route stops at counts (listedAlong, boundIndex), a loop's terminal too, but
+ * `exceptId`'s, a box being drawn anew. A place passed has no beside stop, on
+ * the studio's save and in the check (besideIndex), by this exact distance;
+ * the publish judges it on the published line by the app's own stretches
+ * instead (passStretches, besideStops), as a ride's cut does.
  */
 export function placesPassed(
   line: readonly LngLat[],
   hotspots: readonly Hotspot[],
   route: ServedRoute,
+  ends: TravelEnds | undefined,
   withinM = PASS_WITHIN_M,
   exceptId?: string,
 ): Set<string> {
-  const passed = hotspots.filter(
-    (o) =>
-      o.id !== exceptId &&
-      listedAlong(o, route) &&
-      firstNearIndex(line, hotspotRing(o), withinM) >= 0,
-  );
+  const passed = hotspots.filter((o) => {
+    if (o.id === exceptId || !listedAlong(o, route)) return false;
+    const ring = hotspotRing(o);
+    return boundIndex(line, ring, o, firstNearIndex(line, ring, withinM), route, ends) >= 0;
+  });
   return new Set(passed.map(placeKey));
 }
 
@@ -103,7 +109,7 @@ function besideFrom<S extends Hotspot>(
   hotspots: readonly S[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
-  passed: ReadonlySet<string> = placesPassed(line, hotspots, route),
+  passed: ReadonlySet<string> = placesPassed(line, hotspots, route, ends),
 ): { hotspot: S; index: number; from: number; to: number }[] {
   const side = besideSide(line, route, ends);
   if (!side) return [];
@@ -129,7 +135,7 @@ const atOn = (line: readonly LngLat[], index: number, hotspot: Hotspot): number 
 export function besideIndex(
   line: readonly LngLat[],
   ring: Ring,
-  box: Pick<Hotspot, 'id' | 'name' | 'informal' | 'line'>,
+  box: Pick<Hotspot, 'id' | 'name' | 'informal' | 'line'> & Bounded,
   hotspots: readonly Hotspot[],
   route: ServedRoute,
   ends: TravelEnds | undefined,
@@ -137,7 +143,8 @@ export function besideIndex(
 ): number {
   const side = besideSide(line, route, ends);
   if (!side) return -1;
-  if (placesPassed(line, hotspots, route, PASS_WITHIN_M, box.id).has(placeKey(box))) return -1;
+  if (placesPassed(line, hotspots, route, ends, PASS_WITHIN_M, box.id).has(placeKey(box)))
+    return -1;
   const hintuan = { ...box, kind: 'hintuan' as const };
   return besideOf(line, ring, hintuan, route, ends, side, withinM)?.index ?? -1;
 }
