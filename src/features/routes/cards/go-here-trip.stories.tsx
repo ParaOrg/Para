@@ -40,6 +40,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     way: wayOf(passing(JEEP, 'Lacson Ave')),
+    streetWalks: {},
     stops: { hotspots: EIGHT_WAYS.index.hotspots, hotspotsAlong: EIGHT_WAYS.hotspotsAlong },
     loadLine: EIGHT_WAYS.loadLine,
     isDiscounted: false,
@@ -147,6 +148,18 @@ export const NoHintuanBetween: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Ride to España Blvd – UST')).toBeVisible();
     await expect(canvas.queryByText(/Get off at/)).toBeNull();
+  },
+};
+
+/** The walk to board found along the streets, said by its own length; the other still straight. */
+export const WalkAlongStreets: Story = {
+  args: {
+    streetWalks: { 'to-board': { coordinates: [], metres: 236, straightBecause: null } },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('3 min walk · 240 m')).toBeVisible();
+    await expect(canvas.getByText('About 90 m in a straight line')).toBeVisible();
   },
 };
 

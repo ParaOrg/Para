@@ -21,7 +21,7 @@ const hintuan = (name, northM, extra = {}) => ({
 });
 
 /** The steps from `fromM` to `toM` up a line that stops at these hintuans, in order. */
-function stepsPast(hotspots, fromM, toM, endName = 'UST España') {
+function stepsPast(hotspots, fromM, toM, endName = 'UST España', streetWalks = {}) {
   const index = {
     directions: [
       {
@@ -35,7 +35,7 @@ function stepsPast(hotspots, fromM, toM, endName = 'UST España') {
     links: hotspots.map(({ id }, sequence) => ({ directionId: 'D', hotspotId: id, sequence })),
   };
   const [option] = oneRideOptions(at(fromM), at(toM), index).options;
-  return goHereSteps({ option, endName });
+  return goHereSteps({ option, endName }, streetWalks);
 }
 
 const CUBAO = hintuan('Aurora Blvd – Cubao', 0);
@@ -62,6 +62,23 @@ test('walk to board, ride, and walk on, each walk to the nearest 10 m', () => {
       detail: 'About 90 m in a straight line',
       isWalk: true,
     },
+  ]);
+});
+
+test('a walk found along the streets is said by its own length, the other as the straight line it is', () => {
+  const details = (streetWalks) =>
+    stepsPast([CUBAO, LACSON, UST], -178, 3091, 'UST España', streetWalks).map((s) => s.detail);
+  const found = { coordinates: [], metres: 236, straightBecause: null };
+  const ride = 'Get off at the hintuan after Lacson Ave';
+  assert.deepEqual(details({ 'to-board': found }), [
+    '3 min walk · 240 m',
+    ride,
+    'About 90 m in a straight line',
+  ]);
+  assert.deepEqual(details({ 'from-stop': found }), [
+    'About 180 m in a straight line',
+    ride,
+    '3 min walk · 240 m',
   ]);
 });
 

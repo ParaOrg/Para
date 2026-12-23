@@ -13,11 +13,14 @@ import type { TripSheet } from './timeline-route-detail-card';
 import { farePesos } from './trip-fare';
 import { useOptionFare, type LoadLine } from './use-option-fare';
 import { VehicleIcon } from './vehicle-icon';
+import type { StreetWalks } from '../map/go-here-walk-layers';
 import { hotspotLabel } from '../model/hotspots';
 import { vehicleOf } from '../model/vehicles';
 
 export interface GoHereTripProps {
   way: GoHereWay;
+  /** Its walks found along the streets, for their steps' words. */
+  streetWalks: StreetWalks;
   /** What its row's fare is worked out from (useOptionFare): the same here. */
   stops: OptionStops;
   loadLine: LoadLine;
@@ -46,6 +49,7 @@ export interface GoHereTripProps {
  */
 export function GoHereTrip({
   way,
+  streetWalks,
   stops,
   loadLine,
   isDiscounted,
@@ -99,7 +103,7 @@ export function GoHereTrip({
       }
     >
       <div data-testid="go-here-trip" className="pb-3">
-        <GoHereStepList steps={goHereSteps(way)} />
+        <GoHereStepList steps={goHereSteps(way, streetWalks)} />
         <div className="px-4 py-2">
           <OpenInMapsLink
             from={start}
