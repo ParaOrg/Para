@@ -50,9 +50,9 @@ New: `src/features/routes/cards/start-from-ask.tsx`, `from-search.tsx`, their st
 2026-12-23: built, with the "None" list's new rule (ticket 02). What the frames leave open, for the owner:
 
 - **The ask has no title and no ✕,** as frame 9a draws it. Back, a pull down or a tap on the map leaves it.
-- **While location is coming on,** the ask stays as it is. A refusal, or no position to be had, goes on to the picked start, with the locator's own message at the top.
+- **While location is coming on,** the ask stays as it is. A refusal, or a browser that can give none, goes on to the picked start, with the locator's own message at the top. "No fix yet" is no refusal: the ask stays, and a position that comes later is the start.
 - **Swapped with no start yet,** the empty field is To and says "Search a destination".
-- **A start picked can be changed:** its field pressed or typed in goes back to the search; Escape keeps the start.
+- **A start picked can be changed:** its field pressed has its name selected, the ways still there; typed over, it searches again. Escape goes back to the start picked. A finger has no such way back: it picks again.
 - **Escape in the empty field** closes Go here.
 - **Recents under From** leave out the routes and the place planned to, and have no ✕ or Clear.
 - **"Nearest Para places"** no longer says quite what the list is. Suggested: "Nearest places with a ride from here".

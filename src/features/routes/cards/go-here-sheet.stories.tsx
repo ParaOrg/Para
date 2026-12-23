@@ -2,9 +2,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
+import { keepRecents, startSourcesOf } from './from-search-story-data';
 import { GoHereSheet } from './go-here-sheet';
 import { EIGHT_WAYS, FAR_WAYS, LONG_WAY, NO_WAYS, NO_WAY_ANYWHERE } from './go-here-story-data';
-import { STORY_FROM, STORY_PLACE, startSearchOf } from './go-here-story-page';
+import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
 
 const onOpenWay = fn();
 /** The sheet with the live region the page keeps for it, and a trip's way back over it. */
@@ -58,7 +59,7 @@ const meta = {
   args: {
     place: STORY_PLACE,
     start: { step: 'known', from: STORY_FROM, onTurnOn: fn(), onPickStart: fn() },
-    startSearch: startSearchOf(EIGHT_WAYS.index),
+    startSources: startSourcesOf(EIGHT_WAYS.index),
     page: { ...EIGHT_WAYS, onOpenWay },
     aloudAt: null,
     isHidden: false,
@@ -293,6 +294,31 @@ export const LocationOff: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(args.onClose).toHaveBeenCalledOnce();
   },
+};
+
+/** The question's Escape is "Pick a start instead", even with the focus on the sheet itself. */
+export const EscapeOnTheAsk: Story = {
+  args: { start: { ...LOCATION_OFF, step: 'ask' } },
+  play: async ({ args, canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    within(canvasElement).getByRole('dialog', { name: 'Go here' }).focus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(sheet.getByRole('combobox', { name: 'From' })).toHaveFocus());
+    await expect(args.onClose).not.toHaveBeenCalled();
+  },
+};
+
+/** Location off on a wide map: the question, docked. */
+export const AskOnAWideMap: Story = {
+  args: { start: { ...LOCATION_OFF, step: 'ask' } },
+  parameters: { isWide: true },
+};
+
+/** A start searched for on a wide map: its card is as tall as what it holds. */
+export const SearchOnAWideMap: Story = {
+  args: { start: { ...LOCATION_OFF, step: 'search' } },
+  parameters: { isWide: true },
+  beforeEach: keepRecents,
 };
 
 /** Long names wrap in a way's words; the box cuts them. */

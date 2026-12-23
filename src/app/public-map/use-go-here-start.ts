@@ -19,7 +19,7 @@ export interface StartWhere {
  * Where Go here starts from (GoHereStart). With location off it asks, once a visit: the answer is
  * held here, in memory, so a reload asks again. "Turn on location" is answered by the locator: a
  * fix is the start, and a note (refused, or none to be had) is "Pick a start instead", as the
- * locator's own toast says why. Until then the question stands, for the locate button to be tried.
+ * locator's own toast says why. Until then, and while a fix is only slow, the question stands.
  * Each answer brings the sheet back up (`raise`), for what comes next in it.
  */
 export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => void) {
@@ -31,7 +31,8 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
   const unlocated = hasAnswered ? 'search' : 'ask';
   const step: GoHereStart['step'] = from ? 'known' : unlocated;
   if (isOpen && step === 'ask') {
-    const isRefused = asked !== null && note !== null && note !== asked.note;
+    const isTold = asked !== null && note !== null && note !== asked.note;
+    const isRefused = isTold && !note.note.isStillLooking;
     if (fix) setFrom(fix);
     if (fix || isRefused) setHasAnswered(true);
   }

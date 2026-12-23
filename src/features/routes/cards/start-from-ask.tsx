@@ -1,4 +1,4 @@
-import type { KeyboardEvent, Ref } from 'react';
+import type { Ref } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 
@@ -9,7 +9,7 @@ interface StartFromAskProps {
   headingRef?: Ref<HTMLHeadingElement>;
   /** Asks for location, as the locate button does. Called in the tap: a browser may need one. */
   onTurnOn: () => void;
-  /** "Pick a start instead", and Escape. */
+  /** "Pick a start instead". */
   onPickStart: () => void;
 }
 
@@ -18,14 +18,8 @@ interface StartFromAskProps {
  * 5391:3566): start from where the commuter is, or from a place they pick.
  */
 export function StartFromAsk({ headingRef, onTurnOn, onPickStart }: StartFromAskProps) {
-  // Taken before the sheet's own Escape, which closes it.
-  const handleKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    onPickStart();
-  };
   return (
-    <div role="presentation" onKeyDown={handleKeyDown}>
+    <>
       <div className="flex flex-col gap-2 px-4 py-3">
         <span aria-hidden className="size-7 text-text-primary *:size-full">
           <NavigationOffIcon />
@@ -46,6 +40,6 @@ export function StartFromAsk({ headingRef, onTurnOn, onPickStart }: StartFromAsk
         <Button variant="primary" label="Turn on location" onClick={onTurnOn} />
         <Button variant="plain" label="Pick a start instead" onClick={onPickStart} />
       </div>
-    </div>
+    </>
   );
 }

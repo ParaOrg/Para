@@ -7,20 +7,13 @@ import { EndField } from './end-field';
 import { FromToBox } from './from-to-box';
 import type { PlanEnd } from '../model/nearest-para-places';
 import { planEndOf } from '../search/plan-end';
-import type { SearchRow } from '../search/search-rows';
 import { StartSearchList } from '../search/start-search-list';
 import { useStartSearch, type StartSources } from '../search/use-start-search';
 
-/** What Go here looks for a start with, with location off. */
-export interface StartSearch {
+interface FromSearchProps {
   sources: StartSources;
-  /** The place's own row: not offered as its own start in Recents. */
-  goal: SearchRow;
-}
-
-interface FromSearchProps extends StartSearch {
-  /** The other end's name: the place asked for. */
-  placeName: string;
+  /** The other end: the place asked for, or one of the nearest in its stead. */
+  there: PlanEnd;
   isSwapped: boolean;
   /** The start picked; null until one is. */
   start: PlanEnd | null;
@@ -37,22 +30,32 @@ interface FromSearchProps extends StartSearch {
 /**
  * Go here with location off (Figma frame 9b, 5391:3620): the commuter's end of the box is a field
  * that searches a start, focused as it comes, its results under the box. A pick fills it and shows
- * the ways; pressed or typed in again, it goes back to the search. Escape goes back a step: to the
- * start picked, else the text goes, else Go here closes. While it searches it is as tall as the
- * map, so the sheet stands raised however few the results, its field clear of a phone's keyboard.
+ * the ways, which stay until it is typed in again: pressed, its name is only selected, to type over.
+ * Escape goes back a step: to the start picked, else the text goes, else Go here closes. While it
+ * searches it is as tall as the map, so the sheet stands raised however few the results, its field
+ * clear of a phone's keyboard.
  */
 export function FromSearch(props: FromSearchProps) {
-  const { sources, goal, placeName, isSwapped, start, aloudAt, children } = props;
+  const { sources, there, isSwapped, start, aloudAt, children } = props;
   const { onSwap, onStart, onClose } = props;
   const fieldRef = useRef<HTMLInputElement>(null);
   const [isChanging, setIsChanging] = useState(false);
   const isSearching = !start || isChanging;
-  const search = useStartSearch(sources, goal, (row) => {
+  const search = useStartSearch(sources, there, (row) => {
     setIsChanging(false);
     onStart(planEndOf(row));
   });
+  // As it comes, and as ⇅ takes it to the other end, a new field there, if it had the focus.
+  const takesFocus = useRef(true);
   // Before paint, in the press that asked for it: a phone opens its keyboard only then.
-  useLayoutEffect(() => fieldRef.current?.focus({ preventScroll: true }), []);
+  useLayoutEffect(() => {
+    if (takesFocus.current) fieldRef.current?.focus({ preventScroll: true });
+    takesFocus.current = false;
+  }, [isSwapped]);
+  const handleSwap = () => {
+    takesFocus.current = document.activeElement === fieldRef.current;
+    onSwap();
+  };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Escape') {
@@ -74,9 +77,9 @@ export function FromSearch(props: FromSearchProps) {
         setIsChanging(true);
         search.change(event.currentTarget.value);
       }}
-      onPointerDown={() => setIsChanging(true)}
-      // Not told to the sheet, which would rise to full: the field is at its top already.
-      onFocus={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        if (!isSearching) event.currentTarget.select();
+      }}
       onKeyDown={handleKeyDown}
       role="combobox"
       aria-expanded={isSearching && search.listId !== undefined}
@@ -94,17 +97,20 @@ export function FromSearch(props: FromSearchProps) {
       {/* The box stays over the results as they scroll under it. */}
       <div className={cn(isSearching && 'sticky top-0 z-1 bg-bg-surface')}>
         <FromToBox
-          start={isSwapped ? placeName : field}
-          end={isSwapped ? field : placeName}
-          onSwap={onSwap}
+          start={isSwapped ? there.name : field}
+          end={isSwapped ? field : there.name}
+          onSwap={handleSwap}
         />
       </div>
       {isSearching ? (
-        <StartSearchList
-          search={search}
-          onFocusField={() => fieldRef.current?.focus()}
-          onTouchMove={() => fieldRef.current?.blur()}
-        />
+        // What scrolls itself into view stops short of the box, over it.
+        <div className="*:scroll-mt-28 **:[[role=option]]:scroll-mt-28">
+          <StartSearchList
+            search={search}
+            onFocusField={() => fieldRef.current?.focus()}
+            onTouchMove={() => fieldRef.current?.blur()}
+          />
+        </div>
       ) : (
         children
       )}

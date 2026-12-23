@@ -2,13 +2,14 @@ import { Suspense, useEffect, useState } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { FromSearch, type StartSearch } from './from-search';
+import { FromSearch } from './from-search';
 import { FromToBox } from './from-to-box';
 import type { GoHereBodyProps } from './go-here-body';
 import { GoHereBody } from './go-here-lazy';
 import { STILL_LOADING } from './still-loading';
 import { useGoHereEnds, type CommuterEnd } from './use-go-here-ends';
 import type { PlanEnd } from '../model/nearest-para-places';
+import type { StartSources } from '../search/use-start-search';
 
 /** The commuter's end of the plan, as the box calls it. */
 const YOU = 'Your location';
@@ -30,7 +31,8 @@ export interface GoHerePlanProps extends Pick<GoHereBodyProps, 'page' | 'aloudAt
   place: PlanEnd;
   /** Where the commuter was as "Go here" was pressed; null with location off: they pick a start. */
   from: LngLat | null;
-  startSearch: StartSearch;
+  /** What a start is searched in. */
+  startSources: StartSources;
   /** The focus back on the sheet's heading, when what held it goes. */
   onFocusHeading: () => void;
   onClose: () => void;
@@ -42,7 +44,7 @@ export interface GoHerePlanProps extends Pick<GoHereBodyProps, 'page' | 'aloudAt
  * two ends (GoHereBody), fetched with the first plan.
  */
 export function GoHerePlan(props: GoHerePlanProps) {
-  const { place, from, page, startSearch, aloudAt, onFocusHeading, onClose } = props;
+  const { place, from, page, startSources, aloudAt, onFocusHeading, onClose } = props;
   const { plan, swap, planTo, planAgain } = useGoHereEnds(place);
   const [start, setStart] = useState<PlanEnd | null>(null);
   const picked = start && { ...start, isYou: false };
@@ -65,8 +67,8 @@ export function GoHerePlan(props: GoHerePlanProps) {
   if (!from) {
     return (
       <FromSearch
-        {...startSearch}
-        placeName={there.name}
+        sources={startSources}
+        there={there}
         isSwapped={isSwapped}
         start={start}
         aloudAt={aloudAt}

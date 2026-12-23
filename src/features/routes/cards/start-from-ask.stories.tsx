@@ -20,7 +20,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Its two answers; Escape is "Pick a start instead". */
+/** Its two answers. */
 export const Asked: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
@@ -28,7 +28,6 @@ export const Asked: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Turn on location' }));
     await expect(args.onTurnOn).toHaveBeenCalledOnce();
     await userEvent.click(canvas.getByRole('button', { name: 'Pick a start instead' }));
-    await userEvent.keyboard('{Escape}');
-    await expect(args.onPickStart).toHaveBeenCalledTimes(2);
+    await expect(args.onPickStart).toHaveBeenCalledOnce();
   },
 };

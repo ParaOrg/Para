@@ -13,7 +13,7 @@ interface FromToBoxProps {
 /** One end: its disc, its word and its name, a name too long cut with "…", or the field for it. */
 function End({ icon, word, name }: { icon: ReactNode; word: string; name: ReactNode }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-xl p-3 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-brand-surface has-[input:focus-visible]:ring-inset">
+    <div className="flex items-center gap-2.5 rounded-xl p-3 has-[input]:py-0 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-brand-surface has-[input:focus-visible]:ring-inset">
       <dt className="flex shrink-0 items-center gap-2.5 text-sm/5 text-text-secondary">
         <span aria-hidden className="size-5 shrink-0 text-text-primary *:size-full">
           {icon}

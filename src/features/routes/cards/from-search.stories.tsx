@@ -3,11 +3,22 @@ import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { FromSearch } from './from-search';
+import { keepRecents, startSourcesOf } from './from-search-story-data';
 import { EIGHT_WAYS } from './go-here-story-data';
-import { STORY_PLACE, startSearchOf } from './go-here-story-page';
+import { STORY_PLACE } from './go-here-story-page';
 import type { PlanEnd } from '../model/nearest-para-places';
 
-const { sources, goal } = startSearchOf(EIGHT_WAYS.index);
+const sources = startSourcesOf(EIGHT_WAYS.index);
+/** More hintuans of one name's start than a group lists: "View all" stands under them. */
+const MANY = startSourcesOf({
+  ...EIGHT_WAYS.index,
+  hotspots: Array.from({ length: 12 }, (_, i) => ({
+    ...EIGHT_WAYS.index.hotspots[0],
+    id: `gate-${i}`,
+    name: `Cubao Gate ${i + 1}`,
+  })),
+});
+const nothing = () => undefined;
 
 /** The box holding the start picked, as Go here does. */
 function HeldStart({ start: first, onStart, ...rest }: ComponentProps<typeof FromSearch>) {
@@ -28,8 +39,7 @@ const meta = {
   component: FromSearch,
   args: {
     sources,
-    goal,
-    placeName: STORY_PLACE.name,
+    there: STORY_PLACE,
     isSwapped: false,
     start: null,
     aloudAt: null,
@@ -63,6 +73,20 @@ export const Empty: Story = {
   },
 };
 
+/** Before typing, Recents: places only, never a route; ↓ and Enter pick one. */
+export const Recents: Story = {
+  beforeEach: keepRecents,
+  play: async ({ args, canvasElement }) => {
+    const recents = within(canvasElement).getByRole('listbox', { name: 'Recents' });
+    await expect(within(recents).getAllByRole('option')).toHaveLength(2);
+    await expect(within(recents).queryByText('Cubao – Divisoria')).toBeNull();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(args.onStart).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Araneta City Farmers Plaza' }),
+    );
+  },
+};
+
 /** Typed: the search's own groups, its routes left out; ↓ and Enter pick one. */
 export const Typing: Story = {
   play: async ({ args, canvasElement }) => {
@@ -79,6 +103,57 @@ export const Typing: Story = {
   },
 };
 
+/** A group opened alone: its "‹ Results" and first row stand clear of the box over them. */
+export const AGroupAlone: Story = {
+  args: { sources: MANY },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const from = fromOf(canvasElement);
+    await userEvent.type(from, 'cubao');
+    await userEvent.click(await canvas.findByRole('button', { name: /^View all/ }));
+    const back = await canvas.findByRole('button', { name: /Results/ });
+    const box = canvas.getByRole('button', { name: 'Swap start and destination' });
+    const foot = () => box.getBoundingClientRect().bottom;
+    await waitFor(() => expect(back.getBoundingClientRect().top).toBeGreaterThanOrEqual(foot()));
+    // Down past the foot of the list and back up: the row the arrows are on is never under the box.
+    from.focus();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowDown}{ArrowDown}{ArrowDown}');
+    const active = canvas.getByRole('option', { selected: true });
+    await waitFor(() => expect(active.getBoundingClientRect().top).toBeGreaterThanOrEqual(foot()));
+  },
+};
+
+/** The landmarks still on their way: grey rows under what is in already. */
+export const StillLooking: Story = {
+  args: {
+    sources: {
+      ...sources,
+      landmarks: { state: { status: 'loading' }, ask: nothing, retry: nothing },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(fromOf(canvasElement), 'araneta');
+    await expect(await canvas.findByRole('option', { name: /^Araneta Center/ })).toBeVisible();
+    await expect(canvas.getByRole('listbox')).toHaveAttribute('aria-busy', 'true');
+  },
+};
+
+/** The landmarks failed: said, with "Try again". */
+export const LandmarksFailed: Story = {
+  args: {
+    sources: {
+      ...sources,
+      landmarks: { state: { status: 'failed' }, ask: nothing, retry: fn() },
+    },
+  },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.type(fromOf(canvasElement), 'araneta');
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Try again' }));
+    await expect(args.sources.landmarks.retry).toHaveBeenCalledOnce();
+  },
+};
+
 /** A name nothing has: the search's own words for it, with no route to look for. */
 export const NoMatch: Story = {
   play: async ({ canvasElement }) => {
@@ -87,7 +162,7 @@ export const NoMatch: Story = {
   },
 };
 
-/** A start picked: its ways, and the field searched again as it is typed in; Escape goes back. */
+/** A start picked: its ways, which a press on its name keeps; typed over, the search; Escape goes back. */
 export const Filled: Story = {
   args: { start: { name: 'Farmers Plaza', at: [121.051, 14.62] } },
   play: async ({ args, canvasElement }) => {
@@ -96,7 +171,9 @@ export const Filled: Story = {
     await expect(from).toHaveValue('Farmers Plaza');
     await expect(canvas.getByText('The ways there')).toBeVisible();
     await userEvent.click(from);
-    await waitFor(() => expect(from).toHaveValue(''));
+    await expect(canvas.getByText('The ways there')).toBeVisible();
+    await userEvent.keyboard('cubao');
+    await waitFor(() => expect(from).toHaveValue('cubao'));
     await expect(canvas.queryByText('The ways there')).toBeNull();
     await userEvent.keyboard('{Escape}');
     await expect(from).toHaveValue('Farmers Plaza');
@@ -105,11 +182,18 @@ export const Filled: Story = {
   },
 };
 
-/** ⇅ before a start is picked: To is the end searched for. */
+/** ⇅ before a start is picked: To is the end searched for, and takes the focus with it. */
 export const Swapped: Story = {
-  args: { isSwapped: true },
+  render: function Swapping(args) {
+    const [isSwapped, setIsSwapped] = useState(false);
+    return <HeldStart {...args} isSwapped={isSwapped} onSwap={() => setIsSwapped((is) => !is)} />;
+  },
   play: async ({ canvasElement }) => {
-    const to = within(canvasElement).getByRole('combobox', { name: 'To' });
+    const canvas = within(canvasElement);
+    // A press that leaves the focus in the field, as a finger's does in Safari.
+    canvas.getByRole('button', { name: 'Swap start and destination' }).click();
+    const to = await canvas.findByRole('combobox', { name: 'To' });
     await expect(to).toHaveAttribute('placeholder', 'Search a destination');
+    await waitFor(() => expect(to).toHaveFocus());
   },
 };

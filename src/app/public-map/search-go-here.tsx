@@ -62,7 +62,7 @@ export function SearchGoHereCards({
           key={resultKey(place.row)}
           place={planEndOf(place.row)}
           start={start}
-          startSearch={{ sources: startSources, goal: place.row }}
+          startSources={startSources}
           page={page}
           aloudAt={aloudAt}
           isHidden={way !== null}

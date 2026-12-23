@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
@@ -52,53 +52,61 @@ export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHer
     const { target } = event;
     openedFrom.current = target instanceof Element ? target.closest('button') : null;
   };
+  // The question's Escape is its "Pick a start instead", taken before the sheet's own, which closes it.
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (step !== 'ask' || event.key !== 'Escape') return;
+    event.preventDefault();
+    onPickStart();
+  };
   return (
-    <BottomSheet
-      testId="card"
-      label="Go here"
-      onClose={onClose}
-      hidden={isHidden}
-      height={height}
-      floats="dock"
-      shape={ROUTE_SHEET_SHAPE}
-      fits
-      handle="hidden"
-      header={
-        <div className="flex flex-col rounded-t-2xl bg-bg-surface shadow-bottom-sheet-top-shadow @float:rounded-none @float:shadow-none">
-          {/* SheetGrabber (5385:2714): drawn only; the sheet's own handle is the keyboard's. */}
-          <div aria-hidden className="flex justify-center pt-2 pb-1 @float:hidden">
-            <span className="h-1.25 w-9 rounded-full bg-stroke-secondary" />
-          </div>
-          {step !== 'ask' && (
-            <div className="flex items-center gap-3 px-4 pb-3">
-              <h2
-                ref={heading}
-                tabIndex={-1}
-                className="min-w-0 flex-1 text-xl/7 font-bold text-text-primary outline-none"
-              >
-                Go here
-              </h2>
-              <button
-                type="button"
-                aria-label="Close Go here"
-                title="Close Go here"
-                onClick={onClose}
-                className="size-8 shrink-0 rounded-full bg-surface-secondary p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface"
-              >
-                <CrossIcon />
-              </button>
+    <div role="presentation" className="contents" onKeyDown={handleKeyDown}>
+      <BottomSheet
+        testId="card"
+        label="Go here"
+        onClose={onClose}
+        hidden={isHidden}
+        height={height}
+        floats="dock"
+        shape={ROUTE_SHEET_SHAPE}
+        fits
+        handle="hidden"
+        header={
+          <div className="flex flex-col rounded-t-2xl bg-bg-surface shadow-bottom-sheet-top-shadow @float:rounded-none @float:shadow-none">
+            {/* SheetGrabber (5385:2714): drawn only; the sheet's own handle is the keyboard's. */}
+            <div aria-hidden className="flex justify-center pt-2 pb-1 @float:hidden">
+              <span className="h-1.25 w-9 rounded-full bg-stroke-secondary" />
             </div>
+            {step !== 'ask' && (
+              <div className="flex items-center gap-3 px-4 pb-3">
+                <h2
+                  ref={heading}
+                  tabIndex={-1}
+                  className="min-w-0 flex-1 text-xl/7 font-bold text-text-primary outline-none"
+                >
+                  Go here
+                </h2>
+                <button
+                  type="button"
+                  aria-label="Close Go here"
+                  title="Close Go here"
+                  onClick={onClose}
+                  className="size-8 shrink-0 rounded-full bg-surface-secondary p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface"
+                >
+                  <CrossIcon />
+                </button>
+              </div>
+            )}
+          </div>
+        }
+      >
+        <div role="presentation" onClickCapture={handleClick}>
+          {step === 'ask' ? (
+            <StartFromAsk headingRef={heading} onTurnOn={onTurnOn} onPickStart={onPickStart} />
+          ) : (
+            <GoHerePlan {...plan} from={from} onFocusHeading={focusHeading} onClose={onClose} />
           )}
         </div>
-      }
-    >
-      <div role="presentation" onClickCapture={handleClick}>
-        {step === 'ask' ? (
-          <StartFromAsk headingRef={heading} onTurnOn={onTurnOn} onPickStart={onPickStart} />
-        ) : (
-          <GoHerePlan {...plan} from={from} onFocusHeading={focusHeading} onClose={onClose} />
-        )}
-      </div>
-    </BottomSheet>
+      </BottomSheet>
+    </div>
   );
 }

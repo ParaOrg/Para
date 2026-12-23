@@ -12,7 +12,9 @@ import { useLocationOffPill } from '../../src/app/public-map/use-location-off-pi
 import { useGoHereStart } from '../../src/app/public-map/use-go-here-start.ts';
 import { searchableLandmarks } from '../../src/features/routes/model/landmark-search.ts';
 import { RECENT_PICKS_KEY, recentPickOf } from '../../src/features/routes/search/recent-picks.ts';
+import { planEndOf } from '../../src/features/routes/search/plan-end.ts';
 import { useStartSearch } from '../../src/features/routes/search/use-start-search.ts';
+import { noteFor } from '../../src/features/locator/locator-note.ts';
 import { announce } from '../../src/features/routes/search/search-announcement.ts';
 import { searchOutcome } from '../../src/features/routes/search/search-outcome.ts';
 import { useCommuterResults } from '../../src/features/routes/search/use-commuter-results.ts';
@@ -394,7 +396,8 @@ test('no pill while a browser that already allows location is finding it', async
 
 // ------------------------------------------------------------ Go here's start, with location off
 const FIX = [121.06, 14.65];
-const REFUSED = { note: 'refused', saying: 1 };
+const REFUSED = { note: noteFor('denied', false), saying: 1 };
+const SLOW = { note: noteFor('asking', true), saying: 2 };
 
 async function starting(where = {}) {
   const log = [];
@@ -429,7 +432,9 @@ test('"Turn on location" waits for the fix, and only a refusal said after it pic
   await start.does(({ onTurnOn }) => onTurnOn());
   assert.deepEqual(start.log, ['raised', 'on']);
   assert.deepEqual(start.at(), ['ask', null], 'the refusal of before is no answer');
-  await start.render({ isOpen: true, note: REFUSED, fix: FIX });
+  await start.render({ isOpen: true, note: SLOW });
+  assert.deepEqual(start.at(), ['ask', null], 'a slow fix may still come');
+  await start.render({ isOpen: true, note: SLOW, fix: FIX });
   assert.deepEqual(start.at(), ['known', FIX]);
   await start.unmount();
 
@@ -506,7 +511,10 @@ async function pickingStart() {
   };
   const picked = [];
   const before = kept.get(RECENT_PICKS_KEY);
-  const search = await rendered(() => useStartSearch(sources, GOAL, (row) => picked.push(row)), {});
+  const search = await rendered(
+    () => useStartSearch(sources, planEndOf(GOAL), (row) => picked.push(row)),
+    {},
+  );
   const does = (step) => act(async () => step(search.now()));
   return {
     ...search,

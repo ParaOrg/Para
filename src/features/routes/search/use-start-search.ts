@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 
 import type { CommuterResult } from './commuter-groups';
-import { recentPickOf } from './recent-picks';
+import { planEndOf } from './plan-end';
 import { resultId } from './result-id';
 import { rowStep } from './row-step';
 import type { SearchRow } from './search-rows';
@@ -9,6 +9,7 @@ import { useCommuterResults } from './use-commuter-results';
 import { usePlaceSearch, type PlaceSearchInputs } from './use-place-search';
 import { useRecentPicks } from './use-recent-picks';
 import { useSearchNotice } from './use-search-notice';
+import type { PlanEnd } from '../model/nearest-para-places';
 import type { Direction } from '../model/routes';
 
 /** What the start's search looks through: the page's own search's sources, already read or on their way. */
@@ -25,23 +26,26 @@ const NOTHING = () => undefined;
 /** Asked for only with location off. */
 const NOWHERE = () => null;
 
+/** One place: the same Para box, or the same point. */
+const isSamePlace = (one: PlanEnd, other: PlanEnd) =>
+  one.hotspotId === other.hotspotId && one.at[0] === other.at[0] && one.at[1] === other.at[1];
+
 /**
  * The search for a place to start from (go-here ticket 10): the page's own search in a second
  * field, over the sources it has already read. The same groups and rows, less the routes; before
- * typing, Recents, less the routes and the place planned to (`goal`). A pick is never remembered.
+ * typing, Recents, less the routes and the place planned to (`there`). A pick is never remembered.
  */
 export function useStartSearch(
   sources: StartSources,
-  goal: SearchRow,
+  there: PlanEnd,
   onPick: (row: SearchRow) => void,
 ) {
   const [query, setQuery] = useState('');
   const recentsId = useId();
   const [activeRecent, setActiveRecent] = useState(-1);
   const { hotspots, directions } = sources;
-  const goalKey = recentPickOf(goal).key;
   const recents = useRecentPicks(hotspots, directions).listed.flatMap(({ recent, row }) =>
-    row.type === 'route' || recent.key === goalKey ? [] : [{ recent, row }],
+    row.type === 'route' || isSamePlace(planEndOf(row), there) ? [] : [{ recent, row }],
   );
   const found = usePlaceSearch({
     ...sources,

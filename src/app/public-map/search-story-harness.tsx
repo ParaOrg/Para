@@ -32,6 +32,8 @@ const DIRECTIONS = NEARBY_STORY_PLACES.flatMap((place) => [...place.directions])
 /** The search's raised height on a story's map, 852 high (raisedSnapOn). */
 const RAISED = 1 - 56 / 852;
 const NOTHING = () => undefined;
+const isAllowed = () => Promise.resolve(true);
+const isNotAllowed = () => Promise.resolve(false);
 /** Go here over the stories' routes, which go nowhere near: no way there, so no trip to open. */
 const GO_HERE = {
   page: {
@@ -63,9 +65,6 @@ interface SearchStoryProps {
   onPickRoute?: (routeId: string) => void;
 }
 
-const isAllowed = () => Promise.resolve(true);
-const isNotAllowed = () => Promise.resolve(false);
-
 /**
  * The commuter's search on a story's map, wired as the page wires it (useSearchField, IdleSheet,
  * CommuterSearch) over the stories' routes near: the field in a phone's first card, or in the
@@ -90,11 +89,8 @@ export function SearchStory({
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
   const sheet = firstCardSearch(search);
   const raise = () => setCardSnap(RAISED);
-  const start = useGoHereStart(
-    { fix: whereAt, turnOn: onTurnOn, note: null },
-    searchPick.isGoHereOpen,
-    raise,
-  );
+  const where = { fix: whereAt, turnOn: onTurnOn, note: null };
+  const start = useGoHereStart(where, searchPick.isGoHereOpen, raise);
   const handleGoHere = () => {
     raise();
     start.begin(whereAt);

@@ -12,6 +12,8 @@ export interface LocatorNote {
   title: string;
   /** What to do about it. */
   body: string;
+  /** The browser is still looking: a place may yet come, with nothing more asked. */
+  isStillLooking?: boolean;
 }
 
 export const LOCATOR_NOTE_ID = 'location';
@@ -39,6 +41,7 @@ const NO_FIX_NOTE: LocatorNote = {
   id: LOCATOR_NOTE_ID,
   title: 'No fix yet',
   body: 'Try again outdoors, or check that location is on.',
+  isStillLooking: true,
 };
 
 /**
