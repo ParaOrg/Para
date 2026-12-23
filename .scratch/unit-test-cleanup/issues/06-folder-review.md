@@ -49,6 +49,12 @@ Left over from tickets 02 and 03, for the part that owns the file:
 - `resting-map-test.mjs`: reads `OUTLINE` out of `saved-hotspots-layers.ts` by regex. Export it and import it once #1517 and #1531 are merged or closed.
 - `direction-row-name-test.mjs`: `before` is another copy of old code.
 
+Three mistakes in `src/features/routes/geo/` that no test catches yet, for `pass-index-test.mjs`:
+
+- A pass distance of 5.2 m in place of 5 m (`PASS_WITHIN_M`). The nearest made-up gap above 5 m is 5.1 m, and it rarely decides the answer.
+- A box's closing edge, from its last corner back to its first, left out of the crossing check.
+- A box's corners not measured to the line, only the line's points to the box's edges.
+
 ## Done when
 
 - [ ] Every file in the part was read. The pull request lists what was deleted, joined or rewritten, and says how many were left alone.
