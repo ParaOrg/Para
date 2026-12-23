@@ -854,7 +854,14 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
     JSON.stringify(saved),
   );
 
-  // The draft opened again, and its last one deleted: it goes on saying them, now none.
+  // The draft opened again, and its last one deleted. One has been published since, by another
+  // editor, so the draft must say there is none: left out, it would leave that one standing.
+  db.tables.stop_entry_point.push({
+    stop_id: stopId(5),
+    position: 1,
+    bound: 'Both',
+    point: { type: 'Point', coordinates: door },
+  });
   await panel.waitFor({ state: 'detached', timeout: 10000 });
   panel = await editBox(editor, BONI);
   section = panel.getByTestId('entry-points');
@@ -868,7 +875,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
   check(
     'entry points: the draft opens with its own; the last deleted, Add has the focus and it says none',
     opened === 1 && isOnAdd && emptied?.entry_points?.length === 0,
-    `${opened} row, ${JSON.stringify(emptied)}`,
+    `${opened} row, focus on Add: ${isOnAdd}, ${JSON.stringify(emptied)}`,
   );
   await editor.close();
 }
@@ -916,7 +923,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
   check(
     'entry points: by the keyboard alone, Add puts one at the middle, focused, for the arrow keys',
     isReached && isOnMark && spoken === 'Both ways entry point, 20 m north of the middle',
-    spoken,
+    `Add reached: ${isReached}, focus on the sign: ${isOnMark}, "${spoken}"`,
   );
   await editor.getByPlaceholder('SM Fairview Ilalim').focus();
   await tabTo(() => document.activeElement?.type === 'radio');

@@ -22,12 +22,13 @@ const W = 390,
   H = 844;
 const { check, tally } = harness({ bracketed: true });
 const b = await chromium.launch();
-const ctx = await b.newContext({
+const PHONE = {
   viewport: { width: W, height: H },
   isMobile: true,
   hasTouch: true,
   deviceScaleFactor: 3,
-});
+};
+const ctx = await b.newContext(PHONE);
 const page = await ctx.newPage();
 const overviews = watchOverviews(page);
 let routerCalls = 0;
@@ -735,14 +736,16 @@ check(
 await discard();
 
 // ------------------------------------------------ a station's entry points
-// On the stand-in's own tables (lib/fake-studio-db.mjs), which can be saved to.
+// On the stand-in's own tables (lib/fake-studio-db.mjs), which can be saved to, and in a browser
+// context of its own: the page above would take up its sign-in.
 {
+  const own = await b.newContext(PHONE);
   const STATION = '11111111-0000-4000-8000-000000000005';
   const BONI = [121.056, 14.704];
   /** Half the box's side, in degrees: about 44 m. */
   const HALF = 0.0004;
   const corner = (x, y) => [BONI[0] + x * HALF, BONI[1] + y * HALF];
-  const phone = await ctx.newPage();
+  const phone = await own.newPage();
   phone.on('pageerror', (e) => errors.push(String(e)));
   await bareStyle(phone);
   await signInAsEditor(phone);
@@ -845,7 +848,7 @@ await discard();
   await form.getByRole('button', { name: 'Back to map' }).tap();
   await form.waitFor({ state: 'detached', timeout: 5000 });
 
-  const fingers = await ctx.newCDPSession(phone);
+  const fingers = await own.newCDPSession(phone);
   const centreOf = () => phone.evaluate(() => window.__map.getCenter().toArray());
   const still = await centreOf();
   const [x, y] = await pixel(placed.points[0].at);
@@ -882,7 +885,7 @@ await discard();
       metres(saved()[0].point.coordinates, moved.points[0].at) < 0.5,
     JSON.stringify(saved()),
   );
-  await phone.close();
+  await own.close();
 }
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

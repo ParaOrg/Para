@@ -17,11 +17,16 @@ export function useFocusAfter(drawn: unknown): (ids: readonly string[]) => void 
   useEffect(() => {
     const ids = askedRef.current;
     askedRef.current = [];
-    ids.some((id) => {
-      const el = document.getElementById(id);
-      // The page must not scroll to a sign: the map holds it, and only the map moves the map.
-      el?.focus({ preventScroll: id.startsWith(markId('')) });
-      return el !== null && document.activeElement === el;
+    if (ids.length === 0) return;
+    // Once every effect has run: StrictMode takes a new sign off the map and puts it back, and a
+    // sign taken off loses the focus.
+    queueMicrotask(() => {
+      ids.some((id) => {
+        const el = document.getElementById(id);
+        // The page must not scroll to a sign: the map holds it, and only the map moves the map.
+        el?.focus({ preventScroll: id.startsWith(markId('')) });
+        return el !== null && document.activeElement === el;
+      });
     });
   }, [drawn]);
   return useCallback((ids: readonly string[]) => {
