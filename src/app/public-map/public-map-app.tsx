@@ -246,7 +246,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
                 saved={saved}
                 hotspots={hotspots}
                 routeCards={routeCards}
-                where={{ now: () => where.current?.at ?? null, fix: whereFix, turnOn: locate }}
+                where={{ now: () => where.current, fix: whereFix, turnOn: locate }}
                 notices={{ isUnderUpdate: update.isShown, isUnderOfflinePill }}
               />
               {/* Over the sheet, and before the update card, which opens over it. */}

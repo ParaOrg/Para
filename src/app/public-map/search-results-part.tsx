@@ -12,7 +12,7 @@ import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { ResultsSheetHead } from './results-sheet-head';
-import { SearchPlaceCard } from './search-place-card';
+import { SearchPlaceCard, type SearchGoHere } from './search-place-card';
 import { TypedResults } from './typed-results';
 import { useBackToResults } from './use-back-to-results';
 import { useClosingList } from './use-closing-list';
@@ -38,6 +38,8 @@ interface SearchResultsPartProps extends PagePlaceSearchInputs {
   whereFix: LngLat | null;
   /** Whether the browser already allows location, and asking for it as the locate button does. */
   location: { isGranted: () => Promise<boolean>; turnOn: () => void };
+  /** "Go here" on the place's card (SearchPlaceCard). */
+  goHere: SearchGoHere;
   /** "‹ Results": the picked route's cards closed. */
   onCloseCards: () => void;
 }
@@ -52,7 +54,7 @@ interface SearchResultsPartProps extends PagePlaceSearchInputs {
  */
 export function SearchResultsPart(props: SearchResultsPartProps) {
   const { map, isUnderUpdate, search, searchPick, cardHeight, ...rest } = props;
-  const { whereFix, location, onCloseCards, ...inputs } = rest;
+  const { whereFix, location, onCloseCards, goHere, ...inputs } = rest;
   const { query, bodyAt, fieldRef, isFloating } = search;
   const [routeName, setRouteName] = useState('');
   const recents = useRecentPicks(inputs.hotspots, inputs.directions);
@@ -134,6 +136,7 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
         map={map}
         searchPick={searchPick}
         placeSearch={placeSearch}
+        goHere={goHere}
         height={cardHeight}
         isUnderUpdate={isUnderUpdate}
       />

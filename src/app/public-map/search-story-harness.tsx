@@ -27,7 +27,16 @@ const LINKS = NEARBY_STORY_PLACES.flatMap(({ hotspot, directions }) =>
   directions.map(({ id }, sequence) => ({ hotspotId: hotspot.id, directionId: id, sequence })),
 );
 const DIRECTIONS = NEARBY_STORY_PLACES.flatMap((place) => [...place.directions]);
+/** The search's raised height on a story's map, 852 high (raisedSnapOn). */
+const RAISED = 1 - 56 / 852;
 const NOTHING = () => undefined;
+const GO_HERE = {
+  index: { directions: DIRECTIONS, hotspots: HOTSPOTS, links: LINKS },
+  hotspotsAlong: () => [],
+  loadLine: () => Promise.resolve(null),
+  isDiscounted: false,
+  whereNow: () => null,
+};
 
 interface SearchStoryProps {
   /** The first card under the field: the ways to explore, or the routes near. */
@@ -74,9 +83,14 @@ export function SearchStory({
   const [cardSnap, setCardSnap] = useState<Snap>(TRIP_OPENS_AT);
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
   const sheet = firstCardSearch(search);
+  const handleGoHere = (from: LngLat) => {
+    setCardSnap(RAISED);
+    searchPick.openGoHere(from, () => setCardSnap(cardSnap));
+  };
   return (
     <div
       ref={host}
+      data-testid="story-map"
       data-dock-host
       className={cn(
         '@container relative h-[852px] overflow-clip bg-surface-secondary',
@@ -117,6 +131,10 @@ export function SearchStory({
             onPickRoute(routeId);
           }}
           onCloseCards={NOTHING}
+          goHere={{
+            onOpen: whereAt ? () => handleGoHere(whereAt) : undefined,
+            page: { ...GO_HERE, onOpenTrip: NOTHING },
+          }}
           isUnderUpdate={isUnderUpdate}
           search={search}
         />

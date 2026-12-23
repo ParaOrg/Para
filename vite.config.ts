@@ -277,7 +277,8 @@ export default defineConfig({
             //    editor's own route names and rows (route-names.ts,
             //    direction-row-schema.ts) or the rounding and thinning a save
             //    and the publish do (line-precision.ts): only the studio and
-            //    the contributor page's upload load them. A
+            //    the contributor page's upload load them. Nor how a walk is said
+            //    (walk-words.ts): place search and Go here, both lazy, say it. A
             //    module lands in `shared` when two chunks import it, whichever
             //    pages they are.
             //  - contribute-core: the contributor page's client and its two error
@@ -296,7 +297,7 @@ export default defineConfig({
               test: (id: string) =>
                 !ROUTE_CARDS.test(id) &&
                 !WHATS_NEW.test(id) &&
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },

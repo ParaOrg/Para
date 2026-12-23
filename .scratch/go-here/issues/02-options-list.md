@@ -1,6 +1,6 @@
 # 02: The options list
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/go-here-02-options
 Type: task
 Blocked by: 01 (built), commuter search 08 (the place card's "Go here"). Open questions 1, 8 and 9 in `../../commuter-search/README.md`, recommended answers assumed.
 Design: frames 8, 8b and 10 (Figma `5385:2707`, [open](https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/Para-Po?node-id=5385-2707)); the parts `FromToBox` and `GoHereOption`.
@@ -73,3 +73,13 @@ Design: frames 8, 8b and 10 (Figma `5385:2707`, [open](https://www.figma.com/des
 ## Comments
 
 2026-12-21: rewritten from the owner's approved Figma (frames 8, 8b, 10). The fare part of ticket 01 is built here.
+
+2026-12-23: built. Where the frames and the ticket were silent:
+- With location off the place's card has no "Go here" until ticket 10.
+- The sheet opens at once at the raised height; its search, list and fares are the lazy chunk, behind "Still loading — your connection seems slow".
+- A way opens its trip over the list; the trip's Back returns to the list as it was left, and ✕ or Back from the list to the place's card.
+- Swapped with no ride, the words turn round: "from {place} to here", "tap one to plan from it instead".
+- Three directions on the published map have signboard text today (UP - Ikot, and Cubao – Cogeo both ways), so every other jeep's or bus's row shows no "Signboard" line. A bus, a UV or an e-jeepney has no fare rule, so its fare stays blank.
+- Two ways with one title in the list each add what their route goes via; Welcom Rotonda – Project 2 & 3 is on the map as two routes with no via, and still reads alike.
+- A direction is never offered from a box of the place it ends at, or to one of the place it leaves: the trip has only its End and Start for those, and would open backwards. Rides between two boxes of one place are left out too.
+- A tap on the map, a route's line included, goes back from Go here to the place's card.

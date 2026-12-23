@@ -117,7 +117,7 @@ In the launch's build order, after the commuter search's tickets 01 to 08 (`../c
 | # | Ticket | Phase | Status | Blocked by |
 | --- | --- | --- | --- | --- |
 | 01 | [One-ride options: finding and ranking](issues/01-one-ride-options.md) | 1 (113) | resolved (built 2026-12-10; the fare moved to 02) | – |
-| 02 | [The options list](issues/02-options-list.md) | 1 (113) | ready-for-agent | commuter search 08 |
+| 02 | [The options list](issues/02-options-list.md) | 1 (113) | built by the pull request for branch claude/go-here-02-options | commuter search 08 |
 | 05 | [Honest walking](issues/05-honest-walking.md): the dashed walks, the maps link; the footbridge hint after launch | 1 (116) | built by #1614 | – |
 | 11 | [The trip from an option](issues/11-go-here-trip.md) | 1 (113, 116) | ready-for-agent | 02, 05 |
 | 03 | [Other routes for this ride](issues/03-other-routes-for-this-ride.md) | 1 (114) | ready-for-agent | 11 |

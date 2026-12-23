@@ -101,6 +101,9 @@ export const ToThePlace: Story = { args: { backsTo: 'place' } };
 /** Opened from Routes near, whose sheet comes back. */
 export const ToTheRoutesNearby: Story = { args: { backsTo: 'near' } };
 
+/** Opened from a way on Go here's list, which comes back as it was. */
+export const ToGoHere: Story = { args: { backsTo: 'go-here' } };
+
 /** Under the update card: 12 below its folded 76. */
 export const UnderTheUpdateCard: Story = {
   args: { isUnderUpdate: true },

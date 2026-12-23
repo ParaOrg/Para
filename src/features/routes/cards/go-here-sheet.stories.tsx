@@ -1,0 +1,219 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState, type ComponentProps } from 'react';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+
+import { GoHereSheet } from './go-here-sheet';
+import { EIGHT_WAYS, FAR_WAYS, LONG_WAY, NO_WAYS } from './go-here-story-data';
+import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
+
+const onOpenTrip = fn();
+/** The sheet with the live region the page keeps for it, and a trip's way back over it. */
+function SheetOnMap({ page, isHidden, ...rest }: ComponentProps<typeof GoHereSheet>) {
+  const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
+  const [isTripOver, setIsTripOver] = useState(isHidden);
+  const handleOpenTrip: typeof page.onOpenTrip = (direction, picks) => {
+    page.onOpenTrip(direction, picks);
+    setIsTripOver(true);
+  };
+  return (
+    <>
+      <p ref={setAloudAt} role="status" className="sr-only" />
+      {isTripOver && (
+        <button type="button" onClick={() => setIsTripOver(false)}>
+          Back to Go here
+        </button>
+      )}
+      <GoHereSheet
+        {...rest}
+        page={{ ...page, onOpenTrip: handleOpenTrip }}
+        aloudAt={aloudAt}
+        isHidden={isTripOver}
+      />
+    </>
+  );
+}
+
+const NEVER = new Promise<never>(() => undefined);
+
+/**
+ * "Go here" on a place's card (Figma frames 8, 8b and 10): every way there on one ride, from where
+ * the commuter is, over the map. A phone's sheet here, raised as the page raises it; docked on a
+ * wide map (Wide). Sample routes, not the map.
+ */
+const meta = {
+  title: 'Features/Routes/GoHereSheet',
+  component: GoHereSheet,
+  parameters: { layout: 'fullscreen' },
+  args: {
+    place: STORY_PLACE,
+    from: STORY_FROM,
+    page: { ...EIGHT_WAYS, onOpenTrip },
+    aloudAt: null,
+    isHidden: false,
+    onClose: fn(),
+    height: { snap: 0.89, onSnap: fn() },
+  },
+  render: (args) => <SheetOnMap {...args} />,
+  decorators: [
+    (Story, { parameters }) => (
+      <div
+        data-dock-host
+        className={`@container relative h-[852px] overflow-clip bg-surface-secondary ${parameters.isWide ? 'w-280' : 'w-98.25'}`}
+      >
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof GoHereSheet>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const aloudOf = (canvasElement: HTMLElement) => within(canvasElement).getByRole('status');
+const sheetOf = (canvasElement: HTMLElement) =>
+  within(within(canvasElement).getByRole('dialog', { name: 'Go here' }));
+
+/** Five of eight ways, least walking first; More ways shows the rest, the focus on the first. */
+export const FiveAndMoreWays: Story = {
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await waitFor(() => expect(sheet.getByRole('heading', { name: 'Go here' })).toHaveFocus());
+    const more = await sheet.findByRole('button', { name: 'More ways (3)' });
+    await expect(sheet.getAllByRole('listitem')).toHaveLength(5);
+    await expect(aloudOf(canvasElement)).toHaveTextContent('8 ways');
+    const first = sheet.getByRole('button', { name: /^Jeep · Cubao to Divisoria/ });
+    await waitFor(() => expect(first).toHaveTextContent(/₱\d+/));
+    await userEvent.click(more);
+    await expect(sheet.getAllByRole('listitem')).toHaveLength(8);
+    await expect(sheet.queryByRole('button', { name: /More ways/ })).toBeNull();
+    await expect(sheet.getByRole('button', { name: /^Jeep · Cubao to Lawton/ })).toHaveFocus();
+    await userEvent.click(first);
+    await expect(onOpenTrip).toHaveBeenCalledWith(EIGHT_WAYS.index.directions[0], {
+      startId: 'cubao-divisoria-board',
+      pickedId: 'cubao-divisoria-off',
+      endPicked: null,
+    });
+  },
+};
+
+/** A way opens its trip over the list; back from it, the list as it was, the focus on that way. */
+export const BackFromATrip: Story = {
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await userEvent.click(await sheet.findByRole('button', { name: 'More ways (3)' }));
+    const way = sheet.getByRole('button', { name: /^Jeep · Cubao to Quiapo/ });
+    await userEvent.click(way);
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('dialog', { name: 'Go here' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to Go here' }));
+    await waitFor(() => expect(way).toHaveFocus());
+    await expect(sheet.getAllByRole('listitem')).toHaveLength(8);
+  },
+};
+
+/** ⇅ with rides from the place to the commuter: those ways, and each plan said aloud. */
+export const SwappedWithWays: Story = {
+  args: { place: { name: 'Gateway Mall', at: STORY_FROM }, from: STORY_PLACE.at },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    const swap = await sheet.findByRole('button', { name: 'Swap start and destination' });
+    await expect(aloudOf(canvasElement)).toHaveTextContent('No one-ride way there yet');
+    await userEvent.click(swap);
+    await expect(sheet.getAllByRole('listitem')).toHaveLength(5);
+    await expect(aloudOf(canvasElement)).toHaveTextContent('8 ways');
+    await expect(swap).toHaveFocus();
+  },
+};
+
+/** ⇅: the ride back is asked for, and these rides, one way each, have none. */
+export const Swapped: Story = {
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    const swap = await sheet.findByRole('button', { name: 'Swap start and destination' });
+    await userEvent.click(swap);
+    const names = sheet.getAllByRole('definition').map((name) => name.textContent);
+    await expect(names).toEqual(['UST España', 'Your location']);
+    await expect(sheet.getByText(/no single ride from UST España to here/)).toBeVisible();
+  },
+};
+
+/** Nothing within 600 m of both ends: longer walks, and a note that says so. */
+export const Widened: Story = {
+  args: { page: { ...FAR_WAYS, onOpenTrip } },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await expect(
+      await sheet.findByText('No ride within 600 m. Showing walks up to 1 km.'),
+    ).toBeVisible();
+    await expect(aloudOf(canvasElement)).toHaveTextContent('2 ways, walks up to 1 km');
+  },
+};
+
+/** The full lines still on their way: each fare blank, never a guess. */
+export const FaresLoading: Story = {
+  args: { page: { ...EIGHT_WAYS, onOpenTrip, loadLine: () => NEVER } },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await expect(await sheet.findAllByRole('listitem')).toHaveLength(5);
+    await expect(sheet.queryByText(/₱/)).toBeNull();
+  },
+};
+
+/**
+ * One full line that failed: its row has no fare, and still opens its trip. Nor has the bus's row:
+ * Para has no fare rule for a bus.
+ */
+export const AFareFailed: Story = {
+  args: {
+    page: {
+      ...EIGHT_WAYS,
+      onOpenTrip,
+      loadLine: (id) =>
+        id === 'cubao-divisoria' ? Promise.reject(new Error('offline')) : EIGHT_WAYS.loadLine(id),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await waitFor(() => expect(sheet.getAllByText(/^₱/)).toHaveLength(3));
+    const failed = sheet.getByRole('button', { name: /^Jeep · Cubao to Divisoria/ });
+    await expect(failed).not.toHaveTextContent('₱');
+    onOpenTrip.mockClear();
+    await userEvent.click(failed);
+    await expect(onOpenTrip).toHaveBeenCalledOnce();
+  },
+};
+
+/** The commuter who picked Discounted on a trip's fare sees that fare here too. */
+export const Discounted: Story = {
+  args: { page: { ...EIGHT_WAYS, onOpenTrip, isDiscounted: true } },
+};
+
+/** No single ride: the Para places nearest, and one tapped is planned to instead. */
+export const None: Story = {
+  args: { page: { ...NO_WAYS, onOpenTrip } },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await expect(
+      await sheet.findByRole('heading', { name: 'No one-ride way there yet' }),
+    ).toBeVisible();
+    await expect(aloudOf(canvasElement)).toHaveTextContent('No one-ride way there yet');
+    await expect(sheet.getAllByRole('listitem')).toHaveLength(3);
+    const saidFirst = aloudOf(canvasElement).textContent;
+    await userEvent.click(sheet.getByRole('button', { name: /^España Blvd – UST/ }));
+    // None from there either: the same words, and said again, so the text must change.
+    await expect(aloudOf(canvasElement).textContent).not.toBe(saidFirst);
+    await expect(sheet.getByText('España Blvd – UST')).toBeVisible();
+    await expect(sheet.getByRole('heading', { name: 'Go here' })).toHaveFocus();
+  },
+};
+
+/** Long names wrap in a way's words; the box cuts them. */
+export const LongNames: Story = {
+  args: {
+    place: { ...STORY_PLACE, name: 'Polytechnic University of the Philippines Sta. Mesa Gate 2' },
+    page: { ...LONG_WAY, onOpenTrip },
+  },
+};
+
+/** On a wide map, docked: no grabber. */
+export const Wide: Story = { parameters: { isWide: true } };
