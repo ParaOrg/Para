@@ -15,6 +15,7 @@ import { SearchResultsPart } from './search-results-part';
 import { firstCardSearch } from './search-sheet-head';
 import { searchPanelTop, sheetTopUnderSearch } from './sheet-top-under-search';
 import { useSearchField } from './use-search-field';
+import { useSearchPick } from './use-search-pick';
 
 const HINTUANS = NEARBY_STORY_PLACES.map((place) => place.hotspot);
 /** The places to board near, and a terminal, which the Terminals chip lists. */
@@ -26,7 +27,16 @@ const LINKS = NEARBY_STORY_PLACES.flatMap(({ hotspot, directions }) =>
   directions.map(({ id }, sequence) => ({ hotspotId: hotspot.id, directionId: id, sequence })),
 );
 const DIRECTIONS = NEARBY_STORY_PLACES.flatMap((place) => [...place.directions]);
+/** The search's raised height on a story's map, 852 high (raisedSnapOn). */
+const RAISED = 1 - 56 / 852;
 const NOTHING = () => undefined;
+const GO_HERE = {
+  index: { directions: DIRECTIONS, hotspots: HOTSPOTS, links: LINKS },
+  hotspotsAlong: () => [],
+  loadLine: () => Promise.resolve(null),
+  isDiscounted: false,
+  whereNow: () => null,
+};
 
 interface SearchStoryProps {
   /** The first card under the field: the ways to explore, or the routes near. */
@@ -43,6 +53,8 @@ interface SearchStoryProps {
   whereAt?: LngLat | null;
   /** "Turn on" tapped. */
   onTurnOn?: () => void;
+  /** A route picked, in the search or on a place's card. */
+  onPickRoute?: (routeId: string) => void;
 }
 
 const isAllowed = () => Promise.resolve(true);
@@ -51,7 +63,8 @@ const isNotAllowed = () => Promise.resolve(false);
 /**
  * The commuter's search on a story's map, wired as the page wires it (useSearchField, IdleSheet,
  * CommuterSearch) over the stories' routes near: the field in a phone's first card, or in the
- * wide map's panel over it, and the search behind it, here not fetched apart.
+ * wide map's panel over it, and the search behind it, here not fetched apart. A place picked opens
+ * its card in the first card's place; a route picked only lets that card go.
  */
 export function SearchStory({
   over,
@@ -61,14 +74,23 @@ export function SearchStory({
   isLocationOff = false,
   whereAt = null,
   onTurnOn = NOTHING,
+  onPickRoute = NOTHING,
 }: SearchStoryProps) {
   const host = useRef<HTMLDivElement>(null);
-  const search = useSearchField(false, host);
+  const searchPick = useSearchPick();
+  const isCardOpen = searchPick.picked !== null;
+  const search = useSearchField(isCardOpen, host, searchPick);
+  const [cardSnap, setCardSnap] = useState<Snap>(TRIP_OPENS_AT);
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
   const sheet = firstCardSearch(search);
+  const handleGoHere = (from: LngLat) => {
+    setCardSnap(RAISED);
+    searchPick.openGoHere(from, () => setCardSnap(cardSnap));
+  };
   return (
     <div
       ref={host}
+      data-testid="story-map"
       data-dock-host
       className={cn(
         '@container relative h-[852px] overflow-clip bg-surface-secondary',
@@ -76,11 +98,10 @@ export function SearchStory({
         width,
       )}
     >
-      {over === 'explore' ? (
-        <ExploreCards onLocate={NOTHING} search={sheet} />
-      ) : (
+      {over === 'explore' && !isCardOpen && <ExploreCards onLocate={NOTHING} search={sheet} />}
+      {over === 'near' && (
         <NearbySheet
-          hidden={false}
+          hidden={isCardOpen}
           places={NEARBY_STORY_PLACES}
           isFromMiddle={false}
           way={HEAD_FIRST}
@@ -102,11 +123,18 @@ export function SearchStory({
           whereNow={() => whereAt}
           whereFix={whereAt}
           location={{ isGranted: isLocationOff ? isNotAllowed : isAllowed, turnOn: onTurnOn }}
-          onPick={NOTHING}
-          onPickRoute={NOTHING}
+          searchPick={searchPick}
+          cardHeight={{ snap: cardSnap, onSnap: setCardSnap }}
+          onPickPlace={searchPick.open}
+          onPickRoute={(routeId) => {
+            searchPick.letGo();
+            onPickRoute(routeId);
+          }}
           onCloseCards={NOTHING}
-          onGoHere={NOTHING}
-          onSearchRestart={NOTHING}
+          goHere={{
+            onOpen: whereAt ? () => handleGoHere(whereAt) : undefined,
+            page: { ...GO_HERE, onOpenTrip: NOTHING },
+          }}
           isUnderUpdate={isUnderUpdate}
           search={search}
         />

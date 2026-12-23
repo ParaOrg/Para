@@ -412,7 +412,7 @@ export function checkMapData(file) {
         // loop's terminal of the place counts): the app paints green and cuts a ride there only
         // from the stretch the line file brings, which the publish writes for each.
         const placePassed =
-          !!v.route && placesPassed(line, stops, v.route, surelyFar, s.id).has(placeKey(s));
+          !!v.route && placesPassed(line, stops, v.route, ends, surelyFar, s.id).has(placeKey(s));
         const isOwed = !passes && !placePassed && isBeside(BESIDE_WITHIN_M - PUBLISHED_WITHIN_M);
         const isHonoured = passes || isBeside(BESIDE_WITHIN_M + PUBLISHED_WITHIN_M);
         if (isOwed && v.pass !== undefined && !besideIdsOf(v).includes(s.id))

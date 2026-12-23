@@ -1,7 +1,8 @@
 // The save panel's places (src/features/studio/panels/places.ts): the hotspots a route
 // can end at, grouped by the name people say, the one box a picked place
 // stands on, and the panel's first guess at a new route's ends (end-guess.ts). And its pickers' lines
-// (end-choices.ts): a place with several terminals lists each one.
+// (end-choices.ts): a place with several terminals lists each one. And the places Go here offers when
+// no single ride goes to one (src/features/routes/model/nearest-para-places.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/places-test.mjs
 import { test } from 'node:test';
@@ -19,6 +20,7 @@ import {
   choiceOfBox,
   endChoices,
 } from '../../src/features/studio/panels/end-choices.ts';
+import { nearestParaPlaces } from '../../src/features/routes/model/nearest-para-places.ts';
 import { guessBox, guessEnds } from '../../src/features/studio/panels/end-guess.ts';
 
 let n = 0;
@@ -255,4 +257,35 @@ test('a way back that starts at another terminal of the place is still the route
   assert.deepEqual(guessEnds(places, stops, wayBack, [talaCubao]), [tala.id, mercury.id]);
   // Without that route, the line is a new one from EJeep.
   assert.deepEqual(guessEnds(places, stops, wayBack, []), [ejeep.id, tala.id]);
+});
+
+test('Go here offers the nearest places with a route: one row a place, never the place itself', () => {
+  const here = box('UST', 121.0);
+  const terminal = box('Morayta Terminal', 121.004, 'terminal', 'Morayta');
+  const curb = box('Morayta Ilalim', 121.003, 'hintuan', 'Morayta');
+  const unserved = box('Dapitan', 121.001);
+  const legarda = box('Legarda', 121.006);
+  const quiapo = box('Quiapo', 121.008);
+  const recto = box('Recto', 121.02);
+  const hotspots = [recto, quiapo, legarda, unserved, terminal, curb, here];
+  const links = [here, terminal, curb, legarda, quiapo, recto].map(({ id }, sequence) => ({
+    directionId: 'd',
+    hotspotId: id,
+    sequence,
+  }));
+  const place = { name: 'UST', at: [121.0, 14.7], hotspotId: here.id };
+  const near = nearestParaPlaces(place, { hotspots, links });
+  assert.deepEqual(
+    near.map(({ name, hotspot }) => [name, hotspot.id]),
+    [
+      ['Morayta', curb.id],
+      ['Legarda', legarda.id],
+      ['Quiapo', quiapo.id],
+    ],
+  );
+  assert.ok(Math.abs(near[0].distanceM - 323) < 2);
+  assert.deepEqual(nearestParaPlaces(place, { hotspots, links: [] }), []);
+  // A landmark of the same name is another place: Para's own is a ride away from it.
+  const landmark = { name: 'UST', at: [121.0005, 14.7] };
+  assert.equal(nearestParaPlaces(landmark, { hotspots, links })[0].hotspot.id, here.id);
 });

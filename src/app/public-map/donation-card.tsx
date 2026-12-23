@@ -4,7 +4,7 @@ import { Button } from '@/design-system/primitives/button';
 import { cn } from '@/shared/utils/cn';
 
 import { CardBlob } from './card-blob';
-import { NavigationOffArt } from './explore-cards-icons';
+import { NavigationOffArt } from './navigation-off-art';
 
 interface DonationCardProps {
   /**

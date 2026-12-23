@@ -2,11 +2,13 @@ import type { GapReason } from '@/features/routes/model/ride-recording';
 
 import { OTHER_MODE, currentMode, type Mode } from './recording-rules';
 import type { Phase, RecordingDetails } from './recording-state';
-import { CONSENT_VERSION } from '../consent/consent-version';
 import { RECORDING_VERSION, type FixRow, type Recording } from '../storage/recording-schema';
 
-/** A recording that starts now, on walk, with nothing in it yet. */
-export function newRecording(id: string, startedAt: number): Recording {
+/**
+ * A recording that starts now, on walk, with nothing in it yet, under the terms its account has
+ * agreed to (`consentVersion`), whatever is in force by the time it is sent.
+ */
+export function newRecording(id: string, startedAt: number, consentVersion: number): Recording {
   return {
     version: RECORDING_VERSION,
     id,
@@ -21,7 +23,7 @@ export function newRecording(id: string, startedAt: number): Recording {
     endPointName: '',
     description: '',
     rideKind: null,
-    consentVersion: CONSENT_VERSION,
+    consentVersion,
   };
 }
 

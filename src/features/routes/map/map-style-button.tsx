@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 
 import { SPECIAL_SHADOW_LAYER } from '@/design-system/primitives/icon-button-look';
 
@@ -16,7 +16,7 @@ const CORNERS = {
 } satisfies Record<MapStyleButtonCorners, string>;
 
 interface MapStyleButtonProps extends Omit<
-  ComponentPropsWithoutRef<'button'>,
+  ComponentPropsWithRef<'button'>,
   | 'children'
   | 'className'
   | 'style'

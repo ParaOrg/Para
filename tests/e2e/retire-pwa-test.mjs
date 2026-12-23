@@ -17,8 +17,7 @@
 //     reloaded
 // Then the contributor page checks for an update, with no recording open:
 //   - the old address answered with the contributor page's retiring worker
-//   - the tab was reloaded and redirected to para.ph, and on to its map, the contributor page being
-//     off there (workers/site/src/contributor-page-off.ts)
+//   - the tab was reloaded and redirected to para.ph's contributor page
 //   - the old address has no contributor worker or store left
 //   - no page errors
 //
@@ -243,14 +242,13 @@ try {
   check("after: the editor's tab was not reloaded", old.marked, old.title);
 
   // 3. The contributor page checks for an update with no recording open: the page sends the
-  //    waiting worker SKIP_WAITING, reloads on the takeover, and the reload is redirected to
-  //    para.ph, where the contributor page is off and redirects on to the map.
+  //    waiting worker SKIP_WAITING, reloads on the takeover, and the reload is redirected.
   await contribute.evaluate(async () =>
     (await navigator.serviceWorker.getRegistration('/contribute/'))?.update(),
   );
   const moved = await until(
     () => state(contribute),
-    (s) => s.origin === newBase && s.path === '/',
+    (s) => s.origin === newBase && s.path === '/contribute/',
     40_000,
   );
   check(
@@ -259,8 +257,8 @@ try {
     `${workerAnswers['/contribute/sw.js']} answer(s)`,
   );
   check(
-    "contributor: the tab was reloaded onto para.ph's map, the contributor page being off there",
-    moved.origin === newBase && moved.path === '/',
+    "contributor: the tab was reloaded onto para.ph's contributor page",
+    moved.origin === newBase && moved.path === '/contribute/',
     contribute.url(),
   );
   const cleared = await until(

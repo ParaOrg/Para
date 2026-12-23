@@ -120,6 +120,7 @@ test('on the old hosts, files and /data/ are served as built, with no redirect',
       '/data/index.v6.json',
       '/data/lines/abc.json',
       '/assets/index-abc.js',
+      '/contribute/assets/page-abc.js',
       '/icons/favicon.png',
       '/manifest.webmanifest',
       '/robots.txt',
@@ -157,13 +158,16 @@ test('on the old hosts, a POST is never redirected, so it is not turned into a G
   assert.notEqual(page.status, 302);
 });
 
-// The contributor page's own switch on these hosts is site-contributor-page-off-test.mjs's.
-test('para.ph, www.para.ph, workers.dev and every Preview are untouched: no redirect to para.ph', async () => {
+test('para.ph, www.para.ph, workers.dev and every Preview are untouched: no redirect, the built contributor worker', async () => {
   for (const host of OTHER_HOSTS) {
-    for (const path of ['/', '/studio/', '/route/123']) {
+    for (const path of ['/', '/contribute/', '/studio/', '/route/123']) {
       const response = await serve(`https://${host}${path}`, assets());
       assert.equal(response.status, 200, `${host}${path}`);
       assert.equal(response.headers.get('location'), null, `${host}${path}`);
     }
+    const binding = assets();
+    const worker = await serve(`https://${host}/contribute/sw.js`, binding);
+    assert.equal(await worker.text(), 'built /contribute/sw.js', host);
+    assert.deepEqual(binding.asked, ['/contribute/sw.js'], host);
   }
 });

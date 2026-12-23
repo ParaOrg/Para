@@ -167,14 +167,67 @@ const LINES = {
   [PABALIK_ID]: PABALIK_LINE,
 };
 
-/** Serves TWO_WAY_MAP for every index the page asks for, and its two line files. */
-export const serveTwoWayMap = async (page) => {
+// The ways of WAYS_MAP, furthest walk first, so a list in its file's order is seen to be unsorted.
+const WAY_NAMES = ['Lima', 'Kwatro', 'Tatlo', 'Dalawa', 'Isa'];
+const ways = WAY_NAMES.map((name, i) => {
+  const lat = +(PAPUNTA_LAT + (WAY_NAMES.length - i) * 0.00036).toFixed(5);
+  const id = `fixture-way-${name.toLowerCase()}`;
+  const line = [WEST, ...road(lat), EAST];
+  const boxAt = (end, x) =>
+    stop({
+      id: `${id}-${end}`,
+      name: `${end === 'board' ? 'Sakayan' : 'Babaan'} ${name}`,
+      kind: 'hintuan',
+      at: [x, lat],
+      size: 0.00015,
+    });
+  return {
+    line,
+    variant: variant(id, `${name} → Silangan`, false, line),
+    stops: [boxAt('board', PLACE_XS[0]), boxAt('off', PLACE_XS[3])],
+  };
+});
+
+/**
+ * TWO_WAY_MAP with five more rides from Bayan to Paaralan, each on a road of its own 40 m further
+ * north than the last: six ways there on one ride, and still one way back.
+ */
+export const WAYS_MAP = {
+  ...TWO_WAY_MAP,
+  variants: [
+    ...ways.map(({ variant: way }) => ({
+      ...way,
+      route_id: `r-${way.id}`,
+      route: { ...route, id: `r-${way.id}`, name: way.direction_name.replace('→', '–') },
+    })),
+    ...TWO_WAY_MAP.variants,
+  ],
+  stops: [...TWO_WAY_MAP.stops, ...ways.flatMap(({ stops }) => stops)],
+  links: [
+    ...TWO_WAY_MAP.links,
+    ...ways.flatMap(({ variant: way, stops }) =>
+      stops.map((s, i) => ({ route_variant_id: way.id, stop_id: s.id, stop_sequence: i + 1 })),
+    ),
+  ],
+};
+/** What WAYS_MAP's list says from Bayan to Paaralan, in order. */
+export const WAYS_IN_ORDER = [
+  'Jeep · Kanluran to Silangan',
+  ...[...WAY_NAMES].reverse().map((name) => `Jeep · ${name} to Silangan`),
+];
+const WAY_LINES = {
+  ...LINES,
+  ...Object.fromEntries(ways.map(({ variant: way, line }) => [way.id, line])),
+};
+
+/** Serves `map` for every index the page asks for, and its line files. */
+const serve = async (page, map, lines) => {
   await page.route(/\/data\/index\.v\d+\.json(\?.*)?$/, (r) =>
-    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TWO_WAY_MAP) }),
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(map) }),
   );
-  await page.route(/\/data\/lines\/(fixture-[a-z]+)\.json(\?.*)?$/, (r) => {
-    const id = /\/data\/lines\/(fixture-[a-z]+)\.json/.exec(r.request().url())[1];
-    const line = LINES[id];
+  await page.route(/\/data\/lines\/(fixture-[a-z-]+)\.json(\?.*)?$/, (r) => {
+    const id = /\/data\/lines\/(fixture-[a-z-]+)\.json/.exec(r.request().url())[1];
+    const line = lines[id];
     return line
       ? r.fulfill({
           status: 200,
@@ -184,3 +237,9 @@ export const serveTwoWayMap = async (page) => {
       : r.fulfill({ status: 404, body: '' });
   });
 };
+
+/** Serves TWO_WAY_MAP and its two line files. */
+export const serveTwoWayMap = (page) => serve(page, TWO_WAY_MAP, LINES);
+
+/** Serves WAYS_MAP and its line files: the last served is the one a page gets. */
+export const serveWaysMap = (page) => serve(page, WAYS_MAP, WAY_LINES);

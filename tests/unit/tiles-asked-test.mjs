@@ -1,9 +1,8 @@
 // The basemap tiles the public map asked for before the service worker took
 // control of a first visit, asked for again once it has, so the worker keeps
 // them (src/features/routes/map/tiles-asked.ts, src/features/published-map/pwa.ts's warmCaches).
-// Since the map opens on its routes (Q1, 2026-10-04) every tile of the first
-// screen comes before the worker takes over; pwa-test's "basemap-tiles holds
-// tiles" found none kept on GitHub's runner (2026-10-06).
+// Every tile of a first visit's first screen comes before the worker takes over.
+// pwa-test's "basemap-tiles holds tiles" proves the whole of it on a build.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/tiles-asked-test.mjs
 import { test } from 'node:test';
@@ -78,15 +77,13 @@ test("the module's own notes are one page's: noteTile and takeTilesAsked share t
   assert.deepEqual(takeTilesAsked(), []);
 });
 
-test('the public map notes its tiles, the studio none, and the worker asks for them again once in control', () => {
+// Read as text: Node cannot load MapView (Vite's `?worker&url`). pwa-test sees the public map's
+// tiles noted; no browser suite sees that the other pages' are not.
+test("only the public map notes its tiles: another page's requests go by its own transform, and the studio has none", () => {
   const view = readFileSync(
     new URL('../../src/features/routes/map/map-view.tsx', import.meta.url),
     'utf8',
   );
-  assert.match(view, /import \{ noteTile, tilesFirstScreenIn \} from '\.\/tiles-asked'/);
-  // Only with `openOn`, which only the public map passes; otherwise the page's own transform, which
-  // only the contributor app passes (its basemap cache), and the studio none. Each has its glyph
-  // addresses set as their host answers first (map-fonts.ts), which changes no tile's.
   assert.match(
     view,
     /transformRequest: glyphsAsHostsAnswer\(openOn \? noteTile : transformRequest\),/,
@@ -96,24 +93,7 @@ test('the public map notes its tiles, the studio none, and the worker asks for t
     'utf8',
   );
   assert.match(studio, /<(?:Memoized)?MapView\b/, 'the studio renders its MapView here');
-  assert.doesNotMatch(studio, /openOn/);
-  assert.doesNotMatch(studio, /transformRequest/);
-
-  const pwa = readFileSync(
-    new URL('../../src/features/published-map/pwa.ts', import.meta.url),
-    'utf8',
-  );
-  const warm = pwa.slice(pwa.indexOf('async function warmCaches'));
-  const control = warm.indexOf("addEventListener('controllerchange'");
-  const take = warm.indexOf('...takeTilesAsked().map(quiet)');
-  assert.ok(
-    control > 0 && take > control,
-    'the tiles are taken once the worker controls the page, with the map file and the style',
-  );
-  assert.match(
-    pwa,
-    /import \{ takeTilesAsked, takeTilesAskedLater \} from '@\/features\/routes\/map\/tiles-asked'/,
-  );
+  assert.doesNotMatch(studio, /openOn|transformRequest/);
 });
 
 // ------------------------------------------------- the worker in control before the first tile
@@ -187,6 +167,8 @@ test('no tile asked after the worker took control: nothing is handed over, and n
   assert.deepEqual(later, [[tile(14, 1, 0), tile(14, 2, 0)]], 'three in all, before and after');
 });
 
+// Read as text: which tile falls between the two depends on the network, so pwa-test can pass with
+// them the wrong way round.
 test('the page wires it: the map says when its first screen is in, and warmCaches sets its taker before it takes', () => {
   const view = readFileSync(
     new URL('../../src/features/routes/map/map-view.tsx', import.meta.url),

@@ -22,15 +22,12 @@ import {
 } from '@/features/published-map';
 import { HintuanCard } from '@/features/routes/cards/hintuan-card';
 import { TripCard } from '@/features/routes/cards/trip-card';
-import { LandmarkPin } from '@/features/routes/map/landmark-pin';
-import { MapCreditsDock } from '@/features/routes/map/map-credits-dock';
 import { METRO_MANILA, MapView } from '@/features/routes/map/map-view';
 import { openingView } from '@/features/routes/map/opening-view';
 import { useFacingRoutes, useHotspotBoxesCloseIn } from '@/features/routes/map/resting-map';
 import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { followTrackpadWheel } from '@/features/routes/map/trackpad-wheel';
 import { useFootbridges } from '@/features/routes/map/use-footbridges';
-import type { MapCredits } from '@/features/routes/map/use-map-credits';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { fetchLine } from '@/features/routes/published/fetch-line';
@@ -49,28 +46,30 @@ import { FilterOverLocate } from './filter-over-locate';
 import { HOTSPOT_MARKS } from './hotspot-marks';
 import { IdleSheet } from './idle-sheet';
 import { PageToasts } from './lazy-parts';
+import { MapTitle } from './map-title';
 import { MapViewCorner } from './map-view-corner';
+import { useIsWide } from './map-width';
+import { OpeningCredits } from './opening-credits';
 import type { PageToastsProps, SaidNote } from './page-toasts';
 import { ResultsHeadSlot } from './results-head-slot';
 import { routesNearOf } from './routes-near-of';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
+import { TripBackButton } from './trip-back-button';
+import { tripBackRoom, tripSheet } from './trip-back-room';
 import { useCommuterWhere } from './use-commuter-where';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
+import type { PublicMapCredits } from './use-public-map-credits';
 import { usePublicRouteCards } from './use-public-route-cards';
 import { isGhostOut, useRoutesNear } from './use-routes-near';
 import { useSearchField } from './use-search-field';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
-/** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
-const CREDITS_HIDDEN_AT_FULL =
-  '@max-float:group-has-[:is([data-testid=card],[data-testid=chooser],[data-testid=near])[data-snap=full]:not([hidden])]/map:hidden';
-
 interface PublicMapAppProps {
-  /** The ⓘ's sheet: held by the page around the map, whose tabs go out of reach with it. */
-  credits: MapCredits;
+  /** The credits' sheet: held by the page around the map, whose tabs go out of reach with it. */
+  credits: PublicMapCredits;
 }
 
 /** The too-new map's Reload: the newer app, through the worker (pwa.ts). */
@@ -132,37 +131,39 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
 
   // The route list, a hotspot's card, a trip from either or Routes near, their camera, lit routes.
   const routeCards = usePublicRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
-  const { cards, camera } = routeCards;
+  const { cards, camera, backsTo, searchPick } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
-  const { root, ride, clearOfOpen, goalLandmark } = camera;
+  const { root, ride, clearOfOpen } = camera;
   const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
-  const search = useSearchField(cards.open, root); // In a phone's first card, a wide map's panel.
+  const search = useSearchField(cards.open, root, searchPick); // In a phone's first card, a wide map's panel.
 
   // CommuterLocation holds the commuter's place, dot and camera: a fix, the compass and the dot's
   // moods render it alone. Its camera moves at the page's turn, after the cards' (commit-turn.ts).
   const locatorTurn = useTurn();
   const offline = useOffline();
+  const isWide = useIsWide(root);
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
   useEffect(() => (map ? followTrackpadWheel(map) : undefined), [map]); // Apple Maps' trackpad.
   const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
   useFootbridges(map); // From street level in, fetched when first reached (.scratch/footbridges).
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
+  const isUnderOfflinePill = offline || age.stale; // One pill says either (Notices).
   const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 
-  // The ⓘ's sheet, the map's credits, and the What's new page: the map and its cards out of reach.
+  // The map's credits' sheet and the What's new page: the map and its cards out of reach.
   const isWhatsNewOpen = useIsWhatsNewOpen();
   const install = useInstallPrompt(isFirstScreenDrawn && !cards.open && credits.state === 'shut');
 
   return (
     // `data-directions`, `data-hotspot-taps`, `data-place-search`: for the suites on a production
-    // build (the index's count; isHotspotTapOn; isPlaceSearchShown). `data-scale-under-credits`:
-    // the scale bar under the ⓘ, cards and sheets (map-frame.css). `data-dock-host`: the open
-    // card's sheet says where its top is here, and on what follows it (`data-dock-follower`) as a
-    // finger drags it (BottomSheet). What moves under the update card: UNDER_UPDATE.
+    // build (the index's count; isHotspotTapOn; isPlaceSearchShown). `data-scale-at-top`:
+    // the scale bar at the map's top, under cards and sheets (map-frame.css). `data-dock-host`:
+    // the open card's sheet says where its top is here, and on what follows it
+    // (`data-dock-follower`) as a finger drags it (BottomSheet). What moves under the update card: UNDER_UPDATE.
     <div
       ref={root}
       data-dock-host
-      data-scale-under-credits
+      data-scale-at-top
       data-directions={saved.directions.length}
       data-hotspot-taps={isHotspotTapOn ? 'on' : 'off'}
       data-place-search={isPlaceSearchShown ? 'on' : 'off'}
@@ -171,38 +172,38 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
         update.isShown && UNDER_UPDATE,
         // 16 over a sheet or the explore cards, 16 in, 16 up floating: controls, locate-me (4885:44805)
         '[--dock-float-bottom:1rem] [--dock-gap:1rem] [--dock-right:1rem]',
-        sheetTopUnderSearch(update.isShown, offline || age.stale),
+        sheetTopUnderSearch(update.isShown, isUnderOfflinePill),
+        tripBackRoom(backsTo !== null, update.isShown, isUnderOfflinePill),
       )}
     >
-      {/* The page's one h1, for a screen reader to move to by heading; nothing is drawn. */}
-      <h1 className="sr-only">Para</h1>
+      <MapTitle titleRef={credits.titleRef} />
       {/* Out of reach under the credits and What's new, the map and every card alike. */}
       <div inert={credits.state === 'open' || isWhatsNewOpen} className="contents">
         {/* No count of routes and hotspots, no +, − or compass: clutter for commuters (the owner).
         Opened on the busiest spot at about 1 km, drawn once its style is in (`openOn`), or on the
-        commuter once located. MapLibre's corner credits step aside: the map's ⓘ (MapCreditsDock)
-        opens them as the Map Data Source sheet. */}
+        commuter once located. MapLibre's corner credits step aside: a line shows them as the map
+        opens, and the Map Style card's last row opens them as the Map Data Source sheet. */}
         <MapView
           onReady={setMap}
           onLoadedChange={setIsMapLoaded}
           zoomButtons={false}
           maxBounds={METRO_MANILA}
           openOn={openingView}
-          areCreditsShown={credits.isSheetMissing}
+          areCreditsShown={credits.isInCorner}
           hasMapStyleButton={false}
           onLoadStateChange={setMapLoad}
         />
-        {!credits.isSheetMissing && (
-          <div className={cn('contents', CREDITS_HIDDEN_AT_FULL)}>
-            <MapCreditsDock
-              isDocked={cards.open || nearPlaces.length > 0}
-              corner="top-left"
-              onOpen={credits.open}
-              buttonRef={credits.buttonRef}
-            />
-          </div>
+        {!credits.isInCorner && (
+          <OpeningCredits
+            map={map}
+            mapLoad={mapLoad}
+            isDocked={cards.open || nearPlaces.length > 0}
+            cards={cards}
+            search={search}
+            isCovered={install.shouldShow || isWhatsNewOpen || credits.state !== 'shut'}
+          />
         )}
-        <MapViewCorner map={map} isMapLoaded={isMapLoaded} />
+        <MapViewCorner map={map} isMapLoaded={isMapLoaded} credits={credits} />
         <RouteCardLayer
           map={map}
           saved={saved}
@@ -238,22 +239,21 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
           }
           underCards={
             <>
-              {/* The landmark "Go here" made the goal: its pin stays while the goal holds (ticket 07). */}
-              {map && goalLandmark && (
-                <LandmarkPin key={goalLandmark.id} map={map} at={goalLandmark.point} />
-              )}
-              {/* Place search: a place opens as its name tapped does; wide, the cards float under it. */}
+              {/* Place search: a place opens the place card; wide, the cards float under it. */}
               <CommuterSearch
                 search={search}
                 map={map}
                 saved={saved}
                 hotspots={hotspots}
                 routeCards={routeCards}
-                where={{ now: () => where.current?.at ?? null, fix: whereFix, turnOn: locate }}
-                notices={{
-                  isUnderUpdate: update.isShown,
-                  isUnderOfflinePill: offline || age.stale,
-                }}
+                where={{ now: () => where.current, fix: whereFix, turnOn: locate }}
+                notices={{ isUnderUpdate: update.isShown, isUnderOfflinePill }}
+              />
+              {/* Over the sheet, and before the update card, which opens over it. */}
+              <TripBackButton
+                map={map}
+                backsTo={backsTo === 'near' && nearPlaces.length === 0 ? 'map' : backsTo}
+                onBack={routeCards.leaveTrip}
               />
               {/* How old the map is, and a new version waiting. */}
               <Notices
@@ -286,6 +286,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               livery={trip.livery}
               onSwitch={trip.switchTrip}
               onClose={trip.leaveTrip}
+              sheet={tripSheet(update.isShown, isUnderOfflinePill && isWide)}
               picked={trip.ride.pickedId}
               pickedMetres={trip.pickedMetres}
               pickedCode={trip.ride.pickedCode}
@@ -293,7 +294,6 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               startCode={trip.ride.startCode}
               onSetStart={trip.picking?.setStart}
               onRemoveStart={trip.picking?.removeStart}
-              walk={trip.walk}
               onPick={trip.picking?.pick}
               onEnd={trip.picking?.end}
               endPicked={trip.ride.endPicked}

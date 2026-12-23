@@ -53,20 +53,16 @@ export interface PageScreens {
 /** The screens over the map: the one the phase and the URL's hash call for, if it may show. */
 export function pageScreens(state: PageScreensState): PageScreens {
   const { phase, accountGate, hasAccount } = state;
-  const canSend = accountGate === 'ready';
+  const isSignedIn = accountGate === 'ready';
   const isInsideAccount =
     state.isAccountSettingsOpen || state.isChangePasswordOpen || state.isDeleteAccountOpen;
+  const isReady = isSignedIn && phase === 'ready';
   // Once per phone, after sign-in: the screen itself closes at once if every permission is granted.
-  const isPermissionsShown = state.isPermissionsPending && canSend && phase === 'ready';
-  const isHistoryShown = phase === 'ready' && canSend && state.isHistoryOpen && !isPermissionsShown;
-  const isRideDetailShown =
-    phase === 'ready' && canSend && state.isRideDetailOpen && !isPermissionsShown;
+  const isPermissionsShown = state.isPermissionsPending && isReady;
+  const isHistoryShown = isReady && state.isHistoryOpen && !isPermissionsShown;
+  const isRideDetailShown = isReady && state.isRideDetailOpen && !isPermissionsShown;
   const isProfileShown =
-    phase === 'ready' &&
-    canSend &&
-    hasAccount &&
-    (state.isProfileOpen || isInsideAccount) &&
-    !isPermissionsShown;
+    isReady && hasAccount && (state.isProfileOpen || isInsideAccount) && !isPermissionsShown;
   const isRecordingShown = phase === 'recording' || phase === 'paused';
   return {
     isInsideAccount,
@@ -76,19 +72,14 @@ export function pageScreens(state: PageScreensState): PageScreens {
     isRideDetailShown,
     isProfileShown,
     isReadyClear:
-      canSend &&
-      phase === 'ready' &&
-      !isHistoryShown &&
-      !isRideDetailShown &&
-      !isProfileShown &&
-      !isPermissionsShown,
+      isReady && !isHistoryShown && !isRideDetailShown && !isProfileShown && !isPermissionsShown,
     isRecordingShown,
-    isRideScreenShown: canSend && (isRecordingShown || phase === 'unfinished'),
+    isRideScreenShown: isSignedIn && (isRecordingShown || phase === 'unfinished'),
     isFormShown: phase === 'form',
     // A move to any other screen draws nothing to wait for (tab-motion.ts).
     openableScreens: [
-      canSend && SCREENS.history.hash,
-      canSend && SCREENS.ride.hash,
+      isSignedIn && SCREENS.history.hash,
+      isSignedIn && SCREENS.ride.hash,
       hasAccount && SCREENS.profile.hash,
       hasAccount && SCREENS.accountSettings.hash,
       hasAccount && SCREENS.changePassword.hash,

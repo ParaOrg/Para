@@ -34,9 +34,10 @@ const useRideNoticeInApp: typeof useRideNotice =
  * The page's whole state: what phase it is in, the recording being made and
  * its fixes. Every fix goes to IndexedDB as it arrives; the hook only reads
  * it back on reopen. A saved recording stays in IndexedDB until the
- * contributor deletes it, uploaded or not (use-uploads.ts sends it).
+ * contributor deletes it, uploaded or not (use-uploads.ts sends it). A ride started now is made
+ * under `consentVersion`, the terms its account has agreed to.
  */
-export function useRecording(): RecordingState {
+export function useRecording(consentVersion: number): RecordingState {
   const [phase, setPhase] = useState<Phase>('loading');
   const [announcement, setAnnouncement] = useState('');
   const [focusTarget, setFocusTarget] = useState<'heading' | 'pause'>('heading');
@@ -125,7 +126,7 @@ export function useRecording(): RecordingState {
     setFocusTarget('heading');
     resetFixWrites(0, 0);
     hasNativeLogProblemRef.current = false;
-    keep(newRecording(crypto.randomUUID(), startedAt));
+    keep(newRecording(crypto.randomUUID(), startedAt, consentVersion));
     setPhase('recording');
   }
 

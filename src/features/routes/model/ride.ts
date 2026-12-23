@@ -2,13 +2,13 @@ import { haversine, lineLength, type LngLat } from '@/shared/utils/geo';
 
 import { beside } from './beside-slot';
 import { directionEndBoxes } from './end-boxes';
-import { hotspotRing, type Hotspot } from './hotspots';
+import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { directionLine, isLoop, type Direction } from './routes';
 import { otherStopsM, runEnd } from './row-run';
-import { drawnFromTheEnd, firstPassed, listedAlong, loopTimeline, timelineFor } from './timeline';
+import { stopsOn } from './skips-box';
+import { drawnFromTheEnd, loopTimeline, timelineFor } from './timeline';
 import type { Timeline } from './timeline';
-import { passStretches } from '../geo/pass-runs';
 
 /*
  * A direction ridden: its line in the jeep's order, its timeline of
@@ -30,19 +30,6 @@ export function routeTimeline(
   const head = hotspots.find((s) => s.id === v.route?.headHotspotId) ?? null;
   const tail = hotspots.find((s) => s.id === v.route?.tailHotspotId) ?? null;
   return timelineFor(head, tail, v.reversed, along, directionLine(v)[0]);
-}
-
-/** Distance along the line of a point lying on it: the first segment that holds the point wins. */
-function distanceAlong(line: readonly LngLat[], p: LngLat): number {
-  let cum = 0;
-  for (let i = 1; i < line.length; i++) {
-    const ab = haversine(line[i - 1], line[i]);
-    const ap = haversine(line[i - 1], p);
-    // On the segment when going a → p → b adds nothing to a → b.
-    if (ap + haversine(p, line[i]) - ab < 0.05) return cum + ap;
-    cum += ab;
-  }
-  return cum;
 }
 
 /** The point `metres` along the line, and the last vertex before it. */
@@ -72,9 +59,9 @@ interface RideDot {
  * in (`metres`) and which box it is (`endHotspotId`), which the picks, the
  * camera and rowStops read. The row is a place; each of its mini hotspots the
  * line passes gets a dot at the middle of its orange stretch
- * (`passStretches`, the one rule, walked rather than the stored `sequence`,
- * which indexes the editor's full line and overshoots the published, thinned
- * one). The ride ends at the last dot of the row's own run (row-run.ts).
+ * (`stopsOn`, walked rather than read off the stored `sequence`, which indexes
+ * the editor's full line and overshoots the published, thinned one). The ride
+ * ends at the last dot of the row's own run (row-run.ts).
  */
 export function rideCut(
   v: Direction,
@@ -85,14 +72,12 @@ export function rideCut(
   const ride = travelLine(v, hotspots);
   if (!row || ride.length < 2) return null;
   const key = placeKey(row);
-  const dots: RideDot[] = [];
-  for (const s of hotspots) {
-    if (!listedAlong(s, v.route) || placeKey(s) !== key) continue;
-    const piece = passStretches(ride, hotspotRing(s))[0];
-    if (!piece) continue;
-    const metres = distanceAlong(ride, piece[0]) + lineLength(piece) / 2;
-    dots.push({ hotspotId: s.id, at: pointAt(ride, metres).point, metres });
-  }
+  const ofPlace = hotspots.filter((s) => placeKey(s) === key);
+  const dots: RideDot[] = stopsOn(ride, ofPlace, v).map(({ hotspot, metres }) => ({
+    hotspotId: hotspot.id,
+    at: pointAt(ride, metres).point,
+    metres,
+  }));
   // A place the line passes no box of is cut level with its box, if it stops there beside it (beside-slot.ts).
   if (dots.length === 0) dots.push(...(beside()?.dots(v, ride, hotspots, key) ?? []));
   const end =
@@ -212,9 +197,11 @@ function closedRing(line: readonly LngLat[]): readonly LngLat[] {
 function tipMetres(v: Direction, hotspots: readonly Hotspot[], tipId: string | null) {
   if (tipId !== null) return rideCut(v, hotspots, tipId)?.metres;
   const line = directionLine(v);
-  const first = firstPassed(line, hotspots, v.route);
+  const first = stopsOn(line, hotspots, v)
+    .sort((a, b) => a.metres - b.metres)
+    .at(0);
   const besides = (beside()?.dots(v, line, hotspots, null) ?? []).map((d) => d.metres);
-  const cuts = [first && rideCut(v, hotspots, first.id)?.metres, ...besides];
+  const cuts = [first && rideCut(v, hotspots, first.hotspot.id)?.metres, ...besides];
   const found = cuts.filter((m): m is number => m !== undefined);
   return found.length ? Math.min(...found) : undefined;
 }

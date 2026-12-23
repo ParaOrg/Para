@@ -41,8 +41,8 @@ const LIMITS: SearchLimits = { results: MAX_RESULTS, areas: MAX_AREA_RESULTS };
 
 /** More results from the caller (areas; streets and stores), and longer lists (the studio's groups). */
 export interface MoreSources {
-  areas?: AreaSource;
-  spots?: SpotSource;
+  areas?: Omit<AreaSource, 'onPick'>;
+  spots?: Omit<SpotSource, 'onPick'>;
   limits?: SearchLimits;
 }
 

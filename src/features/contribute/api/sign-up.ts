@@ -36,10 +36,31 @@ export function isEmailOf(user: { email?: string } | null, email: string): boole
   return user?.email?.toLowerCase() === email.toLowerCase();
 }
 
+/**
+ * The account the page goes on with after the sign-up of `email` failed, from the one stored on the
+ * phone: the sign-up's own is made all the same and still to finish, its name and number asked for
+ * next. Another, signed in from another tab, stays as it is: this form's are not for it.
+ */
+export function accountAfterFailedSignUp(stored: Account | null, email: string): Account | null {
+  return stored && isEmailOf(stored, email) ? { ...stored, hasProfile: false } : stored;
+}
+
 /** Whether the user's email waiting to be confirmed is `email`: a code for it is on its way. */
 async function isWaitingFor(client: ContributeClient, email: string): Promise<boolean> {
   const { data, error } = await client.auth.getUser();
   return !error && isEmailOf({ email: data.user.new_email }, email);
+}
+
+/**
+ * Stops a sign-up's request once the phone is signed in to an account (from another tab, while the
+ * form was open): its email and password would become that account's.
+ */
+export async function stopIfSignedIn(client: ContributeClient): Promise<void> {
+  const { data, error } = await client.auth.getSession();
+  if (error) throw authError(error);
+  if (data.session && !data.session.user.is_anonymous) {
+    throw new AccountError('not-accepting', 'The phone is signed in to an account now.');
+  }
 }
 
 /**
@@ -50,6 +71,7 @@ async function isWaitingFor(client: ContributeClient, email: string): Promise<bo
  * this address, and for another (a typo put right) the person waits.
  */
 async function giveEmail(client: ContributeClient, input: SignUpInput): Promise<boolean> {
+  await stopIfSignedIn(client);
   const { data, error } = await client.auth.updateUser(
     { email: input.email, password: input.password },
     { emailRedirectTo: confirmedLanding() },
