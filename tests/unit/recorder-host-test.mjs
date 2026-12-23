@@ -1809,6 +1809,30 @@ test('an upload is known gone though the phone’s clock was put back, and one l
   );
 });
 
+/** What a check of the uploads marks when `meanwhile` befalls the one it asks about before Para answers. */
+async function checkedAsItBecomes(meanwhile) {
+  await putRecording(unowned(1, { owner: ACCOUNT.id, upload: uploaded(ACCOUNT.id) }));
+  const letGo = hold('uploads');
+  const check = checkUploads();
+  await settled();
+  await updateRecording(unowned(1).id, (ride) => ({ ...ride, upload: meanwhile }));
+  letGo();
+  return [...(await check).values()];
+}
+
+test('a ride its person deleted as Para was asked stays their own deletion, not an editor’s', async () => {
+  // At the same time as it was sent: a phone's clock may have been put back.
+  const deleted = { state: 'removed', at: uploaded(ACCOUNT.id).at, forGood: true };
+  assert.deepEqual(await checkedAsItBecomes(deleted), [{ state: 'removed', forGood: true }]);
+  assert.deepEqual(rides()[0].upload, deleted);
+});
+
+test('a ride sent again from another tab as Para was asked is not marked by the old answer', async () => {
+  const sentAgain = { ...uploaded(ACCOUNT.id), at: uploaded(ACCOUNT.id).at + 1 };
+  assert.deepEqual(await checkedAsItBecomes(sentAgain), []);
+  assert.deepEqual(rides()[0].upload, sentAgain);
+});
+
 test('Para is asked about this phone’s own rides, some at a time; with any left unanswered none is marked', async () => {
   const idOf = (n) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, '0')}`;
   const mine = Array.from({ length: 250 }, (_, n) =>
