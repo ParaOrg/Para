@@ -34,11 +34,14 @@ export async function uploadContribution(
 /** The ids of the uploads Para still holds of the session's account. */
 export async function uploadsOf({
   client,
+  accountId,
   accessToken,
 }: AccountSession): Promise<ReadonlySet<string>> {
   const { data, error, status } = await client
     .from('contribution')
     .select('id')
+    // Row security shows an editor everyone's.
+    .eq('contributor_id', accountId)
     .setHeader('Authorization', `Bearer ${accessToken}`);
   if (error) throw answerError(error, status);
   const rows = z.array(z.object({ id: z.string() })).parse(data);
@@ -51,10 +54,7 @@ export interface UploadsThere {
   ids: ReadonlySet<string>;
 }
 
-/**
- * The uploads of the account signed in that Para still holds, or null with no one signed in; row
- * security answers no one else's.
- */
+/** The uploads of the account signed in that Para still holds, or null with no one signed in. */
 export async function uploadsStillThere(): Promise<UploadsThere | null> {
   const session = await currentSession();
   return session && { accountId: session.accountId, ids: await uploadsOf(session) };

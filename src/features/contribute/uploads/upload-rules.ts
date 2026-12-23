@@ -79,14 +79,19 @@ export function isNotSent(status: UploadStatus): boolean {
   return isWaitingToGo(status) || status.state === 'held';
 }
 
-/** Whether an upload this identity made is gone from Para: `there` holds the ids Para still has. */
+/**
+ * Whether an upload this identity made is gone from Para: `there` holds the ids Para had left when
+ * asked at `askedAt`. One that arrived since is not in them, and is not gone.
+ */
 export function isGoneFromPara(
   recording: Recording,
   identity: string,
   there: ReadonlySet<string>,
+  askedAt: number,
 ): boolean {
   const mark = recording.upload;
-  return mark?.state === 'uploaded' && mark.by === identity && !there.has(recording.id);
+  const isUpload = mark?.state === 'uploaded' && mark.by === identity && mark.at < askedAt;
+  return isUpload && !there.has(recording.id);
 }
 
 type RemovedMark = Extract<Recording['upload'], { state: 'removed' }>;

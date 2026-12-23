@@ -18,17 +18,18 @@ import { useSignOutMutation } from '../api/use-sign-out-mutation';
 import { askAgain, useLoadGiveUp } from '../common/use-load-give-up';
 import { consentFactsOf } from '../consent/consent-facts';
 import { CONSENT_VERSION } from '../consent/consent-version';
+import type { AccountAgreement } from '../consent/use-agreement';
 import { SCREENS } from '../navigation/screen-routes';
 import { useScreenView } from '../navigation/use-screen-view';
 import type { Recording } from '../storage/recording-schema';
 import { isNotSent } from '../uploads/upload-rules';
 import type { UploadStatus } from '../uploads/upload-state';
-import { useRecorderHost } from '../use-recorder-host';
 
 interface AccountViewProps {
   /** This phone's saved recordings, so Logout can warn about those not sent yet. */
   recordings: readonly Recording[];
   statusOf: (recording: Recording) => UploadStatus;
+  agreement: AccountAgreement;
   /** Opens the consent step's text on Record, as the page moves there. */
   onReadAgreement: () => void;
 }
@@ -37,13 +38,17 @@ interface AccountViewProps {
  * Account with its data: the email, the name, the stats, Your recordings and logging out. Account
  * settings opens in its place, so the page fetches the two together, on the Account tab's tap.
  */
-export function AccountView({ recordings, statusOf, onReadAgreement }: AccountViewProps) {
+export function AccountView({
+  recordings,
+  statusOf,
+  agreement,
+  onReadAgreement,
+}: AccountViewProps) {
   const history = useScreenView('history');
   const settings = useScreenView('accountSettings');
   const changePassword = useScreenView('changePassword');
   const deleteAccount = useHeldScreen('deleteAccount', accountKeys.deleteAccount());
   const agreementScreen = useHeldScreen('agreement', accountKeys.withdrawal());
-  const { agreement } = useRecorderHost();
   const facts = consentFactsOf(agreement.kept, agreement.record, CONSENT_VERSION);
   // Said once on Account settings, back from a password changed.
   const [isPasswordChanged, setIsPasswordChanged] = useState(false);
@@ -64,6 +69,8 @@ export function AccountView({ recordings, statusOf, onReadAgreement }: AccountVi
   if (agreementScreen.isOpen && account.data) {
     return (
       <AgreementView
+        // Another person signed in under it starts afresh: no answer, nor error, of the last one's.
+        key={account.data.id}
         accountId={account.data.id}
         agreement={agreement}
         facts={facts}
