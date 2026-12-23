@@ -34,8 +34,11 @@ export type TripBodyProps = Omit<TimelineRouteDetailProps, 'pickedPesos'> & {
   via?: string;
   /** Under the stops, a line's own fixed words (LINE_NOTES): the ferry's days and where to check for a suspension. */
   note?: string;
-  /** The direction and the map's hotspots, for its stations' entrances under the stops. Omitted, none. */
-  entrancesOf?: { trip: Direction; hotspots: readonly Hotspot[] };
+  /**
+   * The direction, the map's hotspots and where the commuter boards, when that is known, for its
+   * stations' entrances over the stops. Omitted, none.
+   */
+  entrancesOf?: { trip: Direction; hotspots: readonly Hotspot[]; boardAt?: string | null };
   /** The other routes out of where this trip starts, behind "View N more destinations" at the top. Empty or omitted, none. */
   otherRoutes?: readonly OtherRoute[];
   /** A row tapped: that route's trip in this one's place. Without it, no rows. */
@@ -45,8 +48,9 @@ export type TripBodyProps = Omit<TimelineRouteDetailProps, 'pickedPesos'> & {
 /**
  * A trip's body, under its ends: the tab to the other routes out of its start (TripMoreRoutes), then
  * BottomContent (4821:40538), 16 in and 20 down: its signboards and its tiles (TripTiles,
- * useTripTiles); then its stops on the sheet's surface (TimelineRouteDetail), their rows 16 in as
- * Figma lays them, and under them its stations' entrances and the notes. Fetched on its own, ahead of the first trip: TripDetail.
+ * useTripTiles); then its stations' entrances, its stops on the sheet's surface
+ * (TimelineRouteDetail), their rows 16 in as Figma lays them, and the notes. Fetched on its own,
+ * ahead of the first trip: TripDetail.
  */
 export function TripBody({
   metres,
@@ -80,7 +84,13 @@ export function TripBody({
   const rows = [...before, ...hintuans, ...after];
   const stations =
     entrancesOf &&
-    tripStations(entrancesOf.trip, entrancesOf.hotspots, { rows, start, picked, endPicked });
+    tripStations(entrancesOf.trip, entrancesOf.hotspots, {
+      rows,
+      start,
+      boardAt: entrancesOf.boardAt,
+      picked,
+      endPicked,
+    });
   return (
     <TripMoreRoutes
       from={stops.routeOrigin}
@@ -106,17 +116,16 @@ export function TripBody({
       </div>
       {/* 24 at the foot, clear of the sheet's edge; positioned, for what only a screen reader hears. */}
       <div className="relative flex w-full flex-col gap-4 pb-6">
-        <TimelineRouteDetail
-          {...stops}
-          pickedPesos={pickedFare && farePesos(pickedFare, tiles.isDiscounted)}
-        />
-        {stations && (
-          <EntrancesWhenMarked
-            stations={stations.ends}
-            heardOnly={stations.others}
-            trip={entrancesOf.trip}
+        <EntrancesWhenMarked
+          stations={stations?.ends ?? []}
+          heardOnly={stations?.others}
+          trip={entrancesOf?.trip ?? null}
+        >
+          <TimelineRouteDetail
+            {...stops}
+            pickedPesos={pickedFare && farePesos(pickedFare, tiles.isDiscounted)}
           />
-        )}
+        </EntrancesWhenMarked>
         <TripNotes note={note} />
       </div>
     </TripMoreRoutes>

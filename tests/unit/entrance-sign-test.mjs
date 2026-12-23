@@ -321,6 +321,19 @@ test('a trip’s card lists where its ride starts and ends, and leaves the line�
   assert.deepEqual(of(trip('jeepney', 'Monumento → PITX')), [[], []]);
 });
 
+test('a trip opened from Routes near lists where the commuter boards, not its Start', () => {
+  const picks = { rows: [{ id: 'mc' }], picked: null, endPicked: null };
+  const of = (more) => {
+    const { ends, others } = tripStations(MRT_SOUTH, EVERY, { ...picks, ...more });
+    return [ends.map(({ id }) => id), others.map(({ id }) => id)];
+  };
+  assert.deepEqual(of({ boardAt: 'mc' }), [['mc', 'ta'], ['na']]);
+  // Boarded at its End, one station once; a start picked comes first; none known, its own Start.
+  assert.deepEqual(of({ boardAt: 'ta' }), [['ta'], ['mc', 'na']]);
+  assert.deepEqual(of({ boardAt: 'mc', start: 'na' }), [['na', 'ta'], ['mc']]);
+  assert.deepEqual(of({ boardAt: null }), [['na', 'ta'], ['mc']]);
+});
+
 test('a trip’s stations with no entrance marked are left out, at its ends and between', () => {
   const hotspots = [
     { ...NORTH_AVENUE, entryPoints: undefined },

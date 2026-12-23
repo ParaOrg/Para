@@ -293,7 +293,7 @@ const marked = (name: string): Hotspot => ({
 });
 
 /**
- * A train whose stations have entrances: under the stops, those for its way and for both at its
+ * A train whose stations have entrances: over the stops, those for its way and for both at its
  * Start and its End, and the rest of its line's for a screen reader.
  */
 export const StationEntrances: Story = {
@@ -318,7 +318,24 @@ export const StationEntrances: Story = {
     const between = card.getByRole('list', { name: 'Entrances at the other stations' });
     await expect(between).toHaveTextContent('Cubao: Northbound entrance, about 50 m east');
     await expect(between.parentElement).toHaveClass('sr-only');
+    const stops = await card.findByTestId('trip');
+    await expect(start.compareDocumentPosition(stops)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     start.scrollIntoView();
+  },
+};
+
+/** The same train opened from Routes near: where the commuter boards it, in place of its Start. */
+export const StationEntrancesWhereBoarded: Story = {
+  args: { ...StationEntrances.args, boardAt: 'Cubao-hotspot' },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    const board = await card.findByRole('region', { name: 'Entrances at Cubao' });
+    await expect(board).toHaveTextContent('Northbound entrance, about 50 m east');
+    await expect(card.getByRole('region', { name: 'Entrances at North Avenue' })).toBeVisible();
+    await expect(card.queryByRole('region', { name: 'Entrances at Taft Avenue' })).toBeNull();
+    const others = card.getByRole('list', { name: 'Entrances at the other stations' });
+    await expect(others).toHaveTextContent('Taft Avenue: Northbound entrance');
+    board.scrollIntoView();
   },
 };
 

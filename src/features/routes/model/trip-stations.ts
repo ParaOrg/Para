@@ -8,6 +8,8 @@ export interface TripPicks {
   /** Its rows between its ends and past them, in its order. */
   rows: readonly { id: string }[];
   start?: string | null;
+  /** Where the commuter boards, when the trip was opened from Routes near. */
+  boardAt?: string | null;
   picked: string | null;
   endPicked: 'from' | 'to' | null;
 }
@@ -20,13 +22,13 @@ export interface TripStations {
 
 /**
  * The stations a trip's map shows entrances at, none for a jeep's or a bus's. `ends` are where the
- * ride starts and ends: the picks, or with none the trip's own Start and End. `others` are the rest
- * of the line's, in the trip's order.
+ * ride starts and ends: the picks, or with no start picked where the commuter boards, or with
+ * neither the trip's own Start, and its End. `others` are the rest of the line's, in the trip's order.
  */
 export function tripStations(
   trip: Direction,
   hotspots: readonly Hotspot[],
-  { rows, start, picked, endPicked }: TripPicks,
+  { rows, start, boardAt, picked, endPicked }: TripPicks,
 ): TripStations {
   const line = entranceLineOf(trip);
   const marked = hotspots.filter(
@@ -34,7 +36,7 @@ export function tripStations(
   );
   const { fromHotspot, toHotspot } = directionEndHotspots(trip);
   const endId = endPicked === 'from' ? fromHotspot : (picked ?? toHotspot);
-  const endIds = [...new Set([start ?? fromHotspot, endId])];
+  const endIds = [...new Set([start ?? boardAt ?? fromHotspot, endId])];
   const places = new Map(rows.map(({ id }, index) => [id, index]));
   const placeOf = ({ id }: Hotspot) => places.get(id) ?? rows.length;
   return {

@@ -13,7 +13,7 @@ The entrances as text on the trip card and the place card, for the stations pick
 As built, from the approved frame (Figma 5419:3280):
 
 - **Place card:** every entrance of the place's own stations, under "Go here".
-- **Trip card:** under the stops, the entrances at the stations where the ride starts and ends, for the trip's way and Both. Picking is off on the public map, so these are the trip's own Start and End. The rest of the line's stations, whose signs the map shows too, are there for a screen reader alone.
+- **Trip card:** over the stops, the entrances at the stations where the ride starts and ends, for the trip's way and Both. Picking is off on the public map, so these are the trip's own Start and End; opened from Routes near you, the station boarded at takes the Start's place. The rest of the line's stations, whose signs the map shows too, are there for a screen reader alone.
 - **Go here's trip card** is still to do: it is a card of its own, and another change was at its rows.
 
 ## Files
