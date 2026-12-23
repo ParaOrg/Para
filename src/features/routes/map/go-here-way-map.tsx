@@ -28,7 +28,9 @@ const discOf = ({ kind }: Hotspot) => (kind === 'terminal' ? <TerminalIcon /> : 
  */
 export function GoHereWayMap({ map, way, onMarked }: GoHereWayMapProps) {
   // After its marks' own effects, which run first as its children's.
-  useEffect(() => onMarked(way), [way, onMarked]);
+  useEffect(() => {
+    onMarked(way);
+  }, [way, onMarked]);
   const { boardAt, getOffAt } = way.option;
   const walks = useMemo<GoHereWalkEnds>(
     () => ({

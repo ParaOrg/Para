@@ -61,3 +61,5 @@ New: `src/features/routes/cards/go-here-trip.tsx`, `go-here-step-list.tsx`, `go-
 
 - **Remedios** (429 m across): a mark up to 230 m off the ride, on ten directions or so, among them SM Fairview → Buendia, S. Palay → PITX, MCU → Pasay Road and Cubao → Remedios.
 - **TM. Kalaw** (595 m across): up to 286 m, on TM. Kalaw → Proj 6, Proj 6 → TM. Kalaw and Baclaran → Divisoria.
+
+**Left as it is:** a full line that fails while the phone stays online (a server's error) is not asked for again until Go here is opened again; its fare stays blank meanwhile. The map's own lines are the same: Para has no retry of its own for a line. One that fails offline is asked for again as the connection returns.

@@ -507,7 +507,7 @@ test('another of its "Other routes" picked, and a place opened over that one: st
 });
 
 /** A trip open between two picked boxes, as Go here opens a way's (`walks`) or as a trip card is. */
-async function rideBetween(boxes, { startId, pickedId, walks }) {
+async function rideBetween(boxes, { startId, pickedId, endPicked = null, walks }) {
   let now = null;
   const loadBoxes = async () => ({ hotspots: boxes, links: LINKS });
   const Page = () => {
@@ -519,11 +519,11 @@ async function rideBetween(boxes, { startId, pickedId, walks }) {
   const root = createRoot({ ...container });
   await act(async () => root.render(createElement(Page)));
   await act(async () => now.camera.openTrip(DIRECTIONS[0]));
-  await act(async () => now.camera.ride.resume('a-out', { startId, pickedId, endPicked: null }));
+  await act(async () => now.camera.ride.resume('a-out', { startId, pickedId, endPicked }));
   const [trip] = now.rides;
   const { ridden } = now.camera.ride;
   await act(async () => root.unmount());
-  return { trip, endsAt: ridden?.line.at(-1)[0] };
+  return { trip, startsAt: ridden?.line[0][0], endsAt: ridden?.line.at(-1)[0] };
 }
 const WALKS = [[[121, 14.6]], [[121.02, 14.6]]];
 
@@ -538,7 +538,8 @@ test('a way of Go here’s whose ride the overview line cannot cut yet stays lit
   assert.equal(card.trip.pale.length, 1);
 });
 
-test('a way of Go here’s is lit as far as the very box it is marked at, a trip card’s to the last box of the row', async () => {
+/** The boxes, with a second one of the middle's place further on. */
+function boxesWithArea() {
   const withArea = (one) => {
     const [lng, lat] = one.point.coordinates;
     const d = 0.0002;
@@ -552,9 +553,25 @@ test('a way of Go here’s is lit as far as the very box it is marked at, a trip
     return { ...one, area: { type: 'Polygon', coordinates: [ring] } };
   };
   const further = { ...box('middle-2', 121.015), name: 'middle' };
-  const boxes = [...BOXES, further].map(withArea);
+  return [...BOXES, further].map(withArea);
+}
+
+test('a way of Go here’s is lit as far as the very box it is marked at, a trip card’s to the last box of the row', async () => {
+  const boxes = boxesWithArea();
   const picks = { startId: 'west', pickedId: 'middle' };
   const endOf = async (walks) => (await rideBetween(boxes, { ...picks, walks })).endsAt.toFixed(3);
   assert.equal(await endOf(WALKS), '121.010');
   assert.equal(await endOf(null), '121.015');
+});
+
+test('and from the very box it is boarded at to the route’s End, a trip card’s from the last box of the row', async () => {
+  const boxes = boxesWithArea();
+  const picks = { startId: 'middle', pickedId: null, endPicked: 'to' };
+  const startOf = async (walks) => {
+    const { startsAt, endsAt } = await rideBetween(boxes, { ...picks, walks });
+    assert.equal(endsAt.toFixed(3), '121.020');
+    return startsAt.toFixed(3);
+  };
+  assert.equal(await startOf(WALKS), '121.010');
+  assert.equal(await startOf(null), '121.015');
 });

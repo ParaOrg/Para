@@ -139,6 +139,20 @@ test("another box of an end's place is a stop of its own: the ride is cut and pr
   assert.equal(Math.round(row.metres), 10_700);
 });
 
+test('an end of the route partway along its line is a stop like any other: the ride is cut there', () => {
+  // The route leaves from Anonas and ends at Katipunan, its line drawn on past both.
+  const { direction } = way('jeepney', NEAR, FAR);
+  const route = { ...direction.route, headHotspotId: NEAR.id, tailHotspotId: FAR.id };
+  const option = { direction: { ...direction, route }, boardAt: NEAR, getOffAt: FAR };
+  assert.deepEqual(optionPicks(option, STOPS), {
+    startId: 'near',
+    pickedId: 'far',
+    endPicked: null,
+  });
+  // The 8.5 km between them, not the line's 12.4.
+  assert.equal(optionFare(option, FULL, STOPS).regular, '₱22–24');
+});
+
 test("an end's box that the line does not stop at is still that end", () => {
   const aside = { ...box('aside', 'Antipolo', 10_300) };
   aside.area = { type: 'Polygon', coordinates: [[at(20_000), at(20_010), at(20_005), at(20_000)]] };
