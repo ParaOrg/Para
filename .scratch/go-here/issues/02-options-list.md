@@ -79,4 +79,7 @@ Design: frames 8, 8b and 10 (Figma `5385:2707`, [open](https://www.figma.com/des
 - The sheet opens at once at the raised height; its search, list and fares are the lazy chunk, behind "Still loading — your connection seems slow".
 - A way opens its trip over the list; the trip's Back returns to the list as it was left, and ✕ or Back from the list to the place's card.
 - Swapped with no ride, the words turn round: "from {place} to here", "tap one to plan from it instead".
-- No direction on the published map has signboard text yet, so no row shows a "Signboard" line; a bus, a UV or an e-jeepney has no fare rule, so its fare stays blank.
+- Three directions on the published map have signboard text today (UP - Ikot, and Cubao – Cogeo both ways), so every other jeep's or bus's row shows no "Signboard" line. A bus, a UV or an e-jeepney has no fare rule, so its fare stays blank.
+- Two ways with one title in the list each add what their route goes via; Welcom Rotonda – Project 2 & 3 is on the map as two routes with no via, and still reads alike.
+- A direction is never offered from a box of the place it ends at, or to one of the place it leaves: the trip has only its End and Start for those, and would open backwards. Rides between two boxes of one place are left out too.
+- A tap on the map, a route's line included, goes back from Go here to the place's card.

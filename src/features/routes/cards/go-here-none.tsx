@@ -41,7 +41,9 @@ export function GoHereNone({ placeName, isFromPlace, nearest, onPlan }: GoHereNo
               <li key={hotspot.id}>
                 <button
                   type="button"
-                  onClick={() => onPlan({ name, at: hotspot.point.coordinates })}
+                  onClick={() =>
+                    onPlan({ name, at: hotspot.point.coordinates, hotspotId: hotspot.id })
+                  }
                   className="flex w-full items-center gap-3 py-2 pr-3 pl-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-brand-surface focus-visible:ring-inset"
                 >
                   <SearchTypeIcon kind={boxIcon(hotspot)} />

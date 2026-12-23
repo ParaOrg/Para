@@ -19,7 +19,13 @@ const METRES_PER_DEGREE = haversine([121, 14], [121, 15]);
 const at = (northM) => [121, 14 + northM / METRES_PER_DEGREE];
 const METRES_PER_DEGREE_EAST = haversine([121, 14], [122, 14]);
 
-const hotspot = (id, northM) => ({ id, point: { type: 'Point', coordinates: at(northM) } });
+const box = (id, name, coordinates) => ({
+  id,
+  name,
+  informal: null,
+  point: { type: 'Point', coordinates },
+});
+const hotspot = (id, northM, name = `Hintuan ${id}`) => box(id, name, at(northM));
 const link = (directionId, hotspotId, sequence) => ({ directionId, hotspotId, sequence });
 const direction = (id, name, norths, extra = {}) => ({
   id,
@@ -97,6 +103,45 @@ test('a train line and the EDSA Carousel are one ride each, their stations the h
   );
 });
 
+test('two boxes of one place are no ride: the direction is offered between two places, or not at all', () => {
+  const welcome = [hotspot('W1', 0, 'Welcome'), hotspot('W2', 90, 'Welcome')];
+  const index = {
+    directions: [direction('D', 'Line', [0, 90, 500])],
+    hotspots: [...welcome, hotspot('C', 500)],
+    links: [link('D', 'W1', 0), link('D', 'W2', 1), link('D', 'C', 2)],
+  };
+  // The least walking is from one box of Welcome to the other.
+  const [option] = oneRideOptions(at(0), at(90), index).options;
+  assert.deepEqual([option.boardAt.id, option.getOffAt.id], ['W1', 'C']);
+  const onlyWelcome = { ...index, hotspots: welcome };
+  assert.deepEqual(oneRideOptions(at(0), at(90), onlyWelcome).options, []);
+});
+
+test('no ride boards at a box of the place a direction ends at, nor gets off at one of the place it leaves', () => {
+  // From Head to Tail, past a second box of each on the way.
+  const route = { isLoop: false, headHotspotId: 'H', tailHotspotId: 'T' };
+  const index = {
+    directions: [
+      { ...direction('D', 'Head → Tail', [0, 1000, 2000, 3000, 6000]), route, reversed: false },
+    ],
+    hotspots: [
+      hotspot('H', 0, 'Head'),
+      hotspot('T2', 1000, 'Tail'),
+      hotspot('M', 2000),
+      hotspot('H2', 3000, 'Head'),
+      hotspot('T', 6000, 'Tail'),
+    ],
+    links: ['H', 'T2', 'M', 'H2', 'T'].map((id, sequence) => link('D', id, sequence)),
+  };
+  const pairs = (from, to) =>
+    oneRideOptions(at(from), at(to), index).options.map((o) => [o.boardAt.id, o.getOffAt.id]);
+  assert.deepEqual(pairs(1000, 2000), [['H', 'M']], 'the wider reach finds Head, not Tail by it');
+  assert.deepEqual(pairs(2000, 3400), []);
+  // Getting off early at the End's place, and boarding late at the Start's, are rides.
+  assert.deepEqual(pairs(0, 1000), [['H', 'T2']]);
+  assert.deepEqual(pairs(3000, 6000), [['H2', 'T']]);
+});
+
 test('options are ranked by total walk, then ride length, then name', () => {
   const index = {
     directions: [
@@ -158,10 +203,7 @@ test('a line drawn from its far end is ridden from its head, the way the route r
 test('a closed line drawn from where the ride ends is turned round too', () => {
   // Route H → T round a lasso: drawn T, E, H, W, T, so the ride runs T, W, H, E, T.
   const east = (eastM, northM) => [121 + eastM / METRES_PER_DEGREE_EAST, at(northM)[1]];
-  const place = (id, eastM, northM) => ({
-    id,
-    point: { type: 'Point', coordinates: east(eastM, northM) },
-  });
+  const place = (id, eastM, northM) => box(id, `Hintuan ${id}`, east(eastM, northM));
   const index = {
     directions: [
       {
@@ -210,10 +252,7 @@ test('a ride is measured onward from where it boards, never back, on a road run 
         shape: { type: 'LineString', coordinates: [at(0), at(2000), east(40, 2000), east(40, 0)] },
       },
     ],
-    hotspots: [
-      hotspot('A', 1500),
-      { id: 'B', point: { type: 'Point', coordinates: east(15, 1000) } },
-    ],
+    hotspots: [hotspot('A', 1500), box('B', 'Hintuan B', east(15, 1000))],
     links: [link('O', 'A', 0), link('O', 'B', 1)],
   };
   const [option] = oneRideOptions(at(1500), east(15, 1000), index).options;

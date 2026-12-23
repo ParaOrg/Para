@@ -2,12 +2,10 @@ import { useMemo, useState } from 'react';
 
 import type { LngLat } from '@/shared/utils/geo';
 
+import { titlesAlike, waysShown } from './option-words';
 import type { PlanEnd } from '../model/nearest-para-places';
 import { nearestParaPlaces } from '../model/nearest-para-places';
 import { oneRideOptions, type OneRideIndex, type OneRideOption } from '../model/one-ride-options';
-
-/** The rows shown before "More ways": the best, as they are ranked. */
-const FIRST_SHOWN = 5;
 
 /** The commuter's end of the plan, as the box calls it. */
 const YOU = 'Your location';
@@ -51,9 +49,9 @@ export function useGoHere(place: PlanEnd, from: LngLat, index: OneRideIndex) {
     /** The place planned to, or from once swapped. */
     placeName: there.name,
     isSwapped,
-    shown: isAllShown ? options : options.slice(0, FIRST_SHOWN),
-    /** How many "More ways" would add; 0 once shown, or with none. */
-    moreCount: isAllShown ? 0 : Math.max(0, options.length - FIRST_SHOWN),
+    ...waysShown(options, isAllShown),
+    /** Titles two ways have, shown or not: "More ways" then changes no row's words. */
+    alike: titlesAlike(options),
     isWidened,
     /** With no option, the Para places nearest to the place. */
     nearest,

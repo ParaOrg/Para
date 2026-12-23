@@ -87,6 +87,16 @@ export const Loop: Story = {
   args: { option: as('UP – Ikot', { isLoop: true, signboard: 'UP – Ikot' }) },
 };
 
+/** Two ways of one title in the list: each says what its route goes via. */
+export const Via: Story = {
+  args: { option: as('SM Fairview → Tala', { via: 'Maligaya' }), isViaSaid: true },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText('Jeep · SM Fairview to Tala via Maligaya'),
+    ).toBeVisible();
+  },
+};
+
 /** A mode with no drawing of its own: no icon and no word for it. */
 export const NoVehicle: Story = { args: { option: as('Cubao → BGC', { mode: 'p2p' }) } };
 

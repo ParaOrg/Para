@@ -47,6 +47,7 @@ export const ThreeNearest: Story = {
     await expect(args.onPlan).toHaveBeenCalledWith({
       name: 'Legarda',
       at: LEGARDA.hotspot.point.coordinates,
+      hotspotId: LEGARDA.hotspot.id,
     });
   },
 };

@@ -7,6 +7,8 @@ import { placeKey } from './places';
 export interface PlanEnd {
   name: string;
   at: LngLat;
+  /** The Para box it is; none for a landmark, an area or a street, whatever its name. */
+  hotspotId?: string;
 }
 
 /** A Para place near another, by its nearest box. */
@@ -24,7 +26,8 @@ const MAX_NEAREST = 3;
 /**
  * The Para places nearest to `place`, nearest first: terminals, hintuans and stations a direction
  * stops at, since a ride can only be planned to those. A place with several boxes is listed once,
- * by the nearest, and `place` itself, when it is one, is left out.
+ * by the nearest, and `place` itself, when it is one, is left out: a landmark that only shares a
+ * Para place's name is not that place.
  */
 export function nearestParaPlaces(
   place: PlanEnd,
@@ -41,7 +44,8 @@ export function nearestParaPlaces(
       nearestOf.set(placeKey(hotspot), { hotspot, name: hotspotLabel(hotspot), distanceM });
     }
   }
-  nearestOf.delete(placeKey({ name: place.name, informal: null }));
+  const own = hotspots.find(({ id }) => id === place.hotspotId);
+  if (own) nearestOf.delete(placeKey(own));
   return [...nearestOf.values()]
     .sort((a, b) => a.distanceM - b.distanceM || a.name.localeCompare(b.name))
     .slice(0, max);

@@ -5,21 +5,29 @@ import type { GoHerePage } from '@/features/routes/cards/go-here-body';
 import { GoHereSheet } from '@/features/routes/cards/go-here-sheet';
 import { PlaceCard } from '@/features/routes/cards/place-card';
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
+import type { PlanEnd } from '@/features/routes/model/nearest-para-places';
 import { AreaBoundary } from '@/features/routes/search/area-boundary';
 import { resultKey } from '@/features/routes/search/commuter-groups';
 import { commuterRowFacts } from '@/features/routes/search/commuter-row-facts';
 import { placeSpot } from '@/features/routes/search/place-near';
+import { boxToOpen } from '@/features/routes/search/search-rows';
 import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { BoundarySpot } from './boundary-spot';
 import type { usePagePlaceSearch } from './use-page-place-search';
-import type { SearchPick } from './use-search-pick';
+import type { PickedPlace, SearchPick } from './use-search-pick';
 
 /** "Go here" on the place's card, as the page has it. */
 export interface SearchGoHere {
   /** It is pressed; undefined where it cannot be answered: no position, or no routes yet. */
   onOpen: (() => void) | undefined;
   page: GoHerePage;
+}
+
+/** The place as Go here plans to it: its point, and the Para box it is, when it is one. */
+function planEndOf({ row, name }: PickedPlace): PlanEnd {
+  const hotspotId = row.type === 'place' ? boxToOpen(row.match).id : undefined;
+  return { name, at: placeSpot(row).point, hotspotId };
 }
 
 interface SearchPlaceCardProps {
@@ -97,7 +105,7 @@ export function SearchPlaceCard({
       {picked && goHereFrom && (
         <GoHereSheet
           key={`go-here:${placeKey}`}
-          place={{ name: picked.name, at: placeSpot(picked.row).point }}
+          place={planEndOf(picked)}
           from={goHereFrom}
           page={goHere.page}
           aloudAt={aloudAt}

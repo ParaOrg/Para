@@ -1,7 +1,8 @@
 import { lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/geo';
 
 import type { Hotspot } from './hotspots';
-import { isLoop, type Direction } from './routes';
+import { placeKey } from './places';
+import { directionEndHotspots, isLoop, type Direction } from './routes';
 import { stopPasses } from './skips-box';
 import { drawnFromTheEnd } from './timeline';
 
@@ -41,4 +42,27 @@ export function isTurnedRound(
   const tail = hotspotOf.get(direction.route?.tailHotspotId ?? '');
   const [from, to] = direction.reversed ? [tail, head] : [head, tail];
   return !!from && !!to && drawnFromTheEnd(drawn[0], from, to);
+}
+
+/**
+ * Whether a direction gives a ride from one hintuan to another, their order along it aside. Not
+ * between two boxes of one place. Nor, as its timeline has it (timelineFor), from a box of the
+ * place it ends at, or to one of the place it leaves: its line may pass either on the way, but the
+ * trip has only the End's row and the Start's for them, and would open backwards.
+ */
+export function ridesBetween(
+  direction: Direction,
+  hotspotOf: ReadonlyMap<string, Hotspot>,
+): (from: Hotspot, to: Hotspot) => boolean {
+  const { fromHotspot, toHotspot } = directionEndHotspots(direction);
+  const placeOf = (id: string | null) => {
+    const box = isLoop(direction) ? undefined : hotspotOf.get(id ?? '');
+    return box ? placeKey(box) : null;
+  };
+  const [start, end] = [placeOf(fromHotspot), placeOf(toHotspot)];
+  const hasTwoEnds = start !== end;
+  return (from, to) => {
+    const [board, getOff] = [placeKey(from), placeKey(to)];
+    return board !== getOff && !(hasTwoEnds && (board === end || getOff === start));
+  };
 }

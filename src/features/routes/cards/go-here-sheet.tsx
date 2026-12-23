@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, type MouseEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 
 import { retryingLazy } from '@/shared/lib/retrying-lazy';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
@@ -16,6 +16,19 @@ const GoHereBody = retryingLazy(
   () => retryingImport(() => import('./go-here-body'))().then((module) => module.GoHereBody),
   STILL_LOADING,
 );
+
+/** How long the body may take before the sheet says it is slow: most come sooner, and say nothing. */
+const SLOW_AFTER_MS = 2000;
+
+/** Nothing at first, so a quick fetch flashes no words, then that it is still loading. */
+function SlowLine() {
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsSlow(true), SLOW_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return isSlow && STILL_LOADING;
+}
 
 interface GoHereSheetProps extends Pick<GoHereBodyProps, 'place' | 'from' | 'page' | 'aloudAt'> {
   /** Behind the trip a way opened: kept as it was left, for the trip's way back. */
@@ -93,7 +106,7 @@ export function GoHereSheet({
       }
     >
       <div role="presentation" onClickCapture={handleClick}>
-        <Suspense fallback={null}>
+        <Suspense fallback={<SlowLine />}>
           <GoHereBody
             place={place}
             from={from}

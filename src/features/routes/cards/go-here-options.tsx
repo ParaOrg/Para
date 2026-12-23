@@ -4,6 +4,7 @@ import { Button } from '@/design-system/primitives/button';
 
 import { GoHereOption } from './go-here-option';
 import type { OptionStops } from './option-fare';
+import { optionTitle } from './option-words';
 import { farePesos } from './trip-fare';
 import { useOptionFare, type LoadLine } from './use-option-fare';
 import type { OneRideOption } from '../model/one-ride-options';
@@ -20,24 +21,34 @@ interface GoHereOptionsProps extends Pricing {
   shown: readonly OneRideOption[];
   /** How many more there are; 0: no "More ways". */
   moreCount: number;
+  /** The titles more than one way in the list has: those rows say their via too. */
+  alike: ReadonlySet<string>;
   /** Nothing within 600 m of both ends: these walks are longer. */
   isWidened: boolean;
   onShowAll: () => void;
   onOpen: (option: OneRideOption) => void;
 }
 
+interface PricedOptionProps extends Pricing {
+  option: OneRideOption;
+  isViaSaid: boolean;
+  onOpen: (option: OneRideOption) => void;
+}
+
 /** A row with its fare, read once the row is on show. */
 function PricedOption({
   option,
+  isViaSaid,
   onOpen,
   stops,
   loadLine,
   isDiscounted,
-}: Pricing & { option: OneRideOption; onOpen: (option: OneRideOption) => void }) {
+}: PricedOptionProps) {
   const fare = useOptionFare(option, stops, loadLine);
   return (
     <GoHereOption
       option={option}
+      isViaSaid={isViaSaid}
       fare={fare ? farePesos(fare, isDiscounted) : null}
       onOpen={() => onOpen(option)}
     />
@@ -48,6 +59,7 @@ function PricedOption({
 export function GoHereOptions({
   shown,
   moreCount,
+  alike,
   isWidened,
   onShowAll,
   onOpen,
@@ -84,7 +96,12 @@ export function GoHereOptions({
       <ul ref={list}>
         {shown.map((option) => (
           <li key={option.direction.id}>
-            <PricedOption option={option} onOpen={onOpen} {...pricing} />
+            <PricedOption
+              option={option}
+              isViaSaid={alike.has(optionTitle(option.direction))}
+              onOpen={onOpen}
+              {...pricing}
+            />
           </li>
         ))}
       </ul>

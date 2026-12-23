@@ -7066,6 +7066,44 @@ if (runsPart(2) && isPlaceSearchShown) {
       `${await sheet.count()} list(s)`,
     );
 
+    // A tap on the map the sheet leaves in sight, on a route's line where one is: one step back.
+    await buttonTap(goHere, async () => (await sheet.count()) > 0);
+    await cardsSettled(page).catch(() => {});
+    const top = await sheet.boundingBox();
+    if (top) await fingerPan(top.x + 24, top.y + 24, 0, 220);
+    await cardsSettled(page).catch(() => {});
+    const spot = await page.evaluate(() => {
+      const m = window.__map;
+      const { left, top: canvasTop } = m.getCanvas().getBoundingClientRect();
+      const layers = m
+        .getStyle()
+        .layers.filter((l) => l.source === 'saved-routes' && l.type === 'line')
+        .map((l) => l.id);
+      let bare = null;
+      for (let y = 60; y < innerHeight * 0.6; y += 8)
+        for (let x = 60; x < innerWidth - 70; x += 8) {
+          if (document.elementFromPoint(x, y) !== m.getCanvas()) continue;
+          const at = [x - left, y - canvasTop];
+          const isOnLine = m.queryRenderedFeatures(at, { layers }).length > 0;
+          if (isOnLine) return { x, y, isOnLine };
+          bare ??= { x, y, isOnLine };
+        }
+      return bare;
+    });
+    if (spot) await mapTap(spot.x, spot.y);
+    check(
+      '  and so does a tap on the map, a line’s too: the place is kept and nothing opens',
+      spot !== null &&
+        (await until(
+          () => sheet.count(),
+          (n) => n === 0,
+          3000,
+        )) === 0 &&
+        (await placeCard('Paaralan').isVisible()) &&
+        (await trip().count()) === 0,
+      `tapped ${JSON.stringify(spot)}; ${await sheet.count()} list(s)`,
+    );
+
     // A landmark east of the map, too far from every hintuan of it for a walk at its end; a
     // long name, which the search finds alone.
     const { landmarks } = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();

@@ -64,6 +64,7 @@ export function GoHereBody({ place, from, page, aloudAt, onFocusHeading }: GoHer
         <GoHereOptions
           shown={plan.shown}
           moreCount={plan.moreCount}
+          alike={plan.alike}
           isWidened={plan.isWidened}
           stops={stops}
           loadLine={loadLine}

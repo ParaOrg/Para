@@ -8,6 +8,8 @@ interface GoHereOptionProps {
   option: OneRideOption;
   /** "₱13", or "Free"; null while the direction's full line is read, or when it cannot be. */
   fare: string | null;
+  /** Another way in the list has the same title: this one's says what its route goes via too. */
+  isViaSaid?: boolean;
   onOpen: () => void;
 }
 
@@ -16,7 +18,7 @@ interface GoHereOptionProps {
  * what to look for, its two walks, and its fare. Pressed, it opens its trip. Its words wrap: a
  * commuter reads them off a signboard, so none is cut.
  */
-export function GoHereOption({ option, fare, onOpen }: GoHereOptionProps) {
+export function GoHereOption({ option, fare, isViaSaid = false, onOpen }: GoHereOptionProps) {
   const vehicle = vehicleOf(option.direction);
   const lookFor = optionLookFor(option);
   return (
@@ -30,7 +32,7 @@ export function GoHereOption({ option, fare, onOpen }: GoHereOptionProps) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-break-word">
         <span className="text-base-lower font-semibold text-text-primary">
-          {optionTitle(option.direction)}
+          {optionTitle(option.direction, isViaSaid)}
         </span>
         {lookFor && <span className="text-sm/5 text-text-secondary">{lookFor}</span>}
         <span className="flex items-start gap-1 text-sm/5 text-text-secondary">

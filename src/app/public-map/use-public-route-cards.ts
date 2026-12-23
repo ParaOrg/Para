@@ -42,7 +42,8 @@ export interface PublicFromYou extends FromYouState {
  * The place card of a pick in search (useSearchPick) is one of the cards here: `cards.open` while
  * it is up, closed by Back, and let go as any other card opens. It stands at the height the first
  * card rests at (`setIdleSnap`), so the camera and the next card read its height as that card's.
- * Go here is one step over it: Back closes Go here, then the place's card. A trip opened from one of
+ * Go here is one step over it: Back closes Go here, then the place's card, and a tap anywhere on
+ * the map closes Go here alone, so a stray one never loses the place. A trip opened from one of
  * its ways leaves it waiting behind (`isTripOver`), and any way out of the trip shows it again.
  */
 export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
@@ -63,11 +64,13 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   if (searchPick.isTripOver && !isOverGoHere) searchPick.setIsTripOver(false);
   const closePick = goHereFrom ? searchPick.closeGoHere : () => searchPick.back();
   const ownCard =
-    picked && !isOverGoHere ? { close: options.hush(closePick), leave: letGo } : placeOverTrip;
+    picked && !isOverGoHere
+      ? { close: options.hush(closePick), leave: goHereFrom ? searchPick.closeGoHere : letGo }
+      : placeOverTrip;
   const routeCards = useRouteCards(map, saved, hotspots, { ...options, fromYou, ownCard });
   if (picked && routeCards.cards.open && !isOverGoHere) letGo();
   const { openPlace, backToTrip } = useTripBehind(leftTrips, saved, hotspots, routeCards, fromYou);
-  useOthersHidden(map, isTripOpen, isTripBehind);
+  useOthersHidden(map, isTripOpen, isTripBehind || goHereFrom !== null);
   // Kept while the trip is open, or behind a place's card: "Other routes" lets the walk go, and the
   // sheet still comes back.
   const [isFromNear, setIsFromNear] = useState(false);

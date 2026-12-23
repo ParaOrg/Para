@@ -273,7 +273,7 @@ test('Go here offers the nearest places with a route: one row a place, never the
     hotspotId: id,
     sequence,
   }));
-  const place = { name: 'UST', at: [121.0, 14.7] };
+  const place = { name: 'UST', at: [121.0, 14.7], hotspotId: here.id };
   const near = nearestParaPlaces(place, { hotspots, links });
   assert.deepEqual(
     near.map(({ name, hotspot }) => [name, hotspot.id]),
@@ -285,4 +285,7 @@ test('Go here offers the nearest places with a route: one row a place, never the
   );
   assert.ok(Math.abs(near[0].distanceM - 323) < 2);
   assert.deepEqual(nearestParaPlaces(place, { hotspots, links: [] }), []);
+  // A landmark of the same name is another place: Para's own is a ride away from it.
+  const landmark = { name: 'UST', at: [121.0005, 14.7] };
+  assert.equal(nearestParaPlaces(landmark, { hotspots, links })[0].hotspot.id, here.id);
 });

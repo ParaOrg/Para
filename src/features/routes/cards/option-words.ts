@@ -17,12 +17,34 @@ function wayWords(direction: Direction): string {
   return `${railBound(direction) ?? from} to ${to}`;
 }
 
-/** "Jeep · Cubao to Divisoria"; a train by its line, "LRT-2 · Westbound to Recto". */
-export function optionTitle(direction: Direction): string {
+/**
+ * "Jeep · Cubao to Divisoria"; a train by its line, "LRT-2 · Westbound to Recto". Where another way
+ * in the list reads the same (`isViaSaid`), what its route goes via too, when Para has it.
+ */
+export function optionTitle(direction: Direction, isViaSaid = false): string {
   const vehicle = vehicleOf(direction);
-  const way = wayWords(direction);
+  const via = isViaSaid ? direction.route.via?.trim() : null;
+  const way = via ? `${wayWords(direction)} via ${via}` : wayWords(direction);
   if (!vehicle) return way;
   return `${isRail(direction.route.mode) ? vehicle : MODE_LABEL[vehicle]} · ${way}`;
+}
+
+/** The titles more than one of these ways has. */
+export function titlesAlike(options: readonly OneRideOption[]): ReadonlySet<string> {
+  const titles = options.map(({ direction }) => optionTitle(direction));
+  return new Set(titles.filter((title, i) => titles.indexOf(title) !== i));
+}
+
+/** The rows shown before "More ways": the best, as they are ranked. */
+const FIRST_SHOWN = 5;
+
+/** The ways on show, and how many "More ways" would add: 0 once all are, or with no more. */
+export function waysShown(
+  options: readonly OneRideOption[],
+  isAllShown: boolean,
+): { shown: readonly OneRideOption[]; moreCount: number } {
+  const shown = isAllShown ? options : options.slice(0, FIRST_SHOWN);
+  return { shown, moreCount: options.length - shown.length };
 }
 
 /**

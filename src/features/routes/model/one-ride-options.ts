@@ -1,7 +1,7 @@
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import type { Hotspot, HotspotLink } from './hotspots';
-import { isTurnedRound, rideLengthM } from './one-ride-passes';
+import { isTurnedRound, rideLengthM, ridesBetween } from './one-ride-passes';
 import { travelLine } from './ride';
 import { directionLine, isLoop, type Direction } from './routes';
 import { orderLinked } from './timeline';
@@ -54,12 +54,17 @@ interface Pair {
 }
 
 /** A direction's best pair of hintuans: the least total walk, then the fewest hintuans between. */
-function bestPair(passes: readonly Pass[], reachM: number, hasTip: boolean): Pair | null {
+function bestPair(
+  passes: readonly Pass[],
+  reachM: number,
+  hasTip: boolean,
+  isRide: ReturnType<typeof ridesBetween>,
+): Pair | null {
   let best: Pair | null = null;
   for (const [i, from] of passes.entries()) {
     if (from.toStartM > reachM) continue;
     for (const [j, to] of passes.entries()) {
-      if (to.toPlaceM > reachM || to.hotspot.id === from.hotspot.id) continue;
+      if (to.toPlaceM > reachM || !isRide(from.hotspot, to.hotspot)) continue;
       // A loop's order runs round its tip, so any later hintuan counts; a line's only those after.
       if (j < i && !hasTip) continue;
       const walkM = from.toStartM + to.toPlaceM;
@@ -100,7 +105,7 @@ function optionsWithin(
       return { hotspot, toStartM: haversine(start, at), toPlaceM: haversine(place, at) };
     });
     const hasTip = isLoop(direction);
-    const pair = bestPair(passes, reachM, hasTip);
+    const pair = bestPair(passes, reachM, hasTip, ridesBetween(direction, hotspotOf));
     if (!pair) continue;
     options.push({
       direction,
