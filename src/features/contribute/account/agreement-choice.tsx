@@ -12,14 +12,13 @@ interface AgreementChoiceProps {
   choice: HeldChoice;
   /** Whether Para is being asked now what it has. */
   isAsking: boolean;
-  onCheckAgain: () => void;
 }
 
 /**
  * One free choice, saved as it is ticked, with what came of that under it: by its own box, so
  * "Try again" is never read as the other one's.
  */
-export function AgreementChoice({ label, choice, isAsking, onCheckAgain }: AgreementChoiceProps) {
+export function AgreementChoice({ label, choice, isAsking }: AgreementChoiceProps) {
   const lineId = useId();
   const boxRef = useRef<HTMLInputElement>(null);
   const { isOn, error, isSaved, isChecking, isUnconfirmed } = choice;
@@ -47,7 +46,11 @@ export function AgreementChoice({ label, choice, isAsking, onCheckAgain }: Agree
         </p>
       </div>
       {isUnconfirmed && (
-        <CheckAgain onCheckAgain={onCheckAgain} onGone={() => boxRef.current?.focus()} />
+        <CheckAgain
+          isAsking={isAsking}
+          onCheckAgain={choice.checkAgain}
+          onGone={() => boxRef.current?.focus()}
+        />
       )}
     </div>
   );

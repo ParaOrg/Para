@@ -32,7 +32,6 @@ function SavedChoices({ accountId, agreement, standing }: SavedChoicesProps) {
     <AgreementChoices
       choices={useHeldChoices(accountId, standing, agreement)}
       isAsking={agreement.isAsking}
-      onCheckAgain={agreement.askAgain}
     />
   );
 }
