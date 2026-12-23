@@ -6945,7 +6945,7 @@ if (runsPart(2) && isPlaceSearchShown) {
   // ------------------------------- 6f. Go here: every one-ride way to a place
   // "Go here" on a place's card (go-here, tickets 02, 10 and 11), to Paaralan on a made-up map with
   // six ways there from Bayan and one back (serveWaysMap). First with location off: the ask, a start
-  // picked, Escape, a reload, location turned on. Then from a pretend GPS at Bayan: the best five,
+  // picked, a reload, location turned on. Then from a pretend GPS at Bayan: the best five,
   // the rest behind More ways, ⇅, a way's trip and its ways back, ✕ and Back to the card, a reload;
   // then a landmark no ride goes near, and a place one ride does go to, offered in its stead.
   {
@@ -7014,10 +7014,6 @@ if (runsPart(2) && isPlaceSearchShown) {
     );
     await openedAfresh();
     check('  a reload asks again', await isAsked());
-    await page.keyboard.press('Escape');
-    check('  and Escape there is Pick a start instead', await isFromReady());
-    await openedAfresh();
-    await isAsked();
     await context.grantPermissions(['geolocation']);
     await context.setGeolocation({ longitude, latitude, accuracy: 20 });
     await buttonTap(

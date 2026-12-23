@@ -36,7 +36,7 @@ What each answer does:
   - with location denied, Go here shows the ask;
   - Pick a start instead focuses From;
   - a pick fills it and lists options;
-  - Esc on the ask is the same as Pick a start;
+  - Esc on the ask is the same as Pick a start (checked in the `EscapeOnTheAsk` story: the phone suite's phone has no keyboard);
   - a reload asks again.
 - Screen reader: the heading takes focus; From is a combobox named "From".
 - A ds-reviewer PASS; CI green.

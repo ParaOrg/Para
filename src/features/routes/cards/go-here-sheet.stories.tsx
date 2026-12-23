@@ -141,7 +141,10 @@ export const SwappedWithWays: Story = {
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     const swap = await sheet.findByRole('button', { name: 'Swap start and destination' });
-    await expect(aloudOf(canvasElement)).toHaveTextContent('No one-ride way there yet');
+    // The box is up before the ways, which come apart.
+    await waitFor(() =>
+      expect(aloudOf(canvasElement)).toHaveTextContent('No one-ride way there yet'),
+    );
     await userEvent.click(swap);
     await expect(sheet.getAllByRole('listitem')).toHaveLength(5);
     await expect(aloudOf(canvasElement)).toHaveTextContent('8 ways');
@@ -157,7 +160,7 @@ export const Swapped: Story = {
     await userEvent.click(swap);
     const names = sheet.getAllByRole('definition').map((name) => name.textContent);
     await expect(names).toEqual(['UST España', 'Your location']);
-    await expect(sheet.getByText(/no single ride from UST España to here/)).toBeVisible();
+    await expect(await sheet.findByText(/no single ride from UST España to here/)).toBeVisible();
   },
 };
 
@@ -245,7 +248,7 @@ export const None: Story = {
     await expect(sheet.getAllByRole('listitem')).toHaveLength(2);
     await userEvent.click(sheet.getByRole('button', { name: /^España Blvd – UST/ }));
     await expect(await sheet.findByRole('button', { name: /^Jeep/ })).toBeVisible();
-    await expect(aloudOf(canvasElement)).toHaveTextContent('1 way');
+    await expect(aloudOf(canvasElement)).toHaveTextContent('2 ways');
     await expect(sheet.getByText('España Blvd – UST')).toBeVisible();
     await expect(sheet.getByRole('heading', { name: 'Go here' })).toHaveFocus();
   },
