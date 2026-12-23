@@ -6943,12 +6943,12 @@ if (runsPart(2) && isPlaceSearchShown) {
   }
 
   // ------------------------------- 6f. Go here: every one-ride way to a place
-  // "Go here" on a place's card (go-here, tickets 02, 03, 10 and 11), to Paaralan on a made-up map with
-  // six ways there from Bayan and one back (serveWaysMap). First with location off: the ask, a start
-  // picked, a reload, location turned on. Then from a pretend GPS at Bayan: the best five,
-  // the rest behind More ways, ⇅, a way's trip and its ways back, its other routes, ✕ and Back to
-  // the card, a reload;
-  // then a landmark no ride goes near, and a place one ride does go to, offered in its stead.
+  // "Go here" on a place's card (go-here, tickets 02, 03, 04, 10 and 11), to Paaralan on a made-up
+  // map with six ways there from Bayan and one back (serveWaysMap). First with location off: the
+  // ask, a start picked, a reload, location turned on. Then from a pretend GPS at Bayan: the best
+  // five, the rest behind More ways, ⇅, a way's trip and its ways back, its other routes, planned
+  // again from further on and with location off, ✕ and Back to the card, a reload; then a landmark
+  // no ride goes near, and a place one ride does go to, offered in its stead.
   {
     const context = page.context();
     const bayan = TWO_WAY_MAP.stops.find((st) => st.informal === 'Bayan');
@@ -7017,6 +7017,20 @@ if (runsPart(2) && isPlaceSearchShown) {
     check('  a reload asks again', await isAsked());
     await context.grantPermissions(['geolocation']);
     await context.setGeolocation({ longitude, latitude, accuracy: 20 });
+    // What the page was last told, and the permission taken back as a browser says it (code 1).
+    await page.evaluate(() => {
+      const geo = navigator.geolocation;
+      const watch = geo.watchPosition.bind(geo);
+      geo.watchPosition = (onFix, onError, options) => {
+        window.__takeLocationBack = () =>
+          onError({ code: 1, message: 'User denied Geolocation', PERMISSION_DENIED: 1 });
+        const handleFix = (at) => {
+          onFix(at);
+          window.__toldLongitude = at.coords.longitude;
+        };
+        return watch(handleFix, onError, options);
+      };
+    });
     await buttonTap(
       sheet.getByRole('button', { name: 'Turn on location' }),
       async () => (await ask.count()) === 0,
@@ -7165,22 +7179,64 @@ if (runsPart(2) && isPlaceSearchShown) {
         (await until(walksDrawn, (found) => found.length === 0, 3000)).length === 0,
       `${await sheet.count()} list(s), ${await marks.count()} mark(s)`,
     );
+    // A trip's last rows stand near the screen's foot: pulled up, they are in a finger's reach.
+    const anyWayCard = page.locator('[data-testid="card"]').filter({ has: wayTrip });
+    const tapLastRow = async (name) => {
+      const box = await anyWayCard.boundingBox();
+      if (box) await fingerPan(box.x + 24, box.y + 24, 0, -160);
+      await cardsSettled(page).catch(() => {});
+      await buttonTap(
+        anyWayCard.getByRole('button', { name, exact: true }),
+        async () => (await wayTrip.count()) === 0,
+      );
+    };
     // The same way again, from the whole list: More ways is still open once back.
     await buttonTap(more, async () => (await more.count()) === 0);
     await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
-    // Its last rows stand near the screen's foot: pulled up, they are in a finger's reach.
-    const wayHead = await wayCard.boundingBox();
-    if (wayHead) await fingerPan(wayHead.x + 24, wayHead.y + 24, 0, -160);
-    await cardsSettled(page).catch(() => {});
-    await buttonTap(
-      wayCard.getByRole('button', { name: 'Other routes for this ride' }),
-      async () => (await wayTrip.count()) === 0,
-    );
+    await tapLastRow('Other routes for this ride');
     const listAgain = await wayTexts();
     check(
       '  Other routes for this ride goes back to the same list, all six, the focus on that way',
       inOrder(listAgain, 6) && (await until(() => isFocused(wayRow), Boolean, 3000)),
       JSON.stringify(listAgain),
+    );
+
+    // Ridden on to Simbahan, 645 m from Bayan, where one of the six stops.
+    const moveTo = async ([lng, lat]) => {
+      await context.setGeolocation({ longitude: lng, latitude: lat, accuracy: 20 });
+      await page
+        .waitForFunction((x) => Math.abs(window.__toldLongitude - x) < 1e-6, lng, {
+          timeout: 10000,
+        })
+        .catch(() => {});
+      await settled();
+    };
+    const simbahan = TWO_WAY_MAP.stops.find((st) => st.informal === 'Simbahan');
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
+    await moveTo(simbahan.point.coordinates);
+    await tapLastRow('Re-plan from here');
+    const fromThere = await until(wayTexts, (texts) => texts.length === 1, 10000);
+    const title = sheet.getByRole('heading', { name: 'Go here', exact: true });
+    check(
+      '  Re-plan from here lists the ways from where the commuter is by now, the focus on Go here',
+      inOrder(fromThere, 1) && (await until(() => isFocused(title), Boolean, 3000)),
+      JSON.stringify(fromThere),
+    );
+    await buttonTap(ways.first().getByRole('button'), async () => (await wayTrip.count()) > 0);
+    await page.evaluate(() => window.__takeLocationBack());
+    await settled();
+    await tapLastRow('Re-plan from here');
+    check('  and with location off by then, it asks where to start from', await isAsked());
+    await context.setGeolocation({ longitude, latitude, accuracy: 20 });
+    await buttonTap(
+      sheet.getByRole('button', { name: 'Turn on location' }),
+      async () => (await ask.count()) === 0,
+    );
+    const locatedAgain = await until(wayTexts, (texts) => texts.length === 5, 10000);
+    check(
+      '  turned on, the ways from there',
+      inOrder(locatedAgain, 5),
+      JSON.stringify(locatedAgain),
     );
     await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
     await buttonTap(

@@ -121,7 +121,7 @@ In the launch's build order, after the commuter search's tickets 01 to 08 (`../c
 | 05 | [Honest walking](issues/05-honest-walking.md): the dashed walks, the maps link; the footbridge hint after launch | 1 (116) | built by #1614 | – |
 | 11 | [The trip from an option](issues/11-go-here-trip.md) | 1 (113, 116) | built by the pull request for branch claude/go-here-11-trip | 02, 05 |
 | 03 | [Other routes for this ride](issues/03-other-routes-for-this-ride.md) | 1 (114) | built by the pull request for branch claude/go-here-03-other-routes-row | 11 |
-| 04 | [Re-plan from here](issues/04-replan-from-here.md) | 1 (115) | ready-for-agent | 11 |
+| 04 | [Re-plan from here](issues/04-replan-from-here.md) | 1 (115) | built by the pull request for branch claude/go-here-04-replan-row | 11 |
 | 10 | [Location off: the ask and a picked start](issues/10-location-off-and-picked-start.md) | 1 (113) | built by the pull request for branch claude/go-here-10-location-off | 02, commuter search 03 and 06 |
 | 06 | [The get-off countdown](issues/06-get-off-countdown.md) | 2 (117) | ready-for-agent | 01, and the launch |
 | 07 | [The get-off reminder](issues/07-get-off-reminder.md) | 2 (117) | needs-info (the owner's design) | 06, and the launch |

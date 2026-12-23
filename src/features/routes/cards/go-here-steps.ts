@@ -16,7 +16,7 @@ export interface GoHereWay {
   /** Where the walk to board starts, and where the walk from the stop ends. */
   start: LngLat;
   end: LngLat;
-  /** The end's name, as the last step says it. */
+  /** The end as the last step says it (PlanEnd's inWords). */
   endName: string;
 }
 
