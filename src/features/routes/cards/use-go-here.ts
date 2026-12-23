@@ -10,6 +10,9 @@ import { oneRideOptions, type OneRideIndex, type OneRideOption } from '../model/
 /** The commuter's end of the plan, as the box calls it. */
 const YOU = 'Your location';
 
+/** And as its trip's last step does, "Walk to your location". */
+const YOU_IN_WORDS = 'your location';
+
 /** What Go here's list says aloud as it comes or changes: how many ways, and how far they walk. */
 function waysAloud(options: readonly OneRideOption[], isWidened: boolean): string {
   if (options.length === 0) return 'No one-ride way there yet';
@@ -49,6 +52,10 @@ export function useGoHere(place: PlanEnd, from: LngLat, index: OneRideIndex) {
     /** The place planned to, or from once swapped. */
     placeName: there.name,
     isSwapped,
+    /** The two ends as a way's trip has them (GoHereWay). */
+    ends: isSwapped
+      ? { start: there.at, end: from, endName: YOU_IN_WORDS }
+      : { start: from, end: there.at, endName: there.name },
     ...waysShown(options, isAllShown),
     /** Titles two ways have, shown or not: "More ways" then changes no row's words. */
     alike: titlesAlike(options),

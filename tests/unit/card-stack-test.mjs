@@ -290,6 +290,7 @@ globalThis.window = Object.assign(globalThis, {
 const { createRoot } = await import('react-dom/client');
 const { useSavedHotspots } = await import('../../src/features/routes/map/use-saved-hotspots.ts');
 const { useSavedRoutes } = await import('../../src/features/routes/map/use-saved-routes.ts');
+const { useRouteCards } = await import('../../src/features/routes/map/use-route-cards.ts');
 const { usePublicRouteCards } = await import('../../src/app/public-map/use-public-route-cards.ts');
 
 const box = (id, lng) => ({
@@ -503,4 +504,57 @@ test('another of its "Other routes" picked, and a place opened over that one: st
   await cards.does(({ saved }) => saved.select('b-out'));
   assert.equal(cards.now().backsTo, 'map');
   await cards.done();
+});
+
+/** A trip open between two picked boxes, as Go here opens a way's (`walks`) or as a trip card is. */
+async function rideBetween(boxes, { startId, pickedId, walks }) {
+  let now = null;
+  const loadBoxes = async () => ({ hotspots: boxes, links: LINKS });
+  const Page = () => {
+    const saved = useSavedRoutes(null, loadRoutes);
+    const hotspots = useSavedHotspots(null, loadBoxes);
+    now = useRouteCards(null, saved, hotspots, { hush, isRidePickingOn: true, walks });
+    return null;
+  };
+  const root = createRoot({ ...container });
+  await act(async () => root.render(createElement(Page)));
+  await act(async () => now.camera.openTrip(DIRECTIONS[0]));
+  await act(async () => now.camera.ride.resume('a-out', { startId, pickedId, endPicked: null }));
+  const [trip] = now.rides;
+  const { ridden } = now.camera.ride;
+  await act(async () => root.unmount());
+  return { trip, endsAt: ridden?.line.at(-1)[0] };
+}
+const WALKS = [[[121, 14.6]], [[121.02, 14.6]]];
+
+test('a way of Go here’s whose ride the overview line cannot cut yet stays lit, never all pale', async () => {
+  // No box has an area here, so the line stops at none.
+  const picks = { startId: 'west', pickedId: 'middle' };
+  const way = await rideBetween(BOXES, { ...picks, walks: WALKS });
+  assert.equal(way.endsAt, undefined, 'no ride cut');
+  assert.equal(way.trip.pale, undefined);
+  // A trip card's start with no ride waits for its end on the pale.
+  const card = await rideBetween(BOXES, { ...picks, walks: null });
+  assert.equal(card.trip.pale.length, 1);
+});
+
+test('a way of Go here’s is lit as far as the very box it is marked at, a trip card’s to the last box of the row', async () => {
+  const withArea = (one) => {
+    const [lng, lat] = one.point.coordinates;
+    const d = 0.0002;
+    const ring = [
+      [lng - d, lat - d],
+      [lng + d, lat - d],
+      [lng + d, lat + d],
+      [lng - d, lat + d],
+      [lng - d, lat - d],
+    ];
+    return { ...one, area: { type: 'Polygon', coordinates: [ring] } };
+  };
+  const further = { ...box('middle-2', 121.015), name: 'middle' };
+  const boxes = [...BOXES, further].map(withArea);
+  const picks = { startId: 'west', pickedId: 'middle' };
+  const endOf = async (walks) => (await rideBetween(boxes, { ...picks, walks })).endsAt.toFixed(3);
+  assert.equal(await endOf(WALKS), '121.010');
+  assert.equal(await endOf(null), '121.015');
 });

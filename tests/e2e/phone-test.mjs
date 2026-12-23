@@ -6943,9 +6943,9 @@ if (runsPart(2) && isPlaceSearchShown) {
   }
 
   // ------------------------------- 6f. Go here: every one-ride way to a place
-  // "Go here" on a place's card (go-here, ticket 02), from a pretend GPS at Bayan to Paaralan on a
+  // "Go here" on a place's card (go-here, tickets 02 and 11), from a pretend GPS at Bayan to Paaralan on a
   // made-up map with six ways there and one back (serveWaysMap): the best five, the rest behind
-  // More ways, ⇅, a way's trip and its way back, ✕ and Back to the card; then a landmark no ride
+  // More ways, ⇅, a way's trip and its ways back, ✕ and Back to the card, a reload; then a landmark no ride
   // goes near, and the Para place offered in its stead.
   {
     const context = page.context();
@@ -7021,26 +7021,105 @@ if (runsPart(2) && isPlaceSearchShown) {
     );
     await buttonTap(swap, async () => (await ways.count()) >= 5);
 
-    const first = ways.first().getByRole('button');
+    // The way that walks furthest of the five, so its walks are long enough to see on the map.
+    const wayRow = ways.nth(4).getByRole('button');
     const toList = page.getByRole('button', { name: 'Back to Go here' });
-    await buttonTap(first, async () => (await trip().count()) > 0);
-    // By the trip itself: the place's card and the list are kept behind it, hidden, first on the page.
-    const opened =
-      (await card()
-        .filter({ has: page.locator('[data-testid="trip"]') })
-        .getAttribute('aria-label')) ?? '';
+    const wayTrip = page.locator('[data-testid="go-here-trip"]');
+    const wayCard = page.getByRole('dialog', { name: WAYS_IN_ORDER[4], exact: true });
+    const steps = wayTrip.getByRole('listitem');
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
     check(
-      'a way opens its trip over the list',
-      opened === 'Kanluran → Silangan' && !(await sheet.isVisible()),
-      `"${opened}"`,
+      'a way opens its trip over the list, and no route’s trip card with it',
+      (await wayCard.isVisible()) && !(await sheet.isVisible()) && (await trip().count()) === 0,
+      `${await wayCard.count()} card(s), ${await trip().count()} trip(s)`,
+    );
+    const stepTexts = (await steps.allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+    check(
+      '  its three steps: walk to board, ride, walk to the place, each walk in metres',
+      stepTexts.length === 3 &&
+        /^Walk to .* About \d+ m in a straight line$/.test(stepTexts[0]) &&
+        /^Ride to /.test(stepTexts[1]) &&
+        /^Walk to Paaralan.* About \d+ m in a straight line$/.test(stepTexts[2]),
+      JSON.stringify(stepTexts),
+    );
+    const walksDrawn = () =>
+      page.evaluate(() => {
+        const m = window.__map;
+        if (!m.getLayer('go-here-walks-line')) return [];
+        const drawn = m.queryRenderedFeatures({ layers: ['go-here-walks-line'] });
+        return [...new Set(drawn.map((f) => f.properties.walk))].sort();
+      });
+    const walks = await until(walksDrawn, (found) => found.length === 2, 10000);
+    const marks = page.locator('[data-testid="go-here-mark"]');
+    check(
+      '  both walks dashed on the map, and its four places marked, two by what is done there',
+      walks.join() === 'from-stop,to-board' &&
+        (await until(
+          () => marks.count(),
+          (n) => n === 4,
+          10000,
+        )) === 4 &&
+        (await marks.filter({ hasText: /^Board: / }).count()) === 1 &&
+        (await marks.filter({ hasText: /^Get off: / }).count()) === 1,
+      `walks ${walks.join()}; ${JSON.stringify(await marks.allInnerTexts())}`,
+    );
+    await mapIdle(page);
+    const wayTop = (await wayCard.boundingBox())?.y ?? 0;
+    const markSpots = await marks.evaluateAll((els) =>
+      els.map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [Math.round(x + width / 2), Math.round(y + height / 2)];
+      }),
+    );
+    check(
+      '  the camera takes in all four, clear of the card',
+      markSpots.length === 4 &&
+        markSpots.every(([x, y]) => x > 0 && x < page.viewportSize().width && y > 0 && y < wayTop),
+      `${JSON.stringify(markSpots)}, the card from ${Math.round(wayTop)}`,
+    );
+    const placePin = page.locator('[data-testid="landmark-pin"]');
+    check(
+      '  the place’s own pin gone, now its marks are there',
+      (await until(
+        () => placePin.count(),
+        (n) => n === 0,
+        3000,
+      )) === 0,
+      `${await placePin.count()} pin(s)`,
+    );
+    const lit = await page.evaluate(() => window.__map.querySourceFeatures('ride-rest').length);
+    check('  its ride lit, the rest of the line pale', lit > 0, `${lit} pale piece(s)`);
+    const mapsHref = await wayTrip
+      .getByRole('link', { name: 'Open in your maps app' })
+      .getAttribute('href');
+    check(
+      '  the walk to board is handed to openstreetmap.org, on a browser that names no phone',
+      (mapsHref ?? '').startsWith('https://www.openstreetmap.org/directions?'),
+      mapsHref ?? 'no link',
     );
     await toList.waitFor({ timeout: 10000 }).catch(() => {});
-    await buttonTap(toList, async () => (await trip().count()) === 0);
+    await buttonTap(toList, async () => (await wayTrip.count()) === 0);
     check(
-      '  and Back goes back to the list, the focus on that way',
-      (await sheet.isVisible()) && (await until(() => isFocused(first), Boolean, 3000)),
+      '  and Back goes back to the list, the focus on that way, the map cleared of it',
+      (await sheet.isVisible()) &&
+        (await until(() => isFocused(wayRow), Boolean, 3000)) &&
+        (await marks.count()) === 0 &&
+        (await placePin.count()) === 1 &&
+        (await until(walksDrawn, (found) => found.length === 0, 3000)).length === 0,
+      `${await sheet.count()} list(s), ${await marks.count()} mark(s)`,
+    );
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
+    await buttonTap(
+      wayCard.getByRole('button', { name: 'Close Go here' }),
+      async () => (await wayTrip.count()) === 0,
+    );
+    check(
+      '  its ✕ closes Go here too, back to the place’s card',
+      (await sheet.count()) === 0 && (await placeCard('Paaralan').isVisible()),
       `${await sheet.count()} list(s)`,
     );
+    await buttonTap(goHere, async () => (await sheet.count()) > 0);
+    await ways.first().waitFor({ timeout: 10000 });
     await buttonTap(close, async () => (await sheet.count()) === 0);
     check(
       '  ✕ goes back to the place’s card, the focus on Go here',
@@ -7141,6 +7220,21 @@ if (runsPart(2) && isPlaceSearchShown) {
       await buttonTap(close, async () => (await sheet.count()) === 0);
       await closeCard();
     }
+
+    await field.fill('Paaralan Papunta');
+    await row.waitFor({ timeout: 10000 });
+    await buttonTap(row, async () => (await placeCard('Paaralan').count()) > 0);
+    await buttonTap(goHere, async () => (await sheet.count()) > 0);
+    await wayRow.waitFor({ timeout: 10000 });
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
+    const wasOpen = await wayTrip.count();
+    await page.reload({ waitUntil: 'load' });
+    await field.waitFor({ timeout: 10000 });
+    check(
+      'a reload with a way’s trip open starts from the map',
+      wasOpen === 1 && (await wayTrip.count()) === 0 && (await sheet.count()) === 0,
+      `${wasOpen} trip(s) before, ${await wayTrip.count()} after`,
+    );
     await context.clearPermissions();
   }
 }

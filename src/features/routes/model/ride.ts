@@ -6,7 +6,7 @@ import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
 import { directionLine, isLoop, type Direction } from './routes';
 import { otherStopsM, runEnd } from './row-run';
-import { stopsOn } from './skips-box';
+import { stopPasses, stopsOn } from './skips-box';
 import { drawnFromTheEnd, loopTimeline, timelineFor } from './timeline';
 import type { Timeline } from './timeline';
 
@@ -61,16 +61,24 @@ interface RideDot {
  * line passes gets a dot at the middle of its orange stretch
  * (`stopsOn`, walked rather than read off the stored `sequence`, which indexes
  * the editor's full line and overshoots the published, thinned one). The ride
- * ends at the last dot of the row's own run (row-run.ts).
+ * ends at the last dot of the row's own run (row-run.ts), or, with `isExactBox`,
+ * at the row's own box: a way of Go here's is marked there, and a line lit on
+ * past the mark would carry its rider past their stop.
  */
 export function rideCut(
   v: Direction,
   hotspots: readonly Hotspot[],
   rowHotspotId: string,
+  isExactBox = false,
 ): { metres: number; at: LngLat; endHotspotId: string } | null {
   const row = hotspots.find((s) => s.id === rowHotspotId);
   const ride = travelLine(v, hotspots);
   if (!row || ride.length < 2) return null;
+  const [own] = isExactBox ? stopPasses(ride, row, v) : [];
+  if (own) {
+    const metres = (own.from + own.to) / 2;
+    return { metres, at: pointAt(ride, metres).point, endHotspotId: row.id };
+  }
   const key = placeKey(row);
   const ofPlace = hotspots.filter((s) => placeKey(s) === key);
   const dots: RideDot[] = stopsOn(ride, ofPlace, v).map(({ hotspot, metres }) => ({
@@ -113,6 +121,7 @@ interface RideSpan {
  * ridden back along the trip's own line, the Start and the End left where they
  * were picked, rather than switched (the owner's call). Null when nothing is
  * picked, or when the line misses a picked row's box (shown picked, unpriced).
+ * `isExactBox`: the picks are boxes, not rows (rideCut).
  */
 export function rideSpan(
   v: Direction,
@@ -120,20 +129,22 @@ export function rideSpan(
   startId: string | null,
   endId: string | null,
   tipId: string | null = null,
+  isExactBox = false,
 ): RideSpan | null {
   if (startId === null && endId === null) return null;
   const line = travelLine(v, hotspots);
   if (line.length < 2) return null;
+  const cutM = (id: string) => rideCut(v, hotspots, id, isExactBox)?.metres;
   if (isLoop(v)) {
     // A null start is the tip, where the trip leaves; a null end, the tip again.
     const tip = tipMetres(v, hotspots, tipId);
-    const s = startId === null ? tip : rideCut(v, hotspots, startId)?.metres;
-    const e = endId === null ? tip : rideCut(v, hotspots, endId)?.metres;
+    const s = startId === null ? tip : cutM(startId);
+    const e = endId === null ? tip : cutM(endId);
     return s === undefined || e === undefined ? null : loopSpan(line, s, e);
   }
   const { fromM, toM } = directionEndBoxes(v, hotspots, line);
-  const start = startId === null ? fromM : rideCut(v, hotspots, startId)?.metres;
-  const end = endId === null ? toM : rideCut(v, hotspots, endId)?.metres;
+  const start = startId === null ? fromM : cutM(startId);
+  const end = endId === null ? toM : cutM(endId);
   if (start === undefined || end === undefined) return null;
   return spanAlong(line, start, end);
 }
@@ -149,17 +160,17 @@ export function rideToEnd(
   startId: string,
   end: 'from' | 'to',
   tipId: string | null = null,
+  isExactBox = false,
 ): RideSpan | null {
   const line = travelLine(v, hotspots);
   if (line.length < 2) return null;
+  const start = rideCut(v, hotspots, startId, isExactBox)?.metres;
+  if (start === undefined) return null;
   if (isLoop(v)) {
     // Either end row is the tip: the ride goes on round to it.
     const tip = tipMetres(v, hotspots, tipId);
-    const s = rideCut(v, hotspots, startId)?.metres;
-    return s === undefined || tip === undefined ? null : loopSpan(line, s, tip);
+    return tip === undefined ? null : loopSpan(line, start, tip);
   }
-  const start = rideCut(v, hotspots, startId)?.metres;
-  if (start === undefined) return null;
   const ends = directionEndBoxes(v, hotspots, line);
   return spanAlong(line, start, end === 'from' ? ends.fromM : ends.toM);
 }

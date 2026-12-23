@@ -47,6 +47,12 @@ export function waysShown(
   return { shown, moreCount: options.length - shown.length };
 }
 
+/** A road route's signboard, in words: null for one Para has no text for, and for a train or the ferry. */
+export function signboardWords({ route }: Direction): string | null {
+  const signboard = isLineMode(route.mode) ? null : route.signboard?.trim();
+  return signboard ? `Signboard: ${signboard}` : null;
+}
+
 /**
  * What to look for: a road route's signboard, null when Para has no text for it. What rides a line
  * of its own stops only at its stations, so it says which two instead.
@@ -55,8 +61,7 @@ export function optionLookFor({ direction, boardAt, getOffAt }: OneRideOption): 
   if (isLineMode(direction.route.mode)) {
     return `Board at ${hotspotLabel(boardAt)}, get off at ${hotspotLabel(getOffAt)}`;
   }
-  const signboard = direction.route.signboard?.trim();
-  return signboard ? `Signboard: ${signboard}` : null;
+  return signboardWords(direction);
 }
 
 /** "Walk 180 m to board · 90 m from your stop", straight-line metres to the nearest 10. */

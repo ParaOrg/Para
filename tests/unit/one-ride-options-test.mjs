@@ -117,8 +117,9 @@ test('two boxes of one place are no ride: the direction is offered between two p
   assert.deepEqual(oneRideOptions(at(0), at(90), onlyWelcome).options, []);
 });
 
-test('no ride boards at a box of the place a direction ends at, nor gets off at one of the place it leaves', () => {
-  // From Head to Tail, past a second box of each on the way.
+test('a ride boards and gets off where a direction passes its own start’s or end’s place again partway', () => {
+  // As "Philcoa → Novaliches" does Philcoa past Quezon City Hall, and "SM Fairview → Tala" SM
+  // Fairview past Mindanao Avenue Station: here Head is passed again, and so is Tail before its end.
   const route = { isLoop: false, headHotspotId: 'H', tailHotspotId: 'T' };
   const index = {
     directions: [
@@ -135,11 +136,68 @@ test('no ride boards at a box of the place a direction ends at, nor gets off at 
   };
   const pairs = (from, to) =>
     oneRideOptions(at(from), at(to), index).options.map((o) => [o.boardAt.id, o.getOffAt.id]);
-  assert.deepEqual(pairs(1000, 2000), [['H', 'M']], 'the wider reach finds Head, not Tail by it');
-  assert.deepEqual(pairs(2000, 3400), []);
-  // Getting off early at the End's place, and boarding late at the Start's, are rides.
+  assert.deepEqual(pairs(2000, 3000), [['M', 'H2']], 'off at the start’s place, passed again');
+  assert.deepEqual(pairs(1000, 2000), [['T2', 'M']], 'aboard at the end’s place, passed early');
   assert.deepEqual(pairs(0, 1000), [['H', 'T2']]);
   assert.deepEqual(pairs(3000, 6000), [['H2', 'T']]);
+  const [onward] = oneRideOptions(at(2000), at(3000), index).options;
+  assert.ok(Math.abs(onward.rideM - 1000) < 5, `${onward.rideM} m`);
+});
+
+test('a route that starts and ends at one place, not marked a loop, is ridden to and from it, never round', () => {
+  const route = { isLoop: false, headHotspotId: 'C1', tailHotspotId: 'C2' };
+  const east = (eastM, northM) => [121 + eastM / METRES_PER_DEGREE_EAST, at(northM)[1]];
+  const index = {
+    directions: [
+      {
+        ...direction('D', 'Cubao → Cubao', []),
+        shape: {
+          type: 'LineString',
+          coordinates: [at(0), at(3000), east(300, 3000), east(300, 0)],
+        },
+        route,
+        reversed: false,
+      },
+    ],
+    hotspots: [hotspot('C1', 0, 'Cubao'), hotspot('M', 3000), box('C2', 'Cubao', east(300, 0))],
+    links: ['C1', 'M', 'C2'].map((id, sequence) => link('D', id, sequence)),
+  };
+  const pairs = (from, to) =>
+    oneRideOptions(from, to, index).options.map((o) => [o.boardAt.id, o.getOffAt.id]);
+  assert.deepEqual(pairs(at(0), at(3000)), [['C1', 'M']]);
+  assert.deepEqual(pairs(at(3000), east(300, 0)), [['M', 'C2']]);
+  assert.deepEqual(pairs(at(0), east(300, 0)), []);
+});
+
+test('a way knows the last hintuan it passes before the one to get off at', () => {
+  const lastPassed = (index, from, to) =>
+    oneRideOptions(at(from), at(to), index).options[0].lastPassed?.id ?? null;
+  assert.equal(lastPassed(line(), 0, 2000), 'B');
+  assert.equal(lastPassed(line(), 0, 1000), null, 'none on the way');
+  const along = (hotspots, extra) => ({
+    directions: [direction('D', 'Line', [0, 1000, 2000, 3000], extra)],
+    hotspots,
+    links: hotspots.map(({ id }, sequence) => link('D', id, sequence)),
+  });
+  const two = [hotspot('A', 0), hotspot('B', 1000), hotspot('C1', 2300, 'C')];
+  assert.equal(
+    lastPassed(along([...two, hotspot('C2', 3000, 'C')]), 0, 3000),
+    null,
+    'after B comes another box of the place got off at, too soon',
+  );
+  const again = [hotspot('A', 0), hotspot('A2', 1000, 'Hintuan A'), hotspot('C', 3000)];
+  assert.equal(lastPassed(along(again), 0, 3000), null, 'the place boarded at, passed again');
+  const terminal = { ...hotspot('T', 1000), kind: 'terminal' };
+  const byTerminal = [hotspot('A', 0), terminal, hotspot('C', 3000)];
+  assert.equal(lastPassed(along(byTerminal), 0, 3000), null, 'a terminal is no hintuan');
+  const loop = {
+    directions: [direction('L', 'Ikot', [0, 1000, 2000, 1000, 0], { isLoop: true })],
+    hotspots: [hotspot('A', 0), hotspot('B', 1000), hotspot('C', 2000), hotspot('E', 1500)],
+    links: ['A', 'B', 'C', 'E'].map((id, sequence) => link('L', id, sequence)),
+  };
+  assert.equal(lastPassed(loop, 2000, 1000), 'A', 'round a loop’s tip');
+  loop.hotspots[0] = { ...loop.hotspots[0], kind: 'terminal' };
+  assert.equal(lastPassed(loop, 2000, 1000), 'A', 'a terminal on a loop is a stop like any other');
 });
 
 test('options are ranked by total walk, then ride length, then name', () => {

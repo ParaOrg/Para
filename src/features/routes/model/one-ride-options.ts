@@ -1,7 +1,8 @@
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import type { Hotspot, HotspotLink } from './hotspots';
-import { isTurnedRound, rideLengthM, ridesBetween } from './one-ride-passes';
+import { isTurnedRound, lastPassedBefore, rideLengthM } from './one-ride-passes';
+import { placeKey } from './places';
 import { travelLine } from './ride';
 import { directionLine, isLoop, type Direction } from './routes';
 import { orderLinked } from './timeline';
@@ -23,6 +24,8 @@ export interface OneRideOption {
   direction: Direction;
   boardAt: Hotspot;
   getOffAt: Hotspot;
+  /** The last hintuan ridden past before `getOffAt`; null with none between. */
+  lastPassed: Hotspot | null;
   /** Straight-line metres from the start to `boardAt`. */
   walkToBoardM: number;
   /** Straight-line metres from `getOffAt` to the place. */
@@ -42,35 +45,32 @@ export interface OneRideResult {
 
 interface Pass {
   hotspot: Hotspot;
+  place: string;
   toStartM: number;
   toPlaceM: number;
 }
 
 interface Pair {
-  from: Pass;
-  to: Pass;
+  /** The two passes' places in the direction's order. */
+  from: number;
+  to: number;
   walkM: number;
   between: number;
 }
 
-/** A direction's best pair of hintuans: the least total walk, then the fewest hintuans between. */
-function bestPair(
-  passes: readonly Pass[],
-  reachM: number,
-  hasTip: boolean,
-  isRide: ReturnType<typeof ridesBetween>,
-): Pair | null {
+/** Least total walk, then fewest hintuans between. Two boxes of one place are no ride. */
+function bestPair(passes: readonly Pass[], reachM: number, hasTip: boolean): Pair | null {
   let best: Pair | null = null;
   for (const [i, from] of passes.entries()) {
     if (from.toStartM > reachM) continue;
     for (const [j, to] of passes.entries()) {
-      if (to.toPlaceM > reachM || !isRide(from.hotspot, to.hotspot)) continue;
+      if (to.toPlaceM > reachM || from.place === to.place) continue;
       // A loop's order runs round its tip, so any later hintuan counts; a line's only those after.
       if (j < i && !hasTip) continue;
       const walkM = from.toStartM + to.toPlaceM;
       const between = (j - i + passes.length) % passes.length;
       if (!best || walkM < best.walkM || (walkM === best.walkM && between < best.between)) {
-        best = { from, to, walkM, between };
+        best = { from: i, to: j, walkM, between };
       }
     }
   }
@@ -102,19 +102,22 @@ function optionsWithin(
     if (isTurnedRound(direction, drawn, hotspotOf)) ordered.reverse();
     const passes = ordered.map((hotspot) => {
       const at = hotspot.point.coordinates;
-      return { hotspot, toStartM: haversine(start, at), toPlaceM: haversine(place, at) };
+      const toStartM = haversine(start, at);
+      return { hotspot, place: placeKey(hotspot), toStartM, toPlaceM: haversine(place, at) };
     });
     const hasTip = isLoop(direction);
-    const pair = bestPair(passes, reachM, hasTip, ridesBetween(direction, hotspotOf));
+    const pair = bestPair(passes, reachM, hasTip);
     if (!pair) continue;
+    const [from, to] = [passes[pair.from], passes[pair.to]];
     options.push({
       direction,
-      boardAt: pair.from.hotspot,
-      getOffAt: pair.to.hotspot,
-      walkToBoardM: pair.from.toStartM,
-      walkFromStopM: pair.to.toPlaceM,
+      boardAt: from.hotspot,
+      getOffAt: to.hotspot,
+      lastPassed: lastPassedBefore(ordered, pair.from, pair.to, hasTip),
+      walkToBoardM: from.toStartM,
+      walkFromStopM: to.toPlaceM,
       totalWalkM: pair.walkM,
-      rideM: rideLengthM(direction, line, pair.from.hotspot, pair.to.hotspot, hasTip),
+      rideM: rideLengthM(direction, line, from.hotspot, to.hotspot, hasTip),
     });
   }
   return options.sort(

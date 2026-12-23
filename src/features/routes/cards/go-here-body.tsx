@@ -5,13 +5,12 @@ import type { LngLat } from '@/shared/utils/geo';
 import { FromToBox } from './from-to-box';
 import { GoHereNone } from './go-here-none';
 import { GoHereOptions } from './go-here-options';
-import { optionPicks, type OptionPicks, type OptionStops } from './option-fare';
+import type { GoHereWay } from './go-here-steps';
+import { optionPicks, type OptionStops } from './option-fare';
 import { useGoHere } from './use-go-here';
 import type { LoadLine } from './use-option-fare';
-import type { CommuterWhere } from '../model/loop-tip';
 import type { PlanEnd } from '../model/nearest-para-places';
-import type { OneRideIndex, OneRideOption } from '../model/one-ride-options';
-import type { Direction } from '../model/routes';
+import type { OneRideIndex } from '../model/one-ride-options';
 
 /** What the page gives Go here: its map's routes, how it reads one, and what a way opens. */
 export interface GoHerePage {
@@ -21,10 +20,8 @@ export interface GoHerePage {
   loadLine: LoadLine;
   /** The fare the commuter picked on a trip's tile: Discounted, or Regular. */
   isDiscounted: boolean;
-  /** Where the commuter is, read as a way is opened. */
-  whereNow: () => CommuterWhere | null;
-  /** A way pressed: its trip, its start and end picked. */
-  onOpenTrip: (direction: Direction, picks: OptionPicks) => void;
+  /** A way pressed: its trip (GoHereTrip), over the list. */
+  onOpenWay: (way: GoHereWay) => void;
 }
 
 export interface GoHereBodyProps {
@@ -47,11 +44,9 @@ export interface GoHereBodyProps {
  * "Go here" (GoHereSheet), the search and the fares with it.
  */
 export function GoHereBody({ place, from, page, aloudAt, onFocusHeading }: GoHereBodyProps) {
-  const { index, hotspotsAlong, loadLine, isDiscounted, whereNow, onOpenTrip } = page;
+  const { index, hotspotsAlong, loadLine, isDiscounted, onOpenWay } = page;
   const plan = useGoHere(place, from, index);
   const stops: OptionStops = { hotspots: index.hotspots, hotspotsAlong };
-  const handleOpen = (option: OneRideOption) =>
-    onOpenTrip(option.direction, optionPicks(option, stops, whereNow()));
   const handlePlan = (next: PlanEnd) => {
     onFocusHeading();
     plan.planTo(next);
@@ -70,7 +65,9 @@ export function GoHereBody({ place, from, page, aloudAt, onFocusHeading }: GoHer
           loadLine={loadLine}
           isDiscounted={isDiscounted}
           onShowAll={plan.showAll}
-          onOpen={handleOpen}
+          onOpen={(option, title) =>
+            onOpenWay({ option, title, picks: optionPicks(option, stops), ...plan.ends })
+          }
         />
       ) : (
         <GoHereNone
