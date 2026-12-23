@@ -9,6 +9,7 @@ import { hotspotLabel, hotspotRing } from '../../src/features/routes/model/hotsp
 import { lineBounds } from '../../src/features/routes/model/rail-codes.ts';
 import { travelLine } from '../../src/features/routes/model/ride.ts';
 import {
+  FERRY_LINES,
   RAIL_LINES,
   directionLine,
   isLoop,
@@ -22,6 +23,12 @@ export const ENTRY_WITHIN_M = 150;
 /** Two entry points of one bound nearer than this look like one marked twice. */
 export const ENTRY_TWICE_M = 5;
 
+/** The bounds a box's entry points may have: its train line's two or Both, a ferry station's Both, any other box's none. */
+function entryBounds({ line }) {
+  if (RAIL_LINES.includes(line)) return [...lineBounds(line), 'Both'];
+  return FERRY_LINES.includes(line) ? ['Both'] : [];
+}
+
 /** What is odd about the stations' entry points; nothing of a station with none marked. */
 export function entryPointWarnings(hotspots) {
   const warnings = [];
@@ -31,6 +38,10 @@ export function entryPointWarnings(hotspots) {
     const station = `station "${hotspotLabel(s)}"`;
     const ring = hotspotRing(s);
     for (const [i, { bound, at }] of entries.entries()) {
+      if (!entryBounds(s).includes(bound))
+        warnings.push(
+          `"${hotspotLabel(s)}": entry point ${i + 1} says ${bound}, which no entrance of this box can, so the app may leave its entrances out`,
+        );
       const away = ring.length >= 3 ? distanceToRingM(at, ring) : 0;
       if (away > ENTRY_WITHIN_M)
         warnings.push(

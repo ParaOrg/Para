@@ -636,6 +636,21 @@ export function contributorFieldsIn(value, at = '') {
 }
 
 /**
+ * An older index's stops, each told the bound the newest index beside it gives
+ * its box. Only the newest carries bounds, and the line files both read were
+ * written by them: judged without, a link left on a box bound the other way
+ * looks like a beside stretch the publish forgot, a problem, where it is the
+ * warning the newest index gives.
+ */
+function withBoundsBeside(path, { schema, stops }) {
+  const newest = join(dirname(path), `index.v${MAP_FILE_SCHEMA}.json`);
+  if (schema >= MAP_FILE_SCHEMA || !Array.isArray(stops) || !existsSync(newest)) return stops;
+  const rows = JSON.parse(readFileSync(newest, 'utf8')).stops ?? [];
+  const boundOf = new Map(rows.filter((s) => s.bound).map((s) => [s.id, s.bound]));
+  return stops.map((s) => (boundOf.has(s.id) ? { ...s, bound: boundOf.get(s.id) } : s));
+}
+
+/**
  * The published map with every line in full: an index's directions each take
  * their line from lines/<id>.json beside it; a schema 1 file has them already.
  * Returns the problems met on the way, which checkMapData adds to its own.
@@ -685,7 +700,8 @@ export function readPublished(path) {
   });
   // Handed back in the app's shape (asModel): directions and hotspots, the
   // glossary's names, the stretches a line file brought riding along.
-  return { file: asModel({ ...file, variants }), problems };
+  const stops = withBoundsBeside(path, file);
+  return { file: asModel({ ...file, variants, stops }), problems };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

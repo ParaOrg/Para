@@ -25,6 +25,7 @@ import {
 import { dataPaths, writeLines, writeMapFiles } from '../../scripts/publish/write-files.mjs';
 import { linePass, passBoxes } from '../../src/features/routes/model/line-pass.ts';
 import { indexSchema } from '../../src/features/routes/published/index-schema.ts';
+import { good } from './fixtures/small-map.mjs';
 
 const dataPath = (name) => fileURLToPath(new URL(`../../public/data/${name}`, import.meta.url));
 const text = (name) => readFileSync(dataPath(name), 'utf8');
@@ -241,65 +242,15 @@ test('the publish writes the five indexes and removes a map.json, shape 1, left 
   assert.equal(existsSync(join(root, 'public', 'data', 'map.json')), false);
 });
 
-/** A jeep going east for a kilometre past the hintuan Mid, unlinked, whose row has `extra`. */
+/** The small map as the publish holds it, Mid unlinked and its row with `extra`. */
 function eastPastMid(extra = {}) {
-  const at = (eastM, northM) => [121 + eastM / 107_730, 14.6 + northM / 110_574];
-  const stop = (id, kind, eastM, more = {}) => ({
-    id,
-    name: id,
-    informal: null,
-    aliases: [],
-    kind,
-    point: { type: 'Point', coordinates: at(eastM, 0) },
-    area: {
-      type: 'Polygon',
-      coordinates: [
-        [
-          [-15, -15],
-          [15, -15],
-          [15, 15],
-          [-15, 15],
-          [-15, -15],
-        ].map(([e, n]) => at(eastM + e, n)),
-      ],
-    },
-    note: null,
-    created_at: '2026-12-23T00:00:00Z',
-    ...more,
-  });
-  const shape = { type: 'LineString', coordinates: [at(0, 0), at(400, 0), at(1000, 0)] };
-  const route = {
-    id: 'r',
-    signboard: null,
-    long_name: null,
-    mode: 'jeepney',
-    fare_note: null,
-    head_stop_id: 'West',
-    tail_stop_id: 'East',
-    via: null,
-    name: 'West – East',
-  };
-  const direction = {
-    id: 'd',
-    route_id: 'r',
-    direction_name: 'West → East',
-    origin_terminal: null,
-    destination_terminal: null,
-    shape,
-    reversed: false,
-    confidence: 'drawn',
-    route,
-  };
+  const { variants, stops } = good();
   const all = {
-    variants: [direction],
-    stops: [
-      stop('West', 'terminal', 0),
-      stop('Mid', 'hintuan', 500, extra),
-      stop('East', 'terminal', 1000),
-    ],
+    variants: variants.map((v) => ({ ...v, confidence: 'drawn' })),
+    stops: stops.map((s) => (s.id === 'Mid' ? { ...s, ...extra } : s)),
     links: [],
   };
-  return { all, context: { overviews: new Map([['d', shape]]), boardsOf: new Map() } };
+  return { all, context: { overviews: new Map([['d', variants[0].shape]]), boardsOf: new Map() } };
 }
 
 test("a box's bound and a station's entrances reach shape 6 only: 2 to 5 stay byte for byte what they were", () => {

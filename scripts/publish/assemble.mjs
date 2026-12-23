@@ -106,7 +106,7 @@ function namesOf(v, hotspotName) {
  * stations' entrances, in order. Throws an AssembleError for rows that cannot
  * be published.
  */
-export function assembleMap(directionRows, hotspotRows, linkRows, entryRows = []) {
+export function assembleMap(directionRows, hotspotRows, linkRows, entryRows) {
   // Names are generated from the hotspots at each route's ends and never stored
   // (PLAN.md, "Naming and creating a route"). The file carries the
   // generated strings so commuters need no join; a renamed hotspot shows on the
