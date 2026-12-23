@@ -27,11 +27,10 @@ const meta = {
   args: {
     map: null,
     mapLoad: 'loaded',
-    isMapLoaded: true,
     isCovered: false,
     isDocked: false,
-    snap: 'low',
-    isCardOpen: false,
+    cards: { open: false, snap: 'low' },
+    search: { isFloating: false, isRaised: false },
   },
   decorators: [mapOf('w-98.25 [--dock-foot:220px]', 'inset-x-0 bottom-0 h-55')],
 } satisfies Meta<typeof OpeningCredits>;
@@ -66,7 +65,7 @@ export const OnWideMap: Story = {
 
 /** A card open: its own controls stand there, so the line is gone, its words still read out. */
 export const WithCardOpen: Story = {
-  args: { isCardOpen: true, isDocked: true },
+  args: { cards: { open: true, snap: 0.5 }, isDocked: true },
   play: async ({ canvasElement }) => {
     const line = within(canvasElement).getByTestId('opening-credits');
     await expect(line).not.toHaveAttribute('data-shown');
@@ -94,7 +93,11 @@ export const AppMovesTheMap: Story = {
 
 /** Under a sheet at full height the line's time waits, so not even the commuter's move ends it. */
 export const UnderAFullSheet: Story = {
-  args: { map: movedBy(new Event('mousemove')), isDocked: true, snap: 'full' },
+  args: {
+    map: movedBy(new Event('mousemove')),
+    isDocked: true,
+    cards: { open: false, snap: 'full' },
+  },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('opening-credits')).toHaveAttribute(
       'data-shown',

@@ -1,0 +1,5 @@
+/* The filled map of Figma's TabBar (5417:4142), a mask as the other tabs' icons are
+   (app-tab-icons.css). Its own class, as AppTabIcon still draws a stand-in for Map. */
+.app-tab-bar-map-icon {
+  mask-image: url('./app-tab-bar-map-icon.svg');
+}

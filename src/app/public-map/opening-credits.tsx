@@ -13,12 +13,16 @@ import {
 } from './credits-line';
 import { useCreditsLine } from './use-credits-line';
 
-interface OpeningCreditsProps extends CreditsLineFacts {
+interface OpeningCreditsProps extends Pick<CreditsLineFacts, 'mapLoad'> {
   map: MovingMap | null;
   /** A sheet lies along the bottom (`--dock-y`), not the explore cards (`--dock-foot`). */
   isDocked: boolean;
-  /** The first card's height along a phone's bottom; Low where the cards float. */
-  snap: Snap;
+  /** Whether a route list, a hotspot's card or a trip is up, and the height of the sheet on show. */
+  cards: { open: boolean; snap: Snap };
+  /** Whether the cards float beside the line, and a phone's search stands raised over it. */
+  search: { isFloating: boolean; isRaised: boolean };
+  /** A page or a dialog lies over the map. */
+  isCovered: boolean;
 }
 
 /**
@@ -43,7 +47,14 @@ const ON_SHORT_MAP = {
  * through it to the map: the credits' links are in the sheet. Faded, the words stay for a screen
  * reader, which is never cut off mid-line by the clock.
  */
-export function OpeningCredits({ map, isDocked, snap, ...facts }: OpeningCreditsProps) {
+export function OpeningCredits({
+  map,
+  mapLoad,
+  isDocked,
+  cards,
+  search,
+  isCovered,
+}: OpeningCreditsProps) {
   // As tall as the map, wherever it is slid to.
   const frame = useRef<HTMLDivElement>(null);
   const [mapPx, setMapPx] = useState(0);
@@ -54,8 +65,14 @@ export function OpeningCredits({ map, isDocked, snap, ...facts }: OpeningCredits
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  const isCovered = facts.isCovered || isUnderFirstSheet({ snap, isDocked, mapPx });
-  const isShown = useCreditsLine(map, { ...facts, isCovered });
+  const isUnderSheet =
+    search.isRaised ||
+    (!search.isFloating && isUnderFirstSheet({ snap: cards.snap, isDocked, mapPx }));
+  const isShown = useCreditsLine(map, {
+    mapLoad,
+    isCovered: isCovered || isUnderSheet,
+    isCardOpen: cards.open,
+  });
   const credits = creditsLine(useHostDrawing(basemapHost));
   const y = isDocked
     ? `max(var(--dock-y, 100%), ${slide(FRAMED_SHARE)})`

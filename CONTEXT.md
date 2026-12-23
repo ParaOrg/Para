@@ -118,6 +118,12 @@ or a hintuan. A hotspot has a name (what is written there) and may have an
 informal name (what people say).
 _Avoid_: stop, box, area, polygon
 
+**Entry point** (of a station):
+Where people enter a train's or the ferry's station, marked by an editor with
+the way it serves: one bound, or Both. It belongs to the station, not to a
+route. The studio says Entry point, the public map **Entrance**.
+_Avoid_: gate, exit, access point
+
 **Terminal**:
 A kind of hotspot: where a route's jeeps are based, stage and wait. A place
 may have any number, each with its own name: Cubao's EJeep Cubao Terminal and
@@ -479,7 +485,7 @@ One recording on the contributor page, from tapping Start to tapping Save, as
 it reaches the studio: its points (about one a second), its hintos and gaps, and what the
 contributor typed: a start point name, an end point name, a description, what
 was ridden. Never public.
-_Avoid_: trip and ride (both taken), ikot (said of a contribution it would be wrong: Ikot is the word shown for a loop, a route; see Loop), biyahe, session, track, trace
+_Avoid_: trip and ride (both taken; but one still being recorded is a ride: "Recording · 12:04"), ikot (said of a contribution it would be wrong: Ikot is the word shown for a loop, a route; see Loop), biyahe, session, track, trace
 
 **Lakad** / **Sakay**:
 The two modes a contribution is recorded in: on foot (Lakad, `walk` in code),

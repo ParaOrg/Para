@@ -19,10 +19,11 @@ export function creditsLine(basemapHost: string): readonly string[] {
 
 /** What of the page the line's time goes by. */
 export interface CreditsLineFacts {
-  /** Where the map's opening stands: the map is in sight once its loader goes. */
+  /**
+   * Where the map's opening stands: the map is in sight once its loader goes, and from its 'load'
+   * the layers button, the way to the credits, works.
+   */
   mapLoad: MapLoadState;
-  /** The map's 'load' is in: from then the layers button, the way to the credits, works. */
-  isMapLoaded: boolean;
   /** A page, a dialog or a sheet lies over the line. */
   isCovered: boolean;
   /** A route list, a hotspot's card or a trip is up: its own controls take the line's place. */
@@ -42,9 +43,9 @@ export type CreditsLineTime = 'not-begun' | 'counting' | 'waiting' | 'over';
  */
 export function creditsLineTime(
   last: CreditsLineTime,
-  { isMapLoaded, isCovered, isCardOpen }: CreditsLineFacts,
+  { mapLoad, isCovered, isCardOpen }: CreditsLineFacts,
 ): CreditsLineTime {
-  if (last === 'over' || !isMapLoaded) return last;
+  if (last === 'over' || mapLoad !== 'loaded') return last;
   if (isCardOpen) return last === 'not-begun' ? last : 'over';
   if (isCovered) return last === 'not-begun' ? last : 'waiting';
   return 'counting';

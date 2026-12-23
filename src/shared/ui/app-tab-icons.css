@@ -2,7 +2,7 @@
  * The app tabs' icons (app-tab-icon.tsx), used as masks so each is painted in the colour of the
  * words beside it (currentColor), as the contributor page's toolbar has always drawn them. Files,
  * not inline SVG, so they stay out of the pages' scripts. Record's and Account's are Figma's
- * drawings; Map's is a stand-in until the owner draws one.
+ * drawings; Map's is a stand-in: the drawn one is AppTabBar's (app-tab-bar-map-icon.svg).
  */
 .app-tab-icon {
   display: block;

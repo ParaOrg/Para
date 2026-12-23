@@ -44,9 +44,9 @@ test("the line's words are the sheet's credits: a title without its licence, or 
 });
 
 /** The page with the map loaded and nothing over it. */
-const CLEAR = { mapLoad: 'loaded', isMapLoaded: true, isCovered: false, isCardOpen: false };
+const CLEAR = { mapLoad: 'loaded', isCovered: false, isCardOpen: false };
 /** The routes drawn, the basemap's tiles still on their way. */
-const EARLY = { ...CLEAR, mapLoad: 'drawn', isMapLoaded: false };
+const EARLY = { ...CLEAR, mapLoad: 'drawn' };
 /** The line's time after the page has been through each of `pages`, and whether it shows there. */
 const after = (...pages) => {
   const time = pages.reduce(creditsLineTime, 'not-begun');
