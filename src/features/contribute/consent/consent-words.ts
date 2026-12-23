@@ -38,7 +38,7 @@ export const CONSENT_TEXT = {
     },
     {
       title: 'Changed your mind?',
-      text: `Go to Account settings and choose Withdraw consent${orWriteToUs}. Drawn routes stay. We stop all other uses, and we delete your rides if you ask.`,
+      text: `Go to Account settings, open Your agreement and choose Withdraw my consent${orWriteToUs}. Drawn routes stay. We stop all other uses, and we delete your rides if you ask.`,
     },
   ],
   policyLink: 'Read the Privacy Policy',

@@ -52,7 +52,8 @@ export const WITHDRAW_QUESTION = {
     'Rides not sent yet stay on this phone. They are sent only if you agree again.',
   ],
   deleteRides: 'Also delete the rides I sent',
-  deleteRidesNote: 'Leave this empty to keep them on Para. Nothing new is drawn from them.',
+  deleteRidesNote:
+    'Ticked, they are deleted from Para for good. Leave this empty to keep them there; nothing new is drawn from them.',
   confirm: 'Withdraw my consent',
   busy: 'Withdrawing…',
   cancel: 'Keep my consent',

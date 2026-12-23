@@ -28,6 +28,12 @@ it is sent, counted and shown for that account alone, and another account on
 the same phone is told only how many wait. A ride from before owners were kept
 is the account's that sent it, where the phone can tell, else the first account's
 signed in, under version 4 at most.
+Consent can be withdrawn at any time, from Account settings (Your agreement).
+Routes already drawn stay on the map; from then on that person's rides are not
+sold, not used for training and not used to draw anything new, and they are
+deleted from Para if the person asks. Rides not sent yet stay on the phone and
+go only after a new yes, and rides sent before a withdrawal stay out of those
+uses for good. The two free choices can be changed there too.
 The phone is known by an anonymous identity, never a name.
 *(Superseded in part on 2026-10-24: a contribution now belongs to its
 contributor's account, and editors see the account's name. Email and number
