@@ -26,6 +26,7 @@ export interface GoHereStep {
   title: string;
   /** Null: nothing more to say, and no line. */
   detail: string | null;
+  isWalk: boolean;
 }
 
 /**
@@ -40,16 +41,19 @@ export function goHereSteps({ option, endName }: Pick<GoHereWay, 'option' | 'end
       mark: 'start',
       title: `Walk to ${hotspotLabel(boardAt)}`,
       detail: walkInWords(walkToBoardM),
+      isWalk: true,
     },
     {
       mark: getOffAt.kind,
       title: `Ride to ${hotspotLabel(getOffAt)}`,
       detail: lastPassed && `Get off at the ${boxWord(getOffAt)} after ${hotspotLabel(lastPassed)}`,
+      isWalk: false,
     },
     {
       mark: 'end',
       title: `Walk to ${endName}`,
       detail: walkInWords(walkFromStopM),
+      isWalk: true,
     },
   ] satisfies GoHereStep[];
 }
