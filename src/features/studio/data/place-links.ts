@@ -39,7 +39,7 @@ export interface PlaceCheck {
  * map. Where a box of its place says its bound, or this one did: every hintuan
  * of the place, and of the place it left when its name changed. Where none
  * does: the published box alone, whose draft may be from before a bound at the
- * place went. A place of one box has nothing to look at. A terminal's links
+ * place went, and nothing where it is alone at its place. A terminal's links
  * are an editor's ticks and the ikots through it, which no other box changes.
  */
 export function placeToCheck(
@@ -50,8 +50,8 @@ export function placeToCheck(
   const rest = others.filter((box) => box.id !== now.id && places.has(placeKey(box)));
   const boxes = [now, ...rest];
   const place = boxes.map((box) => box.id);
-  if (rest.length === 0) return { check: [], place };
   const hasBound = mayHaveLostBound || !!before?.bound || boxes.some((box) => box.bound);
+  if (rest.length === 0 && !hasBound) return { check: [], place };
   const looked = hasBound ? boxes : [now];
   return { check: looked.filter((box) => box.kind === 'hintuan').map((box) => box.id), place };
 }

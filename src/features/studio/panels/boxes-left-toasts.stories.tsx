@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { StandingToasts } from '@/shared/ui/standing-toasts';
 
@@ -44,14 +44,9 @@ export const Failed: Story = {
   },
 };
 
-/** The editor's own draft: its publish updates it, so there is nothing to try. */
+/** The editor's own draft: once it is published or discarded, Try again. */
 export const OwnDraft: Story = {
   args: { left: [box('Philcoa 2', 'draft')] },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByTestId('toast')).toBeVisible());
-    await expect(canvas.queryByRole('button', { name: 'Try again' })).toBeNull();
-  },
 };
 
 /** Several boxes: a line each. */

@@ -369,14 +369,17 @@ test('a bounded box moved to another place by its name: both places are looked a
   assert.deepEqual(hintuans.map((h) => h.id).sort(), ['Circle', 'Philcoa', 'Underpass']);
 });
 
-test('with no bound at the place the published hintuan alone is looked at, and a box with no other never', () => {
+test('with no bound at the place the published hintuan alone is looked at; one with no other, only for its own bound', () => {
   const free = placeOf(null);
   const idsToCheck = (id, before) => toCheck(id, before, free).map((h) => h.id);
   assert.deepEqual(idsToCheck('Philcoa', free[2]), ['Philcoa']);
   assert.deepEqual(idsToCheck('Philcoa', null), ['Philcoa']);
   assert.deepEqual(idsToCheck('north-end', NORTH_END), []);
-  const lone = [box('Philcoa', [0, 0], { bound: 'Northbound' })];
-  assert.deepEqual(toCheck('Philcoa', null, lone), []);
+  const lone = (over) => [box('Philcoa', [0, 0], over)];
+  const bounded = lone({ bound: 'Northbound' });
+  assert.deepEqual(toCheck('Philcoa', lone()[0], lone()), []);
+  assert.deepEqual(toCheck('Philcoa', null, bounded), bounded);
+  assert.deepEqual(toCheck('Philcoa', bounded[0], lone()), lone());
 });
 
 test("another box's link to a route not on the map now is kept", () => {

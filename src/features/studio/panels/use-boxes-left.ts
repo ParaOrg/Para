@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { stillLeft, type BoxLeft } from '../data/boxes-left';
 import { subscribePlaceChecked } from '../data/review-events';
@@ -8,7 +8,7 @@ interface Told {
   left: BoxLeft[];
   /** Raised each time there is something to say, the same words again too. */
   saying: number;
-  /** Try again wrote the last of them. */
+  /** Try again left none of them. */
   isUpdated: boolean;
 }
 
@@ -40,5 +40,17 @@ export function useBoxesLeft(onRetried: () => void): BoxesLeftState {
     [],
   );
   const retry = useRetryBoxesLeftMutation();
-  return { ...told, onRetry: () => retry.mutate(told.left, { onSettled: onRetried }) };
+  // The button can be pressed again while its toast slides away, before the next render.
+  const isRetrying = useRef(false);
+  const onRetry = () => {
+    if (isRetrying.current) return;
+    isRetrying.current = true;
+    retry.mutate(told.left, {
+      onSettled: () => {
+        isRetrying.current = false;
+        onRetried();
+      },
+    });
+  };
+  return { ...told, onRetry };
 }

@@ -432,18 +432,16 @@ test('with no bound at the place, a publish writes the box alone; a box alone at
   );
 });
 
-for (const [whose, editor, body, canRetry] of [
+for (const [whose, editor, body] of [
   [
     "the editor's own",
     'me',
-    "Underpass has a draft, so its routes weren't updated. They will be when that draft is published.",
-    false,
+    "Underpass has a draft, so its routes weren't updated. Publish or discard that draft, then try again.",
   ],
   [
     "another editor's",
     'you',
-    'Underpass is being changed by another editor. Try again in a few minutes.',
-    true,
+    "Underpass has another editor's draft, so its routes weren't updated. Try again once that draft is published or discarded.",
   ],
 ]) {
   test(`a box of the place with ${whose} draft is left as it was, and named; its publish puts it right`, async () => {
@@ -452,7 +450,7 @@ for (const [whose, editor, body, canRetry] of [
     const kept = structuredClone(studio.tables.draft);
     const published = await publishBox(studio, 'Philcoa', { bound: 'Northbound' });
     assert.equal(published.code, 'approved');
-    assert.deepEqual(published.said, { title: 'Boxes not updated', body, canRetry });
+    assert.deepEqual(published.said, { title: 'Boxes not updated', body });
     assert.deepEqual(studio.tables.draft, kept);
     assert.deepEqual(studio.linkedTo('Underpass'), []);
     // Its draft has the links of before the bound; its own publish sets them.
@@ -462,6 +460,31 @@ for (const [whose, editor, body, canRetry] of [
     assert.equal(studio.tables.stop.find((s) => s.id === 'Underpass').note, 'half done');
   });
 }
+
+test('a box left for its own draft is put right by Try again once that draft is discarded', async () => {
+  const studio = studioOnPhilcoa();
+  const own = draftBox(studio, 'Underpass', 'me', []);
+  const { left } = await publishBox(studio, 'Philcoa', { bound: 'Northbound' });
+  const retry = () => heard(() => retryBoxesLeft(left).then(() => ({})));
+  assert.deepEqual((await retry()).left, left, 'the draft is still there');
+  assert.equal((await runReviewCommand({ action: 'discard', draft: own })).code, 'discarded');
+  assert.deepEqual(studio.linkedTo('Underpass'), []);
+  assert.deepEqual((await retry()).left, []);
+  assert.deepEqual(studio.linkedTo('Underpass'), ['south']);
+});
+
+test('a box alone at its place with a bound is put right when an older draft of it is published', async () => {
+  const studio = studioOnPhilcoa();
+  const isOther = (s) => s.id === 'Underpass' || s.id === 'Terminal';
+  studio.tables.stop = studio.tables.stop.filter((s) => !isOther(s));
+  studio.tables.stop.find((s) => s.id === 'Philcoa').bound = 'Northbound';
+  // From a studio before bounds: no word of one, and the links of both ways.
+  const bothWays = ['north', 'south'].map((id) => ({ route_variant_id: id, stop_sequence: 49 }));
+  const published = await publishStored(draftBox(studio, 'Philcoa', 'me', bothWays));
+  assert.deepEqual([published.code, published.left], ['approved', []]);
+  assert.deepEqual(studio.linkedTo('Philcoa'), ['north']);
+  assert.equal(studio.tables.stop.find((s) => s.id === 'Philcoa').bound, 'Northbound');
+});
 
 test('a draft from before the bound was taken off is put right when it is published', async () => {
   const studio = studioOnPhilcoa();
@@ -490,7 +513,6 @@ test('a box that fails to publish is named and keeps no draft; Try again writes 
   assert.deepEqual(published.said, {
     title: 'Boxes not updated',
     body: "Underpass couldn't be updated. Try again.",
-    canRetry: true,
   });
   assert.deepEqual(studio.linkedTo('Philcoa'), ['north']);
   assert.deepEqual(studio.tables.draft, [], 'the draft made for it is gone');
@@ -547,8 +569,7 @@ test('a publish whose answer is lost still puts its place right, and so does pre
   assert.match(lost.error.message, /Failed to fetch/);
   assert.deepEqual(lost.said, {
     title: 'Boxes not checked',
-    body: "The boxes of Philcoa couldn't all be checked, so a route may miss it. Try again.",
-    canRetry: true,
+    body: "The boxes of Philcoa couldn't all be checked, so their routes may be out of date. Try again.",
   });
   assert.deepEqual(studio.linkedTo('Underpass'), []);
   isOffline = false;

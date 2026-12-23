@@ -25,24 +25,20 @@ export interface PlaceTold {
 
 const SAID: Record<BoxLeft['why'], (name: string) => string> = {
   draft: (name) =>
-    `${name} has a draft, so its routes weren't updated. They will be when that draft is published.`,
+    `${name} has a draft, so its routes weren't updated. Publish or discard that draft, then try again.`,
   'others-draft': (name) =>
-    `${name} is being changed by another editor. Try again in a few minutes.`,
+    `${name} has another editor's draft, so its routes weren't updated. Try again once that draft is published or discarded.`,
   failed: (name) => `${name} couldn't be updated. Try again.`,
   unchecked: (name) =>
-    `The boxes of ${name} couldn't all be checked, so a route may miss it. Try again.`,
+    `The boxes of ${name} couldn't all be checked, so their routes may be out of date. Try again.`,
 };
 
 /** What the editor is told of the boxes left, a line each; null when there are none. */
-export function boxesLeftWords(
-  left: readonly BoxLeft[],
-): { title: string; body: string; canRetry: boolean } | null {
+export function boxesLeftWords(left: readonly BoxLeft[]): { title: string; body: string } | null {
   if (left.length === 0) return null;
   return {
     title: left.every((box) => box.why === 'unchecked') ? 'Boxes not checked' : 'Boxes not updated',
     body: left.map(({ name, why }) => SAID[why](name)).join('\n'),
-    // The editor's own drafts are written when they are published: trying again would change nothing.
-    canRetry: left.some((box) => box.why !== 'draft'),
   };
 }
 

@@ -72,7 +72,8 @@ test('the boxes publishes left are kept until each is looked at again; Try again
     boxes = useBoxesLeft(() => (retried += 1));
     return null;
   }
-  setSupabase(fakeSupabase(() => ({ data: [] })).client);
+  const { client: supabase, log } = fakeSupabase(() => ({ data: [] }));
+  setSupabase(supabase);
   const root = createRoot({ ...container });
   const client = new QueryClient();
   await act(async () => root.render(h(QueryClientProvider, { client }, h(Probe))));
@@ -89,10 +90,19 @@ test('the boxes publishes left are kept until each is looked at again; Try again
   await tell(['B'], []);
   assert.deepEqual(said(), [['A'], 1, false]);
   // Nothing is on the map now, so there is nothing left to write.
-  await act(async () => boxes.onRetry());
+  // Pressed twice, it is done once.
+  await act(async () => {
+    boxes.onRetry();
+    boxes.onRetry();
+  });
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
   assert.deepEqual(said(), [[], 2, true]);
   assert.equal(retried, 1);
+  assert.equal(log.filter((q) => q.table === 'stop').length, 1);
+  await tell(['A'], [box('A', 'failed')]);
+  await act(async () => boxes.onRetry());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+  assert.equal(retried, 2, 'and can be pressed again after');
   await act(async () => root.unmount());
   client.clear();
 });
