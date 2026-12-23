@@ -112,7 +112,8 @@ export const Withdraws: Story = {
     const tick = canvas.getByRole('checkbox', { name: WITHDRAW_QUESTION.deleteRides });
     await expect(tick).not.toBeChecked();
     await userEvent.click(tick);
-    await expect(question.queryByRole('button', { name: WITHDRAW_QUESTION.confirm })).toBeNull();
+    const reopened = within(canvas.getByRole('alertdialog', { name: WITHDRAW_QUESTION.title }));
+    await expect(reopened.queryByRole('button', { name: WITHDRAW_QUESTION.confirm })).toBeNull();
     await confirmWithdrawal(canvasElement, WITHDRAW_QUESTION.confirmWithRides);
     await expect(args.onWithdraw).toHaveBeenCalledWith(true);
   },
