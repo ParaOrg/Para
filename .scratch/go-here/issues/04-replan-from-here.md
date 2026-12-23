@@ -1,6 +1,6 @@
 # 04: Re-plan from here
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/go-here-04-replan-row
 Type: task
 Blocked by: 11. Open question 10 in `../../commuter-search/README.md` (location off), recommended answer assumed.
 Design: frame 11 (Figma `5385:2707`): "Re-plan from here", a plain row with a chevron.
@@ -26,3 +26,10 @@ The Go here trip card and `use-go-here.ts` (tickets 11 and 02).
 ## Comments
 
 2026-12-21: rewritten from the owner's approved Figma (frame 11).
+
+2026-12-23: built. What the frame leaves open:
+
+- **Location off** asks (frame 9a) every time, even where the ask was answered earlier this visit: a commuter who picked a start then and now wants to plan "from here" is asked to turn location on, not sent back to a start to pick.
+- **The same To** is where the plan was going: the place, or one of the nearest tapped in its stead; swapped, the start they picked, or where they were. The swap is undone, as the plan is now to that end.
+- **A way back to where they were** (swapped, with location on) goes to "Where you started" (the owner): in the To field, and "Walk to where you started" in the last step. The map's mark there is the E disc, which says no name. The trip it is planned from still says "your location", as that is where they are when they plan it. Not 200 m from there yet, the plan stays as it was, from the place: a ride from a point to itself helps nobody.
+- **"Where the commuter is now"** is where their dot stands, as "Go here" has it, up to 50 m behind them as they move. A phone that was locked, or gave no fix for more than ten seconds, may still have them where they were before: the plan is made again, once, if the next sure fix is more than 200 m off. Not under an open trip, and never for a ride's own moves. "Go here" does the same.

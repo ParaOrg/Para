@@ -9,10 +9,15 @@ import { placeKey } from './places';
 /** One end of a plan in Go here: a place's name and its point. */
 export interface PlanEnd {
   name: string;
+  /** Its name inside a sentence, where that differs: "Walk to where you started". */
+  inWords?: string;
   at: LngLat;
   /** The Para box it is; none for a landmark, an area or a street, whatever its name. */
   hotspotId?: string;
 }
+
+/** A plan's end as a sentence says it. */
+export const nameInWords = ({ name, inWords }: PlanEnd): string => inWords ?? name;
 
 /** A Para place near another, by its nearest box. */
 export interface NearestPlace {

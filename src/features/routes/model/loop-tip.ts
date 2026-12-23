@@ -11,6 +11,8 @@ export const NEAR_MAX_DISTANCE_M = 1000;
 export interface CommuterWhere {
   at: LngLat;
   accuracyM: number;
+  /** The phone had given no fix for a while before it, so the place before may be long out of date. */
+  isAfterQuiet?: boolean;
 }
 
 /** Too vague a fix to say which place is nearest, or where a ride should start. */
