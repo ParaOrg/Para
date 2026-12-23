@@ -475,12 +475,21 @@ async function editBox(editor, [lng, lat]) {
   });
   await editor.waitForTimeout(300);
   const canvas = await editor.locator('canvas.maplibregl-canvas').boundingBox();
-  const at = await editor.evaluate((c) => {
+  const [x, y] = await editor.evaluate((c) => {
     const p = window.__map.project(c);
     return [p.x, p.y];
   }, spot);
-  await editor.mouse.click(canvas.x + at[0], canvas.y + at[1]);
-  await editor.getByRole('button', { name: 'Edit hintuan' }).click({ timeout: 10000 });
+  await editor.mouse.click(canvas.x + x, canvas.y + y);
+  const edit = editor.getByRole('button', { name: 'Edit hintuan' });
+  await edit.waitFor({ timeout: 10000 });
+  // A phone's card opens part-way up with Edit under the fold: its handle raises it a third a tap.
+  const isPressed = () =>
+    edit.click({ timeout: 1500 }).then(
+      () => true,
+      () => false,
+    );
+  for (let i = 0; i < 4 && !(await isPressed()); i++)
+    await editor.getByTestId('dock-handle').first().click();
   const panel = editor.getByTestId('hotspot-panel');
   // On a phone the outline is drawn first, and the form comes over the map at Done.
   const doneButton = editor.getByRole('button', { name: /Done/ });
