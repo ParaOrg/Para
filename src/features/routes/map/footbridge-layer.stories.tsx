@@ -106,8 +106,12 @@ const drawn = () => {
 /** At street level: both footbridges, covered or not alike, and the one elevator; steps are not drawn. */
 export const StreetLevel: Story = {
   play: async () => {
-    await waitFor(() => expect(drawn().lines).toBeGreaterThanOrEqual(2));
-    await expect(drawn().elevators).toBe(1);
+    // Asked for together: the features come tile by tile, so the lines can be there first.
+    await waitFor(async () => {
+      const { lines, elevators } = drawn();
+      await expect(lines).toBeGreaterThanOrEqual(2);
+      await expect(elevators).toBe(1);
+    });
   },
 };
 

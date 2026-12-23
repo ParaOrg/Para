@@ -101,8 +101,7 @@ export function useBabaanSides(
  * the line's box misses is crossed by none of the line, nor by a carry, which
  * starts at an end inside the box; a box listed but not cut was dropped
  * either way; and the sort is stable, as hintuansAlong's is. babaan-side-test
- * holds the two against each other, word for word, on the committed map and
- * on made-up directions.
+ * holds which boxes have a side, each one's half and their order.
  */
 export function babaanSideFeatures(chosen: Direction | null, hotspots: readonly Hotspot[]) {
   if (!chosen || isLineMode(chosen.route?.mode)) return [];

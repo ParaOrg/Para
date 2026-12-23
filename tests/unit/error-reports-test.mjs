@@ -71,6 +71,8 @@ test('listening starts as the module loads; what fails before the page starts it
   assert.equal(sender.taken[0].message, 'early');
 });
 
+// Read as text: Node cannot load a page's main.tsx, and the reporter is off in the browser suites.
+// The build proves its chunk runs first, not that the page starts it.
 test('each page starts it in its first import, ahead of every other module', async () => {
   const page = standInPage();
   for (const [folder, name] of [

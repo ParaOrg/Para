@@ -76,6 +76,7 @@ test('before the style is in and with nowhere to fall back, the map failed, and 
 });
 
 // ------------------------------------------------------------- who sees the diagnostics
+// Read as text: these are components Node cannot load, and no browser suite looks at a failed map's words.
 const source = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url), 'utf8');
 /** The props a file hands its one <MapView> (the studio's, memoized: app/studio/memoized-parts.ts). */
 const mapViewProps = (path) => {
