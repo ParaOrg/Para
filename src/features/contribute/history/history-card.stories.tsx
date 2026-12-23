@@ -190,6 +190,11 @@ export const OnlyOnThisPhone: Story = {
   args: { status: { state: 'held' } },
 };
 
+/** Its account has not agreed to recording: it goes by itself once it does. */
+export const WaitsForConsent: Story = {
+  args: { status: { state: 'held', needsConsent: true } },
+};
+
 /** Walked the whole way: the foot in place of a vehicle. */
 export const WalkedAllTheWay: Story = {
   args: {

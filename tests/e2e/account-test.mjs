@@ -14,6 +14,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
+import { keptConsent } from './lib/fake-consent.mjs';
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
 import { openHistoryThroughAccount } from './lib/open-history.mjs';
@@ -738,9 +739,14 @@ const shared = {};
 }
 
 // ----------------------------- Start never waits on the network: the stored session decides
+/** Runs in the page: what the phone kept as its account agreed, before the page is asked anything. */
+const keepConsent = ([key, value]) => {
+  if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+};
+
 /**
- * A phone already signed in to an account with its name stored. `storedSession` is what the
- * phone kept; the page is opened only once `beforeOpen` has set the stand-in up.
+ * A phone already signed in to an account that agreed to recording, its name stored.
+ * `storedSession` is what the phone kept; the page is opened only once `beforeOpen` has set the stand-in up.
  */
 async function signedInPhone({ storedSession, beforeOpen }) {
   const context = await browser.newContext({
@@ -772,6 +778,7 @@ async function signedInPhone({ storedSession, beforeOpen }) {
     },
     [AUTH_KEY, storedSession],
   );
+  if (storedSession) await page.addInitScript(keepConsent, keptConsent(storedSession.user.id));
   await beforeOpen?.(page, fake);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -927,14 +934,15 @@ const keptProfile = (page) =>
 }
 
 /**
- * Keeps `stored` as the phone's session and one saved recording waiting to go, as the phone would
- * have them after a ride: written into the page's own storage, for the next opening to find.
+ * Keeps `stored` as the phone's session, its account's consent and one saved recording waiting to
+ * go, as the phone would have them after a ride: written into the page's own storage, for the next opening to find.
  */
 const keepOnPhone = (page, key, stored) =>
   page.evaluate(
-    ([authKey, kept]) =>
+    ([authKey, kept, [consentKey, consent]]) =>
       new Promise((resolve, reject) => {
         localStorage.setItem(authKey, JSON.stringify(kept));
+        localStorage.setItem(consentKey, consent);
         const open = indexedDB.open('para-contribute');
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
@@ -972,7 +980,7 @@ const keepOnPhone = (page, key, stored) =>
           tx.onerror = () => reject(tx.error);
         };
       }),
-    [key, stored],
+    [key, stored, keptConsent(stored.user.id)],
   );
 
 {

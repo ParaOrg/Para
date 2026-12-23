@@ -49,6 +49,9 @@
 // `fake.googleTrips` lists the trips ('link' or 'sign-in') in order.
 //   google = 'cancel'          the person turns Google's consent down: access_denied
 //
+// What each account agreed to, and give_consent, are in fake-consent.mjs: agreed, unless a suite says
+// otherwise.
+//
 // Faults, set on `fake.next` before the request they are for:
 //   recover = 'rateLimit'      POST /recover is answered 429 over_email_send_rate_limit
 //   verify = 'expired'         POST /verify is answered 403 otp_expired whatever the code
@@ -87,6 +90,8 @@
 //   finishClaim = 'forgotten'  the server's day-old cleanup has deleted the used tokens first
 
 import { createHash } from 'node:crypto';
+
+import { consentAnswer, consentState } from './fake-consent.mjs';
 
 const json = (route, status, body) =>
   route.fulfill({
@@ -221,6 +226,7 @@ export async function fakeContributions(page) {
     googleUsers: new Map(),
     isManualLinkingOn: true,
     googleTrips: [],
+    ...consentState(),
     unknown: [],
     captchaTokens: [],
     next: {},
@@ -621,6 +627,9 @@ export async function fakeContributions(page) {
       if (known) known.profile = { name, phone };
       return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     }
+
+    const aboutConsent = consentAnswer(fake, request, userOf(request));
+    if (aboutConsent) return json(route, aboutConsent.status, aboutConsent.body);
 
     if (url.pathname === '/rest/v1/rpc/begin_claim' && method === 'POST') {
       fake.claims.push('begin_claim');

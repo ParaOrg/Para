@@ -74,8 +74,9 @@ async function newPage(context) {
 let phones = 0;
 
 /**
- * A contributor account with its name and number stored, made through the stand-in's sign-up and
- * set_profile as the page's Create an account would (account-test drives those screens).
+ * A contributor account with its name and number stored and its consent given, made through the
+ * stand-in's sign-up, set_profile and give_consent as the page's own steps would (account-test and
+ * upload-test drive those screens).
  */
 async function account() {
   phones += 1;
@@ -85,16 +86,22 @@ async function account() {
     body: JSON.stringify({ email: `phone${phones}-${RUN}@para.test`, password: 'preview-only' }),
   });
   const session = await signedUp.json();
-  const profile = await fetch(`${BASE}/api/rest/v1/rpc/set_profile`, {
-    method: 'POST',
-    headers: {
-      apikey: 'x',
-      authorization: `Bearer ${session.access_token}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({ name: `Phone ${phones}`, phone: `+63917000000${phones}` }),
+  const call = (name, args) =>
+    fetch(`${BASE}/api/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      headers: {
+        apikey: 'x',
+        authorization: `Bearer ${session.access_token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(args),
+    });
+  const profile = await call('set_profile', {
+    name: `Phone ${phones}`,
+    phone: `+63917000000${phones}`,
   });
-  if (!signedUp.ok || !profile.ok)
+  const consent = await call('give_consent', { consent_version: 5, is_adult: true });
+  if (!signedUp.ok || !profile.ok || !consent.ok)
     throw new Error('The preview could not make a contributor account');
   return session;
 }

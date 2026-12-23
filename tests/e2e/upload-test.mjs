@@ -1,7 +1,8 @@
 // The contributor page's uploads, driven by a phone: a saved recording goes to
 // Para on its own, waits out no signal, survives a lost answer and a double
 // tap without being stored twice, and its upload can be removed while the
-// phone keeps its copy. Supabase is the in-memory stand-in
+// phone keeps its copy. Nothing goes, and no ride starts, before the account has
+// agreed to the consent step. Supabase is the in-memory stand-in
 // (lib/fake-contributions.mjs): nothing reaches a real project.
 //
 //   cp .env.production .env.local && echo VITE_CONTRIBUTIONS=1 >> .env.local
@@ -29,15 +30,19 @@ const STUDIO_KEY = 'sb-smzwbqxttdyvohuizynl-auth-token';
 const GPS = () => {
   const watchers = new Map();
   let nextId = 0;
+  window.__locationAsks = 0;
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: {
       watchPosition: (ok) => {
+        window.__locationAsks += 1;
         watchers.set(++nextId, ok);
         return nextId;
       },
       clearWatch: (id) => watchers.delete(id),
-      getCurrentPosition: () => {},
+      getCurrentPosition: () => {
+        window.__locationAsks += 1;
+      },
     },
   });
   window.__fix = (lng, lat, t) =>
@@ -53,10 +58,11 @@ const browser = await chromium.launch();
 
 /**
  * A phone with the stand-in GPS and Supabase; `studioSession` is an editor signed in on the same
- * site. The page is waited on until Start shows. The phone is already signed in to an account:
- * the page shows nothing else until one is, and having it is the agreement.
+ * site. The phone is already signed in to an account, which agreed to recording on another phone:
+ * the page is waited on until Start shows. Not `isAgreed`, it was never asked, and the page is
+ * waited on until the consent step does.
  */
-async function phone({ studioSession = false } = {}) {
+async function phone({ studioSession = false, isAgreed = true } = {}) {
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 },
     deviceScaleFactor: 2,
@@ -74,6 +80,7 @@ async function phone({ studioSession = false } = {}) {
     isAccount: true,
     profile: { name: 'Tester', phone: '+639171234567' },
   });
+  if (!isAgreed) fake.consents.set(ACCOUNT_ID, []);
   // Cloudflare's Turnstile, standing in: the check passes at once. CI builds this suite with a site key.
   await page.route(/^https:\/\/challenges\.cloudflare\.com\//, (route) =>
     route.fulfill({
@@ -104,7 +111,7 @@ async function phone({ studioSession = false } = {}) {
   const asked = watchDatabase(page);
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(`${BASE}/contribute/`, { waitUntil: 'load' });
-  await SCREENS.start(page).waitFor({ timeout: 30000 });
+  await (isAgreed ? SCREENS.start(page) : SCREENS.consent(page)).waitFor({ timeout: 30000 });
   return { page, context, fake, errors, asked };
 }
 
@@ -123,6 +130,7 @@ function watchDatabase(page) {
 
 const SCREENS = {
   start: (page) => page.getByRole('button', { name: 'Start Tracking' }),
+  consent: (page) => page.getByRole('heading', { level: 1, name: 'Before you record' }),
   earlier: (page) => page.getByRole('heading', { name: /earlier recordings? too\?/ }),
 };
 
@@ -302,11 +310,11 @@ const retryButton = (page, name) =>
   await isReceived(fake, 'SM Fairview');
   const [stored] = [...fake.rows.values()];
   check(
-    'a saved recording is uploaded on its own, under the current terms (4)',
+    'a saved recording is uploaded on its own, under the current terms (5)',
     fake.rows.size === 1 &&
       fake.saveRequests === 1 &&
       stored.recording.start_name === 'SM Fairview' &&
-      stored.recording.consent_version === 4,
+      stored.recording.consent_version === 5,
     `${fake.rows.size} stored, ${fake.saveRequests} sends`,
   );
   const markEvents = stored.recording.events.filter((e) => e.kind === 'mark');
@@ -713,7 +721,156 @@ const retryButton = (page, name) =>
   );
 }
 
-// ----------------- no consent step: signed in, a recording waiting goes
+// ------------------- the consent step: before Start, before any ask for the location or send
+{
+  const { page, fake, errors } = await phone({ isAgreed: false });
+  const id = 'aaaaaaaa-0000-4000-8000-000000000031';
+  await seed(page, [savedRide(id, T0, { name: 'Held back' })]);
+  await page.reload({ waitUntil: 'load' });
+  await SCREENS.consent(page).waitFor({ timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const ticks = page.getByRole('checkbox');
+  check(
+    'an account that never agreed is asked before Start: no box ticked, no location asked for, nothing sent',
+    (await SCREENS.start(page).count()) === 0 &&
+      (await ticks.count()) === 3 &&
+      (await page.getByRole('checkbox', { checked: true }).count()) === 0 &&
+      (await page.evaluate(() => window.__locationAsks)) === 0 &&
+      fake.saveRequests === 0,
+    `${await ticks.count()} boxes, ${fake.saveRequests} sends`,
+  );
+  await shot(page, 'consent');
+  const agree = page.getByRole('button', { name: 'Agree', exact: true });
+  // By the keyboard: it is aria-disabled until the tick, and Playwright's click would wait for it.
+  await agree.press('Enter');
+  const needsTick = page.getByRole('alert').filter({ hasText: 'To agree, first tick' });
+  await needsTick.waitFor();
+  check(
+    '  Agree without "I am 18 or older" says to tick it, moves there, and agrees to nothing',
+    (await page.evaluate(() => document.activeElement?.type)) === 'checkbox' &&
+      (await SCREENS.start(page).count()) === 0 &&
+      fake.consentsGiven.length === 0,
+  );
+  await page.getByRole('button', { name: 'I’m under 18' }).click();
+  await page.getByRole('heading', { name: 'Recording is for people 18 or older' }).waitFor();
+  check(
+    '  "I’m under 18" says recording is for adults, and that the ride waiting is safe',
+    (await page.getByText('1 recording not sent yet is safe on this phone.').count()) === 1 &&
+      (await SCREENS.start(page).count()) === 0,
+  );
+  await page.getByRole('button', { name: 'I am 18 or older' }).click();
+  await SCREENS.consent(page).waitFor();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await page.getByRole('heading', { name: 'Recording is off for now' }).waitFor();
+  await shot(page, 'consent-not-now');
+  await waitForStatus(page, 'Held back', /^Waits until you agree$/);
+  check(
+    '  "Not now" leaves Account and History open; the ride waits there, still on the phone and unsent',
+    fake.saveRequests === 0 && (await storedUpload(page, id)) === 'none',
+  );
+  // Back on Record: a reload on #history would land on History instead.
+  await page.evaluate(() => {
+    location.hash = '';
+  });
+  await page.reload({ waitUntil: 'load' });
+  await SCREENS.consent(page).waitFor({ timeout: 30000 });
+  await page.getByRole('checkbox', { name: 'I am 18 or older' }).check();
+  await page.getByRole('checkbox', { name: /sell or license/ }).check();
+  // A phone that refuses to keep the answer, as with its storage full.
+  await page.evaluate(() => {
+    const { setItem } = window.Storage.prototype;
+    window.__allowStorage = () => (window.Storage.prototype.setItem = setItem);
+    window.Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('para.contributor-consent')) {
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      setItem.call(this, key, value);
+    };
+  });
+  await agree.click();
+  await page.getByRole('alert').filter({ hasText: 'couldn’t keep your answer' }).waitFor();
+  check(
+    '  a phone that cannot keep the answer says so, and nothing is agreed',
+    (await SCREENS.start(page).count()) === 0 && fake.consentsGiven.length === 0,
+  );
+  await page.evaluate(() => window.__allowStorage());
+  await agree.click();
+  await SCREENS.start(page).waitFor();
+  await waitForStatus(page, 'Held back', UPLOADED);
+  check(
+    '  Agree gives Start, tells Para the choices as ticked, and the ride goes under its own terms (3)',
+    JSON.stringify(fake.consentsGiven) ===
+      JSON.stringify([
+        {
+          consent_version: 5,
+          is_adult: true,
+          may_sell: true,
+          may_train: false,
+          agree_again: false,
+        },
+      ]) && [...fake.rows.values()][0]?.recording.consent_version === 3,
+    JSON.stringify(fake.consentsGiven),
+  );
+  await page.evaluate(() => {
+    location.hash = '';
+  });
+  await page.reload({ waitUntil: 'load' });
+  await SCREENS.start(page).waitFor({ timeout: 30000 });
+  check(
+    '  after a reload it is not asked, or told to Para, again',
+    (await SCREENS.consent(page).count()) === 0 && fake.consentsGiven.length === 1,
+  );
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+// ------------------- agreed while Para cannot take it; another tab hears of it
+{
+  const { page, context, fake } = await phone({ isAgreed: false });
+  const id = 'aaaaaaaa-0000-4000-8000-000000000032';
+  await seed(page, [savedRide(id, T0, { name: 'Goes later' })]);
+  // As on a site opened before the database can hold a consent.
+  fake.hasConsentTable = false;
+  await page.reload({ waitUntil: 'load' });
+  await SCREENS.consent(page).waitFor({ timeout: 30000 });
+  const other = await context.newPage();
+  await nodeFetch(other);
+  await bareStyle(other);
+  const otherFake = await fakeContributions(other);
+  otherFake.users = fake.users;
+  otherFake.hasConsentTable = false;
+  await other.addInitScript(GPS);
+  await other.goto(`${BASE}/contribute/`, { waitUntil: 'load' });
+  await SCREENS.consent(other).waitFor({ timeout: 30000 });
+  await page.bringToFront();
+  await page.getByRole('checkbox', { name: 'I am 18 or older' }).check();
+  await page.getByRole('button', { name: 'Agree', exact: true }).click();
+  await SCREENS.start(page).waitFor();
+  await SCREENS.start(other).waitFor({ timeout: 15000 });
+  check(
+    'agreed in one tab, the other tab has Start too',
+    (await SCREENS.consent(other).count()) === 0,
+  );
+  await other.close();
+  await waitForStatus(page, 'Goes later', /^Waiting to send$/);
+  await page.waitForTimeout(1000);
+  check(
+    '  a yes Para could not take is kept, and no ride goes before Para has it',
+    fake.saveRequests === 0 && fake.consentsGiven.length === 0,
+  );
+  fake.hasConsentTable = true;
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+  });
+  await waitForStatus(page, 'Goes later', UPLOADED);
+  check(
+    '  back online it is told to Para once, then the ride goes',
+    fake.consentsGiven.length === 1 && fake.rows.size === 1,
+    `${fake.consentsGiven.length} given, ${fake.rows.size} stored`,
+  );
+}
+
+// ----------------- agreed on another phone: no consent step, a recording waiting goes
 {
   const { page, fake } = await phone();
   const id = 'aaaaaaaa-0000-4000-8000-000000000011';
@@ -722,7 +879,7 @@ const retryButton = (page, name) =>
   await page.getByRole('button', { name: 'Start Tracking' }).waitFor();
   await waitForStatus(page, 'Waiting', UPLOADED);
   check(
-    'signed in, a recording waiting on the phone goes with no consent step, under the terms it was made with (3)',
+    'agreed on another phone, a recording waiting here goes with no consent step, under the terms it was made with (3)',
     (await page.getByRole('heading', { name: 'Before you record' }).count()) === 0 &&
       fake.rows.size === 1 &&
       [...fake.rows.values()][0].recording.consent_version === 3,
@@ -745,7 +902,7 @@ const retryButton = (page, name) =>
   await page.reload({ waitUntil: 'load' });
   await page.getByRole('button', { name: 'Start Tracking' }).waitFor({ timeout: 30000 });
   check(
-    '  a second account on the same phone opens on Start too, with no consent step',
+    '  a second account that agreed, on the same phone, opens on Start too, with no consent step',
     (await page.getByRole('heading', { name: 'Before you record' }).count()) === 0,
   );
 }
@@ -770,7 +927,7 @@ const retryButton = (page, name) =>
     [...fake.rows.entries()].map(([id, row]) => [id, row.recording.consent_version]),
   );
   check(
-    'with no consent step, the recordings made under text 2 or 3 go, stamped 2 and 3; the one under text 1 is asked about',
+    'once agreed, the recordings made under text 2 or 3 go, stamped 2 and 3; the one under text 1 is asked about',
     (await page.getByRole('heading', { name: 'Before you record' }).count()) === 0 &&
       fake.rows.size === 2 &&
       versions[stamped] === 3 &&
@@ -884,7 +1041,7 @@ const retryButton = (page, name) =>
   await waitForStatus(page, 'Sent two', UPLOADED);
   await waitForStatus(page, 'Sent one', UPLOADED);
   check(
-    'Send uploads the earlier recordings, each under the current terms (4)',
+    'Send uploads the earlier recordings, each under the terms an account stood for by itself (4)',
     fake.rows.size === 2 && [...fake.rows.values()].every((r) => r.recording.consent_version === 4),
   );
   await page.evaluate(() => {

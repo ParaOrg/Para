@@ -298,7 +298,7 @@ async function signInAs(page) {
   await field(page, 'Email').fill('ana@example.com');
   await field(page, 'Password').fill(ACCOUNT.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  // No consent step: the second account is on Start at once.
+  // The second account has agreed already: it is on Start at once.
   const signedIn = start(page);
   await signedIn.waitFor({ timeout: 15000 });
   await page.reload({ waitUntil: 'load' });

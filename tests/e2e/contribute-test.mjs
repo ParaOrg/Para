@@ -314,7 +314,7 @@ const buttons = (page) =>
     .getByRole('button')
     .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent));
 
-// ----------------------------------- no consent screen, whatever the phone kept
+// ----------------------------------- no accounts, so no consent screen, whatever the phone kept
 {
   const { page, errors } = await phone({ earlierConsent: true });
   await page.getByRole('button', { name: 'Start Tracking' }).waitFor({ timeout: 20000 });

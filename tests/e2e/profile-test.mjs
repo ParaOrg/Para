@@ -1946,7 +1946,7 @@ uploadedRow('dddddddd-0000-4000-8000-000000000003', 3, 'Here and there');
     .getByRole('heading', { name: 'Welcome Contributor', level: 1 })
     .waitFor({ timeout: 15000 });
   check(
-    'right after sign-in, with no consent step, the Account tab opens Account, and Logout works',
+    'right after sign-in, for an account that agreed already, the Account tab opens Account, and Logout works',
     !isConsentShown,
   );
 }
