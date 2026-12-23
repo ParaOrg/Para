@@ -18,6 +18,8 @@ export interface GoHereWay {
   end: LngLat;
   /** The end's name, as the last step says it. */
   endName: string;
+  /** It goes to where the commuter was as it was planned: a place with no name to plan to again. */
+  isToYou?: boolean;
 }
 
 /** One step of a trip: the disc it wears (S, E, and H or T for where to get off), what to do, and one line more. */

@@ -20,6 +20,7 @@ import { RECENT_PICKS_KEY, recentPickOf } from '../../src/features/routes/search
 import { planEndOf } from '../../src/features/routes/search/plan-end.ts';
 import { useStartSearch } from '../../src/features/routes/search/use-start-search.ts';
 import { noteFor } from '../../src/features/locator/locator-note.ts';
+import { useTellPage } from '../../src/features/locator/use-tell-page.ts';
 import { announce } from '../../src/features/routes/search/search-announcement.ts';
 import { searchOutcome } from '../../src/features/routes/search/search-outcome.ts';
 import { useCommuterResults } from '../../src/features/routes/search/use-commuter-results.ts';
@@ -478,22 +479,26 @@ test('"Re-plan from here" starts from where the commuter is by now, and with loc
   await start.unmount();
 });
 
-test('a re-plan keeps the place planned to, and lets the start picked and the swap go', async () => {
-  const end = (name) => ({ name, at: POINT });
+test('a re-plan goes where the plan was going, and lets its start and the swap go', async () => {
+  const end = (name) => ({ name, at: POINT, hotspotId: name });
   const ends = await rendered(({ replans }) => useGoHereEnds(end('Asked for'), replans), {
     replans: 3,
   });
   const does = (step) => act(async () => step(ends.now()));
-  const held = ({ there, start, isSwapped } = ends.now()) => [there.name, start?.name, isSwapped];
-  assert.deepEqual(held(), ['Asked for', undefined, false]);
+  const held = ({ there, start, isSwapped } = ends.now()) => [there, start, isSwapped];
+  assert.deepEqual(held(), [end('Asked for'), null, false]);
   await does(({ planTo }) => planTo(end('Nearest')));
   await does(({ planFrom }) => planFrom(end('Picked')));
-  await does(({ swap }) => swap());
-  assert.deepEqual(held(), ['Nearest', 'Picked', true]);
   const before = ends.now().count;
   await ends.render({ replans: 4 });
-  assert.deepEqual(held(), ['Nearest', undefined, false]);
+  assert.deepEqual(held(), [end('Nearest'), null, false]);
   assert.equal(ends.now().count, before + 1, 'a new plan, said aloud');
+  // On the way back to a start they picked, that is where they are going.
+  await does(({ planFrom }) => planFrom(end('Picked')));
+  await does(({ swap }) => swap());
+  assert.deepEqual(held(), [end('Nearest'), end('Picked'), true]);
+  await ends.render({ replans: 5 });
+  assert.deepEqual(held(), [end('Picked'), null, false]);
   await ends.unmount();
 });
 
@@ -513,7 +518,8 @@ async function locating() {
   return {
     ...start,
     does,
-    told: (at, accuracyM) => does(({ handleWhere }) => handleWhere(at && { at, accuracyM })),
+    told: (at, accuracyM, quiet = '') =>
+      does(({ handleWhere }) => handleWhere(at && { at, accuracyM, isAfterQuiet: quiet !== '' })),
   };
 }
 const NEAR_FIX = [121.061, 14.652];
@@ -561,35 +567,166 @@ test('a way opened, or a sharp start, stays where it was planned from', async ()
   await sharp.unmount();
 });
 
-test('the list behind a trip stays planned from where it was as the GPS sharpens', async () => {
-  const opened = [];
+const [FAR_FIX, FARTHER_FIX] = [
+  [121.03, 14.6],
+  [121, 14.55],
+];
+
+test('a start from before the phone was locked is planned from again once, where the commuter is now', async () => {
+  const start = await locating();
+  await start.told(FIX, 10);
+  // Ridden on with the phone awake: "Go here" from there, and neither ways nor list move again.
+  await start.does(({ press }) => press());
+  await start.told(FAR_FIX, 10);
+  assert.deepEqual(start.now().from, FIX, "a ride's own moves are none");
+  // Locked for a while, then pressed before the phone has a new fix: vague at first, then sharp.
+  await start.does(({ again }) => again());
+  assert.deepEqual(start.now().from, FAR_FIX);
+  await start.told([121.01, 14.56], 900, 'after a quiet while');
+  assert.deepEqual(start.now().from, FAR_FIX, 'the vague one is not the once');
+  await start.told(FARTHER_FIX, 10);
+  assert.deepEqual(start.now().from, FARTHER_FIX);
+  await start.told(FIX, 10, 'after a quiet while');
+  assert.deepEqual(start.now().from, FARTHER_FIX, 'once');
+  // Quiet, but hardly moved: the ways stand.
+  await start.does(({ press }) => press());
+  await start.told([FIX[0], FIX[1] + 150 / 111_195], 10, 'after a quiet while');
+  assert.deepEqual(start.now().from, FIX);
+  await start.unmount();
+});
+
+test('a phone that only gives vague fixes is put right by one, and an open trip by none', async () => {
+  const vague = await locating();
+  await vague.told(FIX, 800);
+  await vague.does(({ again }) => again());
+  await vague.told(FAR_FIX, 800, 'after a quiet while');
+  assert.deepEqual(vague.now().from, FAR_FIX);
+  await vague.unmount();
+
+  const opened = await locating();
+  await opened.told(FIX, 10);
+  await opened.does(({ again }) => again());
+  await opened.does(({ settle }) => settle());
+  await opened.told(FAR_FIX, 10, 'after a quiet while');
+  assert.deepEqual(opened.now().from, FIX);
+  await opened.unmount();
+});
+
+test('the page hears that the phone was quiet by its fixes’ own times', async () => {
+  const fixAtTime = (at, time) => ({ at, accuracy: 10, speed: 0, heading: null, time });
+  const page = await rendered(
+    ({ fix }) => {
+      const told = useCommuterWhere();
+      useTellPage(fix, false, { onWhere: told.handleWhere });
+      return told.fix?.correction ?? null;
+    },
+    { fix: fixAtTime(FIX, 1000) },
+  );
+  await page.render({ fix: fixAtTime(FAR_FIX, 2000) });
+  assert.equal(page.now(), null, 'a second later');
+  await page.render({ fix: fixAtTime(FAR_FIX, 3000) });
+  // Unlocked ten minutes on, the phone first hands back the fix it kept.
+  await page.render({ fix: fixAtTime(FAR_FIX, 3000) });
+  assert.equal(page.now(), null);
+  await page.render({ fix: fixAtTime(FARTHER_FIX, 603_000) });
+  assert.deepEqual(page.now(), { at: FARTHER_FIX, isOutOfDate: true });
+  // Quiet again, and location off before a sharp fix came. On again far away, a first fix corrects
+  // nothing.
+  await page.render({ fix: { ...fixAtTime(FAR_FIX, 800_000), accuracy: 900 } });
+  await page.render({ fix: null });
+  await page.render({ fix: fixAtTime(FIX, 900_000) });
+  assert.equal(page.now(), null);
+  await page.unmount();
+});
+
+/** Go here as the page wires it (useSearchGoHere), its cards and camera only noted in `log`. */
+async function goHerePage() {
+  const log = [];
+  // As much of a map 800 high as its sheets' raised height is read from (raisedSnapOn).
+  const styles = { getPropertyValue: () => '', fontSize: '16px' };
+  const stands = {
+    getComputedStyle: () => styles,
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+  };
+  const before = Object.fromEntries(Object.keys(stands).map((name) => [name, globalThis[name]]));
+  Object.assign(globalThis, stands);
+  doc.createElement = () => ({ style: {}, remove: noop });
+  const host = { clientHeight: 800, clientWidth: 393, appendChild: noop };
   const page = await rendered(() => {
     const searchPick = useSearchPick();
     const { where, fix, handleWhere } = useCommuterWhere();
     const camera = {
-      root: { current: null },
+      root: { current: host },
       tripDock: { current: null },
       overviewButton: { go: noop },
-      openTrip: ({ id }) => opened.push(id),
+      openTrip: ({ id }) => log.push(`trip ${id}`),
       ride: { resume: noop },
+    };
+    const cards = { snap: 0.45, setIdleSnap: (snap) => log.push(`height ${snap.toFixed(2)}`) };
+    const leaveTrip = () => {
+      log.push('trip left');
+      searchPick.setWay(null);
     };
     const goHere = useSearchGoHere({
       saved: { directions: [{ id: 'd' }] },
       hotspots: { hotspots: [], links: [{ hotspotId: 'h', directionId: 'd', sequence: 0 }] },
-      routeCards: { cards: { setIdleSnap: noop }, camera, searchPick, leaveTrip: noop },
+      routeCards: { cards, camera, searchPick, leaveTrip },
       where: { fix, note: null, turnOn: noop, now: () => where.current },
       notices: { isUnderUpdate: false, isUnderOfflinePill: false },
     });
-    return { goHere, handleWhere };
+    return { goHere, handleWhere, way: searchPick.way };
   }, {});
   const does = (step) => act(async () => step(page.now()));
-  await does(({ handleWhere }) => handleWhere({ at: FIX, accuracyM: 800 }));
-  await does(({ goHere }) => goHere.onOpen());
-  assert.deepEqual(page.now().goHere.start.from, FIX);
-  await does(({ goHere }) => goHere.page.onOpenWay({ option: { direction: { id: 'd' } } }));
-  assert.deepEqual(opened, ['d']);
-  await does(({ handleWhere }) => handleWhere({ at: NEAR_FIX, accuracyM: 10 }));
-  assert.deepEqual(page.now().goHere.start.from, FIX);
+  return {
+    ...page,
+    does,
+    log,
+    told: (at, accuracyM, isAfterQuiet = false) =>
+      does(({ handleWhere }) => handleWhere(at && { at, accuracyM, isAfterQuiet })),
+    opensWay: () =>
+      does(({ goHere }) => goHere.page.onOpenWay({ option: { direction: { id: 'd' } } })),
+    start: () => page.now().goHere.start,
+    unmount: async () => {
+      await page.unmount();
+      Object.assign(globalThis, before);
+      delete doc.createElement;
+    },
+  };
+}
+
+test('the list behind a trip stays planned from where it was as the GPS sharpens', async () => {
+  const page = await goHerePage();
+  await page.told(FIX, 800);
+  await page.does(({ goHere }) => goHere.onOpen());
+  assert.deepEqual(page.start().from, FIX);
+  await page.opensWay();
+  assert.equal(page.log.at(-1), 'trip d');
+  await page.told(NEAR_FIX, 10);
+  assert.deepEqual(page.start().from, FIX);
+  await page.unmount();
+});
+
+test('"Re-plan from here" leaves the trip for the list, raised, from where the commuter is by now', async () => {
+  const page = await goHerePage();
+  await page.told(FIX, 10);
+  await page.does(({ goHere }) => goHere.onOpen());
+  await page.opensWay();
+  await page.told(FAR_FIX, 10);
+  page.log.length = 0;
+  await page.does(({ goHere }) => goHere.trip.onReplan());
+  assert.deepEqual([page.start().from, page.start().replans], [FAR_FIX, 1]);
+  assert.equal(page.now().way, null);
+  // 56 under the top of its 800, as the search is raised.
+  assert.deepEqual(page.log.toSorted(), ['height 0.93', 'trip left']);
+  // Its fix was an old one: put right once, the list in sight.
+  await page.told(FARTHER_FIX, 10, true);
+  assert.deepEqual(page.start().from, FARTHER_FIX);
+  await page.told(null);
+  await page.does(({ goHere }) => goHere.trip.onReplan());
+  assert.deepEqual([page.start().step, page.start().from], ['ask', null]);
   await page.unmount();
 });
 
@@ -619,8 +756,8 @@ test('swapped, the ways and the nearest places are those from the place to the c
     ],
     links: stops.map(({ id }, sequence) => ({ hotspotId: id, directionId: 'd', sequence })),
   };
-  const here = { name: 'Your location', at: north(6000), isYou: true };
-  const planned = async (thereM, isSwapped) => {
+  const you = { name: 'Your location', at: north(6000), isYou: true };
+  const planned = async (thereM, isSwapped, here = you) => {
     const there = { name: 'Asked for', at: north(thereM) };
     const found = await rendered(() => useGoHere({ here, there, isSwapped, count: 0 }, index), {});
     const { shown, nearest, ends } = found.now();
@@ -629,8 +766,12 @@ test('swapped, the ways and the nearest places are those from the place to the c
   };
   const there = { start: north(6000), end: north(0), endName: 'Asked for' };
   assert.deepEqual(await planned(0, false), { ways: 0, nearest: [], ends: there });
-  const back = { start: north(0), end: north(6000), endName: 'your location' };
+  const back = { start: north(0), end: north(6000), endName: 'your location', isToYou: true };
   assert.deepEqual(await planned(0, true), { ways: 1, nearest: [], ends: back });
+  // To a start they picked, it has a name, and can be planned to again from anywhere.
+  const picked = { ...you, name: 'Kanto', isYou: false };
+  const toPicked = { ...back, endName: 'Kanto', isToYou: false };
+  assert.deepEqual((await planned(0, true, picked)).ends, toPicked);
   assert.deepEqual((await planned(-2000, false)).nearest, []);
   assert.deepEqual((await planned(-2000, true)).nearest, ['Aplaya', 'Bayan']);
 });

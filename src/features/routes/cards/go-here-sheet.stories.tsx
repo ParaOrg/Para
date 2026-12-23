@@ -206,25 +206,18 @@ export const SwappedWithWays: Story = {
 };
 
 /**
- * Planned again from a trip on the way back: from where the commuter is, to the place, the swap
- * undone. A new plan, so its first words are said and the focus is on the heading.
+ * Planned again from a trip: from where the commuter is by now, to the same place. A new plan, its
+ * best five alone and the focus on the heading.
  */
 export const Replanned: Story = {
-  args: SwappedWithWays.args,
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
-    await userEvent.click(await sheet.findByRole('button', { name: 'Swap start and destination' }));
-    const names = () =>
-      within(canvasElement)
-        .getAllByRole('definition')
-        .map((name) => name.textContent);
-    await expect(names()).toEqual(['Gateway Mall', 'Your location']);
-    await userEvent.click(await sheet.findByRole('button', { name: /^Jeep · Cubao to Divisoria/ }));
+    await userEvent.click(await sheet.findByRole('button', { name: 'More ways (3)' }));
+    await userEvent.click(sheet.getByRole('button', { name: /^Jeep · Cubao to Taft/ }));
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Re-plan from here' }));
-    await waitFor(() => expect(names()).toEqual(['Your location', 'Gateway Mall']));
-    const heading = sheetOf(canvasElement).getByRole('heading', { name: 'Go here' });
-    await waitFor(() => expect(heading).toHaveFocus());
-    await expect(aloudOf(canvasElement)).toHaveTextContent('No one-ride way there yet');
+    const again = sheetOf(canvasElement);
+    await waitFor(() => expect(again.getAllByRole('listitem')).toHaveLength(5));
+    await waitFor(() => expect(again.getByRole('heading', { name: 'Go here' })).toHaveFocus());
   },
 };
 
@@ -412,6 +405,30 @@ export const ReplannedWithLocationOff: Story = {
     const from = again.getByRole('combobox', { name: 'From' });
     await waitFor(() => expect(from).toHaveFocus());
     await expect(from).toHaveValue('');
+  },
+};
+
+/**
+ * Planned again on the way back to a start they picked: that start is where they are going, so it
+ * is what the new plan goes to.
+ */
+export const ReplannedOnTheWayBack: Story = {
+  args: {
+    place: { name: 'Gateway Mall', at: STORY_FROM },
+    start: { ...LOCATION_OFF, step: 'search' },
+  },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await userEvent.type(sheet.getByRole('combobox', { name: 'From' }), 'españa');
+    await userEvent.click(await sheet.findByRole('option', { name: /^España Blvd – UST/ }));
+    await userEvent.click(sheet.getByRole('button', { name: 'Swap start and destination' }));
+    await userEvent.click(await sheet.findByRole('button', { name: /^Jeep · Cubao to Divisoria/ }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Re-plan from here' }));
+    const again = sheetOf(canvasElement);
+    await userEvent.click(await again.findByRole('button', { name: 'Pick a start instead' }));
+    await expect(again.getByRole('combobox', { name: 'From' })).toHaveValue('');
+    await expect(again.getByText('España Blvd – UST')).toBeVisible();
+    await expect(again.queryByText('Gateway Mall')).toBeNull();
   },
 };
 

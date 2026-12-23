@@ -30,5 +30,6 @@ The Go here trip card and `use-go-here.ts` (tickets 11 and 02).
 2026-12-23: built. What the frame leaves open:
 
 - **Location off** asks (frame 9a) every time, even where the ask was answered earlier this visit: a commuter who picked a start then and now wants to plan "from here" is asked to turn location on, not sent back to a start to pick.
-- **The same To** is the place last planned to: one of the nearest places, where one was tapped in the place's stead. A swap is undone, as the plan is now to the place.
-- **"Where the commuter is now"** is where their dot stands, as "Go here" has it: up to 50 m behind them as they move, and the last fix while the GPS has gone quiet without the browser saying so.
+- **The same To** is where the plan was going: the place, or one of the nearest tapped in its stead; swapped, the start they picked. The swap is undone, as the plan is now to that end.
+- **A way back to where they were** (swapped, with location on) has no row: that end is a point with no name, and the plan would say "Your location" twice. For the owner: what to call it, if the row should be there.
+- **"Where the commuter is now"** is where their dot stands, as "Go here" has it, up to 50 m behind them as they move. A phone that was locked, or gave no fix for more than ten seconds, may still have them where they were before: the plan is made again, once, if the next sure fix is more than 200 m off. Not under an open trip, and never for a ride's own moves. "Go here" does the same.

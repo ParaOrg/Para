@@ -37,7 +37,12 @@ export function useGoHere({ here, there, isSwapped, count }: GoHerePlanned, inde
   return {
     /** The two ends as a way's trip has them (GoHereWay). */
     ends: isSwapped
-      ? { start: there.at, end: from, endName: here.isYou ? YOU_IN_WORDS : here.name }
+      ? {
+          start: there.at,
+          end: from,
+          endName: here.isYou ? YOU_IN_WORDS : here.name,
+          isToYou: here.isYou,
+        }
       : { start: from, end: there.at, endName: there.name },
     ...waysShown(options, isAllShown),
     /** Titles two ways have, shown or not: "More ways" then changes no row's words. */

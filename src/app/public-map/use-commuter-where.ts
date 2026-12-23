@@ -1,12 +1,19 @@
 import { useRef, useState } from 'react';
 
-import { isVague, type CommuterWhere } from '@/features/routes/model/loop-tip';
-import type { LngLat } from '@/shared/utils/geo';
+import { isVague, NEAR_MAX_ACCURACY_M, type CommuterWhere } from '@/features/routes/model/loop-tip';
+import { haversine, type LngLat } from '@/shared/utils/geo';
+
+/** A place told that puts right the one before it, rather than follows the commuter from it. */
+export interface WhereCorrection {
+  at: LngLat;
+  /** The place before was long out of date, however sharp; else it was only vague. */
+  isOutOfDate: boolean;
+}
 
 /** The first fix since location came on, and what has come of it. */
 export interface WhereFix extends CommuterWhere {
-  /** Where the commuter turned out to be as a vague fix sharpened, the last time one did. */
-  sharpenedAt: LngLat | null;
+  /** The last correction of where they are; null with none yet. */
+  correction: WhereCorrection | null;
 }
 
 /**
@@ -15,20 +22,38 @@ export interface WhereFix extends CommuterWhere {
  * trip opens (useLoopTip). A ref, not state: a fix renders nothing here, and only the trip's
  * opening reads it. Each place is handed on to each `onPlace` too (useNearerWay's and
  * useRoutesNear's locate). `fix` is the one piece held as state: the first fix since location
- * came on, null with it off, and where a vague one sharpened, so the page renders on those changes
- * alone (a chip's list near the map's centre sorts again from the commuter, useChipPick; Go here
- * plans again from the sharper place, useGoHereStart).
+ * came on, null with it off, and the last correction, so the page renders on those changes alone (a
+ * chip's list near the map's centre sorts again from the commuter, useChipPick; Go here plans again
+ * from the place put right, useGoHereStart).
+ *
+ * Two things correct a place: a vague fix sharpening, and, once the phone has been quiet, a fix more
+ * than NEAR_MAX_ACCURACY_M from where they were before that. The first after the quiet is often
+ * vague, so it waits for a sharp one, unless the phone had given none before either.
  */
 export function useCommuterWhere(...onPlace: ((at: LngLat | null) => void)[]) {
   const where = useRef<CommuterWhere | null>(null);
+  /** Where they were before the phone went quiet, until a fix says whether they still are. */
+  const beforeQuiet = useRef<CommuterWhere | null>(null);
   const [whereFix, setWhereFix] = useState<WhereFix | null>(null);
+  /** What `at` corrects of the last place told, or null; before that place is let go. */
+  const correctionBy = (at: CommuterWhere): WhereCorrection | null => {
+    const last = where.current;
+    if (at.isAfterQuiet) beforeQuiet.current ??= last;
+    const old = beforeQuiet.current;
+    const isSettled = old !== null && (!isVague(at) || isVague(old));
+    if (isSettled) beforeQuiet.current = null;
+    const isOutOfDate = isSettled && haversine(old.at, at.at) > NEAR_MAX_ACCURACY_M;
+    const isSharpened = last !== null && isVague(last) && !isVague(at);
+    return isOutOfDate || isSharpened ? { at: at.at, isOutOfDate } : null;
+  };
   const handleWhere = (at: CommuterWhere | null) => {
-    const wasVague = where.current !== null && isVague(where.current);
+    const correction = at && correctionBy(at);
     where.current = at;
-    if (!at) setWhereFix(null);
-    else if (wasVague && !isVague(at))
-      setWhereFix((fix) => ({ ...(fix ?? at), sharpenedAt: at.at }));
-    else setWhereFix((fix) => fix ?? { ...at, sharpenedAt: null });
+    if (!at) {
+      beforeQuiet.current = null;
+      setWhereFix(null);
+    } else if (correction) setWhereFix((fix) => ({ ...(fix ?? at), correction }));
+    else setWhereFix((fix) => fix ?? { ...at, correction: null });
     for (const tell of onPlace) tell(at?.at ?? null);
   };
   return { where, fix: whereFix, handleWhere };

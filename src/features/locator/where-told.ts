@@ -1,6 +1,8 @@
 import { NEAR_MAX_ACCURACY_M, type CommuterWhere } from '@/features/routes/model/loop-tip';
 import { haversine } from '@/shared/utils/geo';
 
+import { QUIET_MS, type Fix } from './locator-rules';
+
 /** How far the commuter moves before the page is told again. */
 const WHERE_MOVE_M = 50;
 
@@ -16,3 +18,10 @@ export function shouldTell(last: CommuterWhere | null, next: CommuterWhere): boo
   if (haversine(last.at, next.at) > WHERE_MOVE_M) return true;
   return last.accuracyM > NEAR_MAX_ACCURACY_M && next.accuracyM <= NEAR_MAX_ACCURACY_M;
 }
+
+/**
+ * Whether the phone gave no fix for a while before this one: locked, the page out of sight, or
+ * under cover. By the fixes' own times, as a phone may first hand back an old fix it kept.
+ */
+export const isAfterQuiet = (last: Fix | null, next: Fix): boolean =>
+  last !== null && next.time - last.time > QUIET_MS;

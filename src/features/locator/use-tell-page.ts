@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { CommuterWhere } from '@/features/routes/model/loop-tip';
 
 import type { Fix } from './locator-rules';
-import { shouldTell } from './where-told';
+import { isAfterQuiet, shouldTell } from './where-told';
 
 /** What CommuterLocation tells the page it sits in. */
 interface PageEars {
@@ -21,17 +21,25 @@ interface PageEars {
 export function useTellPage(fix: Fix | null, isOnCommuter: boolean, ears: PageEars) {
   // Told to the page by shouldTell; a fix lost says null, and found again says it afresh.
   const told = useRef<CommuterWhere | null>(null);
+  /** The last fix, told or not. */
+  const heard = useRef<Fix | null>(null);
   const latest = useRef(ears);
   useEffect(() => {
     latest.current = ears;
   });
   useEffect(() => {
+    const last = heard.current;
+    heard.current = fix;
     if (!fix) {
       if (told.current) latest.current.onWhere?.(null);
       told.current = null;
       return;
     }
-    const where = { at: fix.at, accuracyM: fix.accuracy };
+    const where = {
+      at: fix.at,
+      accuracyM: fix.accuracy,
+      isAfterQuiet: isAfterQuiet(last, fix),
+    };
     if (!shouldTell(told.current, where)) return;
     told.current = where;
     latest.current.onWhere?.(where);

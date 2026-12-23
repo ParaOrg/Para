@@ -30,7 +30,8 @@ interface HeldEnds extends Omit<GoHerePlanned, 'here'> {
 /**
  * The place Go here plans to, which way round, and the start picked for it. Held while the sheet is
  * up and nowhere else, so a reload starts from the map. Each re-plan (`replans`, a count) is from
- * the commuter to the same place: whatever start was picked is let go, and a swap undone.
+ * the commuter to where the plan was going: the place, or, swapped, the start picked. The other end
+ * is let go, and the swap undone.
  */
 export function useGoHereEnds(place: PlanEnd, replans: number) {
   const [ends, setEnds] = useState<HeldEnds>({
@@ -42,7 +43,10 @@ export function useGoHereEnds(place: PlanEnd, replans: number) {
   });
   const planAgain = (change: Partial<HeldEnds>) =>
     setEnds({ ...ends, ...change, count: ends.count + 1 });
-  if (replans !== ends.replans) planAgain({ replans, start: null, isSwapped: false });
+  if (replans !== ends.replans) {
+    const there = (ends.isSwapped && ends.start) || ends.there;
+    planAgain({ replans, there, start: null, isSwapped: false });
+  }
   return {
     ...ends,
     swap: () => planAgain({ isSwapped: !ends.isSwapped }),

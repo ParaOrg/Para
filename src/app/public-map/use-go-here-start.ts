@@ -5,11 +5,11 @@ import { isVague, type CommuterWhere } from '@/features/routes/model/loop-tip';
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { SaidNote } from './page-toasts';
-import type { WhereFix } from './use-commuter-where';
+import type { WhereCorrection, WhereFix } from './use-commuter-where';
 
 /** What the start turns on, of where the commuter is (useCommuterWhere, the locator). */
 export interface StartWhere {
-  /** The first fix since location came on, and where a vague one sharpened; null with it off. */
+  /** The first fix since location came on, and the last correction; null with it off. */
   fix: WhereFix | null;
   /** Asks for location, as the locate button does. */
   turnOn: () => void;
@@ -25,9 +25,10 @@ export interface StartWhere {
  * a fix is only slow, the question stands. Each answer brings the sheet back up (`raise`), for
  * what comes next in it.
  *
- * A vague fix is a start as any other is, since some phones never give a better one; it is planned
- * from again, once, where the commuter turns out to be as it sharpens, unless a way was opened by
- * then (`settle`): that ride is the one they are looking at.
+ * A vague fix is a start as any other is, since some phones never give a better one, and so is one
+ * the phone gave before it was locked, which nothing here can tell from a new one. Either is
+ * planned from again, once, where the commuter turns out to be (WhereCorrection), unless a way was
+ * opened by then (`settle`): that ride is the one they are looking at. A ride's own moves are none.
  */
 export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => void) {
   const { fix, note, turnOn } = where;
@@ -36,11 +37,14 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
   const [replans, setReplans] = useState(0);
   // The note standing as "Turn on location" was pressed: only one said after it is its answer.
   const [asked, setAsked] = useState<{ note: SaidNote | null } | null>(null);
-  // Started from a vague fix: which sharpening was the last by then, so only a later one counts.
-  const [vague, setVague] = useState<{ sharpenedAt: LngLat | null } | null>(null);
-  const startFrom = (at: CommuterWhere | null, sharpenedAt: LngLat | null) => {
+  // A start that one correction may still put right: the last there was by then, as only a later one
+  // counts, and whether the start was vague, as a sharp one has nothing to sharpen.
+  const [awaited, setAwaited] = useState<{ last: WhereCorrection | null; isVague: boolean } | null>(
+    null,
+  );
+  const startFrom = (at: CommuterWhere | null, last: WhereCorrection | null) => {
     setFrom(at?.at ?? null);
-    setVague(at && isVague(at) ? { sharpenedAt } : null);
+    setAwaited(at && { last, isVague: isVague(at) });
   };
   const unlocated = hasAnswered ? 'search' : 'ask';
   const step: GoHereStart['step'] = from ? 'known' : unlocated;
@@ -50,9 +54,11 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
     if (fix) startFrom(fix, null);
     if (fix || isRefused) setHasAnswered(true);
   }
-  if (isOpen && vague && fix?.sharpenedAt && fix.sharpenedAt !== vague.sharpenedAt) {
-    setFrom(fix.sharpenedAt);
-    setVague(null);
+  const correction = fix?.correction ?? null;
+  const isNew = awaited !== null && correction !== null && correction !== awaited.last;
+  if (isOpen && isNew && (awaited.isVague || correction.isOutOfDate)) {
+    setFrom(correction.at);
+    setAwaited(null);
   }
   return {
     step,
@@ -60,7 +66,7 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
     replans,
     /** Go here opens: from where the commuter is now, or null with location off. */
     begin: (at: CommuterWhere | null) => {
-      startFrom(at, fix?.sharpenedAt ?? null);
+      startFrom(at, correction);
       setAsked(null);
     },
     /**
@@ -68,13 +74,13 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
      * where they are is what they want now, not a start to pick.
      */
     replan: (at: CommuterWhere | null) => {
-      startFrom(at, fix?.sharpenedAt ?? null);
+      startFrom(at, correction);
       setAsked(null);
       setHasAnswered(at !== null && hasAnswered);
       setReplans(replans + 1);
     },
     /** A way is opened: the start stays as it is from here. */
-    settle: () => setVague(null),
+    settle: () => setAwaited(null),
     onTurnOn: () => {
       setAsked({ note });
       raise();
