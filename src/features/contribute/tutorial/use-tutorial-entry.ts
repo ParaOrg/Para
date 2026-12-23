@@ -3,6 +3,9 @@ import { flushSync } from 'react-dom';
 
 import { TUTORIAL_ENTRY, isTutorialEntry } from './tutorial-entry';
 import type { TutorialDemo } from './tutorial-steps';
+import { useFirstTutorial } from './use-first-tutorial';
+import type { AccountAgreement } from '../consent/use-agreement';
+import type { RecordingState } from '../recorder/recording-state';
 
 export interface TutorialEntry {
   isOpen: boolean;
@@ -20,19 +23,25 @@ export interface TutorialEntry {
   /** Later, Escape or a tap outside: focus goes back to the ?. A stable reference. */
   closeOffer: () => void;
   open: () => void;
+  /** The consent step's Agree, which opens it by itself after a person's first (use-first-tutorial.ts). */
+  agree: AccountAgreement['agree'];
   /** Skip, Escape or Got it. A stable reference. */
   close: () => void;
 }
 
 /**
- * The tutorial, from Record's ?, opened with a history entry of its own so the phone's Back closes
+ * The tutorial, from Record's ? or after a first Agree, opened with a history entry of its own so the phone's Back closes
  * it rather than leaving the page.
  *
  * @param isReadyClear - Ready with no screen of its own over it (page-layout.ts): the tutorial
  *   shows only there. A ride, or the account gate, taking its place ends it, demo and all; so does
  *   a hash move (the browser's Forward onto History, say).
  */
-export function useTutorialEntry(isReadyClear: boolean): TutorialEntry {
+export function useTutorialEntry(
+  isReadyClear: boolean,
+  recording: RecordingState,
+  agreement: AccountAgreement,
+): TutorialEntry {
   const [isOpen, setIsOpen] = useState(false);
   const [demo, setDemo] = useState<TutorialDemo>(null);
   const isShown = isOpen && isReadyClear;
@@ -56,11 +65,12 @@ export function useTutorialEntry(isReadyClear: boolean): TutorialEntry {
     });
     helpButtonRef.current?.focus();
   }, []);
-  const open = () => {
+  const open = useCallback(() => {
     setIsOfferOpen(false);
     window.history.pushState({ [TUTORIAL_ENTRY]: true }, '');
     setIsOpen(true);
-  };
+  }, []);
+  const agree = useFirstTutorial({ agreement, recording, isReadyClear, open });
   // Its own Skip, Escape and Got it take its history entry back off.
   const close = useCallback(() => {
     if (isTutorialEntry(window.history.state)) window.history.back();
@@ -81,6 +91,7 @@ export function useTutorialEntry(isReadyClear: boolean): TutorialEntry {
     openOffer: () => setIsOfferOpen(true),
     closeOffer,
     open,
+    agree,
     close,
   };
 }

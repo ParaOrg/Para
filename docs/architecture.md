@@ -280,6 +280,8 @@ flowchart TD
   features_contribute_toolbar --> shared_utils
   features_contribute_tutorial --> design_system_primitives
   features_contribute_tutorial --> features_contribute_common
+  features_contribute_tutorial --> features_contribute_consent
+  features_contribute_tutorial --> features_contribute_recorder
   features_contribute_tutorial --> features_contribute_screens
   features_contribute_tutorial --> shared_hooks
   features_contribute_tutorial --> shared_utils
@@ -444,7 +446,7 @@ flowchart TD
 | `features/contribute/stop-notes` | `design-system/primitives`, `features/contribute`, `features/contribute/account`, `features/contribute/common`, `features/contribute/map`, `features/contribute/recorder`, `features/contribute/storage`, `features/routes/cards`, `features/routes/geo`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/contribute/storage` | `features/contribute/common`, `features/contribute/consent`, `features/routes/model` |
 | `features/contribute/toolbar` | `features/contribute/common`, `features/contribute/motion`, `features/contribute/native-bridge`, `features/contribute/screens`, `shared/config`, `shared/ui`, `shared/utils` |
-| `features/contribute/tutorial` | `design-system/primitives`, `features/contribute/common`, `features/contribute/screens`, `shared/hooks`, `shared/utils` |
+| `features/contribute/tutorial` | `design-system/primitives`, `features/contribute/common`, `features/contribute/consent`, `features/contribute/recorder`, `features/contribute/screens`, `shared/hooks`, `shared/utils` |
 | `features/contribute/uploads` | `features/contribute/api`, `features/contribute/common`, `features/contribute/consent`, `features/contribute/recorder`, `features/contribute/storage`, `features/routes/model`, `shared/ui`, `shared/utils` |
 | `features/locator` | `design-system/primitives`, `features/routes/map`, `features/routes/model`, `shared/hooks`, `shared/ui`, `shared/utils` |
 | `features/published-map` | `design-system/primitives`, `features/routes/map`, `features/routes/published`, `shared/lib`, `shared/ui`, `shared/utils` |

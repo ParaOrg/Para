@@ -21,9 +21,15 @@ const ENV = {
 };
 /** While true the phone cannot fetch the code that sends a ride, as with no signal. */
 let isSendCodeLost = false;
+/** The same for the tutorial's. */
+let isTutorialLost = false;
 registerHooks({
   resolve(specifier, context, next) {
     if (isSendCodeLost && specifier === './send-recording') throw new Error('Failed to fetch');
+    // Its screen is JSX, which Node cannot read: only whether it can be fetched matters here.
+    if (specifier === './tutorial' && !isTutorialLost) {
+      return { url: 'data:text/javascript,', shortCircuit: true };
+    }
     return next(specifier, context);
   },
   load(url, context, next) {
@@ -126,6 +132,8 @@ const { settleConsent } = await import('../../src/features/contribute/consent/se
 await import('../../src/features/contribute/api/forget-other-accounts.ts');
 const { putRecording } = await import('../../src/features/contribute/storage/recording-store.ts');
 const { useUploads } = await import('../../src/features/contribute/uploads/use-uploads.ts');
+const { useFirstTutorial } =
+  await import('../../src/features/contribute/tutorial/use-first-tutorial.ts');
 const { hasOpenRecording } =
   await import('../../src/features/contribute/storage/open-recording.ts');
 
@@ -672,6 +680,7 @@ test('another’s ride the phone will not save is never shown, holds up Start al
   const { recording, accountGate } = page.host();
   assert.deepEqual([recording.phase, accountGate], ['ready', 'ready'], 'History and Account open');
   assert.equal(recording.problem.id, 'anothers-ride');
+  assert.match(recording.problem.body, /Free some space/, 'the phone refused it: it may be full');
   await page.tap('start');
   assert.deepEqual([page.phase(), rides().length, watches.size], ['ready', 1, 0]);
   assert.equal(page.host().recording.problem.timesAsked, 1, 'and Start says why again');
@@ -866,6 +875,82 @@ test('a send asked for before Para has the agreement waits for it, then goes', a
   consents = [];
   await page.comeBack();
   assert.equal(sent.length, 1);
+});
+
+test('the tutorial opens by itself after a person’s first Agree, once, and never over a ride', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => undefined);
+  let opened = 0;
+  const open = () => (opened += 1);
+  let agree = null;
+  let isReadyClear = true;
+  function Consent() {
+    const { recording, agreement } = useRecorderHost();
+    const isClear = isReadyClear && recording.phase === 'ready' && agreement.state === 'agreed';
+    agree = useFirstTutorial({ agreement, recording, isReadyClear: isClear, open });
+    return null;
+  }
+  const agreed = async () => {
+    await act(async () => agree(NEITHER));
+    await settled();
+    return opened;
+  };
+  /** A page whose person agrees, on a phone with `rows` on Para and `more` on it. */
+  const opensFor = async (rows, more = []) => {
+    kept.clear();
+    phone.clear();
+    opened = 0;
+    consents = rows;
+    for (const recording of more) await putRecording(recording);
+    const page = await openPage(h(Consent));
+    return [await agreed(), page];
+  };
+  const [firstTime, page] = await opensFor([]);
+  assert.equal(firstTime, 1);
+  await page.tap('start');
+  await ride(3);
+  await page.tap('cancel');
+  assert.equal(opened, 1, 'not again after a ride');
+  await page.close();
+  const again = await openPage(h(Consent));
+  assert.equal(opened, 1, 'nor on a reload');
+  await again.close();
+  const others = [
+    ['an older text', [{ ...AGREED_ROW, consent_version: 4 }]],
+    ['withdrawn', [{ ...AGREED_ROW, withdrawn_at: '2026-12-23T01:00:00Z' }]],
+    ['no answer from Para', null],
+    ['rides from before', [], [unowned(1, { owner: ACCOUNT.id })]],
+  ];
+  for (const [name, rows, more] of others) {
+    const [times, theirs] = await opensFor(rows, more);
+    assert.equal(theirs.host().agreement.state, 'agreed', name);
+    assert.equal(times, 0, name);
+    await theirs.close();
+  }
+  // The app's permissions come first; a ride begun before it opened has it never open.
+  isReadyClear = false;
+  const [held, waiting] = await opensFor([]);
+  assert.equal(held, 0);
+  isReadyClear = true;
+  await waiting.showRecord(true);
+  await settled();
+  assert.equal(opened, 1);
+  await waiting.close();
+  isReadyClear = false;
+  const [, riding] = await opensFor([]);
+  await riding.tap('start');
+  await riding.tap('cancel');
+  isReadyClear = true;
+  await riding.showRecord(true);
+  await settled();
+  assert.equal(opened, 0);
+  await riding.close();
+  // Not fetched, Record is as Agree leaves it, and says nothing.
+  isTutorialLost = true;
+  warn.mock.resetCalls();
+  const [lost, record] = await opensFor([]);
+  isTutorialLost = false;
+  assert.deepEqual([lost, record.phase()], [0, 'ready']);
+  assert.equal(warn.mock.callCount(), 1);
 });
 
 test('the consent text, once shown, is not taken away while Para is asked again', async () => {

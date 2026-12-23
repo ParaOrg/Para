@@ -10,7 +10,7 @@ import {
   readAgreement,
   type ConsentChoices,
 } from './agreement';
-import { consentStanding } from './consent-rules';
+import { consentStanding, type ConsentRecord } from './consent-rules';
 import { ACCOUNT_CONSENT_VERSION, CONSENT_VERSION } from './consent-version';
 import { accountKeys } from '../api/account-keys';
 import { canUpload } from '../api/contribute-config';
@@ -38,6 +38,8 @@ export interface AccountAgreement {
   isRecorded: boolean;
   /** Keeps the account's yes, and sends it. Throws if there is no account, or the phone refuses. */
   agree: (choices: ConsentChoices) => void;
+  /** What Para holds: undefined until it answered, null for nothing. */
+  record: ConsentRecord | null | undefined;
   /** Takes that yes off this phone and asks Para again, for an account that withdrew it. */
   forget: () => void;
 }
@@ -93,9 +95,9 @@ export function useAgreement(accountId: string | null): AccountAgreement {
     return () => window.removeEventListener('storage', handleStorage);
   }, [accountId, queryClient]);
 
-  const record = asked.data ?? null;
+  const record = asked.data;
   const kept = accountId === null ? null : readAgreement(CONSENT_VERSION, accountId);
-  const { hasAgreed, isRecorded } = consentStanding(kept, record, CONSENT_VERSION);
+  const { hasAgreed, isRecorded } = consentStanding(kept, record ?? null, CONSENT_VERSION);
   const isChecking = isWaiting && knownFor !== accountId;
   return {
     state: hasAgreed || !canUpload() ? 'agreed' : isChecking ? 'checking' : 'needed',
@@ -118,5 +120,6 @@ export function useAgreement(accountId: string | null): AccountAgreement {
       readAgain();
       void queryClient.resetQueries({ queryKey: accountKeys.consent(accountId) });
     },
+    record,
   };
 }

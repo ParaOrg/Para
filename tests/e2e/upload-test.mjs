@@ -824,6 +824,10 @@ const retryButton = (page, name) =>
   await SCREENS.start(page).waitFor();
   await waitForStatus(page, 'Held back', UPLOADED);
   check(
+    '  no tutorial opens by itself for a person with rides on the phone',
+    (await page.getByRole('dialog').count()) === 0,
+  );
+  check(
     '  Agree gives Start, tells Para the choices as ticked, and the ride goes under its own terms (3)',
     JSON.stringify(fake.consentsGiven) ===
       JSON.stringify([
@@ -936,7 +940,7 @@ const retryButton = (page, name) =>
     .click();
   await logOut(page);
   await signIn(page, 'tester@example.com');
-  await agreeToConsent(page);
+  await agreeToConsent(page, { isFirst: false });
   await waitForStatus(page, 'Of the first', UPLOADED);
   check(
     '  its rider back, and agreed, it goes as theirs',
