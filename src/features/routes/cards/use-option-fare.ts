@@ -16,9 +16,10 @@ const rideKey = ({ direction, boardAt, getOffAt }: OneRideOption): string =>
 /**
  * An option's fare once its direction's full line is read; undefined until then, and while the
  * line fails, asked for again when the connection returns: a blank, never a guess from the
- * overview. The published map's read, so in an effect. A trip's body is asked for with it: it brings what a ride to a hintuan beside the line
- * is measured by (trip-detail.tsx), without which the trip could say another fare. Kept by its ride,
- * not by the option's object: each full line the map reads makes the options anew, the same rides.
+ * overview. The published map's read, so in an effect. A trip's body is asked for with it: it
+ * brings what a ride to a hintuan beside the line is measured by (trip-detail.tsx), without which
+ * the trip could say another fare. Kept by its ride, not by the option's object: each full line the
+ * map reads makes the options anew, the same rides.
  */
 export function useOptionFare(
   option: OneRideOption,

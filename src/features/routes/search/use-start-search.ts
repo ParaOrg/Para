@@ -1,15 +1,17 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 
 import type { CommuterResult } from './commuter-groups';
-import { planEndOf } from './plan-end';
+import { placeSpot } from './place-near';
 import { resultId } from './result-id';
 import { rowStep } from './row-step';
-import type { SearchRow } from './search-rows';
+import { boxToOpen, type SearchRow } from './search-rows';
 import { useCommuterResults } from './use-commuter-results';
 import { usePlaceSearch, type PlaceSearchInputs } from './use-place-search';
 import { useRecentPicks } from './use-recent-picks';
 import { useSearchNotice } from './use-search-notice';
+import type { Hotspot } from '../model/hotspots';
 import type { PlanEnd } from '../model/nearest-para-places';
+import { placeKey } from '../model/places';
 import type { Direction } from '../model/routes';
 
 /** What the start's search looks through: the page's own search's sources, already read or on their way. */
@@ -26,14 +28,19 @@ const NOTHING = () => undefined;
 /** Asked for only with location off. */
 const NOWHERE = () => null;
 
-/** One place: the same Para box, or the same point. */
-const isSamePlace = (one: PlanEnd, other: PlanEnd) =>
-  one.hotspotId === other.hotspotId && one.at[0] === other.at[0] && one.at[1] === other.at[1];
+/** Whether a row is the place planned to: the same Para place, by any of its boxes, or its very point. */
+function isSamePlace(row: SearchRow, there: PlanEnd, hotspots: readonly Hotspot[]): boolean {
+  const box = hotspots.find(({ id }) => id === there.hotspotId);
+  if (row.type === 'place') return !!box && placeKey(boxToOpen(row.match)) === placeKey(box);
+  const [lng, lat] = placeSpot(row).point;
+  return !box && lng === there.at[0] && lat === there.at[1];
+}
 
 /**
  * The search for a place to start from (go-here ticket 10): the page's own search in a second
- * field, over the sources it has already read. The same groups and rows, less the routes; before
- * typing, Recents, less the routes and the place planned to (`there`). A pick is never remembered.
+ * field, over the sources it has already read. The same groups and rows, and before typing
+ * Recents, each less the routes and the place planned to (`there`), which no ride goes to from
+ * itself. A pick is never remembered.
  */
 export function useStartSearch(
   sources: StartSources,
@@ -45,19 +52,24 @@ export function useStartSearch(
   const [activeRecent, setActiveRecent] = useState(-1);
   const { hotspots, directions } = sources;
   const recents = useRecentPicks(hotspots, directions).listed.flatMap(({ recent, row }) =>
-    row.type === 'route' || isSamePlace(planEndOf(row), there) ? [] : [{ recent, row }],
+    row.type === 'route' || isSamePlace(row, there, hotspots) ? [] : [{ recent, row }],
   );
   const found = usePlaceSearch({
     ...sources,
     field: { query, onQueryChange: setQuery },
     whereNow: NOWHERE,
   });
+  // Made anew only with the rows, as the groups are made from them.
+  const rows = useMemo(
+    () => found.rows.filter((row) => !isSamePlace(row, there, hotspots)),
+    [found.rows, there, hotspots],
+  );
   const pick = (result: CommuterResult) => {
     if (result.type !== 'route') onPick(result);
   };
   const results = useCommuterResults({
     query,
-    rows: found.rows,
+    rows,
     isStillLooking: found.isStillLooking,
     hasFailedFor: found.hasFailedFor,
     directions: NO_ROUTES,

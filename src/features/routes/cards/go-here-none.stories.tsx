@@ -7,7 +7,7 @@ import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
 import { nearestParaPlaces, type NearestPlace } from '../model/nearest-para-places';
 
 const [ESPANA, LEGARDA] = nearestParaPlaces(
-  { place: STORY_PLACE, from: STORY_FROM, isFromPlace: false },
+  { place: STORY_PLACE, from: { at: STORY_FROM }, isFromPlace: false },
   NO_WAYS.index,
 );
 const TERMINAL: NearestPlace = {

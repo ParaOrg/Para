@@ -23,7 +23,7 @@ function waysAloud(options: readonly OneRideOption[], isWidened: boolean): strin
 export function useGoHere({ here, there, isSwapped, count }: GoHerePlanned, index: OneRideIndex) {
   const [isAllShown, setIsAllShown] = useState(false);
   const { directions, hotspots, links } = index;
-  const from = here.at;
+  const { at: from, hotspotId } = here;
   // Every direction's hintuans are measured: some milliseconds, kept off each drag of the sheet.
   const { options, isWidened } = useMemo(() => {
     const map = { directions, hotspots, links };
@@ -31,9 +31,9 @@ export function useGoHere({ here, there, isSwapped, count }: GoHerePlanned, inde
   }, [there, from, isSwapped, directions, hotspots, links]);
   const nearest = useMemo(() => {
     if (options.length > 0) return [];
-    const plan = { place: there, from, isFromPlace: isSwapped };
+    const plan = { place: there, from: { at: from, hotspotId }, isFromPlace: isSwapped };
     return nearestParaPlaces(plan, { directions, hotspots, links });
-  }, [options, there, from, isSwapped, directions, hotspots, links]);
+  }, [options, there, from, hotspotId, isSwapped, directions, hotspots, links]);
   return {
     /** The two ends as a way's trip has them (GoHereWay). */
     ends: isSwapped

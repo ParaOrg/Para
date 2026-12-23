@@ -84,7 +84,7 @@ export function CommuterSearch({
             modePicks={saved.modePicks}
             links={hotspots.links}
             whereNow={() => where.now()?.at ?? null}
-            whereFix={where.fix}
+            whereFix={where.fix?.at ?? null}
             location={{ isGranted: isLocationGranted, turnOn: where.turnOn }}
             searchPick={searchPick}
             cardHeight={{ snap: cards.snap, onSnap: cards.setIdleSnap }}

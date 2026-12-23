@@ -385,7 +385,7 @@ test('on the published index, every place offered where no ride goes has a way o
       const place = { name: '', at: point.coordinates, hotspotId: id };
       for (const isFromPlace of [false, true])
         for (const { hotspot, name } of nearestParaPlaces(
-          { place, from: start, isFromPlace },
+          { place, from: { at: start }, isFromPlace },
           index,
         )) {
           const end = hotspot.point.coordinates;
