@@ -127,6 +127,7 @@ Other naming rules:
 - The only extra file-name suffixes allowed are `.stories.tsx` and `.d.ts`. Name everything else by what it is: `route-schema.ts`, `route-keys.ts`. Unit checks live in `tests/unit/*-test.mjs` under Node's test runner with the TypeScript hook; headless suites in `tests/e2e/`. The `.test.ts` suffix is reserved for colocated tests if they are ever adopted. `README.md` and a licence's own file (`OFL.txt`) keep their names, and `database.types.ts` keeps the name Supabase's generator gives it.
 - A file whose only export is a hook is `use-x.ts`. A file that exports a hook beside the rules and constants it reads is named for what it is about (`layers.ts`, `dot-gaze.ts`), not `use-…`.
 - Names use the words in `CONTEXT.md`. Database names (`stop`, `route_variant`) are translated to the glossary's (hotspot, direction) at the `api/` boundary, together with snake_case to camelCase, so neither reaches components.
+- A unit test goes in the file that already covers its subject; a new file needs a new subject. `tests/unit/README.md` says what is worth testing.
 
 ## Components
 
