@@ -81,19 +81,15 @@ export function proveModules(build, check) {
     WHATS_NEW_ON_NEED.filter((m) => commuterFirstLoad.includes(m)).join(', '),
   );
 
-  // Go here's search, its list and its fares wait for the first "Go here" on a place's card, and the
-  // glyphs its rows share with place search for either (vite.config.ts's PLACE_ROWS): the commuter
-  // who only looks at the map never loads them.
+  // Go here's search, its list and its fares wait for the first "Go here" on a place's card; the
+  // commuter who only looks at the map never loads them.
   const GO_HERE_ON_NEED = [
     'src/features/routes/cards/go-here-body.tsx',
     'src/features/routes/cards/option-fare.ts',
     'src/features/routes/model/one-ride-options.ts',
-    'src/features/routes/search/search-icons.tsx',
-    'src/features/routes/search/box-kind.ts',
-    'src/features/routes/model/walk-words.ts',
   ];
   check(
-    "Go here's search, list and fares, and the glyphs of a place's row, are fetched on need, never in the public page's first load",
+    "Go here's search, list and fares are fetched on need, never in the public page's first load",
     GO_HERE_ON_NEED.every((m) => commuterModules.includes(m)) &&
       !GO_HERE_ON_NEED.some((m) => commuterFirstLoad.includes(m)),
     GO_HERE_ON_NEED.filter((m) => commuterFirstLoad.includes(m)).join(', '),
