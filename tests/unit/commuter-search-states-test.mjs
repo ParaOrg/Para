@@ -10,6 +10,7 @@ import { act, createElement as h } from 'react';
 
 import { useLocationOffPill } from '../../src/app/public-map/use-location-off-pill.ts';
 import { useGoHereStart } from '../../src/app/public-map/use-go-here-start.ts';
+import { useGoHereEnds } from '../../src/features/routes/cards/use-go-here-ends.ts';
 import { searchableLandmarks } from '../../src/features/routes/model/landmark-search.ts';
 import { RECENT_PICKS_KEY, recentPickOf } from '../../src/features/routes/search/recent-picks.ts';
 import { planEndOf } from '../../src/features/routes/search/plan-end.ts';
@@ -455,6 +456,39 @@ test('a start is asked about once a visit: answered, the next Go here opens on t
   await start.open(null);
   assert.deepEqual(start.at(), ['search', null]);
   await start.unmount();
+});
+
+test('"Re-plan from here" starts from where the commuter is by now, and with location off asks each time', async () => {
+  const start = await starting();
+  await start.open(null);
+  await start.does(({ onPickStart }) => onPickStart());
+  await start.does(({ replan }) => replan(FIX));
+  assert.deepEqual(start.at(), ['known', FIX], 'the start picked is let go');
+  await start.does(({ replan }) => replan(null));
+  assert.deepEqual(start.at(), ['ask', null], 'never from the position of before');
+  assert.equal(start.now().replans, 2);
+  await start.does(({ onPickStart }) => onPickStart());
+  assert.deepEqual(start.at(), ['search', null]);
+  await start.unmount();
+});
+
+test('a re-plan keeps the place planned to, and lets the start picked and the swap go', async () => {
+  const end = (name) => ({ name, at: POINT });
+  const ends = await rendered(({ replans }) => useGoHereEnds(end('Asked for'), replans), {
+    replans: 3,
+  });
+  const does = (step) => act(async () => step(ends.now()));
+  const held = ({ there, start, isSwapped } = ends.now()) => [there.name, start?.name, isSwapped];
+  assert.deepEqual(held(), ['Asked for', undefined, false]);
+  await does(({ planTo }) => planTo(end('Nearest')));
+  await does(({ planFrom }) => planFrom(end('Picked')));
+  await does(({ swap }) => swap());
+  assert.deepEqual(held(), ['Nearest', 'Picked', true]);
+  const before = ends.now().count;
+  await ends.render({ replans: 4 });
+  assert.deepEqual(held(), ['Nearest', undefined, false]);
+  assert.equal(ends.now().count, before + 1, 'a new plan, said aloud');
+  await ends.unmount();
 });
 
 const ROUTES = [

@@ -29,6 +29,8 @@ export interface GoHereTripProps {
   dockRef?: Ref<HTMLDivElement>;
   /** "Other routes for this ride" and Escape: back to the list, as the back button and Back go. */
   onBack: () => void;
+  /** "Re-plan from here": the list again, from where the commuter is now. */
+  onReplan: () => void;
   /** ✕: Go here closed too, back to the place's card. */
   onClose: () => void;
   /** The card is on the page: the camera takes in the whole trip, clear of it. */
@@ -37,10 +39,10 @@ export interface GoHereTripProps {
 
 /**
  * A way of Go here's, opened (Figma frame 11, 5392:3705): what it is, its signboard and fare, and
- * the three steps there, with the walk to board handed to the phone's own maps app, and the way
- * back to the other ways. The signboard is left out where Para has none, the fare until the full
- * line is read, and for good where it cannot be. A phone's sheet; from `@float:` docked as every
- * trip is.
+ * the three steps there, with the walk to board handed to the phone's own maps app; then the way
+ * back to the other ways, and a new plan from where the commuter is by now. The signboard is left
+ * out where Para has none, the fare until the full line is read, and for good where it cannot be. A
+ * phone's sheet; from `@float:` docked as every trip is.
  */
 export function GoHereTrip({
   way,
@@ -51,6 +53,7 @@ export function GoHereTrip({
   height,
   dockRef,
   onBack,
+  onReplan,
   onClose,
   onShown,
 }: GoHereTripProps) {
@@ -113,6 +116,7 @@ export function GoHereTrip({
           />
         </div>
         <GoHereActionRow label="Other routes for this ride" onPress={onBack} />
+        <GoHereActionRow label="Re-plan from here" onPress={onReplan} />
       </div>
     </BottomSheet>
   );

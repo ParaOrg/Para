@@ -58,6 +58,12 @@ export function useSearchGoHere({
     camera.openTrip(direction);
     camera.ride.resume(direction.id, way.picks);
   };
+  // To the list again, planned from where they are by now; read here, as they may have moved since.
+  const handleReplan = () => {
+    raise();
+    start.replan(where.now()?.at ?? null);
+    leaveTrip();
+  };
   const handleCloseWay = () => {
     leaveTrip();
     searchPick.closeGoHere();
@@ -81,6 +87,7 @@ export function useSearchGoHere({
       height: cards.height,
       dockRef: camera.tripDock,
       onBack: leaveTrip,
+      onReplan: handleReplan,
       onClose: handleCloseWay,
       onShown: camera.overviewButton.go,
     },

@@ -8,11 +8,12 @@ import { EIGHT_WAYS, FAR_WAYS, LONG_WAY, NO_WAYS, NO_WAY_ANYWHERE } from './go-h
 import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
 
 const onOpenWay = fn();
-/** The sheet with the live region the page keeps for it, and a trip's way back over it. */
+/** The sheet with the live region the page keeps for it, and a trip's two ways back to it. */
 function SheetOnMap({ page, isHidden, start, ...rest }: ComponentProps<typeof GoHereSheet>) {
   const [step, setStep] = useState(start.step);
   const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
   const [isTripOver, setIsTripOver] = useState(isHidden);
+  const [replans, setReplans] = useState(start.replans);
   const handleOpenWay: typeof page.onOpenWay = (way) => {
     page.onOpenWay(way);
     setIsTripOver(true);
@@ -21,15 +22,28 @@ function SheetOnMap({ page, isHidden, start, ...rest }: ComponentProps<typeof Go
     <>
       <p ref={setAloudAt} role="status" className="sr-only" />
       {isTripOver && (
-        <button type="button" onClick={() => setIsTripOver(false)}>
-          Back to Go here
-        </button>
+        <>
+          <button type="button" onClick={() => setIsTripOver(false)}>
+            Back to Go here
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setReplans(replans + 1);
+              setStep(start.from ? 'known' : 'ask');
+              setIsTripOver(false);
+            }}
+          >
+            Re-plan from here
+          </button>
+        </>
       )}
       <GoHereSheet
         {...rest}
         start={{
           ...start,
           step,
+          replans,
           onPickStart: () => {
             start.onPickStart();
             setStep('search');
@@ -58,7 +72,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     place: STORY_PLACE,
-    start: { step: 'known', from: STORY_FROM, onTurnOn: fn(), onPickStart: fn() },
+    start: { step: 'known', from: STORY_FROM, replans: 0, onTurnOn: fn(), onPickStart: fn() },
     startSources: startSourcesOf(EIGHT_WAYS.index),
     page: { ...EIGHT_WAYS, onOpenWay },
     aloudAt: null,
@@ -145,7 +159,13 @@ export const BackFromATrip: Story = {
 export const SwappedWithWays: Story = {
   args: {
     place: { name: 'Gateway Mall', at: STORY_FROM },
-    start: { step: 'known', from: STORY_PLACE.at, onTurnOn: fn(), onPickStart: fn() },
+    start: {
+      step: 'known',
+      from: STORY_PLACE.at,
+      replans: 0,
+      onTurnOn: fn(),
+      onPickStart: fn(),
+    },
   },
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
@@ -158,6 +178,29 @@ export const SwappedWithWays: Story = {
     await expect(sheet.getAllByRole('listitem')).toHaveLength(5);
     await expect(aloudOf(canvasElement)).toHaveTextContent('8 ways');
     await expect(swap).toHaveFocus();
+  },
+};
+
+/**
+ * Planned again from a trip on the way back: from where the commuter is, to the place, the swap
+ * undone. A new plan, so its first words are said and the focus is on the heading.
+ */
+export const Replanned: Story = {
+  args: SwappedWithWays.args,
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await userEvent.click(await sheet.findByRole('button', { name: 'Swap start and destination' }));
+    const names = () =>
+      within(canvasElement)
+        .getAllByRole('definition')
+        .map((name) => name.textContent);
+    await expect(names()).toEqual(['Gateway Mall', 'Your location']);
+    await userEvent.click(await sheet.findByRole('button', { name: /^Jeep · Cubao to Divisoria/ }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Re-plan from here' }));
+    await waitFor(() => expect(names()).toEqual(['Your location', 'Gateway Mall']));
+    const heading = sheetOf(canvasElement).getByRole('heading', { name: 'Go here' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    await expect(aloudOf(canvasElement)).toHaveTextContent('No one-ride way there yet');
   },
 };
 
@@ -277,7 +320,7 @@ export const NoneAnywhere: Story = {
   },
 };
 
-const LOCATION_OFF = { from: null, onTurnOn: fn(), onPickStart: fn() };
+const LOCATION_OFF = { from: null, replans: 0, onTurnOn: fn(), onPickStart: fn() };
 /**
  * Location off (frames 9a and 9b): the question first, its heading focused; then a start searched
  * for, the field focused; one picked fills it, and its ways come. ✕ stays with the title.
@@ -305,6 +348,26 @@ export const LocationOff: Story = {
     sheet.getByRole('combobox', { name: 'To' }).focus();
     await userEvent.keyboard('{Escape}');
     await expect(args.onClose).toHaveBeenCalledOnce();
+  },
+};
+
+/** Planned again with location still off: the question again, and the start picked before let go. */
+export const ReplannedWithLocationOff: Story = {
+  args: { start: { ...LOCATION_OFF, step: 'search' } },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await userEvent.type(sheet.getByRole('combobox', { name: 'From' }), 'cubao');
+    await userEvent.click(await sheet.findByRole('option', { name: /^Aurora Blvd – Cubao/ }));
+    await userEvent.click((await sheet.findAllByRole('button', { name: /^Jeep/ }))[0]);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Re-plan from here' }));
+    const again = sheetOf(canvasElement);
+    await waitFor(() =>
+      expect(again.getByRole('heading', { name: 'Start from where you are?' })).toHaveFocus(),
+    );
+    await userEvent.click(again.getByRole('button', { name: 'Pick a start instead' }));
+    const from = again.getByRole('combobox', { name: 'From' });
+    await waitFor(() => expect(from).toHaveFocus());
+    await expect(from).toHaveValue('');
   },
 };
 

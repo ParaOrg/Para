@@ -7,8 +7,7 @@ import { FromToBox } from './from-to-box';
 import type { GoHereBodyProps } from './go-here-body';
 import { GoHereBody } from './go-here-lazy';
 import { STILL_LOADING } from './still-loading';
-import { useGoHereEnds, type CommuterEnd } from './use-go-here-ends';
-import type { PlanEnd } from '../model/nearest-para-places';
+import type { CommuterEnd, useGoHereEnds } from './use-go-here-ends';
 import type { StartSources } from '../search/use-start-search';
 
 /** The commuter's end of the plan, as the box calls it. */
@@ -28,8 +27,9 @@ function SlowLine() {
 }
 
 export interface GoHerePlanProps extends Pick<GoHereBodyProps, 'page' | 'aloudAt'> {
-  place: PlanEnd;
-  /** Where the commuter was as "Go here" was pressed; null with location off: they pick a start. */
+  /** Its two ends, held by the sheet, so they last while its question stands in this one's place. */
+  ends: ReturnType<typeof useGoHereEnds>;
+  /** Where the commuter was as this was planned; null with location off: they pick a start. */
   from: LngLat | null;
   /** What a start is searched in. */
   startSources: StartSources;
@@ -44,17 +44,15 @@ export interface GoHerePlanProps extends Pick<GoHereBodyProps, 'page' | 'aloudAt
  * two ends (GoHereBody), fetched with the first plan.
  */
 export function GoHerePlan(props: GoHerePlanProps) {
-  const { place, from, page, startSources, aloudAt, onFocusHeading, onClose } = props;
-  const { plan, swap, planTo, planAgain } = useGoHereEnds(place);
-  const [start, setStart] = useState<PlanEnd | null>(null);
+  const { ends, from, page, startSources, aloudAt, onFocusHeading, onClose } = props;
+  const { there, isSwapped, start, count, swap, planTo, planFrom } = ends;
   const picked = start && { ...start, isYou: false };
   const here: CommuterEnd | null = from ? { name: YOU, at: from, isYou: true } : picked;
-  const { there, isSwapped, count } = plan;
   const ways = here && (
     <Suspense fallback={<SlowLine />}>
       <GoHereBody
         key={count}
-        plan={{ ...plan, here }}
+        plan={{ here, there, isSwapped, count }}
         page={page}
         aloudAt={aloudAt}
         onPlanTo={(next) => {
@@ -76,8 +74,7 @@ export function GoHerePlan(props: GoHerePlanProps) {
         onStart={(next) => {
           // Off the field, so a phone's keyboard goes and the ways are in sight.
           onFocusHeading();
-          setStart(next);
-          planAgain();
+          planFrom(next);
         }}
         onClose={onClose}
       >

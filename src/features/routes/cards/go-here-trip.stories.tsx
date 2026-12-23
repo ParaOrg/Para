@@ -46,6 +46,7 @@ const meta = {
     sheet: { shape: { ...ROUTE_SHEET_SHAPE, isMaxFull: false, stripPx: 84 }, closesOnPull: false },
     height: { snap: 0.45, onSnap: fn() },
     onBack: fn(),
+    onReplan: fn(),
     onClose: fn(),
     onShown: fn(),
   },
@@ -66,7 +67,8 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * Three steps in a list, the walks said in words, and the fare its row had. ✕ closes Go here;
- * "Other routes for this ride" goes back to its list, as Escape does.
+ * "Other routes for this ride" goes back to its list, as Escape does, and
+ * "Re-plan from here" makes it again.
  */
 export const JeepTrip: Story = {
   play: async ({ args, canvasElement }) => {
@@ -90,6 +92,8 @@ export const JeepTrip: Story = {
     await expect(args.onClose).toHaveBeenCalledOnce();
     await userEvent.click(canvas.getByRole('button', { name: 'Other routes for this ride' }));
     await expect(args.onBack).toHaveBeenCalledOnce();
+    await userEvent.click(canvas.getByRole('button', { name: 'Re-plan from here' }));
+    await expect(args.onReplan).toHaveBeenCalledOnce();
     await userEvent.keyboard('{Escape}');
     await expect(args.onBack).toHaveBeenCalledTimes(2);
     await expect(args.onClose).toHaveBeenCalledOnce();

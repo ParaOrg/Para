@@ -5,6 +5,8 @@ import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 import { GoHerePlan, type GoHerePlanProps } from './go-here-plan';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
 import { StartFromAsk } from './start-from-ask';
+import { useGoHereEnds } from './use-go-here-ends';
+import type { PlanEnd } from '../model/nearest-para-places';
 import { CrossIcon } from '../search/cross-icon';
 
 /** Where Go here starts from, and what answers its question with location off. */
@@ -13,11 +15,15 @@ export interface GoHereStart {
   step: 'ask' | 'search' | 'known';
   /** Where the commuter was as "Go here" was pressed, or as location came on; null until then. */
   from: GoHerePlanProps['from'];
+  /** How many times "Re-plan from here" was pressed: each starts the plan again (useGoHereEnds). */
+  replans: number;
   onTurnOn: () => void;
   onPickStart: () => void;
 }
 
-interface GoHereSheetProps extends Omit<GoHerePlanProps, 'from' | 'onFocusHeading'> {
+interface GoHereSheetProps extends Omit<GoHerePlanProps, 'ends' | 'from' | 'onFocusHeading'> {
+  /** The place asked for. */
+  place: PlanEnd;
   start: GoHereStart;
   /** Behind the trip a way opened: kept as it was left, for the trip's way back. */
   isHidden: boolean;
@@ -31,11 +37,19 @@ interface GoHereSheetProps extends Omit<GoHerePlanProps, 'from' | 'onFocusHeadin
  * "Go here", over the map in the place card's stead (Figma frame 8, 5386:3034): every way there on
  * one ride; with location off, first where to start from (StartFromAsk, frame 9a, which draws no
  * title and no ✕). The focus goes to its heading as it opens, or to the start's field, and back to
- * the way a trip was opened from as that trip is left. A phone's sheet; from `@float:` docked as
- * the place's card is.
+ * the way a trip was opened from as that trip is left; left to plan again, the sheet is a new one,
+ * at its top. A phone's sheet; from `@float:` docked as the place's card is.
  */
-export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHereSheetProps) {
-  const { step, from, onTurnOn, onPickStart } = start;
+export function GoHereSheet({
+  place,
+  start,
+  isHidden,
+  onClose,
+  height,
+  ...plan
+}: GoHereSheetProps) {
+  const { step, from, replans, onTurnOn, onPickStart } = start;
+  const ends = useGoHereEnds(place, replans);
   const heading = useRef<HTMLHeadingElement>(null);
   const openedFrom = useRef<HTMLElement | null>(null);
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
@@ -61,6 +75,7 @@ export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHer
   return (
     <div role="presentation" className="contents" onKeyDown={handleKeyDown}>
       <BottomSheet
+        key={replans}
         testId="card"
         label="Go here"
         onClose={onClose}
@@ -103,7 +118,13 @@ export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHer
           {step === 'ask' ? (
             <StartFromAsk headingRef={heading} onTurnOn={onTurnOn} onPickStart={onPickStart} />
           ) : (
-            <GoHerePlan {...plan} from={from} onFocusHeading={focusHeading} onClose={onClose} />
+            <GoHerePlan
+              {...plan}
+              ends={ends}
+              from={from}
+              onFocusHeading={focusHeading}
+              onClose={onClose}
+            />
           )}
         </div>
       </BottomSheet>
