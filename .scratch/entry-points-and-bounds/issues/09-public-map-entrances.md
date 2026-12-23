@@ -1,6 +1,6 @@
 # 09: Public map: the entrances
 
-Status: needs-info
+Status: built by the pull request from `claude/entry-points-public-map`, 2026-12-23
 Type: task
 Blocked by: 04; the owner's design (spec, section f, 1 and 2)
 

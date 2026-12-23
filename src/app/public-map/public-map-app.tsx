@@ -22,7 +22,6 @@ import { openingView } from '@/features/routes/map/opening-view';
 import { useFacingRoutes, useHotspotBoxesCloseIn } from '@/features/routes/map/resting-map';
 import { RouteCardLayer } from '@/features/routes/map/route-card-layer';
 import { followTrackpadWheel } from '@/features/routes/map/trackpad-wheel';
-import { useFootbridges } from '@/features/routes/map/use-footbridges';
 import { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { fetchLine } from '@/features/routes/published/fetch-line';
@@ -61,6 +60,7 @@ import type { PublicMapCredits } from './use-public-map-credits';
 import { usePublicRouteCards } from './use-public-route-cards';
 import { isGhostOut, useRoutesNear } from './use-routes-near';
 import { useSearchField } from './use-search-field';
+import { useStreetDetail } from './use-street-detail';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
 
 interface PublicMapAppProps {
@@ -138,7 +138,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
   useEffect(() => (map ? followTrackpadWheel(map) : undefined), [map]); // Apple Maps' trackpad.
   const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
-  useFootbridges(map); // From street level in, fetched when first reached (.scratch/footbridges).
+  useStreetDetail(map, hotspots.hotspots, saved.selected); // Footbridges, stations' entrances.
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
   const isUnderOfflinePill = offline || age.stale; // One pill says either (Notices).
   const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
