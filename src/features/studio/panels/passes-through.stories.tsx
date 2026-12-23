@@ -89,6 +89,16 @@ export const Empty: Story = {
   },
 };
 
+/** Routes pass, but its bound has every one skip it: the bound's own list says so, and nothing here says none pass. */
+export const EverySkipped: Story = {
+  args: { groups: [], isEverySkipped: true },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).queryByText(/No saved route passes under this outline yet/),
+    ).toBeNull();
+  },
+};
+
 /**
  * A plain hintuan, with the choice to mark it an EDSA Carousel station: ticked, only the Carousel's
  * routes of the lines pass under it (servedBy); a road route passing it still lists it.

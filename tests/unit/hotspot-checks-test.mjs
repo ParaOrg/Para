@@ -8,6 +8,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  directionWords,
+  lostWords,
+  skippedWords,
+  unclearWords,
+  unusedWords,
+} from '../../src/features/studio/panels/bound-words.ts';
+import {
   groupBySignboard,
   hotspotRefusal,
   knownInformalNames,
@@ -140,4 +147,35 @@ test("the route's new-place form takes a terminal at a place that stands, not a 
   // A name of its own is no place yet, whatever its kind.
   const ilalim = { name: 'Aurora Ilalim', informal: '', kind: 'hintuan' };
   assert.equal(newPlaceRefusal(hotspots, ilalim), null);
+});
+
+// ---------------------------------------------------------------- what the panel says of a box's bound (Figma 5422:3363)
+
+/** A direction with its route's mode and the names of its two ends. */
+const ridden = (over = {}) => ({
+  id: 'd',
+  routeId: 'r',
+  name: null,
+  reversed: false,
+  route: {
+    name: 'Lagro – Philcoa',
+    mode: 'jeepney',
+    headTerminal: 'Lagro',
+    tailTerminal: 'Philcoa',
+  },
+  ...over,
+});
+
+test("a bound's words: the directions by mode and ends, one or many, and a box with no name yet", () => {
+  assert.equal(directionWords(ridden()), 'Jeepney · Lagro to Philcoa');
+  assert.equal(directionWords(ridden({ reversed: true })), 'Jeepney · Philcoa to Lagro');
+  assert.equal(skippedWords(3), 'Skipped, going the other way · 3');
+  assert.equal(lostWords(3, 'Lagro'), '3 directions will no longer stop at Lagro.');
+  assert.equal(lostWords(1, 'Lagro'), '1 direction will no longer stop at Lagro.');
+  assert.equal(lostWords(1, '  '), '1 direction will no longer stop at this hintuan.');
+  assert.equal(unusedWords('Eastbound'), 'No saved route goes Eastbound past this box.');
+  assert.equal(
+    unclearWords(ridden()),
+    'Kept: Jeepney · Lagro to Philcoa. The road runs across this bound, so the way is unclear.',
+  );
 });

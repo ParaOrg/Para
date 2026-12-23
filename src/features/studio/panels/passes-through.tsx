@@ -12,6 +12,8 @@ interface PassesThroughProps {
   station?: string | null;
   /** Marks it an EDSA Carousel station or not; absent, no such choice is shown. */
   onStationChange?: (line: string | null) => void;
+  /** Routes pass, but the box's bound has every one skip it: none is listed, and none is said to be missing. */
+  isEverySkipped?: boolean;
 }
 
 /** The word a direction that runs beside the box carries, in the panel's secondary words' style. */
@@ -31,6 +33,7 @@ export function PassesThrough({
   besideIds = new Set(),
   station = null,
   onStationChange,
+  isEverySkipped = false,
 }: PassesThroughProps) {
   return (
     <div className="mt-4">
@@ -39,12 +42,13 @@ export function PassesThrough({
         Passes through{' '}
         <span className="font-normal text-neutral-400">— decided by the outline</span>
       </p>
-      {groups.length === 0 ? (
+      {groups.length === 0 && !isEverySkipped && (
         <p className="mt-2 text-sm text-neutral-500">
           No saved route passes under this outline yet. It will pick up routes drawn through it
           later.
         </p>
-      ) : (
+      )}
+      {groups.length > 0 && (
         <ul className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1 text-sm">
           {groups.map((g) => {
             const isAllBeside = g.directions.every((v) => besideIds.has(v.id));

@@ -10,8 +10,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
+import { boundPreview } from '../../src/features/studio/data/bound-preview.ts';
 import { hotspotColumns, hotspotLinks } from '../../src/features/studio/data/hotspot-save-input.ts';
 import { owedLinks, placeToCheck } from '../../src/features/studio/data/place-links.ts';
+import { takesBound } from '../../src/features/studio/data/takes-bound.ts';
 
 const ring = [
   [121.04, 14.7],
@@ -389,4 +391,106 @@ test("another box's link to a route not on the map now is kept", () => {
   const [owed] = owedLinks([underpass], bounded, BOTH_WAYS, saved);
   assert.deepEqual(idsOf(owed.links), ['south', 'taken-down']);
   assert.equal(owed.links.find((l) => l.directionId === 'taken-down').sequence, 7);
+});
+
+// ---------------------------------------------------------------- what the panel says of a bound, before its save
+
+/** The panel's preview of `id` with its bound among `hotspots`, and the links a save of it writes. */
+const previewOf = (id, hotspots, lines = BOTH_WAYS) => {
+  const hotspot = hotspots.find((h) => h.id === id);
+  const ring = hotspotRing(hotspot);
+  const { name, informal, bound } = hotspot;
+  const linked = (saidBound) =>
+    hotspotLinks(
+      { ...input, hotspotId: id, name, informal: informal ?? '', directions: lines, hotspots },
+      ring,
+      null,
+      saidBound,
+    ).map((l) => l.directionId);
+  const stopping = new Set(linked(bound));
+  const preview = boundPreview(
+    { ring, line: null, bound, box: hotspot, hotspots },
+    lines,
+    stopping,
+  );
+  const ids = (rows) => rows.map((v) => v.id).sort();
+  return {
+    stopping: [...stopping].sort(),
+    withNone: linked(null).sort(),
+    skipped: ids(preview.skipped),
+    lost: ids(preview.lost),
+    unclear: ids(preview.unclear),
+    isUnused: preview.isUnused,
+  };
+};
+
+test('the preview skips exactly the directions its save leaves out, whichever the bound', () => {
+  for (const bound of ['Northbound', 'Southbound', 'Eastbound', 'Westbound']) {
+    const { stopping, skipped, withNone } = previewOf('Philcoa', placeOf(bound));
+    assert.deepEqual([...stopping, ...skipped].sort(), withNone, bound);
+  }
+  assert.deepEqual(previewOf('Philcoa', placeOf('Northbound')).skipped, ['south']);
+});
+
+test('a skipped direction is lost only where no other box of the place takes it', () => {
+  const place = placeOf('Northbound');
+  // "Underpass" stands beside the road, on the right going south: its links gain the direction.
+  assert.deepEqual(previewOf('Philcoa', place).lost, []);
+  assert.deepEqual(linkedTo(savedLinks(place), 'Underpass'), ['south']);
+  const alone = place.filter((h) => h.id !== 'Underpass');
+  assert.deepEqual(previewOf('Philcoa', alone).lost, ['south']);
+  // Another place's box is no stop of this one.
+  const apart = [...alone, box('Underpass', [-20, 0], { informal: 'Quezon Memorial' })];
+  assert.deepEqual(previewOf('Philcoa', apart).lost, ['south']);
+  // Nor is one the direction skips too.
+  const both = [...alone, box('Overpass', [0, 40], { bound: 'Northbound' })];
+  assert.deepEqual(previewOf('Philcoa', both).lost, ['south']);
+  // The direction's own end is a stop of its place, whichever way it goes there.
+  const ending = [NORTH_END, { ...SOUTH_END, informal: 'Philcoa' }, alone[2]];
+  assert.deepEqual(previewOf('Philcoa', ending).lost, []);
+});
+
+test('a road across the bound keeps every direction, each said to be unclear, and none goes its way', () => {
+  const across = { skipped: [], lost: [], unclear: ['north', 'south'], isUnused: true };
+  const { stopping, withNone, ...said } = previewOf('Philcoa', placeOf('Eastbound'));
+  assert.deepEqual(stopping, withNone);
+  assert.deepEqual(said, across);
+});
+
+test('beside the road too: kept because its way is unclear, or because it goes the box’s way', () => {
+  const beside = (bound) => [NORTH_END, SOUTH_END, box('Underpass', [-20, 0], { bound })];
+  const south = previewOf('Underpass', beside('Southbound'));
+  assert.deepEqual([south.stopping, south.unclear, south.isUnused], [['south'], [], false]);
+  const east = previewOf('Underpass', beside('Eastbound'));
+  assert.deepEqual([east.stopping, east.unclear, east.isUnused], [['south'], ['south'], true]);
+  const north = previewOf('Underpass', beside('Northbound'));
+  assert.deepEqual([north.stopping, north.skipped, north.isUnused], [[], ['south'], true]);
+});
+
+test('a direction’s own end stays its stop, neither skipped nor said to be unclear', () => {
+  for (const bound of ['Northbound', 'Eastbound']) {
+    const ends = [NORTH_END, { ...SOUTH_END, kind: 'hintuan', bound }];
+    const { stopping, skipped, unclear } = previewOf('south-end', ends);
+    assert.deepEqual([stopping, skipped, unclear], [['north', 'south'], [], []], bound);
+  }
+});
+
+test('with no route by the box, no route goes its way', () => {
+  const { stopping, withNone, ...said } = previewOf('Philcoa', placeOf('Northbound'), []);
+  assert.deepEqual([stopping, withNone], [[], []]);
+  assert.deepEqual(said, { skipped: [], lost: [], unclear: [], isUnused: true });
+});
+
+test('a bound is offered on a hintuan of the road, not on a station of a train, the ferry or MRT-7', () => {
+  assert.equal(takesBound('hintuan', null, null), true);
+  assert.equal(takesBound('hintuan', 'EDSA-C', null), true);
+  assert.equal(takesBound('terminal', null, null), false);
+  for (const line of ['LRT-1', 'LRT-2', 'MRT-3', 'PRFS'])
+    assert.equal(takesBound('hintuan', line, { line, note: null }), false, line);
+  // MRT-7 does not run yet, so its stations hold no line: their import's note tells them.
+  const station = (note) => takesBound('hintuan', null, { line: null, note });
+  assert.equal(station('OpenStreetMap way/1234, its outline as mapped, 2026-10-14'), false);
+  assert.equal(station('OpenStreetMap relation/99'), false);
+  assert.equal(station(null), true);
+  assert.equal(station('Beside the OpenStreetMap way/1234 footbridge'), true);
 });

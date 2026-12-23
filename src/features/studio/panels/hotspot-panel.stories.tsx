@@ -102,6 +102,48 @@ type Story = StoryObj<typeof meta>;
 /** A new hintuan. The name is what is on the ground; the informal name is what people say, offered from the ones in use. */
 export const NewHintuan: Story = {};
 
+/** A saved hintuan with a bound: its choice as saved, and None again leaves nothing said of it. */
+export const EditBoundHintuan: Story = {
+  args: {
+    draw: outline('hintuan', 's-malaria'),
+    existing: { ...hotspots[2], bound: 'Northbound' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('radio', { name: 'Northbound' })).toBeChecked();
+    await expect(
+      await canvas.findByText('No saved route goes Northbound past this box.'),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('radio', { name: 'None' }));
+    await expect(canvas.queryByText(/No saved route goes/)).toBeNull();
+  },
+};
+
+/** A train's station serves both ways: no choice of a bound. */
+export const TrainStation: Story = {
+  args: {
+    draw: outline('hintuan', 's-boni'),
+    existing: { ...hotspot('s-boni', 'MRT-3 Boni Station', 'hintuan'), line: 'MRT-3' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('radio')).toBeNull();
+  },
+};
+
+/** An MRT-7 station, its line not running yet and so not named: told by its import's note, it has none either. */
+export const PlannedStation: Story = {
+  args: {
+    draw: outline('hintuan', 's-tandang-sora'),
+    existing: {
+      ...hotspot('s-tandang-sora', 'Tandang Sora Station', 'hintuan'),
+      note: 'OpenStreetMap way/1234',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('radio')).toBeNull();
+  },
+};
+
 /** A new terminal: the same two names, and the routes that stage here to tick. */
 export const NewTerminal: Story = {
   args: { draw: outline('terminal') },

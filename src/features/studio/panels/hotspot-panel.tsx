@@ -1,5 +1,6 @@
 import { useId, type FormEvent } from 'react';
 
+import { BoxBoundField } from './box-bound-field';
 import { DraftAlert } from './draft-alert';
 import { HotspotInformation } from './hotspot-information';
 import { LineDetail } from './line-detail';
@@ -23,8 +24,8 @@ interface HotspotPanelProps extends HotspotFormOptions {
 /**
  * A hotspot's sidebar: beside the map on a computer the whole time its outline is drawn, over it
  * at Done on a phone, as a route's is (SavePanel), wrapped by the caller in SaveBesideFrame or
- * SaveSheetFrame. Its Information, then what it links, then its Line detail and the same footer.
- * Name is the only required field.
+ * SaveSheetFrame. Its Information, which way a hintuan serves (BoxBoundField), then what it links,
+ * then its Line detail and the same footer. Name is the only required field.
  *
  * Terminal: a checklist of every direction, pre-ticked with the ones that
  * start inside the outline; the owner decides (TerminalChecklist). Hintuan:
@@ -77,6 +78,8 @@ export function HotspotPanel({
           isBeside={isBeside}
           {...form.names}
         />
+
+        {form.boxBound && <BoxBoundField {...form.boxBound} />}
 
         {kind === 'terminal' ? (
           <TerminalChecklist {...form.checklist} />

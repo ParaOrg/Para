@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 
-import type { HotspotRow } from '@/features/routes/model/hotspots';
+import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots';
 import { isLoop, type DirectionRow } from '@/features/routes/model/routes';
 
 import { groupBySignboard } from './hotspot-checks';
 import type { SaveIntent } from './save-intent';
+import { useBoxBound } from './use-box-bound';
 import { useHintuanLinks } from './use-hintuan-links';
 import { useHotspotNames } from './use-hotspot-names';
 import { useHotspotSave } from './use-hotspot-save';
@@ -64,9 +65,14 @@ export function useHotspotForm({
   const lines = lined ?? directions;
 
   const [station, setStation] = useState(existing?.line ?? null);
-  const bound = existing?.bound;
-  const links = { ring, lines, station, bound, hotspotId, name, informal, hotspots };
-  const { groups: hintuanGroups, besideIds } = useHintuanLinks(links);
+  const { bound, toSave: boundToSave, choice } = useBoxBound(kind, station, existing);
+  const areLinesRead = lined !== null;
+  const box = { ring, station, bound, hotspotId, name, informal };
+  const {
+    groups: hintuanGroups,
+    besideIds,
+    preview,
+  } = useHintuanLinks({ ...box, lines, areLinesRead, hotspots });
 
   const { ticked, toggle } = useTerminalTicks({ kind, ring, existing, existingLinks, lined });
   // An ikot links the terminals on it by itself (terminalLinks), so it is not a choice here.
@@ -74,7 +80,7 @@ export function useHotspotForm({
 
   // What Exit would lose: the outline or a field changed since the sidebar opened. Whether the
   // outline is as it opened is the caller's (isPublished): the form starts again on a read.
-  const fields = JSON.stringify([name, informal, station, [...ticked].sort()]);
+  const fields = JSON.stringify([name, informal, station, bound, [...ticked].sort()]);
   const outline = JSON.stringify(ring);
   const [opened] = useState({ fields, outline });
   const isChanged = fields !== opened.fields || outline !== opened.outline;
@@ -93,6 +99,7 @@ export function useHotspotForm({
         directionIds: kind === 'terminal' ? [...ticked] : undefined,
         directions: lines,
         line: station,
+        bound: boundToSave,
       },
       intent,
     );
@@ -115,9 +122,17 @@ export function useHotspotForm({
     kind,
     names,
     checklist: { groups, ticked, onToggle: toggle },
-    passes: { groups: hintuanGroups, besideIds, station, onStationChange: setStation },
+    /** The bound's control, and what the bound chosen does; null on a box that takes none. */
+    boxBound: choice && { ...choice, preview, place: hotspotLabel(box) },
+    passes: {
+      groups: hintuanGroups,
+      besideIds,
+      station,
+      onStationChange: setStation,
+      isEverySkipped: hintuanGroups.length === 0 && !!preview && preview.skipped.length > 0,
+    },
     /** Whether the lines the outline reaches are in: until then a save can't say what it links. */
-    areLinesRead: lined !== null,
+    areLinesRead,
     corners: ring.length,
     isChanged,
     status,
