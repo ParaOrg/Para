@@ -4,7 +4,10 @@ import { useConsentChoicesMutation } from '../api/use-consent-choices-mutation';
 import type { ConsentChoices } from '../consent/agreement';
 
 interface HeldChoices {
-  /** What each box shows: as it was tapped until Para has answered for it, then what Para has. */
+  /**
+   * What each box shows: as it was tapped until Para has answered for it, then what Para has. With
+   * no answer it stays until Para has been asked again, beside `error`: the change may be there.
+   */
   choices: ConsentChoices;
   /** Why the last change was not taken, or null. */
   error: Error | null;
@@ -15,14 +18,18 @@ interface HeldChoices {
 
 /** One box, with a request of its own, so a refusal of one is not lost when the other is tapped. */
 function useHeldBox(accountId: string) {
-  const { mutate, variables, isPending, isSuccess, error } = useConsentChoicesMutation(accountId);
   const [tapped, setTapped] = useState<Partial<ConsentChoices> | null>(null);
+  const { mutate, variables, isPending, isSuccess, error } = useConsentChoicesMutation(
+    accountId,
+    (change) => setTapped((last) => (last === change ? null : last)),
+  );
   // Drawn from the tap itself: news of its request comes a moment later, and a box drawn between
   // the two as Para has it would go back and forth.
-  const isHeld = tapped !== null && (variables !== tapped || isPending);
+  const isWaiting = tapped !== null && (variables !== tapped || isPending);
+  const isHeld = isWaiting || error !== null;
   return {
     held: isHeld ? tapped : null,
-    error: isHeld ? null : error,
+    error: isWaiting ? null : error,
     isSaved: !isHeld && isSuccess,
     change: (change: Partial<ConsentChoices>) => {
       setTapped(change);

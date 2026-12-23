@@ -23,7 +23,8 @@ export function useWithdrawConsentMutation(accountId: string) {
     onError: (error, shouldDeleteRides, askedFor = accountId) => {
       // Asked and unanswered, they may be gone all the same.
       if (shouldDeleteRides && !(error instanceof ConsentNotAskedError)) handleRidesGone();
-      return queryClient.invalidateQueries({ queryKey: accountKeys.consent(askedFor) });
+      // Not waited for: the screen says at once that there was no answer.
+      void queryClient.invalidateQueries({ queryKey: accountKeys.consent(askedFor) });
     },
     networkMode: 'always',
   });

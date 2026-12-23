@@ -30,6 +30,12 @@ const isDeletedForGood = (upload: Upload): boolean =>
 const isSentBy = (upload: Upload, accountId: string): boolean =>
   upload?.state === 'uploaded' && upload.by === accountId;
 
+/** The rides on this phone that Para may hold as `accountId`'s: made under it, or sent by it. */
+export async function ridesOf(accountId: string): Promise<Recording[]> {
+  const all = await loadRecordings();
+  return all.filter(({ owner, upload }) => owner === accountId || isSentBy(upload, accountId));
+}
+
 /**
  * Notes that `accountId` sent each of its rides Para lists in `listed` as its own, where the phone
  * does not say so: one sent before signing up keeps the name it went under, and one whose answer

@@ -969,9 +969,9 @@ const retryButton = (page, name) =>
   await page.getByRole('checkbox', { name: /sell or license/ }).check();
   await page.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
   check(
-    'a free choice changed on Your agreement is told to Para as ticked',
+    'a free choice changed on Your agreement is told to Para as ticked, and the other not at all',
     JSON.stringify(fake.consentChanges) ===
-      JSON.stringify([['set_consent_choices', { may_sell: true, may_train: false }]]),
+      JSON.stringify([['set_consent_choices', { may_sell: true }]]),
     JSON.stringify(fake.consentChanges),
   );
   fake.consentChanges.length = 0;

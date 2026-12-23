@@ -757,8 +757,11 @@ export async function fakeContributions(page) {
       const isEditor = fake.users.get(user ?? '')?.isEditor === true;
       const columns = (url.searchParams.get('select') ?? 'id').split(',').map((c) => c.trim());
       const wanted = /^eq\.(.+)$/.exec(url.searchParams.get('contributor_id') ?? '')?.[1];
+      // The phone's check names the ids it asks about.
+      const ids = /^in\.\((.*)\)$/.exec(url.searchParams.get('id') ?? '')?.[1].split(',');
       const own = [...fake.rows]
         .filter(([, row]) => (isEditor || row.by === user) && (!wanted || row.by === wanted))
+        .filter(([id]) => !ids || ids.includes(id))
         .map(([id, row]) => ({ id, contributor_id: row.by, ...row.recording }))
         .sort((a, b) => (b.started_at ?? '').localeCompare(a.started_at ?? ''))
         .map((recording) => Object.fromEntries(columns.map((c) => [c, recording[c] ?? null])));

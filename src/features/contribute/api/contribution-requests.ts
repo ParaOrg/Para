@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 
-import { currentSession, sessionOf, type AccountSession } from './account-session';
+import { sessionOf, type AccountSession } from './account-session';
 import { callRpc } from './call-rpc';
 import type { ContributionPayload } from './contribution-payload-schema';
 import { answerError } from './upload-contribution';
@@ -31,33 +31,40 @@ export async function uploadContribution(
   return answer.data;
 }
 
-/** The ids of the uploads Para still holds of the session's account. */
-export async function uploadsOf({
-  client,
-  accountId,
-  accessToken,
-}: AccountSession): Promise<ReadonlySet<string>> {
+/** How many ids go in one request: they travel in its address, and its answer has a row for each. */
+const IDS_PER_REQUEST = 100;
+
+async function heldAmong(
+  { client, accountId, accessToken }: AccountSession,
+  ids: readonly string[],
+): Promise<string[]> {
   const { data, error, status } = await client
     .from('contribution')
     .select('id')
     // Row security shows an editor everyone's.
     .eq('contributor_id', accountId)
+    .in('id', ids)
     .setHeader('Authorization', `Bearer ${accessToken}`);
   if (error) throw answerError(error, status);
   const rows = z.array(z.object({ id: z.string() })).parse(data);
-  return new Set(rows.map((row) => row.id));
+  return rows.map((row) => row.id);
 }
 
-/** What Para still holds of one account's uploads. */
-export interface UploadsThere {
-  accountId: string;
-  ids: ReadonlySet<string>;
-}
-
-/** The uploads of the account signed in that Para still holds, or null with no one signed in. */
-export async function uploadsStillThere(): Promise<UploadsThere | null> {
-  const session = await currentSession();
-  return session && { accountId: session.accountId, ids: await uploadsOf(session) };
+/**
+ * Which of `ids` Para still holds as uploads of the session's account. It asks about these alone,
+ * a batch at a time: Para cuts a longer list short without saying so, and a ride past the cut would
+ * read as gone. With any batch unanswered it throws, as nothing can be told from the rest.
+ */
+export async function uploadsOf(
+  session: AccountSession,
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const batches: (readonly string[])[] = [];
+  for (let from = 0; from < ids.length; from += IDS_PER_REQUEST) {
+    batches.push(ids.slice(from, from + IDS_PER_REQUEST));
+  }
+  const held = await Promise.all(batches.map((batch) => heldAmong(session, batch)));
+  return new Set(held.flat());
 }
 
 /** When `accountId` last withdrew its consent, whatever it answered since, or null for never. */
