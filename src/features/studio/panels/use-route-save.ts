@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
+import { SaveCheckContext } from './save-check';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import type { useSaveFacts } from './use-save-facts';
 import { draftRefusal, saveRouteDraft } from '../data/draft-save';
@@ -56,11 +57,13 @@ export function useRouteSave({
   // answer was lost then updates that draft instead of making a second one.
   const newRouteId = useRef<string | null>(null);
   const review = useReviewMutation();
+  const checkSave = useContext(SaveCheckContext);
 
   async function save(form: RouteSaveForm, intent: SaveIntent) {
     setBusy(intent);
     setError(null);
     try {
+      await checkSave?.();
       // The borrow on the parent's full line, read now if it has not come.
       const borrowed = await facts.borrowedForSave();
       const input: SaveInput = {

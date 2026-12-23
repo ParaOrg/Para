@@ -587,6 +587,7 @@ check(
       north: y + 0.0008,
       hidden_at: i % 20 === 7 ? new Date(received).toISOString() : null,
       hidden_note: null,
+      consent_withdrawn_at: null,
     };
   });
   const expected = (days, showHidden) =>

@@ -84,8 +84,8 @@ export function PlaygroundTools({
         />
       )}
 
-      {contribution.start && (
-        <ContributionHint start={contribution.start} onForget={contribution.forget} />
+      {contribution.source && (
+        <ContributionHint source={contribution.source} onForget={contribution.forget} />
       )}
 
       <OsmRouteStartTools

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn } from 'storybook/test';
 
 import { ContributionList } from './contribution-list';
-import { STORY_CONTRIBUTIONS } from './contributor-story-data';
+import { STORY_CONTRIBUTIONS, STORY_WITHDRAWN } from './contributor-story-data';
 
 const meta = {
   title: 'Features/Studio/ContributionList',
@@ -24,6 +24,11 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 export const OneOpened: Story = { args: { openedId: STORY_CONTRIBUTIONS[0]?.id ?? null } };
+
+/** A withdrawn upload says so, and that the map draws nothing of it. */
+export const OneWithdrawn: Story = {
+  args: { contributions: [...STORY_CONTRIBUTIONS, STORY_WITHDRAWN] },
+};
 
 export const LongNames: Story = {
   args: {

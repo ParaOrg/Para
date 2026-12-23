@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 
 import type { Ring } from '@/features/routes/geo/ring';
 import type { HotspotKind, HotspotRow } from '@/features/routes/model/hotspots';
@@ -6,6 +6,7 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { hotspotRefusal, newPlaceRefusal } from './hotspot-checks';
 import { parseAliases } from './parse-aliases';
+import { SaveCheckContext } from './save-check';
 import { useNearLines } from './use-near-lines';
 import { saveNewPlaceDraft } from '../data/draft-new-place';
 
@@ -31,6 +32,7 @@ interface NewPlaceFields {
 export function useNewPlaceSave({ ring, hotspots, directions, onSaved }: UseNewPlaceSaveOptions) {
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const checkSave = useContext(SaveCheckContext);
   const lined = useNearLines(ring, directions, setError);
   // A save in flight, read before the next render has set isBusy: two Enters in
   // one tick must write one box.
@@ -58,6 +60,8 @@ export function useNewPlaceSave({ ring, hotspots, directions, onSaved }: UseNewP
     isSaving.current = true;
     setIsBusy(true);
     try {
+      // Its box stands on the end of the line being drawn, so the line's upload is asked about.
+      await checkSave?.();
       const input = {
         hotspotId: null,
         kind,

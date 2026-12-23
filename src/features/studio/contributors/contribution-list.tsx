@@ -32,6 +32,7 @@ export function ContributionList({ contributions, openedId, onOpen }: Contributi
           >
             <span className="font-bold text-content-primary">
               {c.hiddenAt !== null && 'Hidden · '}
+              {c.consentWithdrawnAt !== null && 'Withdrawn · '}
               {contributionName(c)}
             </span>
             <span className="text-content-secondary">
