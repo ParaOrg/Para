@@ -17,7 +17,7 @@ interface GoHereNoneProps {
 
 /**
  * No single ride between the two ends (Figma frame 10): said plainly, with the Para places nearest
- * to the place, each planned to with a tap.
+ * to the place that have one, each planned to with a tap.
  */
 export function GoHereNone({ placeName, hereName, isFromPlace, nearest, onPlan }: GoHereNoneProps) {
   const ride = isFromPlace
@@ -37,8 +37,8 @@ export function GoHereNone({ placeName, hereName, isFromPlace, nearest, onPlan }
       </div>
       {nearest.length > 0 && (
         <>
-          <h3 className="px-4 pt-3 pb-1 text-xs/4 font-semibold text-text-secondary">
-            Nearest Para places
+          <h3 className="px-4 pt-3 pb-1 text-xs/4 font-semibold wrap-break-word text-text-secondary">
+            {`Nearest places with a ride ${isFromPlace ? 'to' : 'from'} ${hereName}`}
           </h3>
           <ul>
             {nearest.map(({ hotspot, name, distanceM }) => (

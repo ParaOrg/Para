@@ -181,14 +181,15 @@ export function BottomSheet({
     const sheet = own.current;
     const content = contentRef.current;
     if (!fits || !sheet || !content) return;
-    const measure = () =>
-      setFit({
-        mapPx: sheet.offsetHeight,
-        contentPx:
-          (handleRef.current?.offsetHeight ?? 0) +
-          (headRef.current?.offsetHeight ?? 0) +
-          raisedHeightOf(content),
-      });
+    const measure = () => {
+      const contentPx =
+        (handleRef.current?.offsetHeight ?? 0) +
+        (headRef.current?.offsetHeight ?? 0) +
+        raisedHeightOf(content);
+      setFit({ mapPx: sheet.offsetHeight, contentPx });
+      // Written here, not rendered: the camera may read it as the card opens, before the render.
+      sheet.dataset.fitPx = String(contentPx);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     for (const el of [sheet, headRef.current, content]) if (el) observer.observe(el);

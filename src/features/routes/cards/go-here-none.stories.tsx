@@ -44,6 +44,9 @@ type Story = StoryObj<typeof meta>;
 export const ThreeNearest: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(
+      canvas.getByRole('heading', { name: 'Nearest places with a ride from here' }),
+    ).toBeVisible();
     await expect(canvas.getByText('Terminal · 640 m from UST España')).toBeVisible();
     await expect(canvas.getByText('Hintuan · 2.1 km from UST España')).toBeVisible();
     await expect(canvas.getByText('LRT-2 station · 2.6 km from UST España')).toBeVisible();
@@ -57,7 +60,31 @@ export const ThreeNearest: Story = {
 };
 
 /** Swapped: the ride asked for leaves from the place. */
-export const FromThePlace: Story = { args: { isFromPlace: true } };
+export const FromThePlace: Story = {
+  args: { isFromPlace: true },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole('heading', { name: 'Nearest places with a ride to here' }),
+    ).toBeVisible();
+  },
+};
+
+/** The narrowest phone: the list's heading stays on one line. */
+export const Narrow: Story = {
+  decorators: [
+    (Story) => (
+      <div className="w-80">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const heading = within(canvasElement).getByRole('heading', { name: /^Nearest places/ });
+    await document.fonts.ready;
+    // 12 over it, its one line of 16, and 4 under it.
+    await expect(heading.offsetHeight).toBe(32);
+  },
+};
 
 /** From a start picked with location off: named, where the commuter's own is "here". */
 export const FromAPickedStart: Story = {
@@ -65,6 +92,11 @@ export const FromAPickedStart: Story = {
   play: async ({ canvasElement }) => {
     await expect(
       within(canvasElement).getByText(/no single ride from Farmers Plaza to UST España/),
+    ).toBeVisible();
+    await expect(
+      within(canvasElement).getByRole('heading', {
+        name: 'Nearest places with a ride from Farmers Plaza',
+      }),
     ).toBeVisible();
   },
 };
@@ -74,7 +106,7 @@ export const NothingNear: Story = {
   args: { nearest: [] },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByText('Nearest Para places')).toBeNull();
+    await expect(canvas.queryByText(/^Nearest places/)).toBeNull();
     await expect(canvas.queryByText(/nearest to it/)).toBeNull();
   },
 };

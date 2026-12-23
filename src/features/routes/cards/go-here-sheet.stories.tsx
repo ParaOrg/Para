@@ -2,7 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
-import { keepRecents, startSourcesOf } from './from-search-story-data';
+import type { LngLat } from '@/shared/utils/geo';
+
+import { keepRecents, NOT_LOCATED, startSourcesOf } from './from-search-story-data';
 import { GoHereSheet } from './go-here-sheet';
 import { EIGHT_WAYS, FAR_WAYS, LONG_WAY, NO_WAYS, NO_WAY_ANYWHERE } from './go-here-story-data';
 import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
@@ -11,6 +13,7 @@ const onOpenWay = fn();
 /** The sheet with the live region the page keeps for it, and a trip's way back over it. */
 function SheetOnMap({ page, isHidden, start, ...rest }: ComponentProps<typeof GoHereSheet>) {
   const [step, setStep] = useState(start.step);
+  const [isFinding, setIsFinding] = useState(start.isFinding);
   const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
   const [isTripOver, setIsTripOver] = useState(isHidden);
   const handleOpenWay: typeof page.onOpenWay = (way) => {
@@ -30,8 +33,14 @@ function SheetOnMap({ page, isHidden, start, ...rest }: ComponentProps<typeof Go
         start={{
           ...start,
           step,
+          isFinding,
+          onTurnOn: () => {
+            start.onTurnOn();
+            setIsFinding(true);
+          },
           onPickStart: () => {
             start.onPickStart();
+            setIsFinding(false);
             setStep('search');
           },
         }}
@@ -43,6 +52,14 @@ function SheetOnMap({ page, isHidden, start, ...rest }: ComponentProps<typeof Go
   );
 }
 
+/** Go here's start with the commuter there, as location on has it. */
+const startAt = (from: LngLat) => ({
+  ...NOT_LOCATED,
+  step: 'known' as const,
+  from,
+  at: from,
+  onPickStart: fn(),
+});
 /** FaresAfterOffline's connection. */
 let isOffline = true;
 const NEVER = new Promise<never>(() => undefined);
@@ -61,7 +78,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     place: STORY_PLACE,
-    start: { step: 'known', from: STORY_FROM, onTurnOn: fn(), onPickStart: fn() },
+    start: startAt(STORY_FROM),
     startSources: startSourcesOf(EIGHT_WAYS.index),
     page: { ...EIGHT_WAYS, onOpenWay },
     aloudAt: null,
@@ -142,7 +159,7 @@ export const BackFromATrip: Story = {
 export const SwappedWithWays: Story = {
   args: {
     place: { name: 'Gateway Mall', at: STORY_FROM },
-    start: { step: 'known', from: STORY_PLACE.at, onTurnOn: fn(), onPickStart: fn() },
+    start: startAt(STORY_PLACE.at),
   },
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
@@ -298,7 +315,7 @@ export const NoneAnywhere: Story = {
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     await sheet.findByRole('heading', { name: 'No one-ride way there yet' });
-    await expect(sheet.queryByText('Nearest Para places')).toBeNull();
+    await expect(sheet.queryByText(/^Nearest places/)).toBeNull();
     // The same words said again: the live region's text must change to be read out.
     const saidFirst = aloudOf(canvasElement).textContent;
     await userEvent.click(sheet.getByRole('button', { name: 'Swap start and destination' }));
@@ -306,7 +323,7 @@ export const NoneAnywhere: Story = {
   },
 };
 
-const LOCATION_OFF = { from: null, onTurnOn: fn(), onPickStart: fn() };
+const LOCATION_OFF = { ...NOT_LOCATED, from: null, onTurnOn: fn(), onPickStart: fn() };
 /**
  * Location off (frames 9a and 9b): the question first, its heading focused; then a start searched
  * for, the field focused; one picked fills it, and its ways come. ✕ stays with the title.
@@ -334,6 +351,20 @@ export const LocationOff: Story = {
     sheet.getByRole('combobox', { name: 'To' }).focus();
     await userEvent.keyboard('{Escape}');
     await expect(args.onClose).toHaveBeenCalledOnce();
+  },
+};
+
+/** Location asked for: said aloud, the focus kept; "Pick a start instead" still works meanwhile. */
+export const FindingYou: Story = {
+  args: { start: { ...LOCATION_OFF, step: 'ask' } },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await userEvent.click(sheet.getByRole('button', { name: 'Turn on location' }));
+    await expect(sheet.getByRole('button', { name: 'Finding you…' })).toHaveFocus();
+    await expect(aloudOf(canvasElement)).toHaveTextContent('Finding you…');
+    await userEvent.click(sheet.getByRole('button', { name: 'Pick a start instead' }));
+    await waitFor(() => expect(sheet.getByRole('combobox', { name: 'From' })).toHaveFocus());
+    await expect(aloudOf(canvasElement)).toBeEmptyDOMElement();
   },
 };
 

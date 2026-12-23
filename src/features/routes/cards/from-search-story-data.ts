@@ -2,6 +2,7 @@ import type { GoHerePage } from './go-here-body';
 import { STORY_FROM } from './go-here-story-page';
 import { searchableLandmarks } from '../model/landmark-search';
 import { RECENT_PICKS_KEY, type RecentPick } from '../search/recent-picks';
+import type { StartLocation } from '../search/start-location';
 import type { StartSources } from '../search/use-start-search';
 
 /*
@@ -10,6 +11,14 @@ import type { StartSources } from '../search/use-start-search';
  */
 
 const nothing = () => undefined;
+/** Location off, and not asked for. */
+export const NOT_LOCATED: StartLocation = {
+  at: null,
+  isFinding: false,
+  onTurnOn: nothing,
+  onForgo: nothing,
+};
+
 /** Areas or streets with none to find. */
 const EMPTY = { status: 'ready' as const, ask: nothing, retry: nothing, search: () => [] };
 

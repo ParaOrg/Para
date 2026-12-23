@@ -7074,11 +7074,20 @@ if (runsPart(2) && isPlaceSearchShown) {
     const wayTrip = page.locator('[data-testid="go-here-trip"]');
     const wayCard = page.getByRole('dialog', { name: WAYS_IN_ORDER[4], exact: true });
     const steps = wayTrip.getByRole('listitem');
+    const lastRowFoot = () =>
+      wayTrip.evaluate((el) => Math.round(el.lastElementChild.getBoundingClientRect().bottom));
+    const cardWhole = async () => (await lastRowFoot()) <= page.viewportSize().height;
     await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
     check(
       'a way opens its trip over the list, and no route’s trip card with it',
       (await wayCard.isVisible()) && !(await sheet.isVisible()) && (await trip().count()) === 0,
       `${await wayCard.count()} card(s), ${await trip().count()} trip(s)`,
+    );
+    await until(cardWhole, Boolean, 3000);
+    check(
+      '  as tall as its whole card, its last row in sight without a pull',
+      await cardWhole(),
+      `the last row ends at ${await lastRowFoot()} of ${page.viewportSize().height}`,
     );
     const stepTexts = (await steps.allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
     check(
