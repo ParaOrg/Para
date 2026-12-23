@@ -16,7 +16,9 @@
 // (hintuan) for each upload with a hinto inside the box, none for one outside;
 // an upload of two rides offers each on its own, its row highlighting it on
 // the map and its Use this line copying its own line;
-// a drawing in progress is never replaced.
+// a drawing in progress is never replaced;
+// an upload whose contributor withdrew their consent begins no drawing, holds back the save of one
+// begun before, over a reload too, and is listed as withdrawn with no line, trail or hintos.
 import { chromium } from 'playwright';
 
 import { BASE, bareStyle, harness, waitFor } from './lib/harness.mjs';
@@ -59,6 +61,7 @@ const upload = (id, phone, over) => ({
   north: 14.71,
   hidden_at: null,
   hidden_note: null,
+  consent_withdrawn_at: null,
   ...over,
 });
 /** C1's trail, one fix a minute along its line, as the phone packs it (degrees × 1e6). */
@@ -261,7 +264,9 @@ const shot = (name) =>
   process.env.PARA_SHOTS
     ? page.screenshot({ path: `${process.env.PARA_SHOTS}/${name}.png` })
     : null;
-const writes = () => db.log.filter((r) => r.method !== 'GET' && r.method !== 'HEAD');
+// am_i_editor is asked by POST as the page opens, and writes nothing.
+const writes = () =>
+  db.log.filter((r) => r.method !== 'GET' && r.method !== 'HEAD' && r.table !== 'am_i_editor');
 
 // -------------------------------------------------------- Block, Unblock
 await open('SM Fairview to Cubao');
@@ -646,6 +651,88 @@ await page.getByText('Finish or cancel the drawing in progress first').waitFor({
 check(
   'Use this line never replaces a drawing in progress: it says so, and the drawing is as it was',
   JSON.stringify((await draft())?.controlPoints) === JSON.stringify(first.controlPoints),
+);
+
+// ------------------------------------------ consent withdrawn meanwhile
+const withdraw = (id) => {
+  db.tables.contribution.find((c) => c.id === id).consent_withdrawn_at = iso(Date.now());
+};
+await page.getByTitle('Discard this route').click();
+await page.getByText('Contributors', { exact: true }).click();
+await list.waitFor();
+await open('SM Fairview to Cubao');
+await page.getByRole('button', { name: 'Draw a hintuan here' }).click();
+await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
+/** Names the hintuan drawn and saves it: whether the page says its upload is no longer available. */
+const isSaveRefused = async () => {
+  if (!(await page.getByTestId('sidebar').isVisible()))
+    await page.getByRole('button', { name: /Done/ }).click();
+  await page.getByPlaceholder('SM Fairview Ilalim').fill('Withdrawn Hintuan');
+  await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
+  return waitFor(async () =>
+    (await body()).includes('The upload this drawing began from is no longer available'),
+  );
+};
+withdraw(C1);
+const beforeRefusal = writes().length;
+check(
+  'a drawing whose upload was withdrawn meanwhile is not saved: it says so, and writes nothing',
+  (await isSaveRefused()) && writes().length === beforeRefusal,
+);
+await page.reload({ waitUntil: 'load' });
+await page.getByTestId('draw-toolbar').waitFor({ timeout: 30000 });
+const reloaded = {
+  isHintShown: await hint.isVisible(),
+  isRefused: await isSaveRefused(),
+  written: writes().length - beforeRefusal,
+};
+check(
+  '  nor after a reload, which keeps the drawing and that it is from an upload',
+  reloaded.isHintShown && reloaded.isRefused && reloaded.written === 0,
+  JSON.stringify(reloaded),
+);
+await page.getByText('Contributors', { exact: true }).click();
+await list.waitFor();
+await open('Bahay to Opisina');
+withdraw(C4);
+await page.getByRole('button', { name: 'Use this line' }).click();
+check(
+  'Use this line on an upload withdrawn since it was opened begins nothing, and says why',
+  (await waitFor(async () => (await body()).includes('This upload is no longer available'))) &&
+    (await page.getByRole('radio', { name: /Contributors/ }).isChecked()),
+);
+check(
+  '  and the upload says when, offers nothing to draw from, and can still be deleted',
+  await waitFor(
+    async () =>
+      (await body()).includes('Consent withdrawn') &&
+      (await page.getByRole('button', { name: /^(Use this|Draw a hintuan)/ }).count()) === 0 &&
+      (await page.getByRole('button', { name: 'Delete upload' }).count()) === 1,
+  ),
+);
+const uploadsOnMap = () =>
+  page.evaluate(async () => {
+    const data = await window.__src('studio-contributions');
+    return (data?.features ?? []).map((f) => f.properties.id);
+  });
+check(
+  '  and the map draws nothing of either withdrawn upload, the others kept',
+  await waitFor(async () => {
+    const ids = await uploadsOnMap();
+    return (
+      !ids.includes(C1) &&
+      !ids.includes(C4) &&
+      ids.includes(C5) &&
+      (await trailModes()).length === 0
+    );
+  }),
+  JSON.stringify(await uploadsOnMap()),
+);
+await page.getByRole('button', { name: 'Close' }).click();
+await list.waitFor();
+check(
+  '  and the list says which are withdrawn',
+  (await page.getByRole('button', { name: /^Withdrawn · / }).count()) === 2,
 );
 
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

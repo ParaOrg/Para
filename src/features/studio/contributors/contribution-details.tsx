@@ -13,12 +13,15 @@ import {
 import { partLength, splitTrail, type TrailPart } from './trail-parts';
 import type { ContributionMark } from '../data/contribution-events';
 import type { Contribution, ContributionDetail } from '../data/contributions-read';
+import { UPLOAD_UNAVAILABLE } from '../data/upload-available';
 
 interface ContributionDetailsProps {
   contribution: Contribution;
   detail: ContributionDetail | undefined;
   isDetailLoading: boolean;
   detailError: string | null;
+  /** Whether something new may be drawn from it; false, its trail is not shown. */
+  isAvailable: boolean;
   onClose: () => void;
   /** What may be done with the upload, such as deleting it. */
   actions?: ReactNode;
@@ -32,6 +35,7 @@ export function ContributionDetails({
   detail,
   isDetailLoading,
   detailError,
+  isAvailable,
   onClose,
   actions,
   extras,
@@ -52,6 +56,8 @@ export function ContributionDetails({
     ['Contributor', c.contributorName ?? 'No name'],
     ['Phone', c.phoneCode ?? 'unknown'],
   ];
+  if (c.consentWithdrawnAt !== null)
+    rows.push(['Consent withdrawn', manilaTime(c.consentWithdrawnAt)]);
   return (
     <section
       aria-labelledby={titleId}
@@ -69,7 +75,11 @@ export function ContributionDetails({
           </div>
         ))}
       </dl>
-      <TrailSummary detail={detail} isLoading={isDetailLoading} error={detailError} />
+      {isAvailable ? (
+        <TrailSummary detail={detail} isLoading={isDetailLoading} error={detailError} />
+      ) : (
+        <p aria-live="polite">{UPLOAD_UNAVAILABLE}</p>
+      )}
       {extras}
       <div className="flex flex-wrap gap-2">
         {actions}
