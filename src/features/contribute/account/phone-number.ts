@@ -15,7 +15,17 @@ export function normalisePhoneNumber(text: string): string | null {
   return INTERNATIONAL_MOBILE.test(digits) ? digits : null;
 }
 
-/** A stored +639XXXXXXXXX as PhoneField shows it, after its +63; anything else as it is. */
-export function numberAfterCountryCode(stored: string): string {
+/**
+ * What a phone field's text is stored as: null when it is empty, as a number is never required. Text
+ * that is no number stays as typed, for the field's own check to refuse.
+ */
+export function storedPhoneOf(text: string): string | null {
+  const typed = text.trim();
+  return typed === '' ? null : (normalisePhoneNumber(typed) ?? typed);
+}
+
+/** A stored +639XXXXXXXXX as PhoneField shows it, after its +63; anything else as it is, and none as nothing. */
+export function numberAfterCountryCode(stored: string | null): string {
+  if (stored === null) return '';
   return stored.startsWith('+63') ? stored.slice(3) : stored;
 }

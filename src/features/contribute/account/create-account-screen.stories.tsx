@@ -45,10 +45,10 @@ export const Filled: Story = {
   play: async ({ args, canvasElement }) => {
     await waitForHeadingFocus(canvasElement);
     const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByLabelText('Full name'), 'Juan dela Cruz');
+    await userEvent.type(canvas.getByLabelText('Name'), 'Juan dela Cruz');
     await userEvent.type(canvas.getByLabelText('Email'), 'juan@example.com');
-    await userEvent.type(canvas.getByLabelText('Phone Number'), '917 123 4567');
     await userEvent.type(canvas.getByLabelText('Password'), 'hunter2hunter2');
+    await userEvent.type(canvas.getByLabelText('Phone number (optional)'), '917 123 4567');
     await userEvent.click(canvas.getByRole('button', { name: 'Continue' }));
     await expect(args.onSubmit).toHaveBeenCalledWith({
       name: 'Juan dela Cruz',
@@ -56,6 +56,19 @@ export const Filled: Story = {
       phone: '+639171234567',
       password: 'hunter2hunter2',
     });
+  },
+};
+
+/** The number left empty: the account is made without one. */
+export const NoNumber: Story = {
+  play: async ({ args, canvasElement }) => {
+    await waitForHeadingFocus(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByLabelText('Name'), 'Juan dela Cruz');
+    await userEvent.type(canvas.getByLabelText('Email'), 'juan@example.com');
+    await userEvent.type(canvas.getByLabelText('Password'), 'hunter2hunter2');
+    await userEvent.click(canvas.getByRole('button', { name: 'Continue' }));
+    await expect(args.onSubmit).toHaveBeenCalledWith(expect.objectContaining({ phone: null }));
   },
 };
 

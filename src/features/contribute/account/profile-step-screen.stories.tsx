@@ -28,13 +28,13 @@ export const NotSaved: Story = {
 
 export const Busy: Story = { args: { isBusy: true } };
 
-/** Continue with nothing typed: both fields say what they need, and nothing is sent. */
+/** Continue with nothing typed: the name is needed, the number is not, and nothing is sent. */
 export const FieldErrors: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Continue' }));
     await expect(canvas.getByText('Enter your name')).toBeVisible();
-    await expect(canvas.getByText('Enter a mobile number like 917 123 4567')).toBeVisible();
+    await expect(canvas.queryByText('Enter a mobile number like 917 123 4567')).toBeNull();
     await expect(args.onSubmit).not.toHaveBeenCalled();
   },
 };

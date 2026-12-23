@@ -628,8 +628,10 @@ export async function fakeContributions(page) {
         delete fake.next.profile;
         return route.abort('internetdisconnected');
       }
-      const { name, phone } = request.postDataJSON();
-      if (!/^\+639[0-9]{9}$/.test(phone) || name.length < 1 || name.length > 80) {
+      // As contributor_consent leaves set_profile: a number left out, null or blank stores none.
+      const { name, phone: given } = request.postDataJSON();
+      const phone = given?.trim() || null;
+      if ((phone && !/^\+639[0-9]{9}$/.test(phone)) || name.length < 1 || name.length > 80) {
         return json(route, 400, {
           code: '23514',
           message: 'bad_profile',

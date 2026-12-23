@@ -15,7 +15,10 @@ import {
   checkSignUp,
   PASSWORD_RULE,
 } from '../../src/features/contribute/account/account-fields.ts';
-import { normalisePhoneNumber } from '../../src/features/contribute/account/phone-number.ts';
+import {
+  normalisePhoneNumber,
+  numberAfterCountryCode,
+} from '../../src/features/contribute/account/phone-number.ts';
 import { ACCOUNT_MESSAGES } from '../../src/features/contribute/account/account-message.ts';
 import { accountProblemOf } from '../../src/features/contribute/api/account-problem.ts';
 
@@ -73,6 +76,15 @@ test('sign-up trims the text and stores the number in its database form', () => 
       password: 'hunter2hunter2',
     },
   });
+});
+
+test('no number is stored as none, at sign-up and later, so an old one can be taken off', () => {
+  assert.equal(checkSignUp({ ...GOOD, phone: '  ' }).value.phone, null);
+  assert.deepEqual(checkProfile({ name: 'Ana', phone: '' }), {
+    isValid: true,
+    value: { name: 'Ana', phone: null },
+  });
+  assert.equal(numberAfterCountryCode(null), '');
 });
 
 test('sign-up names every field that is wrong, one message each', () => {
