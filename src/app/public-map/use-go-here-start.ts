@@ -37,7 +37,10 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
   const { fix, note, now, turnOn } = where;
   const [from, setFrom] = useState<LngLat | null>(null);
   const [hasAnswered, setHasAnswered] = useState(false);
-  const [replans, setReplans] = useState(0);
+  const [replanned, setReplanned] = useState<Pick<GoHereStart, 'replans' | 'leftAt'>>({
+    replans: 0,
+    leftAt: null,
+  });
   // The note standing as "Turn on location" was pressed: only one said after it is its answer.
   const [asked, setAsked] = useState<{ note: SaidNote | null } | null>(null);
   // A start that one correction may still put right: the last there was by then, as only a later one
@@ -72,7 +75,7 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
     from,
     at: fix && (correction?.at ?? fix.at),
     isFinding,
-    replans,
+    ...replanned,
     /** Go here opens: from where the commuter is now, or null with location off. */
     begin: (at: CommuterWhere | null) => {
       startFrom(at, correction);
@@ -87,7 +90,7 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
       startFrom(at, correction);
       forgo();
       setHasAnswered(at !== null && hasAnswered);
-      setReplans(replans + 1);
+      setReplanned({ replans: replanned.replans + 1, leftAt: from });
     },
     /** A way is opened: the start stays as it is from here. */
     settle: () => setAwaited(null),

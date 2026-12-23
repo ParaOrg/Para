@@ -3,25 +3,18 @@ import { createPortal } from 'react-dom';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
+import { CloseGoHere } from './close-go-here';
 import { GoHerePlan, type GoHerePlanProps } from './go-here-plan';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
 import { StartFromAsk } from './start-from-ask';
-import { useGoHereEnds } from './use-go-here-ends';
+import { useGoHereEnds, type CommuterStart } from './use-go-here-ends';
 import type { PlanEnd } from '../model/nearest-para-places';
-import { CrossIcon } from '../search/cross-icon';
 import { FINDING_YOU, type StartLocation } from '../search/start-location';
 
 /** Where Go here starts from, and what answers its question with location off. */
-export interface GoHereStart extends StartLocation {
+export interface GoHereStart extends StartLocation, CommuterStart {
   /** Asking whether to start from where they are; a start searched for; or the commuter located. */
   step: 'ask' | 'search' | 'known';
-  /**
-   * Where the commuter was as "Go here" or "Re-plan from here" was pressed, or as location came
-   * on; null until then.
-   */
-  from: GoHerePlanProps['from'];
-  /** How many times "Re-plan from here" was pressed: each starts the plan again (useGoHereEnds). */
-  replans: number;
   /** "Pick a start instead". */
   onPickStart: () => void;
 }
@@ -58,7 +51,7 @@ export function GoHereSheet({
 }: GoHereSheetProps) {
   const { step, from, isFinding, replans, onTurnOn, onPickStart } = start;
   const { aloudAt } = plan;
-  const ends = useGoHereEnds(place, replans);
+  const ends = useGoHereEnds(place, start);
   const heading = useRef<HTMLHeadingElement>(null);
   const openedFrom = useRef<HTMLElement | null>(null);
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
@@ -114,15 +107,7 @@ export function GoHereSheet({
                 >
                   Go here
                 </h2>
-                <button
-                  type="button"
-                  aria-label="Close Go here"
-                  title="Close Go here"
-                  onClick={onClose}
-                  className="size-8 shrink-0 rounded-full bg-surface-secondary p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface"
-                >
-                  <CrossIcon />
-                </button>
+                <CloseGoHere onClose={onClose} />
               </div>
             )}
           </div>

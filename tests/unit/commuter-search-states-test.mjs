@@ -544,6 +544,7 @@ test('"Re-plan from here" starts from where the commuter is by now, and with loc
   assert.deepEqual(start.at(), ['known', FIX], 'the start picked is let go');
   await start.does(({ replan }) => replan(null));
   assert.deepEqual(start.at(), ['ask', null], 'never from the position of before');
+  assert.deepEqual(start.now().leftAt, FIX, 'kept only as somewhere to go back to');
   assert.equal(start.now().replans, 2);
   await start.does(({ onPickStart }) => onPickStart());
   assert.deepEqual(start.at(), ['search', null]);
@@ -552,7 +553,9 @@ test('"Re-plan from here" starts from where the commuter is by now, and with loc
 
 test('a re-plan goes where the plan was going, and lets its start and the swap go', async () => {
   const end = (name) => ({ name, at: POINT, hotspotId: name });
-  const ends = await rendered(({ replans }) => useGoHereEnds(end('Asked for'), replans), {
+  const from = { from: FIX, leftAt: null };
+  const ends = await rendered((start) => useGoHereEnds(end('Asked for'), start), {
+    ...from,
     replans: 3,
   });
   const does = (step) => act(async () => step(ends.now()));
@@ -561,15 +564,55 @@ test('a re-plan goes where the plan was going, and lets its start and the swap g
   await does(({ planTo }) => planTo(end('Nearest')));
   await does(({ planFrom }) => planFrom(end('Picked')));
   const before = ends.now().count;
-  await ends.render({ replans: 4 });
+  await ends.render({ from: FAR_FIX, replans: 4, leftAt: FIX });
   assert.deepEqual(held(), [end('Nearest'), null, false]);
   assert.equal(ends.now().count, before + 1, 'a new plan, said aloud');
   // On the way back to a start they picked, that is where they are going.
   await does(({ planFrom }) => planFrom(end('Picked')));
   await does(({ swap }) => swap());
   assert.deepEqual(held(), [end('Nearest'), end('Picked'), true]);
-  await ends.render({ replans: 5 });
+  await ends.render({ ...from, replans: 5 });
   assert.deepEqual(held(), [end('Picked'), null, false]);
+  await ends.unmount();
+});
+
+test('a re-plan on the way back to where the commuter was goes to "Where you started"', async () => {
+  const place = { name: 'Asked for', at: POINT };
+  const started = (at) => ({ name: 'Where you started', inWords: 'where you started', at });
+  const ends = await rendered((start) => useGoHereEnds(place, start), {
+    from: FIX,
+    replans: 0,
+    leftAt: null,
+  });
+  const does = (step) => act(async () => step(ends.now()));
+  const held = ({ there, start, isSwapped } = ends.now()) => [there, start, isSwapped];
+  // A start picked before location came on is where the plan no longer goes.
+  await does(({ planFrom }) => planFrom({ name: 'Picked', at: POINT }));
+  await does(({ swap }) => swap());
+  const { count } = ends.now();
+  // Not gone from there yet: the same plan, made again.
+  await ends.render({ from: FIX, replans: 1, leftAt: FIX });
+  assert.deepEqual(held(), [place, null, true]);
+  assert.equal(ends.now().count, count + 1);
+  // Gone, as a correction says; and with location off by then, where they are is not known.
+  await ends.render({ from: FAR_FIX, replans: 1, leftAt: FIX });
+  const { there } = ends.now();
+  assert.deepEqual(held(), [started(FIX), null, false]);
+  await ends.render({ from: FAR_FIX, replans: 1, leftAt: FIX });
+  assert.equal(ends.now().there, there, 'the same end, so its ways are not looked for again');
+  await ends.render({ from: null, replans: 1, leftAt: FIX });
+  assert.deepEqual(held(), [started(FIX), null, false]);
+  // Planned again on the way there: still where they first were.
+  await ends.render({ from: POINT, replans: 2, leftAt: FAR_FIX });
+  assert.deepEqual(held(), [started(FIX), null, false]);
+  // Swapped, the plan is from there, to where they are now: the next goes back to that.
+  await does(({ swap }) => swap());
+  assert.deepEqual(held(), [started(FIX), null, true]);
+  await ends.render({ from: FIX, replans: 3, leftAt: POINT });
+  assert.deepEqual(held(), [started(POINT), null, false]);
+  // Another place in its stead is a plan like any other.
+  await does(({ planTo }) => planTo(place));
+  assert.deepEqual(held(), [place, null, false]);
   await ends.unmount();
 });
 
@@ -844,9 +887,14 @@ test('swapped, the ways and the nearest places are those from the place to the c
     ],
     links: stops.map(({ id }, sequence) => ({ hotspotId: id, directionId: 'd', sequence })),
   };
-  const you = { name: 'Your location', at: north(6000), isYou: true };
-  const planned = async (thereM, isSwapped, here = you) => {
-    const there = { name: 'Asked for', at: north(thereM) };
+  const you = {
+    name: 'Your location',
+    inWords: 'your location',
+    at: north(6000),
+    isYou: true,
+  };
+  const planned = async (thereM, isSwapped, here = you, inWords = undefined) => {
+    const there = { name: 'Asked for', inWords, at: north(thereM) };
     const found = await rendered(() => useGoHere({ here, there, isSwapped, count: 0 }, index), {});
     const { shown, nearest, ends } = found.now();
     await found.unmount();
@@ -854,11 +902,13 @@ test('swapped, the ways and the nearest places are those from the place to the c
   };
   const there = { start: north(6000), end: north(0), endName: 'Asked for' };
   assert.deepEqual(await planned(0, false), { ways: 0, nearest: [], ends: there });
-  const back = { start: north(0), end: north(6000), endName: 'your location', isToYou: true };
+  const back = { start: north(0), end: north(6000), endName: 'your location' };
   assert.deepEqual(await planned(0, true), { ways: 1, nearest: [], ends: back });
-  // To a start they picked, it has a name, and can be planned to again from anywhere.
-  const picked = { ...you, name: 'Kanto', isYou: false };
-  const toPicked = { ...back, endName: 'Kanto', isToYou: false };
+  // A start they picked has a name, said as it is; where they were is said within the sentence.
+  const picked = { name: 'Kanto', at: you.at, isYou: false };
+  const toPicked = { ...back, endName: 'Kanto' };
+  const toStarted = await planned(0, false, you, 'where you started');
+  assert.equal(toStarted.ends.endName, 'where you started');
   assert.deepEqual((await planned(0, true, picked)).ends, toPicked);
   assert.deepEqual((await planned(-2000, false)).nearest, []);
   assert.deepEqual((await planned(-2000, true)).nearest, ['Aplaya', 'Bayan']);

@@ -1,6 +1,22 @@
 import { useState } from 'react';
 
+import { haversine, type LngLat } from '@/shared/utils/geo';
+
+import { NEAR_MAX_ACCURACY_M } from '../model/loop-tip';
 import type { PlanEnd } from '../model/nearest-para-places';
+
+/** Where the plan has the commuter, and "Re-plan from here" as it moves that. */
+export interface CommuterStart {
+  /**
+   * Where the commuter was as "Go here" or "Re-plan from here" was pressed, or as location came
+   * on; null until then.
+   */
+  from: LngLat | null;
+  /** How many times "Re-plan from here" was pressed: each starts the plan again. */
+  replans: number;
+  /** `from` as the last of them found it: null with location off, or a start picked. */
+  leftAt: LngLat | null;
+}
 
 /** The commuter's end of a plan: where they are, or, with location off, a start they picked. */
 export interface CommuterEnd extends PlanEnd {
@@ -25,27 +41,47 @@ interface HeldEnds extends Omit<GoHerePlanned, 'here'> {
   start: PlanEnd | null;
   /** The re-plans already in it. */
   replans: number;
+  /** Where the commuter was, planned back to again; null for any other plan. */
+  startedAt: PlanEnd | null;
 }
+
+/** Where they were as they planned the way back to it: a point with no name of its own. */
+const startedAtEnd = (at: LngLat): PlanEnd => ({
+  name: 'Where you started',
+  inWords: 'where you started',
+  at,
+});
 
 /**
  * The place Go here plans to, which way round, and the start picked for it. Held while the sheet is
- * up and nowhere else, so a reload starts from the map. Each re-plan (`replans`, a count) is from
- * the commuter to where the plan was going: the place, or, swapped, the start picked. The other end
- * is let go, and the swap undone.
+ * up and nowhere else, so a reload starts from the map. Each re-plan is from the commuter to where
+ * the plan was going: the place, or, swapped, the start picked or where they were. The other end is
+ * let go, and the swap undone.
+ *
+ * On the way back to where they were, a commuter who has not left it has nowhere to be planned to:
+ * the plan stays as it was, from the place, until a fix puts them somewhere else.
  */
-export function useGoHereEnds(place: PlanEnd, replans: number) {
-  const [ends, setEnds] = useState<HeldEnds>({
+export function useGoHereEnds(place: PlanEnd, { from, replans, leftAt }: CommuterStart) {
+  const [held, setHeld] = useState<HeldEnds>({
     there: place,
     isSwapped: false,
     start: null,
     count: 0,
     replans,
+    startedAt: null,
   });
+  const { startedAt } = held;
+  const hasLeft = startedAt && (!from || haversine(from, startedAt.at) > NEAR_MAX_ACCURACY_M);
+  const ends: HeldEnds = hasLeft ? { ...held, there: startedAt, isSwapped: false } : held;
   const planAgain = (change: Partial<HeldEnds>) =>
-    setEnds({ ...ends, ...change, count: ends.count + 1 });
-  if (replans !== ends.replans) {
-    const there = (ends.isSwapped && ends.start) || ends.there;
-    planAgain({ replans, there, start: null, isSwapped: false });
+    setHeld({ ...ends, startedAt: null, ...change, count: ends.count + 1 });
+  if (replans !== held.replans) {
+    const wasAt = held.isSwapped && leftAt ? startedAtEnd(leftAt) : null;
+    const backTo = startedAt ?? wasAt;
+    const there = (held.isSwapped && held.start) || held.there;
+    if (backTo)
+      setHeld({ ...held, replans, startedAt: backTo, start: null, count: held.count + 1 });
+    else planAgain({ replans, there, start: null, isSwapped: false });
   }
   return {
     ...ends,

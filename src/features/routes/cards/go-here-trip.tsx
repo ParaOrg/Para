@@ -2,6 +2,7 @@ import { useEffect, type Ref } from 'react';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
+import { CloseGoHere } from './close-go-here';
 import { GoHereActionRow } from './go-here-action-row';
 import { GoHereStepList } from './go-here-step-list';
 import { goHereSteps, type GoHereWay } from './go-here-steps';
@@ -14,7 +15,6 @@ import { useOptionFare, type LoadLine } from './use-option-fare';
 import { VehicleIcon } from './vehicle-icon';
 import { hotspotLabel } from '../model/hotspots';
 import { vehicleOf } from '../model/vehicles';
-import { CrossIcon } from '../search/cross-icon';
 
 export interface GoHereTripProps {
   way: GoHereWay;
@@ -40,10 +40,9 @@ export interface GoHereTripProps {
 /**
  * A way of Go here's, opened (Figma frame 11, 5392:3705): what it is, its signboard and fare, and
  * the three steps there, with the walk to board handed to the phone's own maps app; then the way
- * back to the other ways, and a new plan from where the commuter is by now; the last is left out on
- * a way back to where they were, which has no name to plan to. The signboard is left out where Para
- * has none, the fare until the full line is read, and for good where it cannot be. A phone's sheet;
- * from `@float:` docked as every trip is.
+ * back to the other ways, and a new plan from where the commuter is by now. The signboard is left
+ * out where Para has none, the fare until the full line is read, and for good where it cannot be. A
+ * phone's sheet; from `@float:` docked as every trip is.
  */
 export function GoHereTrip({
   way,
@@ -94,15 +93,7 @@ export function GoHereTrip({
               <h2 className="text-base-lower font-semibold text-text-primary">{title}</h2>
               {factsLine && <p className="text-sm/5 text-text-secondary">{factsLine}</p>}
             </div>
-            <button
-              type="button"
-              aria-label="Close Go here"
-              title="Close Go here"
-              onClick={onClose}
-              className="size-8 shrink-0 rounded-full bg-surface-secondary p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface"
-            >
-              <CrossIcon />
-            </button>
+            <CloseGoHere onClose={onClose} />
           </div>
         </div>
       }
@@ -117,7 +108,7 @@ export function GoHereTrip({
           />
         </div>
         <GoHereActionRow label="Other routes for this ride" onPress={onBack} />
-        {!way.isToYou && <GoHereActionRow label="Re-plan from here" onPress={onReplan} />}
+        <GoHereActionRow label="Re-plan from here" onPress={onReplan} />
       </div>
     </BottomSheet>
   );

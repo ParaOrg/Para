@@ -13,6 +13,7 @@ import type { StartSources } from '../search/use-start-search';
 
 /** The commuter's end of the plan, as the box calls it. */
 const YOU = 'Your location';
+const YOU_IN_WORDS = 'your location';
 
 /** How long the ways may take before the sheet says it is slow: most come sooner, and say nothing. */
 const SLOW_AFTER_MS = 2000;
@@ -50,7 +51,9 @@ export function GoHerePlan(props: GoHerePlanProps) {
   const { ends, from, location, page, startSources, aloudAt, onFocusHeading, onClose } = props;
   const { there, isSwapped, start, count, swap, planTo, planFrom } = ends;
   const picked = start && { ...start, isYou: false };
-  const here: CommuterEnd | null = from ? { name: YOU, at: from, isYou: true } : picked;
+  const here: CommuterEnd | null = from
+    ? { name: YOU, inWords: YOU_IN_WORDS, at: from, isYou: true }
+    : picked;
   const ways = here && (
     <Suspense fallback={<SlowLine />}>
       <GoHereBody

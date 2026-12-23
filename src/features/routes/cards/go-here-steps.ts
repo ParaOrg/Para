@@ -16,10 +16,8 @@ export interface GoHereWay {
   /** Where the walk to board starts, and where the walk from the stop ends. */
   start: LngLat;
   end: LngLat;
-  /** The end's name, as the last step says it. */
+  /** The end as the last step says it (PlanEnd's inWords). */
   endName: string;
-  /** It goes to where the commuter was as it was planned: a place with no name to plan to again. */
-  isToYou?: boolean;
 }
 
 /** One step of a trip: the disc it wears (S, E, and H or T for where to get off), what to do, and one line more. */

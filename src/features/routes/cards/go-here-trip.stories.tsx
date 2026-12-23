@@ -178,13 +178,13 @@ export const NoSignboard: Story = {
 /** The way back, ⇅ on the list: it ends where the commuter was, so it is not planned again from here. */
 export const Swapped: Story = {
   args: {
-    way: { ...wayOf(passing(JEEP, 'Lacson Ave')), endName: 'your location', isToYou: true },
+    way: { ...wayOf(passing(JEEP, 'Lacson Ave')), endName: 'your location' },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Walk to your location')).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Other routes for this ride' })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: 'Re-plan from here' })).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Re-plan from here' })).toBeVisible();
   },
 };
 
