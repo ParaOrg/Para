@@ -45,6 +45,8 @@ export function useUploadCheckMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: isUploadAvailable,
+    // Offline, the default waits for the signal and then begins a drawing no one is asking for.
+    networkMode: 'always',
     onSuccess: (isAvailable) => {
       if (!isAvailable) void client.invalidateQueries({ queryKey: contributionKeys.all });
     },

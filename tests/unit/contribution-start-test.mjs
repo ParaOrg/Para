@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 
 import {
   boxAround,
@@ -179,6 +179,11 @@ test('a ride read before it was withdrawn or deleted begins no drawing, and the 
   await pressBoth();
   const UNKNOWN = 'The upload could not be checked: no signal';
   assert.deepEqual([begun, refused], [[], [UNKNOWN, UNKNOWN]]);
+  // Offline too it is said at once: no drawing is left to begin when the signal returns.
+  onlineManager.setOnline(false);
+  await pressBoth();
+  onlineManager.setOnline(true);
+  assert.deepEqual([begun, refused], [[], [UNKNOWN, UNKNOWN]]);
   // The buttons wait for a slow answer, and no longer.
   Object.assign(ride, { isDeleted: false, error: null });
   await until(() => !available.isStarting);
@@ -294,7 +299,7 @@ test('a reload brings the drawing back with its ride: its save asks, and its use
     await act(async () => before.seen.source.begin(from));
     await before.unmount();
     const { seen, unmount } = await playground();
-    assert.equal(seen.draw.uploadId, RIDE, kind);
+    assert.equal(seen.draw.upload.id, RIDE, kind);
     assert.deepEqual(seen.source.source, { kind, names: null });
     if (kind === 'direction') {
       await act(async () => seen.source.recordSaved('d1', LINE));
@@ -307,6 +312,22 @@ test('a reload brings the drawing back with its ride: its save asks, and its use
     await assertHeldBack(seen, log, NOT_SAVED, `${kind}, reloaded`);
     await unmount();
   }
+});
+
+test('a drawing said not to be from its ride stays so over a reload, and its save still asks', async () => {
+  freshStorage();
+  const { ride, log } = rideDatabase();
+  const before = await playground();
+  await act(async () => before.seen.source.begin(fromRide));
+  await act(async () => before.seen.source.forget());
+  await before.unmount();
+  const { seen, unmount } = await playground();
+  assert.equal(seen.source.source, null);
+  await act(async () => seen.source.recordSaved('d1', LINE));
+  assert.equal(log.filter((q) => q.table === 'contribution_use').length, 0);
+  ride.withdrawnAt = WITHDRAWN_AT;
+  await assertHeldBack(seen, log, NOT_SAVED, 'reloaded');
+  await unmount();
 });
 
 test('the next drawing keeps nothing of the last one’s ride, discarded or loaded over', async () => {
@@ -329,7 +350,7 @@ test('the next drawing keeps nothing of the last one’s ride, discarded or load
     ride.withdrawnAt = WITHDRAWN_AT;
     await assertHeldBack(seen, log, NOT_SAVED, when);
     await next();
-    assert.equal(seen.draw.uploadId, null, when);
+    assert.equal(seen.draw.upload, null, when);
     assert.equal(seen.source.source, null, when);
     await assertLetThrough(seen, log, 0, when);
     await act(async () => seen.draw.cancel());
@@ -337,7 +358,7 @@ test('the next drawing keeps nothing of the last one’s ride, discarded or load
   await unmount();
 });
 
-test('a ride withdrawn between the save and the record of its use is said in plain words', async () => {
+test('a ride withdrawn or deleted between the save and the record of its use is said in plain words', async () => {
   freshStorage();
   const { ride } = rideDatabase();
   const { seen, unmount } = await playground();
@@ -347,9 +368,15 @@ test('a ride withdrawn between the save and the record of its use is said in pla
     message: 'ride_withdrawn: its person withdrew their consent, so nothing new is drawn from it',
   };
   await act(async () => seen.source.recordSaved('d1', LINE));
+  ride.useError = {
+    code: '23503',
+    message: 'insert or update on table "contribution_use" violates foreign key constraint',
+  };
+  await act(async () => seen.source.recordSaved('d1', LINE));
   ride.useError = { message: 'no signal' };
   await act(async () => seen.source.recordSaved('d1', LINE));
   assert.deepEqual(seen.notices, [
+    'Saved, but the upload it came from is no longer available, so that was not recorded.',
     'Saved, but the upload it came from is no longer available, so that was not recorded.',
     'Saved, but The uploads it came from were not recorded: no signal',
   ]);

@@ -156,6 +156,20 @@ test('a withdrawn ride is listed with no place on the map; one of a deleted acco
   }
 });
 
+test('a hidden ride is listed only when hidden ones are asked for, withdrawn or not', async () => {
+  const hidden = { hidden_at: new Date(T0).toISOString() };
+  setSupabase(
+    ridesDatabase([
+      rideRow('hidden', hidden),
+      rideRow('hidden-withdrawn', { ...hidden, consent_withdrawn_at: hidden.hidden_at }),
+    ]).client,
+  );
+  const listed = async (showHidden) =>
+    (await fetchContributions(30, showHidden, T0)).contributions.map((c) => c.id);
+  assert.deepEqual(await listed(false), []);
+  assert.deepEqual(await listed(true), ['hidden', 'hidden-withdrawn']);
+});
+
 test('the two halves of the list are one, newest first, cut at its limit', async () => {
   const at = (minute) => new Date(T0 + minute * 60_000).toISOString();
   const marked = (id, minute) =>

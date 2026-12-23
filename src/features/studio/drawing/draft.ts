@@ -4,7 +4,7 @@ import * as z from 'zod/mini';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import { waitingRuns } from './drawing-edits';
-import type { AreaTarget, Borrow, Target } from './drawing-types';
+import type { AreaTarget, Borrow, DrawnUpload, Target } from './drawing-types';
 import {
   fromStored,
   storedDraftSchema,
@@ -54,7 +54,7 @@ export function restoredState(d: Draft): {
   target: Target;
   borrow: Borrow | null;
   join: LngLat | null;
-  uploadId: string | null;
+  upload: DrawnUpload | null;
   pendingRuns: [number, number][];
 } {
   const area = d.area ?? null;
@@ -74,7 +74,7 @@ export function restoredState(d: Draft): {
     target: d.target ?? { routeId: null, directionId: null },
     borrow: d.borrow ?? null,
     join: typeof d.join === 'number' ? (d.controlPoints[d.join] ?? null) : null,
-    uploadId: d.uploadId ?? null,
+    upload: d.upload ?? null,
     pendingRuns: area ? [] : waitingRuns(saved, (s) => !!s.pending),
   };
 }
@@ -101,12 +101,12 @@ export function useDraftSaving(
     target: Target;
     area: AreaTarget | null;
     borrow: Borrow | null;
-    uploadId: string | null;
+    upload: DrawnUpload | null;
   },
   joinRef: RefObject<LngLat | null>,
   isStandIn: (s: Segment) => boolean,
 ): void {
-  const { drawing, controlPoints, segments, target, area, borrow, uploadId } = state;
+  const { drawing, controlPoints, segments, target, area, borrow, upload } = state;
   useEffect(() => {
     // Not drawing, or every point undone: nothing to keep, nor for a reload to bring back.
     if (!drawing || controlPoints.length === 0) {
@@ -119,10 +119,10 @@ export function useDraftSaving(
     const joinAt = joinRef.current ? controlPoints.indexOf(joinRef.current) : -1;
     const join = joinAt === -1 ? null : joinAt;
     try {
-      const kept = { controlPoints, segments: marked, target, area, borrow, join, uploadId };
+      const kept = { controlPoints, segments: marked, target, area, borrow, join, upload };
       localStorage.setItem(DRAFT_KEY, JSON.stringify(toStored(kept)));
     } catch {
       /* storage unavailable: drafts simply do not persist */
     }
-  }, [drawing, controlPoints, segments, target, area, borrow, uploadId, joinRef, isStandIn]);
+  }, [drawing, controlPoints, segments, target, area, borrow, upload, joinRef, isStandIn]);
 }

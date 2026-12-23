@@ -133,12 +133,13 @@ test('readDraft still reads a draft with no segments, as an older build left the
 
 test('a draft keeps the upload it began from, and an older one with none still reads', () => {
   const draft = { controlPoints: [pt(121)], target: { routeId: null, variantId: null } };
-  for (const [kept, uploadId] of [
-    [{ uploadId: 'u1' }, 'u1'],
-    [{ uploadId: null }, null],
+  const upload = { id: 'u1', isDenied: true };
+  for (const [kept, restored] of [
+    [{ upload }, upload],
+    [{ upload: null }, null],
     [{}, null],
   ]) {
     stored(JSON.stringify({ ...draft, ...kept }));
-    assert.equal(restoredState(readDraft()).uploadId, uploadId);
+    assert.deepEqual(restoredState(readDraft()).upload, restored);
   }
 });

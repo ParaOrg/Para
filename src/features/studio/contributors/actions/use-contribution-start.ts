@@ -12,7 +12,7 @@ import type { Drawing } from '../../drawing/use-drawing';
 /** The part of a drawing the start needs; the Playground's own state. */
 type StartableDrawing = Pick<
   Drawing,
-  'drawing' | 'area' | 'uploadId' | 'startWithPoints' | 'loadArea'
+  'drawing' | 'area' | 'upload' | 'denyUpload' | 'startWithPoints' | 'loadArea'
 >;
 
 interface UseContributionStartOptions {
@@ -25,23 +25,17 @@ interface UseContributionStartOptions {
 /**
  * A drawing that came from an upload: Use this line and Draw a hintuan here
  * begin it, and its save records which uploads it came from
- * (`contribution_use`). The upload is the drawing's own (`uploadId`), so it
+ * (`contribution_use`). The upload is the drawing's own (`upload`), so it
  * lasts as long as the drawing does, over a reload too.
  */
 export function useContributionStart({ map, draw, setNotice }: UseContributionStartOptions) {
-  const { uploadId } = draw;
+  const { upload } = draw;
   const [names, setNames] = useState<UploadNames | null>(null);
-  // Not from an upload was said. The line under the drawing is still the upload's, so its save is
-  // asked about all the same.
-  const [isForgotten, setIsForgotten] = useState(false);
-  // The drawing ended, or another one took its place: so did what was said of its upload.
-  if (uploadId === null && (names || isForgotten)) {
-    setNames(null);
-    setIsForgotten(false);
-  }
+  // The drawing ended, or another one took its place: so did its upload's names.
+  if (!upload && names) setNames(null);
   // Worked out from the drawing, which a reload brings back with its upload.
   const source: ContributionSource | null =
-    uploadId === null || isForgotten ? null : { kind: draw.area ? 'hintuan' : 'direction', names };
+    !upload || upload.isDenied ? null : { kind: draw.area ? 'hintuan' : 'direction', names };
 
   /** Begins the drawing in the Playground; one already under way is never thrown away. */
   const begin = (next: ContributionStart) => {
@@ -58,7 +52,6 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
       ],
       { padding: 80, maxZoom: 18, duration: 0 },
     );
-    setIsForgotten(false);
     if (next.kind === 'direction') {
       setNames({ start: next.startName, end: next.endName });
       draw.startWithPoints(next.points, null, next.contributionId);
@@ -66,19 +59,20 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
   };
 
   /**
-   * Before a save: throws when the upload the drawing began from is no longer available. The
+   * Before a save: throws when the upload the drawing began from is no longer available, even once
+   * said not to be from it, as the line under it is still the upload's. The
    * database refuses only the record of its use (`contribution_use`), which is written after.
    */
   const checkSource = async () => {
-    if (uploadId && !(await isUploadAvailable(uploadId))) throw new Error(DRAWN_FROM_UNAVAILABLE);
+    if (upload && !(await isUploadAvailable(upload.id))) throw new Error(DRAWN_FROM_UNAVAILABLE);
   };
 
   /** After a save: records the uploads the saved direction or hintuan came from; a failure is said. */
   const recordSaved = async (subjectId: string, ring: readonly LngLat[]) => {
-    if (!source || !uploadId) return;
+    if (!source || !upload) return;
     try {
       const contributionIds =
-        source.kind === 'direction' ? [uploadId] : await fetchContributionsWithHintoIn(ring);
+        source.kind === 'direction' ? [upload.id] : await fetchContributionsWithHintoIn(ring);
       await recordContributionUses(
         contributionIds.map((contributionId) => ({ contributionId, kind: source.kind, subjectId })),
       );
@@ -89,5 +83,5 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
     }
   };
 
-  return { source, begin, forget: () => setIsForgotten(true), checkSource, recordSaved };
+  return { source, begin, forget: draw.denyUpload, checkSource, recordSaved };
 }

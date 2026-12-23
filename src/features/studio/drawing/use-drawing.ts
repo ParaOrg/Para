@@ -20,6 +20,7 @@ import type {
   AreaTarget,
   Borrow,
   DrawingStart,
+  DrawnUpload,
   HotspotKind,
   PendingOut,
   Picking,
@@ -74,15 +75,14 @@ export function useDrawing(
   const [freehand, setFreehandState] = useState(false);
   /** Move: clicks select and drag points, handles and the line, and never add a point. */
   const [moving, setMovingState] = useState(false);
-  /** What a save will write to: an existing direction, a new direction on an
-   *  existing route, or (both null) a brand-new route. */
+  /** What a save will write to; both null, a brand-new route. */
   const [target, setTarget] = useState<Target>({ routeId: null, directionId: null });
   /** Non-null while tracing a hotspot rather than a route. */
   const [area, setArea] = useState<AreaTarget | null>(null);
   /** Non-null once part of a saved direction has been taken over (Extend). */
   const [borrow, setBorrow] = useState<Borrow | null>(null);
   /** The upload the drawing began from, or null. Every way a drawing begins sets it (begin). */
-  const [uploadId, setUploadId] = useState<string | null>(null);
+  const [upload, setUpload] = useState<DrawnUpload | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
   /** The points selected, ascending: one tapped or clicked, more with Shift or Ctrl/⌘. */
@@ -368,7 +368,7 @@ export function useDrawing(
     writeSegments([]);
     clearPointBar();
     setBorrow(null);
-    setUploadId(null);
+    setUpload(null);
     setPicking(null);
     pickingRef.current = null;
     joinRef.current = null;
@@ -387,10 +387,10 @@ export function useDrawing(
       segments: nextSegments,
       picking: nextPicking = null,
       moving: isMoving = false,
-      uploadId: nextUploadId = null,
+      uploadId,
     }: DrawingStart) => {
       reset();
-      setUploadId(nextUploadId);
+      setUpload(uploadId ? { id: uploadId, isDenied: false } : null);
       if (points) writePoints(points);
       if (nextSegments) writeSegments(nextSegments);
       setFreehandState(false);
@@ -417,9 +417,9 @@ export function useDrawing(
   );
 
   /**
-   * Begin a new direction from points that are not the editor's clicks, such as an upload's
-   * line (`uploadId`; of an existing route when routeId is given): they become the control points, and the
-   * router is asked for every gap, the stand-ins showing meanwhile.
+   * Begin a new direction from points that are not the editor's clicks, such as an upload's line
+   * (`uploadId`), of an existing route when routeId is given: they become the control points, and
+   * the router is asked for every gap, the stand-ins showing meanwhile.
    */
   const startWithPoints = useCallback(
     (points: LngLat[], routeId: string | null = null, uploadId?: string) => {
@@ -516,7 +516,7 @@ export function useDrawing(
     writeSegments(restored.segments);
     setTarget(restored.target);
     setBorrow(restored.borrow);
-    setUploadId(restored.uploadId);
+    setUpload(restored.upload);
     joinRef.current = restored.join;
     setDrawing(true);
 
@@ -528,7 +528,7 @@ export function useDrawing(
   }, [writePoints, writeSegments, resolveGaps]);
 
   useDraftSaving(
-    { drawing, controlPoints, segments, target, area, borrow, uploadId },
+    { drawing, controlPoints, segments, target, area, borrow, upload },
     joinRef,
     isStandIn,
   );
@@ -650,8 +650,8 @@ export function useDrawing(
     area,
     /** Set once part of a saved direction has been taken over (Extend). */
     borrow,
-    /** The upload it began from, kept over a reload: its save asks about it first. */
-    uploadId,
+    upload,
+    denyUpload: useCallback(() => setUpload((was) => was && { ...was, isDenied: true }), []),
     /** Set while choosing where a new route leaves a saved direction. */
     picking,
     startExtend,
