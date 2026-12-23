@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 
+import { GoHereNearlyThere } from './go-here-nearly-there';
 import { GoHereNone } from './go-here-none';
 import { GoHereOptions } from './go-here-options';
 import type { GoHereWay } from './go-here-steps';
@@ -36,10 +37,16 @@ export interface GoHereBodyProps {
 
 /**
  * What a plan finds, under Go here's From/To box (Figma frames 8, 8b and 10): every one-ride way
- * between its ends, or that there is none and the Para places nearest that a ride does go to.
- * Fetched with the first plan (GoHerePlan), the search and the fares with it.
+ * between its ends, or that there is none and the Para places nearest that a ride does go to; or,
+ * nearly there, only that. Fetched with the first plan (GoHerePlan), the search and the fares with it.
  */
-export function GoHereBody({ plan, page, aloudAt, onPlanTo }: GoHereBodyProps) {
+export function GoHereBody(props: GoHereBodyProps) {
+  const { plan, aloudAt } = props;
+  if (plan.isNearlyThere) return <GoHereNearlyThere plan={plan} aloudAt={aloudAt} />;
+  return <GoHereWays {...props} />;
+}
+
+function GoHereWays({ plan, page, aloudAt, onPlanTo }: GoHereBodyProps) {
   const { index, hotspotsAlong, loadLine, isDiscounted, onOpenWay } = page;
   const { here, there, isSwapped } = plan;
   const found = useGoHere(plan, index);

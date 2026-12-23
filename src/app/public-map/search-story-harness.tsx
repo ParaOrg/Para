@@ -17,6 +17,7 @@ import { searchPanelTop, sheetTopUnderSearch } from './sheet-top-under-search';
 import { useGoHereStart } from './use-go-here-start';
 import { useSearchField } from './use-search-field';
 import { useSearchPick } from './use-search-pick';
+import { createWentAway } from './went-away';
 
 /** The search's raised height on a story's map, 852 high (raisedSnapOn). */
 const RAISED = 1 - 56 / 852;
@@ -66,8 +67,9 @@ export function SearchStory({
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
   const sheet = firstCardSearch(search);
   const raise = () => setCardSnap(RAISED);
+  const [went] = useState(createWentAway);
   const fix = whereAt && { at: whereAt, accuracyM: 10, correction: null };
-  const where = { fix, now: () => fix, turnOn: onTurnOn, note: null };
+  const where = { fix, now: () => fix, turnOn: onTurnOn, look: onTurnOn, note: null, went };
   const start = useGoHereStart(where, searchPick.isGoHereOpen, raise);
   const handleGoHere = () => {
     raise();

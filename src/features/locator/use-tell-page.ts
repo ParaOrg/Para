@@ -23,7 +23,9 @@ export function useTellPage(fix: Fix | null, isOnCommuter: boolean, ears: PageEa
   const told = useRef<CommuterWhere | null>(null);
   /** The last fix, told or not. */
   const heard = useRef<Fix | null>(null);
-  /** The phone was quiet since the page was last told: the first fix after it may be none it is told. */
+  /**
+   * The phone was quiet since the page was last told; kept, as the first fix after may not be told.
+   */
   const wasQuiet = useRef(false);
   const latest = useRef(ears);
   useEffect(() => {

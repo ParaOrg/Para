@@ -70,7 +70,7 @@ export function Locator({
   hasMapStyle = true,
   onNote,
 }: Props) {
-  const { status, noFix, mode, heading, compass, tap, taps } = locator;
+  const { status, noFix, isHushed, mode, heading, compass, tap, taps } = locator;
   // The page's toast is outside React's reach from here: it is told, not rendered.
   const latestOnNote = useRef(onNote);
   useEffect(() => {
@@ -79,7 +79,7 @@ export function Locator({
   // A note is out, so a fix has one to take back.
   const hasSaidRef = useRef(false);
   useEffect(() => {
-    const note = noteFor(status, noFix);
+    const note = noteFor(status, noFix, isHushed);
     if (note === undefined) return;
     if (note === null) {
       if (!hasSaidRef.current) return;
@@ -90,7 +90,7 @@ export function Locator({
     // Each tap still refused says it again: the toast comes back if it was closed.
     hasSaidRef.current = true;
     latestOnNote.current?.(note);
-  }, [status, noFix, taps]);
+  }, [status, noFix, isHushed, taps]);
 
   // Never above the framed height's top (FRAMED_SHARE). With no card, the map's foot: short of a
   // phone's home bar, and of what the page stands in the corner (`--dock-foot`,
