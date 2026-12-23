@@ -7,6 +7,7 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 import type { LocatorMode } from './locator-button';
 import { fixFrom, type Sample } from './locator-motion';
 import {
+  FIX_WAIT_MS,
   QUIET_MS,
   afterTap,
   modeFor,
@@ -174,7 +175,7 @@ export function useLocator(
         }
         if (fixesRef.current.length === 0) setNoFix(true);
       },
-      { enableHighAccuracy: true, maximumAge: 1000, timeout: 20_000 },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: FIX_WAIT_MS },
     );
   }, [compass]);
 

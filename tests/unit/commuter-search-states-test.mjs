@@ -4,9 +4,9 @@
 // commuter-search-keystroke-test.mjs renders it.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/commuter-search-states-test.mjs
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { act, createElement as h } from 'react';
+import { act, createElement as h, useState } from 'react';
 
 import { useLocationOffPill } from '../../src/app/public-map/use-location-off-pill.ts';
 import { useCommuterWhere } from '../../src/app/public-map/use-commuter-where.ts';
@@ -21,6 +21,7 @@ import { RECENT_PICKS_KEY, recentPickOf } from '../../src/features/routes/search
 import { planEndOf } from '../../src/features/routes/search/plan-end.ts';
 import { useStartSearch } from '../../src/features/routes/search/use-start-search.ts';
 import { noteFor } from '../../src/features/locator/locator-note.ts';
+import { FIX_WAIT_MS } from '../../src/features/locator/locator-rules.ts';
 import { useTellPage } from '../../src/features/locator/use-tell-page.ts';
 import { announce } from '../../src/features/routes/search/search-announcement.ts';
 import { searchOutcome } from '../../src/features/routes/search/search-outcome.ts';
@@ -411,18 +412,18 @@ const SLOW = { note: noteFor('asking', true), saying: 2 };
 async function starting(where = {}) {
   const log = [];
   const start = await rendered(
-    ({ isOpen, ...told }) =>
-      useGoHereStart(
-        {
-          fix: null,
-          note: null,
-          turnOn: () => log.push('on'),
-          ...told,
-          now: () => told.fix ?? null,
-        },
-        isOpen,
-        () => log.push('raised'),
-      ),
+    ({ isOpen, note: told = null, fix = null }) => {
+      const [again, setAgain] = useState(null);
+      const note = again?.of === told && told ? again : told;
+      // The locator says a "No fix yet" that stands again in the tap itself, and then no more.
+      const turnOn = () => {
+        log.push('on');
+        if (note?.note.isStillLooking) setAgain({ ...note, saying: note.saying + 1, of: told });
+      };
+      return useGoHereStart({ fix, note, turnOn, now: () => fix }, isOpen, () =>
+        log.push('raised'),
+      );
+    },
     { isOpen: false, ...where },
   );
   const open = async (at, told) => {
@@ -492,6 +493,42 @@ test('they are being found from the tap to its first answer, and asked for once'
   await refused.render({ isOpen: true, note: REFUSED });
   assert.deepEqual([refused.now().isFinding, ...refused.at()], [false, 'search', null]);
   await refused.unmount();
+});
+
+test('asked for again after "No fix yet", they are being found until the browser has looked again', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const start = await starting();
+    await start.open(null);
+    const turnsOn = () => start.does(({ onTurnOn }) => onTurnOn());
+    const waits = (ms) => act(async () => mock.timers.tick(ms));
+    const state = () => [start.now().isFinding, ...start.at()];
+    await turnsOn();
+    await waits(FIX_WAIT_MS * 2);
+    assert.equal(start.now().isFinding, true, 'the first time, the locator says when');
+    await start.render({ isOpen: true, note: SLOW });
+    for (const time of ['second', 'third']) {
+      await turnsOn();
+      await waits(FIX_WAIT_MS - 1);
+      assert.deepEqual(state(), [true, 'ask', null], `the ${time} time, for all of the wait`);
+      await waits(1);
+      assert.deepEqual(state(), [false, 'ask', null], 'and the button is back');
+    }
+    // Refused in its turn, it is an answer as ever.
+    await turnsOn();
+    await start.render({ isOpen: true, note: { ...REFUSED, saying: 5 } });
+    assert.deepEqual(state(), [false, 'search', null]);
+    // Asked for in the search: a fix after the wait is still the start.
+    await start.render({ isOpen: true, note: SLOW });
+    await turnsOn();
+    await waits(FIX_WAIT_MS);
+    assert.deepEqual(state(), [false, 'search', null]);
+    await start.render({ isOpen: true, note: SLOW, fix: fixAt(FIX) });
+    assert.deepEqual(state(), [false, 'known', FIX]);
+    await start.unmount();
+  } finally {
+    mock.timers.reset();
+  }
 });
 
 test('a start picked instead, or typed for, is not taken over by the fix that comes later', async () => {

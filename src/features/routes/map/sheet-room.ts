@@ -89,8 +89,8 @@ export const FIT_ROOM_MIN_PX = 48;
  * close above Low, out above a raised sheet). Where it leaves less than
  * FIT_ROOM_MIN_PX — full height, which leaves only a strip of map
  * (MAX_STRIP_PX) — at framedAt's, so the route is there to see as it comes
- * down. A trip as tall as its own steps (Go here's) opens at that height, so the route is
- * framed over it there.
+ * down. A trip as tall as its own steps (Go here's) opens at that height, so
+ * the route is framed over it there.
  */
 export function roomBeside(map: HTMLElement, dock: HTMLElement | null, snap: Snap): Room {
   if (!dock || dock.hidden) return roomFromRects(map.getBoundingClientRect(), null, 0, 0, snap);
