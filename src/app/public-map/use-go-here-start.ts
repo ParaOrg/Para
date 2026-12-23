@@ -11,6 +11,8 @@ import type { WhereCorrection, WhereFix } from './use-commuter-where';
 export interface StartWhere {
   /** The first fix since location came on, and the last correction; null with it off. */
   fix: WhereFix | null;
+  /** Where they are now, read as it is asked for. */
+  now: () => CommuterWhere | null;
   /** Asks for location, as the locate button does. */
   turnOn: () => void;
   /** What the locator said last of a fix it cannot get; null with nothing to say. */
@@ -21,9 +23,10 @@ export interface StartWhere {
  * Where Go here starts from (GoHereStart). With location off it asks, once a visit: the answer is
  * held here, in memory, so a reload asks again, and "Re-plan from here" asks again each time.
  * "Turn on location" is answered by the locator: a fix is the start, and a note (refused, or none
- * to be had) is "Pick a start instead", as the locator's own toast says why. Until then, and while
- * a fix is only slow, the question stands. Each answer brings the sheet back up (`raise`), for
- * what comes next in it.
+ * to be had) is "Pick a start instead", as the locator's own toast says why. Until then the
+ * question stands, saying they are being found (`isFinding`) up to the first word of it; "No fix
+ * yet" is one, and a fix may still come. The start's search asks the same way, and typing in it
+ * forgoes the answer. Each answer brings the sheet back up (`raise`), for what comes next in it.
  *
  * A vague fix is a start as any other is, since some phones never give a better one, and so is one
  * the phone gave before it was locked, which nothing here can tell from a new one. Either is
@@ -31,7 +34,7 @@ export interface StartWhere {
  * opened by then (`settle`): that ride is the one they are looking at. A ride's own moves are none.
  */
 export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => void) {
-  const { fix, note, turnOn } = where;
+  const { fix, note, now, turnOn } = where;
   const [from, setFrom] = useState<LngLat | null>(null);
   const [hasAnswered, setHasAnswered] = useState(false);
   const [replans, setReplans] = useState(0);
@@ -48,11 +51,14 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
   };
   const unlocated = hasAnswered ? 'search' : 'ask';
   const step: GoHereStart['step'] = from ? 'known' : unlocated;
-  if (isOpen && step === 'ask') {
-    const isTold = asked !== null && note !== null && note !== asked.note;
-    const isRefused = isTold && !note.note.isStillLooking;
-    if (fix) startFrom(fix, null);
-    if (fix || isRefused) setHasAnswered(true);
+  const isTold = asked !== null && note !== null && note !== asked.note;
+  const isFinding = asked !== null && !isTold && !fix;
+  const isRefused = isTold && !note.note.isStillLooking;
+  const isFound = fix !== null && (step === 'ask' || asked !== null);
+  if (isOpen && !from && (isFound || isRefused)) {
+    if (isFound) startFrom(fix, null);
+    setHasAnswered(true);
+    setAsked(null);
   }
   const correction = fix?.correction ?? null;
   const isNew = awaited !== null && correction !== null && correction !== awaited.last;
@@ -60,14 +66,18 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
     setFrom(correction.at);
     setAwaited(null);
   }
+  const forgo = () => setAsked(null);
   return {
     step,
     from,
+    at: fix && (correction?.at ?? fix.at),
+    isFinding,
     replans,
     /** Go here opens: from where the commuter is now, or null with location off. */
     begin: (at: CommuterWhere | null) => {
       startFrom(at, correction);
-      setAsked(null);
+      // Closed and opened while they are being found: they still are.
+      if (!isFinding) forgo();
     },
     /**
      * "Re-plan from here": as above, but with location off it asks however it was answered before:
@@ -75,18 +85,25 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
      */
     replan: (at: CommuterWhere | null) => {
       startFrom(at, correction);
-      setAsked(null);
+      forgo();
       setHasAnswered(at !== null && hasAnswered);
       setReplans(replans + 1);
     },
     /** A way is opened: the start stays as it is from here. */
     settle: () => setAwaited(null),
     onTurnOn: () => {
-      setAsked({ note });
+      if (isFinding) return;
       raise();
-      turnOn();
+      const at = now();
+      if (at) startFrom(at, correction);
+      else {
+        setAsked({ note });
+        turnOn();
+      }
     },
+    onForgo: forgo,
     onPickStart: () => {
+      forgo();
       setHasAnswered(true);
       raise();
     },

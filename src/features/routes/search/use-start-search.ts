@@ -1,15 +1,19 @@
 import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 
+import { haversine } from '@/shared/utils/geo';
+
 import type { CommuterResult } from './commuter-groups';
 import { placeSpot } from './place-near';
 import { resultId } from './result-id';
 import { rowStep } from './row-step';
 import { boxToOpen, type SearchRow } from './search-rows';
+import type { StartLocation } from './start-location';
 import { useCommuterResults } from './use-commuter-results';
 import { usePlaceSearch, type PlaceSearchInputs } from './use-place-search';
 import { useRecentPicks } from './use-recent-picks';
 import { useSearchNotice } from './use-search-notice';
 import type { Hotspot } from '../model/hotspots';
+import { NEAR_MAX_ACCURACY_M } from '../model/loop-tip';
 import type { PlanEnd } from '../model/nearest-para-places';
 import { placeKey } from '../model/places';
 import type { Direction } from '../model/routes';
@@ -39,21 +43,30 @@ function isSamePlace(row: SearchRow, there: PlanEnd, hotspots: readonly Hotspot[
 /**
  * The search for a place to start from (go-here ticket 10): the page's own search in a second
  * field, over the sources it has already read. The same groups and rows, and before typing
- * Recents, each less the routes and the place planned to (`there`), which no ride goes to from
- * itself. A pick is never remembered.
+ * the commuter's own location, then Recents, each less the routes and the place planned to
+ * (`there`), which no ride goes to from itself. A pick is never remembered.
  */
 export function useStartSearch(
   sources: StartSources,
   there: PlanEnd,
-  onPick: (row: SearchRow) => void,
+  location: StartLocation,
+  onStart: (row: SearchRow) => void,
 ) {
   const [query, setQuery] = useState('');
-  const recentsId = useId();
-  const [activeRecent, setActiveRecent] = useState(-1);
+  const startsId = useId();
+  const [activeStart, setActiveStart] = useState(-1);
   const { hotspots, directions } = sources;
   const recents = useRecentPicks(hotspots, directions).listed.flatMap(({ recent, row }) =>
     row.type === 'route' || isSamePlace(row, there, hotspots) ? [] : [{ recent, row }],
   );
+  // As near as a fix can tell: they are at the place already.
+  const isThere = location.at !== null && haversine(location.at, there.at) <= NEAR_MAX_ACCURACY_M;
+  const firstRecent = isThere ? 0 : 1;
+  const startCount = firstRecent + recents.length;
+  const onPick = (row: SearchRow) => {
+    location.onForgo();
+    onStart(row);
+  };
   const found = usePlaceSearch({
     ...sources,
     field: { query, onQueryChange: setQuery },
@@ -86,32 +99,38 @@ export function useStartSearch(
     results,
   });
 
-  const recentsKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    const next = rowStep(event.key, activeRecent, recents.length);
+  const startsKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const next = rowStep(event.key, activeStart, startCount);
     if (next !== null) {
-      setActiveRecent(next);
-      document.getElementById(resultId(recentsId, next))?.scrollIntoView({ block: 'nearest' });
-    } else if (event.key === 'Enter' && activeRecent >= 0) onPick(recents[activeRecent].row);
-    else return;
+      setActiveStart(next);
+      document.getElementById(resultId(startsId, next))?.scrollIntoView({ block: 'nearest' });
+    } else if (event.key !== 'Enter' || activeStart < 0) return;
+    else if (activeStart < firstRecent) location.onTurnOn();
+    else onPick(recents[activeStart - firstRecent].row);
     event.preventDefault();
   };
   const typedListId = results.hasList ? results.listId : undefined;
-  const shownRecentsId = recents.length > 0 ? recentsId : undefined;
-  const activeIndex = isTyped ? results.activeIndex : activeRecent;
-  const listId = isTyped ? typedListId : shownRecentsId;
+  const shownStartsId = startCount > 0 ? startsId : undefined;
+  const activeIndex = isTyped ? results.activeIndex : activeStart;
+  const listId = isTyped ? typedListId : shownStartsId;
 
   return {
     query,
     isTyped,
     change: (text: string) => {
-      setActiveRecent(-1);
+      setActiveStart(-1);
+      location.onForgo();
       found.handleQueryChange(text);
     },
     /** The field's key, but Escape, which is the field's own. */
-    keyDown: isTyped ? results.keyDown : recentsKeyDown,
+    keyDown: isTyped ? results.keyDown : startsKeyDown,
+    /** Their own location, before typing; null where the place planned to is where they are. */
+    location: isThere ? null : location,
     recents,
-    activeRecent,
-    recentsId,
+    /** Where Recents start, and the row the arrows are on (or -1), counted from the location's. */
+    firstRecent,
+    activeStart,
+    startsId,
     results,
     areas: sources.areas.list,
     retry: found.retryFailed,

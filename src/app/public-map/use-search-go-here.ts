@@ -2,7 +2,6 @@ import type { GoHereWay } from '@/features/routes/cards/go-here-steps';
 import { useFareKind } from '@/features/routes/cards/use-fare-kind';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
-import type { CommuterWhere } from '@/features/routes/model/loop-tip';
 import { fetchLine } from '@/features/routes/published/fetch-line';
 
 import { useIsWide } from './map-width';
@@ -12,16 +11,11 @@ import { tripSheet } from './trip-back-room';
 import { useGoHereStart, type StartWhere } from './use-go-here-start';
 import type { usePublicRouteCards } from './use-public-route-cards';
 
-/** Where the commuter is, as the page has it for its search. */
-export interface SearchWhere extends StartWhere {
-  now: () => CommuterWhere | null;
-}
-
 interface SearchGoHereInputs {
   saved: ReturnType<typeof useSavedRoutes>;
   hotspots: ReturnType<typeof useSavedHotspots>;
   routeCards: ReturnType<typeof usePublicRouteCards>;
-  where: SearchWhere;
+  where: StartWhere;
   /** The notices a trip's sheet stops under at full height (tripSheet). */
   notices: { isUnderUpdate: boolean; isUnderOfflinePill: boolean };
 }

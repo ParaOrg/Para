@@ -3,7 +3,7 @@ import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { FromSearch } from './from-search';
-import { keepRecents, startSourcesOf } from './from-search-story-data';
+import { keepRecents, NOT_LOCATED, startSourcesOf } from './from-search-story-data';
 import { EIGHT_WAYS } from './go-here-story-data';
 import { STORY_PLACE } from './go-here-story-page';
 import type { PlanEnd } from '../model/nearest-para-places';
@@ -39,6 +39,7 @@ const meta = {
   component: FromSearch,
   args: {
     sources,
+    location: { ...NOT_LOCATED, onTurnOn: fn() },
     there: STORY_PLACE,
     isSwapped: false,
     start: null,
@@ -64,23 +65,51 @@ type Story = StoryObj<typeof meta>;
 const fromOf = (canvasElement: HTMLElement) =>
   within(canvasElement).getByRole('combobox', { name: 'From' });
 
-/** Empty and focused as it comes, nothing searched for yet. */
+/**
+ * Empty and focused as it comes, nothing searched for yet: their own location is offered, by a
+ * press or by ↓ and Enter, the focus kept in the field.
+ */
 export const Empty: Story = {
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const from = fromOf(canvasElement);
     await expect(from).toHaveFocus();
     await expect(from).toHaveAttribute('placeholder', 'Search a start');
+    const mine = within(canvasElement).getByRole('option', { name: 'Use my location' });
+    await userEvent.click(mine);
+    await expect(from).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(args.location.onTurnOn).toHaveBeenCalledTimes(2);
   },
 };
 
-/** Before typing, Recents: places only, never a route; ↓ and Enter pick one. */
+/** Their location asked for from there: the row says so until it answers. */
+export const FindingYou: Story = {
+  args: { location: { ...NOT_LOCATED, isFinding: true } },
+  play: async ({ canvasElement }) => {
+    const finding = within(canvasElement).getByRole('option', { name: 'Finding you…' });
+    await expect(finding).toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
+/** Where they are is the place planned to: no start of theirs to offer. */
+export const AtThePlace: Story = {
+  args: { location: { ...NOT_LOCATED, at: STORY_PLACE.at } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('listbox')).toBeNull();
+    await expect(fromOf(canvasElement)).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+/** Before typing, under their location, Recents: places only, never a route; ↓ and Enter pick one. */
 export const Recents: Story = {
   beforeEach: keepRecents,
   play: async ({ args, canvasElement }) => {
-    const recents = within(canvasElement).getByRole('listbox', { name: 'Recents' });
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('option')[0]).toHaveTextContent('Use my location');
+    const recents = canvas.getByRole('group', { name: 'Recents' });
     await expect(within(recents).getAllByRole('option')).toHaveLength(2);
     await expect(within(recents).queryByText('Cubao – Divisoria')).toBeNull();
-    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     await expect(args.onStart).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Araneta City Farmers Plaza' }),
     );

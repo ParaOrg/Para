@@ -7,11 +7,14 @@ import { EndField } from './end-field';
 import { FromToBox } from './from-to-box';
 import type { PlanEnd } from '../model/nearest-para-places';
 import { planEndOf } from '../search/plan-end';
+import type { StartLocation } from '../search/start-location';
 import { StartSearchList } from '../search/start-search-list';
 import { useStartSearch, type StartSources } from '../search/use-start-search';
 
 interface FromSearchProps {
   sources: StartSources;
+  /** Their own location, offered before typing. */
+  location: StartLocation;
   /** The other end: the place asked for, or one of the nearest in its stead. */
   there: PlanEnd;
   isSwapped: boolean;
@@ -36,12 +39,12 @@ interface FromSearchProps {
  * clear of a phone's keyboard.
  */
 export function FromSearch(props: FromSearchProps) {
-  const { sources, there, isSwapped, start, aloudAt, children } = props;
+  const { sources, location, there, isSwapped, start, aloudAt, children } = props;
   const { onSwap, onStart, onClose } = props;
   const fieldRef = useRef<HTMLInputElement>(null);
   const [isChanging, setIsChanging] = useState(false);
   const isSearching = !start || isChanging;
-  const search = useStartSearch(sources, there, (row) => {
+  const search = useStartSearch(sources, there, location, (row) => {
     setIsChanging(false);
     onStart(planEndOf(row));
   });
@@ -63,8 +66,10 @@ export function FromSearch(props: FromSearchProps) {
       return;
     }
     event.preventDefault();
-    if (start && isChanging) setIsChanging(false);
-    else if (!start && search.query !== '') search.change('');
+    if (start && isChanging) {
+      setIsChanging(false);
+      location.onForgo();
+    } else if (!start && search.query !== '') search.change('');
     else onClose();
   };
   const field = (

@@ -8,6 +8,7 @@ import type { GoHereBodyProps } from './go-here-body';
 import { GoHereBody } from './go-here-lazy';
 import { STILL_LOADING } from './still-loading';
 import type { CommuterEnd, useGoHereEnds } from './use-go-here-ends';
+import type { StartLocation } from '../search/start-location';
 import type { StartSources } from '../search/use-start-search';
 
 /** The commuter's end of the plan, as the box calls it. */
@@ -31,6 +32,8 @@ export interface GoHerePlanProps extends Pick<GoHereBodyProps, 'page' | 'aloudAt
   ends: ReturnType<typeof useGoHereEnds>;
   /** Where the commuter was as this was planned; null with location off: they pick a start. */
   from: LngLat | null;
+  /** Where they are as a start to search for: its first row (StartSearchList). */
+  location: StartLocation;
   /** What a start is searched in. */
   startSources: StartSources;
   /** The focus back on the sheet's heading, when what held it goes. */
@@ -44,7 +47,7 @@ export interface GoHerePlanProps extends Pick<GoHereBodyProps, 'page' | 'aloudAt
  * two ends (GoHereBody), fetched with the first plan.
  */
 export function GoHerePlan(props: GoHerePlanProps) {
-  const { ends, from, page, startSources, aloudAt, onFocusHeading, onClose } = props;
+  const { ends, from, location, page, startSources, aloudAt, onFocusHeading, onClose } = props;
   const { there, isSwapped, start, count, swap, planTo, planFrom } = ends;
   const picked = start && { ...start, isYou: false };
   const here: CommuterEnd | null = from ? { name: YOU, at: from, isYou: true } : picked;
@@ -66,6 +69,7 @@ export function GoHerePlan(props: GoHerePlanProps) {
     return (
       <FromSearch
         sources={startSources}
+        location={location}
         there={there}
         isSwapped={isSwapped}
         start={start}

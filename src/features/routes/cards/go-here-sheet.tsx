@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
@@ -8,9 +9,10 @@ import { StartFromAsk } from './start-from-ask';
 import { useGoHereEnds } from './use-go-here-ends';
 import type { PlanEnd } from '../model/nearest-para-places';
 import { CrossIcon } from '../search/cross-icon';
+import { FINDING_YOU, type StartLocation } from '../search/start-location';
 
 /** Where Go here starts from, and what answers its question with location off. */
-export interface GoHereStart {
+export interface GoHereStart extends StartLocation {
   /** Asking whether to start from where they are; a start searched for; or the commuter located. */
   step: 'ask' | 'search' | 'known';
   /**
@@ -20,11 +22,14 @@ export interface GoHereStart {
   from: GoHerePlanProps['from'];
   /** How many times "Re-plan from here" was pressed: each starts the plan again (useGoHereEnds). */
   replans: number;
-  onTurnOn: () => void;
+  /** "Pick a start instead". */
   onPickStart: () => void;
 }
 
-interface GoHereSheetProps extends Omit<GoHerePlanProps, 'ends' | 'from' | 'onFocusHeading'> {
+interface GoHereSheetProps extends Omit<
+  GoHerePlanProps,
+  'ends' | 'from' | 'location' | 'onFocusHeading'
+> {
   /** The place asked for. */
   place: PlanEnd;
   start: GoHereStart;
@@ -51,7 +56,8 @@ export function GoHereSheet({
   height,
   ...plan
 }: GoHereSheetProps) {
-  const { step, from, replans, onTurnOn, onPickStart } = start;
+  const { step, from, isFinding, replans, onTurnOn, onPickStart } = start;
+  const { aloudAt } = plan;
   const ends = useGoHereEnds(place, replans);
   const heading = useRef<HTMLHeadingElement>(null);
   const openedFrom = useRef<HTMLElement | null>(null);
@@ -123,13 +129,20 @@ export function GoHereSheet({
         }
       >
         <div role="presentation" onClickCapture={handleClick}>
+          {isFinding && aloudAt && createPortal(FINDING_YOU, aloudAt)}
           {step === 'ask' ? (
-            <StartFromAsk headingRef={heading} onTurnOn={onTurnOn} onPickStart={onPickStart} />
+            <StartFromAsk
+              headingRef={heading}
+              isFinding={isFinding}
+              onTurnOn={onTurnOn}
+              onPickStart={onPickStart}
+            />
           ) : (
             <GoHerePlan
               {...plan}
               ends={ends}
               from={from}
+              location={start}
               onFocusHeading={focusHeading}
               onClose={onClose}
             />
