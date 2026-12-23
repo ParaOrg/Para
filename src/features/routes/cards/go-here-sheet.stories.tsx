@@ -63,9 +63,24 @@ const startAt = (from: LngLat) => ({
 /** FaresAfterOffline's connection. */
 let isOffline = true;
 const NEVER = new Promise<never>(() => undefined);
-/** FaresComing's full lines, read as its play says so. */
+/** The full lines of WITH_LINES_HELD, read as its play says so. */
 let areLinesRead: Promise<void> = NEVER;
 let readLines: () => void = () => undefined;
+const WITH_LINES_HELD = {
+  args: {
+    height: { snap: 'full', onSnap: fn() },
+    page: {
+      ...EIGHT_WAYS,
+      onOpenWay,
+      loadLine: (id) => areLinesRead.then(() => EIGHT_WAYS.loadLine(id)),
+    },
+  },
+  beforeEach: () => {
+    areLinesRead = new Promise((resolve) => {
+      readLines = resolve;
+    });
+  },
+} satisfies Pick<StoryObj<typeof GoHereSheet>, 'args' | 'beforeEach'>;
 
 /**
  * "Go here" on a place's card (Figma frames 8, 8b and 10): every way there on one ride, from where
@@ -140,18 +155,30 @@ export const FiveAndMoreWays: Story = {
   },
 };
 
-/** A way opens its trip over the list; back from it, the list as it was, the focus on that way. */
+/**
+ * A way opens its trip over the list; back from it, the list as it was: More ways open, scrolled to
+ * that way, the focus on it, though the fares came meanwhile.
+ */
 export const BackFromATrip: Story = {
+  ...WITH_LINES_HELD,
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     await userEvent.click(await sheet.findByRole('button', { name: 'More ways (3)' }));
-    const way = sheet.getByRole('button', { name: /^Jeep · Cubao to Quiapo/ });
+    await document.fonts.ready;
+    const way = within(sheet.getAllByRole('listitem')[7]).getByRole('button');
+    const scroller = way.closest('.overflow-y-auto');
+    scroller?.scrollTo(0, scroller.scrollHeight);
+    const scrolledTo = scroller?.scrollTop;
+    await expect(scrolledTo).toBeGreaterThan(0);
     await userEvent.click(way);
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('dialog', { name: 'Go here' })).toBeNull();
+    readLines();
     await userEvent.click(canvas.getByRole('button', { name: 'Back to Go here' }));
     await waitFor(() => expect(way).toHaveFocus());
+    await waitFor(() => expect(faresOf(canvasElement)).toHaveLength(7));
     await expect(sheet.getAllByRole('listitem')).toHaveLength(8);
+    await expect(scroller?.scrollTop).toBe(scrolledTo);
   },
 };
 
@@ -211,19 +238,7 @@ export const FaresLoading: Story = {
 
 /** The fares come under a thumb: no row moves for them, nor does the list, scrolled to its end. */
 export const FaresComing: Story = {
-  args: {
-    height: { snap: 'full', onSnap: fn() },
-    page: {
-      ...EIGHT_WAYS,
-      onOpenWay,
-      loadLine: (id) => areLinesRead.then(() => EIGHT_WAYS.loadLine(id)),
-    },
-  },
-  beforeEach: () => {
-    areLinesRead = new Promise((resolve) => {
-      readLines = resolve;
-    });
-  },
+  ...WITH_LINES_HELD,
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     await userEvent.click(await sheet.findByRole('button', { name: 'More ways (3)' }));
