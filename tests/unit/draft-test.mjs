@@ -5,6 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readDraft, restoredState } from '../../src/features/studio/drawing/draft.ts';
+import { entryPointsToSave } from '../../src/features/studio/drawing/station-entry-points.ts';
+import { toStored } from '../../src/features/studio/drawing/stored-draft.ts';
 
 const KEY = 'para.draft.v1';
 
@@ -142,4 +144,31 @@ test('a draft keeps the upload it began from, and an older one with none still r
     stored(JSON.stringify({ ...draft, ...kept }));
     assert.deepEqual(restoredState(readDraft()).upload, restored);
   }
+});
+
+test("a draft keeps a station's entry points and those it opened with; an older one says none", () => {
+  const draft = { controlPoints: [pt(121)], target: { routeId: null, variantId: null } };
+  const north = { bound: 'Northbound', at: [121, 14.7] };
+  const both = { bound: 'Both', at: [121.001, 14.7] };
+  stored(JSON.stringify({ ...draft, entryPoints: { line: 'MRT-3', points: [north], opened: [] } }));
+  const { station } = restoredState(readDraft());
+  const [{ id, ...point }] = station.points;
+  assert.deepEqual([typeof id, point], ['string', north]);
+  assert.deepEqual([station.line, station.opened], ['MRT-3', []]);
+  assert.deepEqual(entryPointsToSave(station), [north], 'changed before the reload, said after it');
+
+  const untouched = { line: 'MRT-3', points: [both], opened: [both] };
+  stored(JSON.stringify({ ...draft, entryPoints: untouched }));
+  assert.equal(entryPointsToSave(restoredState(readDraft()).station), undefined);
+  // The draft of an older build: nothing known of them, so nothing said.
+  stored(JSON.stringify(draft));
+  assert.equal(restoredState(readDraft()).station, null);
+});
+
+test('what is stored of a station has no id of the drawing’s own', () => {
+  const at = [121, 14.7];
+  const station = { line: 'PRFS', points: [{ id: 'x', bound: 'Both', at }], opened: null };
+  const kept = { controlPoints: [at], segments: [], target: { routeId: null, directionId: null } };
+  const { entryPoints } = toStored({ ...kept, station });
+  assert.deepEqual(entryPoints, { line: 'PRFS', points: [{ bound: 'Both', at }], opened: null });
 });

@@ -3,15 +3,19 @@ import { useCallback, useRef, useState, type RefObject } from 'react';
 import { toggled, withAdded } from './selection';
 
 /**
- * The points selected on the drawing, and the point whose handles show. `selectedRef` is what
- * the map's handlers read, written with the state. Every function keeps its identity.
+ * What is selected on the drawing: its points, or one of a station's entry points, never both;
+ * and the point whose handles show. The refs are what the map's handlers read, written with the
+ * state. Every function keeps its identity.
  */
 export function useSelection() {
   /** The points selected, ascending: one tapped or clicked, more with Shift or Ctrl/⌘. */
   const [selected, setSelected] = useState<number[]>([]);
   /** The point whose handles show: the one the mouse pressed, as a pen tool selects it. */
   const [handlesAt, setHandlesAt] = useState<number | null>(null);
+  /** The entry point selected, by its id. */
+  const [entryPoint, setEntryPoint] = useState<string | null>(null);
   const selectedRef: RefObject<number[]> = useRef([]);
+  const entryPointRef: RefObject<string | null> = useRef(null);
 
   const showHandlesAt = useCallback((i: number | null) => setHandlesAt(i), []);
 
@@ -19,9 +23,11 @@ export function useSelection() {
   const writeSelection = useCallback((next: number[], isAdding = false) => {
     selectedRef.current = next;
     setSelected(next);
+    entryPointRef.current = null;
+    setEntryPoint(null);
     if (isAdding) setHandlesAt((at) => (next.length === 1 && next[0] === at ? at : null));
   }, []);
-  /** Point `i` selected alone, or (null) none. */
+  /** Point `i` selected alone, or (null) nothing. */
   const select = useCallback(
     (i: number | null) => writeSelection(i === null ? [] : [i]),
     [writeSelection],
@@ -36,6 +42,27 @@ export function useSelection() {
     (indices: readonly number[]) => writeSelection(withAdded(selectedRef.current, indices), true),
     [writeSelection],
   );
+  /** An entry point selected, and every point let go. */
+  const selectEntryPoint = useCallback(
+    (id: string) => {
+      select(null);
+      showHandlesAt(null);
+      entryPointRef.current = id;
+      setEntryPoint(id);
+    },
+    [select, showHandlesAt],
+  );
 
-  return { selected, selectedRef, handlesAt, showHandlesAt, select, toggleSelect, selectAlso };
+  return {
+    selected,
+    selectedRef,
+    handlesAt,
+    showHandlesAt,
+    select,
+    toggleSelect,
+    selectAlso,
+    entryPoint,
+    entryPointRef,
+    selectEntryPoint,
+  };
 }

@@ -15,7 +15,7 @@ import { useTerminalTicks } from './use-terminal-ticks';
 import type { Drawing } from '../drawing/use-drawing';
 
 export interface HotspotFormOptions {
-  draw: Pick<Drawing, 'area' | 'controlPoints' | 'cancel'>;
+  draw: Pick<Drawing, 'area' | 'controlPoints' | 'entryPoints' | 'cancel'>;
   /** The hotspot being edited, or null for a new one. */
   existing: HotspotRow | null;
   /** For an existing terminal: the directions currently linked to it. */
@@ -52,7 +52,7 @@ export function useHotspotForm({
   onPublished,
   onDiscarded,
 }: HotspotFormOptions) {
-  const { area, controlPoints: ring } = draw;
+  const { area, controlPoints: ring, entryPoints } = draw;
   const kind = area?.kind ?? 'hintuan';
 
   const { names, aliases } = useHotspotNames(existing, hotspots);
@@ -78,15 +78,17 @@ export function useHotspotForm({
   // An ikot links the terminals on it by itself (terminalLinks), so it is not a choice here.
   const groups = useMemo(() => groupBySignboard(lines.filter((v) => !isLoop(v))), [lines]);
 
-  // What Exit would lose: the outline or a field changed since the sidebar opened. Whether the
-  // outline is as it opened is the caller's (isPublished): the form starts again on a read.
+  // What Exit would lose: what changed since the sidebar opened, or for entry points since the box
+  // did. Whether the outline is as it opened is the caller's: the form starts again on a read.
   const fields = JSON.stringify([name, informal, station, bound, [...ticked].sort()]);
   const outline = JSON.stringify(ring);
   const [opened] = useState({ fields, outline });
-  const isChanged = fields !== opened.fields || outline !== opened.outline;
+  const areFieldsAsOpened = fields === opened.fields && entryPoints.toSave === undefined;
+  const isChanged = !areFieldsAsOpened || outline !== opened.outline;
 
   const save = (intent: SaveIntent) => {
     boundSave.onSaving();
+    entryPoints.onSaving();
     void saveHotspot(
       { ring, hotspots, hotspotId },
       {
@@ -101,6 +103,7 @@ export function useHotspotForm({
         directions: lines,
         line: station,
         bound: boundSave.toSave,
+        entryPoints: entryPoints.toSave,
       },
       intent,
     );
@@ -116,7 +119,7 @@ export function useHotspotForm({
   // Draft only when one is stored; published and as it was, Published; else nothing saved yet.
   const status = stored.footer.hasDraft
     ? 'draft'
-    : isPublished && fields === opened.fields
+    : isPublished && areFieldsAsOpened
       ? 'published'
       : 'unsaved';
 

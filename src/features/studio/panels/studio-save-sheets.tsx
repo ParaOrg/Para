@@ -175,7 +175,7 @@ export function StudioSaveSheets({
       )}
 
       {!isBeside && isSaving && draw.drawing && draw.area && (
-        <SaveSheetFrame>
+        <SaveSheetFrame isAside={draw.entryPoints.isPlacing}>
           <HotspotPanel
             // The form takes its fields once: started again if the read lands after it opened.
             key={toEdit.isSuccess ? 'read' : 'reading'}

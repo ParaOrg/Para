@@ -2,6 +2,7 @@ import { useId, type FormEvent } from 'react';
 
 import { BoxBoundField } from './box-bound-field';
 import { DraftAlert } from './draft-alert';
+import { EntryPointsSection } from './entry-points-section';
 import { HotspotInformation } from './hotspot-information';
 import { LineDetail } from './line-detail';
 import { PassesThrough } from './passes-through';
@@ -24,7 +25,8 @@ interface HotspotPanelProps extends HotspotFormOptions {
 /**
  * A hotspot's sidebar: beside the map on a computer the whole time its outline is drawn, over it
  * at Done on a phone, as a route's is (SavePanel), wrapped by the caller in SaveBesideFrame or
- * SaveSheetFrame. Its Information, which way a hintuan serves (BoxBoundField), then what it links,
+ * SaveSheetFrame. Its Information, which way a hintuan serves (BoxBoundField) or a train's or
+ * ferry's station's entry points (EntryPointsSection), then what it links,
  * then its Line detail and the same footer. Name is the only required field.
  *
  * Terminal: a checklist of every direction, pre-ticked with the ones that
@@ -80,6 +82,7 @@ export function HotspotPanel({
         />
 
         {form.boxBound && <BoxBoundField {...form.boxBound} />}
+        <EntryPointsSection entryPoints={draw.entryPoints} ring={draw.controlPoints} />
 
         {kind === 'terminal' ? (
           <TerminalChecklist {...form.checklist} />

@@ -4,7 +4,8 @@
 // or Redo brought back while it waited, and an answer that came after an Undo is the one Redo
 // brings back; a join undone lets the drawing join again; and a handle's drag, a point's
 // double-click and a bend each record once, before their first change; and while a press holds
-// the drawing, no delete runs either. history-test.mjs holds the stacks themselves.
+// the drawing, no delete runs either. A station's entry points are edits of the same history.
+// history-test.mjs holds the stacks themselves.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/drawing-history-hooks-test.mjs
 import { test } from 'node:test';
@@ -19,6 +20,7 @@ import { penHandlers } from '../../src/features/studio/drawing/draw-pen.ts';
 import { selectBoxHandlers } from '../../src/features/studio/drawing/draw-select-box.ts';
 import { drawHandles } from '../../src/features/studio/drawing/held-handle.ts';
 import { useDrawing } from '../../src/features/studio/drawing/use-drawing.ts';
+import { stationOf } from '../../src/features/studio/drawing/station-entry-points.ts';
 import { useHistory } from '../../src/features/studio/drawing/use-history.ts';
 
 // ------------------------------------------------------------ React in Node
@@ -128,6 +130,7 @@ async function historyAlone() {
     join: { current: null },
     borrow: { current: null },
     pendingOut: { current: null },
+    station: { current: null },
     holding: { current: false },
   };
   const answer = { snap: 'snapped', coordinates: [A, [121.041, 14.701], B] };
@@ -670,5 +673,157 @@ test("the bar's Put back and a stretch's toggle wait for a press; the offer stay
   assert.equal(d.now.canPutBack, false);
   await act(async () => void d.now.toggleSegment(0));
   assert.equal(d.now.segments[0].snap, 'snapped');
+  await d.unmount();
+});
+
+// ------------------------------------------------------- a station's entry points
+/** MRT-3's sample station, 60 m square, open with the entry points given; a page to focus on. */
+async function stationDrawn(entryPoints = []) {
+  const [x, y] = [121.05, 14.65];
+  const d = await mount(() => useDrawing(null));
+  const ring = [
+    [x - 0.0003, y - 0.0003],
+    [x + 0.0003, y - 0.0003],
+    [x + 0.0003, y + 0.0003],
+    [x - 0.0003, y + 0.0003],
+  ];
+  const station = stationOf({ line: 'MRT-3', entryPoints });
+  await act(async () => d.now.loadArea('hintuan', 's1', ring, { station }));
+  const ids = () => d.now.entryPoints.station.points.map((p) => p.id);
+  const bounds = () => d.now.entryPoints.station.points.map((p) => p.bound);
+  return { d, ids, bounds, middle: [x, y] };
+}
+/** The page's elements by id, only those `shown` there; `focused` is the last to take the focus. */
+const page = { shown: () => true, focused: null };
+doc.getElementById = (id) =>
+  page.shown(id)
+    ? {
+        focus() {
+          doc.activeElement = this;
+          page.focused = id;
+        },
+      }
+    : null;
+
+test('corners and entry points undo and redo in the one order they were made', async () => {
+  const { d, ids, bounds } = await stationDrawn();
+  assert.equal(d.now.canUndo, false, 'a box opened has nothing to undo');
+  await act(async () => d.now.entryPoints.addAtMiddle());
+  const [id] = ids();
+  assert.equal(d.now.entryPoints.selectedId, id, 'the new one is selected');
+  await act(async () => void d.now.addPoint([121.0498, 14.65]));
+  await act(async () => d.now.entryPoints.setBound(id, 'Northbound'));
+  await act(async () => d.now.entryPoints.remove(id));
+  assert.equal(d.now.entryPoints.selectedId, null, 'none selected once it is gone');
+
+  await act(async () => d.now.undo());
+  assert.deepEqual(bounds(), ['Northbound']);
+  await act(async () => d.now.undo());
+  assert.deepEqual([bounds(), d.now.controlPoints.length], [['Both'], 5]);
+  await act(async () => d.now.undo());
+  assert.deepEqual([bounds(), d.now.controlPoints.length], [['Both'], 4]);
+  await act(async () => d.now.undo());
+  assert.deepEqual(bounds(), []);
+  for (let i = 0; i < 3; i++) await act(async () => d.now.redo());
+  assert.deepEqual(ids(), [id], 'the very one, brought back');
+  assert.deepEqual(bounds(), ['Northbound']);
+  await d.unmount();
+});
+
+test('a held arrow key is one step to undo, and each press its own', async () => {
+  const { d, ids, middle } = await stationDrawn();
+  await act(async () => d.now.entryPoints.addAtMiddle());
+  const at = () => d.now.entryPoints.station.points[0].at;
+  const start = at();
+  const step = (isRepeat) => act(async () => d.now.entryPoints.step(ids()[0], 0, 1, isRepeat));
+  await step(false);
+  const once = at();
+  await step(false);
+  for (let i = 0; i < 20; i++) await step(true);
+  assert.ok(Math.abs((at()[1] - middle[1]) * 111_195 - 22) < 0.01, 'each step is 1 m');
+  assert.match(d.now.entryPoints.spoken, /^Both ways entry point, 22 m north of the middle$/);
+  await act(async () => d.now.undo());
+  assert.deepEqual(at(), once, 'the hold undone whole');
+  await act(async () => d.now.undo());
+  assert.deepEqual(at(), start);
+  await d.unmount();
+});
+
+test('a move past 400 m of the box is refused, and is no edit; back toward it is taken', async () => {
+  const far = { bound: 'Both', at: [121.05, 14.655] };
+  const { d, ids } = await stationDrawn([far]);
+  const move = (at) => act(async () => d.now.entryPoints.move(ids()[0], at));
+  await move([121.05, 14.6551]);
+  assert.deepEqual(d.now.entryPoints.refusal, { kind: 'move', metres: 534 });
+  assert.equal(d.now.canUndo, false);
+  assert.deepEqual(d.now.entryPoints.station.points[0].at, far.at);
+  await move([121.05, 14.6549]);
+  assert.equal(d.now.entryPoints.refusal, null, 'the refusal goes with the next edit');
+  assert.equal(d.now.canUndo, true);
+  await d.unmount();
+});
+
+test('while a press holds the drawing, no entry point changes', async () => {
+  const { d, ids } = await stationDrawn([{ bound: 'Both', at: [121.05, 14.65] }]);
+  await act(async () => d.now.entryPoints.hold(true));
+  await act(async () => d.now.entryPoints.remove(ids()[0]));
+  assert.equal(ids().length, 1);
+  await act(async () => d.now.entryPoints.hold(false));
+  await act(async () => d.now.entryPoints.remove(ids()[0]));
+  assert.equal(ids().length, 0);
+  await d.unmount();
+});
+
+test('the focus follows an edit: to the new sign, or its row with the map covered; then the next row, or Add', async () => {
+  const { d, ids } = await stationDrawn();
+  await act(async () => d.now.entryPoints.addAtMiddle());
+  assert.equal(page.focused, `entry-point-mark-${ids()[0]}`);
+  page.shown = (id) => !id.startsWith('entry-point-mark-');
+  await act(async () => d.now.entryPoints.addAtMiddle());
+  const [first, second] = ids();
+  assert.equal(page.focused, `entry-point-row-${second}`);
+  await act(async () => d.now.entryPoints.remove(first));
+  assert.equal(page.focused, `entry-point-row-${second}`);
+  await act(async () => d.now.entryPoints.remove(second));
+  assert.equal(page.focused, 'entry-point-add');
+  page.shown = () => true;
+  await d.unmount();
+});
+
+test('one selection: a corner selected lets the entry point go, and the other way round', async () => {
+  const { d, ids } = await stationDrawn([{ bound: 'Both', at: [121.05, 14.65] }]);
+  await act(async () => d.now.entryPoints.select(ids()[0]));
+  await act(async () => d.now.select(2));
+  assert.deepEqual([d.now.selected, d.now.entryPoints.selectedId], [[2], null]);
+  await act(async () => d.now.entryPoints.select(ids()[0]));
+  assert.deepEqual([d.now.selected, d.now.entryPoints.selectedId], [[], ids()[0]]);
+  await d.unmount();
+});
+
+test('a save says the entry points only once they differ, then always', async () => {
+  const saved = [{ bound: 'Both', at: [121.05, 14.65] }];
+  const { d, ids } = await stationDrawn(saved);
+  assert.equal(d.now.entryPoints.toSave, undefined, 'untouched');
+  await act(async () => d.now.entryPoints.onSaving());
+  assert.equal(d.now.entryPoints.toSave, undefined, 'a save of the name alone');
+  await act(async () => d.now.entryPoints.remove(ids()[0]));
+  assert.deepEqual(d.now.entryPoints.toSave, [], 'none left is said');
+  await act(async () => d.now.undo());
+  assert.equal(d.now.entryPoints.toSave, undefined, 'as it opened again');
+  await act(async () => d.now.redo());
+  await act(async () => d.now.entryPoints.onSaving());
+  await act(async () => d.now.undo());
+  assert.deepEqual(d.now.entryPoints.toSave, saved, 'the draft stored said none');
+  await d.unmount();
+});
+
+test('a new outline has no entry points, nor does the drawing after a station', async () => {
+  const { d } = await stationDrawn([{ bound: 'Both', at: [121.05, 14.65] }]);
+  await act(async () => d.now.entryPoints.startPlacing());
+  assert.equal(d.now.entryPoints.isPlacing, true);
+  await act(async () => d.now.startArea('hintuan'));
+  assert.equal(d.now.entryPoints.station, null);
+  assert.equal(d.now.entryPoints.isPlacing, false);
+  assert.equal(d.now.entryPoints.toSave, undefined);
   await d.unmount();
 });

@@ -1,0 +1,175 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+
+import { EntryPointsSection } from './entry-points-section';
+import { sampleEntryPoints, sampleStation, STATION_RING } from '../drawing/entry-points-story-data';
+
+const meta = {
+  title: 'Features/Studio/EntryPointsSection',
+  component: EntryPointsSection,
+  // The sidebar's own width, less its padding.
+  decorators: [
+    (Story) => (
+      <div className="w-87 bg-surface font-sn-pro">
+        <Story />
+      </div>
+    ),
+  ],
+  args: { ring: STATION_RING, entryPoints: sampleEntryPoints() },
+} satisfies Meta<typeof EntryPointsSection>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const twoWays = sampleStation('MRT-3', [
+  ['Northbound', 48, 0],
+  ['Southbound', -44, 0],
+]);
+
+/** None yet: what that means for the map, and Add. A mouse's press waits for a tap on the map. */
+export const None: Story = {
+  args: { entryPoints: sampleEntryPoints({ station: sampleStation('MRT-3', []) }) },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByText(/^No entry points yet\./)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Add entry point' }));
+    await expect(args.entryPoints.startPlacing).toHaveBeenCalledOnce();
+    await expect(args.entryPoints.addAtMiddle).not.toHaveBeenCalled();
+  },
+};
+
+/** Add from the keyboard, which has no spot to tap: one at the station's middle. */
+export const AddByKeyboard: Story = {
+  args: None.args,
+  play: async ({ args, canvas }) => {
+    canvas.getByRole('button', { name: 'Add entry point' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(args.entryPoints.addAtMiddle).toHaveBeenCalledOnce();
+    await expect(args.entryPoints.startPlacing).not.toHaveBeenCalled();
+  },
+};
+
+/** Waiting for the tap: Add is Cancel. */
+export const Placing: Story = {
+  args: {
+    entryPoints: sampleEntryPoints({ station: sampleStation('MRT-3', []), isPlacing: true }),
+  },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByText('Tap the map to place it. Esc cancels.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+    await expect(args.entryPoints.stopPlacing).toHaveBeenCalledOnce();
+  },
+};
+
+/** One for each way, the first selected. Only the line's own bounds are offered, and Both ways. */
+export const TwoWays: Story = {
+  args: { entryPoints: sampleEntryPoints({ station: twoWays, selectedId: '1' }) },
+  play: async ({ args, canvas }) => {
+    const [north, south] = canvas.getAllByRole('listitem').map((row) => within(row));
+    const ways = north.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent);
+    await expect(ways).toEqual(['Northbound', 'Southbound', 'Both ways']);
+    await expect(north.getByRole('radio', { name: 'Northbound' })).toBeChecked();
+    await expect(
+      north.getByRole('button', { name: 'Northbound entry point, 48 m east of the middle' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('status')).toHaveTextContent('2 entry points');
+
+    await userEvent.click(south.getByRole('radio', { name: 'Both ways' }));
+    await expect(args.entryPoints.setBound).toHaveBeenCalledWith('2', 'Both');
+    await userEvent.click(south.getByRole('button', { name: /^Delete Southbound/ }));
+    await expect(args.entryPoints.remove).toHaveBeenCalledWith('2');
+  },
+};
+
+/** Delete on any control of a row deletes that row's. */
+export const DeleteByKeyboard: Story = {
+  args: TwoWays.args,
+  play: async ({ args, canvas }) => {
+    canvas.getByRole('button', { name: /^Southbound entry point/ }).focus();
+    await userEvent.keyboard('{Delete}');
+    await expect(args.entryPoints.remove).toHaveBeenCalledWith('2');
+  },
+};
+
+/** LRT-2 runs east and west. */
+export const EastAndWest: Story = {
+  args: {
+    entryPoints: sampleEntryPoints({ station: sampleStation('LRT-2', [['Both', 0, 0]]) }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('At the middle')).toBeVisible();
+    await expect(canvas.getByRole('radio', { name: 'Eastbound' })).toBeEnabled();
+    await expect(canvas.queryByRole('radio', { name: 'Northbound' })).toBeNull();
+  },
+};
+
+/** A ferry's always serves both ways: nothing to choose. */
+export const Ferry: Story = {
+  args: {
+    entryPoints: sampleEntryPoints({ station: sampleStation('PRFS', [['Both', 0, 12]]) }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Both ways · 12 m north of the middle')).toBeVisible();
+    await expect(canvas.queryByRole('radio')).toBeNull();
+  },
+};
+
+/** Entrances for one way only: a warning, which blocks nothing. */
+export const OneWayMissing: Story = {
+  args: {
+    entryPoints: sampleEntryPoints({ station: sampleStation('MRT-3', [['Northbound', 48, 0]]) }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/^No entry point for Southbound\./)).toBeVisible();
+    await expect(canvas.getByRole('status')).toHaveTextContent('1 entry point, 1 warning');
+  },
+};
+
+/** One far from the box, and two all but on one spot: each warned of in its own row. */
+export const Warnings: Story = {
+  args: {
+    entryPoints: sampleEntryPoints({
+      station: sampleStation('MRT-3', [
+        ['Southbound', 220, 0],
+        ['Northbound', 48, 0],
+        ['Northbound', 51, 0],
+      ]),
+    }),
+  },
+  play: async ({ canvas }) => {
+    const rows = canvas.getAllByRole('listitem');
+    await expect(rows[0]).toHaveTextContent('180 m from the station box.');
+    await expect(rows[1]).not.toHaveTextContent('Another');
+    await expect(rows[2]).toHaveTextContent('Another Northbound entry point is 3 m away.');
+    await expect(canvas.getByRole('status')).toHaveTextContent('3 entry points, 2 warnings');
+  },
+};
+
+/** A tap too far from the station places nothing, and Para goes on waiting. */
+export const TooFar: Story = {
+  args: {
+    entryPoints: sampleEntryPoints({
+      station: sampleStation('MRT-3', []),
+      isPlacing: true,
+      refusal: { kind: 'place', metres: 460 },
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'That spot is 460 m from the station. Tap within 400 m.',
+    );
+  },
+};
+
+/** One moved too far goes back to where it was. */
+export const MovedTooFar: Story = {
+  args: {
+    entryPoints: sampleEntryPoints({
+      station: twoWays,
+      selectedId: '1',
+      refusal: { kind: 'move', metres: 460 },
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent('It stays where it was.');
+  },
+};

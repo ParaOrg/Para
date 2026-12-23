@@ -17,6 +17,17 @@ import {
   unusedWords,
 } from '../../src/features/studio/panels/bound-words.ts';
 import {
+  fromMiddle,
+  movedBy,
+  refusedAt,
+  stationWarnings,
+} from '../../src/features/studio/drawing/entry-point-checks.ts';
+import {
+  countWords,
+  entryPointName,
+  placeWords,
+} from '../../src/features/studio/drawing/entry-point-words.ts';
+import {
   groupBySignboard,
   hotspotRefusal,
   knownInformalNames,
@@ -217,5 +228,76 @@ test('what a bound does is read out in counts, with no name in it, and nothing b
   assert.equal(
     boundStatus('Northbound', { ...preview, skipped: of(1), isUnused: true }),
     '1 skipped · No saved route goes Northbound past this box.',
+  );
+});
+
+// ------------------------------------------------------------- entry points
+const MIDDLE = [121.05, 14.65];
+/** A station's box, 80 m by 40 round MIDDLE. */
+const STATION = [
+  movedBy(MIDDLE, -40, -20),
+  movedBy(MIDDLE, 40, -20),
+  movedBy(MIDDLE, 40, 20),
+  movedBy(MIDDLE, -40, 20),
+];
+/** The station's warnings for entry points at [bound, metres east, metres north] of its middle. */
+const warned = (line, ...points) => {
+  const drawn = points.map(([bound, east, north], i) => ({
+    id: String(i),
+    bound,
+    at: movedBy(MIDDLE, east, north),
+  }));
+  const { byId, missing, count } = stationWarnings({ line, points: drawn, opened: [] }, STATION);
+  return { each: [...byId.values()].map(({ far, near }) => [far, near]), missing, count };
+};
+
+test('where an entry point stands: metres from the middle, one of eight ways', () => {
+  const words = (east, north) => placeWords(fromMiddle(movedBy(MIDDLE, east, north), STATION));
+  assert.equal(words(48, 0), '48 m east of the middle');
+  assert.equal(words(0, 12), '12 m north of the middle');
+  assert.equal(words(-30, -30), '42 m south-west of the middle');
+  assert.equal(words(-30, 1), '30 m west of the middle');
+  assert.equal(words(20, -20), '28 m south-east of the middle');
+  assert.equal(words(0.2, 0), 'At the middle');
+  assert.equal(
+    entryPointName('Both', fromMiddle(MIDDLE, STATION)),
+    'Both ways entry point, at the middle',
+  );
+});
+
+test('an entry point is asked about past 150 m of the box’s edge, and refused past 400', () => {
+  const south = ['Southbound', -40, 0];
+  assert.deepEqual(warned('MRT-3', ['Northbound', 189, 0], south).each[0], [null, null]);
+  assert.deepEqual(warned('MRT-3', ['Northbound', 220, 0], south).each[0], [180, null]);
+  const spot = (east) => movedBy(MIDDLE, east, 0);
+  assert.equal(refusedAt(spot(439), STATION), null);
+  assert.equal(refusedAt(spot(500), STATION), 460);
+  // One left beyond by a box made smaller may come nearer, never go further.
+  assert.equal(refusedAt(spot(490), STATION, spot(500)), null);
+  assert.equal(refusedAt(spot(510), STATION, spot(500)), 470);
+});
+
+test('two of one bound within 5 m warn once, on the later; of two bounds, never', () => {
+  const [north, near] = [
+    ['Northbound', 48, 0],
+    ['Northbound', 51, 0],
+  ];
+  assert.deepEqual(warned('MRT-3', north, near, ['Southbound', 48, 0]).each, [
+    [null, null],
+    [null, 3],
+    [null, null],
+  ]);
+  assert.equal(warned('MRT-3', north, ['Northbound', 54, 0], ['Both', 48, 0]).count, 0);
+});
+
+test('a bound with no entrance is warned of; both ways serves each, and none yet says nothing', () => {
+  assert.deepEqual(warned('MRT-3', ['Northbound', 0, 0]).missing, ['Southbound']);
+  assert.deepEqual(warned('LRT-2', ['Eastbound', 0, 0]).missing, ['Westbound']);
+  assert.deepEqual(warned('LRT-1', ['Northbound', 0, 0], ['Both', 20, 0]).missing, []);
+  assert.equal(warned('PRFS', ['Both', 0, 0]).count, 0);
+  assert.equal(warned('MRT-3').count, 0);
+  assert.equal(
+    countWords(1, warned('MRT-3', ['Northbound', 220, 0]).count),
+    '1 entry point, 2 warnings',
   );
 });

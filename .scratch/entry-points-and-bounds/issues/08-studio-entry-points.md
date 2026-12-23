@@ -1,6 +1,6 @@
 # 08: Studio: the entry point editor
 
-Status: needs-info
+Status: built by the pull request from `claude/studio-entry-points`, 2026-12-24
 Type: task
 Blocked by: 06, 07 (the same panel); the owner's design (spec, section f, 4)
 
