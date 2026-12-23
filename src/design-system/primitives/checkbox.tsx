@@ -9,9 +9,10 @@ import { useId, type ComponentPropsWithRef } from 'react';
  *
  * That thicker outline cannot show on a ticked box, which is brand already, so
  * a ticked one wears a ring outside it too. No disabled look is designed:
- * opacity/60, as Switch and Button wear it. Nor is a refused one, so
- * `aria-invalid` is left out: the screen says what is missing, and points here
- * with `aria-describedby`.
+ * opacity/60, as Switch and Button wear it. `aria-disabled` looks the same and
+ * keeps the focus, as IconButton has it; whoever sets it ignores the ticks. Nor
+ * is a refused one designed, so `aria-invalid` is left out: the screen says what
+ * is missing, and points here with `aria-describedby`.
  *
  * A link about the same thing goes beside the Checkbox, never in its label: a
  * tap on the words ticks the box.
@@ -48,7 +49,7 @@ export function Checkbox({ label, description, 'aria-describedby': describedBy, 
   const describedByAll = [description && descriptionId, describedBy].filter(Boolean).join(' ');
 
   return (
-    <label className="flex items-start gap-3 font-sn-pro has-disabled:opacity-60">
+    <label className="flex items-start gap-3 font-sn-pro has-disabled:opacity-60 has-aria-disabled:opacity-60">
       <span className="relative shrink-0">
         <input
           {...rest}

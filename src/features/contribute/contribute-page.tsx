@@ -136,7 +136,7 @@ export function ContributePage({ locator }: ContributePageProps) {
     isProfileOpen: profile.isOpen,
     isInsideAccount: insideAccount.some((screen) => screen.isOpen),
   });
-  const tutorial = useTutorialEntry(screens.isReadyClear);
+  const tutorial = useTutorialEntry(screens.isReadyClear, recording, agreement);
   const credits = useCreditsSheet();
   const stopQuestion = useStopQuestion(recording);
   const layout = pageLayout(screens, {
@@ -289,7 +289,7 @@ export function ContributePage({ locator }: ContributePageProps) {
                 view={layout.consentShown}
                 recordings={recording.saved}
                 statusOf={uploads.statusOf}
-                onAgree={agreement.agree}
+                onAgree={tutorial.agree}
                 onRefuse={consent.refuse}
                 onReadAgain={consent.readAgain}
               />

@@ -41,6 +41,8 @@ export interface AccountAgreement {
   /** What the phone keeps, and what Para holds: undefined until it answered, null for nothing. */
   kept: Agreement | null;
   record: ConsentRecord | null | undefined;
+  /** When Para last answered on this visit, or 0. */
+  answeredAt: number;
   /** Whether Para is being asked now. */
   isAsking: boolean;
   /** Asks Para again. */
@@ -121,6 +123,7 @@ export function useAgreement(accountId: string | null): AccountAgreement {
     },
     kept,
     record,
+    answeredAt: asked.dataUpdatedAt,
     isAsking: asked.isFetching,
     askAgain,
   };

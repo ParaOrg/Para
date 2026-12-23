@@ -49,7 +49,7 @@ function findTarget(target: TutorialTarget): Element | null {
 }
 
 /**
- * The tutorial (Figma 4530:3552), from Record's ?: seven coachmarks, one control each. Start
+ * The tutorial (Figma 4530:3552), from Record's ? or after a first Agree: seven coachmarks, one control each. Start
  * tracking is pointed at on Record itself; the rest on a demo recording drawn in its place, with
  * nothing recorded, no location asked for, and no control that does anything. The page shows the
  * demo's Flag a stop where a recording's goes (onDemoChange). Leaving at any step is back on Record.

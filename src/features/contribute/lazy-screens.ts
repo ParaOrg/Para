@@ -6,6 +6,7 @@ import { accountChunk, historyChunk } from './screen-loaders';
 import type { FlagStopButtonProps } from './screens/flag-stop-button';
 import type { StopNotePillProps } from './stop-notes/stop-note-pill';
 import type { StopNotesButtonProps } from './stop-notes/stop-notes-button';
+import { loadTutorial } from './tutorial/load-tutorial';
 
 /*
  * The contributor page's screens that are not in its opening: each its own chunk, fetched on first
@@ -88,7 +89,6 @@ const loadUploadCheck = retryingImport(() => import('./uploads/upload-check'));
 export const UploadCheck = lazy(() =>
   loadUploadCheck().then((module) => ({ default: module.UploadCheck })),
 );
-const loadTutorial = retryingImport(() => import('./tutorial/tutorial'));
 const loadTrackRoutesOffer = retryingImport(() => import('./tutorial/track-routes-offer'));
 export const TrackRoutesOffer = lazy(() =>
   loadTrackRoutesOffer().then((module) => ({ default: module.TrackRoutesOffer })),

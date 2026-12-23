@@ -2,36 +2,81 @@ import { useState } from 'react';
 
 import { useConsentChoicesMutation } from '../api/use-consent-choices-mutation';
 import type { ConsentChoices } from '../consent/agreement';
+import { ConsentNotAskedError } from '../consent/change-consent';
+import type { AccountAgreement } from '../consent/use-agreement';
 
-interface HeldChoices {
+/** One of the two free choices, as Your agreement shows and saves it. */
+export interface HeldChoice {
   /**
-   * What each box shows: as it was tapped until Para has answered for it, then what Para has. With
-   * no answer it stays until Para has been asked again, beside `error`: the change may be there.
+   * As it was tapped until Para has answered for it, then as Para has it. With no answer to be had,
+   * as Para last said.
    */
-  choices: ConsentChoices;
-  /** Why the last change was not taken, or null. */
+  isOn: boolean;
+  /** Why the last tap was not taken, or null. The box is back as Para has it: a tap tries again. */
   error: Error | null;
   isSaved: boolean;
-  /** Saves the box that was tapped, and no other. */
-  change: (change: Partial<ConsentChoices>) => void;
+  /** No answer came, so Para is being asked what it has. A tap does nothing meanwhile. */
+  isChecking: boolean;
+  /** That could not be learned either. */
+  isUnconfirmed: boolean;
+  change: (isOn: boolean) => void;
 }
 
-/** One box, with a request of its own, so a refusal of one is not lost when the other is tapped. */
-function useHeldBox(accountId: string) {
+/** A tap Para never answered for, and what was found out since. */
+interface LostTap {
+  tapped: Partial<ConsentChoices>;
+  /** When Para had last answered, as the tap was lost: any later answer tells what became of it. */
+  answeredAt: number;
+  isPutBack?: boolean;
+  isTaken?: boolean;
+}
+
+type ParaAnswers = Pick<AccountAgreement, 'answeredAt' | 'isAsking'>;
+
+/**
+ * A choice with a request of its own, so news of one is never taken for the other's. What the box
+ * shows and says must never have a person who tries again ask for the opposite: with no answer, it
+ * is not open to a tap until it is known, or put back as Para last had it.
+ */
+function useHeldChoice(
+  choice: keyof ConsentChoices,
+  accountId: string,
+  standing: ConsentChoices,
+  { answeredAt, isAsking }: ParaAnswers,
+): HeldChoice {
   const [tapped, setTapped] = useState<Partial<ConsentChoices> | null>(null);
+  const [lastLost, setLastLost] = useState<LostTap | null>(null);
   const { mutate, variables, isPending, isSuccess, error } = useConsentChoicesMutation(
     accountId,
-    (change) => setTapped((last) => (last === change ? null : last)),
+    (change, lastAnsweredAt) => setLastLost({ tapped: change, answeredAt: lastAnsweredAt }),
   );
   // Drawn from the tap itself: news of its request comes a moment later, and a box drawn between
   // the two as Para has it would go back and forth.
   const isWaiting = tapped !== null && (variables !== tapped || isPending);
-  const isHeld = isWaiting || error !== null;
+  // Not even sent, the box is as Para has it, and a tap asks for the same again. Not so where a tap
+  // before it is what nobody can tell of: then the box already shows what was asked for.
+  const isPlain = error instanceof ConsentNotAskedError && standing[choice] !== tapped?.[choice];
+  const isLost = !isWaiting && error !== null && !isPlain;
+  const lost = isLost && lastLost?.tapped === tapped ? lastLost : null;
+  const isUnknown = lost !== null && answeredAt === lost.answeredAt;
+  const isFoundTaken = lost !== null && !isUnknown && standing[choice] === lost.tapped[choice];
+  // Kept once seen, as React allows while rendering: another phone's change after it is no news of
+  // this tap, and a later try to reach Para does not draw the box to and fro.
+  if (isFoundTaken && !lost.isTaken) setLastLost({ ...lost, isTaken: true });
+  if (isUnknown && !isAsking && !lost.isPutBack) setLastLost({ ...lost, isPutBack: true });
+
+  const isTaken = isFoundTaken || lost?.isTaken === true;
+  const isChecking = isUnknown && !lost.isPutBack;
+  const shown = isWaiting || isChecking ? tapped?.[choice] : undefined;
   return {
-    held: isHeld ? tapped : null,
-    error: isWaiting ? null : error,
-    isSaved: !isHeld && isSuccess,
-    change: (change: Partial<ConsentChoices>) => {
+    isOn: shown ?? standing[choice],
+    error: isWaiting || isUnknown || isTaken ? null : error,
+    isSaved: !isWaiting && (isSuccess || isTaken),
+    isChecking,
+    isUnconfirmed: isUnknown && !isChecking,
+    change: (isOn) => {
+      if (isChecking) return;
+      const change = { [choice]: isOn };
       setTapped(change);
       mutate(change);
     },
@@ -39,15 +84,13 @@ function useHeldBox(accountId: string) {
 }
 
 /** `accountId`'s two free choices as Your agreement shows and saves them, over what Para has. */
-export function useHeldChoices(accountId: string, standing: ConsentChoices): HeldChoices {
-  const selling = useHeldBox(accountId);
-  const training = useHeldBox(accountId);
-  const error = selling.error ?? training.error;
-  const isHeld = selling.held !== null || training.held !== null;
+export function useHeldChoices(
+  accountId: string,
+  standing: ConsentChoices,
+  answers: ParaAnswers,
+): Record<keyof ConsentChoices, HeldChoice> {
   return {
-    choices: { ...standing, ...selling.held, ...training.held },
-    error,
-    isSaved: !isHeld && error === null && (selling.isSaved || training.isSaved),
-    change: (change) => (change.maySell === undefined ? training : selling).change(change),
+    maySell: useHeldChoice('maySell', accountId, standing, answers),
+    mayTrain: useHeldChoice('mayTrain', accountId, standing, answers),
   };
 }

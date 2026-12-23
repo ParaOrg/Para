@@ -25,6 +25,9 @@ export const AGREEMENT_WORDS = {
   choicesNote:
     'You can change these at any time. A yes covers rides you start after Para receives it. A no also covers the rides you already sent.',
   choicesSaved: 'Saved.',
+  checking: 'Checking with Para whether this was saved…',
+  unconfirmed: 'Couldn’t confirm this with Para. The box shows the last answer Para gave.',
+  checkAgain: 'Check again',
   withdraw: {
     title: 'Changed your mind?',
     text: 'You can withdraw at any time. Your account stays open and you can keep using the map.',
@@ -55,6 +58,7 @@ export const WITHDRAW_QUESTION = {
   deleteRidesNote:
     'Ticked, they are deleted from Para for good. Leave this empty to keep them there; nothing new is drawn from them.',
   confirm: 'Withdraw my consent',
+  confirmWithRides: 'Withdraw and delete my rides',
   busy: 'Withdrawing…',
   cancel: 'Keep my consent',
 } as const;

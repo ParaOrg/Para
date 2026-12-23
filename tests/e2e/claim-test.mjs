@@ -365,7 +365,7 @@ async function signInAs(page) {
     .getByRole('heading', { name: 'Thank you for signing up!' })
     .waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Continue' }).click();
-  await agreeToConsent(page);
+  await agreeToConsent(page, { isFirst: false });
   const [[id, user]] = [...fake.users];
   check(
     'creating an account on this phone claims nothing: no claim call, no token',

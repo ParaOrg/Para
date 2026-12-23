@@ -824,6 +824,10 @@ const retryButton = (page, name) =>
   await SCREENS.start(page).waitFor();
   await waitForStatus(page, 'Held back', UPLOADED);
   check(
+    '  no tutorial opens by itself for a person with rides on the phone',
+    (await page.getByRole('dialog').count()) === 0,
+  );
+  check(
     '  Agree gives Start, tells Para the choices as ticked, and the ride goes under its own terms (3)',
     JSON.stringify(fake.consentsGiven) ===
       JSON.stringify([
@@ -936,7 +940,7 @@ const retryButton = (page, name) =>
     .click();
   await logOut(page);
   await signIn(page, 'tester@example.com');
-  await agreeToConsent(page);
+  await agreeToConsent(page, { isFirst: false });
   await waitForStatus(page, 'Of the first', UPLOADED);
   check(
     '  its rider back, and agreed, it goes as theirs',
@@ -990,6 +994,12 @@ const retryButton = (page, name) =>
       (await page.evaluate(() => document.activeElement?.textContent)) === 'Withdraw my consent',
   );
   await button('Withdraw my consent').click();
+  await question.getByRole('checkbox').check();
+  const isTickNamed = await question
+    .getByRole('button', { name: 'Withdraw and delete my rides', exact: true })
+    .isVisible();
+  await question.getByRole('checkbox').uncheck();
+  check('  the button says so when the rides are to be deleted too', isTickNamed);
   fake.next.consentChange = 'offline';
   await question.getByRole('button', { name: 'Withdraw my consent' }).click();
   await question.getByRole('alert').waitFor();
@@ -1050,7 +1060,7 @@ const retryButton = (page, name) =>
 
   await openAgreement();
   await button('Read and agree again').click();
-  await agreeToConsent(page);
+  await agreeToConsent(page, { isFirst: false });
   await waitForStatus(page, 'Not sent yet', UPLOADED);
   check(
     '  agreed again, the ride that waited goes, and the deleted one stays out',

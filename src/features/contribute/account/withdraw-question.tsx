@@ -16,7 +16,8 @@ interface WithdrawQuestionProps {
 
 /**
  * Withdraw your consent? (Figma 5425:3676): what stops, what stays, and the rides already sent,
- * deleted only if the person ticks it. The box starts empty each time the question opens.
+ * deleted only if the person ticks it, which the answer then says too. The box starts empty each
+ * time the question opens.
  */
 export function WithdrawQuestion({ isBusy, error, onConfirm, onCancel }: WithdrawQuestionProps) {
   const [shouldDeleteRides, setShouldDeleteRides] = useState(false);
@@ -25,7 +26,7 @@ export function WithdrawQuestion({ isBusy, error, onConfirm, onCancel }: Withdra
       title={WITHDRAW_QUESTION.title}
       text={null}
       error={error}
-      confirmLabel={WITHDRAW_QUESTION.confirm}
+      confirmLabel={WITHDRAW_QUESTION[shouldDeleteRides ? 'confirmWithRides' : 'confirm']}
       confirmVariant="error"
       busyLabel={WITHDRAW_QUESTION.busy}
       cancelLabel={WITHDRAW_QUESTION.cancel}
