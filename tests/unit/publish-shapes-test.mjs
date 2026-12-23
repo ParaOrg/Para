@@ -22,6 +22,9 @@ import {
   stampFile,
   withoutLoops,
 } from '../../scripts/publish/shapes.mjs';
+import { dataPaths, writeLines, writeMapFiles } from '../../scripts/publish/write-files.mjs';
+import { linePass, passBoxes } from '../../src/features/routes/model/line-pass.ts';
+import { indexSchema } from '../../src/features/routes/published/index-schema.ts';
 
 const dataPath = (name) => fileURLToPath(new URL(`../../public/data/${name}`, import.meta.url));
 const text = (name) => readFileSync(dataPath(name), 'utf8');
@@ -221,8 +224,7 @@ test('source versions travel only in shape 5 and leave older file formats unchan
   assert.ok(!JSON.stringify(JSON.parse(after.v5).source_revisions).includes('editor'));
 });
 
-test('the publish writes the five indexes and removes a map.json, shape 1, left in the folder', async () => {
-  const { dataPaths, writeMapFiles } = await import('../../scripts/publish/write-files.mjs');
+test('the publish writes the five indexes and removes a map.json, shape 1, left in the folder', () => {
   const { index, all, context } = committedRows();
   const root = mkdtempSync(join(tmpdir(), 'publish-'));
   const paths = dataPaths(root);
@@ -237,4 +239,96 @@ test('the publish writes the five indexes and removes a map.json, shape 1, left 
     'index.v6.json',
   ]);
   assert.equal(existsSync(join(root, 'public', 'data', 'map.json')), false);
+});
+
+/** A jeep going east for a kilometre past the hintuan Mid, unlinked, whose row has `extra`. */
+function eastPastMid(extra = {}) {
+  const at = (eastM, northM) => [121 + eastM / 107_730, 14.6 + northM / 110_574];
+  const stop = (id, kind, eastM, more = {}) => ({
+    id,
+    name: id,
+    informal: null,
+    aliases: [],
+    kind,
+    point: { type: 'Point', coordinates: at(eastM, 0) },
+    area: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-15, -15],
+          [15, -15],
+          [15, 15],
+          [-15, 15],
+          [-15, -15],
+        ].map(([e, n]) => at(eastM + e, n)),
+      ],
+    },
+    note: null,
+    created_at: '2026-12-23T00:00:00Z',
+    ...more,
+  });
+  const shape = { type: 'LineString', coordinates: [at(0, 0), at(400, 0), at(1000, 0)] };
+  const route = {
+    id: 'r',
+    signboard: null,
+    long_name: null,
+    mode: 'jeepney',
+    fare_note: null,
+    head_stop_id: 'West',
+    tail_stop_id: 'East',
+    via: null,
+    name: 'West – East',
+  };
+  const direction = {
+    id: 'd',
+    route_id: 'r',
+    direction_name: 'West → East',
+    origin_terminal: null,
+    destination_terminal: null,
+    shape,
+    reversed: false,
+    confidence: 'drawn',
+    route,
+  };
+  const all = {
+    variants: [direction],
+    stops: [
+      stop('West', 'terminal', 0),
+      stop('Mid', 'hintuan', 500, extra),
+      stop('East', 'terminal', 1000),
+    ],
+    links: [],
+  };
+  return { all, context: { overviews: new Map([['d', shape]]), boardsOf: new Map() } };
+}
+
+test("a box's bound and a station's entrances reach shape 6 only: 2 to 5 stay byte for byte what they were", () => {
+  const publishedAt = '2026-12-23T00:00:00Z';
+  const filesOf = ({ all, context }) => buildFiles(all, publishedAt, context);
+  const before = filesOf(eastPastMid());
+  const facts = { bound: 'Westbound', entry_points: [{ bound: 'Both', at: [121.0046, 14.6] }] };
+  const after = filesOf(eastPastMid(facts));
+  for (const shape of ['v2', 'v3', 'v4', 'v5']) assert.equal(after[shape], before[shape], shape);
+  const row = JSON.stringify({ ...eastPastMid().all.stops[1], ...facts });
+  assert.ok(after.v6.includes(row));
+  assert.equal(after.v6.replace(row, JSON.stringify(eastPastMid().all.stops[1])), before.v6);
+});
+
+test('a line file leaves out a box the direction skips, under the key the app works out', () => {
+  const root = mkdtempSync(join(tmpdir(), 'publish-lines-'));
+  const paths = dataPaths(root);
+  /** The line file as published, and what the app makes of the same index. */
+  const published = ({ all, context }) => {
+    writeLines(paths, all);
+    const file = JSON.parse(readFileSync(join(paths.lines, 'd.json'), 'utf8'));
+    const index = indexSchema.parse(JSON.parse(buildFiles(all, 'x', context).v6));
+    const app = linePass({ ...index.directions[0], shape: file.shape }, passBoxes(index.hotspots));
+    assert.deepEqual([file.pass, file.passKey], [app.pass, app.passKey]);
+    return file;
+  };
+  assert.equal(published(eastPastMid()).pass.length, 1);
+  assert.equal(published(eastPastMid({ bound: 'Westbound' })).pass.length, 0);
+  const linked = eastPastMid({ bound: 'Eastbound' });
+  linked.all.links = [{ route_variant_id: 'd', stop_id: 'Mid', stop_sequence: 1 }];
+  assert.equal(published(linked).pass.length, 1);
 });

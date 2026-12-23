@@ -102,10 +102,11 @@ function namesOf(v, hotspotName) {
  * The map's rows from the database's, in the file's key order: its directions,
  * hotspots and links, each direction's overview by id, its full line as stored
  * by id (the beside stops are judged on it, as the studio links them:
- * line-file.mjs), and what the thinning did to each line. Throws an
- * AssembleError for rows that cannot be published.
+ * line-file.mjs), and what the thinning did to each line. `entryRows` are the
+ * stations' entrances, in order. Throws an AssembleError for rows that cannot
+ * be published.
  */
-export function assembleMap(directionRows, hotspotRows, linkRows) {
+export function assembleMap(directionRows, hotspotRows, linkRows, entryRows = []) {
   // Names are generated from the hotspots at each route's ends and never stored
   // (PLAN.md, "Naming and creating a route"). The file carries the
   // generated strings so commuters need no join; a renamed hotspot shows on the
@@ -189,6 +190,13 @@ export function assembleMap(directionRows, hotspotRows, linkRows) {
     };
   });
 
+  /** Each station's entrances, by its id. */
+  const entrances = new Map();
+  for (const e of entryRows) {
+    const at = roundLngLat(e.point.coordinates);
+    entrances.set(e.stop_id, [...(entrances.get(e.stop_id) ?? []), { bound: e.bound, at }]);
+  }
+
   const stops = hotspotRows.map((s) => ({
     id: s.id,
     name: s.name,
@@ -201,6 +209,9 @@ export function assembleMap(directionRows, hotspotRows, linkRows) {
     created_at: s.created_at,
     // A station's line (0011), only on a station.
     ...(s.line ? { line: s.line } : {}),
+    // The box's bound and a station's entrances (ADR 0021), only where there are any.
+    ...(s.bound ? { bound: s.bound } : {}),
+    ...(entrances.has(s.id) ? { entry_points: entrances.get(s.id) } : {}),
   }));
 
   const links = linkRows.map((l) => ({

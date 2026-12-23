@@ -10,6 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  asModel,
   checkMapData,
   contributorFieldsIn,
   markdownReport,
@@ -812,4 +813,158 @@ test('a row 5.2 m off that the rule finds no beside stop at stays a warning: the
     assert.deepEqual(r.problems, [], `${what}: no problem`);
     assert.equal(r.warnings.length, 1, `${what}: ${r.warnings.join(' | ')}`);
   }
+});
+
+// A box may say its bound, and a station its entry points (ADR 0021). good()'s one direction goes
+// east.
+
+/** good() with Mid's box bound, and `more` hotspots; linked to the boxes of `links`. */
+const bounded = (bound, { more = [], links = [] } = {}) => {
+  const m = good();
+  m.stops[1] = { ...m.stops[1], bound };
+  m.stops.push(...more);
+  m.links = links.map((stop_id) => ({ route_variant_id: 'd', stop_id, stop_sequence: 20 }));
+  return m;
+};
+/** The same road the other way, so a Westbound box has a route going its way. */
+const backWest = (links = ['Mid']) => ({
+  variant: direction(road(0, 1000).reverse(), {
+    id: 'back',
+    direction_name: 'East → West',
+    reversed: true,
+  }),
+  links: links.map((stop_id) => ({ route_variant_id: 'back', stop_id, stop_sequence: 20 })),
+});
+const withBackWest = (m, links) => {
+  const back = backWest(links);
+  return { ...m, variants: [...m.variants, back.variant], links: [...m.links, ...back.links] };
+};
+
+test('a box skipped by its bound warns of nothing; a direction linked to it the other way does', () => {
+  const skipped = checkMapData(withBackWest(bounded('Westbound')));
+  assert.deepEqual([skipped.problems, skipped.warnings], [[], []]);
+  assert.equal(skipped.notes.length, 1);
+  assert.match(
+    skipped.notes[0],
+    /^"Mid": 1 direction\(s\) go the other way past its Westbound box and stop at no other box of it: West – East · West → East$/,
+  );
+  const linked = checkMapData(withBackWest(bounded('Westbound', { links: ['Mid'] })));
+  assert.deepEqual(linked.problems, []);
+  assert.equal(linked.warnings.length, 1, linked.warnings.join(' | '));
+  assert.match(
+    linked.warnings[0],
+    /West → East: linked to "Mid", whose box is Westbound, but its line goes the other way past it/,
+  );
+  // Going its way it is owed the link, as with no bound.
+  const owed = checkMapData(bounded('Eastbound')).warnings;
+  assert.equal(owed.length, 1);
+  assert.match(owed[0], /passes "Mid" but is not linked/);
+  assert.deepEqual(checkMapData(bounded('Eastbound', { links: ['Mid'] })).warnings, []);
+});
+
+test('a direction linked beside a box bound the other way is a warning that says so', () => {
+  const beside = stop('Beside', 'hintuan', 300, -26, { bound: 'Westbound' });
+  const m = good();
+  m.stops.push(beside);
+  m.links.push({ route_variant_id: 'd', stop_id: 'Beside', stop_sequence: 12 });
+  const said = checkMapData(m).warnings.filter((w) => w.includes('linked to "Beside"'));
+  assert.equal(said.length, 1);
+  assert.match(said[0], /whose box is Westbound, but its line goes the other way/);
+});
+
+test('a place lost warns: a direction skips one box and is not linked to the other it is owed', () => {
+  // Mid's other box, on the right of the road going east: beside the line, a stop once Mid's is skipped.
+  const other = stop('Mid B', 'hintuan', 500, -26, { informal: 'Mid' });
+  const halfSaved = checkMapData(withBackWest(bounded('Westbound', { more: [other] })));
+  assert.deepEqual(halfSaved.problems, []);
+  assert.equal(halfSaved.warnings.length, 1, halfSaved.warnings.join(' | '));
+  assert.match(
+    halfSaved.warnings[0],
+    /West → East: no longer stops at "Mid": it goes the other way past the place's Westbound box, and is not linked to the box it stops beside/,
+  );
+  const saved = bounded('Westbound', { more: [other], links: ['Mid B'] });
+  assert.deepEqual(checkMapData(withBackWest(saved)).warnings, []);
+  // With no bound the place is passed, and the other box owes nothing.
+  assert.deepEqual(checkMapData(bounded(null, { more: [other], links: ['Mid'] })).warnings, []);
+});
+
+test('a bound no saved route goes is a warning', () => {
+  const r = checkMapData(bounded('Westbound'));
+  assert.deepEqual(r.warnings, [
+    'the box of "Mid" is Westbound, but no saved route goes Westbound past it',
+  ]);
+});
+
+test('a line past a bounded box both ways, and one that starts there the other way, are notes', () => {
+  // Out along the road and back along it, 10 m north, to a terminal by the start.
+  const m = bounded('Westbound', { links: ['Mid'] });
+  const back = road(0, 1000).reverse();
+  m.variants = [direction([...road(0, 1000), ...back.map(([x]) => [x, at(0, 10)[1]])])];
+  m.stops[2] = stop('East', 'terminal', 0, 60);
+  const both = checkMapData(m);
+  assert.deepEqual(both.warnings, []);
+  assert.match(both.notes.join('\n'), /passes the Westbound box of "Mid" both ways/);
+
+  const s = withBackWest(good());
+  s.stops[0] = { ...s.stops[0], bound: 'Westbound' };
+  const start = checkMapData(s);
+  assert.deepEqual(start.warnings, []);
+  assert.equal(
+    start.notes.filter((n) => /Westbound box of "West" going the other/.test(n)).length,
+    1,
+  );
+});
+
+test('an ikot linked to a terminal bound the other way is a warning; a tick on any other route is none', () => {
+  // The loop goes east past A, then north past B.
+  const loop = loopMap();
+  loop.stops[0] = stop('A', 'terminal', 100, 0, { bound: 'Westbound' });
+  assert.match(checkMapData(loop).warnings.join('\n'), /linked to "A", whose box is Westbound/);
+  const ticked = bounded(null, {
+    more: [stop('Garage', 'terminal', 700, 0, { bound: 'Westbound' })],
+    links: ['Mid', 'Garage'],
+  });
+  assert.deepEqual(checkMapData(withBackWest(ticked)).warnings, []);
+});
+
+test("a station's entry points: a bound left out, one far off and one marked twice are warnings", () => {
+  const station = (line, entries) => {
+    const m = good();
+    const entry_points = entries.map(([bound, eastM, northM]) => ({
+      bound,
+      at: at(eastM, northM),
+    }));
+    // Off the jeep's road, so that no link is owed.
+    m.stops.push(stop('EDSA', 'hintuan', 700, 500, { line, entry_points }));
+    return checkMapData(m).warnings;
+  };
+  assert.deepEqual(station('LRT-1', []), []);
+  assert.deepEqual(station('LRT-1', [['Both', 720, 500]]), []);
+  const twoSides = [
+    ['Northbound', 720, 500],
+    ['Southbound', 720, 500],
+  ];
+  assert.deepEqual(station('LRT-1', twoSides), []);
+  assert.deepEqual(station('LRT-1', twoSides.slice(0, 1)), [
+    'station "EDSA" has no entry point for Southbound',
+  ]);
+  // 15 m of box and 200 m more.
+  assert.deepEqual(station('LRT-1', [['Both', 915, 500]]), [
+    'station "EDSA": entry point 1 (Both) is 200 m from its box',
+  ]);
+  assert.deepEqual(station('LRT-1', [...twoSides, ['Southbound', 723, 500]]), [
+    'station "EDSA": entry points 2 and 3 (Southbound) are within 5 m of each other',
+  ]);
+});
+
+test('an older index of a map with bounds, its boxes without them, has no problem', () => {
+  // The line files are written for the newest: Mid is skipped there, and passed here.
+  const m = withBackWest(bounded('Westbound'));
+  const v = toDirection(m.variants[0]);
+  const { pass, passKey } = linePass(v, passBoxes(asModel(m).hotspots));
+  assert.deepEqual(pass, []);
+  m.variants[0] = { ...m.variants[0], pass, passKey };
+  assert.deepEqual(checkMapData(newest(m)).warnings, []);
+  m.stops = m.stops.map(({ bound, ...s }) => s);
+  assert.deepEqual(checkMapData({ ...m, schema: MAP_FILE_SCHEMA - 1 }).problems, []);
 });

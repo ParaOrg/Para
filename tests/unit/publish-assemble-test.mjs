@@ -13,6 +13,7 @@ import {
   roundGeometry,
   sourceRevisionsOf,
 } from '../../scripts/publish/assemble.mjs';
+import { databaseReader } from '../../scripts/publish/read-database.mjs';
 import { boardsNamed, sortBoards } from '../../scripts/publish/signboard-files.mjs';
 
 const BOARD_A = '11111111-1111-4111-8111-111111111111.svg';
@@ -179,6 +180,58 @@ test("a hotspot's point is rounded to 6 decimals and its blanks filled", () => {
     'note',
     'created_at',
   ]);
+});
+
+test("a box's bound and a station's entrances are written last, and only where there are any", () => {
+  const entry = (bound, coordinates) => ({
+    stop_id: 's2',
+    bound,
+    point: { type: 'Point', coordinates },
+  });
+  const entries = [
+    { ...entry('Southbound', [121.0000014, 14.6]), position: 1 },
+    { ...entry('Both', [121.1, 14.7]), position: 2 },
+    { ...entry('Both', [121.2, 14.8]), position: 1, stop_id: 'not read' },
+  ];
+  const { stops } = assembleMap(
+    [],
+    [
+      { ...HOTSPOTS[0], bound: 'Northbound' },
+      { ...HOTSPOTS[1], bound: null },
+    ],
+    [],
+    entries,
+  );
+  assert.deepEqual(Object.keys(stops[0]).slice(-2), ['created_at', 'bound']);
+  assert.equal(stops[0].bound, 'Northbound');
+  assert.deepEqual(Object.keys(stops[1]).slice(-2), ['line', 'entry_points']);
+  assert.equal(
+    JSON.stringify(stops[1].entry_points),
+    '[{"bound":"Southbound","at":[121.000001,14.6]},{"bound":"Both","at":[121.1,14.7]}]',
+  );
+  // With neither, the text is what it was before there were any.
+  const none = HOTSPOTS.map((s) => ({ ...s, bound: null }));
+  assert.equal(
+    JSON.stringify(assembleMap([], none, [], []).stops),
+    JSON.stringify(assembleMap([], HOTSPOTS, []).stops),
+  );
+});
+
+test('the publish reads the bounds and the entrances with the publishable key alone', async (t) => {
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (url, { headers }) => {
+    const { pathname, searchParams } = new URL(url);
+    const table = pathname.split('/').at(-1);
+    asked.push({ table, key: headers.apikey, as: headers.Authorization, searchParams });
+    return Response.json(table === 'stop_entry_point' ? [{ stop_id: 's2' }] : []);
+  });
+  const read = await databaseReader({ url: 'https://db.example', key: 'pk' }).tables();
+  assert.deepEqual(read.entryRows, [{ stop_id: 's2' }]);
+  assert.ok(asked.every(({ key, as }) => key === 'pk' && as === 'Bearer pk'));
+  const of = (table) => asked.find((a) => a.table === table).searchParams;
+  assert.ok(of('stop').get('select').split(',').includes('bound'));
+  assert.equal(of('stop_entry_point').get('select'), 'stop_id,position,bound,point');
+  assert.equal(of('stop_entry_point').get('order'), 'stop_id.asc,position.asc');
 });
 
 test('a link keeps only its three columns', () => {

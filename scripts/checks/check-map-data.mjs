@@ -25,7 +25,11 @@
 // orange; and a road route also stops at a hintuan beside its line
 // (src/features/routes/model/stops-along.ts, ADR 0013). Judged here on the
 // published line, which lies within half a metre of the drawn one, so a pass,
-// and the beside reach, are only doubted beyond that half metre.
+// and the beside reach, are only doubted beyond that half metre. A box may
+// say its bound (ADR 0021): a direction going the other way past it owes no
+// link, and one it has is a warning. So is a place lost by it: a direction
+// that skips one box of a place and is not linked to the other it is owed, as
+// when only the first of the place's boxes was published.
 //
 // A line file that carries its orange stretches (`pass`, since 2026-10-05,
 // the cheap-phone plan, step 13: src/features/routes/model/line-pass.ts) has them worked
@@ -48,6 +52,7 @@ import { existsSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PASS_WITHIN_M, passBounds } from '../../src/features/routes/geo/pass.ts';
+import { boundIndex } from '../../src/features/routes/model/bound-rule.ts';
 import { hotspotLabel, hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
 import { toHotspot, toHotspotLink } from '../../src/features/routes/model/hotspot-schema.ts';
@@ -72,17 +77,19 @@ import {
 } from '../../src/shared/utils/geo.ts';
 import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
 import { firstNearIndex } from '../../src/features/routes/geo/pass.ts';
-import { passStretches } from '../../src/features/routes/geo/pass-runs.ts';
 import { linePass, passBoxes } from '../../src/features/routes/model/line-pass.ts';
 import { BESIDE_WITHIN_M } from '../../src/features/routes/geo/beside.ts';
 import { travelEndsOf } from '../../src/features/routes/model/beside-source.ts';
 import { placeKey } from '../../src/features/routes/model/places.ts';
 import { besideIndex, placesPassed } from '../../src/features/routes/model/stops-along.ts';
 import { readablePass } from '../../src/features/routes/model/published-pass.ts';
+import { travelLine } from '../../src/features/routes/model/ride.ts';
+import { stopsOn, withDirections } from '../../src/features/routes/model/skips-box.ts';
 import { listedAlong } from '../../src/features/routes/model/timeline.ts';
 import { MAP_FILE_SCHEMA } from '../../src/features/routes/published/map-file.ts';
 import { isBusway } from '../../src/features/routes/model/busway.ts';
 import { laneSideNotes } from '../publish/lane-sides.mjs';
+import { boundFindings, entryPointWarnings } from './bound-checks.mjs';
 
 /** The first shape whose readers take a loop (0021), and the first that take the EDSA Carousel. */
 const LOOP_SCHEMA = 5;
@@ -114,17 +121,13 @@ function besideOfFile(v, hotspotById) {
 
 /**
  * Whether the app cuts a ride at the row of `s`'s place, by its own rule (rideCut in
- * src/features/routes/model/ride.ts): a box of the place the published line passes, 5 m exactly,
- * or one the line file lists beside it. Neither, and a pick of the row prices nothing.
+ * src/features/routes/model/ride.ts): a box of the place the published line stops at as it passes,
+ * 5 m exactly, or one the line file lists beside it. Neither, and a pick of the row prices nothing.
  */
-function appCutsAt(v, line, s, stops, hotspotById) {
+function appCutsAt(v, s, stops, hotspotById) {
   const key = placeKey(s);
-  const passed = stops.some(
-    (o) =>
-      placeKey(o) === key &&
-      listedAlong(o, v.route) &&
-      passStretches(line, hotspotRing(o)).length > 0,
-  );
+  const ofPlace = stops.filter((o) => placeKey(o) === key);
+  const passed = stopsOn(travelLine(v, stops), ofPlace, v).length > 0;
   return passed || besideOfFile(v, hotspotById).some((b) => placeKey(b.hotspot) === key);
 }
 
@@ -200,6 +203,7 @@ const FOR_THE_PUBLISH = 'the publish to look at (scripts/publish/line-file.mjs),
 export function asModel(file) {
   if ('directions' in file) return file;
   const { variants, stops, published_at, ...rest } = file;
+  const links = file.links.map(toHotspotLink);
   return {
     ...rest,
     publishedAt: published_at,
@@ -208,8 +212,8 @@ export function asModel(file) {
       ...('pass' in v || 'passKey' in v ? { pass: v.pass, passKey: v.passKey } : {}),
       ...('beside' in v ? { beside: v.beside } : {}),
     })),
-    hotspots: stops.map(toHotspot),
-    links: file.links.map(toHotspotLink),
+    hotspots: withDirections(stops.map(toHotspot), links),
+    links,
   };
 }
 
@@ -293,11 +297,14 @@ export function checkMapData(file) {
 
   // The orange stretches' boxes, as the app makes them from this file's hotspots (line-pass.ts).
   const boxes = passBoxes(stops);
+  /** Each box with a bound that some directions go past the other way, with those that then stop at no box of its place. */
+  const lostAt = new Map();
   /** The directions whose line file carries stretches the app will not take (by name, with the file). */
   const passOther = [];
   let unmapped = 0;
+  const nameOf = (v) => `${v.route?.name ?? v.routeId} · ${v.name ?? v.id}`;
   for (const v of variants) {
-    const name = `${v.route?.name ?? v.routeId} · ${v.name ?? v.id}`;
+    const name = nameOf(v);
     const loop = isLoop(v);
     // An app reading a shape before 6 does not know the busway's mode, and refuses the whole index.
     if (isBusway(v.route?.mode) && typeof file.schema === 'number' && file.schema < BUSWAY_SCHEMA)
@@ -392,6 +399,30 @@ export function checkMapData(file) {
     const ends = travelEndsOf(v, stops);
     // A trip card's rows leave out the route's own ends' places (timelineFor); a loop has none.
     const endPlaces = new Set(loop ? [] : [head, tail].filter(Boolean).map(placeKey));
+    /** Whether the line passes the box within this reach, going the way it serves (boundIndex). */
+    const stopsPassing = (s, ring, withinM) =>
+      boundIndex(line, ring, s, firstNearIndex(line, ring, withinM), v.route ?? {}, ends) >= 0;
+    const goesOtherWay = (s) =>
+      `${name}: linked to "${hotspotLabel(s)}", whose box is ${s.bound}, but its line goes the other way past it, ` +
+      'so the timeline lists a place it does not stop at; publish the box again to drop the link';
+    // The places whose bounded box the line goes past the other way, unlinked, and that no other
+    // box keeps for it: a place lost, unless it is one of the route's own ends'.
+    const linkedPlaces = new Set(
+      [...linked.keys()].flatMap((id) => {
+        const s = hotspotById.get(id);
+        return s && v.route && listedAlong(s, v.route) ? [placeKey(s)] : [];
+      }),
+    );
+    const lost = new Map();
+    /** The places it is owed a link at that it does not have. */
+    const owed = new Set();
+    for (const { s, ring, bounds } of hintuans) {
+      const key = placeKey(s);
+      if (!s.bound || !v.route || !servedBy(s, v.route) || linkedPlaces.has(key)) continue;
+      if (endPlaces.has(key) || !bboxesOverlap(reach, bounds)) continue;
+      if (firstNearIndex(line, ring, surelyNear) >= 0 && !stopsPassing(s, ring, surelyNear))
+        lost.set(key, s);
+    }
     for (const { s, ring, bounds } of hintuans) {
       // A hintuan this route does not stop at — a jeep's under a train's
       // track — is neither owed nor allowed a link.
@@ -404,10 +435,10 @@ export function checkMapData(file) {
       }
       const overlaps = bboxesOverlap(reach, bounds);
       // Beside the line (ADR 0013), with the same half metre either way on its reach.
-      const isBeside = (withinM) =>
-        !!v.route && besideIndex(line, ring, s, stops, v.route, ends, withinM) >= 0;
+      const isBeside = (withinM, box = s) =>
+        !!v.route && besideIndex(line, ring, box, stops, v.route, ends, withinM) >= 0;
       if (linked.has(s.id)) {
-        const passes = overlaps && firstNearIndex(line, ring, surelyFar) >= 0;
+        const passes = overlaps && stopsPassing(s, ring, surelyFar);
         // Surely beside the line by the rule, the publish's own test of its place included (a
         // loop's terminal of the place counts): the app paints green and cuts a ride there only
         // from the stretch the line file brings, which the publish writes for each.
@@ -428,7 +459,7 @@ export function checkMapData(file) {
           isHonoured &&
           v.pass !== undefined &&
           !endPlaces.has(placeKey(s)) &&
-          !appCutsAt(v, line, s, stops, hotspotById)
+          !appCutsAt(v, s, stops, hotspotById)
         ) {
           const uncut = `${name}: linked to "${hotspotLabel(s)}", but its published line passes no box of the place within ${PASS_WITHIN_M} m`;
           if (isBeside(BESIDE_WITHIN_M - PUBLISHED_WITHIN_M))
@@ -441,25 +472,44 @@ export function checkMapData(file) {
             );
         }
         if (!isHonoured) {
+          // Near enough but for the bound: it goes the other way.
+          const anyWay = { ...s, bound: null };
+          const isNear =
+            (overlaps && stopsPassing(anyWay, ring, surelyFar)) ||
+            isBeside(BESIDE_WITHIN_M + PUBLISHED_WITHIN_M, anyWay);
           warnings.push(
-            `${name}: linked to "${hotspotLabel(s)}" but the line never comes within ${PASS_WITHIN_M} m of its box ` +
-              `(nearest ${Math.round(nearestM(line, ring))} m) nor runs beside it, so the timeline lists a place the line does not reach`,
+            isNear
+              ? goesOtherWay(s)
+              : `${name}: linked to "${hotspotLabel(s)}" but the line never comes within ${PASS_WITHIN_M} m of its box ` +
+                  `(nearest ${Math.round(nearestM(line, ring))} m) nor runs beside it, so the timeline lists a place the line does not reach`,
           );
         }
-      } else if (overlaps && firstNearIndex(line, ring, surelyNear) >= 0) {
+      } else {
+        const how =
+          overlaps && stopsPassing(s, ring, surelyNear)
+            ? 'passes'
+            : isBeside(BESIDE_WITHIN_M - PUBLISHED_WITHIN_M)
+              ? 'stops beside'
+              : null;
+        if (!how) continue;
+        const skipped = lost.get(placeKey(s));
+        owed.add(placeKey(s));
         warnings.push(
-          `${name}: passes "${hotspotLabel(s)}" but is not linked to it, so the timeline leaves it out`,
-        );
-      } else if (isBeside(BESIDE_WITHIN_M - PUBLISHED_WITHIN_M)) {
-        warnings.push(
-          `${name}: stops beside "${hotspotLabel(s)}" but is not linked to it, so the timeline leaves it out`,
+          skipped
+            ? `${name}: no longer stops at "${hotspotLabel(s)}": it goes the other way past the place's ${skipped.bound} box, and is not linked to the box it ${how}; publish that box again`
+            : `${name}: ${how} "${hotspotLabel(s)}" but is not linked to it, so the timeline leaves it out`,
         );
       }
     }
+    for (const [key, s] of lost)
+      if (!owed.has(key)) lostAt.set(s, [...(lostAt.get(s) ?? []), name]);
     for (const l of linked.values()) {
       const s = hotspotById.get(l.hotspotId);
       if (!s || s.kind !== 'terminal') continue;
       const ring = hotspotRing(s);
+      // Off a loop a terminal's links are an editor's ticks, which no bound takes away.
+      const isNear = loop && firstNearIndex(line, ring, surelyFar) >= 0;
+      if (isNear && !stopsPassing(s, ring, surelyFar)) warnings.push(goesOtherWay(s));
       const far =
         ring.length >= 3
           ? firstNearIndex(line, ring, END_WITHIN_M) < 0
@@ -495,6 +545,13 @@ export function checkMapData(file) {
       }
     }
   }
+  for (const [s, names] of lostAt)
+    notes.push(
+      `"${hotspotLabel(s)}": ${names.length} direction(s) go the other way past its ${s.bound} box and stop at no other box of it: ${names.join('; ')}`,
+    );
+  const found = boundFindings(variants, stops, nameOf);
+  warnings.push(...found.warnings, ...entryPointWarnings(stops));
+  notes.push(...found.notes);
   if (unmapped) notes.push(`${unmapped} direction(s) not mapped yet`);
   // Notes, not problems: the map draws a missing side as +1, and an index written by a publish
   // from before lane sides, as a scheduled run on older code is, has none.

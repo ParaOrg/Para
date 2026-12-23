@@ -801,7 +801,7 @@ test('the publish judges a line’s beside stops on its full line as stored, not
   const besideIn = (fullLines) => {
     const dir = mkdtempSync(join(tmpdir(), 'para-beside-'));
     try {
-      writeLines({ lines: dir }, variants, stops, fullLines);
+      writeLines({ lines: dir }, { variants, stops, links: [] }, fullLines);
       const file = JSON.parse(readFileSync(join(dir, 'd.json'), 'utf8'));
       return (file.beside ?? []).map((b) => b.id);
     } finally {
