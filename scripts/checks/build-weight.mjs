@@ -26,8 +26,7 @@ export const WORKER_MAX_GZ_KB = 20;
 // travel-time estimate, ~0.3 kB gz, and for the owner's map changes of 2026-11-22: one-tap
 // RouteCards and the hotspot taps behind a flag (413.977 to 414.263 kB gz), the map's controls in
 // one column next (about 414.33), and for a fitted route list that shows long place names whole
-// (415.02 kB gz). Place search stays out of it: the card camera's "Go here" helpers live apart
-// from search's matching (model/landmark-goal.ts), 1.28 kB gz lighter than with them inside.
+// (415.02 kB gz). Place search stays out of it: what it opens is in its own lazy chunk.
 // Raised to 420 by the owner for the published map's lane sides, the What's new page's way in from
 // the ⓘ sheet and the route lines by mode (.scratch/route-lines-by-mode/), which staging's 416.0
 // left no room for; a separate tidy looks for bytes to win back.

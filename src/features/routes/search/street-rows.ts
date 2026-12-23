@@ -1,9 +1,10 @@
-import { bboxContains, type BBox } from '@/shared/utils/geo';
+import { bboxContains, type BBox, type LngLat } from '@/shared/utils/geo';
 
 import type { SearchRow } from './search-rows';
 import type { Spot } from './spot-source';
 import { foldStreetName } from './street-names';
 import { isStreetSpot } from './street-search';
+import type { FoldedLandmark } from '../model/para-place-names';
 import type { Landmark } from '../published/landmark-file-schema';
 
 /** How far past a street's box the landmark file's point of it may lie: about 100 m. */
@@ -52,4 +53,21 @@ export function withoutRepeatedStreets(rows: readonly SearchRow[]): SearchRow[] 
     const boxes = boxesByName.get(foldOf(landmark)) ?? [];
     return !boxes.some((box) => bboxContains(box, landmark.point));
   });
+}
+
+/**
+ * Where the hintuans near a picked spot are looked for from: a major street's points along it,
+ * which only the landmark file has (the street the spot's row stands for, as above); else the
+ * spot's own point.
+ */
+export function reachOfSpot(spot: Spot, landmarks: readonly FoldedLandmark[]): LngLat[] {
+  if (!isStreetSpot(spot) || !spot.box) return [spot.point];
+  const box = padded(spot.box);
+  const along = landmarks.filter(
+    ({ landmark }) =>
+      landmark.kind === 'street' &&
+      bboxContains(box, landmark.point) &&
+      foldOf(landmark) === foldOf(spot),
+  );
+  return [spot.point, ...along.flatMap(({ landmark }) => landmark.reach)];
 }

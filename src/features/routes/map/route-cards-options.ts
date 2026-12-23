@@ -24,10 +24,11 @@ export interface RouteCardsOptions {
   isActive?: boolean;
   /**
    * A card of the page's own standing in the cards' place, and what closes it: the empty map
-   * tapped and Back close it, as they leave a trip. The studio's draft-only route detail; default
-   * none.
+   * tapped and Back close it, as they leave a trip. The studio's draft-only route detail and the
+   * public map's place card, whose Back shows its search's results: the empty map then only
+   * `leave`s it. Default none.
    */
-  ownCard?: { close: () => void } | null;
+  ownCard?: { close: () => void; leave?: () => void } | null;
   /** Layers the page draws and answers itself (the studio's drafts): a tap on one is not empty. */
   ownLayers?: readonly string[];
   /**

@@ -1,0 +1,124 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+
+import { SearchStory } from './search-story-harness';
+
+/**
+ * A place picked in search and its card (Figma frame 6, 5390:3253), as the page wires them: the
+ * card opens in the first card's place, and ✕ goes back to the results it was picked from.
+ */
+const meta = {
+  title: 'App/PublicMap/SearchPlaceCard',
+  component: SearchStory,
+  parameters: { layout: 'fullscreen' },
+  args: { over: 'near', width: 'w-98.25', whereAt: [121.08, 14.7], onPickRoute: fn() },
+} satisfies Meta<typeof SearchStory>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const LAGRO = 'Lagro Hintuan 1';
+const lagroRow = { name: /Lagro Hintuan 1/ };
+
+const typeLagro = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const field = canvas.getByRole('combobox', { name: 'Search' });
+  await userEvent.click(field);
+  await userEvent.type(field, 'Lagro');
+  return { canvas, field, row: await canvas.findByRole('option', lagroRow) };
+};
+
+/** Picked on a phone: the card takes the focus; ✕ brings back the results, the focus on the row. */
+export const OnAPhone: Story = {
+  play: async ({ canvasElement }) => {
+    const { canvas, field, row } = await typeLagro(canvasElement);
+    await userEvent.click(row);
+    const card = await canvas.findByRole('dialog', { name: LAGRO });
+    await expect(card).toHaveFocus();
+    await expect(within(card).getByRole('heading', { name: LAGRO })).toBeVisible();
+    await expect(canvas.queryByRole('option')).toBeNull();
+    await userEvent.click(within(card).getByRole('button', { name: 'Back to Results' }));
+    await waitFor(() => expect(canvas.getByRole('option', lagroRow)).toHaveFocus());
+    await expect(field).toHaveValue('Lagro');
+    await expect(canvas.queryByRole('dialog', { name: LAGRO })).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  },
+};
+
+/** The results' sheet moved by its handle, so no longer raised: a row still opens its card. */
+export const PickedAfterTheSheetMoved: Story = {
+  play: async ({ canvasElement }) => {
+    const { canvas, row } = await typeLagro(canvasElement);
+    await userEvent.click(row);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to Results' }));
+    await waitFor(() => expect(canvas.getByRole('option', lagroRow)).toHaveFocus());
+    within(canvas.getByTestId('near')).getByTestId('dock-handle').focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Cancel' })).toBeNull());
+    await userEvent.click(canvas.getByRole('option', lagroRow));
+    await expect(await canvas.findByRole('dialog', { name: LAGRO })).toBeVisible();
+  },
+};
+
+/** On a wide map the field says the picked name; ✕ gives it back what was typed, and the focus. */
+export const OnAWideMap: Story = {
+  args: { width: 'w-280' },
+  play: async ({ canvasElement }) => {
+    const { canvas, field, row } = await typeLagro(canvasElement);
+    await userEvent.click(row);
+    const card = await canvas.findByRole('dialog', { name: LAGRO });
+    await expect(field).toHaveValue(LAGRO);
+    await userEvent.click(within(card).getByRole('button', { name: 'Back to Results' }));
+    await waitFor(() => expect(field).toHaveFocus());
+    await expect(field).toHaveValue('Lagro');
+    await expect(canvas.getByRole('option', lagroRow)).toBeVisible();
+    // The field pressed while the card is open goes back too.
+    await userEvent.click(canvas.getByRole('option', lagroRow));
+    await expect(await canvas.findByRole('dialog', { name: LAGRO })).toBeVisible();
+    await userEvent.click(field);
+    await expect(field).toHaveValue('Lagro');
+    await expect(canvas.queryByRole('dialog', { name: LAGRO })).toBeNull();
+    await expect(canvas.getByRole('option', lagroRow)).toBeVisible();
+  },
+};
+
+/** A terminal from its chip: ✕ goes back to the chip's places. */
+export const FromAChip: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Search' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Terminals' }));
+    const terminal = { name: /SM Fairview Terminal/ };
+    await userEvent.click(await canvas.findByRole('option', terminal));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to Results' }));
+    await waitFor(() => expect(canvas.getByRole('option', terminal)).toHaveFocus());
+  },
+};
+
+/** From Recents, where every pick goes: the same card, and ✕ goes back to Recents. */
+export const FromRecents: Story = {
+  play: async ({ canvasElement }) => {
+    const { canvas, field, row } = await typeLagro(canvasElement);
+    await userEvent.click(row);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to Results' }));
+    await userEvent.clear(field);
+    const recents = await canvas.findByRole('listbox', { name: 'Recents' });
+    await userEvent.click(within(recents).getByRole('option', lagroRow));
+    await expect(await canvas.findByRole('dialog', { name: LAGRO })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to Results' }));
+    await waitFor(() => expect(canvas.getByRole('option', lagroRow)).toHaveFocus());
+    await expect(canvas.getByRole('listbox', { name: 'Recents' })).toBeVisible();
+  },
+};
+
+/** A route near it, by its name: its cards open, and the place's card is let go. */
+export const ARouteNearIt: Story = {
+  play: async ({ args, canvasElement }) => {
+    const { canvas, row } = await typeLagro(canvasElement);
+    await userEvent.click(row);
+    const card = await canvas.findByRole('dialog', { name: LAGRO });
+    await userEvent.click(within(card).getByRole('button', { name: 'Tala – SM Fairview' }));
+    await expect(args.onPickRoute).toHaveBeenCalledWith('r-tala-sm');
+    await expect(canvas.queryByRole('dialog', { name: LAGRO })).toBeNull();
+  },
+};

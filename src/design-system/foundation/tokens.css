@@ -185,6 +185,8 @@
   /* Border width: Figma's border-width/0-6, the hairline the Switch is drawn with. Tailwind's
      own widths are whole pixels, so this one is ours: border-0-6. */
   --border-width-0-6: 0.6px;
+  /* The paused ride sign's edge (5417:4050): border-1-5. Figma has no variable for it. */
+  --border-width-1-5: 1.5px;
 }
 
 /*
@@ -982,6 +984,9 @@
   --direction-start-surface: var(--color-green-3);
   --direction-end-fill: var(--color-red-10);
   --direction-end-surface: var(--color-red-3);
+  /* The dot of a ride being recorded, on bg/fill/fill-inverse, where direction/end/fill is too dark
+     to see (2.8:1; this is 6.2:1). Figma draws it with a deprecated variable, so it has no name there. */
+  --recording-fill-inverse: var(--color-red-7);
   --card-jeep-fill: var(--color-blue-11);
   --card-uv-express-fill: var(--color-neutral-5);
   --card-bus-fill: var(--color-orange-11);
@@ -1019,6 +1024,7 @@
   --color-direction-start-surface: var(--direction-start-surface);
   --color-direction-end-fill: var(--direction-end-fill);
   --color-direction-end-surface: var(--direction-end-surface);
+  --color-recording-fill-inverse: var(--recording-fill-inverse);
   --color-card-jeep-fill: var(--card-jeep-fill);
   --color-card-uv-express-fill: var(--card-uv-express-fill);
   --color-card-bus-fill: var(--card-bus-fill);

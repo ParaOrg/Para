@@ -1,4 +1,4 @@
-import type { MapLibreMap } from 'maplibre-gl';
+import type { MapLibreMap, PaddingOptions } from 'maplibre-gl';
 import { useEffect } from 'react';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
@@ -89,14 +89,21 @@ export function useAreaOutline(map: MapLibreMap | null, outline: AreaOutlineGeom
   }, [map, outline]);
 }
 
-/** The camera to an area's box, the whole of it in view, before its outline has loaded. */
-export function fitArea(map: MapLibreMap | null, [west, south, east, north]: BBox): void {
+/**
+ * The camera to an area's box, the whole of it in view, before its outline has loaded. `padding`:
+ * more room on the sides a card covers.
+ */
+export function fitArea(
+  map: MapLibreMap | null,
+  [west, south, east, north]: BBox,
+  padding: number | PaddingOptions = FIT_PADDING,
+): void {
   map?.fitBounds(
     [
       [west, south],
       [east, north],
     ],
-    { padding: FIT_PADDING, maxZoom: FIT_MAX_ZOOM },
+    { padding, maxZoom: FIT_MAX_ZOOM },
     APP_MOVE,
   );
 }

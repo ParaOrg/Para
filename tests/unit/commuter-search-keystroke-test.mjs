@@ -1,7 +1,7 @@
 // The commuter's search behind its field (src/features/routes/search/use-place-search.ts and
 // use-commuter-results.ts), as the page renders it, every object handed to it a new one: an arrow
-// key, or a render of the page for something else, groups nothing again; and a pick lets the
-// landmark picked before it go. Real React in Node, as studio-search-keystroke-test.mjs renders it.
+// key, or a render of the page for something else, groups nothing again. Real React in Node, as
+// studio-search-keystroke-test.mjs renders it.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/commuter-search-keystroke-test.mjs
 import { test } from 'node:test';
@@ -86,7 +86,6 @@ const source = () => ({
   list: [],
   ids: NO_IDS,
   credit: () => null,
-  onPick: noop,
 });
 
 async function searching() {
@@ -100,10 +99,6 @@ async function searching() {
       whereNow: () => null,
       areas: source(),
       spots: source(),
-      onPick: noop,
-      onLookAt: noop,
-      onSearchRestart: noop,
-      onGoHere: noop,
       loadLandmarks,
     });
     const results = useCommuterResults({
@@ -158,18 +153,5 @@ test('an arrow key, or the page rendered for something else, groups nothing agai
   await search.does(({ results }) => results.keyDown(arrow));
   assert.equal(search.now().results.activeIndex, 0);
   assert.equal(search.now().results.groups, groups, 'the same groups after an arrow');
-  await search.unmount();
-});
-
-test('a pick lets the landmark picked before it go', async () => {
-  const search = await searching();
-  await search.type('cubao');
-  const row = (type) => search.now().found.rows.find((one) => one.type === type);
-  const [mall, hintuan] = [row('landmark'), row('place')];
-  await search.does(({ found }) => found.handlePick(mall));
-  assert.equal(search.now().found.landmark.id, 'w1');
-  // From Recents, with nothing typed: no letter typed lets the landmark go first.
-  await search.does(({ found }) => found.handlePick(hintuan));
-  assert.equal(search.now().found.landmark, null);
   await search.unmount();
 });

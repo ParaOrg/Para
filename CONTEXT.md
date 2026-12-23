@@ -490,7 +490,7 @@ One recording on the contributor page, from tapping Start to tapping Save, as
 it reaches the studio: its points (about one a second), its hintos and gaps, and what the
 contributor typed: a start point name, an end point name, a description, what
 was ridden. Never public.
-_Avoid_: trip and ride (both taken), ikot (said of a contribution it would be wrong: Ikot is the word shown for a loop, a route; see Loop), biyahe, session, track, trace
+_Avoid_: trip and ride (both taken; but one still being recorded is a ride: "Recording · 12:04"), ikot (said of a contribution it would be wrong: Ikot is the word shown for a loop, a route; see Loop), biyahe, session, track, trace
 
 **Lakad** / **Sakay**:
 The two modes a contribution is recorded in: on foot (Lakad, `walk` in code),
@@ -519,9 +519,9 @@ _Avoid_: pause; lost signal (only one of its causes)
 **Contributor page**:
 The page at `/contribute/` where a contribution is recorded: Start, Recording
 (on Lakad or Sakay), Paused, Saved, and Account (the profile, with History
-inside it). A page of its own, so the public map carries none of it. Off on
-the production site, its code kept, until recording returns as the commuter
-app's Record tab (ADR 0019); staging and every Preview still serve it.
+inside it). A page of its own, so the public map carries none of it. On the
+production site it is served but unlisted, nothing on the public map linking to it, until
+Record and Account are inside the commuter app (ADR 0019).
 _Avoid_: driver app, driver link, tracker
 
 **App tabs**:
@@ -534,7 +534,8 @@ accounts has History in Account's place. Map is there only where the public
 map is on show: not where the site shows Coming soon, and not in the Android
 app until the app carries the public map itself; there the bar has two tabs.
 The studio's Public map panel draws the map with no tabs, and so does the
-public map wherever the contributor page is off (ADR 0019).
+public map on the production site, where the contributor page is unlisted
+(ADR 0019).
 _Avoid_: navbar, bottom nav, menu
 
 **Contributor button**:
