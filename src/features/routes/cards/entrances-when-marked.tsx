@@ -37,10 +37,11 @@ export function EntrancesWhenMarked({
   trip,
   children,
 }: StationEntrancesProps & { children?: ReactNode }) {
-  if (!stations.some(isMarked) && !heardOnly.some(isMarked)) return children;
+  const [listed, heard] = [stations.filter(isMarked), heardOnly.filter(isMarked)];
+  if (listed.length === 0 && heard.length === 0) return children;
   return (
     <Suspense fallback={<AfterTheWait>{children}</AfterTheWait>}>
-      <StationEntrances stations={stations} heardOnly={heardOnly} trip={trip} />
+      <StationEntrances stations={listed} heardOnly={heard} trip={trip} />
       {children}
     </Suspense>
   );

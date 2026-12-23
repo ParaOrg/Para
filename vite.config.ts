@@ -266,7 +266,7 @@ export default defineConfig({
             //    entrances (their layer and signs: entry-point-layer.ts, entrance.ts,
             //    entrances-shown.ts, entrance-*), the public map's from street level in and the
             //    studio's, nor what asks for their words (entrances-when-marked.tsx) in a trip's
-            //    body and the place card, both lazy; nor the
+            //    body and the place card, both lazy, and in the hotspot's card; nor the
             //    terminals' reader and their points and layers' names (.scratch/terminals),
             //    which the establishments' chunk and the studio's dots share; nor the Map
             //    Style card's rows, which the studio's switch joins, nor the Map Data
