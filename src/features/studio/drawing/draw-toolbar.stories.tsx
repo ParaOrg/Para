@@ -77,6 +77,8 @@ function drawing(state: Partial<Drawing> = {}): Drawing {
     target: { routeId: null, directionId: null },
     area: null,
     borrow: null,
+    upload: null,
+    denyUpload: fn(),
     picking: null,
     startExtend: fn(),
     keep: fn(),

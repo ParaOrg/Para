@@ -100,7 +100,7 @@ Each says what you'd see, the first check, and the fix. When the alert workflow 
 
 - **You'd see:** a red Backup run in Actions, and GitHub's email about a failed scheduled run.
 - **First check:** the run's `::error::` line (backup.yml). A missing public key or secret names itself; a refused login points at `BACKUP_DATABASE_URL` or the role; "only N bytes" means the dump failed.
-- **Fix:** a new monthly piece the role can't read: `select private.grant_backup_reader();`. A changed password: update the secret. Then Run workflow once. A backup missing for more than a week is worth fixing the same day: rides can't be recorded again.
+- **Fix:** a new monthly piece the role can't read: `select private.grant_backup_reader();`. A new table it can't read: run `supabase/migrations/20261022100000_backup_reader.sql` again, once that file names the table. A changed password: update the secret. Then Run workflow once. A backup missing for more than a week is worth fixing the same day: rides can't be recorded again.
 
 ### The tiles build failed
 
@@ -195,7 +195,7 @@ For the owner, on their own computer, once at launch and once a year. Only the o
    ```
 
    Row security policies and triggers that call Supabase's own functions fail to create. That is expected: the tables and every row still load.
-5. **Compare** with the backup run's log, which prints the counts: `select count(*) from public.contribution;`, and the same for `contributor`, `route`, `route_variant`, `stop`, `route_stop`; `select sum(point_count) from public.point_batch;`.
+5. **Compare** with the backup run's log, which prints the counts: `select count(*) from public.contribution;`, and the same for `contributor`, `contributor_consent`, `route`, `route_variant`, `stop`, `stop_entry_point`, `route_stop`; `select sum(point_count) from public.point_batch;`.
 6. **Clean up:** `docker stop para-restore` and delete `para.sql`. It is plain text, with people's rides in it.
 7. **Write down** the date, the backup's name, how long it took and any step that didn't work, under ticket ready-for-100k 05's Comments.
 

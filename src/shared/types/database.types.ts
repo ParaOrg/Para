@@ -1949,6 +1949,7 @@ export type Database = {
         Row: {
           aliases: string[]
           area: Json | null
+          bound: string | null
           created_at: string
           id: string
           informal: string | null
@@ -1971,6 +1972,7 @@ export type Database = {
         Insert: {
           aliases?: string[]
           area?: Json | null
+          bound?: string | null
           created_at?: string
           id?: string
           informal?: string | null
@@ -1992,6 +1994,7 @@ export type Database = {
         Update: {
           aliases?: string[]
           area?: Json | null
+          bound?: string | null
           created_at?: string
           id?: string
           informal?: string | null
@@ -2011,6 +2014,36 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      stop_entry_point: {
+        Row: {
+          bound: string
+          point: NonNullable<Json>
+          position: number
+          stop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bound: string
+          point: NonNullable<Json>
+          position: number
+          stop_id: string
+        }
+        Update: {
+          bound?: string
+          point?: NonNullable<Json>
+          position?: number
+          stop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stop_entry_point_stop_id_fkey"
+            columns: ["stop_id"]
+            isOneToOne: false
+            referencedRelation: "stop"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       takedown: {
         Row: {

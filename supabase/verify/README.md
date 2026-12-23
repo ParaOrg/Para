@@ -399,6 +399,21 @@ off; a claim against withdrawing; an editor's use of a ride against withdrawing.
 an answer and over a marked ride; with neither it runs twice, the schema equals one the migration never touched, no
 ride is lost, and re-applying passes the check.
 
+## entry-points.sh
+
+`migrations/20261223100000_box_bound_and_entry_points.sql` on databases of its own, run by `run.sh` or alone:
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/entry-points.sh
+
+Each database is built as live had it before the migration. The apply must change nothing while a function it replaces
+is not the snapshot's, or while `stop` is busy; then it runs twice (the second run must stop), `publish-reads.sql` must
+answer the same rows as before it, and `…_check.sql` must pass (6 rows): the studio already out leaves both fields
+alone, a bound is refused on train and ferry stations, and entrances are held to their line. anon may run nothing and
+`backup_reader` reads the new table. The studio's own code then reads a box with a bound and a station with an entrance,
+as its list does and as Edit opens the drafts unpublishing leaves (`unpublished-drafts.mjs`). On a second database the revert refuses over a bound, over an entry point and over a draft that
+holds them; with none it runs twice, the schema equals one the migration never touched, and re-applying passes the
+check.
+
 ## schema-snapshot.sh
 
 `../schema/snapshot.sql` is the `public` and `private` schemas as the live project has them, in one file:

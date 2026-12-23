@@ -2,11 +2,8 @@ import { useMemo, useState } from 'react';
 
 import { titlesAlike, waysShown } from './option-words';
 import type { GoHerePlanned } from './use-go-here-ends';
-import { nearestParaPlaces } from '../model/nearest-para-places';
+import { nameInWords, nearestParaPlaces } from '../model/nearest-para-places';
 import { oneRideOptions, type OneRideIndex, type OneRideOption } from '../model/one-ride-options';
-
-/** The commuter's own end in a trip's last step, "Walk to your location". */
-const YOU_IN_WORDS = 'your location';
 
 /** What Go here's list says aloud as it comes or changes: how many ways, and how far they walk. */
 function waysAloud(options: readonly OneRideOption[], isWidened: boolean): string {
@@ -37,8 +34,8 @@ export function useGoHere({ here, there, isSwapped, count }: GoHerePlanned, inde
   return {
     /** The two ends as a way's trip has them (GoHereWay). */
     ends: isSwapped
-      ? { start: there.at, end: from, endName: here.isYou ? YOU_IN_WORDS : here.name }
-      : { start: from, end: there.at, endName: there.name },
+      ? { start: there.at, end: from, endName: nameInWords(here) }
+      : { start: from, end: there.at, endName: nameInWords(there) },
     ...waysShown(options, isAllShown),
     /** Titles two ways have, shown or not: "More ways" then changes no row's words. */
     alike: titlesAlike(options),

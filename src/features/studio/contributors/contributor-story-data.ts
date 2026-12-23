@@ -1,6 +1,8 @@
 import type { Contribution, ContributionDetail } from '../data/contributions-read';
 
 const T0 = Date.UTC(2026, 9, 19, 0, 0, 0);
+/** An upload whose contributor typed nothing about it. */
+const NOTHING_SAID = { vehicle: null, startName: '', endName: '', description: '' };
 
 /** Uploads as the Contributors map reads them, for the stories. */
 export const STORY_CONTRIBUTIONS: Contribution[] = [
@@ -29,6 +31,7 @@ export const STORY_CONTRIBUTIONS: Contribution[] = [
     box: [121.05, 14.62, 121.07, 14.73],
     hiddenAt: null,
     hiddenNote: '',
+    consentWithdrawnAt: null,
   },
   {
     id: '11111111-0000-4000-8000-000000000002',
@@ -38,10 +41,7 @@ export const STORY_CONTRIBUTIONS: Contribution[] = [
     startedAt: T0 - 86_400_000,
     endedAt: T0 - 86_400_000 + 600_000,
     receivedAt: T0 - 86_400_000 + 700_000,
-    vehicle: null,
-    startName: '',
-    endName: '',
-    description: '',
+    ...NOTHING_SAID,
     distanceM: 900,
     movingSeconds: 420,
     standingSeconds: 0,
@@ -51,10 +51,34 @@ export const STORY_CONTRIBUTIONS: Contribution[] = [
     box: [121.0, 14.6, 121.01, 14.61],
     hiddenAt: T0 - 3_600_000,
     hiddenNote: 'Walked, not a ride',
+    consentWithdrawnAt: null,
   },
 ];
 
+/** An upload whose contributor withdrew their consent, as the reader gives it: no place on the map. */
+export const STORY_WITHDRAWN: Contribution = {
+  id: '11111111-0000-4000-8000-000000000003',
+  contributorId: 'a697d4aa-0000-4000-8000-000000000001',
+  phoneCode: 'a697d4',
+  contributorName: 'Maria Santos',
+  startedAt: T0 - 172_800_000,
+  endedAt: T0 - 172_800_000 + 1_200_000,
+  receivedAt: T0 - 172_800_000 + 1_300_000,
+  ...NOTHING_SAID,
+  distanceM: 13_900,
+  movingSeconds: 1_100,
+  standingSeconds: 60,
+  lostSeconds: 0,
+  pointCount: 1_150,
+  line: null,
+  box: null,
+  hiddenAt: null,
+  hiddenNote: '',
+  consentWithdrawnAt: T0,
+};
+
 export const STORY_DETAIL: ContributionDetail = {
+  isAvailable: true,
   trail: [
     { time: T0, at: [121.06, 14.73], accuracyM: 6 },
     { time: T0 + 1_800_000, at: [121.05, 14.62], accuracyM: 6 },
@@ -75,6 +99,7 @@ export const STORY_DETAIL_MARKED: ContributionDetail = {
 
 /** A walk to the jeep, a ride, a walk at the end: the phone said Lakad, Sakay, Lakad. */
 export const STORY_DETAIL_WALKED: ContributionDetail = {
+  isAvailable: true,
   trail: [
     { time: T0, at: [121.058, 14.735], accuracyM: 6 },
     { time: T0 + 300_000, at: [121.06, 14.73], accuracyM: 6 },
@@ -102,6 +127,7 @@ export const STORY_DETAIL_ALL_WALK: ContributionDetail = {
 
 /** A walk to the jeep, a ride, a walk to change, a second ride. */
 export const STORY_DETAIL_TWO_RIDES: ContributionDetail = {
+  isAvailable: true,
   trail: [
     { time: T0, at: [121.058, 14.735], accuracyM: 6 },
     { time: T0 + 300_000, at: [121.06, 14.73], accuracyM: 6 },
