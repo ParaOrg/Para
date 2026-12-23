@@ -23,12 +23,15 @@ const ENV = {
 let isSendCodeLost = false;
 /** The same for the tutorial's. */
 let isTutorialLost = false;
+/** While true the tutorial's code is on its way until globalThis.tutorialCode has come. */
+let isTutorialSlow = false;
 registerHooks({
   resolve(specifier, context, next) {
     if (isSendCodeLost && specifier === './send-recording') throw new Error('Failed to fetch');
     // Its screen is JSX, which Node cannot read: only whether it can be fetched matters here.
     if (specifier === './tutorial' && !isTutorialLost) {
-      return { url: 'data:text/javascript,', shortCircuit: true };
+      const code = isTutorialSlow ? 'await globalThis.tutorialCode' : '';
+      return { url: `data:text/javascript,${code}`, shortCircuit: true };
     }
     return next(specifier, context);
   },
@@ -132,8 +135,8 @@ const { settleConsent } = await import('../../src/features/contribute/consent/se
 await import('../../src/features/contribute/api/forget-other-accounts.ts');
 const { putRecording } = await import('../../src/features/contribute/storage/recording-store.ts');
 const { useUploads } = await import('../../src/features/contribute/uploads/use-uploads.ts');
-const { useFirstTutorial } =
-  await import('../../src/features/contribute/tutorial/use-first-tutorial.ts');
+const { useTutorialEntry } =
+  await import('../../src/features/contribute/tutorial/use-tutorial-entry.ts');
 const { hasOpenRecording } =
   await import('../../src/features/contribute/storage/open-recording.ts');
 
@@ -354,6 +357,7 @@ afterEach(async () => {
   for (const page of [...open]) await page.close();
   phone.clear();
   phone.refuse(null);
+  phone.stall(null);
   session = { user: ACCOUNT };
   onSessionRead = null;
   sent.length = 0;
@@ -697,6 +701,24 @@ test('another’s ride the phone will not save is never shown, holds up Start al
   await page.close();
 });
 
+test('another’s ride that is only slow to save holds up Start, with no word of space', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  consents = [BEN_AGREED];
+  const page = await openPage();
+  await page.tap('start');
+  await ride(5);
+  await page.endSession();
+  phone.stall((store, row) => store === 'recordings' && row.status === 'saved');
+  await page.signIn(BEN);
+  assert.equal(page.phase(), 'loading');
+  await act(async () => t.mock.timers.tick(10_000));
+  await settled();
+  const { problem } = page.host().recording;
+  assert.deepEqual([page.phase(), problem.id], ['ready', 'anothers-ride']);
+  assert.doesNotMatch(problem.body, /space/);
+  await page.close();
+});
+
 /** A ride as this phone kept it before rides had an owner. */
 const unowned = (n, more) => ({
   version: 2,
@@ -879,23 +901,25 @@ test('a send asked for before Para has the agreement waits for it, then goes', a
 
 test('the tutorial opens by itself after a person’s first Agree, once, and never over a ride', async (t) => {
   const warn = t.mock.method(console, 'warn', () => undefined);
+  // Each opening is one entry in the browser's history, for Back to close.
   let opened = 0;
-  const open = () => (opened += 1);
-  let agree = null;
+  setGlobal('history', { state: null, pushState: () => (opened += 1) });
+  let tutorial = null;
   let isReadyClear = true;
   function Consent() {
     const { recording, agreement } = useRecorderHost();
     const isClear = isReadyClear && recording.phase === 'ready' && agreement.state === 'agreed';
-    agree = useFirstTutorial({ agreement, recording, isReadyClear: isClear, open });
+    tutorial = useTutorialEntry(isClear, recording, agreement);
     return null;
   }
   const agreed = async () => {
-    await act(async () => agree(NEITHER));
+    await act(async () => tutorial.agree(NEITHER));
     await settled();
     return opened;
   };
   /** A page whose person agrees, on a phone with `rows` on Para and `more` on it. */
   const opensFor = async (rows, more = []) => {
+    session = { user: ACCOUNT };
     kept.clear();
     phone.clear();
     opened = 0;
@@ -944,6 +968,34 @@ test('the tutorial opens by itself after a person’s first Agree, once, and nev
   await settled();
   assert.equal(opened, 0);
   await riding.close();
+  // Nor does it wait for the next person, whether Ana signed out first or not.
+  for (const isSignedOut of [true, false]) {
+    isReadyClear = false;
+    const [, shared] = await opensFor([BEN_AGREED]);
+    kept.set(`para.contributor-consent.5.${BEN.id}`, JSON.stringify(keptConsent()));
+    if (isSignedOut) await shared.endSession();
+    await shared.signIn(BEN);
+    isReadyClear = true;
+    await shared.showRecord(true);
+    await settled();
+    assert.equal(shared.host().agreement.state, 'agreed');
+    assert.equal(opened, 0, isSignedOut ? 'signed out' : 'from another tab');
+    await shared.close();
+  }
+  // Opened from Record's ? before its code is here, it is open once: one Back closes it.
+  let arrive;
+  globalThis.tutorialCode = new Promise((resolve) => {
+    arrive = resolve;
+  });
+  isTutorialSlow = true;
+  const [early, asked] = await opensFor([]);
+  assert.equal(early, 0);
+  await act(async () => tutorial.open());
+  arrive();
+  await settled();
+  isTutorialSlow = false;
+  assert.deepEqual([opened, tutorial.isOpen], [1, true]);
+  await asked.close();
   // Not fetched, Record is as Agree leaves it, and says nothing.
   isTutorialLost = true;
   warn.mock.resetCalls();

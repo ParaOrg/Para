@@ -16,6 +16,7 @@ export function indexedDbStandIn() {
   const stores = new Map();
   const rowsOf = (name) => [...stores.get(name).rows.values()].map((row) => structuredClone(row));
   let isRefused = null;
+  let isStalled = null;
   const isIn = (range, key) => compare(key, range.lower) >= 0 && compare(key, range.upper) <= 0;
 
   function transaction() {
@@ -49,6 +50,10 @@ export function indexedDbStandIn() {
             isDone = true;
             tx.error = new Error('QuotaExceededError');
             queueMicrotask(() => tx.onerror?.());
+            return {};
+          }
+          if (isStalled?.(name, kept)) {
+            waiting += 1;
             return {};
           }
           return ask(() => rows.set(idOf(keyOf(keyPath, kept)), kept) && undefined);
@@ -98,6 +103,10 @@ export function indexedDbStandIn() {
     /** From now on the phone refuses to write the rows `isRow(store, row)` picks; null, none. */
     refuse: (isRow) => {
       isRefused = isRow;
+    },
+    /** The same, for rows whose write never ends: neither kept nor refused. */
+    stall: (isRow) => {
+      isStalled = isRow;
     },
     /** Takes every row off the phone. */
     clear: () => stores.forEach(({ rows }) => rows.clear()),

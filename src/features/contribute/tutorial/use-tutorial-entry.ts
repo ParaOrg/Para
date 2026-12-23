@@ -70,7 +70,7 @@ export function useTutorialEntry(
     window.history.pushState({ [TUTORIAL_ENTRY]: true }, '');
     setIsOpen(true);
   }, []);
-  const agree = useFirstTutorial({ agreement, recording, isReadyClear, open });
+  const agree = useFirstTutorial({ agreement, recording, isReadyClear, isOpen, open });
   // Its own Skip, Escape and Got it take its history entry back off.
   const close = useCallback(() => {
     if (isTutorialEntry(window.history.state)) window.history.back();

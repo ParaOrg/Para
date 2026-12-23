@@ -27,6 +27,8 @@ const MOST_WAIT_MS = 5 * 60_000;
 export type ConsentState = 'checking' | 'needed' | 'agreed';
 
 export interface AccountAgreement {
+  /** Whose it is: null for no account. */
+  accountId: string | null;
   /**
    * Whether the account has agreed to the terms in force. Without it History and Account still open.
    * A build with no accounts sends nothing, so there is nothing to agree to.
@@ -100,6 +102,7 @@ export function useAgreement(accountId: string | null): AccountAgreement {
   const { hasAgreed, isRecorded } = consentStanding(kept, record ?? null, CONSENT_VERSION);
   const isChecking = isWaiting && knownFor !== accountId;
   return {
+    accountId,
     state: hasAgreed || !canUpload() ? 'agreed' : isChecking ? 'checking' : 'needed',
     version: hasAgreed ? CONSENT_VERSION : ACCOUNT_CONSENT_VERSION,
     isRecorded,
