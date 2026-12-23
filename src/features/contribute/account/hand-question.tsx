@@ -74,11 +74,11 @@ export function HandQuestion({
       aria-describedby={cn(text && textId, children ? childrenId : null) || undefined}
       className={cn(
         'absolute inset-0 z-50 flex overflow-y-auto bg-surface/80 px-5 py-[max(1.5rem,env(safe-area-inset-top))] font-sn-pro text-content-primary backdrop-blur-md',
-        children ? 'items-start' : 'items-center',
+        children ? 'items-start' : 'items-center-safe',
       )}
     >
       {/* The frames set a short question 40 above the middle: its own margin below, twice that. A
-          longer one stands in the middle, and scrolls from its top where it does not fit. */}
+          longer one stands in the middle. Either scrolls from its top where it does not fit. */}
       <div className={cn('flex w-full flex-col', children ? 'my-auto gap-5' : 'mb-20 gap-12')}>
         <div className="flex flex-col items-center gap-4">
           <img src={raisedHand} alt="" className="size-20" />
