@@ -2,6 +2,8 @@
 // the address it comes back to, the mark the phone keeps across the trip, how the trip starts (a
 // join for an anonymous phone, a sign-in with a claim otherwise) and how the return finishes it;
 // and that an email link's code, which comes back the same way, is never taken for Google's.
+// Also that a sign-up's email and password, and a reset's new password, never reach another account
+// signed in meanwhile.
 // The Supabase client is a stand-in; nothing reaches a real project.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/google-sign-in-test.mjs
@@ -25,6 +27,8 @@ import {
 } from '../../src/features/contribute/api/google-return.ts';
 import { startGoogleSignIn } from '../../src/features/contribute/api/google-sign-in.ts';
 import { keepOAuthReturn, oauthReturnOf } from '../../src/features/contribute/api/oauth-return.ts';
+import { setNewPassword } from '../../src/features/contribute/api/password-reset.ts';
+import { signUp } from '../../src/features/contribute/api/sign-up.ts';
 
 const EMAIL = 'ana@example.com';
 const CLAIM = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -50,17 +54,22 @@ beforeEach(() => {
 /**
  * The client's auth and rpc, as supabase-js answers them. `session` is who getSession says;
  * `answers` gives each call's { data, error }, by name; every call is kept in `calls`.
+ * `signInElsewhere` changes the session, as another tab signing in does.
  */
 function stubClient({ session = null, answers = {} } = {}) {
   const calls = [];
+  let current = session;
   const answer = (name, args) => {
     calls.push({ name, args });
     return Promise.resolve(answers[name]?.(args) ?? { data: null, error: null });
   };
   return {
     calls,
+    signInElsewhere: (next) => {
+      current = next;
+    },
     auth: {
-      getSession: () => Promise.resolve({ data: { session }, error: null }),
+      getSession: () => Promise.resolve({ data: { session: current }, error: null }),
       linkIdentity: (args) => answer('linkIdentity', args),
       signInWithOAuth: (args) => answer('signInWithOAuth', args),
       exchangeCodeForSession: (code) => answer('exchangeCodeForSession', code),
@@ -292,4 +301,44 @@ test("a sign-up's email sent again drops the mark of a Google trip given up on",
   assert.equal(stored.has(GOOGLE_ATTEMPT_KEY), false);
   assert.deepEqual(await openEmailLink(), [], "the email link's code is not Google's");
   assert.equal(googleProblem(), null);
+});
+
+/**
+ * Whether `send` reaches the session of `before`, and is stopped with `problem`, sending nothing,
+ * once another tab has signed in to an account.
+ */
+async function assertStopsForAnotherAccount(before, send, problem) {
+  const client = stubClient({
+    session: before,
+    answers: { updateUser: () => ({ data: { user: { new_email: EMAIL } }, error: null }) },
+  });
+  const sent = () => client.calls.map((call) => call.name);
+  setContributeClient(client);
+  await send();
+  assert.deepEqual(sent(), ['updateUser']);
+  client.signInElsewhere(accountSession);
+  await assert.rejects(send(), { name: 'AccountError', problem });
+  assert.deepEqual(sent(), ['updateUser'], 'nothing more is sent');
+}
+
+test('a sign-up never gives its email and password to an account signed in meanwhile', async () => {
+  const form = { name: 'Ana', email: EMAIL, phone: '+639171234567', password: 'jeepney-1' };
+  await assertStopsForAnotherAccount(anonymousSession, () => signUp(form), 'not-accepting');
+});
+
+test("a sign-up's email sent again never goes to an account signed in meanwhile", async () => {
+  await assertStopsForAnotherAccount(
+    anonymousSession,
+    () => resendSignUpCode({ email: EMAIL }),
+    'not-accepting',
+  );
+});
+
+test("a reset's new password is only ever for the account its code signed in to", async () => {
+  const reset = { accountId: 'dddddddd-0000-4000-8000-000000000001', password: 'jeepney-1' };
+  await assertStopsForAnotherAccount(
+    { user: { id: reset.accountId, is_anonymous: false } },
+    () => setNewPassword(reset),
+    'needs-recent-sign-in',
+  );
 });

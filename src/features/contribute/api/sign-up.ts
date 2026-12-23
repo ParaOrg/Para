@@ -43,6 +43,18 @@ async function isWaitingFor(client: ContributeClient, email: string): Promise<bo
 }
 
 /**
+ * Stops a sign-up's request once the phone is signed in to an account (from another tab, while the
+ * form was open): its email and password would become that account's.
+ */
+export async function stopIfSignedIn(client: ContributeClient): Promise<void> {
+  const { data, error } = await client.auth.getSession();
+  if (error) throw authError(error);
+  if (data.session && !data.session.user.is_anonymous) {
+    throw new AccountError('not-accepting', 'The phone is signed in to an account now.');
+  }
+}
+
+/**
  * Gives the phone's anonymous user the email and the password in one request: Supabase takes a
  * password for an anonymous user given an email with it. True when the email is the account's at
  * once ("Confirm email" off), false when it waits for the emailed code. Within the project's
@@ -50,6 +62,7 @@ async function isWaitingFor(client: ContributeClient, email: string): Promise<bo
  * this address, and for another (a typo put right) the person waits.
  */
 async function giveEmail(client: ContributeClient, input: SignUpInput): Promise<boolean> {
+  await stopIfSignedIn(client);
   const { data, error } = await client.auth.updateUser(
     { email: input.email, password: input.password },
     { emailRedirectTo: confirmedLanding() },
