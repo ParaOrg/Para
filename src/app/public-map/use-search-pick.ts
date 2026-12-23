@@ -18,8 +18,9 @@ export interface SearchPick {
    * from; null with it closed.
    */
   goHereFrom: LngLat | null;
-  openGoHere: (from: LngLat) => void;
-  /** Go here closed: the place's card again. */
+  /** `onClose` puts back what opening it moved: the place's card is found at the height it had. */
+  openGoHere: (from: LngLat, onClose: () => void) => void;
+  /** Go here closed: the place's card again, as it was left. */
   closeGoHere: () => void;
   /** A way in Go here opened its trip, over the list, which waits behind it. */
   isTripOver: boolean;
@@ -39,20 +40,23 @@ export interface SearchPick {
  */
 export function useSearchPick(): SearchPick {
   const [picked, setPicked] = useState<PickedPlace | null>(null);
-  const [goHereFrom, setGoHereFrom] = useState<LngLat | null>(null);
+  const [goHere, setGoHere] = useState<{ from: LngLat; onClose: () => void } | null>(null);
   const [isTripOver, setIsTripOver] = useState(false);
   const showResultsRef = useRef<((isFromKeyboard: boolean) => void) | null>(null);
   const show = (place: PickedPlace | null) => {
     setPicked(place);
-    setGoHereFrom(null);
+    setGoHere(null);
     setIsTripOver(false);
   };
   return {
     picked,
     open: show,
-    goHereFrom,
-    openGoHere: setGoHereFrom,
-    closeGoHere: () => setGoHereFrom(null),
+    goHereFrom: goHere?.from ?? null,
+    openGoHere: (from, onClose) => setGoHere({ from, onClose }),
+    closeGoHere: () => {
+      goHere?.onClose();
+      setGoHere(null);
+    },
     isTripOver,
     setIsTripOver,
     letGo: () => show(null),

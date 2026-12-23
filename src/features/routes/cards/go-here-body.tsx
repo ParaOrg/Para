@@ -32,7 +32,10 @@ export interface GoHereBodyProps {
   /** Where the commuter was as "Go here" was pressed. */
   from: LngLat;
   page: GoHerePage;
-  /** The sheet's live region, there before this is: a screen reader hears its text change. */
+  /**
+   * The live region that says how many ways there are, on the page before Go here opens: a screen
+   * reader hears its text change, where one that comes with its text may go unread.
+   */
   aloudAt: HTMLElement | null;
   /** The focus back on the sheet's heading, when what held it goes. */
   onFocusHeading: () => void;

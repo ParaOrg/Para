@@ -6958,7 +6958,7 @@ if (runsPart(2) && isPlaceSearchShown) {
     const ways = sheet.getByRole('listitem');
     const more = sheet.getByRole('button', { name: /^More ways/ });
     const swap = sheet.getByRole('button', { name: 'Swap start and destination' });
-    const said = sheet.getByRole('status');
+    const said = page.getByTestId('go-here-aloud');
     const wayTexts = async () => (await ways.allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
     const inOrder = (texts, count) =>
       texts.length === count && texts.every((t, i) => t.includes(WAYS_IN_ORDER[i]));
@@ -6993,6 +6993,9 @@ if (runsPart(2) && isPlaceSearchShown) {
     await row.waitFor({ timeout: 10000 });
     await buttonTap(row, async () => (await placeCard('Paaralan').count()) > 0);
     await goHere.waitFor({ timeout: 10000 }).catch(() => {});
+    const cardTop = async () => Math.round((await placeCard('Paaralan').boundingBox())?.y ?? -1);
+    await mapIdle(page);
+    const topBefore = await cardTop();
     await buttonTap(goHere, async () => (await sheet.count()) > 0);
     const five = await until(wayTexts, (texts) => texts.length === 5, 10000);
     check(
@@ -7040,6 +7043,12 @@ if (runsPart(2) && isPlaceSearchShown) {
       (await placeCard('Paaralan').isVisible()) &&
         (await until(() => isFocused(goHere), Boolean, 3000)),
       `${await placeCard('Paaralan').count()} card(s)`,
+    );
+    const topAfter = await until(cardTop, (y) => Math.abs(y - topBefore) <= 2, 3000);
+    check(
+      '  at the height it had before',
+      topBefore > 0 && Math.abs(topAfter - topBefore) <= 2,
+      `${topBefore}, then ${topAfter}`,
     );
     await buttonTap(goHere, async () => (await sheet.count()) > 0);
     await page.goBack();

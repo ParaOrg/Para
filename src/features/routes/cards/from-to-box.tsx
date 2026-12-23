@@ -14,10 +14,12 @@ interface FromToBoxProps {
 function End({ icon, word, name }: { icon: ReactNode; word: string; name: string }) {
   return (
     <div className="flex items-center gap-2.5 p-3">
-      <span aria-hidden className="size-5 shrink-0 text-text-primary *:size-full">
-        {icon}
-      </span>
-      <dt className="w-9 shrink-0 text-sm/5 text-text-secondary">{word}</dt>
+      <dt className="flex shrink-0 items-center gap-2.5 text-sm/5 text-text-secondary">
+        <span aria-hidden className="size-5 shrink-0 text-text-primary *:size-full">
+          {icon}
+        </span>
+        <span className="w-9">{word}</span>
+      </dt>
       <dd className="min-w-0 flex-1 truncate text-base-lower text-text-primary">{name}</dd>
     </div>
   );

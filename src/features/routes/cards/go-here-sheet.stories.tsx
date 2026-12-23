@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { GoHereSheet } from './go-here-sheet';
@@ -6,6 +7,32 @@ import { EIGHT_WAYS, FAR_WAYS, LONG_WAY, NO_WAYS } from './go-here-story-data';
 import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
 
 const onOpenTrip = fn();
+/** The sheet with the live region the page keeps for it, and a trip's way back over it. */
+function SheetOnMap({ page, isHidden, ...rest }: ComponentProps<typeof GoHereSheet>) {
+  const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
+  const [isTripOver, setIsTripOver] = useState(isHidden);
+  const handleOpenTrip: typeof page.onOpenTrip = (direction, picks) => {
+    page.onOpenTrip(direction, picks);
+    setIsTripOver(true);
+  };
+  return (
+    <>
+      <p ref={setAloudAt} role="status" className="sr-only" />
+      {isTripOver && (
+        <button type="button" onClick={() => setIsTripOver(false)}>
+          Back to Go here
+        </button>
+      )}
+      <GoHereSheet
+        {...rest}
+        page={{ ...page, onOpenTrip: handleOpenTrip }}
+        aloudAt={aloudAt}
+        isHidden={isTripOver}
+      />
+    </>
+  );
+}
+
 const NEVER = new Promise<never>(() => undefined);
 
 /**
@@ -21,10 +48,12 @@ const meta = {
     place: STORY_PLACE,
     from: STORY_FROM,
     page: { ...EIGHT_WAYS, onOpenTrip },
+    aloudAt: null,
     isHidden: false,
     onClose: fn(),
     height: { snap: 0.89, onSnap: fn() },
   },
+  render: (args) => <SheetOnMap {...args} />,
   decorators: [
     (Story, { parameters }) => (
       <div
@@ -40,6 +69,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const aloudOf = (canvasElement: HTMLElement) => within(canvasElement).getByRole('status');
 const sheetOf = (canvasElement: HTMLElement) =>
   within(within(canvasElement).getByRole('dialog', { name: 'Go here' }));
 
@@ -50,7 +80,7 @@ export const FiveAndMoreWays: Story = {
     await waitFor(() => expect(sheet.getByRole('heading', { name: 'Go here' })).toHaveFocus());
     const more = await sheet.findByRole('button', { name: 'More ways (3)' });
     await expect(sheet.getAllByRole('listitem')).toHaveLength(5);
-    await expect(sheet.getByRole('status')).toHaveTextContent('8 ways');
+    await expect(aloudOf(canvasElement)).toHaveTextContent('8 ways');
     const first = sheet.getByRole('button', { name: /^Jeep · Cubao to Divisoria/ });
     await waitFor(() => expect(first).toHaveTextContent(/₱\d+/));
     await userEvent.click(more);
@@ -66,11 +96,41 @@ export const FiveAndMoreWays: Story = {
   },
 };
 
+/** A way opens its trip over the list; back from it, the list as it was, the focus on that way. */
+export const BackFromATrip: Story = {
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await userEvent.click(await sheet.findByRole('button', { name: 'More ways (3)' }));
+    const way = sheet.getByRole('button', { name: /^Jeep · Cubao to Quiapo/ });
+    await userEvent.click(way);
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('dialog', { name: 'Go here' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to Go here' }));
+    await waitFor(() => expect(way).toHaveFocus());
+    await expect(sheet.getAllByRole('listitem')).toHaveLength(8);
+  },
+};
+
+/** ⇅ with rides from the place to the commuter: those ways, and each plan said aloud. */
+export const SwappedWithWays: Story = {
+  args: { place: { name: 'Gateway Mall', at: STORY_FROM }, from: STORY_PLACE.at },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    const swap = await sheet.findByRole('button', { name: 'Swap start and destination' });
+    await expect(aloudOf(canvasElement)).toHaveTextContent('No one-ride way there yet');
+    await userEvent.click(swap);
+    await expect(sheet.getAllByRole('listitem')).toHaveLength(5);
+    await expect(aloudOf(canvasElement)).toHaveTextContent('8 ways');
+    await expect(swap).toHaveFocus();
+  },
+};
+
 /** ⇅: the ride back is asked for, and these rides, one way each, have none. */
 export const Swapped: Story = {
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
-    await userEvent.click(await sheet.findByRole('button', { name: 'Swap start and destination' }));
+    const swap = await sheet.findByRole('button', { name: 'Swap start and destination' });
+    await userEvent.click(swap);
     const names = sheet.getAllByRole('definition').map((name) => name.textContent);
     await expect(names).toEqual(['UST España', 'Your location']);
     await expect(sheet.getByText(/no single ride from UST España to here/)).toBeVisible();
@@ -85,7 +145,7 @@ export const Widened: Story = {
     await expect(
       await sheet.findByText('No ride within 600 m. Showing walks up to 1 km.'),
     ).toBeVisible();
-    await expect(sheet.getByRole('status')).toHaveTextContent('2 ways, walks up to 1 km');
+    await expect(aloudOf(canvasElement)).toHaveTextContent('2 ways, walks up to 1 km');
   },
 };
 
@@ -136,9 +196,12 @@ export const None: Story = {
     await expect(
       await sheet.findByRole('heading', { name: 'No one-ride way there yet' }),
     ).toBeVisible();
-    await expect(sheet.getByRole('status')).toHaveTextContent('No one-ride way there yet');
+    await expect(aloudOf(canvasElement)).toHaveTextContent('No one-ride way there yet');
     await expect(sheet.getAllByRole('listitem')).toHaveLength(3);
+    const saidFirst = aloudOf(canvasElement).textContent;
     await userEvent.click(sheet.getByRole('button', { name: /^España Blvd – UST/ }));
+    // None from there either: the same words, and said again, so the text must change.
+    await expect(aloudOf(canvasElement).textContent).not.toBe(saidFirst);
     await expect(sheet.getByText('España Blvd – UST')).toBeVisible();
     await expect(sheet.getByRole('heading', { name: 'Go here' })).toHaveFocus();
   },

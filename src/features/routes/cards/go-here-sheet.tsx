@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { Suspense, useEffect, useRef, type MouseEvent } from 'react';
 
 import { retryingLazy } from '@/shared/lib/retrying-lazy';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
@@ -17,7 +17,7 @@ const GoHereBody = retryingLazy(
   STILL_LOADING,
 );
 
-interface GoHereSheetProps extends Pick<GoHereBodyProps, 'place' | 'from' | 'page'> {
+interface GoHereSheetProps extends Pick<GoHereBodyProps, 'place' | 'from' | 'page' | 'aloudAt'> {
   /** Behind the trip a way opened: kept as it was left, for the trip's way back. */
   isHidden: boolean;
   /** ✕, Escape or a pull down: back to the place's card. */
@@ -31,10 +31,17 @@ interface GoHereSheetProps extends Pick<GoHereBodyProps, 'place' | 'from' | 'pag
  * one ride. The focus goes to its heading as it opens, and back to the way a trip was opened from
  * as that trip is left. A phone's sheet; from `@float:` docked as the place's card is.
  */
-export function GoHereSheet({ place, from, page, isHidden, onClose, height }: GoHereSheetProps) {
+export function GoHereSheet({
+  place,
+  from,
+  page,
+  aloudAt,
+  isHidden,
+  onClose,
+  height,
+}: GoHereSheetProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const openedFrom = useRef<HTMLElement | null>(null);
-  const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
   // After the sheet's own focus (useDialogFocus), which runs first as its child's.
   useEffect(() => {
@@ -96,7 +103,6 @@ export function GoHereSheet({ place, from, page, isHidden, onClose, height }: Go
           />
         </Suspense>
       </div>
-      <p ref={setAloudAt} role="status" className="sr-only" />
     </BottomSheet>
   );
 }

@@ -28,9 +28,9 @@ export function useGoHere(place: PlanEnd, from: LngLat, index: OneRideIndex) {
   const [there, setThere] = useState(place);
   const [isSwapped, setIsSwapped] = useState(false);
   const [isAllShown, setIsAllShown] = useState(false);
+  const [plans, setPlans] = useState(0);
   const { directions, hotspots, links } = index;
-  // Every direction's hintuans are measured: some milliseconds, kept off each drag of the sheet,
-  // and the options' identity is what a row's fare is read for (useOptionFare).
+  // Every direction's hintuans are measured: some milliseconds, kept off each drag of the sheet.
   const { options, isWidened } = useMemo(() => {
     const map = { directions, hotspots, links };
     return isSwapped ? oneRideOptions(there.at, from, map) : oneRideOptions(from, there.at, map);
@@ -39,6 +39,11 @@ export function useGoHere(place: PlanEnd, from: LngLat, index: OneRideIndex) {
     () => (options.length === 0 ? nearestParaPlaces(there, { hotspots, links }) : []),
     [options, there, hotspots, links],
   );
+  // Each plan starts at its best five, and is said again even when it finds as many as the last.
+  const planAgain = () => {
+    setIsAllShown(false);
+    setPlans(plans + 1);
+  };
   return {
     /** The From/To box's two names, S and E. */
     start: isSwapped ? there.name : YOU,
@@ -52,16 +57,17 @@ export function useGoHere(place: PlanEnd, from: LngLat, index: OneRideIndex) {
     isWidened,
     /** With no option, the Para places nearest to the place. */
     nearest,
-    aloud: waysAloud(options, isWidened),
+    /** Every other plan ends in a space: a live region whose text stays the same is not read out. */
+    aloud: `${waysAloud(options, isWidened)}${plans % 2 === 1 ? '\u00a0' : ''}`,
     showAll: () => setIsAllShown(true),
     swap: () => {
       setIsSwapped(!isSwapped);
-      setIsAllShown(false);
+      planAgain();
     },
     /** One of the nearest places in the place's stead, planned again. */
     planTo: (next: PlanEnd) => {
       setThere(next);
-      setIsAllShown(false);
+      planAgain();
     },
   };
 }

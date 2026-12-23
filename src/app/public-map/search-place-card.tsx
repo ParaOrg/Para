@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import type { GoHerePage } from '@/features/routes/cards/go-here-body';
 import { GoHereSheet } from '@/features/routes/cards/go-here-sheet';
@@ -49,6 +49,7 @@ export function SearchPlaceCard({
   isUnderUpdate,
 }: SearchPlaceCardProps) {
   const card = useRef<HTMLDivElement>(null);
+  const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
   const focusCard = () => card.current?.focus();
   const isAreaOpen = picked?.row.type === 'area';
   const { boundary, announcement, onRetry } = area.control;
@@ -89,12 +90,17 @@ export function SearchPlaceCard({
           height={height}
         />
       )}
+      {/* What Go here says aloud, there with the card so it is there before Go here is. */}
+      {picked && (
+        <p ref={setAloudAt} role="status" data-testid="go-here-aloud" className="sr-only" />
+      )}
       {picked && goHereFrom && (
         <GoHereSheet
           key={`go-here:${placeKey}`}
           place={{ name: picked.name, at: placeSpot(picked.row).point }}
           from={goHereFrom}
           page={goHere.page}
+          aloudAt={aloudAt}
           isHidden={isTripOver}
           onClose={closeGoHere}
           height={height}

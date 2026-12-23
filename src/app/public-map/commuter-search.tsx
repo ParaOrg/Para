@@ -73,9 +73,10 @@ export function CommuterSearch({
   const handleGoHere = () => {
     const from = where.now();
     if (!from) return;
+    const cardSnap = cards.snap;
     const raised = raisedSnapOn(camera.root.current);
     if (raised !== null) cards.setIdleSnap(raised);
-    searchPick.openGoHere(from.at);
+    searchPick.openGoHere(from.at, () => cards.setIdleSnap(cardSnap));
   };
   // TODO: with location off it asks where from (go-here ticket 10); until then, no button.
   const canGoHere = where.fix !== null && saved.directions.length > 0 && hotspots.links.length > 0;
