@@ -11,9 +11,14 @@ import assert from 'node:assert/strict';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { boundPreview } from '../../src/features/studio/data/bound-preview.ts';
+import {
+  hotspotPayloadOf,
+  NOTHING_KEPT,
+} from '../../src/features/studio/data/hotspot-draft-state.ts';
 import { hotspotColumns, hotspotLinks } from '../../src/features/studio/data/hotspot-save-input.ts';
 import { owedLinks, placeToCheck } from '../../src/features/studio/data/place-links.ts';
-import { takesBound } from '../../src/features/studio/data/takes-bound.ts';
+import { nearOutline } from '../../src/features/studio/data/near-outline.ts';
+import { boundToSave, takesBound } from '../../src/features/studio/data/takes-bound.ts';
 
 const ring = [
   [121.04, 14.7],
@@ -420,6 +425,7 @@ const previewOf = (id, hotspots, lines = BOTH_WAYS) => {
     skipped: ids(preview.skipped),
     lost: ids(preview.lost),
     unclear: ids(preview.unclear),
+    ownEnds: ids(preview.ownEnds),
     isUnused: preview.isUnused,
   };
 };
@@ -450,8 +456,14 @@ test('a skipped direction is lost only where no other box of the place takes it'
   assert.deepEqual(previewOf('Philcoa', ending).lost, []);
 });
 
-test('a road across the bound keeps every direction, each said to be unclear, and none goes its way', () => {
-  const across = { skipped: [], lost: [], unclear: ['north', 'south'], isUnused: true };
+test('a road across the bound keeps every direction, each said to be unclear, and does not say that none goes its way', () => {
+  const across = {
+    skipped: [],
+    lost: [],
+    unclear: ['north', 'south'],
+    ownEnds: [],
+    isUnused: false,
+  };
   const { stopping, withNone, ...said } = previewOf('Philcoa', placeOf('Eastbound'));
   assert.deepEqual(stopping, withNone);
   assert.deepEqual(said, across);
@@ -462,23 +474,55 @@ test('beside the road too: kept because its way is unclear, or because it goes t
   const south = previewOf('Underpass', beside('Southbound'));
   assert.deepEqual([south.stopping, south.unclear, south.isUnused], [['south'], [], false]);
   const east = previewOf('Underpass', beside('Eastbound'));
-  assert.deepEqual([east.stopping, east.unclear, east.isUnused], [['south'], ['south'], true]);
+  assert.deepEqual([east.stopping, east.unclear, east.isUnused], [['south'], ['south'], false]);
   const north = previewOf('Underpass', beside('Northbound'));
   assert.deepEqual([north.stopping, north.skipped, north.isUnused], [[], ['south'], true]);
 });
 
-test('a direction’s own end stays its stop, neither skipped nor said to be unclear', () => {
-  for (const bound of ['Northbound', 'Eastbound']) {
+test('a direction’s own end stays its stop: said so where it does not go the box’s way, never unclear or skipped', () => {
+  const said = (bound) => {
     const ends = [NORTH_END, { ...SOUTH_END, kind: 'hintuan', bound }];
-    const { stopping, skipped, unclear } = previewOf('south-end', ends);
-    assert.deepEqual([stopping, skipped, unclear], [['north', 'south'], [], []], bound);
+    const { stopping, skipped, unclear, ownEnds, isUnused } = previewOf('south-end', ends);
+    assert.deepEqual([stopping, skipped, unclear, isUnused], [['north', 'south'], [], [], false]);
+    return ownEnds;
+  };
+  assert.deepEqual(said('Northbound'), ['south']);
+  assert.deepEqual(said('Southbound'), ['north']);
+  assert.deepEqual(said('Eastbound'), ['north', 'south']);
+});
+
+test('where only its own end stops there, going the other way, the bound is not said to be unused', () => {
+  const ends = [NORTH_END, { ...SOUTH_END, kind: 'hintuan', bound: 'Northbound' }];
+  const { stopping, ownEnds, isUnused } = previewOf('south-end', ends, [BOTH_WAYS[0]]);
+  assert.deepEqual([stopping, ownEnds, isUnused], [['south'], ['south'], false]);
+});
+
+test('no preview until the outline has three corners', () => {
+  const hotspots = placeOf('Northbound');
+  const bounded = { line: null, bound: 'Northbound', box: hotspots[2], hotspots };
+  const ring = hotspotRing(hotspots[2]);
+  for (const corners of [0, 1, 2])
+    assert.equal(
+      boundPreview({ ...bounded, ring: ring.slice(0, corners) }, BOTH_WAYS, new Set()),
+      null,
+    );
+  assert.notEqual(boundPreview({ ...bounded, ring: ring.slice(0, 3) }, BOTH_WAYS, new Set()), null);
+});
+
+test('the directions an outline can reach are all it is linked to, and no more are asked', () => {
+  const far = direction('far', AWAY, ENDS);
+  const lines = [...BOTH_WAYS, far, direction('slot', [], ENDS)];
+  for (const id of ['Philcoa', 'Underpass']) {
+    const ring = hotspotRing(placeOf(null).find((h) => h.id === id));
+    assert.deepEqual(nearOutline(ring, lines), BOTH_WAYS);
   }
+  assert.deepEqual(nearOutline([], lines), []);
 });
 
 test('with no route by the box, no route goes its way', () => {
   const { stopping, withNone, ...said } = previewOf('Philcoa', placeOf('Northbound'), []);
   assert.deepEqual([stopping, withNone], [[], []]);
-  assert.deepEqual(said, { skipped: [], lost: [], unclear: [], isUnused: true });
+  assert.deepEqual(said, { skipped: [], lost: [], unclear: [], ownEnds: [], isUnused: true });
 });
 
 test('a bound is offered on a hintuan of the road, not on a station of a train, the ferry or MRT-7', () => {
@@ -493,4 +537,59 @@ test('a bound is offered on a hintuan of the road, not on a station of a train, 
   assert.equal(station('OpenStreetMap relation/99'), false);
   assert.equal(station(null), true);
   assert.equal(station('Beside the OpenStreetMap way/1234 footbridge'), true);
+});
+
+// ---------------------------------------------------------------- the bound a save says, and the one it leaves
+
+/** What a save of Philcoa's form stores: `opened` and `chosen` its bounds, over what the box has. */
+const savedAs = ({ opened, chosen, said = false, approved = null, drafted }) => {
+  const { stop, links } = hotspotPayloadOf(
+    {
+      ...input,
+      hotspotId: 'Philcoa',
+      name: 'Philcoa Uncle Johns',
+      informal: 'Philcoa',
+      ring: hotspotRing(box('Philcoa', [0, 0])),
+      directions: BOTH_WAYS,
+      hotspots: placeOf(approved),
+      bound: boundToSave(opened, chosen, said),
+    },
+    { ...NOTHING_KEPT, bound: drafted, approved: { bound: approved, hasEntryPoints: false } },
+  );
+  const linked = links.map((l) => l.route_variant_id).sort();
+  return { bound: 'bound' in stop ? stop.bound : 'left as it is', linked };
+};
+const BOTH = ['north', 'south'];
+
+test('a name fixed on a page from before a bound was published leaves that bound, and links by it', () => {
+  assert.deepEqual(savedAs({ opened: null, chosen: null, approved: 'Northbound' }), {
+    bound: 'left as it is',
+    linked: ['north'],
+  });
+});
+
+test('a draft saved again goes on saying its bound, and that it takes one off', () => {
+  const again = { opened: 'Northbound', chosen: 'Northbound', drafted: 'Northbound' };
+  assert.deepEqual(savedAs(again), { bound: 'Northbound', linked: ['north'] });
+  const off = { opened: null, chosen: null, drafted: null, approved: 'Northbound' };
+  assert.deepEqual(savedAs(off), { bound: null, linked: BOTH });
+});
+
+test('None chosen takes a bound off, a published one and a draft’s; on a box with none it says nothing', () => {
+  const none = { opened: 'Northbound', chosen: null };
+  assert.deepEqual(savedAs({ ...none, approved: 'Northbound' }), { bound: null, linked: BOTH });
+  assert.deepEqual(savedAs({ ...none, drafted: 'Northbound' }), {
+    bound: 'left as it is',
+    linked: BOTH,
+  });
+  assert.deepEqual(savedAs({ opened: null, chosen: null }), {
+    bound: 'left as it is',
+    linked: BOTH,
+  });
+});
+
+test('a form whose first save stored a bound can still take it off, back at the one it opened with', () => {
+  // A publish refused after its draft was stored leaves the form open.
+  const back = { opened: null, chosen: null, drafted: 'Northbound', approved: 'Southbound' };
+  assert.deepEqual(savedAs({ ...back, said: true }), { bound: null, linked: BOTH });
 });

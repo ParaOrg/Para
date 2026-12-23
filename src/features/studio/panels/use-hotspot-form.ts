@@ -65,7 +65,7 @@ export function useHotspotForm({
   const lines = lined ?? directions;
 
   const [station, setStation] = useState(existing?.line ?? null);
-  const { bound, toSave: boundToSave, choice } = useBoxBound(kind, station, existing);
+  const { bound, choice, ...boundSave } = useBoxBound(kind, station, existing);
   const areLinesRead = lined !== null;
   const box = { ring, station, bound, hotspotId, name, informal };
   const {
@@ -85,7 +85,8 @@ export function useHotspotForm({
   const [opened] = useState({ fields, outline });
   const isChanged = fields !== opened.fields || outline !== opened.outline;
 
-  const save = (intent: SaveIntent) =>
+  const save = (intent: SaveIntent) => {
+    boundSave.onSaving();
     void saveHotspot(
       { ring, hotspots, hotspotId },
       {
@@ -99,10 +100,11 @@ export function useHotspotForm({
         directionIds: kind === 'terminal' ? [...ticked] : undefined,
         directions: lines,
         line: station,
-        bound: boundToSave,
+        bound: boundSave.toSave,
       },
       intent,
     );
+  };
   const stored = useStoredDraft({
     kind: 'hotspot',
     subjectId: existing?.id ?? null,
@@ -129,6 +131,7 @@ export function useHotspotForm({
       besideIds,
       station,
       onStationChange: setStation,
+      isReading: !areLinesRead,
       isEverySkipped: hintuanGroups.length === 0 && !!preview && preview.skipped.length > 0,
     },
     /** Whether the lines the outline reaches are in: until then a save can't say what it links. */

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentProps } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { createQueryClient } from '@/shared/lib/query-client';
@@ -111,10 +111,22 @@ export const EditBoundHintuan: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('radio', { name: 'Northbound' })).toBeChecked();
-    await expect(
-      await canvas.findByText('No saved route goes Northbound past this box.'),
-    ).toBeVisible();
+    await expect(await canvas.findByTestId('bound-result')).toHaveTextContent(
+      'No saved route goes Northbound past this box.',
+    );
     await userEvent.click(canvas.getByRole('radio', { name: 'None' }));
+    await expect(canvas.queryByText(/No saved route goes/)).toBeNull();
+  },
+};
+
+/** A bound picked before the outline has three corners: no line can pass it yet, so nothing is said. */
+export const BoundBeforeOutline: Story = {
+  args: { draw: { ...outline('hintuan'), controlPoints: [] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('radio', { name: 'Northbound' }));
+    // The lines are read, so what follows is the answer and not the wait for them.
+    await waitFor(() => expect(canvas.queryByText('Reading the lines near it…')).toBeNull());
     await expect(canvas.queryByText(/No saved route goes/)).toBeNull();
   },
 };

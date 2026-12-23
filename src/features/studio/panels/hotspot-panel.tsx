@@ -29,8 +29,8 @@ interface HotspotPanelProps extends HotspotFormOptions {
  *
  * Terminal: a checklist of every direction, pre-ticked with the ones that
  * start inside the outline; the owner decides (TerminalChecklist). Hintuan:
- * a read-only preview of the directions that pass under the outline — the
- * polygon decides, and this shows exactly what the save will write
+ * a read-only preview of the directions that will stop there — its outline and
+ * its bound decide, and this shows exactly what the save will write
  * (PassesThrough).
  */
 export function HotspotPanel({

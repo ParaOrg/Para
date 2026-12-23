@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 
-import { sampleDirection, SAMPLE_SKIPPED } from './sample-directions';
+import { fitsItsWidth, SAMPLE_LONG, SAMPLE_SKIPPED } from './sample-directions';
 import { PANEL } from './sheet';
 import { SkippedDirections } from './skipped-directions';
 
@@ -43,16 +43,17 @@ export const None: Story = {
   },
 };
 
-/** Names too long for one line wrap inside the box. */
+/** Names too long for one line wrap inside the box, and two alike read apart by their via. */
 export const LongNames: Story = {
-  args: {
-    directions: [
-      sampleDirection(
-        'San Jose del Monte City Hall Terminal',
-        'Parañaque Integrated Terminal Exchange',
-        'e_jeepney',
-      ),
-      ...SAMPLE_SKIPPED,
-    ],
+  args: { directions: SAMPLE_LONG },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      canvas.getByText('Jeepney · SM Fairview to Bagong Silang Kanan 5 via Quirino Highway'),
+    ).toBeVisible();
+    await expect(
+      canvas.getByText('Jeepney · SM Fairview to Bagong Silang Kanan 5 via Zabarte Road'),
+    ).toBeVisible();
+    await expect(fitsItsWidth(canvas.getByTestId('skipped-directions'))).toBe(true);
   },
 };

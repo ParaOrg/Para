@@ -1,3 +1,4 @@
+import type { Bound } from '@/features/routes/geo/box-bound';
 import { CAROUSEL_LINE } from '@/features/routes/model/busway';
 import type { HotspotKind, HotspotRow } from '@/features/routes/model/hotspots';
 
@@ -27,3 +28,14 @@ export function takesBound(
   if (kind !== 'hintuan' || isPlannedStation(saved)) return false;
   return line === null || line === CAROUSEL_LINE;
 }
+
+/**
+ * The bound a form's save says, absent to leave the one kept: a page loaded before another
+ * editor's bound was published shows none, and a save of the name alone must not take it off.
+ * A form that already `said` one goes on saying it, since the draft it stored has it.
+ */
+export const boundToSave = (
+  opened: Bound | null,
+  chosen: Bound | null,
+  said: boolean,
+): Bound | null | undefined => (chosen !== opened || said ? chosen : undefined);

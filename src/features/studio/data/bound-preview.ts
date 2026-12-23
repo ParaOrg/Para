@@ -27,26 +27,34 @@ export interface BoundedBox {
 export interface BoundPreview {
   /** Those going the other way, which its save leaves out. */
   skipped: DirectionRow[];
-  /** Of those, the ones left with no stop at the place: no other box of it, nor their own start or end. */
+  /** Of those, the ones with no stop at the place: no other box of it, nor their own start or end. */
   lost: DirectionRow[];
-  /** Those kept because which way they go past the box is unclear. */
+  /** Those that still stop because which way they go past the box is unclear. */
   unclear: DirectionRow[];
-  /** Whether none goes the box's way for sure. */
+  /** Those not going its way for sure that still stop because they start or end at the box. */
+  ownEnds: DirectionRow[];
+  /** Whether no direction stops at the box with this bound. */
   isUnused: boolean;
 }
+
+/** Why a direction still stops at the box: it goes its way, its way is unclear, or it starts or ends there. */
+type StopReason = 'its-way' | 'unclear' | 'own-end';
 
 /**
  * What the bound does, by the rule its save writes the links with
  * (linksThrough), `stopping` being the directions it links. The place's other
  * boxes are asked as their links will be once this one is published
  * (place-links.ts), so a direction another box of the place takes over is
- * skipped but not lost. `lines` are every direction, those near read in full.
+ * skipped but not lost. `lines` are the directions the outline can reach
+ * (nearOutline), read in full. Null until the outline has its three corners:
+ * no line passes what is not drawn yet.
  */
 export function boundPreview(
   bounded: BoundedBox,
   lines: DirectionRow[],
   stopping: ReadonlySet<string>,
-): BoundPreview {
+): BoundPreview | null {
+  if (bounded.ring.length < 3) return null;
   const linkedOf = (of: DirectionRow[], bound: Bound | null) => {
     const { ring, line, box, hotspots } = bounded;
     const linked = linksThrough(ring, of, line, { box, hotspots }, bound);
@@ -58,34 +66,37 @@ export function boundPreview(
     lines.filter((v) => !stopping.has(v.id)),
     null,
   );
-  const eitherWay = new Set(linkedOf(stops, otherBound(bounded.bound)).map((v) => v.id));
-  const ways = stops.map((v) => ({ v, ...wayOf(bounded, v, eitherWay.has(v.id)) }));
+  const eitherWay = new Set(linkedOf(stops, otherBound(bounded.bound)));
+  const reasons = stops.map((v) => stopReason(bounded, v, eitherWay.has(v)));
   return {
     skipped,
     lost: skipped.filter((v) => !stopsElsewhere(bounded, v)),
-    unclear: ways.filter(({ way, isOwnEnd }) => way === 'unclear' && !isOwnEnd).map(({ v }) => v),
-    isUnused: ways.every(({ way }) => way !== 'its-way'),
+    unclear: stops.filter((_, i) => reasons[i] === 'unclear'),
+    ownEnds: stops.filter((_, i) => reasons[i] === 'own-end'),
+    isUnused: stops.length === 0,
   };
 }
 
 /**
- * Which way a direction that stops at the box goes past it, and whether it is
- * the direction's own start or end, a stop whichever way. Beside the box there
- * is no pass to read: `isEitherWay`, that it would stop with the opposite
- * bound too, says its way is unclear.
+ * Why a direction linked to the box stops there. Beside the box there is no
+ * pass to read: `isEitherWay`, that it would stop with the opposite bound too,
+ * says its way is unclear.
  */
-function wayOf(
+function stopReason(
   { ring, bound, box, hotspots }: BoundedBox,
   v: DirectionRow,
   isEitherWay: boolean,
-): { way: ReturnType<typeof wayAtBox>; isOwnEnd: boolean } {
+): StopReason {
   const line = directionLine(v);
   const ends = travelEndsOf(v, hotspots);
-  const isOwnEnd = [ends?.from, ends?.to].some((end) => end?.id === box.id);
   const first = passIndex(line, ring);
-  const way = first < 0 ? 'other-way' : wayAtBox(line, ring, bound, first, v.route, ends);
-  if (way !== 'other-way' || isOwnEnd) return { way, isOwnEnd };
-  return { way: isEitherWay ? 'unclear' : 'its-way', isOwnEnd };
+  // Beside the line (never an own end, ADR 0013): the opposite bound tells.
+  if (first < 0) return isEitherWay ? 'unclear' : 'its-way';
+  const way = wayAtBox(line, ring, bound, first, v.route, ends);
+  if (way === 'its-way') return way;
+  if ([ends?.from, ends?.to].some((end) => end?.id === box.id)) return 'own-end';
+  // Passed the other way, it is linked only where another leg runs beside the box.
+  return way === 'unclear' || isEitherWay ? 'unclear' : 'its-way';
 }
 
 /** Whether a direction that skips the box stops at its place all the same. */

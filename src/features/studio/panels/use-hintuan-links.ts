@@ -9,11 +9,12 @@ import { groupBySignboard, type SignboardGroup } from './hotspot-checks';
 import { boundPreview, type BoundPreview } from '../data/bound-preview';
 import { placeBoxOf } from '../data/hotspot-save-input';
 import { besideOnly, linksThrough } from '../data/hotspots-geometry';
+import { nearOutline } from '../data/near-outline';
 
 interface UseHintuanLinksOptions {
   /** The box as drawn. */
   ring: Ring;
-  /** Every direction, those it may be linked to read in full once `areLinesRead`. */
+  /** Every direction, those the outline can reach read in full once `areLinesRead`. */
   lines: DirectionRow[];
   areLinesRead: boolean;
   /** Its station line, as the panel has it. */
@@ -33,7 +34,7 @@ interface UseHintuanLinksOptions {
 interface HintuanLinks {
   groups: SignboardGroup<DirectionRow>[];
   besideIds: ReadonlySet<string>;
-  /** What its bound does (boundPreview); null with none, and until the lines are read. */
+  /** What its bound does (boundPreview); null with none, with no outline yet, and until the lines are read. */
   preview: BoundPreview | null;
 }
 
@@ -55,17 +56,19 @@ export function useHintuanLinks({
 }: UseHintuanLinksOptions): HintuanLinks {
   return useMemo(() => {
     const box = placeBoxOf({ hotspotId, name, informal });
-    const through = linksThrough(ring, lines, station, { box, hotspots }, bound);
+    // The rest can't be linked to it; asking them too is most of the work of a corner's drag.
+    const near = nearOutline(ring, lines);
+    const through = linksThrough(ring, near, station, { box, hotspots }, bound);
     const ids = new Set(through.map((l) => l.directionId));
     const preview = () => {
       if (!bound || !areLinesRead) return null;
       // Its lists follow the panel's order, by route.
-      const inOrder = groupBySignboard(lines).flatMap((group) => group.directions);
+      const inOrder = groupBySignboard(near).flatMap((group) => group.directions);
       return boundPreview({ ring, line: station, bound, box, hotspots }, inOrder, ids);
     };
     return {
-      groups: groupBySignboard(lines.filter((v) => ids.has(v.id))),
-      besideIds: besideOnly(ring, through, lines),
+      groups: groupBySignboard(near.filter((v) => ids.has(v.id))),
+      besideIds: besideOnly(ring, through, near),
       preview: preview(),
     };
   }, [ring, lines, areLinesRead, station, bound, hotspotId, name, informal, hotspots]);

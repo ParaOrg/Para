@@ -1,6 +1,7 @@
 import type { DirectionRow } from '@/features/routes/model/routes';
 
-import { directionWords, skippedWords } from './bound-words';
+import { skippedWords } from './bound-words';
+import { DirectionList } from './direction-list';
 
 interface SkippedDirectionsProps {
   directions: readonly DirectionRow[];
@@ -15,11 +16,7 @@ export function SkippedDirections({ directions }: SkippedDirectionsProps) {
       className="flex flex-col gap-2 rounded-xl bg-bg-surface-secondary p-3 text-sm/5"
     >
       <p className="font-semibold text-text-primary">{skippedWords(directions.length)}</p>
-      <ul className="flex flex-col gap-2 text-text-secondary">
-        {directions.map((v) => (
-          <li key={v.id}>{directionWords(v)}</li>
-        ))}
-      </ul>
+      <DirectionList directions={directions} className="text-text-secondary" />
     </div>
   );
 }

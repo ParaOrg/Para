@@ -381,6 +381,7 @@ const stopRow = (n, name, [x, y], over = {}) => ({
 });
 const LAGRO = [121.05, 14.704];
 const REGALADO = [121.05, 14.707];
+const ZABARTE = [121.05, 14.702];
 const BONI = [121.056, 14.704];
 const TANDANG_SORA = [121.056, 14.707];
 const stops = [
@@ -391,6 +392,7 @@ const stops = [
   stopRow(5, 'MRT-3 Boni Station', BONI, { line: 'MRT-3' }),
   // As the station import makes an MRT-7 station: no line, and where its outline is from.
   stopRow(6, 'Tandang Sora Station', TANDANG_SORA, { note: 'OpenStreetMap way/1234' }),
+  stopRow(7, 'Zabarte', ZABARTE),
 ];
 const directionRow = (id, reversed) => {
   const line = reversed ? [...ROAD].reverse() : ROAD;
@@ -441,7 +443,7 @@ const boundSeed = {
   ],
   route_variant: [directionRow(NORTH, false), directionRow(SOUTH, true)],
   route_stop: [NORTH, SOUTH].flatMap((v) =>
-    [1, 2, 3, 4].map((n) => ({ route_variant_id: v, stop_id: stopId(n), stop_sequence: n })),
+    [1, 2, 3, 4, 7].map((n) => ({ route_variant_id: v, stop_id: stopId(n), stop_sequence: n })),
   ),
 };
 
@@ -524,8 +526,25 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
     await panel.waitFor({ state: 'detached', timeout: 10000 });
   }
 
+  // Another editor's bound is published after this page read the map: a save of the name alone keeps it.
+  Object.assign(
+    db.tables.stop.find((row) => row.id === stopId(7)),
+    { bound: 'Northbound' },
+  );
+  let panel = await editBox(editor, ZABARTE);
+  await editor.getByPlaceholder('SM Fairview Ilalim').fill('Zabarte Road');
+  await saveAsDraft(editor, panel);
+  const renamed = draftOf(db, 7);
+  check(
+    "bound: a name fixed on a page from before another editor's bound leaves that bound, and its links",
+    renamed?.stop.name === 'Zabarte Road' &&
+      !('bound' in renamed.stop) &&
+      linkedIn(renamed).join() === NORTH,
+    JSON.stringify(renamed),
+  );
+
   // None, the way every hintuan starts: picked again after a bound, its save says no bound.
-  let panel = await editBox(editor, REGALADO);
+  panel = await editBox(editor, REGALADO);
   check(
     'bound: a hintuan opens at None, with nothing said of it',
     (await panel.getByRole('radio', { name: 'None' }).isChecked()) &&
@@ -550,7 +569,7 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
   const { editor, db } = await editorPage({ viewport: { width: 1280, height: 800 } });
   const panel = await editBox(editor, LAGRO);
   const section = panel.getByTestId('box-bound');
-  const status = section.getByRole('status');
+  const result = section.getByTestId('bound-result');
 
   // The keyboard alone: Tab from the name to the choice, then the arrows along it.
   await editor.getByPlaceholder('SM Fairview Ilalim').focus();
@@ -558,29 +577,32 @@ const linkedIn = (payload) => payload?.links.map((l) => l.route_variant_id).sort
   for (let i = 0; i < 8 && !(await isOnChoice()); i++) await editor.keyboard.press('Tab');
   check('bound: Tab reaches the choice', await isOnChoice());
   for (let i = 0; i < 3; i++) await editor.keyboard.press('ArrowRight');
-  await status
-    .getByText('No saved route goes Eastbound past this box.')
-    .waitFor({ timeout: 10000 });
-  const across = await saidIn(status);
+  await section.getByText(/^Which way these go past this box/).waitFor({ timeout: 10000 });
+  const across = await saidIn(result);
   check(
-    'bound: across the road, no route goes its way, and each is kept as unclear',
-    /Kept: Jeepney · Tala to Fairview\. The road runs across this bound, so the way is unclear\./.test(
-      across,
-    ) &&
-      /Kept: Jeepney · Fairview to Tala\./.test(across) &&
-      !/Skipped/.test(across),
+    'bound: across the road each way is unclear, so both still stop, listed under one warning',
+    across.startsWith('Which way these go past this box is unclear, so they still stop. ') &&
+      /Jeepney · Tala to Fairview/.test(across) &&
+      /Jeepney · Fairview to Tala/.test(across) &&
+      !/Skipped|No saved route goes/.test(across),
     across,
   );
   await editor.keyboard.press('ArrowLeft');
   await editor.keyboard.press('ArrowLeft');
-  await status.getByText('Skipped, going the other way · 1').waitFor({ timeout: 10000 });
-  const north = await saidIn(status);
+  await section.getByText('Skipped, going the other way · 1').waitFor({ timeout: 10000 });
+  const north = await saidIn(result);
+  const readOut = await saidIn(section.getByRole('status'));
   const passes = await saidIn(panel);
   check(
     'bound: Northbound skips the way south, and says Lagro loses it',
     north ===
-      'Skipped, going the other way · 1 Jeepney · Fairview to Tala 1 direction will no longer stop at Lagro.',
+      "Skipped, going the other way · 1 Jeepney · Fairview to Tala With this bound, 1 direction doesn't stop at Lagro.",
     north,
+  );
+  check(
+    '  read out in counts, with no name in it',
+    readOut === '1 skipped · 1 with no stop here',
+    readOut,
   );
   check(
     '  and only the way north is listed as passing through',

@@ -17,7 +17,7 @@ const route = (routeId: string, routeName: string, from: string, to: string): Li
 
 /**
  * A hintuan's routes on the hotspot panel (HotspotPanel): the directions that
- * pass under the outline, read-only — the polygon decides.
+ * pass under the outline and stop there, read-only: its outline and its bound decide.
  */
 const meta = {
   title: 'Features/Studio/PassesThrough',
@@ -89,13 +89,24 @@ export const Empty: Story = {
   },
 };
 
-/** Routes pass, but its bound has every one skip it: the bound's own list says so, and nothing here says none pass. */
+/** Routes pass, but its bound has every one skip it, which the bound's own list says: only the Carousel's choice is left. */
 export const EverySkipped: Story = {
-  args: { groups: [], isEverySkipped: true },
+  args: { groups: [], isEverySkipped: true, station: null, onStationChange: fn() },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).queryByText(/No saved route passes under this outline yet/),
-    ).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('checkbox', { name: /EDSA Carousel station/ })).toBeVisible();
+    await expect(canvas.queryByText(/Passes through/)).toBeNull();
+    await expect(canvas.queryByText(/No saved route passes/)).toBeNull();
+  },
+};
+
+/** The lines near the outline are still being read, and none is known yet: it does not say that none pass. */
+export const Reading: Story = {
+  args: { groups: [], isReading: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText(/Passes through/)).toBeNull();
+    await expect(canvas.queryByText(/No saved route passes/)).toBeNull();
   },
 };
 
