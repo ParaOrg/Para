@@ -7,10 +7,10 @@ import type { Direction } from '../model/routes';
 import type { TripTimeline } from '../model/trip-timeline';
 
 /**
- * A trip opened before its timeline's code is in (TimelineChunk): the card shows its ends and its
- * tiles, and nothing below them, no placeholder and no space held; the timeline comes a moment
- * later, below the tiles. No loader here, so the code is fetched as the card draws, as on a phone
- * that opens a trip before the map has settled. Sample data only.
+ * A trip opened before its body's code is in (TripDetail): the card shows its ends, and nothing
+ * below them, no placeholder and no space held; its tiles and stops come a moment later. No loader
+ * here, so the code is fetched as the card draws, as on a phone that opens a trip before the map has
+ * settled. Sample data only.
  */
 
 const tala: Direction = {
@@ -53,14 +53,14 @@ const timeline: TripTimeline = {
   span: { fromM: 0, toM: 0, lineM: 0 },
 };
 
-/** Whether the timeline was there at the card's first commit, before its code could come. */
-let wasTimelineFirst: boolean | null = null;
+/** Whether the tiles and stops were there at the card's first commit, before their code could come. */
+let wasBodyFirst: boolean | null = null;
 
-/** Notes, as the card first commits, whether its timeline is there yet. */
+/** Notes, as the card first commits, whether its body is there yet. */
 function FirstCommit({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    wasTimelineFirst = !!box.current?.querySelector('[data-testid="trip"]');
+    wasBodyFirst = !!box.current?.querySelector('[data-testid="trip-km"], [data-testid="trip"]');
   }, []);
   return (
     <div ref={box} className="@container relative h-[852px] w-[393px] overflow-clip">
@@ -102,18 +102,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The tiles first, nothing below them; the timeline a moment later. */
-export const WhileItsTimelineLoads: Story = {
+/** The ends first, nothing below them; the tiles and the stops a moment later. */
+export const WhileItsBodyLoads: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // Opened on its own, the timeline's code is not in yet. Opened after another story fetched it
+    // Opened on its own, the body's code is not in yet. Opened after another story fetched it
     // (in the Storybook UI), it is drawn at once, and there is no first look to check.
-    if (wasTimelineFirst) {
-      console.warn('The timeline was fetched by an earlier story: its first look is not checked.');
+    if (wasBodyFirst) {
+      console.warn('The body was fetched by an earlier story: its first look is not checked.');
     } else {
-      await expect(wasTimelineFirst).toBe(false);
+      await expect(wasBodyFirst).toBe(false);
     }
-    await expect(canvas.getByTestId('trip-km')).toBeVisible();
+    await expect(canvas.getByTestId('trip-ends')).toBeVisible();
     await waitFor(() => expect(canvas.getByTestId('trip')).toBeInTheDocument());
+    await expect(canvas.getByTestId('trip-km')).toBeVisible();
   },
 };

@@ -14,12 +14,7 @@ import {
   searchableLandmarks,
 } from '../../src/features/routes/model/landmark-search.ts';
 import { isParaPlace, paraPlaceNames } from '../../src/features/routes/model/para-place-names.ts';
-import {
-  distanceToPlace,
-  foldForSearch,
-  searchPlaces,
-  searchablePlaces,
-} from '../../src/features/routes/model/place-search.ts';
+import { searchPlaces, searchablePlaces } from '../../src/features/routes/model/place-search.ts';
 import { landmarkFileSchema } from '../../src/features/routes/published/landmark-file-schema.ts';
 
 let next = 0;
@@ -110,53 +105,77 @@ test('equal landmark matches rank by own name, then nearest, then name', () => {
 const folded = (landmarkToFold) => searchableLandmarks([landmarkToFold])[0];
 
 test("a landmark of a Para place's name within 250 m is that place; farther, or another name, is not", () => {
-  const places = searchablePlaces([
-    hotspot('SM Fairview Terminal', {
-      informal: 'SM Fairview',
-      aliases: ['SM City Fairview'],
-      at: [121.06, 14.733],
-    }),
-  ]);
-  const names = paraPlaceNames(places);
-  assert.equal(
-    isParaPlace(folded(landmark('w1', 'SM City Fairview', 'mall', [121.061, 14.733])), names),
-    true,
+  const [lng, lat] = [121.06, 14.733];
+  const north = (metres) => [lng, lat + metres / 111_194.9];
+  const names = paraPlaceNames(
+    searchablePlaces([
+      hotspot('SM Fairview Terminal', {
+        informal: 'SM Fairview',
+        aliases: ['SM City Fairview'],
+        at: [lng, lat],
+      }),
+      // Two places that share an alias, the first of two boxes.
+      hotspot('Tala Market', { aliases: ['Peñafrancia'], at: north(1000) }),
+      hotspot('Tala Market', { at: north(2000) }),
+      hotspot('Bagong Silang', { aliases: ['Peñafrancia'], at: north(6000) }),
+    ]),
   );
-  assert.equal(
-    isParaPlace(folded(landmark('w2', 'SM City Fairview', 'mall', [121.09, 14.733])), names),
-    false,
-  );
-  assert.equal(
-    isParaPlace(folded(landmark('w3', 'Fairview Terraces', 'mall', [121.06, 14.733])), names),
-    false,
-  );
+  for (const [what, name, metres, aliases, isPlace] of [
+    ["the place's alias, at the place", 'SM City Fairview', 0, [], true],
+    ["the place's informal name", 'SM Fairview', 0, [], true],
+    ["the place's own name", 'SM Fairview Terminal', 0, [], true],
+    ['just inside 250 m', 'SM City Fairview', 249, [], true],
+    ['just outside 250 m', 'SM City Fairview', 251, [], false],
+    ["only the landmark's alias is the place's name", 'Fairview Mall', 0, ['SM Fairview'], true],
+    ['its own name is, its alias is not', 'SM Fairview', 0, ['Fairview Mall'], true],
+    ['part of the name', 'Fairview', 0, [], false],
+    ['another name', 'Fairview Terraces', 0, [], false],
+    ['no accent, by the first of two places', 'penafrancia', 1100, [], true],
+    ["by the first place's other box", 'Peñafrancia', 1900, [], true],
+    ['no accent, by the second', 'PENAFRANCIA', 5900, [], true],
+    ['between the two, near neither', 'Peñafrancia', 3500, [], false],
+    ['at a place of another name', 'Peñafrancia', 0, [], false],
+  ])
+    assert.equal(
+      isParaPlace(folded(landmark('w', name, 'mall', north(metres), aliases)), names),
+      isPlace,
+      what,
+    );
+  // Judged by its own point, 3.2 km along the parallel, and not by where else a street runs.
+  const far = landmark('w', 'SM Fairview', 'street', [lng + 0.03, lat]);
+  assert.equal(isParaPlace(folded(far), names), false, 'far to the east');
+  const street = { ...far, reach: [far.point, [lng, lat]] };
+  assert.equal(isParaPlace(folded(street), names), false, 'a street far off that runs past it');
 });
 
 test('results list Para places first, then landmarks that are not places, up to the limit', () => {
   const places = searchablePlaces([
-    hotspot('SM Fairview Terminal', { informal: 'SM Fairview', at: [121.06, 14.733] }),
+    hotspot('SM Fairview Terminal', {
+      informal: 'SM Fairview',
+      aliases: ['Fairview Center'],
+      at: [121.06, 14.733],
+    }),
   ]);
+  // They tie on quality and own name, so by name: Center, the place itself, would be the first.
   const landmarks = [
-    landmark('w1', 'SM City Fairview', 'mall', [121.0605, 14.733]),
+    landmark('w1', 'Fairview Center', 'mall', [121.0605, 14.733]),
     landmark('w2', 'Fairview Terraces', 'mall', [121.06, 14.737]),
     landmark('w3', 'Fairview Elementary School', 'school', [121.066, 14.709]),
   ];
-  const query = 'fairview';
-  const results = combineResults(
-    searchPlaces(query, places),
-    searchLandmarks(query, landmarks),
-    paraPlaceNames(places),
-    2,
-  );
-  assert.deepEqual(
-    results.places.map(({ place }) => place.label),
-    ['SM Fairview'],
-  );
-  // The two left tie on quality and own name, so by name; SM City Fairview is the place itself.
-  assert.deepEqual(
-    results.landmarks.map(({ landmark }) => landmark.id),
-    ['w3'],
-  );
+  const listed = (max) => {
+    const [placeMatches, landmarkMatches] = [
+      searchPlaces('fairview', places),
+      searchLandmarks('fairview', landmarks),
+    ];
+    const results = combineResults(placeMatches, landmarkMatches, paraPlaceNames(places), max);
+    return [
+      results.places.map(({ place }) => place.label),
+      results.landmarks.map(({ landmark }) => landmark.id),
+    ];
+  };
+  assert.deepEqual(listed(10), [['SM Fairview'], ['w3', 'w2']]);
+  assert.deepEqual(listed(2), [['SM Fairview'], ['w3']]);
+  assert.deepEqual(listed(1), [['SM Fairview'], []]);
 });
 
 test('routes near here: hintuans and terminals with routes within 600 m, nearest first', () => {
@@ -248,37 +267,11 @@ const committedPlaces = () => {
   const index = readFileSync(new URL('../../public/data/index.v6.json', import.meta.url), 'utf8');
   return searchablePlaces(JSON.parse(index).stops);
 };
-// The rule as it was first written, every place's names folded again for each landmark: what the
-// index (paraPlaceNames) must agree with.
-const isParaPlaceByLoop = (landmarkToCheck, places) => {
-  const names = new Set([landmarkToCheck.name, ...landmarkToCheck.aliases].map(foldForSearch));
-  return places.some(
-    (place) =>
-      place.terms.some((term) => names.has(foldForSearch(term))) &&
-      distanceToPlace(landmarkToCheck.point, place) <= 250,
-  );
-};
-
-test('over the committed files, the place index keeps out the same landmarks the loop did', () => {
-  const landmarks = searchableLandmarks(landmarkFileSchema.parse(committed).landmarks);
-  const places = committedPlaces();
-  const names = paraPlaceNames(places);
-  for (const query of ['s', 'st', 'store', 'taft']) {
-    const matches = searchFolded(query, landmarks, [121.0, 14.6]);
-    const kept = combineResults([], matches, names, Infinity).landmarks;
-    const keptByLoop = matches.filter((match) => !isParaPlaceByLoop(match.landmark, places));
-    assert.deepEqual(
-      kept.map(({ landmark: { id } }) => id),
-      keptByLoop.map(({ landmark: { id } }) => id),
-      query,
-    );
-  }
-});
 
 test('every landmark one letter matches is checked against the places within a keystroke', () => {
   const landmarks = searchableLandmarks(landmarkFileSchema.parse(committed).landmarks);
   const names = paraPlaceNames(committedPlaces());
-  // The studio lists every match, so "s" checks some 14,000 landmarks: seconds by the loop.
+  // The studio lists every match, so "s" checks some 14,000 landmarks: seconds, if each folded every name again.
   const matches = searchFolded('s', landmarks);
   // The fastest of three rounds, as above: a busy machine slows a round, not the check.
   const rounds = [0, 1, 2].map(() => {

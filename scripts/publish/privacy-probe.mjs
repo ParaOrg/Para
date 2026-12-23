@@ -6,6 +6,7 @@
 
 export const PRIVATE_TABLES = [
   'contributor',
+  'contributor_consent',
   'contribution',
   'point_batch',
   'hinto',

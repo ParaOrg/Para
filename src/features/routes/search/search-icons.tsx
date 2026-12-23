@@ -6,22 +6,14 @@
 
 import type { ReactNode } from 'react';
 
-/** A 24 square whose drawing sits at the file's offset, in strokes 1.75 wide unless said. */
-function Glyph({
-  at,
-  width = 1.75,
-  children,
-}: {
-  at: string;
-  width?: number;
-  children: ReactNode;
-}) {
+/** A 24 square whose drawing sits at the file's offset, in strokes 1.75 wide. */
+function Glyph({ at, children }: { at: string; children: ReactNode }) {
   return (
     <svg
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={width}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -98,15 +90,6 @@ export function ShopIcon() {
         d="M14.2187 5.33333H12.2667L11.8507 2.848C11.6799 2.08192 11.1022 1.47147 10.3467 1.25867C9.97408 1.13877 9.58603 1.07413 9.19467 1.06667H6.80533C6.41397 1.07413 6.02592 1.13877 5.65333 1.25867C4.89781 1.47147 4.32011 2.08192 4.14933 2.848L3.73333 5.33333H1.78133C1.48683 5.33152 1.24661 5.56885 1.2448 5.86347C1.24448 5.91883 1.25269 5.97387 1.26933 6.02667L3.27467 12.7467C3.48416 13.4129 4.10165 13.8662 4.8 13.8667H11.2C11.8944 13.8617 12.5063 13.4092 12.7147 12.7467L14.72 6.02667C14.8084 5.74571 14.6523 5.44629 14.3713 5.35787C14.3219 5.34229 14.2705 5.33408 14.2187 5.33333ZM4.82133 5.33333L5.20533 3.01867C5.29141 2.632 5.60384 2.33653 5.99467 2.272C6.25739 2.18923 6.53003 2.14261 6.80533 2.13333H9.19467C9.47349 2.14165 9.74987 2.18827 10.016 2.272C10.4068 2.33653 10.7193 2.632 10.8053 3.01867L11.1787 5.33333H4.77867H4.82133Z"
       />
     </svg>
-  );
-}
-
-/** The field's magnifier, from the Area search proposal. */
-export function MagnifierIcon() {
-  return (
-    <Glyph at="0 0" width={2}>
-      <path d="M21 21L16.7 16.7M19 11C19 15.4183 15.4183 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11Z" />
-    </Glyph>
   );
 }
 

@@ -1,22 +1,15 @@
 import { areaWordsAt, kindAndArea, kindWords } from './area-words';
+import { boxIcon } from './box-kind';
 import type { CommuterResult } from './commuter-groups';
 import { routeDetail } from './route-search';
 import type { SearchIconKind, SearchRowFacts } from './search-row-facts-type';
 import { areaDetail, boxToOpen } from './search-rows';
 import type { Spot } from './spot-source';
-import type { Hotspot } from '../model/hotspots';
-import { FERRY_LINES } from '../model/routes';
 import type { Area } from '../published/area-file-schema';
 import type { Landmark } from '../published/landmark-file-schema';
 
 /** What a street's row says when its file names no barangay or city: its kind alone. */
 const STREET = 'Street';
-
-/** A Para box's glyph: its ferry or station's, else its terminal's or hintuan's. */
-export function boxIcon(box: Hotspot): SearchIconKind {
-  if (FERRY_LINES.some((line) => line === box.line)) return 'ferry';
-  return box.line ? 'station' : box.kind;
-}
 
 function landmarkIcon({ kind }: Landmark): SearchIconKind {
   return kind === 'barangay' || kind === 'street' || kind === 'station' ? kind : 'place';

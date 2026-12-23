@@ -1,6 +1,6 @@
-import { announce, type AnnouncementFacts } from '@/features/routes/search/search-announcement';
-import type { CommuterResultsState } from '@/features/routes/search/use-commuter-results';
-import { useSaidOnce } from '@/features/routes/search/use-said-once';
+import { announce, type AnnouncementFacts } from './search-announcement';
+import type { CommuterResultsState } from './use-commuter-results';
+import { useSaidOnce } from './use-said-once';
 
 interface SearchNoticeInputs {
   /** With nothing typed: whether the chips and Recents show, and what they have to say. */

@@ -23,6 +23,8 @@ export interface PlaceSearchInputs {
   areas: Omit<AreaSource, 'onPick'>;
   spots: Omit<SpotSource, 'onPick'>;
   loadLandmarks?: LoadLandmarks;
+  /** The landmarks another search has read, or is reading, to look through instead of its own. */
+  landmarks?: ReturnType<typeof useLandmarks>;
 }
 
 /** Every match, uncut: the groups count and cut their own (commuterGroups). */
@@ -44,10 +46,12 @@ export function usePlaceSearch({
   areas,
   spots,
   loadLandmarks,
+  landmarks: readElsewhere,
 }: PlaceSearchInputs) {
   // Where the commuter was at the last keystroke: read in the handler, never during render.
   const [from, setFrom] = useState<LngLat | null>(null);
-  const landmarks = useLandmarks(loadLandmarks);
+  const ownLandmarks = useLandmarks(loadLandmarks);
+  const landmarks = readElsewhere ?? ownLandmarks;
   // One lookup while the map's lists stand: the rows, thousands for a letter, are kept by it.
   const directionsAt = useMemo(() => directionsAtHotspots(directions, links), [directions, links]);
   const { rows, isStillLooking } = useSearchRows(

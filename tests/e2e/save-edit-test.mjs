@@ -713,7 +713,7 @@ const overlap = (a, z) =>
   z.y < a.y + a.height;
 const phoneInfo = await rect(phone.getByRole('button', { name: 'Map data sources' }));
 check(
-  "phone: the map's ⓘ sits at the bottom left, as on the public map, just clear of the home bar",
+  "phone: the map's ⓘ sits at the bottom left, just clear of the home bar",
   !!phoneInfo &&
     Math.abs(phoneInfo.x - 12) < 1 &&
     Math.abs(844 - (phoneInfo.y + phoneInfo.height) - 34) < 1 &&

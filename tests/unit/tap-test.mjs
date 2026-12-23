@@ -337,17 +337,17 @@ async function publicMap() {
   };
   const hotspotsRead = { drawing, byId: { current: new Map() } };
   const hotspotsSet = { selectedId: says('place'), candidates: says('places') };
-  const Page = ({ isTripOpen, isTripBehind }) => {
-    useOthersHidden(map, isTripOpen, isTripBehind);
+  const Page = ({ isTripOpen, isStepOver }) => {
+    useOthersHidden(map, isTripOpen, isStepOver);
     useRouteTaps(map, routesRead, routesSet);
     useHotspotTaps(map, hotspotsRead, hotspotsSet, true);
-    useEmptyMapTap(map, isTripOpen || isTripBehind ? says('empty tap') : null);
+    useEmptyMapTap(map, isTripOpen || isStepOver ? says('empty tap') : null);
     return null;
   };
   const query = hoverQuery(false);
   const root = createRoot({ ...container });
   const show = (cards) =>
-    act(async () => root.render(h(Page, { isTripOpen: false, isTripBehind: false, ...cards })));
+    act(async () => root.render(h(Page, { isTripOpen: false, isStepOver: false, ...cards })));
   await show({});
   return {
     show,
@@ -376,10 +376,10 @@ test('over an open trip a tap answers nothing, wherever it lands: the trip and w
   }
 });
 
-test("with the trip behind a place's card, a tap closes that card wherever it lands, and opens nothing", async () => {
+test('with a card one step over another, a tap closes that card wherever it lands, and opens nothing', async () => {
   const map = await publicMap();
   try {
-    await map.show({ isTripBehind: true });
+    await map.show({ isStepOver: true });
     for (const spot of Object.keys(SPOTS))
       assert.deepEqual(await map.tap(spot), [['empty tap']], spot);
   } finally {

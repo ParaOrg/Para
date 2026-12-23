@@ -5,12 +5,13 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/babaan-side-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isDeepStrictEqual } from 'node:util';
-import { rightOfLine } from '../../src/features/routes/geo/right-of-line.ts';
-import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
-import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { fileURLToPath } from 'node:url';
 import { readPublished } from '../../scripts/checks/check-map-data.mjs';
+import { rightOfLine } from '../../src/features/routes/geo/right-of-line.ts';
+import { pointInRing } from '../../src/features/routes/geo/ring.ts';
+import { babaanSideFeatures } from '../../src/features/routes/map/babaan-sides.ts';
+import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
+import { seeded } from './fixtures/made-up-walks.mjs';
 
 /** The committed map, every line in full: the index and its lines/ (check-map-data.mjs). */
 const published = () =>
@@ -37,30 +38,27 @@ const area = (r) => {
 const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, `${x} is not ${y}`);
 const ys = (r) => r.map((p) => p[1]);
 /**
- * Whether a line's two directions' halves of a box make the box, as test 74 holds the committed
- * map to (to a millionth of its area); a box neither direction cuts makes it too.
+ * Whether a line's two directions' halves of a box make the box, to a millionth of its area; a
+ * box neither direction cuts makes it too.
  */
 const halvesMakeBox = (ring, forward, backward) =>
   forward && backward
     ? Math.abs(area(forward) + area(backward) - area(ring)) < area(ring) * 1e-6
     : forward === backward;
 
-test('eastbound, the right is the south half', () => {
-  const half = rightOfLine(square, [
+test('eastbound, the right is the south half; westbound on the same road, the north half', () => {
+  const east = [
     [-1, 0.5],
     [2, 0.5],
-  ]);
-  close(area(half), 0.5);
-  assert.ok(Math.max(...ys(half)) <= 0.5 + 1e-9);
-});
-
-test('westbound on the same road, the right is the north half', () => {
-  const half = rightOfLine(square, [
-    [2, 0.5],
-    [-1, 0.5],
-  ]);
-  close(area(half), 0.5);
-  assert.ok(Math.min(...ys(half)) >= 0.5 - 1e-9);
+  ];
+  // The half's own corners and no other: one more would be drawn, though it adds no area.
+  const corners = (half) => half.map(String).sort();
+  // Whichever way round the box was drawn.
+  for (const ring of [square, [...square].reverse()]) {
+    const [right, left] = [rightOfLine(ring, east), rightOfLine(ring, [...east].reverse())];
+    assert.deepEqual(corners(right), ['0,0', '0,0.5', '1,0', '1,0.5']);
+    assert.deepEqual(corners(left), ['0,0.5', '0,1', '1,0.5', '1,1']);
+  }
 });
 
 test('a line off centre cuts the box where it runs', () => {
@@ -128,33 +126,26 @@ test('a box beside the road is not cut', () => {
   );
 });
 
-test('the two directions of the committed map share each box they both cut', () => {
+test('every line of the committed map cuts a road hintuan into two halves that make its box', () => {
   const file = published();
+  // A line may run through a station's long box twice, and a station has no babaan side (ADR 0010).
+  const boxes = file.hotspots.filter((s) => s.kind === 'hintuan' && s.area && !s.line);
   let cut = 0;
   for (const v of file.directions.filter((v) => v.shape)) {
     const line = v.shape.coordinates;
-    for (const { hotspot } of hintuansAlong(line, file.hotspots, v.route, undefined)) {
-      // A station a road route passes has no babaan side (babaanSideFeatures).
-      if (hotspot.line) continue;
-      const ring = hotspotRing(hotspot);
-      const right = rightOfLine(ring, line);
+    const back = [...line].reverse();
+    for (const box of boxes) {
+      const ring = hotspotRing(box);
+      const [right, left] = [rightOfLine(ring, line), rightOfLine(ring, back)];
+      assert.ok(halvesMakeBox(ring, right, left), `${v.name}, ${box.name}: not the box`);
       if (!right) continue;
-      const left = rightOfLine(ring, [...line].reverse());
       cut++;
-      // The two sides of one line make the whole box.
-      assert.ok(
-        Math.abs(area(right) + area(left) - area(ring)) < area(ring) * 1e-6,
-        `${hotspot.name}: the halves do not add up`,
-      );
-      assert.ok(area(right) > 0 && area(left) > 0, `${hotspot.name}: an empty half`);
+      assert.ok(area(right) > 0 && area(left) > 0, `${v.name}, ${box.name}: an empty half`);
     }
   }
   assert.ok(cut > 0, 'no box in the committed map is cut');
-  console.log(`  ${cut} direction–box pairs cut`);
 });
 
-// Review of 2026-10-03: carry measured the last step, and a repeated end
-// point made it zero long, so a tail stopping in the box cut nothing.
 test('a line ending in the box on a repeated point still cuts it', () => {
   const once = rightOfLine(square, [
     [-1, 0.5],
@@ -195,350 +186,150 @@ test('a line that starts in the box and passes it again is cut along its start, 
   assert.ok(halvesMakeBox(square, forward, backward));
 });
 
-// The cheap-phone plan, step 8 (2026-10-04): rightOfLine walks the line from
-// each end instead of copying it twice, skips the segments that do not reach
-// the box, and the babaan sides cut first and place only the boxes they cut.
-// The same output, held here against the code as it was, kept word for word
-// below: deep equality, not a tolerance, for every line and every hintuan of
-// the committed map, both ways, and for lines made up to find the corners.
-import { bboxOf } from '../../src/shared/utils/geo.ts';
-import { nearestOnSegment } from '../../src/shared/utils/geo.ts';
-import { pointInRing, ringToPolygon } from '../../src/features/routes/geo/ring.ts';
-import { passIndex } from '../../src/features/routes/geo/pass.ts';
-import { isLineMode, servedBy, directionLine } from '../../src/features/routes/model/routes.ts';
-import { drawnFromTheEnd } from '../../src/features/routes/model/timeline.ts';
-import { babaanSideFeatures } from '../../src/features/routes/map/babaan-sides.ts';
+test('which pass of a box a line cuts it along, and where a line only touches it', () => {
+  const notched = [...square.slice(0, 3), [0.5, 0.4], [0, 1]];
+  // The share of the box on the line's right, going and coming back; null, it is not cut.
+  for (const [what, ring, line, going, back] of [
+    ['one point', square, ['.5 .5'], null, null],
+    ['one point three times', square, ['.5 .5', '.5 .5', '.5 .5'], null, null],
+    ['along an edge', square, ['-1 1', '2 1'], null, null],
+    ['past a corner, touching it', square, ['.5 1.5', '1.5 .5'], null, null],
+    ['in, and back out the way it came', square, ['-1 .5', '.5 .5', '-1 .5'], null, null],
+    ['touches a corner, then crosses', square, ['-.5 .5', '.5 1.5', '.5 -1'], 0.5, 0.5],
+    ['from corner to corner', square, ['-1 -1', '2 2'], 0.5, 0.5],
+    ['points of the line on both edges', square, ['-1 .3', '0 .3', '1 .3', '2 .3'], 0.3, 0.7],
+    ['in and out by one edge', square, ['-1 .2', '.5 .2', '.5 .6', '-1 .6'], 0.8, 0.2],
+    ['turning due north, ending in it', square, ['-1 .2', '.3 .2', '.3 .6'], 0.76, 0.24],
+    // The notch is out of the box: the line is in, out and in again.
+    ['a notched box, along the first of two', notched, ['-1 .7', '2 .7'], 0.6625, 0.0375],
+    ['twice, no end in the box: the first', square, ['-1 .2', '2 .2', '2 .7', '-1 .7'], 0.2, 0.7],
+    ['twice, both ends in it: the first', square, ['.5 .2', '2 .2', '2 .7', '.5 .7'], 0.2, 0.7],
+    ['twice, ending in it: the end', square, ['-1 .2', '2 .2', '2 .7', '.5 .7'], 0.3, 0.7],
+    ['twice, ending on its edge: the first', square, ['-1 .2', '2 .2', '2 .7', '1 .7'], 0.2, 0.7],
+  ]) {
+    const points = line.map((p) => p.split(' ').map(Number));
+    for (const [walked, share] of [
+      [points, going],
+      [[...points].reverse(), back],
+    ]) {
+      const right = rightOfLine(ring, walked);
+      if (share === null) assert.equal(right, null, what);
+      else {
+        assert.ok(right, what);
+        assert.ok(Math.abs(area(right) - share) < 1e-9, `${what}: ${area(right)}`);
+      }
+    }
+  }
+});
 
-/** rightOfLine before step 8, word for word (but for its name and types). */
-function oldRightOfLine(ring, line) {
-  const n = ring.length;
-  if (n < 3 || line.length < 2) return null;
-  const [w, s, e, nn] = bboxOf(ring);
-  const reach = 2 * Math.hypot(e - w, nn - s);
-  const carry = (from, to) => {
-    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-    const len = Math.hypot(dx, dy);
-    return len === 0 ? to : [to[0] + (dx / len) * reach, to[1] + (dy / len) * reach];
+test('made-up lines once through a box, ends in it and points repeated: the half on the right, and the two make the box', () => {
+  const { rand, pick } = seeded(20261004);
+  const boxes = [
+    [0, 0, 1, 1],
+    [0, 0, 2, 0.2],
+    [121, 14.6, 121.0001, 14.6001], // ten metres at Manila
+  ];
+  for (let n = 0; n < 2000; n++) {
+    const [w, s, e, north] = pick(boxes);
+    const [wide, high] = [e - w, north - s];
+    const ring = [
+      [w, s],
+      [e, s],
+      [e, north],
+      [w, north],
+    ];
+    if (rand() < 0.5) ring.reverse();
+    // Of the box's width or height: half of them on quarters, where they meet its corners.
+    const part = (lo, hi) => lo + (hi - lo) * (rand() < 0.5 ? pick([0.25, 0.5, 0.75]) : rand());
+    // Always onward, west to east or south to north, so the line never crosses itself.
+    const inside = Array.from({ length: pick([2, 3, 4]) }, () => [part(0, 1), part(0, 1)]);
+    inside.sort((a, b) => a[0] - b[0]);
+    const onward = inside.filter((p, i) => i === 0 || p[0] > inside[i - 1][0]);
+    const isEndIn = [rand() < 0.3, rand() < 0.3];
+    if (onward.length < 2) isEndIn.fill(false);
+    if (!isEndIn[0]) onward.unshift([part(-2, 0), part(-2, 2)]);
+    if (!isEndIn[1]) onward.push([part(1, 3), part(-2, 2)]);
+    const isNorthward = rand() < 0.5;
+    const toBox = ([along, across]) => (isNorthward ? [across, along] : [along, across]);
+    const line = onward
+      .map(toBox)
+      .map(([x, y]) => [w + x * wide, s + y * high])
+      .flatMap((p) => (rand() < 0.2 ? [p, p] : [p]));
+    const said = JSON.stringify({ ring, line });
+
+    const right = rightOfLine(ring, line);
+    const left = rightOfLine(ring, [...line].reverse());
+    assert.ok(right && left, `not cut: ${said}`);
+    assert.ok(halvesMakeBox(ring, right, left), `not the box: ${said}`);
+    // A hair to the right of the line, just past its first point inside. In shares of the box, where
+    // pointInRing can tell a hair even in ten metres.
+    const first = onward.indexOf(inside[0]);
+    const [[x, y], [toX, toY]] = [toBox(onward[first]), toBox(onward[first + 1])];
+    const [dx, dy] = [(toX - x) / 1000, (toY - y) / 1000];
+    const hair = 1e-6 / Math.hypot(dx, dy);
+    const beside = [x + dx + dy * hair, y + dy - dx * hair];
+    const inShares = (piece) => piece.map(([px, py]) => [(px - w) / wide, (py - s) / high]);
+    assert.ok(pointInRing(beside, inShares(right)), `not on the right: ${said}`);
+    assert.ok(!pointInRing(beside, inShares(left)), `on both sides: ${said}`);
+  }
+});
+
+test('the babaan sides: each hintuan the line cuts, its half on the right, in the order the line reaches them', () => {
+  // A road due east, a point every 100 m, and boxes 20 m wide beside it or across it.
+  const at = (east, north) => [121 + east / 107_600, 14.6 + north / 111_195];
+  const box = (id, east, { south = -10, north = 10, kind = 'hintuan', ...rest } = {}) => {
+    const ring = [at(east, south), at(east + 20, south), at(east + 20, north), at(east, north)];
+    const area = { type: 'Polygon', coordinates: [[...ring, ring[0]]] };
+    const point = { type: 'Point', coordinates: at(east + 10, (south + north) / 2) };
+    return { id, name: id, informal: null, kind, point, area, line: null, ...rest };
   };
-  const unlike = (end, from) => from.find((p) => p[0] !== end[0] || p[1] !== end[1]);
-  const path = [...line];
-  const first = path[0];
-  const beforeFirst = unlike(first, path.slice(1));
-  if (beforeFirst && pointInRing(first, ring)) path.unshift(carry(beforeFirst, first));
-  const last = path[path.length - 1];
-  const beforeLast = unlike(last, path.slice(0, -1).reverse());
-  if (beforeLast && pointInRing(last, ring)) path.push(carry(beforeLast, last));
-  const hits = [];
-  for (let k = 0; k + 1 < path.length; k++) {
-    const [a, b] = [path[k], path[k + 1]];
-    for (let i = 0; i < n; i++) {
-      const [c, d] = [ring[i], ring[(i + 1) % n]];
-      const den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]);
-      if (den === 0) continue;
-      const t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den;
-      const u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den;
-      if (t < 0 || t >= 1 || u < 0 || u >= 1) continue;
-      hits.push({ k, t, at: i + u, p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] });
-    }
-  }
-  hits.sort((x, y) => x.k - y.k || x.t - y.t);
-  for (let j = 0; j + 1 < hits.length; j++) {
-    const [into, out] = [hits[j], hits[j + 1]];
-    const next = out.k === into.k ? out.p : path[into.k + 1];
-    if (!pointInRing([(into.p[0] + next[0]) / 2, (into.p[1] + next[1]) / 2], ring)) continue;
-    const d = (((into.at - out.at) % n) + n) % n;
-    if (d === 0) return null;
-    const cut = [into.p, ...path.slice(into.k + 1, out.k + 1), out.p];
-    const forward = [];
-    for (let v = Math.floor(out.at) + 1; v - out.at < d; v++) forward.push(ring[v % n]);
-    const backward = [];
-    for (let v = Math.ceil(out.at) - 1; out.at - v < n - d; v--)
-      backward.push(ring[((v % n) + n) % n]);
-    const a = [...cut, ...forward];
-    return oldSignedArea2(a) < 0 ? a : [...cut, ...backward];
-  }
-  return null;
-}
-function oldSignedArea2(ring) {
-  const [ox, oy] = ring[0];
-  let a = 0;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
-    a += (ring[j][0] - ox) * (ring[i][1] - oy) - (ring[i][0] - ox) * (ring[j][1] - oy);
-  return a;
-}
-/** hintuansAlong (timeline.ts) before step 8, word for word. */
-function oldHintuansAlong(line, stops, route) {
-  const along = [];
-  for (const stop of stops) {
-    if (stop.kind !== 'hintuan' || !stop.area || !servedBy(stop, route)) continue;
-    const index = passIndex(line, hotspotRing(stop));
-    if (index >= 0)
-      along.push({
-        stop,
-        index,
-        at: nearestOnSegment(stop.point.coordinates, line[index], line[index + 1] ?? line[index]).t,
-      });
-  }
-  return along
-    .sort((a, b) => a.index - b.index || a.at - b.at)
-    .map(({ stop, index }) => ({ stop, index }));
-}
-/** travelLine (ride.ts) before step 16's cache, word for word. */
-function oldTravelLine(v, stops) {
-  const line = directionLine(v);
-  if (line.length < 2) return line;
-  const head = stops.find((s) => s.id === v.route?.headHotspotId);
-  const tail = stops.find((s) => s.id === v.route?.tailHotspotId);
-  const [from, to] = v.reversed ? [tail, head] : [head, tail];
-  if (!from || !to) return line;
-  return drawnFromTheEnd(line[0], from, to) ? [...line].reverse() : line;
-}
-/** useBabaanSides' features before step 8, word for word. */
-function oldBabaanFeatures(chosen, stops) {
-  if (!chosen || isLineMode(chosen.route?.mode)) return [];
-  const line = oldTravelLine(chosen, stops);
-  // Since road routes list the stations they pass, a station's box is skipped: it has no babaan side.
-  const roadside = oldHintuansAlong(line, stops, chosen.route).filter(({ stop }) => !stop.line);
-  return roadside.flatMap(({ stop }) => {
-    const side = oldRightOfLine(hotspotRing(stop), line);
-    return side
-      ? [{ type: 'Feature', properties: { id: stop.id }, geometry: ringToPolygon(side) }]
-      : [];
-  });
-}
+  const hotspots = [
+    box('start', 0, { kind: 'terminal' }),
+    box('end', 380, { kind: 'terminal' }),
+    box('third', 250),
+    // Two on one segment, the farther read first.
+    box('second', 160),
+    box('first', 120),
+    box('beside the road', 220, { south: 2, north: 20 }),
+    box('on another street', 220, { south: 200, north: 220 }),
+    box('terminal on the way', 310, { kind: 'terminal' }),
+    box('station', 340, { line: 'LRT-1' }),
+    box('no box drawn', 280, { area: null }),
+  ];
+  const east = [0, 100, 200, 300, 400].map((metres) => at(metres, 0));
+  const west = [...east].reverse();
+  const route = { mode: 'jeepney', routeCode: null, headHotspotId: 'start', tailHotspotId: 'end' };
+  const sides = (coordinates, direction = {}) =>
+    babaanSideFeatures(
+      { id: 'v', reversed: false, route, shape: { type: 'LineString', coordinates }, ...direction },
+      hotspots,
+    ).map(({ properties, geometry }) => {
+      const metres = geometry.coordinates[0].map(([, lat]) => Math.round((lat - 14.6) * 111_195));
+      return `${properties.id}: ${Math.min(...metres)} to ${Math.max(...metres)}`;
+    });
 
-test('step 8: every line of the committed map against every hintuan, both ways, cut exactly as before', () => {
-  const file = published();
-  const lines = file.directions.filter((v) => v.shape).map((v) => v.shape.coordinates);
-  const boxes = file.hotspots.filter((s) => s.kind === 'hintuan' && s.area).map(hotspotRing);
-  assert.ok(
-    lines.length >= 20 && boxes.length >= 100,
-    `${lines.length} lines, ${boxes.length} boxes`,
+  const eastbound = ['first: -10 to 0', 'second: -10 to 0', 'third: -10 to 0'];
+  const westbound = ['third: 0 to 10', 'second: 0 to 10', 'first: 0 to 10'];
+  assert.deepEqual(sides(east), eastbound);
+  assert.deepEqual(sides(west), eastbound, 'drawn from its far end, it still runs east');
+  assert.deepEqual(sides(east, { reversed: true }), westbound);
+  assert.deepEqual(sides(west, { reversed: true }), westbound);
+  const unknownEnd = { ...route, tailHotspotId: null };
+  assert.deepEqual(
+    sides(east, { route: unknownEnd }),
+    eastbound,
+    'with an end not known, as drawn',
   );
-  let pairs = 0;
-  let cut = 0;
-  let mended = 0;
-  for (const forward of lines) {
-    const backward = [...forward].reverse();
-    for (const ring of boxes) {
-      // Where the code before step 8 cut a box so that its two halves made it, the cut is held to
-      // it exactly. Where they did not (a line through the box twice), the cut may only be mended:
-      // the same as before, or halves that make the box, as test 74 asks of the committed map.
-      const wasOk = halvesMakeBox(
-        ring,
-        oldRightOfLine(ring, forward),
-        oldRightOfLine(ring, backward),
-      );
-      const nowOk = halvesMakeBox(ring, rightOfLine(ring, forward), rightOfLine(ring, backward));
-      for (const line of [forward, backward]) {
-        const was = oldRightOfLine(ring, line);
-        const now = rightOfLine(ring, line);
-        if (wasOk) assert.deepStrictEqual(now, was);
-        else if (!isDeepStrictEqual(now, was)) {
-          assert.ok(nowOk, 'a changed cut whose halves do not make the box');
-          mended++;
-        }
-        pairs++;
-        if (was) cut++;
-      }
-    }
-  }
-  assert.ok(cut > 50, `only ${cut} cut`);
-  console.log(`  ${pairs} line–box pairs, ${cut} cut, ${mended} mended, the rest as before`);
-});
-
-test("step 8: every direction's babaan sides, either way round, the same features in the same order", () => {
-  const file = published();
-  let features = 0;
-  let mended = 0;
-  for (const v of file.directions.filter((v) => v.shape)) {
-    for (const chosen of [v, { ...v, reversed: !v.reversed }]) {
-      const was = oldBabaanFeatures(chosen, file.hotspots);
-      const now = babaanSideFeatures(chosen, file.hotspots);
-      // The same boxes in the same order; each side as before, unless the box was one the code
-      // before step 8 cut badly (its two halves not the box), and then halves that make it.
-      assert.deepStrictEqual(
-        now.map((f) => f.properties.id),
-        was.map((f) => f.properties.id),
-        `${v.name}`,
-      );
-      const line = oldTravelLine(chosen, file.hotspots);
-      for (const [i, feature] of now.entries()) {
-        if (isDeepStrictEqual(feature, was[i])) continue;
-        mended++;
-        const stop = file.hotspots.find((s) => s.id === feature.properties.id);
-        const ring = hotspotRing(stop);
-        const back = [...line].reverse();
-        assert.ok(
-          !halvesMakeBox(ring, oldRightOfLine(ring, line), oldRightOfLine(ring, back)),
-          `${v.name}: ${stop.name} changed, though it was cut well before`,
-        );
-        assert.ok(
-          halvesMakeBox(ring, rightOfLine(ring, line), rightOfLine(ring, back)),
-          `${v.name}: ${stop.name} changed, and its halves do not make it`,
-        );
-      }
-      features += was.length;
-    }
-  }
-  assert.ok(features > 20, `only ${features} sides`);
-  assert.deepStrictEqual(babaanSideFeatures(null, file.hotspots), []);
-  console.log(`  ${features} babaan sides, ${mended} mended, the rest as before`);
-});
-
-test('step 8: made-up lines, ends repeated, starting and ending inside, grazing corners: cut as before', () => {
-  // A seeded generator, so a failure is the same failure every run.
-  let seed = 20261004;
-  const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
-  const pick = (xs) => xs[Math.floor(rand() * xs.length)];
-  const rings = [
-    square,
-    [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0.5, 0.4],
-      [0, 1],
-    ], // a notch: in, out and in again
-    [
-      [0, 0],
-      [2, 0],
-      [2, 0.2],
-      [0, 0.2],
-    ], // long and thin
-    [
-      [121.0, 14.6],
-      [121.0001, 14.6],
-      [121.0001, 14.6001],
-      [121.0, 14.6001],
-    ], // ten metres at Manila
-  ];
-  // Points on a grid that lands on corners and edges, and off it.
-  const coord = (lo, hi) =>
-    rand() < 0.5
-      ? lo + Math.round(rand() * 8) * ((hi - lo) / 4) - (hi - lo)
-      : lo - (hi - lo) + rand() * 3 * (hi - lo);
-  let cut = 0;
-  for (let n = 0; n < 6000; n++) {
-    const ring = pick(rings);
-    const [w, s, e, nn] = bboxOf(ring);
-    const line = [];
-    const count = 2 + Math.floor(rand() * 5);
-    for (let i = 0; i < count; i++) {
-      if (i > 0 && rand() < 0.2)
-        line.push(line[i - 1]); // a click made twice
-      else line.push([coord(w, e), coord(s, nn)]);
-    }
-    const was = oldRightOfLine(ring, line);
-    const now = rightOfLine(ring, line);
-    const back = [...line].reverse();
-    if (halvesMakeBox(ring, was, oldRightOfLine(ring, back)))
-      assert.deepStrictEqual(now, was, JSON.stringify({ ring, line }));
-    else if (!isDeepStrictEqual(now, was))
-      assert.ok(
-        halvesMakeBox(ring, now, rightOfLine(ring, back)),
-        `a changed cut whose halves do not make the box: ${JSON.stringify({ ring, line })}`,
-      );
-    if (was) cut++;
-  }
-  assert.ok(cut > 500, `only ${cut} cut`);
-  // One point, or one point twice: nothing to carry, nothing cut.
-  for (const line of [
-    [[0.5, 0.5]],
-    [
-      [0.5, 0.5],
-      [0.5, 0.5],
-    ],
-    [
-      [0.5, 0.5],
-      [0.5, 0.5],
-      [0.5, 0.5],
-    ],
-  ])
-    assert.deepStrictEqual(rightOfLine(square, line), oldRightOfLine(square, line));
-});
-
-test('step 8: made-up directions — ties on one segment, stations, terminals, boxes with no area, either end first — the same features', () => {
-  let seed = 4102026;
-  const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
-  const pick = (xs) => xs[Math.floor(rand() * xs.length)];
-  // A road east along 14.6°N with a bend, vertices about 100 m apart, so
-  // two boxes often sit on one segment and tie on passIndex.
-  const road = [
-    [121.0, 14.6],
-    [121.001, 14.6],
-    [121.002, 14.6002],
-    [121.003, 14.6006],
-    [121.004, 14.6006],
-  ];
-  const boxAt = (x, y, wx, wy) => ({
-    type: 'Polygon',
-    coordinates: [
-      [
-        [x, y],
-        [x + wx, y],
-        [x + wx, y + wy],
-        [x, y + wy],
-        [x, y],
-      ],
-    ],
-  });
-  let sides = 0;
-  let ties = 0;
-  for (let n = 0; n < 400; n++) {
-    const stops = [];
-    const count = 3 + Math.floor(rand() * 10);
-    for (let i = 0; i < count; i++) {
-      const x = 121.0 + rand() * 0.0045 - 0.0002;
-      const y = 14.5996 + rand() * 0.0012;
-      stops.push({
-        id: `s${n}-${i}`,
-        name: `Box ${i}`,
-        informal: null,
-        aliases: [],
-        kind: rand() < 0.8 ? 'hintuan' : 'terminal',
-        point: { type: 'Point', coordinates: [x + 0.00005, y + 0.00005] },
-        area:
-          rand() < 0.9
-            ? boxAt(x, y - 0.0003 * rand(), 0.00002 + 0.0002 * rand(), 0.0001 + 0.0006 * rand())
-            : null,
-        note: null,
-        createdAt: '2026-10-04',
-        line: rand() < 0.15 ? pick(['LRT-1', 'MRT-3']) : null,
-      });
-    }
-    const train = rand() < 0.15;
-    const route = {
-      id: 'r',
-      name: 'R',
-      signboard: null,
-      longName: null,
-      fareNote: null,
-      via: null,
-      mode: train ? 'lrt' : 'jeepney',
-      routeCode: train ? 'LRT-1' : null,
-      headHotspotId: rand() < 0.8 ? pick(stops).id : null,
-      tailHotspotId: rand() < 0.8 ? pick(stops).id : null,
-    };
-    const line = rand() < 0.5 ? road : [...road].reverse();
-    const chosen = {
-      id: `v${n}`,
-      routeId: 'r',
-      name: null,
-      originTerminal: null,
-      destinationTerminal: null,
-      shape: { type: 'LineString', coordinates: line },
-      reversed: rand() < 0.5,
-      confidence: 'drawn',
-      route,
-    };
-    const was = oldBabaanFeatures(chosen, stops);
-    assert.deepStrictEqual(babaanSideFeatures(chosen, stops), was, JSON.stringify(chosen));
-    sides += was.length;
-    const along = oldHintuansAlong(oldTravelLine(chosen, stops), stops, route);
-    ties += along.filter((a, i) => i > 0 && a.index === along[i - 1].index).length;
-  }
-  assert.ok(sides > 300 && ties > 50, `${sides} sides, ${ties} ties`);
+  // Past two boxes on their north, 3 m clear, then back through them: cut where it crosses.
+  const beside = [at(100, 13), at(200, 13), at(200, 0), at(100, 0)];
+  assert.deepEqual(
+    sides(beside),
+    ['first: 0 to 10', 'second: 0 to 10'],
+    'beside them, then back across them',
+  );
+  const train = { ...route, mode: 'lrt', routeCode: 'LRT-1' };
+  assert.deepEqual(sides(east, { route: train }), [], 'a train, at its own station');
+  assert.deepEqual(babaanSideFeatures(null, hotspots), [], 'nothing chosen');
 });
 
 test('a box bound the other way has no babaan side for a direction that does not stop there', () => {
