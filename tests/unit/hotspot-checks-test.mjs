@@ -8,6 +8,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  boundStatus,
+  directionWords,
+  lostWords,
+  ownEndWords,
+  skippedWords,
+  unclearWords,
+  unusedWords,
+} from '../../src/features/studio/panels/bound-words.ts';
+import {
   groupBySignboard,
   hotspotRefusal,
   knownInformalNames,
@@ -140,4 +149,73 @@ test("the route's new-place form takes a terminal at a place that stands, not a 
   // A name of its own is no place yet, whatever its kind.
   const ilalim = { name: 'Aurora Ilalim', informal: '', kind: 'hintuan' };
   assert.equal(newPlaceRefusal(hotspots, ilalim), null);
+});
+
+// ---------------------------------------------------------------- what the panel says of a box's bound (Figma 5422:3363)
+
+/** A direction with its route's mode and the names of its two ends. */
+const ridden = (over = {}) => ({
+  id: 'd',
+  routeId: 'r',
+  name: null,
+  reversed: false,
+  route: {
+    name: 'Lagro – Philcoa',
+    mode: 'jeepney',
+    headTerminal: 'Lagro',
+    tailTerminal: 'Philcoa',
+  },
+  ...over,
+});
+
+test("a bound's words: the directions by mode, ends and via, one or many, and a box with no name yet", () => {
+  assert.equal(directionWords(ridden()), 'Jeepney · Lagro to Philcoa');
+  assert.equal(directionWords(ridden({ reversed: true })), 'Jeepney · Philcoa to Lagro');
+  const via = ridden({
+    route: { ...ridden().route, name: 'Lagro – Philcoa via Regalado', via: 'Regalado' },
+  });
+  assert.equal(directionWords(via), 'Jeepney · Lagro to Philcoa via Regalado');
+  const ikot = ridden({
+    name: 'UP Ikot',
+    route: { name: 'UP Ikot', mode: 'jeepney', isLoop: true },
+  });
+  assert.equal(directionWords(ikot), 'Jeepney · UP Ikot');
+  assert.equal(skippedWords(3), 'Skipped, going the other way · 3');
+  assert.equal(lostWords(3, 'Lagro'), "With this bound, 3 directions don't stop at Lagro.");
+  assert.equal(lostWords(1, 'Lagro'), "With this bound, 1 direction doesn't stop at Lagro.");
+  assert.equal(lostWords(1, '  '), "With this bound, 1 direction doesn't stop at this hintuan.");
+  assert.equal(unusedWords('Eastbound'), 'No saved route goes Eastbound past this box.');
+  assert.equal(unclearWords(2), 'Which way these go past this box is unclear, so they still stop.');
+  assert.equal(
+    unclearWords(1),
+    'Which way this one goes past this box is unclear, so it still stops.',
+  );
+  assert.equal(ownEndWords(2), 'These start or end here, so they still stop.');
+  assert.equal(ownEndWords(1), 'This one starts or ends here, so it still stops.');
+});
+
+test('what a bound does is read out in counts, with no name in it, and nothing before it is known', () => {
+  const preview = { skipped: [], lost: [], unclear: [], ownEnds: [], isUnused: false };
+  const of = (n) => Array.from({ length: n }, () => ridden());
+  assert.equal(boundStatus(null, null), '');
+  assert.equal(boundStatus('Northbound', null), '');
+  assert.equal(boundStatus('Northbound', preview), '0 skipped');
+  assert.equal(
+    boundStatus('Northbound', {
+      ...preview,
+      skipped: of(3),
+      lost: of(2),
+      unclear: of(1),
+      ownEnds: of(1),
+    }),
+    '3 skipped · 2 with no stop here · 1 unclear · 1 starting or ending here',
+  );
+  assert.equal(
+    boundStatus('Northbound', { ...preview, isUnused: true }),
+    'No saved route goes Northbound past this box.',
+  );
+  assert.equal(
+    boundStatus('Northbound', { ...preview, skipped: of(1), isUnused: true }),
+    '1 skipped · No saved route goes Northbound past this box.',
+  );
 });

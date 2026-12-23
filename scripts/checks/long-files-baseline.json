@@ -102,7 +102,6 @@
   "src/features/studio/drawing/use-snap-preview.ts": 171,
   "src/features/studio/drawing/uturns.ts": 151,
   "src/features/studio/panels/hotspot-card.tsx": 215,
-  "src/features/studio/panels/hotspot-panel.tsx": 291,
   "src/features/studio/panels/new-place-form.tsx": 160,
   "src/features/studio/panels/places.ts": 162,
   "src/features/studio/panels/save-footer.tsx": 162,

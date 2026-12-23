@@ -7,6 +7,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { passIndex } from '../../src/features/routes/geo/pass.ts';
+import { wayAtBox } from '../../src/features/routes/model/bound-rule.ts';
 import { directionEndBoxes } from '../../src/features/routes/model/end-boxes.ts';
 import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
 import { rideLengthM } from '../../src/features/routes/model/one-ride-passes.ts';
@@ -394,4 +396,22 @@ test('the save panel’s timeline of a line being drawn is the saved trip’s', 
   );
   assert.deepEqual(ids(drawn.before), ids(saved.before));
   assert.deepEqual(ids(drawn.between), ids(saved.between));
+});
+
+test('the way a line goes past a box is read at the pass it stops at', () => {
+  const north = road([0, 0], [0, 1000]);
+  const wayOf = (line, bound) => {
+    const ring = hotspotRing(box('stop', [0, 500]));
+    const to = { ...box('end', [0, 0]), point: { type: 'Point', coordinates: line.at(-1) } };
+    const ends = { from: START, to };
+    return wayAtBox(line, ring, bound, passIndex(line, ring), { mode: 'jeepney' }, ends);
+  };
+  assert.deepEqual(
+    BOUNDS.map((bound) => wayOf(north, bound)),
+    ['its-way', 'other-way', 'unclear', 'unclear'],
+  );
+  // North past it and back south: each bound has a pass of its own.
+  const thereAndBack = road([0, 0], [0, 700], [300, 700], [300, 300], [0, 500], [-300, 500]);
+  assert.equal(wayOf(thereAndBack, 'Northbound'), 'its-way');
+  assert.equal(wayOf(thereAndBack, 'Westbound'), 'its-way');
 });
