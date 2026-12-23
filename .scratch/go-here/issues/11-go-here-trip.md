@@ -1,6 +1,6 @@
 # 11: The trip from an option
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/go-here-11-trip
 Type: task
 Blocked by: 02, 05. Open questions 8, 9 and 12 in `../../commuter-search/README.md`, recommended answers assumed.
 Design: frame 11 (Figma `5385:2707`, [open](https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/Para-Po?node-id=5385-2707)).
@@ -51,4 +51,4 @@ An option picked on the list (ticket 02) opens its trip.
 
 ## Files likely touched
 
-New: `src/features/routes/cards/go-here-trip.tsx`, `go-here-steps.tsx`, `go-here-steps.ts`, their stories, `tests/unit/go-here-steps-test.mjs`. Changed: `use-go-here.ts`, `app/public-map` wiring in a new file (`public-map-app.tsx` may not grow), `tests/e2e/phone-test.mjs`.
+New: `src/features/routes/cards/go-here-trip.tsx`, `go-here-step-list.tsx`, `go-here-steps.ts`, their stories, `tests/unit/go-here-steps-test.mjs`. Changed: `use-go-here.ts`, `app/public-map` wiring in a new file (`public-map-app.tsx` may not grow), `tests/e2e/phone-test.mjs`.

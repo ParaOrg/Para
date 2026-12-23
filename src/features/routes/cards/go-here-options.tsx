@@ -26,13 +26,14 @@ interface GoHereOptionsProps extends Pricing {
   /** Nothing within 600 m of both ends: these walks are longer. */
   isWidened: boolean;
   onShowAll: () => void;
-  onOpen: (option: OneRideOption) => void;
+  /** A way pressed, and its title as its row says it. */
+  onOpen: (option: OneRideOption, title: string) => void;
 }
 
 interface PricedOptionProps extends Pricing {
   option: OneRideOption;
   isViaSaid: boolean;
-  onOpen: (option: OneRideOption) => void;
+  onOpen: (option: OneRideOption, title: string) => void;
 }
 
 /** A row with its fare, read once the row is on show. */
@@ -50,7 +51,7 @@ function PricedOption({
       option={option}
       isViaSaid={isViaSaid}
       fare={fare ? farePesos(fare, isDiscounted) : null}
-      onOpen={() => onOpen(option)}
+      onOpen={() => onOpen(option, optionTitle(option.direction, isViaSaid))}
     />
   );
 }

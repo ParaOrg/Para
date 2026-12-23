@@ -1,0 +1,145 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { useEffect, useRef, useState } from 'react';
+import { expect, waitFor, within } from 'storybook/test';
+
+import { GoHereWayMap } from './go-here-way-map';
+import type { GoHereWay } from '../cards/go-here-steps';
+import { EIGHT_WAYS } from '../cards/go-here-story-data';
+import { STORY_FROM, STORY_PLACE } from '../cards/go-here-story-page';
+import { oneRideOptions, type OneRideOption } from '../model/one-ride-options';
+
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+// A story's map has no MapView to say where MapLibre's worker is (map-view.tsx).
+setWorkerUrl(maplibreWorkerUrl);
+
+const [JEEP] = oneRideOptions(STORY_FROM, STORY_PLACE.at, EIGHT_WAYS.index).options;
+
+const at = (hotspot: OneRideOption['boardAt'], coordinates: [number, number]) => ({
+  ...hotspot,
+  point: { type: 'Point' as const, coordinates },
+});
+
+/** Frame 11's four places near Cubao, the ride from the north-west to the south-east. */
+const WAY: GoHereWay = {
+  option: {
+    ...JEEP,
+    boardAt: at(JEEP.boardAt, [121.0502, 14.6198]),
+    getOffAt: at(JEEP.getOffAt, [121.0583, 14.6125]),
+  },
+  picks: { startId: JEEP.boardAt.id, pickedId: JEEP.getOffAt.id, endPicked: null },
+  title: 'Jeep · Cubao to Divisoria',
+  start: [121.0478, 14.6232],
+  end: [121.0601, 14.6106],
+  endName: STORY_PLACE.name,
+};
+
+interface OnAMapProps {
+  way: GoHereWay;
+}
+
+/** The trip's marks on a real map with an empty inline style, so the story fetches no tiles. */
+function OnAMap({ way }: OnAMapProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const created = new MapLibreMap({
+      container: containerRef.current,
+      style: { version: 8, sources: {}, layers: [] },
+      bounds: [
+        [121.0478, 14.6106],
+        [121.0601, 14.6232],
+      ],
+      fitBoundsOptions: { padding: 48 },
+      attributionControl: false,
+    });
+    created.once('load', () => setMap(created));
+    return () => created.remove();
+  }, []);
+  return (
+    <div ref={containerRef} data-testid="marks-map" className="h-[420px] w-full">
+      {map && <GoHereWayMap map={map} way={way} />}
+    </div>
+  );
+}
+
+/**
+ * What a Go here trip marks on the map (Figma frame 11, 5392:3705): S, the two hintuans with what
+ * is done at each, and E. The walks between them are GoHereWalks' own stories: here no route is
+ * drawn, which they wait for.
+ */
+const meta = {
+  title: 'Features/Routes/GoHereWayMap',
+  component: OnAMap,
+  decorators: [
+    (Story) => (
+      <div className="w-98.25 bg-surface-quaternary">
+        <Story />
+      </div>
+    ),
+  ],
+  parameters: { layout: 'fullscreen' },
+  args: { way: WAY },
+} satisfies Meta<typeof OnAMap>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Each tag beside its H, both within the map. */
+const tagsInside = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const map = canvas.getByTestId('marks-map').getBoundingClientRect();
+  await waitFor(() => expect(canvas.getAllByTestId('go-here-mark')).toHaveLength(4));
+  const board = canvas.getByText(/^Board: /).getBoundingClientRect();
+  const getOff = canvas.getByText(/^Get off: /).getBoundingClientRect();
+  for (const tag of [board, getOff]) {
+    await expect(tag.left).toBeGreaterThanOrEqual(map.left);
+    await expect(tag.right).toBeLessThanOrEqual(map.right);
+  }
+  return { board, getOff };
+};
+
+/** Boarded in the west: its tag to the right, the other to the left, as the frame draws them. */
+export const Eastward: Story = {
+  play: async ({ canvasElement }) => {
+    await tagsInside(canvasElement);
+    await expect(within(canvasElement).getByText('Board: Aurora Blvd – Cubao')).toBeVisible();
+  },
+};
+
+/** Boarded in the east: the tags turned about, still towards each other. */
+export const Westward: Story = {
+  args: {
+    way: {
+      ...WAY,
+      option: { ...WAY.option, boardAt: WAY.option.getOffAt, getOffAt: WAY.option.boardAt },
+      start: WAY.end,
+      end: WAY.start,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await tagsInside(canvasElement);
+  },
+};
+
+/** A long name is cut with "…": the card's step says it whole. */
+export const LongName: Story = {
+  args: {
+    way: {
+      ...WAY,
+      option: {
+        ...WAY.option,
+        boardAt: {
+          ...WAY.option.boardAt,
+          name: 'Polytechnic University of the Philippines Sta. Mesa Gate 2',
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await tagsInside(canvasElement);
+  },
+};

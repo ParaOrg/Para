@@ -1,6 +1,7 @@
 // A way's fare in Go here (src/features/routes/cards/option-fare.ts): the trip card's own rule, for
-// the ride between the two hintuans the way boards and gets off at, and the picks its trip opens
-// with, so the row and the trip never say two fares; and which ways are shown, by what title.
+// the ride between the two hintuans the way boards and gets off at, and the picks its
+// trip opens with; and which ways are shown, by what
+// title.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/option-fare-test.mjs
 import { after, before, mock, test } from 'node:test';
@@ -107,41 +108,35 @@ test('the ferry is free, and a ride no rule prices has no fare', () => {
   assert.equal(optionFare(way('p2p', NEAR, FAR), FULL, STOPS), undefined);
 });
 
-test("a way opens its trip with its two hintuans picked, an end of the route as that end's own row", () => {
-  const picks = (boardAt, getOffAt) => optionPicks(way('jeepney', boardAt, getOffAt), STOPS, null);
+test('a way opens its trip with its two hintuans picked, an end of the route as that end', () => {
+  const picks = (boardAt, getOffAt) => optionPicks(way('jeepney', boardAt, getOffAt), STOPS);
   assert.deepEqual(picks(NEAR, FAR), { startId: 'near', pickedId: 'far', endPicked: null });
   assert.deepEqual(picks(HEAD, FAR), { startId: null, pickedId: 'far', endPicked: null });
   assert.deepEqual(picks(NEAR, TAIL), { startId: 'near', pickedId: null, endPicked: 'to' });
 });
 
-test("another box of a place the trip has a row for is that row, and one of the End's place is the End", () => {
-  const stops = {
-    ...STOPS,
-    hotspots: [...HOTSPOTS, box('near2', 'Anonas', 1300), box('tail2', 'Antipolo', 10_300)],
-  };
-  const picks = (boardAt, getOffAt) => optionPicks(way('jeepney', boardAt, getOffAt), stops, null);
-  assert.deepEqual(picks(stops.hotspots[4], FAR), {
-    startId: 'near',
-    pickedId: 'far',
-    endPicked: null,
-  });
-  assert.deepEqual(picks(NEAR, stops.hotspots[5]), {
-    startId: 'near',
-    pickedId: null,
-    endPicked: 'to',
-  });
+test("another box of the End's place, on the way in to it, is priced to the End as its row is", () => {
+  const tail2 = box('tail2', 'Antipolo', 10_300);
+  const stops = { ...STOPS, hotspots: [...HOTSPOTS, tail2] };
+  assert.deepEqual(
+    optionFare(way('jeepney', NEAR, tail2), FULL, stops),
+    optionFare(way('jeepney', NEAR, TAIL), FULL, stops),
+  );
 });
 
-test('on a loop, boarding at the tip its trip will leave from is no pick: the fix decides which it is', () => {
-  const line = way('jeepney', FAR, NEAR);
-  const route = { ...line.direction.route, isLoop: true };
-  const loop = { ...line, direction: { ...line.direction, route } };
-  const stops = { hotspots: HOTSPOTS, hotspotsAlong: () => [HEAD, NEAR, FAR] };
-  const startFrom = (where) => optionPicks(loop, stops, where).startId;
-  assert.equal(startFrom({ at: at(7700), accuracyM: 20 }), null);
-  // Too vague a fix, or none, and the loop leaves from its first hintuan.
-  assert.equal(startFrom({ at: at(7700), accuracyM: 500 }), 'far');
-  assert.equal(startFrom(null), 'far');
+test("the Start's place, passed again further on, is priced by where it is passed, never as the Start", () => {
+  // 7 km along: the line leaves Cubao, passes Anonas, and passes Cubao once more.
+  const again = box('head2', 'Cubao', 5000);
+  const hotspots = [...HOTSPOTS, again];
+  const stops = { hotspots, hotspotsAlong: () => [NEAR, again, FAR] };
+  // 5.8 km from Anonas to it, and 2.7 on from it.
+  assert.equal(optionFare(way('jeepney', NEAR, again), FULL, stops).regular, '₱16–18');
+  assert.equal(optionFare(way('jeepney', again, FAR), FULL, stops).regular, '₱14');
+  // From the Start itself, 9.7 km as ever.
+  assert.equal(optionFare(way('jeepney', HEAD, FAR), FULL, stops).regular, '₱24–26');
+  const picks = (boardAt, getOffAt) => optionPicks(way('jeepney', boardAt, getOffAt), stops);
+  assert.deepEqual(picks(NEAR, again), { startId: 'near', pickedId: 'head2', endPicked: null });
+  assert.equal(picks(again, FAR).startId, 'head2');
 });
 
 test('the best five ways are shown, and More ways counts the rest', () => {

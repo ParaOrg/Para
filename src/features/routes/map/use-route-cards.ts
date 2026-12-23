@@ -45,6 +45,7 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
     isBesideCredits = false,
     isTripBeside = false,
     fromYou = null,
+    walks = null,
   }: RouteCardsOptions,
 ) {
   // A loop's trip leaves from where the commuter is, or the place it was opened from.
@@ -56,6 +57,7 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
   const camera = useCardCamera(map, saved, hotspots, cards, {
     tipId,
     letGoFromYou: fromYou?.letGo,
+    walks,
   });
   // A picked hintuan's ride flowing only as far as there; with no pick, a route near's split.
   const { startId } = camera.ride;

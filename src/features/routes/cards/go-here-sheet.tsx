@@ -1,21 +1,12 @@
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 
-import { retryingLazy } from '@/shared/lib/retrying-lazy';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
-import { retryingImport } from '@/shared/utils/retrying-import';
 
 import type { GoHereBodyProps } from './go-here-body';
+import { GoHereBody } from './go-here-lazy';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
 import { STILL_LOADING } from './still-loading';
 import { CrossIcon } from '../search/cross-icon';
-
-// What Go here says under its heading, with the options' search and their fares: a chunk of its
-// own, fetched on the first "Go here" and precached with the rest of the public page. The sheet is
-// up at once either way; a fetch that fails says so in it and is asked for again.
-const GoHereBody = retryingLazy(
-  () => retryingImport(() => import('./go-here-body'))().then((module) => module.GoHereBody),
-  STILL_LOADING,
-);
 
 /** How long the body may take before the sheet says it is slow: most come sooner, and say nothing. */
 const SLOW_AFTER_MS = 2000;

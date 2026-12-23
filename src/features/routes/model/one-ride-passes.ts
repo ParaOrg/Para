@@ -2,7 +2,7 @@ import { lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/
 
 import type { Hotspot } from './hotspots';
 import { placeKey } from './places';
-import { directionEndHotspots, isLoop, type Direction } from './routes';
+import { isLoop, type Direction } from './routes';
 import { stopPasses } from './skips-box';
 import { drawnFromTheEnd } from './timeline';
 
@@ -45,24 +45,24 @@ export function isTurnedRound(
 }
 
 /**
- * Whether a direction gives a ride from one hintuan to another, their order along it aside. Not
- * between two boxes of one place. Nor, as its timeline has it (timelineFor), from a box of the
- * place it ends at, or to one of the place it leaves: its line may pass either on the way, but the
- * trip has only the End's row and the Start's for them, and would open backwards.
+ * The last hintuan ridden past before the one at `to`, of the `stops` a direction makes in travel
+ * order; null with none between. The place got off at may have a box or two before it, which are no
+ * other hintuan; and where the last is the place boarded at, passed again, its name would say to get
+ * off right after boarding. A terminal is no hintuan on the way but on a loop, as on the timeline.
  */
-export function ridesBetween(
-  direction: Direction,
-  hotspotOf: ReadonlyMap<string, Hotspot>,
-): (from: Hotspot, to: Hotspot) => boolean {
-  const { fromHotspot, toHotspot } = directionEndHotspots(direction);
-  const placeOf = (id: string | null) => {
-    const box = isLoop(direction) ? undefined : hotspotOf.get(id ?? '');
-    return box ? placeKey(box) : null;
-  };
-  const [start, end] = [placeOf(fromHotspot), placeOf(toHotspot)];
-  const hasTwoEnds = start !== end;
-  return (from, to) => {
-    const [board, getOff] = [placeKey(from), placeKey(to)];
-    return board !== getOff && !(hasTwoEnds && (board === end || getOff === start));
-  };
+export function lastPassedBefore(
+  stops: readonly Hotspot[],
+  from: number,
+  to: number,
+  hasTip: boolean,
+): Hotspot | null {
+  const [board, getOff] = [placeKey(stops[from]), placeKey(stops[to])];
+  for (let back = 1; back < stops.length; back += 1) {
+    const i = (to - back + stops.length) % stops.length;
+    if (i === from) return null;
+    const isListed = hasTip || stops[i].kind !== 'terminal';
+    const place = placeKey(stops[i]);
+    if (isListed && place !== getOff) return place === board ? null : stops[i];
+  }
+  return null;
 }

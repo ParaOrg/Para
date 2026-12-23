@@ -6,13 +6,13 @@ import { GoHereSheet } from './go-here-sheet';
 import { EIGHT_WAYS, FAR_WAYS, LONG_WAY, NO_WAYS } from './go-here-story-data';
 import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
 
-const onOpenTrip = fn();
+const onOpenWay = fn();
 /** The sheet with the live region the page keeps for it, and a trip's way back over it. */
 function SheetOnMap({ page, isHidden, ...rest }: ComponentProps<typeof GoHereSheet>) {
   const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
   const [isTripOver, setIsTripOver] = useState(isHidden);
-  const handleOpenTrip: typeof page.onOpenTrip = (direction, picks) => {
-    page.onOpenTrip(direction, picks);
+  const handleOpenWay: typeof page.onOpenWay = (way) => {
+    page.onOpenWay(way);
     setIsTripOver(true);
   };
   return (
@@ -25,7 +25,7 @@ function SheetOnMap({ page, isHidden, ...rest }: ComponentProps<typeof GoHereShe
       )}
       <GoHereSheet
         {...rest}
-        page={{ ...page, onOpenTrip: handleOpenTrip }}
+        page={{ ...page, onOpenWay: handleOpenWay }}
         aloudAt={aloudAt}
         isHidden={isTripOver}
       />
@@ -47,7 +47,7 @@ const meta = {
   args: {
     place: STORY_PLACE,
     from: STORY_FROM,
-    page: { ...EIGHT_WAYS, onOpenTrip },
+    page: { ...EIGHT_WAYS, onOpenWay },
     aloudAt: null,
     isHidden: false,
     onClose: fn(),
@@ -88,11 +88,19 @@ export const FiveAndMoreWays: Story = {
     await expect(sheet.queryByRole('button', { name: /More ways/ })).toBeNull();
     await expect(sheet.getByRole('button', { name: /^Jeep · Cubao to Lawton/ })).toHaveFocus();
     await userEvent.click(first);
-    await expect(onOpenTrip).toHaveBeenCalledWith(EIGHT_WAYS.index.directions[0], {
-      startId: 'cubao-divisoria-board',
-      pickedId: 'cubao-divisoria-off',
-      endPicked: null,
-    });
+    await expect(onOpenWay).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Jeep · Cubao to Divisoria',
+        picks: {
+          startId: 'cubao-divisoria-board',
+          pickedId: 'cubao-divisoria-off',
+          endPicked: null,
+        },
+        start: STORY_FROM,
+        end: STORY_PLACE.at,
+        endName: STORY_PLACE.name,
+      }),
+    );
   },
 };
 
@@ -139,7 +147,7 @@ export const Swapped: Story = {
 
 /** Nothing within 600 m of both ends: longer walks, and a note that says so. */
 export const Widened: Story = {
-  args: { page: { ...FAR_WAYS, onOpenTrip } },
+  args: { page: { ...FAR_WAYS, onOpenWay } },
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     await expect(
@@ -151,7 +159,7 @@ export const Widened: Story = {
 
 /** The full lines still on their way: each fare blank, never a guess. */
 export const FaresLoading: Story = {
-  args: { page: { ...EIGHT_WAYS, onOpenTrip, loadLine: () => NEVER } },
+  args: { page: { ...EIGHT_WAYS, onOpenWay, loadLine: () => NEVER } },
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     await expect(await sheet.findAllByRole('listitem')).toHaveLength(5);
@@ -167,7 +175,7 @@ export const AFareFailed: Story = {
   args: {
     page: {
       ...EIGHT_WAYS,
-      onOpenTrip,
+      onOpenWay,
       loadLine: (id) =>
         id === 'cubao-divisoria' ? Promise.reject(new Error('offline')) : EIGHT_WAYS.loadLine(id),
     },
@@ -177,20 +185,20 @@ export const AFareFailed: Story = {
     await waitFor(() => expect(sheet.getAllByText(/^₱/)).toHaveLength(3));
     const failed = sheet.getByRole('button', { name: /^Jeep · Cubao to Divisoria/ });
     await expect(failed).not.toHaveTextContent('₱');
-    onOpenTrip.mockClear();
+    onOpenWay.mockClear();
     await userEvent.click(failed);
-    await expect(onOpenTrip).toHaveBeenCalledOnce();
+    await expect(onOpenWay).toHaveBeenCalledOnce();
   },
 };
 
 /** The commuter who picked Discounted on a trip's fare sees that fare here too. */
 export const Discounted: Story = {
-  args: { page: { ...EIGHT_WAYS, onOpenTrip, isDiscounted: true } },
+  args: { page: { ...EIGHT_WAYS, onOpenWay, isDiscounted: true } },
 };
 
 /** No single ride: the Para places nearest, and one tapped is planned to instead. */
 export const None: Story = {
-  args: { page: { ...NO_WAYS, onOpenTrip } },
+  args: { page: { ...NO_WAYS, onOpenWay } },
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     await expect(
@@ -211,7 +219,7 @@ export const None: Story = {
 export const LongNames: Story = {
   args: {
     place: { ...STORY_PLACE, name: 'Polytechnic University of the Philippines Sta. Mesa Gate 2' },
-    page: { ...LONG_WAY, onOpenTrip },
+    page: { ...LONG_WAY, onOpenWay },
   },
 };
 

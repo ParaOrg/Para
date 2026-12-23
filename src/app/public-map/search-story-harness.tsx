@@ -14,6 +14,7 @@ import { SearchPanel } from './search-panel';
 import { SearchResultsPart } from './search-results-part';
 import { firstCardSearch } from './search-sheet-head';
 import { searchPanelTop, sheetTopUnderSearch } from './sheet-top-under-search';
+import { tripSheet } from './trip-back-room';
 import { useSearchField } from './use-search-field';
 import { useSearchPick } from './use-search-pick';
 
@@ -30,12 +31,16 @@ const DIRECTIONS = NEARBY_STORY_PLACES.flatMap((place) => [...place.directions])
 /** The search's raised height on a story's map, 852 high (raisedSnapOn). */
 const RAISED = 1 - 56 / 852;
 const NOTHING = () => undefined;
+/** Go here over the stories' routes, which go nowhere near: no way there, so no trip to open. */
 const GO_HERE = {
-  index: { directions: DIRECTIONS, hotspots: HOTSPOTS, links: LINKS },
-  hotspotsAlong: () => [],
-  loadLine: () => Promise.resolve(null),
-  isDiscounted: false,
-  whereNow: () => null,
+  page: {
+    index: { directions: DIRECTIONS, hotspots: HOTSPOTS, links: LINKS },
+    hotspotsAlong: () => [],
+    loadLine: () => Promise.resolve(null),
+    isDiscounted: false,
+    onOpenWay: NOTHING,
+  },
+  trip: { sheet: tripSheet(false, false), onBack: NOTHING, onClose: NOTHING, onShown: NOTHING },
 };
 
 interface SearchStoryProps {
@@ -131,10 +136,7 @@ export function SearchStory({
             onPickRoute(routeId);
           }}
           onCloseCards={NOTHING}
-          goHere={{
-            onOpen: whereAt ? () => handleGoHere(whereAt) : undefined,
-            page: { ...GO_HERE, onOpenTrip: NOTHING },
-          }}
+          goHere={{ ...GO_HERE, onOpen: whereAt ? () => handleGoHere(whereAt) : undefined }}
           isUnderUpdate={isUnderUpdate}
           search={search}
         />

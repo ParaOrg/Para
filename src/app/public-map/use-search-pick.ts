@@ -1,5 +1,6 @@
 import { useRef, useState, type RefObject } from 'react';
 
+import type { GoHereWay } from '@/features/routes/cards/go-here-steps';
 import type { SearchRow } from '@/features/routes/search/search-rows';
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -22,9 +23,9 @@ export interface SearchPick {
   openGoHere: (from: LngLat, onClose: () => void) => void;
   /** Go here closed: the place's card again, as it was left. */
   closeGoHere: () => void;
-  /** A way in Go here opened its trip, over the list, which waits behind it. */
-  isTripOver: boolean;
-  setIsTripOver: (isOver: boolean) => void;
+  /** The way in Go here whose trip is open over the list, which waits behind it; null with none. */
+  way: GoHereWay | null;
+  setWay: (way: GoHereWay | null) => void;
   /** The card let go, the map left as it is: another card opens, or the empty map is tapped. */
   letGo: () => void;
   /** ✕, Escape or Back: the card closed and the results it was picked from shown again. */
@@ -41,12 +42,12 @@ export interface SearchPick {
 export function useSearchPick(): SearchPick {
   const [picked, setPicked] = useState<PickedPlace | null>(null);
   const [goHere, setGoHere] = useState<{ from: LngLat; onClose: () => void } | null>(null);
-  const [isTripOver, setIsTripOver] = useState(false);
+  const [way, setWay] = useState<GoHereWay | null>(null);
   const showResultsRef = useRef<((isFromKeyboard: boolean) => void) | null>(null);
   const show = (place: PickedPlace | null) => {
     setPicked(place);
     setGoHere(null);
-    setIsTripOver(false);
+    setWay(null);
   };
   return {
     picked,
@@ -56,9 +57,10 @@ export function useSearchPick(): SearchPick {
     closeGoHere: () => {
       goHere?.onClose();
       setGoHere(null);
+      setWay(null);
     },
-    isTripOver,
-    setIsTripOver,
+    way,
+    setWay,
     letGo: () => show(null),
     back: (isFromKeyboard = false) => {
       show(null);

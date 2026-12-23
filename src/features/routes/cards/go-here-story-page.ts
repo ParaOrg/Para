@@ -100,7 +100,7 @@ function ride({ id, mode, from, to, board, getOff, walks, signboard, line }: Sto
 }
 
 /** What the page gives Go here, over these rides: their lines read at once. */
-export function pageOf(rides: readonly StoryRide[]): Omit<GoHerePage, 'onOpenTrip'> {
+export function pageOf(rides: readonly StoryRide[]): Omit<GoHerePage, 'onOpenWay'> {
   const built = rides.map(ride);
   const directions = built.map(({ direction }) => direction);
   const hotspots = built.flatMap((one) => one.hotspots);
@@ -120,6 +120,5 @@ export function pageOf(rides: readonly StoryRide[]): Omit<GoHerePage, 'onOpenTri
       );
     },
     isDiscounted: false,
-    whereNow: () => ({ at: STORY_FROM, accuracyM: 20 }),
   };
 }

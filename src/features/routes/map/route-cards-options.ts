@@ -1,5 +1,7 @@
 import type { RefObject } from 'react';
 
+import type { LngLat } from '@/shared/utils/geo';
+
 import type { Ridden } from './use-ride-to';
 import type { Hush } from '../cards/use-back-closes-cards';
 import type { CommuterWhere } from '../model/loop-tip';
@@ -56,4 +58,9 @@ export interface RouteCardsOptions {
    * other way. Default none: the studio has no Routes near, and carries none of its code.
    */
   fromYou?: { ridden: Ridden | null; letGo: () => void } | null;
+  /**
+   * The walks at either end of the open trip's ride (Go here's): its overview takes them in with
+   * the ride, and its picks, made as it opens, glide the camera nowhere. Default none.
+   */
+  walks?: readonly (readonly LngLat[])[] | null;
 }

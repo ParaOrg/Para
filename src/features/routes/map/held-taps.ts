@@ -10,8 +10,8 @@ const held = new WeakMap<MapLibreMap, TapHold>();
 
 /**
  * How `map`'s taps are held, undefined when they are not: the public map drops them while a trip
- * is open, and takes each as the empty map's while the trip waits behind a place's card
- * (useOthersHidden). Its lines and its hotspots then let a tap by, and no hand shows over them. The
+ * is open, and takes each as the empty map's while a card is one step over another: a place's with
+ * a trip waiting behind it, or Go here over its place's (useOthersHidden). Its lines and its hotspots then let a tap by, and no hand shows over them. The
  * marks drawn over the map (a hintuan on the trip, an end's name) are buttons of their own and
  * still answer.
  */

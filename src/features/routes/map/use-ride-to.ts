@@ -59,6 +59,8 @@ export function useRideTo(
      * to. A ride round a loop is measured from it, and its ends are the tip.
      */
     tipId?: string | null;
+    /** The page's own camera takes the trip in, its picks with it: no glide to a pick. */
+    isTakenIn?: boolean;
   } = {},
 ) {
   const picks = useRidePicks(selected);
@@ -207,7 +209,7 @@ export function useRideTo(
   // glide's effect, which reads it in the same commit.
   const isRideFramed = useRef(false);
   useEffect(() => {
-    isRideFramed.current = liveStart !== null && span !== null;
+    isRideFramed.current = !!opts.isTakenIn || (liveStart !== null && span !== null);
   });
   useEffect(() => {
     if (!map || !cut || carried.current === cut.endHotspotId || isRideFramed.current) return;

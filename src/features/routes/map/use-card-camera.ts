@@ -74,6 +74,8 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
     tipId?: string | null;
     /** A route near's trip let go (useFromYou's `letGo`): a trip opened any other way has no walk. */
     letGoFromYou?: () => void;
+    /** The walks at either end of the open trip's ride (RouteCardsOptions). */
+    walks?: readonly (readonly LngLat[])[] | null;
   } = {},
 ) {
   // The map the overviews and the camera kept from before move: none with
@@ -90,6 +92,7 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
   const ride = useRideTo(map, saved.selected, hotspots.hotspots, {
     onGlide: () => cards.clearOf(tripDock)(),
     tipId: opts.tipId ?? null,
+    isTakenIn: !!opts.walks,
   });
   // The page, and the card's sheet on show in it, for what the camera keeps clear of.
   const root = useRef<HTMLDivElement>(null);
@@ -110,6 +113,11 @@ export function useCardCamera<V extends Direction, S extends Hotspot>(
   const takeInTheRide = () => setEndPicks((n) => n + 1);
   // What the Overview button frames: a trip's route or ride, a picked card's routes (framedBy).
   const framed = (): Framed => {
+    if (saved.selected && opts.walks) {
+      const isWhole = ride.startId === null && ride.pickedId === null;
+      const wayLine = ride.ridden?.line ?? (isWhole ? directionLine(saved.selected) : []);
+      return { lines: [wayLine, ...opts.walks] };
+    }
     const ids = saved.highlight && new Set(saved.highlight.ids);
     const picked = ids && saved.directions.filter((v) => ids.has(v.id));
     return framedBy(
