@@ -12,7 +12,7 @@ import {
 } from '../api/consent-requests';
 import { uploadsOf } from '../api/contribution-requests';
 import { withinTime } from '../api/within-time';
-import { hasOpenRideOf, markRidesDeleted, noteSentRides } from '../storage/sent-rides';
+import { hasOpenRideOf, markRidesDeleted, noteSentRides, ridesOf } from '../storage/sent-rides';
 
 /**
  * Why a change to the consent was not even asked of Para, so nothing changed:
@@ -57,7 +57,8 @@ function changeOnPara<T>(
  */
 async function noteRidesOnPara(session: AccountSession): Promise<void> {
   try {
-    await noteSentRides(session.accountId, await uploadsOf(session));
+    const ids = (await ridesOf(session.accountId)).map(({ id }) => id);
+    await noteSentRides(session.accountId, await uploadsOf(session, ids));
   } catch (error) {
     console.warn('The rides on Para could not be noted before they were deleted.', error);
   }
@@ -106,9 +107,9 @@ export async function deleteSentRides(accountId: string): Promise<void> {
 }
 
 /**
- * Changes the free choices in `change`, a yes still waiting on the phone first. The other one stays
- * as Para holds it, whatever the screen still shows: a no given on another phone is never undone
- * from here. Throws as the others do.
+ * Changes the free choices in `change`, a yes still waiting on the phone first. The other one is not
+ * sent, so it stays as Para holds it by then: a no given on another phone is never undone from here.
+ * Throws as the others do.
  */
 export async function changeChoices(
   accountId: string,
@@ -119,8 +120,7 @@ export async function changeChoices(
     if (standing === null) throw new AccountError('not-accepting', 'No agreement to change.');
     // Withdrawn meanwhile on another phone: that is the answer to show, and there is no choice left.
     if (standing.withdrawnAt !== null) return standing;
-    const { maySell, mayTrain } = standing;
-    return setConsentChoices(session, { maySell, mayTrain, ...change }, signal);
+    return setConsentChoices(session, change, signal);
   });
   followRecord(accountId, CONSENT_VERSION, record);
   return record;

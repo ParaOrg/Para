@@ -74,7 +74,15 @@ function changeAnswer(fake, name, args, userId) {
   if (name === 'set_consent_choices') {
     if (last?.withdrawn_at) return failure('P0001', 'consent_withdrawn: agree again first');
     if (!last) return failure('P0001', 'no_consent: agree first');
-    return add({ ...last, id: last.id + 1, may_sell: args.may_sell, may_train: args.may_train });
+    // One left out, or null, stays as it is.
+    const [may_sell, may_train] = [
+      args.may_sell ?? last.may_sell,
+      args.may_train ?? last.may_train,
+    ];
+    if (may_sell === last.may_sell && may_train === last.may_train) {
+      return { status: 200, body: last };
+    }
+    return add({ ...last, id: last.id + 1, may_sell, may_train });
   }
   let gone = 0;
   if (name === 'delete_my_rides' || args.delete_rides) {

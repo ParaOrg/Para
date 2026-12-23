@@ -107,10 +107,13 @@ export async function giveConsent(
   return recordAnswer(result, accountId);
 }
 
-/** Records the two free choices, each on or off, for an account that has agreed. Throws AccountError. */
+/**
+ * Turns the free choices in `change` on or off for an account that has agreed. Para keeps the one
+ * left out as it has it. Throws AccountError.
+ */
 export async function setConsentChoices(
   session: AccountSession,
-  { maySell, mayTrain }: ConsentChoices,
+  { maySell, mayTrain }: Partial<ConsentChoices>,
   signal: AbortSignal,
 ): Promise<ConsentRecord> {
   const asked = { may_sell: maySell, may_train: mayTrain };
