@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { storedAccount } from './account';
 import { confirmSignUp } from './confirm-sign-up';
 import { keepPendingEmail } from './pending-sign-up';
+import { accountAfterFailedSignUp } from './sign-up';
 import { useSessionWriter } from './use-session-writer';
 
 /**
@@ -15,9 +16,9 @@ export function useConfirmSignUpMutation() {
   return useMutation({
     mutationFn: confirmSignUp,
     onSuccess: () => keepPendingEmail(null),
-    onError: () => {
-      const stored = storedAccount();
-      if (stored) write({ ...stored, hasProfile: false });
+    onError: (_error, { pending }) => {
+      const account = accountAfterFailedSignUp(storedAccount(), pending.email);
+      if (account) write(account);
     },
     networkMode: 'always',
   });

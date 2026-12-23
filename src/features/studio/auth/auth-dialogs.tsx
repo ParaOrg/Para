@@ -12,7 +12,7 @@ import { SignIn } from './sign-in';
 export function AuthDialogs({
   signingIn,
   onSignInDismiss,
-  resetting,
+  resettingFor,
   isInvite = false,
   onResetDone,
   changingPasswordFor,
@@ -20,7 +20,8 @@ export function AuthDialogs({
 }: {
   signingIn: boolean;
   onSignInDismiss: () => void;
-  resetting: boolean;
+  /** The account a reset link or an invite signed in, while its password is being set. */
+  resettingFor: string | null;
   /** The link being finished was an invite: the account's first password. */
   isInvite?: boolean;
   onResetDone: () => void;
@@ -32,7 +33,9 @@ export function AuthDialogs({
     <>
       {signingIn && <SignIn onDismiss={onSignInDismiss} />}
 
-      {resetting && <ResetPassword onDone={onResetDone} isInvite={isInvite} />}
+      {resettingFor && (
+        <ResetPassword accountId={resettingFor} onDone={onResetDone} isInvite={isInvite} />
+      )}
 
       {changingPasswordFor && (
         <ChangePassword email={changingPasswordFor} onDone={onPasswordDone} />
