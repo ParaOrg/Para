@@ -80,18 +80,17 @@ export function isNotSent(status: UploadStatus): boolean {
 }
 
 /**
- * Whether an upload this identity made is gone from Para: `there` holds the ids Para had left when
- * asked at `askedAt`. One that arrived since is not in them, and is not gone.
+ * Whether an upload this identity made is gone from Para: `there` holds the ids Para still has.
+ * The recording is as the phone had it before Para was asked, so one that arrived since is not told
+ * as gone. Never by the time it was sent: a phone's clock may have been put back.
  */
 export function isGoneFromPara(
   recording: Recording,
   identity: string,
   there: ReadonlySet<string>,
-  askedAt: number,
 ): boolean {
   const mark = recording.upload;
-  const isUpload = mark?.state === 'uploaded' && mark.by === identity && mark.at < askedAt;
-  return isUpload && !there.has(recording.id);
+  return mark?.state === 'uploaded' && mark.by === identity && !there.has(recording.id);
 }
 
 type RemovedMark = Extract<Recording['upload'], { state: 'removed' }>;

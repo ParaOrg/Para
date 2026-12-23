@@ -12,16 +12,15 @@ type RemovedStatus = Omit<ReturnType<typeof removedMarkOf>, 'at'>;
  * deleted, here or on another phone, and it cannot. Answers with those, by id.
  */
 export async function checkUploads(): Promise<ReadonlyMap<string, RemovedStatus>> {
-  const askedAt = Date.now();
   const session = await currentSession();
   if (!session) return new Map();
   const { accountId } = session;
-  // Only what was asked about can be missing from the answer.
+  // Read before asking: only what was asked about can be missing from the answer.
   const asked = await ridesOf(accountId);
   const ids = asked.map(({ id }) => id);
   const there = await uploadsOf(session, ids);
   await noteSentRides(accountId, there);
-  const gone = asked.filter((recording) => isGoneFromPara(recording, accountId, there, askedAt));
+  const gone = asked.filter((recording) => isGoneFromPara(recording, accountId, there));
   const withdrawnAt = gone.length > 0 ? await lastWithdrawal(accountId) : null;
   const marked = new Map<string, RemovedStatus>();
   for (const recording of gone) {

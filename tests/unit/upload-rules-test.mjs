@@ -140,12 +140,11 @@ test('not sent: those still to go, and those held back as made before the curren
 
 test('an upload is gone from Para only when this identity made it and Para no longer has it', () => {
   const mine = current({ state: 'uploaded', at: 5, by: 'me' });
-  assert.equal(isGoneFromPara(mine, 'me', new Set(), 6), true);
-  assert.equal(isGoneFromPara(mine, 'me', new Set(), 5), false, 'it arrived as Para was asked');
-  assert.equal(isGoneFromPara(mine, 'me', new Set(['ride-1']), 6), false);
-  assert.equal(isGoneFromPara(mine, 'someone-else', new Set(), 6), false);
-  assert.equal(isGoneFromPara(current(), 'me', new Set(), 6), false);
-  assert.equal(isGoneFromPara(current({ state: 'removed', at: 5 }), 'me', new Set(), 6), false);
+  assert.equal(isGoneFromPara(mine, 'me', new Set()), true);
+  assert.equal(isGoneFromPara(mine, 'me', new Set(['ride-1'])), false);
+  assert.equal(isGoneFromPara(mine, 'someone-else', new Set()), false);
+  assert.equal(isGoneFromPara(current(), 'me', new Set()), false);
+  assert.equal(isGoneFromPara(current({ state: 'removed', at: 5 }), 'me', new Set()), false);
 });
 
 test('an upload gone from Para is its person’s own deletion if sent before they withdrew', () => {
