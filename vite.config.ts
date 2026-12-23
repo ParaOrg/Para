@@ -277,7 +277,8 @@ export default defineConfig({
             //    editor's own route names and rows (route-names.ts,
             //    direction-row-schema.ts) or the rounding and thinning a save
             //    and the publish do (line-precision.ts): only the studio and
-            //    the contributor page's upload load them. A
+            //    the contributor page's upload load them. Nor how a walk is said
+            //    (walk-words.ts): place search and Go here, both lazy, say it. A
             //    module lands in `shared` when two chunks import it, whichever
             //    pages they are.
             //  - contribute-core: the contributor page's client and its two error

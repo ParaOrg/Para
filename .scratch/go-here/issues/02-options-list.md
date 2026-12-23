@@ -1,6 +1,6 @@
 # 02: The options list
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/go-here-02-options
 Type: task
 Blocked by: 01 (built), commuter search 08 (the place card's "Go here"). Open questions 1, 8 and 9 in `../../commuter-search/README.md`, recommended answers assumed.
 Design: frames 8, 8b and 10 (Figma `5385:2707`, [open](https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/Para-Po?node-id=5385-2707)); the parts `FromToBox` and `GoHereOption`.
@@ -73,3 +73,10 @@ Design: frames 8, 8b and 10 (Figma `5385:2707`, [open](https://www.figma.com/des
 ## Comments
 
 2026-12-21: rewritten from the owner's approved Figma (frames 8, 8b, 10). The fare part of ticket 01 is built here.
+
+2026-12-23: built. Where the frames and the ticket were silent:
+- With location off the place's card has no "Go here" until ticket 10.
+- The sheet opens at once at the raised height; its search, list and fares are the lazy chunk, behind "Still loading — your connection seems slow".
+- A way opens its trip over the list; the trip's Back returns to the list as it was left, and ✕ or Back from the list to the place's card.
+- Swapped with no ride, the words turn round: "from {place} to here", "tap one to plan from it instead".
+- No direction on the published map has signboard text yet, so no row shows a "Signboard" line; a bus, a UV or an e-jeepney has no fare rule, so its fare stays blank.

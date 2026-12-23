@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { GoHereOption } from './go-here-option';
-import { EIGHT_WAYS, LONG_WAY, STORY_FROM, STORY_PLACE } from './go-here-story-data';
+import { EIGHT_WAYS, LONG_WAY } from './go-here-story-data';
+import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
 import { oneRideOptions, type OneRideOption } from '../model/one-ride-options';
 import type { Direction } from '../model/routes';
 

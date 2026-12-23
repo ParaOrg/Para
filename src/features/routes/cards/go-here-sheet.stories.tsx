@@ -2,14 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { GoHereSheet } from './go-here-sheet';
-import {
-  EIGHT_WAYS,
-  FAR_WAYS,
-  LONG_WAY,
-  NO_WAYS,
-  STORY_FROM,
-  STORY_PLACE,
-} from './go-here-story-data';
+import { EIGHT_WAYS, FAR_WAYS, LONG_WAY, NO_WAYS } from './go-here-story-data';
+import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
 
 const onOpenTrip = fn();
 const NEVER = new Promise<never>(() => undefined);
@@ -105,7 +99,10 @@ export const FaresLoading: Story = {
   },
 };
 
-/** One full line that failed: its row has no fare, and still opens its trip. */
+/**
+ * One full line that failed: its row has no fare, and still opens its trip. Nor has the bus's row:
+ * Para has no fare rule for a bus.
+ */
 export const AFareFailed: Story = {
   args: {
     page: {
@@ -117,7 +114,7 @@ export const AFareFailed: Story = {
   },
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
-    await waitFor(() => expect(sheet.getAllByText(/^₱\d+$/)).toHaveLength(4));
+    await waitFor(() => expect(sheet.getAllByText(/^₱/)).toHaveLength(3));
     const failed = sheet.getByRole('button', { name: /^Jeep · Cubao to Divisoria/ });
     await expect(failed).not.toHaveTextContent('₱');
     onOpenTrip.mockClear();

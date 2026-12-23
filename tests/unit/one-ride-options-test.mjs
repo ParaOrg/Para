@@ -78,6 +78,25 @@ test('two hintuans of one direction near the start: the pair with the least walk
   assert.equal(result.options[0].boardAt.id, 'B');
 });
 
+test('a train line and the EDSA Carousel are one ride each, their stations the hintuans', () => {
+  const { hotspots } = line();
+  const directions = ['lrt', 'busway'].map((mode) => {
+    const one = direction(mode, mode, [0, 1000, 2000]);
+    return { ...one, route: { ...one.route, mode } };
+  });
+  const links = directions.flatMap(({ id }) =>
+    hotspots.map((station, sequence) => link(id, station.id, sequence)),
+  );
+  const { options } = oneRideOptions(at(50), at(1950), { directions, hotspots, links });
+  assert.deepEqual(
+    options.map(({ direction: { id }, boardAt, getOffAt }) => [id, boardAt.id, getOffAt.id]),
+    [
+      ['busway', 'A', 'C'],
+      ['lrt', 'A', 'C'],
+    ],
+  );
+});
+
 test('options are ranked by total walk, then ride length, then name', () => {
   const index = {
     directions: [
