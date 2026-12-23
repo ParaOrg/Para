@@ -64,7 +64,10 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Three steps in a list, the walks said in words, and the fare its row had; ✕ closes Go here. */
+/**
+ * Three steps in a list, the walks said in words, and the fare its row had. ✕ closes Go here;
+ * "Other routes for this ride" goes back to its list, as Escape does.
+ */
 export const JeepTrip: Story = {
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
@@ -85,8 +88,11 @@ export const JeepTrip: Story = {
     await expect(args.onShown).toHaveBeenCalledOnce();
     await userEvent.click(canvas.getByRole('button', { name: 'Close Go here' }));
     await expect(args.onClose).toHaveBeenCalledOnce();
-    await userEvent.keyboard('{Escape}');
+    await userEvent.click(canvas.getByRole('button', { name: 'Other routes for this ride' }));
     await expect(args.onBack).toHaveBeenCalledOnce();
+    await userEvent.keyboard('{Escape}');
+    await expect(args.onBack).toHaveBeenCalledTimes(2);
+    await expect(args.onClose).toHaveBeenCalledOnce();
   },
 };
 

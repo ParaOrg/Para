@@ -2,6 +2,7 @@ import { useEffect, type Ref } from 'react';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
+import { GoHereActionRow } from './go-here-action-row';
 import { GoHereStepList } from './go-here-step-list';
 import { goHereSteps, type GoHereWay } from './go-here-steps';
 import { OpenInMapsLink } from './open-in-maps-link';
@@ -26,7 +27,7 @@ export interface GoHereTripProps {
   height?: SheetHeight;
   /** The dock the card sits in, for the map to keep clear of it. */
   dockRef?: Ref<HTMLDivElement>;
-  /** Escape: back to the list, as the back button and the phone's Back go. */
+  /** "Other routes for this ride" and Escape: back to the list, as the back button and Back go. */
   onBack: () => void;
   /** ✕: Go here closed too, back to the place's card. */
   onClose: () => void;
@@ -36,9 +37,10 @@ export interface GoHereTripProps {
 
 /**
  * A way of Go here's, opened (Figma frame 11, 5392:3705): what it is, its signboard and fare, and
- * the three steps there, with the walk to board handed to the phone's own maps app. The signboard
- * is left out where Para has none, the fare until the full line is read, and for good where it
- * cannot be. A phone's sheet; from `@float:` docked as every trip is.
+ * the three steps there, with the walk to board handed to the phone's own maps app, and the way
+ * back to the other ways. The signboard is left out where Para has none, the fare until the full
+ * line is read, and for good where it cannot be. A phone's sheet; from `@float:` docked as every
+ * trip is.
  */
 export function GoHereTrip({
   way,
@@ -110,6 +112,7 @@ export function GoHereTrip({
             toName={hotspotLabel(boardAt)}
           />
         </div>
+        <GoHereActionRow label="Other routes for this ride" onPress={onBack} />
       </div>
     </BottomSheet>
   );

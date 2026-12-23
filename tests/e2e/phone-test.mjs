@@ -6943,10 +6943,11 @@ if (runsPart(2) && isPlaceSearchShown) {
   }
 
   // ------------------------------- 6f. Go here: every one-ride way to a place
-  // "Go here" on a place's card (go-here, tickets 02, 10 and 11), to Paaralan on a made-up map with
+  // "Go here" on a place's card (go-here, tickets 02, 03, 10 and 11), to Paaralan on a made-up map with
   // six ways there from Bayan and one back (serveWaysMap). First with location off: the ask, a start
   // picked, a reload, location turned on. Then from a pretend GPS at Bayan: the best five,
-  // the rest behind More ways, ⇅, a way's trip and its ways back, ✕ and Back to the card, a reload;
+  // the rest behind More ways, ⇅, a way's trip and its ways back, its other routes, ✕ and Back to
+  // the card, a reload;
   // then a landmark no ride goes near, and a place one ride does go to, offered in its stead.
   {
     const context = page.context();
@@ -7154,6 +7155,23 @@ if (runsPart(2) && isPlaceSearchShown) {
         (await placePin.count()) === 1 &&
         (await until(walksDrawn, (found) => found.length === 0, 3000)).length === 0,
       `${await sheet.count()} list(s), ${await marks.count()} mark(s)`,
+    );
+    // The same way again, from the whole list: More ways is still open once back.
+    await buttonTap(more, async () => (await more.count()) === 0);
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
+    // Its last rows stand near the screen's foot: pulled up, they are in a finger's reach.
+    const wayHead = await wayCard.boundingBox();
+    if (wayHead) await fingerPan(wayHead.x + 24, wayHead.y + 24, 0, -160);
+    await cardsSettled(page).catch(() => {});
+    await buttonTap(
+      wayCard.getByRole('button', { name: 'Other routes for this ride' }),
+      async () => (await wayTrip.count()) === 0,
+    );
+    const listAgain = await wayTexts();
+    check(
+      '  Other routes for this ride goes back to the same list, all six, the focus on that way',
+      inOrder(listAgain, 6) && (await until(() => isFocused(wayRow), Boolean, 3000)),
+      JSON.stringify(listAgain),
     );
     await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
     await buttonTap(
