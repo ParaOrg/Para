@@ -64,6 +64,12 @@ const CASES = [
   },
   { name: 'held', status: { state: 'held' }, card: ['quiet', 'Only on this phone'], toast: KEPT },
   {
+    name: 'held until its account agrees',
+    status: { state: 'held', needsConsent: true },
+    card: ['quiet', 'Waits until you agree'],
+    toast: 'Kept on this phone. It sends once you agree to recording.',
+  },
+  {
     name: 'unavailable',
     status: { state: 'unavailable' },
     card: ['quiet', 'Only on this phone'],

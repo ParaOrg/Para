@@ -1,4 +1,4 @@
-import { Activity, Suspense, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { Activity, Suspense, useRef, useState, type ComponentProps } from 'react';
 
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 import { ErrorBoundary } from '@/shared/ui/error-boundary';
@@ -6,9 +6,11 @@ import { ErrorBoundary } from '@/shared/ui/error-boundary';
 import { canUpload } from './api/contribute-config';
 import { OPENABLE_SCREENS_ATTR, YOUR_RECORDINGS_ATTR } from './common/data-attributes';
 import { useLatch } from './common/use-latch';
+import { useConsentView } from './consent/use-consent-view';
 import { FlagStopMark } from './flag-stop-mark';
 import {
   AccountGate,
+  ConsentStep,
   MapDataSourceView,
   PageToasts,
   PermissionsOnboarding,
@@ -33,6 +35,7 @@ import { SCREENS } from './navigation/screen-routes';
 import { useAndroidBack } from './navigation/use-android-back';
 import { useReturnFocus } from './navigation/use-return-focus';
 import { useRideView, useScreenView } from './navigation/use-screen-view';
+import { useStaleScreens } from './navigation/use-stale-screens';
 import { pageLayout, pageScreens } from './page-layout';
 import { accountChunk, historyChunk, warmScreen } from './screen-loaders';
 import { ReadyScreen } from './screens/ready-screen';
@@ -85,7 +88,7 @@ interface ContributePageProps {
  * recording is. The recording itself is the RecorderHost's, around the page.
  */
 export function ContributePage({ locator }: ContributePageProps) {
-  const { recording, accountGate, uploads, earlierQuestion } = useRecorderHost();
+  const { recording, accountGate, agreement, uploads, earlierQuestion } = useRecorderHost();
   const isSignedIn = accountGate === 'ready';
   const track = useRecordingTrack(
     recording.kept,
@@ -120,10 +123,16 @@ export function ContributePage({ locator }: ContributePageProps) {
   });
   // Account is a tab, History inside it; a build with no accounts has History as the tab.
   const hasAccount = canUpload();
+  const consent = useConsentView({
+    state: agreement.state,
+    isSignedIn,
+    isAway: history.isOpen || ride.rideId !== null || profile.isOpen,
+  });
   const screens = pageScreens({
     phase,
     accountGate,
     hasAccount,
+    consent: consent.view,
     isPermissionsPending,
     isHistoryOpen: history.isOpen,
     isRideDetailOpen: ride.rideId !== null,
@@ -164,34 +173,13 @@ export function ContributePage({ locator }: ContributePageProps) {
   const { fetchAhead: fetchStartMorph, startWithMorph } = useStartMorph();
   useScreenWarmup(phase, fetchStartMorph);
 
-  // A stale #history (a reload mid-recording, or before signing in) must not open History later,
-  // when a save returns to Record or the account signs in. The account is unknown until it has
-  // loaded; closing then would shut History on every reload.
-  useEffect(() => {
-    if (accountGate === 'loading') return;
-    if (history.isOpen && (!isSignedIn || (phase !== 'loading' && phase !== 'ready'))) {
-      history.close();
-    }
-  }, [accountGate, phase, isSignedIn, history]);
-
-  // A ride's address, as #history's: a stale one must not open the ride later.
-  useEffect(() => {
-    if (accountGate === 'loading') return;
-    if (ride.rideId !== null && (!isSignedIn || (phase !== 'loading' && phase !== 'ready'))) {
-      ride.replaceWith(SCREENS.record.hash);
-    }
-  }, [accountGate, phase, isSignedIn, ride]);
-
-  // Signing out, or leaving Ready, must not leave #profile or a screen inside Account settings to
-  // reopen Account after the next sign-in.
-  useEffect(() => {
-    const isUsable = accountGate === 'ready' && (phase === 'loading' || phase === 'ready');
-    if (isUsable || accountGate === 'loading') return;
-    if (profile.isOpen) profile.close();
-    if (settings.isOpen) settings.close();
-    if (changePassword.isOpen) changePassword.close();
-    if (deleteAccount.isOpen) deleteAccount.close();
-  }, [phase, accountGate, profile, settings, changePassword, deleteAccount]);
+  useStaleScreens({
+    accountGate,
+    phase,
+    history,
+    ride,
+    account: [profile, settings, changePassword, deleteAccount],
+  });
 
   const handleOpenHistory = () => {
     setOpenedTab('history');
@@ -253,7 +241,7 @@ export function ContributePage({ locator }: ContributePageProps) {
           ride={shownRideId && shownRideTrail ? { id: shownRideId, trail: shownRideTrail } : null}
           isRecording={layout.isRecordingShown}
           isFrosted={phase === 'paused'}
-          locator={locator}
+          locator={layout.hasLocator ? locator : undefined}
           onMapNote={notices.handleMapNote}
           areCreditsShown={!layout.hasCreditsButton}
           isCovered={layout.isMapCovered}
@@ -298,6 +286,18 @@ export function ContributePage({ locator }: ContributePageProps) {
           {layout.isPermissionsShown && PermissionsOnboarding && (
             <Suspense fallback={<div className="absolute inset-0 z-40 bg-surface" />}>
               <PermissionsOnboarding onDone={() => setIsPermissionsPending(false)} />
+            </Suspense>
+          )}
+          {layout.consentShown && layout.consentShown !== 'checking' && (
+            <Suspense fallback={null}>
+              <ConsentStep
+                view={layout.consentShown}
+                recordings={recording.saved}
+                statusOf={uploads.statusOf}
+                onAgree={agreement.agree}
+                onRefuse={consent.refuse}
+                onReadAgain={consent.readAgain}
+              />
             </Suspense>
           )}
           {tutorial.isOfferShown && !earlierQuestion && (

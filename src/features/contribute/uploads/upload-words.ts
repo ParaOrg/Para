@@ -1,4 +1,5 @@
 import type { UploadStatus } from './upload-state';
+import { WAITS_FOR_CONSENT } from '../consent/consent-words';
 
 // Each said for more than one state, so written once.
 const WAITING_FOR_SIGNAL = 'Waiting for signal';
@@ -31,7 +32,10 @@ export const UPLOAD_WORDS = {
     card: { byEditor: 'Removed by an editor', byYou: ONLY_ON_PHONE },
     toast: KEPT_ON_PHONE,
   },
-  held: { card: ONLY_ON_PHONE, toast: KEPT_ON_PHONE },
+  held: {
+    card: { kept: ONLY_ON_PHONE, needsConsent: WAITS_FOR_CONSENT.card },
+    toast: { kept: KEPT_ON_PHONE, needsConsent: WAITS_FOR_CONSENT.toast },
+  },
   unavailable: { card: ONLY_ON_PHONE, toast: KEPT_ON_PHONE },
 } as const satisfies Record<UploadStatus['state'], { card: unknown; toast: unknown }>;
 

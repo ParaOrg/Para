@@ -11,6 +11,7 @@ const READY = {
   phase: 'ready',
   accountGate: 'ready',
   hasAccount: true,
+  consent: null,
   isPermissionsPending: false,
   isHistoryOpen: false,
   isRideDetailOpen: false,
@@ -105,6 +106,34 @@ test('the permissions screen, pending, takes Ready before History or Account', (
     layoutOf({ isPermissionsPending: true, phase: 'recording' }).isPermissionsShown,
     false,
   );
+});
+
+test('before consent Record has no Start and no locator; History and Account open as ever', () => {
+  for (const consent of ['checking', 'text', 'not-now', 'under-18']) {
+    const layout = layoutOf({ consent, isPermissionsPending: true });
+    assert.equal(layout.consentShown, consent);
+    assert.equal(layout.isStartShown, false, consent);
+    assert.equal(layout.isReadyClear, false, consent);
+    assert.equal(layout.isPermissionsShown, false, 'nothing asks for the location first');
+    assert.equal(layout.hasLocator, false, consent);
+    // The text covers the page; the cards leave the map and the tabs in reach.
+    assert.equal(layout.isMapCovered, consent === 'text', consent);
+    assert.equal(layout.toolbarTab, consent === 'text' ? null : 'record', consent);
+    const history = layoutOf({ consent, isHistoryOpen: true });
+    assert.deepEqual([history.isHistoryShown, history.consentShown], [true, null]);
+    assert.equal(layoutOf({ consent, isProfileOpen: true }).isProfileShown, true);
+  }
+});
+
+test('a ride left open is never kept behind consent', () => {
+  for (const phase of ['unfinished', 'recording', 'paused', 'form']) {
+    const layout = layoutOf({ consent: 'text', phase }, { hasFigures: true });
+    assert.equal(layout.consentShown, null, phase);
+    assert.equal(layout.hasLocator, true, phase);
+    assert.equal(layout.isRideScreenShown, phase !== 'form', phase);
+    assert.equal(layout.isFormShown, phase === 'form', phase);
+  }
+  assert.equal(layoutOf({ consent: 'text', phase: 'loading' }).hasLocator, false);
 });
 
 test('the account gate covers the map and shows no Start', () => {

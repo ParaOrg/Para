@@ -15,7 +15,7 @@ export interface RecorderHostState {
   /** The recorder, with its GPS watch and its wake lock. */
   recording: RecordingState;
   accountGate: AccountGateState;
-  /** The terms the account has agreed to, apart from being signed in. */
+  /** What the account has agreed to, apart from being signed in. */
   agreement: AccountAgreement;
   uploads: Uploads;
   /** The question about earlier recordings for the Ready screen, or null when none is open. */
@@ -30,17 +30,20 @@ export function useRecorderHostState(): RecorderHostState {
   const accountGate = useAccountGate();
   useOtherAccountWatch();
   const accountId = accountQuery.data?.id ?? null;
-  const agreement = useAgreement(accountId);
+  const isSignedIn = accountGate === 'ready';
+  // Asked only once the account is finished: signing up has its own steps first.
+  const agreement = useAgreement(isSignedIn ? accountId : null);
+  const hasAgreed = agreement.state === 'agreed';
   const recording = useRecording(agreement.version);
   // Signed in and agreed are two things: signing in is enough for History and Account; a ride goes
-  // only once the account has agreed too, and waits on the phone until then. Start shows on the
-  // session the phone stored; nothing is sent until the session check has its answer
-  // (use-account-query.ts), and a send never signs in anonymously.
-  const isSignedIn = accountGate === 'ready';
-  const earlier = useEarlierQuestion(recording.saved, isSignedIn && agreement.hasAgreed, accountId);
+  // only once the account has agreed too and Para holds that, and waits on the phone until then.
+  // Start shows on the session the phone stored; nothing is sent until the session check has its
+  // answer (use-account-query.ts), and a send never signs in anonymously.
+  const earlier = useEarlierQuestion(recording.saved, isSignedIn && hasAgreed, accountId);
   const uploads = useUploads(recording.saved, {
     isSignedIn: isSignedIn && isAccountConfirmed(accountQuery),
-    hasAgreed: agreement.hasAgreed,
+    hasAgreed,
+    isAgreementRecorded: agreement.isRecorded,
     earlier: earlier.choice,
   });
   return { recording, accountGate, agreement, uploads, earlierQuestion: earlier.question };

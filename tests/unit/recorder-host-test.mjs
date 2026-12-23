@@ -1,7 +1,8 @@
 // The recorder above the contributor page's screens (src/features/contribute/use-recorder-host.ts):
 // a ride goes on while the screens come and go, and is on the phone whatever ends the page: a
-// reload, a session ended during it. One phone: its storage, GPS, wake lock and the recorder's lock
-// are stand-ins.
+// reload, a session ended during it. And the consent every ride waits for before it is sent. One
+// phone: its storage, GPS, wake lock and the recorder's lock are stand-ins, and so is Para's record
+// of the consent.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/recorder-host-test.mjs
 import { registerHooks } from 'node:module';
@@ -97,7 +98,8 @@ setGlobal('document', doc);
 
 const { act, createElement: h } = await import('react');
 const { createRoot } = await import('react-dom/client');
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { QueryClientProvider } = await import('@tanstack/react-query');
+const { createQueryClient } = await import('../../src/shared/lib/query-client.ts');
 const { RecorderHostContext, useRecorderHost, useRecorderHostState } =
   await import('../../src/features/contribute/use-recorder-host.ts');
 const {
@@ -108,12 +110,13 @@ const {
   useRideSeconds,
   useRideState,
 } = await import('../../src/features/contribute/recorder/ride-status.ts');
-const { useAgreement } = await import('../../src/features/contribute/consent/use-agreement.ts');
 const { connectContributions } =
   await import('../../src/features/contribute/api/contribute-config.ts');
 const { setContributeClient } =
   await import('../../src/features/contribute/api/contribute-client.ts');
 const { accountKeys } = await import('../../src/features/contribute/api/account-keys.ts');
+// Here before the page asks for it, so an answer never comes after its page has closed.
+await import('../../src/features/contribute/consent/settle-consent.ts');
 const { useUploads } = await import('../../src/features/contribute/uploads/use-uploads.ts');
 const { hasOpenRecording } =
   await import('../../src/features/contribute/storage/open-recording.ts');
@@ -122,14 +125,59 @@ const ACCOUNT = { id: 'cccccccc-0000-4000-8000-000000000001', email: 'ana@exampl
 /** What the phone asked Para to save: nothing may be, while no account is signed in. */
 const sent = [];
 let session = { user: ACCOUNT };
+
+/** An account that agreed on another phone: most rides here are not about consent. */
+const AGREED_ROW = {
+  id: 1,
+  contributor_id: ACCOUNT.id,
+  consent_version: 5,
+  may_sell: false,
+  may_train: false,
+  recorded_at: '2026-12-23T00:00:00Z',
+  withdrawn_at: null,
+};
+/** Para's records of consent, newest last, or null while its database does not have them yet. */
+let consents = [AGREED_ROW];
+/** What each give_consent asked for. */
+const given = [];
+const notThere = { data: null, error: { code: 'PGRST205', message: 'not there' }, status: 404 };
+/** The latest record, as select().eq().order().limit(1) answers. */
+const consentAsked = () => ({
+  eq: () => ({
+    order: () => ({
+      limit: async () =>
+        consents ? { data: consents.slice(-1), error: null, status: 200 } : notThere,
+    }),
+  }),
+});
+function giveConsent(asked) {
+  if (!consents) return notThere;
+  given.push(asked);
+  const row = {
+    ...AGREED_ROW,
+    id: (consents.at(-1)?.id ?? 0) + 1,
+    may_sell: asked.may_sell,
+    may_train: asked.may_train,
+    recorded_at: new Date().toISOString(),
+  };
+  consents = [...consents, row];
+  return { data: row, error: null, status: 200 };
+}
 setContributeClient({
   auth: { getSession: async () => ({ data: { session }, error: null }) },
   // Para holds none of the account's uploads: an editor deleted them.
-  from: () => ({ select: async () => ({ data: [], error: null, status: 200 }) }),
+  from: (table) => ({
+    select: () =>
+      table === 'contributor_consent'
+        ? consentAsked()
+        : Promise.resolve({ data: [], error: null, status: 200 }),
+  }),
   rpc: (name, args) => {
     if (name === 'save_contribution') sent.push(args);
     const data = name === 'save_contribution' ? 'saved' : null;
-    const answer = Promise.resolve({ data, error: null, status: 200 });
+    const answer = Promise.resolve(
+      name === 'give_consent' ? giveConsent(args) : { data, error: null, status: 200 },
+    );
     answer.abortSignal = () => answer;
     return answer;
   },
@@ -145,7 +193,9 @@ const open = new Set();
  * host is recorder-host.tsx's, which Node cannot read, with `outside` drawn beside the screen.
  */
 async function openPage(outside = null) {
-  const queryClient = new QueryClient();
+  const queryClient = createQueryClient();
+  // No timer to drop what is no longer read: one would hold the test open for its 5 minutes.
+  queryClient.setQueryDefaults(accountKeys.all, { gcTime: Infinity });
   let seen = null;
   let isRecordShown = true;
   function Record() {
@@ -187,6 +237,18 @@ async function openPage(outside = null) {
       isRecordShown = isShown;
       await draw();
     },
+    /** Answers the consent text, or takes the answer back. */
+    consent: async (action, ...args) => {
+      await act(async () => seen.agreement[action](...args));
+      await settled();
+    },
+    /** The phone comes back to the front: Para is asked about the consent again. */
+    comeBack: async () => {
+      await act(async () =>
+        queryClient.refetchQueries({ queryKey: accountKeys.consent(ACCOUNT.id) }),
+      );
+      await settled();
+    },
     endSession: async () => {
       session = null;
       await act(async () => queryClient.setQueryData(accountKeys.session(), null));
@@ -226,6 +288,9 @@ afterEach(async () => {
   phone.clear();
   session = { user: ACCOUNT };
   sent.length = 0;
+  kept.clear();
+  consents = [AGREED_ROW];
+  given.length = 0;
 });
 
 test('a second tab records nothing, and is handed the recorder once the first goes', async () => {
@@ -295,7 +360,7 @@ test('pause, resume, finish and save, with the screen away between each', async 
   assert.equal(fixes().length, 5);
   assert.equal(await hasOpenRecording(), false, 'saved, the update may go on');
   assert.equal(sent.length, 1, 'and it is sent, once');
-  assert.equal(sent[0].recording.consent_version, 4, 'under the terms its account agreed to');
+  assert.equal(sent[0].recording.consent_version, 5, 'under the terms its account agreed to');
 });
 
 test('a discard takes the ride and its fixes off the phone, and stops the watch', async () => {
@@ -350,18 +415,27 @@ test('signed in but not agreed: nothing is sent, and the account’s uploads are
   ];
   let uploads = null;
   function Probe() {
-    uploads = useUploads(saved, { isSignedIn: true, hasAgreed: false, earlier: null });
+    uploads = useUploads(saved, {
+      isSignedIn: true,
+      hasAgreed: false,
+      isAgreementRecorded: false,
+      earlier: null,
+    });
     return null;
   }
   const root = createRoot({ ...container });
-  const client = new QueryClient();
+  const client = createQueryClient();
   await act(async () => root.render(h(QueryClientProvider, { client }, h(Probe))));
   await settled();
   await act(async () => uploads.upload(saved[1]));
   await settled();
   assert.deepEqual(sent, [], 'not on its own, nor when asked for');
-  assert.equal(uploads.statusOf(saved[1]).state, 'held');
-  assert.deepEqual(uploads.statusOf(saved[0]), { state: 'removed', byEditor: true });
+  assert.deepEqual(uploads.statusOf(saved[1]), { state: 'held', needsConsent: true });
+  assert.deepEqual(uploads.statusOf(saved[0]), {
+    state: 'removed',
+    byEditor: true,
+    needsConsent: true,
+  });
   await act(async () => root.unmount());
 });
 
@@ -393,21 +467,105 @@ test('outside Record the ride’s state and time are told, and only their own re
   await page.close();
 });
 
-test('agreeing and withdrawing are known at once, for the account that is signed in', async () => {
-  let agreement = null;
-  const Probe = ({ id }) => {
-    agreement = useAgreement(id, 5);
-    return null;
+const NEITHER = { maySell: false, mayTrain: false };
+const keptConsent = () =>
+  JSON.parse(kept.get(`para.contributor-consent.5.${ACCOUNT.id}`) ?? 'null');
+
+test('a ride left open before the consent step is resumed, saved and kept; agreeing sends it as it was made', async () => {
+  // An account that has never seen the step, on a ride begun as the last version did.
+  consents = [];
+  const before = await openPage();
+  await before.tap('start');
+  await ride(5);
+  await before.close();
+  const page = await openPage();
+  assert.equal(page.phase(), 'unfinished');
+  assert.equal(page.host().agreement.state, 'needed');
+  await page.tap('resume');
+  await ride(5);
+  await page.tap('openSave');
+  await page.tap('save', null);
+  assert.equal(fixes().length, 10, 'whole');
+  assert.deepEqual(sent, []);
+  const [saved] = page.host().recording.saved;
+  assert.deepEqual(page.host().uploads.statusOf(saved), { state: 'held', needsConsent: true });
+  await page.consent('agree', { maySell: true, mayTrain: false });
+  assert.deepEqual(given, [
+    { consent_version: 5, is_adult: true, may_sell: true, may_train: false, agree_again: false },
+  ]);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].recording.consent_version, 4, 'never under terms its rider had not seen');
+});
+
+test('agreed while Para cannot take it: rides are made and wait, and all goes once it can', async () => {
+  consents = null;
+  const page = await openPage();
+  assert.equal(page.host().agreement.state, 'needed');
+  await page.consent('agree', NEITHER);
+  assert.deepEqual([page.host().agreement.state, page.host().agreement.version], ['agreed', 5]);
+  await page.tap('start');
+  await ride(5);
+  await page.tap('openSave');
+  await page.tap('save', null);
+  const [saved] = page.host().recording.saved;
+  assert.deepEqual(page.host().uploads.statusOf(saved), { state: 'waiting' });
+  await page.close();
+  const later = await openPage();
+  assert.equal(later.host().agreement.state, 'agreed', 'not asked again');
+  assert.deepEqual(sent, [], 'no ride goes before the agreement it was made under');
+  consents = [];
+  await later.comeBack();
+  assert.equal(given.length, 1);
+  assert.equal(keptConsent().isRecorded, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].recording.consent_version, 5);
+});
+
+test('withdrawn on another phone: asked again, nothing more goes, and only a new yes counts', async () => {
+  const page = await openPage();
+  assert.equal(page.host().agreement.state, 'agreed', 'agreed on another phone: not asked');
+  consents = [...consents, { ...AGREED_ROW, id: 2, withdrawn_at: '2026-12-23T01:00:00Z' }];
+  await page.comeBack();
+  assert.equal(page.host().agreement.state, 'needed');
+  assert.equal(page.host().agreement.version, 4);
+  assert.equal(keptConsent(), null);
+  assert.deepEqual(given, [], 'the old yes is not given again by itself');
+  await page.consent('agree', NEITHER);
+  assert.equal(given.at(-1).agree_again, true);
+  assert.equal(page.host().agreement.state, 'agreed');
+});
+
+test('another tab’s answer is heard here, a yes and a withdrawal', async () => {
+  consents = [];
+  const page = await openPage();
+  const key = `para.contributor-consent.5.${ACCOUNT.id}`;
+  const hear = async (newValue) => {
+    if (newValue === null) kept.delete(key);
+    else kept.set(key, newValue);
+    const event = Object.assign(new Event('storage'), { key, newValue });
+    await act(async () => heard.dispatchEvent(event));
+    await settled();
   };
-  const root = createRoot({ ...container });
-  const draw = (id) => act(async () => root.render(h(Probe, { id })));
-  await draw(null);
-  assert.throws(() => agreement.agree({ maySell: false, mayTrain: false }), /Nobody is signed in/);
-  await draw(ACCOUNT.id);
-  assert.deepEqual([agreement.hasAgreed, agreement.version], [false, 4]);
-  await act(async () => agreement.agree({ maySell: false, mayTrain: true }));
-  assert.deepEqual([agreement.hasAgreed, agreement.version], [true, 5]);
-  await act(async () => agreement.forget());
-  assert.deepEqual([agreement.hasAgreed, agreement.version], [false, 4]);
-  await act(async () => root.unmount());
+  await hear(JSON.stringify({ agreedAt: 1, ...NEITHER, isRecorded: true, afterWithdrawal: null }));
+  assert.equal(page.host().agreement.state, 'agreed');
+  await hear(null);
+  assert.equal(page.host().agreement.state, 'needed');
+});
+
+test('an answer the phone will not keep is not taken, and a missing account cannot give one', async () => {
+  consents = [];
+  const page = await openPage();
+  const { setItem } = globalThis.localStorage;
+  globalThis.localStorage.setItem = () => {
+    throw new Error('QuotaExceededError');
+  };
+  try {
+    assert.throws(() => page.host().agreement.agree(NEITHER), /Quota/);
+  } finally {
+    globalThis.localStorage.setItem = setItem;
+  }
+  assert.equal(page.host().agreement.state, 'needed');
+  await page.endSession();
+  assert.throws(() => page.host().agreement.agree(NEITHER), /Nobody is signed in/);
+  assert.deepEqual(given, []);
 });

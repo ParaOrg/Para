@@ -36,8 +36,10 @@ function uploadWords(status: UploadStatus, isOnline: boolean): string {
       return isOnline
         ? UPLOAD_WORDS[status.state].toast.online
         : UPLOAD_WORDS[status.state].toast.offline;
-    // Not sent by itself: no consent to the current terms yet, or uploads off here.
+    // Not sent by itself: its account has yet to agree, or it was kept back.
     case 'held':
+      return UPLOAD_WORDS.held.toast[status.needsConsent ? 'needsConsent' : 'kept'];
+    // Uploads are off here.
     case 'unavailable':
     case 'removed':
       return UPLOAD_WORDS[status.state].toast;

@@ -16,10 +16,16 @@ import {
   isSentOnItsOwn,
   isWaitingToGo,
   maySend,
+  statusUnderConsent,
   storedUploadStatus,
 } from '../../src/features/contribute/uploads/upload-rules.ts';
 
-const consented = { isSignedIn: true, hasAgreed: true, earlier: null };
+const consented = {
+  isSignedIn: true,
+  hasAgreed: true,
+  isAgreementRecorded: true,
+  earlier: null,
+};
 const current = (upload) => ({ id: 'ride-1', consentVersion: CONSENT_VERSION, upload });
 const earlier = { id: 'ride-0', consentVersion: 1 };
 
@@ -57,6 +63,30 @@ test('with no mark it is unavailable, waiting, or held on the phone', () => {
   assert.deepEqual(storedUploadStatus(current(), false, consented), { state: 'unavailable' });
   assert.deepEqual(storedUploadStatus(current(), true, consented), { state: 'waiting' });
   assert.deepEqual(storedUploadStatus(earlier, true, consented), { state: 'held' });
+});
+
+test('agreed, but Para does not hold it yet: nothing goes, and the ride waits as for signal', () => {
+  const gate = { ...consented, isAgreementRecorded: false };
+  assert.equal(maySend(gate), false);
+  assert.equal(isSentOnItsOwn(current(), gate), false);
+  assert.deepEqual(storedUploadStatus(current(), true, gate), { state: 'waiting' });
+  assert.deepEqual(storedUploadStatus(earlier, true, gate), { state: 'held' });
+});
+
+test('until its account agrees, a ride not on Para says it waits for that, whatever came before', () => {
+  const gate = { ...consented, hasAgreed: false, isAgreementRecorded: false };
+  for (const state of ['waiting', 'checking', 'failed', 'held']) {
+    const status = statusUnderConsent({ state }, gate);
+    assert.deepEqual(status, { state: 'held', needsConsent: true }, state);
+    assert.equal(isNotSent(status), true, 'and is still not sent, for Log out to say so');
+  }
+  const removed = { state: 'removed', byEditor: true };
+  assert.deepEqual(statusUnderConsent(removed, gate), { ...removed, needsConsent: true });
+  for (const status of [{ state: 'uploading' }, { state: 'uploaded', at: 5, by: 'me' }]) {
+    assert.equal(statusUnderConsent(status, gate), status);
+  }
+  assert.equal(statusUnderConsent(removed, consented), removed);
+  assert.equal(statusUnderConsent(removed, { ...gate, isSignedIn: false }), removed);
 });
 
 test('waiting, checking, uploading and failed still have to go; the rest do not', () => {

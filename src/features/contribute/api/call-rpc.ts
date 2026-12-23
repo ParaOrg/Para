@@ -10,6 +10,7 @@ export type RpcName =
   | 'get_my_stats'
   | 'get_my_uses'
   | 'get_profile'
+  | 'give_consent'
   | 'save_contribution'
   | 'set_profile';
 

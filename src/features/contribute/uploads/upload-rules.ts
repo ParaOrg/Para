@@ -2,9 +2,23 @@ import type { UploadGate, UploadStatus } from './upload-state';
 import { isEarlierRecording } from '../consent/consent-version';
 import type { Recording } from '../storage/recording-schema';
 
-/** Whether anything may leave the phone: only for a signed-in account that agreed to the terms in force. */
-export function maySend(gate: Pick<UploadGate, 'isSignedIn' | 'hasAgreed'>): boolean {
-  return gate.isSignedIn && gate.hasAgreed;
+/**
+ * Whether anything may leave the phone: only for a signed-in account that agreed to the terms in
+ * force, once Para holds that agreement.
+ */
+export function maySend(gate: Omit<UploadGate, 'earlier'>): boolean {
+  return gate.isSignedIn && gate.hasAgreed && gate.isAgreementRecorded;
+}
+
+/**
+ * Where an upload stands for the person, by the `status` it would have with its account's consent:
+ * one not on Para yet waits for that first, whatever came of a send before.
+ */
+export function statusUnderConsent(status: UploadStatus, gate: UploadGate): UploadStatus {
+  // One on its way as the consent went is told by what comes of it.
+  if (!gate.isSignedIn || gate.hasAgreed || status.state === 'uploading') return status;
+  if (isNotSent(status)) return { state: 'held', needsConsent: true };
+  return status.state === 'removed' ? { ...status, needsConsent: true } : status;
 }
 
 /** Whether this recording is sent without being asked for. */
@@ -24,7 +38,10 @@ export function storedUploadStatus(
     return { state: 'removed', byEditor: recording.upload.byEditor === true };
   }
   if (!isAvailable) return { state: 'unavailable' };
-  return isSentOnItsOwn(recording, gate) ? { state: 'waiting' } : { state: 'held' };
+  // An agreement still on its way to Para goes by itself, and the ride after it.
+  return isSentOnItsOwn(recording, { ...gate, isAgreementRecorded: true })
+    ? { state: 'waiting' }
+    : { state: 'held' };
 }
 
 /** Whether an upload still has to go: not sent yet, being sent, or failed. */
@@ -34,8 +51,8 @@ export function isWaitingToGo(status: UploadStatus): boolean {
 }
 
 /**
- * Whether a saved recording has not reached Para: one still to go, and one held back as made
- * before the current consent text. Logging out leaves these behind on the phone, unsent.
+ * Whether a saved recording has not reached Para: one still to go, and one held back until its
+ * person agrees or sends it. Logging out leaves these behind on the phone, unsent.
  */
 export function isNotSent(status: UploadStatus): boolean {
   return isWaitingToGo(status) || status.state === 'held';

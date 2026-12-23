@@ -54,8 +54,12 @@ export function cardStatusOf(status: UploadStatus, isOnline: boolean): CardStatu
         ? { tone: 'quiet', words: UPLOAD_WORDS.removed.card.byEditor }
         : { tone: 'quiet', words: UPLOAD_WORDS.removed.card.byYou };
     case 'held':
+      return {
+        tone: 'quiet',
+        words: UPLOAD_WORDS.held.card[status.needsConsent ? 'needsConsent' : 'kept'],
+      };
     case 'unavailable':
-      return { tone: 'quiet', words: UPLOAD_WORDS[status.state].card };
+      return { tone: 'quiet', words: UPLOAD_WORDS.unavailable.card };
   }
 }
 
@@ -63,9 +67,12 @@ export function cardStatusOf(status: UploadStatus, isOnline: boolean): CardStatu
 export const isMidUpload = (status: UploadStatus): boolean =>
   status.state === 'checking' || status.state === 'uploading';
 
-/** Whether a recording on this phone that is not on Para can be sent: kept back, or taken off Para. */
+/**
+ * Whether a recording on this phone that is not on Para can be sent: kept back, or taken off Para.
+ * Not before its account has agreed: a tap could not send it.
+ */
 const canUploadAgain = (status: UploadStatus): boolean =>
-  status.state === 'held' || status.state === 'removed';
+  (status.state === 'held' || status.state === 'removed') && !status.needsConsent;
 
 /**
  * The ride sheet's Status row: the card's line, except that one not on Para which can be sent

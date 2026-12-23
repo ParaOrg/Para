@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 import { loadPacking } from './packing/load-packing';
 import { FAILED, problemOfError } from './upload-failures';
-import { isSentOnItsOwn, maySend, storedUploadStatus } from './upload-rules';
+import { isSentOnItsOwn, maySend, statusUnderConsent, storedUploadStatus } from './upload-rules';
 import type { UploadGate, UploadStatus } from './upload-state';
 import { loadContributionRequests } from '../api/load-contribution-requests';
 import { UploadError } from '../api/upload-problem';
@@ -61,7 +61,8 @@ export function useUploadSending({
   );
 
   function statusOf(recording: Recording): UploadStatus {
-    return overlay[recording.id] ?? storedUploadStatus(recording, isAvailable, gate);
+    const status = overlay[recording.id] ?? storedUploadStatus(recording, isAvailable, gate);
+    return statusUnderConsent(status, gate);
   }
 
   async function send(recording: Recording) {
@@ -123,10 +124,10 @@ export function useUploadSending({
     savedRef.current = saved;
   }, [saved]);
 
-  const { isSignedIn, hasAgreed, earlier } = gate;
+  const { isSignedIn, hasAgreed, isAgreementRecorded, earlier } = gate;
   useEffect(() => {
-    gateRef.current = { isSignedIn, hasAgreed, earlier };
-  }, [isSignedIn, hasAgreed, earlier]);
+    gateRef.current = { isSignedIn, hasAgreed, isAgreementRecorded, earlier };
+  }, [isSignedIn, hasAgreed, isAgreementRecorded, earlier]);
 
   // A recording not tried yet is sent as soon as the list holds it: the page opened, or one was
   // just saved, or consent or the answer about earlier ones arrived. A delete retries nothing.
@@ -138,11 +139,10 @@ export function useUploadSending({
     }
     // send reads only refs and setters; a new list or gate is what should send.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-  }, [saved, isAvailable, isSignedIn, hasAgreed, earlier]);
+  }, [saved, isAvailable, isSignedIn, hasAgreed, isAgreementRecorded, earlier]);
 
-  // One that failed for want of signal (or the day's limit, or Para not taking
-  // uploads) is tried again when the phone comes back online or the page comes
-  // back to the front.
+  // One that failed for want of signal (or the day's limit, or Para not taking uploads) is tried
+  // again when the phone comes back online or the page comes back to the front.
   useEffect(() => {
     if (!isAvailable) return;
     const sendAgain = () => {

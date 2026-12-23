@@ -119,6 +119,12 @@ export const AccountGate = lazy(() =>
   import('./account/account-gate').then((module) => ({ default: module.AccountGate })),
 );
 
+// The consent step: once an account, so not in the page's opening. Ready fetches it ahead.
+export const loadConsentStep = retryingImport(() => import('./consent/consent-step'));
+export const ConsentStep = lazy(() =>
+  loadConsentStep().then((module) => ({ default: module.ConsentStep })),
+);
+
 // The permissions screen exists in the Android app's build only: on the web this is null and the
 // chunk is never built.
 export const PermissionsOnboarding =
