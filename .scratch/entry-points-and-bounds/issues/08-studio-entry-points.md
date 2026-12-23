@@ -19,3 +19,7 @@ New `drawing/use-entry-points.ts`, `panels/entry-points-section.tsx`, a marker a
 - Every step in section d works by mouse, finger and keyboard.
 - Undo runs across corners and entry points; a reload keeps them.
 - Tests: `hotspot-test`, `studio-phone-test`.
+
+## Worth knowing
+
+The publish refuses the whole map when the published one has stations with entry points and the new one has none (`scripts/publish/shrink-guard.mjs`, from ticket 05). So an editor who tries this on one station, publishes, and then deletes its last entry point stops the next publish until another station has one, or it is run with `--force`.

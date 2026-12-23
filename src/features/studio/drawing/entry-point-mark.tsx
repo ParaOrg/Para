@@ -13,7 +13,8 @@ import { dragWords, entryPointName } from './entry-point-words';
 import { entranceFor, type DrawnEntryPoint, type EntryPointLine } from './station-entry-points';
 import type { EntryPoints } from './use-entry-points';
 import { markId } from './use-focus-after';
-import { useMarkGestures } from './use-mark-gestures';
+import { useMarkDrag } from './use-mark-drag';
+import { useMarkKeys } from './use-mark-keys';
 import { EntranceSignMarker } from '../maps/entrance-sign-marker';
 
 interface EntryPointMarkProps {
@@ -23,7 +24,10 @@ interface EntryPointMarkProps {
   /** The station's box: the sign is named by how far it is from the middle. */
   ring: Ring;
   isSelected: boolean;
-  entryPoints: Pick<EntryPoints, 'isPlacing' | 'select' | 'hold' | 'move' | 'step' | 'remove'>;
+  entryPoints: Pick<
+    EntryPoints,
+    'isPlacing' | 'select' | 'hold' | 'move' | 'step' | 'stopStepping' | 'remove'
+  >;
   /** What the keys do, for a screen reader. */
   hintId: string;
 }
@@ -36,11 +40,14 @@ interface EntryPointMarkProps {
 export function EntryPointMark(props: EntryPointMarkProps) {
   const { map, line, point, ring, isSelected, entryPoints, hintId } = props;
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const dragAt = useMarkGestures(map, buttonRef, {
+  const dragAt = useMarkDrag(map, buttonRef, {
     at: point.at,
     onHold: entryPoints.hold,
     onDrop: (at: LngLat) => entryPoints.move(point.id, at),
+  });
+  useMarkKeys(buttonRef, {
     onStep: (east, north, isRepeat) => entryPoints.step(point.id, east, north, isRepeat),
+    onStepEnd: entryPoints.stopStepping,
     onDelete: () => entryPoints.remove(point.id),
   });
   const isOnTop = isSelected || dragAt !== null;
@@ -60,6 +67,7 @@ export function EntryPointMark(props: EntryPointMarkProps) {
           <EntranceSignMarker
             ref={buttonRef}
             id={markId(point.id)}
+            data-entry-point={point.id}
             entrance={entrance}
             isSelected={isOnTop}
             aria-label={entryPointName(point.bound, from)}

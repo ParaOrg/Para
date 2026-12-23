@@ -751,8 +751,9 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
 
   check(
     'entry points: a train offers its own two bounds and both ways, and no other',
-    (await saidIn(rowsIn(panel).getByRole('group'))) ===
-      'Way it serves Northbound Southbound Both ways',
+    /^Way it serves, \d+ m north of the middle Northbound Southbound Both ways$/.test(
+      await saidIn(rowsIn(panel).getByRole('group')),
+    ),
     await saidIn(rowsIn(panel).getByRole('group')),
   );
   await rowsIn(panel).getByText('Northbound', { exact: true }).click();
@@ -901,7 +902,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
 
   // The keyboard alone, from the name to a moved entry point with its bound chosen, then deleted.
   await ferry.waitFor({ state: 'detached', timeout: 10000 });
-  await editBox(editor, BONI);
+  const station = await editBox(editor, BONI);
   await editor.getByPlaceholder('SM Fairview Ilalim').focus();
   const tabTo = async (isThere) => {
     for (let i = 0; i < 25; i++) {
@@ -939,6 +940,35 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
     '  the arrows along its choice set the bound, Delete deletes it, and Ctrl+Z brings it back',
     chosen === 'Southbound' && isDeleted && held.points[0]?.bound === 'Southbound',
     `${chosen}, ${JSON.stringify(held.points)}`,
+  );
+
+  // One published for it by another editor since this page read the map: not saved over.
+  db.tables.stop_entry_point.push({
+    stop_id: stopId(5),
+    position: 1,
+    bound: 'Northbound',
+    point: { type: 'Point', coordinates: northOf(BONI, 60) },
+  });
+  // The whole list read again, not the save's own read of the one station.
+  const isReadAgain = editor.waitForResponse(
+    (r) => /\/rest\/v1\/stop\?.*offset=0/.test(r.url()) && !/[?&]id=/.test(r.url()),
+  );
+  await station.getByRole('button', { name: 'Save as draft', exact: true }).click();
+  await station
+    .getByText('This changed on the map since you opened it. Close this and open it again.')
+    .waitFor({ timeout: 10000 });
+  await isReadAgain;
+  editor.once('dialog', (dialog) => void dialog.accept());
+  await station.getByRole('button', { name: 'Exit' }).click();
+  await station.waitFor({ state: 'detached', timeout: 10000 });
+  await editBox(editor, BONI);
+  const theirs = await rowsIn(station).count();
+  check(
+    "entry points: a save over another editor's is refused, and the station opened again shows theirs",
+    draftOf(db, 5) === undefined &&
+      theirs === 1 &&
+      (await rowsIn(station).getByRole('radio', { name: 'Northbound' }).isChecked()),
+    `${theirs} row, draft ${JSON.stringify(draftOf(db, 5))}`,
   );
   await editor.close();
 }

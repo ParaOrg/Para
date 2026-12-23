@@ -13,6 +13,7 @@ import {
   farWords,
   nearWords,
   placeWords,
+  wayWords,
 } from '../drawing/entry-point-words';
 import {
   entranceFor,
@@ -52,6 +53,8 @@ export function EntryPointRow({
   const isFerry = line === 'PRFS';
   const where = placeWords(from);
   const handleKeyDown = (e: KeyboardEvent) => {
+    // With Ctrl, ⌘ or Alt held the key is the browser's, as on the sign.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key !== 'Delete' && e.key !== 'Backspace') return;
     // Not the page's Delete too (use-draw-keys.ts), which takes the one selected, perhaps another.
     e.preventDefault();
@@ -61,6 +64,7 @@ export function EntryPointRow({
   return (
     <li
       data-testid="entry-point-row"
+      data-entry-point={id}
       className={cn(
         'flex flex-col gap-2.5 rounded-xl border bg-bg-surface p-3',
         isSelected
@@ -85,6 +89,7 @@ export function EntryPointRow({
         <button
           type="button"
           aria-label={`Delete ${entryPointName(bound, from)}`}
+          title="Delete this entry point (Delete or Backspace)"
           onClick={onDelete}
           onKeyDown={handleKeyDown}
           className="size-5 shrink-0 text-text-primary *:size-full"
@@ -96,6 +101,7 @@ export function EntryPointRow({
         <EntryPointWay
           line={line}
           bound={bound}
+          label={wayWords(from)}
           onChange={onBoundChange}
           onKeyDown={handleKeyDown}
         />

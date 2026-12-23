@@ -18,11 +18,16 @@ export interface DrawnEntryPoint extends EntryPoint {
   id: string;
 }
 
+/** The most a station can have: stop_entry_point's own limit (20261223100000). */
+export const MOST_ENTRY_POINTS = 40;
+
 export interface StationEntryPoints {
   line: EntryPointLine;
   points: DrawnEntryPoint[];
-  /** As the station opened; null once a save has said them, after which every save does. */
-  opened: EntryPoint[] | null;
+  /** As the station opened: a list of its own each time one does, so it tells one opening from another. */
+  opened: EntryPoint[];
+  /** A save has said them: every later one does, as the draft it stored then does. */
+  isSaid: boolean;
 }
 
 export const newEntryPoint = (bound: EntryPointBound, at: LngLat): DrawnEntryPoint => ({
@@ -39,7 +44,7 @@ export function stationOf({
   const known = entranceOf(line, 'Both');
   if (!known) return null;
   const points = entryPoints.map(({ bound, at }) => newEntryPoint(bound, at));
-  return { line: known.line, points, opened: entryPoints };
+  return { line: known.line, points, opened: [...entryPoints], isSaid: false };
 }
 
 const IN_ORDER: readonly Bound[] = ['Northbound', 'Southbound', 'Eastbound', 'Westbound'];
@@ -65,10 +70,8 @@ const isSame = (a: EntryPoint, b: EntryPoint): boolean =>
  */
 export function entryPointsToSave(station: StationEntryPoints | null): EntryPoint[] | undefined {
   if (!station) return undefined;
-  const { points, opened } = station;
+  const { points, opened, isSaid } = station;
   const isAsOpened =
-    opened !== null &&
-    opened.length === points.length &&
-    opened.every((point, i) => isSame(point, points[i]));
-  return isAsOpened ? undefined : points.map(({ bound, at }) => ({ bound, at }));
+    opened.length === points.length && opened.every((point, i) => isSame(point, points[i]));
+  return isAsOpened && !isSaid ? undefined : points.map(({ bound, at }) => ({ bound, at }));
 }

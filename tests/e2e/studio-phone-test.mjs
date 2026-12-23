@@ -825,10 +825,21 @@ await discard();
   await look();
   const name = phone.getByPlaceholder('SM Fairview Ilalim');
   await name.fill('Boni');
-  await form.getByRole('button', { name: 'Add entry point' }).tap();
+  const add = form.getByRole('button', { name: 'Add entry point' });
+  await add.tap();
   const ask = phone.getByTestId('draw-toolbar').getByText('Tap the map to place it.');
   await ask.waitFor({ timeout: 5000 });
   const isAside = !(await form.isVisible());
+  await done.tap();
+  await form.waitFor({ timeout: 5000 });
+  check(
+    'Done while an entry point waits for its tap brings the form back, with the focus on Add',
+    (await ask.count()) === 0 &&
+      (await add.evaluate((e) => e === document.activeElement)) &&
+      (await name.inputValue()) === 'Boni',
+  );
+  await add.tap();
+  await ask.waitFor({ timeout: 5000 });
   const door = [BONI[0], BONI[1] + 80 / 110_600];
   await tapAt(door);
   await form.waitFor({ timeout: 5000 });

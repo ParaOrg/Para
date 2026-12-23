@@ -53,13 +53,14 @@ export function movedBy([lng, lat]: LngLat, east: number, north: number): LngLat
 }
 
 /**
- * Metres from the box when the spot is too far to take, else null. One already too far, as after
+ * Metres from the box when the spot is too far to take, rounded up so as never to read as the
+ * limit itself, else null. One already too far, as after
  * its box was made smaller, may still come nearer.
  */
 export function refusedAt(at: LngLat, ring: Ring, from?: LngLat): number | null {
   const metres = distanceToRingM(at, ring);
   if (metres <= TOO_FAR_M || (from && metres < distanceToRingM(from, ring))) return null;
-  return Math.round(metres);
+  return Math.ceil(metres);
 }
 
 /** What looks wrong with one entry point. */

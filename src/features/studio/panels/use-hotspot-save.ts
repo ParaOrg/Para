@@ -13,6 +13,8 @@ interface UseHotspotSaveOptions {
   onDrafted?: (hotspotId: string) => void;
   /** Hears the hotspot a publish made published: the map has changed. */
   onPublished?: (hotspotId: string) => void;
+  /** The hotspot was published anew since the form opened: the map's own list is out of date. */
+  onConflict?: () => void;
 }
 
 /**
@@ -20,7 +22,7 @@ interface UseHotspotSaveOptions {
  * its approval in the same press; busy with what was asked while it runs, its error in the
  * panel's words.
  */
-export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions) {
+export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspotSaveOptions) {
   const [busy, setBusy] = useState<SaveIntent | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A new hotspot's id for its draft, the same on every retry (useRouteSave's newRouteId).
@@ -48,6 +50,7 @@ export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions
         { hotspotId: check.hotspotId, hotspots: check.hotspots, ...input },
         newHotspotId.current,
       );
+      if (result.code === 'conflict') onConflict?.();
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.

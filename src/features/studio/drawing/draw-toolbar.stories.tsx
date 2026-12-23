@@ -7,6 +7,7 @@ import type { LngLat, Segment } from '@/shared/utils/geo';
 import { DrawToolbar } from './draw-toolbar';
 import { sampleEntryPoints, sampleStation, STATION_RING } from './entry-points-story-data';
 import type { Drawing } from './use-drawing';
+import { markId } from './use-focus-after';
 
 /** The sample line: Tala to SM Fairview, three points. */
 const points: LngLat[] = [
@@ -712,11 +713,32 @@ const stationBox = (state: Partial<Drawing['entryPoints']>) =>
     }),
   });
 
-/** An entry point selected: how to move it and take it off, for a mouse and a keyboard. */
+/** An entry point selected from its row: only a drag moves it, for the arrow keys are the row's. */
 export const EntryPointSelected: Story = {
   args: { draw: stationBox({ selectedId: '1' }) },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/^Drag to move · arrow keys 1 m/)).toBeVisible();
+    await expect(canvas.getByText('Drag to move')).toBeVisible();
+  },
+};
+
+/** Its sign on the map has the focus: the keys that move it and take it off are named too. */
+export const EntryPointFocused: Story = {
+  args: EntryPointSelected.args,
+  decorators: [
+    (Story) => (
+      <>
+        <button type="button" id={markId('1')}>
+          Its sign
+        </button>
+        <Story />
+      </>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    canvas.getByRole('button', { name: 'Its sign' }).focus();
+    await expect(await canvas.findByText(/^Drag to move · arrow keys 1 m/)).toBeVisible();
+    canvas.getByRole('button', { name: 'Undo' }).focus();
+    await expect(await canvas.findByText('Drag to move')).toBeVisible();
   },
 };
 
@@ -737,6 +759,17 @@ export const PlacedTooFarOnAPhone: Story = {
   args: { draw: stationBox({ isPlacing: true, refusal: { kind: 'place', metres: 460 } }) },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('alert')).toHaveTextContent('Tap the map again, or cancel.');
+  },
+};
+
+/** On a phone, a drag let go too far from the station: said until the next edit or selection. */
+export const MovedTooFarOnAPhone: Story = {
+  parameters: { phone: true },
+  args: { draw: stationBox({ selectedId: '1', refusal: { kind: 'move', metres: 460 } }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'That spot is 460 m from the station. Keep it within 400 m.It stays where it was.',
+    );
   },
 };
 

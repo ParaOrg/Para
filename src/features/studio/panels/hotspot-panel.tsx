@@ -3,13 +3,14 @@ import { useId, type FormEvent } from 'react';
 import { BoxBoundField } from './box-bound-field';
 import { DraftAlert } from './draft-alert';
 import { EntryPointsSection } from './entry-points-section';
+import type { HotspotFormOptions } from './hotspot-form-options';
 import { HotspotInformation } from './hotspot-information';
 import { LineDetail } from './line-detail';
 import { PassesThrough } from './passes-through';
 import { SaveFooter } from './save-footer';
 import { BESIDE_BODY } from './sheet';
 import { TerminalChecklist } from './terminal-checklist';
-import { useHotspotForm, type HotspotFormOptions } from './use-hotspot-form';
+import { useHotspotForm } from './use-hotspot-form';
 import { useLineStamps } from './use-line-stamps';
 import { useUnpublish } from './use-unpublish';
 

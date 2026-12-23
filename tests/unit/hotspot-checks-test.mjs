@@ -25,6 +25,7 @@ import {
 import {
   countWords,
   entryPointName,
+  nearWords,
   placeWords,
 } from '../../src/features/studio/drawing/entry-point-words.ts';
 import {
@@ -247,7 +248,10 @@ const warned = (line, ...points) => {
     bound,
     at: movedBy(MIDDLE, east, north),
   }));
-  const { byId, missing, count } = stationWarnings({ line, points: drawn, opened: [] }, STATION);
+  const { byId, missing, count } = stationWarnings(
+    { line, points: drawn, opened: [], isSaid: false },
+    STATION,
+  );
   return { each: [...byId.values()].map(({ far, near }) => [far, near]), missing, count };
 };
 
@@ -271,10 +275,12 @@ test('an entry point is asked about past 150 m of the box’s edge, and refused 
   assert.deepEqual(warned('MRT-3', ['Northbound', 220, 0], south).each[0], [180, null]);
   const spot = (east) => movedBy(MIDDLE, east, 0);
   assert.equal(refusedAt(spot(439), STATION), null);
-  assert.equal(refusedAt(spot(500), STATION), 460);
+  assert.equal(refusedAt(spot(499.6), STATION), 460);
+  // Never the limit itself, which the refusal names as near enough.
+  assert.equal(refusedAt(spot(440.2), STATION), 401);
   // One left beyond by a box made smaller may come nearer, never go further.
   assert.equal(refusedAt(spot(490), STATION, spot(500)), null);
-  assert.equal(refusedAt(spot(510), STATION, spot(500)), 470);
+  assert.equal(refusedAt(spot(509.6), STATION, spot(500)), 470);
 });
 
 test('two of one bound within 5 m warn once, on the later; of two bounds, never', () => {
@@ -288,6 +294,20 @@ test('two of one bound within 5 m warn once, on the later; of two bounds, never'
     [null, null],
   ]);
   assert.equal(warned('MRT-3', north, ['Northbound', 54, 0], ['Both', 48, 0]).count, 0);
+});
+
+test('two on one spot are said to be there, not 0 m away', () => {
+  const { each } = warned('MRT-3', ['Both', 48, 0], ['Both', 48.2, 0]);
+  assert.deepEqual(each[1], [null, 0]);
+  assert.equal(
+    nearWords('Both', 0),
+    'Another entry point for both ways is at the same spot. Delete one.',
+  );
+  assert.equal(
+    nearWords('Northbound', 0),
+    'Another Northbound entry point is at the same spot. Delete one, or set one to Both ways.',
+  );
+  assert.equal(nearWords('Both', 3), 'Another entry point for both ways is 3 m away. Delete one.');
 });
 
 test('a bound with no entrance is warned of; both ways serves each, and none yet says nothing', () => {

@@ -208,6 +208,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip, target });
 
   const onDone = () => {
+    draw.entryPoints.stopPlacing();
     if (!isSignedIn) openSignIn();
     else setIsSaving(true);
   };
@@ -217,9 +218,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   // is still choosing where to leave a line: there is no line yet.
   const isBeside = isWideScreen && isPlayground && isSignedIn && draw.drawing && !draw.picking;
 
-  // While a save sheet or an account dialog is open over the map (StudioSaveSheets, AuthDialogs),
-  // nothing behind it can be reached, the bar's search too: the toolbar would change the line under
-  // the form. The form beside the map is no sheet, and one steps aside for an entry point's tap.
+  // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
+  // toolbar would change the line under it. A sheet steps aside for an entry point's tap.
   const isFormOpen = isSaving && !isBeside && !draw.entryPoints.isPlacing;
   const isSheetOpen = (isPlayground && isFormOpen && draw.drawing) || isAccountDialogOpen;
 

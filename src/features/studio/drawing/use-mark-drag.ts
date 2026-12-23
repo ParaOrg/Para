@@ -8,26 +8,12 @@ import { DRAG_PX } from './draw-context';
 /** A finger is never still: it must move this far to drag, a mouse DRAG_PX. */
 const FINGER_DRAG_PX = 6;
 
-/** An arrow key's step in metres, and with Shift held. */
-const STEP_M = 1;
-const LONG_STEP_M = 10;
-
-const ARROWS: Partial<Record<string, readonly [east: number, north: number]>> = {
-  ArrowUp: [0, 1],
-  ArrowDown: [0, -1],
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-};
-
-interface MarkGestures {
+interface MarkDrag {
   /** Where the mark stands. */
   at: LngLat;
   /** A drag has begun, or is over. */
   onHold: (isHeld: boolean) => void;
   onDrop: (at: LngLat) => void;
-  /** An arrow key, in metres; `isRepeat` while it is held down. */
-  onStep: (east: number, north: number, isRepeat: boolean) => void;
-  onDelete: () => void;
 }
 
 /** A press on the mark: where, where the mark was then, and whether it has become a drag. */
@@ -39,31 +25,21 @@ interface Press {
 }
 
 /**
- * A mark on the map moved by a mouse, a finger or the arrow keys, and deleted by Delete or
- * Backspace. Hands back where a drag has it now, null with none: the mark itself is moved only by
- * the drop. Bound natively on the mark's `button`, so what it answers never reaches the map,
- * which would pan.
+ * A mark on the map moved by a mouse or a finger. Hands back where a drag has it now, null with
+ * none: the mark itself is moved only by the drop, so a drag that is lost (the window left, a
+ * button let go outside it, a second finger down) leaves it where it began. Bound natively on the
+ * mark's `button`, so what it answers never reaches the map, which would pan, or take a right-click
+ * for the corner beneath.
  */
-export function useMarkGestures(
+export function useMarkDrag(
   map: MapLibreMap,
   button: RefObject<HTMLButtonElement | null>,
-  { at, onHold, onDrop, onStep, onDelete }: MarkGestures,
+  { at, onHold, onDrop }: MarkDrag,
 ): LngLat | null {
   const [dragAt, setDragAt] = useState<LngLat | null>(null);
   const markPixel = useEffectEvent(() => map.project(at));
   const hold = useEffectEvent(onHold);
   const drop = useEffectEvent(onDrop);
-  const handleKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const arrow = ARROWS[e.key];
-    const isDelete = e.key === 'Delete' || e.key === 'Backspace';
-    if (!arrow && !isDelete) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const metres = e.shiftKey ? LONG_STEP_M : STEP_M;
-    if (arrow) onStep(arrow[0] * metres, arrow[1] * metres, e.repeat);
-    else if (!e.repeat) onDelete();
-  });
 
   useEffect(() => {
     const el = button.current;
@@ -91,6 +67,10 @@ export function useMarkGestures(
     };
     const handleMove = (e: PointerEvent) => {
       if (press?.pointerId !== e.pointerId) return;
+      if (e.buttons === 0) {
+        letGo();
+        return;
+      }
       if (!press.isDragging) {
         const moved = Math.hypot(e.clientX - press.from.x, e.clientY - press.from.y);
         if (moved < (e.pointerType === 'mouse' ? DRAG_PX : FINGER_DRAG_PX)) return;
@@ -108,18 +88,30 @@ export function useMarkGestures(
     const handleCancel = (e: PointerEvent) => {
       if (press?.pointerId === e.pointerId) letGo();
     };
-    const keyDown = (e: KeyboardEvent) => handleKeyDown(e);
+    // Another finger's press may take hold of the drawing, and let Undo back on as it ends.
+    const handleOther = (e: PointerEvent) => {
+      if (press && press.pointerId !== e.pointerId) letGo();
+    };
+    const handleLeave = () => letGo();
+    const handleContext = (e: MouseEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
     el.addEventListener('pointerdown', handleDown);
     el.addEventListener('pointermove', handleMove);
     el.addEventListener('pointerup', handleUp);
     el.addEventListener('pointercancel', handleCancel);
-    el.addEventListener('keydown', keyDown);
+    el.addEventListener('contextmenu', handleContext);
+    window.addEventListener('blur', handleLeave);
+    window.addEventListener('pointerdown', handleOther, true);
     return () => {
       el.removeEventListener('pointerdown', handleDown);
       el.removeEventListener('pointermove', handleMove);
       el.removeEventListener('pointerup', handleUp);
       el.removeEventListener('pointercancel', handleCancel);
-      el.removeEventListener('keydown', keyDown);
+      el.removeEventListener('contextmenu', handleContext);
+      window.removeEventListener('blur', handleLeave);
+      window.removeEventListener('pointerdown', handleOther, true);
       letGo();
     };
   }, [map, button]);

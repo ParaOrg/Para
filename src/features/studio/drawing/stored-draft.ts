@@ -58,7 +58,8 @@ export const storedDraftSchema = z.object({
       z.object({
         line: z.enum(['LRT-1', 'LRT-2', 'MRT-3', 'PRFS']),
         points: z.array(entryPointSchema),
-        opened: z.nullable(z.array(entryPointSchema)),
+        opened: z.array(entryPointSchema),
+        isSaid: z.boolean(),
       }),
     ),
   ),

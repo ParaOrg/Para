@@ -2,15 +2,17 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { EntryPointsSection } from './entry-points-section';
+import { fitsItsWidth } from './sample-directions';
+import { PANEL } from './sheet';
 import { sampleEntryPoints, sampleStation, STATION_RING } from '../drawing/entry-points-story-data';
 
 const meta = {
   title: 'Features/Studio/EntryPointsSection',
   component: EntryPointsSection,
-  // The sidebar's own width, less its padding.
+  // The sidebar's own width, less its padding; with the `phone` parameter, the full-screen sheet.
   decorators: [
-    (Story) => (
-      <div className="w-87 bg-surface font-sn-pro">
+    (Story, { parameters }) => (
+      <div className={parameters.phone ? PANEL : 'w-87 bg-surface font-sn-pro'}>
         <Story />
       </div>
     ),
@@ -69,6 +71,9 @@ export const TwoWays: Story = {
     await expect(ways).toEqual(['Northbound', 'Southbound', 'Both ways']);
     await expect(north.getByRole('radio', { name: 'Northbound' })).toBeChecked();
     await expect(
+      north.getByRole('group', { name: 'Way it serves, 48 m east of the middle' }),
+    ).toBeVisible();
+    await expect(
       north.getByRole('button', { name: 'Northbound entry point, 48 m east of the middle' }),
     ).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.getByRole('status')).toHaveTextContent('2 entry points');
@@ -80,11 +85,13 @@ export const TwoWays: Story = {
   },
 };
 
-/** Delete on any control of a row deletes that row's. */
+/** Delete on any control of a row deletes that row's; with Ctrl or ⌘ held it is the browser's. */
 export const DeleteByKeyboard: Story = {
   args: TwoWays.args,
   play: async ({ args, canvas }) => {
     canvas.getByRole('button', { name: /^Southbound entry point/ }).focus();
+    await userEvent.keyboard('{Control>}{Delete}{/Control}');
+    await expect(args.entryPoints.remove).not.toHaveBeenCalled();
     await userEvent.keyboard('{Delete}');
     await expect(args.entryPoints.remove).toHaveBeenCalledWith('2');
   },
@@ -141,6 +148,67 @@ export const Warnings: Story = {
     await expect(rows[1]).not.toHaveTextContent('Another');
     await expect(rows[2]).toHaveTextContent('Another Northbound entry point is 3 m away.');
     await expect(canvas.getByRole('status')).toHaveTextContent('3 entry points, 2 warnings');
+  },
+};
+
+/** Two for both ways on one spot, and a third beside them: one too many each. */
+export const SameSpotBothWays: Story = {
+  args: {
+    entryPoints: sampleEntryPoints({
+      station: sampleStation('MRT-3', [
+        ['Both', 48, 0],
+        ['Both', 48, 0],
+        ['Both', 48, 3],
+      ]),
+    }),
+  },
+  play: async ({ canvas }) => {
+    const rows = canvas.getAllByRole('listitem');
+    await expect(rows[1]).toHaveTextContent(
+      'Another entry point for both ways is at the same spot. Delete one.',
+    );
+    await expect(rows[2]).toHaveTextContent(
+      'Another entry point for both ways is 3 m away. Delete one.',
+    );
+  },
+};
+
+/** As many as a station can have: Add is off, and says why. */
+export const Full: Story = {
+  args: {
+    entryPoints: sampleEntryPoints({
+      station: sampleStation(
+        'MRT-3',
+        Array.from({ length: 40 }, (_, i) => ['Both', 48, i * 10 - 200] as const),
+      ),
+    }),
+  },
+  play: async ({ canvas }) => {
+    const add = canvas.getByRole('button', { name: 'Add entry point' });
+    await expect(add).toBeDisabled();
+    await expect(add).toHaveAccessibleDescription('A station can have at most 40 entry points.');
+  },
+};
+
+/** At a phone's width, in its full-screen sheet: the ways wrap, and nothing runs off the side. */
+export const Phone: Story = {
+  parameters: { phone: true },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  args: {
+    entryPoints: sampleEntryPoints({
+      station: sampleStation('MRT-3', [
+        ['Northbound', -280, 280],
+        ['Southbound', 48, 0],
+        ['Southbound', 51, 0],
+      ]),
+      selectedId: '1',
+    }),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('396 m north-west of the middle')).toBeVisible();
+    await expect(canvas.getByText(/m from the station box\. Check/)).toBeVisible();
+    await expect(canvas.getByText(/^Another Southbound entry point is 3 m away/)).toBeVisible();
+    await expect(fitsItsWidth(canvas.getByTestId('entry-points'))).toBe(true);
   },
 };
 

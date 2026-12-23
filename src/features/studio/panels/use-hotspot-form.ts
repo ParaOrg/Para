@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 
 import { hotspotLabel, type HotspotRow } from '@/features/routes/model/hotspots';
-import { isLoop, type DirectionRow } from '@/features/routes/model/routes';
+import { isLoop } from '@/features/routes/model/routes';
 
 import { groupBySignboard } from './hotspot-checks';
+import type { HotspotFormOptions } from './hotspot-form-options';
 import type { SaveIntent } from './save-intent';
 import { useBoxBound } from './use-box-bound';
 import { useHintuanLinks } from './use-hintuan-links';
@@ -12,30 +13,6 @@ import { useHotspotSave } from './use-hotspot-save';
 import { useNearLines } from './use-near-lines';
 import { useStoredDraft } from './use-stored-draft';
 import { useTerminalTicks } from './use-terminal-ticks';
-import type { Drawing } from '../drawing/use-drawing';
-
-export interface HotspotFormOptions {
-  draw: Pick<Drawing, 'area' | 'controlPoints' | 'entryPoints' | 'cancel'>;
-  /** The hotspot being edited, or null for a new one. */
-  existing: HotspotRow | null;
-  /** For an existing terminal: the directions currently linked to it. */
-  existingLinks: string[];
-  /** Every saved direction — the terminal checklist and the hintuan preview. */
-  directions: DirectionRow[];
-  /** Every saved hotspot, so the informal-name box can offer the names already in use. */
-  hotspots?: HotspotRow[];
-  /**
-   * The hotspot as it stands is published, has no draft and its outline is as it opened:
-   * Published until a field changes too.
-   */
-  isPublished?: boolean;
-  /** Hears the hotspot a save stored as a draft. */
-  onDrafted?: (hotspotId: string) => void;
-  /** Hears the hotspot a publish made published: the map has changed. */
-  onPublished?: (hotspotId: string) => void;
-  /** The editor's own draft of the hotspot was dropped (Discard draft). */
-  onDiscarded?: () => void;
-}
 
 /** Offered to a caller that gives no hotspots: one list, so what is worked out from it is kept. */
 const NO_HOTSPOTS: HotspotRow[] = [];
@@ -50,6 +27,7 @@ export function useHotspotForm({
   isPublished = false,
   onDrafted,
   onPublished,
+  onConflict,
   onDiscarded,
 }: HotspotFormOptions) {
   const { area, controlPoints: ring, entryPoints } = draw;
@@ -57,7 +35,16 @@ export function useHotspotForm({
 
   const { names, aliases } = useHotspotNames(existing, hotspots);
   const { name, informal } = names;
-  const { busy, error, setError, save: saveHotspot } = useHotspotSave({ onDrafted, onPublished });
+  const {
+    busy,
+    error,
+    setError,
+    save: saveHotspot,
+  } = useHotspotSave({
+    onDrafted,
+    onPublished,
+    onConflict,
+  });
   const hotspotId = existing?.id ?? area?.hotspotId ?? null;
 
   // The directions the outline can reach, read in full; Save waits for them.
@@ -104,6 +91,7 @@ export function useHotspotForm({
         line: station,
         bound: boundSave.toSave,
         entryPoints: entryPoints.toSave,
+        openedEntryPoints: entryPoints.station?.opened,
       },
       intent,
     );

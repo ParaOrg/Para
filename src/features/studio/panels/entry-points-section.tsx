@@ -13,8 +13,10 @@ import {
   ENTRY_POINTS_HINT,
   missingWords,
   NO_ENTRY_POINTS,
+  NO_MORE,
   PLACING_KEYS,
 } from '../drawing/entry-point-words';
+import { MOST_ENTRY_POINTS } from '../drawing/station-entry-points';
 import type { EntryPoints } from '../drawing/use-entry-points';
 import { ADD_ID } from '../drawing/use-focus-after';
 
@@ -31,10 +33,12 @@ interface EntryPointsSectionProps {
  */
 export function EntryPointsSection({ entryPoints, ring }: EntryPointsSectionProps) {
   const headingId = useId();
+  const fullId = useId();
   const { station, isPlacing, refusal, selectedId } = entryPoints;
   if (!station) return null;
   const { line, points } = station;
   const warnings = stationWarnings(station, ring);
+  const isFull = points.length >= MOST_ENTRY_POINTS;
 
   const handleAdd = (e: MouseEvent) => {
     if (isPlacing) entryPoints.stopPlacing();
@@ -95,12 +99,19 @@ export function EntryPointsSection({ entryPoints, ring }: EntryPointsSectionProp
         </p>
       )}
       {refusal && <EntryPointRefusal refusal={refusal} />}
+      {isFull && (
+        <p id={fullId} className="text-sm text-content-quaternary">
+          {NO_MORE}
+        </p>
+      )}
       <div className="grid">
         <Button
           id={ADD_ID}
           variant="secondary"
           label={isPlacing ? 'Cancel' : 'Add entry point'}
           onClick={handleAdd}
+          disabled={isFull}
+          aria-describedby={isFull ? fullId : undefined}
         />
       </div>
     </section>

@@ -21,7 +21,7 @@ export const STATION_RING: LngLat[] = [
 ];
 
 /** An entry point so many metres east and north of the middle; the id is its place in the list. */
-type SamplePoint = [bound: EntryPoint['bound'], east: number, north: number];
+type SamplePoint = readonly [bound: EntryPoint['bound'], east: number, north: number];
 
 export const sampleStation = (
   line: EntryPointLine,
@@ -34,6 +34,7 @@ export const sampleStation = (
     at: movedBy(STATION_MIDDLE, east, north),
   })),
   opened: [],
+  isSaid: false,
 });
 
 /** What the drawing says of a station's entry points, every edit an `fn()`; none by default. */
@@ -43,8 +44,9 @@ export const sampleEntryPoints = (state: Partial<EntryPoints> = {}): EntryPoints
   startPlacing: fn(),
   stopPlacing: fn(),
   addAtMiddle: fn(),
-  move: fn(() => true),
+  move: fn(),
   step: fn(),
+  stopStepping: fn(),
   setBound: fn(),
   remove: fn(),
   selectedId: null,

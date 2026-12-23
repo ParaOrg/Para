@@ -1,17 +1,21 @@
 import type { Bound } from '@/features/routes/geo/box-bound';
 
 import { TOO_FAR_M, type FromMiddle } from './entry-point-checks';
-import type { EntryPointBound } from './station-entry-points';
+import { MOST_ENTRY_POINTS, type EntryPointBound } from './station-entry-points';
 
 /** What the studio says of a station's entry points (Figma 5417:3889), pure. */
 
 export const ENTRY_POINTS_HEADING = 'Entry points';
 export const ENTRY_POINTS_HINT = 'Where people go in, and the way each entrance serves.';
 export const NO_ENTRY_POINTS = 'No entry points yet. Without one, the map shows only the station.';
+/** Why Add is off. */
+export const NO_MORE = `A station can have at most ${MOST_ENTRY_POINTS} entry points.`;
 export const PLACING_KEYS = 'Tap the map to place it. Esc cancels.';
 /** On a phone, which has no Esc: a Cancel stands beside it. */
 export const PLACING_TOUCH = 'Tap the map to place it.';
-export const MOVE_HINT = 'Drag to move · arrow keys 1 m, with Shift 10 m · Delete removes it';
+export const MOVE_HINT = 'Drag to move';
+/** While the sign itself has the focus, the only place its keys work. */
+export const MOVE_HINT_KEYS = `${MOVE_HINT} · arrow keys 1 m, with Shift 10 m · Delete removes it`;
 /** The same, on each entry point's button, for a screen reader. */
 export const MOVE_KEYS = 'Arrow keys move it 1 m, with Shift 10 m. Delete removes it.';
 
@@ -22,11 +26,16 @@ export const boundWord = (bound: EntryPointBound): string =>
 export const placeWords = ({ metres, way }: FromMiddle): string =>
   metres === 0 ? 'At the middle' : `${metres} m ${way} of the middle`;
 
+/** Where it stands, within a sentence. */
+const whereWords = (from: FromMiddle): string =>
+  from.metres === 0 ? 'at the middle' : placeWords(from);
+
 /** An entry point in full, as its button on the map is named and a move is said. */
-export function entryPointName(bound: EntryPointBound, from: FromMiddle): string {
-  const where = from.metres === 0 ? 'at the middle' : placeWords(from);
-  return `${boundWord(bound)} entry point, ${where}`;
-}
+export const entryPointName = (bound: EntryPointBound, from: FromMiddle): string =>
+  `${boundWord(bound)} entry point, ${whereWords(from)}`;
+
+/** The choice of a row's bound, told from the next row's. */
+export const wayWords = (from: FromMiddle): string => `Way it serves, ${whereWords(from)}`;
 
 /** A drag, as it goes: from how far to how far. */
 export const dragWords = (from: FromMiddle, to: FromMiddle): string =>
@@ -35,10 +44,12 @@ export const dragWords = (from: FromMiddle, to: FromMiddle): string =>
 export const farWords = (metres: number): string =>
   `${metres} m from the station box. Check it is the right entrance.`;
 
-export const nearWords = (bound: EntryPointBound, metres: number): string =>
-  bound === 'Both'
-    ? `Another entry point for both ways is ${metres} m away. Delete one.`
-    : `Another ${bound} entry point is ${metres} m away. Delete one, or set one to Both ways.`;
+export function nearWords(bound: EntryPointBound, metres: number): string {
+  const where = metres === 0 ? 'at the same spot' : `${metres} m away`;
+  return bound === 'Both'
+    ? `Another entry point for both ways is ${where}. Delete one.`
+    : `Another ${bound} entry point is ${where}. Delete one, or set one to Both ways.`;
+}
 
 const HEADING: Record<Bound, string> = {
   Northbound: 'north',

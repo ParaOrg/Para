@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
-import { expect, fireEvent, userEvent } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor } from 'storybook/test';
 
 import { EntryPointMarks } from './entry-point-marks';
 import {
@@ -87,6 +87,7 @@ export const Keyboard: Story = {
     await expect(args.entryPoints.step).toHaveBeenLastCalledWith('1', 0, 1, false);
     await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}');
     await expect(args.entryPoints.step).toHaveBeenLastCalledWith('1', -10, 0, false);
+    await expect(args.entryPoints.stopStepping).toHaveBeenCalledTimes(2);
     await userEvent.keyboard('{Delete}');
     await expect(args.entryPoints.remove).toHaveBeenCalledWith('1');
   },
@@ -100,13 +101,25 @@ export const Dragged: Story = {
     mark.setPointerCapture = () => undefined;
     const box = mark.getBoundingClientRect();
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-    const mouse = { pointerId: 1, pointerType: 'mouse', button: 0 };
+    const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1 };
     await fireEvent.pointerDown(mark, { ...mouse, clientX: x, clientY: y });
     await fireEvent.pointerMove(mark, { ...mouse, clientX: x + 60, clientY: y });
     await expect(await canvas.findByText(/^44 m → \d+ m$/)).toBeVisible();
     await expect(await canvas.findByTestId('entry-point-dragged-from')).toBeVisible();
     await expect(args.entryPoints.hold).toHaveBeenLastCalledWith(true);
     // Not let go: the story shows the drag itself.
+    await expect(args.entryPoints.move).not.toHaveBeenCalled();
+  },
+};
+
+/** A drag whose release never came, the window left: the sign is back where it was, and stays. */
+export const DragLost: Story = {
+  play: async (context) => {
+    await Dragged.play?.(context);
+    const { args, canvas } = context;
+    await fireEvent(window, new Event('blur'));
+    await waitFor(() => expect(canvas.queryByTestId('entry-point-dragged-from')).toBeNull());
+    await expect(args.entryPoints.hold).toHaveBeenLastCalledWith(false);
     await expect(args.entryPoints.move).not.toHaveBeenCalled();
   },
 };

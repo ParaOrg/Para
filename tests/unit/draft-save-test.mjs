@@ -9,6 +9,7 @@ import { fakeSupabase } from './fixtures/fake-supabase.mjs';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
 import {
   deleteDirectionDraft,
+  draftRefusal,
   saveHotspotDraft,
   saveRouteDraft,
   signboardsDraft,
@@ -492,8 +493,32 @@ test("a save that says neither keeps the draft's own; one that takes them off sa
   assert.deepEqual(off.entry_points, []);
 });
 
+test('entry points another editor published since the form opened are not saved over', async () => {
+  const north = { bound: 'Northbound', at: [121, 14.7] };
+  const added = { entryPoints: [{ bound: 'Both', at: [121.001, 14.7] }], openedEntryPoints: [] };
+  const published = { revision: 9, line: 'MRT-3', bound: null };
+  const rows = [{ position: 1, ...entrance('Northbound', 121) }];
+  const save = async (over, stop_entry_point, kept = null) => {
+    const f = fake({
+      draft: () => ({ data: kept }),
+      stop: () => ({ data: { ...published, stop_entry_point } }),
+      rpc: (q) => (q.op === 'claim_draft' ? claimed(q) : { data: { code: 'ok', draft: kept } }),
+    });
+    const { result } = await saveHotspotDraft({ ...hotspotInput, hotspots: [], ...over });
+    return { result, stored: f.log.filter((q) => q.table === 'rpc').length };
+  };
+  const refused = await save(added, rows);
+  assert.deepEqual(refused, { result: { code: 'conflict' }, stored: 0 });
+  assert.match(draftRefusal(refused.result), /^This changed on the map since you opened it\./);
+  assert.equal((await save({ ...added, openedEntryPoints: [north] }, rows)).stored, 1);
+  assert.equal((await save(added, [])).stored, 1, 'none then, none now');
+  assert.equal((await save({}, rows)).stored, 1, 'a name alone');
+  // A draft kept is checked against what is published by its own base, as it is published.
+  const kept = keptDraft(keptStop, { kind: 'hotspot', subject_id: 'h', status: 'draft' });
+  assert.equal((await save(added, rows, kept)).stored, 1);
+});
+
 test('draftRefusal: stored or taken down says nothing; every refusal says why', async () => {
-  const { draftRefusal } = await import('../../src/features/studio/data/draft-save.ts');
   assert.equal(draftRefusal({ code: 'ok' }), null);
   assert.equal(draftRefusal({ code: 'taken_down' }), null);
   for (const code of [

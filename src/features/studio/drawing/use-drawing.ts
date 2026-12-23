@@ -126,7 +126,8 @@ export function useDrawing(
   });
   const selection = useSelection();
   const { selected, selectedRef, entryPointRef, handlesAt, showHandlesAt, select } = selection;
-  const { station, stationRef, writeStation } = useStation(selection);
+  const stationHeld = useStation(map, selection);
+  const { station, stationRef, writeStation } = stationHeld;
   /** Every ref above, in one object: what the map's handlers and the drawing's parts read. */
   const drawRefs = useMemo(
     () => ({
@@ -325,13 +326,12 @@ export function useDrawing(
   );
   const { setFollowOffer, clear: clearPointBar } = pointBar;
 
-  const entryPoints = useEntryPoints(map, station, drawRefs, {
+  const entryPoints = useEntryPoints(map, stationHeld, drawRefs, {
     record,
     hold: history.hold,
-    writeStation,
     selection,
+    ring: controlPoints,
   });
-  const { stopPlacing } = entryPoints;
 
   /** The drawing's line as it is now, without its last point when that is `drop`. */
   const lineNow = useCallback((drop?: LngLat) => {
@@ -359,9 +359,8 @@ export function useDrawing(
     pickingRef.current = null;
     joinRef.current = null;
     writeStation(null);
-    stopPlacing();
     clearHistory();
-  }, [writePoints, writeSegments, writeStation, stopPlacing, clearPointBar, clearHistory]);
+  }, [writePoints, writeSegments, writeStation, clearPointBar, clearHistory]);
 
   /**
    * Every way a drawing begins: the last one cleared, snapping on, then what

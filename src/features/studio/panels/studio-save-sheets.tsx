@@ -113,12 +113,11 @@ export function StudioSaveSheets({
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
     onDrafted?.(subjectId, routeId);
   };
-  // A publish makes every cached draft stale too: the draft it published is gone.
+  // A publish makes every cached draft stale too, as a discard does: the draft is gone.
   const handlePublished = (subjectId: string, routeId?: string) => {
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
     onPublished?.(subjectId, routeId);
   };
-  // A discard leaves no draft to read: the next Edit or card reads afresh.
   const handleDiscarded = () => {
     client.removeQueries({ queryKey: reviewKeys.draftsOf() });
     onDiscarded?.();
@@ -155,6 +154,7 @@ export function StudioSaveSheets({
     onPublished: handlePublished,
     onUnpublished,
     onDiscarded: handleDiscarded,
+    onConflict: () => void hotspots.reload(),
   };
 
   return (

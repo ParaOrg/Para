@@ -21,6 +21,7 @@ import { selectBoxHandlers } from '../../src/features/studio/drawing/draw-select
 import { drawHandles } from '../../src/features/studio/drawing/held-handle.ts';
 import { useDrawing } from '../../src/features/studio/drawing/use-drawing.ts';
 import { stationOf } from '../../src/features/studio/drawing/station-entry-points.ts';
+import { useMarkDrag } from '../../src/features/studio/drawing/use-mark-drag.ts';
 import { useHistory } from '../../src/features/studio/drawing/use-history.ts';
 
 // ------------------------------------------------------------ React in Node
@@ -678,9 +679,9 @@ test("the bar's Put back and a stretch's toggle wait for a press; the offer stay
 
 // ------------------------------------------------------- a station's entry points
 /** MRT-3's sample station, 60 m square, open with the entry points given; a page to focus on. */
-async function stationDrawn(entryPoints = []) {
+async function stationDrawn(entryPoints = [], map = null) {
   const [x, y] = [121.05, 14.65];
-  const d = await mount(() => useDrawing(null));
+  const d = await mount(() => useDrawing(map));
   const ring = [
     [x - 0.0003, y - 0.0003],
     [x + 0.0003, y - 0.0003],
@@ -702,6 +703,10 @@ doc.getElementById = (id) =>
           doc.activeElement = this;
           page.focused = id;
         },
+        // A sign or a row names its entry point, as the page's do.
+        closest: () => ({
+          dataset: { entryPoint: /^entry-point-(?:mark|row)-(.*)$/.exec(id)?.[1] },
+        }),
       }
     : null;
 
@@ -741,11 +746,35 @@ test('a held arrow key is one step to undo, and each press its own', async () =>
   await step(false);
   for (let i = 0; i < 20; i++) await step(true);
   assert.ok(Math.abs((at()[1] - middle[1]) * 111_195 - 22) < 0.01, 'each step is 1 m');
-  assert.match(d.now.entryPoints.spoken, /^Both ways entry point, 22 m north of the middle$/);
   await act(async () => d.now.undo());
   assert.deepEqual(at(), once, 'the hold undone whole');
   await act(async () => d.now.undo());
   assert.deepEqual(at(), start);
+  await d.unmount();
+});
+
+test('a held arrow key is read out once, let go, where the entry point then stands', async () => {
+  const { d, ids } = await stationDrawn();
+  await act(async () => d.now.entryPoints.addAtMiddle());
+  const heard = [d.now.entryPoints.spoken];
+  const hear = () => {
+    if (d.now.entryPoints.spoken !== heard.at(-1)) heard.push(d.now.entryPoints.spoken);
+  };
+  for (let i = 0; i < 12; i++) {
+    await act(async () => d.now.entryPoints.step(ids()[0], 0, 1, i > 0));
+    hear();
+  }
+  await act(async () => d.now.entryPoints.stopStepping());
+  hear();
+  // The focus going then says nothing more.
+  await act(async () => d.now.entryPoints.stopStepping());
+  hear();
+  assert.deepEqual(heard, [
+    'Both ways entry point, at the middle',
+    'Both ways entry point, 12 m north of the middle',
+  ]);
+  await act(async () => d.now.entryPoints.remove(ids()[0]));
+  assert.equal(d.now.entryPoints.spoken, '', 'nothing is left to say of one deleted');
   await d.unmount();
 });
 
@@ -760,6 +789,29 @@ test('a move past 400 m of the box is refused, and is no edit; back toward it is
   await move([121.05, 14.6549]);
   assert.equal(d.now.entryPoints.refusal, null, 'the refusal goes with the next edit');
   assert.equal(d.now.canUndo, true);
+  await d.unmount();
+});
+
+test('a refusal ends with any change of the selection, an entry point or a corner, for good', async () => {
+  const { d, ids } = await stationDrawn([{ bound: 'Both', at: [121.05, 14.65] }]);
+  const ends = {
+    'nothing selected, as by Escape': () => d.now.select(null),
+    'a corner selected': () => d.now.select(1),
+    'a corner added': () => void d.now.addPoint([121.0498, 14.65]),
+    undo: () => d.now.undo(),
+    redo: () => d.now.redo(),
+    'a bound': () => d.now.entryPoints.setBound(ids()[0], 'Northbound'),
+  };
+  for (const [name, end] of Object.entries(ends)) {
+    await act(async () => d.now.entryPoints.move(ids()[0], [121.05, 14.66]));
+    assert.equal(d.now.entryPoints.refusal?.kind, 'move', name);
+    await act(async () => end());
+    assert.equal(d.now.entryPoints.refusal, null, name);
+  }
+  // Undo brings back the very list it was said of, and not the refusal.
+  await act(async () => d.now.undo());
+  await act(async () => d.now.entryPoints.select(ids()[0]));
+  assert.equal(d.now.entryPoints.refusal, null);
   await d.unmount();
 });
 
@@ -788,6 +840,123 @@ test('the focus follows an edit: to the new sign, or its row with the map covere
   assert.equal(page.focused, 'entry-point-add');
   page.shown = () => true;
   await d.unmount();
+});
+
+test('the focus is never left on the page: placing, its Cancel, an add undone, the last one gone', async () => {
+  let onMap = 0;
+  const canvas = {
+    style: { setProperty: noop, removeProperty: noop },
+    focus: () => (onMap += 1),
+  };
+  const map = quietMap();
+  map.getCanvas = () => canvas;
+  const { d, ids } = await stationDrawn([], map);
+  await act(async () => d.now.entryPoints.startPlacing());
+  assert.equal(page.focused, 'entry-point-cancel');
+  assert.equal(d.now.entryPoints.spoken, 'Tap the map to place it. Esc cancels.');
+  await act(async () => d.now.entryPoints.stopPlacing());
+  assert.equal(page.focused, 'entry-point-add');
+  assert.equal(d.now.entryPoints.spoken, '');
+
+  await act(async () => d.now.entryPoints.addAtMiddle());
+  assert.equal(page.focused, `entry-point-mark-${ids()[0]}`);
+  await act(async () => d.now.undo());
+  assert.equal(page.focused, 'entry-point-add');
+  assert.equal(onMap, 0);
+  await act(async () => d.now.redo());
+  // The form closed, as on a phone.
+  page.shown = (id) => id.startsWith('entry-point-mark-');
+  await act(async () => d.now.entryPoints.remove(ids()[0]));
+  assert.equal(onMap, 1, 'the map has it');
+  page.shown = () => true;
+  await d.unmount();
+});
+
+test('a station opened again waits for no tap, and has nothing to say', async () => {
+  const saved = [{ bound: 'Both', at: [121.05, 14.65] }];
+  const { d } = await stationDrawn(saved);
+  await act(async () => d.now.entryPoints.startPlacing());
+  await act(async () =>
+    d.now.loadArea('hintuan', 's1', d.now.controlPoints, {
+      station: stationOf({ line: 'MRT-3', entryPoints: saved }),
+    }),
+  );
+  assert.equal(d.now.entryPoints.isPlacing, false);
+  assert.equal(d.now.entryPoints.spoken, '');
+  await d.unmount();
+});
+
+test('a station takes 40 entry points, and no more', async () => {
+  const { d, ids } = await stationDrawn(
+    Array.from({ length: 39 }, (_, i) => ({ bound: 'Both', at: [121.05 + i * 1e-5, 14.65] })),
+  );
+  for (let i = 0; i < 2; i++) await act(async () => d.now.entryPoints.addAtMiddle());
+  assert.equal(ids().length, 40);
+  await d.unmount();
+});
+
+/** A sign on the map, less the map: its drag's hook, what it told, and pointer events to fire at it. */
+async function signDrag() {
+  const button = Object.assign(new EventTarget(), { focus: noop, setPointerCapture: noop });
+  const told = [];
+  const map = { project: () => ({ x: 0, y: 0 }), unproject: ([lng, lat]) => ({ lng, lat }) };
+  const ref = { current: button };
+  const drag = await mount(() =>
+    useMarkDrag(map, ref, {
+      at: [0, 0],
+      onHold: (isHeld) => told.push(isHeld ? 'held' : 'let go'),
+      onDrop: (at) => told.push(at),
+    }),
+  );
+  const event = (type, props) => Object.assign(new Event(type, { cancelable: true }), props);
+  const mouseAt = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientY: 0 };
+  const fire = (type, clientX, over) =>
+    act(async () => button.dispatchEvent(event(type, { ...mouseAt, clientX, ...over })));
+  return { drag, told, fire, event };
+}
+
+test("a sign's drag ends where it is dropped; lost, it goes back and nothing drops it later", async () => {
+  const { drag, told, fire, event } = await signDrag();
+  const begin = async () => {
+    told.length = 0;
+    await fire('pointerdown', 0);
+    await fire('pointermove', 20);
+    assert.deepEqual([drag.now, told], [[20, 0], ['held']]);
+  };
+  await begin();
+  await fire('pointerup', 30, { buttons: 0 });
+  assert.deepEqual(told, ['held', 'let go', [30, 0]]);
+
+  const lost = {
+    'the window left': () => act(async () => windowEvents.dispatchEvent(new Event('blur'))),
+    'let go outside, then moved back in': () => fire('pointermove', 40, { buttons: 0 }),
+    'a second finger down': () =>
+      act(async () => windowEvents.dispatchEvent(event('pointerdown', { pointerId: 2 }))),
+  };
+  for (const [name, lose] of Object.entries(lost)) {
+    await begin();
+    await lose();
+    assert.equal(drag.now, null, name);
+    // The mouse still down over it, or let go: no drag, no drop, and no hold taken again.
+    await fire('pointermove', 50);
+    await fire('pointerup', 50, { buttons: 0 });
+    assert.deepEqual([drag.now, told], [null, ['held', 'let go']], name);
+  }
+  await drag.unmount();
+});
+
+test('a right-click on a sign goes no further, to the corner under it', async () => {
+  const { drag, fire } = await signDrag();
+  const heard = [];
+  const stop = Event.prototype.stopPropagation;
+  Event.prototype.stopPropagation = function () {
+    heard.push(this.type);
+    stop.call(this);
+  };
+  await fire('contextmenu', 0, { button: 2 });
+  Event.prototype.stopPropagation = stop;
+  assert.deepEqual(heard, ['contextmenu']);
+  await drag.unmount();
 });
 
 test('one selection: a corner selected lets the entry point go, and the other way round', async () => {

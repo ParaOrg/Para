@@ -13,6 +13,7 @@ import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { boundPreview } from '../../src/features/studio/data/bound-preview.ts';
 import {
   hotspotPayloadOf,
+  isOverOthersEntryPoints,
   NOTHING_KEPT,
 } from '../../src/features/studio/data/hotspot-draft-state.ts';
 import { hotspotColumns, hotspotLinks } from '../../src/features/studio/data/hotspot-save-input.ts';
@@ -560,7 +561,7 @@ const savedAs = ({ opened, chosen, said = false, approved = null, drafted }) => 
       hotspots: placeOf(approved),
       bound: boundToSave(opened, chosen, said),
     },
-    { ...NOTHING_KEPT, bound: drafted, approved: { bound: approved, hasEntryPoints: false } },
+    { ...NOTHING_KEPT, bound: drafted, approved: { bound: approved, entryPoints: [] } },
   );
   const linked = links.map((l) => l.route_variant_id).sort();
   return { bound: 'bound' in stop ? stop.bound : 'left as it is', linked };
@@ -604,10 +605,14 @@ test('a form whose first save stored a bound can still take it off, back at the 
 /** What the draft says of a station's entry points, saved from a form that opened on `opened`. */
 const entriesSaid = ({ opened, edit = (points) => points, said = false, drafted, approved }) => {
   const station = stationOf({ line: 'MRT-3', entryPoints: opened });
-  const now = { ...station, points: edit(station.points), ...(said ? { opened: null } : {}) };
+  const now = { ...station, points: edit(station.points), isSaid: said };
   const payload = hotspotPayloadOf(
     { ...input, line: 'MRT-3', entryPoints: entryPointsToSave(now) },
-    { line: 'MRT-3', entryPoints: drafted, approved: { bound: null, hasEntryPoints: approved } },
+    {
+      line: 'MRT-3',
+      entryPoints: drafted,
+      approved: { bound: null, entryPoints: approved ? [NORTH] : [] },
+    },
   );
   return payload.entry_points?.map((e) => e.bound) ?? 'left as they are';
 };
@@ -638,6 +643,27 @@ test('a draft that says entry points goes on saying them, none at all included',
   // The form still open on a draft it stored: back as they opened, and still said.
   const undone = { opened: [NORTH], drafted: [], said: true, approved: true };
   assert.deepEqual(entriesSaid(undone), ['Northbound']);
+});
+
+test('entry points are not saved over others published since the form opened', () => {
+  const isOver = (openedEntryPoints, published, entryPoints = [EITHER]) =>
+    isOverOthersEntryPoints(
+      { ...input, entryPoints, openedEntryPoints },
+      { line: 'MRT-3', approved: { bound: null, entryPoints: published } },
+    );
+  assert.equal(isOver([], [NORTH]), true, 'the page showed none');
+  assert.equal(isOver(undefined, [NORTH]), true);
+  assert.equal(isOver([NORTH], []), true, 'theirs were taken off');
+  assert.equal(isOver([NORTH], [{ ...NORTH, bound: 'Both' }]), true);
+  assert.equal(isOver([NORTH, EITHER], [EITHER, NORTH]), true);
+  assert.equal(isOver([NORTH], [NORTH]), false);
+  // The draft that was published rounded them.
+  const drawn = { bound: 'Northbound', at: [121.04000000004, 14.7] };
+  assert.equal(isOver([drawn], [NORTH]), false);
+  assert.equal(isOver([], []), false);
+  const untouched = { ...input, entryPoints: undefined, openedEntryPoints: [] };
+  const theirs = { line: 'MRT-3', approved: { bound: null, entryPoints: [NORTH] } };
+  assert.equal(isOverOthersEntryPoints(untouched, theirs), false, 'none sent, none overwritten');
 });
 
 test('only a train’s and a ferry’s station takes entry points, each its own line’s bounds', () => {

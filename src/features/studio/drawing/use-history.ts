@@ -7,10 +7,10 @@ import { useSnapshot, type SnapshotActions, type SnapshotRefs } from './use-snap
 /**
  * The drawing's Undo and Redo, through every edit in order: a point added, inserted, deleted
  * (one or several) or moved, a stretch turned straight or back to the streets, a curve reshaped,
- * a saved line joined, a station's entry point added, moved, given a bound or deleted. Each edit records the drawing as it was (`record`); Undo writes that back,
- * keeping the drawing it leaves for Redo, and a new edit ends what Redo could put back. The
- * history is of one drawing: it starts empty whenever a line is begun or opened (`clear`), so
- * Undo never crosses a save or a load.
+ * a saved line joined, a station's entry point added, moved, given a bound or deleted. Each edit
+ * records the drawing as it was (`record`); Undo writes that back, keeping the drawing it leaves
+ * for Redo, and a new edit ends what Redo could put back. The history is of one drawing: it starts
+ * empty whenever a line is begun or opened (`clear`), so Undo never crosses a save or a load.
  *
  * A stretch comes back as it is now: one the router has answered since, as its road; one whose
  * request an edit called off, asked for again (use-gap-resolver.ts). The drawing's refs and

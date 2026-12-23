@@ -29,14 +29,28 @@ export interface KeptHotspot {
   /** The draft's own entry points; absent as `bound` is. */
   entryPoints?: EntryPoint[];
   /** The approved box's. */
-  approved: { bound: Bound | null; hasEntryPoints: boolean };
+  approved: { bound: Bound | null; entryPoints: EntryPoint[] };
 }
 
 /** A new hotspot keeps nothing. */
 export const NOTHING_KEPT: KeptHotspot = {
   line: null,
-  approved: { bound: null, hasEntryPoints: false },
+  approved: { bound: null, entryPoints: [] },
 };
+
+/**
+ * Whether saving the form's entry points would undo another editor's: what is published now is not
+ * what the form opened on. Asked only of a first draft; one kept is checked against what is
+ * published by its own base.
+ */
+export function isOverOthersEntryPoints(
+  { entryPoints, openedEntryPoints = [] }: SaveHotspotInput,
+  { approved }: KeptHotspot,
+): boolean {
+  if (entryPoints === undefined) return false;
+  const asStored = (points: EntryPoint[]) => JSON.stringify(points.map(toStoredEntryPoint));
+  return asStored(openedEntryPoints) !== asStored(approved.entryPoints);
+}
 
 /**
  * A hotspot's whole draft: its row as `input` and what it `kept` have it, and
@@ -56,7 +70,7 @@ export function hotspotPayloadOf(
   const entryPoints = input.entryPoints ?? kept.entryPoints;
   const isBoundSaid = bound !== undefined && (bound !== null || approved.bound !== null);
   const arePointsSaid =
-    entryPoints !== undefined && (entryPoints.length > 0 || approved.hasEntryPoints);
+    entryPoints !== undefined && (entryPoints.length > 0 || approved.entryPoints.length > 0);
   const boundAsSaved = bound === undefined ? approved.bound : bound;
   return {
     version: 1,
