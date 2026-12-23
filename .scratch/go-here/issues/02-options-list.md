@@ -30,7 +30,7 @@ Design: frames 8, 8b and 10 (Figma `5385:2707`, [open](https://www.figma.com/des
 - **The fare at the right,** "₱13": the fare for the ride's length, shown once the direction's full line is read.
   - Fetch the full lines for the rows on show only (`fetchLine`).
   - Price them with the trip card's own rule (`pickedFareFor` in `cards/trip-facts.ts`): a jeep by the metres between the two hintuans on the full line, a train by its two stations, the ferry free. Never a copy of the rule.
-  - Until the line has come the fare is blank, never a guess.
+  - Until the line has come the fare is blank, never a guess. Its room is kept, unseen, so no row moves under a thumb as fares come: as wide as a fare of that ride's likely size ("₱00", or "₱00–00" where it will be a range).
   - A line that fails leaves that row's fare blank; the row still opens.
 - **No ride length** on a row.
 

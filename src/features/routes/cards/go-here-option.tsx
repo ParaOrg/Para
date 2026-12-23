@@ -8,6 +8,11 @@ interface GoHereOptionProps {
   option: OneRideOption;
   /** "₱13", or "Free"; null while the direction's full line is read, or when it cannot be. */
   fare: string | null;
+  /**
+   * What takes the fare's place until it comes, unseen and unsaid, so the row's words do not move
+   * under a thumb then: as wide a fare (fareRoom). Null where none will come.
+   */
+  fareRoom?: string | null;
   /** Another way in the list has the same title: this one's says what its route goes via too. */
   isViaSaid?: boolean;
   onOpen: () => void;
@@ -18,7 +23,13 @@ interface GoHereOptionProps {
  * what to look for, its two walks, and its fare. Pressed, it opens its trip. Its words wrap: a
  * commuter reads them off a signboard, so none is cut.
  */
-export function GoHereOption({ option, fare, isViaSaid = false, onOpen }: GoHereOptionProps) {
+export function GoHereOption({
+  option,
+  fare,
+  fareRoom = null,
+  isViaSaid = false,
+  onOpen,
+}: GoHereOptionProps) {
   const vehicle = vehicleOf(option.direction);
   const lookFor = optionLookFor(option);
   return (
@@ -40,9 +51,13 @@ export function GoHereOption({ option, fare, isViaSaid = false, onOpen }: GoHere
           <span className="min-w-0">{optionWalk(option)}</span>
         </span>
       </span>
-      {fare && (
-        <span className="text-base-lower font-semibold whitespace-nowrap text-text-primary">
-          {fare}
+      {(fare ?? fareRoom) && (
+        <span className="grid text-right text-base-lower font-semibold whitespace-nowrap text-text-primary">
+          {/* Both in one cell, so the column is as wide as the wider, before the fare and after. */}
+          <span aria-hidden className="invisible col-start-1 row-start-1">
+            {fareRoom}
+          </span>
+          {fare && <span className="col-start-1 row-start-1">{fare}</span>}
         </span>
       )}
     </button>
