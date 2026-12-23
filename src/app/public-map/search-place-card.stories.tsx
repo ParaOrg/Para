@@ -119,17 +119,21 @@ export const FromRecents: Story = {
 };
 
 /**
- * "Go here" on the card: Go here in its stead, the focus on its heading; ✕ goes back to the card as it stood, the
- * focus on "Go here", and Escape from the card on to the results.
+ * "Go here" on the card, from the keyboard, whose focus raises a card to its full height (a finger's
+ * leaves it: phone-test): Go here in its stead, the focus on its heading; ✕ goes back to the card as
+ * it stood, the focus on "Go here", and Escape from the card on to the results.
  */
 export const GoHere: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, row } = await typeLagro(canvasElement);
     await userEvent.click(row);
     const button = await canvas.findByRole('button', { name: 'Go here' });
-    const cardTop = () => canvas.getByRole('dialog', { name: LAGRO }).getBoundingClientRect().top;
+    const card = canvas.getByRole('dialog', { name: LAGRO });
+    const cardTop = () => card.getBoundingClientRect().top;
+    button.focus();
+    await waitFor(() => expect(card).toHaveAttribute('data-snap', 'full'));
     const topBefore = await atRest(cardTop);
-    await userEvent.click(button);
+    await userEvent.keyboard('{Enter}');
     const heading = await canvas.findByRole('heading', { name: 'Go here' });
     await waitFor(() => expect(heading).toHaveFocus());
     await expect(canvas.queryByRole('dialog', { name: LAGRO })).toBeNull();
@@ -139,7 +143,8 @@ export const GoHere: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Close Go here' }));
     await expect(await canvas.findByRole('dialog', { name: LAGRO })).toBeVisible();
     await waitFor(() => expect(button).toHaveFocus());
-    await expect(Math.abs((await atRest(cardTop)) - topBefore)).toBeLessThan(2);
+    await waitFor(() => expect(Math.abs(cardTop() - topBefore)).toBeLessThan(2));
+    await expect(card).toHaveAttribute('data-snap', 'full');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(canvas.getByRole('option', lagroRow)).toBeVisible());
   },
