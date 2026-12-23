@@ -990,7 +990,7 @@ const retryButton = (page, name) =>
       (await page.evaluate(() => document.activeElement?.textContent)) === 'Withdraw my consent',
   );
   await button('Withdraw my consent').click();
-  fake.next.consentChange = 'lostAnswer';
+  fake.next.consentChange = 'offline';
   await question.getByRole('button', { name: 'Withdraw my consent' }).click();
   await question.getByRole('alert').waitFor();
   check(
