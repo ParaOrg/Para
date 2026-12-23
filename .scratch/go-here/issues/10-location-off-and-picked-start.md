@@ -1,6 +1,6 @@
 # 10: Go here with location off: the ask and a picked start
 
-Status: ready-for-agent
+Status: built by the pull request for branch claude/go-here-10-location-off
 Type: task
 Blocked by: 02, commuter search 03 and 06 (the recents and the grouped search the From field reuses)
 Design: frames 9a and 9b (Figma `5385:2707`, [open](https://www.figma.com/design/MGPQFPjemLbzjNqAI5Ny4D/Para-Po?node-id=5385-2707)).
@@ -44,3 +44,15 @@ What each answer does:
 ## Files likely touched
 
 New: `src/features/routes/cards/start-from-ask.tsx`, `from-search.tsx`, their stories. Changed: `from-to-box.tsx`, `use-go-here.ts` (ticket 02), and the search's hook so a second field can drive it; `tests/e2e/phone-test.mjs`.
+
+## Comments
+
+2026-12-23: built, with the "None" list's new rule (ticket 02). What the frames leave open, for the owner:
+
+- **The ask has no title and no ✕,** as frame 9a draws it. Back, a pull down or a tap on the map leaves it.
+- **While location is coming on,** the ask stays as it is. A refusal, or no position to be had, goes on to the picked start, with the locator's own message at the top.
+- **Swapped with no start yet,** the empty field is To and says "Search a destination".
+- **A start picked can be changed:** its field pressed or typed in goes back to the search; Escape keeps the start.
+- **Escape in the empty field** closes Go here.
+- **Recents under From** leave out the routes and the place planned to, and have no ✕ or Clear.
+- **"Nearest Para places"** no longer says quite what the list is. Suggested: "Nearest places with a ride from here".

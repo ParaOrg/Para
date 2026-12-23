@@ -1,5 +1,6 @@
 // Commuter search, ticket 07: what the results say while a source is on its way, has failed, or
-// nothing matched, and the "Location is off" pill, once a visit. Real React in Node, as
+// nothing matched, and the "Location is off" pill, once a visit. And with location off, where Go
+// here starts from and the search for a start (go-here, ticket 10). Real React in Node, as
 // commuter-search-keystroke-test.mjs renders it.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/commuter-search-states-test.mjs
@@ -8,6 +9,10 @@ import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
 
 import { useLocationOffPill } from '../../src/app/public-map/use-location-off-pill.ts';
+import { useGoHereStart } from '../../src/app/public-map/use-go-here-start.ts';
+import { searchableLandmarks } from '../../src/features/routes/model/landmark-search.ts';
+import { RECENT_PICKS_KEY, recentPickOf } from '../../src/features/routes/search/recent-picks.ts';
+import { useStartSearch } from '../../src/features/routes/search/use-start-search.ts';
 import { announce } from '../../src/features/routes/search/search-announcement.ts';
 import { searchOutcome } from '../../src/features/routes/search/search-outcome.ts';
 import { useCommuterResults } from '../../src/features/routes/search/use-commuter-results.ts';
@@ -385,4 +390,167 @@ test('no pill while a browser that already allows location is finding it', async
   const pill = await pillOf({ ask: isGranted });
   assert.deepEqual([...new Set(pill.seen)], [false]);
   await pill.unmount();
+});
+
+// ------------------------------------------------------------ Go here's start, with location off
+const FIX = [121.06, 14.65];
+const REFUSED = { note: 'refused', saying: 1 };
+
+async function starting(where = {}) {
+  const log = [];
+  const start = await rendered(
+    ({ isOpen, ...told }) =>
+      useGoHereStart({ fix: null, note: null, turnOn: () => log.push('on'), ...told }, isOpen, () =>
+        log.push('raised'),
+      ),
+    { isOpen: false, ...where },
+  );
+  const open = async (at, told) => {
+    await act(async () => start.now().begin(at));
+    await start.render({ isOpen: true, ...told });
+  };
+  const does = (step) => act(async () => step(start.now()));
+  const at = () => [start.now().step, start.now().from];
+  return { ...start, log, open, does, at };
+}
+
+test('Go here starts from where the commuter is; with location off it asks first', async () => {
+  const start = await starting();
+  await start.open(FIX);
+  assert.deepEqual(start.at(), ['known', FIX]);
+  await start.open(null);
+  assert.deepEqual(start.at(), ['ask', null]);
+  await start.unmount();
+});
+
+test('"Turn on location" waits for the fix, and only a refusal said after it picks a start instead', async () => {
+  const start = await starting();
+  await start.open(null, { note: REFUSED });
+  await start.does(({ onTurnOn }) => onTurnOn());
+  assert.deepEqual(start.log, ['raised', 'on']);
+  assert.deepEqual(start.at(), ['ask', null], 'the refusal of before is no answer');
+  await start.render({ isOpen: true, note: REFUSED, fix: FIX });
+  assert.deepEqual(start.at(), ['known', FIX]);
+  await start.unmount();
+
+  const refused = await starting();
+  await refused.open(null, { note: REFUSED });
+  await refused.does(({ onTurnOn }) => onTurnOn());
+  await refused.render({ isOpen: true, note: { ...REFUSED, saying: 2 } });
+  assert.deepEqual(refused.at(), ['search', null]);
+  await refused.unmount();
+});
+
+test('a start is asked about once a visit: answered, the next Go here opens on the search', async () => {
+  const start = await starting();
+  await start.open(null);
+  await start.does(({ onPickStart }) => onPickStart());
+  assert.deepEqual(start.at(), ['search', null]);
+  await start.render({ isOpen: false });
+  await start.open(null);
+  assert.deepEqual(start.at(), ['search', null]);
+  await start.unmount();
+});
+
+const ROUTES = [
+  {
+    id: 'd1',
+    routeId: 'r1',
+    name: 'Cubao → Divisoria',
+    shape: { type: 'LineString', coordinates: [POINT, [120.97, 14.6]] },
+    reversed: false,
+    route: { id: 'r1', name: 'Cubao – Divisoria', mode: 'jeepney', signboard: null, via: null },
+  },
+];
+const rowOfBox = (hotspot) => {
+  const place = { key: hotspot.id, label: hotspot.name, hotspots: [hotspot], terms: [] };
+  const match = { place, matchedTerm: hotspot.name, quality: 'whole', distanceM: null };
+  return { type: 'place', match, vehicles: [], note: null };
+};
+const FAIRVIEW = { ...HOTSPOTS[0], id: 'h2', name: 'SM Fairview' };
+const GOAL = rowOfBox(FAIRVIEW);
+
+/** The start's search, with Recents of a route, the place planned to and Cubao Farmers. */
+async function pickingStart() {
+  const route = { routeId: 'r1', name: 'Cubao – Divisoria', vehicle: 'jeepney', directionCount: 1 };
+  const recents = [
+    { type: 'route', match: { ...route, quality: 'whole', matchedTerm: '' } },
+    GOAL,
+    rowOfBox(HOTSPOTS[0]),
+  ].map(recentPickOf);
+  const kept = new Map([[RECENT_PICKS_KEY, JSON.stringify(recents)]]);
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (key) => kept.get(key) ?? null,
+      setItem: (key, text) => kept.set(key, text),
+      removeItem: (key) => kept.delete(key),
+    },
+  });
+  const landmarks = {
+    state: {
+      status: 'ready',
+      landmarks: { attribution: '', landmarks: searchableLandmarks([MALL]) },
+    },
+    ask: noop,
+    retry: noop,
+  };
+  const sources = {
+    hotspots: [...HOTSPOTS, FAIRVIEW],
+    directions: ROUTES,
+    links: [{ hotspotId: 'h1', directionId: 'd1', sequence: 1 }],
+    areas: source(),
+    spots: source(),
+    landmarks,
+  };
+  const picked = [];
+  const before = kept.get(RECENT_PICKS_KEY);
+  const search = await rendered(() => useStartSearch(sources, GOAL, (row) => picked.push(row)), {});
+  const does = (step) => act(async () => step(search.now()));
+  return {
+    ...search,
+    picked,
+    does,
+    presses: (key) => does(({ keyDown }) => keyDown({ key, preventDefault: noop })),
+    isKeptAsBefore: () => kept.get(RECENT_PICKS_KEY) === before,
+    unmount: async () => {
+      await search.unmount();
+      if (real) Object.defineProperty(globalThis, 'localStorage', real);
+      else delete globalThis.localStorage;
+    },
+  };
+}
+
+test('before typing, a start is picked from Recents, less the routes and the place planned to', async () => {
+  const start = await pickingStart();
+  assert.deepEqual(
+    start.now().recents.map(({ recent }) => recent.name),
+    ['Cubao Farmers'],
+  );
+  await start.presses('Enter');
+  assert.equal(start.picked.length, 0, 'no row is on yet');
+  await start.presses('ArrowDown');
+  assert.equal(start.now().activeRecent, 0);
+  await start.presses('Enter');
+  assert.deepEqual(
+    start.picked.map(({ type, match }) => [type, match.place.label]),
+    [['place', 'Cubao Farmers']],
+  );
+  assert.ok(start.isKeptAsBefore());
+  await start.unmount();
+});
+
+test('a start typed for finds places and landmarks, never a route, and is not remembered', async () => {
+  const start = await pickingStart();
+  await start.does(({ change }) => change('cubao'));
+  assert.deepEqual(kindsOf(start.now()), ['transit', 'places']);
+  await start.presses('ArrowDown');
+  await start.presses('Enter');
+  assert.deepEqual(
+    start.picked.map(({ type }) => type),
+    ['place'],
+  );
+  assert.ok(start.isKeptAsBefore());
+  await start.unmount();
 });

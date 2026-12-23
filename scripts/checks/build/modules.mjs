@@ -88,11 +88,13 @@ export function proveModules(build, check) {
     'src/features/routes/cards/go-here-body.tsx',
     'src/features/routes/cards/go-here-trip.tsx',
     'src/features/routes/cards/option-fare.ts',
+    'src/features/routes/cards/start-from-ask.tsx',
     'src/features/routes/map/go-here-way-map.tsx',
     'src/features/routes/model/one-ride-options.ts',
     'src/features/routes/model/walk-words.ts',
     'src/features/routes/search/box-kind.ts',
     'src/features/routes/search/search-icons.tsx',
+    'src/features/routes/search/use-start-search.ts',
   ];
   check(
     "Go here's search, list, fares and trip are fetched on need, never in the public page's first load",

@@ -37,7 +37,9 @@ Design: frames 8, 8b and 10 (Figma `5385:2707`, [open](https://www.figma.com/des
 **None** (frame 10):
 - "No one-ride way there yet".
 - Under it: "Para has no single ride from here to {place} within 1 km of both ends. These Para places are nearest to it; tap one to plan to it instead."
-- "Nearest Para places": the 3 terminals, hintuans and stations nearest the place, each "Terminal · 2.1 km from {place}". A tap sets it as To and plans again.
+- "Nearest Para places": the 3 places nearest the place asked for that **one ride does go to** from the start (the owner, 2026-12-23), each "Terminal · 2.1 km from {place}". A tap sets it as To and plans again, and always finds a way.
+  - By the options list's own rules (ticket 01): the same walks, the way the ride runs, no ride within one place. Swapped, the places a ride comes from.
+  - With none, the plain message alone: no heading over an empty list, and no "These Para places…".
 
 **A row picked** opens its trip (ticket 11). Until 11 lands, the existing trip with its start and end picked (`useRideTo`), as place search ticket 07 opened one.
 
