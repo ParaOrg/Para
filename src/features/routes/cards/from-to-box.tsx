@@ -3,17 +3,17 @@ import type { ReactNode } from 'react';
 import { EndIcon, StartIcon, SwitchVerticalIcon } from '@/shared/ui/route-icons';
 
 interface FromToBoxProps {
-  /** Where the ride starts, as S: "Your location", or the place once swapped. */
-  start: string;
+  /** Where the ride starts, as S: "Your location", the place once swapped, or a field for it. */
+  start: ReactNode;
   /** Where it goes, as E. */
-  end: string;
+  end: ReactNode;
   onSwap: () => void;
 }
 
-/** One end: its disc, its word and its name, a name too long cut with "…". */
-function End({ icon, word, name }: { icon: ReactNode; word: string; name: string }) {
+/** One end: its disc, its word and its name, a name too long cut with "…", or the field for it. */
+function End({ icon, word, name }: { icon: ReactNode; word: string; name: ReactNode }) {
   return (
-    <div className="flex items-center gap-2.5 p-3">
+    <div className="flex items-center gap-2.5 rounded-xl p-3 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-brand-surface has-[input:focus-visible]:ring-inset">
       <dt className="flex shrink-0 items-center gap-2.5 text-sm/5 text-text-secondary">
         <span aria-hidden className="size-5 shrink-0 text-text-primary *:size-full">
           {icon}

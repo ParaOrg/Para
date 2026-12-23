@@ -65,7 +65,7 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
 ) {
   const fromYou = useFromYou(saved.selected, hotspots.hotspots, hotspots.hotspotsAlong);
   const searchPick = useSearchPick();
-  const { picked, goHereFrom, letGo } = searchPick;
+  const { picked, isGoHereOpen, letGo } = searchPick;
   const isTripOpen = saved.selected !== null;
   const isPlaceBehind = hotspots.selected !== null;
   const leftTrips = useLeftTrips(saved.selected, hotspots.selected);
@@ -74,16 +74,16 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   const { way } = searchPick;
   const isOverGoHere = way !== null && isTripOpen;
   if (way && !isOverGoHere) searchPick.setWay(null);
-  const closePick = goHereFrom ? searchPick.closeGoHere : () => searchPick.back();
+  const closePick = isGoHereOpen ? searchPick.closeGoHere : () => searchPick.back();
   const ownCard =
     picked && !isOverGoHere
-      ? { close: options.hush(closePick), leave: goHereFrom ? searchPick.closeGoHere : letGo }
+      ? { close: options.hush(closePick), leave: isGoHereOpen ? searchPick.closeGoHere : letGo }
       : placeOverTrip;
   const walks = isOverGoHere ? wayWalks(way) : null;
   const routeCards = useRouteCards(map, saved, hotspots, { ...options, fromYou, ownCard, walks });
   if (picked && routeCards.cards.open && !isOverGoHere) letGo();
   const { openPlace, backToTrip } = useTripBehind(leftTrips, saved, hotspots, routeCards, fromYou);
-  useOthersHidden(map, isTripOpen, isTripBehind || goHereFrom !== null);
+  useOthersHidden(map, isTripOpen, isTripBehind || isGoHereOpen);
   // Kept while the trip is open, or behind a place's card: "Other routes" lets the walk go, and the
   // sheet still comes back.
   const [isFromNear, setIsFromNear] = useState(false);

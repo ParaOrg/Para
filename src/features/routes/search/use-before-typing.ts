@@ -97,11 +97,10 @@ export function useBeforeTyping(inputs: BeforeTypingInputs) {
     if (!isShown) return false;
     const { key } = event;
     const count = rows.length;
-    const hasActive = activeIndex >= 0;
     const step = rowStep(key, activeIndex, count);
     if (step !== null) moveTo(step);
-    else if (key === 'Enter' && hasActive) pick(rows[activeIndex].row);
-    else if ((key === 'Delete' || key === 'Backspace') && hasActive && !chips.picked) {
+    else if (key === 'Enter' && activeIndex >= 0) pick(rows[activeIndex].row);
+    else if ((key === 'Delete' || key === 'Backspace') && activeIndex >= 0 && !chips.picked) {
       recents.forget(recents.listed[activeIndex].recent);
       // The highlight goes on to the next row, else to the one before.
       const next = activeIndex + 1 < count ? activeIndex + 1 : activeIndex - 1;

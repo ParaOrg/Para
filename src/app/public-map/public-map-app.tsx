@@ -124,7 +124,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   const locator = useRef<CommuterLocationHandle>(null); // "Turn on location"; the ghost's flights.
   const locate = () => locator.current?.locate();
   const near = useRoutesNear(locator); // Near the commuter, or the middle in sight (IdleSheet).
-  const { where, whereFix, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
+  const { where, fix, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
@@ -246,7 +246,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
                 saved={saved}
                 hotspots={hotspots}
                 routeCards={routeCards}
-                where={{ now: () => where.current, fix: whereFix, turnOn: locate }}
+                where={{ now: () => where.current, fix, turnOn: locate, note: locatorNote }}
                 notices={{ isUnderUpdate: update.isShown, isUnderOfflinePill }}
               />
               {/* Over the sheet, and before the update card, which opens over it. */}

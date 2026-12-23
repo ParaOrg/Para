@@ -3,12 +3,13 @@ import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { GoHereSheet } from './go-here-sheet';
-import { EIGHT_WAYS, FAR_WAYS, LONG_WAY, NO_WAYS } from './go-here-story-data';
-import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
+import { EIGHT_WAYS, FAR_WAYS, LONG_WAY, NO_WAYS, NO_WAY_ANYWHERE } from './go-here-story-data';
+import { STORY_FROM, STORY_PLACE, startSearchOf } from './go-here-story-page';
 
 const onOpenWay = fn();
 /** The sheet with the live region the page keeps for it, and a trip's way back over it. */
-function SheetOnMap({ page, isHidden, ...rest }: ComponentProps<typeof GoHereSheet>) {
+function SheetOnMap({ page, isHidden, start, ...rest }: ComponentProps<typeof GoHereSheet>) {
+  const [step, setStep] = useState(start.step);
   const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
   const [isTripOver, setIsTripOver] = useState(isHidden);
   const handleOpenWay: typeof page.onOpenWay = (way) => {
@@ -25,6 +26,14 @@ function SheetOnMap({ page, isHidden, ...rest }: ComponentProps<typeof GoHereShe
       )}
       <GoHereSheet
         {...rest}
+        start={{
+          ...start,
+          step,
+          onPickStart: () => {
+            start.onPickStart();
+            setStep('search');
+          },
+        }}
         page={{ ...page, onOpenWay: handleOpenWay }}
         aloudAt={aloudAt}
         isHidden={isTripOver}
@@ -48,7 +57,8 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     place: STORY_PLACE,
-    from: STORY_FROM,
+    start: { step: 'known', from: STORY_FROM, onTurnOn: fn(), onPickStart: fn() },
+    startSearch: startSearchOf(EIGHT_WAYS.index),
     page: { ...EIGHT_WAYS, onOpenWay },
     aloudAt: null,
     isHidden: false,
@@ -123,7 +133,10 @@ export const BackFromATrip: Story = {
 
 /** ⇅ with rides from the place to the commuter: those ways, and each plan said aloud. */
 export const SwappedWithWays: Story = {
-  args: { place: { name: 'Gateway Mall', at: STORY_FROM }, from: STORY_PLACE.at },
+  args: {
+    place: { name: 'Gateway Mall', at: STORY_FROM },
+    start: { step: 'known', from: STORY_PLACE.at, onTurnOn: fn(), onPickStart: fn() },
+  },
   play: async ({ canvasElement }) => {
     const sheet = sheetOf(canvasElement);
     const swap = await sheet.findByRole('button', { name: 'Swap start and destination' });
@@ -219,7 +232,7 @@ export const Discounted: Story = {
   args: { page: { ...EIGHT_WAYS, onOpenWay, isDiscounted: true } },
 };
 
-/** No single ride: the Para places nearest, and one tapped is planned to instead. */
+/** No single ride: the Para places nearest that one does go to, so one tapped has its ways. */
 export const None: Story = {
   args: { page: { ...NO_WAYS, onOpenWay } },
   play: async ({ canvasElement }) => {
@@ -228,13 +241,57 @@ export const None: Story = {
       await sheet.findByRole('heading', { name: 'No one-ride way there yet' }),
     ).toBeVisible();
     await expect(aloudOf(canvasElement)).toHaveTextContent('No one-ride way there yet');
-    await expect(sheet.getAllByRole('listitem')).toHaveLength(3);
-    const saidFirst = aloudOf(canvasElement).textContent;
+    await expect(sheet.getAllByRole('listitem')).toHaveLength(2);
     await userEvent.click(sheet.getByRole('button', { name: /^España Blvd – UST/ }));
-    // None from there either: the same words, and said again, so the text must change.
-    await expect(aloudOf(canvasElement).textContent).not.toBe(saidFirst);
+    await expect(await sheet.findByRole('button', { name: /^Jeep/ })).toBeVisible();
+    await expect(aloudOf(canvasElement)).toHaveTextContent('1 way');
     await expect(sheet.getByText('España Blvd – UST')).toBeVisible();
     await expect(sheet.getByRole('heading', { name: 'Go here' })).toHaveFocus();
+  },
+};
+
+/** No route near the commuter at all: said plainly, with nothing to offer; ⇅ says it again. */
+export const NoneAnywhere: Story = {
+  args: { page: { ...NO_WAY_ANYWHERE, onOpenWay } },
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await sheet.findByRole('heading', { name: 'No one-ride way there yet' });
+    await expect(sheet.queryByText('Nearest Para places')).toBeNull();
+    // The same words said again: the live region's text must change to be read out.
+    const saidFirst = aloudOf(canvasElement).textContent;
+    await userEvent.click(sheet.getByRole('button', { name: 'Swap start and destination' }));
+    await waitFor(() => expect(aloudOf(canvasElement).textContent).not.toBe(saidFirst));
+  },
+};
+
+const LOCATION_OFF = { from: null, onTurnOn: fn(), onPickStart: fn() };
+/**
+ * Location off (frames 9a and 9b): the question first, its heading focused; then a start searched
+ * for, the field focused; one picked fills it, and its ways come. ✕ stays with the title.
+ */
+export const LocationOff: Story = {
+  args: { start: { ...LOCATION_OFF, step: 'ask' } },
+  play: async ({ args, canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await waitFor(() =>
+      expect(sheet.getByRole('heading', { name: 'Start from where you are?' })).toHaveFocus(),
+    );
+    await expect(sheet.queryByRole('button', { name: 'Close Go here' })).toBeNull();
+    await userEvent.click(sheet.getByRole('button', { name: 'Pick a start instead' }));
+    const from = sheet.getByRole('combobox', { name: 'From' });
+    await waitFor(() => expect(from).toHaveFocus());
+    await userEvent.type(from, 'cubao');
+    await userEvent.click(await sheet.findByRole('option', { name: /^Aurora Blvd – Cubao/ }));
+    await expect(from).toHaveValue('Aurora Blvd – Cubao');
+    await waitFor(() => expect(sheet.getByRole('heading', { name: 'Go here' })).toHaveFocus());
+    await expect((await sheet.findAllByRole('listitem')).length).toBeGreaterThan(0);
+    // ⇅ still works: the start searched for is where the ride goes then.
+    await userEvent.click(sheet.getByRole('button', { name: 'Swap start and destination' }));
+    await expect(sheet.getByRole('combobox', { name: 'To' })).toHaveValue('Aurora Blvd – Cubao');
+    // Escape with nothing being searched closes Go here.
+    sheet.getByRole('combobox', { name: 'To' }).focus();
+    await userEvent.keyboard('{Escape}');
+    await expect(args.onClose).toHaveBeenCalledOnce();
   },
 };
 

@@ -28,7 +28,7 @@ interface FromSearchProps extends StartSearch {
   aloudAt: HTMLElement | null;
   onSwap: () => void;
   onStart: (start: PlanEnd) => void;
-  /** Escape with no start and nothing typed: Go here closed. */
+  /** Escape with nothing to go back to in the field: Go here closed. */
   onClose: () => void;
   /** What the plan finds, once there is a start. */
   children: ReactNode;
@@ -38,7 +38,8 @@ interface FromSearchProps extends StartSearch {
  * Go here with location off (Figma frame 9b, 5391:3620): the commuter's end of the box is a field
  * that searches a start, focused as it comes, its results under the box. A pick fills it and shows
  * the ways; pressed or typed in again, it goes back to the search. Escape goes back a step: to the
- * start picked, else the text goes, else Go here closes.
+ * start picked, else the text goes, else Go here closes. While it searches it is as tall as the
+ * map, so the sheet stands raised however few the results, its field clear of a phone's keyboard.
  */
 export function FromSearch(props: FromSearchProps) {
   const { sources, goal, placeName, isSwapped, start, aloudAt, children } = props;
@@ -54,14 +55,13 @@ export function FromSearch(props: FromSearchProps) {
   useLayoutEffect(() => fieldRef.current?.focus({ preventScroll: true }), []);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (!isSearching) return;
     if (event.key !== 'Escape') {
-      search.keyDown(event);
+      if (isSearching) search.keyDown(event);
       return;
     }
     event.preventDefault();
-    if (start) setIsChanging(false);
-    else if (search.query !== '') search.change('');
+    if (start && isChanging) setIsChanging(false);
+    else if (!start && search.query !== '') search.change('');
     else onClose();
   };
   const field = (
@@ -89,7 +89,7 @@ export function FromSearch(props: FromSearchProps) {
     />
   );
   return (
-    <>
+    <div className={cn(isSearching && 'min-h-dvh @float:min-h-0')}>
       {isSearching && aloudAt && createPortal(search.notice, aloudAt)}
       {/* The box stays over the results as they scroll under it. */}
       <div className={cn(isSearching && 'sticky top-0 z-1 bg-bg-surface')}>
@@ -108,6 +108,6 @@ export function FromSearch(props: FromSearchProps) {
       ) : (
         children
       )}
-    </>
+    </div>
   );
 }

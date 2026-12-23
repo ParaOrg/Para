@@ -13,7 +13,8 @@ import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { ResultsSheetHead } from './results-sheet-head';
-import { SearchPlaceCard, type SearchGoHere } from './search-place-card';
+import type { SearchGoHere } from './search-go-here';
+import { SearchPlaceCard } from './search-place-card';
 import { TypedResults } from './typed-results';
 import { useBackToResults } from './use-back-to-results';
 import { useClosingList } from './use-closing-list';

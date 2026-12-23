@@ -15,6 +15,7 @@ import { SearchResultsPart } from './search-results-part';
 import { firstCardSearch } from './search-sheet-head';
 import { searchPanelTop, sheetTopUnderSearch } from './sheet-top-under-search';
 import { tripSheet } from './trip-back-room';
+import { useGoHereStart } from './use-go-here-start';
 import { useSearchField } from './use-search-field';
 import { useSearchPick } from './use-search-pick';
 
@@ -88,9 +89,16 @@ export function SearchStory({
   const [cardSnap, setCardSnap] = useState<Snap>(TRIP_OPENS_AT);
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
   const sheet = firstCardSearch(search);
-  const handleGoHere = (from: LngLat) => {
-    setCardSnap(RAISED);
-    searchPick.openGoHere(from, () => setCardSnap(cardSnap));
+  const raise = () => setCardSnap(RAISED);
+  const start = useGoHereStart(
+    { fix: whereAt, turnOn: onTurnOn, note: null },
+    searchPick.isGoHereOpen,
+    raise,
+  );
+  const handleGoHere = () => {
+    raise();
+    start.begin(whereAt);
+    searchPick.openGoHere(() => setCardSnap(cardSnap));
   };
   return (
     <div
@@ -136,7 +144,7 @@ export function SearchStory({
             onPickRoute(routeId);
           }}
           onCloseCards={NOTHING}
-          goHere={{ ...GO_HERE, onOpen: whereAt ? () => handleGoHere(whereAt) : undefined }}
+          goHere={{ ...GO_HERE, onOpen: handleGoHere, start }}
           isUnderUpdate={isUnderUpdate}
           search={search}
         />

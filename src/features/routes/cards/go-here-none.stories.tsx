@@ -3,10 +3,13 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { GoHereNone } from './go-here-none';
 import { NO_WAYS } from './go-here-story-data';
-import { STORY_PLACE } from './go-here-story-page';
+import { STORY_FROM, STORY_PLACE } from './go-here-story-page';
 import { nearestParaPlaces, type NearestPlace } from '../model/nearest-para-places';
 
-const [ESPANA, LEGARDA] = nearestParaPlaces(STORY_PLACE, NO_WAYS.index);
+const [ESPANA, LEGARDA] = nearestParaPlaces(
+  { place: STORY_PLACE, from: STORY_FROM, isFromPlace: false },
+  NO_WAYS.index,
+);
 const TERMINAL: NearestPlace = {
   ...ESPANA,
   hotspot: { ...ESPANA.hotspot, id: 'terminal', kind: 'terminal' },
@@ -20,6 +23,7 @@ const meta = {
   component: GoHereNone,
   args: {
     placeName: STORY_PLACE.name,
+    hereName: 'here',
     isFromPlace: false,
     nearest: [TERMINAL, ESPANA, LEGARDA],
     onPlan: fn(),
@@ -55,8 +59,25 @@ export const ThreeNearest: Story = {
 /** Swapped: the ride asked for leaves from the place. */
 export const FromThePlace: Story = { args: { isFromPlace: true } };
 
-/** No Para place to offer: only that there is no ride. */
-export const NothingNear: Story = { args: { nearest: [] } };
+/** From a start picked with location off: named, where the commuter's own is "here". */
+export const FromAPickedStart: Story = {
+  args: { hereName: 'Farmers Plaza' },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText(/no single ride from Farmers Plaza to UST España/),
+    ).toBeVisible();
+  },
+};
+
+/** No ride goes anywhere from there: only that there is none, and no empty heading. */
+export const NothingNear: Story = {
+  args: { nearest: [] },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText('Nearest Para places')).toBeNull();
+    await expect(canvas.queryByText(/nearest to it/)).toBeNull();
+  },
+};
 
 /** Long names: the sentence wraps, a row cuts. */
 export const LongNames: Story = {

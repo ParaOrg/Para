@@ -1,9 +1,12 @@
 import type { LngLat } from '@/shared/utils/geo';
 
+import type { StartSearch } from './from-search';
 import type { GoHerePage } from './go-here-body';
 import type { Hotspot, HotspotLink } from '../model/hotspots';
+import { searchableLandmarks } from '../model/landmark-search';
 import type { PlanEnd } from '../model/nearest-para-places';
 import { directionLine, type Direction } from '../model/routes';
+import type { StartSources } from '../search/use-start-search';
 
 /*
  * How Go here's stories build a page: where the commuter is, the place, and rides between the two
@@ -97,6 +100,41 @@ function ride({ id, mode, from, to, board, getOff, walks, signboard, line }: Sto
     hintuan(`${id}-off`, getOff, getOffAt, line ?? null),
   ];
   return { direction, hotspots };
+}
+
+const nothing = () => undefined;
+/** Areas or streets with none to find. */
+const EMPTY = { status: 'ready' as const, ask: nothing, retry: nothing, search: () => [] };
+
+/** What a story's start is searched in: the page's own hintuans and stations, and one mall. */
+export function startSearchOf(index: GoHerePage['index']): StartSearch {
+  const sources: StartSources = {
+    ...index,
+    areas: { ...EMPTY, attribution: '', list: [], ids: new Set() },
+    spots: { ...EMPTY, name: 'streets', credit: () => null },
+    landmarks: {
+      state: {
+        status: 'ready',
+        landmarks: {
+          landmarks: searchableLandmarks([
+            {
+              id: 'w1',
+              name: 'Araneta City Farmers Plaza',
+              kind: 'mall',
+              point: STORY_FROM,
+              reach: [STORY_FROM],
+              aliases: [],
+            },
+          ]),
+          attribution: '© OpenStreetMap contributors',
+        },
+      },
+      ask: nothing,
+      retry: nothing,
+    },
+  };
+  const spot = { id: 'place', label: STORY_PLACE.name, detail: '', point: STORY_PLACE.at };
+  return { sources, goal: { type: 'spot', match: { spot, distanceM: null } } };
 }
 
 /** What the page gives Go here, over these rides: their lines read at once. */

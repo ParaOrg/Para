@@ -1,27 +1,24 @@
-import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
-import type { GoHereBodyProps } from './go-here-body';
-import { GoHereBody } from './go-here-lazy';
+import { GoHerePlan, type GoHerePlanProps } from './go-here-plan';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
-import { STILL_LOADING } from './still-loading';
+import { StartFromAsk } from './start-from-ask';
 import { CrossIcon } from '../search/cross-icon';
 
-/** How long the body may take before the sheet says it is slow: most come sooner, and say nothing. */
-const SLOW_AFTER_MS = 2000;
-
-/** Nothing at first, so a quick fetch flashes no words, then that it is still loading. */
-function SlowLine() {
-  const [isSlow, setIsSlow] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setIsSlow(true), SLOW_AFTER_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
-  return isSlow && STILL_LOADING;
+/** Where Go here starts from, and what answers its question with location off. */
+export interface GoHereStart {
+  /** Asking whether to start from where they are; a start searched for; or the commuter located. */
+  step: 'ask' | 'search' | 'known';
+  /** Where the commuter was as "Go here" was pressed, or as location came on; null until then. */
+  from: GoHerePlanProps['from'];
+  onTurnOn: () => void;
+  onPickStart: () => void;
 }
 
-interface GoHereSheetProps extends Pick<GoHereBodyProps, 'place' | 'from' | 'page' | 'aloudAt'> {
+interface GoHereSheetProps extends Omit<GoHerePlanProps, 'from' | 'onFocusHeading'> {
+  start: GoHereStart;
   /** Behind the trip a way opened: kept as it was left, for the trip's way back. */
   isHidden: boolean;
   /** ✕, Escape or a pull down: back to the place's card. */
@@ -32,18 +29,13 @@ interface GoHereSheetProps extends Pick<GoHereBodyProps, 'place' | 'from' | 'pag
 
 /**
  * "Go here", over the map in the place card's stead (Figma frame 8, 5386:3034): every way there on
- * one ride. The focus goes to its heading as it opens, and back to the way a trip was opened from
- * as that trip is left. A phone's sheet; from `@float:` docked as the place's card is.
+ * one ride; with location off, first where to start from (StartFromAsk, frame 9a, which draws no
+ * title and no ✕). The focus goes to its heading as it opens, or to the start's field, and back to
+ * the way a trip was opened from as that trip is left. A phone's sheet; from `@float:` docked as
+ * the place's card is.
  */
-export function GoHereSheet({
-  place,
-  from,
-  page,
-  aloudAt,
-  isHidden,
-  onClose,
-  height,
-}: GoHereSheetProps) {
+export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHereSheetProps) {
+  const { step, from, onTurnOn, onPickStart } = start;
   const heading = useRef<HTMLHeadingElement>(null);
   const openedFrom = useRef<HTMLElement | null>(null);
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
@@ -52,8 +44,10 @@ export function GoHereSheet({
     if (isHidden) return;
     const way = openedFrom.current;
     openedFrom.current = null;
-    (way?.isConnected ? way : heading.current)?.focus({ preventScroll: true });
-  }, [isHidden]);
+    if (way?.isConnected) way.focus({ preventScroll: true });
+    // The start's field takes it for itself (FromSearch).
+    else if (step !== 'search') heading.current?.focus({ preventScroll: true });
+  }, [isHidden, step]);
   const handleClick = (event: MouseEvent) => {
     const { target } = event;
     openedFrom.current = target instanceof Element ? target.closest('button') : null;
@@ -75,37 +69,35 @@ export function GoHereSheet({
           <div aria-hidden className="flex justify-center pt-2 pb-1 @float:hidden">
             <span className="h-1.25 w-9 rounded-full bg-stroke-secondary" />
           </div>
-          <div className="flex items-center gap-3 px-4 pb-3">
-            <h2
-              ref={heading}
-              tabIndex={-1}
-              className="min-w-0 flex-1 text-xl/7 font-bold text-text-primary outline-none"
-            >
-              Go here
-            </h2>
-            <button
-              type="button"
-              aria-label="Close Go here"
-              title="Close Go here"
-              onClick={onClose}
-              className="size-8 shrink-0 rounded-full bg-surface-secondary p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface"
-            >
-              <CrossIcon />
-            </button>
-          </div>
+          {step !== 'ask' && (
+            <div className="flex items-center gap-3 px-4 pb-3">
+              <h2
+                ref={heading}
+                tabIndex={-1}
+                className="min-w-0 flex-1 text-xl/7 font-bold text-text-primary outline-none"
+              >
+                Go here
+              </h2>
+              <button
+                type="button"
+                aria-label="Close Go here"
+                title="Close Go here"
+                onClick={onClose}
+                className="size-8 shrink-0 rounded-full bg-surface-secondary p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface"
+              >
+                <CrossIcon />
+              </button>
+            </div>
+          )}
         </div>
       }
     >
       <div role="presentation" onClickCapture={handleClick}>
-        <Suspense fallback={<SlowLine />}>
-          <GoHereBody
-            place={place}
-            from={from}
-            page={page}
-            aloudAt={aloudAt}
-            onFocusHeading={focusHeading}
-          />
-        </Suspense>
+        {step === 'ask' ? (
+          <StartFromAsk headingRef={heading} onTurnOn={onTurnOn} onPickStart={onPickStart} />
+        ) : (
+          <GoHerePlan {...plan} from={from} onFocusHeading={focusHeading} onClose={onClose} />
+        )}
       </div>
     </BottomSheet>
   );

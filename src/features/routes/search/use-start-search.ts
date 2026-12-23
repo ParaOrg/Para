@@ -1,10 +1,10 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 
-import type { SearchRow } from './search-rows';
 import type { CommuterResult } from './commuter-groups';
 import { recentPickOf } from './recent-picks';
 import { resultId } from './result-id';
 import { rowStep } from './row-step';
+import type { SearchRow } from './search-rows';
 import { useCommuterResults } from './use-commuter-results';
 import { usePlaceSearch, type PlaceSearchInputs } from './use-place-search';
 import { useRecentPicks } from './use-recent-picks';

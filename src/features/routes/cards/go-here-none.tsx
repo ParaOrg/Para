@@ -6,9 +6,11 @@ import { SearchTypeIcon } from '../search/search-type-icon';
 interface GoHereNoneProps {
   /** The place asked for. */
   placeName: string;
+  /** The other end: "here", or the start picked with location off. */
+  hereName: string;
   /** Swapped: the ride asked for leaves from the place. */
   isFromPlace: boolean;
-  /** The Para places nearest to it, nearest first. */
+  /** The Para places nearest to it that one ride does go to, nearest first. */
   nearest: readonly NearestPlace[];
   onPlan: (place: PlanEnd) => void;
 }
@@ -17,8 +19,10 @@ interface GoHereNoneProps {
  * No single ride between the two ends (Figma frame 10): said plainly, with the Para places nearest
  * to the place, each planned to with a tap.
  */
-export function GoHereNone({ placeName, isFromPlace, nearest, onPlan }: GoHereNoneProps) {
-  const ride = isFromPlace ? `from ${placeName} to here` : `from here to ${placeName}`;
+export function GoHereNone({ placeName, hereName, isFromPlace, nearest, onPlan }: GoHereNoneProps) {
+  const ride = isFromPlace
+    ? `from ${placeName} to ${hereName}`
+    : `from ${hereName} to ${placeName}`;
   return (
     <>
       <div className="flex flex-col gap-1.5 px-4 py-3">
