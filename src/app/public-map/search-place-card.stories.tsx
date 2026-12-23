@@ -28,6 +28,13 @@ const typeLagro = async (canvasElement: HTMLElement) => {
   return { canvas, field, row: await canvas.findByRole('option', lagroRow) };
 };
 
+/** Where a sheet comes to rest: it slides to its content's height once that is measured. */
+const atRest = async (topOf: () => number): Promise<number> => {
+  const top = topOf();
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  return topOf() === top ? top : atRest(topOf);
+};
+
 /** Picked on a phone: the card takes the focus; ✕ brings back the results, the focus on the row. */
 export const OnAPhone: Story = {
   play: async ({ canvasElement }) => {
@@ -121,7 +128,7 @@ export const GoHere: Story = {
     await userEvent.click(row);
     const button = await canvas.findByRole('button', { name: 'Go here' });
     const cardTop = () => canvas.getByRole('dialog', { name: LAGRO }).getBoundingClientRect().top;
-    const topBefore = cardTop();
+    const topBefore = await atRest(cardTop);
     await userEvent.click(button);
     const heading = await canvas.findByRole('heading', { name: 'Go here' });
     await waitFor(() => expect(heading).toHaveFocus());
@@ -132,7 +139,7 @@ export const GoHere: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Close Go here' }));
     await expect(await canvas.findByRole('dialog', { name: LAGRO })).toBeVisible();
     await waitFor(() => expect(button).toHaveFocus());
-    await waitFor(() => expect(Math.abs(cardTop() - topBefore)).toBeLessThan(2));
+    await expect(Math.abs((await atRest(cardTop)) - topBefore)).toBeLessThan(2);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(canvas.getByRole('option', lagroRow)).toBeVisible());
   },
