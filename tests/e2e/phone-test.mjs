@@ -3163,11 +3163,11 @@ const closeCard = async () => {
   if (isTouchOnly) {
     // A phone touched by finger alone: by finger, never a mouse's click or Escape. Cards stack (a
     // trip over the place it was opened from, which shows ‹ in place of ✕): a place's card is left
-    // by its ✕ or its ‹, a trip and the route list, which have neither (the owner, 2026-11-21), by
+    // by its ✕ or its ‹ (a search's, by the ✕ back to its results), a trip and the route list, which have neither (the owner, 2026-11-21), by
     // the empty map (leaveTrip), in turn, as a person does, until none is open.
     const leave = page
       .locator('[data-testid="card"]:not([hidden])')
-      .getByRole('button', { name: /^(Close|Back)$/ })
+      .getByRole('button', { name: /^(Close|Back|Back to Results)$/ })
       .first();
     const atTop = () =>
       page.evaluate(
@@ -6230,10 +6230,10 @@ if (runsPart(1)) {
   }
 }
 
-// ------------------------------------- 6b. place search: a landmark's pin
-// A landmark picked in place search (.scratch/place-search, ticket 06) leaves a
-// pin on its point while its routes near here are open: another pick moves it,
-// closing the panel takes it away. Two malls from today's landmark file, each
+// ------------------------------------- 6b. place search: the place card and its pin
+// A landmark picked in search (commuter search, ticket 08) opens the place card, a pin on its
+// point while the card is open; ✕ goes back to the results it was picked from, the text and the
+// focus kept, and takes the pin away. Two malls from today's landmark file, each
 // the only landmark of its name, a kilometre or more apart; the page is still on
 // the made-up map, whose places share no name with them, so each is listed as a
 // landmark, not as a Para place. A build without place search (VITE_PLACE_SEARCH) skips it, read
@@ -6243,13 +6243,18 @@ if (runsPart(2) && !isPlaceSearchShown) {
   console.log('SKIP  place search: hidden in this build (VITE_PLACE_SEARCH)');
 }
 if (runsPart(2) && isPlaceSearchShown) {
-  // A landmark's row: in Places, or in Areas & streets for a barangay; never a hintuan's.
-  const landmarkRow = (name) =>
-    page
+  // A picked place's card, named for it.
+  const placeCard = (name) => page.getByRole('dialog', { name, exact: true });
+  // A landmark's row: in Places, or in Areas & streets for a barangay; never a hintuan's. By its
+  // whole name: "Batis" also finds "Barangay Batis Chapel", which is listed above it.
+  const landmarkRow = (name) => {
+    const whole = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+    return page
       .getByRole('group', { name: /^(Places|Areas & streets)$/ })
       .getByRole('option')
-      .filter({ hasText: name })
+      .filter({ has: page.locator('span', { hasText: whole }) })
       .first();
+  };
   {
     const file = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
     const named = new Map();
@@ -6298,14 +6303,12 @@ if (runsPart(2) && isPlaceSearchShown) {
       `field at ${loweredTop}`,
     );
     const pins = page.locator('[data-testid="landmark-pin"]');
+    const toResults = page.getByRole('button', { name: 'Back to Results', exact: true });
     const pick = async (landmark) => {
       await field.fill(landmark.name);
       const row = landmarkRow(landmark.name);
       await row.waitFor({ timeout: 10000 });
-      await buttonTap(
-        row,
-        async () => (await page.getByRole('region', { name: landmark.name }).count()) > 0,
-      );
+      await buttonTap(row, async () => (await placeCard(landmark.name).count()) > 0);
       await mapIdle(page);
     };
     // How far the pin's circle is from the landmark's point on screen, in px.
@@ -6334,10 +6337,35 @@ if (runsPart(2) && isPlaceSearchShown) {
         (d) => d < 2,
         3000,
       );
+      const heading = placeCard(first.name).getByRole('heading', { name: first.name, exact: true });
       check(
-        'a landmark picked in search leaves a pin on its point',
+        'a landmark picked in search opens its card, its name the heading, the field put away',
+        (await heading.count()) === 1 && !(await field.isVisible()),
+        `${await heading.count()} heading(s), field shown: ${await field.isVisible()}`,
+      );
+      check(
+        '  and a pin on its point',
         (await pins.count()) === 1 && firstOff < 2,
         `${first.name}: ${await pins.count()} pin(s), ${firstOff.toFixed(1)} px off`,
+      );
+      await buttonTap(toResults, async () => (await toResults.count()) === 0);
+      const left = await until(
+        () => pins.count(),
+        (n) => n === 0,
+        3000,
+      );
+      const isRowFocused = await until(
+        () =>
+          landmarkRow(first.name)
+            .evaluate((el) => el === document.activeElement, null, { timeout: 1000 })
+            .catch(() => false),
+        Boolean,
+        3000,
+      );
+      check(
+        '  its ✕ goes back to the results: the text kept, the focus on its row, the pin gone',
+        isRowFocused && (await field.inputValue()) === first.name && left === 0,
+        `"${await field.inputValue()}", row focused: ${isRowFocused}, ${left} pin(s)`,
       );
       await pick(second);
       const secondOff = await until(
@@ -6346,29 +6374,20 @@ if (runsPart(2) && isPlaceSearchShown) {
         3000,
       );
       check(
-        'another landmark picked moves the pin there',
+        'another landmark picked then has the pin on its own point',
         (await pins.count()) === 1 && secondOff < 2,
         `${second.name}: ${await pins.count()} pin(s), ${secondOff.toFixed(1)} px off`,
       );
-      await buttonTap(
-        page.getByRole('region', { name: second.name }).getByRole('button', { name: 'Close' }),
-        async () => (await pins.count()) === 0,
-      );
-      const left = await until(
-        () => pins.count(),
-        (n) => n === 0,
-        2000,
-      );
-      check('closing its routes near here takes the pin away', left === 0, `${left} pin(s)`);
+      await buttonTap(toResults, async () => (await toResults.count()) === 0);
+      await buttonTap(cancel, async () => (await cancel.count()) === 0);
     }
   }
 
-  // ------------------------------- 6c. "Go here": a trip that ends near a landmark
-  // "Go here" on a hintuan near a landmark (ticket 07) opens that place's routes;
-  // a route picked there opens its trip with its end already picked at the
-  // hintuan nearest the landmark, the walk from there said on the card, and the
-  // landmark's pin still on the map. Today's landmark file, the made-up map's
-  // hintuans: the landmark nearest any of them, within 400 m.
+  // ------------------------------- 6c. the place card's routes near here
+  // The card lists the hintuans near a picked place with their routes (commuter search, ticket
+  // 08): a route's name opens its cards, and "‹ Results" over them goes back to the results. Today's
+  // landmark file, the made-up map's hintuans: the landmark nearest any of them, within 400 m. Not a
+  // barangay: it is searched as an area, and a hintuan inside an area says no distance.
   {
     const file = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
     const named = new Map();
@@ -6380,7 +6399,7 @@ if (runsPart(2) && isPlaceSearchShown) {
       return 6371000 * Math.hypot(x, (by - ay) * k);
     };
     const nearest = file.landmarks
-      .filter((l) => named.get(l.name) === 1 && l.kind !== 'street')
+      .filter((l) => named.get(l.name) === 1 && l.kind !== 'street' && l.kind !== 'barangay')
       .map((l) => ({
         l,
         d: Math.min(...hintuans.map((h) => metres(l.point, h.point.coordinates))),
@@ -6389,63 +6408,48 @@ if (runsPart(2) && isPlaceSearchShown) {
       .sort((a, b) => a.d - b.d)[0]?.l;
     await closeCard();
     if (!nearest) {
-      console.log('SKIP  "Go here": no landmark within 400 m of the made-up map');
+      console.log('SKIP  routes near a place: no landmark within 400 m of the made-up map');
     } else {
       const field = page.getByRole('combobox', { name: 'Search', exact: true });
+      const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+      const toResults = page.getByRole('button', { name: 'Back to Results', exact: true });
+      const chooser = page.locator('[data-testid="chooser"]:not([hidden])');
+      const near = placeCard(nearest.name).getByRole('listitem');
       await field.fill(nearest.name);
       const row = landmarkRow(nearest.name);
       await row.waitFor({ timeout: 10000 });
-      await buttonTap(
-        row,
-        async () => (await page.getByRole('region', { name: nearest.name }).count()) > 0,
-      );
+      await buttonTap(row, async () => (await placeCard(nearest.name).count()) > 0);
       await mapIdle(page);
-      const placeRoute = page
-        .locator('[data-testid="card"]:not([hidden]) button[data-testid="card-item"]:enabled')
-        .first();
-      await buttonTap(
-        page
-          .getByRole('region', { name: nearest.name })
-          .getByRole('button', { name: /^Go here:/ })
-          .first(),
-        async () => (await placeRoute.count()) > 0,
-      );
-      const listed = await placeRoute
-        .waitFor({ timeout: 10000 })
-        .then(() => true)
-        .catch(() => false);
-      check('"Go here" opens that hintuan\'s routes', listed);
+      const said = (await near.count()) > 0 ? await near.first().innerText() : '';
       check(
-        '  and with a card open on a phone the search field is gone',
-        !(await field.isVisible()),
+        'its card lists the hintuans near it, nearest first, each with how far and its routes',
+        /(Hintuan|Terminal) · \d+ m away/.test(said) &&
+          (await near.getByRole('button').count()) > 0,
+        `"${said.replace(/\s+/g, ' ')}", ${await near.count()} near`,
       );
-      if (listed) {
-        // Sent to the row itself: at the sheet's resting height it can sit below the screen.
-        await placeRoute.dispatchEvent('click');
-        const walk = page.getByTestId('trip-walk');
-        const said = await walk
-          .waitFor({ timeout: 10000 })
-          .then(() => walk.innerText())
-          .catch(() => '');
-        await cardsSettled(page);
-        const ends = await page.locator('[data-testid="hintuan-pin"]').count();
-        const goalPins = await page.locator('[data-testid="landmark-pin"]').count();
-        check(
-          'a route picked there opens its trip ending near the landmark, the walk said',
-          /^About \d+ m to .+, in a straight line$/.test(said) &&
-            said.includes(nearest.name) &&
-            ends === 1 &&
-            goalPins === 1,
-          `"${said}"; ${ends} end pin(s), ${goalPins} landmark pin(s)`,
-        );
-        await closeCard();
-        const gone = await until(
-          () => page.locator('[data-testid="landmark-pin"]').count(),
-          (n) => n === 0,
-          2000,
-        );
-        check('closing the cards lets the landmark go', gone === 0, `${gone} landmark pin(s)`);
-      }
+      // Sent to the name itself: at the sheet's resting height it can sit below the screen.
+      await near.getByRole('button').first().dispatchEvent('click');
+      const listed = await until(
+        () => chooser.count(),
+        (n) => n > 0,
+        5000,
+      );
+      check(
+        "  a route's name opens its cards, '‹ Results' over them, and the place's card is let go",
+        listed > 0 &&
+          (await toResults.isVisible()) &&
+          (await placeCard(nearest.name).count()) === 0 &&
+          (await page.locator('[data-testid="landmark-pin"]').count()) === 0,
+        `${listed} list(s), ${await placeCard(nearest.name).count()} place card(s)`,
+      );
+      await buttonTap(toResults, async () => (await chooser.count()) === 0);
+      const isBack = await until(() => row.isVisible(), Boolean, 3000);
+      check(
+        '  and ‹ Results goes back to the results, the text kept',
+        isBack && (await field.inputValue()) === nearest.name,
+        `"${await field.inputValue()}"`,
+      );
+      await buttonTap(cancel, async () => (await cancel.count()) === 0);
     }
   }
 
@@ -6469,6 +6473,7 @@ if (runsPart(2) && isPlaceSearchShown) {
     await row.waitFor({ timeout: 10000 });
     await buttonTap(row, async () => (await card().count()) > 0);
     await closeCard();
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
     await buttonTap(field, async () => (await recents.count()) > 0);
     const picked = await until(firstRecent, (text) => text.startsWith(name), 3000);
     check(

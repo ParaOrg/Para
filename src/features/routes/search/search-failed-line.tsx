@@ -3,13 +3,14 @@ import type { MouseEvent } from 'react';
 interface SearchFailedLineProps {
   /** Asks for every file that failed again. */
   onRetry: () => void;
-  /** Puts the caret back in the field: where focus goes as the button it was on leaves. */
+  /** Puts the focus back in the field, or on the place card: where it goes as the button leaves. */
   onFocusField: () => void;
 }
 
 /**
  * In the skeletons' place when one of OpenStreetMap's files did not load (Figma's note to frame
  * 4b), under whatever the others found. Looks as the line a chip's places have (SearchSourceNotes).
+ * On a street's or an area's place card too, whose hintuans need the landmark file or the outline.
  */
 export function SearchFailedLine({ onRetry, onFocusField }: SearchFailedLineProps) {
   const handleRetry = (event: MouseEvent<HTMLButtonElement>) => {

@@ -72,7 +72,7 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
   useBackClosesCards(saved, hotspots, cards, camera.backFromTrip, hush, { isActive, ownCard });
   // The empty map tapped, Escape or a pull down: the trip's ‹, which it no longer draws.
   const leaveTrip = hush(camera.backFromTrip) ?? cards.closeAll;
-  const emptyTap = ownCard?.close ?? (saved.selected ? leaveTrip : null);
+  const emptyTap = ownCard?.leave ?? ownCard?.close ?? (saved.selected ? leaveTrip : null);
   // Out of play with something open (the studio's other maps), an empty tap is claimed and does
   // nothing: the routes' own taps would otherwise close what waits there.
   const isWaiting = !isActive && (cards.open || ownCard !== null);

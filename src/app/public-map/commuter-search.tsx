@@ -13,6 +13,7 @@ import { SearchPanel } from './search-panel';
 import { searchPanelTop } from './sheet-top-under-search';
 import type { usePublicRouteCards } from './use-public-route-cards';
 import type { SearchField } from './use-search-field';
+import type { PickedPlace } from './use-search-pick';
 
 interface CommuterSearchProps {
   map: MapLibreMap | null;
@@ -21,7 +22,7 @@ interface CommuterSearchProps {
   /** What it searches: the map's routes under its filter, and its places. */
   saved: ReturnType<typeof useSavedRoutes>;
   hotspots: ReturnType<typeof useSavedHotspots>;
-  /** What a pick opens: a place's card, a route's cards, a trip near a landmark. */
+  /** What a pick opens: the place card, or a route's cards. */
   routeCards: ReturnType<typeof usePublicRouteCards>;
   /**
    * Where the commuter is: read now, and the first fix since location came on (useCommuterWhere);
@@ -43,7 +44,7 @@ export function CommuterSearch({
   search,
   saved,
   hotspots,
-  routeCards: { cards, camera },
+  routeCards: { cards, searchPick },
   where,
   notices,
 }: CommuterSearchProps) {
@@ -55,6 +56,12 @@ export function CommuterSearch({
     cards.closeAll();
     saved.openList(own, own[0], 'both-ways');
     cards.height.onSnap(TRIP_OPENS_AT);
+  };
+  // A place's card, at the height a route's opens at, in the place of any card open.
+  const handlePickPlace = (place: PickedPlace) => {
+    cards.closeAll();
+    cards.setIdleSnap(TRIP_OPENS_AT);
+    searchPick.open(place);
   };
   return (
     <>
@@ -76,11 +83,11 @@ export function CommuterSearch({
             whereNow={where.now}
             whereFix={where.fix}
             location={{ isGranted: isLocationGranted, turnOn: where.turnOn }}
-            onPick={(hotspot) => camera.openPlace(hotspot.id)}
+            searchPick={searchPick}
+            cardHeight={{ snap: cards.snap, onSnap: cards.setIdleSnap }}
+            onPickPlace={handlePickPlace}
             onPickRoute={handlePickRoute}
             onCloseCards={cards.closeAll}
-            onGoHere={(landmark, near, hintuan) => camera.goHere(landmark, near, hintuan.id)}
-            onSearchRestart={camera.letGoalGo}
             isUnderUpdate={notices.isUnderUpdate}
           />
         </Suspense>

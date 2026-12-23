@@ -98,7 +98,6 @@ const source = (extra = {}) => ({
   list: NONE,
   ids: NO_IDS,
   credit: () => null,
-  onPick: noop,
   ...extra,
 });
 
@@ -127,10 +126,6 @@ async function searching({ load, areas = {}, spots = {} }) {
         whereNow: () => null,
         areas: source(areas),
         spots: source(spots),
-        onPick: noop,
-        onLookAt: noop,
-        onSearchRestart: noop,
-        onGoHere: noop,
         loadLandmarks: load,
       });
       const results = useCommuterResults({
@@ -278,6 +273,8 @@ test('a chip tapped with nothing matched shows its places as the text goes', asy
     query: '',
     isEngaged: true,
     wakes: 0,
+    returns: 0,
+    isCardOpen: false,
     isFloating: true,
     hotspots: HOTSPOTS,
     recents: { listed: [], notice: '', forget: noop, clear: noop },
@@ -310,8 +307,6 @@ test('a screen reader hears that nothing matched, or that places could not load'
       count: 0,
       activePlace: '',
       isFailureSaid: false,
-      landmark: null,
-      nearCount: 0,
       ...facts,
     });
   assert.equal(said({ unmatched: 'xyz' }), 'No place called xyz yet.');

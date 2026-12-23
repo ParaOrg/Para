@@ -10,9 +10,6 @@ interface PageAddress {
  *
  * A contributor's sign-up email whose link was sent to an address Supabase does not list lands
  * on the Site URL, /, with `type=email_change`: the contributor page takes it out of the address.
- * Where that page is off (`isContributorPageOn` false, docs/adr/0019) nothing can finish it, and
- * the Worker's 302 from /contribute/ back to / keeps the fragment, so forwarding there would loop:
- * the map's own address, query and fragment cleared, is the answer instead.
  *
  * A password-reset email sent before /studio/ existed still links to /, an invite links to the
  * project's Site URL (/), and Supabase reports a refused link with `error_code` and
@@ -22,10 +19,7 @@ interface PageAddress {
  * Deliberately narrow. A bare `code=` or `error=` could mean anything (a share link carrying a
  * route code, one day), and the studio's client uses the implicit flow, which never sends `code`.
  */
-export function addressForAuthResult(
-  { pathname, search, hash }: PageAddress,
-  isContributorPageOn: boolean,
-): string | null {
+export function addressForAuthResult({ pathname, search, hash }: PageAddress): string | null {
   // Never forward the studio to itself, should this page ever be served there.
   if (pathname.startsWith('/studio')) return null;
   const carriesAuth = (params: URLSearchParams) =>
@@ -36,8 +30,6 @@ export function addressForAuthResult(
   const query = new URLSearchParams(search);
   const fragment = new URLSearchParams(hash.replace(/^#/, ''));
   const isEmailChange = (params: URLSearchParams) => params.get('type') === 'email_change';
-  if (isEmailChange(query) || isEmailChange(fragment)) {
-    return isContributorPageOn ? `/contribute/${search}${hash}` : pathname;
-  }
+  if (isEmailChange(query) || isEmailChange(fragment)) return `/contribute/${search}${hash}`;
   return carriesAuth(query) || carriesAuth(fragment) ? `/studio/${search}${hash}` : null;
 }

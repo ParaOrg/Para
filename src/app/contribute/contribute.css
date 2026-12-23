@@ -7,6 +7,10 @@
  * public page's stylesheet exactly what it was. The tokens and fonts are
  * imported again here for the same reason: they are global.css's imports, and
  * this sheet cannot take global.css whole.
+ *
+ * Past the imports, every rule here is held to `.contribute-page`, the contributor page's own
+ * element, so none reaches a map or a document that is not showing it
+ * (tests/unit/contribute-css-sources-test.mjs).
  */
 @import 'tailwindcss' source(none);
 @import '../../design-system/foundation/tokens.css';
@@ -42,23 +46,31 @@
  * credits and the scale) sit above them, by the stack's height that the screens
  * keep in --stack-room (use-stack-room.ts), and inside the safe area without one.
  */
-.maplibregl-ctrl-bottom-left,
-.maplibregl-ctrl-bottom-right {
+.contribute-page .maplibregl-ctrl-bottom-left,
+.contribute-page .maplibregl-ctrl-bottom-right {
   bottom: var(--stack-room, env(safe-area-inset-bottom));
+}
+
+/*
+ * Light only, as index.html says: form controls and scroll bars stay light in a dark theme. On the
+ * document, as its own scroll bars and backdrop follow only that, and only while it shows the page.
+ * A browser without :has() goes by index.html's word alone.
+ */
+:root:has(.contribute-page) {
+  color-scheme: only light;
 }
 
 /*
  * The locator's button stands at the map's foot, above the stack of bars: it
  * keeps clear of what the page stands there (`--dock-foot`, locator.tsx).
  */
-:root {
-  /* Light only, as index.html says: form controls and scroll bars stay light in a dark theme. */
-  color-scheme: only light;
+.contribute-page {
   --dock-foot: var(--stack-room, 0px);
   /* Figma's Start (4485:24815) stands the map-type and locator column 16px over the tabs and
-     16px in from the edge, where the public map keeps 12px. */
-  --dock-gap: 1rem;
-  --dock-right: 1rem;
+     16px in from the edge, where the public map keeps 12px. A screen that stands it elsewhere says
+     so in --screen-dock-gap and --screen-dock-right (ready-screen.tsx, recording-screen.tsx). */
+  --dock-gap: var(--screen-dock-gap, 1rem);
+  --dock-right: var(--screen-dock-right, 1rem);
 }
 
 /*
@@ -66,7 +78,7 @@
  * page's own ⓘ on Start and while recording, the Map Data Source sheet
  * (features/routes/map/map-data-source-sheet.tsx), and MapLibre's corner ⓘ on every other screen.
  */
-.maplibregl-ctrl-scale {
+.contribute-page .maplibregl-ctrl-scale {
   display: none;
 }
 
