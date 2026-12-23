@@ -13,8 +13,8 @@ interface UseHotspotSaveOptions {
   onDrafted?: (hotspotId: string) => void;
   /** Hears the hotspot a publish made published: the map has changed. */
   onPublished?: (hotspotId: string) => void;
-  /** The hotspot was published anew since the form opened: the map's own list is out of date. */
-  onConflict?: () => void;
+  /** The hotspot was published anew since the form opened: reads the map's own list again. */
+  onConflict?: () => Promise<void>;
 }
 
 /**
@@ -30,11 +30,15 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
   const review = useReviewMutation();
   const checkSave = useContext(SaveCheckContext);
 
-  /** Saves the form, `check` the refusal's view of it, `input` what is written, as `intent` asks. */
+  /**
+   * Saves the form, `check` the refusal's view of it, `input` what is written, as `intent` asks.
+   * `onStored` hears that the draft has the input, or may have: never after a refusal.
+   */
   async function save(
     check: HotspotCheck,
     input: Omit<SaveHotspotInput, 'hotspotId' | 'hotspots'>,
     intent: SaveIntent,
+    onStored: () => void,
   ) {
     setError(null);
     const refusal = hotspotRefusal(check);
@@ -49,10 +53,16 @@ export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspo
       const { result, hotspotId } = await saveHotspotDraft(
         { hotspotId: check.hotspotId, hotspots: check.hotspots, ...input },
         newHotspotId.current,
-      );
-      if (result.code === 'conflict') onConflict?.();
+      ).catch((err: unknown) => {
+        // The answer may be all that was lost, and the draft stored.
+        onStored();
+        throw err;
+      });
+      // Read again before the refusal lets go of the form: opened again, it shows what is published.
+      if (result.code === 'conflict') await onConflict?.();
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
+      onStored();
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
         if (!result.draft) throw new Error(NOT_PUBLISHED);

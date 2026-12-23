@@ -23,8 +23,11 @@ export interface HotspotFormOptions {
   onDrafted?: (hotspotId: string) => void;
   /** Hears the hotspot a publish made published: the map has changed. */
   onPublished?: (hotspotId: string) => void;
-  /** A save was refused, the hotspot being published anew since the form opened. */
-  onConflict?: () => void;
+  /**
+   * A save was refused, the hotspot being published anew since the form opened. The refusal waits
+   * for it, so what is opened next is what is published; it settles even if that can't be read.
+   */
+  onConflict?: () => Promise<void>;
   /** The editor's own draft of the hotspot was dropped (Discard draft). */
   onDiscarded?: () => void;
 }

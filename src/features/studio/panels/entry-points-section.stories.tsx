@@ -173,20 +173,27 @@ export const SameSpotBothWays: Story = {
   },
 };
 
+const full = sampleStation(
+  'MRT-3',
+  Array.from({ length: 40 }, (_, i) => ['Both', 48, i * 10 - 200] as const),
+);
+
 /** As many as a station can have: Add is off, and says why. */
 export const Full: Story = {
-  args: {
-    entryPoints: sampleEntryPoints({
-      station: sampleStation(
-        'MRT-3',
-        Array.from({ length: 40 }, (_, i) => ['Both', 48, i * 10 - 200] as const),
-      ),
-    }),
-  },
+  args: { entryPoints: sampleEntryPoints({ station: full }) },
   play: async ({ canvas }) => {
     const add = canvas.getByRole('button', { name: 'Add entry point' });
     await expect(add).toBeDisabled();
     await expect(add).toHaveAccessibleDescription('A station can have at most 40 entry points.');
+  },
+};
+
+/** Filled while one waits for its tap, by a redo: Cancel still stops the waiting. */
+export const FullWhilePlacing: Story = {
+  args: { entryPoints: sampleEntryPoints({ station: full, isPlacing: true }) },
+  play: async ({ args, canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+    await expect(args.entryPoints.stopPlacing).toHaveBeenCalledOnce();
   },
 };
 

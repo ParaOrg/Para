@@ -55,6 +55,6 @@ export const sampleEntryPoints = (state: Partial<EntryPoints> = {}): EntryPoints
   refusal: null,
   spoken: '',
   toSave: undefined,
-  onSaving: fn(),
+  onStored: fn(),
   ...state,
 });

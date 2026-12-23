@@ -93,9 +93,9 @@ export async function signboardsDraft(
 /**
  * A hotspot's save, as a draft of the hotspot with all its links. A new
  * hotspot gets its id here; its station line, bound and entry points are the
- * input's, or, where the input has none, those it has (hotspotDraftBase). A
- * first draft answers `conflict` rather than carry entry points over others
- * published since the form opened.
+ * input's, or, where the input has none, those it has (hotspotDraftBase).
+ * Entry points that would go over others published since the form opened are
+ * not stored: it answers `conflict` (isOverOthersEntryPoints).
  */
 export async function saveHotspotDraft(
   input: SaveHotspotInput,
@@ -113,8 +113,7 @@ export async function saveHotspotDraft(
   }
   const hotspotId = input.hotspotId;
   const { base, kept } = await hotspotDraftBase(hotspotId);
-  if (!base.draft && isOverOthersEntryPoints(input, kept))
-    return { result: { code: 'conflict' }, hotspotId };
+  if (isOverOthersEntryPoints(input, kept)) return { result: { code: 'conflict' }, hotspotId };
   const result = await storeDraft('hotspot', base, hotspotPayloadOf(input, kept));
   return { result, hotspotId };
 }

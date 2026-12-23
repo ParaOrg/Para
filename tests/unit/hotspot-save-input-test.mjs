@@ -661,6 +661,8 @@ test('entry points are not saved over others published since the form opened', (
   const drawn = { bound: 'Northbound', at: [121.04000000004, 14.7] };
   assert.equal(isOver([drawn], [NORTH]), false);
   assert.equal(isOver([], []), false);
+  assert.equal(isOver([], [NORTH], [drawn]), false, 'published already, its answer lost');
+  assert.equal(isOver([NORTH], [], []), false, 'taken off already');
   const untouched = { ...input, entryPoints: undefined, openedEntryPoints: [] };
   const theirs = { line: 'MRT-3', approved: { bound: null, entryPoints: [NORTH] } };
   assert.equal(isOverOthersEntryPoints(untouched, theirs), false, 'none sent, none overwritten');

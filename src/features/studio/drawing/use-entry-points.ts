@@ -102,11 +102,15 @@ export function useEntryPoints(
     spoken: notices.spoken,
     /** What a save says of them, absent to leave those kept (entryPointsToSave). */
     toSave: entryPointsToSave(station),
-    /** To call as a save goes: once said, every later save says them, as the draft then does. */
-    onSaving: useCallback(() => {
+    /**
+     * To call once a save of what stands here is stored: every later one of the station then says
+     * its entry points, as the draft does.
+     */
+    onStored: useCallback(() => {
       const now = stationRef.current;
-      if (now && entryPointsToSave(now)) writeStation({ ...now, isSaid: true });
-    }, [stationRef, writeStation]),
+      if (now && now.opened === station?.opened && entryPointsToSave(station))
+        writeStation({ ...now, isSaid: true });
+    }, [station, stationRef, writeStation]),
   };
 }
 

@@ -154,7 +154,7 @@ export function StudioSaveSheets({
     onPublished: handlePublished,
     onUnpublished,
     onDiscarded: handleDiscarded,
-    onConflict: () => void hotspots.reload(),
+    onConflict: hotspots.reload,
   };
 
   return (

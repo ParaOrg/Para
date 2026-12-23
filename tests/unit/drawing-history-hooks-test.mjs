@@ -973,15 +973,18 @@ test('a save says the entry points only once they differ, then always', async ()
   const saved = [{ bound: 'Both', at: [121.05, 14.65] }];
   const { d, ids } = await stationDrawn(saved);
   assert.equal(d.now.entryPoints.toSave, undefined, 'untouched');
-  await act(async () => d.now.entryPoints.onSaving());
+  await act(async () => d.now.entryPoints.onStored());
   assert.equal(d.now.entryPoints.toSave, undefined, 'a save of the name alone');
   await act(async () => d.now.entryPoints.remove(ids()[0]));
   assert.deepEqual(d.now.entryPoints.toSave, [], 'none left is said');
   await act(async () => d.now.undo());
   assert.equal(d.now.entryPoints.toSave, undefined, 'as it opened again');
   await act(async () => d.now.redo());
-  await act(async () => d.now.entryPoints.onSaving());
+  // Undone while the save is on its way: it is what was sent that the draft says.
+  const { onStored } = d.now.entryPoints;
   await act(async () => d.now.undo());
+  assert.equal(d.now.entryPoints.toSave, undefined, 'none stored yet, or refused');
+  await act(async () => onStored());
   assert.deepEqual(d.now.entryPoints.toSave, saved, 'the draft stored said none');
   await d.unmount();
 });

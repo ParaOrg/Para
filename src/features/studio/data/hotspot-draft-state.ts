@@ -39,17 +39,20 @@ export const NOTHING_KEPT: KeptHotspot = {
 };
 
 /**
- * Whether saving the form's entry points would undo another editor's: what is published now is not
- * what the form opened on. Asked only of a first draft; one kept is checked against what is
- * published by its own base.
+ * Whether saving the form's entry points would undo another editor's: what is published now is
+ * neither what the form opened on nor what it sends, as after a publish whose answer was lost. Not
+ * asked of a draft with entry points of its own: the form opened on those, and the draft's base
+ * finds what was published since. A draft that says nothing of them is no such check: its base may
+ * be from after the page was read.
  */
 export function isOverOthersEntryPoints(
   { entryPoints, openedEntryPoints = [] }: SaveHotspotInput,
-  { approved }: KeptHotspot,
+  { approved, entryPoints: drafted }: KeptHotspot,
 ): boolean {
-  if (entryPoints === undefined) return false;
+  if (entryPoints === undefined || drafted !== undefined) return false;
   const asStored = (points: EntryPoint[]) => JSON.stringify(points.map(toStoredEntryPoint));
-  return asStored(openedEntryPoints) !== asStored(approved.entryPoints);
+  const published = asStored(approved.entryPoints);
+  return published !== asStored(openedEntryPoints) && published !== asStored(entryPoints);
 }
 
 /**

@@ -74,8 +74,6 @@ export function useHotspotForm({
   const isChanged = !areFieldsAsOpened || outline !== opened.outline;
 
   const save = (intent: SaveIntent) => {
-    boundSave.onSaving();
-    entryPoints.onSaving();
     void saveHotspot(
       { ring, hotspots, hotspotId },
       {
@@ -94,6 +92,10 @@ export function useHotspotForm({
         openedEntryPoints: entryPoints.station?.opened,
       },
       intent,
+      () => {
+        boundSave.onStored();
+        entryPoints.onStored();
+      },
     );
   };
   const stored = useStoredDraft({

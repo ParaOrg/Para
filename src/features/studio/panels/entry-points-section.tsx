@@ -110,7 +110,7 @@ export function EntryPointsSection({ entryPoints, ring }: EntryPointsSectionProp
           variant="secondary"
           label={isPlacing ? 'Cancel' : 'Add entry point'}
           onClick={handleAdd}
-          disabled={isFull}
+          disabled={isFull && !isPlacing}
           aria-describedby={isFull ? fullId : undefined}
         />
       </div>
