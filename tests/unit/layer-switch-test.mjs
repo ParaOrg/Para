@@ -1,7 +1,6 @@
-// The layers that draw only what is lit or marked, switched off as a whole
-// while nothing is: the lit
-// routes' casing and copy, their orange stretches, the hotspots' siblings and
-// stripes. src/features/routes/map/layer-switch.ts.
+// The layers that draw only what is lit or marked, switched off as a whole while
+// nothing is: the lit routes' casing and copy, their orange stretches, the
+// hotspots' siblings and stripes. src/features/routes/map/layer-switch.ts.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/layer-switch-test.mjs
 import { test } from 'node:test';
