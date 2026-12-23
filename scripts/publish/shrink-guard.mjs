@@ -9,6 +9,11 @@
 // left. Rows gone with no takedown behind them still count, so a table read
 // back empty, or a third of it lost, still fails however many takedowns there
 // were elsewhere.
+//
+// The stations' entrances are a table of their own (stop_entry_point): were it
+// read back empty, every station would still be there without them. So that is
+// refused as well: some of the stations still published had entrances, and now
+// none has.
 
 const routeIdOf = (v) => v.route_id ?? v.route?.id ?? v.routeId;
 
@@ -43,6 +48,15 @@ export function shrinkRefusals({ was, now, takenDown, maxShrink }) {
           'Not publishing. If the removal is deliberate, run with --force.',
       );
     }
+  }
+  const hasEntrances = (s) => s.entry_points?.length > 0;
+  const stillThere = new Set((now.stops ?? []).map((s) => s.id));
+  const had = (was.stops ?? []).filter((s) => hasEntrances(s) && stillThere.has(s.id)).length;
+  if (had > 0 && !now.stops.some(hasEntrances)) {
+    refusals.push(
+      `entry points: ${had} station(s) had entrances on the published map, and now none has. ` +
+        'Not publishing. If the removal is deliberate, run with --force.',
+    );
   }
   return refusals;
 }

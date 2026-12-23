@@ -1,6 +1,6 @@
 # 05: Publish and map check
 
-Status: ready-for-agent
+Status: built by the pull request from `claude/entry-points-publish`, 2026-12-23
 Type: task
 Blocked by: 02 applied to the live database, 04
 

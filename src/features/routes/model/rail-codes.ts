@@ -76,6 +76,11 @@ export function railBound(v: Direction): Bound | null {
   return end > start ? BOUNDS[line].towardHigher : BOUNDS[line].towardLower;
 }
 
+/** A line's two bounds, toward its lower numbers first. */
+export function lineBounds(line: RailLine): Bound[] {
+  return [BOUNDS[line].towardLower, BOUNDS[line].towardHigher];
+}
+
 /** The bound the other way round: Northbound's is Southbound, Eastbound's Westbound. */
 const OTHER_BOUND = {
   Northbound: 'Southbound',

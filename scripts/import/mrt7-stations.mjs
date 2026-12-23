@@ -226,8 +226,8 @@ async function directionsSavedAt({ url, key }) {
 }
 
 /** What the publish's own check says of the map with these rows (the rail import ran it too). */
-function mapCheck({ directionRows, hotspotRows, linkRows }, date) {
-  const { variants, stops, links } = assembleMap(directionRows, hotspotRows, linkRows);
+function mapCheck({ directionRows, hotspotRows, linkRows, entryRows }, date) {
+  const { variants, stops, links } = assembleMap(directionRows, hotspotRows, linkRows, entryRows);
   const { problems, warnings } = checkMapData({
     schema: 1,
     published_at: date,
