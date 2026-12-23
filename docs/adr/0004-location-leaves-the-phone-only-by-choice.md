@@ -72,7 +72,7 @@ identity, so a location will still leave the phone only on the contributor page.
 ## Amendment, 2026-12-23
 
 What a contributor agrees to, and what withdrawing does. The database side is
-`supabase/migrations/20261223090000_contributor_consent.sql`; it holds once the owner has applied it.
+`supabase/migrations/20261223090000_contributor_consent.sql`, applied on 2026-12-23.
 
 - **Agreeing** takes one tick, "I am 18 or older". Two more boxes start empty and are free choices: rides may be sold
   or licensed, and may train machine learning. A ride counts as yes only if it began with that choice already on;

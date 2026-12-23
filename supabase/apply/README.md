@@ -1178,7 +1178,9 @@ After it, `0018_check.sql`'s row 6 (three uniqueness indexes) reads false: expec
 
 # Applying contributor_consent to the live project
 
-**Not applied live.** Ticket C1 of the plan to put Record and Account inside the commuter app. It records what each
+**Applied on 2026-12-23** (ledger `20261223102401`); its check passed, 11 rows all `t`. Kept for the record; do not reapply.
+
+Ticket C1 of the plan to put Record and Account inside the commuter app. It records what each
 account agreed to, lets it withdraw and delete the rides it sent, and marks each ride, since a deleted account's rides
 no longer say whose they were. A ride may be sold or train only if it began with that choice on, and nothing new is
 drawn from a withdrawn one (ADR 0004). It also makes the phone number optional, and closes a gap: deleting an account
