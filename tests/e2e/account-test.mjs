@@ -97,11 +97,9 @@ async function signOut(page) {
   const { page, fake, errors } = await phone();
   await SCREENS.signIn(page).waitFor({ timeout: 30000 });
   await shot(page, '1-sign-in');
-  // The map and its controls are the page's first part; Sign in covers it all.
-  await page.getByRole('button', { name: 'Map design', includeHidden: true }).waitFor({
-    state: 'attached',
-    timeout: 15000,
-  });
+  // The map is the page's first part, and Sign in covers it. Its locator, with Map design, comes
+  // only once an account has agreed to be recorded.
+  await page.locator('.maplibregl-canvas').waitFor({ state: 'attached', timeout: 15000 });
   const onSignIn = await mapControlsInTabOrder(page);
   check(
     '  and no map control under it can be tabbed to or read out',

@@ -1,7 +1,8 @@
 import { forgetAgreement, keepAgreement, readAgreement, type Agreement } from './agreement';
-import { inTurn } from './in-turn';
 import { consentSync, covers, type ConsentRecord } from './consent-rules';
-import { clientOf, fetchConsentRecord, giveConsent } from '../api/consent-requests';
+import { inTurn } from './in-turn';
+import { sessionOf } from '../api/account-session';
+import { fetchConsentRecord, giveConsent } from '../api/consent-requests';
 import { withinTime } from '../api/within-time';
 
 /** How long Para has to answer before the page stops waiting. */
@@ -54,14 +55,15 @@ export async function settle(
   version: number,
   signal: AbortSignal,
 ): Promise<ConsentRecord | null> {
-  const client = await clientOf(accountId);
-  const record = await fetchConsentRecord(client, accountId, signal);
+  // Taken once: the read and the yes are this account's, whoever signs in between them.
+  const session = await sessionOf(accountId);
+  const record = await fetchConsentRecord(session, signal);
   const kept = readAgreement(version, accountId);
   const sync = consentSync(kept, record, version);
   if (record && (sync === 'forget' || sync === 'adopt')) followRecord(accountId, version, record);
   if (kept === null || (sync !== 'give' && sync !== 'give-again')) return record;
   const isAgain = sync === 'give-again';
-  const given = await giveConsent(client, accountId, version, kept, isAgain, signal);
+  const given = await giveConsent(session, version, kept, isAgain, signal);
   // Answered again, or withdrawn in another tab, while this one was on its way: that one is newer.
   if (readAgreement(version, accountId)?.agreedAt === kept.agreedAt) {
     const copy = recordedCopy(given, kept.agreedAt, kept.afterWithdrawal);

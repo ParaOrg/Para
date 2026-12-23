@@ -20,10 +20,11 @@ test('no two screens share a hash', () => {
 
 test('no two screens share an order, but the screens side by side inside Account settings', () => {
   const orders = screens
-    .filter((screen) => screen !== SCREENS.deleteAccount)
+    .filter((screen) => screen !== SCREENS.deleteAccount && screen !== SCREENS.agreement)
     .map((screen) => screen.order);
   assert.equal(new Set(orders).size, orders.length);
   assert.equal(SCREENS.deleteAccount.order, SCREENS.changePassword.order);
+  assert.equal(SCREENS.agreement.order, SCREENS.changePassword.order);
 });
 
 test('every screen has a hash of its own, Record too', () => {

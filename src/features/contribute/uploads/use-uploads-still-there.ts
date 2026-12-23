@@ -30,19 +30,21 @@ export function useUploadsStillThere({
     if (!shouldAsk) return;
     let isCurrent = true;
     const settle = async () => {
-      const { currentIdentity, uploadsStillThere, lastWithdrawal } =
-        await loadContributionRequests();
-      const id = await currentIdentity();
-      if (!isCurrent || !id) return;
+      const { uploadsStillThere, lastWithdrawal } = await loadContributionRequests();
       const there = await uploadsStillThere();
+      if (!isCurrent || !there) return;
       const gone = savedRef.current.filter(
-        (recording) => isGoneFromPara(recording, id, there) && !isBusy(recording.id),
+        (recording) =>
+          isGoneFromPara(recording, there.accountId, there.ids) && !isBusy(recording.id),
       );
-      const withdrawnAt = gone.length > 0 ? await lastWithdrawal(id) : null;
+      const withdrawnAt = gone.length > 0 ? await lastWithdrawal(there.accountId) : null;
       for (const recording of gone) {
-        const upload = removedMarkOf(recording, withdrawnAt, Date.now());
-        await updateRecording(recording.id, (stored) => ({ ...stored, upload }));
-        if (isCurrent) setStatus(recording.id, upload);
+        const { at, ...status } = removedMarkOf(recording, withdrawnAt, Date.now());
+        await updateRecording(recording.id, (stored) => ({
+          ...stored,
+          upload: { ...status, at },
+        }));
+        if (isCurrent) setStatus(recording.id, status);
       }
     };
     // With no signal the list stays as this phone last knew it.

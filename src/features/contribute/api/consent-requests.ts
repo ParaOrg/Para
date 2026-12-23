@@ -1,9 +1,8 @@
 import * as z from 'zod/mini';
 
-import { accountClient } from './account-client';
 import { AccountError } from './account-problem';
+import type { AccountSession } from './account-session';
 import { callRpc, type RpcArgs, type RpcName, type RpcResult } from './call-rpc';
-import type { ContributeClient } from './contribute-client';
 import type { ConsentChoices } from '../consent/agreement';
 import type { ConsentRecord } from '../consent/consent-rules';
 
@@ -53,34 +52,21 @@ function recordAnswer(result: RpcResult, accountId: string): ConsentRecord {
 /** Para let this one go for another it was doing on the same rows: nothing changed, ask again. */
 const DEADLOCK = '40P01';
 
+/** Asks for a change in the name of the session's account, once more after a deadlock. */
 async function callPastDeadlock<TName extends RpcName>(
-  client: ContributeClient,
+  { client, accessToken }: AccountSession,
   name: TName,
   args: RpcArgs<TName> | undefined,
   signal: AbortSignal,
 ): Promise<RpcResult> {
-  const result = await callRpc(client, name, args, signal);
-  const isDeadlock = result.kind === 'failure' && result.code === DEADLOCK;
-  return isDeadlock ? callRpc(client, name, args, signal) : result;
-}
-
-/**
- * The client, once it is known to speak for `accountId`: another tab may have signed in to another
- * account since, and one person's yes must never be recorded as another's. Throws AccountError.
- */
-export async function clientOf(accountId: string): Promise<ContributeClient> {
-  const client = await accountClient();
-  const { data } = await client.auth.getSession();
-  if (data.session?.user.id !== accountId) {
-    throw new AccountError('not-accepting', 'Another account is signed in now.');
-  }
-  return client;
+  const ask = () => callRpc(client, name, args, { signal, accessToken });
+  const result = await ask();
+  return result.kind === 'failure' && result.code === DEADLOCK ? ask() : result;
 }
 
 /** The account's answer as Para holds it, or null when it was never asked. Throws AccountError. */
 export async function fetchConsentRecord(
-  client: ContributeClient,
-  accountId: string,
+  { client, accountId, accessToken }: AccountSession,
   signal: AbortSignal,
 ): Promise<ConsentRecord | null> {
   const { data, error, status } = await client
@@ -89,6 +75,7 @@ export async function fetchConsentRecord(
     .eq('contributor_id', accountId)
     .order('id', { ascending: false })
     .limit(1)
+    .setHeader('Authorization', `Bearer ${accessToken}`)
     .abortSignal(signal);
   if (error) throw noRecord(status, error.message);
   const rows = z.array(recordRowSchema).safeParse(data);
@@ -98,13 +85,12 @@ export async function fetchConsentRecord(
 }
 
 /**
- * Records that the signed-in account is 18 or older and agrees to the text `version`. Para answers
+ * Records that the session's account is 18 or older and agrees to the text `version`. Para answers
  * with the record as it then stands: agreed to already, it takes a no from `choices` but no yes.
  * `isAgain` agrees after a withdrawal. Throws AccountError.
  */
 export async function giveConsent(
-  client: ContributeClient,
-  accountId: string,
+  { client, accountId, accessToken }: AccountSession,
   version: number,
   choices: ConsentChoices,
   isAgain: boolean,
@@ -117,39 +103,37 @@ export async function giveConsent(
     may_train: choices.mayTrain,
     agree_again: isAgain,
   };
-  return recordAnswer(await callRpc(client, 'give_consent', asked, signal), accountId);
+  const result = await callRpc(client, 'give_consent', asked, { signal, accessToken });
+  return recordAnswer(result, accountId);
 }
 
 /** Records the two free choices, each on or off, for an account that has agreed. Throws AccountError. */
 export async function setConsentChoices(
-  client: ContributeClient,
-  accountId: string,
+  session: AccountSession,
   { maySell, mayTrain }: ConsentChoices,
   signal: AbortSignal,
 ): Promise<ConsentRecord> {
   const asked = { may_sell: maySell, may_train: mayTrain };
-  return recordAnswer(
-    await callPastDeadlock(client, 'set_consent_choices', asked, signal),
-    accountId,
-  );
+  const result = await callPastDeadlock(session, 'set_consent_choices', asked, signal);
+  return recordAnswer(result, session.accountId);
 }
 
 /**
- * Withdraws the signed-in account's consent, and deletes every ride it sent if asked, in one step.
+ * Withdraws the session's account's consent, and deletes every ride it sent if asked, in one step.
  * Safe to repeat. Throws AccountError.
  */
 export async function withdrawConsent(
-  client: ContributeClient,
-  accountId: string,
+  session: AccountSession,
   shouldDeleteRides: boolean,
   signal: AbortSignal,
 ): Promise<ConsentRecord> {
   const asked = { delete_rides: shouldDeleteRides };
-  return recordAnswer(await callPastDeadlock(client, 'withdraw_consent', asked, signal), accountId);
+  const result = await callPastDeadlock(session, 'withdraw_consent', asked, signal);
+  return recordAnswer(result, session.accountId);
 }
 
-/** Deletes every ride the signed-in account sent. Safe to repeat. Throws AccountError. */
-export async function deleteMyRides(client: ContributeClient, signal: AbortSignal): Promise<void> {
-  const result = await callPastDeadlock(client, 'delete_my_rides', undefined, signal);
+/** Deletes every ride the session's account sent. Safe to repeat. Throws AccountError. */
+export async function deleteMyRides(session: AccountSession, signal: AbortSignal): Promise<void> {
+  const result = await callPastDeadlock(session, 'delete_my_rides', undefined, signal);
   if (result.kind === 'failure') throw noRecord(result.status, result.message);
 }

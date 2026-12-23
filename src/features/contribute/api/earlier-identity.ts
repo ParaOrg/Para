@@ -46,10 +46,14 @@ export async function beginClaim(client: ContributeClient): Promise<string | nul
   return token.data;
 }
 
-async function finishClaim(client: ContributeClient, claim: PendingClaim): Promise<ClaimOutcome> {
+async function finishClaim(
+  client: ContributeClient,
+  claim: PendingClaim,
+  accessToken: string,
+): Promise<ClaimOutcome> {
   // Kept as tried before the request goes: the answer may be lost after the server acted.
   keepPendingClaim({ ...claim, wasTried: true });
-  const result = await callRpc(client, 'finish_claim', { token: claim.token });
+  const result = await callRpc(client, 'finish_claim', { token: claim.token }, { accessToken });
   if (result.kind === 'failure') return claimFailureOutcome(result, result.status, claim.wasTried);
   const moved = movedSchema.safeParse(result.data);
   if (!moved.success) {
@@ -71,16 +75,16 @@ export function finishPendingClaim(client: ContributeClient): Promise<number> {
     const claim = readPendingClaim();
     if (!claim) return 0;
     const { data } = await client.auth.getSession();
-    const user = data.session?.user;
-    if (!user || user.is_anonymous) return 0;
+    const { session } = data;
+    if (!session || session.user.is_anonymous) return 0;
     if (claim.accountId === null) {
       // The sign-in answered but the phone never learned who it was: it cannot say whose this is.
       console.warn('The pending claim has no account; dropping it.');
       dropPendingClaim();
       return 0;
     }
-    if (claim.accountId !== user.id) return 0;
-    const outcome = await finishClaim(client, claim);
+    if (claim.accountId !== session.user.id) return 0;
+    const outcome = await finishClaim(client, claim, session.access_token);
     if (outcome.kind === 'retry') return 0;
     dropPendingClaim();
     return outcome.kind === 'done' ? outcome.moved : 0;

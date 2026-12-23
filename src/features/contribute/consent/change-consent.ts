@@ -3,13 +3,13 @@ import type { ConsentRecord } from './consent-rules';
 import { CONSENT_VERSION } from './consent-version';
 import { inTurn } from './in-turn';
 import { LIMIT_MS, followRecord, settle } from './settle-consent';
+import { sessionOf, type AccountSession } from '../api/account-session';
 import {
-  clientOf,
   deleteMyRides,
   setConsentChoices,
   withdrawConsent as askToWithdraw,
 } from '../api/consent-requests';
-import { uploadsStillThere } from '../api/contribution-requests';
+import { uploadsOf } from '../api/contribution-requests';
 import { withinTime } from '../api/within-time';
 import { hasOpenRideOf, markRidesDeleted } from '../storage/sent-rides';
 
@@ -29,20 +29,30 @@ export class ConsentNotAskedError extends Error {
   }
 }
 
-/** One change, in its turn, once the phone has a connection to ask it over. */
+/**
+ * One change, in its turn, once the phone has a connection to ask it over. It is made with
+ * `accountId`'s own session, or not at all when another person is signed in by its turn.
+ */
 function changeOnPara<T>(
   accountId: string,
-  change: (signal: AbortSignal) => Promise<T>,
+  change: (session: AccountSession, signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   // Known offline, nothing is sent; asked and unanswered, nobody can say whether Para took it.
   if (!navigator.onLine) return Promise.reject(new ConsentNotAskedError('offline'));
-  return inTurn(accountId, () => withinTime(LIMIT_MS, change));
+  return inTurn(accountId, () =>
+    withinTime(LIMIT_MS, async (signal) => {
+      const session = await sessionOf(accountId);
+      // Too late to have been waited for: nothing is asked of Para after the page said it failed.
+      signal.throwIfAborted();
+      return change(session, signal);
+    }),
+  );
 }
 
 /** The rides Para holds as the account's own, asked before it deletes them; none known on no answer. */
-async function listSentRides(): Promise<ReadonlySet<string>> {
+async function listSentRides(session: AccountSession): Promise<ReadonlySet<string>> {
   try {
-    return await uploadsStillThere();
+    return await uploadsOf(session);
   } catch (error) {
     console.warn('The rides on Para could not be listed before they were deleted.', error);
     return new Set();
@@ -72,10 +82,10 @@ export async function withdrawConsent(
 ): Promise<ConsentRecord> {
   if (await hasOpenRideOf(accountId)) throw new ConsentNotAskedError('ride-open');
   let listed: ReadonlySet<string> = new Set();
-  const record = await changeOnPara(accountId, async (signal) => {
-    const client = await clientOf(accountId);
-    if (shouldDeleteRides) listed = await listSentRides();
-    return askToWithdraw(client, accountId, shouldDeleteRides, signal);
+  const record = await changeOnPara(accountId, async (session, signal) => {
+    if (shouldDeleteRides) listed = await listSentRides(session);
+    signal.throwIfAborted();
+    return askToWithdraw(session, shouldDeleteRides, signal);
   });
   followRecord(accountId, CONSENT_VERSION, record);
   if (shouldDeleteRides) await markDeleted(accountId, listed);
@@ -84,10 +94,10 @@ export async function withdrawConsent(
 
 /** Deletes every ride `accountId` sent. Safe to repeat. Throws as withdrawConsent does. */
 export async function deleteSentRides(accountId: string): Promise<void> {
-  const listed = await changeOnPara(accountId, async (signal) => {
-    const client = await clientOf(accountId);
-    const rides = await listSentRides();
-    await deleteMyRides(client, signal);
+  const listed = await changeOnPara(accountId, async (session, signal) => {
+    const rides = await listSentRides(session);
+    signal.throwIfAborted();
+    await deleteMyRides(session, signal);
     return rides;
   });
   await markDeleted(accountId, listed);
@@ -98,11 +108,11 @@ export async function changeChoices(
   accountId: string,
   choices: ConsentChoices,
 ): Promise<ConsentRecord> {
-  const record = await changeOnPara(accountId, async (signal) => {
+  const record = await changeOnPara(accountId, async (session, signal) => {
     const standing = await settle(accountId, CONSENT_VERSION, signal);
     // Withdrawn meanwhile on another phone: that is the answer to show, and there is no choice left.
     if (standing !== null && standing.withdrawnAt !== null) return standing;
-    return setConsentChoices(await clientOf(accountId), accountId, choices, signal);
+    return setConsentChoices(session, choices, signal);
   });
   followRecord(accountId, CONSENT_VERSION, record);
   return record;

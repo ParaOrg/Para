@@ -11,7 +11,7 @@ import {
   storedUploadStatus,
 } from './upload-rules';
 import type { UploadGate, UploadStatus } from './upload-state';
-import { useSendAgain } from './use-send-again';
+import { useWhenBack } from '../common/use-when-back';
 import type { Recording } from '../storage/recording-schema';
 
 interface UploadSendingOptions {
@@ -119,7 +119,7 @@ export function useUploadSending({
 
   // One that failed for want of signal (or the day's limit, or Para not taking uploads) is tried
   // again when the phone comes back online or the page comes back to the front.
-  useSendAgain(isAvailable, () => {
+  useWhenBack(isAvailable, () => {
     for (const recording of savedRef.current) {
       if (isTriedAgain(overlayRef.current[recording.id])) void send(recording);
     }

@@ -1191,7 +1191,7 @@ async function seed(page, id, name, upload) {
   /** Writes, or with `isDeleting` deletes, the recording and its fixes in the page's database. */
   const store = (isDeleting) =>
     page.evaluate(
-      ([id, isDelete]) =>
+      ([id, isDelete, owner]) =>
         new Promise((resolve, reject) => {
           const open = indexedDB.open('para-contribute');
           open.onsuccess = () => {
@@ -1216,6 +1216,8 @@ async function seed(page, id, name, upload) {
                 description: '',
                 rideKind: 'Jeep',
                 consentVersion: 4,
+                // With no owner the page would give it one, and list what the phone holds again.
+                owner,
               });
               for (let seq = 0; seq < 30; seq += 1) {
                 tx.objectStore('fixes').put({
@@ -1235,7 +1237,7 @@ async function seed(page, id, name, upload) {
             tx.onerror = () => reject(tx.error);
           };
         }),
-      [GONE_ID, isDeleting],
+      [GONE_ID, isDeleting, ACCOUNT_ID],
     );
   const isKept = () =>
     page.evaluate(

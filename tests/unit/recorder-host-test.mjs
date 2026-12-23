@@ -20,7 +20,13 @@ const ENV = {
   VITE_SUPABASE_URL: 'https://db.para.test',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'public',
 };
+/** While true the phone cannot fetch the code that sends a ride, as with no signal. */
+let isSendCodeLost = false;
 registerHooks({
+  resolve(specifier, context, next) {
+    if (isSendCodeLost && specifier === './send-recording') throw new Error('Failed to fetch');
+    return next(specifier, context);
+  },
   load(url, context, next) {
     const loaded = next(url, context);
     if (!url.endsWith('/contribute/api/env.ts')) return loaded;
@@ -123,7 +129,7 @@ const { useWithdrawConsentMutation } =
   await import('../../src/features/contribute/api/use-withdraw-consent-mutation.ts');
 const { accountKeys } = await import('../../src/features/contribute/api/account-keys.ts');
 // Here before the page asks for it, so an answer never comes after its page has closed.
-await import('../../src/features/contribute/consent/settle-consent.ts');
+const { settleConsent } = await import('../../src/features/contribute/consent/settle-consent.ts');
 await import('../../src/features/contribute/api/forget-other-accounts.ts');
 const { putRecording } = await import('../../src/features/contribute/storage/recording-store.ts');
 const { useUploads } = await import('../../src/features/contribute/uploads/use-uploads.ts');
@@ -136,6 +142,8 @@ const BEN = { id: 'cccccccc-0000-4000-8000-000000000002', email: 'ben@example.co
 /** What the phone asked Para to save: nothing may be, while no account is signed in. */
 const sent = [];
 let session = { user: ACCOUNT };
+/** Called as the page has read the session: what happens on the phone right after. */
+let onSessionRead = null;
 
 /** An account that agreed on another phone: most rides here are not about consent. */
 const AGREED_ROW = {
@@ -160,21 +168,24 @@ const consentAsked = () => ({
   eq: (_column, accountId) => ({
     order: () => ({
       limit: () => ({
-        abortSignal: async () => {
-          await silence;
-          const data = consents?.filter((row) => row.contributor_id === accountId).slice(-1);
-          return data ? { data, error: null, status: 200 } : notThere;
-        },
+        setHeader: () => ({
+          abortSignal: async () => {
+            await silence;
+            const data = consents?.filter((row) => row.contributor_id === accountId).slice(-1);
+            return data ? { data, error: null, status: 200 } : notThere;
+          },
+        }),
       }),
     }),
   }),
 });
-function giveConsent(asked) {
+/** Para stores a yes for the account whose token came with it. */
+function giveConsent(asked, by) {
   if (!consents) return notThere;
   given.push(asked);
   const row = {
     ...AGREED_ROW,
-    contributor_id: session.user.id,
+    contributor_id: by,
     id: (consents.at(-1)?.id ?? 0) + 1,
     may_sell: asked.may_sell,
     may_train: asked.may_train,
@@ -188,74 +199,96 @@ let onPara = [];
 /** The functions about withdrawing Para was asked for, and how many of the next ones it lets go. */
 const changes = [];
 let deadlocks = 0;
+/** While true Para is asked for a change and never answers. */
+let silentChanges = false;
 const refusal = (code, message) => ({ data: null, error: { code, message }, status: 400 });
-const latest = () => consents.filter((row) => row.contributor_id === session.user.id).at(-1);
+const latest = (by) => consents.filter((row) => row.contributor_id === by).at(-1);
 /** What each of those answers, as the database's functions do. */
 const CHANGES = {
-  withdraw_consent: ({ delete_rides: shouldDelete }) => {
+  withdraw_consent: ({ delete_rides: shouldDelete }, by) => {
     if (shouldDelete) onPara = [];
-    if (latest()?.withdrawn_at) return latest();
-    return answered({ may_sell: false, may_train: false, withdrawn_at: new Date().toISOString() });
+    if (latest(by)?.withdrawn_at) return latest(by);
+    const withdrawn_at = new Date().toISOString();
+    return answered({ may_sell: false, may_train: false, withdrawn_at }, by);
   },
-  set_consent_choices: (choices) => answered(choices),
+  set_consent_choices: (choices, by) => answered(choices, by),
   delete_my_rides: () => {
     onPara = [];
     return 1;
   },
 };
 /** The account's next record, with `change` in it. */
-function answered(change) {
-  const row = { ...AGREED_ROW, contributor_id: session.user.id, ...latest(), ...change };
+function answered(change, by) {
+  const row = { ...AGREED_ROW, contributor_id: by, ...latest(by), ...change };
   consents = [...consents, { ...row, id: (consents.at(-1)?.id ?? 0) + 1 }];
   return consents.at(-1);
 }
-function changeConsent(name, args) {
-  changes.push([name, args]);
+function changeConsent(name, args, by) {
+  changes.push([name, args, by]);
   if (deadlocks > 0) {
     deadlocks -= 1;
     return refusal('40P01', 'deadlock detected');
   }
-  return { data: CHANGES[name](args), error: null, status: 200 };
+  return { data: CHANGES[name](args, by), error: null, status: 200 };
 }
 /** When the account last withdrew, as select('withdrawn_at').eq().not().order().limit(1) answers. */
 const withdrawalAsked = () => ({
   eq: (_column, accountId) => ({
     not: () => ({
       order: () => ({
-        limit: async () => ({
-          data: (consents ?? [])
-            .filter((row) => row.contributor_id === accountId && row.withdrawn_at)
-            .slice(-1),
-          error: null,
-          status: 200,
+        limit: () => ({
+          setHeader: async () => ({
+            data: (consents ?? [])
+              .filter((row) => row.contributor_id === accountId && row.withdrawn_at)
+              .slice(-1),
+            error: null,
+            status: 200,
+          }),
         }),
       }),
     }),
   }),
 });
 setContributeClient({
-  auth: { getSession: async () => ({ data: { session }, error: null }) },
+  auth: {
+    // Each account's token is its id here, so a call says whose it is.
+    getSession: async () => {
+      const read = session && { ...session, access_token: session.user.id };
+      onSessionRead?.();
+      return { data: { session: read }, error: null };
+    },
+  },
   from: (table) => ({
     select: (columns) => {
       if (table === 'contributor_consent') {
         return columns === 'withdrawn_at' ? withdrawalAsked() : consentAsked();
       }
-      return Promise.resolve({ data: onPara.map((id) => ({ id })), error: null, status: 200 });
+      const uploads = { data: onPara.map((id) => ({ id })), error: null, status: 200 };
+      return { setHeader: async () => uploads };
     },
   }),
   rpc: (name, args) => {
-    const isSave = name === 'save_contribution';
-    const isRefused = isSave && consents !== null && Boolean(latest()?.withdrawn_at);
-    if (isSave && !isRefused) sent.push(args);
-    const answerOf = () => {
-      if (isRefused) return refusal('P0001', 'consent_withdrawn: this account withdrew');
-      if (name === 'give_consent') return giveConsent(args);
-      if (name in CHANGES) return changeConsent(name, args);
+    let by = session?.user.id;
+    const answer = () => {
+      const isSave = name === 'save_contribution';
+      if (isSave && consents !== null && latest(by)?.withdrawn_at) {
+        return refusal('P0001', 'consent_withdrawn: this account withdrew');
+      }
+      if (isSave) sent.push({ ...args, by });
+      if (name === 'give_consent') return giveConsent(args, by);
+      if (name in CHANGES && silentChanges) return new Promise(() => {});
+      if (name in CHANGES) return changeConsent(name, args, by);
       return { data: isSave ? 'saved' : null, error: null, status: 200 };
     };
-    const answer = Promise.resolve(answerOf());
-    answer.abortSignal = () => answer;
-    return answer;
+    const asked = {
+      abortSignal: () => asked,
+      setHeader: (_name, value) => {
+        by = value.replace('Bearer ', '');
+        return asked;
+      },
+      then: (resolve, reject) => Promise.resolve().then(answer).then(resolve, reject),
+    };
+    return asked;
   },
 });
 connectContributions();
@@ -272,6 +305,11 @@ async function openPage(outside = null) {
   const queryClient = createQueryClient();
   // No timer to drop what is no longer read: one would hold the test open for its 5 minutes.
   queryClient.setQueryDefaults(accountKeys.all, { gcTime: Infinity });
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({
+    ...defaults,
+    mutations: { ...defaults.mutations, gcTime: Infinity },
+  });
   let seen = null;
   let isRecordShown = true;
   function Record() {
@@ -339,6 +377,11 @@ async function openPage(outside = null) {
       });
       await settled();
     },
+    /** The phone is back online: what was refused is tried again. */
+    backOnline: async () => {
+      await act(async () => heard.dispatchEvent(new Event('online')));
+      await settled();
+    },
     endSession: async () => {
       session = null;
       await act(async () => queryClient.setQueryData(accountKeys.session(), null));
@@ -376,7 +419,9 @@ const fixes = () => phone.rowsOf('fixes');
 afterEach(async () => {
   for (const page of [...open]) await page.close();
   phone.clear();
+  phone.refuse(null);
   session = { user: ACCOUNT };
+  onSessionRead = null;
   sent.length = 0;
   kept.clear();
   consents = [AGREED_ROW];
@@ -384,8 +429,9 @@ afterEach(async () => {
   given.length = 0;
   onPara = [];
   changes.length = 0;
+  silentChanges = false;
   deadlocks = 0;
-  navigator.onLine = true;
+  globalThis.navigator.onLine = true;
 });
 
 test('a second tab records nothing, and is handed the recorder once the first goes', async () => {
@@ -410,6 +456,19 @@ test('a second tab records nothing, and is handed the recorder once the first go
   assert.equal(page.host().recording.problem, null);
   await page.tap('start');
   assert.equal(page.phase(), 'recording');
+});
+
+// Before any other send: once this file has sent a ride, Node has the code and never asks for it again.
+test('a send whose code cannot be fetched leaves the ride waiting, and goes once it can', async () => {
+  isSendCodeLost = true;
+  const page = await openPage();
+  await saveRide(page);
+  const [saved] = page.host().recording.saved;
+  assert.deepEqual(page.statusOf(saved), { state: 'waiting' });
+  isSendCodeLost = false;
+  await page.backOnline();
+  assert.equal(sent.length, 1);
+  assert.equal(page.statusOf(saved).state, 'uploaded');
 });
 
 test('a ride goes on while its screen is away: one watch, one wake lock, every fix kept', async () => {
@@ -675,6 +734,39 @@ test('a ride in hand as another person signs in is ended and kept for its owner,
   }
 });
 
+test('another’s ride the phone will not save is never shown, holds up Start alone, and is tried again', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  consents = [BEN_AGREED];
+  const drawn = [];
+  const Probe = () => void drawn.push(useRecorderHost().recording);
+  const page = await openPage(h(Probe));
+  await page.tap('start');
+  await ride(5);
+  await page.endSession();
+  drawn.length = 0;
+  phone.refuse((store, row) => store === 'recordings' && row.status === 'saved');
+  await page.signIn(BEN);
+  assert.ok(drawn.some(({ phase }) => phase === 'loading'));
+  assert.ok(drawn.every(({ current, fixes }) => current === null && fixes.length === 0));
+  const { recording, accountGate } = page.host();
+  assert.deepEqual([recording.phase, accountGate], ['ready', 'ready'], 'History and Account open');
+  assert.equal(recording.problem.id, 'anothers-ride');
+  await page.tap('start');
+  assert.deepEqual([page.phase(), rides().length, watches.size], ['ready', 1, 0]);
+  assert.equal(page.host().recording.problem.timesAsked, 1, 'and Start says why again');
+  phone.refuse(null);
+  await act(async () => t.mock.timers.tick(9_999));
+  await settled();
+  assert.equal(rides()[0].status, 'stopped');
+  await act(async () => t.mock.timers.tick(1));
+  await settled();
+  assert.deepEqual([rides()[0].status, rides()[0].owner], ['saved', ACCOUNT.id]);
+  assert.equal(page.host().recording.problem, null);
+  await page.tap('start');
+  assert.equal(page.phase(), 'recording', 'and his own can start');
+  await page.close();
+});
+
 /** A ride as this phone kept it before rides had an owner. */
 const unowned = (n, more) => ({
   version: 2,
@@ -713,6 +805,52 @@ test('rides from before an owner was kept are the account’s that opens the pag
   assert.deepEqual(versions, [4, 4, 4], 'never under the terms that ask about selling');
 });
 
+test('an owner the phone would not write is written once it can, and is still the first account’s', async () => {
+  consents = [BEN_AGREED];
+  for (const isReloaded of [false, true]) {
+    await putRecording(unowned(1));
+    await putRecording(unowned(2, { status: 'stopped' }));
+    phone.refuse((store) => store === 'recordings');
+    session = { user: ACCOUNT };
+    let page = await openPage();
+    assert.equal(
+      rides().some((row) => 'owner' in row),
+      false,
+    );
+    await page.endSession();
+    if (isReloaded) {
+      await page.close();
+      page = await openPage();
+    }
+    await page.signIn(BEN);
+    assert.deepEqual(page.host().recording.saved, [], 'not his meanwhile');
+    phone.refuse(null);
+    await page.backOnline();
+    assert.deepEqual(
+      rides().map(({ owner }) => owner),
+      [ACCOUNT.id, ACCOUNT.id],
+    );
+    assert.deepEqual(sent, []);
+    await page.close();
+    phone.clear();
+  }
+});
+
+test('an uploaded ride with no owner is its sender’s where the phone can tell, and is not waiting', async () => {
+  const by = (id) => ({ upload: { state: 'uploaded', at: 1, by: id } });
+  await putRecording(unowned(1, by(BEN.id)));
+  // Under older terms it may have gone as the phone's anonymous identity, later claimed.
+  await putRecording(unowned(2, { ...by('an-anonymous-id'), consentVersion: 3 }));
+  await putRecording(unowned(3, by(ACCOUNT.id)));
+  const page = await openPage();
+  assert.deepEqual(
+    rides().map(({ owner }) => owner),
+    [BEN.id, ACCOUNT.id, ACCOUNT.id],
+  );
+  assert.equal(page.host().recording.saved.length, 2);
+  assert.equal(page.host().othersWaitingCount, 0, 'only rides still to go are counted');
+});
+
 test('with nobody signed in, a ride with no owner is the first account’s that signs in', async () => {
   session = null;
   await putRecording(unowned(1));
@@ -735,6 +873,64 @@ test('another account signed in by another tab sends nothing of this page’s', 
   assert.equal(page.host().othersWaitingCount, 1, 'and it asks who is signed in');
   await page.signIn(ACCOUNT);
   assert.equal(sent.length, 1);
+});
+
+test('another person signing in while Para is asked changes nobody’s answer and nobody’s ride', async () => {
+  consents = [];
+  const page = await openPage();
+  let answer;
+  silence = new Promise((resolve) => {
+    answer = resolve;
+  });
+  await page.consent('agree', { maySell: true, mayTrain: false });
+  // Another tab: she logged out and Ben signed in, during the read of her record.
+  session = { user: BEN };
+  silence = null;
+  answer();
+  await settled();
+  assert.deepEqual(
+    consents.map((row) => [row.contributor_id, row.may_sell]),
+    [[ACCOUNT.id, true]],
+  );
+  assert.equal(kept.has(`para.contributor-consent.5.${BEN.id}`), false);
+  session = { user: ACCOUNT };
+  await page.tap('start');
+  await ride(3);
+  await page.tap('openSave');
+  onSessionRead = () => {
+    session = { user: BEN };
+  };
+  await page.tap('save', null);
+  assert.deepEqual(
+    sent.map(({ by }) => by),
+    [ACCOUNT.id],
+    'the token read with the check is the one that goes',
+  );
+});
+
+test('a yes is not given with another account signed in, nor waited on for more than 20 s', async (t) => {
+  consents = [];
+  session = { user: BEN };
+  kept.set(
+    `para.contributor-consent.5.${ACCOUNT.id}`,
+    JSON.stringify({ agreedAt: 1, ...NEITHER, isRecorded: false, afterWithdrawal: null }),
+  );
+  await assert.rejects(settleConsent(ACCOUNT.id, 5), { problem: 'not-accepting' });
+  assert.deepEqual([given, keptConsent().isRecorded], [[], false]);
+  session = { user: ACCOUNT };
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  silence = new Promise(() => {});
+  let problem = null;
+  const asked = settleConsent(ACCOUNT.id, 5).catch((error) => {
+    problem = error.problem;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(19_999);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(problem, null);
+  t.mock.timers.tick(1);
+  await asked;
+  assert.equal(problem, 'offline');
 });
 
 test('a send asked for before Para has the agreement waits for it, then goes', async () => {
@@ -853,6 +1049,8 @@ async function openAgreement() {
   const page = await openPage(h(Agreement));
   return {
     ...page,
+    start: (name, value) => act(async () => asks[name].mutate(value)),
+    errorOf: (name) => asks[name].error,
     change: async (name, value) => {
       await act(async () => asks[name].mutate(value));
       await settled();
@@ -867,7 +1065,7 @@ test('withdrawn, nothing is sent or lost: her unsent rides wait for a new yes, a
   await putRecording(unowned(1, { owner: BEN.id }));
   const page = await openAgreement();
   assert.equal(await page.change('withdraw', false), null);
-  assert.deepEqual(changes, [['withdraw_consent', { delete_rides: false }]]);
+  assert.deepEqual(changes, [['withdraw_consent', { delete_rides: false }, ACCOUNT.id]]);
   assert.equal(page.host().agreement.state, 'needed');
   assert.equal(keptConsent(), null, 'which every other tab hears');
   await putRecording(unowned(2, { owner: ACCOUNT.id }));
@@ -930,28 +1128,72 @@ test('Para lets a withdrawal go for a moment: asked once more, and no more than 
   assert.equal(changes.length, 4);
 });
 
+test('another person signed in between her tap and the call: nothing of his is withdrawn or deleted', async () => {
+  consents = [AGREED_ROW, BEN_AGREED];
+  onPara = ['his-ride'];
+  const page = await openAgreement();
+  session = { user: BEN };
+  for (const [name, value] of [['withdraw', true], ['deleteRides'], ['choose', NEITHER]]) {
+    assert.equal((await page.change(name, value)).problem, 'not-accepting');
+  }
+  assert.deepEqual([changes, onPara], [[], ['his-ride']]);
+  // Signed in just after her own session was read: her answer goes as hers.
+  session = { user: ACCOUNT };
+  onSessionRead = () => {
+    session = { user: BEN };
+  };
+  assert.equal(await page.change('withdraw', false), null);
+  assert.deepEqual(
+    changes.map(([, , by]) => by),
+    [ACCOUNT.id],
+  );
+  assert.equal(latest(BEN.id).withdrawn_at, null);
+});
+
+test('no answer in 20 s is not a withdrawal: the page says so, and marks nothing deleted', async (t) => {
+  const mine = unowned(1, { owner: ACCOUNT.id, upload: uploaded(ACCOUNT.id) });
+  await putRecording(mine);
+  onPara = [mine.id];
+  const page = await openAgreement();
+  const wait = globalThis.setTimeout;
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  silentChanges = true;
+  await page.start('withdraw', true);
+  await act(() => new Promise((resolve) => wait(resolve, 20)));
+  await act(async () => t.mock.timers.tick(20_000));
+  // The page hears of it on a timer of its own.
+  await act(async () => t.mock.timers.tick(1));
+  t.mock.timers.reset();
+  await settled();
+  assert.equal(page.errorOf('withdraw').problem, 'offline');
+  assert.equal(page.host().agreement.state, 'agreed');
+  assert.equal(rides()[0].upload.state, 'uploaded');
+});
+
 test('not asked at all with a ride of hers open or no signal; Ben’s open ride is not hers', async () => {
   await putRecording(unowned(1, { owner: BEN.id, status: 'stopped' }));
   const page = await openAgreement();
   await page.tap('start');
   assert.equal((await page.change('withdraw', false)).reason, 'ride-open');
   await page.tap('cancel');
-  navigator.onLine = false;
+  globalThis.navigator.onLine = false;
   assert.equal((await page.change('withdraw', true)).reason, 'offline');
   assert.equal((await page.change('choose', { maySell: true, mayTrain: true })).reason, 'offline');
   assert.deepEqual(changes, []);
   assert.equal(page.host().agreement.state, 'agreed');
-  navigator.onLine = true;
+  globalThis.navigator.onLine = true;
   assert.equal(await page.change('withdraw', false), null);
 });
 
 test('a choice is saved as Para answers it; withdrawn meanwhile, that is what the page learns', async () => {
   const page = await openAgreement();
   assert.equal(await page.change('choose', { maySell: true, mayTrain: false }), null);
-  assert.deepEqual(changes, [['set_consent_choices', { may_sell: true, may_train: false }]]);
+  assert.deepEqual(changes, [
+    ['set_consent_choices', { may_sell: true, may_train: false }, ACCOUNT.id],
+  ]);
   assert.equal(page.host().agreement.record.maySell, true);
-  assert.equal(JSON.parse(keptConsent()).maySell, true);
-  answered({ withdrawn_at: '2026-12-23T01:00:00Z' });
+  assert.equal(keptConsent().maySell, true);
+  answered({ withdrawn_at: '2026-12-23T01:00:00Z' }, ACCOUNT.id);
   assert.equal(await page.change('choose', { maySell: false, mayTrain: false }), null);
   assert.equal(changes.length, 1);
   assert.equal(page.host().agreement.state, 'needed');
@@ -959,7 +1201,7 @@ test('a choice is saved as Para answers it; withdrawn meanwhile, that is what th
 
 test('withdrawn on another phone, unheard: a ride Para refuses for it waits, and is not called refused', async () => {
   const page = await openPage();
-  answered({ withdrawn_at: '2026-12-23T01:00:00Z' });
+  answered({ withdrawn_at: '2026-12-23T01:00:00Z' }, ACCOUNT.id);
   await saveRide(page);
   assert.deepEqual(sent, []);
   assert.equal(page.host().agreement.state, 'needed', 'and it asks what she agreed to');

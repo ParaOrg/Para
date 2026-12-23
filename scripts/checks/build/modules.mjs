@@ -27,6 +27,8 @@ const BESIDE_RULE = [
   'src/features/routes/model/beside-file.ts',
   'src/features/routes/geo/beside.ts',
   'src/features/routes/geo/beside-measure.ts',
+  // Which directions stop at a box with a bound (ADR 0021): the links say what it decided.
+  'src/features/routes/model/bound-rule.ts',
 ];
 const CONTRIBUTE_AREAS = ['src/app/contribute/', 'src/features/contribute/'];
 
@@ -53,7 +55,7 @@ export function proveModules(build, check) {
   );
   const besideInPublic = commuterModules.filter((m) => BESIDE_RULE.includes(m));
   check(
-    'public page loads none of the beside rule (stops-along, beside-rule, beside-file, geo/beside*): it reads its line files',
+    'public page loads none of the beside rule (stops-along, beside-rule, beside-file, geo/beside*) nor the bound rule it asks (bound-rule): it reads its line files and links',
     besideInPublic.length === 0,
     besideInPublic.join(', '),
   );

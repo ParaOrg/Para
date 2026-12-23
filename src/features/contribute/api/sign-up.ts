@@ -1,6 +1,7 @@
 import { signedInAccount, type Account } from './account';
 import { accountErrorOf, authError } from './account-errors';
 import { AccountError } from './account-problem';
+import { sessionOf } from './account-session';
 import { callRpc } from './call-rpc';
 import type { ContributeClient } from './contribute-client';
 import { requireClient } from './require-client';
@@ -60,12 +61,12 @@ async function giveEmail(client: ContributeClient, input: SignUpInput): Promise<
   throw new AccountError('emails-too-soon', error.message);
 }
 
-/** The profile's name and number, stored on the contributor row. Needs an account's session. */
-async function sendProfile(
-  client: ContributeClient,
-  { name, phone }: Pick<SignUpInput, 'name' | 'phone'>,
-): Promise<void> {
-  const result = await callRpc(client, 'set_profile', { name, phone });
+export type ProfileInput = Pick<SignUpInput, 'name' | 'phone'>;
+
+/** `accountId`'s name and number, stored on its contributor row. */
+async function sendProfile(accountId: string | null, { name, phone }: ProfileInput): Promise<void> {
+  const { client, accessToken } = await sessionOf(accountId);
+  const result = await callRpc(client, 'set_profile', { name, phone }, { accessToken });
   if (result.kind === 'failure') {
     if (result.isOffline) throw new AccountError('offline', result.message);
     console.warn(`Para did not take the profile (HTTP ${result.status}):`, result.message);
@@ -82,12 +83,13 @@ export async function setSignUpPassword(client: ContributeClient, password: stri
   if (error && error.code !== 'same_password') throw authError(error);
 }
 
-/** The last step of every sign-up, its email the account's: the name and number stored. */
+/** The last step of every sign-up, its email `accountId`'s: the name and number stored. */
 export async function completeAccount(
   client: ContributeClient,
-  input: Pick<SignUpInput, 'name' | 'phone'>,
+  accountId: string | null,
+  input: ProfileInput,
 ): Promise<Account> {
-  await sendProfile(client, input);
+  await sendProfile(accountId, input);
   return await signedInAccount(client);
 }
 
@@ -99,20 +101,20 @@ export async function completeAccount(
  */
 export async function signUp(input: SignUpInput): Promise<SignUpResult> {
   try {
-    await ensureSignedIn(input.captchaToken);
+    const accountId = await ensureSignedIn(input.captchaToken);
     const client = await requireClient();
     if (!(await giveEmail(client, input))) return { kind: 'confirm-email' };
-    return { kind: 'made', account: await completeAccount(client, input) };
+    return { kind: 'made', account: await completeAccount(client, accountId, input) };
   } catch (error) {
     throw accountErrorOf(error);
   }
 }
 
-/** Finishes an account that has none: stores the name and number. Its email is already set. */
-export async function saveProfile(input: Pick<SignUpInput, 'name' | 'phone'>): Promise<Account> {
+/** Stores the name and number of `accountId`, the account the form was shown for. */
+export async function saveProfile(accountId: string | null, input: ProfileInput): Promise<Account> {
   try {
     const client = await requireClient();
-    return await completeAccount(client, input);
+    return await completeAccount(client, accountId, input);
   } catch (error) {
     throw accountErrorOf(error);
   }

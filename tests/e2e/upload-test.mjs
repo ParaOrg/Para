@@ -93,8 +93,11 @@ async function phone({ studioSession = false, isAgreed = true, isLocationGranted
   );
   await page.addInitScript(GPS);
   await page.addInitScript(
+    // Once per phone: a load after a logout must find nobody signed in.
     ([key, signedIn]) => {
-      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(signedIn));
+      if (localStorage.getItem('test.was-signed-in')) return;
+      localStorage.setItem('test.was-signed-in', '1');
+      localStorage.setItem(key, JSON.stringify(signedIn));
     },
     [
       'para.contributor-auth',
