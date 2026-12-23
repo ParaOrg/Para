@@ -91,10 +91,15 @@ body,
  * stacking, under no layer of its own.
  */
 [data-scale-under-credits] .maplibregl-ctrl-bottom-left {
-  /* The ⓘ's 24 down and 28 across, and 4 under it. */
-  top: calc(var(--map-safe-top, env(safe-area-inset-top)) + var(--spacing) * 14);
+  /*
+   * The ⓘ's 24 down and 28 across, and 4 under it; beside a trip's back button while one stands in
+   * the corner (`--trip-back`, `--trip-drop`), as the ⓘ is.
+   */
+  top: calc(
+    var(--map-safe-top, env(safe-area-inset-top)) + var(--spacing) * 14 + var(--trip-drop, 0rem)
+  );
   bottom: auto;
-  left: calc(env(safe-area-inset-left) + var(--spacing) * 4);
+  left: calc(env(safe-area-inset-left) + var(--spacing) * 4 + var(--trip-back, 0rem));
   z-index: 5;
 }
 [data-scale-under-credits] .maplibregl-ctrl-bottom-left .maplibregl-ctrl {

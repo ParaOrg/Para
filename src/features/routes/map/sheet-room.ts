@@ -148,9 +148,11 @@ function showsAt(sheet: HTMLElement, snap: Snap): number {
 /** The sheet's own Low and full height, as BottomSheet writes them on it (its `shape`). */
 function shapeOf(sheet: HTMLElement): SheetShape {
   const lowPx = Number(sheet.dataset.lowPx);
+  const stripPx = Number(sheet.dataset.stripPx);
   return {
     lowPx: Number.isFinite(lowPx) && lowPx > 0 ? lowPx : CARD_SHAPE.lowPx,
     isMaxFull: sheet.hasAttribute('data-max-full'),
+    stripPx: stripPx > 0 ? stripPx : undefined,
   };
 }
 
