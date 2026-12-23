@@ -39,6 +39,8 @@ export { StudioSaveSheets } from './panels/studio-save-sheets';
 export { StudioRouteLineDetail } from './panels/studio-route-line-detail';
 export { isPanelReachable } from './panels/is-panel-reachable';
 export { StudioTripCard } from './panels/studio-trip-card';
+export { boxesLeftToasts } from './panels/boxes-left-toasts';
+export { useBoxesLeft } from './panels/use-boxes-left';
 export { useDeleteActions } from './panels/use-delete-actions';
 export { useDraftOnly } from './panels/use-draft-only';
 export { useOpenDraft } from './panels/use-open-draft';

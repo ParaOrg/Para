@@ -1,6 +1,6 @@
 # 06: Studio save and drafts
 
-Status: ready-for-agent
+Status: built by the pull request from `claude/entry-points-studio-save`, 2026-12-23
 Type: task
 Blocked by: 02 applied to the live database, 03, 04
 
@@ -17,6 +17,8 @@ Both fields through the hotspot's draft. The save hands the box's bound to `link
 - A publish rewrites the box's whole row, so another box's draft carries all of it as it is live: name, outline, line, ticks, its own bound and entry points. Only its links differ.
 - A box that already has a draft, the editor's own or another's, is left alone. The database allows one draft for each box, and `storeDraft` replaces what it finds, so writing it would lose or publish unfinished work.
 - The studio tells the editor which boxes are left, because of a draft or because a publish failed, and that a route may miss the place until they are saved. Saving again writes those still owed.
+
+**As built: the other boxes are written when the box is published**, from the form's Publish or an Approve, not when it is saved as a draft. A draft of its own can still be discarded, and drafts made with it would stay behind, each one then "already has a draft" at the publish. Where a box of the place has a bound, or had one before the publish, every hintuan of the place is looked at; where none has, the published one alone, so a box left with old links is put right by its own next publish; a box alone at its place, only where it has, or had, a bound. A publish whose answer is lost is treated as one that may have gone through. The rule is in `place-links.ts`, the writing in `place-check.ts` and `place-publish.ts`, the words in `boxes-left.ts`; the map's toast says them, with Try again (`boxes-left-toasts.tsx`).
 
 ## Files
 

@@ -112,7 +112,8 @@ export function HotspotPanel({
   const lines = lined ?? directions;
 
   const [station, setStation] = useState(existing?.line ?? null);
-  const links = { ring, lines, station, hotspotId, name, informal, hotspots };
+  const bound = existing?.bound;
+  const links = { ring, lines, station, bound, hotspotId, name, informal, hotspots };
   const { groups: hintuanGroups, besideIds } = useHintuanLinks(links);
 
   // A terminal's checklist is pre-ticked from the full lines, once they are

@@ -3,7 +3,10 @@
 // disposable database, so the SQL side checks exactly what the studio sends.
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs supabase/verify/studio-drafts.mjs <op> < state.json
 import { readFileSync } from 'node:fs';
-import { hotspotPayloadOf } from '../../src/features/studio/data/hotspot-draft-state.ts';
+import {
+  hotspotPayloadOf,
+  NOTHING_KEPT,
+} from '../../src/features/studio/data/hotspot-draft-state.ts';
 import { hintuanLinksFor } from '../../src/features/studio/data/hintuan-links.ts';
 import {
   withDirectionEmptied,
@@ -40,7 +43,8 @@ const lineInput = (over) => ({
 
 let payload;
 if (op === 'hotspot') {
-  payload = hotspotPayloadOf({ hotspots: s.hotspots ?? [], ...s.input }, s.line_name ?? null);
+  const kept = { ...NOTHING_KEPT, line: s.line_name ?? null };
+  payload = hotspotPayloadOf({ hotspots: s.hotspots ?? [], ...s.input }, kept);
 } else if (op === 'new') {
   const state = newRouteState(s.route_id);
   const input = lineInput({ headHotspotId: s.head, tailHotspotId: s.tail, signboard: 'New' });
