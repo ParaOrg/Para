@@ -30,7 +30,7 @@ type Story = StoryObj<typeof meta>;
 /** Para's own tiles: OpenMapTiles credited for the schema and styles (Figma 4494:10177), over the scrim. */
 export const Default: Story = {};
 
-/** A build on OpenFreeMap's tiles: its row names OpenFreeMap, with the same description. */
+/** A build on OpenFreeMap's tiles: a row of its own for it, before OpenMapTiles'. */
 export const OpenFreeMap: Story = { args: { credits: dataSourceCredits(OPENFREEMAP_HOST) } };
 
 /** A long title and description wrap inside the row, the chevron kept at its side. */

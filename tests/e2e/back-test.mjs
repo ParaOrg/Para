@@ -454,7 +454,7 @@ const back = async (page) => {
     (await tripBack(page).getAttribute('aria-label')) === 'Back to the map',
     String(await tripBack(page).getAttribute('aria-label')),
   );
-  // A double tap: the second lands where the ⓘ comes back to, which must not open the credits. It
+  // A double tap: the second lands where the button was, which must open nothing. It
   // is sent from the page as soon as the first is answered, on what is then under the finger: a
   // second tap from here could come late on a busy runner, after the button's place is let go.
   await page.evaluate(() => {

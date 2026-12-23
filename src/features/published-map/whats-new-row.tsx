@@ -15,7 +15,7 @@ interface WhatsNewRowProps {
 }
 
 /**
- * The first row of the map's ⓘ sheet (Figma "Proposal: Update dialog", 5097:3190): the Reload
+ * The first row of the map's credits' sheet (Figma "Proposal: Update dialog", 5097:3190): the Reload
  * icon, "What's new in Para", the day and time of the newest release under it, and a chevron. A link to the
  * page's own address, so it can be opened in a new tab; a plain tap opens it in place.
  *

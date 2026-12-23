@@ -47,7 +47,7 @@ export const NarrowPhone: Story = {
 };
 
 /**
- * Way in 1 (Figma 5097:3163): first in the map's ⓘ sheet, above the credits. Its tap closes the
+ * Way in 1 (Figma 5097:3163): first in the Map Data Source sheet, above the credits. Its tap closes the
  * sheet as it opens the page.
  */
 export const InTheSheet: Story = {

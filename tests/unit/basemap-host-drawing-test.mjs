@@ -108,7 +108,7 @@ test("the opening falls back: OpenFreeMap is credited, in the map's corner and i
   await new Promise((resolve) => setImmediate(resolve));
 
   assert.match(corner, /<a href="https:\/\/openfreemap\.org"[^>]*>OpenFreeMap<\/a>/);
-  assert.doesNotMatch(corner, /OpenMapTiles/);
+  assert.match(corner, />© OpenMapTiles</);
   const [, , tiles] = mapCredits(hostDrawingNow(OWN));
   assert.deepEqual([tiles.title, tiles.href], ['OpenFreeMap', 'https://openfreemap.org']);
 });

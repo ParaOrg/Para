@@ -10,8 +10,8 @@
 // hotspot edge with no line beside it, then projects those to screen pixels and
 // taps them. A check today's data cannot support prints SKIP instead of failing.
 //
-// Covers: touch chrome — no zoom buttons, attribution moved to the top right,
-// no horizontal scroll; the opening (the owner's Q1 and Q4, 2026-10-04) — the
+// Covers: touch chrome — no zoom buttons, the map's credits (one line as the map opens, then a
+// row of the Map Style card), no horizontal scroll; the opening (the owner's Q1 and Q4, 2026-10-04) — the
 // map made on the busiest spot at about 1 km and kept there, with the file
 // still on its way the centre at zoom 11 and that view gone to as it
 // comes, unless a finger has moved the map first (or, at 1280×800, an
@@ -33,7 +33,7 @@
 // by a tap on its own line (no ?r= link since the owner took trip links out,
 // 2026-10-03), the view it frames, and leaving it back to the map, with no list of the routes
 // sharing an end; the fine-pointer desktop control (±5 px, no zoom
-// buttons for a mouse either since 2026-09-29, attribution bottom right,
+// buttons for a mouse either since 2026-09-29, the credits' line at the bottom right,
 // the pointer a hand over a line); a first tap at the opening view
 // compiling no GL program, and asking the map what it landed on once
 // (2026-10-04); and housekeeping.
@@ -880,31 +880,45 @@ check(
   'no zoom buttons on a touch screen',
   (await page.locator('.maplibregl-ctrl-zoom-in').count()) === 0,
 );
-// The map's credits: its own ⓘ in the map's top-left corner (the owner, 4885:44809; the studio and
-// the contributor page keep theirs at the bottom left), MapLibre's corner credits stepped aside; the ⓘ opens them as the Map Data Source sheet
-// (4494:10177), so the licences' credit is always a tap away. Checked by mouse and keys (Escape, Enter) on a
-// phone of its own: the shared one is touched by finger alone (guardTouchOnly).
+// The map's credits: no ⓘ on the public map (the studio and the contributor page have theirs at the
+// bottom left), MapLibre's corner credits stepped aside; the Map Style card's last row opens them
+// as the Map Data Source sheet (4494:10177), so the licences' credit is always in reach. Checked by mouse and
+// keys (Escape, Enter) on a phone of its own: the shared one is touched by finger alone
+// (guardTouchOnly).
 {
   const keysPhone = await openPhone();
   const keysPage = keysPhone.page;
-  const info = keysPage.getByRole('button', { name: 'Map data sources' });
+  const layers = keysPage.getByRole('button', { name: 'Map design' });
+  const styleCard = keysPage.getByRole('dialog', { name: 'Map Style' });
+  const row = styleCard.getByRole('button', { name: 'Map data sources' });
   const sheet = keysPage.getByRole('dialog', { name: 'Map Data Source' });
-  const infoBox = await info.boundingBox();
-  // Place search's field is in the first card's sheet, so nothing stands over a phone's top.
-  const infoTop = 24;
-  check(
-    `the map's ⓘ sits in the top-left corner, 16 in and ${infoTop} down, 28 across (4885:44809), and MapLibre's corner credits are gone`,
-    !!infoBox &&
-      Math.abs(infoBox.x - 16) < 1 &&
-      Math.abs(infoBox.width - 28) < 1 &&
-      Math.abs(infoBox.y - infoTop) < 1 &&
-      !(await keysPage.locator('.maplibregl-ctrl-attrib').isVisible()),
-    JSON.stringify(infoBox),
+  const hasNoInfoOnMap =
+    (await keysPage.getByRole('button', { name: 'Map data sources' }).count()) === 0 &&
+    !(await keysPage.locator('.maplibregl-ctrl-attrib').isVisible());
+  await layers.click();
+  await row.waitFor();
+  // Read at rest: the card pops in, its rows scaled meanwhile (map-style.css).
+  await styleCard.evaluate((card) =>
+    Promise.all(card.getAnimations().map((a) => a.finished)).then(() => {}),
   );
-  const isFocusOnInfo = () =>
+  const rowBox = await row.boundingBox();
+  const labelsBox = await styleCard.getByRole('switch', { name: 'Location Labels' }).boundingBox();
+  check(
+    "no ⓘ on the map and MapLibre's corner credits gone: Map data sources is the Map Style card's last row, under Location Labels",
+    hasNoInfoOnMap && !!rowBox && !!labelsBox && rowBox.y > labelsBox.y + labelsBox.height,
+    JSON.stringify({ hasNoInfoOnMap, rowBox, labelsBox }),
+  );
+  await layers.click();
+  await styleCard.waitFor({ state: 'detached' });
+  /** The way to the credits: the layers button, then the card's last row. */
+  const pressRow = async () => {
+    await layers.click();
+    await row.click();
+  };
+  const isFocusOnLayers = () =>
     keysPage
       .waitForFunction(
-        () => document.activeElement?.getAttribute('aria-label') === 'Map data sources',
+        () => document.activeElement?.getAttribute('aria-label') === 'Map design',
         null,
         { timeout: 5000 },
       )
@@ -914,7 +928,7 @@ check(
     keysPage.evaluate(
       () => !!document.querySelector('[data-testid="map-view"]')?.closest('[inert]'),
     );
-  await info.click();
+  await pressRow();
   await sheet.waitFor();
   // Half way through its rise (map-data-source-sheet.css), held there: the sheet part way up from
   // below the screen.
@@ -952,29 +966,33 @@ check(
   await sheet.getByRole('button', { name: 'Close' }).click();
   await sheet.waitFor({ state: 'detached' });
   check(
-    '  ✕ closes it, once it has slid down: focus back on the ⓘ, the map live again',
-    (await isFocusOnInfo()) && !(await isMapInert()),
+    '  ✕ closes it, once it has slid down: focus on the layers button, the map live again',
+    (await isFocusOnLayers()) && !(await isMapInert()),
   );
-  await info.click();
+  await pressRow();
   await sheet.waitFor();
   await keysPage.keyboard.press('Escape');
   await sheet.waitFor({ state: 'detached' });
-  check('  Escape closes it too, focus back on the ⓘ', await isFocusOnInfo());
+  check('  Escape closes it too, focus on the layers button', await isFocusOnLayers());
 
   // Closed mid-rise, it goes down from where it is; opened again by keyboard while it slides
   // down, the new sheet stays open: the old one's slide is not the new one's close.
-  await info.click();
+  await pressRow();
   await keysPage.keyboard.press('Escape');
   await sheet.waitFor({ state: 'detached' });
-  const isBackAfterMidRise = await isFocusOnInfo();
-  await info.focus();
-  await keysPage.keyboard.press('Enter');
+  const isBackAfterMidRise = await isFocusOnLayers();
+  /** The same way by keyboard alone, from the layers button, where the focus is. */
+  const pressRowByKeys = async () => {
+    await keysPage.keyboard.press('Enter');
+    await row.press('Enter');
+  };
+  await pressRowByKeys();
   await sheet.waitFor();
   await keysPage.keyboard.press('Escape');
-  await keysPage.keyboard.press('Enter');
+  await pressRowByKeys();
   await keysPage.waitForTimeout(1200);
   check(
-    '  closed mid-rise it goes, focus on the ⓘ; reopened by keyboard while it slides down, the new sheet stays, focus in it',
+    '  closed mid-rise it goes, focus on the layers button; reopened by keyboard while it slides down, the new sheet stays, focus in it',
     isBackAfterMidRise &&
       (await sheet.count()) === 1 &&
       (await keysPage.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))),
@@ -984,7 +1002,7 @@ check(
 
   // What's new, the sheet's first row (Figma "Proposal: Update dialog", way in 1): the changelog
   // page at its own address, over the whole map, the focus on its title. Back, Escape and the
-  // browser's Back each close it, the focus back on the ⓘ and the address the map's again.
+  // browser's Back each close it, the focus on the layers button and the address the map's again.
   const whatsNew = keysPage.getByTestId('whats-new');
   const whatsNewRow = sheet.getByRole('link', { name: /What’s new in Para/ });
   const addressQuery = () => new URL(keysPage.url()).search;
@@ -1000,13 +1018,13 @@ check(
       .then(() => true)
       .catch(() => false);
   const openWhatsNew = async () => {
-    await info.click();
+    await pressRow();
     await sheet.waitFor();
     await whatsNewRow.click();
     await whatsNew.waitFor();
     await isFocusOnTitle();
   };
-  await info.click();
+  await pressRow();
   await sheet.waitFor();
   const firstRow = await sheet.getByRole('link').first().textContent();
   await whatsNewRow.click();
@@ -1024,25 +1042,25 @@ check(
   await whatsNew.getByRole('button', { name: 'Back' }).click();
   await whatsNew.waitFor({ state: 'detached' });
   check(
-    "  its Back goes back to the map: the address the map's, the focus on the ⓘ, the map live",
-    addressQuery() === '' && (await isFocusOnInfo()) && !(await isMapInert()),
+    "  its Back goes back to the map: the address the map's, the focus on the layers button, the map live",
+    addressQuery() === '' && (await isFocusOnLayers()) && !(await isMapInert()),
     addressQuery(),
   );
   await openWhatsNew();
   await keysPage.keyboard.press('Escape');
   await whatsNew.waitFor({ state: 'detached' });
-  const isBackOnEscape = addressQuery() === '' && (await isFocusOnInfo());
+  const isBackOnEscape = addressQuery() === '' && (await isFocusOnLayers());
   await openWhatsNew();
   await keysPage.goBack();
   await whatsNew.waitFor({ state: 'detached' });
   check(
-    "  Escape closes it too, and so does the browser's Back, the focus on the ⓘ each time",
-    isBackOnEscape && addressQuery() === '' && (await isFocusOnInfo()),
+    "  Escape closes it too, and so does the browser's Back, the focus on the layers button each time",
+    isBackOnEscape && addressQuery() === '' && (await isFocusOnLayers()),
   );
 
   // Less motion asked for: no slide either way, shown and gone at once.
   await keysPage.emulateMedia({ reducedMotion: 'reduce' });
-  await info.click();
+  await pressRow();
   await sheet.waitFor();
   const isStill = await keysPage.evaluate(
     () =>
@@ -1055,25 +1073,253 @@ check(
   const isGoneAtOnce = (await sheet.count()) === 0;
   check(
     '  with less motion asked for, the sheet neither rises nor sinks: shown and gone at once',
-    isStill && isGoneAtOnce && (await isFocusOnInfo()),
+    isStill && isGoneAtOnce && (await isFocusOnLayers()),
   );
   await keysPage.emulateMedia({ reducedMotion: null });
 
   // A link to the changelog opens it with the map; its Back stays in Para, on the map's address.
-  // Nothing on the map opened it, so the focus goes to the ⓘ, not to the body.
+  // Nothing on the map opened it, so the focus goes to the map's title, not to the body.
   await keysPage.goto(`${BASE}/?whats-new`, { waitUntil: 'load' });
   await whatsNew.waitFor();
   await whatsNew.getByRole('button', { name: 'Back' }).click();
   await whatsNew.waitFor({ state: 'detached' });
   check(
-    "  a link to /?whats-new opens the changelog over the map, and its Back leaves the map's address, the focus on the ⓘ",
+    "  a link to /?whats-new opens the changelog over the map, and its Back leaves the map's address, the focus on the map's title",
     new URL(keysPage.url()).pathname === '/' &&
       addressQuery() === '' &&
       !(await isMapInert()) &&
-      (await isFocusOnInfo()),
+      (await keysPage.evaluate(
+        () =>
+          document.activeElement?.tagName === 'H1' && document.activeElement.textContent === 'Para',
+      )),
     keysPage.url(),
   );
   await keysPhone.context.close();
+}
+
+/**
+ * A stand-in basemap for `p`, once `styleHeld` is in: its gray, and one source of its own whose
+ * tiles are held till `tilesIn()`, so the map's 'load' waits for them as for a real basemap's.
+ */
+const holdTiles = async (p, styleHeld = Promise.resolve()) => {
+  let tilesIn;
+  const tilesHeld = new Promise((r) => (tilesIn = r));
+  let asked = 0;
+  await p.route(/tiles\.openfreemap\.org\/styles\//, async (route) => {
+    await styleHeld;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        version: 8,
+        sources: {
+          held: {
+            type: 'vector',
+            tiles: ['https://tiles.openfreemap.org/held/{z}/{x}/{y}.pbf'],
+            maxzoom: 14,
+          },
+        },
+        layers: [
+          { id: 'bg', type: 'background', paint: { 'background-color': '#eee' } },
+          { id: 'held', type: 'line', source: 'held', 'source-layer': 'transportation' },
+        ],
+      }),
+    });
+  });
+  await p.route(/tiles\.openfreemap\.org\/held\//, async (route) => {
+    asked++;
+    await tilesHeld;
+    // An empty tile: nothing to draw, nothing to ask again.
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/x-protobuf',
+      body: Buffer.alloc(0),
+    });
+  });
+  return { tilesIn, asked: () => asked };
+};
+
+// The credits as the map opens: one line of small text in the map's bottom corner, with nothing
+// tapped, as the licences ask. It goes after five seconds in sight or at the commuter's own move of
+// the map, never at the app's, and does not come back.
+if (runsPart(1)) {
+  /** Notes in the page, each frame, when the line shows and goes, the map's 'load' and its moves. */
+  const noteCredits = () => {
+    const seen = { shownAt: 0, loadedAt: 0, movedAt: 0, goneAt: 0, appMoves: 0 };
+    window.__credits = seen;
+    let isListening = false;
+    const read = () => {
+      const isShown = !!document.querySelector('[data-testid="opening-credits"][data-shown]');
+      const now = performance.now();
+      if (isShown) seen.shownAt ||= now;
+      else if (seen.shownAt) seen.goneAt ||= now;
+      if (document.querySelector('[data-testid="map-view"][data-loaded]')) seen.loadedAt ||= now;
+      if (window.__map && !isListening) {
+        isListening = true;
+        window.__map.on('movestart', (e) => {
+          if (!seen.shownAt || seen.goneAt) return;
+          if (e.originalEvent) seen.movedAt ||= performance.now();
+          else seen.appMoves += 1;
+        });
+      }
+      requestAnimationFrame(read);
+    };
+    requestAnimationFrame(read);
+  };
+  /** A page whose line is noted; `holdMs`: its 'load' held back that long after the line shows. */
+  const openNoted = async (options, holdMs = 0) => {
+    const notedContext = await b.newContext(options);
+    const noted = await notedContext.newPage();
+    watch(noted);
+    await nodeFetch(noted);
+    await noted.addInitScript(noteCredits);
+    const held = holdMs > 0 ? await holdTiles(noted) : null;
+    await noted.goto(`${BASE}/`, { waitUntil: 'load' });
+    if (held) {
+      await noted.waitForFunction(() => window.__credits.shownAt, null, { timeout: 30000 });
+      await noted.waitForTimeout(holdMs);
+      held.tilesIn();
+    }
+    await noted.waitForFunction(
+      () =>
+        window.__credits.shownAt &&
+        window.__credits.loadedAt &&
+        document.querySelector('[data-testid="where"]') &&
+        document.querySelector('[data-testid="explore-cards"], [data-testid="near"]:not([hidden])'),
+      null,
+      { timeout: 30000 },
+    );
+    return { context: notedContext, page: noted };
+  };
+  const readLine = (p) =>
+    p.evaluate(() => {
+      const boxOf = (selector) => {
+        const box = document.querySelector(selector)?.getBoundingClientRect();
+        return box && { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+      };
+      return {
+        words: document.querySelector('[data-testid="opening-credits"]')?.textContent,
+        line: boxOf('[data-testid="opening-credits"]'),
+        locate: boxOf('[data-testid="where"]'),
+        cards: boxOf('[data-testid="explore-cards"], [data-testid="near"]:not([hidden])'),
+        scale: boxOf('.maplibregl-ctrl-scale'),
+        pill: boxOf('[data-testid="map-view-pill"]'),
+      };
+    });
+  const gone = (p) =>
+    p
+      .waitForFunction(() => window.__credits.goneAt > 0, null, { timeout: 20000 })
+      .then(() => p.evaluate(() => window.__credits));
+
+  const phoneSize = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  // The 'load' held back, so the time from it and from the line's first sight are well apart.
+  const still = await openNoted({ ...phoneSize, deviceScaleFactor: 3 }, 2500);
+  const onPhone = await readLine(still.page);
+  // The dev server draws from OpenFreeMap unless told otherwise, and the words follow the host.
+  const isOpenFreeMap = await still.page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .some((entry) => /^https:\/\/tiles\.openfreemap\.org\/styles\//.test(entry.name)),
+  );
+  const wanted = `© OpenStreetMap contributors · ${isOpenFreeMap ? 'OpenFreeMap · ' : ''}© OpenMapTiles.org · © Para contributors`;
+  check(
+    'the map opens with its credits in sight at the bottom left: over the sheet, left of locate-me, clear of the scale bar',
+    onPhone.words === wanted &&
+      !!onPhone.line &&
+      !!onPhone.locate &&
+      !!onPhone.cards &&
+      !!onPhone.scale &&
+      Math.abs(onPhone.line.left - 16) < 1 &&
+      onPhone.line.right <= onPhone.locate.left &&
+      onPhone.line.bottom <= onPhone.cards.top &&
+      onPhone.line.top > onPhone.scale.bottom,
+    JSON.stringify(onPhone),
+  );
+  // The app's own camera, as its opening view or a first fix moves it: no gesture's event with it.
+  await still.page.evaluate(() => {
+    window.__map.panBy([20, 0], { duration: 200 });
+  });
+  const timed = await gone(still.page);
+  const heldFor = timed.goneAt - timed.loadedAt;
+  check(
+    "  the app's own camera moves leave it; it goes five seconds after the map has loaded, however long it stood before",
+    timed.appMoves > 0 &&
+      timed.movedAt === 0 &&
+      timed.loadedAt - timed.shownAt > 2000 &&
+      heldFor > 4800 &&
+      heldFor < 9000,
+    JSON.stringify(timed),
+  );
+  await still.context.close();
+
+  // Too short for the line between the scale bar and the explore cards: it stands over the bar. The
+  // cards may cover all of a phone on its side; lowered, the line is there, its time not run out.
+  for (const [name, viewport] of [
+    ['a small phone in its browser', { width: 375, height: 560 }],
+    ['a phone on its side', { width: 844, height: 390 }],
+  ]) {
+    const short = await openNoted({ ...phoneSize, viewport });
+    await short.page.waitForTimeout(500);
+    const opened = await readLine(short.page);
+    const isUnderCards = !!opened.cards && !!opened.line && opened.cards.top < opened.line.bottom;
+    if (isUnderCards) {
+      await short.page.getByRole('button', { name: 'Lower these cards' }).press('Enter');
+      await short.page.waitForTimeout(800);
+    }
+    const at = await readLine(short.page);
+    check(
+      `  on ${name} it is whole at the map's top, clear of the scale bar, the map view pill and the cards`,
+      !!at.line &&
+        !!at.scale &&
+        !!at.pill &&
+        !!at.cards &&
+        at.line.top >= 0 &&
+        at.line.bottom <= at.scale.top &&
+        at.line.right <= at.pill.left &&
+        at.line.bottom <= at.cards.top &&
+        (await short.page.getByTestId('opening-credits').getAttribute('data-shown')) !== null,
+      JSON.stringify({ isUnderCards, ...at }),
+    );
+    await short.context.close();
+  }
+
+  const wide = await openNoted({ viewport: { width: 1280, height: 800 } });
+  const onWide = await readLine(wide.page);
+  await wide.page.mouse.move(800, 400);
+  await wide.page.mouse.down();
+  await wide.page.mouse.move(700, 360, { steps: 5 });
+  await wide.page.mouse.up();
+  const moved = await gone(wide.page);
+  check(
+    '  on a wide map it is at the bottom right, level with locate-me and clear of it and of the floating cards',
+    !!onWide.line &&
+      !!onWide.locate &&
+      !!onWide.cards &&
+      onWide.line.left >= onWide.cards.right &&
+      onWide.line.right <= onWide.locate.left &&
+      Math.abs(onWide.line.bottom - onWide.locate.bottom) < 1,
+    JSON.stringify(onWide),
+  );
+  check(
+    "  the commuter's own move of the map ends it at once",
+    moved.movedAt > 0 && moved.goneAt - moved.movedAt < 1000,
+    JSON.stringify(moved),
+  );
+  await mapIdle(wide.page);
+  await wide.page.mouse.move(700, 400);
+  await wide.page.mouse.down();
+  await wide.page.mouse.move(800, 440, { steps: 5 });
+  await wide.page.mouse.up();
+  await mapIdle(wide.page);
+  check(
+    '  and it does not come back at the next',
+    await wide.page
+      .getByTestId('opening-credits')
+      .evaluate(
+        (line) => !line.hasAttribute('data-shown') && getComputedStyle(line).opacity === '0',
+      ),
+  );
+  await wide.context.close();
 }
 const noHScroll = (p) =>
   p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -1366,46 +1612,12 @@ if (runsPart(3)) {
   watch(ap);
   await nodeFetch(ap);
   await ap.addInitScript(liftRecorder);
-  // The basemap's style held till `styleIn()`; then a stand-in's gray and
-  // one source of its own, whose tiles are held till `tilesIn()`, so the
-  // map's 'load' waits for them as it waits for a real basemap's (the
-  // owner's answer to question A, 2026-10-06).
+  // The basemap's style held till `styleIn()`, its tiles till `tilesIn()` (the owner's answer to
+  // question A, 2026-10-06).
   let styleIn;
   const styleHeld = new Promise((r) => (styleIn = r));
-  let tilesIn;
-  const tilesHeld = new Promise((r) => (tilesIn = r));
-  let tilesAsked = 0;
-  await ap.route(/tiles\.openfreemap\.org\/styles\//, async (route) => {
-    await styleHeld;
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        version: 8,
-        sources: {
-          held: {
-            type: 'vector',
-            tiles: ['https://tiles.openfreemap.org/held/{z}/{x}/{y}.pbf'],
-            maxzoom: 14,
-          },
-        },
-        layers: [
-          { id: 'bg', type: 'background', paint: { 'background-color': '#eee' } },
-          { id: 'held', type: 'line', source: 'held', 'source-layer': 'transportation' },
-        ],
-      }),
-    });
-  });
-  await ap.route(/tiles\.openfreemap\.org\/held\//, async (route) => {
-    tilesAsked++;
-    await tilesHeld;
-    // An empty tile: nothing to draw, nothing to ask again.
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/x-protobuf',
-      body: Buffer.alloc(0),
-    });
-  });
+  const basemap = await holdTiles(ap, styleHeld);
+  const { tilesIn } = basemap;
   await ap.goto(`${BASE}/`, { waitUntil: 'load' });
   await ap.waitForSelector('[data-directions]', { timeout: 30000 }).catch(() => {});
   const app = await loadingLook(ap);
@@ -1425,7 +1637,7 @@ if (runsPart(3)) {
     .waitForFunction(() => window.__lift, null, { timeout: 30000 })
     .then((h) => h.jsonValue())
     .catch(() => null);
-  const asked = tilesAsked;
+  const asked = basemap.asked();
   check(
     "  and it goes at the first frame that draws the routes, the basemap's tiles still on their way: before the map's 'load' (the owner's answer to A)",
     !!lift && !lift.loaded && lift.drawn > 0 && asked > 0,
@@ -3899,35 +4111,31 @@ if (runsPart(1)) {
     }
 
     const trip2 = await tripChecks();
-    // The trip's back button takes the map's top-left corner, and the ⓘ stands 12 right of its 48.
+    // The trip's back button takes the map's top-left corner. The way out of the trip, and the way to
+    // the credits (the layers button), stay clear of the sheet at every height.
     if (['free', 'low'].includes(await sheetState())) {
       await cardsSettled(page);
-      const corner = await page.evaluate(() => {
-        const info = document
-          .querySelector('button[aria-label="Map data sources"]')
-          ?.getBoundingClientRect();
-        return info ? { x: Math.round(info.left), y: Math.round(info.top) } : null;
-      });
+      const isOnTop = (selector) =>
+        page.evaluate((s) => {
+          const button = document.querySelector(s);
+          const box = button?.getBoundingClientRect();
+          if (!button || !box) return false;
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return button.contains(hit);
+        }, selector);
+      const LAYERS = 'button[aria-label="Map design"]';
+      const TRIP_BACK = '[data-testid="trip-back"]';
       check(
-        "  with a trip open the map's ⓘ stands right of the back button, 76 in and 24 down",
-        corner !== null && Math.abs(corner.x - 76) < 2 && Math.abs(corner.y - 24) < 2,
-        JSON.stringify(corner),
+        "  with a trip open the layers button, the way to the map's credits, is clear of the sheet",
+        await isOnTop(LAYERS),
       );
 
-      // The ⓘ is the licences' credit, MapLibre's corner gone, and the back button the way out: a
-      // trip at full height leaves both a strip of map, the sheet's top 12 under the button.
-      const infoReachable = () =>
-        page.evaluate(() => {
-          const info = document.querySelector('button[aria-label="Map data sources"]');
-          const box = info?.getBoundingClientRect();
-          if (!info || !box) return null;
-          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-          return { top: Math.round(box.top), isOnTop: !!hit && info.contains(hit) };
-        });
+      // A trip at full height leaves both a strip of map, the sheet's top 12 under the back button.
       const before = await sheetState();
       const atFull = (await handleTo('full'))
         ? {
-            info: await infoReachable(),
+            isBackOnTop: await isOnTop(TRIP_BACK),
+            isLayersOnTop: await isOnTop(LAYERS),
             ...(await page.evaluate(() => {
               const boxOf = (id) =>
                 document
@@ -3941,11 +4149,15 @@ if (runsPart(1)) {
           }
         : null;
       check(
-        '  with the trip at full height, the ⓘ and the back button stand over its strip of map, 84 tall',
-        atFull !== null && atFull.info?.isOnTop && atFull.gap === 12 && atFull.sheetTop === 84,
+        '  with the trip at full height, the back and layers buttons stand over its strip of map, 84 tall',
+        atFull !== null &&
+          atFull.isBackOnTop &&
+          atFull.isLayersOnTop &&
+          atFull.gap === 12 &&
+          atFull.sheetTop === 84,
         JSON.stringify(atFull),
       );
-      // The scale bar stands 4 under the ⓘ (its top 56 down: the ⓘ's 24 and 28), over the strip too.
+      // The scale bar stands 12 right of the back button's 48, its top 56 down, over the strip too.
       const scaleAtFull = await page.evaluate(() => {
         const scale = document.querySelector('.maplibregl-ctrl-scale');
         const box = scale?.getBoundingClientRect();
@@ -3958,7 +4170,7 @@ if (runsPart(1)) {
         };
       });
       check(
-        '  the scale bar stands under the ⓘ, 76 in and 56 down, in the strip of map',
+        '  the scale bar stands beside the back button, 76 in and 56 down, in the strip of map',
         scaleAtFull !== null &&
           Math.abs(scaleAtFull.x - 76) < 2 &&
           Math.abs(scaleAtFull.y - 56) < 2 &&
@@ -3968,7 +4180,7 @@ if (runsPart(1)) {
       await toRaised();
       await cardsSettled(page);
       const grip = await handle().first().boundingBox();
-      let midway = null;
+      let isBackOnTopMidway = false;
       if (grip) {
         // Held part way up by a finger on the handle, read while it is still held.
         const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
@@ -3980,14 +4192,13 @@ if (runsPart(1)) {
           });
           await page.waitForTimeout(16);
         }
-        midway = await infoReachable();
+        isBackOnTopMidway = await isOnTop(TRIP_BACK);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await cardsSettled(page);
       }
       check(
-        "  with the card held part way up, the map's ⓘ is still reachable",
-        midway?.isOnTop === true,
-        JSON.stringify(midway),
+        '  with the card held part way up, the back button is still reachable',
+        isBackOnTopMidway,
       );
       if (before) await handleTo(before);
     }
@@ -6081,21 +6292,22 @@ if (runsPart(1)) {
     (await dpage.locator('.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-compass').count()) === 0,
   );
   check(
-    "a fine pointer gets the same ⓘ, MapLibre's corner credits gone",
-    (await dpage.getByRole('button', { name: 'Map data sources' }).isVisible()) &&
+    "a fine pointer gets the same way to the credits, MapLibre's corner credits gone",
+    (await dpage.getByRole('button', { name: 'Map design' }).isEnabled()) &&
       !(await dpage.locator('.maplibregl-ctrl-attrib').isVisible()),
   );
 
-  // The sheet's code out of reach (offline before the worker kept it): the ⓘ's tap hands the
-  // credits back to MapLibre's corner, focus on it, and the page is live, not blank.
+  // The sheet's code out of reach (offline before the worker kept it): the row's tap hands the
+  // credits back to MapLibre's corner, focus on it, and the page is live, not blank. The Map Style
+  // card's code out of reach: the layers button's press hands them back too, as there is no row.
   {
     const fpage = await desktop.newPage();
     await nodeFetch(fpage);
     await fpage.route(/map-data-source-view/, (route) => route.abort('internetdisconnected'));
     await fpage.goto(`${BASE}/`, { waitUntil: 'load' });
-    const info = fpage.getByRole('button', { name: 'Map data sources' });
-    await info.waitFor({ timeout: 30000 });
-    await info.click();
+    const row = fpage.getByRole('button', { name: 'Map data sources' });
+    await fpage.getByRole('button', { name: 'Map design' }).click({ timeout: 30000 });
+    await row.click();
     await fpage
       .locator('.maplibregl-ctrl-attrib')
       .waitFor({ state: 'visible', timeout: 10000 })
@@ -6103,7 +6315,7 @@ if (runsPart(1)) {
     check(
       "the sheet's code out of reach: MapLibre's corner credits come back, focus on them, the page live",
       (await fpage.locator('.maplibregl-ctrl-attrib').isVisible()) &&
-        (await info.count()) === 0 &&
+        (await row.count()) === 0 &&
         (await fpage.evaluate(
           () =>
             !!document.activeElement?.closest('.maplibregl-ctrl-attrib') &&
@@ -6111,6 +6323,49 @@ if (runsPart(1)) {
         )),
     );
     await fpage.close();
+
+    // The card alone, from the dev server or a build: the layers button's own file is another.
+    const cpage = await desktop.newPage();
+    await nodeFetch(cpage);
+    await cpage.route(/\/map-style(\.tsx|-[\w-]{8}\.js)/, (route) =>
+      route.abort('internetdisconnected'),
+    );
+    await cpage.goto(`${BASE}/`, { waitUntil: 'load' });
+    await cpage.getByRole('button', { name: 'Map design' }).click({ timeout: 30000 });
+    await cpage
+      .locator('.maplibregl-ctrl-attrib')
+      .waitFor({ state: 'visible', timeout: 10000 })
+      .catch(() => {});
+    check(
+      "the Map Style card's code out of reach: MapLibre's corner credits come back",
+      (await cpage.locator('.maplibregl-ctrl-attrib').isVisible()) &&
+        (await cpage.getByTestId('opening-credits').count()) === 0,
+    );
+    await cpage.close();
+
+    // By finger, where MapLibre puts them at the top right: beside the map view pill, not over it.
+    const touch = await b.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const tpage = await touch.newPage();
+    await nodeFetch(tpage);
+    await tpage.route(/\/map-style(\.tsx|-[\w-]{8}\.js)/, (route) =>
+      route.abort('internetdisconnected'),
+    );
+    await tpage.goto(`${BASE}/`, { waitUntil: 'load' });
+    await tpage.getByRole('button', { name: 'Map design' }).tap({ timeout: 30000 });
+    const corner = tpage.locator('.maplibregl-ctrl-attrib');
+    await corner.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+    const cornerBox = await corner.boundingBox();
+    const pillBox = await tpage.getByTestId('map-view-pill').boundingBox();
+    check(
+      '  on a phone they stand left of the map view pill, whole',
+      !!cornerBox && !!pillBox && cornerBox.x >= 0 && cornerBox.x + cornerBox.width <= pillBox.x,
+      JSON.stringify({ cornerBox, pillBox }),
+    );
+    await touch.close();
   }
 
   if (!routeA) {

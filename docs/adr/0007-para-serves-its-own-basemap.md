@@ -51,6 +51,16 @@ configured host.
   OpenFreeMap (no longer the provider) and adds © OpenMapTiles, each with its
   link. The Worker's styles carry no source `attribution`, so nothing repeats
   them; they are served to Para's own origins only.
+  The pages' maps put the Map Data Source sheet in that corner's place. The studio
+  and the contributor page open it from an ⓘ on the map. The public map has no
+  ⓘ: it opens with a short line of the same credits in its bottom corner, and
+  the Map Style card's last row, Map data sources, opens the sheet. That is what
+  OpenStreetMap's attribution guidelines allow a map that can be moved: the
+  credit in sight with nothing tapped, gone after five seconds or at the
+  reader's own move of the map, and findable in a menu from then on.
+  OpenMapTiles' licence asks for a visible credit and does not say whether it
+  may fade: the fade rests on OpenStreetMap's guidelines alone. Where the
+  sheet's or the card's code can't be fetched, MapLibre's corner comes back.
 - **Satellite and Terrain stay as they were.** The studio's two extra designs
   read their own providers (`studio-basemaps.ts`).
 - **Tests.** The browser suites stub `tiles.openfreemap.org`, so they must run
