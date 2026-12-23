@@ -36,10 +36,10 @@ const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
 );
 
 // The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import, as
-// the open trip's stop labels, where their dots sit, and the timeline's early fetch): a chunk of
+// the open trip's stop labels, where their dots sit, and the early fetch of a trip's body): a chunk of
 // their own, `route-cards`, out of `shared` (see the groups below).
 const ROUTE_CARDS =
-  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-timeline-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-trip-detail-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
 
 // What the public page fetches to show what changed: the update card (once a version waits), the
 // changelog page's versions (once it is opened), and the notes' reader, list and schema both read.
@@ -234,7 +234,7 @@ export default defineConfig({
             //    their chunks importing one would otherwise put it on the
             //    public page. Nor the beside stops' reader (beside-source.ts and
             //    the answers it keeps, beside-kept.ts): the studio loads it at its
-            //    start and the public page with a trip's timeline, never on its
+            //    start and the public page with a trip's body, never on its
             //    opening. Nor the published map's fetchers: the contributor
             //    page reads them only once its map has settled (its faint
             //    routes), so in `shared` they would ride along on its opening.
@@ -274,7 +274,9 @@ export default defineConfig({
             //    lazy, draw. Nor the wheel's
             //    pan rules (wheel-navigation.ts), the public map's trackpad and the
             //    studio's wheel both: a small chunk both pages load. Nor the
-            //    editor's own route names and rows (route-names.ts,
+            //    back arrow (arrow-left-icon.tsx), which the studio's search and the
+            //    contributor page's lazy screens draw; nor the editor's own route
+            //    names and rows (route-names.ts,
             //    direction-row-schema.ts) or the rounding and thinning a save
             //    and the publish do (line-precision.ts): only the studio and
             //    the contributor page's upload load them. A
@@ -296,7 +298,7 @@ export default defineConfig({
               test: (id: string) =>
                 !ROUTE_CARDS.test(id) &&
                 !WHATS_NEW.test(id) &&
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts|arrow-left-icon)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },
