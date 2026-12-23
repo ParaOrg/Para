@@ -7,6 +7,7 @@ import { minutes } from '../contribution-format';
 import { modeAt } from '../trail-parts';
 
 interface HintoListProps {
+  contributionId: string;
   hintos: readonly ContributionHinto[];
   /** The upload's walk and ride parts: a hinto while walking is no hintuan. */
   parts: readonly ContributionPart[];
@@ -17,7 +18,7 @@ interface HintoListProps {
  * The opened upload's hintos as text: the map's circles, for anyone not
  * looking at it. Each made while riding has Draw a hintuan here.
  */
-export function HintoList({ hintos, parts, onStart }: HintoListProps) {
+export function HintoList({ contributionId, hintos, parts, onStart }: HintoListProps) {
   if (hintos.length === 0) return <p>This upload has no hintos.</p>;
   return (
     <ul aria-label="Hintos" className="flex flex-col gap-2">
@@ -32,7 +33,7 @@ export function HintoList({ hintos, parts, onStart }: HintoListProps) {
             <Button
               variant="secondary"
               label="Draw a hintuan here"
-              onClick={() => onStart({ kind: 'hintuan', ring: boxAround(h.at) })}
+              onClick={() => onStart({ kind: 'hintuan', contributionId, ring: boxAround(h.at) })}
             />
           )}
         </li>

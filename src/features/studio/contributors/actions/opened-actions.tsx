@@ -8,6 +8,8 @@ interface OpenedActionsProps {
   contribution: Contribution;
   detail: ContributionDetail | undefined;
   isDetailLoading: boolean;
+  /** Whether something new may be drawn from it. Hiding and deleting it stay either way. */
+  isAvailable: boolean;
   /** Whether hidden uploads are listed: hiding one then leaves it open. */
   showHidden: boolean;
   onClose: () => void;
@@ -22,6 +24,7 @@ export function OpenedActions({
   contribution: c,
   detail,
   isDetailLoading,
+  isAvailable,
   showHidden,
   onClose,
   onNotice,
@@ -30,13 +33,15 @@ export function OpenedActions({
 }: OpenedActionsProps) {
   return (
     <>
-      <UseThisLine
-        contribution={c}
-        detail={detail}
-        isDetailLoading={isDetailLoading}
-        onStart={onStart}
-        onHighlightRide={onHighlightRide}
-      />
+      {isAvailable && (
+        <UseThisLine
+          contribution={c}
+          detail={detail}
+          isDetailLoading={isDetailLoading}
+          onStart={onStart}
+          onHighlightRide={onHighlightRide}
+        />
+      )}
       <HideUpload
         contributionId={c.id}
         hiddenAt={c.hiddenAt}

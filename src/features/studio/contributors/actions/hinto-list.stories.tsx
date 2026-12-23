@@ -7,7 +7,12 @@ import { STORY_DETAIL, STORY_DETAIL_WALKED } from '../contributor-story-data';
 const meta = {
   title: 'Features/Studio/HintoList',
   component: HintoList,
-  args: { hintos: STORY_DETAIL.hintos, parts: STORY_DETAIL.parts, onStart: fn() },
+  args: {
+    contributionId: 'c',
+    hintos: STORY_DETAIL.hintos,
+    parts: STORY_DETAIL.parts,
+    onStart: fn(),
+  },
   decorators: [
     (Story) => (
       <div className="w-96 bg-surface p-4 font-sn-pro text-sm text-content-secondary">
@@ -26,7 +31,9 @@ export const OneHinto: Story = {
     await userEvent.click(
       within(canvasElement).getByRole('button', { name: 'Draw a hintuan here' }),
     );
-    await expect(args.onStart).toHaveBeenCalledWith(expect.objectContaining({ kind: 'hintuan' }));
+    await expect(args.onStart).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'hintuan', contributionId: 'c' }),
+    );
   },
 };
 

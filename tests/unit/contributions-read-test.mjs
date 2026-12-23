@@ -7,10 +7,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { packRecording } from '../../src/features/contribute/uploads/packing/pack-recording.ts';
-import { decodeTrail } from '../../src/features/studio/data/contributions-read.ts';
+import {
+  decodeTrail,
+  fetchContributionDetail,
+  fetchContributions,
+} from '../../src/features/studio/data/contributions-read.ts';
+import { setSupabase } from '../../src/features/studio/data/supabase.ts';
 import { uploadsData } from '../../src/features/studio/contributors/contribution-layers.ts';
 
 import { T0, rideFixes, rideRecording } from './fixtures/contribution-ride.mjs';
+import { fakeSupabase } from './fixtures/fake-supabase.mjs';
 
 test('the studio decodes the trail the phone packed, point for point', () => {
   const fixes = rideFixes(1300);
@@ -44,6 +50,7 @@ const upload = (id, over = {}) => ({
   box: null,
   hiddenAt: null,
   hiddenNote: '',
+  consentWithdrawnAt: null,
   ...over,
 });
 
@@ -68,4 +75,90 @@ test('the map holds one feature per upload that has a place: its line, or a dot 
   );
   const [lng, lat] = data.features[1].geometry.coordinates;
   assert.ok(Math.abs(lng - 121.01) < 1e-9 && Math.abs(lat - 14.61) < 1e-9, 'the box centre');
+});
+
+/** A ride as the database keeps it, with a line and a box. */
+const rideRow = (id, over = {}) => ({
+  id,
+  contributor_id: 'aaaaaa01-0000-4000-8000-000000000001',
+  started_at: new Date(T0).toISOString(),
+  ended_at: new Date(T0 + 60_000).toISOString(),
+  received_at: new Date(T0 + 90_000).toISOString(),
+  vehicle: 'jeep',
+  start_name: null,
+  end_name: null,
+  description: null,
+  distance_m: 1100,
+  moving_s: 60,
+  standing_s: 0,
+  lost_s: 0,
+  point_count: 2,
+  line: {
+    type: 'LineString',
+    coordinates: [
+      [121, 14.6],
+      [121.01, 14.61],
+    ],
+  },
+  west: 121,
+  south: 14.6,
+  east: 121.01,
+  north: 14.61,
+  hidden_at: null,
+  hidden_note: null,
+  consent_withdrawn_at: null,
+  ...over,
+});
+/** A database holding these rides, keeping to the filters that decide what may be drawn from. */
+const ridesDatabase = (rows) =>
+  fakeSupabase(({ table, filters }) => ({
+    data:
+      table === 'contribution'
+        ? rows.filter((row) =>
+            filters.every(([op, col, val]) =>
+              op === 'eq' || op === 'is' ? row[col] === val : true,
+            ),
+          )
+        : [],
+  }));
+
+test('a withdrawn ride is listed with no place on the map; one of a deleted account keeps its line', async () => {
+  const withdrawnAt = '2026-12-23T08:00:00+00:00';
+  setSupabase(
+    ridesDatabase([
+      rideRow('withdrawn', { consent_withdrawn_at: withdrawnAt }),
+      rideRow('account-gone', { contributor_id: null }),
+    ]).client,
+  );
+  const { contributions } = await fetchContributions(30, false, T0);
+  assert.deepEqual(
+    contributions.map((c) => [c.id, c.consentWithdrawnAt]),
+    [
+      ['withdrawn', Date.parse(withdrawnAt)],
+      ['account-gone', null],
+    ],
+  );
+  assert.deepEqual(
+    uploadsData(contributions).features.map((f) => f.properties.id),
+    ['account-gone'],
+  );
+});
+
+test('the points and hintos of a withdrawn or deleted ride are never asked for', async () => {
+  const fake = ridesDatabase([
+    rideRow('kept', { events: [] }),
+    rideRow('withdrawn', { events: [], consent_withdrawn_at: '2026-12-23T08:00:00+00:00' }),
+  ]);
+  setSupabase(fake.client);
+  assert.equal((await fetchContributionDetail('kept')).isAvailable, true);
+  assert.ok(fake.log.some((q) => q.table === 'point_batch'));
+  for (const id of ['withdrawn', 'deleted']) {
+    fake.log.length = 0;
+    assert.equal((await fetchContributionDetail(id)).isAvailable, false, id);
+    assert.deepEqual(
+      fake.log.map((q) => q.table),
+      ['contribution'],
+      id,
+    );
+  }
 });

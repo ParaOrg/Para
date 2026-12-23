@@ -37,4 +37,6 @@ export const DirectionWithoutNames: Story = {
   },
 };
 
-export const Hintuan: Story = { args: { start: { kind: 'hintuan', ring: [] } } };
+export const Hintuan: Story = {
+  args: { start: { kind: 'hintuan', contributionId: 'c', ring: [] } },
+};

@@ -5,6 +5,7 @@ import type { Contribution, ContributionDetail } from '../../data/contributions-
 
 interface OpenedExtrasProps {
   contribution: Contribution;
+  /** Undefined while read, when the read failed, and once the upload is no longer available. */
   detail: ContributionDetail | undefined;
   onStart: (start: ContributionStart) => void;
 }
@@ -13,7 +14,14 @@ interface OpenedExtrasProps {
 export function OpenedExtras({ contribution: c, detail, onStart }: OpenedExtrasProps) {
   return (
     <>
-      {detail && <HintoList hintos={detail.hintos} parts={detail.parts} onStart={onStart} />}
+      {detail && (
+        <HintoList
+          contributionId={c.id}
+          hintos={detail.hintos}
+          parts={detail.parts}
+          onStart={onStart}
+        />
+      )}
       {c.contributorId ? (
         <PhoneBlock contributorId={c.contributorId} phoneCode={c.phoneCode ?? 'unknown'} />
       ) : (

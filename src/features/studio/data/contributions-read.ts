@@ -3,7 +3,9 @@ import * as z from 'zod/mini';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { marksOf, partsOf, type ContributionPart } from './contribution-events';
+import { fetchContributorNames } from './contributor-names';
 import { requireSupabase } from './supabase';
+import { isUploadAvailable } from './upload-available';
 
 /** How far back the Contributors map looks, in days. */
 export const CONTRIBUTION_PERIODS = [7, 30, 90] as const;
@@ -42,6 +44,7 @@ const contributionRowSchema = z.pipe(
     north: z.nullable(z.number()),
     hidden_at: z.nullable(z.string()),
     hidden_note: z.nullable(z.string()),
+    consent_withdrawn_at: z.nullable(z.string()),
   }),
   z.transform((row) => ({
     id: row.id,
@@ -61,14 +64,22 @@ const contributionRowSchema = z.pipe(
     standingSeconds: row.standing_s,
     lostSeconds: row.lost_s,
     pointCount: row.point_count,
-    line: row.line?.coordinates ?? null,
+    // A withdrawn ride has no place on the map: nothing new may be traced from it.
+    line: row.consent_withdrawn_at === null ? (row.line?.coordinates ?? null) : null,
     box:
-      row.west === null || row.south === null || row.east === null || row.north === null
+      row.consent_withdrawn_at !== null ||
+      row.west === null ||
+      row.south === null ||
+      row.east === null ||
+      row.north === null
         ? null
         : ([row.west, row.south, row.east, row.north] as const),
     /** When an editor hid it; hidden is not deleted, and Show again undoes it. */
     hiddenAt: row.hidden_at === null ? null : Date.parse(row.hidden_at),
     hiddenNote: row.hidden_note ?? '',
+    /** When its contributor withdrew their consent: nothing new is drawn from it, for good. */
+    consentWithdrawnAt:
+      row.consent_withdrawn_at === null ? null : Date.parse(row.consent_withdrawn_at),
   })),
 );
 type ContributionRow = z.infer<typeof contributionRowSchema>;
@@ -79,34 +90,7 @@ export interface Contribution extends ContributionRow {
 }
 
 const LIST_COLUMNS =
-  'id, contributor_id, started_at, ended_at, received_at, vehicle, start_name, end_name, description, distance_m, moving_s, standing_s, lost_s, point_count, line, west, south, east, north, hidden_at, hidden_note';
-
-const NAME_BATCH = 100;
-
-const contributorNamesSchema = z.array(z.object({ id: z.string(), name: z.nullable(z.string()) }));
-
-/**
- * The names of the accounts behind some uploads: name only, the number and email are never asked
- * for. A failed read leaves the uploads unnamed rather than failing the list.
- */
-async function fetchContributorNames(ids: string[]): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  // In pieces: a request line holding hundreds of ids is longer than the server reads.
-  for (let start = 0; start < ids.length; start += NAME_BATCH) {
-    const { data, error } = await requireSupabase()
-      .from('contributor')
-      .select('id, name')
-      .in('id', ids.slice(start, start + NAME_BATCH));
-    if (error) {
-      console.warn(`Contributor names could not be read: ${error.message}`);
-      return new Map();
-    }
-    for (const { id, name } of contributorNamesSchema.parse(data)) {
-      if (name) names.set(id, name);
-    }
-  }
-  return names;
-}
+  'id, contributor_id, started_at, ended_at, received_at, vehicle, start_name, end_name, description, distance_m, moving_s, standing_s, lost_s, point_count, line, west, south, east, north, hidden_at, hidden_note, consent_withdrawn_at';
 
 export interface ContributionList {
   contributions: Contribution[];
@@ -204,6 +188,8 @@ export function decodeTrail(batches: readonly Batch[]): TrailPoint[] {
 }
 
 export interface ContributionDetail {
+  /** False once its contributor withdrew their consent, or it is deleted: then nothing of it is read. */
+  isAvailable: boolean;
   trail: TrailPoint[];
   hintos: ContributionHinto[];
   /** The stops flagged, oldest first, with their notes; each is placed on the trail by its time. */
@@ -218,8 +204,13 @@ const eventsRowSchema = z.object({
   ended_at: z.string(),
 });
 
-/** One upload's whole trail, its hintos, its marks and its walk and ride parts. */
+/**
+ * One upload's whole trail, its hintos, its marks and its walk and ride parts. Whether it may still
+ * be drawn from is asked first, so a withdrawn ride's points are never asked for.
+ */
 export async function fetchContributionDetail(id: string): Promise<ContributionDetail> {
+  if (!(await isUploadAvailable(id)))
+    return { isAvailable: false, trail: [], hintos: [], marks: [], parts: [] };
   const client = requireSupabase();
   const [batches, hintos, events] = await Promise.all([
     client
@@ -239,6 +230,7 @@ export async function fetchContributionDetail(id: string): Promise<ContributionD
   if (events.error) throw new Error(`The marks could not be read: ${events.error.message}`);
   const row = z.array(eventsRowSchema).parse(events.data)[0];
   return {
+    isAvailable: true,
     trail: decodeTrail(z.array(batchSchema).parse(batches.data)),
     hintos: z.array(hintoSchema).parse(hintos.data),
     marks: marksOf(row?.events),

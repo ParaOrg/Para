@@ -13,6 +13,8 @@ export type ContributionStart =
     }
   | {
       kind: 'hintuan';
+      /** The upload whose hinto the box is drawn round. */
+      contributionId: string;
       /** The box's first four corners around the hinto. */
       ring: LngLat[];
     };

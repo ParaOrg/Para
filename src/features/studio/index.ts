@@ -32,6 +32,7 @@ export { useWheelNavigation } from './maps/use-wheel-navigation';
 export { AccountMenu } from './panels/account-menu';
 export { StudioBrand } from './panels/studio-brand';
 export { NEW_MENU_DOCK_FOOT, NewMenu } from './panels/new-menu';
+export { SaveCheckContext } from './panels/save-check';
 export { SaveToasts } from './panels/save-toasts';
 export { StudioHotspotCard } from './panels/studio-hotspot-card';
 export { StudioSaveSheets } from './panels/studio-save-sheets';
