@@ -379,7 +379,7 @@ async function seed(page, id, name, upload) {
       (await page.locator('input').count()) === 3 &&
       (await page.evaluate(() => location.hash)) === '#account-settings' &&
       (await field(page, 'Name').inputValue()) === 'Tester' &&
-      (await field(page, 'Phone number').inputValue()) === '9171234567' &&
+      (await field(page, 'Phone number (optional)').inputValue()) === '9171234567' &&
       (await button(page, 'Change password').count()) === 1 &&
       (await button(page, 'Delete account').count()) === 1,
   );
@@ -404,13 +404,13 @@ async function seed(page, id, name, upload) {
 
   // Typed the same as what is stored, in other words: nothing to save.
   await field(page, 'Name').fill('Tester  ');
-  await field(page, 'Phone number').fill('0917 123 4567');
+  await field(page, 'Phone number (optional)').fill('0917 123 4567');
   check(
     '  an edit that changes nothing (spaces, 0917… for the stored +63917…) raises no sheet',
     (await button(page, 'Save changes').count()) === 0,
   );
   await field(page, 'Name').fill('Tester');
-  await field(page, 'Phone number').fill('9171234567');
+  await field(page, 'Phone number (optional)').fill('9171234567');
 
   // A change not saved yet: kept under Change password, dropped by Back.
   await field(page, 'Name').fill('Half Typed');
@@ -434,13 +434,13 @@ async function seed(page, id, name, upload) {
       fake.profileRequests === 0,
   );
 
-  await field(page, 'Phone number').fill('12345');
+  await field(page, 'Phone number (optional)').fill('12345');
   await button(page, 'Save changes').click();
   await page.getByText('Enter a mobile number like 917 123 4567').waitFor();
   check('  a bad number is named and nothing is sent', fake.profileRequests === 0);
 
   await field(page, 'Name').fill('Tester Two');
-  await field(page, 'Phone number').fill('918 765 4321');
+  await field(page, 'Phone number (optional)').fill('918 765 4321');
   fake.next.profile = 'offline';
   await button(page, 'Save changes').click();
   await page.getByRole('alert').waitFor();
@@ -466,7 +466,20 @@ async function seed(page, id, name, upload) {
   check(
     '  a reload stays on Account settings, with the saved values',
     (await field(page, 'Name').inputValue()) === 'Tester Two' &&
-      (await field(page, 'Phone number').inputValue()) === '9187654321',
+      (await field(page, 'Phone number (optional)').inputValue()) === '9187654321',
+  );
+
+  await field(page, 'Phone number (optional)').fill('');
+  await button(page, 'Save changes').click();
+  await button(page, 'Save changes').waitFor({ state: 'detached' });
+  await page.reload({ waitUntil: 'load' });
+  await field(page, 'Name').waitFor({ timeout: 15000 });
+  check(
+    '  the number emptied and saved is taken off the account, its name kept',
+    database.users.get(ACCOUNT_ID).profile.phone === null &&
+      database.users.get(ACCOUNT_ID).profile.name === 'Tester Two' &&
+      (await field(page, 'Phone number (optional)').inputValue()) === '',
+    JSON.stringify(database.users.get(ACCOUNT_ID).profile),
   );
 
   // Password opens Change password, a screen of its own inside Account settings.

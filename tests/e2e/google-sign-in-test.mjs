@@ -90,9 +90,9 @@ async function tripToGoogle(page) {
 
 /** The profile step a new account comes back to, name and number, then the consent step, then Start. */
 async function finishProfile(page) {
-  await field(page, 'Full name').waitFor({ timeout: 15000 });
-  await field(page, 'Full name').fill('Maria Santos');
-  await field(page, 'Phone Number').fill('917 765 4321');
+  await field(page, 'Name').waitFor({ timeout: 15000 });
+  await field(page, 'Name').fill('Maria Santos');
+  await field(page, 'Phone number (optional)').fill('917 765 4321');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await agreeToConsent(page);
 }
@@ -110,7 +110,7 @@ if ((await google(probe.page).count()) === 0) {
 {
   const { page, fake, errors } = await phone({ uploaded: ['up-1', 'up-2'] });
   await tripToGoogle(page);
-  await field(page, 'Full name').waitFor({ timeout: 15000 });
+  await field(page, 'Name').waitFor({ timeout: 15000 });
   check(
     "an anonymous phone's Google joins its own user, and the page comes back for name and number",
     fake.googleTrips.join() === 'link' && fake.users.get(ANON_ID)?.isAccount === true,

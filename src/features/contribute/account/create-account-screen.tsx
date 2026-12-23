@@ -4,24 +4,27 @@ import { Button } from '@/design-system/primitives/button';
 import { PhoneField } from '@/design-system/primitives/phone-field';
 import { TextField } from '@/design-system/primitives/text-field';
 
-import { checkSignUp, type SignUpFields } from './account-fields';
+import { checkSignUp, type SignUpDetails, type SignUpFields } from './account-fields';
 import { AccountPage } from './account-page';
+import { PHONE_LABEL } from './create-account-words';
+import { EmailUse } from './email-use';
 import { NewPasswordField } from './new-password-field';
 import type { Captcha } from './use-captcha';
+import { PRIVACY_POLICY_URL } from '../consent/consent-words';
 
 interface CreateAccountScreenProps {
   isBusy: boolean;
   /** One line about the last try, or null. */
   error: string | null;
   captcha: Captcha;
-  onSubmit: (fields: SignUpFields) => void;
+  onSubmit: (details: SignUpDetails) => void;
   /** The back arrow: to Sign in. */
   onBack: () => void;
   /** Continue with Google, under Continue; left out where the build does not offer it. */
   googleButton?: ReactNode;
 }
 
-/** Make an account (Figma 4461:646): full name, email, phone number and password. */
+/** Make an account (Figma 5425:3915): name, email, password, and a phone number if they like. */
 export function CreateAccountScreen({
   isBusy,
   error,
@@ -68,7 +71,7 @@ export function CreateAccountScreen({
       }
     >
       <TextField
-        label="Full name"
+        label="Name"
         autoComplete="name"
         value={fields.name}
         error={fieldErrors.name}
@@ -82,19 +85,20 @@ export function CreateAccountScreen({
         error={fieldErrors.email}
         onChange={(event) => handleChange('email')(event.target.value)}
       />
-      <PhoneField
-        label="Phone Number"
-        autoComplete="tel-national"
-        value={fields.phone}
-        error={fieldErrors.phone}
-        onChange={(event) => handleChange('phone')(event.target.value)}
-      />
       <NewPasswordField
         label="Password"
         value={fields.password}
         error={fieldErrors.password}
         onChange={(event) => handleChange('password')(event.target.value)}
       />
+      <PhoneField
+        label={PHONE_LABEL}
+        autoComplete="tel-national"
+        value={fields.phone}
+        error={fieldErrors.phone}
+        onChange={(event) => handleChange('phone')(event.target.value)}
+      />
+      <EmailUse policyUrl={PRIVACY_POLICY_URL} />
     </AccountPage>
   );
 }

@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
-import { normalisePhoneNumber } from './phone-number';
+import { normalisePhoneNumber, storedPhoneOf } from './phone-number';
+import type { ProfileInput } from '../api/sign-up';
 
 // The shared zod chunk loads on the public page too, and its size counts against that page's
 // budget: these checks use only what the chunk already holds (minLength and refine).
@@ -11,14 +12,10 @@ const nameSchema = z.string().check(
   z.refine((text) => text.length <= 80, 'Use 80 characters or fewer'),
 );
 const emailSchema = z.string().check(z.refine((text) => EMAIL.test(text), 'Enter a valid email'));
+const isPhoneOrNone = (text: string) => text === '' || normalisePhoneNumber(text) !== null;
 const phoneSchema = z
   .string()
-  .check(
-    z.refine(
-      (text) => normalisePhoneNumber(text) !== null,
-      'Enter a mobile number like 917 123 4567',
-    ),
-  );
+  .check(z.refine(isPhoneOrNone, 'Enter a mobile number like 917 123 4567'));
 /** The rule under a new password's field, always shown. */
 export const PASSWORD_RULE = 'At least 8 characters, with letters and numbers';
 const PASSWORD_RULE_ERROR = 'Use at least 8 characters, with letters and numbers';
@@ -63,12 +60,16 @@ export interface ChangePasswordFields extends NewPasswordFields {
   currentPassword: string;
 }
 
+/** The name and number as typed: the number may be left empty. */
 export interface ProfileFields {
   name: string;
   phone: string;
 }
 
 export interface SignUpFields extends SignInFields, ProfileFields {}
+
+/** Create account's fields checked, the number as it is stored (ProfileInput). */
+export interface SignUpDetails extends SignInFields, ProfileInput {}
 
 type FieldErrors<TFields> = Partial<Record<keyof TFields, string>>;
 
@@ -103,16 +104,15 @@ export function checkSignIn(fields: SignInFields): Checked<SignInFields> {
 }
 
 /** Create account's fields, trimmed, with the number in the form the database stores. */
-export function checkSignUp(fields: SignUpFields): Checked<SignUpFields> {
+export function checkSignUp(fields: SignUpFields): Checked<SignUpDetails> {
   const trimmed = {
     name: fields.name.trim(),
     email: fields.email.trim(),
     phone: fields.phone.trim(),
     password: fields.password,
   };
-  const phone = normalisePhoneNumber(trimmed.phone);
   return collect(
-    { ...trimmed, phone: phone ?? trimmed.phone },
+    { ...trimmed, phone: storedPhoneOf(trimmed.phone) },
     {
       name: problemOf(nameSchema, trimmed.name),
       email: problemOf(emailSchema, trimmed.email),
@@ -123,11 +123,11 @@ export function checkSignUp(fields: SignUpFields): Checked<SignUpFields> {
 }
 
 /** The name and number alone: what is left of Create account once its email and password are set. */
-export function checkProfile(fields: ProfileFields): Checked<ProfileFields> {
+export function checkProfile(fields: ProfileFields): Checked<ProfileInput> {
   const name = fields.name.trim();
   const phone = fields.phone.trim();
   return collect(
-    { name, phone: normalisePhoneNumber(phone) ?? phone },
+    { name, phone: storedPhoneOf(phone) },
     { name: problemOf(nameSchema, name), phone: problemOf(phoneSchema, phone) },
   );
 }

@@ -67,9 +67,9 @@ async function fillCreateAccount(page, values) {
 
 // The number as typed after the field's +63.
 const TESTER = {
-  'Full name': 'Juan dela Cruz',
+  Name: 'Juan dela Cruz',
   Email: 'juan@example.com',
-  'Phone Number': '917 123 4567',
+  'Phone number (optional)': '917 123 4567',
   Password: 'hunter2hunter2',
 };
 
@@ -260,12 +260,16 @@ const shared = {};
   );
   await shot(page, '2-create-account');
   check(
-    'Create an account asks for Full name, Email, Phone Number and Password, and for nothing else',
+    'Create an account asks for Name, Email, Password and an optional Phone number, and for nothing else',
     (await page.locator('input').count()) === 4 &&
-      (await field(page, 'Full name').count()) === 1 &&
-      (await field(page, 'Phone Number').count()) === 1,
+      (await field(page, 'Name').count()) === 1 &&
+      (await field(page, 'Phone number (optional)').count()) === 1,
   );
-  await fillCreateAccount(page, { ...TESTER, 'Phone Number': '12345', Password: 'short' });
+  await fillCreateAccount(page, {
+    ...TESTER,
+    'Phone number (optional)': '12345',
+    Password: 'short',
+  });
   await page.getByRole('button', { name: 'Continue' }).click();
   await page
     .getByText('Use at least 8 characters, with letters and numbers', { exact: true })
@@ -288,7 +292,7 @@ const shared = {};
       ) === true,
   );
   await shot(page, '3-create-account-errors');
-  await field(page, 'Phone Number').fill(TESTER['Phone Number']);
+  await field(page, 'Phone number (optional)').fill(TESTER['Phone number (optional)']);
   await field(page, 'Password').fill('longenoughbutnodigit');
   await page.getByRole('button', { name: 'Continue' }).click();
   check(
@@ -446,7 +450,7 @@ const shared = {};
     '  the link opened, Continue makes the account, with its password, name and number',
     waiting.isAccount &&
       waiting.password === TESTER.Password &&
-      waiting.profile?.name === TESTER['Full name'],
+      waiting.profile?.name === TESTER.Name,
     JSON.stringify(waiting),
   );
   check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
@@ -477,9 +481,9 @@ const shared = {};
   await field(page, 'Verification code').fill(fake.codes.get(TESTER.Email) ?? '');
   await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Continue' }).click();
-  await field(page, 'Full name').waitFor({ timeout: 15000 });
-  await field(page, 'Full name').fill(TESTER['Full name']);
-  await field(page, 'Phone Number').fill(TESTER['Phone Number']);
+  await field(page, 'Name').waitFor({ timeout: 15000 });
+  await field(page, 'Name').fill(TESTER.Name);
+  await field(page, 'Phone number (optional)').fill(TESTER['Phone number (optional)']);
   await page.getByRole('button', { name: 'Continue' }).click();
   await agreeToConsent(page);
   check(
@@ -719,7 +723,7 @@ const shared = {};
   );
   await shot(page, '7-profile-step');
   await page.reload({ waitUntil: 'load' });
-  await field(page, 'Full name').waitFor({ timeout: 15000 });
+  await field(page, 'Name').waitFor({ timeout: 15000 });
   const onNameStep = await mapControlsInTabOrder(page);
   check(
     '  no map control under the name step can be tabbed to or read out',
@@ -728,10 +732,11 @@ const shared = {};
   );
   check(
     '  a reload lands on the same step: the account is not let in without its name',
-    (await SCREENS.start(page).count()) === 0 && (await field(page, 'Phone Number').count()) === 1,
+    (await SCREENS.start(page).count()) === 0 &&
+      (await field(page, 'Phone number (optional)').count()) === 1,
   );
-  await field(page, 'Full name').fill('Ana Reyes');
-  await field(page, 'Phone Number').fill('918 123 4567');
+  await field(page, 'Name').fill('Ana Reyes');
+  await field(page, 'Phone number (optional)').fill('918 123 4567');
   await page.getByRole('button', { name: 'Continue' }).click();
   await agreeToConsent(page);
   const mine = [...fake.users.values()].find((user) => user.email === 'ana@example.com');

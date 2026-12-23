@@ -357,9 +357,8 @@ async function signInAs(page) {
 {
   const { page, fake, errors } = await phone({ shared: { users: new Map() }, uploaded: ['up-1'] });
   await page.getByRole('button', { name: 'Create an account' }).click();
-  await field(page, 'Full name').fill('Juan dela Cruz');
+  await field(page, 'Name').fill('Juan dela Cruz');
   await field(page, 'Email').fill('new@example.com');
-  await field(page, 'Phone Number').fill('917 123 4567');
   await field(page, 'Password').fill('hunter2hunter2');
   await page.getByRole('button', { name: 'Continue' }).click();
   await page
@@ -377,6 +376,11 @@ async function signInAs(page) {
     '  the anonymous user became the account, and the earlier upload is still its own',
     fake.users.size === 1 && id === ANON_ID && user.isAccount && owners(fake)[0] === ANON_ID,
     `${fake.users.size} users, owners ${owners(fake).join()}`,
+  );
+  check(
+    '  made without a phone number, the account has its name and no number',
+    user.profile?.name === 'Juan dela Cruz' && user.profile.phone === null,
+    JSON.stringify(user.profile),
   );
   check('  no page errors', errors.length === 0, errors.join(' | '));
 }

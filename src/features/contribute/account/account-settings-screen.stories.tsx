@@ -52,7 +52,7 @@ export const Default: Story = {
       expect(canvas.getByRole('heading', { level: 1, name: 'Account settings' })).toHaveFocus(),
     );
     await expect(canvas.queryByRole('button', { name: 'Save changes' })).toBeNull();
-    await expect(canvas.getByLabelText('Phone number')).toHaveValue('9171234567');
+    await expect(canvas.getByLabelText('Phone number (optional)')).toHaveValue('9171234567');
   },
 };
 
@@ -79,11 +79,22 @@ export const Edited: Story = {
 export const BadNumber: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const phone = canvas.getByLabelText('Phone number');
+    const phone = canvas.getByLabelText('Phone number (optional)');
     await userEvent.clear(phone);
     await userEvent.type(phone, '12345');
     await userEvent.click(canvas.getByRole('button', { name: 'Save changes' }));
     await expect(args.onSave).not.toHaveBeenCalled();
+  },
+};
+
+/** The number emptied is saved as none, which takes it off the account. */
+export const NumberRemoved: Story = {
+  play: async ({ canvasElement, args }) => {
+    await waitForHeadingFocus(canvasElement);
+    const canvas = within(canvasElement);
+    await userEvent.clear(canvas.getByLabelText('Phone number (optional)'));
+    await userEvent.click(canvas.getByRole('button', { name: 'Save changes' }));
+    await expect(args.onSave).toHaveBeenCalledWith({ name: 'Juan dela Cruz', phone: null });
   },
 };
 

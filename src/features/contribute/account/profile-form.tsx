@@ -5,16 +5,18 @@ import { PhoneField } from '@/design-system/primitives/phone-field';
 import { TextField } from '@/design-system/primitives/text-field';
 
 import { checkProfile, type ProfileFields } from './account-fields';
-import { normalisePhoneNumber, numberAfterCountryCode } from './phone-number';
+import { PHONE_LABEL } from './create-account-words';
+import { numberAfterCountryCode, storedPhoneOf } from './phone-number';
 import { SaveChangesSheet } from './save-changes-sheet';
+import type { ProfileInput } from '../api/sign-up';
 
 interface ProfileFormProps {
   /** The stored name and number the fields start from. */
-  profile: ProfileFields;
+  profile: ProfileInput;
   isBusy: boolean;
   /** One line about the last try, or null. */
   error: string | null;
-  onSubmit: (fields: ProfileFields) => void;
+  onSubmit: (details: ProfileInput) => void;
 }
 
 const FORM_ID = 'profile-form';
@@ -23,17 +25,16 @@ type FieldErrors = Partial<Record<keyof ProfileFields, string>>;
 
 /**
  * Account settings' name and number (Figma 4540:4821). Once either differs from what is stored,
- * the Save changes sheet rises; Cancel puts back what is stored and lowers it.
+ * the Save changes sheet rises; Cancel puts back what is stored and lowers it. The number saved empty
+ * is taken off the account.
  */
 export function ProfileForm({ profile, isBusy, error, onSubmit }: ProfileFormProps) {
   const stored = { name: profile.name, phone: numberAfterCountryCode(profile.phone) };
   const [fields, setFields] = useState<ProfileFields>(stored);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-  const typedPhone = fields.phone.trim();
   const isChanged =
-    fields.name.trim() !== profile.name ||
-    (normalisePhoneNumber(typedPhone) ?? typedPhone) !== profile.phone;
+    fields.name.trim() !== profile.name || storedPhoneOf(fields.phone) !== profile.phone;
 
   const handleSubmit = () => {
     const checked = checkProfile(fields);
@@ -70,7 +71,7 @@ export function ProfileForm({ profile, isBusy, error, onSubmit }: ProfileFormPro
           onChange={(event) => setFields({ ...fields, name: event.target.value })}
         />
         <PhoneField
-          label="Phone number"
+          label={PHONE_LABEL}
           value={fields.phone}
           error={fieldErrors.phone}
           onChange={(event) => setFields({ ...fields, phone: event.target.value })}

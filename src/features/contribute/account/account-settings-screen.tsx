@@ -4,12 +4,12 @@ import { Button } from '@/design-system/primitives/button';
 import { TextField } from '@/design-system/primitives/text-field';
 import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
 
-import type { ProfileFields } from './account-fields';
 import { AppSettingRow } from './app-setting-row';
 import { PasswordButtonField } from './password-button-field';
 import { ProfileForm } from './profile-form';
 import { ProfileFormSkeleton } from './profile-form-skeleton';
 import { SettingsHeader } from './settings-header';
+import type { ProfileInput } from '../api/sign-up';
 import { SCREEN_HASH_ATTR } from '../common/data-attributes';
 import { useScreenEntry } from '../motion/use-screen-entry';
 import { SCREENS } from '../navigation/screen-routes';
@@ -17,7 +17,7 @@ import { SCREENS } from '../navigation/screen-routes';
 interface AccountSettingsScreenProps {
   email: string;
   /** The stored name and number, or null until they have loaded. */
-  profile: ProfileFields | null;
+  profile: ProfileInput | null;
   /** One line when the profile could not be loaded. */
   loadError: string | null;
   isSaving: boolean;
@@ -28,7 +28,7 @@ interface AccountSettingsScreenProps {
   /** The way into Your agreement (AgreementRow). */
   agreementRow: ReactNode;
   onRetry: () => void;
-  onSave: (fields: ProfileFields) => void;
+  onSave: (details: ProfileInput) => void;
   onOpenChangePassword: () => void;
   onOpenDeleteAccount: () => void;
   /** Keep Para recording, in the Android app only: the maker's Autostart screen. */
@@ -109,7 +109,7 @@ export function AccountSettingsScreen({
           {profile && (
             <ProfileForm
               // A saved profile arrives as new values: the form starts again from them.
-              key={`${profile.name}|${profile.phone}`}
+              key={`${profile.name}|${profile.phone ?? ''}`}
               profile={profile}
               isBusy={isSaving}
               error={saveError}

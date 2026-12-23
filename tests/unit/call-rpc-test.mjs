@@ -281,11 +281,11 @@ describe('every error a caller sees, word for word', () => {
     assertError(error, AccountError, 'not-accepting', 'The profile is not in the form expected.');
   });
 
-  test('fetchProfile: a stored row, with nothing stored read as empty', async () => {
+  test('fetchProfile: a stored row, with no name read as empty and no number as none', async () => {
     const { value } = await whenAnswered(answered([{ name: 'Ana', phone: null }]), fetchProfile);
-    assert.deepEqual(value, { name: 'Ana', phone: '' });
+    assert.deepEqual(value, { name: 'Ana', phone: null });
     const none = await whenAnswered(answered([]), fetchProfile);
-    assert.deepEqual(none.value, { name: '', phone: '' });
+    assert.deepEqual(none.value, { name: '', phone: null });
   });
 
   // get_profile, as the account check asks it: unknown is taken as stored.
@@ -462,6 +462,12 @@ describe('every error a caller sees, word for word', () => {
       { name: 'set_profile', args: PROFILE, signal: undefined, as: 'Bearer ana' },
     ]);
     assert.deepEqual(value, { id: ACCOUNT_ID, email: 'ana@example.com', hasProfile: true });
+  });
+
+  test('set_profile: no number is left out, which takes a stored one off', async () => {
+    await whenAnswered(answered(null), () => saveProfile(ACCOUNT_ID, { name: 'Ana', phone: null }));
+    // As it goes over the wire.
+    assert.deepEqual(JSON.parse(JSON.stringify(client.calls[0].args)), { name: 'Ana' });
   });
 
   // delete_my_account.

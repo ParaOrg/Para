@@ -12,8 +12,8 @@ import { isNativeApp } from '../native-bridge/native-app';
 export interface SignUpInput {
   name: string;
   email: string;
-  /** Already in the form the database stores: +639XXXXXXXXX. */
-  phone: string;
+  /** Already in the form the database stores: +639XXXXXXXXX, or null for none. */
+  phone: string | null;
   password: string;
   captchaToken?: string;
 }
@@ -85,10 +85,11 @@ async function giveEmail(client: ContributeClient, input: SignUpInput): Promise<
 
 export type ProfileInput = Pick<SignUpInput, 'name' | 'phone'>;
 
-/** `accountId`'s name and number, stored on its contributor row. */
+/** `accountId`'s name and number, stored on its contributor row. A number left out is taken off it. */
 async function sendProfile(accountId: string | null, { name, phone }: ProfileInput): Promise<void> {
   const { client, accessToken } = await sessionOf(accountId);
-  const result = await callRpc(client, 'set_profile', { name, phone }, { accessToken });
+  const stored = { name, phone: phone ?? undefined };
+  const result = await callRpc(client, 'set_profile', stored, { accessToken });
   if (result.kind === 'failure') {
     if (result.isOffline) throw new AccountError('offline', result.message);
     console.warn(`Para did not take the profile (HTTP ${result.status}):`, result.message);
