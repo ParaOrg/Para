@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
+import { notifyBoxesLeft } from '../../src/features/studio/data/review-events.ts';
 import { useSaveFlow } from '../../src/features/studio/panels/use-save-flow.ts';
 
 // ------------------------------------------------------------ React in Node
@@ -57,5 +58,39 @@ test('a drawing that ends with its save panel open closes the panel; the next on
   assert.equal(seen.isSaving, false, 'the panel closes with the drawing');
   await act(async () => root.render(h(Probe, { isDrawing: true })));
   assert.equal(seen.isSaving, false, 'a new drawing does not open on the save form');
+  await act(async () => root.unmount());
+});
+
+test('what a publish left at its place is said after its notice, until the next notice or a dismissal', async () => {
+  let flow;
+  function Probe() {
+    flow = useSaveFlow({
+      isDrawing: true,
+      recoveryError: null,
+      cancelDrawing: noop,
+      reloadRoutes: noop,
+      reloadHotspots: noop,
+    });
+    return null;
+  }
+  const root = createRoot({ ...container });
+  await act(async () => root.render(h(Probe)));
+  const LEFT = 'Not updated: Underpass (has a draft).';
+  // Approve on a card says nothing of its own.
+  await act(async () => flow.setNotice('An older notice'));
+  await act(async () => notifyBoxesLeft(LEFT));
+  assert.equal(flow.toast.text, LEFT);
+  await act(async () => flow.onPublished());
+  assert.match(flow.toast.text, /^Published\. .* Not updated: Underpass/);
+  await act(async () => flow.setToast(null));
+  assert.equal(flow.toast, null);
+  await act(async () => notifyBoxesLeft(LEFT));
+  await act(async () => flow.setNotice('A newer notice'));
+  assert.equal(flow.toast.text, 'A newer notice');
+  // The next hotspot published leaves nothing: only its own notice.
+  await act(async () => notifyBoxesLeft(LEFT));
+  await act(async () => notifyBoxesLeft(null));
+  await act(async () => flow.onPublished());
+  assert.doesNotMatch(flow.toast.text, /Not updated/);
   await act(async () => root.unmount());
 });

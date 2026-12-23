@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import type { Ring } from '@/features/routes/geo/ring';
+import type { Bounded } from '@/features/routes/model/bound-rule';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
@@ -15,6 +16,8 @@ interface UseHintuanLinksOptions {
   lines: DirectionRow[];
   /** Its station line, as the panel has it. */
   station: string | null;
+  /** The one way it serves, as the save will keep it; none serves every way. */
+  bound?: Bounded['bound'];
   /** The box's id, null for a new one. */
   hotspotId: string | null;
   /** Its names as typed: they decide its place, which the beside rule asks about. */
@@ -39,6 +42,7 @@ export function useHintuanLinks({
   ring,
   lines,
   station,
+  bound,
   hotspotId,
   name,
   informal,
@@ -46,11 +50,11 @@ export function useHintuanLinks({
 }: UseHintuanLinksOptions): HintuanLinks {
   return useMemo(() => {
     const box = placeBoxOf({ hotspotId, name, informal });
-    const through = linksThrough(ring, lines, station, { box, hotspots });
+    const through = linksThrough(ring, lines, station, { box, hotspots }, bound);
     const ids = new Set(through.map((l) => l.directionId));
     return {
       groups: groupBySignboard(lines.filter((v) => ids.has(v.id))),
       besideIds: besideOnly(ring, through, lines),
     };
-  }, [ring, lines, station, hotspotId, name, informal, hotspots]);
+  }, [ring, lines, station, bound, hotspotId, name, informal, hotspots]);
 }

@@ -22,7 +22,8 @@ import { requireSupabase } from './supabase';
  * Payload v1, as approve_draft reads it (the migration's header documents it
  * for both sides): a route draft is the route's editable columns plus the
  * complete direction set, each direction with its full route_stop list; a
- * hotspot draft is the stop's columns plus its full link list. The payload
+ * hotspot draft is the stop's columns plus its full link list, and its entry
+ * points where it says them (hotspot-draft-state.ts). The payload
  * is the whole subject, so approving it twice writes the same thing.
  */
 
@@ -93,22 +94,6 @@ export function routeDraftPayload(
   directions: RouteDraftDirection[],
 ): Record<string, unknown> {
   return { version: 1, route, directions };
-}
-
-export function hotspotDraftPayload(
-  stop: {
-    name: string;
-    informal: string | null;
-    aliases: string[];
-    kind: string;
-    note: string | null;
-    area: unknown;
-    point: unknown;
-    line: string | null;
-  },
-  links: { route_variant_id: string; stop_sequence: number }[],
-): Record<string, unknown> {
-  return { version: 1, stop, links };
 }
 
 // --- The operations, in lifecycle order.

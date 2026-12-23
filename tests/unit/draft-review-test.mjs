@@ -196,3 +196,293 @@ test("another editor's draft refused: the words say it is theirs and nothing cha
   assert.match(words, /another editor's draft/);
   assert.match(words, /Nothing was changed/);
 });
+
+// ---------------------------------------------------------------- a box's place, published with it (ADR 0021)
+
+const { draftWorkflow } = await import('../e2e/lib/fake-studio-db.mjs');
+const { saveHotspotDraft } = await import('../../src/features/studio/data/draft-save.ts');
+const { loadHotspotsFromSupabase } =
+  await import('../../src/features/studio/data/hotspots-read.ts');
+const { hotspotToEdit } = await import('../../src/features/studio/data/hotspot-to-edit.ts');
+const { subscribeBoxesLeft } = await import('../../src/features/studio/data/review-events.ts');
+const { hotspotRing } = await import('../../src/features/routes/model/hotspots.ts');
+
+const M_LAT = 1 / 111_320;
+const M_LNG = M_LAT / Math.cos((14.7 * Math.PI) / 180);
+const at = (east, north) => [121.04 + east * M_LNG, 14.7 + north * M_LAT];
+/** An approved box, 16 m wide, round a point. */
+const stopRow = (id, [east, north], over = {}) => {
+  const ring = [
+    at(east - 8, north - 8),
+    at(east + 8, north - 8),
+    at(east + 8, north + 8),
+    at(east - 8, north + 8),
+  ];
+  return {
+    ...{
+      id,
+      name: id,
+      informal: 'Philcoa',
+      aliases: ['UP'],
+      kind: 'hintuan',
+      note: 'by the stairs',
+    },
+    point: { type: 'Point', coordinates: at(east, north) },
+    area: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
+    ...{ line: null, bound: null, status: 'approved', revision: 1, created_at: id },
+    ...over,
+  };
+};
+const southward = Array.from({ length: 101 }, (_, i) => at(0, 1000 - i * 20));
+const variantRow = (id, reversed, coordinates) => ({
+  ...{ id, route_id: 'r', reversed, confidence: 'drawn', updated_at: '2026-12-01T00:00:00Z' },
+  ...{ direction_name: null, origin_terminal: null, destination_terminal: null, signboards: [] },
+  shape: { type: 'LineString', coordinates },
+  overview: { type: 'LineString', coordinates },
+});
+
+/**
+ * The studio signed in as "me" on a road ridden both ways through "Philcoa", with "Underpass" of
+ * the same place beside it on the right going south, linked as with no bound. Reads are answered
+ * from the tables, and the review calls as the browser suites' database answers them.
+ */
+function studioOnPhilcoa(change = {}) {
+  const route = {
+    ...{ id: 'r', route_code: null, signboard: null, mode: 'jeepney', fare_note: null, via: null },
+    ...{ head_stop_id: 'north-end', tail_stop_id: 'south-end', is_loop: false },
+    ...{ status: 'approved', revision: 1 },
+  };
+  const tables = {
+    route: [route],
+    route_variant: [
+      variantRow('south', false, southward),
+      variantRow('north', true, [...southward].reverse()),
+    ],
+    stop: [
+      stopRow('north-end', [0, 1000], { informal: null, kind: 'terminal' }),
+      stopRow('south-end', [0, -1000], { informal: null, kind: 'terminal' }),
+      stopRow('Philcoa', [0, 0]),
+      stopRow('Underpass', [-20, 0]),
+      stopRow('Station', [500, 0], { informal: null, line: 'LRT-1' }),
+    ],
+    stop_entry_point: [],
+    route_stop: ['south', 'north'].map((id) => ({
+      ...{ route_variant_id: id, stop_id: 'Philcoa', stop_sequence: 49 },
+    })),
+    draft: [],
+    editor_name: [],
+  };
+  let made = 0;
+  const now = '2026-12-01T00:00:00Z';
+  const ids = { newId: () => `draft-${++made}`, fill: (_, r) => r, now };
+  const workflow = draftWorkflow(tables, ids);
+  const embedded = (table, r) => {
+    if (table === 'route_variant') return { ...r, route: tables.route[0] };
+    if (table !== 'stop') return r;
+    return { ...r, stop_entry_point: tables.stop_entry_point.filter((e) => e.stop_id === r.id) };
+  };
+  const { client, log } = fakeSupabase((q) => {
+    const refused = change.refuse?.(q, tables);
+    if (refused) return refused;
+    if (q.table === 'rpc')
+      return { data: structuredClone(workflow.rpc(q.op, q.payload, 'me').body) };
+    const rows = tables[q.table]
+      .filter((r) =>
+        q.filters.every(([op, column, value]) =>
+          op === 'in' ? value.includes(r[column]) : r[column] === value,
+        ),
+      )
+      .map((r) => structuredClone(embedded(q.table, r)));
+    if (q.single || q.maybeSingle) return { data: rows[0] ?? null };
+    return { data: rows, count: rows.length };
+  });
+  client.auth = {
+    getSession: async () => ({ data: { session: { user: { id: 'me' } } }, error: null }),
+  };
+  setSupabase(client);
+  const linkedTo = (id) =>
+    tables.route_stop
+      .filter((l) => l.stop_id === id)
+      .map((l) => l.route_variant_id)
+      .sort();
+  return { tables, workflow, log, linkedTo };
+}
+
+/** The hotspot's form as Edit opens it, saved with `over` and published; its answer, and what the editor is told. */
+async function publishBox(studio, id, over) {
+  const { hotspots } = await loadHotspotsFromSupabase();
+  const { listDirections } = await import('../../src/features/studio/data/live.ts');
+  const { hotspot } = hotspotToEdit(
+    hotspots.find((h) => h.id === id),
+    studio.tables.draft.find((d) => d.subject_id === id) ?? null,
+  );
+  const { result } = await saveHotspotDraft({
+    ...{ hotspotId: id, kind: hotspot.kind, name: hotspot.name, informal: hotspot.informal ?? '' },
+    ...{ aliases: hotspot.aliases, note: hotspot.note ?? '', ring: hotspotRing(hotspot) },
+    ...{ directions: await listDirections(), hotspots },
+    ...over,
+  });
+  return publishStored(structuredClone(result.draft));
+}
+async function publishStored(draft) {
+  let told = null;
+  const stop = subscribeBoxesLeft((message) => (told = message));
+  const { warn } = console;
+  console.warn = () => {};
+  try {
+    return { ...(await runReviewCommand({ action: 'publish', draft })), told };
+  } finally {
+    console.warn = warn;
+    stop();
+  }
+}
+const published = (log) => log.filter((q) => q.op === 'publish_draft').length;
+
+test('a bound published gives its place’s other box the direction it skips, and taking it off takes it back', async () => {
+  const studio = studioOnPhilcoa();
+  const before = structuredClone(studio.tables.stop.find((s) => s.id === 'Underpass'));
+  const said = await publishBox(studio, 'Philcoa', { bound: 'Northbound' });
+  assert.deepEqual([said.code, said.told], ['approved', null]);
+  assert.deepEqual(studio.linkedTo('Philcoa'), ['north']);
+  assert.deepEqual(studio.linkedTo('Underpass'), ['south']);
+  // The box itself first, then the other, whose row goes back as it was.
+  const subjects = studio.log.filter((q) => q.op === 'claim_draft').map((q) => q.payload);
+  assert.deepEqual(
+    subjects.map((p) => p.p_subject_id),
+    ['Philcoa', 'Underpass'],
+  );
+  const after = studio.tables.stop.find((s) => s.id === 'Underpass');
+  assert.deepEqual({ ...after, revision: 1 }, before);
+  assert.deepEqual(studio.tables.draft, []);
+
+  await publishBox(studio, 'Philcoa', { bound: null });
+  assert.deepEqual(studio.linkedTo('Philcoa'), ['north', 'south']);
+  assert.deepEqual(studio.linkedTo('Underpass'), []);
+});
+
+test('with no bound at the place, a publish writes the box alone', async () => {
+  const studio = studioOnPhilcoa();
+  const said = await publishBox(studio, 'Philcoa', {});
+  assert.deepEqual([said.code, said.told, published(studio.log)], ['approved', null, 1]);
+});
+
+for (const [whose, editor_id, words] of [
+  ["the editor's own", 'me', 'has a draft'],
+  ["another editor's", 'you', 'another editor is changing it'],
+]) {
+  test(`a box of the place with ${whose} draft is left as it was, and named`, async () => {
+    const studio = studioOnPhilcoa();
+    const half = { version: 1, stop: { name: 'Half done' }, links: [] };
+    const claim = { p_kind: 'hotspot', p_subject_id: 'Underpass', p_is_new: false };
+    studio.workflow.rpc(
+      'claim_draft',
+      { ...claim, p_base_revision: 1, p_payload: half },
+      editor_id,
+    );
+    const kept = structuredClone(studio.tables.draft);
+    const said = await publishBox(studio, 'Philcoa', { bound: 'Northbound' });
+    assert.equal(said.code, 'approved');
+    assert.equal(
+      said.told,
+      `Not updated: Underpass (${words}). Open and publish it, or a route may miss this place.`,
+    );
+    assert.deepEqual(studio.tables.draft, kept);
+    assert.deepEqual(studio.linkedTo('Underpass'), []);
+  });
+}
+
+test('a box that fails to publish is named, the first stays published, and its draft can be approved', async () => {
+  let isBusy = true;
+  const studio = studioOnPhilcoa({
+    refuse: (q, tables) =>
+      isBusy &&
+      q.op === 'publish_draft' &&
+      tables.draft.find((d) => d.id === q.payload.p_draft)?.subject_id === 'Underpass' && {
+        data: { code: 'busy' },
+      },
+  });
+  const said = await publishBox(studio, 'Philcoa', { bound: 'Northbound' });
+  assert.equal(said.code, 'approved');
+  assert.match(said.told, /^Not updated: Underpass \(could not be published\)\./);
+  assert.deepEqual(studio.linkedTo('Philcoa'), ['north']);
+  isBusy = false;
+  const [draft] = studio.tables.draft;
+  assert.equal((await publishStored(structuredClone(draft))).told, null);
+  assert.deepEqual(studio.linkedTo('Underpass'), ['south']);
+});
+
+test('a draft made before the other box was bounded is published with the links it has now', async () => {
+  const studio = studioOnPhilcoa();
+  const old = studio.tables.stop.find((s) => s.id === 'Underpass');
+  const { name, informal, aliases, kind, area, point, line } = old;
+  const payload = {
+    version: 1,
+    stop: { name, informal, aliases, kind, note: 'moved', area, point, line },
+    links: [],
+  };
+  const claim = { p_kind: 'hotspot', p_subject_id: 'Underpass', p_is_new: false };
+  studio.workflow.rpc('claim_draft', { ...claim, p_base_revision: 1, p_payload: payload }, 'me');
+  await publishBox(studio, 'Philcoa', { bound: 'Northbound' });
+  const said = await publishStored(structuredClone(studio.tables.draft[0]));
+  assert.deepEqual([said.code, said.told], ['approved', null]);
+  assert.deepEqual(studio.linkedTo('Underpass'), ['south']);
+  assert.equal(studio.tables.stop.find((s) => s.id === 'Underpass').note, 'moved');
+});
+
+test("a place that cannot be read again after a bound's publish is said, and the publish stands", async () => {
+  const studio = studioOnPhilcoa({
+    refuse: (q) =>
+      q.table === 'route_stop' && q.filters.length > 0 && { error: { message: 'cut' } },
+  });
+  const said = await publishBox(studio, 'Philcoa', { bound: 'Northbound' });
+  assert.equal(said.code, 'approved');
+  assert.match(said.told, /could not be checked/);
+});
+
+test('a bound and entry points survive a save, a publish, an unpublish, Keep my draft and being put back', async () => {
+  const studio = studioOnPhilcoa();
+  const entryPoints = [
+    { bound: 'Southbound', at: [121.0446, 14.7001] },
+    { bound: 'Both', at: [121.0447, 14.7] },
+  ];
+  const read = async (id) => (await loadHotspotsFromSupabase()).hotspots.find((h) => h.id === id);
+  await publishBox(studio, 'Station', { line: 'LRT-1', entryPoints });
+  await publishBox(studio, 'Philcoa', { bound: 'Northbound' });
+  // A save that says neither, as today's form.
+  await publishBox(studio, 'Station', {});
+  await publishBox(studio, 'Philcoa', {});
+  const holds = async () => {
+    assert.deepEqual((await read('Station')).entryPoints, entryPoints);
+    assert.equal((await read('Philcoa')).bound, 'Northbound');
+  };
+  await holds();
+
+  for (const id of ['Station', 'Philcoa']) {
+    const saved = await read(id);
+    const { draft } = await unpublish('hotspot', id);
+    assert.equal(await read(id), undefined, 'off the map');
+    const reopened = hotspotToEdit({ ...saved, bound: undefined, entryPoints: undefined }, draft);
+    assert.deepEqual(reopened.hotspot.entryPoints, saved.entryPoints);
+    assert.equal(reopened.hotspot.bound, saved.bound);
+    // Keep my draft leaves the payload's own.
+    const kept = studio.workflow.rpc(
+      'refresh_draft_base',
+      { p_draft: draft.id, p_revision: draft.revision, p_base_revision: draft.base_revision },
+      'me',
+    ).body.draft;
+    assert.deepEqual(kept.payload, draft.payload);
+    assert.equal((await publishStored(structuredClone(kept))).code, 'approved');
+    studio.workflow.rpc('take_down', { p_kind: 'hotspot', p_subject_id: id }, 'me');
+    studio.workflow.rpc('put_back', { p_kind: 'hotspot', p_subject_id: id }, 'me');
+  }
+  await holds();
+});
+
+test("publishing a route takes away what an earlier hotspot's publish said", async () => {
+  studioOnPhilcoa({ refuse: (q) => q.op === 'publish_draft' && { data: { code: 'approved' } } });
+  const heard = [];
+  const stop = subscribeBoxesLeft((message) => heard.push(message));
+  await runReviewCommand({ action: 'publish', draft: { id: 'd', kind: 'route', revision: 1 } });
+  stop();
+  assert.deepEqual(heard, [null]);
+});

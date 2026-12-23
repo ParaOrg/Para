@@ -8,7 +8,10 @@
 // same row and links to the approved tables.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
+import { hintuansAlong } from '../../src/features/routes/model/stops-along.ts';
 import { hotspotColumns, hotspotLinks } from '../../src/features/studio/data/hotspot-save-input.ts';
+import { hintuansToCheck, owedLinks } from '../../src/features/studio/data/place-links.ts';
 
 const ring = [
   [121.04, 14.7],
@@ -206,4 +209,173 @@ test('a new hintuan, as the route save panel makes it, is linked to the road dir
     ],
   });
   assert.deepEqual(links, [{ directionId: 'west', sequence: 0 }]);
+});
+
+// ---------------------------------------------------------------- a box's bound, and its place (ADR 0021)
+
+const M_LAT = 1 / 111_320;
+const M_LNG = M_LAT / Math.cos((14.7 * Math.PI) / 180);
+/** A point so many metres east and north of the made-up place's middle. */
+const at = (east, north) => [121.04 + east * M_LNG, 14.7 + north * M_LAT];
+/** A 16 m box round a point, of the place "Philcoa" unless told otherwise. */
+const box = (id, [east, north], over = {}) => {
+  const corners = [
+    at(east - 8, north - 8),
+    at(east + 8, north - 8),
+    at(east + 8, north + 8),
+    at(east - 8, north + 8),
+  ];
+  return {
+    id,
+    name: id,
+    informal: 'Philcoa',
+    aliases: [],
+    kind: 'hintuan',
+    point: { type: 'Point', coordinates: at(east, north) },
+    area: { type: 'Polygon', coordinates: [[...corners, corners[0]]] },
+    note: null,
+    line: null,
+    createdAt: id,
+    ...over,
+  };
+};
+const NORTH_END = box('north-end', [0, 1000], { informal: null, kind: 'terminal' });
+const SOUTH_END = box('south-end', [0, -1000], { informal: null, kind: 'terminal' });
+const southward = Array.from({ length: 101 }, (_, i) => at(0, 1000 - i * 20));
+const ENDS = { mode: 'jeepney', headHotspotId: 'north-end', tailHotspotId: 'south-end' };
+/** One road, ridden both ways through "Philcoa"; "Underpass" is 20 m to its west, on the right going south. */
+const BOTH_WAYS = [
+  direction('south', southward, ENDS),
+  { ...direction('north', [...southward].reverse(), ENDS), reversed: true },
+];
+/** The place's two boxes, "Philcoa" with this bound, among the route's own ends. */
+const placeOf = (bound, over = {}) => [
+  NORTH_END,
+  SOUTH_END,
+  box('Philcoa', [0, 0], { ...(bound ? { bound } : {}), ...over }),
+  box('Underpass', [-20, 0]),
+];
+const idsOf = (links) => links.map((l) => l.directionId).sort();
+/** Every hintuan's links as a save of it writes them, as saved links. */
+const savedLinks = (hotspots) =>
+  hotspots
+    .filter((h) => h.kind === 'hintuan')
+    .flatMap((h) =>
+      hotspotLinks(
+        {
+          ...input,
+          hotspotId: h.id,
+          name: h.name,
+          informal: h.informal ?? '',
+          directions: BOTH_WAYS,
+          hotspots,
+        },
+        hotspotRing(h),
+        null,
+        h.bound,
+      ).map((l) => ({ ...l, hotspotId: h.id })),
+    );
+const linkedTo = (links, id) => idsOf(links.filter((l) => l.hotspotId === id));
+
+test('a box with a bound is linked only to the directions going its way; the draft says it', () => {
+  const links = savedLinks(placeOf('Northbound'));
+  assert.deepEqual(linkedTo(links, 'Philcoa'), ['north']);
+  assert.deepEqual(linkedTo(savedLinks(placeOf(null)), 'Philcoa'), ['north', 'south']);
+});
+
+test("a terminal's bound takes no tick away, only an ikot going the other way", () => {
+  const links = hotspotLinks(
+    {
+      ...input,
+      kind: 'terminal',
+      directionIds: ['south'],
+      directions: [BOTH_WAYS[0], direction('ikot', southward, { mode: 'jeepney', isLoop: true })],
+    },
+    hotspotRing(box('Philcoa', [0, 0])),
+    null,
+    'Northbound',
+  );
+  assert.deepEqual(idsOf(links), ['south']);
+});
+
+test('a bound gives the direction that now skips the box to the other box of its place', () => {
+  const before = savedLinks(placeOf(null));
+  const bounded = placeOf('Northbound');
+  // The box itself is saved first: its links are already the new ones.
+  const saved = [
+    ...before.filter((l) => l.hotspotId !== 'Philcoa'),
+    ...savedLinks(bounded).filter((l) => l.hotspotId === 'Philcoa'),
+  ];
+  assert.deepEqual(linkedTo(saved, 'Underpass'), []);
+  const published = { id: 'Philcoa', before: box('Philcoa', [0, 0]) };
+  const hintuans = hintuansToCheck(published, bounded);
+  assert.deepEqual(hintuans.map((h) => h.id).sort(), ['Philcoa', 'Underpass']);
+  const owed = owedLinks(hintuans, bounded, BOTH_WAYS, saved);
+  assert.deepEqual(
+    owed.map(({ hotspot, links }) => [hotspot.id, idsOf(links)]),
+    [['Underpass', ['south']]],
+  );
+});
+
+test("the place's links are the same whichever box is saved first, and what each route lists", () => {
+  const bounded = placeOf('Northbound');
+  const ofRoutes = BOTH_WAYS.flatMap((v) => {
+    const ends = v.reversed
+      ? { from: SOUTH_END, to: NORTH_END }
+      : { from: NORTH_END, to: SOUTH_END };
+    return hintuansAlong(v.shape.coordinates, bounded, v.route, ends).map(
+      ({ hotspot, index }) => `${hotspot.id}:${v.id}:${index}`,
+    );
+  }).sort();
+  const all = (links) => links.map((l) => `${l.hotspotId}:${l.directionId}:${l.sequence}`).sort();
+  for (const id of ['Philcoa', 'Underpass']) {
+    // The links from before the bound but for the box saved first; then what its publish owes.
+    let links = [
+      ...savedLinks(placeOf(null)).filter((l) => l.hotspotId !== id),
+      ...savedLinks(bounded).filter((l) => l.hotspotId === id),
+    ];
+    const hintuans = hintuansToCheck({ id, before: box(id, [0, 0]) }, bounded);
+    for (const owed of owedLinks(hintuans, bounded, BOTH_WAYS, links))
+      links = [
+        ...links.filter((l) => l.hotspotId !== owed.hotspot.id),
+        ...owed.links.map((l) => ({ ...l, hotspotId: owed.hotspot.id })),
+      ];
+    assert.deepEqual(all(links), ofRoutes, `${id} saved first`);
+    assert.deepEqual(owedLinks(hintuans, bounded, BOTH_WAYS, links), [], 'saved again, none owed');
+  }
+});
+
+test('the bound taken off, the other box gives the direction back', () => {
+  const free = placeOf(null);
+  const saved = [
+    ...savedLinks(free).filter((l) => l.hotspotId === 'Philcoa'),
+    ...savedLinks(placeOf('Northbound')).filter((l) => l.hotspotId === 'Underpass'),
+  ];
+  const hintuans = hintuansToCheck({ id: 'Philcoa', before: placeOf('Northbound')[2] }, free);
+  assert.deepEqual(
+    owedLinks(hintuans, free, BOTH_WAYS, saved).map((o) => [o.hotspot.id, o.links]),
+    [['Underpass', []]],
+  );
+});
+
+test('a bounded box moved to another place by its name: both places are looked at', () => {
+  const moved = [...placeOf('Northbound', { informal: 'Quezon Memorial' })];
+  moved.push(box('Circle', [40, 0], { informal: 'Quezon Memorial' }));
+  const hintuans = hintuansToCheck({ id: 'Philcoa', before: placeOf('Northbound')[2] }, moved);
+  assert.deepEqual(hintuans.map((h) => h.id).sort(), ['Circle', 'Philcoa', 'Underpass']);
+});
+
+test('with no bound at the place, no other box is looked at', () => {
+  const [, , philcoa] = placeOf(null);
+  assert.deepEqual(hintuansToCheck({ id: 'Philcoa', before: philcoa }, placeOf(null)), []);
+  assert.deepEqual(hintuansToCheck({ id: 'Philcoa', before: null }, placeOf(null)), []);
+});
+
+test("another box's link to a route not on the map now is kept", () => {
+  const bounded = placeOf('Northbound');
+  const saved = [{ hotspotId: 'Underpass', directionId: 'taken-down', sequence: 7 }];
+  const [, , , underpass] = bounded;
+  const [owed] = owedLinks([underpass], bounded, BOTH_WAYS, saved);
+  assert.deepEqual(idsOf(owed.links), ['south', 'taken-down']);
+  assert.equal(owed.links.find((l) => l.directionId === 'taken-down').sequence, 7);
 });

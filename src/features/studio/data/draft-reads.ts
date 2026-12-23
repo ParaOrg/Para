@@ -1,20 +1,18 @@
 import { assertNotAnothersDraft } from './draft-guard';
 import { draftOf } from './drafts';
-import { hotspotPayloadSchema } from './hotspot-draft-state';
-import { parsed, readAll } from './read-all';
+import { readAll } from './read-all';
 import {
   blankToNull,
   newRouteState,
   routeStateFromDraft,
   routeStateFromLive,
-  type DraftBase,
   type RouteDraftState,
 } from './route-draft-state';
 import { foldLoopKey, type SaveInput } from './route-save-input';
 import { requireSupabase } from './supabase';
 
-// What a draft save reads before it builds: the draft kept for the subject,
-// else its approved rows.
+// What a route's draft save reads before it builds: the draft kept for it,
+// else its approved rows. A hotspot's is hotspot-draft-base.ts's.
 
 const ROUTE_COLUMNS =
   'id, revision, route_code, signboard, mode, fare_note, via, head_stop_id, tail_stop_id, is_loop';
@@ -98,38 +96,4 @@ export async function stateForNewLine(
   const { data, error } = await query.maybeSingle();
   if (error) throw new Error(error.message);
   return data ? routeDraftState(data.id) : newRouteState(newRouteId);
-}
-
-/**
- * What a hotspot's next draft builds on: the draft kept for it, else the
- * approved row, and the station line the panel does not edit, carried from
- * whichever it is.
- */
-export async function hotspotDraftBase(
-  hotspotId: string,
-): Promise<{ base: DraftBase; line: string | null }> {
-  const kept = await draftOf('hotspot', hotspotId);
-  await assertNotAnothersDraft(kept);
-  if (kept) {
-    const [p] = parsed(hotspotPayloadSchema, [kept.payload], 'hotspot draft');
-    return {
-      base: {
-        subjectId: hotspotId,
-        isNew: kept.is_new,
-        baseRevision: kept.base_revision,
-        draft: { id: kept.id, revision: kept.revision },
-      },
-      line: p.stop.line ?? null,
-    };
-  }
-  const { data, error } = await requireSupabase()
-    .from('stop')
-    .select('revision, line')
-    .eq('id', hotspotId)
-    .single();
-  if (error) throw new Error(error.message);
-  return {
-    base: { subjectId: hotspotId, isNew: false, baseRevision: data.revision, draft: null },
-    line: data.line,
-  };
 }

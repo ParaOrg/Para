@@ -16,10 +16,10 @@ import { lngLatSchema, pointSchema, polygonSchema } from './geojson-schema';
 const hotspotKindSchema = z.enum(['terminal', 'hintuan']);
 export type HotspotKind = z.infer<typeof hotspotKindSchema>;
 
-const boundSchema = z.enum(['Northbound', 'Southbound', 'Eastbound', 'Westbound']);
+export const boundSchema = z.enum(['Northbound', 'Southbound', 'Eastbound', 'Westbound']);
 
 /** A station's entrance: where it is, and the bound it leads to. */
-const entryPointSchema = z.object({
+export const entryPointSchema = z.object({
   bound: z.union([boundSchema, z.literal('Both')]),
   at: lngLatSchema,
 });
