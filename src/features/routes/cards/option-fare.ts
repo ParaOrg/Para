@@ -1,7 +1,8 @@
-import type { LngLat } from '@/shared/utils/geo';
+import { lineLength, type LngLat } from '@/shared/utils/geo';
 
 import { fareFor, pickedFareFor } from './trip-facts';
 import type { Fare } from './trip-fare';
+import { SAME_M } from '../model/end-boxes';
 import type { LineStringGeoJSON } from '../model/geojson-schema';
 import type { Hotspot } from '../model/hotspots';
 import type { OneRideOption } from '../model/one-ride-options';
@@ -32,9 +33,11 @@ export interface OptionPicks {
 }
 
 /**
- * Whether a ride at `box` is at the trip's own end, `endM` along its line: a box of the end's place,
- * on that pass of it. A line may pass the place it leaves again further on, or the one it ends at
- * early, with other hintuans between: that is a stop on the way, not the end.
+ * Whether a ride at `box` is at the trip's own end, `endM` along its line: the box the end lies in,
+ * or one of its place no line stops at. Any other box is a stop of its own, its ride cut there,
+ * where the map marks it, though the end's place has it too. A train's is its station's row, on that
+ * pass of it: a line may pass the place it leaves again further on, or the one it ends at early,
+ * with other stations between.
  */
 function isAtEnd(
   direction: Direction,
@@ -43,12 +46,16 @@ function isAtEnd(
   end: TimelineRow | null,
   endM: number,
 ): boolean {
-  if (isLoop(direction) || !end) return false;
-  if (box.id === end.id) return true;
-  if (rowOfBox(box, [end], hotspots) === null) return false;
+  if (isLoop(direction) || !end || rowOfBox(box, [end], hotspots) === null) return false;
   const line = travelLine(direction, hotspots);
-  const [pass] = stopPasses(line, box, direction);
-  if (!pass) return true;
+  const passes = stopPasses(line, box, direction);
+  if (passes.length === 0) return true;
+  if (!isRail(direction.route.mode)) {
+    const isLineEnd = endM <= SAME_M || endM >= lineLength(line) - SAME_M;
+    return isLineEnd && passes.some(({ from, to }) => from - SAME_M <= endM && endM <= to + SAME_M);
+  }
+  if (box.id === end.id) return true;
+  const [pass] = passes;
   const [first, last] = [Math.min(pass.from, endM), Math.max(pass.to, endM)];
   return !otherStopsM(direction, line, hotspots, placeKey(box)).some((m) => m > first && m < last);
 }
@@ -105,7 +112,7 @@ export function optionFare(
   }
   const ride =
     startId !== null && pickedId === null
-      ? rideToEnd(direction, hotspots, startId, 'to')
-      : rideSpan(direction, hotspots, startId, pickedId);
+      ? rideToEnd(direction, hotspots, startId, 'to', null, true)
+      : rideSpan(direction, hotspots, startId, pickedId, null, true);
   return pickedFareFor(direction, ride?.metres, timeline, startId, pickedId, endPicked);
 }

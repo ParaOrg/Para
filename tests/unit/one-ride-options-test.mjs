@@ -182,8 +182,8 @@ test('a way knows the last hintuan it passes before the one to get off at', () =
   const two = [hotspot('A', 0), hotspot('B', 1000), hotspot('C1', 2300, 'C')];
   assert.equal(
     lastPassed(along([...two, hotspot('C2', 3000, 'C')]), 0, 3000),
-    'B',
-    'another box of the place got off at is not one before it',
+    null,
+    'after B comes another box of the place got off at, too soon',
   );
   const again = [hotspot('A', 0), hotspot('A2', 1000, 'Hintuan A'), hotspot('C', 3000)];
   assert.equal(lastPassed(along(again), 0, 3000), null, 'the place boarded at, passed again');
@@ -196,6 +196,8 @@ test('a way knows the last hintuan it passes before the one to get off at', () =
     links: ['A', 'B', 'C', 'E'].map((id, sequence) => link('L', id, sequence)),
   };
   assert.equal(lastPassed(loop, 2000, 1000), 'A', 'round a loop’s tip');
+  loop.hotspots[0] = { ...loop.hotspots[0], kind: 'terminal' };
+  assert.equal(lastPassed(loop, 2000, 1000), 'A', 'a terminal on a loop is a stop like any other');
 });
 
 test('options are ranked by total walk, then ride length, then name', () => {

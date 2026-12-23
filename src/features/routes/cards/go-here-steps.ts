@@ -4,6 +4,7 @@ import type { OptionPicks } from './option-fare';
 import { hotspotLabel, type Hotspot } from '../model/hotspots';
 import type { OneRideOption } from '../model/one-ride-options';
 import { walkInWords } from '../model/walk-words';
+import { boxWord } from '../search/box-kind';
 
 /** A way pressed in Go here's list, and what its trip says of the plan it was found for. */
 export interface GoHereWay {
@@ -30,7 +31,7 @@ export interface GoHereStep {
 
 /**
  * A way's three steps (Figma frame 11, 5392:3705): walk to board, ride, walk on. The ride says
- * which hintuan it passes last, so the commuter knows when theirs is next; with none on the way,
+ * which stop it passes last, so the commuter knows when theirs is next; with none on the way,
  * that line is left out.
  */
 export function goHereSteps({ option, endName }: Pick<GoHereWay, 'option' | 'endName'>) {
@@ -45,7 +46,7 @@ export function goHereSteps({ option, endName }: Pick<GoHereWay, 'option' | 'end
     {
       mark: getOffAt.kind,
       title: `Ride to ${hotspotLabel(getOffAt)}`,
-      detail: lastPassed && `Get off at the hintuan after ${hotspotLabel(lastPassed)}`,
+      detail: lastPassed && `Get off at the ${boxWord(getOffAt)} after ${hotspotLabel(lastPassed)}`,
       isWalk: false,
     },
     {

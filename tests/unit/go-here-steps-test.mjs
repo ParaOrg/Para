@@ -74,6 +74,23 @@ test('a hintuan is named as its row on a trip is, by its informal name', () => {
   assert.equal(steps[1].detail, 'Get off at the hintuan after Dangwa');
 });
 
+test('the ride says which stop to get off at by its own word, and wears its disc', () => {
+  const rideTo = (extra) => {
+    const { mark, detail } = stepsPast([CUBAO, LACSON, { ...UST, ...extra }], 0, 3000)[1];
+    return [mark, detail];
+  };
+  assert.deepEqual(rideTo({ line: 'LRT-2' }), [
+    'hintuan',
+    'Get off at the station after Lacson Ave',
+  ]);
+  assert.equal(rideTo({ line: 'EDSA-C' })[1], 'Get off at the station after Lacson Ave');
+  assert.equal(rideTo({ line: 'PRFS' })[1], 'Get off at the ferry terminal after Lacson Ave');
+  assert.deepEqual(rideTo({ kind: 'terminal' }), [
+    'terminal',
+    'Get off at the terminal after Lacson Ave',
+  ]);
+});
+
 test('swapped, the last walk is to the commuter', () => {
   assert.equal(
     stepsPast([CUBAO, LACSON, UST], 0, 3000, 'your location')[2].title,

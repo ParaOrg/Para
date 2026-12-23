@@ -68,7 +68,8 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
     hotspots.hotspots,
     hiddenDirectionId,
     ridden,
-    startId,
+    // A way of Go here’s whose ride the overview cannot cut yet stays lit, not pale: it has both its picks.
+    walks ? null : startId,
     tipId,
     !isCardSelectable,
   );

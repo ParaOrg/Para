@@ -1,5 +1,5 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { EndIcon, HintuanIcon, StartIcon, TerminalIcon } from '@/shared/ui/route-icons';
 import type { LngLat } from '@/shared/utils/geo';
@@ -14,6 +14,8 @@ interface GoHereWayMapProps {
   map: MapLibreMap;
   /** The way whose trip is open. */
   way: GoHereWay;
+  /** Its marks are on the map: the place's own pin can go. */
+  onMarked: (way: GoHereWay) => void;
 }
 
 /** The disc a HintuanCard gives the box: T for a terminal, H for a hintuan. */
@@ -24,7 +26,9 @@ const discOf = ({ kind }: Hotspot) => (kind === 'terminal' ? <TerminalIcon /> : 
  * dashed, S and E at their far ends, and the two hintuans the ride is boarded and left at, each
  * tag towards the middle of the four, where the map the camera fits them in has room for it.
  */
-export function GoHereWayMap({ map, way }: GoHereWayMapProps) {
+export function GoHereWayMap({ map, way, onMarked }: GoHereWayMapProps) {
+  // After its marks' own effects, which run first as its children's.
+  useEffect(() => onMarked(way), [way, onMarked]);
   const { boardAt, getOffAt } = way.option;
   const walks = useMemo<GoHereWalkEnds>(
     () => ({

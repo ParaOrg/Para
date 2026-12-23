@@ -22,7 +22,7 @@ An option picked on the list (ticket 02) opens its trip.
   - ✕ closes the trip and Go here, back to the place card (open question 12).
 - **Three steps:**
   - S: "Walk to Aurora Blvd – Cubao", "About 180 m in a straight line".
-  - H: "Ride to España Blvd – UST", "Get off at the hintuan after Lacson Ave": the hintuan before the stop on the trip's timeline. With none between, the line is left out.
+  - H: "Ride to España Blvd – UST", "Get off at the hintuan after Lacson Ave": the hintuan before the stop on the trip's timeline. With none between, the line is left out. A train's or the Carousel's stop is a "station", the ferry's a "ferry terminal", a terminal a "terminal". The line is also left out where the stop before is another box of the same place: its name would come too soon.
   - E: "Walk to UST España", "About 90 m in a straight line".
 - "Open in your maps app" (ticket 05), for the walk to board.
 - Two plain rows with chevrons: "Other routes for this ride" (ticket 03) and "Re-plan from here" (ticket 04). Each is drawn only once its ticket lands, never dead.
@@ -52,3 +52,12 @@ An option picked on the list (ticket 02) opens its trip.
 ## Files likely touched
 
 New: `src/features/routes/cards/go-here-trip.tsx`, `go-here-step-list.tsx`, `go-here-steps.ts`, their stories, `tests/unit/go-here-steps-test.mjs`. Changed: `use-go-here.ts`, `app/public-map` wiring in a new file (`public-map-app.tsx` may not grow), `tests/e2e/phone-test.mjs`.
+
+## Comments
+
+2026-12-23: **the ride is lit from box to box.** The two hintuans stay marked where the walks are shortest, and the ride is cut at those very boxes (`isExactBox` in `ride.ts`), where a trip card's row rides on to the last box of its place. The fare follows, so in rare pairs it is one step away from the trip card's.
+
+**Data to fix, not code.** These boxes are drawn so large that their middle, where the mark goes, is 200 m or more from the line's stop in them:
+
+- **Remedios** (429 m across): a mark up to 230 m off the ride, on ten directions or so, among them SM Fairview → Buendia, S. Palay → PITX, MCU → Pasay Road and Cubao → Remedios.
+- **TM. Kalaw** (595 m across): up to 286 m, on TM. Kalaw → Proj 6, Proj 6 → TM. Kalaw and Baclaran → Divisoria.

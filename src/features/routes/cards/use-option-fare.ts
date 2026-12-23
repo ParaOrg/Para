@@ -14,8 +14,8 @@ const rideKey = ({ direction, boardAt, getOffAt }: OneRideOption): string =>
   `${direction.id} ${boardAt.id} ${getOffAt.id}`;
 
 /**
- * An option's fare once its direction's full line is read; undefined until then, and for good when
- * the line fails: a blank, never a guess from the overview. The published map's read, so in an
+ * An option's fare once its direction's full line is read; undefined until then, and while the
+ * line fails, asked for again when the connection returns: a blank, never a guess from the overview. The published map's read, so in an
  * effect. A trip's body is asked for with it: it brings what a ride to a hintuan beside the line
  * is measured by (trip-detail.tsx), without which the trip could say another fare. Kept by its ride,
  * not by the option's object: each full line the map reads makes the options anew, the same rides.
@@ -28,19 +28,24 @@ export function useOptionFare(
   const [priced, setPriced] = useState<{ key: string; fare: Fare | undefined }>();
   useEffect(() => {
     let isGone = false;
-    Promise.all([loadLine(option.direction.id), prefetchTripDetail()])
-      .then(([line]) => {
-        if (isGone || !line) return;
-        setPriced({
-          key: rideKey(option),
-          fare: optionFare(option, line, { hotspots, hotspotsAlong }),
+    const ask = () => {
+      Promise.all([loadLine(option.direction.id), prefetchTripDetail()])
+        .then(([line]) => {
+          if (isGone || !line) return;
+          setPriced({
+            key: rideKey(option),
+            fare: optionFare(option, line, { hotspots, hotspotsAlong }),
+          });
+        })
+        .catch((error: unknown) => {
+          console.warn('A way’s fare is left blank: its full line could not be read.', error);
+          if (!isGone) window.addEventListener('online', ask, { once: true });
         });
-      })
-      .catch((error: unknown) => {
-        console.warn('A way’s fare is left blank: its full line could not be read.', error);
-      });
+    };
+    ask();
     return () => {
       isGone = true;
+      window.removeEventListener('online', ask);
     };
   }, [option, hotspots, hotspotsAlong, loadLine]);
   return priced?.key === rideKey(option) ? priced.fare : undefined;

@@ -7077,6 +7077,16 @@ if (runsPart(2) && isPlaceSearchShown) {
         markSpots.every(([x, y]) => x > 0 && x < page.viewportSize().width && y > 0 && y < wayTop),
       `${JSON.stringify(markSpots)}, the card from ${Math.round(wayTop)}`,
     );
+    const placePin = page.locator('[data-testid="landmark-pin"]');
+    check(
+      '  the place’s own pin gone, now its marks are there',
+      (await until(
+        () => placePin.count(),
+        (n) => n === 0,
+        3000,
+      )) === 0,
+      `${await placePin.count()} pin(s)`,
+    );
     const lit = await page.evaluate(() => window.__map.querySourceFeatures('ride-rest').length);
     check('  its ride lit, the rest of the line pale', lit > 0, `${lit} pale piece(s)`);
     const mapsHref = await wayTrip
@@ -7094,6 +7104,7 @@ if (runsPart(2) && isPlaceSearchShown) {
       (await sheet.isVisible()) &&
         (await until(() => isFocused(wayRow), Boolean, 3000)) &&
         (await marks.count()) === 0 &&
+        (await placePin.count()) === 1 &&
         (await until(walksDrawn, (found) => found.length === 0, 3000)).length === 0,
       `${await sheet.count()} list(s), ${await marks.count()} mark(s)`,
     );

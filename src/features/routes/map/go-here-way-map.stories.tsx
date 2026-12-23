@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl';
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { useEffect, useRef, useState } from 'react';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 
 import { GoHereWayMap } from './go-here-way-map';
 import type { GoHereWay } from '../cards/go-here-steps';
@@ -38,10 +38,11 @@ const WAY: GoHereWay = {
 
 interface OnAMapProps {
   way: GoHereWay;
+  onMarked: (way: GoHereWay) => void;
 }
 
 /** The trip's marks on a real map with an empty inline style, so the story fetches no tiles. */
-function OnAMap({ way }: OnAMapProps) {
+function OnAMap({ way, onMarked }: OnAMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   useEffect(() => {
@@ -61,7 +62,7 @@ function OnAMap({ way }: OnAMapProps) {
   }, []);
   return (
     <div ref={containerRef} data-testid="marks-map" className="h-[420px] w-full">
-      {map && <GoHereWayMap map={map} way={way} />}
+      {map && <GoHereWayMap map={map} way={way} onMarked={onMarked} />}
     </div>
   );
 }
@@ -82,8 +83,12 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { way: WAY },
+  args: { way: WAY, onMarked: fn() },
 } satisfies Meta<typeof OnAMap>;
+
+const MARK = '[data-testid="go-here-mark"]';
+/** How many marks the map had each time the page heard of them. */
+const marksWhenHeard: number[] = [];
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -102,10 +107,18 @@ const tagsInside = async (canvasElement: HTMLElement) => {
   return { board, getOff };
 };
 
-/** Boarded in the west: its tag to the right, the other to the left, as the frame draws them. */
+/**
+ * Boarded in the west: its tag to the right, the other to the left, as the frame draws them. The
+ * page hears of the marks only once they are there: its own pin of the place goes then.
+ */
 export const Eastward: Story = {
-  play: async ({ canvasElement }) => {
+  args: {
+    onMarked: fn(() => marksWhenHeard.push(document.querySelectorAll(MARK).length)),
+  },
+  play: async ({ args, canvasElement }) => {
     await tagsInside(canvasElement);
+    await expect(args.onMarked).toHaveBeenCalledWith(WAY);
+    await expect(marksWhenHeard.at(-1)).toBe(4);
     await expect(within(canvasElement).getByText('Board: Aurora Blvd – Cubao')).toBeVisible();
   },
 };
@@ -172,6 +185,12 @@ export const FromATerminal: Story = {
         boardAt: { ...WAY.option.boardAt, name: 'Araneta City Terminal', kind: 'terminal' },
       },
     },
+  },
+  play: async ({ canvasElement }) => {
+    const marks = await within(canvasElement).findAllByTestId('go-here-mark');
+    const [, terminal, hintuan] = marks.map((mark) => mark.querySelector('svg')?.innerHTML);
+    await expect(terminal).toBeTruthy();
+    await expect(terminal).not.toBe(hintuan);
   },
 };
 

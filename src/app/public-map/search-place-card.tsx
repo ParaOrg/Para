@@ -52,7 +52,7 @@ interface SearchPlaceCardProps {
  * its pin and name, and an area's outline. Always mounted, for the outline's live region. "Go here"
  * stands in the card's stead (GoHereSheet), the pin kept; the card, and Go here under the trip of a
  * way of its own (GoHereTrip), are kept hidden, so each way back finds them as they were left. That
- * trip marks the place itself, so the pin goes meanwhile.
+ * trip marks the place itself, so the pin goes once its marks are drawn (GoHereWayMap, fetched).
  */
 export function SearchPlaceCard({
   map,
@@ -64,6 +64,7 @@ export function SearchPlaceCard({
 }: SearchPlaceCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const [aloudAt, setAloudAt] = useState<HTMLElement | null>(null);
+  const [markedWay, setMarkedWay] = useState<typeof way>(null);
   const focusCard = () => card.current?.focus();
   const isAreaOpen = picked?.row.type === 'area';
   const { boundary, announcement, onRetry } = area.control;
@@ -81,7 +82,7 @@ export function SearchPlaceCard({
           onReturnFocus={focusCard}
         />
       </BoundarySpot>
-      {picked && map && !way && (
+      {picked && map && (!way || way !== markedWay) && (
         <LandmarkPin
           key={`pin:${placeKey}`}
           map={map}
@@ -136,7 +137,7 @@ export function SearchPlaceCard({
       )}
       {way && map && (
         <Suspense fallback={null}>
-          <GoHereWayMap map={map} way={way} />
+          <GoHereWayMap map={map} way={way} onMarked={setMarkedWay} />
         </Suspense>
       )}
     </>
