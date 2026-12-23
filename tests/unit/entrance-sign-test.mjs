@@ -246,9 +246,18 @@ test('an entrance in words says how far it is and which way, to the nearest 10 m
     assert.match(entranceInWords(south, off(east, north), MIDDLE), new RegExp(` m ${way} of the`));
 });
 
-test('an entrance at the station’s middle has no way from it to say', () => {
+test('the way is by the ground, where a degree east is shorter than one north', () => {
+  // In plain degrees 67.8° from north, which would be east; on the ground, 67.1°.
+  const at = [MIDDLE[0] + 0.000441, MIDDLE[1] + 0.00018];
+  assert.match(entranceInWords({ line: 'MRT-3', way: 'Both' }, at, MIDDLE), / m north-east of the/);
+});
+
+test('an entrance within 5 m of the station’s middle has no way from it to say', () => {
   const both = { line: 'LRT-2', way: 'Both' };
-  assert.equal(entranceInWords(both, MIDDLE, MIDDLE), 'Entrance for both ways');
+  const words = (east) => entranceInWords(both, off(east, 0), MIDDLE);
+  assert.equal(words(0), 'Entrance for both ways');
+  assert.equal(words(4.8), 'Entrance for both ways');
+  assert.equal(words(5.2), 'Entrance for both ways, about 10 m east of the middle of the station');
 });
 
 /** A station as the published index has it, with an entrance for each of `bounds`. */
@@ -269,15 +278,15 @@ const MRT_SOUTH = {
   route: { mode: 'mrt', routeCode: 'MRT-3', headHotspotId: 'na', tailHotspotId: 'ta' },
 };
 const told = (stations, open) =>
-  stationsInWords(stations, open).map(({ heading, entrances }) => [
-    heading,
+  stationsInWords(stations, open).map(({ name, entrances }) => [
+    name,
     ...entrances.map(({ entrance }) => entrance.way),
   ]);
 
 test('the words are of the very entrances the map shows for the trip', () => {
   assert.deepEqual(told([NORTH_AVENUE, MRT_CUBAO], MRT_SOUTH), [
-    ['Entrances at North Avenue', 'Southbound'],
-    ['Entrances at Cubao', 'Southbound', 'Both'],
+    ['North Avenue', 'Southbound'],
+    ['Cubao', 'Southbound', 'Both'],
   ]);
   for (const open of [null, MRT_SOUTH, trip('jeepney', 'Monumento → PITX')]) {
     const words = stationsInWords(EVERY, open).flatMap(({ entrances }) => entrances);
@@ -295,8 +304,8 @@ test('a station with none for the trip’s way is not named; two of one place ar
     [],
   );
   assert.deepEqual(
-    told([LRT_CUBAO, MRT_CUBAO], null).map(([heading]) => heading),
-    ['Entrances at LRT-2 Cubao Station', 'Entrances at MRT-3 Cubao Station'],
+    told([LRT_CUBAO, MRT_CUBAO], null).map(([name]) => name),
+    ['LRT-2 Cubao Station', 'MRT-3 Cubao Station'],
   );
 });
 
@@ -310,4 +319,23 @@ test('a trip’s card lists where its ride starts and ends, and leaves the line�
   assert.deepEqual(of(MRT_SOUTH, { endPicked: 'from' }), [['na'], ['mc', 'ta']]);
   assert.deepEqual(of(MRT_SOUTH, { endPicked: 'to' }), [['na', 'ta'], ['mc']]);
   assert.deepEqual(of(trip('jeepney', 'Monumento → PITX')), [[], []]);
+});
+
+test('a trip’s stations with no entrance marked are left out, at its ends and between', () => {
+  const hotspots = [
+    { ...NORTH_AVENUE, entryPoints: undefined },
+    { ...MRT_CUBAO, entryPoints: [] },
+    TAFT,
+    named('ay', 'MRT-3', 'Ayala', 'Both'),
+  ];
+  const picks = { rows: [{ id: 'mc' }, { id: 'ay' }], picked: null, endPicked: null };
+  const { ends, others } = tripStations(MRT_SOUTH, hotspots, picks);
+  assert.deepEqual(
+    ends.map(({ id }) => id),
+    ['ta'],
+  );
+  assert.deepEqual(
+    others.map(({ id }) => id),
+    ['ay'],
+  );
 });

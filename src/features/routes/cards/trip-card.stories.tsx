@@ -315,7 +315,8 @@ export const StationEntrances: Story = {
     await expect(start).toHaveTextContent('Entrance for both ways, about 40 m north');
     await expect(start).not.toHaveTextContent('Southbound');
     await expect(card.getByRole('region', { name: 'Entrances at North Avenue' })).toBeVisible();
-    const between = card.getByRole('region', { name: 'Entrances at Cubao' });
+    const between = card.getByRole('list', { name: 'Entrances at the other stations' });
+    await expect(between).toHaveTextContent('Cubao: Northbound entrance, about 50 m east');
     await expect(between.parentElement).toHaveClass('sr-only');
     start.scrollIntoView();
   },

@@ -119,15 +119,16 @@ export function PlaceCard({
             <Button variant="primary" label="Go here" onClick={handleGoHere} />
           </div>
         )}
-        <EntrancesWhenMarked stations={stations} trip={null} />
-        {near && (
-          <PlaceCardRoutesNear
-            near={near}
-            onRoute={onRoute}
-            onRetry={onRetry}
-            onFocusCard={onFocusCard}
-          />
-        )}
+        <EntrancesWhenMarked stations={stations} trip={null}>
+          {near && (
+            <PlaceCardRoutesNear
+              near={near}
+              onRoute={onRoute}
+              onRetry={onRetry}
+              onFocusCard={onFocusCard}
+            />
+          )}
+        </EntrancesWhenMarked>
       </BottomSheet>
     </div>
   );

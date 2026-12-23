@@ -137,6 +137,7 @@ export const StationWithEntrances: Story = {
     });
     await expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     await expect(list).toHaveTextContent('Eastbound entrance, about 70 m south-east');
+    await expect(within(canvasElement).getByText('Routes near here')).toBeVisible();
   },
 };
 

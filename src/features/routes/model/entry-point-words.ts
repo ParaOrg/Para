@@ -45,8 +45,8 @@ export function entranceInWords(entrance: Entrance, at: LngLat, middle: LngLat):
 /** One station's entrances, as a card lists them. */
 export interface StationInWords {
   id: string;
-  /** "Entrances at Cubao". */
-  heading: string;
+  /** "Cubao", for the heading "Entrances at Cubao". */
+  name: string;
   entrances: { key: string; entrance: Entrance; words: string }[];
 }
 
@@ -71,6 +71,6 @@ export function stationsInWords(
       words: entranceInWords(entrance, at, station.point.coordinates),
     }));
     const name = isShared ? station.name : hotspotLabel(station);
-    return [{ id: station.id, heading: `Entrances at ${name}`, entrances }];
+    return [{ id: station.id, name, entrances }];
   });
 }

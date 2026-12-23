@@ -37,6 +37,7 @@ const LRT2_CUBAO = station('LRT-2', 'LRT-2 Araneta Center - Cubao Station', 'Cub
   ['Both', -90, 0],
 ]);
 const RECTO = station('LRT-2', 'LRT-2 Recto Station', 'Recto', [['Eastbound', 30, 30]]);
+const LEGARDA = station('LRT-2', 'LRT-2 Legarda Station', 'Legarda', [['Both', 0, 40]]);
 const ESCOLTA = station('PRFS', 'PRFS Escolta Station', 'Escolta', [['Both', 0, -20]]);
 
 const meta = {
@@ -88,12 +89,22 @@ export const TwoLines: Story = {
   },
 };
 
-/** The rest of a trip's stations: heard by a screen reader, not drawn. */
+/** The rest of a trip's stations: one list a screen reader hears, not drawn. */
 export const HeardOnly: Story = {
-  args: { stations: [LRT2_CUBAO], heardOnly: [RECTO] },
+  args: { stations: [LRT2_CUBAO], heardOnly: [RECTO, LEGARDA] },
   play: async ({ canvasElement }) => {
-    const heard = within(canvasElement).getByRole('region', { name: 'Entrances at Recto' });
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByRole('region')).toHaveLength(1);
+    const heard = canvas.getByRole('list', { name: 'Entrances at the other stations' });
     await expect(heard.parentElement).toHaveClass('sr-only');
+    await expect(
+      within(heard)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual([
+      'Recto: Eastbound entrance, about 40 m north-east of the middle of the station',
+      'Legarda: Entrance for both ways, about 40 m north of the middle of the station',
+    ]);
   },
 };
 

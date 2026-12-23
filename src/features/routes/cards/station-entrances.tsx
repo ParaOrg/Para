@@ -14,17 +14,17 @@ export interface StationEntrancesProps {
   trip: Direction | null;
 }
 
-/** One station's list (Figma 5419:3280). */
-function StationList({ heading, entrances }: StationInWords) {
+/** One station's list (Figma 5419:3280), 16 in as the rest of either card is. */
+function StationList({ name, entrances }: StationInWords) {
   const headingId = useId();
   return (
     <section
       aria-labelledby={headingId}
       data-testid="station-entrances"
-      className="flex w-full flex-col gap-2.5 p-5 font-sn-pro"
+      className="flex w-full flex-col gap-2.5 px-4 py-5 font-sn-pro"
     >
       <h3 id={headingId} className="text-base-lower/6 font-bold text-text-primary">
-        {heading}
+        Entrances at {name}
       </h3>
       <ul className="flex flex-col gap-2.5">
         {entrances.map(({ key, entrance, words }) => (
@@ -41,6 +41,25 @@ function StationList({ heading, entrances }: StationInWords) {
 }
 
 /**
+ * The stations a card does not list, under one heading in one list, each entrance after its
+ * station's name: a trip has some twenty, too many to be a heading each.
+ */
+function HeardList({ stations }: { stations: readonly StationInWords[] }) {
+  const headingId = useId();
+  if (stations.length === 0) return null;
+  return (
+    <div className="sr-only">
+      <h3 id={headingId}>Entrances at the other stations</h3>
+      <ul aria-labelledby={headingId}>
+        {stations.flatMap(({ id, name, entrances }) =>
+          entrances.map(({ key, words }) => <li key={`${id} ${key}`}>{`${name}: ${words}`}</li>),
+        )}
+      </ul>
+    </div>
+  );
+}
+
+/**
  * The stations' entrances as words, each beside the sign the map draws there: the same facts, for
  * people who can't see the map or who want to read them. A chunk of its own (EntrancesWhenMarked).
  */
@@ -50,13 +69,7 @@ export function StationEntrances({ stations, heardOnly = [], trip }: StationEntr
       {stationsInWords(stations, trip).map((station) => (
         <StationList key={station.id} {...station} />
       ))}
-      {heardOnly.length > 0 && (
-        <div className="sr-only">
-          {stationsInWords(heardOnly, trip).map((station) => (
-            <StationList key={station.id} {...station} />
-          ))}
-        </div>
-      )}
+      <HeardList stations={stationsInWords(heardOnly, trip)} />
     </>
   );
 }
