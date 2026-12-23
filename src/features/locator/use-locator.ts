@@ -40,7 +40,7 @@ export interface Locator {
    * is still live and the next fix may come.
    */
   noFix: boolean;
-  /** Asked again by `look`, and the browser has not said "no fix" since. */
+  /** With `noFix`: asked again by `look`, and the browser may still be looking. */
   isHushed: boolean;
   /** The button: ask, or move the camera on round. */
   tap: () => void;
@@ -192,6 +192,15 @@ export function useLocator(
     setIsHushed(true);
     ask();
   }, [ask]);
+  // A look with a watch not yet quiet starts no new one, which may have no more to say: the hush
+  // ends with the longest the browser may look, from the last look. Only over a "no fix" that
+  // stands, as the end of it says a note again.
+  const isNoFixHushed = isHushed && noFix;
+  useEffect(() => {
+    if (!isNoFixHushed) return;
+    const timer = window.setTimeout(() => setIsHushed(false), FIX_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [isNoFixHushed, taps]);
 
   useCameraLetGo(map, setCamera);
 
@@ -213,7 +222,7 @@ export function useLocator(
     camera,
     mode: modeFor(camera, status === 'on' && !!fix),
     noFix,
-    isHushed,
+    isHushed: isNoFixHushed,
     tap,
     look,
     taps,

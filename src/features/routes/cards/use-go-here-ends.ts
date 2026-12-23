@@ -70,7 +70,7 @@ function stagedFor(plan: HeldEnds, { from, isSure }: Pick<CommuterStart, 'from' 
   const hasLeft = plan.hasLeft || isAway;
   const goingTo = startedAt ?? (plan.isSwapped ? null : plan.there);
   let stage: Stage = 'as-held';
-  if (startedAt && !isBy(startedAt.at)) stage = 'back';
+  if (startedAt && (hasLeft || !isBy(startedAt.at))) stage = 'back';
   if (hasLeft && isSure && goingTo && isBy(goingTo.at)) stage = 'nearly-there';
   return { ...plan, hasLeft, stage };
 }

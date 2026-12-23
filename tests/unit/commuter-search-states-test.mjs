@@ -563,7 +563,8 @@ test('a wait given up for a start to pick does not end the next one early', asyn
   }
 });
 
-test('asked again by Go here, the locator hushes its "No fix yet" until the browser has looked; its own button never does', async () => {
+/** The locator itself, over a browser that is told by hand what it says of a fix. */
+async function locatingOn(steps) {
   const watches = [];
   const geolocation = {
     watchPosition: (_, onError) => watches.push(onError),
@@ -571,36 +572,63 @@ test('asked again by Go here, the locator hushes its "No fix yet" until the brow
   };
   const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', { value: { geolocation }, configurable: true });
-  mock.timers.enable({ apis: ['Date'] });
+  mock.timers.enable({ apis: ['Date', 'setTimeout'] });
   try {
     const options = { offset: () => [0, 0], snap: 'low', compass: false };
     const locator = await rendered(() => useLocator(null, options), {});
     const does = (step) => act(async () => step(locator.now()));
-    const looksInVain = () => {
-      mock.timers.tick(FIX_WAIT_MS);
-      return act(async () => watches.at(-1)({ code: 3, PERMISSION_DENIED: 1 }));
-    };
+    const waits = (ms) => act(async () => mock.timers.tick(ms));
+    /** The browser's error: 1 refused, 2 unavailable, 3 timed out. */
+    const fails = (code) => act(async () => watches.at(-1)({ code, PERMISSION_DENIED: 1 }));
     const saysNoFix = () => {
       const { status, noFix, isHushed } = locator.now();
       const note = noteFor(status, noFix, isHushed);
       return note?.isStillLooking === true && !note.isHushed;
     };
-    await does(({ look }) => look());
-    await looksInVain();
-    assert.equal(saysNoFix(), true, 'the first time, it is news');
-    await does(({ look }) => look());
-    assert.deepEqual([saysNoFix(), watches.length], [false, 2], 'hushed, and looking again');
-    await looksInVain();
-    assert.equal(saysNoFix(), true);
-    await does(({ look }) => look());
-    await does(({ tap }) => tap());
-    assert.equal(saysNoFix(), true, 'the button says it at once, as ever');
+    await steps({ locator, watches, does, waits, fails, saysNoFix });
     await locator.unmount();
   } finally {
     mock.timers.reset();
     Object.defineProperty(globalThis, 'navigator', before);
   }
-});
+}
+
+test('asked again by Go here, the locator hushes its "No fix yet" until the browser has looked; its own button never does', () =>
+  locatingOn(async ({ watches, does, waits, fails, saysNoFix }) => {
+    await does(({ look }) => look());
+    await waits(FIX_WAIT_MS - 1);
+    await fails(3);
+    assert.equal(saysNoFix(), true, 'the first time, it is news');
+    await does(({ look }) => look());
+    assert.deepEqual([saysNoFix(), watches.length], [false, 2], 'hushed, and looking again');
+    await waits(FIX_WAIT_MS - 1);
+    await fails(3);
+    assert.equal(saysNoFix(), true);
+    await does(({ look }) => look());
+    await does(({ tap }) => tap());
+    assert.equal(saysNoFix(), true, 'the button says it at once, as ever');
+  }));
+
+test('a hush the browser never ends, as no new watch was started, ends by itself', () =>
+  locatingOn(async ({ locator, watches, does, waits, fails, saysNoFix }) => {
+    await does(({ look }) => look());
+    await waits(1000);
+    await fails(2);
+    await waits(3000);
+    await does(({ look }) => look());
+    assert.deepEqual([saysNoFix(), watches.length], [false, 1]);
+    // Asked once more on the way: the wait is that one's.
+    await waits(FIX_WAIT_MS / 4);
+    await does(({ look }) => look());
+    await waits(FIX_WAIT_MS - 1);
+    assert.equal(saysNoFix(), false);
+    await waits(1);
+    assert.equal(saysNoFix(), true);
+    // Refused meanwhile: said the once, with no hush whose end would say it again.
+    await does(({ look }) => look());
+    await fails(1);
+    assert.deepEqual([locator.now().status, locator.now().isHushed], ['denied', false]);
+  }));
 
 test('a start picked instead, or typed for, is not taken over by the fix that comes later', async () => {
   const start = await starting();
@@ -774,6 +802,19 @@ test('planned again nearly there, having left: the walk, not the ride they just 
     await goes({ from: FIX, isSure: true });
     assert.deepEqual(sees(), ['Asked for', true, false], 'a vague fix out there is no leaving');
   });
+  // Nearly back by a vague fix: too little to say so, and still not the ride they just finished.
+  await planning(async ({ does, sees, goes }) => {
+    await does(({ swap }) => swap());
+    await goes({ ...nearHome, isSure: false, hasLeft: true });
+    assert.deepEqual(sees(), ['Where you started', false, false]);
+    await goes({ isSure: true });
+    assert.deepEqual(sees(), ['Where you started', false, true]);
+  });
+  await planning(async ({ does, sees, goes }) => {
+    await does(({ swap }) => swap());
+    await goes({ ...nearHome, isSure: false });
+    assert.deepEqual(sees(), ['Asked for', true, false], 'not gone, by a vague fix too');
+  });
   // Still not gone, each time a little to another side of it.
   await planning(async ({ does, sees, goes }) => {
     await does(({ swap }) => swap());
@@ -840,6 +881,13 @@ test('the page remembers that they left where Go here had them, back by now or n
   went.told(at(0));
   assert.equal(went.hasLeft(), false, 'from a vague place, the first sure one counts');
   went.told(at(250));
+  assert.equal(went.hasLeft(), true);
+  // A phone lying still indoors: each fix as far out as it says it may be.
+  went.mark(at(0, 150));
+  went.told(at(230, 150));
+  went.told(at(-490, 150));
+  assert.equal(went.hasLeft(), false);
+  went.told(at(510, 150));
   assert.equal(went.hasLeft(), true);
 });
 
