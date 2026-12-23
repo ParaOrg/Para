@@ -431,12 +431,15 @@ export const takeHeldReload = async (base = BASE, ms = 3000) => {
   });
 };
 
+/** The public map's way out of an open trip: the round button at the map's top left (TripBackButton). */
+export const tripBack = (page) => page.getByTestId('trip-back');
+
 /**
  * A page point on the map where a tap lands on nothing: no line, no hotspot (the hit layers a tap
  * asks, tap.ts, within the finger's 20 px), no marker or control over it, and above every sheet on
- * show. The public map's open trip has no ‹ or ✕: the empty map tapped takes it back to what it was
- * opened from, and closes the route list (the owner, 2026-11-21). Null when no such point is in
- * sight.
+ * show. Tapped, it closes the route list, and takes the studio's open trip back to what it was opened
+ * from; the public map's open trip it leaves as it is (tripBack is that one's way out). Null when no
+ * such point is in sight.
  */
 export const emptyMapPoint = async (page) => {
   const { point, why } = await page.evaluate(() => {
