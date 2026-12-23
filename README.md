@@ -192,6 +192,11 @@ not need to write code.
 **The code** is under the [MIT licence](LICENSE): use it for anything, keep
 the copyright notice.
 
+**The name "Para" and the Para logo**, app icons included, are not covered by
+any licence here. Do not use them for your own app, product or copy of Para, or
+in a way that suggests Para made or approved it, unless Para has agreed. You may
+still use the name to talk about Para and to give the credit asked for below.
+
 **The signboard drawings** in `public/data/signboards/` are © Para, under
 [CC BY-NC-ND 4.0](public/data/signboards/LICENSE.md): share them unchanged,
 with credit, and not commercially. They are not part of the route data below.
