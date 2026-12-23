@@ -18,6 +18,10 @@ test('a database answer is sorted into what the page does next', () => {
     'refused',
   );
   assert.equal(
+    problemOf({ code: 'P0001', message: 'consent_withdrawn: this account withdrew' }, 400),
+    'withdrawn',
+  );
+  assert.equal(
     problemOf({ code: '42501', message: 'new row violates row-level security policy' }, 401),
     'blocked',
   );

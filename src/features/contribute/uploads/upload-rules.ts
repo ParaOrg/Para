@@ -51,7 +51,8 @@ export function storedUploadStatus(
 ): UploadStatus {
   if (recording.upload?.state === 'uploaded') return { ...recording.upload };
   if (recording.upload?.state === 'removed') {
-    return { state: 'removed', byEditor: recording.upload.byEditor === true };
+    const { byEditor, forGood } = recording.upload;
+    return { state: 'removed', byEditor: byEditor === true, ...(forGood && { forGood }) };
   }
   if (!isAvailable) return { state: 'unavailable' };
   // An agreement still on its way to Para goes by itself, and the ride after it.
@@ -59,6 +60,10 @@ export function storedUploadStatus(
     ? { state: 'waiting' }
     : { state: 'held' };
 }
+
+/** Whether its person had Para delete it, which stands over whatever this visit saw of its upload. */
+export const isDeletedForGood = ({ upload }: Pick<Recording, 'upload'>): boolean =>
+  upload?.state === 'removed' && upload.forGood === true;
 
 /** Whether an upload still has to go: not sent yet, being sent, or failed. */
 export function isWaitingToGo(status: UploadStatus): boolean {
@@ -74,7 +79,11 @@ export function isNotSent(status: UploadStatus): boolean {
   return isWaitingToGo(status) || status.state === 'held';
 }
 
-/** Whether an upload this identity made is gone from Para: `there` holds the ids Para still has. */
+/**
+ * Whether an upload this identity made is gone from Para: `there` holds the ids Para still has.
+ * The recording is as the phone had it before Para was asked, so one that arrived since is not told
+ * as gone. Never by the time it was sent: a phone's clock may have been put back.
+ */
 export function isGoneFromPara(
   recording: Recording,
   identity: string,
@@ -82,4 +91,24 @@ export function isGoneFromPara(
 ): boolean {
   const mark = recording.upload;
   return mark?.state === 'uploaded' && mark.by === identity && !there.has(recording.id);
+}
+
+type RemovedMark = Extract<Recording['upload'], { state: 'removed' }>;
+
+/** How far a phone's clock may run ahead of Para's, when the two are compared. */
+const CLOCK_SLACK_MS = 5 * 60_000;
+
+/**
+ * The mark of an upload gone from Para, seen at `now`. One sent before its account last withdrew,
+ * at `withdrawnAt`, is told as its person's own deletion: a withdrawn ride stays out for good,
+ * whoever deleted it. Any other was an editor's.
+ */
+export function removedMarkOf(
+  { upload }: Pick<Recording, 'upload'>,
+  withdrawnAt: number | null,
+  now: number,
+): RemovedMark {
+  const isWithdrawn =
+    withdrawnAt !== null && upload !== undefined && upload.at <= withdrawnAt + CLOCK_SLACK_MS;
+  return { state: 'removed', at: now, ...(isWithdrawn ? { forGood: true } : { byEditor: true }) };
 }

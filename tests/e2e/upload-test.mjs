@@ -951,6 +951,128 @@ const retryButton = (page, name) =>
   check('  no page errors', errors.length === 0, errors.join(' | '));
 }
 
+// ------------- withdrawing: from Account settings, never shown as done before Para says so
+{
+  const { page, fake, errors } = await phone();
+  const sentId = 'aaaaaaaa-0000-4000-8000-000000000034';
+  const unsentId = 'aaaaaaaa-0000-4000-8000-000000000035';
+  await seed(page, [savedRide(sentId, T0, { name: 'Sent before' })]);
+  await page.reload({ waitUntil: 'load' });
+  await waitForStatus(page, 'Sent before', UPLOADED);
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const openAgreement = async () => {
+    await page.evaluate(() => {
+      location.hash = '#account-settings';
+    });
+    await page.getByRole('button', { name: /^Your agreement/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Your agreement' }).waitFor();
+  };
+  await openAgreement();
+  await page.getByRole('heading', { level: 2, name: /^You agreed on / }).waitFor();
+  await shot(page, 'agreement');
+  await page.getByRole('checkbox', { name: /sell or license/ }).check();
+  await page.getByRole('status').filter({ hasText: 'Saved.' }).waitFor();
+  check(
+    'a free choice changed on Your agreement is told to Para as ticked, and the other not at all',
+    JSON.stringify(fake.consentChanges) ===
+      JSON.stringify([['set_consent_choices', { may_sell: true }]]),
+    JSON.stringify(fake.consentChanges),
+  );
+  fake.consentChanges.length = 0;
+
+  await button('Withdraw my consent').click();
+  const question = page.getByRole('alertdialog', { name: 'Withdraw your consent?' });
+  await question.waitFor();
+  await shot(page, 'withdraw');
+  const isBoxEmpty = !(await question.getByRole('checkbox').isChecked());
+  await page.keyboard.press('Escape');
+  await question.waitFor({ state: 'detached' });
+  check(
+    '  Withdraw my consent asks first, its delete box empty; Escape changes nothing, focus back on it',
+    isBoxEmpty &&
+      fake.consentChanges.length === 0 &&
+      (await page.evaluate(() => document.activeElement?.textContent)) === 'Withdraw my consent',
+  );
+  await button('Withdraw my consent').click();
+  await question.getByRole('checkbox').check();
+  const isTickNamed = await question
+    .getByRole('button', { name: 'Withdraw and delete my rides', exact: true })
+    .isVisible();
+  await question.getByRole('checkbox').uncheck();
+  check('  the button says so when the rides are to be deleted too', isTickNamed);
+  fake.next.consentChange = 'offline';
+  await question.getByRole('button', { name: 'Withdraw my consent' }).click();
+  await question.getByRole('alert').waitFor();
+  check(
+    '  no answer from Para is said, not shown as withdrawn',
+    (await question.getByRole('alert').innerText()).startsWith('Para didn’t answer') &&
+      (await page.getByText(/^You withdrew on /).count()) === 0,
+  );
+  await question.getByRole('button', { name: 'Withdraw my consent' }).click();
+  await page.getByRole('heading', { level: 2, name: /^You withdrew on / }).waitFor();
+  await shot(page, 'withdrawn');
+  check(
+    '  tried again, it is withdrawn, and the rides stay on Para, as the box was left empty',
+    fake.consentChanges.every(
+      ([name, args]) => name === 'withdraw_consent' && args.delete_rides === false,
+    ) &&
+      fake.rows.has(sentId) &&
+      (await storedUpload(page, sentId)) === 'uploaded',
+    JSON.stringify(fake.consentChanges),
+  );
+
+  await seed(page, [savedRide(unsentId, T0 + 900_000, { name: 'Not sent yet' })]);
+  await page.evaluate(() => {
+    location.hash = '';
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.getByRole('heading', { name: 'Recording is off' }).waitFor({ timeout: 30000 });
+  const sends = fake.saveRequests;
+  await waitForStatus(page, 'Not sent yet', /^Waits until you agree$/);
+  check(
+    '  Record says recording is off, and a ride not sent yet waits on the phone, unsent',
+    (await SCREENS.start(page).count()) === 0 &&
+      fake.saveRequests === sends &&
+      (await storedUpload(page, unsentId)) === 'none',
+  );
+
+  await openAgreement();
+  fake.consentChanges.length = 0;
+  await button('Delete the rides I sent').click();
+  const deleteQuestionOpen = page.getByRole('alertdialog', { name: 'Delete the rides you sent?' });
+  await deleteQuestionOpen.getByRole('button', { name: 'Keep them' }).click();
+  check(
+    '  Delete the rides I sent asks first; Keep them deletes nothing',
+    fake.consentChanges.length === 0 && fake.rows.has(sentId),
+  );
+  await button('Delete the rides I sent').click();
+  await deleteQuestionOpen.getByRole('button', { name: 'Delete the rides I sent' }).click();
+  await page.getByText('The rides you sent are deleted from Para.').waitFor();
+  await page.evaluate(() => {
+    location.hash = '';
+  });
+  await waitForStatus(page, 'Sent before', /^Deleted from Para$/);
+  await openRide(page, 'Sent before');
+  check(
+    '  confirmed, they are gone from Para; the phone keeps its copy and does not offer to send it again',
+    fake.rows.size === 0 && (await rideStatusButton(page).count()) === 0,
+  );
+
+  await openAgreement();
+  await button('Read and agree again').click();
+  await agreeToConsent(page, { isFirst: false });
+  await waitForStatus(page, 'Not sent yet', UPLOADED);
+  check(
+    '  agreed again, the ride that waited goes, and the deleted one stays out',
+    fake.consentsGiven.at(-1)?.agree_again === true &&
+      [...fake.rows.keys()].join() === unsentId &&
+      /^Deleted from Para$/.test(await statusOf(page, 'Sent before')),
+    [...fake.rows.keys()].join(),
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
 // ------- a phone whose browser may read the location already: not read before someone agreed
 {
   const { page } = await phone({ isAgreed: false, isLocationGranted: true });

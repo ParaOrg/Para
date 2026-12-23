@@ -3,12 +3,12 @@ import { ButtonLink } from '@/design-system/primitives/button-link';
 import { useFocusHeading } from '@/shared/hooks/use-focus-heading';
 
 import { CONSENT_CARDS, ridesWaitingWords } from './consent-words';
-import type { ConsentRefusal } from './use-consent-view';
+import type { ConsentCardName } from './use-consent-view';
 import { useHeightVar } from '../common/use-height-var';
 import { TOOLBAR_FOOT, TOOLBAR_ROOM } from '../toolbar/toolbar-place';
 
 interface ConsentCardProps {
-  refusal: ConsentRefusal;
+  name: ConsentCardName;
   /** Recordings on this phone not sent yet, which wait for the answer. */
   waitingCount: number;
   /** Where the map is, or null where it is not on show: then nothing leads there. */
@@ -17,14 +17,17 @@ interface ConsentCardProps {
 }
 
 /**
- * Record after "Not now" (Figma 5417:4278) or "I'm under 18" (5417:4330): a card over the live map
- * in Start tracking's place, 16 in and 16 over the toolbar, which stays in reach.
+ * Record after "Not now" (Figma 5417:4278), "I'm under 18" (5417:4330) or a withdrawal (5425:3868):
+ * a card over the live map in Start tracking's place, 16 in and 16 over the toolbar, which stays in
+ * reach.
  */
-export function ConsentCard({ refusal, waitingCount, mapHref, onReadAgain }: ConsentCardProps) {
+export function ConsentCard({ name, waitingCount, mapHref, onReadAgain }: ConsentCardProps) {
   const headingRef = useFocusHeading();
   const stackRef = useHeightVar('--stack-room');
-  const { title, text, back } = CONSENT_CARDS[refusal];
-  const toMap = mapHref !== null && { href: mapHref, label: CONSENT_CARDS.goToMap };
+  const { title, text, back } = CONSENT_CARDS[name];
+  // After a withdrawal the card has the one way on, as Figma draws it.
+  const toMap = mapHref !== null &&
+    name !== 'withdrawn' && { href: mapHref, label: CONSENT_CARDS.goToMap };
   return (
     <section
       ref={stackRef}
@@ -46,7 +49,7 @@ export function ConsentCard({ refusal, waitingCount, mapHref, onReadAgain }: Con
         )}
         <div className="flex flex-col gap-2 pt-1">
           {/* First, the way on the person most likely wants: the text again, or for a minor the map. */}
-          {refusal === 'under-18' ? (
+          {name === 'under-18' ? (
             <>
               {toMap && <ButtonLink variant="primary" {...toMap} />}
               <Button variant="secondary" label={back} onClick={onReadAgain} />

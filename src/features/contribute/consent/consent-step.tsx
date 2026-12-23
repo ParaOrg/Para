@@ -18,7 +18,7 @@ interface ConsentStepProps {
   onReadAgain: () => void;
 }
 
-/** Record until the account has agreed to be recorded: the text, or the card after a refusal. */
+/** Record until the account has agreed to be recorded: the text, or a card that leads to it. */
 export function ConsentStep({
   view,
   recordings,
@@ -32,7 +32,7 @@ export function ConsentStep({
     // By its own key: from one card to the other, focus starts at the new heading.
     <ConsentCard
       key={view}
-      refusal={view}
+      name={view}
       waitingCount={recordings.filter((recording) => isNotSent(statusOf(recording))).length}
       mapHref={mapPageHref()}
       onReadAgain={onReadAgain}

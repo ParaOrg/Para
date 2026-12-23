@@ -91,7 +91,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { consentAnswer, consentState } from './fake-consent.mjs';
+import { consentAnswer, consentState, hasWithdrawn } from './fake-consent.mjs';
 
 const json = (route, status, body) =>
   route.fulfill({
@@ -643,6 +643,7 @@ export async function fakeContributions(page) {
     }
 
     const aboutConsent = consentAnswer(fake, request, userOf(request));
+    if (aboutConsent?.isOffline) return route.abort('internetdisconnected');
     if (aboutConsent) return json(route, aboutConsent.status, aboutConsent.body);
 
     if (url.pathname === '/rest/v1/rpc/begin_claim' && method === 'POST') {
@@ -704,6 +705,10 @@ export async function fakeContributions(page) {
       fake.saveRequests += 1;
       const user = userOf(request);
       if (!user) return json(route, 401, { code: '42501', message: 'not_signed_in' });
+      if (hasWithdrawn(fake, user)) {
+        const message = 'consent_withdrawn: this account withdrew its consent and sends no rides';
+        return json(route, 400, { code: 'P0001', message, details: null, hint: null });
+      }
       const fault = fake.next.save;
       delete fake.next.save;
       if (fault === 'offline') return route.abort('internetdisconnected');
@@ -750,8 +755,11 @@ export async function fakeContributions(page) {
       const isEditor = fake.users.get(user ?? '')?.isEditor === true;
       const columns = (url.searchParams.get('select') ?? 'id').split(',').map((c) => c.trim());
       const wanted = /^eq\.(.+)$/.exec(url.searchParams.get('contributor_id') ?? '')?.[1];
+      // The phone's check names the ids it asks about.
+      const ids = /^in\.\((.*)\)$/.exec(url.searchParams.get('id') ?? '')?.[1].split(',');
       const own = [...fake.rows]
         .filter(([, row]) => (isEditor || row.by === user) && (!wanted || row.by === wanted))
+        .filter(([id]) => !ids || ids.includes(id))
         .map(([id, row]) => ({ id, contributor_id: row.by, ...row.recording }))
         .sort((a, b) => (b.started_at ?? '').localeCompare(a.started_at ?? ''))
         .map((recording) => Object.fromEntries(columns.map((c) => [c, recording[c] ?? null])));

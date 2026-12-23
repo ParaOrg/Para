@@ -51,6 +51,18 @@ export const Disabled: Story = {
   ),
 };
 
+/** Not open to a tick for now, looking as Disabled does: the focus stays on it. */
+export const AriaDisabled: Story = {
+  args: { 'aria-disabled': true, checked: true },
+  play: async ({ args, canvas }) => {
+    const box = canvas.getByRole('checkbox');
+    await userEvent.click(box);
+    await expect(box).toBeChecked();
+    await expect(box).toHaveFocus();
+    await expect(args.onChange).toHaveBeenCalled();
+  },
+};
+
 /** A second line under the words (5425:3676), heard after the name. */
 export const WithDescription: Story = {
   args: {

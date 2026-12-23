@@ -1,53 +1,41 @@
-import { useEffect, type RefObject } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
-import { isGoneFromPara } from './upload-rules';
+import { loadCheckUploads } from './load-check-uploads';
 import type { UploadStatus } from './upload-state';
-import { loadContributionRequests } from '../api/load-contribution-requests';
-import type { Recording } from '../storage/recording-schema';
-import { updateRecording } from '../storage/recording-store';
+import { accountKeys } from '../api/account-keys';
 
 interface UploadsStillThereOptions {
   /** Whether to ask: uploads are available, an account is signed in, and something was uploaded. */
   shouldAsk: boolean;
-  savedRef: RefObject<readonly Recording[]>;
-  /** Whether a recording is being sent, or has a status from this visit. */
-  isBusy: (recordingId: string) => boolean;
+  accountId: string | null;
   setStatus: (recordingId: string, status: UploadStatus) => void;
 }
 
 /**
- * Which of this phone's uploads an editor has since deleted in the studio: those are marked
- * removed on the phone, so they can be sent again.
+ * Has the phone learn which of the account's uploads are gone from Para: as the page opens, and
+ * again once they are deleted, or may be (useSentRidesGone).
  */
 export function useUploadsStillThere({
   shouldAsk,
-  savedRef,
-  isBusy,
+  accountId,
   setStatus,
 }: UploadsStillThereOptions): void {
-  useEffect(() => {
-    if (!shouldAsk) return;
-    let isCurrent = true;
-    const settle = async () => {
-      const { uploadsStillThere } = await loadContributionRequests();
-      const there = await uploadsStillThere();
-      if (!isCurrent || !there) return;
-      for (const recording of savedRef.current) {
-        if (!isGoneFromPara(recording, there.accountId, there.ids) || isBusy(recording.id))
-          continue;
-        await updateRecording(recording.id, (stored) => ({
-          ...stored,
-          upload: { state: 'removed', at: Date.now(), byEditor: true },
-        }));
-        if (isCurrent) setStatus(recording.id, { state: 'removed', byEditor: true });
+  useQuery({
+    queryKey: accountKeys.uploadsCheck(accountId),
+    queryFn: async () => {
+      try {
+        const { checkUploads } = await loadCheckUploads();
+        const gone = await checkUploads();
+        gone.forEach((status, recordingId) => setStatus(recordingId, status));
+        return gone.size;
+      } catch (error) {
+        // With no signal the list stays as this phone last knew it.
+        console.warn('The phone could not check its uploads.', error);
+        throw error;
       }
-    };
-    // With no signal the list stays as this phone last knew it.
-    settle().catch((error: unknown) =>
-      console.warn('The phone could not check its uploads.', error),
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [shouldAsk, savedRef, isBusy, setStatus]);
+    },
+    enabled: shouldAsk,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
 }

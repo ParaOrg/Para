@@ -8,8 +8,11 @@ export interface UploadFailure {
   willRetry: boolean;
 }
 
-/** Each reason an upload or its packing can fail, in the contributor's words. */
-export const FAILED: Record<UploadProblem | PackRefusal, UploadFailure> = {
+/**
+ * Each reason an upload or its packing can fail, in the contributor's words. A withdrawal is none:
+ * the ride waits for its account to agree, as History already says (send-recording.ts).
+ */
+export const FAILED: Record<Exclude<UploadProblem, 'withdrawn'> | PackRefusal, UploadFailure> = {
   offline: {
     message: 'Not uploaded yet: no signal. It tries again when the phone is back online.',
     brief: 'No signal',

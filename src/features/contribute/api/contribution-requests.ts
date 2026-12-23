@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 
-import { currentSession, type AccountSession } from './account-session';
+import { sessionOf, type AccountSession } from './account-session';
 import { callRpc } from './call-rpc';
 import type { ContributionPayload } from './contribution-payload-schema';
 import { answerError } from './upload-contribution';
@@ -31,25 +31,54 @@ export async function uploadContribution(
   return answer.data;
 }
 
-/** What Para still holds of one account's uploads. */
-export interface UploadsThere {
-  accountId: string;
-  ids: ReadonlySet<string>;
-}
+/** How many ids go in one request: they travel in its address, and its answer has a row for each. */
+const IDS_PER_REQUEST = 100;
 
-/**
- * The uploads of the account signed in that Para still holds, or null with no one signed in; row
- * security answers no one else's.
- */
-export async function uploadsStillThere(): Promise<UploadsThere | null> {
-  const session = await currentSession();
-  if (!session) return null;
-  const { client, accountId, accessToken } = session;
+async function heldAmong(
+  { client, accountId, accessToken }: AccountSession,
+  ids: readonly string[],
+): Promise<string[]> {
   const { data, error, status } = await client
     .from('contribution')
     .select('id')
+    // Row security shows an editor everyone's.
+    .eq('contributor_id', accountId)
+    .in('id', ids)
     .setHeader('Authorization', `Bearer ${accessToken}`);
   if (error) throw answerError(error, status);
   const rows = z.array(z.object({ id: z.string() })).parse(data);
-  return { accountId, ids: new Set(rows.map((row) => row.id)) };
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Which of `ids` Para still holds as uploads of the session's account. It asks about these alone,
+ * a batch at a time: Para cuts a longer list short without saying so, and a ride past the cut would
+ * read as gone. With any batch unanswered it throws, as nothing can be told from the rest.
+ */
+export async function uploadsOf(
+  session: AccountSession,
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const batches: (readonly string[])[] = [];
+  for (let from = 0; from < ids.length; from += IDS_PER_REQUEST) {
+    batches.push(ids.slice(from, from + IDS_PER_REQUEST));
+  }
+  const held = await Promise.all(batches.map((batch) => heldAmong(session, batch)));
+  return new Set(held.flat());
+}
+
+/** When `accountId` last withdrew its consent, whatever it answered since, or null for never. */
+export async function lastWithdrawal(accountId: string): Promise<number | null> {
+  const { client, accessToken } = await sessionOf(accountId);
+  const { data, error, status } = await client
+    .from('contributor_consent')
+    .select('withdrawn_at')
+    .eq('contributor_id', accountId)
+    .not('withdrawn_at', 'is', null)
+    .order('id', { ascending: false })
+    .limit(1)
+    .setHeader('Authorization', `Bearer ${accessToken}`);
+  if (error) throw answerError(error, status);
+  const [last] = z.array(z.object({ withdrawn_at: z.string() })).parse(data);
+  return last ? Date.parse(last.withdrawn_at) : null;
 }

@@ -21,6 +21,10 @@
   mask-image: url('./logout-icon.svg');
 }
 
+.account-icon-terms {
+  mask-image: url('./terms-icon.svg');
+}
+
 .account-icon-chevron-right {
   mask-image: url('./chevron-right-icon.svg');
 }

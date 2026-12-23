@@ -10,7 +10,8 @@ export type UploadStatus =
   | { state: 'uploaded'; at: number; by: string }
   /** `message` is the whole sentence; `brief` is its reason alone, for History, whose layout says the rest. */
   | { state: 'failed'; message: string; brief: string; willRetry: boolean }
-  | { state: 'removed'; byEditor?: boolean; needsConsent?: boolean }
+  /** `forGood`: at its person's own word, so it is not offered to be sent again. */
+  | { state: 'removed'; byEditor?: boolean; forGood?: boolean; needsConsent?: boolean }
   /**
    * Not sent on its own: made before the second consent text and kept on the phone. `needsConsent`,
    * here and on a removed one: it cannot be sent until its account agrees to the terms in force.

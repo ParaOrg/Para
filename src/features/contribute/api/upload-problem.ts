@@ -3,6 +3,7 @@
  * - `offline`: no answer; the same request will be tried again.
  * - `day-cap`: 20 uploads in 24 hours; tried again later.
  * - `refused`: the database will never take this recording as it is.
+ * - `withdrawn`: the recording's person withdrew their consent; it waits for a new yes.
  * - `blocked`: this phone may not upload.
  * - `check-failed`: the bot check was not passed; tried again on the next attempt.
  * - `unavailable`: this build has no database to upload to.
@@ -10,7 +11,14 @@
  *   its settings turn uploads away. Tried again later.
  */
 export type UploadProblem =
-  'offline' | 'day-cap' | 'refused' | 'blocked' | 'check-failed' | 'unavailable' | 'not-accepting';
+  | 'offline'
+  | 'day-cap'
+  | 'refused'
+  | 'withdrawn'
+  | 'blocked'
+  | 'check-failed'
+  | 'unavailable'
+  | 'not-accepting';
 
 export class UploadError extends Error {
   readonly problem: UploadProblem;
@@ -34,7 +42,10 @@ export interface DatabaseError {
  */
 export function problemOf(error: DatabaseError, status: number): UploadProblem {
   if (status === 0) return 'offline';
-  if (error.code === 'P0001') return error.message.startsWith('day_cap') ? 'day-cap' : 'refused';
+  if (error.code === 'P0001') {
+    if (error.message.startsWith('day_cap')) return 'day-cap';
+    return error.message.startsWith('consent_withdrawn') ? 'withdrawn' : 'refused';
+  }
   if (error.code === '42501') return 'blocked';
   if (error.code === '23514' || error.code === '22P02' || error.code === '22023') return 'refused';
   return 'not-accepting';

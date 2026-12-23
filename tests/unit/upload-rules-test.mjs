@@ -11,11 +11,13 @@ import { CONSENT_VERSION } from '../../src/features/contribute/consent/consent-v
 import { UploadError } from '../../src/features/contribute/api/upload-problem.ts';
 import { FAILED, problemOfError } from '../../src/features/contribute/uploads/upload-failures.ts';
 import {
+  isDeletedForGood,
   isGoneFromPara,
   isNotSent,
   isSentOnItsOwn,
   isWaitingToGo,
   maySend,
+  removedMarkOf,
   statusUnderConsent,
   storedUploadStatus,
 } from '../../src/features/contribute/uploads/upload-rules.ts';
@@ -75,6 +77,10 @@ test('the stored mark says an upload arrived or was removed, whatever the page c
     storedUploadStatus(current({ state: 'removed', at: 6, byEditor: true }), true, consented),
     { state: 'removed', byEditor: true },
   );
+  const deleted = current({ state: 'removed', at: 6, forGood: true });
+  assert.equal(storedUploadStatus(deleted, true, consented).forGood, true);
+  assert.equal(isDeletedForGood(deleted), true);
+  assert.equal(isDeletedForGood(current(uploaded)), false);
 });
 
 test('with no mark it is unavailable, waiting, or held on the phone', () => {
@@ -138,7 +144,18 @@ test('an upload is gone from Para only when this identity made it and Para no lo
   assert.equal(isGoneFromPara(mine, 'me', new Set(['ride-1'])), false);
   assert.equal(isGoneFromPara(mine, 'someone-else', new Set()), false);
   assert.equal(isGoneFromPara(current(), 'me', new Set()), false);
-  assert.equal(isGoneFromPara(current({ state: 'removed', at: 6 }), 'me', new Set()), false);
+  assert.equal(isGoneFromPara(current({ state: 'removed', at: 5 }), 'me', new Set()), false);
+});
+
+test('an upload gone from Para is its person’s own deletion if sent before they withdrew', () => {
+  const HOUR = 3_600_000;
+  const sentAt = (at) => current({ state: 'uploaded', at, by: 'ana' });
+  const byEditor = { state: 'removed', at: 9, byEditor: true };
+  const forGood = { state: 'removed', at: 9, forGood: true };
+  assert.deepEqual(removedMarkOf(sentAt(HOUR), null, 9), byEditor);
+  assert.deepEqual(removedMarkOf(sentAt(HOUR), 2 * HOUR, 9), forGood);
+  assert.deepEqual(removedMarkOf(sentAt(2 * HOUR + 60_000), 2 * HOUR, 9), forGood, 'a fast clock');
+  assert.deepEqual(removedMarkOf(sentAt(3 * HOUR), 2 * HOUR, 9), byEditor, 'after agreeing again');
 });
 
 test('an upload error stands for its own problem, and anything else for no signal', () => {

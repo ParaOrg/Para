@@ -65,6 +65,7 @@ test('in flight reads Sending…; held, removed and unavailable are only on this
     assert.deepEqual(cardStatusOf({ state }), { tone: 'quiet', words: 'Only on this phone' });
   }
   assert.equal(cardStatusOf({ state: 'removed', byEditor: true }).words, 'Removed by an editor');
+  assert.equal(cardStatusOf({ state: 'removed', forGood: true }).words, 'Deleted from Para');
 });
 
 test('the ride sheet offers Tap to upload for one kept back or taken off Para, and nothing else', () => {
@@ -77,6 +78,7 @@ test('the ride sheet offers Tap to upload for one kept back or taken off Para, a
     // Before its account agrees a tap could not send it.
     { state: 'held', needsConsent: true },
     { state: 'removed', needsConsent: true },
+    { state: 'removed', forGood: true },
     { state: 'unavailable' },
     { state: 'uploaded', at: 1, by: 'p' },
     failed('refused'),

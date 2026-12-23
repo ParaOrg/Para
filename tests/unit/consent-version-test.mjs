@@ -12,6 +12,7 @@ import {
   keepAgreement,
   readAgreement,
 } from '../../src/features/contribute/consent/agreement.ts';
+import { consentFactsOf } from '../../src/features/contribute/consent/consent-facts.ts';
 import {
   consentStanding,
   consentSync,
@@ -41,10 +42,10 @@ const AGREED = {
   consentVersion: 5,
   maySell: false,
   mayTrain: false,
-  recordedAt: T0,
-  isWithdrawn: false,
+  agreedAt: T0,
+  withdrawnAt: null,
 };
-const WITHDRAWN = { ...AGREED, id: 8, isWithdrawn: true };
+const WITHDRAWN = { ...AGREED, id: 8, withdrawnAt: T0 + HOUR };
 
 const ANA = 'cccccccc-0000-4000-8000-000000000001';
 const BEN = 'cccccccc-0000-4000-8000-000000000002';
@@ -124,9 +125,9 @@ test('a yes that waited on the phone goes to Para, and one Para lost goes again'
 });
 
 test('an answer Para never had is given whenever Para took another phone’s, so a no is never lost', () => {
-  // recordedAt is when Para took it: another phone's older yes may have reached it only just now.
-  for (const recordedAt of [T0 - HOUR, T0 + 60_000, T0 + HOUR]) {
-    const theirs = { ...AGREED, maySell: true, recordedAt };
+  // agreedAt is when Para took it: another phone's older yes may have reached it only just now.
+  for (const agreedAt of [T0 - HOUR, T0 + 60_000, T0 + HOUR]) {
+    const theirs = { ...AGREED, maySell: true, agreedAt };
     assert.equal(consentSync({ ...PENDING, maySell: false }, theirs, 5), 'give');
   }
 });
@@ -139,6 +140,23 @@ test('a withdrawal ends every yes given without knowing of it, whatever the cloc
   assert.equal(consentSync(again, WITHDRAWN, 5), 'give-again');
   assert.equal(consentSync(again, { ...WITHDRAWN, id: 9 }, 5), 'forget', 'withdrawn once more');
   assert.equal(consentSync({ ...again, isRecorded: true }, WITHDRAWN, 5), 'forget');
+});
+
+test('an account is told where it stands by Para’s record, or by its own yes still on its way', () => {
+  const told = (kept, record) => consentFactsOf(kept, record, 5);
+  const agreed = (at, maySell, mayTrain) => ({
+    state: 'agreed',
+    at,
+    choices: { maySell, mayTrain },
+  });
+  assert.deepEqual(told(null, undefined), { state: 'unknown' }, 'Para has not answered');
+  assert.deepEqual(told(null, null), { state: 'none' });
+  assert.deepEqual(told(null, { ...AGREED, consentVersion: 4 }), { state: 'none' });
+  assert.deepEqual(told(RECORDED, undefined), agreed(T0, false, true), 'opened with no signal');
+  assert.deepEqual(told({ ...RECORDED, agreedAt: 1 }, AGREED), agreed(T0, false, false));
+  assert.deepEqual(told({ ...PENDING, agreedAt: 1 }, AGREED), agreed(1, false, true));
+  assert.deepEqual(told(RECORDED, WITHDRAWN), { state: 'withdrawn', at: T0 + HOUR });
+  assert.deepEqual(told({ ...PENDING, afterWithdrawal: 8 }, WITHDRAWN), agreed(T0, false, true));
 });
 
 test('a recording is earlier unless it was made under the second text or later', () => {
