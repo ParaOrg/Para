@@ -1,6 +1,6 @@
 # Unit test cleanup
 
-Status: ticket 01 has the owner's go (2026-12-22); 02 to 06 wait for theirs
+Status: the owner said go for 01 on 2026-12-22, and for 02, 03 and 04 on 2026-12-23. 05 waits for the contributor merge, 06 for launch
 
 The owner, 2026-12-22: `tests/unit/` has too many files, some outdated, some testing too much. Make it clean and compact.
 
@@ -43,15 +43,15 @@ No target is set for the number of tests or lines: a target would push sessions 
 | # | Ticket | Files it owns | Blocked by |
 | --- | --- | --- | --- |
 | 01 | [Make the slow tests fast](issues/01-slow-tests.md) | `map-data`, `snap-preview-reuse`, `basemap-cache` | Nothing |
-| 02 | [Drop the copies of old code](issues/02-old-code-copies.md) | `babaan-side`, `chevrons`, `framing`, `basemap-host`, `pass-stretches`, `landmark-search` | #1631, #1558, #1568 |
-| 03 | [Stop testing source text](issues/03-source-text.md) | The files it lists | 02, #1517, #1531 |
-| 04 | [Write the rules down](issues/04-rules.md) | `tests/unit/README.md`, `.claude/CLAUDE.md` | The owner's OK on the wording |
+| 02 | [Drop the copies of old code](issues/02-old-code-copies.md) | `babaan-side`, `chevrons`, `framing`, `basemap-host`, `pass-stretches`, `pass-index`, `line-index`, `landmark-search` | #1633 and #1641 with its follow-up, for two of the files |
+| 03 | [Stop testing source text](issues/03-source-text.md) | The files it lists | 02 |
+| 04 | [Write the rules down](issues/04-rules.md) | `tests/unit/README.md`, `.claude/CLAUDE.md`, `.claude/agents/ds-reviewer.md` | Nothing |
 | 05 | [Move the tests into folders](issues/05-folders.md) | All of `tests/unit/` | 01, 02, 03, and open pull requests that touch `tests/unit/` |
 | 06 | [Review each folder](issues/06-folder-review.md) | One folder per session | 04, 05 |
 
-01 can start at once, beside anything. 05 runs alone. 06 splits between up to four sessions.
+05 runs alone. 06 splits between up to four sessions.
 
-**Recommended timing:** 01 now, since it shortens CI for the launch work as well. The rest after launch v1, which is the current goal (`../launch-v1/spec.md`).
+**Timing:** 01 to 04 now, 05 once Record and Account are inside the commuter app, 06 after launch v1 (`../launch-v1/spec.md`).
 
 **The contributor merge comes first.** The owner decided on 2026-12-22 to make Record and Account part of the commuter app before launch. That moves contributor code, so 05 and part C of 06 wait until it lands, and the folders in 05 follow the code as it is then.
 
@@ -79,8 +79,3 @@ No target is set for the number of tests or lines: a target would push sessions 
    | Unit step in CI (s) | | |
 
 Set a ticket's `Status:` to `claimed` before starting and `resolved` when it merges.
-
-## For the owner
-
-1. Is the timing right for 02 to 06: after launch? (01: go, 2026-12-22.)
-2. Is the wording in ticket 04 OK? It adds one bullet to `.claude/CLAUDE.md`.

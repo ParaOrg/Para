@@ -1,8 +1,8 @@
 # 04: Write the rules down
 
-Status: ready-for-human (the owner OKs the wording, then any session applies it)
+Status: claimed
 Type: task
-Blocked by: the owner's OK
+Blocked by: nothing
 
 Read `../spec.md` first.
 
@@ -34,5 +34,5 @@ Beside the line that names `tests/unit/`: the reviewer reports a new test file w
 
 ## Done when
 
-- [ ] The owner has OK'd the wording.
+- [x] The owner has OK'd the wording.
 - [ ] The three files are changed in one pull request, with nothing else in it.

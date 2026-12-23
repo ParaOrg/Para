@@ -1,8 +1,8 @@
 # 02: Drop the copies of old code
 
-Status: ready-for-agent
+Status: claimed (first part: #1647)
 Type: task
-Blocked by: pull requests #1631 (`landmark-search-test.mjs`), #1558 and #1568 (`pass-stretches-test.mjs`)
+Blocked by: for two files only, pull requests #1633 (`basemap-host-test.mjs`) and #1641 with its follow-up (`babaan-side-test.mjs`)
 
 Read `../spec.md` first; its rules apply.
 

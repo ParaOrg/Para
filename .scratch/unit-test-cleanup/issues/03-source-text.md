@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 Type: task
-Blocked by: 02 (it shares `framing-test.mjs`); pull requests #1517 and #1531 (`resting-map-test.mjs`, `map-sources-test.mjs`)
+Blocked by: 02 (it shares `framing-test.mjs`). The paused #1517 and #1531 touch `resting-map-test.mjs` and `map-sources-test.mjs`; they rebase later
 
 Read `../spec.md` first; its rules apply.
 
