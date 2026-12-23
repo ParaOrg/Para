@@ -1,7 +1,6 @@
 import type { NearestPlace, PlanEnd } from '../model/nearest-para-places';
 import { distanceInWords } from '../model/walk-words';
-import { boxKindWords } from '../search/area-words';
-import { boxIcon } from '../search/commuter-row-facts';
+import { boxIcon, boxKindWords } from '../search/box-kind';
 import { SearchTypeIcon } from '../search/search-type-icon';
 
 interface GoHereNoneProps {

@@ -7024,7 +7024,11 @@ if (runsPart(2) && isPlaceSearchShown) {
     const first = ways.first().getByRole('button');
     const toList = page.getByRole('button', { name: 'Back to Go here' });
     await buttonTap(first, async () => (await trip().count()) > 0);
-    const opened = await tripLabel();
+    // By the trip itself: the place's card and the list are kept behind it, hidden, first on the page.
+    const opened =
+      (await card()
+        .filter({ has: page.locator('[data-testid="trip"]') })
+        .getAttribute('aria-label')) ?? '';
     check(
       'a way opens its trip over the list',
       opened === 'Kanluran → Silangan' && !(await sheet.isVisible()),
