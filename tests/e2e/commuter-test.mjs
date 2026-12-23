@@ -38,6 +38,7 @@ import {
 } from './lib/harness.mjs';
 import { openingCamera, routeFitted } from './lib/framing.mjs';
 import { checkLocationLabels } from './lib/location-labels.mjs';
+import { checkStationEntrances } from './lib/station-entrances.mjs';
 import { centroidOf, pointInPolygon } from './lib/geo.mjs';
 import {
   colourOf,
@@ -135,10 +136,10 @@ const metresToLine = (p, coords) => {
 // falls inside the tap) and 30 m clear of every other route's line (the tap
 // takes ±20 px, ~24 m at zoom 17), so the tap means this route alone. Where
 // two routes share a road — Tala's, since 2026-09-25 — the app rightly asks
-// which, and that is 4a's check, not this one's.
-const findVertexOutsideHotspots = (routes, polys) => {
+// which, and that is 4a's check, not this one's. The vertex is one of `among`'s, any route's unless given.
+const findVertexOutsideHotspots = (routes, polys, among = routes) => {
   const clear = 0.001;
-  for (const r of routes) {
+  for (const r of among) {
     const others = routes.filter((o) => o.routeId !== r.routeId);
     for (const c of r.coords) {
       const nearBox = polys.some((p) =>
@@ -211,10 +212,12 @@ page.on('console', (m) => {
 });
 let osrmHit = false;
 let supabaseHit = false;
+let entrancesAsked = 0;
 const mapFileStatuses = [];
 page.on('request', (req) => {
   if (/router\.project-osrm\.org/.test(req.url())) osrmHit = true;
   if (/\.supabase\.co/.test(req.url())) supabaseHit = true;
+  if (/entry-point-layer/.test(req.url())) entrancesAsked += 1;
 });
 // Responses, not requests: a 404 is a request too, and would count as a load.
 // The pick checks read the file again for their sums, marked so as not to count.
@@ -2089,6 +2092,16 @@ check(
   `${mapFileStatuses.length} response(s): ${mapFileStatuses.join(', ') || 'none'}`,
 );
 
+// The stations' entrances cost nothing while the published map marks none, at any zoom above.
+check(
+  "no entrance marked on the published map, none of the entrances' code asked for",
+  entrancesAsked === 0 ||
+    JSON.parse(readFileSync('public/data/index.v6.json', 'utf8')).stops.some(
+      (stop) => stop.entry_points?.length > 0,
+    ),
+  `${entrancesAsked} request(s)`,
+);
+
 // 6. The Map Style card's Location Labels switch: the last part's, on a page of its own, as its choice
 // is kept in the storage section 5 holds empty. Only the basemap's labels go; ours stay.
 if (RUNS_ONE_OFFS) {
@@ -2159,6 +2172,21 @@ if (RUNS_ONE_OFFS) {
     `${loaded.directions} direction(s), ${loaded.toasts} toast(s)`,
   );
   await p.close();
+}
+
+// 8. The stations' entrances (.scratch/entry-points-and-bounds, ticket 09), on made-up ones.
+if (RUNS_ONE_OFFS) {
+  const { variants } = JSON.parse(readFileSync('public/data/index.v6.json', 'utf8'));
+  /** A point where a tap means one route alone, on a route whose own row `isWanted`. */
+  const tapPointOn = (isWanted) => {
+    const ids = new Set(variants.filter((v) => isWanted(v.route)).map((v) => v.route_id));
+    const among = snapshot.routes.filter((r) => ids.has(r.routeId));
+    return findVertexOutsideHotspots(snapshot.routes, snapshot.polys, among);
+  };
+  const trainAt = tapPointOn((route) => route.route_code === 'LRT-2');
+  const roadAt = tapPointOn((route) => route.mode === 'jeepney');
+  if (trainAt && roadAt) await checkStationEntrances(b, { check, errors, trainAt, roadAt });
+  else skip("the stations' entrances", 'no point where a tap means the LRT-2 or a jeep alone');
 }
 
 check(
