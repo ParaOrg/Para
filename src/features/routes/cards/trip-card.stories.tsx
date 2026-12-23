@@ -7,6 +7,7 @@ import type { Snap } from '@/shared/ui/sheet-gesture';
 
 import { TripCard } from './trip-card';
 import { prefetchTripDetail } from './trip-detail';
+import type { Hotspot } from '../model/hotspots';
 import type { Direction, TransportMode } from '../model/routes';
 import type { TimelineRow } from '../model/timeline';
 import type { TripSpan, TripTimeline } from '../model/trip-timeline';
@@ -269,6 +270,54 @@ export const Train: Story = {
     await expect(canvas.getByTestId('trip-mode')).toHaveTextContent('LRT Line 1');
     await expect(canvas.getByTestId('trip-bound')).toHaveTextContent('Southbound');
     await expect(canvas.getByTestId('trip-hintuan-fare')).toHaveTextContent('CAR');
+  },
+};
+
+/** A station of the MRT-3 with an entrance each way and one for both. */
+const marked = (name: string): Hotspot => ({
+  id: `${name}-hotspot`,
+  name: `MRT-3 ${name} Station`,
+  informal: name,
+  aliases: [],
+  kind: 'hintuan',
+  point: { type: 'Point', coordinates: [121.05, 14.6] },
+  area: null,
+  note: null,
+  createdAt: '2026-12-23T00:00:00Z',
+  line: 'MRT-3',
+  entryPoints: [
+    { bound: 'Northbound', at: [121.0505, 14.6] },
+    { bound: 'Southbound', at: [121.0495, 14.6] },
+    { bound: 'Both', at: [121.05, 14.6004] },
+  ],
+});
+
+/**
+ * A train whose stations have entrances: under the stops, those for its way and for both at its
+ * Start and its End, and the rest of its line's for a screen reader.
+ */
+export const StationEntrances: Story = {
+  args: {
+    direction: direction('mrt3', 'Taft Avenue', 'North Avenue', {
+      mode: 'mrt',
+      routeCode: 'MRT-3',
+    }),
+    directions: [],
+    hotspots: [marked('North Avenue'), marked('Cubao'), marked('Taft Avenue')],
+    timeline: timelineOf('Taft Avenue', 'North Avenue', ['Cubao']),
+    livery: 'metro-rail-way-three',
+    height: { snap: 'full', onSnap: fn() },
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    const start = await card.findByRole('region', { name: 'Entrances at Taft Avenue' });
+    await expect(start).toHaveTextContent('Northbound entrance, about 50 m east');
+    await expect(start).toHaveTextContent('Entrance for both ways, about 40 m north');
+    await expect(start).not.toHaveTextContent('Southbound');
+    await expect(card.getByRole('region', { name: 'Entrances at North Avenue' })).toBeVisible();
+    const between = card.getByRole('region', { name: 'Entrances at Cubao' });
+    await expect(between.parentElement).toHaveClass('sr-only');
+    start.scrollIntoView();
   },
 };
 

@@ -3,8 +3,10 @@ import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type Ref } from
 import { Button } from '@/design-system/primitives/button';
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
+import { EntrancesWhenMarked } from './entrances-when-marked';
 import { PlaceCardRoutesNear } from './place-card-routes-near';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
+import type { Hotspot } from '../model/hotspots';
 import { CrossIcon } from '../search/cross-icon';
 import type { NearRoute, PlaceNear } from '../search/place-near';
 
@@ -12,6 +14,8 @@ interface PlaceCardProps {
   name: string;
   /** Its kind and area: "University · Sampaloc, Manila". */
   detail: string;
+  /** Its own stations with their entrances marked, listed under "Go here"; none for any other place. */
+  stations?: readonly Hotspot[];
   /** The hintuans near it with their routes, in order; null while they can't be told yet. */
   near: readonly PlaceNear[] | null;
   /**
@@ -37,12 +41,13 @@ interface PlaceCardProps {
 /**
  * The one card for any place picked in search (Figma frame 6, 5390:3253): a hintuan, a station, a
  * landmark, an area or a street. Its name, the card's heading and what the map's pin says; its
- * kind and area; ✕ back to the results; "Go here"; and the Para routes near it. A phone's sheet with the
+ * kind and area; ✕ back to the results; "Go here"; a station's entrances; and the Para routes near it. A phone's sheet with the
  * search's own grabber; from `@float:` docked under the panel's field (frame 12).
  */
 export function PlaceCard({
   name,
   detail,
+  stations = [],
   near,
   onGoHere,
   isHidden = false,
@@ -114,6 +119,7 @@ export function PlaceCard({
             <Button variant="primary" label="Go here" onClick={handleGoHere} />
           </div>
         )}
+        <EntrancesWhenMarked stations={stations} trip={null} />
         {near && (
           <PlaceCardRoutesNear
             near={near}

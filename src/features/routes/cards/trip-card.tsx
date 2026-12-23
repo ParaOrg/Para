@@ -137,6 +137,7 @@ export function TripCard({
       ride={ride}
       signboards={(direction.signboards ?? []).map(signboardUrl)}
       note={LINE_NOTES[direction.route?.routeCode ?? '']}
+      entrancesOf={{ trip: direction, hotspots }}
       otherRoutes={others.map((v) => ({ id: v.id, ...directionRowParts(v) }))}
       onOtherRoute={(id) => {
         const v = others.find((o) => o.id === id);

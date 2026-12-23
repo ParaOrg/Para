@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { TRIP_OPENS_AT } from './card-stack';
 import { PlaceCard } from './place-card';
+import type { Hotspot } from '../model/hotspots';
 import type { NearRoute, PlaceNear } from '../search/place-near';
 
 const route = (name: string): NearRoute => ({ routeId: name, name });
@@ -102,6 +103,40 @@ export const Hintuan: Story = {
     name: 'Morayta',
     detail: 'Hintuan · Sampaloc, Manila',
     near: [{ ...MORAYTA, detail: 'Hintuan' }, LERMA],
+  },
+};
+
+const LEGARDA_STATION: Hotspot = {
+  id: 'h3',
+  name: 'LRT-2 Legarda Station',
+  informal: 'Legarda',
+  aliases: [],
+  kind: 'hintuan',
+  point: { type: 'Point', coordinates: [120.9925, 14.6009] },
+  area: null,
+  note: null,
+  createdAt: '2026-12-23T00:00:00Z',
+  line: 'LRT-2',
+  entryPoints: [
+    { bound: 'Eastbound', at: [120.993, 14.6005] },
+    { bound: 'Westbound', at: [120.993, 14.6013] },
+  ],
+};
+
+/** A station with its entrances marked: every one, whichever way, over the routes near. */
+export const StationWithEntrances: Story = {
+  args: {
+    name: 'Legarda',
+    detail: 'LRT-2 station · Sampaloc, Manila',
+    stations: [LEGARDA_STATION],
+    near: [{ ...LEGARDA, detail: 'LRT-2 station' }, LERMA],
+  },
+  play: async ({ canvasElement }) => {
+    const list = await within(canvasElement).findByRole('region', {
+      name: 'Entrances at Legarda',
+    });
+    await expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    await expect(list).toHaveTextContent('Eastbound entrance, about 70 m south-east');
   },
 };
 
