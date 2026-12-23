@@ -3463,19 +3463,17 @@ const REFUSING_LOCATION = () => {
       rel: a.getAttribute('rel'),
     })),
   );
-  const tiles = isOpenFreeMap
-    ? ['OpenFreeMap', 'https://openfreemap.org']
-    : ['© OpenMapTiles', 'https://openmaptiles.org'];
   const expected = [
     ['© Para contributors · ODbL', 'https://github.com/ParaOrg/Para#data-and-licence'],
     ['© OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'],
     ['© Overture Maps Foundation', 'https://overturemaps.org'],
-    tiles,
+    ...(isOpenFreeMap ? [['OpenFreeMap', 'https://openfreemap.org']] : []),
+    ['© OpenMapTiles', 'https://openmaptiles.org'],
     ['OSRM', 'https://project-osrm.org'],
     ['Improve map', 'https://www.openstreetmap.org/fixthemap'],
   ];
   check(
-    `the ⓘ opens Map Data Source: six rows, each a link out in a new tab (${isOpenFreeMap ? 'OpenFreeMap' : 'our tiles'})`,
+    `the ⓘ opens Map Data Source: ${expected.length} rows, each a link out in a new tab (${isOpenFreeMap ? 'OpenFreeMap' : 'our tiles'})`,
     rows.length === expected.length &&
       rows.every(
         (row, i) =>

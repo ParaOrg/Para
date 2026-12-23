@@ -28,7 +28,7 @@ const WhatsNewVersions = retryingLazy(
 interface WhatsNewLayerProps {
   /** The page's address is the one shown (useIsWhatsNewOpen). */
   isOpen: boolean;
-  /** The map's ⓘ: the focus goes there as the page closes when a link, not a tap, opened it. */
+  /** The map's title: the focus goes there as the page closes when a link, not a tap, opened it. */
   fallbackOpener: RefObject<HTMLElement | null>;
 }
 
