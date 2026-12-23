@@ -48,6 +48,11 @@ export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHer
     // The start's field takes it for itself (FromSearch).
     else if (step !== 'search') heading.current?.focus({ preventScroll: true });
   }, [isHidden, step]);
+  // A plan made again from a sharper place may leave out the row the focus was on.
+  useEffect(() => {
+    if (isHidden || document.activeElement !== document.body) return;
+    heading.current?.focus({ preventScroll: true });
+  }, [isHidden, from]);
   const handleClick = (event: MouseEvent) => {
     const { target } = event;
     openedFrom.current = target instanceof Element ? target.closest('button') : null;

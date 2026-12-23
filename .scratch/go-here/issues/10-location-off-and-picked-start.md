@@ -56,3 +56,7 @@ New: `src/features/routes/cards/start-from-ask.tsx`, `from-search.tsx`, their st
 - **Escape in the empty field** closes Go here.
 - **Recents under From** leave out the routes and the place planned to, and have no ✕ or Clear.
 - **"Nearest Para places"** no longer says quite what the list is. Suggested: "Nearest places with a ride from here".
+- **A vague first fix** (more than 200 m out, the limit a loop's tip has) is a start like any other: an iPhone with Precise Location off never gives a better one. When the GPS sharpens, the ways are planned once more from there, unless a way was opened by then.
+- **The place planned to** is not in the start's search results, nor in its Recents: typed in full, it finds nothing else and says so.
+
+**Later:** a start picked, then typed over and left empty, could come back when From is left. Today only Escape brings it back, which a finger does not have.

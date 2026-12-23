@@ -287,7 +287,7 @@ test('Go here offers the nearest places one ride goes to: one row a place, never
     links: [...there.links, ...elsewhere.links],
   };
   const place = { name: 'UST', at: [121.0, 14.7], hotspotId: here.id };
-  const from = start.point.coordinates;
+  const from = { at: start.point.coordinates, hotspotId: start.id };
   const plan = { place, from, isFromPlace: false };
   const near = nearestParaPlaces(plan, index);
   assert.deepEqual(
@@ -301,9 +301,43 @@ test('Go here offers the nearest places one ride goes to: one row a place, never
   assert.ok(Math.abs(near[0].distanceM - 1398) < 5);
   // Swapped, a ride has to come back to the start: this one only leaves it.
   assert.deepEqual(nearestParaPlaces({ ...plan, isFromPlace: true }, index), []);
-  assert.deepEqual(nearestParaPlaces({ ...plan, from: [120.8, 14.7] }, index), []);
+  assert.deepEqual(nearestParaPlaces({ ...plan, from: { at: [120.8, 14.7] } }, index), []);
   // The place itself is left out; a landmark that only shares its name is another place.
   const named = (extra) => ({ ...plan, place: { name: 'Morayta', at: [121.0, 14.7], ...extra } });
   assert.equal(nearestParaPlaces(named({ hotspotId: terminal.id }), index)[0].name, 'Legarda');
   assert.equal(nearestParaPlaces(named({}), index)[0].name, 'Morayta');
+});
+
+test('nor the place the commuter is at, nor one no nearer to where they are going', () => {
+  const legarda = box('Legarda', 121.012);
+  // Across the road from the start, on the side the place is.
+  const across = box('Jenny Ilalim', 121.018, 'hintuan', 'Jenny');
+  const start = box('Jenny Kanto', 121.02, 'hintuan', 'Jenny');
+  const recto = box('Recto', 121.03);
+  const running = (id, stops) => ({
+    direction: {
+      id,
+      name: id,
+      route: { isLoop: false },
+      shape: { type: 'LineString', coordinates: stops.map((stop) => stop.point.coordinates) },
+    },
+    links: stops.map((stop, sequence) => ({ directionId: id, hotspotId: stop.id, sequence })),
+  });
+  const ways = [
+    running('there', [recto, start, across, legarda]),
+    running('back', [legarda, across, start, recto]),
+  ];
+  const index = {
+    hotspots: [legarda, across, start, recto],
+    directions: ways.map(({ direction }) => direction),
+    links: ways.flatMap(({ links }) => links),
+  };
+  const place = { name: 'UST', at: [121.0, 14.7] };
+  const from = { at: start.point.coordinates, hotspotId: start.id };
+  // Swapped, the ride is from one of these to the start: still the ones nearer to the place.
+  for (const isFromPlace of [false, true])
+    assert.deepEqual(
+      nearestParaPlaces({ place, from, isFromPlace }, index).map(({ name }) => name),
+      ['Legarda'],
+    );
 });

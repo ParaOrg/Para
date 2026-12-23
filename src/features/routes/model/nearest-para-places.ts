@@ -28,7 +28,7 @@ const MAX_NEAREST = 3;
 /** A plan that found no ride: between `place` and `from`, leaving from the place once swapped. */
 interface NoRidePlan {
   place: PlanEnd;
-  from: LngLat;
+  from: Pick<PlanEnd, 'at' | 'hotspotId'>;
   isFromPlace: boolean;
 }
 
@@ -37,7 +37,9 @@ interface NoRidePlan {
  * from, once swapped), nearest first: planning to any of them finds a way. Terminals, hintuans and
  * stations a direction stops at. A place with several boxes is listed once, by the nearest a ride
  * reaches, and `place` itself, when it is one, is left out: a landmark that only shares a Para
- * place's name is not that place. Empty where no ride goes anywhere from that end.
+ * place's name is not that place. So is what is no nearer to `place` than `from` is, as a ride there
+ * gets the commuter no closer, and the place `from` is, whichever of its boxes. Empty where no ride
+ * goes anywhere nearer.
  */
 export function nearestParaPlaces(
   { place, from, isFromPlace }: NoRidePlan,
@@ -45,8 +47,9 @@ export function nearestParaPlaces(
   max: number = MAX_NEAREST,
 ): NearestPlace[] {
   const served = new Set(index.links.map(({ hotspotId }) => hotspotId));
-  const isReached = oneRideBetween(from, index, isFromPlace);
-  const own = index.hotspots.find(({ id }) => id === place.hotspotId);
+  const isReached = oneRideBetween(from.at, index, isFromPlace);
+  const ends = index.hotspots.filter(({ id }) => id === place.hotspotId || id === from.hotspotId);
+  const wholeM = haversine(place.at, from.at);
   const byDistance = index.hotspots
     .filter(({ id }) => served.has(id))
     .map((hotspot) => ({
@@ -54,8 +57,9 @@ export function nearestParaPlaces(
       name: hotspotLabel(hotspot),
       distanceM: haversine(place.at, hotspot.point.coordinates),
     }))
+    .filter(({ distanceM }) => distanceM < wholeM)
     .sort((a, b) => a.distanceM - b.distanceM || a.name.localeCompare(b.name));
-  const listed = new Set(own && [placeKey(own)]);
+  const listed = new Set(ends.map(placeKey));
   const nearest: NearestPlace[] = [];
   // From the nearest out, only as far as it takes.
   for (const one of byDistance) {
