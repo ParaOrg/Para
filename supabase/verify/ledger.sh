@@ -20,6 +20,7 @@ APPLIED=(
   20261125090000_edsa_carousel 20261128090000_discard_stale_draft
   20261128120000_refresh_draft_base_maker 20261201090000_osm_route_link
   20261215090000_many_terminals_per_place 20261223090000_contributor_consent
+  20261223100000_box_bound_and_entry_points
 )
 
 # Every migration in APPLIED, each through its paste file where it has one, as the owner applied it.

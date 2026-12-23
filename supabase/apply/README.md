@@ -1216,7 +1216,9 @@ rides, and the studio still uses every ride that isn't withdrawn.
 
 # Applying box_bound_and_entry_points to the live project
 
-**Not applied live.** Ticket 02 of the plan for station entry points and a bound on a hotspot's box. It adds an empty
+**Applied on 2026-12-23** (ledger `20261223121708`); its check passed, 6 rows all `t`. Kept for the record; do not reapply.
+
+Ticket 02 of the plan for station entry points and a bound on a hotspot's box. It adds an empty
 column, `stop.bound`, and an empty table, `stop_entry_point`, and teaches the four functions that carry a hotspot's
 draft about both. No row changes and nothing an editor or commuter sees does either. The studio already out sends
 neither field, and a field left out leaves what is stored as it is. It does not need `contributor_consent`, nor the
