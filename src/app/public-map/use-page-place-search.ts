@@ -54,10 +54,11 @@ export function usePagePlaceSearch(
 ) {
   const { query, setQuery, afterPick } = search;
   const area = useAreaBoundary({ map });
+  const spots = useStreetSpots();
   const found = usePlaceSearch({
     ...inputs,
     areas: area.areas,
-    spots: useStreetSpots(),
+    spots,
     field: { query, onQueryChange: setQuery },
   });
   const pickRoute = (route: Pick<RouteMatch, 'routeId' | 'name'>) => {
@@ -103,5 +104,15 @@ export function usePagePlaceSearch(
       onRetry: nearState === 'incomplete' ? askAgain : undefined,
     };
   };
-  return { found, results, area, pick, pickRoute, nearPlace };
+  const { hotspots, directions, links } = inputs;
+  /** What Go here looks for a start through: what this search has read, never read twice. */
+  const sources = {
+    hotspots,
+    directions,
+    links,
+    areas: area.areas,
+    spots,
+    landmarks: found.landmarks,
+  };
+  return { found, results, area, sources, pick, pickRoute, nearPlace };
 }

@@ -27,7 +27,7 @@ const meta = {
   args: {
     signingIn: false,
     onSignInDismiss: fn(),
-    resetting: false,
+    resettingFor: null,
     onResetDone: fn(),
     changingPasswordFor: null,
     onPasswordDone: fn(),
@@ -56,7 +56,7 @@ export const SigningIn: Story = {
 
 /** Back from a reset link: choose a new password. */
 export const Resetting: Story = {
-  args: { resetting: true },
+  args: { resettingFor: 'editor-1' },
   play: async ({ canvasElement }) => {
     await expect(
       (await openDialog(canvasElement)).getByRole('heading', { name: 'Choose a new password' }),
@@ -66,7 +66,7 @@ export const Resetting: Story = {
 
 /** Back from an invite: set the account's first password. */
 export const Invited: Story = {
-  args: { resetting: true, isInvite: true },
+  args: { resettingFor: 'editor-1', isInvite: true },
   play: async ({ canvasElement }) => {
     await expect(
       (await openDialog(canvasElement)).getByRole('heading', { name: 'Set your password' }),

@@ -2184,7 +2184,7 @@ export type Database = {
         Returns: Json
       }
       set_consent_choices: {
-        Args: { may_sell: boolean; may_train: boolean }
+        Args: { may_sell?: boolean; may_train?: boolean }
         Returns: {
           agreed_at: string | null
           consent_version: number | null

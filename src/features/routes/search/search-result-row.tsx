@@ -25,6 +25,8 @@ interface SearchResultRowProps {
   isDetailMatched?: boolean;
   isActive: boolean;
   onPick: () => void;
+  /** It can do nothing just now, and looks it. */
+  isDisabled?: boolean;
   /** Room at the end for a button laid over the row beside it (a recent search's ✕). */
   hasEndButton?: boolean;
   /** Drawn in place of the kind's glyph: a recent search's history, a route's vehicle, a school. */
@@ -57,6 +59,7 @@ export function SearchResultRow({
   isDetailMatched = false,
   isActive,
   onPick,
+  isDisabled = false,
   hasEndButton = false,
   glyph,
 }: SearchResultRowProps) {
@@ -66,6 +69,7 @@ export function SearchResultRow({
       id={id}
       role="option"
       aria-selected={isActive}
+      aria-disabled={isDisabled || undefined}
       // Never tabbed to: the field's arrows move through the rows (aria-activedescendant).
       tabIndex={-1}
       // The field keeps focus: a press here must not blur it before the pick lands.
@@ -75,6 +79,7 @@ export function SearchResultRow({
         'flex cursor-pointer items-center gap-3 py-2 pl-4 text-text-primary',
         hasEndButton ? 'pr-11' : 'pr-3',
         isActive && 'bg-bg-surface-secondary',
+        isDisabled && 'opacity-60',
       )}
     >
       {glyph ? (
@@ -105,9 +110,11 @@ export function SearchResultRow({
             </span>
           )}
         </span>
-        <span className="truncate text-sm/5 text-text-secondary">
-          {isDetailMatched ? <MatchedText text={facts.detail} typed={typed} /> : facts.detail}
-        </span>
+        {facts.detail && (
+          <span className="truncate text-sm/5 text-text-secondary">
+            {isDetailMatched ? <MatchedText text={facts.detail} typed={typed} /> : facts.detail}
+          </span>
+        )}
       </span>
     </div>
   );

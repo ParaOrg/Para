@@ -48,6 +48,7 @@ No target is set for the number of tests or lines: a target would push sessions 
 | 04 | [Write the rules down](issues/04-rules.md) | `tests/unit/README.md`, `.claude/CLAUDE.md`, `.claude/agents/ds-reviewer.md` | Nothing |
 | 05 | [Move the tests into folders](issues/05-folders.md) | All of `tests/unit/` | 01, 02, 03, and open pull requests that touch `tests/unit/` |
 | 06 | [Review each folder](issues/06-folder-review.md) | One folder per session | 04, 05 |
+| 07 | [A line exactly through a box's corner is cut one way only](issues/07-right-of-line-corner.md) | `right-of-line.ts`, a row in `babaan-side` | Nothing |
 
 05 runs alone. 06 splits between up to four sessions.
 

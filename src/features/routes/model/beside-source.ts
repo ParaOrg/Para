@@ -18,7 +18,7 @@ import { metresOf, pointAlong } from '../geo/passes-along';
  * Where a page's beside stops (ADR 0013) come from: the line files (published-
  * pass.ts), and on a page that works them out itself, the rule (stops-along.ts).
  * A chunk of its own, never in the code a page opens with: the studio loads it
- * at its start, the public page with a trip's timeline (beside-slot.ts).
+ * at its start, the public page with a trip's body (beside-slot.ts).
  */
 
 /** A direction's own ends in travel order: the box it leaves from and the one it goes to. */

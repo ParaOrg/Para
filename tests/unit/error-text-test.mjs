@@ -17,7 +17,12 @@ import {
   shortFingerprint,
 } from '../../scripts/watch/error-text.mjs';
 import * as values from '../../scripts/watch/error-values.mjs';
-import { ERROR_KINDS, ERROR_PAGES, GPU_FAMILIES } from '@/shared/lib/error-report-schema';
+import {
+  ERROR_KINDS,
+  ERROR_PAGES,
+  GPU_FAMILIES,
+  errorNoteSchema,
+} from '@/shared/lib/error-report-schema';
 
 /**
  * The lines GitHub would read as markdown: those outside a code block. A block closes, as
@@ -162,8 +167,18 @@ test("the fixed values are the page's and the Worker's own", () => {
   assert.deepEqual(values.ERROR_PAGES, [...ERROR_PAGES]);
   assert.deepEqual(values.ERROR_KINDS, [...ERROR_KINDS]);
   assert.deepEqual(values.GPU_FAMILIES, [...GPU_FAMILIES]);
-  const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-  const families = read('workers/site/src/browser-family.ts');
+  const device = errorNoteSchema.shape.device.shape;
+  for (const [field, list] of [
+    ['pixelRatio', values.PIXEL_RATIOS],
+    ['pointer', values.POINTERS],
+    ['memory', values.MEMORIES],
+  ])
+    assert.deepEqual([...device[field].options].sort(), [...list].sort(), field);
+  // Read as text: the Worker keeps its two lists to itself, and calling it cannot tell every name.
+  const families = readFileSync(
+    new URL('../../workers/site/src/browser-family.ts', import.meta.url),
+    'utf8',
+  );
   const named = (list) => {
     const block = families.split(`const ${list}: readonly Family[] = [`)[1].split('\n];')[0];
     return [
@@ -173,14 +188,4 @@ test("the fixed values are the page's and the Worker's own", () => {
   };
   assert.deepEqual(values.BROWSERS, named('BROWSERS'));
   assert.deepEqual(values.SYSTEMS, named('SYSTEMS'));
-  const schema = read('src/shared/lib/error-report-schema.ts');
-  for (const [field, list] of [
-    ['pixelRatio', values.PIXEL_RATIOS],
-    ['pointer', values.POINTERS],
-    ['memory', values.MEMORIES],
-  ])
-    assert.ok(
-      schema.includes(`${field}: z.enum([${list.map((v) => `'${v}'`).join(', ')}])`),
-      field,
-    );
 });
