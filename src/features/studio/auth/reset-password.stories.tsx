@@ -31,7 +31,7 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { onDone: fn() },
+  args: { accountId: 'editor-1', onDone: fn() },
 } satisfies Meta<typeof ResetPassword>;
 
 export default meta;

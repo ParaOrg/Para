@@ -19,7 +19,7 @@ export function AccountDialogs({ session, auth, recovery }: AccountDialogsProps)
     <AuthDialogs
       signingIn={isSigningIn}
       onSignInDismiss={closeAccountDialog}
-      resetting={isResetting}
+      resettingFor={isResetting ? recovery.accountId : null}
       isInvite={recovery.isInvite}
       onResetDone={recovery.done}
       changingPasswordFor={
