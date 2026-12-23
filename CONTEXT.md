@@ -115,8 +115,23 @@ _Avoid_: route name, label
 **Hotspot**:
 One drawn box on the ground where something about jeeps happens: a terminal
 or a hintuan. A hotspot has a name (what is written there) and may have an
-informal name (what people say).
+informal name (what people say). It may say its bound.
 _Avoid_: stop, box, area, polygon
+
+**Bound** (of a box):
+The one way of travel a hotspot's box serves: Northbound, Southbound,
+Eastbound or Westbound. A direction going the other way as it passes skips the
+box. Optional; most boxes have none and serve every direction that passes.
+Never on a train's or the ferry's station, which serves both ways.
+[ADR 0021](docs/adr/0021-a-box-can-say-its-bound-and-a-station-marks-its-entrances.md)
+_Avoid_: direction (a direction is one of a route's two ways)
+
+**Entry point** (of a station):
+Where people enter a train's or the ferry's station, marked by an editor with
+the bound it serves, or Both. It belongs to the station, not to a route. The
+studio says Entry point, the public map **Entrance**. Planned, decided
+2026-12-22, not built (ADR 0021).
+_Avoid_: gate, exit, access point
 
 **Terminal**:
 A kind of hotspot: where a route's jeeps are based, stage and wait. A place
@@ -207,19 +222,24 @@ Of the hintuans its line passes or runs beside, a direction lists those its
 route stops at. A road route — a jeep, a bus, a UV Express — stops at every
 hintuan it passes, a train's or the EDSA Carousel's station too: a bus down
 Taft beside LRT-1 lists Quirino, Vito Cruz and Gil Puyat, each row read by
-the station's own name; and at a hintuan it runs beside. Never a ferry's
-station: it is on the river, not the road. A line — a train, the ferry, the
-EDSA Carousel — stops only at its own line's stations, never at the road
-hintuans under its track, along its river or its busway. The timeline, the
+the station's own name; and at a hintuan it runs beside. A box with a bound is
+skipped by a direction going the other way, unless it is the direction's own
+start or end. Never a ferry's station: it is on the river, not the road. A
+line — a train, the ferry, the EDSA Carousel — stops only at its own line's
+stations, never at the road hintuans under its track, along its river or its
+busway. The timeline, the
 links, a ride's start and end and the green stretch all follow it. A station
-has no babaan side until the owner designs one. [ADR 0010](docs/adr/0010-road-routes-list-the-stations-they-pass.md)
+has no babaan side until the owner designs one; its entry points say which
+entrance serves which bound. [ADR 0010](docs/adr/0010-road-routes-list-the-stations-they-pass.md)
 
 **Babaan side** (of a direction at a hintuan):
 The right-hand side of the road in the direction's travel, papunta and
 balikan alike. A box drawn across both sides of the road serves both
-directions; each uses the half on its own right. No second box, and nothing
-to record per direction — the side follows from which way the line runs.
-_Avoid_: east side, north side (compass sides change with the road)
+directions; each uses the half on its own right. No second box is needed, and
+nothing is recorded per direction — the side follows from which way the line
+runs. Where an editor draws one box for each side, each may say its bound.
+_Avoid_: east side, north side (compass sides change with the road; a box's
+**bound** is the way of travel, not a side)
 
 **Timeline**:
 A direction as its string of places in travel order: where it leaves from,
@@ -434,7 +454,16 @@ on staging and `main`; OpenFreeMap wherever none is set. See
 **Map Style card**:
 The card the layers button opens under it, at the map's top-right corner: a
 picture of each map design with its name, the one shown ringed. A pick
-switches the map behind it; ✕, Escape or a tap outside closes it.
+switches the map behind it; ✕, Escape or a tap outside closes it. On the
+public map its last row, Map data sources, opens the map's credits.
+
+**Map's credits**:
+Who the map comes from, as the licences ask: © OpenStreetMap contributors,
+© OpenMapTiles, © Para contributors and the rest, kept in one place
+(`map-attribution.ts`). The public map opens with them in one line in its
+bottom corner, which fades after five seconds or as the commuter moves the
+map; the Map Data Source sheet lists them whole, with their links, from the
+Map Style card there and from the ⓘ in the studio and on the contributor page.
 
 **Published map**:
 The set of files the public map reads, rebuilt nightly from the studio's
@@ -470,7 +499,7 @@ One recording on the contributor page, from tapping Start to tapping Save, as
 it reaches the studio: its points (about one a second), its hintos and gaps, and what the
 contributor typed: a start point name, an end point name, a description, what
 was ridden. Never public.
-_Avoid_: trip and ride (both taken), ikot (said of a contribution it would be wrong: Ikot is the word shown for a loop, a route; see Loop), biyahe, session, track, trace
+_Avoid_: trip and ride (both taken; but one still being recorded is a ride: "Recording · 12:04"), ikot (said of a contribution it would be wrong: Ikot is the word shown for a loop, a route; see Loop), biyahe, session, track, trace
 
 **Lakad** / **Sakay**:
 The two modes a contribution is recorded in: on foot (Lakad, `walk` in code),

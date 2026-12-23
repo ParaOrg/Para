@@ -1,11 +1,19 @@
 import type { ReactNode, Ref } from 'react';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
+import type { SheetShape } from '@/shared/ui/sheet-gesture';
 
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
 import { TripDetail, type TripDetailProps } from './trip-detail';
 import { TripEndsCard } from './trip-ends-card';
-import { TripMoreRoutes, type OtherRoute } from './trip-more-routes';
+
+/** How a page wants the trip's sheet; the studio leaves it as the route list's. */
+export interface TripSheet {
+  /** Its Low and full height, where they are not the route list's (ROUTE_SHEET_SHAPE). */
+  shape: SheetShape;
+  /** Whether a pull down from Low closes it (BottomSheet's). */
+  closesOnPull: boolean;
+}
 
 type Props = TripDetailProps & {
   onSwitch: () => void; // ⇅ on the ends card: the same route the other way, unless not `switchable`.
@@ -18,23 +26,21 @@ type Props = TripDetailProps & {
   label?: string;
   /** A loop's name, for its ends card (TripEndsCard); absent on any other trip. */
   loopName?: string;
-  /** Escape and a pull down from Low, as for any sheet. It has no ✕ (Figma 4831:51289): the map tapped takes it away. */
+  /** Escape, and a pull down from Low where that closes it. It has no ✕ (Figma 4831:51289). */
   onClose: () => void;
+  sheet?: TripSheet;
   /** The dock the card sits in, for the map to glide clear of it. */
   dockRef?: Ref<HTMLDivElement>;
   /** Its height, shared with the list or card it was opened from (BottomSheet). */
   height?: SheetHeight;
-  /** The other routes out of where this trip starts, behind "View N more destinations" at the top. Empty or omitted, none. */
-  otherRoutes?: readonly OtherRoute[];
-  /** A row tapped: that route's trip in this one's place. */
-  onOtherRoute?: (id: string) => void;
   /** Last: what only the studio shows — its facts and its Edit, Extend and Delete. */
   children?: ReactNode;
 };
 
 /**
- * One direction as a trip (RouteDetail, 4796:30411) on its sheet: its ends (TripEndsCard), "View N more destinations" under them (TripMoreRoutes) when other
- * routes leave from where it starts, then its body (TripDetail): what it rides, its tiles, its stops.
+ * One direction as a trip (RouteDetail, 4796:30411) on its sheet: its ends (TripEndsCard) on a band
+ * at the top, then its body (TripDetail), fetched on its own: "View N more destinations" when other
+ * routes leave from where it starts, what it rides, its tiles, its stops.
  */
 export function TimelineRouteDetailCard({
   onSwitch,
@@ -44,10 +50,9 @@ export function TimelineRouteDetailCard({
   label,
   loopName,
   onClose,
+  sheet,
   dockRef,
   height,
-  otherRoutes = [],
-  onOtherRoute,
   children,
   ...detail
 }: Props) {
@@ -62,15 +67,16 @@ export function TimelineRouteDetailCard({
       onClose={onClose}
       // Docked the map's whole height on the left on a wide screen, as the list is (Figma 4796:33161).
       floats="dock"
-      shape={ROUTE_SHEET_SHAPE}
+      shape={sheet?.shape ?? ROUTE_SHEET_SHAPE}
+      closesOnPull={sheet?.closesOnPull}
       // No notch drawn, as Figma draws none (4885:42925); the handle stays for the keyboard.
       handle="hidden"
       header={null}
     >
       {/* The trip's name as its heading, over the cards' own, for a screen reader; nothing is drawn. */}
       <h2 className="sr-only">{name}</h2>
-      <TripMoreRoutes
-        ends={
+      <div className="isolate flex w-full flex-col items-center">
+        <div className="relative z-2 w-full bg-bg-surface px-3 pt-3">
           <TripEndsCard
             routeOrigin={routeOrigin}
             routeDirection={routeDirection}
@@ -80,13 +86,9 @@ export function TimelineRouteDetailCard({
             isSwitchable={switchable}
             onSwitch={onSwitch}
           />
-        }
-        from={routeOrigin}
-        routes={onOtherRoute ? otherRoutes : []}
-        onRoute={(id) => onOtherRoute?.(id)}
-      >
+        </div>
         <TripDetail {...detail} via={via} />
-      </TripMoreRoutes>
+      </div>
       {children}
     </BottomSheet>
   );

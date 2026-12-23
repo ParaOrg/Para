@@ -27,3 +27,15 @@ contribution and a stand-in for the studio's Supabase client.
 Name a new file `<what it checks>-test.mjs`, or `npm run test:unit` will not
 find it. The `.test.ts` suffix is reserved for tests kept beside their code,
 if those are ever adopted (`.claude/CLAUDE.md`, "Naming conventions").
+
+## When to add a test
+
+- Test a rule someone could break: a fare, a distance, what is kept, what is refused. Don't test that a library works or that a constant equals itself.
+- Add the case to the file that already covers the subject. Make a new file only for a new subject.
+- A bug fix adds one case that fails without the fix.
+- Use small made-up data. The published map is checked as a whole once, in the map data test, and by the publish itself.
+- Write out the expected value. Don't paste the old version of a function to compare with; compare while you work, then leave the copy out of the commit.
+- Don't match app source with a regex. Call the code, or leave it to a browser suite.
+- Don't sleep or measure speed. Use `mock.timers`.
+- Title a test by its rule, not by the ticket, step or date it came from.
+- When a feature goes, its tests go in the same pull request.

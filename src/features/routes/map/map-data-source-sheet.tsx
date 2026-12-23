@@ -37,7 +37,7 @@ const SINK_GIVE_UP_MS = 1000;
  * BottomSheetConfiguration, "Map Data Source", over the map dimmed in Background/surface-transparent.
  * Each row is a link out, in a new tab; a page may put a row of its own above them (`children`), as
  * the public map puts What's new. It holds the keyboard while open, as a dialog does: focus goes
- * into it, Tab goes round inside it, and focus goes back to the ⓘ when it closes. It slides up from
+ * into it, Tab goes round inside it, and focus goes back to what opened it when it closes. It slides up from
  * below the screen as it opens and back down as it closes (map-data-source-sheet.css).
  */
 export function MapDataSourceSheet({

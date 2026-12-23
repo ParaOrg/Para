@@ -54,7 +54,8 @@ export function useSharedHeight({ trip, place, choosing, lineTaps }: Open) {
     height,
     setIdle,
     openTripFromList: () => {
-      setListSnap(snap);
+      // Picked on a place's card that a list waits behind: the height kept is the list's still.
+      setListSnap((kept) => (place && choosing ? (kept ?? snap) : snap));
       setSnap(TRIP_OPENS_AT);
     },
   };

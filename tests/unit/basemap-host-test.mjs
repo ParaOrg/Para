@@ -126,10 +126,11 @@ test("the preconnect follows the host and index.html names OpenFreeMap's", () =>
   assert.equal(own.replace(link(OWN), link(OPENFREEMAP_HOST)), html, 'nothing else changes');
 });
 
-test('the credits keep OpenStreetMap whoever serves the tiles, and OpenMapTiles with ours', () => {
+test('the credits keep OpenStreetMap whoever serves the tiles, and OpenMapTiles too', () => {
   const ofm = mapAttribution(OPENFREEMAP_HOST);
   assert.match(ofm, />© OpenStreetMap contributors<\/a>/);
   assert.match(ofm, />OpenFreeMap</);
+  assert.match(ofm, />© OpenMapTiles</);
   const own = mapAttribution(OWN);
   assert.match(own, />© OpenStreetMap contributors<\/a>/);
   assert.match(own, /© OpenMapTiles/);
