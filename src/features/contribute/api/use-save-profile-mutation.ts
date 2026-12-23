@@ -1,9 +1,16 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { saveProfile } from './sign-up';
+import { accountShown } from './account-shown';
+import { saveProfile, type ProfileInput } from './sign-up';
 import { useSessionWriter } from './use-session-writer';
 
 export function useSaveProfileMutation() {
   const write = useSessionWriter();
-  return useMutation({ mutationFn: saveProfile, onSuccess: write, networkMode: 'always' });
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (fields: ProfileInput) =>
+      saveProfile(accountShown(queryClient)?.id ?? null, fields),
+    onSuccess: write,
+    networkMode: 'always',
+  });
 }

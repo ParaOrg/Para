@@ -3,10 +3,9 @@ import { useState } from 'react';
 
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 
-import { messageOf } from './account-message';
+import { ACCOUNT_MESSAGES, messageOf } from './account-message';
 import { AccountSettingsScreen } from './account-settings-screen';
 import { accountKeys } from '../api/account-keys';
-import { ACCOUNT_MESSAGES } from '../api/account-problem';
 import { useAccountQuery } from '../api/use-account-query';
 import { useProfileQuery } from '../api/use-profile-query';
 import { useUpdateProfileMutation } from '../api/use-update-profile-mutation';

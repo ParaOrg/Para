@@ -47,6 +47,8 @@ test('another account’s recordings on this phone stay: only the deleted accoun
     { ...recording('mine'), owner: ME },
     { ...recording('theirs-unsent'), owner: SOMEONE },
     { ...recording('theirs-sent', { state: 'uploaded', at: 1, by: SOMEONE }), owner: SOMEONE },
+    // No owner written yet, but made when only an account could send: `by` is that account.
+    { ...recording('sent-by-them', { state: 'uploaded', at: 1, by: SOMEONE }), consentVersion: 4 },
   ];
   assert.deepEqual(
     recordingsToForget(recordings, ME).map((r) => r.id),

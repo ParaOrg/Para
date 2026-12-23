@@ -15,6 +15,7 @@ import {
   AccountError,
   accountProblemOf,
 } from '../../src/features/contribute/api/account-problem.ts';
+import { currentSession } from '../../src/features/contribute/api/account-session.ts';
 import { callRpc } from '../../src/features/contribute/api/call-rpc.ts';
 import { CLAIM_TOKEN_KEY } from '../../src/features/contribute/api/claim-token.ts';
 import { setContributeClient } from '../../src/features/contribute/api/contribute-client.ts';
@@ -37,19 +38,24 @@ import {
 // A stand-in for the contributor page's Supabase client, for checks of the database functions it
 // calls (src/features/contribute/api/call-rpc.ts and its callers). `rpc(name, args)` answers with
 // `answer(call)`, a { data, error, status } as supabase-js gives, and like supabase-js's builder
-// it is awaited directly or after `.abortSignal(signal)`. Every call is kept in `calls` as
-// { name, args, signal }. `session` is what auth.getSession() answers; signOut always succeeds.
+// it is awaited directly or after `.abortSignal(signal)` or `.setHeader(name, value)`. Every call
+// is kept in `calls` as { name, args, signal, as }, `as` the Authorization sent. `session` is what auth.getSession() answers; signOut always succeeds.
 function stubRpcClient(answer, { session = null } = {}) {
   const calls = [];
   const client = {
     calls,
     session,
     rpc(name, args) {
-      const call = { name, args, signal: undefined };
+      const call = { name, args, signal: undefined, as: undefined };
       calls.push(call);
       const builder = {
         abortSignal(signal) {
           call.signal = signal;
+          return builder;
+        },
+        setHeader(header, value) {
+          assert.equal(header, 'Authorization');
+          call.as = value;
           return builder;
         },
         then(resolve, reject) {
@@ -132,14 +138,21 @@ test('a refusal is a failure with its status, code and message', async () => {
   });
 });
 
-test('the arguments go to the function, and a signal only when one is given', async () => {
+test('the arguments go to the function, and a signal and a token only when given', async () => {
   const client = stubRpcClient(() => answered(null));
   const controller = new AbortController();
   await callRpc(client, 'set_profile', { name: 'Ana', phone: '+639171234567' });
-  await callRpc(client, 'get_profile', undefined, controller.signal);
+  await callRpc(client, 'get_profile', undefined, { signal: controller.signal });
+  await callRpc(client, 'get_profile', undefined, { accessToken: 'ana' });
   assert.deepEqual(client.calls, [
-    { name: 'set_profile', args: { name: 'Ana', phone: '+639171234567' }, signal: undefined },
-    { name: 'get_profile', args: undefined, signal: controller.signal },
+    {
+      name: 'set_profile',
+      args: { name: 'Ana', phone: '+639171234567' },
+      signal: undefined,
+      as: undefined,
+    },
+    { name: 'get_profile', args: undefined, signal: controller.signal, as: undefined },
+    { name: 'get_profile', args: undefined, signal: undefined, as: 'Bearer ana' },
   ]);
 });
 
@@ -206,8 +219,13 @@ test('both Auth sorters read no answer as offline and any other answer as not-ac
 
 const ACCOUNT_ID = 'cccccccc-0000-4000-8000-000000000001';
 const TOKEN = '00000000-0000-4000-8000-000000000001';
-const ACCOUNT_SESSION = { user: { id: ACCOUNT_ID, email: 'ana@example.com', is_anonymous: false } };
+const OTHER_ID = 'cccccccc-0000-4000-8000-000000000002';
+const ACCOUNT_SESSION = {
+  access_token: 'ana',
+  user: { id: ACCOUNT_ID, email: 'ana@example.com', is_anonymous: false },
+};
 const ANONYMOUS_SESSION = {
+  access_token: 'anonymous',
   user: { id: 'aaaaaaaa-0000-4000-8000-000000000002', is_anonymous: true },
 };
 
@@ -389,7 +407,7 @@ describe('every error a caller sees, word for word', () => {
     const { value } = await whenAnswered(answered(3), () => finishPendingClaim(client));
     assert.equal(value, 3);
     assert.deepEqual(client.calls, [
-      { name: 'finish_claim', args: { token: TOKEN }, signal: undefined },
+      { name: 'finish_claim', args: { token: TOKEN }, signal: undefined, as: 'Bearer ana' },
     ]);
     assert.equal(stored.get(CLAIM_TOKEN_KEY), undefined);
   });
@@ -424,7 +442,7 @@ describe('every error a caller sees, word for word', () => {
 
   test('set_profile: no answer is offline', async () => {
     const { error, warns } = await whenAnswered(noAnswer('TypeError: Failed to fetch'), () =>
-      saveProfile(PROFILE),
+      saveProfile(ACCOUNT_ID, PROFILE),
     );
     assertError(error, AccountError, 'offline', 'TypeError: Failed to fetch');
     assert.deepEqual(warns, []);
@@ -432,21 +450,35 @@ describe('every error a caller sees, word for word', () => {
 
   test('set_profile: a refusal is profile-not-saved, and warned with its status', async () => {
     const { error, warns } = await whenAnswered(refused(400, '23514', 'bad phone'), () =>
-      saveProfile(PROFILE),
+      saveProfile(ACCOUNT_ID, PROFILE),
     );
     assertError(error, AccountError, 'profile-not-saved', 'bad phone');
     assert.deepEqual(warns, [['Para did not take the profile (HTTP 400):', 'bad phone']]);
   });
 
   test('set_profile: the name and number go to the function', async () => {
-    const { value } = await whenAnswered(answered(null), () => saveProfile(PROFILE));
-    assert.deepEqual(client.calls, [{ name: 'set_profile', args: PROFILE, signal: undefined }]);
+    const { value } = await whenAnswered(answered(null), () => saveProfile(ACCOUNT_ID, PROFILE));
+    assert.deepEqual(client.calls, [
+      { name: 'set_profile', args: PROFILE, signal: undefined, as: 'Bearer ana' },
+    ]);
     assert.deepEqual(value, { id: ACCOUNT_ID, email: 'ana@example.com', hasProfile: true });
   });
 
   // delete_my_account.
 
-  const deleteAll = () => deleteAccount();
+  const deleteAll = () => deleteAccount(ACCOUNT_ID);
+
+  test('what is done in one person’s name is not asked for with another signed in', async () => {
+    for (const run of [
+      () => saveProfile(OTHER_ID, PROFILE),
+      () => saveProfile(null, PROFILE),
+      () => deleteAccount(OTHER_ID),
+    ]) {
+      const { error } = await whenAnswered(answered(null), run);
+      assert.equal(error?.problem, 'not-accepting');
+    }
+    assert.deepEqual(client.calls, []);
+  });
 
   test('delete_my_account: with no account signed in it is not asked', async () => {
     client.session = null;
@@ -461,6 +493,7 @@ describe('every error a caller sees, word for word', () => {
     assert.deepEqual(warns, []);
     // Always asked to keep the uploads: left out, the function's default deletes them.
     assert.deepEqual(client.calls[0].args, { delete_uploads: false });
+    assert.equal(client.calls[0].as, 'Bearer ana');
   });
 
   test('delete_my_account: 42501 and owns_map_rows are not-deletable, with no warning', async () => {
@@ -483,11 +516,10 @@ describe('every error a caller sees, word for word', () => {
   // save_contribution, through answerError.
 
   const PAYLOAD = { id: 'r1' };
+  const upload = async () => uploadContribution(await currentSession(), PAYLOAD);
 
   test('save_contribution: no answer is offline', async () => {
-    const { error, warns } = await whenAnswered(noAnswer('TypeError: Failed to fetch'), () =>
-      uploadContribution(PAYLOAD),
-    );
+    const { error, warns } = await whenAnswered(noAnswer('TypeError: Failed to fetch'), upload);
     assertError(error, UploadError, 'offline', 'TypeError: Failed to fetch');
     assert.deepEqual(warns, []);
   });
@@ -502,35 +534,34 @@ describe('every error a caller sees, word for word', () => {
       [refused(400, '22023', 'bad value'), 'refused'],
     ];
     for (const [answer, problem] of cases) {
-      const { error, warns } = await whenAnswered(answer, () => uploadContribution(PAYLOAD));
+      const { error, warns } = await whenAnswered(answer, upload);
       assertError(error, UploadError, problem, answer.error.message);
       assert.deepEqual(warns, []);
     }
   });
 
   test('save_contribution: a refusal the page does not know is not-accepting, warned', async () => {
-    const { error, warns } = await whenAnswered(refused(500, 'XX000', 'boom'), () =>
-      uploadContribution(PAYLOAD),
-    );
+    const { error, warns } = await whenAnswered(refused(500, 'XX000', 'boom'), upload);
     assertError(error, UploadError, 'not-accepting', 'boom');
     assert.deepEqual(warns, [['Para did not accept the request (HTTP 500):', 'boom']]);
   });
 
   test('save_contribution: an answer it does not know is not-accepting, warned with it', async () => {
-    const { error, warns } = await whenAnswered(answered('maybe'), () =>
-      uploadContribution(PAYLOAD),
-    );
+    const { error, warns } = await whenAnswered(answered('maybe'), upload);
     assertError(error, UploadError, 'not-accepting', 'Unexpected answer: maybe');
     assert.deepEqual(warns, [['Para gave an unexpected answer to an upload:', 'maybe']]);
   });
 
   test('save_contribution: the recording goes to the function, and its answer comes back', async () => {
-    const { value } = await whenAnswered(answered('already saved'), () =>
-      uploadContribution(PAYLOAD),
-    );
+    const { value } = await whenAnswered(answered('already saved'), upload);
     assert.equal(value, 'already saved');
     assert.deepEqual(client.calls, [
-      { name: 'save_contribution', args: { recording: PAYLOAD }, signal: undefined },
+      {
+        name: 'save_contribution',
+        args: { recording: PAYLOAD },
+        signal: undefined,
+        as: 'Bearer ana',
+      },
     ]);
   });
 });

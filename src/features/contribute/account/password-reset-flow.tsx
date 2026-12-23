@@ -2,13 +2,13 @@ import { useState } from 'react';
 
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 
-import { messageOf } from './account-message';
+import { ACCOUNT_MESSAGES, messageOf } from './account-message';
 import { ForgotPasswordScreen } from './forgot-password-screen';
 import { NewPasswordScreen } from './new-password-screen';
 import type { Captcha } from './use-captcha';
 import { VerifyCodeScreen } from './verify-code-screen';
 import type { Account } from '../api/account';
-import { ACCOUNT_MESSAGES, AccountError } from '../api/account-problem';
+import { AccountError } from '../api/account-problem';
 import { useRequestPasswordCodeMutation } from '../api/use-request-password-code-mutation';
 import { useSessionWriter } from '../api/use-session-writer';
 import { useSetNewPasswordMutation } from '../api/use-set-new-password-mutation';

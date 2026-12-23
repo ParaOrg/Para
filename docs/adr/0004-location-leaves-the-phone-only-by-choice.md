@@ -26,7 +26,8 @@ choices, to sell or license and to train machine learning. Its words are in
 A ride belongs to the account it was begun under, kept with it on the phone:
 it is sent, counted and shown for that account alone, and another account on
 the same phone is told only how many wait. A ride from before owners were kept
-goes to the account signed in, under version 4 at most.
+is the account's that sent it, where the phone can tell, else the first account's
+signed in, under version 4 at most.
 The phone is known by an anonymous identity, never a name.
 *(Superseded in part on 2026-10-24: a contribution now belongs to its
 contributor's account, and editors see the account's name. Email and number

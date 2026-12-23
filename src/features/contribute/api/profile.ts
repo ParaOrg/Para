@@ -22,7 +22,7 @@ export async function fetchStoredProfile(
   client: ContributeClient,
   signal?: AbortSignal,
 ): Promise<StoredProfile> {
-  const result = await callRpc(client, 'get_profile', undefined, signal);
+  const result = await callRpc(client, 'get_profile', undefined, { signal });
   if (result.kind === 'failure') {
     if (result.isOffline) throw new AccountError('offline', result.message);
     console.warn(`Para did not give the profile (HTTP ${result.status}):`, result.message);

@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
+import { ANOTHERS_RIDE_PROBLEM } from './notices/recorder-problems';
 import type { RecordingState } from './recorder/recording-state';
 import { useAnothersRide } from './recorder/use-anothers-ride';
 import { isAnothersRide } from './storage/ride-owner';
@@ -13,7 +14,8 @@ interface OwnRides {
 
 /** What of the recorder is `accountId`'s, on a phone that may hold another account's rides too. */
 export function useOwnRides(recording: RecordingState, accountId: string | null): OwnRides {
-  const isAnothersInHand = useAnothersRide(recording, accountId);
+  const anothers = useAnothersRide(recording, accountId);
+  const [startsRefused, setStartsRefused] = useState(0);
   const { saved: all, lastSaved } = recording;
   // Kept while neither changes: a new list is what has the uploads look again.
   const saved = useMemo(
@@ -25,13 +27,23 @@ export function useOwnRides(recording: RecordingState, accountId: string | null)
     saved,
     lastSaved: isAnothersRide(lastSaved, accountId) ? null : lastSaved,
   };
+  const othersWaitingCount = all.filter(
+    (ride) => ride.upload === undefined && isAnothersRide(ride, accountId),
+  ).length;
+  if (anothers === 'none') return { recording: own, othersWaitingCount };
+  // Nothing in hand, and no ride of one's own until it is put away. One the phone will not save
+  // holds up Start alone: History, Account and Logout are open.
+  const without = { ...own, current: null, fixes: [], kept: [], figures: null };
   return {
-    // Nothing in hand, and not ready for a ride of one's own until it is put away.
-    recording: isAnothersInHand
-      ? { ...own, phase: 'loading', current: null, fixes: [], kept: [], figures: null }
-      : own,
-    othersWaitingCount: all.filter(
-      (ride) => ride.upload === undefined && isAnothersRide(ride, accountId),
-    ).length,
+    recording:
+      anothers === 'leaving'
+        ? { ...without, phase: 'loading' }
+        : {
+            ...without,
+            phase: 'ready',
+            problem: { ...ANOTHERS_RIDE_PROBLEM, timesAsked: startsRefused },
+            start: () => setStartsRefused((times) => times + 1),
+          },
+    othersWaitingCount,
   };
 }

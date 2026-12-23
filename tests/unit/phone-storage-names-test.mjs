@@ -20,6 +20,7 @@ const NAMES = {
   ],
   'contribute/storage/hidden-rides.ts': ["'para-hidden-rides'"],
   'contribute/storage/saved-recordings-channel.ts': ["'para-saved-recordings'"],
+  'contribute/storage/rides-claim.ts': ["'para.contribute.rides-claim'"],
   'contribute/recorder/recorder-lock.ts': ["'para-recorder'"],
   'contribute/api/contribute-client.ts': ["'para.contributor-auth'"],
   'contribute/api/account.ts': ["'para.contributor-profile'"],

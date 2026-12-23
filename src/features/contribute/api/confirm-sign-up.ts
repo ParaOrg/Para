@@ -44,9 +44,9 @@ async function isConfirmed(client: ContributeClient, email: string): Promise<boo
 async function finish(client: ContributeClient, pending: PendingSignUp): Promise<Account> {
   const { password, name, phone } = pending;
   if (password !== undefined) await setSignUpPassword(client, password);
-  if (name !== undefined && phone !== undefined)
-    return await completeAccount(client, { name, phone });
-  return { ...(await signedInAccount(client)), hasProfile: false };
+  const account = await signedInAccount(client);
+  if (name === undefined || phone === undefined) return { ...account, hasProfile: false };
+  return await completeAccount(client, account.id, { name, phone });
 }
 
 /**

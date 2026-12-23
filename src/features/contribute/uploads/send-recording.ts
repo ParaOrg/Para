@@ -1,7 +1,8 @@
 import { packRecording } from './packing/pack-recording';
 import { FAILED, problemOfError } from './upload-failures';
 import type { UploadStatus } from './upload-state';
-import { currentIdentity, uploadContribution } from '../api/contribution-requests';
+import { currentSession } from '../api/account-session';
+import { uploadContribution } from '../api/contribution-requests';
 import { UploadError } from '../api/upload-problem';
 import { sentConsentVersion } from '../consent/consent-version';
 import { fixOfRow } from '../recorder/recording-fixes';
@@ -18,7 +19,7 @@ export interface SendRecordingEvents {
 /**
  * Sends one recording to Para, whole, and says where its upload then stands. It goes under its own
  * account or not at all: who is signed in is asked just before it leaves, since another tab may
- * have signed in someone else since the page last heard.
+ * have signed in someone else since the page last heard, and it leaves with that session's token.
  */
 export async function sendRecording(
   recording: Recording,
@@ -34,13 +35,13 @@ export async function sendRecording(
       Date.now(),
     );
     if (!packed.ok) return { state: 'failed', ...FAILED[packed.reason] };
-    const by = await currentIdentity();
-    if (by === null || by !== recording.owner) {
+    const session = await currentSession();
+    if (!session || session.accountId !== recording.owner) {
       onOwnerGone();
       return { state: 'waiting' };
     }
-    await uploadContribution(packed.payload);
-    const mark = { state: 'uploaded', at: Date.now(), by } as const;
+    await uploadContribution(session, packed.payload);
+    const mark = { state: 'uploaded', at: Date.now(), by: session.accountId } as const;
     // The answer arrived; if keeping the mark fails, the next send answers 'already saved'.
     await updateRecording(recording.id, (stored) => ({ ...stored, upload: mark }));
     return mark;

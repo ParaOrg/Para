@@ -29,12 +29,12 @@ export function useUploadsStillThere({
     if (!shouldAsk) return;
     let isCurrent = true;
     const settle = async () => {
-      const { currentIdentity, uploadsStillThere } = await loadContributionRequests();
-      const id = await currentIdentity();
-      if (!isCurrent || !id) return;
+      const { uploadsStillThere } = await loadContributionRequests();
       const there = await uploadsStillThere();
+      if (!isCurrent || !there) return;
       for (const recording of savedRef.current) {
-        if (!isGoneFromPara(recording, id, there) || isBusy(recording.id)) continue;
+        if (!isGoneFromPara(recording, there.accountId, there.ids) || isBusy(recording.id))
+          continue;
         await updateRecording(recording.id, (stored) => ({
           ...stored,
           upload: { state: 'removed', at: Date.now(), byEditor: true },

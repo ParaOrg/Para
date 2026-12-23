@@ -1,9 +1,8 @@
 import * as z from 'zod/mini';
 
-import { accountClient } from './account-client';
 import { AccountError } from './account-problem';
+import type { AccountSession } from './account-session';
 import { callRpc } from './call-rpc';
-import type { ContributeClient } from './contribute-client';
 import type { ConsentChoices } from '../consent/agreement';
 import type { ConsentRecord } from '../consent/consent-rules';
 
@@ -38,23 +37,9 @@ function noRecord(status: number, message: string): AccountError {
   return new AccountError('not-accepting', message);
 }
 
-/**
- * The client, once it is known to speak for `accountId`: another tab may have signed in to another
- * account since, and one person's yes must never be recorded as another's. Throws AccountError.
- */
-export async function clientOf(accountId: string): Promise<ContributeClient> {
-  const client = await accountClient();
-  const { data } = await client.auth.getSession();
-  if (data.session?.user.id !== accountId) {
-    throw new AccountError('not-accepting', 'Another account is signed in now.');
-  }
-  return client;
-}
-
 /** The account's answer as Para holds it, or null when it was never asked. Throws AccountError. */
 export async function fetchConsentRecord(
-  client: ContributeClient,
-  accountId: string,
+  { client, accountId, accessToken }: AccountSession,
   signal: AbortSignal,
 ): Promise<ConsentRecord | null> {
   const { data, error, status } = await client
@@ -63,6 +48,7 @@ export async function fetchConsentRecord(
     .eq('contributor_id', accountId)
     .order('id', { ascending: false })
     .limit(1)
+    .setHeader('Authorization', `Bearer ${accessToken}`)
     .abortSignal(signal);
   if (error) throw noRecord(status, error.message);
   const rows = z.array(recordRowSchema).safeParse(data);
@@ -72,13 +58,12 @@ export async function fetchConsentRecord(
 }
 
 /**
- * Records that the signed-in account is 18 or older and agrees to the text `version`. Para answers
+ * Records that the session's account is 18 or older and agrees to the text `version`. Para answers
  * with the record as it then stands: agreed to already, it takes a no from `choices` but no yes.
  * `isAgain` agrees after a withdrawal. Throws AccountError.
  */
 export async function giveConsent(
-  client: ContributeClient,
-  accountId: string,
+  { client, accountId, accessToken }: AccountSession,
   version: number,
   choices: ConsentChoices,
   isAgain: boolean,
@@ -91,7 +76,7 @@ export async function giveConsent(
     may_train: choices.mayTrain,
     agree_again: isAgain,
   };
-  const result = await callRpc(client, 'give_consent', asked, signal);
+  const result = await callRpc(client, 'give_consent', asked, { signal, accessToken });
   if (result.kind === 'failure') throw noRecord(result.status, result.message);
   const row = recordRowSchema.safeParse(result.data);
   if (!row.success || row.data.contributor_id !== accountId) {

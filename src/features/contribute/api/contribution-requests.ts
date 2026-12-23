@@ -1,36 +1,27 @@
 import * as z from 'zod/mini';
 
+import { currentSession, type AccountSession } from './account-session';
 import { callRpc } from './call-rpc';
 import type { ContributionPayload } from './contribution-payload-schema';
-import { requireClient } from './require-client';
 import { answerError } from './upload-contribution';
-import { UploadError, signInProblemOf } from './upload-problem';
+import { UploadError } from './upload-problem';
 
 const saveAnswerSchema = z.enum(['saved', 'already saved']);
 
 /**
- * The phone's identity now, or null when no one is signed in. A session that could not be renewed
- * for want of signal (an expired token, offline) is no answer, not no session: that throws as
- * offline, so a send waits for the signal rather than saying the account is signed out.
- */
-export async function currentIdentity(): Promise<string | null> {
-  const client = await requireClient();
-  const { data, error } = await client.auth.getSession();
-  if (error && signInProblemOf(error) === 'offline') {
-    throw new UploadError('offline', `The session could not be renewed: ${error.message}`);
-  }
-  return data.session?.user.id ?? null;
-}
-
-/**
- * Sends one recording. Safe to repeat: the database keys it by the id the phone
+ * Sends one recording as the session's account. Safe to repeat: the database keys it by the id the phone
  * made, so a resend answers 'already saved' and stores nothing twice.
  */
 export async function uploadContribution(
+  { client, accessToken }: AccountSession,
   payload: ContributionPayload,
 ): Promise<'saved' | 'already saved'> {
-  const client = await requireClient();
-  const result = await callRpc(client, 'save_contribution', { recording: payload });
+  const result = await callRpc(
+    client,
+    'save_contribution',
+    { recording: payload },
+    { accessToken },
+  );
   if (result.kind === 'failure') throw answerError(result, result.status);
   const answer = saveAnswerSchema.safeParse(result.data);
   if (!answer.success) {
@@ -40,15 +31,25 @@ export async function uploadContribution(
   return answer.data;
 }
 
-/** The ids of this phone's own uploads still in Para; row security answers no one else's. */
-export async function uploadsStillThere(): Promise<Set<string>> {
-  const client = await requireClient();
-  const { data, error, status } = await client.from('contribution').select('id');
+/** What Para still holds of one account's uploads. */
+export interface UploadsThere {
+  accountId: string;
+  ids: ReadonlySet<string>;
+}
+
+/**
+ * The uploads of the account signed in that Para still holds, or null with no one signed in; row
+ * security answers no one else's.
+ */
+export async function uploadsStillThere(): Promise<UploadsThere | null> {
+  const session = await currentSession();
+  if (!session) return null;
+  const { client, accountId, accessToken } = session;
+  const { data, error, status } = await client
+    .from('contribution')
+    .select('id')
+    .setHeader('Authorization', `Bearer ${accessToken}`);
   if (error) throw answerError(error, status);
-  return new Set(
-    z
-      .array(z.object({ id: z.string() }))
-      .parse(data)
-      .map((row) => row.id),
-  );
+  const rows = z.array(z.object({ id: z.string() })).parse(data);
+  return { accountId, ids: new Set(rows.map((row) => row.id)) };
 }

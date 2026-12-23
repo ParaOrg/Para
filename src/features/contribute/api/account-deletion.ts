@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 
 import type { Recording } from '../storage/recording-schema';
+import { isRideOf } from '../storage/ride-owner';
 
 /** Its own key: the deletion this phone began, kept until the phone has forgotten the account. */
 export const DELETION_KEY = 'para.contributor-deletion';
@@ -64,16 +65,14 @@ export function nextDeletionStep(
 }
 
 /**
- * The recordings this phone forgets with a deleted account: every saved one, sent or not, whoever
- * sent it, so nothing of the account is left on the phone to show; one with no owner yet too, as it
- * was the account's to see. Another account's stay. Only saved recordings: one still recording,
+ * The recordings this phone forgets with a deleted account: every saved one, sent or not, so nothing
+ * of the account is left on the phone to show; one with no owner yet too, as it was the account's to
+ * see, unless another account sent it. Another account's stay. Only saved recordings: one still recording,
  * paused or on its form is the ride in hand, never deleted.
  */
 export function recordingsToForget(
   recordings: readonly Recording[],
   accountId: string,
 ): Recording[] {
-  return recordings.filter(
-    ({ status, owner = accountId }) => status === 'saved' && owner === accountId,
-  );
+  return recordings.filter((ride) => ride.status === 'saved' && isRideOf(ride, accountId));
 }

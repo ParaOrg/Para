@@ -33,18 +33,27 @@ export interface RpcFailure {
 
 export type RpcResult = RpcAnswer | RpcFailure;
 
+interface RpcOptions {
+  /** Calls the request off; then it fails as offline. */
+  signal?: AbortSignal;
+  /** Whose call it is (AccountSession); without it, whoever's session the phone holds as it goes. */
+  accessToken?: string;
+}
+
 /**
  * Calls one database function. Never throws for a refusal or a lost connection: each caller sorts
- * the failure by its own rules. `signal` calls the request off; then it fails as offline.
+ * the failure by its own rules.
  */
 export async function callRpc<TName extends RpcName>(
   client: ContributeClient,
   name: TName,
   args?: RpcArgs<TName>,
-  signal?: AbortSignal,
+  { signal, accessToken }: RpcOptions = {},
 ): Promise<RpcResult> {
-  const asked = client.rpc(name, args);
-  const { data, error, status } = await (signal ? asked.abortSignal(signal) : asked);
+  let asked = client.rpc(name, args);
+  if (accessToken) asked = asked.setHeader('Authorization', `Bearer ${accessToken}`);
+  if (signal) asked = asked.abortSignal(signal);
+  const { data, error, status } = await asked;
   if (!error) return { kind: 'answer', data };
   return {
     kind: 'failure',
