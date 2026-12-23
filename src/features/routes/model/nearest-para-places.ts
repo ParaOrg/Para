@@ -2,6 +2,7 @@ import { haversine, type LngLat } from '@/shared/utils/geo';
 
 import { hotspotLabel, type Hotspot } from './hotspots';
 import { oneRideBetween } from './one-ride-between';
+import { ONE_RIDE_REACH_M } from './one-ride-options';
 import type { OneRideIndex } from './one-ride-passes';
 import { placeKey } from './places';
 
@@ -28,7 +29,7 @@ const MAX_NEAREST = 3;
 /** A plan that found no ride: between `place` and `from`, leaving from the place once swapped. */
 interface NoRidePlan {
   place: PlanEnd;
-  from: Pick<PlanEnd, 'at' | 'hotspotId'>;
+  from: LngLat;
   isFromPlace: boolean;
 }
 
@@ -38,8 +39,8 @@ interface NoRidePlan {
  * stations a direction stops at. A place with several boxes is listed once, by the nearest a ride
  * reaches, and `place` itself, when it is one, is left out: a landmark that only shares a Para
  * place's name is not that place. So is what is no nearer to `place` than `from` is, as a ride there
- * gets the commuter no closer, and the place `from` is, whichever of its boxes. Empty where no ride
- * goes anywhere nearer.
+ * gets the commuter no closer, and a place with any box within a walk of `from`, its own among them.
+ * Empty where no ride goes anywhere nearer.
  */
 export function nearestParaPlaces(
   { place, from, isFromPlace }: NoRidePlan,
@@ -47,9 +48,12 @@ export function nearestParaPlaces(
   max: number = MAX_NEAREST,
 ): NearestPlace[] {
   const served = new Set(index.links.map(({ hotspotId }) => hotspotId));
-  const isReached = oneRideBetween(from.at, index, isFromPlace);
-  const ends = index.hotspots.filter(({ id }) => id === place.hotspotId || id === from.hotspotId);
-  const wholeM = haversine(place.at, from.at);
+  const isReached = oneRideBetween(from, index, isFromPlace);
+  const leftOut = index.hotspots.filter(
+    ({ id, point }) =>
+      id === place.hotspotId || haversine(from, point.coordinates) <= ONE_RIDE_REACH_M,
+  );
+  const wholeM = haversine(place.at, from);
   const byDistance = index.hotspots
     .filter(({ id }) => served.has(id))
     .map((hotspot) => ({
@@ -59,7 +63,7 @@ export function nearestParaPlaces(
     }))
     .filter(({ distanceM }) => distanceM < wholeM)
     .sort((a, b) => a.distanceM - b.distanceM || a.name.localeCompare(b.name));
-  const listed = new Set(ends.map(placeKey));
+  const listed = new Set(leftOut.map(placeKey));
   const nearest: NearestPlace[] = [];
   // From the nearest out, only as far as it takes.
   for (const one of byDistance) {
