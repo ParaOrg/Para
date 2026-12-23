@@ -42,6 +42,8 @@ export const ACCURACY_MAX_M = 80;
  * starts a new one. A phone with location on gives one about every second.
  */
 export const QUIET_MS = 10_000;
+/** How long the browser may look for a fix before it says there is none yet. */
+export const FIX_WAIT_MS = 20_000;
 
 /**
  * How big the dot and its beam are drawn at `zoom`. Like Google Maps', they

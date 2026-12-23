@@ -574,7 +574,7 @@ CREATE FUNCTION private.can_contribute() RETURNS boolean
   select (select auth.uid()) is not null and not exists (
     select 1 from public.contributor
     where id = (select auth.uid()) and blocked_at is not null
-  );
+  ) and (private.current_consent((select auth.uid()))).withdrawn_at is null;
 $$;
 
 
@@ -603,6 +603,19 @@ begin
     month_totals := private.ride_totals(who, received_from, received_before, counted);
     perform private.add_retired_totals(month_totals);
   end loop;
+end $$;
+
+
+--
+-- Name: consent_not_edited(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.consent_not_edited() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  raise exception 'contributor_consent is never edited: a change is a new row' using errcode = 'P0001';
 end $$;
 
 
@@ -640,12 +653,35 @@ CREATE FUNCTION private.contribution_stamp() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
+declare
+  consent public.contributor_consent;
+  began timestamptz;
 begin
   new.contributor_id := (select auth.uid());
   new.received_at := now();
   new.hidden_at := null;
   new.hidden_by := null;
   new.hidden_note := null;
+  -- Held to the end of the save: a withdrawal at the same moment waits and then marks this ride
+  -- too, or this waits for the withdrawal and is refused.
+  perform 1 from public.contributor where id = new.contributor_id for key share;
+  consent := private.current_consent(new.contributor_id);
+  if consent.withdrawn_at is not null then
+    raise exception 'consent_withdrawn: this account withdrew its consent and sends no rides'
+      using errcode = 'P0001';
+  end if;
+  new.consent_withdrawn_at := null;
+  new.account_deleted_at := null;
+  -- When the ride began, if that can be told: its times are the phone's clock. A clock wrong as the
+  -- ride is sent, or put back since it ended, leaves this null, and one a little fast counts the
+  -- ride as begun that much sooner. Texts 1 to 4 never asked about either use.
+  if new.consent_version >= 5 and new.ended_at <= new.sent_at
+     and new.sent_at between now() - interval '10 minutes' and now() + interval '1 minute' then
+    began := least(new.started_at, new.started_at + (now() - new.sent_at));
+  end if;
+  -- Yes only for a ride begun with the choice already on. Anything untold is no.
+  new.may_sell := coalesce(began >= consent.may_sell_since, false);
+  new.may_train := coalesce(began >= consent.may_train_since, false);
   if (
     select count(*) from public.contribution
     where contributor_id = new.contributor_id and received_at > now() - interval '24 hours'
@@ -670,6 +706,66 @@ begin
   new.blocked_by := null;
   new.block_note := null;
   return new;
+end $$;
+
+
+--
+-- Name: contributor_consent; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.contributor_consent (
+    id bigint NOT NULL,
+    contributor_id uuid NOT NULL,
+    consent_version smallint,
+    is_adult boolean,
+    may_sell boolean DEFAULT false NOT NULL,
+    may_train boolean DEFAULT false NOT NULL,
+    may_sell_since timestamp with time zone,
+    may_train_since timestamp with time zone,
+    agreed_at timestamp with time zone,
+    withdrawn_at timestamp with time zone,
+    recorded_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT contributor_consent_agreed CHECK ((((agreed_at IS NULL) = (consent_version IS NULL)) AND ((agreed_at IS NULL) OR (is_adult IS TRUE)))),
+    CONSTRAINT contributor_consent_answered CHECK (((agreed_at IS NOT NULL) OR (withdrawn_at IS NOT NULL))),
+    CONSTRAINT contributor_consent_consent_version_check CHECK ((consent_version >= 5)),
+    CONSTRAINT contributor_consent_since CHECK (((may_sell = (may_sell_since IS NOT NULL)) AND (may_train = (may_train_since IS NOT NULL)))),
+    CONSTRAINT contributor_consent_withdrawn CHECK (((withdrawn_at IS NULL) OR (NOT (may_sell OR may_train))))
+);
+
+
+--
+-- Name: TABLE contributor_consent; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.contributor_consent IS 'What each account agreed to and when, one row an answer, never edited. The highest id is the answer now. Written only by give_consent, set_consent_choices and withdraw_consent.';
+
+
+--
+-- Name: current_consent(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.current_consent(who uuid) RETURNS public.contributor_consent
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  select c from public.contributor_consent c where c.contributor_id = who order by c.id desc limit 1;
+$$;
+
+
+--
+-- Name: delete_rides_of(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.delete_rides_of(who uuid) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  gone integer;
+begin
+  delete from public.contribution where contributor_id = who;
+  get diagnostics gone = row_count;
+  return gone;
 end $$;
 
 
@@ -738,6 +834,19 @@ begin
   end if;
   return new;
 end;
+$$;
+
+
+--
+-- Name: events_without_notes(jsonb); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.events_without_notes(events jsonb) RETURNS jsonb
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select coalesce(jsonb_agg(case jsonb_typeof(e) when 'object' then e - 'note' else e end order by n), '[]'::jsonb)
+  from jsonb_array_elements(events) with ordinality as t (e, n);
 $$;
 
 
@@ -840,6 +949,29 @@ CREATE FUNCTION private.link_ok(l jsonb, ref text) RETURNS boolean
                   and (l ->> 'stop_sequence')::numeric between -2147483648 and 2147483647
              else false end, false);
 $$;
+
+
+--
+-- Name: lock_own_contributor(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.lock_own_contributor() RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  who uuid := (select auth.uid());
+begin
+  if who is null then
+    raise exception 'not_signed_in' using errcode = '42501';
+  end if;
+  if not (select private.is_account()) then
+    raise exception 'not_an_account' using errcode = '42501';
+  end if;
+  insert into public.contributor (id) values (who) on conflict (id) do nothing;
+  perform 1 from public.contributor where id = who for update;
+  return who;
+end $$;
 
 
 --
@@ -1066,6 +1198,34 @@ end $$;
 
 
 --
+-- Name: record_consent(public.contributor_consent); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.record_consent(answer public.contributor_consent) RETURNS public.contributor_consent
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  made public.contributor_consent;
+begin
+  insert into public.contributor_consent
+    (contributor_id, consent_version, is_adult, may_sell, may_train, may_sell_since, may_train_since,
+      agreed_at, withdrawn_at)
+  values (answer.contributor_id, answer.consent_version, answer.is_adult, answer.may_sell,
+    answer.may_train, answer.may_sell_since, answer.may_train_since, answer.agreed_at, answer.withdrawn_at)
+  returning * into made;
+  update public.contribution c set
+    may_sell = c.may_sell and made.may_sell,
+    may_train = c.may_train and made.may_train,
+    consent_withdrawn_at = coalesce(c.consent_withdrawn_at, made.withdrawn_at)
+  where c.contributor_id = made.contributor_id
+    and ((c.may_sell and not made.may_sell) or (c.may_train and not made.may_train)
+      or (made.withdrawn_at is not null and c.consent_withdrawn_at is null));
+  return made;
+end $$;
+
+
+--
 -- Name: refusal(text); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -1086,6 +1246,35 @@ begin
   end);
 end;
 $$;
+
+
+--
+-- Name: refuse_withdrawn_use(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.refuse_withdrawn_use() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  withdrawn timestamptz;
+begin
+  select consent_withdrawn_at into withdrawn from public.contribution
+    where id = new.contribution_id for share;
+  -- A use already recorded is not a new one: a save sent again still finds it there.
+  if withdrawn is null or exists (
+    select 1 from public.contribution_use u
+    where u.contribution_id = new.contribution_id and u.kind = new.kind and u.subject_id = new.subject_id
+  ) then
+    return new;
+  end if;
+  -- Left out, not refused: the studio sends every ride that waited in the outline at once.
+  if new.kind = 'hintuan' then
+    return null;
+  end if;
+  raise exception 'ride_withdrawn: its person withdrew their consent, so nothing new is drawn from it'
+    using errcode = 'P0001';
+end $$;
 
 
 --
@@ -1382,11 +1571,26 @@ CREATE FUNCTION private.unlink_contributions() RETURNS trigger
     SET search_path TO ''
     AS $$
 begin
-  update public.contribution
-    set contributor_id = null, unlinked = true, start_name = null, end_name = null, description = null
-    where contributor_id = old.id;
+  perform private.unlink_rides_of(old.id);
   return old;
 end;
+$$;
+
+
+--
+-- Name: unlink_rides_of(uuid); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.unlink_rides_of(who uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+  update public.contribution set
+    contributor_id = null, unlinked = true, start_name = null, end_name = null, description = null,
+    events = private.events_without_notes(events),
+    may_sell = false, may_train = false,
+    account_deleted_at = now()
+  where contributor_id = who;
 $$;
 
 
@@ -1535,17 +1739,26 @@ begin
       using errcode = 'P0001';
   end if;
   -- Kept: unlinked before the contributor row goes, so the cascade finds none of theirs.
-  if delete_uploads is false then
-    update public.contribution
-      set contributor_id = null, unlinked = true, start_name = null, end_name = null, description = null
-      where contributor_id = who;
-  end if;
+  perform private.unlink_rides_of(who);
   -- GoTrue's log of their sign-ins and changes, which names them by email.
   if to_regclass('auth.audit_log_entries') is not null then
     delete from auth.audit_log_entries
       where payload ->> 'actor_id' = who::text or payload -> 'traits' ->> 'user_id' = who::text;
   end if;
   delete from auth.users where id = who;
+end $$;
+
+
+--
+-- Name: delete_my_rides(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.delete_my_rides() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+begin
+  return private.delete_rides_of(private.lock_own_contributor());
 end $$;
 
 
@@ -1603,6 +1816,7 @@ declare
   t private.claim_token;
   moved integer;
   theirs_retired private.contributor_retired_totals;
+  withdrawn timestamptz;
 begin
   if who is null then
     raise exception 'not_signed_in' using errcode = '42501';
@@ -1642,7 +1856,13 @@ begin
     where mine.id = who and mine.blocked_at is null
       and theirs.id = t.anonymous_id and theirs.blocked_at is not null;
 
-  update public.contribution set contributor_id = who where contributor_id = t.anonymous_id;
+  -- An account that withdrew has withdrawn for the rides it takes over too. Held, so a
+  -- withdrawal at the same moment waits and then marks them itself.
+  perform 1 from public.contributor where id = who for key share;
+  withdrawn := (private.current_consent(who)).withdrawn_at;
+  update public.contribution
+    set contributor_id = who, consent_withdrawn_at = coalesce(consent_withdrawn_at, withdrawn)
+    where contributor_id = t.anonymous_id;
   get diagnostics moved = row_count;
   -- Before the row goes: its retired totals go with it (on delete cascade).
   select * into theirs_retired from private.contributor_retired_totals r
@@ -1750,6 +1970,59 @@ CREATE FUNCTION public.get_profile() RETURNS TABLE(name text, phone text, profil
   from public.contributor c
   where c.id = (select auth.uid());
 $$;
+
+
+--
+-- Name: give_consent(smallint, boolean, boolean, boolean, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.give_consent(consent_version smallint, is_adult boolean, may_sell boolean DEFAULT false, may_train boolean DEFAULT false, agree_again boolean DEFAULT false) RETURNS public.contributor_consent
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  who uuid := private.lock_own_contributor();
+  answer public.contributor_consent := private.current_consent(who);
+  -- Taken once the lock is held: a choice is on from when it is recorded, not from when it began to wait.
+  moment timestamptz := clock_timestamp();
+  sell boolean := coalesce(give_consent.may_sell, false);
+  train boolean := coalesce(give_consent.may_train, false);
+begin
+  if give_consent.consent_version is null or give_consent.consent_version < 5 then
+    raise exception 'bad_consent_version: 5 or later' using errcode = '22023';
+  end if;
+  if give_consent.is_adult is distinct from true then
+    raise exception 'not_adult: 18 or over is confirmed first' using errcode = '22023';
+  end if;
+  if answer.withdrawn_at is not null then
+    if give_consent.agree_again is distinct from true then
+      raise exception 'consent_withdrawn: agree_again is needed after a withdrawal' using errcode = 'P0001';
+    end if;
+    if give_consent.consent_version < answer.consent_version then
+      raise exception 'bad_consent_version: older than the text agreed to before' using errcode = '22023';
+    end if;
+  elsif give_consent.consent_version <= answer.consent_version then
+    -- Agreed already: only a no is taken from it.
+    if not ((answer.may_sell and not sell) or (answer.may_train and not train)) then
+      return answer;
+    end if;
+    answer.may_sell := answer.may_sell and sell;
+    answer.may_train := answer.may_train and train;
+    answer.may_sell_since := case when answer.may_sell then answer.may_sell_since end;
+    answer.may_train_since := case when answer.may_train then answer.may_train_since end;
+    return private.record_consent(answer);
+  end if;
+  answer.contributor_id := who;
+  answer.consent_version := give_consent.consent_version;
+  answer.is_adult := true;
+  answer.may_sell := sell;
+  answer.may_train := train;
+  answer.may_sell_since := case when sell then coalesce(answer.may_sell_since, moment) end;
+  answer.may_train_since := case when train then coalesce(answer.may_train_since, moment) end;
+  answer.agreed_at := moment;
+  answer.withdrawn_at := null;
+  return private.record_consent(answer);
+end $$;
 
 
 --
@@ -2034,16 +2307,49 @@ $$;
 
 
 --
+-- Name: set_consent_choices(boolean, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.set_consent_choices(may_sell boolean DEFAULT NULL::boolean, may_train boolean DEFAULT NULL::boolean) RETURNS public.contributor_consent
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  who uuid := private.lock_own_contributor();
+  answer public.contributor_consent := private.current_consent(who);
+  moment timestamptz := clock_timestamp();
+  sell boolean := coalesce(set_consent_choices.may_sell, answer.may_sell);
+  train boolean := coalesce(set_consent_choices.may_train, answer.may_train);
+begin
+  if answer.withdrawn_at is not null then
+    raise exception 'consent_withdrawn: agree again first' using errcode = 'P0001';
+  end if;
+  if answer.agreed_at is null then
+    raise exception 'no_consent: agree first' using errcode = 'P0001';
+  end if;
+  if sell = answer.may_sell and train = answer.may_train then
+    return answer;
+  end if;
+  answer.may_sell := sell;
+  answer.may_train := train;
+  answer.may_sell_since := case when answer.may_sell then coalesce(answer.may_sell_since, moment) end;
+  answer.may_train_since := case when answer.may_train then coalesce(answer.may_train_since, moment) end;
+  return private.record_consent(answer);
+end $$;
+
+
+--
 -- Name: set_profile(text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
-CREATE FUNCTION public.set_profile(name text, phone text) RETURNS void
+CREATE FUNCTION public.set_profile(name text, phone text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $_$
 declare
   who uuid := (select auth.uid());
   clean text := btrim(set_profile.name);
+  clean_phone text := nullif(btrim(set_profile.phone), '');
 begin
   if who is null then
     raise exception 'not_signed_in' using errcode = '42501';
@@ -2054,13 +2360,13 @@ begin
   if clean is null or char_length(clean) not between 1 and 80 then
     raise exception 'bad_name: 1 to 80 characters' using errcode = '22023';
   end if;
-  if set_profile.phone is null or set_profile.phone !~ '^\+639[0-9]{9}$' then
-    raise exception 'bad_phone: +639 and nine digits' using errcode = '22023';
+  if clean_phone !~ '^\+639[0-9]{9}$' then
+    raise exception 'bad_phone: +639 and nine digits, or none' using errcode = '22023';
   end if;
   -- Two statements: the stamp trigger on insert clears the block columns only.
   insert into public.contributor (id) values (who) on conflict (id) do nothing;
   update public.contributor
-    set name = clean, phone = set_profile.phone, profile_updated_at = now()
+    set name = clean, phone = clean_phone, profile_updated_at = now()
     where id = who;
 end $_$;
 
@@ -2210,6 +2516,34 @@ $$;
 
 
 --
+-- Name: withdraw_consent(boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.withdraw_consent(delete_rides boolean DEFAULT false) RETURNS public.contributor_consent
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO ''
+    AS $$
+declare
+  who uuid := private.lock_own_contributor();
+  answer public.contributor_consent := private.current_consent(who);
+begin
+  if withdraw_consent.delete_rides then
+    perform private.delete_rides_of(who);
+  end if;
+  if answer.withdrawn_at is not null then
+    return answer;
+  end if;
+  answer.contributor_id := who;
+  answer.may_sell := false;
+  answer.may_train := false;
+  answer.may_sell_since := null;
+  answer.may_train_since := null;
+  answer.withdrawn_at := clock_timestamp();
+  return private.record_consent(answer);
+end $$;
+
+
+--
 -- Name: claim_token; Type: TABLE; Schema: private; Owner: -
 --
 
@@ -2271,6 +2605,10 @@ CREATE TABLE public.contribution (
     ride_s integer,
     fare_php numeric(7,2),
     unlinked boolean DEFAULT false NOT NULL,
+    may_sell boolean DEFAULT false NOT NULL,
+    may_train boolean DEFAULT false NOT NULL,
+    consent_withdrawn_at timestamp with time zone,
+    account_deleted_at timestamp with time zone,
     CONSTRAINT contribution_check CHECK (((ended_at > started_at) AND (ended_at <= (started_at + '06:00:00'::interval)))),
     CONSTRAINT contribution_check1 CHECK (((west <= east) AND (south <= north))),
     CONSTRAINT contribution_description_check CHECK ((char_length(description) <= 1000)),
@@ -2298,8 +2636,23 @@ CREATE TABLE public.contribution (
     CONSTRAINT contribution_vehicle_check CHECK ((vehicle = ANY (ARRAY['jeep'::text, 'e_jeep'::text, 'uv_express'::text, 'bus'::text, 'train'::text, 'ferry'::text, 'tricycle'::text, 'other'::text]))),
     CONSTRAINT contribution_walk_m_check CHECK ((walk_m >= 0)),
     CONSTRAINT contribution_walk_s_check CHECK ((walk_s >= 0)),
-    CONSTRAINT contribution_west_check CHECK (((west >= (116)::double precision) AND (west <= (127)::double precision)))
+    CONSTRAINT contribution_west_check CHECK (((west >= (116)::double precision) AND (west <= (127)::double precision))),
+    CONSTRAINT contribution_withdrawn_uses CHECK ((((consent_withdrawn_at IS NULL) AND (account_deleted_at IS NULL)) OR (NOT (may_sell OR may_train))))
 );
+
+
+--
+-- Name: COLUMN contribution.consent_withdrawn_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.contribution.consent_withdrawn_at IS 'When its person withdrew their consent. Set, nothing new is drawn from the ride. Never cleared, not by agreeing again.';
+
+
+--
+-- Name: COLUMN contribution.account_deleted_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.contribution.account_deleted_at IS 'When its person''s account was deleted. Kept past the 24 months that clear unlinked.';
 
 
 --
@@ -2333,6 +2686,20 @@ CREATE TABLE public.contributor (
     CONSTRAINT contributor_block_note_check CHECK ((char_length(block_note) <= 500)),
     CONSTRAINT contributor_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80))),
     CONSTRAINT contributor_phone_check CHECK ((phone ~ '^\+639[0-9]{9}$'::text))
+);
+
+
+--
+-- Name: contributor_consent_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.contributor_consent ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.contributor_consent_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 
@@ -3624,6 +3991,14 @@ ALTER TABLE ONLY public.contribution_use
 
 
 --
+-- Name: contributor_consent contributor_consent_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contributor_consent
+    ADD CONSTRAINT contributor_consent_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: contributor contributor_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -4000,6 +4375,13 @@ CREATE INDEX contributor_blocked_by ON public.contributor USING btree (blocked_b
 
 
 --
+-- Name: contributor_consent_latest; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX contributor_consent_latest ON public.contributor_consent USING btree (contributor_id, id DESC);
+
+
+--
 -- Name: draft_editor_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4357,6 +4739,20 @@ CREATE TRIGGER contribution_stamp BEFORE INSERT ON public.contribution FOR EACH 
 
 
 --
+-- Name: contribution_use contribution_use_not_withdrawn; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER contribution_use_not_withdrawn BEFORE INSERT ON public.contribution_use FOR EACH ROW EXECUTE FUNCTION private.refuse_withdrawn_use();
+
+
+--
+-- Name: contributor_consent contributor_consent_not_edited; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER contributor_consent_not_edited BEFORE UPDATE ON public.contributor_consent FOR EACH ROW EXECUTE FUNCTION private.consent_not_edited();
+
+
+--
 -- Name: contributor contributor_stamp; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -4559,6 +4955,14 @@ ALTER TABLE ONLY public.contribution_use
 
 ALTER TABLE ONLY public.contributor
     ADD CONSTRAINT contributor_blocked_by_fkey FOREIGN KEY (blocked_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: contributor_consent contributor_consent_contributor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.contributor_consent
+    ADD CONSTRAINT contributor_consent_contributor_id_fkey FOREIGN KEY (contributor_id) REFERENCES public.contributor(id) ON DELETE CASCADE;
 
 
 --
@@ -4772,6 +5176,19 @@ ALTER TABLE public.contribution_use ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.contributor ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: contributor_consent; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.contributor_consent ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: contributor_consent contributor_consent_read_own; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY contributor_consent_read_own ON public.contributor_consent FOR SELECT TO authenticated USING ((contributor_id = ( SELECT auth.uid() AS uid)));
+
 
 --
 -- Name: draft; Type: ROW SECURITY; Schema: public; Owner: -
@@ -5292,6 +5709,13 @@ REVOKE ALL ON FUNCTION private.carry_retired_month(first_day date) FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION consent_not_edited(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.consent_not_edited() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION contribution_hide_stamp(); Type: ACL; Schema: private; Owner: -
 --
 
@@ -5310,6 +5734,27 @@ REVOKE ALL ON FUNCTION private.contribution_stamp() FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION private.contributor_stamp() FROM PUBLIC;
+
+
+--
+-- Name: TABLE contributor_consent; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.contributor_consent TO authenticated;
+
+
+--
+-- Name: FUNCTION current_consent(who uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.current_consent(who uuid) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION delete_rides_of(who uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.delete_rides_of(who uuid) FROM PUBLIC;
 
 
 --
@@ -5340,6 +5785,13 @@ GRANT ALL ON FUNCTION private.draft_revision() TO authenticated;
 --
 
 REVOKE ALL ON FUNCTION private.draft_saver() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION events_without_notes(events jsonb); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.events_without_notes(events jsonb) FROM PUBLIC;
 
 
 --
@@ -5384,6 +5836,13 @@ REVOKE ALL ON FUNCTION private.link_bumps_subjects() FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION private.link_ok(l jsonb, ref text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION lock_own_contributor(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.lock_own_contributor() FROM PUBLIC;
 
 
 --
@@ -5439,10 +5898,24 @@ REVOKE ALL ON FUNCTION private.point_batch_stamp() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION record_consent(answer public.contributor_consent); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.record_consent(answer public.contributor_consent) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION refusal(c text); Type: ACL; Schema: private; Owner: -
 --
 
 REVOKE ALL ON FUNCTION private.refusal(c text) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION refuse_withdrawn_use(); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.refuse_withdrawn_use() FROM PUBLIC;
 
 
 --
@@ -5504,6 +5977,13 @@ REVOKE ALL ON FUNCTION private.unlink_contributions() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION unlink_rides_of(who uuid); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.unlink_rides_of(who uuid) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION uuid_ok(v jsonb); Type: ACL; Schema: private; Owner: -
 --
 
@@ -5556,6 +6036,15 @@ GRANT ALL ON FUNCTION public.delete_my_account(delete_uploads boolean) TO servic
 
 
 --
+-- Name: FUNCTION delete_my_rides(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.delete_my_rides() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.delete_my_rides() TO authenticated;
+GRANT ALL ON FUNCTION public.delete_my_rides() TO service_role;
+
+
+--
 -- Name: FUNCTION discard_draft(p_draft uuid, p_revision integer); Type: ACL; Schema: public; Owner: -
 --
 
@@ -5598,6 +6087,15 @@ GRANT ALL ON FUNCTION public.get_my_uses() TO service_role;
 REVOKE ALL ON FUNCTION public.get_profile() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.get_profile() TO authenticated;
 GRANT ALL ON FUNCTION public.get_profile() TO service_role;
+
+
+--
+-- Name: FUNCTION give_consent(consent_version smallint, is_adult boolean, may_sell boolean, may_train boolean, agree_again boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.give_consent(consent_version smallint, is_adult boolean, may_sell boolean, may_train boolean, agree_again boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.give_consent(consent_version smallint, is_adult boolean, may_sell boolean, may_train boolean, agree_again boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.give_consent(consent_version smallint, is_adult boolean, may_sell boolean, may_train boolean, agree_again boolean) TO service_role;
 
 
 --
@@ -5646,6 +6144,15 @@ GRANT ALL ON FUNCTION public.save_draft(p_draft uuid, p_revision integer, p_payl
 
 
 --
+-- Name: FUNCTION set_consent_choices(may_sell boolean, may_train boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.set_consent_choices(may_sell boolean, may_train boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_consent_choices(may_sell boolean, may_train boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.set_consent_choices(may_sell boolean, may_train boolean) TO service_role;
+
+
+--
 -- Name: FUNCTION set_profile(name text, phone text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -5688,6 +6195,15 @@ GRANT ALL ON FUNCTION public.unblock_contributor(target uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.unpublish(p_kind text, p_subject_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.unpublish(p_kind text, p_subject_id uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.unpublish(p_kind text, p_subject_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION withdraw_consent(delete_rides boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.withdraw_consent(delete_rides boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.withdraw_consent(delete_rides boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.withdraw_consent(delete_rides boolean) TO service_role;
 
 
 --

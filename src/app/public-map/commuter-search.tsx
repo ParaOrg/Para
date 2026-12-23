@@ -6,13 +6,15 @@ import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
 import { isPlaceSearchShown } from '@/shared/config/env';
-import type { LngLat } from '@/shared/utils/geo';
 
 import { SearchResultsPart } from './lazy-parts';
 import { SearchPanel } from './search-panel';
 import { searchPanelTop } from './sheet-top-under-search';
+import type { StartWhere } from './use-go-here-start';
 import type { usePublicRouteCards } from './use-public-route-cards';
 import type { SearchField } from './use-search-field';
+import { useSearchGoHere } from './use-search-go-here';
+import type { PickedPlace } from './use-search-pick';
 
 interface CommuterSearchProps {
   map: MapLibreMap | null;
@@ -21,13 +23,14 @@ interface CommuterSearchProps {
   /** What it searches: the map's routes under its filter, and its places. */
   saved: ReturnType<typeof useSavedRoutes>;
   hotspots: ReturnType<typeof useSavedHotspots>;
-  /** What a pick opens: a place's card, a route's cards, a trip near a landmark. */
+  /** What a pick opens: the place card, or a route's cards. */
   routeCards: ReturnType<typeof usePublicRouteCards>;
   /**
    * Where the commuter is: read now, and the first fix since location came on (useCommuterWhere);
-   * and asking for it, as the locate button does.
+   * and asking for it, as the locate button does, with what the locator said last of a fix it
+   * cannot get.
    */
-  where: { now: () => LngLat | null; fix: LngLat | null; turnOn: () => void };
+  where: StartWhere;
   /** The notices the wide map's panel steps down under (Notices). */
   notices: { isUnderUpdate: boolean; isUnderOfflinePill: boolean };
 }
@@ -43,11 +46,13 @@ export function CommuterSearch({
   search,
   saved,
   hotspots,
-  routeCards: { cards, camera },
+  routeCards,
   where,
   notices,
 }: CommuterSearchProps) {
+  const goHere = useSearchGoHere({ saved, hotspots, routeCards, where, notices });
   if (!isPlaceSearchShown) return null;
+  const { cards, searchPick } = routeCards;
   // A route's two directions listed, a card each, at the height a tap on its line opens them.
   const handlePickRoute = (routeId: string) => {
     const own = saved.directions.filter((direction) => direction.routeId === routeId);
@@ -55,6 +60,12 @@ export function CommuterSearch({
     cards.closeAll();
     saved.openList(own, own[0], 'both-ways');
     cards.height.onSnap(TRIP_OPENS_AT);
+  };
+  // A place's card, at the height a route's opens at, in the place of any card open.
+  const handlePickPlace = (place: PickedPlace) => {
+    cards.closeAll();
+    cards.setIdleSnap(TRIP_OPENS_AT);
+    searchPick.open(place);
   };
   return (
     <>
@@ -73,14 +84,15 @@ export function CommuterSearch({
             directions={saved.directions}
             modePicks={saved.modePicks}
             links={hotspots.links}
-            whereNow={where.now}
-            whereFix={where.fix}
+            whereNow={() => where.now()?.at ?? null}
+            whereFix={where.fix?.at ?? null}
             location={{ isGranted: isLocationGranted, turnOn: where.turnOn }}
-            onPick={(hotspot) => camera.openPlace(hotspot.id)}
+            searchPick={searchPick}
+            cardHeight={{ snap: cards.snap, onSnap: cards.setIdleSnap }}
+            onPickPlace={handlePickPlace}
             onPickRoute={handlePickRoute}
             onCloseCards={cards.closeAll}
-            onGoHere={(landmark, near, hintuan) => camera.goHere(landmark, near, hintuan.id)}
-            onSearchRestart={camera.letGoalGo}
+            goHere={goHere}
             isUnderUpdate={notices.isUnderUpdate}
           />
         </Suspense>

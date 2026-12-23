@@ -4,9 +4,9 @@
  * Worker. The old address, www.para-commute.org, sends its pages to para.ph before they get here
  * (old-address.ts); only its files, /sw.js among them, still come through. Only the hosts that are
  * meant to show the map keep it: every Preview and a local server (hosts.ts). The contributor page
- * (/contribute/) never gets here on the production site, where it is off (contributor-page-off.ts);
- * the editor (/studio/) is served only where a Cloudflare Access login guards it (below), and on
- * every Preview.
+ * (/contribute/) works as before on every host, unlisted on the production site (docs/adr/0019); the
+ * editor (/studio/) is served only where a Cloudflare Access login guards it (below), and on every
+ * Preview.
  *
  * The map's installed copy (its offline worker, /sw.js) is retired there too: see
  * retiring-worker.ts.
@@ -39,13 +39,12 @@ const hiddenFileResponse = (): Response =>
 export const COMING_SOON_PATH = '/coming-soon/';
 
 /**
- * The pages that keep working on the production site, by their exact address: the editor and
- * Coming soon. The editor moves between its views by the query alone, so any other page under its
- * folder is the map's page, answered for an address with no file. The contributor page is off
- * there and answered before this (contributor-page-off.ts).
+ * The pages that keep working on the production site, by their exact address: the editor, the
+ * contributor page, and Coming soon. Both apps move between their views by the query alone, so any
+ * other page under their folders is the map's page, answered for an address with no file.
  */
 const STUDIO_PAGE = '/studio/';
-const KEPT_PAGES = [STUDIO_PAGE, COMING_SOON_PATH];
+const KEPT_PAGES = [STUDIO_PAGE, '/contribute/', COMING_SOON_PATH];
 
 /**
  * The Coming soon hosts that serve the editor: Cloudflare Access asks for a login on /studio on

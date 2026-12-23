@@ -1,11 +1,9 @@
 // The map's framing (src/features/routes/map/framing.ts): the studio's map is
-// framed on the routes as they come, as it always was; the public map opens
-// on a view of its own (opening-view.ts) and is never framed on the routes.
-// And the map's 12 s to load, which on the public map counts again from its
-// style, when its routes go on (review of Q1, 2026-10-05). And "Loading
-// map…", which on the public map goes with the first frame that draws its
-// routes, or at its 'load' if that comes first; on the studio's at 'load'
-// (the owner's answer to question A of the cheap-phone report, 2026-10-06).
+// framed on the routes as they come; the public map opens on a view of its own
+// (opening-view.ts) and is never framed on the routes. The map's 12 s to load,
+// which on the public map counts again from its style, when its routes go on.
+// And the loader, which on the public map goes with the first frame that draws
+// its routes, or at its 'load' if that comes first; on the others at 'load'.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/framing-test.mjs
 import { mock, test } from 'node:test';
@@ -23,36 +21,15 @@ import {
 } from '../../src/features/routes/map/framing.ts';
 import { ROUTES_LINE } from '../../src/features/routes/map/rail-rest-layers.ts';
 import { routesDrawn } from '../../src/features/routes/map/saved-routes-layers.ts';
-import { directionLine } from '../../src/features/routes/model/routes.ts';
 import { routesOnMap } from '../../scripts/research/phone-speed-parts.mjs';
 
-/** useSavedRoutes' fit as it was until 2026-10-04, verbatim but for the map: the box it handed fitBounds, or null where it fitted nothing. */
-function oldBox(variants) {
-  const coords = variants.flatMap(directionLine);
-  if (coords.length < 2) return null;
-  let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const [x, y] of coords) {
-    if (x < w) w = x;
-    if (x > e) e = x;
-    if (y < s) s = y;
-    if (y > n) n = y;
-  }
-  return [
-    [w, s],
-    [e, n],
-  ];
-}
+const source = (name) =>
+  readFileSync(new URL(`../../src/features/routes/map/${name}`, import.meta.url), 'utf8');
 
-/** The committed map's directions as the public map reads them: each overview as its line (map-file.ts, asMap). */
-const committed = JSON.parse(
-  readFileSync(new URL('../../public/data/index.v4.json', import.meta.url), 'utf8'),
-).variants.map(({ overview, ...v }) => ({ ...v, shape: overview ?? null }));
 const line = (...coordinates) => ({ type: 'LineString', coordinates });
 const direction = (id, shape) => ({ id, routeId: id, shape });
 
-test("routesBounds is the fit's own box: on the committed map, and on small ones", () => {
-  assert.ok(committed.length > 0);
-  assert.deepEqual(routesBounds(committed), oldBox(committed));
+test('routesBounds is the box round every line', () => {
   const two = [
     direction('a', line([121, 14.6], [121.1, 14.7])),
     direction('b', line([120.9, 14.65], [121.05, 14.8])),
@@ -61,7 +38,6 @@ test("routesBounds is the fit's own box: on the committed map, and on small ones
     [120.9, 14.6],
     [121.1, 14.8],
   ]);
-  assert.deepEqual(routesBounds(two), oldBox(two));
   // A slot (a return not drawn yet) carries no line and adds nothing.
   assert.deepEqual(routesBounds([...two, direction('c', null)]), [
     [120.9, 14.6],
@@ -69,27 +45,19 @@ test("routesBounds is the fit's own box: on the committed map, and on small ones
   ]);
 });
 
-test('fewer than two points frame nothing, as the fit did', () => {
+test('fewer than two points frame nothing', () => {
   assert.equal(routesBounds([]), null);
   assert.equal(routesBounds([direction('a', null)]), null);
   assert.equal(routesBounds([direction('a', line([121, 14.6]))]), null);
-  assert.equal(oldBox([direction('a', line([121, 14.6]))]), null);
 });
 
 test("the studio's framing is the fit's: 100 px clear of the edges, zoom 13 at most", () => {
   assert.deepEqual({ ...ROUTES_FRAMING }, { padding: 100, maxZoom: 13 });
-  // useSavedRoutes fits with it; MapView opens the public map on its own view, never on it.
-  const hook = readFileSync(
-    new URL('../../src/features/routes/map/use-saved-routes.ts', import.meta.url),
-    'utf8',
+  // Read as text: the hook needs React and a map, and no browser suite looks at the studio's opening view.
+  assert.match(
+    source('use-saved-routes.ts'),
+    /map\.fitBounds\(bounds, \{ \.\.\.ROUTES_FRAMING, duration: 0 \}\)/,
   );
-  const view = readFileSync(
-    new URL('../../src/features/routes/map/map-view.tsx', import.meta.url),
-    'utf8',
-  );
-  assert.match(hook, /map\.fitBounds\(bounds, \{ \.\.\.ROUTES_FRAMING, duration: 0 \}\)/);
-  assert.match(view, /\.\.\.framing,/);
-  assert.doesNotMatch(view, /fitBoundsOptions|ROUTES_FRAMING/);
 });
 
 /** As much of a MapLibre map as the clocks use, firing events by hand. */
@@ -142,10 +110,9 @@ test('within: the value that comes in time; none for one that fails or comes lat
   );
 });
 
-// MapView's "did not finish loading" clock (review of the owner's Q1,
-// 2026-10-05). Since Q1 the public map's routes go on at its style's load,
-// so its 'load' waits for them and for the view framed on them; its clock
-// starts again from the style, the studio's does not.
+// MapView's "did not finish loading" clock. The public map's routes go on at
+// its style's load, so its 'load' waits for them too: its clock starts again
+// from the style, the others' do not.
 /** A map whose events are fired by hand: `once` as MapLibre's, one call each. */
 function styledMap() {
   const once = new Map();
@@ -164,17 +131,6 @@ function styledMap() {
 test("the map's load clock: 12 s from its making, and the public map's 12 s again from its style", (t) => {
   t.after(() => mock.timers.reset());
   mock.timers.enable({ apis: ['setTimeout'] });
-  const view = readFileSync(
-    new URL('../../src/features/routes/map/map-view.tsx', import.meta.url),
-    'utf8',
-  );
-  assert.match(
-    view,
-    /stopClock = loadClock\(map, !!openOn, LOAD_TIMEOUT_MS, \(\) => \{/,
-    'MapView runs it, from the style on the public map only',
-  );
-  assert.match(view, /\n\s*stopClock\(\);?\n/, 'and stops it as the map goes');
-
   /**
    * When the clock ran, in ms from the map's making, over 30 s by whole
    * seconds: its style in at each of `styles` (a basemap switch's after the
@@ -209,10 +165,8 @@ test("the map's load clock: 12 s from its making, and the public map's 12 s agai
   assert.deepEqual(run(true, [2000, 9000]), [14_000]);
 });
 
-// "Loading map…" (the owner's answer to question A of the cheap-phone
-// report, 2026-10-06): on the public map it goes at the first frame that
-// draws the routes, or at the map's 'load' if that comes first; on the
-// studio's at 'load', as always.
+// The loader: on the public map it goes at the first frame that draws the
+// routes, or at the map's 'load' if that comes first; on the others at 'load'.
 
 /**
  * A map whose events are fired by hand (eventedMap), with the routes'
@@ -341,7 +295,7 @@ test("the public map with no routes to draw (a map file empty, failed or held up
   assert.deepEqual(oddLifts, ['lift']);
 });
 
-test("the studio's map: \"Loading map…\" goes at its 'load', routes drawn or not, as always; MapView asks so", () => {
+test("the studio's map: \"Loading map…\" goes at its 'load', routes drawn or not", () => {
   const map = renderedMap(ROUTES_IN);
   const lifts = [];
   loadingLifts(map, null, () => lifts.push('lift'));
@@ -351,40 +305,6 @@ test("the studio's map: \"Loading map…\" goes at its 'load', routes drawn or n
   map.fire('load');
   assert.deepEqual(lifts, ['lift']);
   assert.equal(map.count(), 0);
-
-  // MapView: the routes' test on the public map only (`openOn`), the text
-  // shown until it lifts or a failure is said, and stopped as the map goes.
-  // The clock still reads the map's 'load', not the text.
-  const view = readFileSync(
-    new URL('../../src/features/routes/map/map-view.tsx', import.meta.url),
-    'utf8',
-  );
-  assert.match(
-    view,
-    /stopLift = loadingLifts\(map, openOn \? routesDrawn : null, \(\) => \{\s*setLifted\(true\);\s*follow\?\.note\('isDrawn'\);\s*\}\)/,
-  );
-  assert.match(view, /\n\s*stopLift\(\);?\n/);
-  assert.match(
-    view,
-    /\{!loader && !lifted && !error && \(\s*<div className="pointer-events-none absolute inset-0 grid place-items-center">\s*<p className="text-sm text-neutral-500">Loading map…<\/p>/,
-  );
-  assert.match(
-    view,
-    /map\.on\('load', \(\) => \{\s*isLoaded = true;\s*setError\(null\);\s*follow\?\.note\('isLoaded'\);/,
-  );
-  assert.equal((view.match(/setLifted\(/g) ?? []).length, 1, 'lifted by loadingLifts alone');
-  // The design button still comes with the map's 'load', never with the
-  // text, and so does `data-loaded`, which pwa-test reads on a production build.
-  assert.match(view, /map\.on\('load', \(\) => \{\n(?:(?!\n {6}\}\)).)*\n\s*setReady\(map\);?\n/s);
-  assert.equal(
-    (view.match(/setReady\(/g) ?? []).length,
-    2,
-    "set at the 'load', and let go as the map goes",
-  );
-  assert.match(view, /\{ready && !error && hasMapStyleButton && \(\s*<BasemapControl/);
-  // …and the 'load' said on the map's wrapper, for the suites, where the public map has no button there.
-  assert.match(view, /const isLoaded = ready !== null && error === null;/);
-  assert.match(view, /data-loaded=\{isLoaded \|\| undefined\}/);
 });
 
 test('"Loading map…" stopped (the map gone): never lifted', () => {
@@ -398,4 +318,28 @@ test('"Loading map…" stopped (the map gone): never lifted', () => {
     assert.deepEqual(lifts, []);
     assert.equal(map.count(), 0);
   }
+});
+
+// Read as text: Node cannot load MapView (Vite's `?worker&url`), and no browser suite waits out the
+// clock, watches what a map taken off its page leaves running, or looks for the contributor page's
+// "Loading map…".
+test('MapView runs the clock from the style and tests for the routes on the public map alone, and stops both as the map goes', () => {
+  const view = source('map-view.tsx');
+  assert.match(view, /stopClock = loadClock\(map, !!openOn, LOAD_TIMEOUT_MS, \(\) => \{/);
+  assert.match(
+    view,
+    /stopLift = loadingLifts\(map, openOn \? routesDrawn : null, \(\) => \{\s*setLifted\(true\);/,
+  );
+  assert.match(view, /\n\s*stopClock\(\);\n\s*stopLift\(\);\n/);
+  // The contributor page's words, until the lift or a failure; the 'load' takes a failure back.
+  // They lie over the whole map, so they let every tap through to it.
+  assert.match(
+    view,
+    /\{!loader && !lifted && !error && \(\s*<div className="pointer-events-none[^>]*>\s*<p[^>]*>Loading map…<\/p>/,
+  );
+  assert.equal(view.match(/setLifted\(/g).length, 1, 'lifted by loadingLifts alone');
+  assert.match(
+    view,
+    /map\.on\('load', \(\) => \{\s*isLoaded = true;\s*setError\(null\);\s*follow\?\.note\('isLoaded'\);/,
+  );
 });

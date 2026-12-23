@@ -9,17 +9,18 @@ interface AreaBoundaryProps {
   boundary: Boundary | null;
   /** What a screen reader hears: "Showing Marikina’s boundary.", "Boundary hidden." */
   announcement: string;
-  onHide: () => void;
+  /** "Hide boundary". Left out on the public map: closing the place card takes the outline away. */
+  onHide?: () => void;
   onRetry: () => void;
-  /** A button pressed, gone with what it answered: the caller puts the focus back on the search. */
+  /** A button pressed, gone with what it answered: the caller puts the focus back near it. */
   onReturnFocus: () => void;
 }
 
 /**
  * The outline of the city or municipality area search picked, and the chip that hides it (the
- * Studio search proposal's HideBoundaryChip, 5114:2772): in the studio map's corner
- * (StudioSearchView), and under the public map's search bar. The live region is always mounted,
- * so a screen reader hears its text change.
+ * Studio search proposal's HideBoundaryChip, 5114:2772), in the studio map's corner
+ * (StudioSearchView); on the public map the outline alone, while its place card is open. The live
+ * region is always mounted, so a screen reader hears its text change.
  */
 export function AreaBoundary({
   map,
@@ -33,7 +34,7 @@ export function AreaBoundary({
   useAreaOutline(map, outline);
 
   // Each button goes once pressed (with the outline, or with the failure it answers): focus goes
-  // back to the search, not to the page.
+  // back to the search or its card, not to the page.
   const thenReturnFocus = (act: () => void) => () => {
     act();
     onReturnFocus();
@@ -53,7 +54,7 @@ export function AreaBoundary({
           </button>
         </p>
       )}
-      {boundary && (
+      {boundary && onHide && (
         <button
           type="button"
           onClick={thenReturnFocus(onHide)}

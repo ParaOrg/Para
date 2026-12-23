@@ -1,0 +1,21 @@
+# 08: Studio: the entry point editor
+
+Status: needs-info
+Type: task
+Blocked by: 06, 07 (the same panel); the owner's design (spec, section f, 4)
+
+Read `../spec.md` and ADR 0021 first.
+
+## What to build
+
+Adding, moving, setting and deleting a station's entry points, as the spec's section d has it.
+
+## Files
+
+New `drawing/use-entry-points.ts`, `panels/entry-points-section.tsx`, a marker and stories; `history.ts`, `draft.ts`, `use-draw-events.ts`, `use-draw-keys.ts`. `use-drawing.ts` is at its length cap.
+
+## Acceptance checks
+
+- Every step in section d works by mouse, finger and keyboard.
+- Undo runs across corners and entry points; a reload keeps them.
+- Tests: `hotspot-test`, `studio-phone-test`.

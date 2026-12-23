@@ -1,16 +1,16 @@
 // The site Worker's pages: on a Preview every address but /api/* and /app is the built file; on
-// the production site a page but the editor's is Coming soon, /sw.js the retiring worker and
-// /contribute/ a redirect to the map; on the old address a page redirects to para.ph; and /app
-// redirects to the map everywhere. The static-assets binding is stood in for. Coming soon
+// the production site a page but the editor's and the contributor page's is Coming soon and /sw.js
+// the retiring worker; on the old address a page redirects to para.ph; and /app redirects to the
+// map everywhere. The static-assets binding is stood in for. Coming soon
 // (site-coming-soon-test.mjs), the retiring worker (site-retiring-worker-test.mjs), the old address
-// (site-old-address-test.mjs), the contributor page's switch (site-contributor-page-off-test.mjs)
-// and the route report (report-worker-test.mjs) have their own.
+// (site-old-address-test.mjs) and the route report (report-worker-test.mjs) have their own.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/site-worker-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import site from '../../workers/site/src/index.ts';
+import { hasAppTabs } from '../../src/app/public-map/app-tabs-hosts.ts';
 
 const PRODUCTION = ['para.ph', 'para.para-ph-info.workers.dev'];
 const OLD = ['www.para-commute.org', 'para-commute.org'];
@@ -69,9 +69,9 @@ test("the old address sends the editor to para.ph, and the Worker's workers.dev 
   assert.equal(await response.text(), 'built /coming-soon/');
 });
 
-test('the production site serves its files as built', async () => {
+test('the production site serves the contributor page and files as built', async () => {
   for (const host of PRODUCTION) {
-    for (const path of ['/robots.txt', '/assets/index-abc.js']) {
+    for (const path of ['/contribute/', '/contribute/sw.js', '/robots.txt']) {
       const binding = assets();
       const response = await serve(`https://${host}${path}`, binding);
       assert.equal(await response.text(), `built ${path}`, `${host}${path}`);
@@ -116,4 +116,20 @@ test('an /api/ address never reaches the built files: an unknown one is a JSON 4
     assert.deepEqual(await response.json(), { code: 'not_found' }, host);
     assert.deepEqual(binding.asked, [], host);
   }
+});
+
+// Unlisted, not off: rides a phone has not sent yet need the page, and its live worker (ADR 0019).
+test('para.ph serves the contributor page, and /contribute/sw.js is its live worker', async () => {
+  for (const path of ['/contribute/', '/contribute/sw.js']) {
+    const binding = assets();
+    const response = await serve(`https://para.ph${path}`, binding);
+    assert.equal(response.status, 200, path);
+    assert.equal(await response.text(), `built ${path}`, path);
+    assert.deepEqual(binding.asked, [path], path);
+  }
+});
+
+test("the public map's App tabs, which link to the contributor page, are not on production", () => {
+  for (const host of [...PRODUCTION, ...OLD]) assert.equal(hasAppTabs(host), false, host);
+  for (const host of PREVIEWS) assert.equal(hasAppTabs(host), true, host);
 });

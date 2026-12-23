@@ -17,8 +17,9 @@ const ROUTES: readonly OtherRoute[] = [
 ];
 
 /**
- * The top of a trip's detail on a phone-wide sheet (RouteDetail, 4796:30411): its ends on the band,
- * and the tab to the other routes out of where it starts. Sample routes only.
+ * The top of a trip's detail on a phone-wide sheet (RouteDetail, 4796:30411): the tab to the other
+ * routes out of where it starts, under its ends on their band, as TimelineRouteDetailCard lays them.
+ * Sample routes only.
  */
 const meta = {
   title: 'Features/Routes/TripMoreRoutes',
@@ -26,22 +27,22 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story) => (
-      <div className="w-98.25 bg-bg-surface">
+      <div className="isolate flex w-98.25 flex-col items-center bg-bg-surface">
+        <div className="relative z-2 w-full bg-bg-surface px-3 pt-3">
+          <TripEndsCard
+            routeOrigin={ORIGIN}
+            routeDirection="SM Fairview"
+            via="Maligaya"
+            way="Vice Versa"
+            isSwitchable
+            onSwitch={fn()}
+          />
+        </div>
         <Story />
       </div>
     ),
   ],
   args: {
-    ends: (
-      <TripEndsCard
-        routeOrigin={ORIGIN}
-        routeDirection="SM Fairview"
-        via="Maligaya"
-        way="Vice Versa"
-        isSwitchable
-        onSwitch={fn()}
-      />
-    ),
     from: ORIGIN,
     routes: ROUTES,
     onRoute: fn(),
@@ -105,7 +106,7 @@ export const One: Story = {
   },
 };
 
-/** None: the band alone, no tab and no list. */
+/** None: no tab and no list under the band. */
 export const None: Story = {
   args: { routes: [] },
   play: async ({ canvasElement }) => {

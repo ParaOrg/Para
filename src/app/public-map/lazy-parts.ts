@@ -32,3 +32,11 @@ export const WalkToBoard = retryingLazy(() =>
     (module) => module.WalkToBoard,
   ),
 );
+
+// What the map draws of a Go here trip beside its ride: its walks and its marks, fetched as a way
+// is first opened. Precached, as the toasts; the trip's card says it all in words meanwhile.
+export const GoHereWayMap = retryingLazy(() =>
+  retryingImport(() => import('@/features/routes/map/go-here-way-map'))().then(
+    (module) => module.GoHereWayMap,
+  ),
+);

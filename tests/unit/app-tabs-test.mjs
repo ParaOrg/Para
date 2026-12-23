@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { APP_TAB_HREF, APP_TABS } from '../../src/shared/config/app-tabs.ts';
-import { SCREENS } from '../../src/features/contribute/navigation/screen-routes.ts';
+import { SCREENS, addressOf } from '../../src/features/contribute/navigation/screen-routes.ts';
 import { TOOLBAR_TABS } from '../../src/features/contribute/toolbar/toolbar-tabs.ts';
 
 test('Map, Record and Account, in that order', () => {
@@ -14,7 +14,7 @@ test('Map, Record and Account, in that order', () => {
 
 test('Map is the public map; Record is the contributor page with no hash, its Start', () => {
   assert.equal(APP_TAB_HREF.map, '/');
-  assert.equal(APP_TAB_HREF.record, `/contribute/${SCREENS.record.hash}`);
+  assert.equal(APP_TAB_HREF.record, `/contribute/${addressOf(SCREENS.record.hash)}`);
 });
 
 test("Account is the contributor page's Account screen", () => {

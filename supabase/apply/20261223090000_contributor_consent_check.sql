@@ -12,6 +12,7 @@
 --     nor one made under text 4, nor one from a phone whose clock is wrong; what the caller itself
 --     says about a ride's uses is not read, and an editor can't change them;
 --   - a choice turned off goes to no on every ride sent, and back on it changes none of them;
+--   - set_consent_choices keeps a choice it is not told of, and told of neither adds nothing;
 --   - people read their own answers only and write none but through the calls, and an answer is
 --     never edited, not even by postgres;
 --   - withdrawing marks every ride of that account and no one else's; its rides are then refused
@@ -185,6 +186,19 @@ select pg_temp.check(s.may_sell and not s.may_train and s.may_sell_since > now()
   from public.set_consent_choices(true, null) s;
 select pg_temp.check(pg_temp.uses('c4') = 'ff-' and pg_temp.answers('a1') = 8, 'and changes no ride already sent');
 
+-- One choice changed alone, as the app sends it: the other, left out or null, stays as it is here.
+select pg_temp.check(s.may_sell and s.may_train, 'training turned on alone leaves selling on')
+  from public.set_consent_choices(may_train => true) s;
+select pg_temp.check(s.may_sell and not s.may_train, 'training turned off with a null for selling leaves selling on')
+  from public.set_consent_choices(null, false) s;
+select public.set_consent_choices(may_train => true);
+select pg_temp.check(not s.may_sell and s.may_train, 'selling turned off alone leaves training on')
+  from public.set_consent_choices(may_sell => false) s;
+select pg_temp.check(pg_temp.answers('a1') = 12, 'each of them is an answer');
+select pg_temp.check(not s.may_sell and s.may_train, 'neither named: nothing changes') from public.set_consent_choices() s;
+select pg_temp.check(not s.may_sell and s.may_train, 'nor with a null for both') from public.set_consent_choices(null, null) s;
+select pg_temp.check(pg_temp.answers('a1') = 12, 'and no answer is added');
+
 -- What the caller says about a ride's uses is not read.
 select pg_temp.on_since('a2', 5, null, '3 hours');
 select pg_temp.become('a2');
@@ -208,9 +222,9 @@ select pg_temp.check(w.withdrawn_at is not null and w.agreed_at is not null and 
   'withdrawing answers the withdrawn row') from public.withdraw_consent() w;
 select pg_temp.check(pg_temp.uses('c1') = 'ffw' and pg_temp.uses('c2') = 'ffw' and pg_temp.uses('c3') = 'ffw'
     and pg_temp.uses('c4') = 'ffw', 'every ride of the account is marked, and its owner still reads them');
-select pg_temp.check(pg_temp.answers('a1') = 9, 'withdrawing adds one answer');
+select pg_temp.check(pg_temp.answers('a1') = 13, 'withdrawing adds one answer');
 select public.withdraw_consent();
-select pg_temp.check(pg_temp.answers('a1') = 9, 'withdrawing twice adds nothing');
+select pg_temp.check(pg_temp.answers('a1') = 13, 'withdrawing twice adds nothing');
 select pg_temp.check(pg_temp.try($q$select pg_temp.send('c6', 4)$q$) = 'P0001 consent_withdrawn'
     and pg_temp.try($q$select pg_temp.send('c6', 5)$q$) = 'P0001 consent_withdrawn',
   'a withdrawn account''s ride is refused with its own error');

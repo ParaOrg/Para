@@ -1,4 +1,4 @@
-import type { Spot, SpotSource } from './spot-source';
+import type { SpotSource } from './spot-source';
 import { StreetCredit } from './street-credit';
 import type { StreetLoaders } from './street-files';
 import { useStreets } from './use-streets';
@@ -10,7 +10,7 @@ import { useStreets } from './use-streets';
  * only the queries that need it: for those the line under the results offers "Try again", which
  * reads it again.
  */
-export function useStreetSpots(onPick: (spot: Spot) => void, load?: StreetLoaders): SpotSource {
+export function useStreetSpots(load?: StreetLoaders): Omit<SpotSource, 'onPick'> {
   const streets = useStreets(load);
   const { attribution } = streets;
   return {
@@ -22,6 +22,5 @@ export function useStreetSpots(onPick: (spot: Spot) => void, load?: StreetLoader
     name: 'streets',
     credit: (listed) =>
       attribution !== null && listed.length > 0 && <StreetCredit attribution={attribution} />,
-    onPick,
   };
 }

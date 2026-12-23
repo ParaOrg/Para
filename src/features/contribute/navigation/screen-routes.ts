@@ -15,13 +15,13 @@ interface ScreenRoute {
 }
 
 /**
- * The contributor page's screens reached by the URL's hash: Record (no hash), Account, History and
- * Account settings inside Account, a ride inside History, and Change password and Delete account
- * inside Account settings. A build with no accounts has History as a tab of its own. A ride's
- * hash carries its id after a slash: `#ride/<id>`.
+ * The contributor page's screens reached by the URL's hash: Record (also with no hash, see
+ * RECORD_ADDRESS), Account, History and Account settings inside Account, a ride inside History, and
+ * Change password and Delete account inside Account settings. A build with no accounts has History
+ * as a tab of its own. A ride's hash carries its id after a slash: `#ride/<id>`.
  */
 export const SCREENS = {
-  record: { hash: '', order: 0, tab: 'record' },
+  record: { hash: '#record', order: 0, tab: 'record' },
   profile: { hash: '#profile', order: 2, tab: 'account' },
   // Past Account: opened from Account's Your recordings, it slides in from the right.
   history: { hash: '#history', order: 2.5, tab: 'history' },
@@ -36,8 +36,20 @@ export type ScreenName = keyof typeof SCREENS;
 
 export type ScreenHash = (typeof SCREENS)[ScreenName]['hash'];
 
-/** The screen's own hash in a URL's hash: `#ride/<id>` is the ride screen's `#ride`. */
+/**
+ * What Record leaves in the address: nothing, as /contribute/ is its own page and an address with no
+ * hash has always been Record there. On a page where no hash is another screen (the map at /), it
+ * must be Record's own hash.
+ */
+const RECORD_ADDRESS = '';
+
+/** What a move to the screen at `hash` writes in the address. */
+export const addressOf = (hash: ScreenHash): string =>
+  hash === SCREENS.record.hash ? RECORD_ADDRESS : hash;
+
+/** The screen's own hash in a URL's hash: `#ride/<id>` is the ride screen's `#ride`, none Record's. */
 export function screenHashOf(hash: string): string {
+  if (hash === RECORD_ADDRESS) return SCREENS.record.hash;
   const slash = hash.indexOf('/');
   return slash === -1 ? hash : hash.slice(0, slash);
 }

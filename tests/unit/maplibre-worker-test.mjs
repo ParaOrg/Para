@@ -8,7 +8,6 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/maplibre-worker-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import config from '../../vite.config.ts';
 import {
   MAPLIBRE_WORKER_URL,
@@ -17,15 +16,7 @@ import {
 
 const plugin = maplibreWorkerWithThePage();
 
-test("map-view.tsx asks for the worker's URL by the import the plugin answers in a build and Vite's worker plugin in dev", () => {
-  const src = readFileSync(
-    new URL('../../src/features/routes/map/map-view.tsx', import.meta.url),
-    'utf8',
-  );
-  assert.ok(
-    src.includes(`import maplibreWorkerUrl from '${MAPLIBRE_WORKER_URL}'`),
-    MAPLIBRE_WORKER_URL,
-  );
+test("the plugin is in the config, for a build alone, ahead of Vite's own worker plugin", () => {
   assert.ok(
     config.plugins.flat().some((p) => p?.name === plugin.name),
     'the plugin is in the config',

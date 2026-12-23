@@ -1,6 +1,5 @@
 import { CommuterResults } from '@/features/routes/search/commuter-results';
 import { NoMatch } from '@/features/routes/search/no-match';
-import { RoutesNearHere } from '@/features/routes/search/routes-near-here';
 import type { ChipKind } from '@/features/routes/search/search-chips';
 import type { BeforeTypingState } from '@/features/routes/search/use-before-typing';
 
@@ -19,7 +18,7 @@ interface TypedResultsProps {
 
 /**
  * What the field shows once something is typed: the results in their groups, or that nothing
- * matched; and, after a landmark is picked and the field emptied, the routes near it.
+ * matched.
  */
 export function TypedResults({
   search,
@@ -27,22 +26,6 @@ export function TypedResults({
   isListUp,
   chips,
 }: TypedResultsProps) {
-  const { landmark } = found;
-  if (search.query.trim() === '') {
-    if (!landmark) return null;
-    return (
-      <div className="px-4 pb-4">
-        <RoutesNearHere
-          landmark={landmark}
-          near={found.near}
-          directionsAt={found.directionsAt}
-          onPick={found.handlePickHintuan}
-          onGoHere={found.handleGoHere}
-          onClose={found.closeLandmark}
-        />
-      </div>
-    );
-  }
   if (!isListUp) return null;
   const focusField = () => search.fieldRef.current?.focus();
   if (results.unmatched) {

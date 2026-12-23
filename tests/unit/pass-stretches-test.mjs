@@ -1,123 +1,54 @@
-// The orange stretches (src/features/routes/geo/pass.ts, passStretches) with the bounds
-// checks of 2026-09-25, against the same walk without them.
+// The stretches a direction is painted along where it passes a hintuan: which are painted
+// (src/features/routes/geo/pass-runs.ts), kept per direction (src/features/routes/map/pass-stretches.ts),
+// and carried by each line file with a key saying which boxes they were worked out against
+// (src/features/routes/model/line-pass.ts, scripts/publish/line-file.mjs). The walk itself is held to
+// a slow one by line-index-test.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/pass-stretches-test.mjs
-//
-// Why this exists: with 1,000 directions and 500 hotspots the public map took
-// 142 s to open, all of it measuring every vertex of every line against every
-// box. Two cheap questions now come first — is this vertex inside the box's
-// padded bounds, and does this line's box reach this box's at all — and
-// this proves they change nothing about what is painted: the stretches of
-// every direction past every box in the committed map are the same, and a
-// pair the caller skips has no stretch.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PASS_WITHIN_M, passBounds } from '../../src/features/routes/geo/pass.ts';
-import { passStretches } from '../../src/features/routes/geo/pass-runs.ts';
-import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
-import { bboxOf, bboxesOverlap, haversine } from '../../src/shared/utils/geo.ts';
-import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readPublished } from '../../scripts/checks/check-map-data.mjs';
+import { checkMapData, readPublished } from '../../scripts/checks/check-map-data.mjs';
+import { lineFileText } from '../../scripts/publish/line-file.mjs';
+import { PASS_WITHIN_M, passIndex } from '../../src/features/routes/geo/pass.ts';
+import { passStretches } from '../../src/features/routes/geo/pass-runs.ts';
+import { distanceToRingM } from '../../src/features/routes/geo/ring.ts';
+import {
+  passBoxes,
+  stretchesOf,
+  stretchesPast,
+} from '../../src/features/routes/map/pass-stretches.ts';
+import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
+import {
+  besideReader,
+  besideStretchesBy,
+  publishedBeside,
+} from '../../src/features/routes/model/beside-source.ts';
+import { hotspotRing } from '../../src/features/routes/model/hotspots.ts';
+import {
+  PASS_RULE,
+  boxesReached,
+  linePass,
+  passKey,
+} from '../../src/features/routes/model/line-pass.ts';
+import {
+  keepLinePass,
+  publishedStretches,
+} from '../../src/features/routes/model/published-pass.ts';
+import { besideStops } from '../../src/features/routes/model/stops-along.ts';
+import { haversine } from '../../src/shared/utils/geo.ts';
 
-/** The committed map, every line in full: the index and its lines/ (check-map-data.mjs). */
-const published = () =>
-  readPublished(fileURLToPath(new URL('../../public/data/index.v4.json', import.meta.url))).file;
+/** A direction's beside stretches by the rule, on its own line. */
+const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotspots);
 
-const file = published();
-const lines = file.directions
-  .filter((v) => v.shape)
-  .map((v) => ({ id: v.id, line: v.shape.coordinates }));
-const rings = file.hotspots.filter((s) => s.area).map((s) => ({ id: s.id, ring: hotspotRing(s) }));
-
-/** The walk as it was before the bounds checks: the ring distance for every vertex, samples only near the box. */
-function slowStretches(line, ring, withinM = PASS_WITHIN_M, stepM = 1) {
-  if (ring.length < 3 || line.length < 2) return [];
-  const k = Math.cos((ring[0][1] * Math.PI) / 180);
-  const padLat = (withinM + 2 * stepM) / 111_000;
-  const padLng = padLat / k;
-  let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];
-  for (const [x, y] of ring) {
-    if (x < w) w = x;
-    if (x > e) e = x;
-    if (y < s) s = y;
-    if (y > n) n = y;
-  }
-  [w, s, e, n] = [w - padLng, s - padLat, e + padLng, n + padLat];
-  const nearBox = (a, b) =>
-    Math.max(a[0], b[0]) >= w &&
-    Math.min(a[0], b[0]) <= e &&
-    Math.max(a[1], b[1]) >= s &&
-    Math.min(a[1], b[1]) <= n;
-  const near = (p) => distanceToRingM(p, ring) <= withinM;
-  const out = [];
-  // A one-point stretch as pass.ts draws it since 2026-10-03: from the sample before it, or to the one after.
-  const st = { cur: null, pending: null, before: null, last: null };
-  const close = (after) => {
-    if (!st.cur) return;
-    if (st.pending) st.cur.push(st.pending);
-    if (st.cur.length > 1) out.push(st.cur);
-    else out.push(st.before ? [st.before, st.cur[0]] : [st.cur[0], after ?? st.cur[0]]);
-    st.cur = null;
-    st.pending = null;
-  };
-  const take = (p, isVertex) => {
-    const before = st.last;
-    st.last = p;
-    if (!near(p)) return close(p);
-    if (!st.cur) {
-      st.cur = [p];
-      st.before = before;
-    } else if (isVertex) st.cur.push(p);
-    st.pending = isVertex ? null : st.cur[0] === p ? null : p;
-  };
-  take(line[0], true);
-  for (let i = 1; i < line.length; i++) {
-    const [a, b] = [line[i - 1], line[i]];
-    if (nearBox(a, b)) {
-      const steps = Math.max(1, Math.ceil(haversine(a, b) / stepM));
-      for (let t = 1; t < steps; t++)
-        take([a[0] + ((b[0] - a[0]) * t) / steps, a[1] + ((b[1] - a[1]) * t) / steps], false);
-    }
-    take(b, true);
-  }
-  close();
-  return out;
-}
-
-test('the committed map has lines and boxes to check against', () => {
-  assert.ok(lines.length >= 2, `${lines.length} line(s)`);
-  assert.ok(rings.length >= 10, `${rings.length} box(es)`);
-});
-
-test('every direction past every box: the same stretches with the bounds checks as without', () => {
-  let pairs = 0;
-  let stretches = 0;
-  for (const { id, line } of lines) {
-    for (const { id: box, ring } of rings) {
-      const fast = passStretches(line, ring);
-      const slow = slowStretches(line, ring);
-      assert.deepEqual(fast, slow, `direction ${id} past box ${box}`);
-      pairs++;
-      stretches += fast.length;
-    }
-  }
-  assert.ok(stretches > 0, 'no stretch anywhere in the committed map');
-  console.log(`  ${pairs} pairs, ${stretches} stretch(es), identical`);
-});
-
-test('a pair whose bounds do not overlap has no stretch, so the caller may skip it', () => {
-  let skipped = 0;
-  for (const { line } of lines) {
-    const reach = bboxOf(line);
-    for (const { ring } of rings) {
-      if (bboxesOverlap(reach, passBounds(ring))) continue;
-      skipped++;
-      assert.deepEqual(passStretches(line, ring), []);
-    }
-  }
-  console.log(`  ${skipped} of ${lines.length * rings.length} pairs skippable today`);
-});
+// stretchesOf works beside stretches out by the rule the page registered: through this file's
+// checks, the studio's page, and taken back after them.
+before(() => setBeside(besideReader(besideStops)));
+after(() => setBeside(null));
 
 test('a line through a box is painted; one 100 m away is not', () => {
   // A 40 m box at Tala, and a straight line west to east through its middle.
@@ -148,11 +79,7 @@ test('a line through a box is painted; one 100 m away is not', () => {
   assert.deepEqual(passStretches(far, ring), []);
 });
 
-// Review of 2026-10-03, finding 14: a line whose only point near the box is
-// a vertex — its end, coming straight at the box — was passed (passIndex)
-// but painted nothing, its one-point stretch dropped.
-test('a line that only comes near at its end vertex gets a stub of a stretch, as passIndex lists it', async () => {
-  const { passIndex } = await import('../../src/features/routes/geo/pass.ts');
+test('a line that only comes near at its end vertex gets a stub of a stretch, as passIndex lists it', () => {
   const m = 1 / 111_000;
   const ring = [
     [121.04, 14.7],
@@ -174,125 +101,6 @@ test('a line that only comes near at its end vertex gets a stub of a stretch, as
   assert.equal(back.length, 1);
   assert.deepEqual(back[0][0], end);
 });
-
-// The cheap-phone plan, step 16 (a), 2026-10-04: each direction's stretches
-// worked out once per list of boxes and kept (pass-stretches.ts, stretchesOf),
-// against the hook's memo as it was, kept word for word here.
-import {
-  passBoxes,
-  stretchesOf,
-  stretchesPast,
-} from '../../src/features/routes/map/pass-stretches.ts';
-import { servedBy, directionLine } from '../../src/features/routes/model/routes.ts';
-
-/** usePassStretches' features before step 16, word for word (but for types). */
-function oldFeatures(variants, stops) {
-  const boxes = stops
-    .filter((s) => s.kind === 'hintuan' && s.area)
-    .map((s) => {
-      const ring = hotspotRing(s);
-      return { stop: s, ring, bounds: passBounds(ring) };
-    });
-  return variants.flatMap((v) => {
-    const line = directionLine(v);
-    if (line.length < 2) return [];
-    const reach = bboxOf(line);
-    return boxes
-      .filter((b) => bboxesOverlap(reach, b.bounds) && servedBy(b.stop, v.route))
-      .flatMap(({ ring }) =>
-        passStretches(line, ring).map((coordinates) => ({
-          type: 'Feature',
-          properties: { id: v.id, routeId: v.routeId },
-          geometry: { type: 'LineString', coordinates },
-        })),
-      );
-  });
-}
-
-test('step 16 (a): the stretches kept per direction are the ones worked out before, for every direction', () => {
-  const variants = file.directions;
-  const boxes = passBoxes(file.hotspots);
-  const kept = variants.flatMap((v) => stretchesOf(v, boxes));
-  assert.deepStrictEqual(kept, oldFeatures(variants, file.hotspots));
-  assert.ok(kept.length > 50, `${kept.length} stretches`);
-  // A direction with no line yet (an overview-less slot) has none.
-  assert.deepStrictEqual(stretchesOf({ ...variants[0], shape: null }, boxes), []);
-});
-
-test('step 16 (a): asked again with the same direction and boxes, the very same array; a new line or new boxes, worked out anew', () => {
-  const boxes = passBoxes(file.hotspots);
-  const v = file.directions.find((x) => x.shape && stretchesPast(x, boxes).length > 0);
-  const first = stretchesOf(v, boxes);
-  assert.equal(stretchesOf(v, boxes), first, 'the same direction and boxes: kept');
-  // A line arriving makes the direction a new object (useSavedRoutes' withLine): never the old stretches.
-  const turned = { ...v, shape: { ...v.shape, coordinates: [...v.shape.coordinates].reverse() } };
-  const again = stretchesOf(turned, boxes);
-  assert.notEqual(again, first);
-  assert.deepStrictEqual(again, stretchesPast(turned, boxes));
-  assert.notDeepStrictEqual(
-    again,
-    first,
-    'the stretches of the line turned round run the other way',
-  );
-  // Another list of stops makes other boxes: nothing kept from the last.
-  const moved = file.hotspots.map((s) =>
-    s.kind === 'hintuan' && s.area
-      ? {
-          ...s,
-          area: { ...s.area, coordinates: [s.area.coordinates[0].map(([x, y]) => [x + 0.01, y])] },
-        }
-      : s,
-  );
-  const otherBoxes = passBoxes(moved);
-  assert.notEqual(stretchesOf(v, otherBoxes), first);
-  assert.deepStrictEqual(stretchesOf(v, otherBoxes), stretchesPast(v, otherBoxes));
-  assert.notDeepStrictEqual(
-    stretchesOf(v, otherBoxes),
-    first,
-    'the boxes moved, and so did their stretches',
-  );
-  // The same stops again, a new list: worked out anew, the same stretches.
-  const sameAgain = passBoxes(file.hotspots);
-  assert.notEqual(stretchesOf(v, sameAgain), first);
-  assert.deepStrictEqual(stretchesOf(v, sameAgain), first);
-});
-
-// The cheap-phone plan, step 13, 2026-10-05: each line file carries its
-// direction's stretches, worked out by the publish (scripts/publish/line-file.mjs,
-// src/features/routes/model/line-pass.ts), with a key: the hintuans they were worked out
-// against. The app takes them only when the index it has gives the same key,
-// and works them out as before otherwise.
-import {
-  PASS_RULE,
-  linePass,
-  passKey,
-  boxesReached,
-} from '../../src/features/routes/model/line-pass.ts';
-import {
-  keepLinePass,
-  publishedStretches,
-} from '../../src/features/routes/model/published-pass.ts';
-import { lineFileText } from '../../scripts/publish/line-file.mjs';
-import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
-import {
-  besideReader,
-  besideStretchesBy,
-  publishedBeside,
-} from '../../src/features/routes/model/beside-source.ts';
-import { besideStops } from '../../src/features/routes/model/stops-along.ts';
-
-/** A direction's beside stretches by the rule, on its own line. */
-const besideStretches = (v, hotspots) => besideStretchesBy(besideStops, v, hotspots);
-
-// stretchesOf works beside stretches out by the rule the page registered: through this file's
-// checks, the studio's page, and taken back after them.
-before(() => setBeside(besideReader(besideStops)));
-after(() => setBeside(null));
-import { checkMapData } from '../../scripts/checks/check-map-data.mjs';
-import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 
 // A flat patch of Tala: metres east and north of a corner, as lng/lat.
 const [X0, Y0] = [121.05, 14.73];
@@ -354,7 +162,45 @@ const asRead = (v, text) => {
 };
 const coordsOf = (features) => features.map((f) => f.geometry.coordinates);
 
-test('step 13: the publish writes the stretches the app works out, the same points exactly, and their key', () => {
+test('each hintuan with a box is painted, as its direction, and no terminal; asked again, the very same array', () => {
+  const { v, stops } = smallMap();
+  const boxes = passBoxes(stops);
+  const first = stretchesOf(v, boxes);
+  const past = (id) =>
+    passStretches(v.shape.coordinates, hotspotRing(stops.find((s) => s.id === id)));
+  assert.deepStrictEqual(
+    first,
+    [...past('Beside'), ...past('On')].map((coordinates) => ({
+      type: 'Feature',
+      properties: { id: 'd', routeId: 'r' },
+      geometry: { type: 'LineString', coordinates },
+    })),
+  );
+  assert.equal(first.length, 2);
+  assert.equal(stretchesOf(v, boxes), first, 'the same direction and boxes: kept');
+  assert.deepStrictEqual(stretchesOf({ ...v, shape: null }, boxes), [], 'no line yet, no stretch');
+});
+
+test('a new line, or new boxes, and the stretches are worked out anew', () => {
+  const { v, stops } = smallMap();
+  const boxes = passBoxes(stops);
+  const first = stretchesOf(v, boxes);
+  // A line arriving makes the direction a new object (useSavedRoutes' withLine): never the old stretches.
+  const turned = { ...v, shape: { ...v.shape, coordinates: [...v.shape.coordinates].reverse() } };
+  const again = stretchesOf(turned, boxes);
+  assert.deepStrictEqual(again, stretchesPast(turned, boxes));
+  assert.notDeepStrictEqual(again, first, 'the line turned round is painted the other way');
+  // Another list of stops makes other boxes: nothing kept from the last.
+  const moved = passBoxes(stops.map((s) => (s.id === 'On' ? { ...s, area: squareAt(760, 0) } : s)));
+  assert.deepStrictEqual(stretchesOf(v, moved), stretchesPast(v, moved));
+  assert.notDeepStrictEqual(stretchesOf(v, moved), first, 'the box moved, and so did its stretch');
+  // The same stops again, a new list: worked out anew, the same stretches.
+  const sameAgain = passBoxes(stops);
+  assert.notEqual(stretchesOf(v, sameAgain), first);
+  assert.deepStrictEqual(stretchesOf(v, sameAgain), first);
+});
+
+test('the publish writes the stretches the app works out, the same points exactly, and their key', () => {
   const { v, stops } = smallMap();
   const boxes = passBoxes(stops);
   const { pass, passKey: key } = linePass(v, boxes);
@@ -372,7 +218,7 @@ test('step 13: the publish writes the stretches the app works out, the same poin
   assert.deepStrictEqual(JSON.parse(text).pass, pass);
 });
 
-test("step 13: a line file whose key is the index's own: its stretches are the ones painted, equal to those worked out", () => {
+test("a line file whose key is the index's own: its stretches are the ones painted, equal to those worked out", () => {
   const { v, stops } = smallMap();
   const boxes = passBoxes(stops);
   const { file, v: read } = asRead(v, lineFileText(v, boxes));
@@ -391,7 +237,7 @@ test("step 13: a line file whose key is the index's own: its stretches are the o
   assert.deepStrictEqual(coordsOf(stretchesOf(trusted, boxes)), made.pass);
 });
 
-test('step 13: a hintuan moved, added, gone, of another id, or a station the road route now stops at: another key, and the stretches are worked out', () => {
+test('a hintuan moved, added, gone, of another id, or a station the road route now stops at: another key, and the stretches are worked out', () => {
   const { v, stops } = smallMap();
   const { file, v: read } = asRead(v, lineFileText(v, passBoxes(stops)));
   const changed = {
@@ -431,7 +277,22 @@ test('step 13: a hintuan moved, added, gone, of another id, or a station the roa
   assert.deepStrictEqual(stretchesOf(train, passBoxes(stops)), []);
 });
 
-test('step 13: what does not change the stretches does not change the key', () => {
+test('a box bound the other way has no stretch and is not in the key; one the direction stops at is', () => {
+  const { v, stops } = smallMap();
+  const bounded = stops.map((s) => (s.id === 'On' ? { ...s, bound: 'Westbound' } : s));
+  const stoppedAt = (directionIds) =>
+    linePass(v, passBoxes(bounded.map((s) => (s.id === 'On' ? { ...s, directionIds } : s))));
+  assert.deepStrictEqual(stoppedAt([v.id]), linePass(v, passBoxes(stops)));
+  const without = stops.filter((s) => s.id !== 'On');
+  assert.deepStrictEqual(stoppedAt(['back']), linePass(v, passBoxes(without)));
+  // A file worked out before the box had its bound is not taken.
+  const { v: read } = asRead(v, lineFileText(v, passBoxes(stops)));
+  const now = passBoxes(bounded.map((s) => ({ ...s, directionIds: s.bound ? [] : undefined })));
+  assert.equal(publishedStretches(read, now), null);
+  assert.equal(stretchesOf(read, now).length, 1);
+});
+
+test('what does not change the stretches does not change the key', () => {
   const { v, stops } = smallMap();
   const key = linePass(v, passBoxes(stops)).passKey;
   const same = {
@@ -449,12 +310,12 @@ test('step 13: what does not change the stretches does not change the key', () =
     assert.equal(linePass(v, passBoxes(other)).passKey, key, what);
 });
 
-test('step 13: a line file without stretches, or with them unreadable, is worked out as before', () => {
+test('a line file without stretches, or with them unreadable, is worked out as before', () => {
   const { v, stops } = smallMap();
   const boxes = passBoxes(stops);
   const good = JSON.parse(lineFileText(v, boxes));
   const files = {
-    'no pass (every line file before step 13)': { schema: 2, id: 'd', shape: v.shape },
+    'no pass': { schema: 2, id: 'd', shape: v.shape },
     'a key and no stretches': { ...good, pass: undefined },
     'stretches and no key': { ...good, passKey: undefined },
     'a key that is not a string': { ...good, passKey: 42 },
@@ -499,7 +360,7 @@ test('step 13: a line file without stretches, or with them unreadable, is worked
  * as the new one's.
  */
 const RULE_PINS = { 1: '98b51ed8c48d8b963612264f438fac24fa51e755' };
-test("step 13: the rule's fingerprint is pinned to PASS_RULE", () => {
+test("the rule's fingerprint is pinned to PASS_RULE", () => {
   const stops = [
     hotspot('A', 'hintuan', 100, 0),
     hotspot('B', 'hintuan', 300, 19.5),
@@ -535,7 +396,7 @@ test("step 13: the rule's fingerprint is pinned to PASS_RULE", () => {
   );
 });
 
-test('step 13: the publish and the map data check import nothing from npm but zod, all the way down (their workflow installs the runtime dependencies for it)', () => {
+test('the publish and the map data check import nothing from npm but zod, all the way down (their workflow installs the runtime dependencies for it)', () => {
   const root = new URL('../../', import.meta.url);
   const seen = new Set();
   const outside = [];
@@ -581,7 +442,7 @@ test('step 13: the publish and the map data check import nothing from npm but zo
     [...seen].some((u) => u.endsWith('/src/features/routes/model/line-pass.ts')),
     'the publish reaches line-pass.ts',
   );
-  // The check the same workflow runs after it, which reads the app's map file shape since 2026-10-06 (question T).
+  // The check the same workflow runs after it, which reads the app's map file shape.
   walk(new URL('scripts/checks/check-map-data.mjs', root));
   assert.ok(
     [...seen].some((u) => u.endsWith('/scripts/checks/check-map-data.mjs')),
@@ -591,8 +452,8 @@ test('step 13: the publish and the map data check import nothing from npm but zo
     [...seen].some((u) => u.endsWith('/src/features/routes/published/map-file.ts')),
     'they reach map-file.ts',
   );
-  // zod reads the index's shape for them (ticket 08, 2026-10-07): the one package, and the
-  // workflow's `npm ci --omit=dev` is for it. Anything else from npm is a surprise.
+  // zod reads the index's shape for them: the one package, and the workflow's
+  // `npm ci --omit=dev` is for it. Anything else from npm is a surprise.
   assert.deepEqual([...new Set(outside.map((o) => o.split(': ')[1]))], ['zod/mini']);
 });
 
@@ -600,7 +461,7 @@ test('step 13: the publish and the map data check import nothing from npm but zo
 // public/data in a temporary folder (TMPDIR), every line file written with
 // its stretches by the publish's own lineFileText, then read back the ways
 // the app and the check read it.
-test('step 13: on a copy of public/data, every line file written with its stretches is read by the app and painted as it works them out', async () => {
+test('on a copy of public/data, every line file written with its stretches is read by the app and painted as it works them out', async () => {
   const committed = fileURLToPath(new URL('../../public/data/', import.meta.url));
   const dir = mkdtempSync(join(tmpdir(), 'para-pass-'));
   try {
@@ -615,10 +476,9 @@ test('step 13: on a copy of public/data, every line file written with its stretc
       const old = readFileSync(path, 'utf8');
       const text = lineFileText(v, boxes, index.hotspots);
       // The line is the file's as it was, byte for byte: the stretches are
-      // added after it. The committed file is that line alone, as published
-      // before step 13, or with stretches after it once a nightly publish has
-      // written them (2026-10-05): either way its line is held here, not the
-      // stretches it may carry, which are written afresh.
+      // added after it. The committed file is that line, alone or with stretches
+      // after it: either way its line is held here, not the stretches it may
+      // carry, which are written afresh.
       const was = JSON.parse(old);
       const line = JSON.stringify({ schema: was.schema, id: was.id, shape: was.shape });
       assert.ok(
@@ -706,11 +566,9 @@ test('step 13: on a copy of public/data, every line file written with its stretc
   }
 });
 
-// The committed line files carried no stretches when step 13 was written
-// (2026-10-05); the next nightly publish writes them. Either way each is
-// painted as worked out, and the same line as a file without stretches
-// brings it is worked out as before.
-test('step 13: the committed line files, with stretches or without, are painted as worked out, and without them worked out as before', async () => {
+// A committed line file may carry stretches or not. Either way it is painted as worked out, and
+// the same line as a file without stretches brings it is worked out on the spot.
+test('the committed line files, with stretches or without, are painted as worked out, and without them worked out as before', async () => {
   const data = fileURLToPath(new URL('../../public/data/', import.meta.url));
   globalThis.fetch = async (url) => {
     try {

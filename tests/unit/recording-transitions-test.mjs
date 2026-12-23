@@ -7,7 +7,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CONSENT_VERSION } from '../../src/features/contribute/consent/consent-version.ts';
 import {
   liveFigures,
   summaryEnd,
@@ -22,10 +21,10 @@ import {
 } from '../../src/features/contribute/recorder/recording-transitions.ts';
 
 const STARTED = 1_000_000;
-const running = () => newRecording('ride-1', STARTED);
+const running = () => newRecording('ride-1', STARTED, 4);
 const stoppedAt = (at) => stoppedRecording(running(), at, 0);
 
-test('a new recording is running from its start on Lakad, empty, under the current consent', () => {
+test('a new recording is running from its start on Lakad, empty, under the terms its account agreed to', () => {
   const recording = running();
   assert.equal(recording.id, 'ride-1');
   assert.equal(recording.status, 'recording');
@@ -40,7 +39,8 @@ test('a new recording is running from its start on Lakad, empty, under the curre
     ['', '', ''],
   );
   assert.equal(recording.rideKind, null);
-  assert.equal(recording.consentVersion, CONSENT_VERSION);
+  assert.equal(recording.consentVersion, 4);
+  assert.equal(newRecording('ride-2', STARTED, 5).consentVersion, 5);
 });
 
 test('a Stop stops it at its time, and carries lost fix writes only when there are some', () => {

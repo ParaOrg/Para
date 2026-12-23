@@ -4,6 +4,7 @@ import type { BesideStretch } from './beside-source';
 import { hotspotRing, type Hotspot } from './hotspots';
 import { hash53 } from './pass-hash';
 import { servedBy, directionLine, type Direction } from './routes';
+import { skipsBox } from './skips-box';
 import { passBounds } from '../geo/pass';
 import { passStretches } from '../geo/pass-runs';
 import type { Ring } from '../geo/ring';
@@ -97,7 +98,8 @@ export function passBoxes(hotspots: readonly Hotspot[]): readonly PassBox[] {
  * they are walked: only those whose ground the line's own bounds reach — on
  * a big map most directions and most boxes are nowhere near each other —
  * and only the hintuans its route stops at: a train's track over a jeep
- * hintuan is not a stretch of its ride (servedBy).
+ * hintuan is not a stretch of its ride (servedBy), nor is a box bound the
+ * other way (skipsBox).
  */
 export function boxesReached(
   v: Direction,
@@ -105,7 +107,10 @@ export function boxesReached(
   boxes: readonly PassBox[],
 ): PassBox[] {
   const reach = bboxOf(line);
-  return boxes.filter((b) => bboxesOverlap(reach, b.bounds) && servedBy(b.hotspot, v.route));
+  return boxes.filter(
+    ({ hotspot, bounds }) =>
+      bboxesOverlap(reach, bounds) && servedBy(hotspot, v.route) && !skipsBox(hotspot, v),
+  );
 }
 
 /** The stretches of `line` past these boxes, box by box in their order. */

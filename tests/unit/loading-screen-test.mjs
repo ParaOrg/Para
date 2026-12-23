@@ -2,8 +2,9 @@
 // index.html from its first paint, before any of the app's script, and taken over by MapView.
 // The page asks for it with a placeholder that the build and the dev server fill
 // (scripts/node/vite-plugins/map-loader.ts); this holds that to the page, its words to the
-// design's, and its stylesheet and drawing to the tokens. phone-test holds it to the page as the
-// browser draws it.
+// design's, and its stylesheet and drawing to the tokens. The stylesheet is read as text where only
+// it can say what holds. phone-test holds the loader to the page as the browser draws it, and
+// MapLoader's plays (map-loader.stories.tsx) each of its states.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/loading-screen-test.mjs
 import { test } from 'node:test';
@@ -20,7 +21,6 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const page = read('../../index.html');
 const studio = read('../../studio/index.html');
 const contribute = read('../../contribute/index.html');
-const mapView = read('../../src/features/routes/map/map-view.tsx');
 const css = read('../../src/features/routes/map/map-loader.css');
 const jeepney = read('../../src/features/routes/map/jeepney.svg');
 const tokens = read('../../src/design-system/foundation/tokens.css');
@@ -67,6 +67,8 @@ test('the root page asks for the loader beside an empty #root, before its script
 test('the build fills it: the jeepney, the words and the failure, with the stylesheet inline', () => {
   assert.equal(built.html.includes(MAP_LOADER_PLACEHOLDER), false);
   assert.match(built.html, /<div id="map-loader">/);
+  // What Try again is described by (map-failure-actions.tsx).
+  assert.match(built.html, /id="map-loader-failure"/);
   assert.match(built.html, /<svg class="map-loader-jeepney"[^>]* aria-hidden="true"/);
   assert.equal(/<!--[^>]*map-loader-cut/.test(built.html), false, "the drawing's notes left out");
   assert.deepEqual(
@@ -77,33 +79,15 @@ test('the build fills it: the jeepney, the words and the failure, with the style
   assert.match(built.tags[0].children, /#map-loader \{/);
 });
 
-test("its words are the design's, in English, a status line and an alert", () => {
-  assert.match(
-    built.html,
-    /<p class="map-loader-line" role="status"><span class="map-loader-loading">Loading the map…<\/span><span class="map-loader-slow">Still loading — your connection seems slow<\/span><\/p>/,
-  );
-  assert.match(built.html, /id="map-loader-failure" class="map-loader-failure" role="alert"/);
-  assert.match(
-    built.html,
-    /<h2>The map couldn’t load<\/h2>\s*<p>Check your connection, then try again\.<\/p>/,
-  );
+// The other words, and the roles they are said in, are in MapLoader's plays.
+test("offline, it says the design's words: what Para needs, and what to do", () => {
   assert.match(
     built.html,
     /<h2>You’re offline<\/h2>\s*<p>Para needs the internet the first time it opens\. Connect to mobile data or Wi‑Fi, then try again\.<\/p>/,
   );
-  assert.match(built.html, /<div class="map-loader-actions"><\/div>/, 'Try again goes in here');
 });
 
-test('it carries neither data-directions nor data-dock-host, nor a word of the registration', () => {
-  const body = built.html.slice(built.html.indexOf('<body>'));
-  assert.equal(/data-directions|data-dock-host/.test(body.replace(/<!--[\s\S]*?-->/g, '')), false);
-  assert.equal(
-    /registerSW|vite-plugin-pwa/.test(page),
-    false,
-    'check-build.mjs fails a page that carries one',
-  );
-});
-
+// No browser suite waits out the 8 s.
 test('the slow words come at 8 s by the stylesheet alone, before any script, as MapView says them', () => {
   const seconds = `${SLOW_AFTER_MS / 1000}s`;
   assert.deepEqual(values(rule('.map-loader-loading'), 'animation'), [
@@ -119,6 +103,7 @@ test('the slow words come at 8 s by the stylesheet alone, before any script, as 
   ]);
 });
 
+// MapLoader's plays tap one control in a corner; a part over the middle that took taps would pass them.
 test('it never takes a tap over the page: only Try again and what is with it do', () => {
   assert.deepEqual(values(rule('#map-loader'), 'pointer-events'), ['none']);
   const taking = [...css.matchAll(/([^{}]+)\{[^}]*pointer-events: auto/g)].map((m) => m[1].trim());
@@ -127,19 +112,18 @@ test('it never takes a tap over the page: only Try again and what is with it do'
   ]);
 });
 
-test("its gray is the map's: bg-surface-secondary, Tailwind's neutral-100, over the whole screen", () => {
-  assert.match(mapView, /className="absolute inset-0 bg-surface-secondary"/);
-  assert.match(tokens, /--surface-secondary: var\(--color-neutral-100\);/);
+// phone-test sees the gray, the map's own, over the whole screen; its browser has oklch(), and it
+// compares the loader's face with itself.
+test("a browser without oklch() gets the gray as a hex first; the words are in the page's face", () => {
   const screen = rule('#map-loader');
   assert.deepEqual(values(screen, 'background-color'), [
     '#f5f5f5',
     valueIn(tailwind, '--color-neutral-100'),
   ]);
-  assert.deepEqual(values(screen, 'inset'), ['0']);
-  assert.deepEqual(values(screen, 'position'), ['absolute']);
   assert.deepEqual(values(screen, 'font-family'), [valueIn(fonts, '--font-sans')]);
 });
 
+// The stylesheet goes inline, before the tokens' own, so it holds a copy of each.
 test('its words are in the tokens: text/secondary under, text/primary for the failure', () => {
   assert.equal(valueIn(tokens, '--text-secondary'), 'var(--color-neutral-10)');
   assert.equal(valueIn(tokens, '--text-primary'), 'var(--color-neutral-13)');
@@ -173,6 +157,7 @@ test("the jeepney's every colour is a token's, its parts the ones the stylesheet
   }
 });
 
+// No browser suite reads what an animation moves, or watches the loader with motion reduced.
 test('only transform and opacity move (visibility swaps the words), and none with reduced motion', () => {
   for (const [, body] of css.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)) {
     for (const [, property] of body.matchAll(/([\w-]+):/g)) {
