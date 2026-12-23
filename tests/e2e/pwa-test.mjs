@@ -121,9 +121,9 @@ async function openSomeTrip(page, part = 'trip') {
   for (let i = 0; i < 10 && !at; i++) {
     const shot = (await page.screenshot()).toString('base64');
     at = await page.evaluate(async (b64) => {
-      const img = await createImageBitmap(
-        await (await fetch(`data:image/png;base64,${b64}`)).blob(),
-      );
+      // Decoded here, not fetched as a data: address, which the page's own content policy flags.
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const img = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
       const c = new OffscreenCanvas(img.width, img.height);
       const g = c.getContext('2d');
       g.drawImage(img, 0, 0);
