@@ -3,6 +3,7 @@ import type { ConsentRecord } from './consent-rules';
 import { CONSENT_VERSION } from './consent-version';
 import { inTurn } from './in-turn';
 import { LIMIT_MS, followRecord, settle } from './settle-consent';
+import { AccountError } from '../api/account-problem';
 import { sessionOf, type AccountSession } from '../api/account-session';
 import {
   deleteMyRides,
@@ -11,7 +12,7 @@ import {
 } from '../api/consent-requests';
 import { uploadsOf } from '../api/contribution-requests';
 import { withinTime } from '../api/within-time';
-import { hasOpenRideOf, markRidesDeleted } from '../storage/sent-rides';
+import { hasOpenRideOf, markRidesDeleted, noteSentRides } from '../storage/sent-rides';
 
 /**
  * Why a change to the consent was not even asked of Para, so nothing changed:
@@ -49,13 +50,16 @@ function changeOnPara<T>(
   );
 }
 
-/** The rides Para holds as the account's own, asked before it deletes them; none known on no answer. */
-async function listSentRides(session: AccountSession): Promise<ReadonlySet<string>> {
+/**
+ * Has the phone note which rides Para holds as the account's own, before Para deletes them: so all
+ * of them can be marked, now or, should the answer to the deletion be lost, the next time the phone
+ * asks which are there. Without a list it goes by what it knew.
+ */
+async function noteRidesOnPara(session: AccountSession): Promise<void> {
   try {
-    return await uploadsOf(session);
+    await noteSentRides(session.accountId, await uploadsOf(session));
   } catch (error) {
-    console.warn('The rides on Para could not be listed before they were deleted.', error);
-    return new Set();
+    console.warn('The rides on Para could not be noted before they were deleted.', error);
   }
 }
 
@@ -63,9 +67,9 @@ async function listSentRides(session: AccountSession): Promise<ReadonlySet<strin
  * Marks the rides Para deleted on the phone. What it could not mark, the phone finds out the next
  * time it asks which uploads are still there.
  */
-async function markDeleted(accountId: string, listed: ReadonlySet<string>): Promise<void> {
+async function markDeleted(accountId: string): Promise<void> {
   try {
-    await markRidesDeleted(accountId, listed);
+    await markRidesDeleted(accountId);
   } catch (error) {
     console.warn('The phone could not mark the rides that were deleted from Para.', error);
   }
@@ -81,38 +85,42 @@ export async function withdrawConsent(
   shouldDeleteRides: boolean,
 ): Promise<ConsentRecord> {
   if (await hasOpenRideOf(accountId)) throw new ConsentNotAskedError('ride-open');
-  let listed: ReadonlySet<string> = new Set();
   const record = await changeOnPara(accountId, async (session, signal) => {
-    if (shouldDeleteRides) listed = await listSentRides(session);
+    if (shouldDeleteRides) await noteRidesOnPara(session);
     signal.throwIfAborted();
     return askToWithdraw(session, shouldDeleteRides, signal);
   });
   followRecord(accountId, CONSENT_VERSION, record);
-  if (shouldDeleteRides) await markDeleted(accountId, listed);
+  if (shouldDeleteRides) await markDeleted(accountId);
   return record;
 }
 
 /** Deletes every ride `accountId` sent. Safe to repeat. Throws as withdrawConsent does. */
 export async function deleteSentRides(accountId: string): Promise<void> {
-  const listed = await changeOnPara(accountId, async (session, signal) => {
-    const rides = await listSentRides(session);
+  await changeOnPara(accountId, async (session, signal) => {
+    await noteRidesOnPara(session);
     signal.throwIfAborted();
     await deleteMyRides(session, signal);
-    return rides;
   });
-  await markDeleted(accountId, listed);
+  await markDeleted(accountId);
 }
 
-/** Changes the two free choices, a yes still waiting on the phone first. Throws as the others do. */
+/**
+ * Changes the free choices in `change`, a yes still waiting on the phone first. The other one stays
+ * as Para holds it, whatever the screen still shows: a no given on another phone is never undone
+ * from here. Throws as the others do.
+ */
 export async function changeChoices(
   accountId: string,
-  choices: ConsentChoices,
+  change: Partial<ConsentChoices>,
 ): Promise<ConsentRecord> {
   const record = await changeOnPara(accountId, async (session, signal) => {
     const standing = await settle(accountId, CONSENT_VERSION, signal);
+    if (standing === null) throw new AccountError('not-accepting', 'No agreement to change.');
     // Withdrawn meanwhile on another phone: that is the answer to show, and there is no choice left.
-    if (standing !== null && standing.withdrawnAt !== null) return standing;
-    return setConsentChoices(session, choices, signal);
+    if (standing.withdrawnAt !== null) return standing;
+    const { maySell, mayTrain } = standing;
+    return setConsentChoices(session, { maySell, mayTrain, ...change }, signal);
   });
   followRecord(accountId, CONSENT_VERSION, record);
   return record;

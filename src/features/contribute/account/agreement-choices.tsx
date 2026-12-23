@@ -11,8 +11,8 @@ interface AgreementChoicesProps {
   /** One line about a change that did not go through, or null: the ticks are then as they were. */
   error: string | null;
   isSaved: boolean;
-  /** Each tick is saved as it is made. */
-  onChange: (choices: ConsentChoices) => void;
+  /** Each tick is saved as it is made: the box that was tapped, alone. */
+  onChange: (change: Partial<ConsentChoices>) => void;
 }
 
 /** The two free choices of the consent step, to change at any time. */
@@ -29,12 +29,12 @@ export function AgreementChoices({ choices, error, isSaved, onChange }: Agreemen
       <Checkbox
         label={CONSENT_TEXT.choices.maySell}
         checked={choices.maySell}
-        onChange={(event) => onChange({ ...choices, maySell: event.target.checked })}
+        onChange={(event) => onChange({ maySell: event.target.checked })}
       />
       <Checkbox
         label={CONSENT_TEXT.choices.mayTrain}
         checked={choices.mayTrain}
-        onChange={(event) => onChange({ ...choices, mayTrain: event.target.checked })}
+        onChange={(event) => onChange({ mayTrain: event.target.checked })}
       />
       {error && (
         <p role="alert" className="text-sm/5 text-content-error">

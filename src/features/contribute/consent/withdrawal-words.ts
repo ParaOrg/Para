@@ -71,7 +71,7 @@ export const DELETE_RIDES_QUESTION = {
 export const CONSENT_CHANGE_PROBLEMS = {
   'ride-open':
     'A ride is still open on this phone. Save or discard it first, then withdraw. Nothing has changed.',
-  offline: 'No signal, so nothing has changed. Try again when you’re online.',
+  offline: 'No signal, so this wasn’t sent. Try again when you’re online.',
   'no-answer': 'Para didn’t answer, so this may not have gone through. Try again.',
   refused: 'Para can’t take this right now. Try again later.',
 } as const;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { loadSendRecording } from './load-send-recording';
 import type { SendRecordingEvents } from './send-recording';
@@ -27,10 +27,6 @@ export interface UploadSending {
   send: (recording: Recording) => Promise<void>;
   /** Sends every recording waiting on the person check. */
   sendChecking: () => void;
-  /** The saved list as the window's events read it. */
-  savedRef: RefObject<readonly Recording[]>;
-  /** Whether a recording is being sent, or has a status from this visit. */
-  isBusy: (recordingId: string) => boolean;
   setStatus: (recordingId: string, status: UploadStatus) => void;
 }
 
@@ -54,11 +50,6 @@ export function useUploadSending({
     overlayRef.current = { ...overlayRef.current, [id]: status };
     setOverlay(overlayRef.current);
   }, []);
-
-  const isBusy = useCallback(
-    (id: string) => inFlight.current.has(id) || overlayRef.current[id] !== undefined,
-    [],
-  );
 
   function statusOf(recording: Recording): UploadStatus {
     const seen = isDeletedForGood(recording) ? undefined : overlay[recording.id];
@@ -125,5 +116,5 @@ export function useUploadSending({
     }
   });
 
-  return { statusOf, send, sendChecking, savedRef, isBusy, setStatus };
+  return { statusOf, send, sendChecking, setStatus };
 }

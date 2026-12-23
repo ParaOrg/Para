@@ -54,7 +54,6 @@ import { useRecorderHost } from './use-recorder-host';
 import { useScreenWarmup } from './use-screen-warmup';
 
 type HistoryViewProps = ComponentProps<typeof lazyScreens.history>;
-type AccountViewProps = ComponentProps<typeof lazyScreens.account>;
 
 /**
  * History, at once if its chunk is here, else lazily: decided once as it opens, so the chunk
@@ -66,7 +65,7 @@ function HistoryView(props: HistoryViewProps) {
 }
 
 /** Account, as History: at once if its chunk is here, else lazily, decided once as it opens. */
-function AccountView(props: AccountViewProps) {
+function AccountView(props: ComponentProps<typeof lazyScreens.account>) {
   const [Screen] = useState(() => accountChunk.loaded()?.AccountView ?? lazyScreens.account);
   return <Screen {...props} />;
 }
@@ -357,6 +356,7 @@ export function ContributePage({ locator }: ContributePageProps) {
                   <AccountView
                     recordings={recording.saved}
                     statusOf={uploads.statusOf}
+                    agreement={agreement}
                     onReadAgreement={consent.readAgain}
                   />
                 </Suspense>

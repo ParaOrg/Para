@@ -63,8 +63,7 @@ export function useUploads(saved: readonly Recording[], gate: UploadGate): Uploa
   const hasUploads = saved.some((r) => r.upload?.state === 'uploaded');
   useUploadsStillThere({
     shouldAsk: isAvailable && hasUploads && gate.isSignedIn,
-    savedRef: sending.savedRef,
-    isBusy: sending.isBusy,
+    accountId: gate.accountId,
     setStatus: sending.setStatus,
   });
 
