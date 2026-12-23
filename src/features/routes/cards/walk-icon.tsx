@@ -1,8 +1,7 @@
 /**
  * Temaki's pedestrian (CC0 1.0, https://github.com/rapideditor/temaki, `icons/pedestrian.svg`,
  * its path as published) in currentColor, so it takes the words' colour beside it: before
- * "Walk … to board" on Go here's option rows and on its trip's two walk steps (open question 9).
- * At 20, the trip card's step icons' size, until the owner draws its size and colour. Decoration:
+ * "Walk … to board" on Go here's option rows (open question 9). At 20, a step's disc's size, until the owner draws its size and colour. Decoration:
  * the words beside it say the walk.
  */
 export function WalkIcon() {

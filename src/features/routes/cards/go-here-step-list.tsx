@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { EndIcon, HintuanIcon, StartIcon, TerminalIcon } from '@/shared/ui/route-icons';
 
 import type { GoHereStep } from './go-here-steps';
-import { WalkIcon } from './walk-icon';
 
 const DISC = {
   start: <StartIcon />,
@@ -23,16 +22,13 @@ interface GoHereStepListProps {
 export function GoHereStepList({ steps }: GoHereStepListProps) {
   return (
     <ol className="flex flex-col gap-3 px-4 py-2">
-      {steps.map(({ mark, title, detail, isWalk }) => (
+      {steps.map(({ mark, title, detail }) => (
         <li key={mark} className="flex items-start gap-3">
           <span aria-hidden className="size-5 shrink-0 text-text-primary *:size-full">
             {DISC[mark]}
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm/5 wrap-break-word">
-            <span className="flex items-start gap-1 font-semibold text-text-primary">
-              {isWalk && <WalkIcon />}
-              <span className="min-w-0">{title}</span>
-            </span>
+            <span className="font-semibold text-text-primary">{title}</span>
             {detail && <span className="text-text-secondary">{detail}</span>}
           </span>
         </li>

@@ -48,19 +48,16 @@ test('walk to board, ride, and walk on, each walk to the nearest 10 m', () => {
       mark: 'start',
       title: 'Walk to Aurora Blvd – Cubao',
       detail: 'About 180 m in a straight line',
-      isWalk: true,
     },
     {
       mark: 'hintuan',
       title: 'Ride to España Blvd – UST',
       detail: 'Get off at the hintuan after Lacson Ave',
-      isWalk: false,
     },
     {
       mark: 'end',
       title: 'Walk to UST España',
       detail: 'About 90 m in a straight line',
-      isWalk: true,
     },
   ]);
 });
