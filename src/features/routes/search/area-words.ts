@@ -1,13 +1,11 @@
 import type { LngLat } from '@/shared/utils/geo';
 
+import { boxKindWords } from './box-kind';
 import { LANDMARK_KIND_LABEL, boxToOpen } from './search-rows';
 import { MODE_LABEL } from '../cards/route-modes';
 import { areaLabel } from '../model/area-search';
-import { BUSWAY_LINES } from '../model/busway';
-import type { Hotspot } from '../model/hotspots';
 import type { LandmarkMatch } from '../model/landmark-search';
 import type { PlaceMatch } from '../model/place-search';
-import { FERRY_LINES, isRailLine } from '../model/routes';
 import type { Vehicle } from '../model/vehicles';
 import type { Area } from '../published/area-file-schema';
 
@@ -69,17 +67,6 @@ export type KindRow =
   | { type: 'place'; match: PlaceMatch }
   | { type: 'landmark'; match: LandmarkMatch }
   | { type: 'route'; match: { vehicle: Vehicle | null } };
-
-/**
- * A Para box's kind: "Terminal" or "Hintuan", a station's line ("LRT-2 station"), "Carousel
- * station" for the busway's stop, "Ferry terminal" for a ferry's stop.
- */
-export function boxKindWords({ line, kind }: Hotspot): string {
-  if (isRailLine(line)) return `${line} station`;
-  if (BUSWAY_LINES.some((busway) => busway === line)) return 'Carousel station';
-  if (FERRY_LINES.some((ferry) => ferry === line)) return 'Ferry terminal';
-  return kind === 'terminal' ? 'Terminal' : 'Hintuan';
-}
 
 /**
  * The kind before the dot: a Para place's (boxKindWords); a landmark's kind, "Street" for a

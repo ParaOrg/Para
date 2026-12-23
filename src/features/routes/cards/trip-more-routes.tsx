@@ -15,8 +15,6 @@ export interface OtherRoute {
 }
 
 interface TripMoreRoutesProps {
-  /** The trip's ends (TripEndsCard), on the band at the top. */
-  ends: ReactNode;
   /** Where the trip starts, which the other routes leave from too: the open list's heading names it. */
   from: string;
   /** The other routes out of where the trip starts. None: no tab and no list. */
@@ -33,22 +31,21 @@ const TAB = {
 } satisfies Record<'closed' | 'open', string>;
 
 /**
- * The top of a trip's detail (RouteDetail, 4796:30411): the band holding its ends, and under it a
- * tab, "View 6 more destinations", that opens the other routes out of where the trip starts
- * (DestinationGroup), their tree line hanging from the ends card. Open, the list sits between the
- * band and the panel below, and the tab, "View less", tucked under the panel's top edge. The list stays in
- * the page when closed, hidden, after the band and before the tab, so the tab is one button that
- * keeps its focus as it toggles.
+ * Under the band holding a trip's ends (RouteDetail, 4796:30411; TimelineRouteDetailCard draws the
+ * band, in a column of its own stacking): a tab, "View 6 more destinations", that opens the other
+ * routes out of where the trip starts (DestinationGroup), their tree line hanging from the ends
+ * card. Open, the list sits between the band and the panel below, and the tab, "View less", tucked
+ * under the panel's top edge. The list stays in the page when closed, hidden, after the band and
+ * before the tab, so the tab is one button that keeps its focus as it toggles.
  */
-export function TripMoreRoutes({ ends, from, routes, onRoute, children }: TripMoreRoutesProps) {
+export function TripMoreRoutes({ from, routes, onRoute, children }: TripMoreRoutesProps) {
   const [isOpen, setIsOpen] = useState(false);
   const listId = useId();
   const headingId = useId();
   const count = routes.length;
   const more = `${count} more ${count === 1 ? 'destination' : 'destinations'}`;
   return (
-    <div className="isolate flex w-full flex-col items-center">
-      <div className="relative z-2 w-full bg-bg-surface px-3 pt-3">{ends}</div>
+    <>
       {count > 0 && (
         <section
           id={listId}
@@ -109,6 +106,6 @@ export function TripMoreRoutes({ ends, from, routes, onRoute, children }: TripMo
       >
         {children}
       </div>
-    </div>
+    </>
   );
 }

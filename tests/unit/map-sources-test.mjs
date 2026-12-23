@@ -441,6 +441,7 @@ test('read once as the hooks mount: twice in development under StrictMode was on
   assert.equal(effect(other), true);
   assert.deepEqual(reads, ['routes', 'other']);
   // Both hooks run their mount's read through it, keyed on the loader; a reload is the hook's own and reads afresh.
+  // Read as text: a second read changes nothing on the screen, and studio-scale-test leaves room for one.
   for (const file of ['use-saved-routes.ts', 'use-saved-hotspots.ts']) {
     const src = readFileSync(
       new URL(`../../src/features/routes/map/${file}`, import.meta.url),

@@ -11,7 +11,7 @@ import { useLoopTip } from './use-loop-tip';
 import { useMapFloats } from './use-map-floats';
 import type { useSavedHotspots } from './use-saved-hotspots';
 import type { useSavedRoutes } from './use-saved-routes';
-import { useTimelinePrefetch } from './use-timeline-prefetch';
+import { useTripDetailPrefetch } from './use-trip-detail-prefetch';
 import { useBackClosesCards } from '../cards/use-back-closes-cards';
 import { useTripTimeline } from '../cards/use-trip-timeline';
 import type { Hotspot } from '../model/hotspots';
@@ -45,17 +45,20 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
     isBesideCredits = false,
     isTripBeside = false,
     fromYou = null,
+    walks = null,
   }: RouteCardsOptions,
 ) {
   // A loop's trip leaves from where the commuter is, or the place it was opened from.
   const tipId = useLoopTip(saved.selected, hotspots, { where, openedFrom: hotspots.selected });
   // Which card is up, what stands behind what, their height and colours.
-  const cards = useCardStack(map, saved, hotspots);
+  // A way of Go here's opens whole, as its steps are the answer asked for (Figma frame 11).
+  const cards = useCardStack(map, saved, hotspots, walks ? 'full' : undefined);
   // The camera with the cards: a hintuan picked on the trip, gliding there; the camera from
   // before a hotspot's card was picked, back as it is let go.
   const camera = useCardCamera(map, saved, hotspots, cards, {
     tipId,
     letGoFromYou: fromYou?.letGo,
+    walks,
   });
   // A picked hintuan's ride flowing only as far as there; with no pick, a route near's split.
   const { startId } = camera.ride;
@@ -66,7 +69,8 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
     hotspots.hotspots,
     hiddenDirectionId,
     ridden,
-    startId,
+    // A way of Go here’s whose ride the overview cannot cut yet stays lit, not pale: it has both its picks.
+    walks ? null : startId,
     tipId,
     !isCardSelectable,
   );
@@ -81,7 +85,7 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
   // The open trip's hintuans, worked out once per trip.
   const timeline = useTripTimeline(saved.selected, hotspots, tipId);
   const floats = useMapFloats(camera.root);
-  useTimelinePrefetch(map);
+  useTripDetailPrefetch(map, cards.open);
   // The list's controls on the map, while the list is what is up.
   const listUp = cards.choosing && !saved.selected && !cards.tripBehind ? saved : null;
 

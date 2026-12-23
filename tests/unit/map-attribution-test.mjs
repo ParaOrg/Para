@@ -1,7 +1,6 @@
 // The map's credits (src/features/routes/map/map-attribution.ts), kept in one place: the Map Data
-// Source sheet lists all five rows, with Overture's beside them (data-source-credits.ts), and the
-// map's corner elsewhere shows the four credits among them, the tiles' line naming whoever serves
-// them.
+// Source sheet lists all its rows, with Overture's beside them (data-source-credits.ts), and the
+// map's corner elsewhere shows the credits among them, OpenFreeMap's while its tiles are drawn.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/map-attribution-test.mjs
 import { test } from 'node:test';
@@ -25,12 +24,21 @@ test("on Para's own tiles, the five rows in Figma's order, OpenMapTiles credited
   );
 });
 
-test("on OpenFreeMap's tiles, the tiles' row names OpenFreeMap, its description the same", () => {
-  const [, , ours] = mapCredits(OURS);
-  const [, , theirs] = mapCredits(OPENFREEMAP_HOST);
-  assert.equal(theirs.title, 'OpenFreeMap');
-  assert.equal(theirs.href, 'https://openfreemap.org');
-  assert.equal(theirs.description, ours.description);
+test("on OpenFreeMap's tiles it has a row of its own, before OpenMapTiles' and the rest", () => {
+  const ours = mapCredits(OURS);
+  const theirs = mapCredits(OPENFREEMAP_HOST);
+  const [openFreeMap] = theirs.splice(2, 1);
+  assert.deepEqual(
+    [openFreeMap.title, openFreeMap.href],
+    ['OpenFreeMap', 'https://openfreemap.org'],
+  );
+  assert.deepEqual(theirs, ours);
+});
+
+test("OpenStreetMap's row leads to its licence and names it", () => {
+  const row = mapCredits(OURS).find(({ title }) => title === '© OpenStreetMap contributors');
+  assert.equal(row.href, 'https://www.openstreetmap.org/copyright');
+  assert.match(row.description, /ODbL/);
 });
 
 test('every credit says what of the map it is; Improve map is a link, not a credit', () => {
@@ -53,5 +61,5 @@ test("the map's corner shows the four credits as links in a new tab, and not Imp
       .map((c) => c.href),
   );
   assert.doesNotMatch(line, /Improve map/);
-  assert.match(mapAttribution(OPENFREEMAP_HOST), />OpenFreeMap</);
+  assert.match(mapAttribution(OPENFREEMAP_HOST), />OpenFreeMap<.*>© OpenMapTiles</);
 });

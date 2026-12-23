@@ -17,6 +17,7 @@ interface TripBackButtonProps {
 const LABEL = {
   list: 'Back to the route list',
   place: 'Back to the place',
+  'go-here': 'Back to Go here',
   near: 'Back to the routes nearby',
   map: 'Back to the map',
 } satisfies Record<TripBacksTo, string>;
@@ -28,7 +29,7 @@ const SECOND_TAP_MS = 350;
  * The way out of an open trip, at the map's top left on a phone (tripBackRoom keeps its room), and
  * on a wide map at the map's top beside the docked trip, first in the cards' row of controls. It
  * goes where the phone's Back does. As the trip goes, the button's place stays covered for a
- * moment: what comes back under the finger, the ⓘ or a row, is not what a double tap meant. The
+ * moment: what comes back under the finger, a row or the map, is not what a double tap meant. The
  * focus goes back to the row the trip was opened from (useDialogFocus), or, with none, to the map.
  */
 export function TripBackButton({ map, backsTo, onBack }: TripBackButtonProps) {

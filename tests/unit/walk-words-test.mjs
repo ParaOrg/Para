@@ -4,11 +4,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { walkInWords } from '../../src/features/routes/model/walk-words.ts';
+import { distanceInWords, walkInWords } from '../../src/features/routes/model/walk-words.ts';
 
 test('a walk is a sentence: about so many metres in a straight line, to the nearest 10, never under 10', () => {
   assert.equal(walkInWords(123), 'About 120 m in a straight line');
   assert.equal(walkInWords(125), 'About 130 m in a straight line');
   assert.equal(walkInWords(3), 'About 10 m in a straight line');
   assert.equal(walkInWords(0), 'About 10 m in a straight line');
+});
+
+test('how far a place is: metres to the nearest 10 under a kilometre, then kilometres to one place', () => {
+  assert.equal(distanceInWords(3), '10 m');
+  assert.equal(distanceInWords(846), '850 m');
+  assert.equal(distanceInWords(996), '1.0 km');
+  assert.equal(distanceInWords(2130), '2.1 km');
 });

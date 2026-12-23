@@ -42,6 +42,7 @@ const meta = {
     name: 'Far Eastern University',
     detail: 'University · Sampaloc, Manila',
     near: [MORAYTA, LERMA, LEGARDA],
+    onGoHere: fn(),
     onRoute: fn(),
     onBack: fn(),
     onFocusCard: fn(),
@@ -64,7 +65,7 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * A landmark with three hintuans near, nearest first. The card takes the focus as it opens; Tab
- * goes to ✕ and then each route, a route opens its cards, and ✕ goes back.
+ * goes to ✕, "Go here" and then each route, a route opens its cards, and ✕ goes back.
  */
 export const LandmarkWithThreeNear: Story = {
   play: async ({ args, canvasElement }) => {
@@ -72,8 +73,13 @@ export const LandmarkWithThreeNear: Story = {
     await expect(card.getByRole('heading', { level: 2, name: args.name })).toBeVisible();
     await expect(card.getAllByRole('listitem')).toHaveLength(3);
     const back = card.getByRole('button', { name: 'Back to Results' });
+    const goHere = card.getByRole('button', { name: 'Go here' });
     const first = card.getByRole('button', { name: 'Cubao – Divisoria' });
     back.focus();
+    await userEvent.tab();
+    await expect(goHere).toHaveFocus();
+    await userEvent.click(goHere);
+    await expect(args.onGoHere).toHaveBeenCalledOnce();
     await userEvent.tab();
     await expect(first).toHaveFocus();
     await userEvent.click(first);
@@ -157,9 +163,9 @@ export const StreetFileFailed: Story = {
   },
 };
 
-/** The map's own routes, or a street's file, still on their way: nothing is said of them yet. */
+/** The map's own routes still on their way: nothing is said of them yet, and no "Go here". */
 export const RoutesNotInYet: Story = {
-  args: { near: null },
+  args: { near: null, onGoHere: undefined },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByText('Routes near here')).toBeNull();
   },

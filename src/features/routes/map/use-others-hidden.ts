@@ -8,9 +8,9 @@ import { RESTING_LAYERS } from './rail-rest-layers';
  * While a trip is open, the other routes off the map: every resting line switched off, the trip's
  * own lit line left, back on as the trip closes. And the map's taps held (held-taps.ts), so a stray
  * one neither opens a line nor loses the trip: over the trip they are dropped, its back button
- * being the way out, and over a place's card with the trip behind it (`isTripBehind`) each closes
- * that card, whatever it lands on. The public map's: the studio keeps every route in sight, and in
- * reach, while it edits.
+ * being the way out; and where a card is one step over another (`isStepOver`: a place's card with
+ * the trip behind it, Go here over its place's) each goes back that one step, whatever it lands on.
+ * The public map's: the studio keeps every route in sight, and in reach, while it edits.
  *
  * Switched by the layers' own opacity at 0 or 1 with no fade, as the lit layers are
  * (layer-switch.ts): at 0 MapLibre draws nothing of them, at 1 exactly as before, by the program
@@ -19,7 +19,7 @@ import { RESTING_LAYERS } from './rail-rest-layers';
 export function useOthersHidden(
   map: MapLibreMap | null,
   isTripOpen: boolean,
-  isTripBehind: boolean,
+  isStepOver: boolean,
 ): void {
   useEffect(() => {
     if (!map) return;
@@ -27,7 +27,7 @@ export function useOthersHidden(
     return () => showResting(map, true);
   }, [map, isTripOpen]);
   const openHold: TapHold | null = isTripOpen ? 'dropped' : null;
-  const hold = isTripBehind && !isTripOpen ? 'as-empty' : openHold;
+  const hold = isStepOver && !isTripOpen ? 'as-empty' : openHold;
   useEffect(() => {
     if (!map) return;
     holdTaps(map, hold);

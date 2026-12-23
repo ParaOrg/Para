@@ -43,6 +43,23 @@ Then the files:
 
 Known speed limits to look at: `landmark-search` (under 200 ms and under 100 ms; its own comment says a busy machine failed it once) and `store-search` (`over the real files, the read and a search stay quick`, 6.7 s).
 
+Left over from tickets 02 and 03, for the part that owns the file:
+
+- `map-sources-test.mjs`: `routesBefore` and `hotspotsBefore` are copies of old code. Replace them with written-out rows once #1517, which edits them, is merged or closed.
+- `resting-map-test.mjs`: reads `OUTLINE` out of `saved-hotspots-layers.ts` by regex. Export it and import it once #1517 and #1531 are merged or closed.
+- `direction-row-name-test.mjs`: `before` is another copy of old code.
+
+Three mistakes in `src/features/routes/geo/` that no test catches yet, for `pass-index-test.mjs`:
+
+- A pass distance of 5.2 m in place of 5 m (`PASS_WITHIN_M`). The nearest made-up gap above 5 m is 5.1 m, and it rarely decides the answer.
+- A box's closing edge, from its last corner back to its first, left out of the crossing check.
+- A box's corners not measured to the line, only the line's points to the box's edges.
+
+Found by the review of ticket 03 (#1658):
+
+- `tiles-asked-test.mjs` looks for `openOn` and `transformRequest` in `workshop.tsx` alone, but the studio's map props come from `studio-map-marks.ts`. An `openOn` added there passes.
+- MapView's own style button is dead code: all four users pass `hasMapStyleButton={false}`. Without it, only its stories use `BasemapControl`. Removing them is a small change of its own, not part of a test clean-up.
+
 ## Done when
 
 - [ ] Every file in the part was read. The pull request lists what was deleted, joined or rewritten, and says how many were left alone.

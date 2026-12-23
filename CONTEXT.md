@@ -454,7 +454,16 @@ on staging and `main`; OpenFreeMap wherever none is set. See
 **Map Style card**:
 The card the layers button opens under it, at the map's top-right corner: a
 picture of each map design with its name, the one shown ringed. A pick
-switches the map behind it; ✕, Escape or a tap outside closes it.
+switches the map behind it; ✕, Escape or a tap outside closes it. On the
+public map its last row, Map data sources, opens the map's credits.
+
+**Map's credits**:
+Who the map comes from, as the licences ask: © OpenStreetMap contributors,
+© OpenMapTiles, © Para contributors and the rest, kept in one place
+(`map-attribution.ts`). The public map opens with them in one line in its
+bottom corner, which fades after five seconds or as the commuter moves the
+map; the Map Data Source sheet lists them whole, with their links, from the
+Map Style card there and from the ⓘ in the studio and on the contributor page.
 
 **Published map**:
 The set of files the public map reads, rebuilt nightly from the studio's

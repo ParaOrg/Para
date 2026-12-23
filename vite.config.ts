@@ -36,10 +36,10 @@ const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
 );
 
 // The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import, as
-// the open trip's stop labels, where their dots sit, and the timeline's early fetch): a chunk of
+// the open trip's stop labels, where their dots sit, and the early fetch of a trip's body): a chunk of
 // their own, `route-cards`, out of `shared` (see the groups below).
 const ROUTE_CARDS =
-  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-timeline-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-trip-detail-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
 
 // What the public page fetches to show what changed: the update card (once a version waits), the
 // changelog page's versions (once it is opened), and the notes' reader, list and schema both read.
@@ -70,7 +70,7 @@ const NEWEST_NOTES = whatsNewSchema.parse(
 ).releases[0];
 
 export default defineConfig({
-  // The release's day and time as the ⓘ sheet's What's new row says them ("Updated 11 Dec 2026,
+  // The release's day and time as the Map Data Source sheet's What's new row says them ("Updated 11 Dec 2026,
   // 2:08 PM"), spelled here so the page's opening code carries no date code: the changelog's, in its
   // own chunk, is the only one.
   define: {
@@ -234,7 +234,7 @@ export default defineConfig({
             //    their chunks importing one would otherwise put it on the
             //    public page. Nor the beside stops' reader (beside-source.ts and
             //    the answers it keeps, beside-kept.ts): the studio loads it at its
-            //    start and the public page with a trip's timeline, never on its
+            //    start and the public page with a trip's body, never on its
             //    opening. Nor the published map's fetchers: the contributor
             //    page reads them only once its map has settled (its faint
             //    routes), so in `shared` they would ride along on its opening.
@@ -247,8 +247,7 @@ export default defineConfig({
             //    something to say, and in `shared` they would ride along on its
             //    opening. Nor what only the other pages or a lazy chunk draw: the
             //    design system's Switch (the Map Style card's, fetched with the
-            //    card) and Checkbox (the consent step's and Your agreement's, both
-            //    lazy), the contributor page's locator (ContributorLocation and
+            //    card), the contributor page's locator (ContributorLocation and
             //    its permission check) and its css-duration. Nor the one
             //    QueryClient (shared/lib/query-client.ts) the studio and the
             //    contributor page make: in `shared` it brought TanStack Query
@@ -278,7 +277,8 @@ export default defineConfig({
             //    editor's own route names and rows (route-names.ts,
             //    direction-row-schema.ts) or the rounding and thinning a save
             //    and the publish do (line-precision.ts): only the studio and
-            //    the contributor page's upload load them. A
+            //    the contributor page's upload load them. Nor how a walk is said
+            //    (walk-words.ts): place search and Go here, both lazy, say it. A
             //    module lands in `shared` when two chunks import it, whichever
             //    pages they are.
             //  - contribute-core: the contributor page's client, its call to a database
@@ -298,7 +298,7 @@ export default defineConfig({
               test: (id: string) =>
                 !ROUTE_CARDS.test(id) &&
                 !WHATS_NEW.test(id) &&
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|route-names|direction-row-schema)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch|checkbox)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch|checkbox)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },

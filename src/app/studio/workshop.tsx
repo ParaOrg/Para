@@ -232,7 +232,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     setNotice,
   });
 
-  // The map's credits, opened by its ⓘ as on the public map: the page is out of reach under them.
+  // The map's credits, opened by its ⓘ: the page is out of reach under them.
   const credits = useMapCredits(root);
   const reloadMap = () => void Promise.all([saved.reload(), hotspots.reload()]);
 
@@ -284,7 +284,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 basemapThumbnails={STUDIO_BASEMAP_THUMBNAILS}
                 areCreditsShown={credits.isSheetMissing}
               />
-              {/* The public map's ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
+              {/* The credits' ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
               {!credits.isSheetMissing && (
                 <MemoizedMapCreditsDock
                   isDocked={cards.open}

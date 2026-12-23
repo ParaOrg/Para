@@ -13,13 +13,16 @@ export interface CommuterWhere {
   accuracyM: number;
 }
 
+/** Too vague a fix to say which place is nearest, or where a ride should start. */
+export const isVague = ({ accuracyM }: CommuterWhere): boolean => accuracyM > NEAR_MAX_ACCURACY_M;
+
 /**
  * The commuter's place, if it can choose a loop's tip (timeline.ts, loopTip):
  * the fix is sharp enough and within reach of a box the loop passes. Otherwise
  * null, and the tip is the first place the loop's line passes.
  */
 export function usableNear(along: readonly Hotspot[], where: CommuterWhere | null): LngLat | null {
-  if (!where || where.accuracyM > NEAR_MAX_ACCURACY_M) return null;
+  if (!where || isVague(where)) return null;
   const isInReach = along.some(
     (s) => haversine(s.point.coordinates, where.at) <= NEAR_MAX_DISTANCE_M,
   );

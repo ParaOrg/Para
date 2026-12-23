@@ -11,3 +11,9 @@ export function roundedWalkM(distanceM: number): number {
 export function walkInWords(distanceM: number): string {
   return `About ${roundedWalkM(distanceM)} m in a straight line`;
 }
+
+/** How far a place is from another: "850 m", then kilometres to one place, "2.1 km". */
+export function distanceInWords(distanceM: number): string {
+  const metres = roundedWalkM(distanceM);
+  return metres < 1000 ? `${metres} m` : `${(distanceM / 1000).toFixed(1)} km`;
+}
