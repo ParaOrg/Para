@@ -104,9 +104,38 @@ export const Street: Story = {
   args: { name: 'España Boulevard', detail: 'Street · Sampaloc, Manila' },
 };
 
-/** An area, its outline on the map while the card is open. */
-export const Area: Story = {
-  args: { name: 'Sampaloc', detail: 'Barangay · Manila', near: [LERMA] },
+/** A barangay with no hintuan inside it: those near its edge, each with its distance from it. */
+export const Barangay: Story = {
+  args: {
+    name: 'Forbes Park',
+    detail: 'Barangay · Makati',
+    near: [
+      { ...LERMA, icon: 'terminal', name: 'Buendia', detail: 'Terminal · 80 m from its edge' },
+      { ...LEGARDA, name: 'Ayala', detail: 'Carousel station · 550 m from its edge' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('Terminal · 80 m from its edge')).toBeVisible();
+  },
+};
+
+/** A city: every hintuan inside its outline, by name, with no distance. The list scrolls. */
+export const City: Story = {
+  args: {
+    name: 'Manila',
+    detail: 'City',
+    near: Array.from({ length: 80 }, (_, index) => ({
+      ...MORAYTA,
+      id: `inside-${index}`,
+      name: `Hintuan ${String(index + 1).padStart(2, '0')}`,
+      detail: 'Hintuan',
+    })),
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(within(canvasElement).getByRole('dialog', { name: 'Manila' }));
+    await expect(card.getAllByRole('listitem')).toHaveLength(80);
+    await expect(card.queryByText(/away|edge/)).toBeNull();
+  },
 };
 
 /** No hintuan within 600 m with a route on Para. */

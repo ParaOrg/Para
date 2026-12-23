@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
+import { reportError } from '@/shared/lib/error-reports';
+
 interface ErrorBoundaryProps {
   /** What stands in for the page once something under it has thrown. */
   fallback: ReactNode;
@@ -26,6 +28,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   override componentDidCatch(error: unknown, info: ErrorInfo) {
     console.error('The page could not be shown.', error, info.componentStack);
+    reportError(error, 'boundary');
     this.props.onCatch?.();
   }
 

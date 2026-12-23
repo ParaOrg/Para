@@ -17,7 +17,7 @@ Launch: needed
 3. **The scrub,** `src/shared/utils/error-scrub.ts`: pure functions, no DOM, the rules in the spec's "The scrub" (every quoted string replaced, whatever its length). `scrubMessage`, `scrubStack`, `isForeignError` (extension frames, `Script error.`, `ResizeObserver loop`). Ticket 03's page uses the same file.
 4. **The handler,** `workers/site/src/errors.ts`: `handleErrors(request, deps)` with `deps` = `{ channelOf(host), isAllowed(), isAllAllowed(), write(point) }`, so the unit checks stand in for the host, the limiter and Analytics Engine, as `report.ts`'s do. The checks in the spec's order; always 204 with no body once past them.
 5. **Beside it:**
-   - `workers/site/src/error-fingerprint.ts`: FNV-1a, the normalised `page | kind | name | message` (spec, "The fingerprint").
+   - `workers/site/src/error-fingerprint.ts`: the hash of the normalised `page | kind | name | message` (spec, "The fingerprint").
    - `workers/site/src/browser-family.ts`: `User-Agent` → `{ browser, browserMajor, os, osMajor }` from a short fixed list (Chrome, Samsung Internet, Firefox, Safari, Edge, Opera, Facebook's in-app browser, Android WebView, other; Android, iOS, Windows, macOS, Linux, ChromeOS, other) and `isBot`. Hand-written: no npm package.
    - `workers/site/src/error-point.ts`: a note and its family → the data point (`indexes`, `blobs`, `doubles`, spec, "The data point").
 6. **Wiring,** `workers/site/src/index.ts`: route `/api/errors` to it after the old-address and signboard lines and before `pathname !== '/api/report'`'s 404 and the report's secrets check (reports need no secret). `Env` gains `ERRORS?: { writeDataPoint(point: …): void }`, `ERROR_LIMIT?` and `ERROR_ALL_LIMIT?` (optional: a Preview may lack any, and then the answer is 204, nothing kept). The address goes to the limiter only, never stored or logged, as with `REPORT_LIMIT` (Q196). Update the file's header comment. If the lift (launch-v1 01) is open at the same time, both touch `index.ts`: keep this change to the one route and its `Env` lines so the merge is trivial.
@@ -62,3 +62,4 @@ Launch: needed
   - The scrub removes more (`../spec.md`, "The scrub"). `scrubStack` and `isForeignError` moved to `src/shared/utils/error-stack.ts`, and the quotes to `quoted-text.ts`.
   - The number in `Minified React error #N` is kept, in the message and in the fingerprint.
   - The graphics family and `zoomed` are written for map failures only.
+  - The fingerprint is the first 32 hex characters of SHA-256, not 32-bit FNV-1a: a message made to match a real error's took 0.1 s to find.

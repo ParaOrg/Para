@@ -18,6 +18,7 @@ interface BeforeTypingInputs {
   wakes: number;
   /** Counts the ways back from a picked place's card: each brings back the chip it was picked from. */
   returns: number;
+  isCardOpen: boolean; // A pick's cards are up: its chip is kept for the way back.
   /** A wide map, where emptying the field brings the first card back (frame 12). */
   isFloating: boolean;
   hotspots: readonly Hotspot[];
@@ -46,18 +47,19 @@ interface BeforeTypingInputs {
  * stays on its place, by key, when the landmarks come in and the rows reorder.
  */
 export function useBeforeTyping(inputs: BeforeTypingInputs) {
-  const { query, isFloating, recents } = inputs;
+  const { query, isFloating, recents, wakes, returns, isCardOpen } = inputs;
   const listId = useId();
   const chips = useChipPick(inputs);
   const [isAway, setAway] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [seen, setSeen] = useState(query);
-  const [woken, setWoken] = useState({ wakes: inputs.wakes, returns: inputs.returns });
-  if (woken.wakes !== inputs.wakes || woken.returns !== inputs.returns) {
-    setWoken({ wakes: inputs.wakes, returns: inputs.returns });
-    // The field come back to by hand after a chip's place was picked starts over at Recents.
-    if (isAway && woken.returns === inputs.returns) chips.letGo();
-    setAway(false);
+  const [last, setLast] = useState({ wakes, returns, isCardOpen });
+  if (last.wakes !== wakes || last.returns !== returns || last.isCardOpen !== isCardOpen) {
+    setLast({ wakes, returns, isCardOpen });
+    // The cards closed with no way back taken: the field starts over at Recents. Not on a wake
+    // while they are up: one card closing for the next gives the field its focus.
+    if (last.isCardOpen && !isCardOpen && last.returns === returns) chips.letGo();
+    if (last.wakes !== wakes || last.returns !== returns) setAway(false);
   }
   if (seen !== query) {
     setSeen(query);

@@ -6,6 +6,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
 import { basemapCacheRules } from './scripts/node/basemap-offline.ts';
+import { buildId } from './scripts/node/build-id.ts';
 import { contributeWorker } from './scripts/node/contribute-worker.ts';
 import { mapFileConstants } from './scripts/node/map-file-constants.ts';
 import { offlineWorker } from './scripts/node/offline-worker.ts';
@@ -47,6 +48,13 @@ const ROUTE_CARDS =
 const WHATS_NEW =
   /[\\/]src[\\/]features[\\/]published-map[\\/](waiting-update|update-card|release-notes-list|whats-new-store|fetch-whats-new|whats-new-schema|whats-new-versions|whats-new-body|release-version|changelog-versions|release-day)\.tsx?$/;
 
+// What hears a page's failures (.scratch/error-reports): a chunk of its own, `error-reports`, that
+// runs before the page's other chunks (see the groups below). hosts.ts is the Worker's, which both
+// sides read a host's channel with. Vite's modulepreload polyfill is with them: every page's script
+// begins with it, so in `shared` it would have `shared` run first.
+const ERROR_REPORTS =
+  /^\0vite\/modulepreload-polyfill\.js$|[\\/](src[\\/]shared[\\/](lib[\\/]error-reports|config[\\/]report-channel)|workers[\\/]site[\\/]src[\\/]hosts)\.ts$/;
+
 // The basemap host the offline worker caches from, read the way the app reads it
 // (shared/config/env.ts). A worker is only built by `vite build`, so its mode is
 // production; the same value reaches scripts/checks/check-build.mjs.
@@ -70,6 +78,8 @@ export default defineConfig({
     __PARA_NOTES_UPDATED__: JSON.stringify(
       releaseMoment(NEWEST_NOTES?.date ?? '', NEWEST_NOTES?.time ?? ''),
     ),
+    // The version an error report names. Read by the sender's lazy chunk alone.
+    __PARA_BUILD__: JSON.stringify(buildId(fileURLToPath(new URL('.', import.meta.url)))),
   },
   plugins: [
     maplibreWorkerWithThePage(),
@@ -212,6 +222,13 @@ export default defineConfig({
               test: /[\\/]src[\\/]design-system[\\/]primitives[\\/](field-frame|field-error|field-icons|text-field|text-area-field|password-field|phone-field|otp-field|select-field)\.tsx$/,
               priority: 1,
             },
+            //  - error-reports: the page's reporter (ERROR_REPORTS), what listens and no more.
+            //    Each page's script imports it first, so it runs ahead of React, MapLibre and
+            //    `shared` and hears what fails in them; in `shared` it would come after them,
+            //    and count against its budget. The scrub and the sending are a lazy chunk
+            //    Rolldown names after its file, `error-report-sender`. Both are held to caps of
+            //    their own (scripts/checks/build/error-reports-weight.mjs).
+            { name: 'error-reports', test: ERROR_REPORTS, priority: 1 },
             //  - shared never takes the studio's or the contributor page's own
             //    modules, nor Turnstile, which only those two load: two of
             //    their chunks importing one would otherwise put it on the

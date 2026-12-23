@@ -41,3 +41,5 @@ Read `../spec.md` ("The promise", "The page's side") first.
 - On the PR's Preview, with the browser's devtools overriding `/data/index.v6.json` with `{}`: one `data` note is sent and the page shows its usual error state. With the network offline: nothing is sent.
 
 ## Comments
+
+**2026-12-22, from 03's review.** Known gaps in the scrub, each found by hand and none produced by any error of Para's found so far: a place in degrees (`14°35′58″N`), digits that aren't ASCII, `Quiapo%20Church`, a bare `q=Quiapo`, and half-width quotes (`｢Quiapo｣`). Fixed words keep them out: check that no message this ticket reports can hold one. Also from 03: only an `Error`'s own words are sent, so pass `reportError` an `Error`, with a name of letters alone (`IndexInvalid`).

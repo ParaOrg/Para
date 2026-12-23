@@ -76,6 +76,7 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
     isEngaged: !searchPick.picked && (isFloating ? focus.isIn : search.isRaised),
     wakes: focus.wakes,
     returns: back.returns,
+    isCardOpen: search.isCardOpen,
     isFloating,
     hotspots: inputs.hotspots,
     recents,
@@ -111,12 +112,7 @@ export function SearchResultsPart(props: SearchResultsPartProps) {
     },
     comboOf(typing, results, isListUp),
   );
-  const notice = useSearchNotice({
-    typing,
-    isLocationOffShown: isPillShown,
-    isListUp,
-    results,
-  });
+  const notice = useSearchNotice({ typing, isLocationOffShown: isPillShown, isListUp, results });
 
   const body = typing.isShown ? (
     <>

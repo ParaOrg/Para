@@ -1,7 +1,7 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useState, type RefObject } from 'react';
 
-import { takesTap } from './route-tappable';
+import { areTapsHeld } from './held-taps';
 import { ROUTES_HIT_LAYER, bindHover, resolveTap, tapTargets } from './tap';
 import { isEmptyTapAnswered } from './use-empty-map-tap';
 import type { Highlight } from './use-saved-routes';
@@ -61,7 +61,7 @@ export function useRouteTaps<T extends Direction>(
     // included, so the studio's rows can say "return not mapped yet".
     // The hotspots hook reads the same tap and keeps its own half.
     const onMapClick = (e: MapMouseEvent) => {
-      if (drawing.current) return;
+      if (drawing.current || areTapsHeld(map)) return;
       // Whatever the tap opens, the card picked before it is let go.
       setHighlight(null);
       const out = resolveTap(tapTargets(map, e.point, e.originalEvent));
@@ -126,8 +126,8 @@ export function useRouteTaps<T extends Direction>(
     // The hand over a line only where a pointer can hover, and from when one
     // can: on a phone each pair would cost a query of the map on every
     // mousemove, a tap's among them (bindHover; a mouse paired later gets it
-    // too). Not over a line hidden by an open trip.
-    const unhover = bindHover(map, HIT, enter, leave, (f) => takesTap(map, f));
+    // too). Not while the map's taps are held.
+    const unhover = bindHover(map, HIT, enter, leave, () => !areTapsHeld(map));
     return () => {
       map.off('click', onMapClick);
       unhover();

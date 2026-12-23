@@ -18,6 +18,8 @@ Every pick opens one place card: a hintuan, a station, a terminal, a Para place,
 - **Header:** the name (20 bold, the card's heading, so a screen reader hears what the pin says) and "kind · area" under it (ticket 05). ✕ on the right goes back to the results with the text kept, focus on the row that opened it.
 - **"Go here":** a full-width purple button (Button, Primary). It opens Go here for this place (Go here ticket 02). Until that ticket lands the button is left out, never drawn dead.
 - **Routes near here:** the hintuans within 600 m of the place, straight-line, nearest first (open question 4; today's `NEAR_HERE_M` is 500, and the place card is now its only reader). A street looks from every point along it, as today (`landmark.reach`).
+  - A terminal with routes is listed as a hintuan is.
+  - An area, a barangay too, lists the ones inside its outline, by name and with no distance; with none inside, those within 600 m of its edge, nearest first, each with its distance from the edge, "Hintuan · 50 m from its edge" (one whose own box crosses the edge has none). If the outline didn't load, those within 600 m of its point, "90 m away". A barangay's outline is read for this and not drawn.
   - Each hintuan: its icon, its name, "Hintuan · 90 m away".
   - Under it, its routes' names as links in brand purple, separated by " · ".
   - A route name opens that route's cards with "‹ Results" back (ticket 04's path).

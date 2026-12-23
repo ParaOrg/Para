@@ -28,11 +28,11 @@ import { chromium } from 'playwright';
 import {
   BASE,
   cardsSettled,
-  emptyMapPoint,
   harness,
   mapIdle,
   nodeFetch,
   recordFailedLoads,
+  tripBack,
   until,
   waitForSource,
 } from './lib/harness.mjs';
@@ -260,12 +260,8 @@ const closeCard = async () => {
     await until(openLayers, (now) => now !== was, 3000);
   }
 };
-// A trip left as the commuter leaves it: the empty map tapped, back to what it was opened from.
-const tapEmptyMap = async () => {
-  const at = await emptyMapPoint(page);
-  if (!at) throw new Error('no empty map in sight to tap, to leave the trip');
-  await page.mouse.click(at.x, at.y);
-};
+// A trip left as the commuter leaves it: the back button, to what it was opened from.
+const leaveTrip = () => tripBack(page).click();
 const cardKind = async () => {
   const el = page.locator('[data-testid="card"]');
   if ((await el.count()) === 0) return { kind: 'none', text: '' };
@@ -786,12 +782,12 @@ for (const [i, p] of snapshot.polys.entries()) {
         !litUnder.includes(p.id),
         JSON.stringify(litUnder),
       );
-      await tapEmptyMap();
+      await leaveTrip();
       await shows(PLACE_UP);
       const again = await cardKind();
       const litAgain = await until(hotspotsLit, (lit) => lit.includes(p.id));
       check(
-        `  the empty map tapped on the trip goes back to the hotspot's card, lit again`,
+        `  the back button on the trip goes back to the hotspot's card, lit again`,
         again.kind === 'hotspot' && again.text === opened && litAgain.includes(p.id),
         `card ${again.kind}; lit ${JSON.stringify(litAgain)}`,
       );
@@ -823,7 +819,7 @@ for (const [i, p] of snapshot.polys.entries()) {
       const opened2 = (await cardKind()).kind === 'route';
       const moved = !sameView(await view(), camRow);
       const isOverviewOffered = await page.getByRole('button', { name: 'Overview' }).isVisible();
-      await tapEmptyMap();
+      await leaveTrip();
       await shows(PLACE_UP);
       await cardsSettled(page);
       const camRowBack = await view();
@@ -1040,7 +1036,7 @@ if (!RUNS_ONE_OFFS) {
     const colour = await card.getAttribute('data-livery');
     const name = card.locator('[data-testid="chooser-select"]');
     // A tap on a card off its rows opens its first row's trip, its line alone lit; no card is
-    // Selected on the public map (the owner, 2026-11-22). The empty map tapped goes back.
+    // Selected on the public map (the owner, 2026-11-22). The back button goes back.
     const firstId = await card
       .locator('[data-testid="chooser-item"]')
       .first()
@@ -1055,7 +1051,7 @@ if (!RUNS_ONE_OFFS) {
       openedKind === 'route' && sameIds(openedLit, [firstId]) && selectedOnOpen === 0,
       `card ${openedKind}; lit ${JSON.stringify(openedLit)}; first row ${firstId}; ${selectedOnOpen} Selected`,
     );
-    await tapEmptyMap();
+    await leaveTrip();
     await hides('[data-testid="card"]');
     await page
       .waitForFunction(
@@ -1064,9 +1060,9 @@ if (!RUNS_ONE_OFFS) {
         { timeout: 3000 },
       )
       .catch(() => {
-        throw new Error('the empty map tapped on the trip: the route list not back within 3000 ms');
+        throw new Error('the back button on the trip: the route list not back within 3000 ms');
       });
-    // Its row: the trip opens, and the empty map tapped brings the list back at rest.
+    // Its row: the trip opens, and the back button brings the list back at rest.
     await row.click();
     await shows(TRIP_UP);
     const state = await cardKind();
@@ -1092,8 +1088,8 @@ if (!RUNS_ONE_OFFS) {
         wears(seenTrip, LOOKS?.byLivery[tripColour]) && endsTrip.ok,
         `${tripColour}: ${JSON.stringify(seenTrip)}; ${endsTrip.detail}`,
       );
-      // The list stays behind the trip, hidden, for the trip to go back to: the empty map tapped.
-      await tapEmptyMap();
+      // The list stays behind the trip, hidden, for the trip to go back to: the back button.
+      await leaveTrip();
       await hides('[data-testid="card"]');
       await page
         .waitForFunction(
@@ -1102,13 +1098,11 @@ if (!RUNS_ONE_OFFS) {
           { timeout: 3000 },
         )
         .catch(() => {
-          throw new Error(
-            'the empty map tapped on the trip: the route list not back within 3000 ms',
-          );
+          throw new Error('the back button on the trip: the route list not back within 3000 ms');
         });
       const again = (await chooser.first().isVisible()) ? await chooser.first().innerText() : '';
       check(
-        '  the empty map tapped on the trip goes back to the list, as it was',
+        '  the back button on the trip goes back to the list, as it was',
         again === text && (await cardKind()).kind === 'none',
         again ? `card ${(await cardKind()).kind}` : 'the list did not come back',
       );

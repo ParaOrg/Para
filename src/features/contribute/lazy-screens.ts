@@ -73,7 +73,6 @@ export const PageToasts = lazy(() =>
 // afresh.
 export const loadRecordingScreen = retryingImport(() => import('./screens/recording-screen'));
 export const loadUnfinishedScreen = retryingImport(() => import('./screens/unfinished-screen'));
-export const loadForgetOtherAccounts = retryingImport(() => import('./api/forget-other-accounts'));
 export const loadStopRecordingScreen = retryingImport(
   () => import('./screens/stop-recording-screen'),
 );
