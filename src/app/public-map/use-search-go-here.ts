@@ -48,12 +48,13 @@ export function useSearchGoHere({
   const handleGoHere = () => {
     const cardSnap = cards.snap;
     raise();
-    start.begin(where.now()?.at ?? null);
+    start.begin(where.now());
     searchPick.openGoHere(() => cards.setIdleSnap(cardSnap));
   };
   const canGoHere = saved.directions.length > 0 && hotspots.links.length > 0;
   const handleOpenWay = (way: GoHereWay) => {
     const { direction } = way.option;
+    start.settle();
     searchPick.setWay(way);
     camera.openTrip(direction);
     camera.ride.resume(direction.id, way.picks);
@@ -61,7 +62,7 @@ export function useSearchGoHere({
   // To the list again, planned from where they are by now; read here, as they may have moved since.
   const handleReplan = () => {
     raise();
-    start.replan(where.now()?.at ?? null);
+    start.replan(where.now());
     leaveTrip();
   };
   const handleCloseWay = () => {

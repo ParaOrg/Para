@@ -66,11 +66,12 @@ export function SearchStory({
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
   const sheet = firstCardSearch(search);
   const raise = () => setCardSnap(RAISED);
-  const where = { fix: whereAt, turnOn: onTurnOn, note: null };
+  const fix = whereAt && { at: whereAt, accuracyM: 10, sharpenedAt: null };
+  const where = { fix, turnOn: onTurnOn, note: null };
   const start = useGoHereStart(where, searchPick.isGoHereOpen, raise);
   const handleGoHere = () => {
     raise();
-    start.begin(whereAt);
+    start.begin(fix);
     searchPick.openGoHere(() => setCardSnap(cardSnap));
   };
   return (

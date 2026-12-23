@@ -13,7 +13,10 @@ import { CrossIcon } from '../search/cross-icon';
 export interface GoHereStart {
   /** Asking whether to start from where they are; a start searched for; or the commuter located. */
   step: 'ask' | 'search' | 'known';
-  /** Where the commuter was as "Go here" was pressed, or as location came on; null until then. */
+  /**
+   * Where the commuter was as "Go here" or "Re-plan from here" was pressed, or as location came
+   * on; null until then.
+   */
   from: GoHerePlanProps['from'];
   /** How many times "Re-plan from here" was pressed: each starts the plan again (useGoHereEnds). */
   replans: number;
@@ -62,6 +65,11 @@ export function GoHereSheet({
     // The start's field takes it for itself (FromSearch).
     else if (step !== 'search') heading.current?.focus({ preventScroll: true });
   }, [isHidden, step]);
+  // A plan made again from a sharper place may leave out the row the focus was on.
+  useEffect(() => {
+    if (isHidden || document.activeElement !== document.body) return;
+    heading.current?.focus({ preventScroll: true });
+  }, [isHidden, from]);
   const handleClick = (event: MouseEvent) => {
     const { target } = event;
     openedFrom.current = target instanceof Element ? target.closest('button') : null;

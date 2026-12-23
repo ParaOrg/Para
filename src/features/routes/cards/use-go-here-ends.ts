@@ -19,7 +19,7 @@ export interface GoHerePlanned {
   count: number;
 }
 
-/** Go here's two ends as they are held: `here` is the start picked, or the commuter's own place. */
+/** Go here's ends as held: the start picked, if any, where a plan has `here` (GoHerePlan works it out). */
 interface HeldEnds extends Omit<GoHerePlanned, 'here'> {
   /** The start picked, with location off; null until one is. */
   start: PlanEnd | null;

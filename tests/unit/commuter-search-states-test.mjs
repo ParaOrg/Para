@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 import { act, createElement as h } from 'react';
 
 import { useLocationOffPill } from '../../src/app/public-map/use-location-off-pill.ts';
+import { useCommuterWhere } from '../../src/app/public-map/use-commuter-where.ts';
 import { useGoHereStart } from '../../src/app/public-map/use-go-here-start.ts';
+import { useGoHere } from '../../src/features/routes/cards/use-go-here.ts';
 import { useGoHereEnds } from '../../src/features/routes/cards/use-go-here-ends.ts';
 import { searchableLandmarks } from '../../src/features/routes/model/landmark-search.ts';
 import { RECENT_PICKS_KEY, recentPickOf } from '../../src/features/routes/search/recent-picks.ts';
@@ -397,6 +399,8 @@ test('no pill while a browser that already allows location is finding it', async
 
 // ------------------------------------------------------------ Go here's start, with location off
 const FIX = [121.06, 14.65];
+/** A fix there, as the page has it: sharp, unless said otherwise. */
+const fixAt = (at, accuracyM = 10) => ({ at, accuracyM, sharpenedAt: null });
 const REFUSED = { note: noteFor('denied', false), saying: 1 };
 const SLOW = { note: noteFor('asking', true), saying: 2 };
 
@@ -410,7 +414,7 @@ async function starting(where = {}) {
     { isOpen: false, ...where },
   );
   const open = async (at, told) => {
-    await act(async () => start.now().begin(at));
+    await act(async () => start.now().begin(at && fixAt(at)));
     await start.render({ isOpen: true, ...told });
   };
   const does = (step) => act(async () => step(start.now()));
@@ -435,7 +439,7 @@ test('"Turn on location" waits for the fix, and only a refusal said after it pic
   assert.deepEqual(start.at(), ['ask', null], 'the refusal of before is no answer');
   await start.render({ isOpen: true, note: SLOW });
   assert.deepEqual(start.at(), ['ask', null], 'a slow fix may still come');
-  await start.render({ isOpen: true, note: SLOW, fix: FIX });
+  await start.render({ isOpen: true, note: SLOW, fix: fixAt(FIX) });
   assert.deepEqual(start.at(), ['known', FIX]);
   await start.unmount();
 
@@ -462,7 +466,7 @@ test('"Re-plan from here" starts from where the commuter is by now, and with loc
   const start = await starting();
   await start.open(null);
   await start.does(({ onPickStart }) => onPickStart());
-  await start.does(({ replan }) => replan(FIX));
+  await start.does(({ replan }) => replan({ at: FIX, accuracyM: 10 }));
   assert.deepEqual(start.at(), ['known', FIX], 'the start picked is let go');
   await start.does(({ replan }) => replan(null));
   assert.deepEqual(start.at(), ['ask', null], 'never from the position of before');
@@ -491,6 +495,112 @@ test('a re-plan keeps the place planned to, and lets the start picked and the sw
   await ends.unmount();
 });
 
+/** Go here's start with the page's own ears for where the commuter is, each fix told by hand. */
+async function locating() {
+  const start = await rendered(() => {
+    const { where, fix, handleWhere } = useCommuterWhere();
+    const held = useGoHereStart({ fix, note: null, turnOn: noop }, true, noop);
+    return {
+      ...held,
+      handleWhere,
+      press: () => held.begin(where.current),
+      again: () => held.replan(where.current),
+    };
+  }, {});
+  const does = (step) => act(async () => step(start.now()));
+  return {
+    ...start,
+    does,
+    told: (at, accuracyM) => does(({ handleWhere }) => handleWhere(at && { at, accuracyM })),
+  };
+}
+const NEAR_FIX = [121.061, 14.652];
+
+test('a start from a vague fix is planned from again once, where it sharpens', async () => {
+  const start = await locating();
+  // "Turn on location" is asked, and the first fix is a phone's guess before its GPS.
+  await start.told(FIX, 800);
+  assert.deepEqual([start.now().step, start.now().from], ['known', FIX], 'a vague start is one');
+  await start.told([121.07, 14.66], 700);
+  assert.deepEqual(start.now().from, FIX, 'no sharper');
+  await start.told(NEAR_FIX, 200);
+  assert.deepEqual(start.now().from, NEAR_FIX);
+  await start.told([121.08, 14.67], 900);
+  await start.told([121.09, 14.68], 10);
+  assert.deepEqual(start.now().from, NEAR_FIX, 'once');
+  // Pressed again from a vague fix: only what sharpens after it counts, not what did before.
+  await start.told([121.1, 14.69], 900);
+  await start.does(({ press }) => press());
+  assert.deepEqual(start.now().from, [121.1, 14.69]);
+  await start.told(FIX, 10);
+  assert.deepEqual(start.now().from, FIX);
+  await start.unmount();
+});
+
+test('a way opened, or a sharp start, stays where it was planned from', async () => {
+  const opened = await locating();
+  await opened.told(FIX, 800);
+  await opened.does(({ settle }) => settle());
+  await opened.told(NEAR_FIX, 10);
+  assert.deepEqual(opened.now().from, FIX);
+  // Until it is planned again from there: a vague place then is sharpened as any other is.
+  await opened.told([121.1, 14.69], 900);
+  await opened.does(({ again }) => again());
+  assert.deepEqual(opened.now().from, [121.1, 14.69]);
+  await opened.told(FIX, 10);
+  assert.deepEqual(opened.now().from, FIX);
+  await opened.unmount();
+
+  const sharp = await locating();
+  await sharp.told(FIX, 10);
+  await sharp.told([121.07, 14.66], 800);
+  await sharp.told(NEAR_FIX, 10);
+  assert.deepEqual(sharp.now().from, FIX);
+  await sharp.unmount();
+});
+
+// ------------------------------------------------------------ What a plan in Go here finds
+test('swapped, the ways and the nearest places are those from the place to the commuter', async () => {
+  const north = (metres) => [121, 14.6 + metres / 111_195];
+  // One route, north only: past Aplaya, Bayan 3 km on and Kanto 6 km on.
+  const stops = [
+    ['Aplaya', 0],
+    ['Bayan', 3000],
+    ['Kanto', 6000],
+  ].map(([name, metres]) => ({
+    ...HOTSPOTS[0],
+    id: name,
+    name,
+    point: { type: 'Point', coordinates: north(metres) },
+  }));
+  const index = {
+    hotspots: stops,
+    directions: [
+      {
+        id: 'd',
+        name: 'Aplaya → Kanto',
+        route: { mode: 'jeepney', via: null, isLoop: false },
+        shape: { type: 'LineString', coordinates: stops.map(({ point }) => point.coordinates) },
+      },
+    ],
+    links: stops.map(({ id }, sequence) => ({ hotspotId: id, directionId: 'd', sequence })),
+  };
+  const here = { name: 'Your location', at: north(6000), isYou: true };
+  const planned = async (thereM, isSwapped) => {
+    const there = { name: 'Asked for', at: north(thereM) };
+    const found = await rendered(() => useGoHere({ here, there, isSwapped, count: 0 }, index), {});
+    const { shown, nearest, ends } = found.now();
+    await found.unmount();
+    return { ways: shown.length, nearest: nearest.map(({ name }) => name), ends };
+  };
+  const there = { start: north(6000), end: north(0), endName: 'Asked for' };
+  assert.deepEqual(await planned(0, false), { ways: 0, nearest: [], ends: there });
+  const back = { start: north(0), end: north(6000), endName: 'your location' };
+  assert.deepEqual(await planned(0, true), { ways: 1, nearest: [], ends: back });
+  assert.deepEqual((await planned(-2000, false)).nearest, []);
+  assert.deepEqual((await planned(-2000, true)).nearest, ['Aplaya', 'Bayan']);
+});
+
 const ROUTES = [
   {
     id: 'd1',
@@ -507,10 +617,16 @@ const rowOfBox = (hotspot) => {
   return { type: 'place', match, vehicles: [], note: null };
 };
 const FAIRVIEW = { ...HOTSPOTS[0], id: 'h2', name: 'SM Fairview' };
+/** The same place across the road: a second box of it. */
+const FAIRVIEW_ACROSS = {
+  ...FAIRVIEW,
+  id: 'h3',
+  point: { type: 'Point', coordinates: [121.0502, 14.62] },
+};
 const GOAL = rowOfBox(FAIRVIEW);
 
 /** The start's search, with Recents of a route, the place planned to and Cubao Farmers. */
-async function pickingStart() {
+async function pickingStart(goal = GOAL, malls = [MALL]) {
   const route = { routeId: 'r1', name: 'Cubao – Divisoria', vehicle: 'jeepney', directionCount: 1 };
   const recents = [
     { type: 'route', match: { ...route, quality: 'whole', matchedTerm: '' } },
@@ -530,13 +646,13 @@ async function pickingStart() {
   const landmarks = {
     state: {
       status: 'ready',
-      landmarks: { attribution: '', landmarks: searchableLandmarks([MALL]) },
+      landmarks: { attribution: '', landmarks: searchableLandmarks(malls) },
     },
     ask: noop,
     retry: noop,
   };
   const sources = {
-    hotspots: [...HOTSPOTS, FAIRVIEW],
+    hotspots: [...HOTSPOTS, FAIRVIEW, FAIRVIEW_ACROSS],
     directions: ROUTES,
     links: [{ hotspotId: 'h1', directionId: 'd1', sequence: 1 }],
     areas: source(),
@@ -544,9 +660,10 @@ async function pickingStart() {
     landmarks,
   };
   const picked = [];
+  const there = planEndOf(goal);
   const before = kept.get(RECENT_PICKS_KEY);
   const search = await rendered(
-    () => useStartSearch(sources, planEndOf(GOAL), (row) => picked.push(row)),
+    () => useStartSearch(sources, there, (row) => picked.push(row)),
     {},
   );
   const does = (step) => act(async () => step(search.now()));
@@ -595,4 +712,22 @@ test('a start typed for finds places and landmarks, never a route, and is not re
   );
   assert.ok(start.isKeptAsBefore());
   await start.unmount();
+});
+
+test('a start typed for is never the place planned to, by any of its boxes, nor a landmark it is', async () => {
+  const labels = ({ results }) =>
+    results.groups.flatMap(({ results: rows }) => rows.map((row) => planEndOf(row).name));
+  // Planned to by one box, as from "Nearest Para places", and found in search by the other.
+  const start = await pickingStart(rowOfBox(FAIRVIEW_ACROSS));
+  await start.does(({ change }) => change('fairview'));
+  assert.deepEqual(labels(start.now()), []);
+  await start.unmount();
+
+  // Two landmarks, neither with a box: one is planned to, and the other is still a start.
+  const arcade = { ...MALL, id: 'w2', name: 'Cubao Arcade', point: [121.055, 14.62] };
+  const goal = { type: 'landmark', match: { landmark: MALL } };
+  const mall = await pickingStart(goal, [MALL, arcade]);
+  await mall.does(({ change }) => change('cubao'));
+  assert.deepEqual(labels(mall.now()), ['Cubao Farmers', 'Cubao Arcade']);
+  await mall.unmount();
 });

@@ -67,8 +67,8 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * Three steps in a list, the walks said in words, and the fare its row had. ✕ closes Go here;
- * "Other routes for this ride" goes back to its list, as Escape does, and
- * "Re-plan from here" makes it again.
+ * "Other routes for this ride" goes back to its list, as Escape does, and "Re-plan from here"
+ * makes it again.
  */
 export const JeepTrip: Story = {
   play: async ({ args, canvasElement }) => {
@@ -97,6 +97,16 @@ export const JeepTrip: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(args.onBack).toHaveBeenCalledTimes(2);
     await expect(args.onClose).toHaveBeenCalledOnce();
+  },
+};
+
+/** Pulled up, a phone shows the whole trip, its two rows at the foot. */
+export const PulledUp: Story = {
+  args: { height: { snap: 'full', onSnap: fn() } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Other routes for this ride' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Re-plan from here' })).toBeVisible();
   },
 };
 
