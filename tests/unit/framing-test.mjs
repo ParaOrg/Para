@@ -332,9 +332,10 @@ test('MapView runs the clock from the style and tests for the routes on the publ
   );
   assert.match(view, /\n\s*stopClock\(\);\n\s*stopLift\(\);\n/);
   // The contributor page's words, until the lift or a failure; the 'load' takes a failure back.
+  // They lie over the whole map, so they let every tap through to it.
   assert.match(
     view,
-    /\{!loader && !lifted && !error && \(\s*<div[^>]*>\s*<p[^>]*>Loading map…<\/p>/,
+    /\{!loader && !lifted && !error && \(\s*<div className="pointer-events-none[^>]*>\s*<p[^>]*>Loading map…<\/p>/,
   );
   assert.equal(view.match(/setLifted\(/g).length, 1, 'lifted by loadingLifts alone');
   assert.match(

@@ -67,6 +67,8 @@ test('the root page asks for the loader beside an empty #root, before its script
 test('the build fills it: the jeepney, the words and the failure, with the stylesheet inline', () => {
   assert.equal(built.html.includes(MAP_LOADER_PLACEHOLDER), false);
   assert.match(built.html, /<div id="map-loader">/);
+  // What Try again is described by (map-failure-actions.tsx).
+  assert.match(built.html, /id="map-loader-failure"/);
   assert.match(built.html, /<svg class="map-loader-jeepney"[^>]* aria-hidden="true"/);
   assert.equal(/<!--[^>]*map-loader-cut/.test(built.html), false, "the drawing's notes left out");
   assert.deepEqual(

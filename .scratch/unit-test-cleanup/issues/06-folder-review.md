@@ -55,6 +55,11 @@ Three mistakes in `src/features/routes/geo/` that no test catches yet, for `pass
 - A box's closing edge, from its last corner back to its first, left out of the crossing check.
 - A box's corners not measured to the line, only the line's points to the box's edges.
 
+Found by the review of ticket 03 (#1658):
+
+- `tiles-asked-test.mjs` looks for `openOn` and `transformRequest` in `workshop.tsx` alone, but the studio's map props come from `studio-map-marks.ts`. An `openOn` added there passes.
+- MapView's own style button is dead code: all four users pass `hasMapStyleButton={false}`. Without it, only its stories use `BasemapControl`. Removing them is a small change of its own, not part of a test clean-up.
+
 ## Done when
 
 - [ ] Every file in the part was read. The pull request lists what was deleted, joined or rewritten, and says how many were left alone.
