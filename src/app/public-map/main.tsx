@@ -14,7 +14,6 @@ import { ErrorBoundary } from '@/shared/ui/error-boundary';
 import { PageErrorScreen } from '@/shared/ui/page-error-screen';
 
 import { addressForAuthResult } from './auth-forward';
-import { isContributorPageOn } from './contributor-page-hosts';
 import { PublicMapWithTabs } from './public-map-with-tabs.tsx';
 
 /** The line under the error screen's heading: a stand-in until the owner writes it. */
@@ -28,10 +27,7 @@ function PageError() {
   return <PageErrorScreen description={PAGE_ERROR_DESCRIPTION} />;
 }
 
-const forwardTo = addressForAuthResult(
-  window.location,
-  isContributorPageOn(window.location.hostname),
-);
+const forwardTo = addressForAuthResult(window.location);
 
 if (forwardTo) {
   window.location.replace(forwardTo);

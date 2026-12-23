@@ -13,6 +13,8 @@ Android app and asked that `/contribute/` go, with recording to come back in the
 code. Recording comes back later as the Record tab of the commuter app, with its account, so Para is
 one app. The studio stays an app of its own.
 
+**Amended on 2026-12-22 (below): the web page stays open, unlisted. Only the Android app is off.**
+
 ## Decision
 
 - **The contributor page is off on the production site.** The site Worker answers `/contribute/` and
@@ -55,3 +57,22 @@ one app. The studio stays an app of its own.
   clears the address and stays (`src/app/public-map/auth-forward.ts`).
 - To bring the page back, take `contributorPageOffResponse` out of `workers/site/src/index.ts` and the
   host check out of `contributor-page-hosts.ts`.
+
+## Amendment, 2026-12-22: the contributor page stays open, unlisted
+
+The owner chose to keep `/contribute/` open on the production site until Record and Account are inside
+the commuter app. Switching it off would leave rides not yet sent stuck on contributors' phones, and
+contributors could not manage or delete their account. The switch was taken out before any release, so
+no phone on the production site met it.
+
+- **This replaces the Decision's first four points and the two known costs.** `/contribute/` and its own
+  offline worker are served on `para.ph` as on any host; there is no redirect and no retiring worker
+  there. The old address keeps its own rules.
+- **Unlisted:** nothing on the public map links to the page, and it keeps `noindex`. The map draws no
+  App tabs on production (`src/app/public-map/app-tabs-hosts.ts`); staging, every Preview and a local
+  server have them. The studio's "This account isn't an editor" screen, behind Cloudflare Access, does
+  link to it.
+- **This also replaces the last three points under Consequences.** An old
+  `www.para-commute.org/contribute/` link ends on `para.ph/contribute/`. The map sends an email-change
+  link on to `/contribute/` (`src/app/public-map/auth-forward.ts`). There is no page to bring back.
+- **The Android app stays off,** and nothing is deleted.
