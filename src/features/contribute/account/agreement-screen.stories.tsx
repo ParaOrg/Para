@@ -265,3 +265,52 @@ export const ChoiceCheckingAgain: Story = {
     await expect(boxOf(canvasElement)).toHaveAccessibleDescription(AGREEMENT_WORDS.checking);
   },
 };
+
+/** A frame too short for either question, which then scrolls from its hand to its last answer. */
+const SHORT_FRAME: NonNullable<Story['decorators']> = [
+  (Story) => (
+    <div className="relative h-[400px] w-[320px] overflow-hidden">
+      <Story />
+    </div>
+  ),
+];
+
+/** The question up is taller than its frame, and both its top and its last answer can be reached. */
+async function expectQuestionScrolls(canvasElement: HTMLElement, cancel: string) {
+  const question = within(canvasElement).getByRole('alertdialog');
+  const isInFrame = (element: Element) => {
+    const frame = question.getBoundingClientRect();
+    const { top, bottom } = element.getBoundingClientRect();
+    return top >= frame.top && bottom <= frame.bottom;
+  };
+  await expect(question.scrollHeight).toBeGreaterThan(question.clientHeight);
+  question.scrollTop = 0;
+  await expect(isInFrame(within(question).getByAltText(''))).toBe(true);
+  question.scrollTop = question.scrollHeight;
+  await expect(isInFrame(within(question).getByRole('button', { name: cancel }))).toBe(true);
+}
+
+/** The withdrawal's question on a small phone. */
+export const WithdrawsOnAShortPhone: Story = {
+  decorators: SHORT_FRAME,
+  play: async ({ canvasElement }) => {
+    await waitForHeadingFocus(canvasElement);
+    const asker = within(canvasElement).getByRole('button', {
+      name: AGREEMENT_WORDS.withdraw.button,
+    });
+    await userEvent.click(asker);
+    await expectQuestionScrolls(canvasElement, WITHDRAW_QUESTION.cancel);
+  },
+};
+
+/** The question before deleting the rides sent, on a small phone. */
+export const DeletesRidesOnAShortPhone: Story = {
+  args: { facts: WITHDRAWN },
+  decorators: SHORT_FRAME,
+  play: async ({ canvasElement }) => {
+    await waitForHeadingFocus(canvasElement);
+    const asker = within(canvasElement).getByRole('button', { name: AGREEMENT_WORDS.deleteRides });
+    await userEvent.click(asker);
+    await expectQuestionScrolls(canvasElement, DELETE_RIDES_QUESTION.cancel);
+  },
+};

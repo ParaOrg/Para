@@ -3,23 +3,28 @@ import { createPortal } from 'react-dom';
 
 import { BottomSheet, type SheetHeight } from '@/shared/ui/bottom-sheet';
 
+import { CloseGoHere } from './close-go-here';
 import { GoHerePlan, type GoHerePlanProps } from './go-here-plan';
 import { ROUTE_SHEET_SHAPE } from './route-sheet-shape';
 import { StartFromAsk } from './start-from-ask';
-import { CrossIcon } from '../search/cross-icon';
+import { useGoHereEnds, type CommuterStart } from './use-go-here-ends';
+import type { PlanEnd } from '../model/nearest-para-places';
 import { FINDING_YOU, type StartLocation } from '../search/start-location';
 
 /** Where Go here starts from, and what answers its question with location off. */
-export interface GoHereStart extends StartLocation {
+export interface GoHereStart extends StartLocation, CommuterStart {
   /** Asking whether to start from where they are; a start searched for; or the commuter located. */
   step: 'ask' | 'search' | 'known';
-  /** Where the commuter was as "Go here" was pressed, or as location came on; null until then. */
-  from: GoHerePlanProps['from'];
   /** "Pick a start instead". */
   onPickStart: () => void;
 }
 
-interface GoHereSheetProps extends Omit<GoHerePlanProps, 'from' | 'location' | 'onFocusHeading'> {
+interface GoHereSheetProps extends Omit<
+  GoHerePlanProps,
+  'ends' | 'from' | 'location' | 'onFocusHeading'
+> {
+  /** The place asked for. */
+  place: PlanEnd;
   start: GoHereStart;
   /** Behind the trip a way opened: kept as it was left, for the trip's way back. */
   isHidden: boolean;
@@ -33,12 +38,20 @@ interface GoHereSheetProps extends Omit<GoHerePlanProps, 'from' | 'location' | '
  * "Go here", over the map in the place card's stead (Figma frame 8, 5386:3034): every way there on
  * one ride; with location off, first where to start from (StartFromAsk, frame 9a, which draws no
  * title and no ✕). The focus goes to its heading as it opens, or to the start's field, and back to
- * the way a trip was opened from as that trip is left. A phone's sheet; from `@float:` docked as
- * the place's card is.
+ * the way a trip was opened from as that trip is left; left to plan again, the sheet is a new one,
+ * at its top. A phone's sheet; from `@float:` docked as the place's card is.
  */
-export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHereSheetProps) {
-  const { step, from, isFinding, onTurnOn, onPickStart } = start;
+export function GoHereSheet({
+  place,
+  start,
+  isHidden,
+  onClose,
+  height,
+  ...plan
+}: GoHereSheetProps) {
+  const { step, from, isFinding, replans, onTurnOn, onPickStart } = start;
   const { aloudAt } = plan;
+  const ends = useGoHereEnds(place, start);
   const heading = useRef<HTMLHeadingElement>(null);
   const openedFrom = useRef<HTMLElement | null>(null);
   const focusHeading = () => heading.current?.focus({ preventScroll: true });
@@ -69,6 +82,7 @@ export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHer
   return (
     <div role="presentation" className="contents" onKeyDown={handleKeyDown}>
       <BottomSheet
+        key={replans}
         testId="card"
         label="Go here"
         onClose={onClose}
@@ -93,15 +107,7 @@ export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHer
                 >
                   Go here
                 </h2>
-                <button
-                  type="button"
-                  aria-label="Close Go here"
-                  title="Close Go here"
-                  onClick={onClose}
-                  className="size-8 shrink-0 rounded-full bg-surface-secondary p-1.5 text-text-primary outline-none *:size-full focus-visible:ring-2 focus-visible:ring-brand-surface"
-                >
-                  <CrossIcon />
-                </button>
+                <CloseGoHere onClose={onClose} />
               </div>
             )}
           </div>
@@ -119,6 +125,7 @@ export function GoHereSheet({ start, isHidden, onClose, height, ...plan }: GoHer
           ) : (
             <GoHerePlan
               {...plan}
+              ends={ends}
               from={from}
               location={start}
               onFocusHeading={focusHeading}

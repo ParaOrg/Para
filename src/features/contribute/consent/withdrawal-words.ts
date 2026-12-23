@@ -56,7 +56,7 @@ export const WITHDRAW_QUESTION = {
   ],
   deleteRides: 'Also delete the rides I sent',
   deleteRidesNote:
-    'Ticked, they are deleted from Para for good. Leave this empty to keep them there; nothing new is drawn from them.',
+    'Ticked, they are deleted from Para for good, and from its backups within 60 days. Leave this empty to keep them there; nothing new is drawn from them.',
   confirm: 'Withdraw my consent',
   confirmWithRides: 'Withdraw and delete my rides',
   busy: 'Withdrawing…',
@@ -65,7 +65,7 @@ export const WITHDRAW_QUESTION = {
 
 export const DELETE_RIDES_QUESTION = {
   title: 'Delete the rides you sent?',
-  text: 'They are deleted from Para for good. Routes already drawn stay on the map, and the copies on your phone stay there.',
+  text: 'They are deleted from Para for good, and from its backups within 60 days. Routes already drawn stay on the map, and the copies on your phone stay there.',
   confirm: 'Delete the rides I sent',
   busy: 'Deleting…',
   cancel: 'Keep them',

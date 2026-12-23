@@ -7,7 +7,7 @@ import { optionPicks, type OptionStops } from './option-fare';
 import { useGoHere } from './use-go-here';
 import type { GoHerePlanned } from './use-go-here-ends';
 import type { LoadLine } from './use-option-fare';
-import type { PlanEnd } from '../model/nearest-para-places';
+import { nameInWords, type PlanEnd } from '../model/nearest-para-places';
 import type { OneRideIndex } from '../model/one-ride-options';
 
 /** What the page gives Go here: its map's routes, how it reads one, and what a way opens. */
@@ -63,7 +63,7 @@ export function GoHereBody({ plan, page, aloudAt, onPlanTo }: GoHereBodyProps) {
         />
       ) : (
         <GoHereNone
-          placeName={there.name}
+          placeName={nameInWords(there)}
           hereName={here.isYou ? 'here' : here.name}
           isFromPlace={isSwapped}
           nearest={found.nearest}

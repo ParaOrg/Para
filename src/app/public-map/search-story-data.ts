@@ -25,5 +25,11 @@ export const GO_HERE = {
     isDiscounted: false,
     onOpenWay: NOTHING,
   },
-  trip: { sheet: tripSheet(false, false), onBack: NOTHING, onClose: NOTHING, onShown: NOTHING },
+  trip: {
+    sheet: tripSheet(false, false),
+    onBack: NOTHING,
+    onReplan: NOTHING,
+    onClose: NOTHING,
+    onShown: NOTHING,
+  },
 };

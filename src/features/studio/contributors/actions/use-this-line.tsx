@@ -12,6 +12,8 @@ interface UseThisLineProps {
   /** The opened upload's trail and parts; undefined while read, or when the read failed. */
   detail: ContributionDetail | undefined;
   isDetailLoading: boolean;
+  /** The database is being asked whether the upload may still be drawn from. */
+  isStarting: boolean;
   onStart: (start: ContributionStart) => void;
   /** A ride's row pointed at or focused, by its trail part, for the map; null when none is. */
   onHighlightRide: (piece: number | null) => void;
@@ -30,6 +32,7 @@ export function UseThisLine({
   contribution: c,
   detail,
   isDetailLoading,
+  isStarting,
   onStart,
   onHighlightRide,
 }: UseThisLineProps) {
@@ -51,7 +54,12 @@ export function UseThisLine({
     return (
       <>
         <p className={NOTE}>Walking is left out: each ride can be used on its own.</p>
-        <RideList rides={rides} onUse={(ride) => start(ride.line)} onHighlight={onHighlightRide} />
+        <RideList
+          rides={rides}
+          isStarting={isStarting}
+          onUse={(ride) => start(ride.line)}
+          onHighlight={onHighlightRide}
+        />
       </>
     );
   }
@@ -69,8 +77,13 @@ export function UseThisLine({
   return (
     <>
       {hasWalk && <p className={NOTE}>Walking is left out: Use this line takes the ride only.</p>}
-      <Button variant="primary" label="Use this line" onClick={() => start(line)} />
-      <UsePart line={line} onUse={(part) => start(part, true)} />
+      <Button
+        variant="primary"
+        label="Use this line"
+        disabled={isStarting}
+        onClick={() => start(line)}
+      />
+      <UsePart line={line} isStarting={isStarting} onUse={(part) => start(part, true)} />
     </>
   );
 }

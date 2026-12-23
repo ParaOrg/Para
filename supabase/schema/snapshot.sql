@@ -446,7 +446,7 @@ begin
 
     if d.is_new then
       insert into public.stop (
-        id, owner_id, name, point, kind, area, note, informal, aliases, line, status,
+        id, owner_id, name, point, kind, area, note, informal, aliases, line, bound, status,
         published_at, published_by, last_saved_at, last_saved_by
       )
       values (
@@ -460,6 +460,7 @@ begin
         r ->> 'informal',
         private.text_list(r -> 'aliases'),
         r ->> 'line',
+        r ->> 'bound',
         'approved',
         now(), publisher, d.updated_at, saver
       );
@@ -473,12 +474,30 @@ begin
         informal = r ->> 'informal',
         aliases = private.text_list(r -> 'aliases'),
         line = r ->> 'line',
+        -- Left out, it stays: a studio from before bounds must not clear one.
+        bound = case when r ? 'bound' then r ->> 'bound' else bound end,
         status = 'approved',
         published_at = now(),
         published_by = publisher,
         last_saved_at = d.updated_at,
         last_saved_by = saver
       where id = d.subject_id;
+    end if;
+
+    -- Left out, they stay, as the bound does.
+    if d.payload ? 'entry_points' then
+      delete from public.stop_entry_point where stop_id = d.subject_id;
+      insert into public.stop_entry_point (stop_id, position, bound, point)
+      select d.subject_id, e.n::smallint, e.v ->> 'bound', e.v -> 'point'
+      from jsonb_array_elements(d.payload -> 'entry_points') with ordinality e(v, n);
+    end if;
+    -- Asked whether they were sent or not: the line may be what changed.
+    if exists (
+      select 1 from public.stop_entry_point e join public.stop s on s.id = e.stop_id
+      where s.id = d.subject_id and not private.entry_bound_fits(s.line, e.bound)
+    ) then
+      raise exception 'An entry point does not fit its station''s line.'
+        using errcode = 'check_violation', constraint = 'stop_entry_point_fits_line';
     end if;
 
     -- As for a route: only the links that differ, so an unchanged link
@@ -838,6 +857,22 @@ $$;
 
 
 --
+-- Name: entry_bound_fits(text, text); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.entry_bound_fits(p_line text, p_bound text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO ''
+    AS $$
+  select coalesce(case
+    when p_line in ('LRT-1', 'MRT-3') then p_bound in ('Northbound', 'Southbound', 'Both')
+    when p_line = 'LRT-2' then p_bound in ('Eastbound', 'Westbound', 'Both')
+    when p_line = 'PRFS' then p_bound = 'Both'
+    else false end, false);
+$$;
+
+
+--
 -- Name: events_without_notes(jsonb); Type: FUNCTION; Schema: private; Owner: -
 --
 
@@ -1090,7 +1125,10 @@ CREATE FUNCTION private.payload_of(p_kind text, p_subject_id uuid) RETURNS jsonb
         'version', 1,
         'stop', jsonb_build_object(
           'name', s.name, 'informal', s.informal, 'aliases', to_jsonb(s.aliases), 'kind', s.kind,
-          'note', s.note, 'area', s.area, 'point', s.point, 'line', s.line),
+          'note', s.note, 'area', s.area, 'point', s.point, 'line', s.line, 'bound', s.bound),
+        'entry_points', coalesce((
+          select jsonb_agg(jsonb_build_object('bound', e.bound, 'point', e.point) order by e.position)
+          from public.stop_entry_point e where e.stop_id = s.id), '[]'::jsonb),
         'links', coalesce((
           select jsonb_agg(jsonb_build_object('route_variant_id', l.route_variant_id,
                                               'stop_sequence', l.stop_sequence)
@@ -1142,6 +1180,24 @@ begin
         return false;
       end if;
     end loop;
+    -- Both optional: a studio from before them sends neither.
+    if (p -> 'stop') ? 'bound'
+       and jsonb_typeof(p -> 'stop' -> 'bound') not in ('string', 'null') then
+      return false;
+    end if;
+    if p ? 'entry_points' then
+      if jsonb_typeof(p -> 'entry_points') is distinct from 'array' then
+        return false;
+      end if;
+      for e in select * from jsonb_array_elements(p -> 'entry_points') loop
+        if jsonb_typeof(e) is distinct from 'object'
+           or jsonb_typeof(e -> 'bound') is distinct from 'string'
+           or jsonb_typeof(e -> 'point' -> 'coordinates' -> 0) is distinct from 'number'
+           or jsonb_typeof(e -> 'point' -> 'coordinates' -> 1) is distinct from 'number' then
+          return false;
+        end if;
+      end loop;
+    end if;
   else
     return false;
   end if;
@@ -2131,7 +2187,9 @@ begin
   -- hotspot first (0022's lock order).
   if d.kind = 'hotspot' and private.payload_ok('hotspot', p)
      and nullif(p -> 'stop' -> 'area', 'null'::jsonb) is not distinct from s.area
-     and (p -> 'stop' ->> 'line') is not distinct from s.line then
+     and (p -> 'stop' ->> 'line') is not distinct from s.line
+     -- A draft that changes the bound has its own links, worked out for it.
+     and (not (p -> 'stop') ? 'bound' or (p -> 'stop' ->> 'bound') is not distinct from s.bound) then
     if coalesce(p -> 'stop' ->> 'kind', 'hintuan') = 'terminal' then
       -- The directions the editor ticked, from the draft (an ikot is never
       -- ticked), then the ikot that pass it now.
@@ -3668,6 +3726,9 @@ CREATE TABLE public.stop (
     published_by uuid,
     last_saved_at timestamp with time zone,
     last_saved_by uuid,
+    bound text,
+    CONSTRAINT stop_bound_named CHECK ((bound = ANY (ARRAY['Northbound'::text, 'Southbound'::text, 'Eastbound'::text, 'Westbound'::text]))),
+    CONSTRAINT stop_bound_road CHECK (((bound IS NULL) OR (line IS NULL) OR (line = 'EDSA-C'::text))),
     CONSTRAINT stop_line_hintuan CHECK (((line IS NULL) OR (kind = 'hintuan'::public.stop_kind))),
     CONSTRAINT stop_line_named CHECK (((line IS NULL) OR (line = ANY (ARRAY['LRT-1'::text, 'LRT-2'::text, 'MRT-3'::text, 'PRFS'::text, 'EDSA-C'::text])))),
     CONSTRAINT stop_status_check CHECK ((status = ANY (ARRAY['approved'::text, 'taken_down'::text])))
@@ -3714,6 +3775,35 @@ COMMENT ON COLUMN public.stop.last_saved_at IS 'When the draft last published wa
 --
 
 COMMENT ON COLUMN public.stop.last_saved_by IS 'Who last saved the draft last published. Approximate (owner_id) before 20261105160000.';
+
+
+--
+-- Name: COLUMN stop.bound; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.stop.bound IS 'The one way a road box or EDSA Carousel station serves; null serves every way.';
+
+
+--
+-- Name: stop_entry_point; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.stop_entry_point (
+    stop_id uuid NOT NULL,
+    "position" smallint NOT NULL,
+    bound text NOT NULL,
+    point jsonb NOT NULL,
+    CONSTRAINT stop_entry_point_bound_check CHECK ((bound = ANY (ARRAY['Northbound'::text, 'Southbound'::text, 'Eastbound'::text, 'Westbound'::text, 'Both'::text]))),
+    CONSTRAINT stop_entry_point_point_check CHECK (COALESCE((((point ->> 'type'::text) = 'Point'::text) AND (jsonb_typeof((point -> 'coordinates'::text)) = 'array'::text)), false)),
+    CONSTRAINT stop_entry_point_position_check CHECK ((("position" >= 1) AND ("position" <= 40)))
+);
+
+
+--
+-- Name: TABLE stop_entry_point; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.stop_entry_point IS 'A station''s entrances: where each is and which bound it serves. Written only by private.apply_draft.';
 
 
 --
@@ -4300,6 +4390,14 @@ ALTER TABLE ONLY public.route_stop
 
 ALTER TABLE ONLY public.route_variant
     ADD CONSTRAINT route_variant_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: stop_entry_point stop_entry_point_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stop_entry_point
+    ADD CONSTRAINT stop_entry_point_pkey PRIMARY KEY (stop_id, "position");
 
 
 --
@@ -5102,6 +5200,14 @@ ALTER TABLE ONLY public.route_variant
 
 
 --
+-- Name: stop_entry_point stop_entry_point_stop_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.stop_entry_point
+    ADD CONSTRAINT stop_entry_point_stop_id_fkey FOREIGN KEY (stop_id) REFERENCES public.stop(id) ON DELETE CASCADE;
+
+
+--
 -- Name: stop stop_last_saved_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5606,6 +5712,28 @@ CREATE POLICY route_variant_read_editor ON public.route_variant FOR SELECT TO au
 ALTER TABLE public.stop ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: stop_entry_point; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.stop_entry_point ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: stop_entry_point stop_entry_point_read_approved; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY stop_entry_point_read_approved ON public.stop_entry_point FOR SELECT TO anon, authenticated USING ((EXISTS ( SELECT 1
+   FROM public.stop s
+  WHERE ((s.id = stop_entry_point.stop_id) AND (s.status = 'approved'::text)))));
+
+
+--
+-- Name: stop_entry_point stop_entry_point_read_editor; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY stop_entry_point_read_editor ON public.stop_entry_point FOR SELECT TO authenticated USING (( SELECT private.is_editor() AS is_editor));
+
+
+--
 -- Name: stop stop_read_approved; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -5785,6 +5913,13 @@ GRANT ALL ON FUNCTION private.draft_revision() TO authenticated;
 --
 
 REVOKE ALL ON FUNCTION private.draft_saver() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION entry_bound_fits(p_line text, p_bound text); Type: ACL; Schema: private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION private.entry_bound_fits(p_line text, p_bound text) FROM PUBLIC;
 
 
 --
@@ -6348,6 +6483,14 @@ GRANT SELECT ON TABLE public.route_variant TO authenticated;
 
 GRANT SELECT ON TABLE public.stop TO anon;
 GRANT SELECT ON TABLE public.stop TO authenticated;
+
+
+--
+-- Name: TABLE stop_entry_point; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT ON TABLE public.stop_entry_point TO anon;
+GRANT SELECT ON TABLE public.stop_entry_point TO authenticated;
 
 
 --
