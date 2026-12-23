@@ -1,14 +1,18 @@
 // An entrance's sign: its full words (src/features/routes/model/entrance.ts), the one picture the
 // map and the cards both draw (src/features/routes/cards/entrance-sign-svg.ts), against the sizes
-// and colours of Figma's set, and which show on the public map with each trip open or none
-// (src/features/routes/map/entry-point-layer.ts).
+// and colours of Figma's set, which show on the public map with each trip open or none, and how
+// they are drawn there (src/features/routes/map/entry-point-layer.ts), on a map and pictures made up
+// here.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/entrance-sign-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { entranceSignSvg } from '../../src/features/routes/cards/entrance-sign-svg.ts';
-import { entrancesShown } from '../../src/features/routes/map/entry-point-layer.ts';
-import { entrancesFromZoom } from '../../src/features/routes/map/entry-point-zoom.ts';
+import {
+  entrancesShown,
+  showEntryPoints,
+} from '../../src/features/routes/map/entry-point-layer.ts';
+import { ENTRY_POINTS, entrancesFromZoom } from '../../src/features/routes/map/entry-point-zoom.ts';
 import { STREET_DETAIL_ZOOM } from '../../src/features/routes/map/street-detail-zoom.ts';
 import { entranceName } from '../../src/features/routes/model/entrance.ts';
 
@@ -102,4 +106,106 @@ test('an entry point whose way its line does not run is not drawn', () => {
     station(null, 'Both'),
   ];
   assert.deepEqual(shown(null, wrong), []);
+});
+
+/** A sign's picture as the browser makes it, failing while `broken` matches its address. */
+let broken = null;
+globalThis.Image = class {
+  set src(url) {
+    const isBroken = broken?.test(decodeURIComponent(url)) ?? false;
+    queueMicrotask(() => (isBroken ? this.onerror() : this.onload()));
+  }
+};
+/** A sign by what only its own picture has: its colour, and its way's letters as they start. */
+const LRT_1_NORTH = /#1d7739.*M6\.324/;
+const MRT_3_SOUTH = /#edc319.*M3\.564/;
+
+/** As much of a MapLibre map as the entrances ask for. */
+function fakeMap() {
+  const state = { data: null, layer: null, images: new Set(), onMissing: null };
+  const source = { setData: (data) => (state.data = data) };
+  return {
+    state,
+    getSource: () => (state.data ? source : undefined),
+    addSource: (_, { data }) => source.setData(data),
+    getLayer: (id) => (state.layer?.id === id ? state.layer : undefined),
+    addLayer: (layer) => (state.layer = { ...layer }),
+    setLayerZoomRange: (_, minzoom) => (state.layer.minzoom = minzoom),
+    hasImage: (id) => state.images.has(id),
+    addImage: (id) => state.images.add(id),
+    on: (_, listener) => (state.onMissing = listener),
+  };
+}
+const drawn = ({ state }) =>
+  state.data.features.map(({ properties: { line, way } }) => `${line} ${way}`);
+const always = () => true;
+const NORTH = trip('lrt', 'Dr. Santos → Fernando Poe Jr.', 'LRT-1');
+const SOUTH = trip('lrt', 'Fernando Poe Jr. → Dr. Santos', 'LRT-1');
+
+test('a sign is 20, 24, then 28 high as the map comes in, and always drawn', async () => {
+  const map = fakeMap();
+  await showEntryPoints(map, [station('LRT-2', 'Both')], null, always);
+  const { layout } = map.state.layer;
+  assert.deepEqual(layout['icon-image'], [
+    'step',
+    ['zoom'],
+    ['get', 'sign20'],
+    16,
+    ['get', 'sign24'],
+    18,
+    ['get', 'sign28'],
+  ]);
+  assert.equal(layout['icon-allow-overlap'], true);
+  const { sign20, sign24, sign28 } = map.state.data.features[0].properties;
+  const names = [20, 24, 28].map((size) => `entrance-sign-LRT-2-Both-${size}`);
+  assert.deepEqual([sign20, sign24, sign28], names);
+  assert.deepEqual([...map.state.images], names);
+});
+
+test('a picture that fails never leaves the other way’s signs up, and is asked again', async () => {
+  const map = fakeMap();
+  await showEntryPoints(map, STATIONS, SOUTH, always);
+  assert.deepEqual(drawn(map), ['LRT-1 Southbound']);
+  broken = LRT_1_NORTH;
+  await assert.rejects(showEntryPoints(map, STATIONS, NORTH, always), /LRT-1-Northbound/);
+  assert.deepEqual(drawn(map), ['LRT-1 Northbound']);
+  assert.ok(!map.state.images.has('entrance-sign-LRT-1-Northbound-24'));
+  broken = null;
+  await showEntryPoints(map, STATIONS, NORTH, always);
+  assert.ok(map.state.images.has('entrance-sign-LRT-1-Northbound-24'));
+});
+
+test('one failed picture leaves every other sign drawn', async () => {
+  const map = fakeMap();
+  broken = MRT_3_SOUTH;
+  await assert.rejects(showEntryPoints(map, STATIONS, null, always), /MRT-3-Southbound/);
+  broken = null;
+  assert.ok(map.state.images.has('entrance-sign-MRT-3-Northbound-24'));
+  assert.ok(map.state.images.has('entrance-sign-PRFS-Both-24'));
+  assert.equal(map.state.layer.id, ENTRY_POINTS.icon);
+});
+
+test('a basemap switch that loses a picture is given it again', async () => {
+  const map = fakeMap();
+  await showEntryPoints(map, [station('PRFS', 'Both')], null, always);
+  map.state.images.clear();
+  map.state.onMissing({ id: 'entrance-sign-PRFS-Both-24' });
+  map.state.onMissing({ id: 'a-picture-of-the-basemap' });
+  assert.deepEqual([...map.state.images], ['entrance-sign-PRFS-Both-24']);
+});
+
+test('an answer that comes once the trip has changed draws nothing', async () => {
+  const map = fakeMap();
+  await showEntryPoints(map, STATIONS, SOUTH, always);
+  await showEntryPoints(map, STATIONS, NORTH, () => false);
+  assert.deepEqual(drawn(map), ['LRT-1 Southbound']);
+});
+
+test('the trip closed, every station’s show again, from street zoom', async () => {
+  const map = fakeMap();
+  await showEntryPoints(map, STATIONS, SOUTH, always);
+  assert.equal(map.state.layer.minzoom, 15);
+  await showEntryPoints(map, STATIONS, null, always);
+  assert.equal(map.state.layer.minzoom, STREET_DETAIL_ZOOM);
+  assert.equal(drawn(map).length, 9);
 });

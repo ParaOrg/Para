@@ -97,14 +97,12 @@ const ENTRANCE_LAYER = {
 /** The signs' pictures by their names on the map, each drawn once a page. */
 const pictures = new Map<string, HTMLImageElement>();
 
-async function loadPictures(placed: readonly PlacedEntrance[]): Promise<void> {
-  await Promise.all(
-    placed.flatMap(({ entrance }) =>
-      SIGN_SIZES.map(async (size) => {
-        const id = entranceSignImageId(entrance, size);
-        if (!pictures.has(id)) pictures.set(id, await loadEntranceSignImage(entrance, size));
-      }),
-    ),
+function loadPictures(placed: readonly PlacedEntrance[]): Promise<void>[] {
+  return placed.flatMap(({ entrance }) =>
+    SIGN_SIZES.map(async (size) => {
+      const id = entranceSignImageId(entrance, size);
+      if (!pictures.has(id)) pictures.set(id, await loadEntranceSignImage(entrance, size));
+    }),
   );
 }
 
@@ -124,7 +122,8 @@ function addEntranceLayer(map: MapLibreMap, minzoom: number): void {
 /**
  * Draws on `map` the entrances of `hotspots` that show with `trip` open, or none, in place of
  * those drawn before, while `isWanted` still says so once their pictures are in. A GeoJSON source,
- * so a basemap switch carries it across (basemap.ts). It takes no taps: no tap asks its layer.
+ * so a basemap switch carries it across (basemap.ts). It takes no taps: no tap asks its layer. A
+ * failed picture rejects, to be asked again, once the rest replace the old, maybe the wrong way's.
  */
 export async function showEntryPoints(
   map: MapLibreMap,
@@ -133,7 +132,8 @@ export async function showEntryPoints(
   isWanted: () => boolean,
 ): Promise<void> {
   const placed = entrancesShown(hotspots, trip);
-  await loadPictures(placed);
+  const loads = loadPictures(placed);
+  await Promise.allSettled(loads);
   if (!isWanted()) return;
   const data = entranceFeatures(placed);
   const source = map.getSource<GeoJSONSource>(ENTRY_POINTS.source);
@@ -146,4 +146,5 @@ export async function showEntryPoints(
   if (map.getLayer(ENTRY_POINTS.icon))
     map.setLayerZoomRange(ENTRY_POINTS.icon, minzoom, LAYER_MAX_ZOOM);
   else addEntranceLayer(map, minzoom);
+  await Promise.all(loads);
 }
