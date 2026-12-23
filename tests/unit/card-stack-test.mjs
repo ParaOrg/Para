@@ -228,10 +228,10 @@ test('Back after Back always ends with no card up: it can never hold a commuter 
 // with no map: real React in Node, the browser's history a stand-in.
 
 // Two files that draw, which Node cannot load: the cards take one mark of a move from the first, and
-// fetch the trip's timeline ahead through the second.
+// fetch the trip's body ahead through the second.
 const DRAWN = {
   './map-view': 'export const APP_MOVE = {};',
-  '../cards/timeline-chunk': 'export const prefetchTimeline = () => Promise.resolve();',
+  '../cards/trip-detail': 'export const warmTripDetail = () => {};',
 };
 registerHooks({
   resolve: (specifier, context, next) =>

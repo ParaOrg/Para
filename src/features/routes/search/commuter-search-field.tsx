@@ -1,7 +1,7 @@
 import type { ComponentPropsWithoutRef, Ref } from 'react';
 
 import { CrossIcon } from './cross-icon';
-import { MagnifierIcon } from './search-icons';
+import { MagnifierIcon } from './magnifier-icon';
 
 interface CommuterSearchFieldProps extends Omit<
   ComponentPropsWithoutRef<'input'>,

@@ -36,10 +36,10 @@ const { MAP_FILE_URL, EARLY_MAP_FILE } = mapFileConstants(
 );
 
 // The route cards both maps draw (useRouteCards, RouteCardLayer, and what only they import, as
-// the open trip's stop labels, where their dots sit, and the timeline's early fetch): a chunk of
+// the open trip's stop labels, where their dots sit, and the early fetch of a trip's body): a chunk of
 // their own, `route-cards`, out of `shared` (see the groups below).
 const ROUTE_CARDS =
-  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-timeline-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
+  /[\\/]src[\\/]features[\\/]routes[\\/](map[\\/](use-route-cards|route-card-slots|use-map-floats|use-trip-detail-prefetch)\.ts|map[\\/](route-card-layer|ride-marks|station-labels|station-label|map-sheet-controls|map-controls-dock)\.tsx|model[\\/]row-stops\.ts|cards[\\/](use-back-closes-cards|use-back-closes)\.ts|cards[\\/]list-top-bar\.tsx)$/;
 
 // What the public page fetches to show what changed: the update card (once a version waits), the
 // changelog page's versions (once it is opened), and the notes' reader, list and schema both read.
@@ -234,7 +234,7 @@ export default defineConfig({
             //    their chunks importing one would otherwise put it on the
             //    public page. Nor the beside stops' reader (beside-source.ts and
             //    the answers it keeps, beside-kept.ts): the studio loads it at its
-            //    start and the public page with a trip's timeline, never on its
+            //    start and the public page with a trip's body, never on its
             //    opening. Nor the published map's fetchers: the contributor
             //    page reads them only once its map has settled (its faint
             //    routes), so in `shared` they would ride along on its opening.

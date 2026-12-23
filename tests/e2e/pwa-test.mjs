@@ -10,6 +10,8 @@
 //   - the map file and the basemap are cached on the first visit
 //   - offline: a reload of / still shows the routes and hotspots, the map
 //     draws, and the notice says "Offline · map as of <date>"
+//   - a trip whose tiles and stops cannot be fetched keeps its ends and says so, then has them
+//     once they can be
 //   - back online the notice goes; a changed worker (a deploy) is offered as
 //     "Update Para!" and waits until tapped
 //   - housekeeping: no page errors, no request to the database
@@ -111,16 +113,17 @@ console.log(`preview at ${base}`);
  * with its name: the row's own when the list was used, else every direction
  * of that name (a via is not in a name, so two can share one). Null when no
  * trip opened. Through the list the check is weaker than the link it
- * replaced: the list lights, and so reads, every line it lists.
+ * replaced: the list lights, and so reads, every line it lists. `part` is the test id a trip's
+ * card is known by: its stops, or its ends (`trip-ends`) where the stops are kept from coming.
  */
-async function openSomeTrip(page) {
+async function openSomeTrip(page, part = 'trip') {
   let at = null;
   for (let i = 0; i < 10 && !at; i++) {
     const shot = (await page.screenshot()).toString('base64');
     at = await page.evaluate(async (b64) => {
-      const img = await createImageBitmap(
-        await (await fetch(`data:image/png;base64,${b64}`)).blob(),
-      );
+      // Decoded here, not fetched as a data: address, which the page's own content policy flags.
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const img = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
       const c = new OffscreenCanvas(img.width, img.height);
       const g = c.getContext('2d');
       g.drawImage(img, 0, 0);
@@ -142,7 +145,7 @@ async function openSomeTrip(page) {
   }
   if (!at) return null;
   await page.touchscreen.tap(at[0], at[1]);
-  const trip = page.locator('[data-testid="card"]:not([hidden]) [data-testid="trip"]');
+  const trip = page.locator(`[data-testid="card"]:not([hidden]) [data-testid="${part}"]`);
   // A route's row (a hotspot under the tap is a row of the list too, without a direction).
   const row = page.locator(
     '[data-testid="chooser"] button[data-testid="chooser-item"][data-direction]',
@@ -168,7 +171,7 @@ async function openSomeTrip(page) {
   if (!(await trip.count())) return null;
   const label = await page
     .locator('[data-testid="card"]:not([hidden])')
-    .filter({ has: page.locator('[data-testid="trip"]') })
+    .filter({ has: page.locator(`[data-testid="${part}"]`) })
     .first()
     .getAttribute('aria-label');
   const ids = viaList
@@ -599,6 +602,56 @@ try {
   }
   await page.goto(`${base}/`, { waitUntil: 'load' });
   await page.waitForTimeout(1000);
+
+  // A trip's tiles and stops are a chunk of their own (trip-detail.tsx). Kept from coming, the trip
+  // still opens on its ends and says it is loading; let through, they come at the next ask, which
+  // is 10 s after the last (retrying-lazy.tsx). No worker here: its precache would answer for them.
+  {
+    const blocked = await browser.newContext({ ...phone, serviceWorkers: 'block' });
+    await watchPolicies(blocked, policyWatch);
+    const p = await blocked.newPage();
+    const TRIP_BODY = /\/assets\/trip-body-[\w-]+\.js/;
+    let refused = 0;
+    const refuse = (route) => {
+      refused += 1;
+      return route.abort();
+    };
+    await p.route(TRIP_BODY, refuse);
+    await p.goto(`${base}/`, { waitUntil: 'load' });
+    await mapLoad(p);
+    const trip = await openSomeTrip(p, 'trip-ends');
+    const card = p.locator('[data-testid="card"]:not([hidden])').first();
+    const line = card.getByRole('status').filter({ hasText: 'Still loading' });
+    const isSaid = await line.waitFor({ timeout: 10000 }).then(
+      () => true,
+      () => false,
+    );
+    check(
+      'a trip whose tiles and stops cannot be fetched keeps its ends, says it is loading, and the map stays',
+      !!trip &&
+        isSaid &&
+        refused > 0 &&
+        (await card.locator('[data-testid="trip-ends"]').isVisible()) &&
+        (await card.locator('[data-testid="trip"]').count()) === 0 &&
+        (await p.locator('[data-testid="map-view"][data-loaded]').count()) === 1,
+      `${refused} request(s) refused`,
+    );
+    await p.unroute(TRIP_BODY, refuse);
+    const hasStops = await card
+      .locator('[data-testid="trip"]')
+      .waitFor({ timeout: 20000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    check(
+      '  let through, its tiles and stops come by themselves, and the line goes',
+      hasStops &&
+        (await card.locator('[data-testid="trip-km"]').isVisible()) &&
+        (await line.count()) === 0,
+    );
+    await blocked.close();
+  }
 
   // A map published for a newer app: a problem toast says so and offers Reload,
   // which goes through the worker (pwa.ts, reloadForNewerApp) and, with no
