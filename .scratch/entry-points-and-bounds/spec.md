@@ -162,7 +162,7 @@ The basemap's tiles already carry entrances (`src/features/routes/map/monochrome
 | 02 | [The migration](issues/02-the-migration.md) | ready-for-agent | 01 |
 | 03 | [The bound rule, pure](issues/03-the-bound-rule.md) | built | none |
 | 04 | [The fields in the file, and readers skip](issues/04-fields-and-readers.md) | built | 03 |
-| 05 | [Publish and map check](issues/05-publish-and-map-check.md) | ready-for-agent | 02 applied, 04 |
+| 05 | [Publish and map check](issues/05-publish-and-map-check.md) | built | 02 applied, 04 |
 | 06 | [Studio save and drafts](issues/06-studio-save-and-drafts.md) | ready-for-agent | 02 applied, 03, 04 |
 | 07 | [Studio: the box's bound](issues/07-studio-box-bound.md) | needs-info | 06; the design |
 | 08 | [Studio: the entry point editor](issues/08-studio-entry-points.md) | needs-info | 06, 07; the design |

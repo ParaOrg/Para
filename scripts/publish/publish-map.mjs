@@ -7,7 +7,9 @@
 //   data/index.v6.json      schema 6, what the app reads (MAP_FILE_URL): the
 //                           index below with every line in, the EDSA
 //                           Carousel's too (mode 'busway', its stations'
-//                           `line` EDSA-C).
+//                           `line` EDSA-C). The only shape with a box's bound
+//                           and a station's entrances (ADR 0021), each on its
+//                           stop's row when it has any.
 //   data/index.v5.json      schema 5: the same without the EDSA Carousel
 //                           (without-lines.mjs), for an app whose schema does
 //                           not know its mode and would refuse the whole
@@ -112,7 +114,7 @@ if (!config) {
 }
 const database = databaseReader(config);
 
-const { directionRows, hotspotRows, linkRows } = await database.tables();
+const { directionRows, hotspotRows, linkRows, entryRows } = await database.tables();
 
 const leaks = await database.leaks();
 if (leaks.length) fail(leaks.map((l) => `FAIL  ${l}`).join('\n'));
@@ -159,7 +161,7 @@ if (!FORCE) {
 
 let assembled;
 try {
-  assembled = assembleMap(directionRows, hotspotRows, linkRows);
+  assembled = assembleMap(directionRows, hotspotRows, linkRows, entryRows);
 } catch (e) {
   if (e instanceof AssembleError) fail(e.message);
   throw e;
@@ -220,7 +222,7 @@ for (const [name, cut] of [
 // ------------------------------------------------------------------ write
 
 const before = writeMapFiles(paths, files);
-const lines = writeLines(paths, variants, stops, fullLines);
+const lines = writeLines(paths, all, fullLines);
 const boards = writeBoards(paths, boardText, boardsOf);
 
 // ------------------------------------------------------------------ report
