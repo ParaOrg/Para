@@ -133,12 +133,14 @@ test('over the published hotspots a row takes well under 1 ms', () => {
     readFileSync(new URL('../../public/data/index.v6.json', import.meta.url), 'utf8'),
   );
   const points = stops.map((stop) => stop.point.coordinates);
-  const rounds = [0, 1, 2].map(() => {
+  // The quickest round, up to 20 of them until one is under the limit: a busy machine slows a
+  // stretch of rounds, a slower search slows them all.
+  let perRowMs = Infinity;
+  for (let round = 0; round < 20 && perRowMs >= 1; round++) {
     const started = performance.now();
     for (const point of points) areaWordsAt(point, published);
-    return (performance.now() - started) / points.length;
-  });
-  const perRowMs = Math.min(...rounds);
+    perRowMs = Math.min(perRowMs, (performance.now() - started) / points.length);
+  }
   console.error(`areaWordsAt over ${published.length} areas: ${perRowMs.toFixed(3)} ms a row`);
   assert.ok(perRowMs < 1, `${perRowMs} ms a row`);
   const named = points.filter((point) => areaWordsAt(point, published)?.barangay).length;

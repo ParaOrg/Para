@@ -138,6 +138,8 @@ function Harness({
     query: '',
     isEngaged: true,
     wakes: 0,
+    returns: 0,
+    isCardOpen: false,
     isFloating: false,
     hotspots: HOTSPOTS,
     recents: picks,

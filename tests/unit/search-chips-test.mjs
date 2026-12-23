@@ -104,7 +104,7 @@ test('40 at most', () => {
   assert.equal(names(places)[0], 'Mall 0');
 });
 
-test('a place opens as its result row does: a box its card, a landmark its routes near here', () => {
+test('a place opens as its result row does', () => {
   const [station] = chipPlaces('stations', HOTSPOTS, LANDMARKS, CUBAO);
   const row = rowOfChipPlace(station);
   assert.equal(row.type, 'place');

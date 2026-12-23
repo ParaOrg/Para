@@ -66,6 +66,20 @@ export const OutlineFailed: Story = {
   },
 };
 
+/** The public map's, over a place card: the failed line alone, with no "Hide boundary". */
+export const FailedWithNoHide: Story = {
+  args: {
+    boundary: { area: MARIKINA, outline: 'failed' },
+    announcement: 'Marikina’s boundary didn’t load.',
+    onHide: undefined,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Hide boundary' })).toBeNull();
+  },
+};
+
 /** Nothing outlined, after "Hide boundary": no button, and the live region says it went. */
 export const Hidden: Story = {
   args: { boundary: null, announcement: 'Boundary hidden.' },

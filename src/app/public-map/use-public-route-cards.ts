@@ -11,6 +11,8 @@ import type { Behind } from '@/features/routes/map/walk-drawing';
 import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Direction } from '@/features/routes/model/routes';
 
+import { useSearchPick } from './use-search-pick';
+
 /** A route near's trip as IdleSheet has it: with the way behind where it is boarded, while drawn. */
 export interface PublicFromYou extends FromYouState {
   /**
@@ -25,15 +27,23 @@ export interface PublicFromYou extends FromYouState {
  * its list was measured (useFromYou) on their camera, for IdleSheet, and the other routes off the
  * map while a trip is open (useOthersHidden). Called here, not inside useRouteCards, so the studio,
  * which has no Routes near and keeps every route in sight, carries none of it.
+ *
+ * The place card of a pick in search (useSearchPick) is one of the cards here: `cards.open` while
+ * it is up, closed by Back, and let go as any other card opens. It stands at the height the first
+ * card rests at (`setIdleSnap`), so the camera and the next card read its height as that card's.
  */
 export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   map: MapLibreMap | null,
   saved: ReturnType<typeof useSavedRoutes<V>>,
   hotspots: ReturnType<typeof useSavedHotspots<S>>,
-  options: Omit<RouteCardsOptions, 'fromYou'>,
+  options: Omit<RouteCardsOptions, 'fromYou' | 'ownCard'>,
 ) {
   const fromYou = useFromYou(saved.selected, hotspots.hotspots, hotspots.hotspotsAlong);
-  const routeCards = useRouteCards(map, saved, hotspots, { ...options, fromYou });
+  const searchPick = useSearchPick();
+  const { picked, letGo } = searchPick;
+  const ownCard = picked && { close: options.hush(() => searchPick.back()), leave: letGo };
+  const routeCards = useRouteCards(map, saved, hotspots, { ...options, fromYou, ownCard });
+  if (picked && routeCards.cards.open) letGo();
   useOthersHidden(map, saved.selected?.id ?? null);
   const { ride } = routeCards.camera;
   const { tripLivery } = routeCards.cards;
@@ -44,5 +54,10 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
       ? { pale: fromYou.ridden.pale, look: LIVERY_LINE[tripLivery] }
       : null;
   const shown: PublicFromYou = { ...fromYou, behind };
-  return { ...routeCards, camera: { ...routeCards.camera, fromYou: shown } };
+  return {
+    ...routeCards,
+    cards: { ...routeCards.cards, open: routeCards.cards.open || picked !== null },
+    camera: { ...routeCards.camera, fromYou: shown },
+    searchPick,
+  };
 }
