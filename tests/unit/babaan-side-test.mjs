@@ -53,13 +53,12 @@ test('eastbound, the right is the south half; westbound on the same road, the no
   ];
   // The half's own corners and no other: one more would be drawn, though it adds no area.
   const corners = (half) => half.map(String).sort();
-  assert.deepEqual(corners(rightOfLine(square, east)), ['0,0', '0,0.5', '1,0', '1,0.5']);
-  assert.deepEqual(corners(rightOfLine(square, [...east].reverse())), [
-    '0,0.5',
-    '0,1',
-    '1,0.5',
-    '1,1',
-  ]);
+  // Whichever way round the box was drawn.
+  for (const ring of [square, [...square].reverse()]) {
+    const [right, left] = [rightOfLine(ring, east), rightOfLine(ring, [...east].reverse())];
+    assert.deepEqual(corners(right), ['0,0', '0,0.5', '1,0', '1,0.5']);
+    assert.deepEqual(corners(left), ['0,0.5', '0,1', '1,0.5', '1,1']);
+  }
 });
 
 test('a line off centre cuts the box where it runs', () => {
@@ -195,6 +194,7 @@ test('which pass of a box a line cuts it along, and where a line only touches it
     ['one point three times', square, ['.5 .5', '.5 .5', '.5 .5'], null, null],
     ['along an edge', square, ['-1 1', '2 1'], null, null],
     ['past a corner, touching it', square, ['.5 1.5', '1.5 .5'], null, null],
+    ['in, and back out the way it came', square, ['-1 .5', '.5 .5', '-1 .5'], null, null],
     ['touches a corner, then crosses', square, ['-.5 .5', '.5 1.5', '.5 -1'], 0.5, 0.5],
     ['from corner to corner', square, ['-1 -1', '2 2'], 0.5, 0.5],
     ['points of the line on both edges', square, ['-1 .3', '0 .3', '1 .3', '2 .3'], 0.3, 0.7],
@@ -237,6 +237,7 @@ test('made-up lines once through a box, ends in it and points repeated: the half
       [e, north],
       [w, north],
     ];
+    if (rand() < 0.5) ring.reverse();
     // Of the box's width or height: half of them on quarters, where they meet its corners.
     const part = (lo, hi) => lo + (hi - lo) * (rand() < 0.5 ? pick([0.25, 0.5, 0.75]) : rand());
     // Always onward, west to east or south to north, so the line never crosses itself.

@@ -144,29 +144,32 @@ test("a landmark of a Para place's name within 250 m is that place; farther, or 
 
 test('results list Para places first, then landmarks that are not places, up to the limit', () => {
   const places = searchablePlaces([
-    hotspot('SM Fairview Terminal', { informal: 'SM Fairview', at: [121.06, 14.733] }),
+    hotspot('SM Fairview Terminal', {
+      informal: 'SM Fairview',
+      aliases: ['Fairview Center'],
+      at: [121.06, 14.733],
+    }),
   ]);
+  // They tie on quality and own name, so by name: Center, the place itself, would be the first.
   const landmarks = [
-    landmark('w1', 'SM City Fairview', 'mall', [121.0605, 14.733]),
+    landmark('w1', 'Fairview Center', 'mall', [121.0605, 14.733]),
     landmark('w2', 'Fairview Terraces', 'mall', [121.06, 14.737]),
     landmark('w3', 'Fairview Elementary School', 'school', [121.066, 14.709]),
   ];
-  const query = 'fairview';
-  const results = combineResults(
-    searchPlaces(query, places),
-    searchLandmarks(query, landmarks),
-    paraPlaceNames(places),
-    2,
-  );
-  assert.deepEqual(
-    results.places.map(({ place }) => place.label),
-    ['SM Fairview'],
-  );
-  // The two left tie on quality and own name, so by name; SM City Fairview is the place itself.
-  assert.deepEqual(
-    results.landmarks.map(({ landmark }) => landmark.id),
-    ['w3'],
-  );
+  const listed = (max) => {
+    const [placeMatches, landmarkMatches] = [
+      searchPlaces('fairview', places),
+      searchLandmarks('fairview', landmarks),
+    ];
+    const results = combineResults(placeMatches, landmarkMatches, paraPlaceNames(places), max);
+    return [
+      results.places.map(({ place }) => place.label),
+      results.landmarks.map(({ landmark }) => landmark.id),
+    ];
+  };
+  assert.deepEqual(listed(10), [['SM Fairview'], ['w3', 'w2']]);
+  assert.deepEqual(listed(2), [['SM Fairview'], ['w3']]);
+  assert.deepEqual(listed(1), [['SM Fairview'], []]);
 });
 
 test('routes near here: hintuans and terminals with routes within 600 m, nearest first', () => {
@@ -258,10 +261,11 @@ const committedPlaces = () => {
   const index = readFileSync(new URL('../../public/data/index.v6.json', import.meta.url), 'utf8');
   return searchablePlaces(JSON.parse(index).stops);
 };
+
 test('every landmark one letter matches is checked against the places within a keystroke', () => {
   const landmarks = searchableLandmarks(landmarkFileSchema.parse(committed).landmarks);
   const names = paraPlaceNames(committedPlaces());
-  // The studio lists every match, so "s" checks some 14,000 landmarks: seconds by the loop.
+  // The studio lists every match, so "s" checks some 14,000 landmarks: seconds, if each folded every name again.
   const matches = searchFolded('s', landmarks);
   // The fastest of three rounds, as above: a busy machine slows a round, not the check.
   const rounds = [0, 1, 2].map(() => {
