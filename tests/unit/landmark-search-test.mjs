@@ -114,8 +114,9 @@ test("a landmark of a Para place's name within 250 m is that place; farther, or 
         aliases: ['SM City Fairview'],
         at: [lng, lat],
       }),
-      // Two places 5 km apart that share an alias.
+      // Two places that share an alias, the first of two boxes.
       hotspot('Tala Market', { aliases: ['Peñafrancia'], at: north(1000) }),
+      hotspot('Tala Market', { at: north(2000) }),
       hotspot('Bagong Silang', { aliases: ['Peñafrancia'], at: north(6000) }),
     ]),
   );
@@ -129,6 +130,7 @@ test("a landmark of a Para place's name within 250 m is that place; farther, or 
     ['part of the name', 'Fairview', 0, [], false],
     ['another name', 'Fairview Terraces', 0, [], false],
     ['no accent, by the first of two places', 'penafrancia', 1100, [], true],
+    ["by the first place's other box", 'Peñafrancia', 1900, [], true],
     ['no accent, by the second', 'PENAFRANCIA', 5900, [], true],
     ['between the two, near neither', 'Peñafrancia', 3500, [], false],
     ['at a place of another name', 'Peñafrancia', 0, [], false],

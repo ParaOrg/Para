@@ -38,64 +38,49 @@ test('both servers serve the styles under /styles/<name>', () => {
   assert.equal(basemapStyleUrl(OWN, 'liberty'), `${OWN}/styles/liberty`);
 });
 
-test('with no host configured the three designs are OpenFreeMap exactly as before', () => {
+test("with no host configured the three designs are OpenFreeMap's", () => {
   assert.deepEqual(
     BASEMAPS.map((b) => b.url),
     ['positron', 'liberty', 'fiord'].map((n) => `https://tiles.openfreemap.org/styles/${n}`),
   );
 });
 
-// The worker's rules for OpenFreeMap before the host was configurable (vite.config.ts).
-const legacyMeta = ({ url }) =>
-  url.origin === 'https://tiles.openfreemap.org' &&
-  (/^\/(styles|sprites|fonts)\//.test(url.pathname) || url.pathname === '/planet');
-const legacyTiles = ({ url }) =>
-  url.origin === 'https://tiles.openfreemap.org' &&
-  /^\/(planet|natural_earth)\/.+\/\d+\/\d+\/\d+\.(pbf|png)$/.test(url.pathname);
-
 const OFM = 'https://tiles.openfreemap.org';
-const URLS = [
-  `${OFM}/styles/positron`,
-  `${OFM}/styles/liberty`,
-  `${OFM}/sprites/ofm_f384/ofm.json`,
-  `${OFM}/sprites/ofm_f384/ofm@2x.png`,
-  `${OFM}/fonts/Noto%20Sans%20Regular/0-255.pbf`,
-  `${OFM}/planet`,
-  `${OFM}/planet/20260101_001001_pt/14/13490/7508.pbf`,
-  `${OFM}/natural_earth/ne2sr/3/6/3.png`,
-  `${OFM}/planet/20260101_001001_pt/14/13490/7508.png`,
-  `${OFM}/planetary`,
-  `${OFM}/12/3/4.pbf`,
-  `${OFM}/`,
-  `${OWN}/styles/positron`,
-  `${OWN}/12/3/4.pbf`,
-  `${OWN}/assets/fonts/Noto%20Sans%20Regular/0-255.pbf`,
-  'https://tiles.openfreemap.org.evil.example/styles/positron',
-  'https://example.com/planet',
-  'https://supabase.co/rest/v1/route',
-];
 
-test('OpenFreeMap as the host is cached exactly as it was', () => {
+test('of OpenFreeMap, the styles, sprites, fonts and tile lists are kept as one cache and the tiles as the other', () => {
   const rules = basemapCacheRules(OPENFREEMAP_HOST);
-  for (const href of URLS) {
-    const url = new URL(href);
-    assert.equal(rules.meta.test(href), legacyMeta({ url }), `meta ${href}`);
-    assert.equal(rules.tiles.test(href), legacyTiles({ url }), `tiles ${href}`);
+  for (const [href, cache] of [
+    [`${OFM}/styles/positron`, 'meta'],
+    [`${OFM}/styles/liberty`, 'meta'],
+    [`${OFM}/sprites/ofm_f384/ofm.json`, 'meta'],
+    [`${OFM}/sprites/ofm_f384/ofm@2x.png`, 'meta'],
+    [`${OFM}/fonts/Noto%20Sans%20Regular/0-255.pbf`, 'meta'],
+    [`${OFM}/planet`, 'meta'],
+    [`${OFM}/planet?v=1`, 'meta'],
+    [`${OFM}/planet/20260101_001001_pt/14/13490/7508.pbf`, 'tiles'],
+    [`${OFM}/planet/20260101_001001_pt/14/13490/7508.pbf?v=1`, 'tiles'],
+    [`${OFM}/planet/20260101_001001_pt/14/13490/7508.png`, 'tiles'],
+    [`${OFM}/natural_earth/ne2sr/3/6/3.png`, 'tiles'],
+    // Its styles point at the backup while it serves from it.
+    [`${OFM}/backup_planet`, 'meta'],
+    [`${OFM}/backup_planet/20261122_124456_pt/14/13700/7600.pbf`, 'tiles'],
+    [`${OFM}/other_planet`, null],
+    [`${OFM}/other_planet/v/14/13700/7600.pbf`, null],
+    [`${OFM}/planetary`, null],
+    [`${OFM}/12/3/4.pbf`, null],
+    [`${OFM}/`, null],
+    [`${OWN}/styles/positron`, null],
+    [`${OWN}/12/3/4.pbf`, null],
+    [`${OWN}/assets/fonts/Noto%20Sans%20Regular/0-255.pbf`, null],
+    ['https://tiles.openfreemap.org.evil.example/styles/positron', null],
+    ['https://tiles-openfreemap.org/planet', null],
+    ['https://example.com/planet', null],
+    [`https://example.com/?from=${OFM}/planet`, null],
+    ['https://supabase.co/rest/v1/route', null],
+  ]) {
+    assert.equal(rules.meta.test(href), cache === 'meta', `meta ${href}`);
+    assert.equal(rules.tiles.test(href), cache === 'tiles', `tiles ${href}`);
   }
-});
-
-test("OpenFreeMap's backup, which its styles point at while it serves from it, is cached as its planet is", () => {
-  const rules = basemapCacheRules(OPENFREEMAP_HOST);
-  assert.ok(rules.meta.test(`${OPENFREEMAP_HOST}/backup_planet`));
-  assert.ok(
-    rules.tiles.test(`${OPENFREEMAP_HOST}/backup_planet/20261122_124456_pt/14/13700/7600.pbf`),
-  );
-  assert.ok(
-    !rules.meta.test(`${OPENFREEMAP_HOST}/backup_planet/20261122_124456_pt/14/13700/7600.pbf`),
-  );
-  assert.ok(!rules.tiles.test(`${OPENFREEMAP_HOST}/backup_planet`));
-  assert.ok(!rules.meta.test(`${OPENFREEMAP_HOST}/other_planet`));
-  assert.ok(!rules.tiles.test(`${OPENFREEMAP_HOST}/other_planet/v/14/13700/7600.pbf`));
 });
 
 test('our own host is cached from its own paths and no other origin', () => {
