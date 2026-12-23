@@ -30,8 +30,10 @@ export function tripBackRoom(
 
 /** The strip of map over a trip at full height, so its back button covers none of it: 24, 48, 12. */
 const BACK_STRIP_PX = 84;
-/** The update card's folded 76 and 12, over the button: `--trip-drop` in px. */
+/** What the button stands under, `--trip-drop` in px: the update card's folded 76 and 12. */
 const UPDATE_DROP_PX = 88;
+/** And the offline pill, where it is at the top left. */
+const PILL_DROP_PX = 32;
 
 const underBack = (stripPx: number): TripSheet => ({
   shape: { ...ROUTE_SHEET_SHAPE, isMaxFull: false, stripPx },
@@ -40,14 +42,18 @@ const underBack = (stripPx: number): TripSheet => ({
 
 const TRIP_SHEET = underBack(BACK_STRIP_PX);
 const TRIP_SHEET_UNDER_UPDATE = underBack(BACK_STRIP_PX + UPDATE_DROP_PX);
+const TRIP_SHEET_UNDER_PILL = underBack(BACK_STRIP_PX + PILL_DROP_PX);
 
 /**
  * The public map's trip on its sheet: raised all the way it stops under the back button, which is
  * then in sight at every height, and a pull down from Low leaves it there, as the button and the
- * phone's Back are the ways out.
+ * phone's Back are the ways out. `isUnderTopPill`: the offline pill is up and the map as wide as
+ * `@wide:`; on a phone the pill is at the bottom, and the strip as without it. From `@float:` the
+ * trip is docked at the left, with no strip.
  */
-export function tripSheet(isUnderUpdate: boolean): TripSheet {
-  return isUnderUpdate ? TRIP_SHEET_UNDER_UPDATE : TRIP_SHEET;
+export function tripSheet(isUnderUpdate: boolean, isUnderTopPill: boolean): TripSheet {
+  if (isUnderUpdate) return TRIP_SHEET_UNDER_UPDATE;
+  return isUnderTopPill ? TRIP_SHEET_UNDER_PILL : TRIP_SHEET;
 }
 
 /**

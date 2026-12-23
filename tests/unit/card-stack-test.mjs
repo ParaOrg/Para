@@ -481,3 +481,26 @@ test('a trip from Routes near goes back to them, by name, and after a place open
   assert.equal(cards.now().backsTo, 'map');
   await cards.done();
 });
+
+test('another of its "Other routes" picked, and a place opened over that one: still back to Routes near', async () => {
+  const cards = await publicCards();
+  const from = { start: [121.001, 14.601], isFromCommuter: true, board: BOXES[0] };
+  await cards.does(({ camera }) => {
+    camera.openTrip(DIRECTIONS[0]);
+    camera.fromYou.open(DIRECTIONS[0], from);
+  });
+  await cards.does(({ camera }) => camera.otherRoute(DIRECTIONS[2]));
+  assert.equal(cards.up(), 'trip b-out');
+  assert.equal(cards.now().camera.fromYou.held, null, 'the walk is the first route’s alone');
+  assert.equal(cards.now().backsTo, 'near');
+  await cards.does(({ camera }) => camera.openPlace('east'));
+  await cards.does((now) => now.closePlace());
+  assert.equal(cards.up(), 'trip b-out');
+  assert.equal(cards.now().backsTo, 'near');
+  // Left, and with it what it went back to.
+  await cards.does((now) => now.leaveTrip());
+  assert.equal(cards.up(), 'map');
+  await cards.does(({ saved }) => saved.select('b-out'));
+  assert.equal(cards.now().backsTo, 'map');
+  await cards.done();
+});

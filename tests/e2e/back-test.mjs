@@ -533,20 +533,40 @@ const back = async (page) => {
     if (!isMap) throw new Error(`the map is not under the finger at ${JSON.stringify(at)}`);
     await page.touchscreen.tap(at.x, at.y);
   };
-  /** Where a line is under the bare map: along the block's north road, clear of names and controls. */
-  const clearLinePoint = () =>
-    page.evaluate(([west, lat]) => {
-      const m = window.__map;
-      for (let lng = west; lng < 121.078; lng += 0.0001) {
-        const p = m.project([lng, lat]);
-        const isBare = document.elementFromPoint(p.x, p.y) === m.getCanvas();
-        const lines = isBare
-          ? m.queryRenderedFeatures([p.x, p.y], { layers: ['saved-routes-hit'] })
-          : [];
-        if (lines.length > 0) return { x: p.x, y: p.y };
-      }
-      return null;
-    }, RING[1]);
+  /**
+   * Where a line is under the bare map: along the block's north road, clear of names and controls.
+   * The camera leaves that road in the middle of the map a card at its opening height shows, which
+   * the raised card then covers: the map is moved, as a finger would, until the road is just over
+   * the card's top, and a point is one only once a line is drawn there.
+   */
+  const clearLinePoint = async () => {
+    const found = await page
+      .waitForFunction(
+        ([[west, lat], [east]]) => {
+          const m = window.__map;
+          const card = document.querySelector('[data-testid="card"]:not([hidden])');
+          const wantedY = card.getBoundingClientRect().top - 40;
+          const roadY = m.project([west, lat]).y;
+          if (Math.abs(roadY - wantedY) > 2) {
+            m.panBy([0, roadY - wantedY], { animate: false });
+            return null;
+          }
+          for (let lng = west; lng < east; lng += 0.0001) {
+            const { x, y } = m.project([lng, lat]);
+            const isBare = document.elementFromPoint(x, y) === m.getCanvas();
+            const lines = isBare
+              ? m.queryRenderedFeatures([x, y], { layers: ['saved-routes-hit'] })
+              : [];
+            if (lines.length > 0) return { x, y };
+          }
+          return null;
+        },
+        [RING[1], RING[2]],
+        { timeout: 15000 },
+      )
+      .catch(() => null);
+    return found ? found.jsonValue() : null;
+  };
   const closes = {
     'the empty map': async () => tapMap(await emptyMapPoint(page)),
     "another route's line": async () => tapMap(await clearLinePoint()),

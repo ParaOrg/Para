@@ -64,9 +64,10 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   if (picked && routeCards.cards.open) letGo();
   const { openPlace, backToTrip } = useTripBehind(leftTrips, saved, hotspots, routeCards, fromYou);
   useOthersHidden(map, isTripOpen, isTripBehind);
-  // Kept while the trip is open: "Other routes" lets the walk go, and the sheet still comes back.
+  // Kept while the trip is open, or behind a place's card: "Other routes" lets the walk go, and the
+  // sheet still comes back.
   const [isFromNear, setIsFromNear] = useState(false);
-  const isNearHeld = isTripOpen && (isFromNear || fromYou.held !== null);
+  const isNearHeld = (isTripOpen || isTripBehind) && (isFromNear || fromYou.held !== null);
   if (isNearHeld !== isFromNear) setIsFromNear(isNearHeld);
   const { ride, backFromTrip } = routeCards.camera;
   const { tripLivery, choosing, closeAll } = routeCards.cards;
