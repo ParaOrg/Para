@@ -65,9 +65,15 @@ export function nextDeletionStep(
 
 /**
  * The recordings this phone forgets with a deleted account: every saved one, sent or not, whoever
- * sent it, so nothing of the account is left on the phone to show. Only saved recordings: one
- * still recording, paused or on its form is the ride in hand, never deleted.
+ * sent it, so nothing of the account is left on the phone to show; one with no owner yet too, as it
+ * was the account's to see. Another account's stay. Only saved recordings: one still recording,
+ * paused or on its form is the ride in hand, never deleted.
  */
-export function recordingsToForget(recordings: readonly Recording[]): Recording[] {
-  return recordings.filter((recording) => recording.status === 'saved');
+export function recordingsToForget(
+  recordings: readonly Recording[],
+  accountId: string,
+): Recording[] {
+  return recordings.filter(
+    ({ status, owner = accountId }) => status === 'saved' && owner === accountId,
+  );
 }

@@ -123,11 +123,12 @@ test('a yes that waited on the phone goes to Para, and one Para lost goes again'
   assert.equal(consentSync(null, AGREED, 5), 'adopt');
 });
 
-test('a yes that waited never undoes a newer answer from another phone', () => {
-  assert.equal(consentSync(PENDING, { ...AGREED, recordedAt: T0 + HOUR }, 5), 'adopt');
-  // Its own no to a choice still counts when it is the newer one, or the clocks cannot tell.
-  assert.equal(consentSync(PENDING, { ...AGREED, recordedAt: T0 - HOUR }, 5), 'give');
-  assert.equal(consentSync(PENDING, { ...AGREED, recordedAt: T0 + 60_000 }, 5), 'give');
+test('an answer Para never had is given whenever Para took another phone’s, so a no is never lost', () => {
+  // recordedAt is when Para took it: another phone's older yes may have reached it only just now.
+  for (const recordedAt of [T0 - HOUR, T0 + 60_000, T0 + HOUR]) {
+    const theirs = { ...AGREED, maySell: true, recordedAt };
+    assert.equal(consentSync({ ...PENDING, maySell: false }, theirs, 5), 'give');
+  }
 });
 
 test('a withdrawal ends every yes given without knowing of it, whatever the clocks say', () => {

@@ -68,21 +68,20 @@ export function usePageNotices({
   // the save. Back to none while the toasts are not drawn.
   const [routeRecorded, setRouteRecorded] = useState<RouteRecordedGiven | null>(null);
   const [toldOfSave, setToldOfSave] = useState(recording.lastSaved);
-  if (recording.lastSaved !== toldOfSave) {
-    setToldOfSave(recording.lastSaved);
-    const saved = recording.lastSaved;
-    if (saved) {
-      const status = statusOf(saved);
-      const isOnline = navigator.onLine;
-      const failedFixWrites = saved.failedFixWrites ?? 0;
-      setRouteRecorded((told) => ({
-        status,
-        isOnline,
-        failedFixWrites,
-        times: (told?.times ?? 0) + 1,
-      }));
-      onRouteRecorded();
-    }
+  const saved = recording.lastSaved;
+  // None while another account is signed in: its return is not another save.
+  if (saved && saved !== toldOfSave) {
+    setToldOfSave(saved);
+    const status = statusOf(saved);
+    const isOnline = navigator.onLine;
+    const failedFixWrites = saved.failedFixWrites ?? 0;
+    setRouteRecorded((told) => ({
+      status,
+      isOnline,
+      failedFixWrites,
+      times: (told?.times ?? 0) + 1,
+    }));
+    onRouteRecorded();
   }
   if (accountGate !== 'ready' && routeRecorded) setRouteRecorded(null);
   // The just-saved route's upload failing reaches the contributor on Record, not only in History.

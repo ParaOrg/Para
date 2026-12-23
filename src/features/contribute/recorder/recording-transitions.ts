@@ -6,9 +6,15 @@ import { RECORDING_VERSION, type FixRow, type Recording } from '../storage/recor
 
 /**
  * A recording that starts now, on walk, with nothing in it yet, under the terms its account has
- * agreed to (`consentVersion`), whatever is in force by the time it is sent.
+ * agreed to (`consentVersion`), whatever is in force by the time it is sent. `owner` is that
+ * account's id, null in a build with no accounts.
  */
-export function newRecording(id: string, startedAt: number, consentVersion: number): Recording {
+export function newRecording(
+  id: string,
+  startedAt: number,
+  consentVersion: number,
+  owner: string | null = null,
+): Recording {
   return {
     version: RECORDING_VERSION,
     id,
@@ -24,6 +30,7 @@ export function newRecording(id: string, startedAt: number, consentVersion: numb
     description: '',
     rideKind: null,
     consentVersion,
+    ...(owner !== null && { owner }),
   };
 }
 

@@ -140,8 +140,8 @@ test('the account gate covers the map and shows no Start', () => {
   for (const accountGate of ['needs-account', 'needs-profile']) {
     const layout = layoutOf({ accountGate });
     assert.equal(layout.isAccountGateShown, true, accountGate);
-    // Nobody to ask yet: the page under the gate is as ever, out of reach.
-    assert.equal(layoutOf({ accountGate, consent: 'text' }).hasLocator, true, accountGate);
+    // Nobody has agreed yet: the page under the gate reads no location.
+    assert.equal(layoutOf({ accountGate, consent: 'text' }).hasLocator, false, accountGate);
     assert.equal(layout.isMapCovered, true, accountGate);
     assert.equal(layout.isStartShown, false, accountGate);
     assert.equal(layout.toolbarTab, null, accountGate);

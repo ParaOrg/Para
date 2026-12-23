@@ -43,16 +43,16 @@ export function useUploads(saved: readonly Recording[], gate: UploadGate): Uploa
   const queryClient = useQueryClient();
 
   /**
-   * The account's identity a send goes under. Never an anonymous one (nothing is sent until an
-   * account that agreed is signed in): a session gone since Supabase last said (the account
-   * deleted, or signed out on another phone) has the page ask again, which shows Sign in, and the
-   * recording waits on the phone.
+   * The identity a send goes under: `owner`, the recording's own account, or none. Asked as it
+   * goes, since the session may have changed under this page: gone (the account deleted, or signed
+   * out on another phone), or another account's by a sign-in in another tab. The page then asks who
+   * is signed in again, and the recording waits on the phone.
    */
-  async function identityForUpload(): Promise<string | null> {
+  async function identityForUpload(owner: string | undefined): Promise<string | null> {
     const known = await currentIdentity();
-    if (known) return known;
+    if (known !== null && known === owner) return known;
     void queryClient.invalidateQueries({ queryKey: accountKeys.session() });
-    throw new UploadError('signed-out', 'No account is signed in on this phone.');
+    throw new UploadError('signed-out', 'The account of this recording is not signed in now.');
   }
 
   const sending = useUploadSending({

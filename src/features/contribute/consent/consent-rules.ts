@@ -16,9 +16,6 @@ export interface ConsentRecord {
   isWithdrawn: boolean;
 }
 
-/** How far a phone's clock may be out before its answer is taken to be the older one. */
-const CLOCK_SLACK_MS = 5 * 60_000;
-
 const covers = (record: ConsentRecord, inForce: number): boolean =>
   !record.isWithdrawn && record.consentVersion !== null && record.consentVersion >= inForce;
 
@@ -64,9 +61,9 @@ export function consentSync(
     if (kept === null) return 'none';
     return !kept.isRecorded && kept.afterWithdrawal === record.id ? 'give-again' : 'forget';
   }
-  if (record === null || !covers(record, inForce)) return kept === null ? 'none' : 'give';
-  // Agreed on another phone too. The newer answer stands; when the clocks cannot tell, this one is
-  // given as well, since Para then takes only a no from it (give_consent).
-  const isNewer = kept !== null && record.recordedAt <= kept.agreedAt + CLOCK_SLACK_MS;
-  return isNewer && !kept.isRecorded ? 'give' : 'adopt';
+  // An answer Para never had is always given, whatever else it holds by now: nobody can tell which
+  // answer came last, and of one agreed to already Para takes only a no (give_consent).
+  if (kept !== null && !kept.isRecorded) return 'give';
+  if (record !== null && covers(record, inForce)) return 'adopt';
+  return kept === null ? 'none' : 'give';
 }

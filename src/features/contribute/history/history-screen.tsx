@@ -12,6 +12,7 @@ import type { HistoryItems } from './use-history-items';
 import { useIsOnline } from './use-is-online';
 import { SCREEN_HASH_ATTR } from '../common/data-attributes';
 import { useIsSlowLoad } from '../common/use-is-slow-load';
+import { othersWaitingWords } from '../consent/consent-words';
 import { useScreenEntry } from '../motion/use-screen-entry';
 import { SCREENS } from '../navigation/screen-routes';
 import type { Recording } from '../storage/recording-schema';
@@ -21,6 +22,8 @@ interface HistoryScreenProps {
   items: HistoryItems;
   /** The pictures of the trails kept on this phone, by recording. */
   pictures: ReadonlyMap<string, string>;
+  /** Unsent rides of other accounts on this phone, told of by their number alone. */
+  othersWaitingCount?: number;
   /** Record a route, with nothing recorded yet: back to Start. */
   onOpenRecord: () => void;
   /** A card tapped: its ride's screen. */
@@ -32,7 +35,13 @@ interface HistoryScreenProps {
  * scrolls under it, and every recording newest first, this phone's and the account's uploads from
  * its other phones alike, over the page's toolbar (contribute-page.tsx) with History marked.
  */
-export function HistoryScreen({ items, pictures, onOpenRecord, onOpenRide }: HistoryScreenProps) {
+export function HistoryScreen({
+  items,
+  pictures,
+  othersWaitingCount = 0,
+  onOpenRecord,
+  onOpenRide,
+}: HistoryScreenProps) {
   const headingRef = useFocusHeading();
   const entryRef = useScreenEntry<HTMLElement>();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -99,6 +108,11 @@ export function HistoryScreen({ items, pictures, onOpenRecord, onOpenRide }: His
             going, they move no card. */}
         {load.state === 'loading' && recordings.length > 0 && (
           <HistorySkeleton isShown={isMoreShown} />
+        )}
+        {othersWaitingCount > 0 && (
+          <p className="pt-3 text-center text-sm/5 text-content-tertiary">
+            {othersWaitingWords(othersWaitingCount)}
+          </p>
         )}
       </div>
       {/* The list fading out under the page's toolbar (4518:24829), which stands over this foot

@@ -1,6 +1,7 @@
 /*
  * Every word of the consent step, in one place: the text, the choices, the cards after "Not now"
- * and "I'm under 18", and what a ride says while it waits for the answer.
+ * and "I'm under 18", and what History says of the rides that wait for an answer, or for their
+ * account.
  *
  * TODO: waiting for the owner's and the lawyer's OK. A word of CONSENT_TEXT changed after someone
  * agreed to it is a new text: bump CONSENT_VERSION with it (consent-version.ts).
@@ -9,6 +10,11 @@
 /** The privacy policy's address. TODO: null until the page exists; its link is drawn only then. */
 export const PRIVACY_POLICY_URL: string | null = null;
 
+/** Where to write to Para. TODO: null until the owner gives it; "or write to us" is said only then. */
+const CONTACT_ADDRESS: string | null = null;
+
+const orWriteToUs = CONTACT_ADDRESS === null ? '' : `, or write to us at ${CONTACT_ADDRESS}`;
+
 export const CONSENT_TEXT = {
   title: 'Before you record',
   intro:
@@ -16,7 +22,7 @@ export const CONSENT_TEXT = {
   sections: [
     {
       title: 'What we record',
-      text: 'Your phone’s location about once a second, the times, your stops, and what you type. Only while you are recording.',
+      text: 'Your phone’s location about once a second, the times, when you switch between walking and riding, the stops you mark, the parts the phone missed, the vehicle, and what you type. Only while you are recording.',
     },
     {
       title: 'What it is for',
@@ -24,21 +30,21 @@ export const CONSENT_TEXT = {
     },
     {
       title: 'Who sees it',
-      text: 'Para’s editors see your name and rides. The public map never names you.',
+      text: 'Para’s editors see your name and rides. Only Para’s owner sees your email. The public map never names you.',
     },
     {
       title: 'How long',
-      text: 'We keep the exact points for 24 months. Routes drawn from your rides stay on the map.',
+      text: 'We keep the exact points for 24 months. After that we keep only a cleaned line, the times and the waits at each hintuan, cut short at both ends and no longer linked to you. Routes drawn from your rides stay on the map.',
     },
     {
       title: 'Changed your mind?',
-      text: 'Go to Account settings and choose Withdraw consent, or write to us. Drawn routes stay. We stop all other uses, and we delete your rides if you ask.',
+      text: `Go to Account settings and choose Withdraw consent${orWriteToUs}. Drawn routes stay. We stop all other uses, and we delete your rides if you ask.`,
     },
   ],
   policyLink: 'Read the Privacy Policy',
   choices: {
     title: 'Your choice',
-    text: 'You can record with or without these. They cover rides you start after you agree.',
+    text: 'You can record with or without these. They cover rides you start after Para receives your answer.',
     maySell: 'Para may sell or license anonymised data made from my rides.',
     mayTrain: 'Para may use my rides to train machine learning.',
   },
@@ -82,3 +88,16 @@ export const WAITS_FOR_CONSENT = {
   card: 'Waits until you agree',
   toast: 'Kept on this phone. It sends once you agree to recording.',
 } as const;
+
+/** The same for one whose account agreed, before Para has that answer. */
+export const WAITS_FOR_AGREEMENT = {
+  card: 'Waiting for your agreement to reach Para',
+  toast: 'Kept on this phone. It sends once Para has your agreement.',
+} as const;
+
+/** At History's foot: other accounts' rides on this phone. Nothing more is said of them. */
+export function othersWaitingWords(count: number): string {
+  return count === 1
+    ? '1 recording from another account waits on this phone. It is sent only when that account signs in here.'
+    : `${count} recordings from other accounts wait on this phone. Each is sent only when its account signs in here.`;
+}

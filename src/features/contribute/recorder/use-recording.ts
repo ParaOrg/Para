@@ -34,10 +34,10 @@ const useRideNoticeInApp: typeof useRideNotice =
  * The page's whole state: what phase it is in, the recording being made and
  * its fixes. Every fix goes to IndexedDB as it arrives; the hook only reads
  * it back on reopen. A saved recording stays in IndexedDB until the
- * contributor deletes it, uploaded or not (use-uploads.ts sends it). A ride started now is made
- * under `consentVersion`, the terms its account has agreed to.
+ * contributor deletes it, uploaded or not (use-uploads.ts sends it). A ride started now is
+ * `accountId`'s, made under `consentVersion`, the terms that account has agreed to.
  */
-export function useRecording(consentVersion: number): RecordingState {
+export function useRecording(consentVersion: number, accountId: string | null): RecordingState {
   const [phase, setPhase] = useState<Phase>('loading');
   const [announcement, setAnnouncement] = useState('');
   const [focusTarget, setFocusTarget] = useState<'heading' | 'pause'>('heading');
@@ -50,7 +50,7 @@ export function useRecording(consentVersion: number): RecordingState {
   }, []);
 
   const { current, fixes, kept, currentRef, fixesRef, keep, hold, setFixList, forget } =
-    useRecordingInHand(reportStore);
+    useRecordingInHand(reportStore, accountId);
 
   const { writeFixes, writeAllFixes, failedFixWrites, resetFixWrites, noteFailedWrites } =
     useRecordingFixWrites(currentRef, keep, reportStore);
@@ -59,7 +59,7 @@ export function useRecording(consentVersion: number): RecordingState {
     fixesRef,
     reportNativeLog,
   );
-  const { saved, listSaved, addSaved, deleteSaved } = useSavedRecordings(reportStore);
+  const { saved, listSaved, addSaved, deleteSaved } = useSavedRecordings(reportStore, accountId);
 
   useRecorderOpening({
     listSaved,
@@ -126,7 +126,7 @@ export function useRecording(consentVersion: number): RecordingState {
     setFocusTarget('heading');
     resetFixWrites(0, 0);
     hasNativeLogProblemRef.current = false;
-    keep(newRecording(crypto.randomUUID(), startedAt, consentVersion));
+    keep(newRecording(crypto.randomUUID(), startedAt, consentVersion, accountId));
     setPhase('recording');
   }
 

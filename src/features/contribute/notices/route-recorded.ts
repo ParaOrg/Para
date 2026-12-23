@@ -30,12 +30,12 @@ function uploadWords(status: UploadStatus, isOnline: boolean): string {
     case 'uploaded':
     case 'checking':
       return UPLOAD_WORDS[status.state].toast;
-    // Failed: sent again by itself, as a waiting one is; History says why it failed.
     case 'waiting':
+      if (isOnline && status.isAgreementPending) return UPLOAD_WORDS.waiting.toast.agreement;
+      return isOnline ? UPLOAD_WORDS.waiting.toast.online : UPLOAD_WORDS.waiting.toast.offline;
+    // Failed: sent again by itself, as a waiting one is; History says why it failed.
     case 'failed':
-      return isOnline
-        ? UPLOAD_WORDS[status.state].toast.online
-        : UPLOAD_WORDS[status.state].toast.offline;
+      return isOnline ? UPLOAD_WORDS.failed.toast.online : UPLOAD_WORDS.failed.toast.offline;
     // Not sent by itself: its account has yet to agree, or it was kept back.
     case 'held':
       return UPLOAD_WORDS.held.toast[status.needsConsent ? 'needsConsent' : 'kept'];

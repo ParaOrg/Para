@@ -33,6 +33,18 @@ const CASES = [
     toast: { online: ON_ITS_WAY, offline: SENDS_WHEN_ONLINE },
   },
   {
+    name: 'waiting for its account’s agreement to reach Para',
+    status: { state: 'waiting', isAgreementPending: true },
+    card: {
+      online: ['quiet', 'Waiting for your agreement to reach Para'],
+      offline: ['quiet', 'Waiting for signal'],
+    },
+    toast: {
+      online: 'Kept on this phone. It sends once Para has your agreement.',
+      offline: SENDS_WHEN_ONLINE,
+    },
+  },
+  {
     name: 'checking',
     status: { state: 'checking' },
     card: ['quiet', 'Sending…'],

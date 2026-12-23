@@ -1,13 +1,18 @@
+import { FAILED } from './upload-failures';
 import type { UploadGate, UploadStatus } from './upload-state';
 import { isEarlierRecording } from '../consent/consent-version';
 import type { Recording } from '../storage/recording-schema';
 
 /**
- * Whether anything may leave the phone: only for a signed-in account that agreed to the terms in
- * force, once Para holds that agreement.
+ * Whether this recording may leave the phone: only for the account it was made under, while that
+ * one is signed in and has agreed to the terms in force, once Para holds that agreement.
  */
-export function maySend(gate: Omit<UploadGate, 'earlier'>): boolean {
-  return gate.isSignedIn && gate.hasAgreed && gate.isAgreementRecorded;
+export function maySend(
+  { owner }: Pick<Recording, 'owner'>,
+  gate: Omit<UploadGate, 'earlier'>,
+): boolean {
+  const isOwners = owner !== undefined && owner === gate.accountId;
+  return isOwners && gate.isSignedIn && gate.hasAgreed && gate.isAgreementRecorded;
 }
 
 /**
@@ -16,15 +21,35 @@ export function maySend(gate: Omit<UploadGate, 'earlier'>): boolean {
  */
 export function statusUnderConsent(status: UploadStatus, gate: UploadGate): UploadStatus {
   // One on its way as the consent went is told by what comes of it.
-  if (!gate.isSignedIn || gate.hasAgreed || status.state === 'uploading') return status;
+  if (!gate.isSignedIn || status.state === 'uploading') return status;
+  if (gate.hasAgreed) {
+    const isPending = !gate.isAgreementRecorded && isWaitingToGo(status);
+    return isPending ? { state: 'waiting', isAgreementPending: true } : status;
+  }
   if (isNotSent(status)) return { state: 'held', needsConsent: true };
   return status.state === 'removed' ? { ...status, needsConsent: true } : status;
 }
 
+/** Whether this recording needs no asking to be sent, once it may be. */
+const goesUnasked = (recording: Recording, gate: UploadGate): boolean =>
+  !isEarlierRecording(recording.consentVersion) || gate.earlier === 'send';
+
 /** Whether this recording is sent without being asked for. */
 export function isSentOnItsOwn(recording: Recording, gate: UploadGate): boolean {
-  if (!maySend(gate)) return false;
-  return !isEarlierRecording(recording.consentVersion) || gate.earlier === 'send';
+  return maySend(recording, gate) && goesUnasked(recording, gate);
+}
+
+/** Whether this visit's status came of the gate, not of the send: open again, it goes. */
+export function isStoppedByGate(status: UploadStatus): boolean {
+  return (
+    status.state === 'waiting' ||
+    (status.state === 'failed' && status.brief === FAILED['signed-out'].brief)
+  );
+}
+
+/** Whether this visit's status, if there is one, may pass by itself: it is tried again. */
+export function isTriedAgain(status: UploadStatus | undefined): boolean {
+  return status?.state === 'waiting' || (status?.state === 'failed' && status.willRetry);
 }
 
 /** Where a recording's upload stands by what the phone keeps, before anything this visit did. */
@@ -39,7 +64,7 @@ export function storedUploadStatus(
   }
   if (!isAvailable) return { state: 'unavailable' };
   // An agreement still on its way to Para goes by itself, and the ride after it.
-  return isSentOnItsOwn(recording, { ...gate, isAgreementRecorded: true })
+  return gate.isSignedIn && gate.hasAgreed && goesUnasked(recording, gate)
     ? { state: 'waiting' }
     : { state: 'held' };
 }

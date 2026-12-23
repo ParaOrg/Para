@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 
 import { retryingImport } from '@/shared/utils/retrying-import';
 
@@ -18,6 +18,10 @@ import { useLoadGiveUp } from '../common/use-load-give-up';
 
 // Apart from the page's opening, with the requests it makes.
 const loadSettleConsent = retryingImport(() => import('./settle-consent'));
+
+/** Between tries while Para does not answer: doubled each time, up to the most. */
+const FIRST_WAIT_MS = 15_000;
+const MOST_WAIT_MS = 5 * 60_000;
 
 /** `checking` while Para is asked for the first time, with no answer on the phone. */
 export type ConsentState = 'checking' | 'needed' | 'agreed';
@@ -40,26 +44,39 @@ export interface AccountAgreement {
 
 /**
  * What `accountId`, null for no account, has agreed to: the phone's copy at once, and Para's record
- * as it answers. Asked again as the phone comes back online or to the front, which also sends a yes
- * that waited, and hears of a withdrawal made on another phone.
+ * as it answers. Asked again as the phone comes back online or to the front, and after a while when
+ * Para did not answer, which also sends a yes that waited, and hears of a withdrawal made on another
+ * phone.
  */
 export function useAgreement(accountId: string | null): AccountAgreement {
   const queryClient = useQueryClient();
   // The phone's copy changes here, in another tab and as Para answers; it is read on every render.
   const [, readAgain] = useReducer((reads: number) => reads + 1, 0);
+  const failures = useRef(0);
   const asked = useQuery({
     queryKey: accountKeys.consent(accountId),
     queryFn: async () => {
       if (accountId === null) return null;
+      failures.current += 1;
       const { settleConsent } = await loadSettleConsent();
-      return settleConsent(accountId, CONSENT_VERSION);
+      const record = await settleConsent(accountId, CONSENT_VERSION);
+      failures.current = 0;
+      return record;
     },
     enabled: accountId !== null,
     staleTime: Infinity,
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
+    refetchInterval: ({ state }) =>
+      state.status === 'error' &&
+      Math.min(FIRST_WAIT_MS * 2 ** (failures.current - 1), MOST_WAIT_MS),
   });
   const giveUp = useLoadGiveUp(asked.isLoading);
+  // Shown the text once, an account is never sent back to waiting: another try would take the text
+  // from under someone reading it, and their ticks with it.
+  const isWaiting = asked.isLoading && !giveUp.hasGivenUp;
+  const [knownFor, setKnownFor] = useState<string | null>(null);
+  if (!isWaiting && knownFor !== accountId) setKnownFor(accountId);
 
   useEffect(() => {
     if (accountId === null) return;
@@ -79,7 +96,7 @@ export function useAgreement(accountId: string | null): AccountAgreement {
   const record = asked.data ?? null;
   const kept = accountId === null ? null : readAgreement(CONSENT_VERSION, accountId);
   const { hasAgreed, isRecorded } = consentStanding(kept, record, CONSENT_VERSION);
-  const isChecking = asked.isLoading && !giveUp.hasGivenUp;
+  const isChecking = isWaiting && knownFor !== accountId;
   return {
     state: hasAgreed || !canUpload() ? 'agreed' : isChecking ? 'checking' : 'needed',
     version: hasAgreed ? CONSENT_VERSION : ACCOUNT_CONSENT_VERSION,

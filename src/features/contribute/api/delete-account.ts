@@ -77,7 +77,9 @@ async function forgetAccountOnPhone(deletion: AccountDeletion): Promise<void> {
   dropPendingClaim();
   try {
     const recordings = await loadRecordings();
-    await Promise.all(recordingsToForget(recordings).map((r) => deleteRecording(r.id)));
+    await Promise.all(
+      recordingsToForget(recordings, deletion.accountId).map((r) => deleteRecording(r.id)),
+    );
     dropDeletion();
   } catch (error) {
     // The account is gone from Para all the same. The deletion stays kept for a later call to

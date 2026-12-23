@@ -26,12 +26,12 @@ const NEVER_FITS = new Set([FAILED['too-long'].brief, FAILED['line-too-large'].b
  */
 export function cardStatusOf(status: UploadStatus, isOnline: boolean): CardStatus {
   switch (status.state) {
-    case 'waiting':
-      // Queued: for the signal when the phone has none, else for its turn.
-      return {
-        tone: 'quiet',
-        words: isOnline ? UPLOAD_WORDS.waiting.card.online : UPLOAD_WORDS.waiting.card.offline,
-      };
+    case 'waiting': {
+      // Queued: for the signal when the phone has none, else for its agreement, else for its turn.
+      const { online, offline, agreement } = UPLOAD_WORDS.waiting.card;
+      if (!isOnline) return { tone: 'quiet', words: offline };
+      return { tone: 'quiet', words: status.isAgreementPending ? agreement : online };
+    }
     case 'checking':
     case 'uploading':
       return { tone: 'quiet', words: UPLOAD_WORDS[status.state].card };

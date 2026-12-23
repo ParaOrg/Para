@@ -10,6 +10,7 @@ import { useRideTrail } from '../map/use-ride-trail';
 import { hideRide, readHiddenRides } from '../storage/hidden-rides';
 import type { Recording } from '../storage/recording-schema';
 import type { Uploads } from '../uploads/use-uploads';
+import { useRecorderHost } from '../use-recorder-host';
 
 interface HistoryViewProps {
   recordings: readonly Recording[];
@@ -43,6 +44,7 @@ export function HistoryView({
   onRideGone,
   onDeleteFromPhone,
 }: HistoryViewProps) {
+  const { othersWaitingCount } = useRecorderHost();
   const pictures = useTrailPicturesQuery();
   // Pictures that could not be read are none: every card draws its trail instead.
   const known = pictures.isError ? NO_PICTURES : pictures.data;
@@ -97,6 +99,7 @@ export function HistoryView({
         <HistoryScreen
           items={items}
           pictures={known ?? NO_PICTURES}
+          othersWaitingCount={othersWaitingCount}
           onOpenRecord={onOpenRecord}
           onOpenRide={(recording) => onOpenRide(recording.id)}
         />

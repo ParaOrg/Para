@@ -28,7 +28,7 @@ test('every saved recording goes, sent or not, whoever sent it: nothing of the a
     recording('unclaimed-anon', { state: 'uploaded', at: 6, by: MY_ANON }),
   ];
   assert.deepEqual(
-    recordingsToForget(recordings).map((r) => r.id),
+    recordingsToForget(recordings, ME).map((r) => r.id),
     [
       'mine-sent',
       'claimed',
@@ -39,7 +39,19 @@ test('every saved recording goes, sent or not, whoever sent it: nothing of the a
       'unclaimed-anon',
     ],
   );
-  assert.deepEqual(recordingsToForget([]), []);
+  assert.deepEqual(recordingsToForget([], ME), []);
+});
+
+test('another account’s recordings on this phone stay: only the deleted account’s go', () => {
+  const recordings = [
+    { ...recording('mine'), owner: ME },
+    { ...recording('theirs-unsent'), owner: SOMEONE },
+    { ...recording('theirs-sent', { state: 'uploaded', at: 1, by: SOMEONE }), owner: SOMEONE },
+  ];
+  assert.deepEqual(
+    recordingsToForget(recordings, ME).map((r) => r.id),
+    ['mine'],
+  );
 });
 
 test('a recording still under way (recording, paused, or on its form) is never deleted', () => {
@@ -49,7 +61,7 @@ test('a recording still under way (recording, paused, or on its form) is never d
     recording('saved-unsent'),
   ];
   assert.deepEqual(
-    recordingsToForget(recordings).map((r) => r.id),
+    recordingsToForget(recordings, ME).map((r) => r.id),
     ['saved-unsent'],
   );
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import type { Recording } from './recording-schema';
 import { deleteRecording, loadRecordings } from './recording-store';
+import { adoptSavedRides } from './ride-owner';
 import { SAVED_CHANNEL, tellSavedRecordingsChanged } from './saved-recordings-channel';
 
 const savedOnly = (all: readonly Recording[]) => all.filter((r) => r.status === 'saved');
@@ -19,9 +20,13 @@ export interface SavedRecordings {
 
 /**
  * The recordings saved on this phone, kept in step with its other tabs, and read again whenever
- * anything (a delete of the account) says they changed.
+ * anything (a delete of the account) says they changed. Those kept before rides had an owner are
+ * given to `accountId`, the account signed in, or to the first that signs in.
  */
-export function useSavedRecordings(reportStore: (error: unknown) => void): SavedRecordings {
+export function useSavedRecordings(
+  reportStore: (error: unknown) => void,
+  accountId: string | null,
+): SavedRecordings {
   const [saved, setSaved] = useState<Recording[]>([]);
 
   useEffect(() => {
@@ -34,6 +39,17 @@ export function useSavedRecordings(reportStore: (error: unknown) => void): Saved
     };
     return () => channel.close();
   }, [reportStore]);
+
+  const hasUnowned = saved.some((recording) => recording.owner === undefined);
+  useEffect(() => {
+    if (accountId === null || !hasUnowned) return;
+    adoptSavedRides(accountId)
+      .then((all) => {
+        setSaved(savedOnly(all));
+        tellSavedRecordingsChanged();
+      })
+      .catch(reportStore);
+  }, [accountId, hasUnowned, reportStore]);
 
   function addSaved(recording: Recording) {
     setSaved((list) => [recording, ...list.filter((r) => r.id !== recording.id)]);

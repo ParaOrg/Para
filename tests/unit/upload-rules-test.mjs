@@ -21,29 +21,44 @@ import {
 } from '../../src/features/contribute/uploads/upload-rules.ts';
 
 const consented = {
+  accountId: 'ana',
   isSignedIn: true,
   hasAgreed: true,
   isAgreementRecorded: true,
   earlier: null,
 };
-const current = (upload) => ({ id: 'ride-1', consentVersion: CONSENT_VERSION, upload });
-const earlier = { id: 'ride-0', consentVersion: 1 };
+const current = (upload) => ({
+  id: 'ride-1',
+  owner: 'ana',
+  consentVersion: CONSENT_VERSION,
+  upload,
+});
+const earlier = { id: 'ride-0', owner: 'ana', consentVersion: 1 };
 
 test('nothing goes on its own before an account is signed in and has agreed to the terms in force', () => {
   for (const missing of [{ isSignedIn: false }, { hasAgreed: false }]) {
     const gate = { ...consented, ...missing, earlier: 'send' };
-    assert.equal(maySend(gate), false);
+    assert.equal(maySend(current(), gate), false);
     assert.equal(isSentOnItsOwn(current(), gate), false);
     assert.deepEqual(storedUploadStatus(current(), true, gate), { state: 'held' });
   }
   assert.equal(isSentOnItsOwn(current(), consented), true);
 });
 
+test('a ride goes for its own account alone, whoever else has agreed, and never without an owner', () => {
+  const gate = { ...consented, earlier: 'send' };
+  for (const owner of ['ben', undefined]) {
+    assert.equal(maySend({ ...current(), owner }, gate), false, String(owner));
+    assert.equal(isSentOnItsOwn({ ...current(), owner }, gate), false, String(owner));
+  }
+  assert.equal(maySend({ ...current(), owner: undefined }, { ...gate, accountId: null }), false);
+});
+
 test('a recording made before the current consent goes on its own only when the person said send', () => {
   assert.equal(isSentOnItsOwn(earlier, consented), false);
   assert.equal(isSentOnItsOwn(earlier, { ...consented, earlier: 'keep' }), false);
   assert.equal(isSentOnItsOwn(earlier, { ...consented, earlier: 'send' }), true);
-  assert.equal(isSentOnItsOwn({ id: 'ride-x' }, { ...consented, earlier: 'send' }), true);
+  assert.equal(isSentOnItsOwn({ id: 'ride-x', owner: 'ana' }, { ...consented, earlier: 'send' }), true);
 });
 
 test('the stored mark says an upload arrived or was removed, whatever the page can do', () => {
@@ -65,12 +80,19 @@ test('with no mark it is unavailable, waiting, or held on the phone', () => {
   assert.deepEqual(storedUploadStatus(earlier, true, consented), { state: 'held' });
 });
 
-test('agreed, but Para does not hold it yet: nothing goes, and the ride waits as for signal', () => {
+test('agreed, but Para does not hold it yet: nothing goes, and the ride says it waits for that', () => {
   const gate = { ...consented, isAgreementRecorded: false };
-  assert.equal(maySend(gate), false);
+  assert.equal(maySend(current(), gate), false);
   assert.equal(isSentOnItsOwn(current(), gate), false);
   assert.deepEqual(storedUploadStatus(current(), true, gate), { state: 'waiting' });
   assert.deepEqual(storedUploadStatus(earlier, true, gate), { state: 'held' });
+  const pending = { state: 'waiting', isAgreementPending: true };
+  for (const state of ['waiting', 'checking', 'failed']) {
+    assert.deepEqual(statusUnderConsent({ state }, gate), pending, state);
+  }
+  for (const state of ['uploading', 'uploaded', 'removed', 'held']) {
+    assert.deepEqual(statusUnderConsent({ state }, gate), { state }, state);
+  }
 });
 
 test('until its account agrees, a ride not on Para says it waits for that, whatever came before', () => {

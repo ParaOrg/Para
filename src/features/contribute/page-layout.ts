@@ -77,7 +77,7 @@ export function pageScreens(state: PageScreensState): PageScreens {
     isAccountGateShown: accountGate === 'needs-account' || accountGate === 'needs-profile',
     isPermissionsShown,
     consentShown: isRecordClear ? state.consent : null,
-    hasLocator: isAgreed || !isSignedIn || (phase !== 'loading' && phase !== 'ready'),
+    hasLocator: isAgreed || (phase !== 'loading' && phase !== 'ready'),
     isHistoryShown,
     isRideDetailShown,
     isProfileShown,

@@ -2,7 +2,8 @@ import type { EarlierChoice } from '../consent/use-earlier-choice';
 
 /** Where a saved recording's upload stands. */
 export type UploadStatus =
-  | { state: 'waiting' }
+  /** `isAgreementPending`: for its account's agreement, which Para does not hold yet. */
+  | { state: 'waiting'; isAgreementPending?: boolean }
   /** Waiting for the check that a person is uploading, before this phone's first upload. */
   | { state: 'checking' }
   | { state: 'uploading' }
@@ -19,6 +20,8 @@ export type UploadStatus =
 
 /** What lets a recording go: an account that agreed, and for earlier recordings the person's answer. */
 export interface UploadGate {
+  /** The account signed in, whose own recordings alone may go; null for none. */
+  accountId: string | null;
   /** An account is signed in, and the session check has said so. */
   isSignedIn: boolean;
   /** That account has agreed to the terms in force. */

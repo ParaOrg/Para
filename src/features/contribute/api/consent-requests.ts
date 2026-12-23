@@ -55,13 +55,15 @@ export async function clientOf(accountId: string): Promise<ContributeClient> {
 export async function fetchConsentRecord(
   client: ContributeClient,
   accountId: string,
+  signal: AbortSignal,
 ): Promise<ConsentRecord | null> {
   const { data, error, status } = await client
     .from('contributor_consent')
     .select(COLUMNS)
     .eq('contributor_id', accountId)
     .order('id', { ascending: false })
-    .limit(1);
+    .limit(1)
+    .abortSignal(signal);
   if (error) throw noRecord(status, error.message);
   const rows = z.array(recordRowSchema).safeParse(data);
   if (!rows.success) throw noRecord(status, 'The consent record is not in the form expected.');
@@ -80,14 +82,16 @@ export async function giveConsent(
   version: number,
   choices: ConsentChoices,
   isAgain: boolean,
+  signal: AbortSignal,
 ): Promise<ConsentRecord> {
-  const result = await callRpc(client, 'give_consent', {
+  const asked = {
     consent_version: version,
     is_adult: true,
     may_sell: choices.maySell,
     may_train: choices.mayTrain,
     agree_again: isAgain,
-  });
+  };
+  const result = await callRpc(client, 'give_consent', asked, signal);
   if (result.kind === 'failure') throw noRecord(result.status, result.message);
   const row = recordRowSchema.safeParse(result.data);
   if (!row.success || row.data.contributor_id !== accountId) {

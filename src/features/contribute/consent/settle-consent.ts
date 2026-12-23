@@ -1,6 +1,10 @@
 import { forgetAgreement, keepAgreement, readAgreement, type Agreement } from './agreement';
 import { consentSync, type ConsentRecord } from './consent-rules';
 import { clientOf, fetchConsentRecord, giveConsent } from '../api/consent-requests';
+import { withinTime } from '../api/within-time';
+
+/** How long Para has to answer before the page tries again later. */
+const LIMIT_MS = 20_000;
 
 /** Changes the phone's copy. Refused, Para's record still stands in for it while the page is open. */
 function changeCopy(change: () => void): void {
@@ -28,12 +32,17 @@ const recordedCopy = (
  * phone's copy in line. Safe to repeat, and to be cut short anywhere: a yes not known to have
  * arrived stays on the phone for the next time. Throws AccountError when Para does not answer.
  */
-export async function settleConsent(
+export function settleConsent(accountId: string, version: number): Promise<ConsentRecord | null> {
+  return withinTime(LIMIT_MS, (signal) => settle(accountId, version, signal));
+}
+
+async function settle(
   accountId: string,
   version: number,
+  signal: AbortSignal,
 ): Promise<ConsentRecord | null> {
   const client = await clientOf(accountId);
-  const record = await fetchConsentRecord(client, accountId);
+  const record = await fetchConsentRecord(client, accountId, signal);
   const kept = readAgreement(version, accountId);
   const sync = consentSync(kept, record, version);
   if (sync === 'forget') changeCopy(() => forgetAgreement(version, accountId));
@@ -42,7 +51,8 @@ export async function settleConsent(
     changeCopy(() => keepAgreement(version, accountId, copy));
   }
   if (kept === null || (sync !== 'give' && sync !== 'give-again')) return record;
-  const given = await giveConsent(client, accountId, version, kept, sync === 'give-again');
+  const isAgain = sync === 'give-again';
+  const given = await giveConsent(client, accountId, version, kept, isAgain, signal);
   // Answered again, or withdrawn in another tab, while this one was on its way: that one is newer.
   if (readAgreement(version, accountId)?.agreedAt === kept.agreedAt) {
     const copy = recordedCopy(given, kept.agreedAt, kept.afterWithdrawal);

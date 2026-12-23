@@ -2,8 +2,16 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 import { loadPacking } from './packing/load-packing';
 import { FAILED, problemOfError } from './upload-failures';
-import { isSentOnItsOwn, maySend, statusUnderConsent, storedUploadStatus } from './upload-rules';
+import {
+  isSentOnItsOwn,
+  isStoppedByGate,
+  isTriedAgain,
+  maySend,
+  statusUnderConsent,
+  storedUploadStatus,
+} from './upload-rules';
 import type { UploadGate, UploadStatus } from './upload-state';
+import { useSendAgain } from './use-send-again';
 import { loadContributionRequests } from '../api/load-contribution-requests';
 import { UploadError } from '../api/upload-problem';
 import { sentConsentVersion } from '../consent/consent-version';
@@ -15,14 +23,15 @@ interface UploadSendingOptions {
   saved: readonly Recording[];
   gate: UploadGate;
   isAvailable: boolean;
-  /** This phone's identity for a send, or null while the person check must come first. */
-  identityForUpload: () => Promise<string | null>;
+  /** The identity a send for `owner` goes under, or null while the person check must come first. */
+  identityForUpload: (owner: string | undefined) => Promise<string | null>;
   /** Hears that a send waits on the person check; `isRefused` when its token was refused. */
   onCheckNeeded: (isRefused: boolean) => void;
 }
 
 export interface UploadSending {
   statusOf: (recording: Recording) => UploadStatus;
+  /** Sends one, or has it wait, asked for, until it may go. */
   send: (recording: Recording) => Promise<void>;
   /** Sends every recording waiting on the person check. */
   sendChecking: () => void;
@@ -66,8 +75,12 @@ export function useUploadSending({
   }
 
   async function send(recording: Recording) {
-    // Nothing leaves the phone before an account agreed to the terms in force, whoever asks.
-    if (!maySend(gateRef.current) || inFlight.current.has(recording.id)) return;
+    if (inFlight.current.has(recording.id)) return;
+    // Nothing leaves the phone before its account agreed to the terms in force, whoever asks.
+    if (!maySend(recording, gateRef.current)) {
+      setStatus(recording.id, { state: 'waiting' });
+      return;
+    }
     inFlight.current.add(recording.id);
     setStatus(recording.id, { state: 'uploading' });
     try {
@@ -88,7 +101,7 @@ export function useUploadSending({
         setStatus(recording.id, { state: 'failed', ...FAILED[packed.reason] });
         return;
       }
-      const by = await identityForUpload();
+      const by = await identityForUpload(recording.owner);
       if (!by) {
         onCheckNeeded(false);
         setStatus(recording.id, { state: 'checking' });
@@ -124,45 +137,32 @@ export function useUploadSending({
     savedRef.current = saved;
   }, [saved]);
 
-  const { isSignedIn, hasAgreed, isAgreementRecorded, earlier } = gate;
+  const { accountId, isSignedIn, hasAgreed, isAgreementRecorded, earlier } = gate;
   useEffect(() => {
-    gateRef.current = { isSignedIn, hasAgreed, isAgreementRecorded, earlier };
-  }, [isSignedIn, hasAgreed, isAgreementRecorded, earlier]);
+    gateRef.current = { accountId, isSignedIn, hasAgreed, isAgreementRecorded, earlier };
+  }, [accountId, isSignedIn, hasAgreed, isAgreementRecorded, earlier]);
 
   // A recording not tried yet is sent as soon as the list holds it: the page opened, or one was
-  // just saved, or consent or the answer about earlier ones arrived. A delete retries nothing.
+  // just saved, or what it waited for (consent, the answer about earlier ones) came.
   useEffect(() => {
     if (!isAvailable) return;
     for (const recording of saved) {
-      const isNew = recording.upload === undefined && !overlayRef.current[recording.id];
-      if (isNew && isSentOnItsOwn(recording, gate)) void send(recording);
+      const shown = overlayRef.current[recording.id];
+      const mayGo = shown
+        ? isStoppedByGate(shown) && maySend(recording, gate)
+        : recording.upload === undefined && isSentOnItsOwn(recording, gate);
+      if (mayGo) void send(recording);
     }
-    // send reads only refs and setters; a new list or gate is what should send.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-  }, [saved, isAvailable, isSignedIn, hasAgreed, isAgreementRecorded, earlier]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- send reads only refs and setters
+  }, [saved, isAvailable, accountId, isSignedIn, hasAgreed, isAgreementRecorded, earlier]);
 
   // One that failed for want of signal (or the day's limit, or Para not taking uploads) is tried
   // again when the phone comes back online or the page comes back to the front.
-  useEffect(() => {
-    if (!isAvailable) return;
-    const sendAgain = () => {
-      for (const recording of savedRef.current) {
-        const shown = overlayRef.current[recording.id];
-        if (shown?.state === 'failed' && shown.willRetry) void send(recording);
-      }
-    };
-    const handleVisible = () => {
-      if (document.visibilityState === 'visible') sendAgain();
-    };
-    window.addEventListener('online', sendAgain);
-    document.addEventListener('visibilitychange', handleVisible);
-    return () => {
-      window.removeEventListener('online', sendAgain);
-      document.removeEventListener('visibilitychange', handleVisible);
-    };
-    // send reads only refs and setters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-  }, [isAvailable]);
+  useSendAgain(isAvailable, () => {
+    for (const recording of savedRef.current) {
+      if (isTriedAgain(overlayRef.current[recording.id])) void send(recording);
+    }
+  });
 
   return { statusOf, send, sendChecking, savedRef, isBusy, setStatus };
 }
