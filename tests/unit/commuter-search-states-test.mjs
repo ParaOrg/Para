@@ -11,6 +11,7 @@ import { act, createElement as h, useState } from 'react';
 import { useLocationOffPill } from '../../src/app/public-map/use-location-off-pill.ts';
 import { useCommuterWhere } from '../../src/app/public-map/use-commuter-where.ts';
 import { useGoHereStart } from '../../src/app/public-map/use-go-here-start.ts';
+import { createWentAway } from '../../src/app/public-map/went-away.ts';
 import { useSearchGoHere } from '../../src/app/public-map/use-search-go-here.ts';
 import { useSearchPick } from '../../src/app/public-map/use-search-pick.ts';
 import { useGoHere } from '../../src/features/routes/cards/use-go-here.ts';
@@ -22,6 +23,7 @@ import { planEndOf } from '../../src/features/routes/search/plan-end.ts';
 import { useStartSearch } from '../../src/features/routes/search/use-start-search.ts';
 import { noteFor } from '../../src/features/locator/locator-note.ts';
 import { FIX_WAIT_MS } from '../../src/features/locator/locator-rules.ts';
+import { useLocator } from '../../src/features/locator/use-locator.ts';
 import { useTellPage } from '../../src/features/locator/use-tell-page.ts';
 import { announce } from '../../src/features/routes/search/search-announcement.ts';
 import { searchOutcome } from '../../src/features/routes/search/search-outcome.ts';
@@ -413,16 +415,17 @@ async function starting(where = {}) {
   const log = [];
   const start = await rendered(
     ({ isOpen, note: told = null, fix = null }) => {
+      const [went] = useState(createWentAway);
       const [again, setAgain] = useState(null);
       const note = again?.of === told && told ? again : told;
-      // The locator says a "No fix yet" that stands again in the tap itself, and then no more.
-      const turnOn = () => {
+      // The locator hushes a "No fix yet" that stands in the tap itself, and says no more until its end.
+      const look = () => {
         log.push('on');
-        if (note?.note.isStillLooking) setAgain({ ...note, saying: note.saying + 1, of: told });
+        if (note?.note.isStillLooking)
+          setAgain({ note: noteFor('asking', true, true), saying: note.saying + 1, of: told });
       };
-      return useGoHereStart({ fix, note, turnOn, now: () => fix }, isOpen, () =>
-        log.push('raised'),
-      );
+      const where = { fix, note, look, turnOn: noop, now: () => fix, went };
+      return useGoHereStart(where, isOpen, () => log.push('raised'));
     },
     { isOpen: false, ...where },
   );
@@ -514,6 +517,10 @@ test('asked for again after "No fix yet", they are being found until the browser
       await waits(1);
       assert.deepEqual(state(), [false, 'ask', null], 'and the button is back');
     }
+    // Its toast is back before the wait is out: the browser has looked, and the button is back too.
+    await turnsOn();
+    await start.render({ isOpen: true, note: { ...SLOW, saying: 4 } });
+    assert.deepEqual(state(), [false, 'ask', null]);
     // Refused in its turn, it is an answer as ever.
     await turnsOn();
     await start.render({ isOpen: true, note: { ...REFUSED, saying: 5 } });
@@ -528,6 +535,70 @@ test('asked for again after "No fix yet", they are being found until the browser
     await start.unmount();
   } finally {
     mock.timers.reset();
+  }
+});
+
+test('a wait given up for a start to pick does not end the next one early', async () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const start = await starting();
+    await start.open(null);
+    const turnsOn = () => start.does(({ onTurnOn }) => onTurnOn());
+    const waits = (ms) => act(async () => mock.timers.tick(ms));
+    await turnsOn();
+    await start.render({ isOpen: true, note: SLOW });
+    await turnsOn();
+    await waits(FIX_WAIT_MS / 2);
+    await start.does(({ onPickStart }) => onPickStart());
+    assert.equal(start.now().isFinding, false);
+    // "Use my location", in the start's search.
+    await turnsOn();
+    await waits(FIX_WAIT_MS * 0.75);
+    assert.equal(start.now().isFinding, true, 'past the end of the first wait');
+    await waits(FIX_WAIT_MS * 0.25);
+    assert.equal(start.now().isFinding, false);
+    await start.unmount();
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('asked again by Go here, the locator hushes its "No fix yet" until the browser has looked; its own button never does', async () => {
+  const watches = [];
+  const geolocation = {
+    watchPosition: (_, onError) => watches.push(onError),
+    clearWatch: noop,
+  };
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { geolocation }, configurable: true });
+  mock.timers.enable({ apis: ['Date'] });
+  try {
+    const options = { offset: () => [0, 0], snap: 'low', compass: false };
+    const locator = await rendered(() => useLocator(null, options), {});
+    const does = (step) => act(async () => step(locator.now()));
+    const looksInVain = () => {
+      mock.timers.tick(FIX_WAIT_MS);
+      return act(async () => watches.at(-1)({ code: 3, PERMISSION_DENIED: 1 }));
+    };
+    const saysNoFix = () => {
+      const { status, noFix, isHushed } = locator.now();
+      const note = noteFor(status, noFix, isHushed);
+      return note?.isStillLooking === true && !note.isHushed;
+    };
+    await does(({ look }) => look());
+    await looksInVain();
+    assert.equal(saysNoFix(), true, 'the first time, it is news');
+    await does(({ look }) => look());
+    assert.deepEqual([saysNoFix(), watches.length], [false, 2], 'hushed, and looking again');
+    await looksInVain();
+    assert.equal(saysNoFix(), true);
+    await does(({ look }) => look());
+    await does(({ tap }) => tap());
+    assert.equal(saysNoFix(), true, 'the button says it at once, as ever');
+    await locator.unmount();
+  } finally {
+    mock.timers.reset();
+    Object.defineProperty(globalThis, 'navigator', before);
   }
 });
 
@@ -590,7 +661,7 @@ test('"Re-plan from here" starts from where the commuter is by now, and with loc
 
 test('a re-plan goes where the plan was going, and lets its start and the swap go', async () => {
   const end = (name) => ({ name, at: POINT, hotspotId: name });
-  const from = { from: FIX, leftAt: null };
+  const from = { from: FIX, leftAt: null, isSure: true, hasLeft: false };
   const ends = await rendered((start) => useGoHereEnds(end('Asked for'), start), {
     ...from,
     replans: 3,
@@ -601,7 +672,7 @@ test('a re-plan goes where the plan was going, and lets its start and the swap g
   await does(({ planTo }) => planTo(end('Nearest')));
   await does(({ planFrom }) => planFrom(end('Picked')));
   const before = ends.now().count;
-  await ends.render({ from: FAR_FIX, replans: 4, leftAt: FIX });
+  await ends.render({ ...from, from: FAR_FIX, replans: 4, leftAt: FIX });
   assert.deepEqual(held(), [end('Nearest'), null, false]);
   assert.equal(ends.now().count, before + 1, 'a new plan, said aloud');
   // On the way back to a start they picked, that is where they are going.
@@ -615,8 +686,10 @@ test('a re-plan goes where the plan was going, and lets its start and the swap g
 
 test('a re-plan on the way back to where the commuter was goes to "Where you started"', async () => {
   const place = { name: 'Asked for', at: POINT };
+  const sure = { isSure: true, hasLeft: false };
   const started = (at) => ({ name: 'Where you started', inWords: 'where you started', at });
   const ends = await rendered((start) => useGoHereEnds(place, start), {
+    ...sure,
     from: FIX,
     replans: 0,
     leftAt: null,
@@ -628,34 +701,34 @@ test('a re-plan on the way back to where the commuter was goes to "Where you sta
   await does(({ swap }) => swap());
   const { count } = ends.now();
   // Not gone from there yet: the same plan, made again.
-  await ends.render({ from: FIX, replans: 1, leftAt: FIX });
+  await ends.render({ ...sure, from: FIX, replans: 1, leftAt: FIX });
   assert.deepEqual(held(), [place, null, true]);
   assert.equal(ends.now().count, count + 1);
   const metresOff = (m) => [FIX[0], FIX[1] + m / 111_195];
-  await ends.render({ from: metresOff(150), replans: 1, leftAt: FIX });
+  await ends.render({ ...sure, from: metresOff(150), replans: 1, leftAt: FIX });
   assert.deepEqual([...held(), ends.now().count], [place, null, true, count + 1], 'near enough');
-  await ends.render({ from: metresOff(250), replans: 1, leftAt: FIX });
+  await ends.render({ ...sure, from: metresOff(250), replans: 1, leftAt: FIX });
   assert.deepEqual(held(), [started(FIX), null, false]);
   assert.equal(ends.now().count, count + 2, 'both ends change: a new plan, said aloud');
   // Gone, as a correction says; and with location off by then, where they are is not known.
-  await ends.render({ from: FAR_FIX, replans: 1, leftAt: FIX });
+  await ends.render({ ...sure, from: FAR_FIX, replans: 1, leftAt: FIX });
   const { there } = ends.now();
   assert.deepEqual(held(), [started(FIX), null, false]);
-  await ends.render({ from: FAR_FIX, replans: 1, leftAt: FIX });
+  await ends.render({ ...sure, from: FAR_FIX, replans: 1, leftAt: FIX });
   assert.equal(ends.now().there, there, 'the same end, so its ways are not looked for again');
   assert.equal(ends.now().count, count + 2);
-  await ends.render({ from: null, replans: 1, leftAt: FIX });
+  await ends.render({ ...sure, isSure: false, from: null, replans: 1, leftAt: FIX });
   assert.deepEqual(held(), [started(FIX), null, false]);
   // Planned again on the way there: still where they first were.
   const twice = ends.now().count;
-  await ends.render({ from: POINT, replans: 2, leftAt: FAR_FIX });
+  await ends.render({ ...sure, from: POINT, replans: 2, leftAt: FAR_FIX });
   assert.equal(ends.now().count, twice + 1, 'one plan, said once');
   assert.deepEqual(held(), [started(FIX), null, false]);
   // Swapped, the plan is from there, to where they are now: the next goes back to that.
   await does(({ swap }) => swap());
   assert.deepEqual(held(), [started(FIX), null, true]);
   assert.equal(ends.now().count, twice + 2);
-  await ends.render({ from: FIX, replans: 3, leftAt: POINT });
+  await ends.render({ ...sure, from: FIX, replans: 3, leftAt: POINT });
   assert.deepEqual(held(), [started(POINT), null, false]);
   // Another place in its stead is a plan like any other.
   await does(({ planTo }) => planTo(place));
@@ -663,15 +736,118 @@ test('a re-plan on the way back to where the commuter was goes to "Where you sta
   await ends.unmount();
 });
 
+test('planned again nearly there, having left: the walk, not the ride they just finished', async () => {
+  const place = { name: 'Asked for', at: POINT };
+  const off = (at, m) => [at[0], at[1] + m / 111_195];
+  const first = { from: FIX, isSure: true, replans: 0, leftAt: null, hasLeft: false };
+  const planning = async (steps) => {
+    const ends = await rendered((commuter) => useGoHereEnds(place, commuter), first);
+    const does = (step) => act(async () => step(ends.now()));
+    const sees = () => [ends.now().there.name, ends.now().isSwapped, ends.now().isNearlyThere];
+    let commuter = first;
+    const goes = (change) => {
+      commuter = { ...commuter, ...change };
+      return ends.render(commuter);
+    };
+    await steps({ ends, does, sees, goes });
+    await ends.unmount();
+  };
+  const nearHome = { from: off(FIX, 150), leftAt: FIX, replans: 1 };
+  // On the way back, all of it under the open trip: only what the page heard on the way tells.
+  await planning(async ({ does, sees, goes }) => {
+    await does(({ swap }) => swap());
+    await goes({ ...nearHome, hasLeft: true });
+    assert.deepEqual(sees(), ['Where you started', false, true]);
+    // The way back from there is still theirs to ask for, and to undo.
+    await does(({ swap }) => swap());
+    assert.deepEqual(sees(), ['Where you started', true, false]);
+    await does(({ swap }) => swap());
+    assert.deepEqual(sees(), ['Where you started', false, true]);
+  });
+  // Not gone yet: the ways as they were. A vague fix says no more than that.
+  await planning(async ({ does, sees, goes }) => {
+    await does(({ swap }) => swap());
+    await goes(nearHome);
+    assert.deepEqual(sees(), ['Asked for', true, false]);
+    await goes({ from: FAR_FIX, isSure: false });
+    assert.deepEqual(sees(), ['Where you started', false, false]);
+    await goes({ from: FIX, isSure: true });
+    assert.deepEqual(sees(), ['Asked for', true, false], 'a vague fix out there is no leaving');
+  });
+  // Still not gone, each time a little to another side of it.
+  await planning(async ({ does, sees, goes }) => {
+    await does(({ swap }) => swap());
+    await goes(nearHome);
+    await goes({ from: off(FIX, -150), leftAt: off(FIX, 150), replans: 2 });
+    assert.deepEqual(sees(), ['Asked for', true, false]);
+  });
+  // Turned round on the way there: the way back is to where they are, which they have not left.
+  await planning(async ({ does, sees, goes }) => {
+    await goes({ from: FAR_FIX, leftAt: FIX, replans: 1 });
+    await does(({ swap }) => swap());
+    await goes({ from: off(FAR_FIX, 50), leftAt: FAR_FIX, replans: 2 });
+    assert.deepEqual(sees(), ['Asked for', true, false]);
+  });
+  // Planned again on the way, then put right near home with the list on show: a plan of its own.
+  await planning(async ({ ends, does, sees, goes }) => {
+    await does(({ swap }) => swap());
+    await goes({ ...nearHome, from: FAR_FIX });
+    assert.deepEqual(sees(), ['Where you started', false, false]);
+    const { count } = ends.now();
+    await goes({ from: off(FIX, 150), isSure: false });
+    assert.equal(sees()[2], false, 'by a vague fix, nobody is nearly there');
+    await goes({ from: off(FIX, 150), isSure: true });
+    assert.deepEqual(
+      [...sees(), ends.now().count > count],
+      ['Where you started', false, true, true],
+    );
+    // Pressed again: they have left all the same.
+    await goes({ from: off(FIX, 100), leftAt: off(FIX, 150), replans: 2 });
+    assert.deepEqual(sees(), ['Where you started', false, true]);
+  });
+  // To the place itself, too; but one opened from beside it has its ways, as they have not set out.
+  await planning(async ({ does, sees, goes }) => {
+    await goes({ from: off(POINT, 150), leftAt: FIX, replans: 1 });
+    assert.deepEqual(sees(), ['Asked for', false, true]);
+    await does(({ planTo }) => planTo({ name: 'Another', at: off(POINT, 100) }));
+    assert.deepEqual(sees(), ['Another', false, false], 'a plan of its own');
+  });
+  await planning(async ({ sees, goes }) => {
+    await goes({ from: off(POINT, 150), leftAt: off(POINT, 180), replans: 1 });
+    assert.deepEqual(sees(), ['Asked for', false, false]);
+  });
+  // From a start they picked: they are away from it, as far as Para can tell.
+  await planning(async ({ does, sees, goes }) => {
+    await goes({ from: null, isSure: false });
+    await does(({ planFrom }) => planFrom({ name: 'Picked', at: FIX }));
+    await goes({ from: null, replans: 1 });
+    await goes({ from: off(POINT, 150), isSure: true });
+    assert.deepEqual(sees(), ['Asked for', false, true]);
+  });
+});
+
+test('the page remembers that they left where Go here had them, back by now or not', () => {
+  const at = (m, accuracyM = 10) => ({ at: [FIX[0], FIX[1] + m / 111_195], accuracyM });
+  const went = createWentAway();
+  went.mark(at(0));
+  went.told(at(150));
+  went.told(at(900, 900));
+  assert.equal(went.hasLeft(), false, 'not by 150 m, nor by a vague fix');
+  went.told(at(250));
+  went.told(at(20));
+  assert.equal(went.hasLeft(), true, 'back, and it is remembered');
+  went.mark(at(900, 900));
+  went.told(at(0));
+  assert.equal(went.hasLeft(), false, 'from a vague place, the first sure one counts');
+  went.told(at(250));
+  assert.equal(went.hasLeft(), true);
+});
+
 /** Go here's start with the page's own ears for where the commuter is, each fix told by hand. */
 async function locating() {
   const start = await rendered(() => {
-    const { where, fix, handleWhere } = useCommuterWhere();
-    const held = useGoHereStart(
-      { fix, note: null, turnOn: noop, now: () => where.current },
-      true,
-      noop,
-    );
+    const { where, goHere, handleWhere } = useCommuterWhere();
+    const held = useGoHereStart({ ...goHere, note: null, turnOn: noop, look: noop }, true, noop);
     return {
       ...held,
       handleWhere,
@@ -764,6 +940,7 @@ test('a phone that only gives vague fixes is put right by one, and an open trip 
   const vague = await locating();
   await vague.told(FIX, 800);
   await vague.does(({ again }) => again());
+  assert.equal(vague.now().isSure, false);
   await vague.told(FAR_FIX, 800, 'after a quiet while');
   assert.deepEqual(vague.now().from, FAR_FIX);
   await vague.unmount();
@@ -794,7 +971,7 @@ test('the page hears that the phone was quiet by its fixes’ own times', async 
   await page.render({ fix: fixAtTime(FAR_FIX, 3000) });
   assert.equal(page.now(), null);
   await page.render({ fix: fixAtTime(FARTHER_FIX, 603_000) });
-  assert.deepEqual(page.now(), { at: FARTHER_FIX, isOutOfDate: true });
+  assert.deepEqual(page.now(), { at: FARTHER_FIX, accuracyM: 10, isOutOfDate: true });
   // Quiet again, and location off before a sharp fix came. On again far away, a first fix corrects
   // nothing.
   await page.render({ fix: { ...fixAtTime(FAR_FIX, 800_000), accuracy: 900 } });
@@ -840,7 +1017,11 @@ test('a phone quiet for a while still was, when its first fix after it is where 
     await page.render(heardFix(20, 600_000, accuracy));
     assert.equal(page.marks.length, 1);
     await page.render(heardFix(3000, 601_000));
-    assert.deepEqual(page.now(), { at: heardFix(3000).fix.at, isOutOfDate: true });
+    assert.deepEqual(page.now(), {
+      at: heardFix(3000).fix.at,
+      accuracyM: 10,
+      isOutOfDate: true,
+    });
     // Told of once: the ride on from there is only a ride.
     await page.render(heardFix(3300, 602_000));
     assert.deepEqual(page.marks, [false, true, false]);
@@ -873,7 +1054,7 @@ async function goHerePage() {
   const host = { clientHeight: 800, clientWidth: 393, appendChild: noop };
   const page = await rendered(() => {
     const searchPick = useSearchPick();
-    const { where, fix, handleWhere } = useCommuterWhere();
+    const { goHere: commuter, handleWhere } = useCommuterWhere();
     const camera = {
       root: { current: host },
       tripDock: { current: null },
@@ -890,7 +1071,7 @@ async function goHerePage() {
       saved: { directions: [{ id: 'd' }] },
       hotspots: { hotspots: [], links: [{ hotspotId: 'h', directionId: 'd', sequence: 0 }] },
       routeCards: { cards, camera, searchPick, leaveTrip },
-      where: { fix, note: null, turnOn: noop, now: () => where.current },
+      where: { ...commuter, note: null, turnOn: noop, look: noop },
       notices: { isUnderUpdate: false, isUnderOfflinePill: false },
     });
     return { goHere, handleWhere, way: searchPick.way };
@@ -922,6 +1103,23 @@ test('the list behind a trip stays planned from where it was as the GPS sharpens
   assert.equal(page.log.at(-1), 'trip d');
   await page.told(NEAR_FIX, 10);
   assert.deepEqual(page.start().from, FIX);
+  await page.unmount();
+});
+
+test('the page tells a re-plan that they left, though the trip was open all the way there and back', async () => {
+  const page = await goHerePage();
+  await page.told(FIX, 10);
+  await page.does(({ goHere }) => goHere.onOpen());
+  await page.opensWay();
+  await page.does(({ goHere }) => goHere.trip.onReplan());
+  assert.deepEqual([page.start().hasLeft, page.start().isSure], [false, true]);
+  await page.opensWay();
+  await page.told(FAR_FIX, 10);
+  await page.told([FIX[0], FIX[1] + 100 / 111_195], 10);
+  await page.does(({ goHere }) => goHere.trip.onReplan());
+  assert.equal(page.start().hasLeft, true);
+  await page.does(({ goHere }) => goHere.trip.onReplan());
+  assert.equal(page.start().hasLeft, false, 'from here on, since here');
   await page.unmount();
 });
 

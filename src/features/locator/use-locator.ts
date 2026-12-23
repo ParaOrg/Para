@@ -40,8 +40,12 @@ export interface Locator {
    * is still live and the next fix may come.
    */
   noFix: boolean;
+  /** Asked again by `look`, and the browser has not said "no fix" since. */
+  isHushed: boolean;
   /** The button: ask, or move the camera on round. */
   tap: () => void;
+  /** The same, for a part of the page that says itself they are being found. */
+  look: () => void;
   /** How many times the button has been tapped: the dot's mood reads it (locatorMood). */
   taps: number;
 }
@@ -95,6 +99,7 @@ export function useLocator(
   // without a compass brings it back even though the camera's state stays.
   const [taps, setTaps] = useState(0);
   const [noFix, setNoFix] = useState(false);
+  const [isHushed, setIsHushed] = useState(false);
   const watchRef = useRef<number | null>(null);
   // When the watch last gave a fix, or was started: a tap after QUIET_MS without one asks again.
   const heardRef = useRef(0);
@@ -120,7 +125,7 @@ export function useLocator(
     cameraRef.current = camera;
   });
 
-  const tap = useCallback(() => {
+  const ask = useCallback(() => {
     setTaps((n) => n + 1);
     if (cameraRef.current === 'free') trackedZoomRef.current = null;
     if (watchRef.current !== null) {
@@ -174,10 +179,19 @@ export function useLocator(
           return;
         }
         if (fixesRef.current.length === 0) setNoFix(true);
+        setIsHushed(false);
       },
       { enableHighAccuracy: true, maximumAge: 1000, timeout: FIX_WAIT_MS },
     );
   }, [compass]);
+  const tap = useCallback(() => {
+    setIsHushed(false);
+    ask();
+  }, [ask]);
+  const look = useCallback(() => {
+    setIsHushed(true);
+    ask();
+  }, [ask]);
 
   useCameraLetGo(map, setCamera);
 
@@ -199,7 +213,9 @@ export function useLocator(
     camera,
     mode: modeFor(camera, status === 'on' && !!fix),
     noFix,
+    isHushed,
     tap,
+    look,
     taps,
   };
 }

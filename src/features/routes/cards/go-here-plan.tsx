@@ -49,7 +49,7 @@ export interface GoHerePlanProps extends Pick<GoHereBodyProps, 'page' | 'aloudAt
  */
 export function GoHerePlan(props: GoHerePlanProps) {
   const { ends, from, location, page, startSources, aloudAt, onFocusHeading, onClose } = props;
-  const { there, isSwapped, start, count, swap, planTo, planFrom } = ends;
+  const { there, isSwapped, isNearlyThere, start, count, swap, planTo, planFrom } = ends;
   const picked = start && { ...start, isYou: false };
   const here: CommuterEnd | null = from
     ? { name: YOU, inWords: YOU_IN_WORDS, at: from, isYou: true }
@@ -58,7 +58,7 @@ export function GoHerePlan(props: GoHerePlanProps) {
     <Suspense fallback={<SlowLine />}>
       <GoHereBody
         key={count}
-        plan={{ here, there, isSwapped, count }}
+        plan={{ here, there, isSwapped, isNearlyThere, count }}
         page={page}
         aloudAt={aloudAt}
         onPlanTo={(next) => {
