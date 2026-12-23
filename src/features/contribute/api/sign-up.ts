@@ -36,6 +36,15 @@ export function isEmailOf(user: { email?: string } | null, email: string): boole
   return user?.email?.toLowerCase() === email.toLowerCase();
 }
 
+/**
+ * The account the page goes on with after the sign-up of `email` failed, from the one stored on the
+ * phone: the sign-up's own is made all the same and still to finish, its name and number asked for
+ * next. Another, signed in from another tab, stays as it is: this form's are not for it.
+ */
+export function accountAfterFailedSignUp(stored: Account | null, email: string): Account | null {
+  return stored && isEmailOf(stored, email) ? { ...stored, hasProfile: false } : stored;
+}
+
 /** Whether the user's email waiting to be confirmed is `email`: a code for it is on its way. */
 async function isWaitingFor(client: ContributeClient, email: string): Promise<boolean> {
   const { data, error } = await client.auth.getUser();

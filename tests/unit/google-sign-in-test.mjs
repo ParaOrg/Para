@@ -28,7 +28,7 @@ import {
 import { startGoogleSignIn } from '../../src/features/contribute/api/google-sign-in.ts';
 import { keepOAuthReturn, oauthReturnOf } from '../../src/features/contribute/api/oauth-return.ts';
 import { setNewPassword } from '../../src/features/contribute/api/password-reset.ts';
-import { signUp } from '../../src/features/contribute/api/sign-up.ts';
+import { accountAfterFailedSignUp, signUp } from '../../src/features/contribute/api/sign-up.ts';
 
 const EMAIL = 'ana@example.com';
 const CLAIM = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -341,4 +341,12 @@ test("a reset's new password is only ever for the account its code signed in to"
     () => setNewPassword(reset),
     'needs-recent-sign-in',
   );
+});
+
+test('after a failed sign-up only its own account is asked for a name and number', () => {
+  const own = { id: ACCOUNT, email: EMAIL, hasProfile: true };
+  assert.deepEqual(accountAfterFailedSignUp(own, 'Ana@Example.com'), { ...own, hasProfile: false });
+  const other = { ...own, email: 'ben@example.com' };
+  assert.deepEqual(accountAfterFailedSignUp(other, EMAIL), other);
+  assert.equal(accountAfterFailedSignUp(null, EMAIL), null);
 });

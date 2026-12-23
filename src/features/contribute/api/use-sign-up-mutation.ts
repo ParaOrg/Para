@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { storedAccount } from './account';
 import { dropGoogleAttempt } from './google-attempt';
 import { keepPendingEmail } from './pending-sign-up';
-import { isEmailOf, signUp } from './sign-up';
+import { accountAfterFailedSignUp, signUp } from './sign-up';
 import { useSessionWriter } from './use-session-writer';
 
 /**
@@ -23,12 +23,10 @@ export function useSignUpMutation() {
       if (result.kind === 'confirm-email') keepPendingEmail(input.email);
     },
     // The account may exist even though the request failed (only the profile did): then the
-    // page moves on to finishing it, with the email already set. Another account, signed in from
-    // another tab, is shown as it is: this form's name and number are not for it.
+    // page moves on to finishing it, with the email already set.
     onError: (_error, input) => {
-      const stored = storedAccount();
-      if (!stored) return;
-      write(isEmailOf(stored, input.email) ? { ...stored, hasProfile: false } : stored);
+      const account = accountAfterFailedSignUp(storedAccount(), input.email);
+      if (account) write(account);
     },
     // Without this, TanStack pauses a mutation while the browser is offline, and the
     // button stays on "Creating account…".
