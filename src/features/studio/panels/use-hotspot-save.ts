@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 
 import { hotspotRefusal, type HotspotCheck } from './hotspot-checks';
+import { SaveCheckContext } from './save-check';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { draftRefusal, saveHotspotDraft } from '../data/draft-save';
 import type { SaveHotspotInput } from '../data/hotspot-save-input';
@@ -25,6 +26,7 @@ export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions
   // A new hotspot's id for its draft, the same on every retry (useRouteSave's newRouteId).
   const newHotspotId = useRef<string | null>(null);
   const review = useReviewMutation();
+  const checkSave = useContext(SaveCheckContext);
 
   /** Saves the form, `check` the refusal's view of it, `input` what is written, as `intent` asks. */
   async function save(
@@ -40,6 +42,7 @@ export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions
     }
     setBusy(intent);
     try {
+      await checkSave?.();
       newHotspotId.current ??= crypto.randomUUID();
       const { result, hotspotId } = await saveHotspotDraft(
         { hotspotId: check.hotspotId, hotspots: check.hotspots, ...input },

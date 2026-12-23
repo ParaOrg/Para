@@ -52,15 +52,16 @@ export function PageToasts({ locatorNote, load, mapLoad }: PageToastsProps) {
   const [slowTitle, setSlowTitle] = useState<string | null>(null);
   if (isMapSlow && slowTitle === null) setSlowTitle(slowMapTitle());
 
+  const heardNote = locatorNote?.note.isHushed ? null : locatorNote;
   const toasts = [
-    locatorNote && {
-      id: locatorNote.note.id,
-      saying: locatorNote.saying,
+    heardNote && {
+      id: heardNote.note.id,
+      saying: heardNote.saying,
       content: {
         kind: 'problem' as const,
         icon: <LocationIcon />,
-        title: locatorNote.note.title,
-        body: locatorNote.note.body,
+        title: heardNote.note.title,
+        body: heardNote.note.body,
       },
     },
     load && !isMapFailed

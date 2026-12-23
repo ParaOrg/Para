@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { titlesAlike, waysShown } from './option-words';
+import { saidOfPlan, titlesAlike, waysShown } from './option-words';
 import type { GoHerePlanned } from './use-go-here-ends';
 import { nameInWords, nearestParaPlaces } from '../model/nearest-para-places';
 import { oneRideOptions, type OneRideIndex, type OneRideOption } from '../model/one-ride-options';
@@ -42,8 +42,7 @@ export function useGoHere({ here, there, isSwapped, count }: GoHerePlanned, inde
     isWidened,
     /** With no option, the Para places nearest to the place that one ride goes to. */
     nearest,
-    /** Every other plan ends in a space: a live region whose text stays the same is not read out. */
-    aloud: `${waysAloud(options, isWidened)}${count % 2 === 1 ? '\u00a0' : ''}`,
+    aloud: saidOfPlan(waysAloud(options, isWidened), count),
     showAll: () => setIsAllShown(true),
   };
 }

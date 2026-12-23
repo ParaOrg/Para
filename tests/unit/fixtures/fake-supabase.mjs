@@ -66,11 +66,18 @@ export function fakeSupabase(answer) {
         q.filters.push(['is', col, val]);
         return builder;
       },
+      gte(col, val) {
+        q.filters.push(['gte', col, val]);
+        return builder;
+      },
       not(col, op, val) {
         q.filters.push(['not', col, op, val]);
         return builder;
       },
       order() {
+        return builder;
+      },
+      limit() {
         return builder;
       },
       range() {

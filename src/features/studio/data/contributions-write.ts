@@ -75,6 +75,10 @@ export async function recordContributionUses(uses: readonly ContributionUse[]): 
       })),
       { onConflict: 'contribution_id,kind,subject_id', ignoreDuplicates: true },
     );
+  // Its contributor withdrew their consent, or it was deleted (a foreign key with no row), after
+  // the save asked and before this.
+  if (error?.message.startsWith('ride_withdrawn') || error?.code === '23503')
+    throw new Error('the upload it came from is no longer available, so that was not recorded.');
   if (error) throw new Error(`The uploads it came from were not recorded: ${error.message}`);
 }
 

@@ -8,6 +8,8 @@ import { kilometres } from '../contribution-format';
 interface UsePartProps {
   /** The ride's line, in time order. */
   line: readonly LngLat[];
+  /** The database is being asked whether the upload may still be drawn from. */
+  isStarting: boolean;
   onUse: (part: LngLat[]) => void;
 }
 
@@ -24,7 +26,7 @@ const MIN_PART_M = 200;
  * whole. The editor sees it there and can undo. Its ends are left unnamed:
  * the upload's start and end names are the whole ride's.
  */
-export function UsePart({ line, onUse }: UsePartProps) {
+export function UsePart({ line, isStarting, onUse }: UsePartProps) {
   const id = useId();
   const totalM = lineLength(line);
   const [fromM, setFromM] = useState(0);
@@ -64,7 +66,7 @@ export function UsePart({ line, onUse }: UsePartProps) {
         <Button
           variant="secondary"
           label={`Use this part · ${kilometres(toM - fromM)}`}
-          disabled={isTooShort}
+          disabled={isTooShort || isStarting}
           onClick={() => onUse(sliceLine(line, fromM, toM))}
         />
       </div>

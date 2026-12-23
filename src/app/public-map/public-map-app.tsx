@@ -1,12 +1,7 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { Suspense, useEffect, useRef, useState } from 'react';
 
-import {
-  CommuterLocation,
-  useGazeHush,
-  type CommuterLocationHandle,
-  type LocatorNote,
-} from '@/features/locator';
+import { CommuterLocation, useGazeHush, type CommuterLocationHandle } from '@/features/locator';
 import {
   InstallPrompt,
   loadProblemToast,
@@ -49,7 +44,7 @@ import { MapTitle } from './map-title';
 import { MapViewCorner } from './map-view-corner';
 import { useIsWide } from './map-width';
 import { OpeningCredits } from './opening-credits';
-import type { PageToastsProps, SaidNote } from './page-toasts';
+import type { PageToastsProps } from './page-toasts';
 import { ResultsHeadSlot } from './results-head-slot';
 import { routesNearOf } from './routes-near-of';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
@@ -58,6 +53,7 @@ import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full
 import { TripBackButton } from './trip-back-button';
 import { tripBackRoom, tripSheet } from './trip-back-room';
 import { useCommuterWhere } from './use-commuter-where';
+import { useLocatorSaid } from './use-locator-said';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
 import type { PublicMapCredits } from './use-public-map-credits';
@@ -105,11 +101,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   const handleTryAgain = () => {
     void problems.tryAgain().then(() => setLoadTries((n) => n + 1));
   };
-  // What the locator has to say, and how many times it has said it (Locator's onNote).
-  const [locatorNote, setLocatorNote] = useState<SaidNote | null>(null);
-  const handleLocatorNote = (note: LocatorNote | null) => {
-    setLocatorNote((last) => note && { note, saying: (last?.saying ?? 0) + 1 });
-  };
+  const { locatorNote, handleLocatorNote } = useLocatorSaid();
   const [hasToasts, setHasToasts] = useState(false); // Their code: fetched with the first, kept.
   const loadToast = loadProblemToast(problems, {
     tries: loadTries,
@@ -123,8 +115,9 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   useHotspotBoxesCloseIn(map);
   const locator = useRef<CommuterLocationHandle>(null); // "Turn on location"; the ghost's flights.
   const locate = () => locator.current?.locate();
+  const look = () => locator.current?.look();
   const near = useRoutesNear(locator); // Near the commuter, or the middle in sight (IdleSheet).
-  const { where, fix, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
+  const { where, goHere, handleWhere } = useCommuterWhere(nearer.locate, near.locate);
   useOpeningCamera(map, locator, saved.directions.length > 0);
   // The dot's gaze is hushed by going back: it picks nothing (dot-gaze.ts).
   const { hush, hushedAt } = useGazeHush();
@@ -246,7 +239,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
                 saved={saved}
                 hotspots={hotspots}
                 routeCards={routeCards}
-                where={{ now: () => where.current, fix, turnOn: locate, note: locatorNote }}
+                where={{ ...goHere, turnOn: locate, look, note: locatorNote }}
                 notices={{ isUnderUpdate: update.isShown, isUnderOfflinePill }}
               />
               {/* Over the sheet, and before the update card, which opens over it. */}

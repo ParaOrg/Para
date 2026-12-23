@@ -14,8 +14,10 @@ export interface LocatorNote {
   body: string;
   /** The browser is still looking: a place may yet come, with nothing more asked. */
   isStillLooking?: boolean;
-  /** How long a tap after this note may look again: the note comes back at once, then no more. */
+  /** How long asking again after this note may look, before it is said again. */
   looksAgainMs?: number;
+  /** Asked for again by a part that says itself they are being found: no toast of it meanwhile. */
+  isHushed?: boolean;
 }
 
 export const LOCATOR_NOTE_ID = 'location';
@@ -46,15 +48,20 @@ const NO_FIX_NOTE: LocatorNote = {
   isStillLooking: true,
   looksAgainMs: FIX_WAIT_MS,
 };
+const HUSHED_NO_FIX_NOTE: LocatorNote = { ...NO_FIX_NOTE, isHushed: true };
 
 /**
  * The note for the locator's state: a note, null once a fix has come (the note is taken back),
  * or undefined while nothing has changed for it: off, or asking, when the last word stands.
  */
-export function noteFor(status: LocatorStatus, noFix: boolean): LocatorNote | null | undefined {
+export function noteFor(
+  status: LocatorStatus,
+  noFix: boolean,
+  isHushed = false,
+): LocatorNote | null | undefined {
   if (status === 'denied') return DENIED_NOTE;
   if (status === 'unavailable') return UNAVAILABLE_NOTE;
-  if (noFix) return NO_FIX_NOTE;
+  if (noFix) return isHushed ? HUSHED_NO_FIX_NOTE : NO_FIX_NOTE;
   if (status === 'on') return null;
   return undefined;
 }

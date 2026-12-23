@@ -10,7 +10,7 @@ import { cn } from '@/shared/utils/cn';
 import { StudioTopBar } from './studio-top-bar';
 
 const ACCOUNT_ARGS = {
-  email: 'villaralvorovic2@gmail.com',
+  email: 'villanueva.sam@example.com',
   routes: 39,
   hotspots: 194,
   onSignIn: fn(),
@@ -75,7 +75,7 @@ export const OsmRoutes: Story = {
 export const AccountMenuOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const button = canvas.getByRole('button', { name: 'Account, villaralvorovic2@gmail.com' });
+    const button = canvas.getByRole('button', { name: 'Account, villanueva.sam@example.com' });
     await userEvent.click(button);
     const menu = (await canvas.findByRole('menu')).getBoundingClientRect();
     const bar = canvas.getByRole('banner').getBoundingClientRect();
@@ -135,7 +135,7 @@ export const PhoneAccountMenuOpen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      canvas.getByRole('button', { name: 'Account, villaralvorovic2@gmail.com' }),
+      canvas.getByRole('button', { name: 'Account, villanueva.sam@example.com' }),
     );
     const menu = (await canvas.findByRole('menu')).getBoundingClientRect();
     const bar = canvas.getByRole('banner').getBoundingClientRect();
@@ -156,7 +156,7 @@ async function playFitsTheBar(canvasElement: HTMLElement) {
     .getByRole('button', { name: 'Studio view, Contributors' })
     .getBoundingClientRect();
   const account = canvas
-    .getByRole('button', { name: 'Account, villaralvorovic2@gmail.com' })
+    .getByRole('button', { name: 'Account, villanueva.sam@example.com' })
     .getBoundingClientRect();
   await expect(brand.left).toBeGreaterThanOrEqual(bar.left + 16);
   await expect(views.left).toBeGreaterThanOrEqual(brand.right);

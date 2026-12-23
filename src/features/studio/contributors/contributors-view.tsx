@@ -1,20 +1,14 @@
-import { useCallback, useId, useState, type ReactNode } from 'react';
+import { useCallback, useId, useState } from 'react';
 
-import { Button } from '@/design-system/primitives/button';
 import { SelectField } from '@/design-system/primitives/select-field';
 
-import { OpenedActions } from './actions/opened-actions';
-import { OpenedExtras } from './actions/opened-extras';
-import { ContributionDetails } from './contribution-details';
 import { ContributionList } from './contribution-list';
+import { ContributorsPanelBody } from './contributors-panel-body';
 import type { StudioContributorsProps } from './contributors-props';
+import { OpenedUpload } from './opened-upload';
 import { useContributionLayers } from './use-contribution-layers';
 import { useRideHighlight } from './use-ride-highlight';
-import {
-  CONTRIBUTION_LIMIT,
-  CONTRIBUTION_PERIODS,
-  type ContributionPeriod,
-} from '../data/contributions-read';
+import { CONTRIBUTION_PERIODS, type ContributionPeriod } from '../data/contributions-read';
 import { useContributionDetailQuery, useContributionsQuery } from '../data/use-contributions-query';
 
 const PANEL =
@@ -42,7 +36,11 @@ export function ContributorsView({
   const list = useContributionsQuery(days, showHidden, isSignedIn);
   const contributions = list.data?.contributions ?? [];
   const opened = contributions.find((c) => c.id === openedId) ?? null;
-  const detail = useContributionDetailQuery(opened ? opened.id : null);
+  const isWithdrawn = !!opened && opened.consentWithdrawnAt !== null;
+  const read = useContributionDetailQuery(opened && !isWithdrawn ? opened.id : null);
+  // The list may be older than this read: either one saying no is a no.
+  const isAvailable = !isWithdrawn && read.data?.isAvailable !== false;
+  const detail = isAvailable ? read.data : undefined;
   const { highlightedPiece, highlightRide, clearRideHighlight } = useRideHighlight(openedId);
   // Closed, the upload's ride highlight goes with it: reopened, it starts with none.
   const handleClose = () => {
@@ -57,7 +55,7 @@ export function ContributorsView({
     map,
     contributions,
     opened?.id ?? null,
-    detail.data ?? null,
+    detail ?? null,
     handleOpen,
     highlightedPiece,
   );
@@ -103,7 +101,7 @@ export function ContributorsView({
         {notice}
       </p>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <PanelBody
+        <ContributorsPanelBody
           isSignedIn={isSignedIn}
           onSignIn={onSignIn}
           onOpenPlayground={onOpenPlayground}
@@ -115,25 +113,17 @@ export function ContributorsView({
           days={days}
         >
           {opened ? (
-            <ContributionDetails
+            <OpenedUpload
               contribution={opened}
-              detail={detail.data}
-              isDetailLoading={detail.isPending}
-              detailError={detail.error?.message ?? null}
+              detail={detail}
+              isDetailLoading={read.isPending}
+              detailError={read.error?.message ?? null}
+              isAvailable={isAvailable}
+              showHidden={showHidden}
               onClose={handleClose}
-              actions={
-                <OpenedActions
-                  contribution={opened}
-                  detail={detail.data}
-                  isDetailLoading={detail.isPending}
-                  showHidden={showHidden}
-                  onClose={handleClose}
-                  onNotice={setNotice}
-                  onStart={onStart}
-                  onHighlightRide={highlightRide}
-                />
-              }
-              extras={<OpenedExtras contribution={opened} detail={detail.data} onStart={onStart} />}
+              onNotice={setNotice}
+              onStart={onStart}
+              onHighlightRide={highlightRide}
             />
           ) : (
             <ContributionList
@@ -142,77 +132,8 @@ export function ContributorsView({
               onOpen={handleOpen}
             />
           )}
-        </PanelBody>
+        </ContributorsPanelBody>
       </div>
     </section>
-  );
-}
-
-interface PanelBodyProps {
-  isSignedIn: boolean;
-  onSignIn: () => void;
-  onOpenPlayground: () => void;
-  isLoading: boolean;
-  error: string | null;
-  onRetry: () => void;
-  count: number;
-  isCut: boolean;
-  days: number;
-  children: ReactNode;
-}
-
-function PanelBody({
-  isSignedIn,
-  onSignIn,
-  onOpenPlayground,
-  isLoading,
-  error,
-  onRetry,
-  count,
-  isCut,
-  days,
-  children,
-}: PanelBodyProps) {
-  const body = 'flex flex-col gap-3 p-4 text-sm text-content-secondary';
-  if (!isSignedIn) {
-    return (
-      <div className={body}>
-        <p>Uploads are private: sign in as an editor to see them.</p>
-        <Button variant="primary" label="Sign in" onClick={onSignIn} />
-        <Button variant="secondary" label="Back to the Playground" onClick={onOpenPlayground} />
-      </div>
-    );
-  }
-  if (isLoading)
-    return (
-      <p className={body} aria-live="polite">
-        Reading uploads…
-      </p>
-    );
-  if (error) {
-    return (
-      <div className={body} role="alert">
-        <p>The uploads could not be read. {error}</p>
-        <Button variant="secondary" label="Try again" onClick={onRetry} />
-      </div>
-    );
-  }
-  if (count === 0) {
-    return (
-      <p className={body}>
-        No uploads in the last {days} days. Only editors see uploads; a phone's own are not shown
-        here until it has sent them.
-      </p>
-    );
-  }
-  return (
-    <>
-      <p className="px-4 pt-3 text-xs text-content-quaternary" aria-live="polite">
-        {isCut
-          ? `The newest ${CONTRIBUTION_LIMIT} uploads of the last ${days} days. Choose a shorter period to see the rest.`
-          : `${count} ${count === 1 ? 'upload' : 'uploads'} in the last ${days} days, newest first.`}
-      </p>
-      {children}
-    </>
   );
 }

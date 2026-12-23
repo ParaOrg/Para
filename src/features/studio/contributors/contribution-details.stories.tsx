@@ -7,6 +7,7 @@ import {
   STORY_DETAIL,
   STORY_DETAIL_MARKED,
   STORY_DETAIL_WALKED,
+  STORY_WITHDRAWN,
 } from './contributor-story-data';
 
 const [named, bare] = STORY_CONTRIBUTIONS;
@@ -20,6 +21,7 @@ const meta = {
     detail: STORY_DETAIL,
     isDetailLoading: false,
     detailError: null,
+    isAvailable: true,
     onClose: fn(),
   },
   decorators: [
@@ -45,6 +47,16 @@ export const TrailFailed: Story = {
 
 /** Nothing said about the ride: the fields say so. */
 export const NothingSaid: Story = { args: { contribution: bare } };
+
+/** Its contributor withdrew their consent: when, and that nothing new can be drawn from it. */
+export const Withdrawn: Story = {
+  args: { contribution: STORY_WITHDRAWN, detail: undefined, isAvailable: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/This upload is no longer available/)).toBeVisible();
+    await expect(canvas.getByText('Consent withdrawn')).toBeVisible();
+  },
+};
 
 /** Two marks: the text lists their times for screen readers, and the map shows two pins. */
 export const Marked: Story = {
