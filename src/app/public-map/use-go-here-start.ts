@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 
 import type { GoHereStart } from '@/features/routes/cards/go-here-sheet';
 import { isVague, type CommuterWhere } from '@/features/routes/model/loop-tip';
-import type { LngLat } from '@/shared/utils/geo';
 
 import type { SaidNote } from './page-toasts';
 import type { WhereCorrection, WhereFix } from './use-commuter-where';
+import type { WentAway } from './went-away';
 
 /** What the start turns on, of where the commuter is (useCommuterWhere, the locator). */
 export interface StartWhere {
@@ -15,6 +15,10 @@ export interface StartWhere {
   now: () => CommuterWhere | null;
   /** Asks for location, as the locate button does. */
   turnOn: () => void;
+  /** The same, with no toast of "No fix yet" while Go here says they are being found. */
+  look: () => void;
+  /** Whether they have been away from where Go here last had them. */
+  went: WentAway;
   /** What the locator said last of a fix it cannot get; null with nothing to say. */
   note: SaidNote | null;
 }
@@ -25,10 +29,11 @@ export interface StartWhere {
  * "Turn on location" is answered by the locator: a fix is the start, and a note (refused, or none
  * to be had) is "Pick a start instead", as the locator's own toast says why. Until then the
  * question stands, saying they are being found (`isFinding`) up to the first word of it; "No fix
- * yet" is one, and a fix may still come. Asked for again after that, the locator says it again at
- * once and then no more, so it is no answer: they are being found for as long as the browser may
- * look. The start's search asks the same way, and typing in it forgoes the answer. Each answer
- * brings the sheet back up (`raise`), for what comes next in it.
+ * yet" is one, and a fix may still come. Asked for again after that, the locator keeps its toast to
+ * itself (`isHushed`), which is no answer, and says it again once the browser has looked again; a
+ * browser that says nothing then is waited for no longer than it may look. The start's search asks
+ * the same way, and typing in it forgoes the answer. Each answer brings the sheet back up
+ * (`raise`), for what comes next in it.
  *
  * A vague fix is a start as any other is, since some phones never give a better one, and so is one
  * the phone gave before it was locked, which nothing here can tell from a new one. Either is
@@ -36,12 +41,14 @@ export interface StartWhere {
  * opened by then (`settle`): that ride is the one they are looking at. A ride's own moves are none.
  */
 export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => void) {
-  const { fix, note, now, turnOn } = where;
-  const [from, setFrom] = useState<LngLat | null>(null);
+  const { fix, note, now, look, went } = where;
+  const [start, setStart] = useState<CommuterWhere | null>(null);
+  const from = start?.at ?? null;
   const [hasAnswered, setHasAnswered] = useState(false);
-  const [replanned, setReplanned] = useState<Pick<GoHereStart, 'replans' | 'leftAt'>>({
+  const [replanned, setReplanned] = useState<Pick<GoHereStart, 'replans' | 'leftAt' | 'hasLeft'>>({
     replans: 0,
     leftAt: null,
+    hasLeft: false,
   });
   // The note standing as "Turn on location" was pressed: only one said after it is its answer.
   const [asked, setAsked] = useState<{ note: SaidNote | null; isOver?: boolean } | null>(null);
@@ -51,13 +58,12 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
     null,
   );
   const startFrom = (at: CommuterWhere | null, last: WhereCorrection | null) => {
-    setFrom(at?.at ?? null);
+    setStart(at);
     setAwaited(at && { last, isVague: isVague(at) });
   };
   const unlocated = hasAnswered ? 'search' : 'ask';
   const step: GoHereStart['step'] = from ? 'known' : unlocated;
-  const isSaidAgain = note?.note.isStillLooking === true && note.note === asked?.note?.note;
-  const hasNews = note !== null && note !== asked?.note && !isSaidAgain;
+  const hasNews = note !== null && note !== asked?.note && !note.note.isHushed;
   const isTold = asked !== null && (hasNews || asked.isOver === true);
   const isFinding = asked !== null && !isTold && !fix;
   const isRefused = isTold && hasNews && !note.note.isStillLooking;
@@ -70,9 +76,10 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
   const correction = fix?.correction ?? null;
   const isNew = awaited !== null && correction !== null && correction !== awaited.last;
   if (isOpen && isNew && (awaited.isVague || correction.isOutOfDate)) {
-    setFrom(correction.at);
+    setStart(correction);
     setAwaited(null);
   }
+  useEffect(() => went.mark(start), [went, start]);
   const waitMs = (isFinding && asked.note?.note.looksAgainMs) || null;
   useEffect(() => {
     if (waitMs === null) return;
@@ -84,6 +91,7 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
   return {
     step,
     from,
+    isSure: start !== null && !isVague(start),
     at: fix && (correction?.at ?? fix.at),
     isFinding,
     ...replanned,
@@ -101,7 +109,11 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
       startFrom(at, correction);
       forgo();
       setHasAnswered(at !== null && hasAnswered);
-      setReplanned({ replans: replanned.replans + 1, leftAt: from });
+      setReplanned({
+        replans: replanned.replans + 1,
+        leftAt: from,
+        hasLeft: went.hasLeft(),
+      });
     },
     /** A way is opened: the start stays as it is from here. */
     settle: () => setAwaited(null),
@@ -112,7 +124,7 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
       if (at) startFrom(at, correction);
       else {
         setAsked({ note });
-        turnOn();
+        look();
       }
     },
     onForgo: forgo,

@@ -74,19 +74,21 @@ export function databaseReader({ url, key }) {
     // the same geometry must not reorder the file and commit a change nobody can
     // see. (The map draws them in file order, which nothing depends on.)
     async tables() {
-      const [directionRows, hotspotRows, linkRows] = await Promise.all([
+      const [directionRows, hotspotRows, linkRows, entryRows] = await Promise.all([
         rest(
           'route_variant?select=id,route_id,direction_name,origin_terminal,destination_terminal,shape,confidence,reversed,signboards,' +
             'route:route(id,revision,signboard,route_code,long_name,mode,fare_note,head_stop_id,tail_stop_id,via,is_loop)&order=id.asc',
         ),
         rest(
-          'stop?select=id,revision,name,informal,aliases,kind,point,area,note,created_at,line&order=id.asc',
+          'stop?select=id,revision,name,informal,aliases,kind,point,area,note,created_at,line,bound&order=id.asc',
         ),
         rest(
           'route_stop?select=route_variant_id,stop_id,stop_sequence&order=route_variant_id.asc,stop_sequence.asc,stop_id.asc',
         ),
+        // A station's entrances, in the order its editor set.
+        rest('stop_entry_point?select=stop_id,position,bound,point&order=stop_id.asc,position.asc'),
       ]);
-      return { directionRows, hotspotRows, linkRows };
+      return { directionRows, hotspotRows, linkRows, entryRows };
     },
 
     // No contributor or editor-only row is readable with the key the files are

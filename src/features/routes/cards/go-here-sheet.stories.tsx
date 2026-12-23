@@ -55,6 +55,7 @@ function SheetOnMap({ page, isHidden, start, movedTo, ...rest }: SheetOnMapProps
           replans,
           from: (isReplanned && movedTo) || start.from,
           leftAt: isReplanned ? start.from : null,
+          hasLeft: isReplanned && movedTo !== undefined,
           isFinding,
           onTurnOn: () => {
             start.onTurnOn();
@@ -80,8 +81,10 @@ const startAt = (from: LngLat) => ({
   step: 'known' as const,
   from,
   at: from,
+  isSure: true,
   replans: 0,
   leftAt: null,
+  hasLeft: false,
   onPickStart: fn(),
 });
 /** FaresAfterOffline's connection. */
@@ -381,8 +384,10 @@ export const NoneAnywhere: Story = {
 const LOCATION_OFF = {
   ...NOT_LOCATED,
   from: null,
+  isSure: false,
   replans: 0,
   leftAt: null,
+  hasLeft: false,
   onTurnOn: fn(),
   onPickStart: fn(),
 };
@@ -482,6 +487,35 @@ export const ReplannedToWhereYouStarted: Story = {
     await expect(onOpenWay).toHaveBeenLastCalledWith(
       expect.objectContaining({ endName: 'where you started' }),
     );
+  },
+};
+
+/**
+ * Planned again within 200 m of where they are going, having left it: the walk that is left, never
+ * the ride they just finished. ⇅ still plans the way back.
+ */
+export const NearlyHome: Story = {
+  args: {
+    place: { name: 'Gateway Mall', at: STORY_FROM },
+    start: startAt(STORY_PLACE.at),
+  },
+  render: (args) => (
+    <SheetOnMap {...args} movedTo={[STORY_PLACE.at[0], STORY_PLACE.at[1] + 0.001]} />
+  ),
+  play: async ({ canvasElement }) => {
+    const sheet = sheetOf(canvasElement);
+    await userEvent.click(await sheet.findByRole('button', { name: /^Swap start/ }));
+    await userEvent.click(await sheet.findByRole('button', { name: /^Jeep · Cubao to Divisoria/ }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Re-plan from here' }));
+    const again = sheetOf(canvasElement);
+    await expect(await again.findByRole('heading', { name: 'You’re almost there' })).toBeVisible();
+    await expect(
+      again.getByText('Walk to where you started. About 110 m in a straight line.'),
+    ).toBeVisible();
+    await expect(again.queryAllByRole('listitem')).toHaveLength(0);
+    await expect(aloudOf(canvasElement)).toHaveTextContent('You’re almost there');
+    await userEvent.click(again.getByRole('button', { name: /^Swap start/ }));
+    await expect(again.queryByRole('heading', { name: 'You’re almost there' })).toBeNull();
   },
 };
 

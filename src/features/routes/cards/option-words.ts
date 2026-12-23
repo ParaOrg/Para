@@ -35,6 +35,13 @@ export function titlesAlike(options: readonly OneRideOption[]): ReadonlySet<stri
   return new Set(titles.filter((title, i) => titles.indexOf(title) !== i));
 }
 
+/**
+ * What a plan (the `count`th) says aloud: every other one ends in a space, as a live region whose
+ * text stays the same is not read out.
+ */
+export const saidOfPlan = (words: string, count: number): string =>
+  `${words}${count % 2 === 1 ? '\u00a0' : ''}`;
+
 /** The rows shown before "More ways": the best, as they are ranked. */
 const FIRST_SHOWN = 5;
 

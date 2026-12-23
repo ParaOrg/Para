@@ -91,13 +91,13 @@ const card = (page) => page.getByRole('dialog', { name: 'Map Style' });
 const labelsSwitch = (page) => card(page).getByRole('switch', { name: 'Location Labels' });
 
 /** The card, opened from its button unless it is open. */
-const openCard = async (page) => {
+export const openCard = async (page) => {
   if ((await card(page).count()) === 0) await page.getByTestId('basemap').click();
   await card(page).waitFor();
 };
 
 /** A design picked on the card, once its style has replaced the one before. */
-const pick = async (page, label) => {
+export const pick = async (page, label) => {
   const before = (await labelsNow(page)).ids;
   await card(page).getByRole('button', { name: label, exact: true }).click();
   return labelsWhen(page, (now) => now.ids !== before);

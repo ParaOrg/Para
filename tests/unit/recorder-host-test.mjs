@@ -139,6 +139,18 @@ connectContributions();
 /** Lets the store's answers, the lock's and React's own work through. */
 const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
+/**
+ * Waits for what a fixed pause cannot promise: a send and the check on the uploads first read
+ * their code off the disk, which takes longer than that on a busy machine.
+ */
+async function until(isSo, failure) {
+  const deadline = performance.now() + 10_000;
+  while (!isSo()) {
+    assert.ok(performance.now() < deadline, `after 10 s, ${failure}`);
+    await settled();
+  }
+}
+
 const open = new Set();
 /**
  * The page opened: its host, with Record's screen under it, which can go while the host stays. The
@@ -294,6 +306,7 @@ test('pause, resume, finish and save, with the screen away between each', async 
   assert.equal(rides()[0].status, 'saved');
   assert.equal(fixes().length, 5);
   assert.equal(await hasOpenRecording(), false, 'saved, the update may go on');
+  await until(() => rides()[0].upload?.state === 'uploaded', 'the ride was not sent');
   assert.equal(sent.length, 1, 'and it is sent, once');
   assert.equal(sent[0].recording.consent_version, 4, 'under the terms its account agreed to');
 });
@@ -356,7 +369,7 @@ test('signed in but not agreed: nothing is sent, and the account’s uploads are
   const root = createRoot({ ...container });
   const client = new QueryClient();
   await act(async () => root.render(h(QueryClientProvider, { client }, h(Probe))));
-  await settled();
+  await until(() => uploads.statusOf(saved[0]).state === 'removed', 'the upload was not checked');
   await act(async () => uploads.upload(saved[1]));
   await settled();
   assert.deepEqual(sent, [], 'not on its own, nor when asked for');

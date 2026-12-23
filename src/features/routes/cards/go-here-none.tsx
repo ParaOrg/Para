@@ -1,3 +1,4 @@
+import { GoHereMessage } from './go-here-message';
 import type { NearestPlace, PlanEnd } from '../model/nearest-para-places';
 import { distanceInWords } from '../model/walk-words';
 import { boxIcon, boxKindWords } from '../search/box-kind';
@@ -25,16 +26,11 @@ export function GoHereNone({ placeName, hereName, isFromPlace, nearest, onPlan }
     : `from ${hereName} to ${placeName}`;
   return (
     <>
-      <div className="flex flex-col gap-1.5 px-4 py-3">
-        <h3 className="text-base-lower font-semibold text-text-primary">
-          No one-ride way there yet
-        </h3>
-        <p className="text-sm/5 wrap-break-word text-text-secondary">
-          Para has no single ride {ride} within 1 km of both ends.
-          {nearest.length > 0 &&
-            ` These Para places are nearest to it; tap one to plan ${isFromPlace ? 'from' : 'to'} it instead.`}
-        </p>
-      </div>
+      <GoHereMessage title="No one-ride way there yet">
+        Para has no single ride {ride} within 1 km of both ends.
+        {nearest.length > 0 &&
+          ` These Para places are nearest to it; tap one to plan ${isFromPlace ? 'from' : 'to'} it instead.`}
+      </GoHereMessage>
       {nearest.length > 0 && (
         <>
           <h3 className="px-4 pt-3 pb-1 text-xs/4 font-semibold wrap-break-word text-text-secondary">
