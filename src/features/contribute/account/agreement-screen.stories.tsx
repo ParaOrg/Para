@@ -4,6 +4,8 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { AgreementChoices } from './agreement-choices';
 import { AgreementScreen } from './agreement-screen';
+import type { HeldChoice } from './use-held-choices';
+import { AccountError } from '../api/account-problem';
 import { waitForHeadingFocus } from '../common/heading-focus-play';
 import type { ConsentFacts } from '../consent/consent-facts';
 import { CONSENT_TEXT } from '../consent/consent-words';
@@ -22,6 +24,16 @@ const AGREED: ConsentFacts = {
 };
 const WITHDRAWN: ConsentFacts = { state: 'withdrawn', at: DAY };
 
+const held = (isOn: boolean, more: Partial<HeldChoice> = {}): HeldChoice => ({
+  isOn,
+  error: null,
+  isSaved: false,
+  isChecking: false,
+  isUnconfirmed: false,
+  change: fn(),
+  ...more,
+});
+
 const meta = {
   title: 'Features/Contribute/AgreementScreen',
   component: AgreementScreen,
@@ -31,10 +43,9 @@ const meta = {
     isAsking: false,
     choices: (
       <AgreementChoices
-        choices={{ maySell: true, mayTrain: false }}
-        error={null}
-        isSaved={false}
-        onChange={fn()}
+        choices={{ maySell: held(true), mayTrain: held(false) }}
+        isAsking={false}
+        onCheckAgain={fn()}
       />
     ),
     isBusy: false,
@@ -60,11 +71,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The question's own button: the one that opened it, inert under it, has the same words. */
-async function confirmWithdrawal(canvasElement: HTMLElement) {
+async function confirmWithdrawal(
+  canvasElement: HTMLElement,
+  answer: string = WITHDRAW_QUESTION.confirm,
+) {
   const question = within(canvasElement).getByRole('alertdialog', {
     name: WITHDRAW_QUESTION.title,
   });
-  await userEvent.click(within(question).getByRole('button', { name: WITHDRAW_QUESTION.confirm }));
+  await userEvent.click(within(question).getByRole('button', { name: answer }));
 }
 
 /** Agreed (Figma 5425:3632), with the two choices, and the text to read again in place. */
@@ -79,7 +93,10 @@ export const Agreed: Story = {
   },
 };
 
-/** The question (Figma 5425:3676): focus on the safe answer, the box empty, and back to the button. */
+/**
+ * The question (Figma 5425:3676): focus on the safe answer, the box empty, and back to the button.
+ * Ticked, the red answer says that the rides go too.
+ */
 export const Withdraws: Story = {
   play: async ({ canvasElement, args }) => {
     await waitForHeadingFocus(canvasElement);
@@ -95,7 +112,8 @@ export const Withdraws: Story = {
     const tick = canvas.getByRole('checkbox', { name: WITHDRAW_QUESTION.deleteRides });
     await expect(tick).not.toBeChecked();
     await userEvent.click(tick);
-    await confirmWithdrawal(canvasElement);
+    await expect(question.queryByRole('button', { name: WITHDRAW_QUESTION.confirm })).toBeNull();
+    await confirmWithdrawal(canvasElement, WITHDRAW_QUESTION.confirmWithRides);
     await expect(args.onWithdraw).toHaveBeenCalledWith(true);
   },
 };
@@ -162,16 +180,70 @@ export const NoAnswer: Story = {
   },
 };
 
-/** A choice Para did not take: the ticks are as they were, and the line says why. */
+/** A choice Para did not take: the box is as it was, and the line under it says why. */
 export const ChoiceNotSaved: Story = {
   args: {
     choices: (
       <AgreementChoices
-        choices={{ maySell: true, mayTrain: false }}
-        error={CONSENT_CHANGE_PROBLEMS['no-answer']}
-        isSaved={false}
-        onChange={fn()}
+        choices={{
+          maySell: held(true, { error: new AccountError('offline', 'No answer.') }),
+          mayTrain: held(false),
+        }}
+        isAsking={false}
+        onCheckAgain={fn()}
       />
     ),
+  },
+};
+
+const boxOf = (canvasElement: HTMLElement) =>
+  within(canvasElement).getByRole('checkbox', { name: CONSENT_TEXT.choices.maySell });
+
+/** No answer came, and Para is being asked what it has: the box as tapped, and closed to a tap. */
+export const ChoiceChecking: Story = {
+  args: {
+    choices: (
+      <AgreementChoices
+        choices={{ maySell: held(false, { isChecking: true }), mayTrain: held(false) }}
+        isAsking
+        onCheckAgain={fn()}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await waitForHeadingFocus(canvasElement);
+    const box = boxOf(canvasElement);
+    await userEvent.click(box);
+    await expect(box).toHaveAttribute('aria-disabled', 'true');
+    await expect(box).toHaveFocus();
+    await expect(box).toHaveAccessibleDescription(AGREEMENT_WORDS.checking);
+    await expect(within(canvasElement).queryByRole('alert')).toBeNull();
+  },
+};
+
+/** Para could not be asked either: the box as Para last had it, and Check again, which sends no choice. */
+export const ChoiceUnconfirmed: Story = {
+  render: function Render(args) {
+    const [isUnconfirmed, setIsUnconfirmed] = useState(true);
+    return (
+      <AgreementScreen
+        {...args}
+        choices={
+          <AgreementChoices
+            choices={{ maySell: held(true, { isUnconfirmed }), mayTrain: held(false) }}
+            isAsking={false}
+            onCheckAgain={() => setIsUnconfirmed(false)}
+          />
+        }
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await waitForHeadingFocus(canvasElement);
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('alert')).toHaveTextContent(AGREEMENT_WORDS.unconfirmed);
+    await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.checkAgain }));
+    // The button goes once it is known, and leaves the focus on the box it was about.
+    await waitFor(() => expect(boxOf(canvasElement)).toHaveFocus());
   },
 };

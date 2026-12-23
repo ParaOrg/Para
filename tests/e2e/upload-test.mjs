@@ -994,6 +994,12 @@ const retryButton = (page, name) =>
       (await page.evaluate(() => document.activeElement?.textContent)) === 'Withdraw my consent',
   );
   await button('Withdraw my consent').click();
+  await question.getByRole('checkbox').check();
+  const isTickNamed = await question
+    .getByRole('button', { name: 'Withdraw and delete my rides', exact: true })
+    .isVisible();
+  await question.getByRole('checkbox').uncheck();
+  check('  the button says so when the rides are to be deleted too', isTickNamed);
   fake.next.consentChange = 'offline';
   await question.getByRole('button', { name: 'Withdraw my consent' }).click();
   await question.getByRole('alert').waitFor();

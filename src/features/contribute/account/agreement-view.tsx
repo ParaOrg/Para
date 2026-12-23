@@ -19,15 +19,20 @@ interface AgreementViewProps {
   onBack: () => void;
 }
 
+interface SavedChoicesProps {
+  accountId: string;
+  agreement: AccountAgreement;
+  /** What Para last said, or the phone's own copy. */
+  standing: ConsentChoices;
+}
+
 /** The two free choices with their data. */
-function SavedChoices({ accountId, standing }: { accountId: string; standing: ConsentChoices }) {
-  const { choices, error, isSaved, change } = useHeldChoices(accountId, standing);
+function SavedChoices({ accountId, agreement, standing }: SavedChoicesProps) {
   return (
     <AgreementChoices
-      choices={choices}
-      error={consentChangeMessage(error)}
-      isSaved={isSaved}
-      onChange={change}
+      choices={useHeldChoices(accountId, standing, agreement)}
+      isAsking={agreement.isAsking}
+      onCheckAgain={agreement.askAgain}
     />
   );
 }
@@ -49,7 +54,9 @@ export function AgreementView({
       facts={facts}
       isAsking={agreement.isAsking}
       choices={
-        facts.state === 'agreed' && <SavedChoices accountId={accountId} standing={facts.choices} />
+        facts.state === 'agreed' && (
+          <SavedChoices accountId={accountId} agreement={agreement} standing={facts.choices} />
+        )
       }
       isBusy={withdrawal.isPending || deletion.isPending}
       error={consentChangeMessage(withdrawal.error ?? deletion.error)}
