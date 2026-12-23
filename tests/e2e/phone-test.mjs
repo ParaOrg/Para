@@ -24,15 +24,15 @@
 // trip card a lone route opens (the owner's TimelineRouteDetailCard, 2026-09-29) —
 // its ends and every stop,
 // ⇅ turning it round keeping its
-// colour, leaving it listing the routes sharing an end only where another runs its way; the
+// colour, a stray tap leaving it as it is and its back button closing it to the map; the
 // route list where two routes share a road ("N Routes", a card per place), the trip a
-// row opens in its card's colour and the empty map tapped back to the list, every card at rest; a tap
+// row opens in its card's colour and its back button to the list, every card at rest; a tap
 // just outside a hotspot, and the bottom sheet on a hotspot's card — tap and
 // drag the handle, Middle → Max → Low → Middle → Low → gone (in a build with
 // VITE_HOTSPOT_TAPS; without, a tap there opens no place's card); a trip opened
 // by a tap on its own line (no ?r= link since the owner took trip links out,
-// 2026-10-03), the view it frames, and leaving it listing the routes sharing an
-// end with its own; the fine-pointer desktop control (±5 px, no zoom
+// 2026-10-03), the view it frames, and leaving it back to the map, with no list of the routes
+// sharing an end; the fine-pointer desktop control (±5 px, no zoom
 // buttons for a mouse either since 2026-09-29, attribution bottom right,
 // the pointer a hand over a line); a first tap at the opening view
 // compiling no GL program, and asking the map what it landed on once
@@ -46,6 +46,7 @@ import {
   mapIdle,
   nodeFetch,
   takeHeldReload,
+  tripBack,
   until,
   waitForSource,
 } from './lib/harness.mjs';
@@ -1540,10 +1541,10 @@ const turnedIds = new Set(
 /** The `back` a list holds to show direction `d`. */
 const listBack = (d) => turnedIds.has(d.id);
 /**
- * What a trip on direction `id` lists behind its ‹ when it was opened on its
- * own (the owner's ask, 2026-09-29): the directions, drawn and the same way
- * round on a list, of its route and of every route sharing its head or its
- * tail — its own included. The trip has ‹ when that is more than itself.
+ * The directions, drawn and the same way round on a list, of direction `id`'s
+ * route and of every route sharing its head or its tail, its own included:
+ * what the studio's trip opened on its own goes back to, and the public map's
+ * never does.
  */
 const fanOf = (id) => {
   const v = fileDirections.find((d) => d.id === id);
@@ -3147,12 +3148,13 @@ const dragSheetTo = async (target) => {
   return (await sheetState()) === target;
 };
 /**
- * A trip, or the route list, left as a commuter leaves it, with no ‹ or ✕ (the owner, 2026-11-21):
- * a finger on the empty map above its sheet; at full height, where no map shows, the phone's Back.
- * Whether `done()` came true within 3 s.
+ * A trip, or the route list, left as a commuter leaves it: a trip by its back button, in reach at
+ * every height; the list, which has none, by a finger on the empty map above its sheet, or, at full
+ * height, where no map shows, by the phone's Back. Whether `done()` came true within 3 s.
  */
 const leaveTrip = async (done) => {
   await cardsSettled(page);
+  if (await buttonTap(tripBack(page), done)) return (await until(done, Boolean, 3000)) === true;
   const at = await emptyMapPoint(page);
   if (at) await mapTap(at.x, at.y);
   else await page.goBack();
@@ -3163,8 +3165,8 @@ const closeCard = async () => {
   if (isTouchOnly) {
     // A phone touched by finger alone: by finger, never a mouse's click or Escape. Cards stack (a
     // trip over the place it was opened from, which shows ‹ in place of ✕): a place's card is left
-    // by its ✕ or its ‹ (a search's, by the ✕ back to its results), a trip and the route list, which have neither (the owner, 2026-11-21), by
-    // the empty map (leaveTrip), in turn, as a person does, until none is open.
+    // by its ✕ or its ‹ (a search's, by the ✕ back to its results), a trip by its back button and
+    // the route list by the empty map (leaveTrip), in turn, as a person does, until none is open.
     const leave = page
       .locator('[data-testid="card"]:not([hidden])')
       .getByRole('button', { name: /^(Close|Back|Back to Results)$/ })
@@ -3652,8 +3654,9 @@ if (runsPart(1)) {
       sameCamera(camBeforeLineTap, camAfterLineTap) && isOfferedAtOpen,
       JSON.stringify({ camBeforeLineTap, camAfterLineTap, isOfferedAtOpen }),
     );
-    // A route's line tapped takes its card to the middle (TRIP_OPENS_AT, 45% of the map) from
-    // wherever the sheet stood: lowered to Low and the line tapped again, it rises there.
+    // A route's line tapped takes its card to the middle (TRIP_OPENS_AT, 45% of the map). From then
+    // the map takes no tap till the trip is left: lowered to Low, the line tapped again moves
+    // nothing, and a pull down from Low stops there too.
     const middleOf = async () => {
       const share = await tripMiddle();
       return card()
@@ -3664,16 +3667,17 @@ if (runsPart(1)) {
     const isLowered = await handleTo('low');
     await mapTap(tx, ty);
     await cardsSettled(page);
-    const shownAfterTap = (await card().count()) ? await shownOf(card()) : null;
+    const afterTap = await sheetState();
+    await dragSheet(120);
+    const afterPull = await sheetState();
     const middle = await middleOf();
     check(
-      '  it opens at the middle, and lowered, a tap on its line takes it back up there',
-      Math.abs(shownAtOpen - middle) <= 4 &&
-        isLowered &&
-        shownAfterTap !== null &&
-        Math.abs(shownAfterTap - middle) <= 4,
-      `opened at ${shownAtOpen} px, lowered ${isLowered}, after the tap ${shownAfterTap} px; the middle ${middle} px`,
+      '  it opens at the middle, and lowered, neither a tap on its line nor a pull down moves it off Low',
+      Math.abs(shownAtOpen - middle) <= 4 && isLowered && afterTap === 'low' && afterPull === 'low',
+      `opened at ${shownAtOpen} px, the middle ${middle} px; lowered ${isLowered}, after the tap ${afterTap}, after the pull ${afterPull}`,
     );
+    // Back at the middle, for what is framed above it. A drag takes hold DRAG_PX (24) in.
+    await dragSheet((await shownOf(card())) - middle - 24);
 
     if (isOfferedAtOpen) await buttonTap(overview, async () => !(await overview.isVisible()));
     await page
@@ -3719,9 +3723,6 @@ if (runsPart(1)) {
       lit.length === 1 && sameRoute.includes(lit[0]),
       JSON.stringify(lit),
     );
-    // No list is behind it: leaving it lists the routes sharing an end only where another is
-    // drawn its way round (the owner's ask, 2026-09-29); checked as it is left, below.
-    const fanned = fanOf(lit[0]).length > 1;
     const looks = await paintNow(page);
     const openColour = (await trip().count())
       ? await trip().first().getAttribute('data-livery')
@@ -3898,7 +3899,7 @@ if (runsPart(1)) {
     }
 
     const trip2 = await tripChecks();
-    // The ⓘ keeps its corner with a card open: it no longer rides over the sheet.
+    // The trip's back button takes the map's top-left corner, and the ⓘ stands 12 right of its 48.
     if (['free', 'low'].includes(await sheetState())) {
       await cardsSettled(page);
       const corner = await page.evaluate(() => {
@@ -3908,14 +3909,13 @@ if (runsPart(1)) {
         return info ? { x: Math.round(info.left), y: Math.round(info.top) } : null;
       });
       check(
-        "  with a card open the map's ⓘ stays in the top-left corner, 16 in and 24 down",
-        corner !== null && Math.abs(corner.x - 16) < 2 && Math.abs(corner.y - 24) < 2,
+        "  with a trip open the map's ⓘ stands right of the back button, 76 in and 24 down",
+        corner !== null && Math.abs(corner.x - 76) < 2 && Math.abs(corner.y - 24) < 2,
         JSON.stringify(corner),
       );
 
-      // The ⓘ is the licences' credit, MapLibre's corner gone. At full height no map shows and the
-      // card fills its corner: it is hidden, not drawn and out of the keyboard's way (the owner,
-      // 2026-11-22); held part way up, with map showing, it is back in its corner, reachable.
+      // The ⓘ is the licences' credit, MapLibre's corner gone, and the back button the way out: a
+      // trip at full height leaves both a strip of map, the sheet's top 12 under the button.
       const infoReachable = () =>
         page.evaluate(() => {
           const info = document.querySelector('button[aria-label="Map data sources"]');
@@ -3926,20 +3926,26 @@ if (runsPart(1)) {
         });
       const before = await sheetState();
       const atFull = (await handleTo('full'))
-        ? await page.evaluate(() => {
-            const info = document.querySelector('button[aria-label="Map data sources"]');
-            return info
-              ? { drawn: info.checkVisibility(), box: info.getClientRects().length }
-              : null;
-          })
+        ? {
+            info: await infoReachable(),
+            ...(await page.evaluate(() => {
+              const boxOf = (id) =>
+                document
+                  .querySelector(`[data-testid="${id}"]:not([hidden])`)
+                  .getBoundingClientRect();
+              return {
+                gap: Math.round(boxOf('card').top - boxOf('trip-back').bottom),
+                sheetTop: Math.round(boxOf('card').top),
+              };
+            })),
+          }
         : null;
       check(
-        "  with the card at full height, the map's ⓘ is hidden: not drawn, not focusable",
-        atFull !== null && !atFull.drawn && atFull.box === 0,
+        '  with the trip at full height, the ⓘ and the back button stand over its strip of map, 84 tall',
+        atFull !== null && atFull.info?.isOnTop && atFull.gap === 12 && atFull.sheetTop === 84,
         JSON.stringify(atFull),
       );
-      // The scale bar stands 4 under the ⓘ's place (16 in, its top 56 down: the ⓘ's 24 and 28),
-      // under every card and sheet: at full height, the card filling the screen covers it.
+      // The scale bar stands 4 under the ⓘ (its top 56 down: the ⓘ's 24 and 28), over the strip too.
       const scaleAtFull = await page.evaluate(() => {
         const scale = document.querySelector('.maplibregl-ctrl-scale');
         const box = scale?.getBoundingClientRect();
@@ -3952,11 +3958,11 @@ if (runsPart(1)) {
         };
       });
       check(
-        "  the scale bar stands under the ⓘ's place, 16 in and 56 down, under the full card",
+        '  the scale bar stands under the ⓘ, 76 in and 56 down, in the strip of map',
         scaleAtFull !== null &&
-          Math.abs(scaleAtFull.x - 16) < 2 &&
+          Math.abs(scaleAtFull.x - 76) < 2 &&
           Math.abs(scaleAtFull.y - 56) < 2 &&
-          !scaleAtFull.isOnTop,
+          scaleAtFull.isOnTop,
         JSON.stringify(scaleAtFull),
       );
       await toRaised();
@@ -3979,23 +3985,20 @@ if (runsPart(1)) {
         await cardsSettled(page);
       }
       check(
-        "  with the card held part way up, the map's ⓘ is back in its corner, reachable",
+        "  with the card held part way up, the map's ⓘ is still reachable",
         midway?.isOnTop === true,
         JSON.stringify(midway),
       );
       if (before) await handleTo(before);
     }
 
-    // Left by the empty map, as it has no ‹ or ✕ (the owner, 2026-11-21): where another route
-    // sharing an end runs its way, to their list; else it closes.
+    // Left by its back button: opened from its line, it goes back to the map, no list with it.
     const isListUp = async () =>
       (await page.locator('[data-testid="chooser"]:not([hidden])').count()) > 0;
     const left = await leaveTrip(async () => (await trip().count()) === 0);
     check(
-      fanned
-        ? '  another route sharing an end runs its way, so leaving it lists them'
-        : '  no other route sharing an end runs its way, so leaving it closes it',
-      left && (await isListUp()) === fanned,
+      '  its back button closes it to the plain map, no list opened',
+      left && !(await isListUp()),
       `left ${left}; list ${await isListUp()}`,
     );
     // Negative control: 40 px out is twice as far as the box reaches — but only
@@ -4494,7 +4497,7 @@ if (runsPart(3)) {
       const again = (await listShown()) ? await chooser.first().innerText() : '';
       const litBack = (await litIds(page)) ?? [];
       check(
-        '  the empty map tapped on the trip goes back to the list at rest, every route it lists lit',
+        '  the back button on the trip goes back to the list at rest, every route it lists lit',
         again === chooserText &&
           (await card().count()) === 0 &&
           !(await isPicked()) &&
@@ -4606,7 +4609,6 @@ if (runsPart(3)) {
           ) <= 2,
         `list at full ${listAtFull}, ${listTopPx} px; trip ${tripPx} px, ${await sheetState()}`,
       );
-      // No map, or little, shows to tap: the phone's Back leaves it (leaveTrip).
       await leaveTrip(listShown);
       const listBackPx = (await chooser.count()) ? await shownOf(chooser) : null;
       check(
@@ -5764,16 +5766,12 @@ if (runsPart(1)) {
         `focus on the map: ${focusOn}`,
       );
 
-      // Opened on its own, no list is behind the trip: leaving it lists the routes sharing an end
-      // only where another is drawn its way round (the owner's ask, 2026-09-29).
-      const fannedR = fanOf(r.id).length > 1;
+      // Opened on its own, no list is behind the trip, and leaving it opens none.
       const leftR = await leaveTrip(async () => (await trip().count()) === 0);
       const listedR = (await page.locator('[data-testid="chooser"]:not([hidden])').count()) > 0;
       check(
-        fannedR
-          ? '  opened on its own, leaving the trip lists the routes sharing an end'
-          : '  opened on its own, leaving the trip closes it: no other route sharing an end runs its way',
-        leftR && listedR === fannedR,
+        '  opened on its own, leaving the trip closes it to the map, no list opened',
+        leftR && !listedR,
         `left ${leftR}; list ${listedR}`,
       );
     }
@@ -5813,13 +5811,11 @@ if (runsPart(1)) {
   }
 }
 
-// ------------------------------------------ 5b. ‹ on a trip opened on its own
-// A trip opened by a tap on its own line has no list behind it. Where other routes sharing
-// its head or its tail are drawn its way round, ‹ lists them the way the trip
-// goes, as a tap where they all run would: Tala → Novaliches ‹ to Tala's
-// card, "1 Route", Novaliches and SM Fairview (the owner's ask, 2026-09-29).
-// A drawn direction (a slot has no line to tap, and its fan would leave it
-// out), one a tap can open alone: the first of up to ten that does.
+// ------------------------------------------ 5b. leaving a trip opened on its own
+// A trip opened by a tap on its own line has no card behind it. Other routes sharing its head or its
+// tail may run its way round, and none of that is what the commuter asked for: a stray tap on the
+// map leaves the trip as it is, and its back button closes it to the plain map, with no list. A
+// drawn direction with such routes, one a tap can open alone: the first of up to ten that does.
 if (runsPart(2)) {
   // Drawn at rest, so a tap on its own line opens it, not its way back on the same road.
   const fannedCandidates = fileDirections.filter(
@@ -5834,7 +5830,7 @@ if (runsPart(2)) {
     }
   if (!fannedOne) {
     skip(
-      'a trip opened on its own, left by the empty map, lists the routes sharing an end',
+      'a trip opened on its own, left by its back button, closes to the map: no list of the routes sharing an end',
       !published
         ? 'the published map could not be read'
         : fannedCandidates.length
@@ -5842,75 +5838,28 @@ if (runsPart(2)) {
           : 'no two routes sharing an end are drawn the same way round today',
     );
   } else {
-    const fan = fanOf(fannedOne.id);
     // The trip opens once its line is read: on a slow runner, after the map.
     await trip()
       .first()
       .waitFor({ state: 'visible', timeout: 10000 })
       .catch(() => {});
+    await cardsSettled(page);
     const opened = await tripLabel();
-    const openedColour = (await trip().count())
-      ? await trip().first().getAttribute('data-livery')
-      : null;
-    const chooser = page.locator('[data-testid="chooser"]');
-    const listShown = async () =>
-      (await chooser.count()) > 0 && (await chooser.first().isVisible());
-    const tapped = await leaveTrip(listShown);
+    const listed = () => page.locator('[data-testid="chooser"]').count();
+    const empty = await emptyMapPoint(page);
+    if (empty) await mapTap(empty.x, empty.y);
+    await cardsSettled(page);
     check(
-      `a trip opened on its own, "${opened}", left by the empty map, lists the routes sharing an end`,
-      tapped && (await listShown()) && (await trip().count()) === 0,
-      `list shown ${await listShown()}, trip ${await trip().count()}`,
+      `a trip opened on its own, "${opened}", stays open when the empty map is tapped`,
+      !!empty && (await tripLabel()) === opened && (await listed()) === 0,
+      `tapped ${JSON.stringify(empty)}; "${await tripLabel()}"; list ${await listed()}`,
     );
-    if (await listShown()) {
-      // As many cards as the app groups the fan into, the way the trip went (departures.ts
-      // routeCards: a place and livery each, so a jeep and an e-jeep from one place are two,
-      // and a rail line's bounds and a loop apart). A row for each direction.
-      const ends = fan.map((d) => (d.name ?? '').split(' → '));
-      const cards = await page.evaluate(
-        ({ directions, back }) =>
-          Promise.all([
-            import('/src/features/routes/model/departures.ts'),
-            import('/src/features/routes/model/compass-way.ts'),
-          ]).then(
-            ([{ routeCards }, { compassWay }]) =>
-              routeCards(directions, back, 'way-round', compassWay(null)).length,
-          ),
-        { directions: fan, back: listBack(fannedOne) },
-      );
-      const title = `${cards} ${cards === 1 ? 'Route' : 'Routes'}`;
-      const named = await chooser.first().getAttribute('aria-label');
-      check(`  named "${title}", a card per place and livery`, named === title, String(named));
-      const items = chooser.locator('button[data-testid="chooser-item"]');
-      const rows = [];
-      for (let i = 0; i < (await items.count()); i++)
-        rows.push((await items.nth(i).innerText()).trim());
-      check(
-        "  a row for each, where it goes, the trip's own among them",
-        rows.length === fan.length && ends.every(([, to = '']) => rows.some((t) => t.includes(to))),
-        rows.join(' | '),
-      );
-      const lit = ((await litIds(page)) ?? []).sort();
-      check(
-        '  and lit, as a tap where they all run would light them',
-        JSON.stringify(lit) === JSON.stringify(fan.map((d) => d.id).sort()),
-        JSON.stringify(lit),
-      );
-      // One card: it wears the colour the trip wore — the list
-      // leads with the trip's route (sharingAnEnd), a card wears its first
-      // row's route's colour (liveries.ts), and the trip's route was drawn as
-      // it opened.
-      if (cards === 1) {
-        const listColour = await chooser
-          .locator('[data-livery]')
-          .first()
-          .getAttribute('data-livery');
-        check(
-          "  its card wears the trip's colour",
-          !!openedColour && listColour === openedColour,
-          `trip ${openedColour}, card ${listColour}`,
-        );
-      }
-    }
+    const left = await leaveTrip(async () => (await trip().count()) === 0);
+    check(
+      `a trip opened on its own, "${opened}", left by its back button, closes to the map: no list of the ${fanOf(fannedOne.id).length} directions sharing an end`,
+      left && (await listed()) === 0,
+      `left ${left}; list ${await listed()}`,
+    );
     await closeCard();
   }
 

@@ -190,8 +190,8 @@ const pickedAsDrawn: Story['play'] = async (ctx) => {
 
 /**
  * On a phone, Figma's frame (3778:3183, Variant2): Tala → Novaliches, its Distance and Expected
- * fare, then every stop. No bar, no ‹ and no ✕ (4831:51289); Escape, as a
- * tap on the empty map does there, takes it away (`onClose`).
+ * fare, then every stop. No bar, no ‹ and no ✕ (4831:51289); Escape takes it away (`onClose`), as
+ * the public map's back button over the map does (TripBackButton).
  */
 export const Default: Story = {
   play: async ({ args, canvasElement }) => {

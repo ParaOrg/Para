@@ -13,13 +13,16 @@
 // its own closes on Back and the page stays; Back again leaves. A trip opened
 // from a place's card steps back to the card, the card closes on the next
 // Back, and the one after leaves (in a build with VITE_HOTSPOT_TAPS, where a
-// box opens its card). The same from the route list. A card closed
-// by its own ✕ leaves no Back behind it. The address never changes. And on an Android phone,
+// box opens its card). The same from the route list. The trip's own back button goes where Back
+// does and leaves no Back behind it, and a tap on the map while a trip is open, wherever it lands,
+// changes neither the trip nor what it goes back to. A place opened over a trip by its End's name
+// gives the trip back however its card is closed, and a route opened on that card goes back to the
+// card first. The address never changes. And on an Android phone,
 // the install prompt waits for the commuter: none while they type, hold a finger down or have a
 // card open, and once let go, none before the page has been left alone a moment.
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
-import { BASE, bareStyle, emptyMapPoint, harness } from './lib/harness.mjs';
+import { BASE, bareStyle, emptyMapPoint, harness, tripBack } from './lib/harness.mjs';
 
 const NO_TILES = !!process.env.PARA_NO_TILES;
 const { check, tally } = harness();
@@ -83,7 +86,8 @@ const box = ({ id, name, at }) => {
   };
 };
 
-const loop = (id, signboard, line) => ({
+const loop = (id, signboard, line, places = PLACES) => ({
+  places,
   variant: {
     id,
     route_id: `${id}-route`,
@@ -112,15 +116,58 @@ const loop = (id, signboard, line) => ({
 });
 const IKOT = loop('back-ikot', 'UP – Ikot', RING);
 const TOKI = loop('back-toki', 'UP – Toki', [...RING].reverse());
+// A route of its own, off the block to the east: what a tap may land on while another's trip is open.
+const ELSEWHERE_X = 121.0795;
+const ELSEWHERE = loop(
+  'back-elsewhere',
+  'Katipunan – Ikot',
+  [
+    [ELSEWHERE_X, 14.65],
+    [ELSEWHERE_X, 14.658],
+    [121.084, 14.658],
+    [121.084, 14.65],
+    [ELSEWHERE_X, 14.65],
+  ],
+  [],
+);
 
-/** The made-up map: these loops and the two boxes, each loop linked to both. */
+// A route of two ends on the block's west and north roads, Palma Hall to Sunken Garden, both ways:
+// its ends' names on the map open their places.
+const [, GARDEN] = PLACES;
+const DIRECT_LINE = [PALMA.at, RING[1], GARDEN.at];
+const directWay = (id, name, isReversed) => {
+  const line = isReversed ? DIRECT_LINE.toReversed() : DIRECT_LINE;
+  const way = loop(id, name, line, isReversed ? PLACES.toReversed() : PLACES);
+  way.variant.route_id = 'back-direct-route';
+  way.variant.reversed = isReversed;
+  way.variant.route = {
+    ...way.variant.route,
+    id: 'back-direct-route',
+    signboard: null,
+    name: 'Palma Hall – Sunken Garden',
+    head_stop_id: PALMA.id,
+    tail_stop_id: GARDEN.id,
+    is_loop: false,
+  };
+  return way;
+};
+const DIRECT = [
+  directWay('back-direct', 'Palma Hall → Sunken Garden', false),
+  directWay('back-direct-return', 'Sunken Garden → Palma Hall', true),
+];
+
+/** The made-up map: these loops and the two boxes, each loop linked to its own. */
 const fixtureOf = (loops) => ({
   ...published,
   schema: SCHEMA,
   variants: loops.map((l) => l.variant),
   stops: PLACES.map(box),
   links: loops.flatMap((l) =>
-    PLACES.map((p, i) => ({ route_variant_id: l.variant.id, stop_id: p.id, stop_sequence: i + 1 })),
+    l.places.map((p, i) => ({
+      route_variant_id: l.variant.id,
+      stop_id: p.id,
+      stop_sequence: i + 1,
+    })),
   ),
 });
 
@@ -201,6 +248,38 @@ const tapBox = async (page, place) => {
 };
 
 const TRIP = '[data-testid="trip"]';
+/** What the open trip is and where its sheet stands; null with none. */
+const tripNow = (page) =>
+  page.evaluate((sel) => {
+    const card = document.querySelector(sel)?.closest('[data-testid="card"]:not([hidden])');
+    return card ? `${card.getAttribute('aria-label')} at ${card.getAttribute('data-snap')}` : null;
+  }, TRIP);
+/**
+ * Fingers on the map where an open trip must take none: its own line, another route's hidden line
+ * and the empty map. What each left of the trip, a tap that met something other than the map said
+ * so.
+ */
+const strayTaps = async (page) => {
+  const spots = {
+    'its own line': await screenOf(page, [121.078, 14.6535]),
+    "another route's place": await screenOf(page, [ELSEWHERE_X, 14.6555]),
+    'the empty map': await emptyMapPoint(page),
+  };
+  const after = {};
+  for (const [name, at] of Object.entries(spots)) {
+    const isOnMap =
+      !!at &&
+      (await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y) === window.__map.getCanvas(),
+        at,
+      ));
+    if (isOnMap) await page.touchscreen.tap(at.x, at.y);
+    await page.waitForTimeout(500);
+    after[name] = isOnMap ? await tripNow(page) : 'the map not under the finger';
+  }
+  return after;
+};
+
 const PLACE = '[data-testid="card"]:not([hidden]) [data-testid="card-place"]';
 const LIST = '[data-testid="chooser"]:not([hidden])';
 const shown = (page, selector) => page.locator(selector).count();
@@ -310,18 +389,97 @@ const back = async (page) => {
   await context.close();
 }
 
-// ------------------------------------- 4. a card closed by the page, not by Back
+// ---------------------------- 4. the trip's own back button, and taps that are not it
+// 4a. Opened from the route list: stray taps, the button to the list, and Back to the same place.
 {
-  const { context, page, errors } = await phone([IKOT]);
+  const { context, page, errors } = await phone([IKOT, TOKI, ELSEWHERE]);
+  await tapLine(page);
+  await page.locator(LIST).waitFor({ timeout: 15000 });
+  await raise(page, LIST);
+  const listed = await page.locator(LIST).innerText();
+  const openRow = async () => {
+    await page.locator('button[data-testid="chooser-item"]').first().tap();
+    await page.locator(TRIP).waitFor({ timeout: 15000 });
+    await page.waitForTimeout(600);
+  };
+  await openRow();
+  const opened = await tripNow(page);
+  const strayed = await strayTaps(page);
+  check(
+    'a trip from the route list: a tap on its line, on another route and on the empty map leave it as it is',
+    !!opened && Object.values(strayed).every((now) => now === opened),
+    JSON.stringify({ opened, strayed }),
+  );
+  check(
+    '  its back button says where it goes',
+    (await tripBack(page).getAttribute('aria-label')) === 'Back to the route list',
+    String(await tripBack(page).getAttribute('aria-label')),
+  );
+  await tripBack(page).tap();
+  await gone(page, TRIP);
+  check(
+    '  and goes back to the list, as it was',
+    (await shown(page, LIST)) === 1 && (await page.locator(LIST).innerText()) === listed,
+  );
+  check('  the button gone with the trip', (await tripBack(page).count()) === 0);
+
+  await page.waitForTimeout(400);
+  await openRow();
+  await strayTaps(page);
+  await back(page);
+  await gone(page, TRIP);
+  check(
+    "after the same taps the phone's Back lands on that list too",
+    (await shown(page, LIST)) === 1 && (await page.locator(LIST).innerText()) === listed,
+  );
+  check('no page errors', errors.length === 0, errors.join('; '));
+  await context.close();
+}
+
+// 4b. Opened from its line: the plain map.
+{
+  const { context, page, errors } = await phone([IKOT, ELSEWHERE]);
   await tapLine(page);
   await page.locator(TRIP).waitFor({ timeout: 15000 });
-  // A trip has no ✕ (the owner, 2026-11-21): the empty map tapped closes one with nothing behind.
-  const empty = await emptyMapPoint(page);
-  if (!empty) throw new Error('no empty map in sight to tap');
-  await page.touchscreen.tap(empty.x, empty.y);
+  await page.waitForTimeout(600);
+  const opened = await tripNow(page);
+  const strayed = await strayTaps(page);
+  check(
+    'a trip opened from its line: the same taps leave it as it is',
+    !!opened && Object.values(strayed).every((now) => now === opened),
+    JSON.stringify({ opened, strayed }),
+  );
+  check(
+    '  its back button says it goes to the map',
+    (await tripBack(page).getAttribute('aria-label')) === 'Back to the map',
+    String(await tripBack(page).getAttribute('aria-label')),
+  );
+  // A double tap: the second lands where the ⓘ comes back to, which must not open the credits. It
+  // is sent from the page as soon as the first is answered, on what is then under the finger: a
+  // second tap from here could come late on a busy runner, after the button's place is let go.
+  await page.evaluate(() => {
+    window.addEventListener(
+      'click',
+      (e) =>
+        setTimeout(() => {
+          const under = document.elementFromPoint(e.clientX, e.clientY);
+          window.__secondTap = under?.closest('button')?.getAttribute('aria-label') ?? 'no button';
+          under?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        }),
+      { once: true },
+    );
+  });
+  await tripBack(page).tap();
   await gone(page, TRIP);
-  await page.waitForTimeout(400);
-  check('the empty map tapped closes the trip, on the map still', await onPara(page), page.url());
+  await page.waitForTimeout(600);
+  check(
+    '  pressed twice over, it closes the trip to the plain map: no list, and nothing else opened',
+    (await onPara(page)) &&
+      (await shown(page, LIST)) === 0 &&
+      (await page.locator('[role="dialog"]:not([hidden])').count()) === 0 &&
+      (await page.evaluate(() => window.__secondTap)) === 'no button',
+    `${page.url()}, the second tap on ${await page.evaluate(() => window.__secondTap)}`,
+  );
 
   await back(page);
   check(
@@ -329,6 +487,144 @@ const back = async (page) => {
     page.url() === 'about:blank',
     page.url(),
   );
+  check('no page errors', errors.length === 0, errors.join('; '));
+  await context.close();
+}
+
+// 4c. Its End's name tapped: the place's card over it, which gives the trip back however it is
+// closed, turned round and at the height it was left; and a route opened on that card.
+{
+  const { context, page, errors } = await phone([IKOT, ...DIRECT]);
+  const press = (locator) => locator.first().evaluate((el) => el.click());
+  const settled = async () => {
+    await page.waitForFunction(() => !window.__map.isMoving(), null, { timeout: 15000 });
+    await page.waitForTimeout(500);
+  };
+  /** The trip on show, the way it goes and the top of its sheet; null with none. */
+  const tripStands = () =>
+    page.evaluate((sel) => {
+      const card = document.querySelector(sel)?.closest('[data-testid="card"]:not([hidden])');
+      return card
+        ? `${card.getAttribute('aria-label')} at ${Math.round(card.getBoundingClientRect().top)}`
+        : null;
+    }, TRIP);
+  const openPlace = async () => {
+    await page
+      .locator(`[data-testid="end-title"][data-name="${GARDEN.name}"] button [data-part="name"]`)
+      .tap();
+    await page.locator(PLACE).waitFor({ timeout: 15000 });
+    await settled();
+  };
+  await tapLine(page);
+  await page.locator(LIST).waitFor({ timeout: 15000 });
+  await press(page.locator(`${LIST} [data-testid="chooser-item"][data-direction^="back-direct"]`));
+  await page.locator(TRIP).waitFor({ timeout: 15000 });
+  await press(page.getByTestId('trip-ends-switch'));
+  await settled();
+  const left = await tripStands();
+
+  const tapMap = async (at) => {
+    const isMap =
+      !!at &&
+      (await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y) === window.__map.getCanvas(),
+        at,
+      ));
+    if (!isMap) throw new Error(`the map is not under the finger at ${JSON.stringify(at)}`);
+    await page.touchscreen.tap(at.x, at.y);
+  };
+  /**
+   * Where a line is under the bare map: along the block's north road, clear of names and controls.
+   * The camera leaves that road in the middle of the map a card at its opening height shows, which
+   * the raised card then covers: the map is moved, as a finger would, until the road is just over
+   * the card's top, and a point is one only once a line is drawn there.
+   */
+  const clearLinePoint = async () => {
+    const found = await page
+      .waitForFunction(
+        ([[west, lat], [east]]) => {
+          const m = window.__map;
+          const card = document.querySelector('[data-testid="card"]:not([hidden])');
+          const wantedY = card.getBoundingClientRect().top - 40;
+          const roadY = m.project([west, lat]).y;
+          if (Math.abs(roadY - wantedY) > 2) {
+            m.panBy([0, roadY - wantedY], { animate: false });
+            return null;
+          }
+          for (let lng = west; lng < east; lng += 0.0001) {
+            const { x, y } = m.project([lng, lat]);
+            const isBare = document.elementFromPoint(x, y) === m.getCanvas();
+            const lines = isBare
+              ? m.queryRenderedFeatures([x, y], { layers: ['saved-routes-hit'] })
+              : [];
+            if (lines.length > 0) return { x, y };
+          }
+          return null;
+        },
+        [RING[1], RING[2]],
+        { timeout: 15000 },
+      )
+      .catch(() => null);
+    return found ? found.jsonValue() : null;
+  };
+  const closes = {
+    'the empty map': async () => tapMap(await emptyMapPoint(page)),
+    "another route's line": async () => tapMap(await clearLinePoint()),
+    '✕': () => press(page.locator('[data-testid="card"]').getByRole('button', { name: 'Close' })),
+    Escape: () => page.keyboard.press('Escape'),
+    Back: () => page.goBack(),
+  };
+  const stands = {};
+  for (const [name, close] of Object.entries(closes)) {
+    await openPlace();
+    // At another height than the trip's, which the trip must not take.
+    await raise(page, '[data-testid="card"]');
+    await close();
+    await page
+      .locator(TRIP)
+      .waitFor({ timeout: 5000 })
+      .catch(() => {});
+    await settled();
+    stands[name] = await tripStands();
+    if (stands[name] === null) break;
+    // The place's name back in sight, and off its own sheet, for the next.
+    await page.evaluate(() => {
+      window.__map.jumpTo({ center: [121.074, 14.653], zoom: 14.3 });
+    });
+    await settled();
+  }
+  check(
+    "a place's card over a trip gives the trip back as it was left, however it is closed",
+    !!left &&
+      Object.keys(stands).length === Object.keys(closes).length &&
+      Object.values(stands).every((now) => now === left),
+    JSON.stringify({ left, stands }),
+  );
+
+  await openPlace();
+  await press(page.locator('[data-testid="card-item"][data-direction="back-ikot"]'));
+  await page.locator(TRIP).waitFor({ timeout: 15000 });
+  check(
+    "a route opened on that card: its back button says it goes to the place's card",
+    (await tripBack(page).getAttribute('aria-label')) === 'Back to the place',
+    String(await tripBack(page).getAttribute('aria-label')),
+  );
+  await tripBack(page).tap();
+  await gone(page, TRIP);
+  check('  and does', (await shown(page, PLACE)) === 1);
+  await back(page);
+  await settled();
+  const first = await tripStands();
+  check('  the card then goes back to the trip it was opened over', first === left, String(first));
+  await tripBack(page).tap();
+  await gone(page, TRIP);
+  check('  and that one to the list it was picked from', (await shown(page, LIST)) === 1);
+  await page.waitForTimeout(400);
+  await back(page);
+  await gone(page, LIST);
+  check('  one Back then closes the list, the page still the map', await onPara(page), page.url());
+  await back(page);
+  check('  and the next leaves the page', page.url() === 'about:blank', page.url());
   check('no page errors', errors.length === 0, errors.join('; '));
   await context.close();
 }

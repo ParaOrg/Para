@@ -61,8 +61,8 @@ export function useRideTo(
     tipId?: string | null;
   } = {},
 ) {
-  const { live, liveStart, endPicked, setPicked, setAtEnd, setStartPick, setStart, removeStart } =
-    useRidePicks(selected);
+  const picks = useRidePicks(selected);
+  const { live, liveStart, endPicked, setPicked, setAtEnd, setStartPick } = picks;
 
   // The camera as the first hintuan or end was picked: a second tap on the
   // picked row brings it back. Another row picked meanwhile keeps the first one's;
@@ -314,8 +314,10 @@ export function useRideTo(
     startLabel,
     /** On a train line, the start station's code, as `pickedCode` is the end's. */
     startCode: startLabel && isRailLine(line) ? stationCode(line, startLabel) : null,
-    setStart,
-    removeStart,
+    setStart: picks.setStart,
+    removeStart: picks.removeStart,
+    /** A trip opened again with the picks it was left with (useRidePicks). */
+    resume: picks.resume,
     /** The end picked from its row (`toEnd`), or null. */
     endPicked,
     toEnd,

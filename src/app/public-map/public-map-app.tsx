@@ -49,12 +49,15 @@ import { HOTSPOT_MARKS } from './hotspot-marks';
 import { IdleSheet } from './idle-sheet';
 import { PageToasts } from './lazy-parts';
 import { MapViewCorner } from './map-view-corner';
+import { useIsWide } from './map-width';
 import type { PageToastsProps, SaidNote } from './page-toasts';
 import { ResultsHeadSlot } from './results-head-slot';
 import { routesNearOf } from './routes-near-of';
 import { sheetTopUnderSearch } from './sheet-top-under-search';
 import { useStatusBarColour } from './status-bar';
 import { TOAST_UNDER_FULL_CARD, TOAST_UNDER_FULL_TRIP } from './toast-under-full';
+import { TripBackButton } from './trip-back-button';
+import { CREDITS_HIDDEN_AT_FULL, tripBackRoom, tripSheet } from './trip-back-room';
 import { useCommuterWhere } from './use-commuter-where';
 import { useNearerWay } from './use-nearer-way';
 import { useOpeningCamera } from './use-opening-camera';
@@ -62,10 +65,6 @@ import { usePublicRouteCards } from './use-public-route-cards';
 import { isGhostOut, useRoutesNear } from './use-routes-near';
 import { useSearchField } from './use-search-field';
 import { UNDER_UPDATE, useUpdateOffer } from './use-update-offer';
-
-/** The ⓘ hides at full height on a phone, no map to credit and the card under it, until lowered. */
-const CREDITS_HIDDEN_AT_FULL =
-  '@max-float:group-has-[:is([data-testid=card],[data-testid=chooser],[data-testid=near])[data-snap=full]:not([hidden])]/map:hidden';
 
 interface PublicMapAppProps {
   /** The ⓘ's sheet: held by the page around the map, whose tabs go out of reach with it. */
@@ -131,7 +130,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
 
   // The route list, a hotspot's card, a trip from either or Routes near, their camera, lit routes.
   const routeCards = usePublicRouteCards(map, saved, hotspots, { hush, where, isRidePickingOn });
-  const { cards, camera, searchPick } = routeCards;
+  const { cards, camera, backsTo, searchPick } = routeCards;
   nearer.settle(!cards.open); // With no card up, the routes face from where the commuter is now.
   const { root, ride, clearOfOpen } = camera;
   const nearPlaces = routesNearOf(near, saved, hotspots, nearer.way); // IdleSheet
@@ -141,11 +140,13 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
   // moods render it alone. Its camera moves at the page's turn, after the cards' (commit-turn.ts).
   const locatorTurn = useTurn();
   const offline = useOffline();
+  const isWide = useIsWide(root);
   useStatusBarColour(map); // The phone's status bar in the map's colour (status-bar.ts).
   useEffect(() => (map ? followTrackpadWheel(map) : undefined), [map]); // Apple Maps' trackpad.
   const isFirstScreenDrawn = useFirstScreenDrawn(map); // Streets and routes (after-first-screen.ts).
   useFootbridges(map); // From street level in, fetched when first reached (.scratch/footbridges).
   const age = useMapFreshness(saved.directions, saved.reload, hotspots.reload);
+  const isUnderOfflinePill = offline || age.stale; // One pill says either (Notices).
   const update = useUpdateOffer(map); // The update card, until Later (UpdateCard).
 
   // The ⓘ's sheet, the map's credits, and the What's new page: the map and its cards out of reach.
@@ -170,7 +171,8 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
         update.isShown && UNDER_UPDATE,
         // 16 over a sheet or the explore cards, 16 in, 16 up floating: controls, locate-me (4885:44805)
         '[--dock-float-bottom:1rem] [--dock-gap:1rem] [--dock-right:1rem]',
-        sheetTopUnderSearch(update.isShown, offline || age.stale),
+        sheetTopUnderSearch(update.isShown, isUnderOfflinePill),
+        tripBackRoom(backsTo !== null, update.isShown, isUnderOfflinePill),
       )}
     >
       {/* The page's one h1, for a screen reader to move to by heading; nothing is drawn. */}
@@ -245,10 +247,13 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
                 hotspots={hotspots}
                 routeCards={routeCards}
                 where={{ now: () => where.current?.at ?? null, fix: whereFix, turnOn: locate }}
-                notices={{
-                  isUnderUpdate: update.isShown,
-                  isUnderOfflinePill: offline || age.stale,
-                }}
+                notices={{ isUnderUpdate: update.isShown, isUnderOfflinePill }}
+              />
+              {/* Over the ⓘ and the sheet, and before the update card, which opens over it. */}
+              <TripBackButton
+                map={map}
+                backsTo={backsTo === 'near' && nearPlaces.length === 0 ? 'map' : backsTo}
+                onBack={routeCards.leaveTrip}
               />
               {/* How old the map is, and a new version waiting. */}
               <Notices
@@ -281,6 +286,7 @@ export function PublicMapApp({ credits }: PublicMapAppProps) {
               livery={trip.livery}
               onSwitch={trip.switchTrip}
               onClose={trip.leaveTrip}
+              sheet={tripSheet(update.isShown, isUnderOfflinePill && isWide)}
               picked={trip.ride.pickedId}
               pickedMetres={trip.pickedMetres}
               pickedCode={trip.ride.pickedCode}

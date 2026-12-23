@@ -7,8 +7,9 @@ interface MapCreditsDockProps {
   isDocked: boolean;
   /**
    * Where it stands on a phone: at the bottom left over the sheet (the studio), or in the map's
-   * top-left corner, 28 across, 16 in and 24 down (the public map, 4885:44809), under the place
-   * search bar while it shows. Where the card
+   * top-left corner, 28 across, 16 in and 24 down (the public map, 4885:44809); `--trip-back`
+   * further in, and `--trip-drop` further down, where a trip's back button takes the corner
+   * (tripBackRoom). Where the card
    * floats on a wide map (`@float:`), the studio's stands at the map's bottom left and the public
    * map's at its top right, 16 in and 24 down (4886:47571).
    */
@@ -59,7 +60,7 @@ export function MapCreditsDock({
         className={
           'pointer-events-auto absolute flex ' +
           (isInCorner
-            ? 'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem)] left-[calc(1rem+env(safe-area-inset-left))] ' +
+            ? 'top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem+var(--trip-drop,0rem))] left-[calc(1rem+env(safe-area-inset-left)+var(--trip-back,0rem))] ' +
               '@float:top-[calc(var(--map-safe-top,env(safe-area-inset-top))+1.5rem)] @float:right-[calc(1rem+env(safe-area-inset-right))] @float:left-auto'
             : 'bottom-full left-[calc(0.75rem+env(safe-area-inset-left))] @float:top-auto @float:bottom-[max(0.75rem,var(--map-safe-bottom,env(safe-area-inset-bottom)))] @float:mb-0 ' +
               (isDocked

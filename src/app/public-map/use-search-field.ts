@@ -2,9 +2,9 @@ import { useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 
 import type { Snap } from '@/shared/ui/sheet-gesture';
 
+import { useIsFloating } from './map-width';
 import { raisedSnapOn } from './raised-snap';
 import { NO_COMBO, type SearchCombo, type SearchKeys } from './search-combo';
-import { useIsFloating } from './use-is-floating';
 import type { SearchPick } from './use-search-pick';
 
 /**
