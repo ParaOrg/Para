@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { GoHereStart } from '@/features/routes/cards/go-here-sheet';
 import { isVague, type CommuterWhere } from '@/features/routes/model/loop-tip';
@@ -24,9 +24,11 @@ export interface StartWhere {
  * held here, in memory, so a reload asks again. "Turn on location" is answered by the locator: a
  * fix is the start, and a note (refused, or none to be had) is "Pick a start instead", as the
  * locator's own toast says why. Until then the question stands, saying they are being found
- * (`isFinding`) up to the first word of it; "No fix yet" is one, and a fix may still come. The
- * start's search asks the same way, and typing in it forgoes the answer. Each answer brings the
- * sheet back up (`raise`), for what comes next in it.
+ * (`isFinding`) up to the first word of it; "No fix yet" is one, and a fix may still come. Asked
+ * for again after that, the locator says it again at once and then no more, so it is no answer: they
+ * are being found for as long as the browser may look. The start's search asks the same way, and
+ * typing in it forgoes the answer. Each answer brings the sheet back up (`raise`), for what comes
+ * next in it.
  *
  * A vague fix is a start as any other is, since some phones never give a better one; it is planned
  * from again, once, where the commuter turns out to be as it sharpens, unless a way was opened by
@@ -37,7 +39,7 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
   const [from, setFrom] = useState<LngLat | null>(null);
   const [hasAnswered, setHasAnswered] = useState(false);
   // The note standing as "Turn on location" was pressed: only one said after it is its answer.
-  const [asked, setAsked] = useState<{ note: SaidNote | null } | null>(null);
+  const [asked, setAsked] = useState<{ note: SaidNote | null; isOver?: boolean } | null>(null);
   // Started from a vague fix: which sharpening was the last by then, so only a later one counts.
   const [vague, setVague] = useState<{ sharpenedAt: LngLat | null } | null>(null);
   const startFrom = (at: CommuterWhere | null, sharpenedAt: LngLat | null) => {
@@ -46,9 +48,11 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
   };
   const unlocated = hasAnswered ? 'search' : 'ask';
   const step: GoHereStart['step'] = from ? 'known' : unlocated;
-  const isTold = asked !== null && note !== null && note !== asked.note;
+  const isSaidAgain = note?.note.isStillLooking === true && note.note === asked?.note?.note;
+  const hasNews = note !== null && note !== asked?.note && !isSaidAgain;
+  const isTold = asked !== null && (hasNews || asked.isOver === true);
   const isFinding = asked !== null && !isTold && !fix;
-  const isRefused = isTold && !note.note.isStillLooking;
+  const isRefused = isTold && hasNews && !note.note.isStillLooking;
   const isFound = fix !== null && (step === 'ask' || asked !== null);
   if (isOpen && !from && (isFound || isRefused)) {
     if (isFound) startFrom(fix, null);
@@ -59,6 +63,13 @@ export function useGoHereStart(where: StartWhere, isOpen: boolean, raise: () => 
     setFrom(fix.sharpenedAt);
     setVague(null);
   }
+  const waitMs = (isFinding && asked.note?.note.looksAgainMs) || null;
+  useEffect(() => {
+    if (waitMs === null) return;
+    const end = () => setAsked((last) => last && { ...last, isOver: true });
+    const timer = window.setTimeout(end, waitMs);
+    return () => window.clearTimeout(timer);
+  }, [waitMs]);
   const forgo = () => setAsked(null);
   return {
     step,
