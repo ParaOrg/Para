@@ -59,7 +59,10 @@ export function useRideTo(
      * to. A ride round a loop is measured from it, and its ends are the tip.
      */
     tipId?: string | null;
-    /** The page's own camera takes the trip in, its picks with it: no glide to a pick. */
+    /**
+     * A trip between two boxes the page marks itself (Go here's): the ride is cut at those very
+     * boxes (rideCut's `isExactBox`), and the page's own camera takes it in: no glide to a pick.
+     */
     isTakenIn?: boolean;
   } = {},
 ) {
@@ -84,6 +87,7 @@ export function useRideTo(
   const carried = useRef<string | null>(null);
 
   const tipId = opts.tipId ?? null;
+  const isExactBox = opts.isTakenIn ?? false;
 
   // Called as a glide starts, so a fresh function each render moves nothing.
   // Kept before the glide's effect below, which reads it in the same commit.
@@ -94,8 +98,8 @@ export function useRideTo(
 
   // The picked hintuan on this trip's own line: where the camera glides.
   const cut = useMemo(
-    () => (selected && live ? rideCut(selected, hotspots, live.rowId) : null),
-    [selected, hotspots, live],
+    () => (selected && live ? rideCut(selected, hotspots, live.rowId, isExactBox) : null),
+    [selected, hotspots, live, isExactBox],
   );
 
   // The ride between the picks: from the start (or where the direction
@@ -105,12 +109,13 @@ export function useRideTo(
   // whole until its end is picked (Variant3).
   const span = useMemo(() => {
     if (!selected) return null;
-    if (live) return rideSpan(selected, hotspots, liveStart?.rowId ?? null, live.rowId, tipId);
-    if (liveStart && endPicked) {
-      return rideToEnd(selected, hotspots, liveStart.rowId, endPicked, tipId);
+    const startId = liveStart?.rowId ?? null;
+    if (live) return rideSpan(selected, hotspots, startId, live.rowId, tipId, isExactBox);
+    if (startId !== null && endPicked) {
+      return rideToEnd(selected, hotspots, startId, endPicked, tipId, isExactBox);
     }
     return null;
-  }, [selected, hotspots, live, liveStart, endPicked, tipId]);
+  }, [selected, hotspots, live, liveStart, endPicked, tipId, isExactBox]);
 
   /** Keeps the camera as the first pick is made; a later pick keeps the first one's. */
   const remember = useCallback(() => {
@@ -209,7 +214,7 @@ export function useRideTo(
   // glide's effect, which reads it in the same commit.
   const isRideFramed = useRef(false);
   useEffect(() => {
-    isRideFramed.current = !!opts.isTakenIn || (liveStart !== null && span !== null);
+    isRideFramed.current = isExactBox || (liveStart !== null && span !== null);
   });
   useEffect(() => {
     if (!map || !cut || carried.current === cut.endHotspotId || isRideFramed.current) return;

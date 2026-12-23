@@ -33,6 +33,8 @@ function SheetOnMap({ page, isHidden, ...rest }: ComponentProps<typeof GoHereShe
   );
 }
 
+/** FaresAfterOffline's connection. */
+let isOffline = true;
 const NEVER = new Promise<never>(() => undefined);
 
 /**
@@ -188,6 +190,27 @@ export const AFareFailed: Story = {
     onOpenWay.mockClear();
     await userEvent.click(failed);
     await expect(onOpenWay).toHaveBeenCalledOnce();
+  },
+};
+
+/** A full line that failed is asked for again as the connection returns: the fare comes then. */
+export const FaresAfterOffline: Story = {
+  args: {
+    page: {
+      ...EIGHT_WAYS,
+      onOpenWay,
+      loadLine: (id) =>
+        isOffline ? Promise.reject(new Error('offline')) : EIGHT_WAYS.loadLine(id),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    isOffline = true;
+    const sheet = sheetOf(canvasElement);
+    await expect(await sheet.findAllByRole('listitem')).toHaveLength(5);
+    await expect(sheet.queryByText(/₱/)).toBeNull();
+    isOffline = false;
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(sheet.getAllByText(/^₱/)).toHaveLength(4));
   },
 };
 

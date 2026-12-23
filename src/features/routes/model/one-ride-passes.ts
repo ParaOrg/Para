@@ -99,9 +99,9 @@ function isTurnedRound(
 
 /**
  * The last hintuan ridden past before the one at `to`, of the `stops` a direction makes in travel
- * order; null with none between. The place got off at may have a box or two before it, which are no
- * other hintuan; and where the last is the place boarded at, passed again, its name would say to get
- * off right after boarding. A terminal is no hintuan on the way but on a loop, as on the timeline.
+ * order; null with none between, and where its name would send a rider off too soon: another box of
+ * the place got off at, the stop right after the hintuan before it, or the place boarded at, passed
+ * again, right after boarding. A terminal is no hintuan on the way but on a loop, as on the timeline.
  */
 export function lastPassedBefore(
   stops: readonly Hotspot[],
@@ -109,13 +109,12 @@ export function lastPassedBefore(
   to: number,
   hasTip: boolean,
 ): Hotspot | null {
-  const [board, getOff] = [placeKey(stops[from]), placeKey(stops[to])];
+  const ownPlaces = [placeKey(stops[from]), placeKey(stops[to])];
   for (let back = 1; back < stops.length; back += 1) {
     const i = (to - back + stops.length) % stops.length;
     if (i === from) return null;
     const isListed = hasTip || stops[i].kind !== 'terminal';
-    const place = placeKey(stops[i]);
-    if (isListed && place !== getOff) return place === board ? null : stops[i];
+    if (isListed) return ownPlaces.includes(placeKey(stops[i])) ? null : stops[i];
   }
   return null;
 }

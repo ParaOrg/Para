@@ -97,6 +97,7 @@ export const TrainTrip: Story = {
     const canvas = within(canvasElement);
     await waitFor(() => expect(canvas.getByText(/^₱\d+/)).toBeVisible());
     await expect(canvas.queryByText(/Signboard/)).toBeNull();
+    await expect(canvas.getByText('Get off at the station after Pureza')).toBeVisible();
   },
 };
 
