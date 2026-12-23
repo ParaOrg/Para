@@ -2,6 +2,7 @@ import * as z from 'zod/mini';
 
 import { hotspotLinkSchema, hotspotRowSchema } from '@/features/routes/model/hotspot-schema';
 import type { HotspotLink, HotspotRow } from '@/features/routes/model/hotspots';
+import { withDirections } from '@/features/routes/model/skips-box';
 
 import { parsed, readAll } from './read-all';
 import { getSupabase } from './supabase';
@@ -65,5 +66,5 @@ export const loadHotspotsFromSupabase = async (): Promise<{
   links: HotspotLink[];
 }> => {
   const [hotspots, links] = await Promise.all([listHotspots(), listHotspotLinks()]);
-  return { hotspots, links };
+  return { hotspots: withDirections(hotspots, links), links };
 };
