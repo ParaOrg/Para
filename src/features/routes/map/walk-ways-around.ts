@@ -11,7 +11,7 @@ const SOURCE_LAYER = 'transportation';
  * The shallowest tiles that hold every footway and alley. The basemap's deepest tiles are this
  * deep or deeper (OpenFreeMap's go to 15, Para's own to 14), and those the map has loaded are read.
  */
-const STREET_ZOOM = 14;
+export const STREET_ZOOM = 14;
 /** How far round the two ends the streets are read: as far as streetWalk looks (its MARGIN_M). */
 const AROUND_M = 200;
 

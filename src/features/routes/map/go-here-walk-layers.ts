@@ -5,12 +5,13 @@ import { TEXT_COLOURS } from '@/design-system/foundation/map-colours';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { LAYERS } from './layers';
+import type { StreetWalk } from '../geo/street-walk';
 
 /*
- * Go here's two walks (frame 11): straight dashed lines, since Para has no walking router, from
- * the start to the hintuan where the ride is boarded and from the hintuan where it is left to the
- * place. Their own source and layers, never the Routes near walk's (walk-layers.ts) or its street
- * walk (geo/street-walk.ts).
+ * Go here's two walks (frame 11), dashed: from the start to the hintuan where the ride is boarded
+ * and from the hintuan where it is left to the place. Each follows the streets once a way along
+ * them is found (go-here-street-watch.ts), and is a straight line till then. Their own source and
+ * layers, never the Routes near walk's footprints (walk-layers.ts).
  */
 
 export const GO_HERE_WALKS_SRC = 'go-here-walks';
@@ -34,6 +35,9 @@ export interface GoHereWalkEnds {
 
 /** Which walk a line is: the one to board, or the one from the stop to the place. */
 export type GoHereWalk = 'to-board' | 'from-stop';
+
+/** The walks found along the streets; one not there is a straight line. */
+export type StreetWalks = Partial<Record<GoHereWalk, StreetWalk>>;
 
 const LAYOUT = { 'line-cap': 'round', 'line-join': 'round' } as const;
 
@@ -62,19 +66,19 @@ export const WALK_LINE_LAYER = {
   },
 } as const satisfies LineLayerSpecification;
 
-const walkLine = (walk: GoHereWalk, from: LngLat, to: LngLat) => ({
+const walkLine = (walk: GoHereWalk, line: readonly LngLat[]) => ({
   type: 'Feature' as const,
   properties: { walk },
-  geometry: { type: 'LineString' as const, coordinates: [[...from], [...to]] },
+  geometry: { type: 'LineString' as const, coordinates: line.map((point) => [...point]) },
 });
 
-/** The two walks as the source's data: one straight line each. */
-export function goHereWalksData(ends: GoHereWalkEnds) {
+/** The two walks as the source's data: one line each, along the streets where that was found. */
+export function goHereWalksData(ends: GoHereWalkEnds, streetWalks: StreetWalks) {
   return {
     type: 'FeatureCollection' as const,
     features: [
-      walkLine('to-board', ends.start, ends.boardAt),
-      walkLine('from-stop', ends.getOffAt, ends.place),
+      walkLine('to-board', streetWalks['to-board']?.coordinates ?? [ends.start, ends.boardAt]),
+      walkLine('from-stop', streetWalks['from-stop']?.coordinates ?? [ends.getOffAt, ends.place]),
     ],
   };
 }
@@ -84,15 +88,20 @@ export function goHereWalksData(ends: GoHereWalkEnds) {
  * the ride's line reads over the walks' ends, and kept after, empty while no trip is open. A
  * basemap switch carries them over with the rest of our drawing (basemap.ts).
  */
-export function drawGoHereWalks(map: MapLibreMap, ends: GoHereWalkEnds): void {
+export function drawGoHereWalks(
+  map: MapLibreMap,
+  ends: GoHereWalkEnds,
+  streetWalks: StreetWalks,
+): void {
+  const data = goHereWalksData(ends, streetWalks);
   if (!map.getSource(GO_HERE_WALKS_SRC)) {
-    map.addSource(GO_HERE_WALKS_SRC, { type: 'geojson', data: goHereWalksData(ends) });
+    map.addSource(GO_HERE_WALKS_SRC, { type: 'geojson', data });
     const under = map.getLayer(LAYERS.routesCasing) ? LAYERS.routesCasing : undefined;
     map.addLayer(WALK_HALO_LAYER, under);
     map.addLayer(WALK_LINE_LAYER, under);
     return;
   }
-  map.getSource<GeoJSONSource>(GO_HERE_WALKS_SRC)?.setData(goHereWalksData(ends));
+  map.getSource<GeoJSONSource>(GO_HERE_WALKS_SRC)?.setData(data);
 }
 
 /** No walks drawn: the trip closed. */

@@ -17,7 +17,7 @@ interface OpenInMapsLinkProps {
 
 /**
  * "Open in your maps app" on Go here's trip card (frame 11): the walk to board handed to the
- * phone's own maps app for a real walking path, since Para's walks are straight lines (mapsAppLink:
+ * phone's own maps app for a real walking path: Para's own walk may be a straight line (mapsAppLink:
  * Android's `geo:`, Apple Maps on an iPhone, openstreetmap.org on a computer, never Google). A
  * link, as it leaves the page; the web's directions open in a tab of their own. It fills the row
  * it sits in, as frame 11 draws it.
