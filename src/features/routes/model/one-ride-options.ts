@@ -1,23 +1,24 @@
-import { haversine, type LngLat } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
 
-import type { Hotspot, HotspotLink } from './hotspots';
-import { isTurnedRound, lastPassedBefore, rideLengthM } from './one-ride-passes';
-import { placeKey } from './places';
+import type { Hotspot } from './hotspots';
+import {
+  isRide,
+  lastPassedBefore,
+  rideLengthM,
+  riddenDirections,
+  walksTo,
+  type OneRideIndex,
+  type RiddenDirection,
+} from './one-ride-passes';
 import { travelLine } from './ride';
-import { directionLine, isLoop, type Direction } from './routes';
-import { orderLinked } from './timeline';
+import type { Direction } from './routes';
+
+export type { OneRideIndex };
 
 /** How far a commuter walks, straight-line, to board and from where they get off (go-here README, question 1). */
 export const ONE_RIDE_REACH_M = 600;
 /** The reach the search widens to, once, when nothing is within `ONE_RIDE_REACH_M`. */
 export const ONE_RIDE_WIDE_REACH_M = 1000;
-
-/** What the search reads: the published index's directions, hotspots and links. */
-export interface OneRideIndex {
-  directions: readonly Direction[];
-  hotspots: readonly Hotspot[];
-  links: readonly HotspotLink[];
-}
 
 /** One way to get there on one ride: a direction, where to board it and where to get off. */
 export interface OneRideOption {
@@ -43,34 +44,34 @@ export interface OneRideResult {
   isWidened: boolean;
 }
 
-interface Pass {
-  hotspot: Hotspot;
-  place: string;
-  toStartM: number;
-  toPlaceM: number;
-}
-
 interface Pair {
-  /** The two passes' places in the direction's order. */
+  /** The two stops' places in the direction's order. */
   from: number;
   to: number;
+  toBoardM: number;
+  fromStopM: number;
   walkM: number;
   between: number;
 }
 
-/** Least total walk, then fewest hintuans between. Two boxes of one place are no ride. */
-function bestPair(passes: readonly Pass[], reachM: number, hasTip: boolean): Pair | null {
+/** Least total walk, then fewest hintuans between. */
+function bestPair(
+  ridden: RiddenDirection,
+  start: LngLat,
+  place: LngLat,
+  reachM: number,
+): Pair | null {
+  const count = ridden.stops.length;
+  const toPlace = walksTo(place, ridden.stops);
   let best: Pair | null = null;
-  for (const [i, from] of passes.entries()) {
-    if (from.toStartM > reachM) continue;
-    for (const [j, to] of passes.entries()) {
-      if (to.toPlaceM > reachM || from.place === to.place) continue;
-      // A loop's order runs round its tip, so any later hintuan counts; a line's only those after.
-      if (j < i && !hasTip) continue;
-      const walkM = from.toStartM + to.toPlaceM;
-      const between = (j - i + passes.length) % passes.length;
+  for (const [from, toBoardM] of walksTo(start, ridden.stops).entries()) {
+    if (toBoardM > reachM) continue;
+    for (const [to, fromStopM] of toPlace.entries()) {
+      if (fromStopM > reachM || !isRide(ridden, from, to)) continue;
+      const walkM = toBoardM + fromStopM;
+      const between = (to - from + count) % count;
       if (!best || walkM < best.walkM || (walkM === best.walkM && between < best.between)) {
-        best = { from: i, to: j, walkM, between };
+        best = { from, to, toBoardM, fromStopM, walkM, between };
       }
     }
   }
@@ -80,44 +81,25 @@ function bestPair(passes: readonly Pass[], reachM: number, hasTip: boolean): Pai
 function optionsWithin(
   start: LngLat,
   place: LngLat,
-  index: OneRideIndex,
+  all: readonly RiddenDirection[],
+  hotspots: readonly Hotspot[],
   reachM: number,
 ): OneRideOption[] {
-  const hotspotOf = new Map(index.hotspots.map((hotspot) => [hotspot.id, hotspot]));
-  const linksOf = new Map<string, HotspotLink[]>();
-  for (const link of index.links) {
-    linksOf.set(link.directionId, [...(linksOf.get(link.directionId) ?? []), link]);
-  }
   const options: OneRideOption[] = [];
-  for (const direction of index.directions) {
-    const drawn = directionLine(direction);
-    if (drawn.length < 2) continue;
-    const line = travelLine(direction, index.hotspots);
-    // The links run the way the line was drawn, ties apart by place (orderLinked), as the timeline.
-    const linked = (linksOf.get(direction.id) ?? []).flatMap((link) => {
-      const hotspot = hotspotOf.get(link.hotspotId);
-      return hotspot ? [{ hotspot, sequence: link.sequence }] : [];
-    });
-    const ordered = orderLinked(linked, drawn);
-    if (isTurnedRound(direction, drawn, hotspotOf)) ordered.reverse();
-    const passes = ordered.map((hotspot) => {
-      const at = hotspot.point.coordinates;
-      const toStartM = haversine(start, at);
-      return { hotspot, place: placeKey(hotspot), toStartM, toPlaceM: haversine(place, at) };
-    });
-    const hasTip = isLoop(direction);
-    const pair = bestPair(passes, reachM, hasTip);
+  for (const ridden of all) {
+    const pair = bestPair(ridden, start, place, reachM);
     if (!pair) continue;
-    const [from, to] = [passes[pair.from], passes[pair.to]];
+    const { direction, stops, hasTip } = ridden;
+    const [boardAt, getOffAt] = [stops[pair.from], stops[pair.to]];
     options.push({
       direction,
-      boardAt: from.hotspot,
-      getOffAt: to.hotspot,
-      lastPassed: lastPassedBefore(ordered, pair.from, pair.to, hasTip),
-      walkToBoardM: from.toStartM,
-      walkFromStopM: to.toPlaceM,
+      boardAt,
+      getOffAt,
+      lastPassed: lastPassedBefore(stops, pair.from, pair.to, hasTip),
+      walkToBoardM: pair.toBoardM,
+      walkFromStopM: pair.fromStopM,
       totalWalkM: pair.walkM,
-      rideM: rideLengthM(direction, line, from.hotspot, to.hotspot, hasTip),
+      rideM: rideLengthM(direction, travelLine(direction, hotspots), boardAt, getOffAt, hasTip),
     });
   }
   return options.sort(
@@ -141,10 +123,11 @@ export function oneRideOptions(
   index: OneRideIndex,
   reachM: number = ONE_RIDE_REACH_M,
 ): OneRideResult {
-  const options = optionsWithin(start, place, index, reachM);
+  const ridden = riddenDirections(index);
+  const options = optionsWithin(start, place, ridden, index.hotspots, reachM);
   if (options.length > 0 || reachM >= ONE_RIDE_WIDE_REACH_M) {
     return { options, reachM, isWidened: false };
   }
-  const wider = optionsWithin(start, place, index, ONE_RIDE_WIDE_REACH_M);
+  const wider = optionsWithin(start, place, ridden, index.hotspots, ONE_RIDE_WIDE_REACH_M);
   return { options: wider, reachM: ONE_RIDE_WIDE_REACH_M, isWidened: wider.length > 0 };
 }

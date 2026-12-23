@@ -9,6 +9,7 @@ import {
 } from './commuter-groups';
 import { resultId } from './result-id';
 import { searchRoutes } from './route-search';
+import { rowStep } from './row-step';
 import { searchOutcome } from './search-outcome';
 import type { SearchRow } from './search-rows';
 import type { Hotspot } from '../model/hotspots';
@@ -77,10 +78,10 @@ export function useCommuterResults(inputs: CommuterResultsInputs) {
   };
   const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     const { key } = event;
+    const next = rowStep(key, activeIndex, listed.length);
     if (key === 'Escape') inputs.onEscape();
     else if (listed.length === 0) return;
-    else if (key === 'ArrowDown') moveTo((activeIndex + 1) % listed.length);
-    else if (key === 'ArrowUp') moveTo(activeIndex > 0 ? activeIndex - 1 : listed.length - 1);
+    else if (next !== null) moveTo(next);
     else if (key === 'Enter') pick(listed[Math.max(activeIndex, 0)]);
     else return;
     // The field's own key: taken here, so the card behind the field does not act on it too.

@@ -8,6 +8,7 @@ import { LocationOffPill } from '@/features/routes/search/location-off-pill';
 import { resultId } from '@/features/routes/search/result-id';
 import { useBeforeTyping } from '@/features/routes/search/use-before-typing';
 import { useRecentPicks } from '@/features/routes/search/use-recent-picks';
+import { useSearchNotice } from '@/features/routes/search/use-search-notice';
 import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 import type { LngLat } from '@/shared/utils/geo';
 
@@ -22,7 +23,6 @@ import { usePickBack } from './use-pick-back';
 import { comboOf, useSearchAnswer } from './use-search-answer';
 import type { SearchField } from './use-search-field';
 import { useSearchFocus } from './use-search-focus';
-import { useSearchNotice } from './use-search-notice';
 import type { SearchPick } from './use-search-pick';
 
 interface SearchResultsPartProps extends PagePlaceSearchInputs {

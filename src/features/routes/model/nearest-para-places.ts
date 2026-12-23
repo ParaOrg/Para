@@ -1,6 +1,8 @@
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
-import { hotspotLabel, type Hotspot, type HotspotLink } from './hotspots';
+import { hotspotLabel, type Hotspot } from './hotspots';
+import { oneRideBetween } from './one-ride-between';
+import type { OneRideIndex } from './one-ride-passes';
 import { placeKey } from './places';
 
 /** One end of a plan in Go here: a place's name and its point. */
@@ -23,30 +25,45 @@ export interface NearestPlace {
 /** How many Go here offers when no single ride goes to a place (Figma frame 10). */
 const MAX_NEAREST = 3;
 
+/** A plan that found no ride: between `place` and `from`, leaving from the place once swapped. */
+interface NoRidePlan {
+  place: PlanEnd;
+  from: LngLat;
+  isFromPlace: boolean;
+}
+
 /**
- * The Para places nearest to `place`, nearest first: terminals, hintuans and stations a direction
- * stops at, since a ride can only be planned to those. A place with several boxes is listed once,
- * by the nearest, and `place` itself, when it is one, is left out: a landmark that only shares a
- * Para place's name is not that place.
+ * The Para places nearest to `place` that one ride does go to from the plan's other end (or comes
+ * from, once swapped), nearest first: planning to any of them finds a way. Terminals, hintuans and
+ * stations a direction stops at. A place with several boxes is listed once, by the nearest a ride
+ * reaches, and `place` itself, when it is one, is left out: a landmark that only shares a Para
+ * place's name is not that place. Empty where no ride goes anywhere from that end.
  */
 export function nearestParaPlaces(
-  place: PlanEnd,
-  { hotspots, links }: { hotspots: readonly Hotspot[]; links: readonly HotspotLink[] },
+  { place, from, isFromPlace }: NoRidePlan,
+  index: OneRideIndex,
   max: number = MAX_NEAREST,
 ): NearestPlace[] {
-  const served = new Set(links.map(({ hotspotId }) => hotspotId));
-  const nearestOf = new Map<string, NearestPlace>();
-  for (const hotspot of hotspots) {
-    if (!served.has(hotspot.id)) continue;
-    const distanceM = haversine(place.at, hotspot.point.coordinates);
-    const known = nearestOf.get(placeKey(hotspot));
-    if (!known || distanceM < known.distanceM) {
-      nearestOf.set(placeKey(hotspot), { hotspot, name: hotspotLabel(hotspot), distanceM });
-    }
+  const served = new Set(index.links.map(({ hotspotId }) => hotspotId));
+  const isReached = oneRideBetween(from, index, isFromPlace);
+  const own = index.hotspots.find(({ id }) => id === place.hotspotId);
+  const byDistance = index.hotspots
+    .filter(({ id }) => served.has(id))
+    .map((hotspot) => ({
+      hotspot,
+      name: hotspotLabel(hotspot),
+      distanceM: haversine(place.at, hotspot.point.coordinates),
+    }))
+    .sort((a, b) => a.distanceM - b.distanceM || a.name.localeCompare(b.name));
+  const listed = new Set(own && [placeKey(own)]);
+  const nearest: NearestPlace[] = [];
+  // From the nearest out, only as far as it takes.
+  for (const one of byDistance) {
+    if (nearest.length === max) break;
+    const key = placeKey(one.hotspot);
+    if (listed.has(key) || !isReached(one.hotspot.point.coordinates)) continue;
+    listed.add(key);
+    nearest.push(one);
   }
-  const own = hotspots.find(({ id }) => id === place.hotspotId);
-  if (own) nearestOf.delete(placeKey(own));
-  return [...nearestOf.values()]
-    .sort((a, b) => a.distanceM - b.distanceM || a.name.localeCompare(b.name))
-    .slice(0, max);
+  return nearest;
 }

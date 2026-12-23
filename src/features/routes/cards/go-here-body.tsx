@@ -1,13 +1,11 @@
 import { createPortal } from 'react-dom';
 
-import type { LngLat } from '@/shared/utils/geo';
-
-import { FromToBox } from './from-to-box';
 import { GoHereNone } from './go-here-none';
 import { GoHereOptions } from './go-here-options';
 import type { GoHereWay } from './go-here-steps';
 import { optionPicks, type OptionStops } from './option-fare';
 import { useGoHere } from './use-go-here';
+import type { GoHerePlanned } from './use-go-here-ends';
 import type { LoadLine } from './use-option-fare';
 import type { PlanEnd } from '../model/nearest-para-places';
 import type { OneRideIndex } from '../model/one-ride-options';
@@ -25,56 +23,51 @@ export interface GoHerePage {
 }
 
 export interface GoHereBodyProps {
-  place: PlanEnd;
-  /** Where the commuter was as "Go here" was pressed. */
-  from: LngLat;
+  plan: GoHerePlanned;
   page: GoHerePage;
   /**
    * The live region that says how many ways there are, on the page before Go here opens: a screen
    * reader hears its text change, where one that comes with its text may go unread.
    */
   aloudAt: HTMLElement | null;
-  /** The focus back on the sheet's heading, when what held it goes. */
-  onFocusHeading: () => void;
+  /** One of the nearest places, planned to in the place's stead. */
+  onPlanTo: (place: PlanEnd) => void;
 }
 
 /**
- * Go here under its heading (Figma frames 8, 8b and 10): the From/To box, and every one-ride way
- * between its ends, or that there is none and the Para places nearest. Fetched with the first
- * "Go here" (GoHereSheet), the search and the fares with it.
+ * What a plan finds, under Go here's From/To box (Figma frames 8, 8b and 10): every one-ride way
+ * between its ends, or that there is none and the Para places nearest that a ride does go to.
+ * Fetched with the first plan (GoHerePlan), the search and the fares with it.
  */
-export function GoHereBody({ place, from, page, aloudAt, onFocusHeading }: GoHereBodyProps) {
+export function GoHereBody({ plan, page, aloudAt, onPlanTo }: GoHereBodyProps) {
   const { index, hotspotsAlong, loadLine, isDiscounted, onOpenWay } = page;
-  const plan = useGoHere(place, from, index);
+  const { here, there, isSwapped } = plan;
+  const found = useGoHere(plan, index);
   const stops: OptionStops = { hotspots: index.hotspots, hotspotsAlong };
-  const handlePlan = (next: PlanEnd) => {
-    onFocusHeading();
-    plan.planTo(next);
-  };
   return (
     <>
-      {aloudAt && createPortal(plan.aloud, aloudAt)}
-      <FromToBox start={plan.start} end={plan.end} onSwap={plan.swap} />
-      {plan.shown.length > 0 ? (
+      {aloudAt && createPortal(found.aloud, aloudAt)}
+      {found.shown.length > 0 ? (
         <GoHereOptions
-          shown={plan.shown}
-          moreCount={plan.moreCount}
-          alike={plan.alike}
-          isWidened={plan.isWidened}
+          shown={found.shown}
+          moreCount={found.moreCount}
+          alike={found.alike}
+          isWidened={found.isWidened}
           stops={stops}
           loadLine={loadLine}
           isDiscounted={isDiscounted}
-          onShowAll={plan.showAll}
+          onShowAll={found.showAll}
           onOpen={(option, title) =>
-            onOpenWay({ option, title, picks: optionPicks(option, stops), ...plan.ends })
+            onOpenWay({ option, title, picks: optionPicks(option, stops), ...found.ends })
           }
         />
       ) : (
         <GoHereNone
-          placeName={plan.placeName}
-          isFromPlace={plan.isSwapped}
-          nearest={plan.nearest}
-          onPlan={handlePlan}
+          placeName={there.name}
+          hereName={here.isYou ? 'here' : here.name}
+          isFromPlace={isSwapped}
+          nearest={found.nearest}
+          onPlan={onPlanTo}
         />
       )}
     </>
