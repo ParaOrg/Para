@@ -11,6 +11,8 @@ import { act, createElement as h } from 'react';
 import { useLocationOffPill } from '../../src/app/public-map/use-location-off-pill.ts';
 import { useCommuterWhere } from '../../src/app/public-map/use-commuter-where.ts';
 import { useGoHereStart } from '../../src/app/public-map/use-go-here-start.ts';
+import { useSearchGoHere } from '../../src/app/public-map/use-search-go-here.ts';
+import { useSearchPick } from '../../src/app/public-map/use-search-pick.ts';
 import { useGoHere } from '../../src/features/routes/cards/use-go-here.ts';
 import { useGoHereEnds } from '../../src/features/routes/cards/use-go-here-ends.ts';
 import { searchableLandmarks } from '../../src/features/routes/model/landmark-search.ts';
@@ -557,6 +559,38 @@ test('a way opened, or a sharp start, stays where it was planned from', async ()
   await sharp.told(NEAR_FIX, 10);
   assert.deepEqual(sharp.now().from, FIX);
   await sharp.unmount();
+});
+
+test('the list behind a trip stays planned from where it was as the GPS sharpens', async () => {
+  const opened = [];
+  const page = await rendered(() => {
+    const searchPick = useSearchPick();
+    const { where, fix, handleWhere } = useCommuterWhere();
+    const camera = {
+      root: { current: null },
+      tripDock: { current: null },
+      overviewButton: { go: noop },
+      openTrip: ({ id }) => opened.push(id),
+      ride: { resume: noop },
+    };
+    const goHere = useSearchGoHere({
+      saved: { directions: [{ id: 'd' }] },
+      hotspots: { hotspots: [], links: [{ hotspotId: 'h', directionId: 'd', sequence: 0 }] },
+      routeCards: { cards: { setIdleSnap: noop }, camera, searchPick, leaveTrip: noop },
+      where: { fix, note: null, turnOn: noop, now: () => where.current },
+      notices: { isUnderUpdate: false, isUnderOfflinePill: false },
+    });
+    return { goHere, handleWhere };
+  }, {});
+  const does = (step) => act(async () => step(page.now()));
+  await does(({ handleWhere }) => handleWhere({ at: FIX, accuracyM: 800 }));
+  await does(({ goHere }) => goHere.onOpen());
+  assert.deepEqual(page.now().goHere.start.from, FIX);
+  await does(({ goHere }) => goHere.page.onOpenWay({ option: { direction: { id: 'd' } } }));
+  assert.deepEqual(opened, ['d']);
+  await does(({ handleWhere }) => handleWhere({ at: NEAR_FIX, accuracyM: 10 }));
+  assert.deepEqual(page.now().goHere.start.from, FIX);
+  await page.unmount();
 });
 
 // ------------------------------------------------------------ What a plan in Go here finds
