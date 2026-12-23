@@ -4,10 +4,11 @@ import { claimRides, endRidesClaim, ridesClaimant } from './rides-claim';
 import { ACCOUNT_CONSENT_VERSION } from '../consent/consent-version';
 
 /**
- * The account an uploaded ride went to Para under, or null where the phone cannot tell. Only an
- * account can send a ride made under the terms of having one. An older ride may have gone under the
- * phone's anonymous identity, which signing in then gave to an account (`finish_claim`) without the
- * mark on the phone being changed.
+ * The account an uploaded ride went to Para under, or null where the phone cannot tell. Every
+ * released app that asks for the terms of having an account sends rides from an account only, so a
+ * ride under those terms was sent by one: this rests on the app, as Para's database checks no such
+ * thing. An older ride may have gone under the phone's anonymous identity, which signing in then
+ * gave to an account (`finish_claim`) without the mark on the phone being changed.
  */
 function senderOf({ upload, consentVersion }: Recording): string | null {
   if (upload?.state !== 'uploaded' || consentVersion === undefined) return null;

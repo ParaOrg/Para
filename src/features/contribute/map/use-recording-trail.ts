@@ -15,13 +15,16 @@ export function useRecordingTrail(map: MapLibreMap | null, trail: RecordingTrail
   useEffect(() => {
     if (!map) return;
     addRecordingTrail(map);
+    let isGone = false;
+    void addFlagImage(map, () => isGone);
     // A basemap switch brings a new style without the foot and the flag; the map asks again.
     const handleImageMissing = (event: MapStyleImageMissingEvent) => {
       if (event.id === FOOT_IMAGE) addFootImage(map);
-      if (event.id === FLAG_IMAGE) addFlagImage(map);
+      if (event.id === FLAG_IMAGE) void addFlagImage(map, () => isGone);
     };
     map.on('styleimagemissing', handleImageMissing);
     return () => {
+      isGone = true;
       map.off('styleimagemissing', handleImageMissing);
     };
   }, [map]);
