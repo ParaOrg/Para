@@ -631,20 +631,30 @@ test('a re-plan on the way back to where the commuter was goes to "Where you sta
   await ends.render({ from: FIX, replans: 1, leftAt: FIX });
   assert.deepEqual(held(), [place, null, true]);
   assert.equal(ends.now().count, count + 1);
+  const metresOff = (m) => [FIX[0], FIX[1] + m / 111_195];
+  await ends.render({ from: metresOff(150), replans: 1, leftAt: FIX });
+  assert.deepEqual([...held(), ends.now().count], [place, null, true, count + 1], 'near enough');
+  await ends.render({ from: metresOff(250), replans: 1, leftAt: FIX });
+  assert.deepEqual(held(), [started(FIX), null, false]);
+  assert.equal(ends.now().count, count + 2, 'both ends change: a new plan, said aloud');
   // Gone, as a correction says; and with location off by then, where they are is not known.
   await ends.render({ from: FAR_FIX, replans: 1, leftAt: FIX });
   const { there } = ends.now();
   assert.deepEqual(held(), [started(FIX), null, false]);
   await ends.render({ from: FAR_FIX, replans: 1, leftAt: FIX });
   assert.equal(ends.now().there, there, 'the same end, so its ways are not looked for again');
+  assert.equal(ends.now().count, count + 2);
   await ends.render({ from: null, replans: 1, leftAt: FIX });
   assert.deepEqual(held(), [started(FIX), null, false]);
   // Planned again on the way there: still where they first were.
+  const twice = ends.now().count;
   await ends.render({ from: POINT, replans: 2, leftAt: FAR_FIX });
+  assert.equal(ends.now().count, twice + 1, 'one plan, said once');
   assert.deepEqual(held(), [started(FIX), null, false]);
   // Swapped, the plan is from there, to where they are now: the next goes back to that.
   await does(({ swap }) => swap());
   assert.deepEqual(held(), [started(FIX), null, true]);
+  assert.equal(ends.now().count, twice + 2);
   await ends.render({ from: FIX, replans: 3, leftAt: POINT });
   assert.deepEqual(held(), [started(POINT), null, false]);
   // Another place in its stead is a plan like any other.
@@ -791,6 +801,57 @@ test('the page hears that the phone was quiet by its fixes’ own times', async 
   await page.render({ fix: null });
   await page.render({ fix: fixAtTime(FIX, 900_000) });
   assert.equal(page.now(), null);
+  await page.unmount();
+});
+
+/** The page's ears over the locator's own fixes: each a point, a time and how sure it is. */
+async function hearing(first) {
+  const marks = [];
+  const page = await rendered(({ fix }) => {
+    const told = useCommuterWhere();
+    const onWhere = (where) => {
+      marks.push(where?.isAfterQuiet);
+      told.handleWhere(where);
+    };
+    useTellPage(fix, false, { onWhere });
+    return told.fix?.correction ?? null;
+  }, first);
+  return { ...page, marks };
+}
+const heardFix = (northM, time, accuracy = 10) => {
+  const at = [FIX[0], FIX[1] + northM / 111_195];
+  return { fix: { at, accuracy, speed: 0, heading: null, time } };
+};
+
+test('a ride with the phone awake corrects nothing, however long', async () => {
+  const page = await hearing(heardFix(0, 0));
+  for (let second = 1; second <= 60; second++) {
+    await page.render(heardFix(second * 5, second * 1000));
+    assert.equal(page.now(), null);
+  }
+  assert.deepEqual(page.marks, [false, false, false, false, false, false], 'told each 55 m');
+  await page.unmount();
+});
+
+test('a phone quiet for a while still was, when its first fix after it is where the last one stood', async () => {
+  // The one it kept, or a vague one, neither told; then where they are by now.
+  for (const accuracy of [10, 900]) {
+    const page = await hearing(heardFix(0, 0));
+    await page.render(heardFix(20, 600_000, accuracy));
+    assert.equal(page.marks.length, 1);
+    await page.render(heardFix(3000, 601_000));
+    assert.deepEqual(page.now(), { at: heardFix(3000).fix.at, isOutOfDate: true });
+    // Told of once: the ride on from there is only a ride.
+    await page.render(heardFix(3300, 602_000));
+    assert.deepEqual(page.marks, [false, true, false]);
+    await page.unmount();
+  }
+  // Location off in between: what came before it is let go.
+  const page = await hearing(heardFix(0, 0));
+  await page.render(heardFix(20, 600_000));
+  await page.render({ fix: null });
+  await page.render(heardFix(3000, 601_000));
+  assert.deepEqual(page.marks, [false, undefined, false]);
   await page.unmount();
 });
 

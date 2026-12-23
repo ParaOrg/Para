@@ -23,6 +23,8 @@ export function useTellPage(fix: Fix | null, isOnCommuter: boolean, ears: PageEa
   const told = useRef<CommuterWhere | null>(null);
   /** The last fix, told or not. */
   const heard = useRef<Fix | null>(null);
+  /** The phone was quiet since the page was last told: the first fix after it may be none it is told. */
+  const wasQuiet = useRef(false);
   const latest = useRef(ears);
   useEffect(() => {
     latest.current = ears;
@@ -33,15 +35,14 @@ export function useTellPage(fix: Fix | null, isOnCommuter: boolean, ears: PageEa
     if (!fix) {
       if (told.current) latest.current.onWhere?.(null);
       told.current = null;
+      wasQuiet.current = false;
       return;
     }
-    const where = {
-      at: fix.at,
-      accuracyM: fix.accuracy,
-      isAfterQuiet: isAfterQuiet(last, fix),
-    };
+    wasQuiet.current ||= isAfterQuiet(last, fix);
+    const where = { at: fix.at, accuracyM: fix.accuracy, isAfterQuiet: wasQuiet.current };
     if (!shouldTell(told.current, where)) return;
     told.current = where;
+    wasQuiet.current = false;
     latest.current.onWhere?.(where);
   }, [fix]);
   useEffect(() => {
