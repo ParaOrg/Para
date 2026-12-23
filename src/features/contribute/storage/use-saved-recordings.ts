@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { Recording } from './recording-schema';
 import { deleteRecording, loadRecordings } from './recording-store';
@@ -41,8 +41,13 @@ export function useSavedRecordings(
   }, [reportStore]);
 
   const hasUnowned = saved.some((recording) => recording.owner === undefined);
+  const lastAccountRef = useRef<string | null>(null);
   useEffect(() => {
-    if (accountId === null || !hasUnowned) return;
+    if (accountId === null) return;
+    // Another person's turn on this phone: read again, with what became of the last one's uploads.
+    const isNextAccount = lastAccountRef.current !== null && lastAccountRef.current !== accountId;
+    lastAccountRef.current = accountId;
+    if (!hasUnowned && !isNextAccount) return;
     adoptSavedRides(accountId)
       .then((all) => {
         setSaved(savedOnly(all));

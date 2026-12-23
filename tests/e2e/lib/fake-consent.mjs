@@ -1,7 +1,8 @@
 // The consent part of the contributor page's stand-in database (fake-contributions.mjs): an
 // account's record, read as the page reads it, and give_consent, answering as migration
-// contributor_consent does. Every account has agreed to the text in force unless a suite says
-// otherwise, so a suite about something else opens on Start.
+// contributor_consent does. Every account a suite puts there has agreed to the text in force
+// unless it says otherwise, so a suite about something else opens on Start. One made on the page (sign
+// up, or Google on an anonymous phone) was never asked, as in life: consent-step.mjs agrees for it.
 //
 //   fake.consents.set(id, [])      this account was never asked: the page shows the consent step
 //   fake.consents.get(id)          its answers, oldest first, as the table's rows
@@ -63,7 +64,8 @@ export function consentAnswer(fake, request, userId) {
       ? failure('PGRST205', "Could not find the table 'public.contributor_consent'")
       : failure('PGRST202', 'Could not find the function public.give_consent');
   }
-  const answers = fake.consents.get(userId) ?? [rowOf(1, userId)];
+  const answers =
+    fake.consents.get(userId) ?? (fake.users.get(userId)?.isNew ? [] : [rowOf(1, userId)]);
   const last = answers.at(-1);
   // Row security: only the asker's own, newest first as the page orders them.
   if (isRead) return { status: 200, body: last ? [last] : [] };

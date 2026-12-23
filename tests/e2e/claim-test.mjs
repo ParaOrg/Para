@@ -11,6 +11,7 @@
 //   node tests/e2e/claim-test.mjs
 import { chromium } from 'playwright';
 
+import { agreeToConsent } from './lib/consent-step.mjs';
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
 import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
@@ -365,7 +366,7 @@ async function signInAs(page) {
     .getByRole('heading', { name: 'Thank you for signing up!' })
     .waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Continue' }).click();
-  await start(page).waitFor({ timeout: 15000 });
+  await agreeToConsent(page);
   const [[id, user]] = [...fake.users];
   check(
     'creating an account on this phone claims nothing: no claim call, no token',

@@ -14,6 +14,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
+import { agreeToConsent, consentStep } from './lib/consent-step.mjs';
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
 import { openHistoryThroughAccount } from './lib/open-history.mjs';
@@ -60,14 +61,15 @@ const browser = await chromium.launch();
  * A phone with the stand-in GPS and Supabase; `studioSession` is an editor signed in on the same
  * site. The phone is already signed in to an account, which agreed to recording on another phone:
  * the page is waited on until Start shows. Not `isAgreed`, it was never asked, and the page is
- * waited on until the consent step does.
+ * waited on until the consent step does. `isLocationGranted`: the site may already read it.
  */
-async function phone({ studioSession = false, isAgreed = true } = {}) {
+async function phone({ studioSession = false, isAgreed = true, isLocationGranted = false } = {}) {
   const context = await browser.newContext({
     viewport: { width: 393, height: 852 },
     deviceScaleFactor: 2,
     hasTouch: true,
     isMobile: true,
+    ...(isLocationGranted && { permissions: ['geolocation'] }),
   });
   const page = await context.newPage();
   await nodeFetch(page);
@@ -129,10 +131,31 @@ function watchDatabase(page) {
 }
 
 const SCREENS = {
+  signIn: (page) => page.getByRole('heading', { name: 'Welcome Contributor', level: 1 }),
   start: (page) => page.getByRole('button', { name: 'Start Tracking' }),
-  consent: (page) => page.getByRole('heading', { level: 1, name: 'Before you record' }),
+  consent: consentStep,
   earlier: (page) => page.getByRole('heading', { name: /earlier recordings? too\?/ }),
 };
+
+/** Logs out through Account, and waits for Sign in. */
+async function logOut(page) {
+  await page
+    .getByRole('navigation', { name: 'Screens' })
+    .getByRole('button', { name: 'Account' })
+    .click();
+  await page.getByRole('button', { name: 'Logout' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Are you sure you want to logout?' })
+    .getByRole('button', { name: 'Logout' })
+    .click();
+  await SCREENS.signIn(page).waitFor({ timeout: 15000 });
+}
+
+async function signIn(page, email) {
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill('hunter2hunter2');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+}
 
 /** Puts saved recordings straight into the phone's database, as an earlier visit would have left them. */
 async function seed(page, recordings) {
@@ -836,7 +859,7 @@ const retryButton = (page, name) =>
   await nodeFetch(other);
   await bareStyle(other);
   const otherFake = await fakeContributions(other);
-  otherFake.users = fake.users;
+  Object.assign(otherFake, { users: fake.users, consents: fake.consents });
   otherFake.hasConsentTable = false;
   await other.addInitScript(GPS);
   await other.goto(`${BASE}/contribute/`, { waitUntil: 'load' });
@@ -851,7 +874,7 @@ const retryButton = (page, name) =>
     (await SCREENS.consent(other).count()) === 0,
   );
   await other.close();
-  await waitForStatus(page, 'Goes later', /^Waiting to send$/);
+  await waitForStatus(page, 'Goes later', /^Waiting for your agreement to reach Para$/);
   await page.waitForTimeout(1000);
   check(
     '  a yes Para could not take is kept, and no ride goes before Para has it',
@@ -868,6 +891,80 @@ const retryButton = (page, name) =>
     fake.consentsGiven.length === 1 && fake.rows.size === 1,
     `${fake.consentsGiven.length} given, ${fake.rows.size} stored`,
   );
+}
+
+// ------------- two people on one phone: each ride goes for the one who recorded it, or not at all
+{
+  const { page, fake, errors } = await phone({ isAgreed: false });
+  const id = 'aaaaaaaa-0000-4000-8000-000000000033';
+  await seed(page, [savedRide(id, T0, { name: 'Of the first' })]);
+  await page.reload({ waitUntil: 'load' });
+  await SCREENS.consent(page).waitFor({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await logOut(page);
+  const SECOND_ID = 'cccccccc-0000-4000-8000-000000000003';
+  fake.users.set(SECOND_ID, {
+    email: 'second@example.com',
+    password: 'hunter2hunter2',
+    isAccount: true,
+    profile: { name: 'Second', phone: '+639181234567' },
+  });
+  await signIn(page, 'second@example.com');
+  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await openHistory(page);
+  const waits = page.getByText('1 recording from another account waits on this phone.', {
+    exact: false,
+  });
+  await waits.waitFor({ timeout: 15000 });
+  await page.waitForTimeout(1500);
+  check(
+    "a ride whose rider said Not now is not sent as the next account's, though that one agreed",
+    fake.saveRequests === 0 && (await storedUpload(page, id)) === 'none',
+    `${fake.saveRequests} sends`,
+  );
+  check(
+    '  and History tells the next account that one waits, and nothing more of it',
+    (await row(page, 'Of the first').count()) === 0,
+  );
+  await shot(page, 'consent-another-account');
+  await page
+    .getByRole('navigation', { name: 'Screens' })
+    .getByRole('button', { name: 'Record' })
+    .click();
+  await logOut(page);
+  await signIn(page, 'tester@example.com');
+  await agreeToConsent(page);
+  await waitForStatus(page, 'Of the first', UPLOADED);
+  check(
+    '  its rider back, and agreed, it goes as theirs',
+    fake.rows.get(id)?.by === ACCOUNT_ID && fake.rows.size === 1,
+    fake.rows.get(id)?.by,
+  );
+  check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+// ------- a phone whose browser may read the location already: not read before someone agreed
+{
+  const { page } = await phone({ isAgreed: false, isLocationGranted: true });
+  const asks = () => page.evaluate(() => window.__locationAsks);
+  await page.waitForTimeout(1500);
+  const onConsent = await asks();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await logOut(page);
+  await page.reload({ waitUntil: 'load' });
+  await SCREENS.signIn(page).waitFor({ timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const onSignIn = await asks();
+  check(
+    'with the location already allowed, neither the consent step nor Sign in reads it',
+    onConsent === 0 && onSignIn === 0,
+    `${onConsent} on the step, ${onSignIn} on Sign in`,
+  );
+  await signIn(page, 'tester@example.com');
+  await agreeToConsent(page);
+  await page.waitForFunction(() => window.__locationAsks > 0, undefined, { timeout: 15000 });
+  check('  and once agreed, the map finds the phone by itself', true);
 }
 
 // ----------------- agreed on another phone: no consent step, a recording waiting goes

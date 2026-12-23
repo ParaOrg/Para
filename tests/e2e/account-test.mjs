@@ -14,6 +14,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
+import { agreeToConsent, consentStep } from './lib/consent-step.mjs';
 import { keptConsent } from './lib/fake-consent.mjs';
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
@@ -42,7 +43,7 @@ async function phone({ fake: shared, isCheckInteractive = false, checkMode } = {
   await bareStyle(page);
   const fake = await fakeContributions(page);
   // A second phone shares the first's accounts: the database is one.
-  if (shared) fake.users = shared.users;
+  if (shared) Object.assign(fake, { users: shared.users, consents: shared.consents });
   await fakeTurnstile(page, { interactive: isCheckInteractive, mode: checkMode });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -319,10 +320,18 @@ const shared = {};
       (await page.getByRole('button', { name: 'Continue' }).count()) === 1,
   );
   await page.getByRole('button', { name: 'Continue' }).click();
-  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await consentStep(page).waitFor({ timeout: 15000 });
+  check(
+    '  Continue opens the consent step: a new account is asked before its first ride, nothing ticked',
+    (await SCREENS.start(page).count()) === 0 &&
+      (await page.getByRole('checkbox').count()) === 3 &&
+      (await page.getByRole('checkbox', { checked: true }).count()) === 0 &&
+      fake.consentsGiven.length === 0,
+  );
+  await agreeToConsent(page);
   const [[id, account]] = [...fake.users];
   check(
-    '  the account was made, and Continue opens Ready',
+    '  the account was made, and agreeing opens Ready',
     fake.users.size === 1 &&
       account.isAccount &&
       account.email === 'juan@example.com' &&
@@ -353,6 +362,7 @@ const shared = {};
     (await SCREENS.signIn(page).count()) === 0 && fake.signIns === 1 && fake.passwordSignIns === 0,
   );
   shared.users = fake.users;
+  shared.consents = fake.consents;
   shared.id = id;
   check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
   check('  no page errors', errors.length === 0, errors.join(' | '));
@@ -398,7 +408,7 @@ const shared = {};
   await field(page, 'Verification code').fill(fake.codes.get(TESTER.Email) ?? '');
   await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Continue' }).click();
-  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await agreeToConsent(page);
   check(
     '  the right code makes the account: the same user, its password, name and number stored',
     fake.users.size === 1 &&
@@ -473,7 +483,7 @@ const shared = {};
   await field(page, 'Full name').fill(TESTER['Full name']);
   await field(page, 'Phone Number').fill(TESTER['Phone Number']);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await agreeToConsent(page);
   check(
     '  the code makes the account with the password set with the email; then the name and number',
     waiting.isAccount &&
@@ -725,7 +735,7 @@ const shared = {};
   await field(page, 'Full name').fill('Ana Reyes');
   await field(page, 'Phone Number').fill('918 123 4567');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await agreeToConsent(page);
   const mine = [...fake.users.values()].find((user) => user.email === 'ana@example.com');
   check(
     '  saving them finishes it on the same user: one account, only the profile sent again',
@@ -1254,7 +1264,7 @@ const keepOnPhone = (page, key, stored) =>
   await nodeFetch(other);
   await bareStyle(other);
   const otherFake = await fakeContributions(other);
-  otherFake.users = fake.users;
+  Object.assign(otherFake, { users: fake.users, consents: fake.consents });
   await fakeTurnstile(other);
   await other.goto(`${BASE}/contribute/`, { waitUntil: 'load' });
   await SCREENS.start(other).waitFor({ timeout: 15000 });

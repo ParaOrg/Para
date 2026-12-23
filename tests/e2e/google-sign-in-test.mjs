@@ -12,6 +12,7 @@
 //   node tests/e2e/google-sign-in-test.mjs
 import { chromium } from 'playwright';
 
+import { agreeToConsent } from './lib/consent-step.mjs';
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
 import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
@@ -87,13 +88,13 @@ async function tripToGoogle(page) {
   await page.waitForLoadState('load');
 }
 
-/** The profile step a new account comes back to: name and number, then Start. */
+/** The profile step a new account comes back to, name and number, then the consent step, then Start. */
 async function finishProfile(page) {
   await field(page, 'Full name').waitFor({ timeout: 15000 });
   await field(page, 'Full name').fill('Maria Santos');
   await field(page, 'Phone Number').fill('917 765 4321');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await start(page).waitFor({ timeout: 15000 });
+  await agreeToConsent(page);
 }
 
 const probe = await phone({ isAnonymous: false });

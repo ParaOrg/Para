@@ -191,7 +191,10 @@ export async function fakeContributions(page) {
   const fake = {
     /** The contributions stored, by id, each with the phone that sent it. Delete one to play an editor. */
     rows: new Map(),
-    /** Accounts and anonymous users, by id: { email, password, isAccount, profile }. */
+    /**
+     * Accounts and anonymous users, by id: { email, password, isAccount, profile }. One made an
+     * account on the page is `isNew` too: it has not been asked about consent (fake-consent.mjs).
+     */
     users: new Map(),
     signIns: 0,
     passwordSignIns: 0,
@@ -239,7 +242,7 @@ export async function fakeContributions(page) {
     openEmailLink(email) {
       const found = [...this.users].find(([, user]) => user.pendingEmail === email);
       if (!found) return false;
-      Object.assign(found[1], { email, pendingEmail: null, isAccount: true });
+      Object.assign(found[1], { email, pendingEmail: null, isAccount: true, isNew: true });
       this.codes.delete(email);
       return true;
     },
@@ -285,14 +288,20 @@ export async function fakeContributions(page) {
       const taken = accountByEmail(email);
       if (taken && taken[0] !== flow.userId) return { error: 'email_exists' };
       // The same id, now an account: every upload already made stays its own.
-      Object.assign(fake.users.get(flow.userId), { email, isAccount: true });
+      Object.assign(fake.users.get(flow.userId), { email, isAccount: true, isNew: true });
       fake.googleUsers.set(sub, flow.userId);
       return { userId: flow.userId };
     }
     let userId = owner ?? accountByEmail(email)?.[0];
     if (!userId) {
       userId = crypto.randomUUID();
-      fake.users.set(userId, { email, password: null, isAccount: true, profile: null });
+      fake.users.set(userId, {
+        email,
+        password: null,
+        isAccount: true,
+        isNew: true,
+        profile: null,
+      });
     }
     fake.googleUsers.set(sub, userId);
     return { userId };
@@ -428,7 +437,12 @@ export async function fakeContributions(page) {
         return json(route, 200, session(id, { email: known.email, isAccount: true }).user);
       }
       // The same id, now an account: every upload already made stays its own.
-      Object.assign(known, { email: body.email, password: body.password, isAccount: true });
+      Object.assign(known, {
+        email: body.email,
+        password: body.password,
+        isAccount: true,
+        isNew: true,
+      });
       return json(route, 200, session(id, { email: known.email, isAccount: true }).user);
     }
     if (url.pathname === '/auth/v1/token' && method === 'POST') {
