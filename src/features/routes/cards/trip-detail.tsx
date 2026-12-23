@@ -3,6 +3,7 @@ import { Suspense, useState, type ComponentType } from 'react';
 import { retryingLazy } from '@/shared/lib/retrying-lazy';
 import { retryingImport } from '@/shared/utils/retrying-import';
 
+import { STILL_LOADING } from './still-loading';
 import type { TripBodyProps } from './trip-body';
 import { offerBeside } from '../model/beside-slot';
 
@@ -44,14 +45,6 @@ export function warmTripDetail(): void {
     console.warn("A trip's body could not be fetched ahead; a trip asks for it again.", error);
   });
 }
-
-// Once a fetch has failed, while it is asked for again: the map loader's own slow line
-// (map-loader-markup.ts), where the tiles would be, looking as a trip's notes do (TripNotes).
-const STILL_LOADING = (
-  <p role="status" className="w-full px-4 py-5 font-sn-pro text-sm/5 text-text-tertiary">
-    Still loading — your connection seems slow
-  </p>
-);
 
 // For a trip opened before the code is in: it comes a moment later, below the ends, with nothing
 // in its place meanwhile; a fetch that fails says so and is asked for again (retryingLazy).

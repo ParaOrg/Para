@@ -28,6 +28,13 @@ const LINKS = NEARBY_STORY_PLACES.flatMap(({ hotspot, directions }) =>
 );
 const DIRECTIONS = NEARBY_STORY_PLACES.flatMap((place) => [...place.directions]);
 const NOTHING = () => undefined;
+const GO_HERE = {
+  index: { directions: DIRECTIONS, hotspots: HOTSPOTS, links: LINKS },
+  hotspotsAlong: () => [],
+  loadLine: () => Promise.resolve(null),
+  isDiscounted: false,
+  whereNow: () => null,
+};
 
 interface SearchStoryProps {
   /** The first card under the field: the ways to explore, or the routes near. */
@@ -117,6 +124,10 @@ export function SearchStory({
             onPickRoute(routeId);
           }}
           onCloseCards={NOTHING}
+          goHere={{
+            onOpen: whereAt ? () => searchPick.openGoHere(whereAt) : undefined,
+            page: { ...GO_HERE, onOpenTrip: NOTHING },
+          }}
           isUnderUpdate={isUnderUpdate}
           search={search}
         />

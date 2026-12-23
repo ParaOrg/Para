@@ -111,6 +111,41 @@ export const FromRecents: Story = {
   },
 };
 
+/**
+ * "Go here" on the card: Go here in its stead, the focus on its heading; ✕ goes back to the card, the
+ * focus on "Go here", and Escape from the card on to the results.
+ */
+export const GoHere: Story = {
+  play: async ({ canvasElement }) => {
+    const { canvas, row } = await typeLagro(canvasElement);
+    await userEvent.click(row);
+    const button = await canvas.findByRole('button', { name: 'Go here' });
+    await userEvent.click(button);
+    const heading = await canvas.findByRole('heading', { name: 'Go here' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    await expect(canvas.queryByRole('dialog', { name: LAGRO })).toBeNull();
+    await expect(
+      await canvas.findByRole('heading', { name: 'No one-ride way there yet' }),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Close Go here' }));
+    await expect(await canvas.findByRole('dialog', { name: LAGRO })).toBeVisible();
+    await waitFor(() => expect(button).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(canvas.getByRole('option', lagroRow)).toBeVisible());
+  },
+};
+
+/** Location off: the card has no "Go here", which could not be answered. */
+export const NoPosition: Story = {
+  args: { whereAt: null },
+  play: async ({ canvasElement }) => {
+    const { canvas, row } = await typeLagro(canvasElement);
+    await userEvent.click(row);
+    await expect(await canvas.findByRole('dialog', { name: LAGRO })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Go here' })).toBeNull();
+  },
+};
+
 /** A route near it, by its name: its cards open, and the place's card is let go. */
 export const ARouteNearIt: Story = {
   play: async ({ args, canvasElement }) => {

@@ -1,6 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useRef } from 'react';
 
+import type { GoHerePage } from '@/features/routes/cards/go-here-body';
+import { GoHereSheet } from '@/features/routes/cards/go-here-sheet';
 import { PlaceCard } from '@/features/routes/cards/place-card';
 import { LandmarkPin } from '@/features/routes/map/landmark-pin';
 import { AreaBoundary } from '@/features/routes/search/area-boundary';
@@ -13,10 +15,18 @@ import { BoundarySpot } from './boundary-spot';
 import type { usePagePlaceSearch } from './use-page-place-search';
 import type { SearchPick } from './use-search-pick';
 
+/** "Go here" on the place's card, as the page has it. */
+export interface SearchGoHere {
+  /** It is pressed; undefined where it cannot be answered: no position, or no routes yet. */
+  onOpen: (() => void) | undefined;
+  page: GoHerePage;
+}
+
 interface SearchPlaceCardProps {
   map: MapLibreMap | null;
   /** The place picked, if one is, and the ways its card closes (useSearchPick). */
-  searchPick: Pick<SearchPick, 'picked' | 'back'>;
+  searchPick: Pick<SearchPick, 'picked' | 'back' | 'goHereFrom' | 'closeGoHere' | 'isTripOver'>;
+  goHere: SearchGoHere;
   /** Place search as the page has it (usePagePlaceSearch): the area outlined, the files read. */
   placeSearch: Pick<ReturnType<typeof usePagePlaceSearch>, 'area' | 'pickRoute' | 'nearPlace'>;
   height: SheetHeight;
@@ -26,11 +36,14 @@ interface SearchPlaceCardProps {
 
 /**
  * The place card of a pick in search (PlaceCard), with what the map shows of it while it is open:
- * its pin and name, and an area's outline. Always mounted, for the outline's live region.
+ * its pin and name, and an area's outline. Always mounted, for the outline's live region. "Go here"
+ * stands in the card's stead (GoHereSheet), the pin kept; the card, and Go here under a trip opened
+ * from it, are kept hidden, so each way back finds them as they were left.
  */
 export function SearchPlaceCard({
   map,
-  searchPick: { picked, back },
+  searchPick: { picked, back, goHereFrom, closeGoHere, isTripOver },
+  goHere,
   placeSearch: { area, pickRoute, nearPlace },
   height,
   isUnderUpdate,
@@ -68,9 +81,22 @@ export function SearchPlaceCard({
           name={picked.name}
           detail={commuterRowFacts(picked.row, area.areas.list).detail}
           {...nearPlace(picked.row)}
+          onGoHere={goHere.onOpen}
+          isHidden={goHereFrom !== null}
           onFocusCard={focusCard}
           onRoute={pickRoute}
           onBack={back}
+          height={height}
+        />
+      )}
+      {picked && goHereFrom && (
+        <GoHereSheet
+          key={`go-here:${placeKey}`}
+          place={{ name: picked.name, at: placeSpot(picked.row).point }}
+          from={goHereFrom}
+          page={goHere.page}
+          isHidden={isTripOver}
+          onClose={closeGoHere}
           height={height}
         />
       )}

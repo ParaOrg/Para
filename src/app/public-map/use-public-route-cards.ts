@@ -16,8 +16,8 @@ import type { Direction } from '@/features/routes/model/routes';
 import { useLeftTrips, useTripBehind } from './trip-behind';
 import { useSearchPick } from './use-search-pick';
 
-/** What an open trip goes back to: the card kept behind it, the routes near, or the map. */
-export type TripBacksTo = 'list' | 'place' | 'near' | 'map';
+/** What an open trip goes back to: the card kept behind it, Go here, the routes near, or the map. */
+export type TripBacksTo = 'list' | 'place' | 'go-here' | 'near' | 'map';
 
 /** A route near's trip as IdleSheet has it: with the way behind where it is boarded, while drawn. */
 export interface PublicFromYou extends FromYouState {
@@ -42,6 +42,8 @@ export interface PublicFromYou extends FromYouState {
  * The place card of a pick in search (useSearchPick) is one of the cards here: `cards.open` while
  * it is up, closed by Back, and let go as any other card opens. It stands at the height the first
  * card rests at (`setIdleSnap`), so the camera and the next card read its height as that card's.
+ * Go here is one step over it: Back closes Go here, then the place's card. A trip opened from one of
+ * its ways leaves it waiting behind (`isTripOver`), and any way out of the trip shows it again.
  */
 export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   map: MapLibreMap | null,
@@ -51,17 +53,19 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
 ) {
   const fromYou = useFromYou(saved.selected, hotspots.hotspots, hotspots.hotspotsAlong);
   const searchPick = useSearchPick();
-  const { picked, letGo } = searchPick;
+  const { picked, goHereFrom, letGo } = searchPick;
   const isTripOpen = saved.selected !== null;
   const isPlaceBehind = hotspots.selected !== null;
   const leftTrips = useLeftTrips(saved.selected, hotspots.selected);
   const { isTripBehind } = leftTrips;
   const placeOverTrip = isTripBehind ? { close: options.hush(leftTrips.goBack) } : null;
-  const ownCard = picked
-    ? { close: options.hush(() => searchPick.back()), leave: letGo }
-    : placeOverTrip;
+  const isOverGoHere = searchPick.isTripOver && (isTripOpen || isTripBehind);
+  if (searchPick.isTripOver && !isOverGoHere) searchPick.setIsTripOver(false);
+  const closePick = goHereFrom ? searchPick.closeGoHere : () => searchPick.back();
+  const ownCard =
+    picked && !isOverGoHere ? { close: options.hush(closePick), leave: letGo } : placeOverTrip;
   const routeCards = useRouteCards(map, saved, hotspots, { ...options, fromYou, ownCard });
-  if (picked && routeCards.cards.open) letGo();
+  if (picked && routeCards.cards.open && !isOverGoHere) letGo();
   const { openPlace, backToTrip } = useTripBehind(leftTrips, saved, hotspots, routeCards, fromYou);
   useOthersHidden(map, isTripOpen, isTripBehind);
   // Kept while the trip is open, or behind a place's card: "Other routes" lets the walk go, and the
@@ -79,7 +83,8 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
   });
   const hasCardBehind = move === 'trip-to-behind';
   const cardBehind: TripBacksTo = isPlaceBehind ? 'place' : 'list';
-  const firstCard: TripBacksTo = isNearHeld ? 'near' : 'map';
+  const noCard: TripBacksTo = isOverGoHere ? 'go-here' : 'map';
+  const firstCard: TripBacksTo = isNearHeld ? 'near' : noCard;
   const tripBacksTo: TripBacksTo = hasCardBehind ? cardBehind : firstCard;
   // The split's pale is the trip's only while no start or ride is picked (useRouteCards).
   const isSplitDrawn = ride.startId === null && !ride.ridden;
@@ -103,6 +108,13 @@ export function usePublicRouteCards<V extends Direction, S extends Hotspot>(
     leaveTrip: options.hush(hasCardBehind ? backFromTrip : null) ?? closeAll,
     /** Null with no trip open. */
     backsTo: isTripOpen ? tripBacksTo : null,
-    searchPick,
+    searchPick: {
+      ...searchPick,
+      // The field pressed with a trip over Go here: back to the results from both.
+      back: (isFromKeyboard?: boolean) => {
+        if (isOverGoHere) closeAll();
+        searchPick.back(isFromKeyboard);
+      },
+    },
   };
 }
