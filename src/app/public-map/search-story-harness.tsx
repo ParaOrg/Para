@@ -90,6 +90,7 @@ export function SearchStory({
   return (
     <div
       ref={host}
+      data-testid="story-map"
       data-dock-host
       className={cn(
         '@container relative h-[852px] overflow-clip bg-surface-secondary',

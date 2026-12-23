@@ -129,7 +129,9 @@ export const GoHere: Story = {
     await userEvent.click(row);
     const button = await canvas.findByRole('button', { name: 'Go here' });
     const card = canvas.getByRole('dialog', { name: LAGRO });
-    const cardTop = () => card.getBoundingClientRect().top;
+    // From the map's top: the story's map is taller than its window, which scrolls to what is focused.
+    const mapTop = () => canvas.getByTestId('story-map').getBoundingClientRect().top;
+    const cardTop = () => card.getBoundingClientRect().top - mapTop();
     button.focus();
     await waitFor(() => expect(card).toHaveAttribute('data-snap', 'full'));
     const topBefore = await atRest(cardTop);
