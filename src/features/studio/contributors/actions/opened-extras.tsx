@@ -7,11 +7,13 @@ interface OpenedExtrasProps {
   contribution: Contribution;
   /** Undefined while read, when the read failed, and once the upload is no longer available. */
   detail: ContributionDetail | undefined;
+  /** The database is being asked whether the upload may still be drawn from. */
+  isStarting: boolean;
   onStart: (start: ContributionStart) => void;
 }
 
 /** The opened upload's hintos, with Draw a hintuan here, and its phone, with Block. */
-export function OpenedExtras({ contribution: c, detail, onStart }: OpenedExtrasProps) {
+export function OpenedExtras({ contribution: c, detail, isStarting, onStart }: OpenedExtrasProps) {
   return (
     <>
       {detail && (
@@ -19,6 +21,7 @@ export function OpenedExtras({ contribution: c, detail, onStart }: OpenedExtrasP
           contributionId={c.id}
           hintos={detail.hintos}
           parts={detail.parts}
+          isStarting={isStarting}
           onStart={onStart}
         />
       )}

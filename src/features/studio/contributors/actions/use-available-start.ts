@@ -10,13 +10,15 @@ interface UseAvailableStartOptions {
 
 /**
  * Begins a drawing from an upload only once the database says it may still be drawn from: this tab
- * may have read it before its contributor withdrew their consent.
+ * may have read it before its contributor withdrew their consent. While it asks (`isStarting`), the
+ * buttons that begin one are disabled.
  */
 export function useAvailableStart({ onStart, onRefused }: UseAvailableStartOptions) {
   const check = useUploadCheckMutation();
-  return (start: ContributionStart) =>
+  const startFrom = (start: ContributionStart) =>
     check.mutate(start.contributionId, {
       onSuccess: (isAvailable) => (isAvailable ? onStart(start) : onRefused(UPLOAD_UNAVAILABLE)),
       onError: (error) => onRefused(error.message),
     });
+  return { startFrom, isStarting: check.isPending };
 }

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 import { packRecording } from '../../src/features/contribute/uploads/packing/pack-recording.ts';
 import {
+  CONTRIBUTION_LIMIT,
   decodeTrail,
   fetchContributionDetail,
   fetchContributions,
@@ -115,33 +116,91 @@ const ridesDatabase = (rows) =>
     data:
       table === 'contribution'
         ? rows.filter((row) =>
-            filters.every(([op, col, val]) =>
-              op === 'eq' || op === 'is' ? row[col] === val : true,
-            ),
+            filters.every(([op, col, val]) => {
+              if (op === 'not') return row[col] !== null;
+              return op === 'eq' || op === 'is' ? row[col] === val : true;
+            }),
           )
         : [],
   }));
 
 test('a withdrawn ride is listed with no place on the map; one of a deleted account keeps its line', async () => {
   const withdrawnAt = '2026-12-23T08:00:00+00:00';
-  setSupabase(
-    ridesDatabase([
-      rideRow('withdrawn', { consent_withdrawn_at: withdrawnAt }),
-      rideRow('account-gone', { contributor_id: null }),
-    ]).client,
-  );
+  const fake = ridesDatabase([
+    rideRow('withdrawn', { consent_withdrawn_at: withdrawnAt }),
+    rideRow('account-gone', { contributor_id: null }),
+  ]);
+  setSupabase(fake.client);
   const { contributions } = await fetchContributions(30, false, T0);
   assert.deepEqual(
     contributions.map((c) => [c.id, c.consentWithdrawnAt]),
     [
-      ['withdrawn', Date.parse(withdrawnAt)],
       ['account-gone', null],
+      ['withdrawn', Date.parse(withdrawnAt)],
     ],
   );
   assert.deepEqual(
     uploadsData(contributions).features.map((f) => f.properties.id),
     ['account-gone'],
   );
+  // Where the withdrawn one was is not even asked for.
+  const asked = fake.log.filter((q) => q.table === 'contribution');
+  assert.equal(asked.length, 2);
+  for (const q of asked) {
+    const isWithdrawn = q.filters.some(
+      ([op, col]) => op === 'not' && col === 'consent_withdrawn_at',
+    );
+    const columns = q.select.split(', ');
+    for (const col of ['line', 'west', 'south', 'east', 'north'])
+      assert.equal(columns.includes(col), !isWithdrawn, col);
+  }
+});
+
+test('the two halves of the list are one, newest first, cut at its limit', async () => {
+  const at = (minute) => new Date(T0 + minute * 60_000).toISOString();
+  const marked = (id, minute) =>
+    rideRow(id, { received_at: at(minute), consent_withdrawn_at: at(600) });
+  const plain = (id, minute) => rideRow(id, { received_at: at(minute) });
+  const listed = async (available, withdrawn) => {
+    setSupabase(
+      fakeSupabase(({ table, filters }) => {
+        if (table !== 'contribution') return { data: [] };
+        return { data: filters.some(([op]) => op === 'not') ? withdrawn : available };
+      }).client,
+    );
+    return fetchContributions(30, false, T0);
+  };
+  const mixed = await listed([plain('d', 4), plain('b', 2)], [marked('c', 3), marked('a', 2)]);
+  assert.deepEqual(
+    mixed.contributions.map((c) => c.id),
+    ['d', 'c', 'a', 'b'],
+  );
+  assert.equal(mixed.isCut, false);
+  // Withdrawn between the two requests: in both, and listed once, with no line.
+  const both = await listed([plain('a', 2)], [marked('a', 2)]);
+  assert.deepEqual(
+    both.contributions.map((c) => [c.id, c.line]),
+    [['a', null]],
+  );
+  const many = Array.from({ length: CONTRIBUTION_LIMIT }, (_, i) => plain(`p${i}`, i));
+  assert.equal((await listed(many, [])).isCut, false);
+  const cut = await listed(many, [marked('newest', 9999)]);
+  assert.equal(cut.isCut, true);
+  assert.equal(cut.contributions.length, CONTRIBUTION_LIMIT);
+  assert.equal(cut.contributions[0].id, 'newest');
+});
+
+test('either half of the list unread is an error, never a shorter list', async () => {
+  for (const failing of ['is', 'not']) {
+    setSupabase(
+      fakeSupabase(({ filters }) =>
+        filters.some(([op, col]) => op === failing && col === 'consent_withdrawn_at')
+          ? { error: { message: 'no signal' } }
+          : { data: [] },
+      ).client,
+    );
+    await assert.rejects(fetchContributions(30, false, T0), /Uploads could not be read: no signal/);
+  }
 });
 
 test('the points and hintos of a withdrawn or deleted ride are never asked for', async () => {

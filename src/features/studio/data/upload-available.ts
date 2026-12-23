@@ -8,7 +8,7 @@ export const UPLOAD_UNAVAILABLE =
 
 /** Why a drawing begun from such an upload is not saved. */
 export const DRAWN_FROM_UNAVAILABLE =
-  'The upload this drawing began from is no longer available, so it can’t be saved.';
+  'The upload this drawing began from is no longer available, so it can’t be saved. Discard it, then draw it by hand.';
 
 /**
  * Whether something new may still be drawn from an upload, asked of the database each time: its

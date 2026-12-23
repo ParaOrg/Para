@@ -14,6 +14,8 @@ interface OpenedActionsProps {
   showHidden: boolean;
   onClose: () => void;
   onNotice: (text: string) => void;
+  /** The database is being asked whether the upload may still be drawn from. */
+  isStarting: boolean;
   onStart: (start: ContributionStart) => void;
   /** A ride's row pointed at or focused, by its trail part, for the map; null when none is. */
   onHighlightRide: (piece: number | null) => void;
@@ -28,6 +30,7 @@ export function OpenedActions({
   showHidden,
   onClose,
   onNotice,
+  isStarting,
   onStart,
   onHighlightRide,
 }: OpenedActionsProps) {
@@ -38,6 +41,7 @@ export function OpenedActions({
           contribution={c}
           detail={detail}
           isDetailLoading={isDetailLoading}
+          isStarting={isStarting}
           onStart={onStart}
           onHighlightRide={onHighlightRide}
         />

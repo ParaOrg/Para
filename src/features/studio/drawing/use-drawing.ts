@@ -36,6 +36,7 @@ import { useGhostDot } from './use-ghost-dot';
 import { useHistory } from './use-history';
 import { useLineBorrowing } from './use-line-borrowing';
 import { usePointBar } from './use-point-bar';
+import { useRestCursor } from './use-rest-cursor';
 import { useSnapPreview } from './use-snap-preview';
 import { findUTurns } from './uturns';
 
@@ -75,14 +76,13 @@ export function useDrawing(
   const [moving, setMovingState] = useState(false);
   /** What a save will write to: an existing direction, a new direction on an
    *  existing route, or (both null) a brand-new route. */
-  const [target, setTarget] = useState<Target>({
-    routeId: null,
-    directionId: null,
-  });
+  const [target, setTarget] = useState<Target>({ routeId: null, directionId: null });
   /** Non-null while tracing a hotspot rather than a route. */
   const [area, setArea] = useState<AreaTarget | null>(null);
   /** Non-null once part of a saved direction has been taken over (Extend). */
   const [borrow, setBorrow] = useState<Borrow | null>(null);
+  /** The upload the drawing began from, or null. Every way a drawing begins sets it (begin). */
+  const [uploadId, setUploadId] = useState<string | null>(null);
   /** Non-null while choosing where a new route leaves a saved direction. */
   const [picking, setPicking] = useState<Picking | null>(null);
   /** The points selected, ascending: one tapped or clicked, more with Shift or Ctrl/⌘. */
@@ -368,6 +368,7 @@ export function useDrawing(
     writeSegments([]);
     clearPointBar();
     setBorrow(null);
+    setUploadId(null);
     setPicking(null);
     pickingRef.current = null;
     joinRef.current = null;
@@ -386,8 +387,10 @@ export function useDrawing(
       segments: nextSegments,
       picking: nextPicking = null,
       moving: isMoving = false,
+      uploadId: nextUploadId = null,
     }: DrawingStart) => {
       reset();
+      setUploadId(nextUploadId);
       if (points) writePoints(points);
       if (nextSegments) writeSegments(nextSegments);
       setFreehandState(false);
@@ -415,17 +418,16 @@ export function useDrawing(
 
   /**
    * Begin a new direction from points that are not the editor's clicks, such as an upload's
-   * line (of an existing route when routeId is given): they become the control points, and the
+   * line (`uploadId`; of an existing route when routeId is given): they become the control points, and the
    * router is asked for every gap, the stand-ins showing meanwhile.
    */
   const startWithPoints = useCallback(
-    (points: LngLat[], routeId: string | null = null) => {
-      start(routeId);
-      writePoints(points);
+    (points: LngLat[], routeId: string | null = null, uploadId?: string) => {
+      begin({ target: { routeId, directionId: null }, points, uploadId });
       if (points.length > 1)
         void resolveGaps(0, new Array<SnapMode>(points.length - 1).fill('snapped'));
     },
-    [start, writePoints, resolveGaps],
+    [begin, resolveGaps],
   );
 
   /** Open a saved direction for editing: its row with its drawing (live.ts withDrawing). */
@@ -482,8 +484,8 @@ export function useDrawing(
 
   /** Open an outline for editing: a saved hotspot's, or (no id) a new one's first corners. */
   const loadArea = useCallback(
-    (kind: HotspotKind, hotspotId: string | null, ring: LngLat[]) =>
-      begin({ area: { kind, hotspotId }, points: ring, segments: ringSegments(ring) }),
+    (kind: HotspotKind, hotspotId: string | null, ring: LngLat[], uploadId?: string) =>
+      begin({ area: { kind, hotspotId }, points: ring, segments: ringSegments(ring), uploadId }),
     [begin],
   );
 
@@ -514,6 +516,7 @@ export function useDrawing(
     writeSegments(restored.segments);
     setTarget(restored.target);
     setBorrow(restored.borrow);
+    setUploadId(restored.uploadId);
     joinRef.current = restored.join;
     setDrawing(true);
 
@@ -524,7 +527,11 @@ export function useDrawing(
     }
   }, [writePoints, writeSegments, resolveGaps]);
 
-  useDraftSaving({ drawing, controlPoints, segments, target, area, borrow }, joinRef, isStandIn);
+  useDraftSaving(
+    { drawing, controlPoints, segments, target, area, borrow, uploadId },
+    joinRef,
+    isStandIn,
+  );
 
   // ------------------------------------------------------ layers and events
 
@@ -594,16 +601,7 @@ export function useDrawing(
     [segments, isStandIn],
   );
 
-  // Move's arrow, or the crosshair a click adds a point under, as the tool
-  // changes: only the cursor at rest, never one a hover or a drag set
-  // (use-draw-events.ts owns the cursor, and clears it when drawing ends).
-  useEffect(() => {
-    const canvas = map?.getCanvas();
-    if (!canvas || !drawing) return;
-    if (canvas.style.cursor === 'crosshair' || canvas.style.cursor === 'default')
-      canvas.style.cursor = moving ? 'default' : 'crosshair';
-  }, [map, drawing, moving]);
-
+  useRestCursor(map, drawing, moving);
   useDrawRendering(map, {
     segments,
     controlPoints,
@@ -652,6 +650,8 @@ export function useDrawing(
     area,
     /** Set once part of a saved direction has been taken over (Extend). */
     borrow,
+    /** The upload it began from, kept over a reload: its save asks about it first. */
+    uploadId,
     /** Set while choosing where a new route leaves a saved direction. */
     picking,
     startExtend,

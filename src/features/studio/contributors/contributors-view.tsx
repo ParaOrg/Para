@@ -2,13 +2,10 @@ import { useCallback, useId, useState } from 'react';
 
 import { SelectField } from '@/design-system/primitives/select-field';
 
-import { OpenedActions } from './actions/opened-actions';
-import { OpenedExtras } from './actions/opened-extras';
-import { useAvailableStart } from './actions/use-available-start';
-import { ContributionDetails } from './contribution-details';
 import { ContributionList } from './contribution-list';
 import { ContributorsPanelBody } from './contributors-panel-body';
 import type { StudioContributorsProps } from './contributors-props';
+import { OpenedUpload } from './opened-upload';
 import { useContributionLayers } from './use-contribution-layers';
 import { useRideHighlight } from './use-ride-highlight';
 import { CONTRIBUTION_PERIODS, type ContributionPeriod } from '../data/contributions-read';
@@ -44,7 +41,6 @@ export function ContributorsView({
   // The list may be older than this read: either one saying no is a no.
   const isAvailable = !isWithdrawn && read.data?.isAvailable !== false;
   const detail = isAvailable ? read.data : undefined;
-  const startFrom = useAvailableStart({ onStart, onRefused: setNotice });
   const { highlightedPiece, highlightRide, clearRideHighlight } = useRideHighlight(openedId);
   // Closed, the upload's ride highlight goes with it: reopened, it starts with none.
   const handleClose = () => {
@@ -117,27 +113,17 @@ export function ContributorsView({
           days={days}
         >
           {opened ? (
-            <ContributionDetails
+            <OpenedUpload
               contribution={opened}
               detail={detail}
               isDetailLoading={read.isPending}
               detailError={read.error?.message ?? null}
               isAvailable={isAvailable}
+              showHidden={showHidden}
               onClose={handleClose}
-              actions={
-                <OpenedActions
-                  contribution={opened}
-                  detail={detail}
-                  isDetailLoading={read.isPending}
-                  isAvailable={isAvailable}
-                  showHidden={showHidden}
-                  onClose={handleClose}
-                  onNotice={setNotice}
-                  onStart={startFrom}
-                  onHighlightRide={highlightRide}
-                />
-              }
-              extras={<OpenedExtras contribution={opened} detail={detail} onStart={startFrom} />}
+              onNotice={setNotice}
+              onStart={onStart}
+              onHighlightRide={highlightRide}
             />
           ) : (
             <ContributionList

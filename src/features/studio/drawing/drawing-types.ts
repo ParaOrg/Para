@@ -65,6 +65,8 @@ export interface DrawingStart {
   picking?: Picking | null;
   /** Begin in Move, where clicks select and drag but add nothing: a saved line opened to edit. */
   moving?: boolean;
+  /** The upload the drawing begins from, whose contributor may yet withdraw their consent. */
+  uploadId?: string | null;
 }
 
 /** The handle the last point, placed smooth, sends the stretch to come (curves.ts, outHandle). */

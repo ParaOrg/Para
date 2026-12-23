@@ -3,6 +3,13 @@ import * as z from 'zod/mini';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { marksOf, partsOf, type ContributionPart } from './contribution-events';
+import {
+  AVAILABLE_COLUMNS,
+  contributionRowSchema,
+  newestFirst,
+  WITHDRAWN_COLUMNS,
+  type ContributionRow,
+} from './contribution-rows';
 import { fetchContributorNames } from './contributor-names';
 import { requireSupabase } from './supabase';
 import { isUploadAvailable } from './upload-available';
@@ -16,81 +23,10 @@ export const CONTRIBUTION_LIMIT = 500;
 
 const lngLat = (lng: number, lat: number): LngLat => [lng, lat];
 
-const lineSchema = z.object({
-  type: z.literal('LineString'),
-  coordinates: z.array(z.tuple([z.number(), z.number()])),
-});
-
-const contributionRowSchema = z.pipe(
-  z.object({
-    id: z.string(),
-    contributor_id: z.nullable(z.string()),
-    started_at: z.string(),
-    ended_at: z.string(),
-    received_at: z.string(),
-    vehicle: z.nullable(z.string()),
-    start_name: z.nullable(z.string()),
-    end_name: z.nullable(z.string()),
-    description: z.nullable(z.string()),
-    distance_m: z.number(),
-    moving_s: z.number(),
-    standing_s: z.number(),
-    lost_s: z.number(),
-    point_count: z.number(),
-    line: z.nullable(lineSchema),
-    west: z.nullable(z.number()),
-    south: z.nullable(z.number()),
-    east: z.nullable(z.number()),
-    north: z.nullable(z.number()),
-    hidden_at: z.nullable(z.string()),
-    hidden_note: z.nullable(z.string()),
-    consent_withdrawn_at: z.nullable(z.string()),
-  }),
-  z.transform((row) => ({
-    id: row.id,
-    /** The phone's whole identity: for blocking it, never shown. */
-    contributorId: row.contributor_id,
-    /** The phone, as the studio shows it: the first six characters of its identity, never more. */
-    phoneCode: row.contributor_id?.slice(0, 6) ?? null,
-    startedAt: Date.parse(row.started_at),
-    endedAt: Date.parse(row.ended_at),
-    receivedAt: Date.parse(row.received_at),
-    vehicle: row.vehicle,
-    startName: row.start_name ?? '',
-    endName: row.end_name ?? '',
-    description: row.description ?? '',
-    distanceM: row.distance_m,
-    movingSeconds: row.moving_s,
-    standingSeconds: row.standing_s,
-    lostSeconds: row.lost_s,
-    pointCount: row.point_count,
-    // A withdrawn ride has no place on the map: nothing new may be traced from it.
-    line: row.consent_withdrawn_at === null ? (row.line?.coordinates ?? null) : null,
-    box:
-      row.consent_withdrawn_at !== null ||
-      row.west === null ||
-      row.south === null ||
-      row.east === null ||
-      row.north === null
-        ? null
-        : ([row.west, row.south, row.east, row.north] as const),
-    /** When an editor hid it; hidden is not deleted, and Show again undoes it. */
-    hiddenAt: row.hidden_at === null ? null : Date.parse(row.hidden_at),
-    hiddenNote: row.hidden_note ?? '',
-    /** When its contributor withdrew their consent: nothing new is drawn from it, for good. */
-    consentWithdrawnAt:
-      row.consent_withdrawn_at === null ? null : Date.parse(row.consent_withdrawn_at),
-  })),
-);
-type ContributionRow = z.infer<typeof contributionRowSchema>;
-
 export interface Contribution extends ContributionRow {
   /** The account's name, read from the contributor row; never the number or the email. */
   contributorName: string | null;
 }
-
-const LIST_COLUMNS =
-  'id, contributor_id, started_at, ended_at, received_at, vehicle, start_name, end_name, description, distance_m, moving_s, standing_s, lost_s, point_count, line, west, south, east, north, hidden_at, hidden_note, consent_withdrawn_at';
 
 export interface ContributionList {
   contributions: Contribution[];
@@ -101,6 +37,9 @@ export interface ContributionList {
 /**
  * The uploads received in the last `days`, newest first, the hidden ones only
  * when asked for. Editors only: anyone else reads none.
+ *
+ * Asked in two requests, so the line of a ride whose contributor withdrew their consent is never
+ * asked for: those rides without where they are, beside all the others with it.
  */
 export async function fetchContributions(
   days: ContributionPeriod,
@@ -108,16 +47,26 @@ export async function fetchContributions(
   now = Date.now(),
 ): Promise<ContributionList> {
   const since = new Date(now - days * 86_400_000).toISOString();
-  const query = requireSupabase()
-    .from('contribution')
-    .select(LIST_COLUMNS)
-    .gte('received_at', since);
-  const { data, error } = await (showHidden ? query : query.is('hidden_at', null))
-    .order('received_at', { ascending: false })
-    .order('id')
-    .limit(CONTRIBUTION_LIMIT + 1);
+  const newest = (isWithdrawn: boolean) => {
+    const all = requireSupabase()
+      .from('contribution')
+      .select(isWithdrawn ? WITHDRAWN_COLUMNS : AVAILABLE_COLUMNS)
+      .gte('received_at', since);
+    const half = isWithdrawn
+      ? all.not('consent_withdrawn_at', 'is', null)
+      : all.is('consent_withdrawn_at', null);
+    return (showHidden ? half : half.is('hidden_at', null))
+      .order('received_at', { ascending: false })
+      .order('id')
+      .limit(CONTRIBUTION_LIMIT + 1);
+  };
+  const [available, withdrawn] = await Promise.all([newest(false), newest(true)]);
+  const error = available.error ?? withdrawn.error;
   if (error) throw new Error(`Uploads could not be read: ${error.message}`);
-  const allRows = z.array(contributionRowSchema).parse(data);
+  const allRows = newestFirst(
+    z.array(contributionRowSchema).parse(available.data),
+    z.array(contributionRowSchema).parse(withdrawn.data),
+  );
   const rows = allRows.slice(0, CONTRIBUTION_LIMIT);
   const ids = [...new Set(rows.flatMap((row) => (row.contributorId ? [row.contributorId] : [])))];
   const names = await fetchContributorNames(ids);

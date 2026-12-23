@@ -11,6 +11,7 @@ const meta = {
     contributionId: 'c',
     hintos: STORY_DETAIL.hintos,
     parts: STORY_DETAIL.parts,
+    isStarting: false,
     onStart: fn(),
   },
   decorators: [
@@ -56,5 +57,15 @@ export const WhileWalking: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('While walking: not a hintuan.')).toBeVisible();
     await expect(canvas.getAllByRole('button', { name: 'Draw a hintuan here' })).toHaveLength(1);
+  },
+};
+
+/** Pressed, while the database is asked whether the upload may still be drawn from. */
+export const Starting: Story = {
+  args: { isStarting: true },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole('button', { name: 'Draw a hintuan here' }),
+    ).toBeDisabled();
   },
 };

@@ -18,7 +18,7 @@
 // the map and its Use this line copying its own line;
 // a drawing in progress is never replaced;
 // an upload whose contributor withdrew their consent begins no drawing, holds back the save of one
-// begun before, and is listed as withdrawn with no line, trail or hintos.
+// begun before, over a reload too, and is listed as withdrawn with no line, trail or hintos.
 import { chromium } from 'playwright';
 
 import { BASE, bareStyle, harness, waitFor } from './lib/harness.mjs';
@@ -661,18 +661,27 @@ await list.waitFor();
 await open('SM Fairview to Cubao');
 await page.getByRole('button', { name: 'Draw a hintuan here' }).click();
 await page.getByTestId('draw-toolbar').waitFor({ timeout: 10000 });
-if (!(await page.getByTestId('sidebar').isVisible()))
-  await page.getByRole('button', { name: /Done/ }).click();
-await page.getByPlaceholder('SM Fairview Ilalim').fill('Withdrawn Hintuan');
+/** Names the hintuan drawn and saves it: whether the page says its upload is no longer available. */
+const isSaveRefused = async () => {
+  if (!(await page.getByTestId('sidebar').isVisible()))
+    await page.getByRole('button', { name: /Done/ }).click();
+  await page.getByPlaceholder('SM Fairview Ilalim').fill('Withdrawn Hintuan');
+  await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
+  return waitFor(async () =>
+    (await body()).includes('The upload this drawing began from is no longer available'),
+  );
+};
 withdraw(C1);
 const beforeRefusal = writes().length;
-await page.getByRole('button', { name: 'Save as draft', exact: true }).click();
-const notSaved = await waitFor(async () =>
-  (await body()).includes('The upload this drawing began from is no longer available'),
-);
 check(
   'a drawing whose upload was withdrawn meanwhile is not saved: it says so, and writes nothing',
-  notSaved && writes().length === beforeRefusal,
+  (await isSaveRefused()) && writes().length === beforeRefusal,
+);
+await page.reload({ waitUntil: 'load' });
+await page.getByTestId('draw-toolbar').waitFor({ timeout: 30000 });
+check(
+  '  nor after a reload, which keeps the drawing and that it is from an upload',
+  (await hint.isVisible()) && (await isSaveRefused()) && writes().length === beforeRefusal,
 );
 await page.getByText('Contributors', { exact: true }).click();
 await list.waitFor();

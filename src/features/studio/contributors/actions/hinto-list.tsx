@@ -11,6 +11,8 @@ interface HintoListProps {
   hintos: readonly ContributionHinto[];
   /** The upload's walk and ride parts: a hinto while walking is no hintuan. */
   parts: readonly ContributionPart[];
+  /** The database is being asked whether the upload may still be drawn from. */
+  isStarting: boolean;
   onStart: (start: ContributionStart) => void;
 }
 
@@ -18,7 +20,7 @@ interface HintoListProps {
  * The opened upload's hintos as text: the map's circles, for anyone not
  * looking at it. Each made while riding has Draw a hintuan here.
  */
-export function HintoList({ contributionId, hintos, parts, onStart }: HintoListProps) {
+export function HintoList({ contributionId, hintos, parts, isStarting, onStart }: HintoListProps) {
   if (hintos.length === 0) return <p>This upload has no hintos.</p>;
   return (
     <ul aria-label="Hintos" className="flex flex-col gap-2">
@@ -33,6 +35,7 @@ export function HintoList({ contributionId, hintos, parts, onStart }: HintoListP
             <Button
               variant="secondary"
               label="Draw a hintuan here"
+              disabled={isStarting}
               onClick={() => onStart({ kind: 'hintuan', contributionId, ring: boxAround(h.at) })}
             />
           )}
