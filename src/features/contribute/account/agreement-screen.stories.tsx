@@ -59,6 +59,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** The question's own button: the one that opened it, inert under it, has the same words. */
+async function confirmWithdrawal(canvasElement: HTMLElement) {
+  const question = within(canvasElement).getByRole('alertdialog', {
+    name: WITHDRAW_QUESTION.title,
+  });
+  await userEvent.click(within(question).getByRole('button', { name: WITHDRAW_QUESTION.confirm }));
+}
+
 /** Agreed (Figma 5425:3632), with the two choices, and the text to read again in place. */
 export const Agreed: Story = {
   play: async ({ canvasElement }) => {
@@ -87,7 +95,7 @@ export const Withdraws: Story = {
     const tick = canvas.getByRole('checkbox', { name: WITHDRAW_QUESTION.deleteRides });
     await expect(tick).not.toBeChecked();
     await userEvent.click(tick);
-    await userEvent.click(canvas.getByRole('button', { name: WITHDRAW_QUESTION.confirm }));
+    await confirmWithdrawal(canvasElement);
     await expect(args.onWithdraw).toHaveBeenCalledWith(true);
   },
 };
@@ -113,7 +121,7 @@ export const Answered: Story = {
     await waitForHeadingFocus(canvasElement);
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.withdraw.button }));
-    await userEvent.click(canvas.getByRole('button', { name: WITHDRAW_QUESTION.confirm }));
+    await confirmWithdrawal(canvasElement);
     await waitFor(() => expect(canvas.getByRole('heading', { level: 2 })).toHaveFocus());
     await expect(canvas.queryByRole('alertdialog')).toBeNull();
   },

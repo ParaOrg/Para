@@ -1038,6 +1038,9 @@ const retryButton = (page, name) =>
   await button('Delete the rides I sent').click();
   await deleteQuestionOpen.getByRole('button', { name: 'Delete the rides I sent' }).click();
   await page.getByText('The rides you sent are deleted from Para.').waitFor();
+  await page.evaluate(() => {
+    location.hash = '';
+  });
   await waitForStatus(page, 'Sent before', /^Deleted from Para$/);
   await openRide(page, 'Sent before');
   check(
