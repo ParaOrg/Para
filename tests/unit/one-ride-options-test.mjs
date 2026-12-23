@@ -11,6 +11,7 @@ import {
   ONE_RIDE_WIDE_REACH_M,
   oneRideOptions,
 } from '../../src/features/routes/model/one-ride-options.ts';
+import { nearestParaPlaces } from '../../src/features/routes/model/nearest-para-places.ts';
 import { indexSchema } from '../../src/features/routes/published/index-schema.ts';
 import { haversine } from '../../src/shared/utils/geo.ts';
 
@@ -347,10 +348,13 @@ test('a direction with no line drawn, and a link to an unknown hintuan, are left
   assert.deepEqual(oneRideOptions(at(0), at(2000), index).options, []);
 });
 
-test('on the published index, options from real places come back in a fraction of a second', () => {
-  const index = indexSchema.parse(
+const publishedIndex = () =>
+  indexSchema.parse(
     JSON.parse(readFileSync(new URL('../../public/data/index.v6.json', import.meta.url), 'utf8')),
   );
+
+test('on the published index, options from real places come back in a fraction of a second', () => {
+  const index = publishedIndex();
   const places = index.hotspots.slice(0, 40).map((hotspot) => hotspot.point.coordinates);
   const began = performance.now();
   let found = 0;
@@ -366,4 +370,31 @@ test('on the published index, options from real places come back in a fraction o
     `one-ride options: ${each.toFixed(2)} ms a search over ${index.directions.length} directions, ${found} options in all`,
   );
   assert.ok(each < 50, `${each} ms a search`);
+});
+
+test('on the published index, every place offered where no ride goes has a way of its own', () => {
+  const index = publishedIndex();
+  const points = index.hotspots.filter((_, i) => i % 9 === 0);
+  let noRides = 0;
+  let offered = 0;
+  for (const from of points)
+    for (const { id, point } of points) {
+      const start = from.point.coordinates;
+      if (oneRideOptions(start, point.coordinates, index).options.length > 0) continue;
+      noRides += 1;
+      const place = { name: '', at: point.coordinates, hotspotId: id };
+      for (const isFromPlace of [false, true])
+        for (const { hotspot, name } of nearestParaPlaces(
+          { place, from: start, isFromPlace },
+          index,
+        )) {
+          const end = hotspot.point.coordinates;
+          const ways = isFromPlace
+            ? oneRideOptions(end, start, index)
+            : oneRideOptions(start, end, index);
+          assert.ok(ways.options.length > 0, `${from.name} and ${name}: no way`);
+          offered += 1;
+        }
+    }
+  assert.ok(noRides > 0 && offered > 0, `${noRides} plans with no ride, ${offered} places`);
 });

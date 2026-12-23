@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
+import { EndField } from './end-field';
 import { FromToBox } from './from-to-box';
 
 /** Go here's two ends in one box, and ⇅ that swaps them (Figma FromToBox, 5386:2721). */
@@ -26,6 +27,17 @@ export const FromYou: Story = {
     const swap = within(canvasElement).getByRole('button', { name: 'Swap start and destination' });
     await userEvent.click(swap);
     await expect(args.onSwap).toHaveBeenCalledOnce();
+  },
+};
+
+/** From is a field while a start is searched for (frame 9b): the ring is the row's. */
+export const FromSearched: Story = {
+  args: { start: <EndField aria-label="From" placeholder="Search a start" /> },
+  play: async ({ canvasElement }) => {
+    const from = within(canvasElement).getByRole('textbox', { name: 'From' });
+    await expect(from).toHaveAttribute('placeholder', 'Search a start');
+    await userEvent.type(from, 'Farm');
+    await expect(from).toHaveFocus();
   },
 };
 

@@ -2,7 +2,6 @@ import { useRef, useState, type RefObject } from 'react';
 
 import type { GoHereWay } from '@/features/routes/cards/go-here-steps';
 import type { SearchRow } from '@/features/routes/search/search-rows';
-import type { LngLat } from '@/shared/utils/geo';
 
 /** A place picked in search, and its name as its row said it: what the place card is of. */
 export interface PickedPlace {
@@ -14,13 +13,10 @@ export interface PickedPlace {
 export interface SearchPick {
   picked: PickedPlace | null;
   open: (place: PickedPlace) => void;
-  /**
-   * Go here open over the place's card: where the commuter was as it was pressed, which it plans
-   * from; null with it closed.
-   */
-  goHereFrom: LngLat | null;
+  /** Go here is open over the place's card. */
+  isGoHereOpen: boolean;
   /** `onClose` puts back what opening it moved: the place's card is found at the height it had. */
-  openGoHere: (from: LngLat, onClose: () => void) => void;
+  openGoHere: (onClose: () => void) => void;
   /** Go here closed: the place's card again, as it was left. */
   closeGoHere: () => void;
   /** The way in Go here whose trip is open over the list, which waits behind it; null with none. */
@@ -41,7 +37,7 @@ export interface SearchPick {
  */
 export function useSearchPick(): SearchPick {
   const [picked, setPicked] = useState<PickedPlace | null>(null);
-  const [goHere, setGoHere] = useState<{ from: LngLat; onClose: () => void } | null>(null);
+  const [goHere, setGoHere] = useState<{ onClose: () => void } | null>(null);
   const [way, setWay] = useState<GoHereWay | null>(null);
   const showResultsRef = useRef<((isFromKeyboard: boolean) => void) | null>(null);
   const show = (place: PickedPlace | null) => {
@@ -52,8 +48,8 @@ export function useSearchPick(): SearchPick {
   return {
     picked,
     open: show,
-    goHereFrom: goHere?.from ?? null,
-    openGoHere: (from, onClose) => setGoHere({ from, onClose }),
+    isGoHereOpen: goHere !== null,
+    openGoHere: (onClose) => setGoHere({ onClose }),
     closeGoHere: () => {
       goHere?.onClose();
       setGoHere(null);

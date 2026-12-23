@@ -5,13 +5,12 @@ import { isLocationGranted } from '@/features/locator';
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
-import type { CommuterWhere } from '@/features/routes/model/loop-tip';
 import { isPlaceSearchShown } from '@/shared/config/env';
-import type { LngLat } from '@/shared/utils/geo';
 
 import { SearchResultsPart } from './lazy-parts';
 import { SearchPanel } from './search-panel';
 import { searchPanelTop } from './sheet-top-under-search';
+import type { StartWhere } from './use-go-here-start';
 import type { usePublicRouteCards } from './use-public-route-cards';
 import type { SearchField } from './use-search-field';
 import { useSearchGoHere } from './use-search-go-here';
@@ -28,9 +27,10 @@ interface CommuterSearchProps {
   routeCards: ReturnType<typeof usePublicRouteCards>;
   /**
    * Where the commuter is: read now, and the first fix since location came on (useCommuterWhere);
-   * and asking for it, as the locate button does.
+   * and asking for it, as the locate button does, with what the locator said last of a fix it
+   * cannot get.
    */
-  where: { now: () => CommuterWhere | null; fix: LngLat | null; turnOn: () => void };
+  where: StartWhere;
   /** The notices the wide map's panel steps down under (Notices). */
   notices: { isUnderUpdate: boolean; isUnderOfflinePill: boolean };
 }
@@ -85,7 +85,7 @@ export function CommuterSearch({
             modePicks={saved.modePicks}
             links={hotspots.links}
             whereNow={() => where.now()?.at ?? null}
-            whereFix={where.fix}
+            whereFix={where.fix?.at ?? null}
             location={{ isGranted: isLocationGranted, turnOn: where.turnOn }}
             searchPick={searchPick}
             cardHeight={{ snap: cards.snap, onSnap: cards.setIdleSnap }}

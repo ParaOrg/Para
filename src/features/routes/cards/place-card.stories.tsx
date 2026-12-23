@@ -163,10 +163,7 @@ export const StreetFileFailed: Story = {
   },
 };
 
-/** Location off: no "Go here" until it can be answered without it. */
-export const LocationOff: Story = { args: { onGoHere: undefined } };
-
-/** The map's own routes, or a street's file, still on their way: nothing is said of them yet. */
+/** The map's own routes still on their way: nothing is said of them yet, and no "Go here". */
 export const RoutesNotInYet: Story = {
   args: { near: null, onGoHere: undefined },
   play: async ({ canvasElement }) => {

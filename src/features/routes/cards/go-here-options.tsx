@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 
 import { GoHereOption } from './go-here-option';
-import type { OptionStops } from './option-fare';
+import { fareRoom, type OptionStops } from './option-fare';
 import { optionTitle } from './option-words';
 import { farePesos } from './trip-fare';
 import { useOptionFare, type LoadLine } from './use-option-fare';
@@ -46,11 +46,18 @@ function PricedOption({
   isDiscounted,
 }: PricedOptionProps) {
   const fare = useOptionFare(option, stops, loadLine);
+  const { hotspots, hotspotsAlong } = stops;
+  // The ride is measured on its line: kept off each drag of the sheet, as the search is (useGoHere).
+  const room = useMemo(
+    () => fareRoom(option, { hotspots, hotspotsAlong }, isDiscounted),
+    [option, hotspots, hotspotsAlong, isDiscounted],
+  );
   return (
     <GoHereOption
       option={option}
       isViaSaid={isViaSaid}
       fare={fare ? farePesos(fare, isDiscounted) : null}
+      fareRoom={room}
       onOpen={() => onOpen(option, optionTitle(option.direction, isViaSaid))}
     />
   );

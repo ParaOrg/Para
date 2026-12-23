@@ -3,7 +3,6 @@ import { useRef, useState } from 'react';
 import { TRIP_OPENS_AT } from '@/features/routes/cards/card-stack';
 import { NEARBY_STORY_PLACES } from '@/features/routes/cards/nearby-routes-story-data';
 import { HEAD_FIRST } from '@/features/routes/model/departures';
-import type { Hotspot } from '@/features/routes/model/hotspots';
 import type { Snap } from '@/shared/ui/sheet-gesture';
 import { cn } from '@/shared/utils/cn';
 import type { LngLat } from '@/shared/utils/geo';
@@ -13,35 +12,16 @@ import { NearbySheet } from './nearby-sheet';
 import { SearchPanel } from './search-panel';
 import { SearchResultsPart } from './search-results-part';
 import { firstCardSearch } from './search-sheet-head';
+import { DIRECTIONS, GO_HERE, HOTSPOTS, LINKS, NOTHING } from './search-story-data';
 import { searchPanelTop, sheetTopUnderSearch } from './sheet-top-under-search';
-import { tripSheet } from './trip-back-room';
+import { useGoHereStart } from './use-go-here-start';
 import { useSearchField } from './use-search-field';
 import { useSearchPick } from './use-search-pick';
 
-const HINTUANS = NEARBY_STORY_PLACES.map((place) => place.hotspot);
-/** The places to board near, and a terminal, which the Terminals chip lists. */
-const HOTSPOTS: Hotspot[] = [
-  ...HINTUANS,
-  { ...HINTUANS[0], id: 'sm-terminal', name: 'SM Fairview Terminal', kind: 'terminal' },
-];
-const LINKS = NEARBY_STORY_PLACES.flatMap(({ hotspot, directions }) =>
-  directions.map(({ id }, sequence) => ({ hotspotId: hotspot.id, directionId: id, sequence })),
-);
-const DIRECTIONS = NEARBY_STORY_PLACES.flatMap((place) => [...place.directions]);
 /** The search's raised height on a story's map, 852 high (raisedSnapOn). */
 const RAISED = 1 - 56 / 852;
-const NOTHING = () => undefined;
-/** Go here over the stories' routes, which go nowhere near: no way there, so no trip to open. */
-const GO_HERE = {
-  page: {
-    index: { directions: DIRECTIONS, hotspots: HOTSPOTS, links: LINKS },
-    hotspotsAlong: () => [],
-    loadLine: () => Promise.resolve(null),
-    isDiscounted: false,
-    onOpenWay: NOTHING,
-  },
-  trip: { sheet: tripSheet(false, false), onBack: NOTHING, onClose: NOTHING, onShown: NOTHING },
-};
+const isAllowed = () => Promise.resolve(true);
+const isNotAllowed = () => Promise.resolve(false);
 
 interface SearchStoryProps {
   /** The first card under the field: the ways to explore, or the routes near. */
@@ -61,9 +41,6 @@ interface SearchStoryProps {
   /** A route picked, in the search or on a place's card. */
   onPickRoute?: (routeId: string) => void;
 }
-
-const isAllowed = () => Promise.resolve(true);
-const isNotAllowed = () => Promise.resolve(false);
 
 /**
  * The commuter's search on a story's map, wired as the page wires it (useSearchField, IdleSheet,
@@ -88,9 +65,14 @@ export function SearchStory({
   const [cardSnap, setCardSnap] = useState<Snap>(TRIP_OPENS_AT);
   const [nearSnap, setNearSnap] = useState<Snap>(TRIP_OPENS_AT);
   const sheet = firstCardSearch(search);
-  const handleGoHere = (from: LngLat) => {
-    setCardSnap(RAISED);
-    searchPick.openGoHere(from, () => setCardSnap(cardSnap));
+  const raise = () => setCardSnap(RAISED);
+  const fix = whereAt && { at: whereAt, accuracyM: 10, sharpenedAt: null };
+  const where = { fix, now: () => fix, turnOn: onTurnOn, note: null };
+  const start = useGoHereStart(where, searchPick.isGoHereOpen, raise);
+  const handleGoHere = () => {
+    raise();
+    start.begin(fix);
+    searchPick.openGoHere(() => setCardSnap(cardSnap));
   };
   return (
     <div
@@ -136,7 +118,7 @@ export function SearchStory({
             onPickRoute(routeId);
           }}
           onCloseCards={NOTHING}
-          goHere={{ ...GO_HERE, onOpen: whereAt ? () => handleGoHere(whereAt) : undefined }}
+          goHere={{ ...GO_HERE, onOpen: handleGoHere, start }}
           isUnderUpdate={isUnderUpdate}
           search={search}
         />

@@ -51,7 +51,8 @@ export function useRouteCards<V extends Direction, S extends Hotspot>(
   // A loop's trip leaves from where the commuter is, or the place it was opened from.
   const tipId = useLoopTip(saved.selected, hotspots, { where, openedFrom: hotspots.selected });
   // Which card is up, what stands behind what, their height and colours.
-  const cards = useCardStack(map, saved, hotspots);
+  // A way of Go here's opens whole, as its steps are the answer asked for (Figma frame 11).
+  const cards = useCardStack(map, saved, hotspots, walks ? 'full' : undefined);
   // The camera with the cards: a hintuan picked on the trip, gliding there; the camera from
   // before a hotspot's card was picked, back as it is let go.
   const camera = useCardCamera(map, saved, hotspots, cards, {

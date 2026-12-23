@@ -6,19 +6,23 @@ import { SearchTypeIcon } from '../search/search-type-icon';
 interface GoHereNoneProps {
   /** The place asked for. */
   placeName: string;
+  /** The other end: "here", or the start picked with location off. */
+  hereName: string;
   /** Swapped: the ride asked for leaves from the place. */
   isFromPlace: boolean;
-  /** The Para places nearest to it, nearest first. */
+  /** The Para places nearest to it that one ride does go to, nearest first. */
   nearest: readonly NearestPlace[];
   onPlan: (place: PlanEnd) => void;
 }
 
 /**
  * No single ride between the two ends (Figma frame 10): said plainly, with the Para places nearest
- * to the place, each planned to with a tap.
+ * to the place that have one, each planned to with a tap.
  */
-export function GoHereNone({ placeName, isFromPlace, nearest, onPlan }: GoHereNoneProps) {
-  const ride = isFromPlace ? `from ${placeName} to here` : `from here to ${placeName}`;
+export function GoHereNone({ placeName, hereName, isFromPlace, nearest, onPlan }: GoHereNoneProps) {
+  const ride = isFromPlace
+    ? `from ${placeName} to ${hereName}`
+    : `from ${hereName} to ${placeName}`;
   return (
     <>
       <div className="flex flex-col gap-1.5 px-4 py-3">
@@ -33,8 +37,8 @@ export function GoHereNone({ placeName, isFromPlace, nearest, onPlan }: GoHereNo
       </div>
       {nearest.length > 0 && (
         <>
-          <h3 className="px-4 pt-3 pb-1 text-xs/4 font-semibold text-text-secondary">
-            Nearest Para places
+          <h3 className="px-4 pt-3 pb-1 text-xs/4 font-semibold wrap-break-word text-text-secondary">
+            {`Nearest places with a ride ${isFromPlace ? 'to' : 'from'} ${hereName}`}
           </h3>
           <ul>
             {nearest.map(({ hotspot, name, distanceM }) => (

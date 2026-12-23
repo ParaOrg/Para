@@ -55,9 +55,16 @@ New: `src/features/routes/cards/go-here-trip.tsx`, `go-here-step-list.tsx`, `go-
 
 ## Comments
 
+2026-12-23, the owner:
+
+- **The trip opens as tall as its whole card,** as frame 11 draws it, where the map has room; else as tall as a trip's sheet goes, the strip of map under the back button kept. The camera takes the ride in over it. Every other trip still opens at the middle.
+- **The four name tags may overlap** where two places are close: they stay so for launch.
+
 2026-12-23: **the ride is lit from box to box.** The two hintuans stay marked where the walks are shortest, and the ride is cut at those very boxes (`isExactBox` in `ride.ts`), where a trip card's row rides on to the last box of its place. The fare follows, so in rare pairs it is one step away from the trip card's.
 
 **Data to fix, not code.** These boxes are drawn so large that their middle, where the mark goes, is 200 m or more from the line's stop in them:
 
 - **Remedios** (429 m across): a mark up to 230 m off the ride, on ten directions or so, among them SM Fairview → Buendia, S. Palay → PITX, MCU → Pasay Road and Cubao → Remedios.
 - **TM. Kalaw** (595 m across): up to 286 m, on TM. Kalaw → Proj 6, Proj 6 → TM. Kalaw and Baclaran → Divisoria.
+
+**Left as it is:** a full line that fails while the phone stays online (a server's error) is not asked for again until Go here is opened again; its fare stays blank meanwhile. The map's own lines are the same: Para has no retry of its own for a line. One that fails offline is asked for again as the connection returns.

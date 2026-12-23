@@ -6,7 +6,7 @@
 import { after, before, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { optionFare, optionPicks } from '../../src/features/routes/cards/option-fare.ts';
+import { fareRoom, optionFare, optionPicks } from '../../src/features/routes/cards/option-fare.ts';
 import {
   optionTitle,
   signboardWords,
@@ -16,6 +16,7 @@ import {
 import { FREE } from '../../src/features/routes/cards/trip-fare.ts';
 import { setBeside } from '../../src/features/routes/model/beside-slot.ts';
 import { besideReader } from '../../src/features/routes/model/beside-source.ts';
+import { rideFare } from '../../src/features/routes/model/fares.ts';
 import { rideSpan } from '../../src/features/routes/model/ride.ts';
 import { railFares } from '../../src/features/routes/model/rail-fares.ts';
 
@@ -109,6 +110,23 @@ test('the ferry is free, and a ride no rule prices has no fare', () => {
   assert.equal(optionFare(way('p2p', NEAR, FAR), FULL, STOPS), undefined);
 });
 
+test('before the full line is read, a row keeps room for as wide a fare, and for none where none comes', () => {
+  const room = (mode, isDiscounted, boardAt = NEAR, getOffAt = FAR, code = null) =>
+    fareRoom(way(mode, boardAt, getOffAt, code), STOPS, isDiscounted);
+  const shapeOf = (fare) => fare.replace(/\d/g, '0');
+  // The overview is 2 km short of the ride, so its own fare is another one, of the same width.
+  assert.equal(room('jeepney', false), '₱00–00');
+  assert.equal(shapeOf(optionFare(way('jeepney', NEAR, FAR), FULL, STOPS).regular), '₱00–00');
+  // The first 4 km are one fare, whole.
+  assert.equal(room('jeepney', false, HEAD, NEAR), '₱00');
+  assert.equal(
+    room('jeepney', true, HEAD, NEAR),
+    shapeOf(rideFare('jeepney', 1200, undefined, 'discounted')),
+  );
+  assert.equal(room('ferry', false), 'Free');
+  assert.equal(room('p2p', false), null);
+});
+
 test('a way opens its trip with its two hintuans picked, an end of the route as that end', () => {
   const picks = (boardAt, getOffAt) => optionPicks(way('jeepney', boardAt, getOffAt), STOPS);
   assert.deepEqual(picks(NEAR, FAR), { startId: 'near', pickedId: 'far', endPicked: null });
@@ -137,6 +155,20 @@ test("another box of an end's place is a stop of its own: the ride is cut and pr
   // On a trip card a row is its place: its ride goes on to the last box of it.
   const row = rideSpan({ ...direction, shape: FULL }, hotspots, 'near', 'tail2');
   assert.equal(Math.round(row.metres), 10_700);
+});
+
+test('an end of the route partway along its line is a stop like any other: the ride is cut there', () => {
+  // The route leaves from Anonas and ends at Katipunan, its line drawn on past both.
+  const { direction } = way('jeepney', NEAR, FAR);
+  const route = { ...direction.route, headHotspotId: NEAR.id, tailHotspotId: FAR.id };
+  const option = { direction: { ...direction, route }, boardAt: NEAR, getOffAt: FAR };
+  assert.deepEqual(optionPicks(option, STOPS), {
+    startId: 'near',
+    pickedId: 'far',
+    endPicked: null,
+  });
+  // The 8.5 km between them, not the line's 12.4.
+  assert.equal(optionFare(option, FULL, STOPS).regular, '₱22–24');
 });
 
 test("an end's box that the line does not stop at is still that end", () => {

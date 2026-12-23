@@ -1,7 +1,7 @@
 import { lineLength, type LngLat } from '@/shared/utils/geo';
 
 import { fareFor, pickedFareFor } from './trip-facts';
-import type { Fare } from './trip-fare';
+import { farePesos, type Fare } from './trip-fare';
 import { SAME_M } from '../model/end-boxes';
 import type { LineStringGeoJSON } from '../model/geojson-schema';
 import type { Hotspot } from '../model/hotspots';
@@ -96,7 +96,7 @@ export function optionPicks(
 /**
  * An option's fare on the direction's full line, by the trip card's own rule: the ride between its
  * two hintuans (pickedFareFor), or the whole ride from end to end (fareFor). Undefined where no
- * rule prices it. Never asked of an overview line, whose metres are not the ride's.
+ * rule prices it. Never shown from an overview line, whose metres are not the ride's (fareRoom).
  */
 export function optionFare(
   option: Pick<OneRideOption, 'direction' | 'boardAt' | 'getOffAt'>,
@@ -115,4 +115,19 @@ export function optionFare(
       ? rideToEnd(direction, hotspots, startId, 'to', null, true)
       : rideSpan(direction, hotspots, startId, pickedId, null, true);
   return pickedFareFor(direction, ride?.metres, timeline, startId, pickedId, endPicked);
+}
+
+/**
+ * The room an option's fare will take, before its full line is read: as many digits, and a range
+ * where it will be one, all of them 0. Worked out from the overview line, which is near enough for
+ * a width and for nothing a commuter reads. Null where no rule will price the ride.
+ */
+export function fareRoom(
+  option: Pick<OneRideOption, 'direction' | 'boardAt' | 'getOffAt'>,
+  stops: OptionStops,
+  isDiscounted: boolean,
+): string | null {
+  const { shape } = option.direction;
+  const fare = shape && optionFare(option, shape, stops);
+  return fare ? farePesos(fare, isDiscounted).replace(/\d/g, '0') : null;
 }

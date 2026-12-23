@@ -1,4 +1,4 @@
-import type { LocatorStatus } from './locator-rules';
+import { FIX_WAIT_MS, type LocatorStatus } from './locator-rules';
 
 /**
  * What the locator has to say when it cannot show where the commuter is, for the page to say
@@ -12,6 +12,10 @@ export interface LocatorNote {
   title: string;
   /** What to do about it. */
   body: string;
+  /** The browser is still looking: a place may yet come, with nothing more asked. */
+  isStillLooking?: boolean;
+  /** How long a tap after this note may look again: the note comes back at once, then no more. */
+  looksAgainMs?: number;
 }
 
 export const LOCATOR_NOTE_ID = 'location';
@@ -39,6 +43,8 @@ const NO_FIX_NOTE: LocatorNote = {
   id: LOCATOR_NOTE_ID,
   title: 'No fix yet',
   body: 'Try again outdoors, or check that location is on.',
+  isStillLooking: true,
+  looksAgainMs: FIX_WAIT_MS,
 };
 
 /**

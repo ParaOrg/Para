@@ -1,16 +1,11 @@
 import { useMemo, useState } from 'react';
 
-import type { LngLat } from '@/shared/utils/geo';
-
 import { titlesAlike, waysShown } from './option-words';
-import type { PlanEnd } from '../model/nearest-para-places';
+import type { GoHerePlanned } from './use-go-here-ends';
 import { nearestParaPlaces } from '../model/nearest-para-places';
 import { oneRideOptions, type OneRideIndex, type OneRideOption } from '../model/one-ride-options';
 
-/** The commuter's end of the plan, as the box calls it. */
-const YOU = 'Your location';
-
-/** And as its trip's last step does, "Walk to your location". */
+/** The commuter's own end in a trip's last step, "Walk to your location". */
 const YOU_IN_WORDS = 'your location';
 
 /** What Go here's list says aloud as it comes or changes: how many ways, and how far they walk. */
@@ -21,58 +16,37 @@ function waysAloud(options: readonly OneRideOption[], isWidened: boolean): strin
 }
 
 /**
- * A plan in Go here: the one-ride options between where the commuter was as "Go here" was pressed
- * (`from`) and the place, whichever way round, the best five first. Held while the sheet is up and
- * nowhere else, so a reload starts from the map.
+ * What a plan in Go here finds: the one-ride options between its two ends, whichever way round,
+ * the best five first; or the Para places nearest that a ride does go to. Made afresh for each
+ * plan (GoHerePlan's key), so each starts at its best five.
  */
-export function useGoHere(place: PlanEnd, from: LngLat, index: OneRideIndex) {
-  const [there, setThere] = useState(place);
-  const [isSwapped, setIsSwapped] = useState(false);
+export function useGoHere({ here, there, isSwapped, count }: GoHerePlanned, index: OneRideIndex) {
   const [isAllShown, setIsAllShown] = useState(false);
-  const [plans, setPlans] = useState(0);
   const { directions, hotspots, links } = index;
+  const from = here.at;
   // Every direction's hintuans are measured: some milliseconds, kept off each drag of the sheet.
   const { options, isWidened } = useMemo(() => {
     const map = { directions, hotspots, links };
     return isSwapped ? oneRideOptions(there.at, from, map) : oneRideOptions(from, there.at, map);
   }, [there, from, isSwapped, directions, hotspots, links]);
-  const nearest = useMemo(
-    () => (options.length === 0 ? nearestParaPlaces(there, { hotspots, links }) : []),
-    [options, there, hotspots, links],
-  );
-  // Each plan starts at its best five, and is said again even when it finds as many as the last.
-  const planAgain = () => {
-    setIsAllShown(false);
-    setPlans(plans + 1);
-  };
+  const nearest = useMemo(() => {
+    if (options.length > 0) return [];
+    const plan = { place: there, from, isFromPlace: isSwapped };
+    return nearestParaPlaces(plan, { directions, hotspots, links });
+  }, [options, there, from, isSwapped, directions, hotspots, links]);
   return {
-    /** The From/To box's two names, S and E. */
-    start: isSwapped ? there.name : YOU,
-    end: isSwapped ? YOU : there.name,
-    /** The place planned to, or from once swapped. */
-    placeName: there.name,
-    isSwapped,
     /** The two ends as a way's trip has them (GoHereWay). */
     ends: isSwapped
-      ? { start: there.at, end: from, endName: YOU_IN_WORDS }
+      ? { start: there.at, end: from, endName: here.isYou ? YOU_IN_WORDS : here.name }
       : { start: from, end: there.at, endName: there.name },
     ...waysShown(options, isAllShown),
     /** Titles two ways have, shown or not: "More ways" then changes no row's words. */
     alike: titlesAlike(options),
     isWidened,
-    /** With no option, the Para places nearest to the place. */
+    /** With no option, the Para places nearest to the place that one ride goes to. */
     nearest,
     /** Every other plan ends in a space: a live region whose text stays the same is not read out. */
-    aloud: `${waysAloud(options, isWidened)}${plans % 2 === 1 ? '\u00a0' : ''}`,
+    aloud: `${waysAloud(options, isWidened)}${count % 2 === 1 ? '\u00a0' : ''}`,
     showAll: () => setIsAllShown(true),
-    swap: () => {
-      setIsSwapped(!isSwapped);
-      planAgain();
-    },
-    /** One of the nearest places in the place's stead, planned again. */
-    planTo: (next: PlanEnd) => {
-      setThere(next);
-      planAgain();
-    },
   };
 }

@@ -1,10 +1,63 @@
-import { lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/geo';
+import { haversine, lineLength, metresAlong, sliceLine, type LngLat } from '@/shared/utils/geo';
 
-import type { Hotspot } from './hotspots';
+import type { Hotspot, HotspotLink } from './hotspots';
 import { placeKey } from './places';
-import { isLoop, type Direction } from './routes';
+import { directionLine, isLoop, type Direction } from './routes';
 import { stopPasses } from './skips-box';
-import { drawnFromTheEnd } from './timeline';
+import { drawnFromTheEnd, orderLinked } from './timeline';
+
+/** What the search reads: the published index's directions, hotspots and links. */
+export interface OneRideIndex {
+  directions: readonly Direction[];
+  hotspots: readonly Hotspot[];
+  links: readonly HotspotLink[];
+}
+
+/** A direction and the hintuans it passes, in the order it is ridden. */
+export interface RiddenDirection {
+  direction: Direction;
+  stops: Hotspot[];
+  /** The place each of `stops` is a box of (placeKey). */
+  places: string[];
+  /** A loop: its order runs on round its tip. */
+  hasTip: boolean;
+}
+
+/** Every direction with a line drawn, and its hintuans in travel order. */
+export function riddenDirections({ directions, hotspots, links }: OneRideIndex): RiddenDirection[] {
+  const hotspotOf = new Map(hotspots.map((hotspot) => [hotspot.id, hotspot]));
+  const linksOf = new Map<string, HotspotLink[]>();
+  for (const link of links) {
+    const own = linksOf.get(link.directionId);
+    if (own) own.push(link);
+    else linksOf.set(link.directionId, [link]);
+  }
+  return directions.flatMap((direction) => {
+    const drawn = directionLine(direction);
+    if (drawn.length < 2) return [];
+    // The links run the way the line was drawn, ties apart by place (orderLinked), as the timeline.
+    const linked = (linksOf.get(direction.id) ?? []).flatMap((link) => {
+      const hotspot = hotspotOf.get(link.hotspotId);
+      return hotspot ? [{ hotspot, sequence: link.sequence }] : [];
+    });
+    const stops = orderLinked(linked, drawn);
+    if (isTurnedRound(direction, drawn, hotspotOf)) stops.reverse();
+    return [{ direction, stops, places: stops.map(placeKey), hasTip: isLoop(direction) }];
+  });
+}
+
+/**
+ * Whether a direction is ridden from its stop at `from` to the one at `to`. Two boxes of one place
+ * are no ride. A loop's order runs round its tip, so any later hintuan counts; a line's only those
+ * after.
+ */
+export function isRide({ places, hasTip }: RiddenDirection, from: number, to: number): boolean {
+  return places[from] !== places[to] && (hasTip || to > from);
+}
+
+/** Straight-line metres from a point to each stop. */
+export const walksTo = (at: LngLat, stops: readonly Hotspot[]): number[] =>
+  stops.map((stop) => haversine(at, stop.point.coordinates));
 
 /**
  * The ride along the travel line: boarding's nearest place on it to the get-off's nearest after.
@@ -32,7 +85,7 @@ export function rideLengthM(
 }
 
 /** Whether the line was drawn from where the ride ends, as travelLine and the timeline decide it. */
-export function isTurnedRound(
+function isTurnedRound(
   direction: Direction,
   drawn: readonly LngLat[],
   hotspotOf: ReadonlyMap<string, Hotspot>,

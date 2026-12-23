@@ -30,14 +30,16 @@ Design: frames 8, 8b and 10 (Figma `5385:2707`, [open](https://www.figma.com/des
 - **The fare at the right,** "₱13": the fare for the ride's length, shown once the direction's full line is read.
   - Fetch the full lines for the rows on show only (`fetchLine`).
   - Price them with the trip card's own rule (`pickedFareFor` in `cards/trip-facts.ts`): a jeep by the metres between the two hintuans on the full line, a train by its two stations, the ferry free. Never a copy of the rule.
-  - Until the line has come the fare is blank, never a guess.
+  - Until the line has come the fare is blank, never a guess. Its room is kept, unseen, so no row moves under a thumb as fares come: as wide as a fare of that ride's likely size ("₱00", or "₱00–00" where it will be a range).
   - A line that fails leaves that row's fare blank; the row still opens.
 - **No ride length** on a row.
 
 **None** (frame 10):
 - "No one-ride way there yet".
 - Under it: "Para has no single ride from here to {place} within 1 km of both ends. These Para places are nearest to it; tap one to plan to it instead."
-- "Nearest Para places": the 3 terminals, hintuans and stations nearest the place, each "Terminal · 2.1 km from {place}". A tap sets it as To and plans again.
+- "Nearest places with a ride from here" (the owner, 2026-12-23; "… to here" when swapped, and a picked start by its name): the 3 places nearest the place asked for that **one ride does go to** from the start (the owner, 2026-12-23), each "Terminal · 2.1 km from {place}". A tap sets it as To and plans again, and always finds a way. Left out: any place within a walk (600 m) of them, the one they are at among them, and any no nearer to where they are going than they already are; with none left, only the words above.
+  - By the options list's own rules (ticket 01): the same walks, the way the ride runs, no ride within one place. Swapped, the places a ride comes from.
+  - With none, the plain message alone: no heading over an empty list, and no "These Para places…".
 
 **A row picked** opens its trip (ticket 11). Until 11 lands, the existing trip with its start and end picked (`useRideTo`), as place search ticket 07 opened one.
 

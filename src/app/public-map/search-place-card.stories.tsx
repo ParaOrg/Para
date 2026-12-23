@@ -152,14 +152,38 @@ export const GoHere: Story = {
   },
 };
 
-/** Location off: the card has no "Go here", which could not be answered. */
-export const NoPosition: Story = {
-  args: { whereAt: null },
-  play: async ({ canvasElement }) => {
+/**
+ * Location off: "Go here" asks where from. "Turn on location" is the locate button's; Escape is
+ * "Pick a start instead", whose Recents leave out the place itself. Asked once a visit: closed and
+ * pressed again, the start is searched for at once.
+ */
+export const GoHereWithLocationOff: Story = {
+  args: { whereAt: null, onTurnOn: fn() },
+  play: async ({ args, canvasElement }) => {
     const { canvas, row } = await typeLagro(canvasElement);
     await userEvent.click(row);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Go here' }));
+    const question = { name: 'Start from where you are?' };
+    await waitFor(() => expect(canvas.getByRole('heading', question)).toHaveFocus());
+    await userEvent.click(canvas.getByRole('button', { name: 'Turn on location' }));
+    await expect(args.onTurnOn).toHaveBeenCalledOnce();
+    await expect(canvas.getByRole('heading', question)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    const from = await canvas.findByRole('combobox', { name: 'From' });
+    await waitFor(() => expect(from).toHaveFocus());
+    const goHere = canvas.getByRole('dialog', { name: 'Go here' });
+    await expect(within(goHere).queryByRole('option', lagroRow)).toBeNull();
+    // Typed, then Escape twice: the text goes, then Go here.
+    await userEvent.type(from, 'SM');
+    const found = await within(goHere).findAllByRole('option', { name: /SM Fairview/ });
+    await expect(found[0]).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(from).toHaveValue('');
+    await userEvent.keyboard('{Escape}');
     await expect(await canvas.findByRole('dialog', { name: LAGRO })).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: 'Go here' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Go here' }));
+    await waitFor(() => expect(canvas.getByRole('combobox', { name: 'From' })).toHaveFocus());
+    await expect(canvas.queryByRole('heading', question)).toBeNull();
   },
 };
 

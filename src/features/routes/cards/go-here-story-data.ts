@@ -57,10 +57,10 @@ const FAR = [
   { ...JEEP, walks: [820, 340] satisfies [number, number] },
   { ...LRT, walks: [910, 760] satisfies [number, number] },
 ];
-/** A ride that boards 3 km from the commuter: no way there, and its hintuans the nearest. */
+/** Rides whose stops are 2 km and more from the place: no way there, and those stops the nearest. */
 const TOO_FAR = [
-  { ...JEEP, walks: [3000, 2100] satisfies [number, number] },
-  { ...LRT, walks: [3400, 2600] satisfies [number, number] },
+  { ...JEEP, walks: [180, 2100] satisfies [number, number] },
+  { ...LRT, walks: [260, 2600] satisfies [number, number] },
 ];
 
 const LONG: StoryRide = {
@@ -74,4 +74,6 @@ const LONG: StoryRide = {
 export const EIGHT_WAYS = pageOf(EIGHT);
 export const FAR_WAYS = pageOf(FAR);
 export const NO_WAYS = pageOf(TOO_FAR);
+/** No route anywhere near the commuter: no way to anywhere. */
+export const NO_WAY_ANYWHERE = pageOf([{ ...JEEP, walks: [5000, 2100] }]);
 export const LONG_WAY = pageOf([LONG]);

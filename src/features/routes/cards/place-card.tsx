@@ -15,8 +15,8 @@ interface PlaceCardProps {
   /** The hintuans near it with their routes, in order; null while they can't be told yet. */
   near: readonly PlaceNear[] | null;
   /**
-   * "Go here" pressed: every one-ride way there. None where it cannot be answered yet, as with
-   * location off or the map's routes not in, and no button then.
+   * "Go here" pressed: every one-ride way there. None where it cannot be answered yet, the map's
+   * routes not in, and no button then.
    */
   onGoHere?: () => void;
   /** Kept but not shown, behind Go here: its button has the focus again as the card comes back. */
