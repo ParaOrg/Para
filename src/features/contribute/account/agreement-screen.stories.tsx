@@ -30,6 +30,7 @@ const held = (isOn: boolean, more: Partial<HeldChoice> = {}): HeldChoice => ({
   isSaved: false,
   isChecking: false,
   isUnconfirmed: false,
+  checkAgain: fn(),
   change: fn(),
   ...more,
 });
@@ -42,11 +43,7 @@ const meta = {
     facts: AGREED,
     isAsking: false,
     choices: (
-      <AgreementChoices
-        choices={{ maySell: held(true), mayTrain: held(false) }}
-        isAsking={false}
-        onCheckAgain={fn()}
-      />
+      <AgreementChoices choices={{ maySell: held(true), mayTrain: held(false) }} isAsking={false} />
     ),
     isBusy: false,
     error: null,
@@ -191,7 +188,6 @@ export const ChoiceNotSaved: Story = {
           mayTrain: held(false),
         }}
         isAsking={false}
-        onCheckAgain={fn()}
       />
     ),
   },
@@ -207,7 +203,6 @@ export const ChoiceChecking: Story = {
       <AgreementChoices
         choices={{ maySell: held(false, { isChecking: true }), mayTrain: held(false) }}
         isAsking
-        onCheckAgain={fn()}
       />
     ),
   },
@@ -231,9 +226,11 @@ export const ChoiceUnconfirmed: Story = {
         {...args}
         choices={
           <AgreementChoices
-            choices={{ maySell: held(true, { isUnconfirmed }), mayTrain: held(false) }}
+            choices={{
+              maySell: held(true, { isUnconfirmed, checkAgain: () => setIsUnconfirmed(false) }),
+              mayTrain: held(false),
+            }}
             isAsking={false}
-            onCheckAgain={() => setIsUnconfirmed(false)}
           />
         }
       />
@@ -246,5 +243,25 @@ export const ChoiceUnconfirmed: Story = {
     await userEvent.click(canvas.getByRole('button', { name: AGREEMENT_WORDS.checkAgain }));
     // The button goes once it is known, and leaves the focus on the box it was about.
     await waitFor(() => expect(boxOf(canvasElement)).toHaveFocus());
+  },
+};
+
+/** Check again pressed, and Para being asked: the button stays, with the focus, and does no more. */
+export const ChoiceCheckingAgain: Story = {
+  args: {
+    choices: (
+      <AgreementChoices
+        choices={{ maySell: held(true, { isUnconfirmed: true }), mayTrain: held(false) }}
+        isAsking
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await waitForHeadingFocus(canvasElement);
+    const button = within(canvasElement).getByRole('button', { name: AGREEMENT_WORDS.checkAgain });
+    await userEvent.click(button);
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    await expect(button).toHaveFocus();
+    await expect(boxOf(canvasElement)).toHaveAccessibleDescription(AGREEMENT_WORDS.checking);
   },
 };

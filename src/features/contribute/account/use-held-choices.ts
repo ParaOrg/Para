@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useConsentChoicesMutation } from '../api/use-consent-choices-mutation';
 import type { ConsentChoices } from '../consent/agreement';
@@ -19,6 +19,8 @@ export interface HeldChoice {
   isChecking: boolean;
   /** That could not be learned either. */
   isUnconfirmed: boolean;
+  /** Asks Para again what it has, and sends no choice. Being asked already, it is left to answer. */
+  checkAgain: () => void;
   change: (isOn: boolean) => void;
 }
 
@@ -27,11 +29,13 @@ interface LostTap {
   tapped: Partial<ConsentChoices>;
   /** When Para had last answered, as the tap was lost: any later answer tells what became of it. */
   answeredAt: number;
+  /** Para was asked again, whether it answered or not. */
+  isAskedAgain?: boolean;
   isPutBack?: boolean;
   isTaken?: boolean;
 }
 
-type ParaAnswers = Pick<AccountAgreement, 'answeredAt' | 'isAsking'>;
+type ParaAnswers = Pick<AccountAgreement, 'answeredAt' | 'isAsking' | 'askAgain'>;
 
 /**
  * A choice with a request of its own, so news of one is never taken for the other's. What the box
@@ -42,14 +46,21 @@ function useHeldChoice(
   choice: keyof ConsentChoices,
   accountId: string,
   standing: ConsentChoices,
-  { answeredAt, isAsking }: ParaAnswers,
+  { answeredAt, isAsking, askAgain }: ParaAnswers,
 ): HeldChoice {
   const [tapped, setTapped] = useState<Partial<ConsentChoices> | null>(null);
   const [lastLost, setLastLost] = useState<LostTap | null>(null);
-  const { mutate, variables, isPending, isSuccess, error } = useConsentChoicesMutation(
-    accountId,
-    (change, lastAnsweredAt) => setLastLost({ tapped: change, answeredAt: lastAnsweredAt }),
-  );
+  // The last tap, for a request that was sent before it and ends after it: its news is of no use by
+  // then, and must not stand in for the last one's. A ref, as that request holds an older render's
+  // functions.
+  const lastTap = useRef<Partial<ConsentChoices> | null>(null);
+  const { mutate, variables, isPending, isSuccess, error } = useConsentChoicesMutation(accountId, {
+    onLost: (change, lastAnsweredAt) => {
+      if (change === lastTap.current) setLastLost({ tapped: change, answeredAt: lastAnsweredAt });
+    },
+    onAskedAgain: (change) =>
+      setLastLost((lost) => (lost?.tapped === change ? { ...lost, isAskedAgain: true } : lost)),
+  });
   // Drawn from the tap itself: news of its request comes a moment later, and a box drawn between
   // the two as Para has it would go back and forth.
   const isWaiting = tapped !== null && (variables !== tapped || isPending);
@@ -63,7 +74,9 @@ function useHeldChoice(
   // Kept once seen, as React allows while rendering: another phone's change after it is no news of
   // this tap, and a later try to reach Para does not draw the box to and fro.
   if (isFoundTaken && !lost.isTaken) setLastLost({ ...lost, isTaken: true });
-  if (isUnknown && !isAsking && !lost.isPutBack) setLastLost({ ...lost, isPutBack: true });
+  // `isAsking` alone comes a moment late: before Para is asked again, it says that nobody asks.
+  const isAskOver = lost?.isAskedAgain === true && !isAsking;
+  if (isUnknown && isAskOver && !lost.isPutBack) setLastLost({ ...lost, isPutBack: true });
 
   const isTaken = isFoundTaken || lost?.isTaken === true;
   const isChecking = isUnknown && !lost.isPutBack;
@@ -74,9 +87,13 @@ function useHeldChoice(
     isSaved: !isWaiting && (isSuccess || isTaken),
     isChecking,
     isUnconfirmed: isUnknown && !isChecking,
+    checkAgain: () => {
+      if (!isAsking) askAgain();
+    },
     change: (isOn) => {
       if (isChecking) return;
       const change = { [choice]: isOn };
+      lastTap.current = change;
       setTapped(change);
       mutate(change);
     },

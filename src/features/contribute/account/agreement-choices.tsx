@@ -10,12 +10,10 @@ interface AgreementChoicesProps {
   choices: Record<keyof ConsentChoices, HeldChoice>;
   /** Whether Para is being asked now what it has. */
   isAsking: boolean;
-  /** Asks it again, and sends no choice. */
-  onCheckAgain: () => void;
 }
 
 /** The two free choices of the consent step, to change at any time. */
-export function AgreementChoices({ choices, ...asking }: AgreementChoicesProps) {
+export function AgreementChoices({ choices, isAsking }: AgreementChoicesProps) {
   const titleId = useId();
   const { title, maySell, mayTrain } = CONSENT_TEXT.choices;
   return (
@@ -26,8 +24,8 @@ export function AgreementChoices({ choices, ...asking }: AgreementChoicesProps) 
         </h2>
         <p className="text-content-secondary">{AGREEMENT_WORDS.choicesNote}</p>
       </div>
-      <AgreementChoice label={maySell} choice={choices.maySell} {...asking} />
-      <AgreementChoice label={mayTrain} choice={choices.mayTrain} {...asking} />
+      <AgreementChoice label={maySell} choice={choices.maySell} isAsking={isAsking} />
+      <AgreementChoice label={mayTrain} choice={choices.mayTrain} isAsking={isAsking} />
     </div>
   );
 }

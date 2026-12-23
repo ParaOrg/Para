@@ -24,12 +24,15 @@ const ENV = {
 let isSendCodeLost = false;
 /** The same for the tutorial's. */
 let isTutorialLost = false;
+/** While true the tutorial's code is on its way until globalThis.tutorialCode has come. */
+let isTutorialSlow = false;
 registerHooks({
   resolve(specifier, context, next) {
     if (isSendCodeLost && specifier === './send-recording') throw new Error('Failed to fetch');
     // Its screen is JSX, which Node cannot read: only whether it can be fetched matters here.
     if (specifier === './tutorial' && !isTutorialLost) {
-      return { url: 'data:text/javascript,', shortCircuit: true };
+      const code = isTutorialSlow ? 'await globalThis.tutorialCode' : '';
+      return { url: `data:text/javascript,${code}`, shortCircuit: true };
     }
     return next(specifier, context);
   },
@@ -141,8 +144,8 @@ const { putRecording } = await import('../../src/features/contribute/storage/rec
 const { checkUploads } = await import('../../src/features/contribute/uploads/check-uploads.ts');
 const { useHeldChoices } =
   await import('../../src/features/contribute/account/use-held-choices.ts');
-const { useFirstTutorial } =
-  await import('../../src/features/contribute/tutorial/use-first-tutorial.ts');
+const { useTutorialEntry } =
+  await import('../../src/features/contribute/tutorial/use-tutorial-entry.ts');
 const { hasOpenRecording } =
   await import('../../src/features/contribute/storage/open-recording.ts');
 
@@ -170,6 +173,8 @@ const BEN_AGREED = { ...AGREED_ROW, id: 2, contributor_id: BEN.id, may_sell: tru
 let consents = [AGREED_ROW];
 /** While set, Para is asked and does not answer: what it waits for. */
 let silence = null;
+/** How many times Para was asked for the consent it holds. */
+let consentReads = 0;
 /** What each give_consent asked for. */
 const given = [];
 const notThere = { data: null, error: { code: 'PGRST205', message: 'not there' }, status: 404 };
@@ -180,6 +185,7 @@ const consentAsked = () => ({
       limit: () => ({
         setHeader: () => ({
           abortSignal: async () => {
+            consentReads += 1;
             await silence;
             const data = consents?.filter((row) => row.contributor_id === accountId).slice(-1);
             return data ? { data, error: null, status: 200 } : notThere;
@@ -359,6 +365,13 @@ setContributeClient({
 });
 connectContributions();
 
+/** The signal goes, or comes back, as the browser tells of it. */
+const setOnline = (isOnline) =>
+  act(async () => {
+    globalThis.navigator.onLine = isOnline;
+    heard.dispatchEvent(new Event(isOnline ? 'online' : 'offline'));
+  });
+
 /** Lets the store's answers, the lock's and React's own work through. */
 const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
@@ -488,6 +501,7 @@ afterEach(async () => {
   for (const page of [...open]) await page.close();
   phone.clear();
   phone.refuse(null);
+  phone.stall(null);
   session = { user: ACCOUNT };
   onSessionRead = null;
   sent.length = 0;
@@ -819,6 +833,24 @@ test('another’s ride the phone will not save is never shown, holds up Start al
   await page.close();
 });
 
+test('another’s ride that is only slow to save holds up Start, with no word of space', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  consents = [BEN_AGREED];
+  const page = await openPage();
+  await page.tap('start');
+  await ride(5);
+  await page.endSession();
+  phone.stall((store, row) => store === 'recordings' && row.status === 'saved');
+  await page.signIn(BEN);
+  assert.equal(page.phase(), 'loading');
+  await act(async () => t.mock.timers.tick(10_000));
+  await settled();
+  const { problem } = page.host().recording;
+  assert.deepEqual([page.phase(), problem.id], ['ready', 'anothers-ride']);
+  assert.doesNotMatch(problem.body, /space/);
+  await page.close();
+});
+
 /** A ride as this phone kept it before rides had an owner. */
 const unowned = (n, more) => ({
   version: 2,
@@ -1002,23 +1034,25 @@ test('a send asked for before Para has the agreement waits for it, then goes', a
 
 test('the tutorial opens by itself after a person’s first Agree, once, and never over a ride', async (t) => {
   const warn = t.mock.method(console, 'warn', () => undefined);
+  // Each opening is one entry in the browser's history, for Back to close.
   let opened = 0;
-  const open = () => (opened += 1);
-  let agree = null;
+  setGlobal('history', { state: null, pushState: () => (opened += 1) });
+  let tutorial = null;
   let isReadyClear = true;
   function Consent() {
     const { recording, agreement } = useRecorderHost();
     const isClear = isReadyClear && recording.phase === 'ready' && agreement.state === 'agreed';
-    agree = useFirstTutorial({ agreement, recording, isReadyClear: isClear, open });
+    tutorial = useTutorialEntry(isClear, recording, agreement);
     return null;
   }
   const agreed = async () => {
-    await act(async () => agree(NEITHER));
+    await act(async () => tutorial.agree(NEITHER));
     await settled();
     return opened;
   };
   /** A page whose person agrees, on a phone with `rows` on Para and `more` on it. */
   const opensFor = async (rows, more = []) => {
+    session = { user: ACCOUNT };
     kept.clear();
     phone.clear();
     opened = 0;
@@ -1067,6 +1101,34 @@ test('the tutorial opens by itself after a person’s first Agree, once, and nev
   await settled();
   assert.equal(opened, 0);
   await riding.close();
+  // Nor does it wait for the next person, whether Ana signed out first or not.
+  for (const isSignedOut of [true, false]) {
+    isReadyClear = false;
+    const [, shared] = await opensFor([BEN_AGREED]);
+    kept.set(`para.contributor-consent.5.${BEN.id}`, JSON.stringify(keptConsent()));
+    if (isSignedOut) await shared.endSession();
+    await shared.signIn(BEN);
+    isReadyClear = true;
+    await shared.showRecord(true);
+    await settled();
+    assert.equal(shared.host().agreement.state, 'agreed');
+    assert.equal(opened, 0, isSignedOut ? 'signed out' : 'from another tab');
+    await shared.close();
+  }
+  // Opened from Record's ? before its code is here, it is open once: one Back closes it.
+  let arrive;
+  globalThis.tutorialCode = new Promise((resolve) => {
+    arrive = resolve;
+  });
+  isTutorialSlow = true;
+  const [early, asked] = await opensFor([]);
+  assert.equal(early, 0);
+  await act(async () => tutorial.open());
+  arrive();
+  await settled();
+  isTutorialSlow = false;
+  assert.deepEqual([opened, tutorial.isOpen], [1, true]);
+  await asked.close();
   // Not fetched, Record is as Agree leaves it, and says nothing.
   isTutorialLost = true;
   warn.mock.resetCalls();
@@ -1168,12 +1230,14 @@ async function openAgreement() {
   let asks = null;
   let boxes = null;
   const drawn = [];
+  const said = [];
   let accountId = ACCOUNT.id;
   function Agreement() {
     const { agreement } = useRecorderHost();
     const { maySell = false, mayTrain = false } = agreement.record ?? {};
     boxes = useHeldChoices(accountId, { maySell, mayTrain }, agreement);
     drawn.push(boxes.maySell.isOn);
+    said.push(newsOf(boxes.maySell));
     asks = {
       withdraw: useWithdrawConsentMutation(accountId),
       choose: useConsentChoicesMutation(accountId),
@@ -1189,9 +1253,10 @@ async function openAgreement() {
       accountId = user.id;
       return page.signIn(user);
     },
-    /** The two boxes as they show, and each way the first was drawn. */
+    /** The two boxes as they show, and each way the first was drawn, and what it said. */
     boxes: () => boxes,
     drawn,
+    said,
     /** Whether each is ticked. */
     ticks: () => [boxes.maySell.isOn, boxes.mayTrain.isOn],
     /** Taps one, as it shows now, and answers what it shows in that same moment. */
@@ -1203,7 +1268,7 @@ async function openAgreement() {
     },
     /** Asks Para again what it has, as Check again does. */
     checkAgain: async () => {
-      await act(async () => page.host().agreement.askAgain());
+      await act(async () => boxes.maySell.checkAgain());
       await settled();
     },
     start: (name, value) => act(async () => asks[name].mutate(value)),
@@ -1426,10 +1491,10 @@ async function loseANo(isTaken) {
   await settled();
   return {
     page,
-    answerNow: async () => {
+    answerNow: async (drawn = settled) => {
       answer();
       silence = null;
-      await settled();
+      await drawn();
     },
   };
 }
@@ -1507,21 +1572,103 @@ test('not sent for want of a signal, a tap asks the same again; after a lost one
   assert.equal(newsOf(page.boxes().maySell), 'error', 'nothing to confirm: it never left');
   assert.equal(page.boxes().maySell.error.reason, 'offline');
   assert.equal(page.boxes().maySell.isOn, true, 'back, so a tap is a no again');
-  // Off, and on again with no signal before Para answers: On shows, and Para may well have Off.
   consents = rows;
-  globalThis.navigator.onLine = true;
+});
+
+test('a tap’s loss, told after a later tap’s, says nothing of the later one', async () => {
+  for (const isSold of [true, false]) {
+    for (const isTaken of [true, false]) {
+      consents = [{ ...AGREED_ROW, may_sell: isSold }];
+      const page = await openAgreement();
+      const letGo = hold('change');
+      await page.tapBox('maySell');
+      await settled();
+      // Back again, with no signal, before Para answers: nobody can tell what it has.
+      await setOnline(false);
+      await page.tapBox('maySell');
+      await settled();
+      const isUnknown = () => {
+        assert.equal(newsOf(page.boxes().maySell), 'unconfirmed');
+        assert.deepEqual([page.boxes().maySell.isOn, page.boxes().maySell.error], [isSold, null]);
+      };
+      isUnknown();
+      if (isTaken) lostAnswers = 1;
+      else deadlocks = 2;
+      letGo();
+      await settled();
+      isUnknown();
+      await setOnline(true);
+      await settled();
+      // Taken, the box is back as the first tap had it, so to try again is to ask for the last one.
+      assert.equal(newsOf(page.boxes().maySell), isTaken ? 'error' : 'saved');
+      assert.equal(page.boxes().maySell.isOn, isTaken ? !isSold : isSold);
+      if (isTaken) await page.tapBox('maySell');
+      await settled();
+      assert.equal(latest(ACCOUNT.id).may_sell, isSold, 'as she last asked');
+      assert.equal(newsOf(page.boxes().maySell), 'saved');
+      await page.close();
+    }
+  }
+});
+
+test('the box is not put back before Para has been asked, however long its turn takes', async () => {
+  consents = [{ ...AGREED_ROW, may_sell: true }];
+  const page = await openAgreement();
   const letGo = hold('change');
-  await page.tapBox('maySell');
+  await page.tapBox('mayTrain');
   await settled();
+  // Not sent, with the phone's word of the lost signal still to come: Para's turn is not here yet.
   globalThis.navigator.onLine = false;
-  await page.tapBox('maySell');
-  consents = null;
+  await page.tapBox('mayTrain');
   await settled();
-  assert.equal(newsOf(page.boxes().maySell), 'unconfirmed');
-  consents = rows;
-  lostAnswers = 1;
+  assert.equal(newsOf(page.boxes().mayTrain), 'checking');
+  assert.equal(page.boxes().mayTrain.isOn, false, 'as she tapped it');
+  // Asked once more as the phone comes to the front, in place of the first time.
+  await page.comeBack();
+  assert.equal(newsOf(page.boxes().mayTrain), 'checking', 'still not answered');
   letGo();
   await settled();
+  globalThis.navigator.onLine = true;
+  // What she asked for first is what Para took, so the box is that, and a tap asks for the no.
+  assert.deepEqual([newsOf(page.boxes().mayTrain), page.boxes().mayTrain.isOn], ['error', true]);
+});
+
+test('as Para’s answer comes, nothing is drawn of a check that failed', async () => {
+  const { page, answerNow } = await loseANo(true);
+  page.said.length = 0;
+  // Drawn as a browser does, piece by piece: act() draws it all at the end.
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+  await answerNow(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  assert.equal(newsOf(page.boxes().maySell), 'saved');
+  assert.deepEqual(
+    [page.said.includes('unconfirmed'), page.said.includes('error')],
+    [false, false],
+  );
+});
+
+test('Check again, pressed while Para is being asked, asks nothing more', async () => {
+  const { page, answerNow } = await loseANo(false);
+  const rows = consents;
+  consents = null;
+  await answerNow();
+  assert.equal(newsOf(page.boxes().maySell), 'unconfirmed');
+  let answer;
+  silence = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const before = consentReads;
+  for (let press = 0; press < 3; press += 1) await page.checkAgain();
+  assert.deepEqual(
+    [newsOf(page.boxes().maySell), page.boxes().maySell.isOn],
+    ['unconfirmed', true],
+  );
+  answer();
+  silence = null;
+  consents = rows;
+  await settled();
+  assert.equal(consentReads - before, 1);
+  assert.equal(newsOf(page.boxes().maySell), 'error', 'and its one answer counts');
 });
 
 test('a withdrawal with no answer is said at once, before Para is asked again', async () => {

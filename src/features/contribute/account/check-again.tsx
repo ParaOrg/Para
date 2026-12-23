@@ -5,13 +5,15 @@ import { Button } from '@/design-system/primitives/button';
 import { AGREEMENT_WORDS } from '../consent/withdrawal-words';
 
 interface CheckAgainProps {
+  /** Para is being asked already, so a press does nothing. */
+  isAsking: boolean;
   onCheckAgain: () => void;
   /** Takes the focus, where the button had it as it goes. */
   onGone: () => void;
 }
 
 /** Asks Para again what it has, and sends no choice. */
-export function CheckAgain({ onCheckAgain, onGone }: CheckAgainProps) {
+export function CheckAgain({ isAsking, onCheckAgain, onGone }: CheckAgainProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const goneRef = useRef(onGone);
   useLayoutEffect(() => {
@@ -30,6 +32,8 @@ export function CheckAgain({ onCheckAgain, onGone }: CheckAgainProps) {
         variant="secondary"
         size="small"
         label={AGREEMENT_WORDS.checkAgain}
+        // Not `disabled`, which would take the focus from the person who pressed it.
+        aria-disabled={isAsking || undefined}
         onClick={onCheckAgain}
       />
     </div>
