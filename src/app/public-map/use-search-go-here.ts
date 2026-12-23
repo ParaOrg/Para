@@ -22,7 +22,10 @@ interface SearchGoHereInputs {
   notices: { isUnderUpdate: boolean; isUnderOfflinePill: boolean };
 }
 
-/** "Go here" as the page wires it (CommuterSearch): the list over the place's card, and a way's trip over the list. */
+/**
+ * "Go here" as the page wires it (CommuterSearch): the list over the place's card, and a way's trip
+ * over the list.
+ */
 export function useSearchGoHere({
   saved,
   hotspots,

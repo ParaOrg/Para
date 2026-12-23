@@ -37,7 +37,7 @@ export function GoHereMark({ map, at, icon, tag }: GoHereMarkProps) {
       {tag && (
         <span
           className={cn(
-            'absolute w-max max-w-48 truncate rounded-full bg-surface px-2 py-1 font-sn-pro text-xs/4 shadow-sm',
+            'absolute w-max max-w-44 truncate rounded-full bg-bg-surface px-2 py-1 font-sn-pro text-xs/4 shadow-sm',
             TAG_SIDE[tag.side],
           )}
         >

@@ -1,13 +1,14 @@
 import type { MapLibreMap } from 'maplibre-gl';
 import { useMemo } from 'react';
 
-import { EndIcon, HintuanIcon, StartIcon } from '@/shared/ui/route-icons';
+import { EndIcon, HintuanIcon, StartIcon, TerminalIcon } from '@/shared/ui/route-icons';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { GoHereMark, type TagSide } from './go-here-mark';
 import type { GoHereWalkEnds } from './go-here-walk-layers';
 import { GoHereWalks } from './go-here-walks';
 import type { GoHereWay } from '../cards/go-here-steps';
-import { hotspotLabel } from '../model/hotspots';
+import { hotspotLabel, type Hotspot } from '../model/hotspots';
 
 interface GoHereWayMapProps {
   map: MapLibreMap;
@@ -15,10 +16,13 @@ interface GoHereWayMapProps {
   way: GoHereWay;
 }
 
+/** The disc a HintuanCard gives the box: T for a terminal, H for a hintuan. */
+const discOf = ({ kind }: Hotspot) => (kind === 'terminal' ? <TerminalIcon /> : <HintuanIcon />);
+
 /**
  * What the map draws of a Go here trip beside its ride (Figma frame 11, 5392:3705): the two walks,
  * dashed, S and E at their far ends, and the two hintuans the ride is boarded and left at, each
- * tag towards the other so that neither leaves the map the camera fits them in.
+ * tag towards the middle of the four, where the map the camera fits them in has room for it.
  */
 export function GoHereWayMap({ map, way }: GoHereWayMapProps) {
   const { boardAt, getOffAt } = way.option;
@@ -31,10 +35,9 @@ export function GoHereWayMap({ map, way }: GoHereWayMapProps) {
     }),
     [way, boardAt, getOffAt],
   );
-  const isBoardedInTheWest = walks.boardAt[0] <= walks.getOffAt[0];
-  const [boardSide, getOffSide]: [TagSide, TagSide] = isBoardedInTheWest
-    ? ['right', 'left']
-    : ['left', 'right'];
+  const lngs = [walks.start, walks.boardAt, walks.getOffAt, walks.place].map(([lng]) => lng);
+  const middleLng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
+  const sideOf = ([lng]: LngLat): TagSide => (lng <= middleLng ? 'right' : 'left');
   return (
     <>
       <GoHereWalks map={map} walks={walks} />
@@ -42,14 +45,14 @@ export function GoHereWayMap({ map, way }: GoHereWayMapProps) {
       <GoHereMark
         map={map}
         at={walks.boardAt}
-        icon={<HintuanIcon />}
-        tag={{ words: `Board: ${hotspotLabel(boardAt)}`, side: boardSide }}
+        icon={discOf(boardAt)}
+        tag={{ words: `Board: ${hotspotLabel(boardAt)}`, side: sideOf(walks.boardAt) }}
       />
       <GoHereMark
         map={map}
         at={walks.getOffAt}
-        icon={<HintuanIcon />}
-        tag={{ words: `Get off: ${hotspotLabel(getOffAt)}`, side: getOffSide }}
+        icon={discOf(getOffAt)}
+        tag={{ words: `Get off: ${hotspotLabel(getOffAt)}`, side: sideOf(walks.getOffAt) }}
       />
       <GoHereMark map={map} at={walks.place} icon={<EndIcon />} />
     </>

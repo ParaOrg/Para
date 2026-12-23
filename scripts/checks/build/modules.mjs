@@ -81,9 +81,9 @@ export function proveModules(build, check) {
     WHATS_NEW_ON_NEED.filter((m) => commuterFirstLoad.includes(m)).join(', '),
   );
 
-  // Go here's search, its list, its fares and a way's trip wait for the first "Go here" on a place's card, and what
-  // its rows share with place search's for either: the commuter who only looks at the map never
-  // loads them.
+  // Go here's search, its list, its fares and a way's trip wait for the first "Go here" on a place's
+  // card, and what its rows share with place search's for either: the commuter who only looks at the
+  // map never loads them.
   const GO_HERE_ON_NEED = [
     'src/features/routes/cards/go-here-body.tsx',
     'src/features/routes/cards/go-here-trip.tsx',

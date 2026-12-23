@@ -1,7 +1,7 @@
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { OptionPicks } from './option-fare';
-import { hotspotLabel } from '../model/hotspots';
+import { hotspotLabel, type Hotspot } from '../model/hotspots';
 import type { OneRideOption } from '../model/one-ride-options';
 import { walkInWords } from '../model/walk-words';
 
@@ -19,9 +19,9 @@ export interface GoHereWay {
   endName: string;
 }
 
-/** One step of a trip: the disc it wears (S, H or E), what to do, and one line more. */
+/** One step of a trip: the disc it wears (S, E, and H or T for where to get off), what to do, and one line more. */
 export interface GoHereStep {
-  mark: 'start' | 'hintuan' | 'end';
+  mark: 'start' | Hotspot['kind'] | 'end';
   title: string;
   /** Null: nothing more to say, and no line. */
   detail: string | null;
@@ -43,7 +43,7 @@ export function goHereSteps({ option, endName }: Pick<GoHereWay, 'option' | 'end
       isWalk: true,
     },
     {
-      mark: 'hintuan',
+      mark: getOffAt.kind,
       title: `Ride to ${hotspotLabel(getOffAt)}`,
       detail: lastPassed && `Get off at the hintuan after ${hotspotLabel(lastPassed)}`,
       isWalk: false,

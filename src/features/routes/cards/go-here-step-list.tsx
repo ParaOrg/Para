@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { EndIcon, HintuanIcon, StartIcon } from '@/shared/ui/route-icons';
+import { EndIcon, HintuanIcon, StartIcon, TerminalIcon } from '@/shared/ui/route-icons';
 
 import type { GoHereStep } from './go-here-steps';
 import { WalkIcon } from './walk-icon';
@@ -8,6 +8,7 @@ import { WalkIcon } from './walk-icon';
 const DISC = {
   start: <StartIcon />,
   hintuan: <HintuanIcon />,
+  terminal: <TerminalIcon />,
   end: <EndIcon />,
 } satisfies Record<GoHereStep['mark'], ReactNode>;
 

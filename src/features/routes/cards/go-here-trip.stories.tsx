@@ -125,11 +125,32 @@ export const LongNames: Story = {
 
 /** Para has neither a signboard's text nor a fare rule for this bus: no line under its name. */
 export const NoSignboard: Story = {
-  args: { way: wayOf(passing(BUS, 'Banawe')) },
-  play: async ({ canvasElement }) => {
+  args: { way: wayOf(passing(BUS, 'Banawe')), loadLine: fn(EIGHT_WAYS.loadLine) },
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
+    // Its line read, and time for a fare it should not have to be drawn.
+    await waitFor(() => expect(args.loadLine).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 300));
     await expect(canvas.getByRole('heading', { name: 'Bus · Fairview to Quiapo' })).toBeVisible();
     await expect(canvas.queryByText(/Signboard|₱/)).toBeNull();
+  },
+};
+
+/** The way back, ⇅ on the list: it ends where the commuter is. */
+export const Swapped: Story = {
+  args: { way: { ...wayOf(passing(JEEP, 'Lacson Ave')), endName: 'your location' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('Walk to your location')).toBeVisible();
+  },
+};
+
+/** Off at a terminal: T before the ride, as on the terminal's own card. */
+export const ToATerminal: Story = {
+  args: {
+    way: wayOf({
+      ...passing(JEEP, 'Lacson Ave'),
+      getOffAt: { ...JEEP.getOffAt, name: 'Divisoria Terminal', kind: 'terminal' },
+    }),
   },
 };
 

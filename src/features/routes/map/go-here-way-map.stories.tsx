@@ -125,6 +125,56 @@ export const Westward: Story = {
   },
 };
 
+/** A way between these four places, in the frame the story's map fits. */
+const between = (
+  start: [number, number],
+  board: [number, number],
+  getOff: [number, number],
+  end: [number, number],
+): GoHereWay => ({
+  ...WAY,
+  option: {
+    ...WAY.option,
+    boardAt: at(WAY.option.boardAt, board),
+    getOffAt: at(WAY.option.getOffAt, getOff),
+  },
+  start,
+  end,
+});
+
+/** Both hintuans by the west edge, the place far to the east: both tags go east. */
+export const BothInTheWest: Story = {
+  args: {
+    way: between([121.0478, 14.6232], [121.0486, 14.6205], [121.048, 14.614], [121.0601, 14.6106]),
+  },
+  play: async ({ canvasElement }) => {
+    await tagsInside(canvasElement);
+  },
+};
+
+/** A ride due east, on one level: the frame has no such ride, and long names meet in the middle. */
+export const LevelRide: Story = {
+  args: {
+    way: between([121.0478, 14.6232], [121.049, 14.617], [121.059, 14.617], [121.0601, 14.6106]),
+  },
+  play: async ({ canvasElement }) => {
+    await tagsInside(canvasElement);
+  },
+};
+
+/** Boarded at a terminal: T, as on its card. */
+export const FromATerminal: Story = {
+  args: {
+    way: {
+      ...WAY,
+      option: {
+        ...WAY.option,
+        boardAt: { ...WAY.option.boardAt, name: 'Araneta City Terminal', kind: 'terminal' },
+      },
+    },
+  },
+};
+
 /** A long name is cut with "…": the card's step says it whole. */
 export const LongName: Story = {
   args: {
