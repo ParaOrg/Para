@@ -13,7 +13,8 @@ const at = ([east, north]) => [
 /** Numbers from 0 to 1, the same ones for the same seed, and a choice from a list by them. */
 export function seeded(seed) {
   let last = seed;
-  const rand = () => (last = (last * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
+  // Math.imul keeps every bit of a product past 2 ** 53, or the numbers soon come round again.
+  const rand = () => (last = (Math.imul(last, 1103515245) + 12345) & 0x7fffffff) / 2 ** 31;
   return { rand, pick: (xs) => xs[Math.floor(rand() * xs.length)] };
 }
 
