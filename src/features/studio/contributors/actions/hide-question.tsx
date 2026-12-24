@@ -7,14 +7,21 @@ interface HideQuestionProps {
   contributionId: string;
   onCancel: () => void;
   onHidden: () => void;
+  /** Hears why it was not done, or may not have been, as the question says it too. */
+  onFailed: (error: unknown) => void;
 }
 
 /** Hide, with an optional note. Hidden is not deleted: Hidden in the list brings it back. */
-export function HideQuestion({ contributionId, onCancel, onHidden }: HideQuestionProps) {
+export function HideQuestion({ contributionId, onCancel, onHidden, onFailed }: HideQuestionProps) {
   const [note, setNote] = useState('');
   const change = useHideContributionMutation();
   const handleConfirm = async () => {
-    await change.mutateAsync({ id: contributionId, isHiding: true, note });
+    try {
+      await change.mutateAsync({ id: contributionId, isHiding: true, note });
+    } catch (error) {
+      onFailed(error);
+      throw error;
+    }
     onHidden();
   };
   return (

@@ -4,6 +4,7 @@ import { BlockQuestion } from './block-question';
 import { DeleteQuestion } from './delete-question';
 import { HideQuestion } from './hide-question';
 import { RecordingMenu, type RecordingMenuAction } from './recording-menu';
+import { NoAnswerError } from '../../data/answer-limit';
 import type { Contribution } from '../../data/contributions-read';
 import { useHideContributionMutation } from '../../data/use-contribution-changes';
 import { useBlockContributorMutation, useContributorQuery } from '../../data/use-contributor-query';
@@ -31,6 +32,12 @@ export function RecordingActions({
   const closeQuestion = () => setQuestion(null);
   const say = (text: string) => onNotice({ kind: 'done', text });
   const handleError = (error: Error) => onNotice({ kind: 'problem', text: error.message });
+
+  // It may have been done all the same: the list read again then closes the recording, and the
+  // question with it, so what the question says of it is said here too.
+  const handleQuestionFailed = (error: unknown) => {
+    if (error instanceof NoAnswerError) handleError(error);
+  };
 
   // Awaited, not given callbacks: closing the recording first must not lose how it ended.
   const handleChoose = (action: RecordingMenuAction) => {
@@ -70,6 +77,7 @@ export function RecordingActions({
             // Out of the list it was opened from, so it closes too.
             if (!showHidden) onClose();
           }}
+          onFailed={handleQuestionFailed}
         />
       )}
       {question === 'block' && contributorId !== null && phoneCode !== null && (
@@ -93,6 +101,7 @@ export function RecordingActions({
             onClose();
             say('Recording deleted from Para.');
           }}
+          onFailed={handleQuestionFailed}
         />
       )}
     </>

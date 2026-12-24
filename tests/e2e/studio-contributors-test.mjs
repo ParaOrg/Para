@@ -1366,6 +1366,55 @@ check(
 );
 hanging.release();
 
+// Made, and its answer lost: the list read again closes the recording and the question with it.
+const toast = page.getByTestId('toast');
+const dismissToast = () =>
+  toast
+    .getByRole('button', { name: 'Dismiss' })
+    .click({ timeout: 2000 })
+    .catch(() => {});
+const toastText = () => toast.innerText({ timeout: 2000 }).catch(() => '');
+const { contribution } = db.tables;
+const c5AsSent = row(C5);
+for (const [item, confirm, method, words, make] of [
+  [
+    'Hide',
+    'Hide recording',
+    'PATCH',
+    'the recording may still have been hidden',
+    () => Object.assign(c5AsSent, { hidden_at: iso(Date.now()) }),
+  ],
+  [
+    'Delete from Para',
+    'Delete recording',
+    'DELETE',
+    'the recording may still have been deleted',
+    () => contribution.splice(contribution.indexOf(c5AsSent), 1),
+  ],
+]) {
+  await dismissToast();
+  const withoutAnswer = (route) => {
+    if (route.request().method() !== method) return route.fallback();
+    make();
+  };
+  await page.route(/\/rest\/v1\/contribution\?/, withoutAnswer);
+  await menu(item);
+  await page.getByRole('button', { name: confirm }).click();
+  const isClosed = await waitFor(async () => (await heading.count()) === 1, 18_000);
+  await page.waitForTimeout(500);
+  check(
+    `${item} made without an answer closes the recording, and what is not known is still said`,
+    isClosed && (await question.count()) === 0 && (await toastText()).includes(words),
+  );
+  await shot(`no-answer-${method.toLowerCase()}`);
+  await page.unroute(/\/rest\/v1\/contribution\?/, withoutAnswer);
+  c5AsSent.hidden_at = null;
+  if (!contribution.includes(c5AsSent)) contribution.push(c5AsSent);
+  await readAgain();
+  await open('Palengke to Eskwela');
+}
+await dismissToast();
+
 // Another recording opened straight from the map, before the first has its answer.
 const answering = await hold(
   (method, url) =>
