@@ -35,6 +35,7 @@ import {
   useSaveFlow,
   useSaveTarget,
   useIsWideScreen,
+  useLibraryBack,
   useStudioMap,
   useWheelNavigation,
   useContributionStart,
@@ -141,13 +142,13 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     isWideScreen,
   });
   const { hush, hushedAt } = useGazeHush();
-  // The public map's route cards (useRouteCards), out of play while a line is drawn and on the
-  // other maps. The studio has no commuter's position to start a loop's trip from.
+  // The public map's route cards, out of play while a line is drawn and on the other maps. The
+  // studio has no commuter's position to start a loop from; Back leaves the signboard library first.
   const routeCards = useRouteCards(map, saved, hotspots, {
     hush,
     isRidePickingOn,
     isActive: isPlayground && !draw.drawing && !isCovered,
-    ownCard: draftTrip.trip,
+    ownCard: useLibraryBack() ?? draftTrip.trip,
     ownLayers: DRAFT_TAP_LAYERS,
     hiddenDirectionId: draw.target.directionId,
     isBesideCredits: true,
@@ -155,7 +156,6 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   });
   const { cards, camera } = routeCards;
   const { root } = camera;
-
   // The pill's camera moves at this page's turn, after the cards' camera (commit-turn.ts).
   const locatorTurn = useTurn();
   // Its 'load' in and not failed: the map-style button waits for it.

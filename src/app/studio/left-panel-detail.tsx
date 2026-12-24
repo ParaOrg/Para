@@ -8,7 +8,6 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 import {
   isPanelReachable,
   SignboardLibrary,
-  useBackSteps,
   useSignboardLibrary,
   type SignboardLibraryDoor,
 } from '@/features/studio';
@@ -44,7 +43,6 @@ export function LeftPanelDetail({
 }: LeftPanelDetailProps) {
   const library = useSignboardLibrary();
   const { screen } = library;
-  useBackSteps(screen !== null, library.back);
   const handleEscape = () => {
     if (!isPanelReachable(leftPanel)) return;
     if (screen) library.back();

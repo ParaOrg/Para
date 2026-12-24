@@ -1,11 +1,6 @@
 import type { ComponentProps } from 'react';
 
-import {
-  FullScreenLibrary,
-  StudioTripCard,
-  useBackSteps,
-  useSignboardLibrary,
-} from '@/features/studio';
+import { FullScreenLibrary, StudioTripCard, useSignboardLibrary } from '@/features/studio';
 
 type PhoneTripProps = Omit<ComponentProps<typeof StudioTripCard>, 'signboardLibrary'>;
 
@@ -13,7 +8,6 @@ type PhoneTripProps = Omit<ComponentProps<typeof StudioTripCard>, 'signboardLibr
 export function PhoneTrip(props: PhoneTripProps) {
   const library = useSignboardLibrary();
   const { screen } = library;
-  useBackSteps(screen !== null, library.back);
   return (
     <>
       <StudioTripCard {...props} signboardLibrary={library} />

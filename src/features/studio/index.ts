@@ -52,7 +52,7 @@ export type { AddWay } from './panels/add-way';
 export { useRouteStarts, type RouteStarts } from './panels/use-route-starts';
 export { FullScreenLibrary } from './signboards/full-screen-library';
 export { SignboardLibrary } from './signboards/signboard-library';
-export { useBackSteps } from './signboards/use-back-steps';
+export { useLibraryBack } from './signboards/library-back';
 export { useSignboardLibrary, type SignboardLibraryDoor } from './signboards/use-signboard-library';
 export { StudioPublicView } from './public-view/studio-public-view';
 export { StudioContributors } from './contributors/studio-contributors';

@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
+import { useBackSteps } from './library-back';
 import { LibraryList } from './library-list';
 import { LibraryMarks } from './library-marks';
 import { LibraryNotice } from './library-notice';
@@ -50,6 +51,7 @@ export function SignboardLibrary({
   const wayOf = waySwitches(boards, direction, directions, library.refusal);
   useHeldTaps(map);
   useLibraryFocus(panelRef, screen, library.openedFrom);
+  useBackSteps(screen, library.back);
 
   /** Switches a board on for the way whose card asked for one; not possible, the card says so. */
   const switchOnCard = (signboard: Pick<Signboard, 'fileName' | 'fileNames'>) => {
