@@ -14,6 +14,8 @@ export interface RecordingNoticeProps {
   onStayOnLakad: () => void;
   onSwitchToSakay: () => void;
   onFinish: () => void;
+  /** A question was answered with the recording going on: its buttons, and the focus on one, are gone. */
+  onAnswered: () => void;
   /** Something else stands in its place for now: kept mounted, so an answer given holds. */
   isStoodAside?: boolean;
 }
@@ -37,16 +39,29 @@ function NoticeShown({
   onStayOnLakad,
   onSwitchToSakay,
   onFinish,
+  onAnswered,
 }: Omit<RecordingNoticeProps, 'isStoodAside'>) {
   // Keep going: not asked again while this screen stands.
   const [isKeptGoing, setIsKeptGoing] = useState(false);
+  const handleKeepGoing = () => {
+    setIsKeptGoing(true);
+    onAnswered();
+  };
+  const handleStay = () => {
+    onStayOnLakad();
+    onAnswered();
+  };
+  const handleSwitch = () => {
+    onSwitchToSakay();
+    onAnswered();
+  };
   if (isLimitNear && !isKeptGoing) {
     return (
       <PromptCard
         kind="limit"
         title="30 minutes left"
         body="One recording can be 6 hours long. At 6 hours it stops and goes to Save."
-        stay={{ label: 'Keep going', onPick: () => setIsKeptGoing(true) }}
+        stay={{ label: 'Keep going', onPick: handleKeepGoing }}
         go={{ label: 'Finish now', onPick: onFinish }}
       />
     );
@@ -67,8 +82,8 @@ function NoticeShown({
         kind="sakay"
         title="Switch to Sakay?"
         body="You’re moving faster than walking."
-        stay={{ label: 'Stay on Lakad', onPick: onStayOnLakad }}
-        go={{ label: 'Switch to Sakay', onPick: onSwitchToSakay }}
+        stay={{ label: 'Stay on Lakad', onPick: handleStay }}
+        go={{ label: 'Switch to Sakay', onPick: handleSwitch }}
       />
     );
   }

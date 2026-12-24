@@ -66,6 +66,8 @@ export const SwitchToSakay: Story = {
     await expect(args.onModeSwitch).toHaveBeenCalledOnce();
     await userEvent.click(canvas.getByRole('button', { name: 'Stay on Lakad' }));
     await expect(args.onStayOnLakad).toHaveBeenCalledOnce();
+    // The answer takes the question away: focus goes to the screen's heading, not to nothing.
+    await expect(canvas.getByRole('heading', { name: 'Recording a route' })).toHaveFocus();
   },
 };
 
@@ -76,6 +78,9 @@ export const NearTheLimit: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Finish now' }));
     await expect(args.onFinish).toHaveBeenCalledOnce();
+    await userEvent.click(canvas.getByRole('button', { name: 'Keep going' }));
+    await expect(canvas.queryByText('30 minutes left')).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Recording a route' })).toHaveFocus();
   },
 };
 

@@ -11,7 +11,7 @@ import type { Mode } from '../recorder/recording-rules';
 interface RecordingScreenProps
   extends
     Omit<RecordingPanelProps, 'pauseRef' | 'isLocationLost'>,
-    Omit<RecordingNoticeProps, 'onSwitchToSakay' | 'onFinish' | 'isStoodAside'> {
+    Omit<RecordingNoticeProps, 'onSwitchToSakay' | 'onFinish' | 'onAnswered' | 'isStoodAside'> {
   /** Focus Pause as the screen opens, not its heading: back from the Save form's Resume. */
   shouldFocusPause: boolean;
   /** The ⓘ: opens the map's credits, the Map Data Source sheet. */
@@ -72,6 +72,7 @@ export function RecordingScreen({
           onStayOnLakad={onStayOnLakad}
           onSwitchToSakay={panel.onModeSwitch}
           onFinish={panel.onFinish}
+          onAnswered={() => headingRef.current?.focus()}
           // The pill has its place for its five seconds: with both, the map's buttons would have
           // no room on a short phone.
           isStoodAside={Boolean(pill)}
