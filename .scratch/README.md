@@ -17,6 +17,7 @@ Five projects for now and one for later, planned with the owner on 2026-10-15; p
 | 11 | Launch v1 | [launch-v1/spec.md](launch-v1/spec.md) | Lift Coming soon on para.ph: the public map and the studio, with the routes the map has, once the launch needs are met (2026-12-21) | The owner: the privacy document; the launch checklist's dashboard steps |
 | 12 | Commuter search and Go here | [commuter-search/README.md](commuter-search/README.md) | Search in the bottom sheet as Apple Maps does it (chips, recents, routes, grouped results, one place card), and Go here's one-ride plan, for the launch (2026-12-21); Go here's own tickets in [go-here/](go-here/README.md) | The owner: the open questions at the end of the plan; then the builders |
 | 13 | Entrances and box bounds | [entry-points-and-bounds/spec.md](entry-points-and-bounds/spec.md) | A station marks its entrances by bound, and a road box can say the one way of travel it serves, all before launch (2026-12-22) | The owner: the designs; applying the migration |
+| 14 | Close the database reads | [close-database-reads/spec.md](close-database-reads/spec.md) | Strangers stop reading routes and hotspots from the database; the nightly publish gets a read-only login of its own first (2026-12-24) | The owner: the spec's steps, A to G in order |
 | Later | Train tracking | [train-tracking/spec.md](train-tracking/spec.md) | "My train ride" (stations left, an alert before yours) and trains estimated from the timetable | The owner deciding when; timetables |
 
 ## Order

@@ -264,7 +264,9 @@ export default defineConfig({
             //    reader (.scratch/footbridges), fetched at street level by the
             //    public map and, behind its switch, by the studio; nor the stations'
             //    entrances (their layer and signs: entry-point-layer.ts, entrance.ts,
-            //    entrance-*), the public map's from street level in and the studio's; nor the
+            //    entrances-shown.ts, entrance-*), the public map's from street level in and the
+            //    studio's, nor what asks for their words (entrances-when-marked.tsx) in a trip's
+            //    body and the place card, both lazy, and in the hotspot's card; nor the
             //    terminals' reader and their points and layers' names (.scratch/terminals),
             //    which the establishments' chunk and the studio's dots share; nor the Map
             //    Style card's rows, which the studio's switch joins, nor the Map Data
@@ -299,7 +301,7 @@ export default defineConfig({
               test: (id: string) =>
                 !ROUTE_CARDS.test(id) &&
                 !WHATS_NEW.test(id) &&
-                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|entrance|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|entry-point-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]cards[\\/]entrance-(marks|sign(-image|-svg)?)\.tsx?$|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
+                !/[\\/]src[\\/]((app|features)[\\/](studio|contribute)[\\/]|shared[\\/]ui[\\/]turnstile|features[\\/]routes[\\/]model[\\/]beside-(source|kept)\.ts$|features[\\/]routes[\\/]published[\\/](fetch-index|ask-map-file|fetch-line|line-file-schema|fetch-footbridges|footbridge-file-schema|fetch-terminals|terminal-file-schema|area-file-schema|landmark-file-schema)\.ts$|features[\\/]routes[\\/](search[\\/]|model[\\/](place-search|area-search|typo-table|landmark-search|para-place-names|directions-at|entrance|entrances-shown|route-names|direction-row-schema|walk-words)\.ts$|map[\\/](look-at|area-outline|footbridge-layer|entry-point-layer|terminal-points|wheel-navigation|data-source-credits)\.ts$)|features[\\/]routes[\\/]cards[\\/](entrances-when-marked|entrance-(marks|sign(-image|-svg)?))\.tsx?$|features[\\/]routes[\\/]map[\\/](map-style(-rows|-switch-row)?|location-labels-row)\.tsx$|shared[\\/]ui[\\/](toast|toast-host|toast-queue|use-toast|standing-toasts)\.tsx?$|design-system[\\/]primitives[\\/](location-icon|switch)\.tsx$|features[\\/]locator[\\/](contributor-location\.tsx|location-permission\.ts)$|shared[\\/]utils[\\/](css-duration|line-precision)\.ts$|shared[\\/]lib[\\/]query-client\.ts$|shared[\\/]hooks[\\/](use-tab-loop|use-back-layer)\.ts$|features[\\/]routes[\\/]map[\\/](hotspot-pin-images\.ts|walk-foot\.ts|(terminal|hintuan)-pin-icon\.svg\?raw)$)/.test(
                   id,
                 ),
             },

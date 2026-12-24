@@ -217,7 +217,7 @@ const mapFileStatuses = [];
 page.on('request', (req) => {
   if (/router\.project-osrm\.org/.test(req.url())) osrmHit = true;
   if (/\.supabase\.co/.test(req.url())) supabaseHit = true;
-  if (/entry-point-layer/.test(req.url())) entrancesAsked += 1;
+  if (/entry-point-layer|station-entrances/.test(req.url())) entrancesAsked += 1;
 });
 // Responses, not requests: a 404 is a request too, and would count as a load.
 // The pick checks read the file again for their sums, marked so as not to count.
@@ -2174,7 +2174,7 @@ if (RUNS_ONE_OFFS) {
   await p.close();
 }
 
-// 8. The stations' entrances (.scratch/entry-points-and-bounds, ticket 09), on made-up ones.
+// 8. The stations' entrances (.scratch/entry-points-and-bounds, tickets 09 and 10), on made-up ones.
 if (RUNS_ONE_OFFS) {
   const { variants } = JSON.parse(readFileSync('public/data/index.v6.json', 'utf8'));
   /** A point where a tap means one route alone, on a route whose own row `isWanted`. */

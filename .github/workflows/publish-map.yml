@@ -1,8 +1,12 @@
 # Publishes the public map as a file, daily and on demand, and keeps one
 # issue open while anything about it needs the owner.
 #
-# Runs scripts/publish/publish-map.mjs, which reads the public tables with the
-# publishable key committed in .env.production and writes public/data/: the
+# Runs scripts/publish/publish-map.mjs, which reads the published rows and
+# writes public/data/. It reads them as publish_reader, a login that can read
+# the map's columns and nothing else, once the secret PUBLISH_DATABASE_URL is in
+# the `publish` environment; until then, with the publishable key committed in
+# .env.production, which works only while the database still answers it
+# (.scratch/close-database-reads/spec.md). It writes the
 # index the public map reads (index.v6.json, with the trains, the ferry, the
 # loops and the EDSA Carousel), the indexes older installed apps read
 # (index.v5.json without the Carousel, index.v4.json without the loops too,
@@ -26,7 +30,8 @@
 #
 # The push goes over SSH with a repository deploy key (the secret
 # PUBLISH_DEPLOY_KEY, write access, kept in the Environment `publish`, which
-# only `main` may use, beside the bucket's three SIGNBOARDS_R2_* secrets),
+# only `main` may use, beside PUBLISH_DATABASE_URL and the bucket's three
+# SIGNBOARDS_R2_* secrets),
 # because main is protected: pull requests
 # only, and the ruleset lets the deploy key, and nothing else, push straight
 # to it (docs/agents/main-protection.md). GITHUB_TOKEN cannot be a bypass
@@ -139,7 +144,12 @@ jobs:
       - name: Install the runtime dependencies
         run: npm ci --omit=dev --ignore-scripts
 
+      # PUBLISH_DATABASE_URL holds publish_reader's password, so only this step
+      # is handed it. The script never prints it: this step's log goes into a
+      # public issue when the run fails.
       - name: Publish the map
+        env:
+          PUBLISH_DATABASE_URL: ${{ secrets.PUBLISH_DATABASE_URL }}
         run: node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/publish/publish-map.mjs ${{ inputs.force && '--force' || '' }} 2>&1 | tee "$RUNNER_TEMP/publish.log"
 
       # The check reads the file back against the same rules. The report

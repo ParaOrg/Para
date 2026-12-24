@@ -1,8 +1,6 @@
 import type { GeoJSONSource, MapLibreMap, SymbolLayerSpecification } from 'maplibre-gl';
 
-import type { LngLat } from '@/shared/utils/geo';
-
-import { ENTRY_POINTS, entranceLineOf, entrancesFromZoom } from './entry-point-zoom';
+import { ENTRY_POINTS, entrancesFromZoom } from './entry-point-zoom';
 import { LAYERS } from './layers';
 import {
   ENTRANCE_SIGN_PIXEL_RATIO,
@@ -10,9 +8,8 @@ import {
   loadEntranceSignImage,
 } from '../cards/entrance-sign-image';
 import type { Direction } from '../model/direction-schema';
-import { entranceOf, type Entrance } from '../model/entrance';
+import { entrancesShown, type PlacedEntrance } from '../model/entrances-shown';
 import type { Hotspot } from '../model/hotspots';
-import { railBound } from '../model/rail-codes';
 
 /*
  * The stations' entrances as signs on the map (Figma 5417:3877). A chunk of its own, fetched the
@@ -25,35 +22,6 @@ const USUAL_SIZE_ZOOM = 16;
 const CLOSEST_SIZE_ZOOM = 18;
 /** MapLibre's own ceiling for a layer: the entrances show all the way in. */
 const LAYER_MAX_ZOOM = 24;
-
-interface PlacedEntrance {
-  entrance: Entrance;
-  at: LngLat;
-}
-
-/**
- * The entrances to draw: every station's with no trip open; with a train's, its line's for the way
- * it goes and for both; with the ferry's, or a train's whose way cannot be read, all of its line's;
- * with a jeep's or a bus's, none.
- */
-export function entrancesShown(
-  hotspots: readonly Pick<Hotspot, 'line' | 'entryPoints'>[],
-  trip: Direction | null,
-): PlacedEntrance[] {
-  const line = trip && entranceLineOf(trip);
-  if (trip && line === null) return [];
-  const bound = trip && railBound(trip);
-  return hotspots
-    .filter((hotspot) => line === null || hotspot.line === line)
-    .flatMap((hotspot) =>
-      (hotspot.entryPoints ?? []).flatMap((entryPoint) => {
-        const entrance = entranceOf(hotspot.line, entryPoint.bound);
-        if (!entrance) return [];
-        const isShown = bound === null || entrance.way === 'Both' || entrance.way === bound;
-        return isShown ? [{ entrance, at: entryPoint.at }] : [];
-      }),
-    );
-}
 
 function entranceFeatures(placed: readonly PlacedEntrance[]) {
   return {
