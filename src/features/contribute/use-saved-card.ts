@@ -19,13 +19,16 @@ interface SavedCardState {
 /**
  * The card a save ends on, until the contributor closes it. Closed as saved, it opens once more if
  * the upload then fails in a way only the contributor can mend: said on Record, not only in History.
+ * Never for a recording no longer among `saved`, the ones this phone keeps: deleted, it is gone.
  */
 export function useSavedCard(
   lastSaved: Recording | null,
+  saved: readonly Recording[],
   statusOf: Uploads['statusOf'],
 ): SavedCardState {
   const [closed, setClosed] = useState<ClosedCard | null>(null);
-  if (!lastSaved) return { recording: null, close: () => undefined };
+  if (!lastSaved || !saved.some(({ id }) => id === lastSaved.id))
+    return { recording: null, close: () => undefined };
   const hasFailed = needsContributor(statusOf(lastSaved));
   const isClosed = closed?.recordingId === lastSaved.id && (closed.hadFailed || !hasFailed);
   return {

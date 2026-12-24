@@ -108,7 +108,7 @@ export function ContributePage({ locator }: ContributePageProps) {
     notesAdded: stopNotes.notesAdded,
     stopNotesFailures: stopNotes.viewFailures,
   });
-  const savedCard = useSavedCard(recording.lastSaved, uploads.statusOf);
+  const savedCard = useSavedCard(recording.lastSaved, recording.saved, uploads.statusOf);
   // Account is a tab, History inside it; a build with no accounts has History as the tab.
   const hasAccount = canUpload();
   const screens = pageScreens({

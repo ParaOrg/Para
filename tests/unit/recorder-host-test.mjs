@@ -115,6 +115,7 @@ const { setContributeClient } =
   await import('../../src/features/contribute/api/contribute-client.ts');
 const { accountKeys } = await import('../../src/features/contribute/api/account-keys.ts');
 const { useUploads } = await import('../../src/features/contribute/uploads/use-uploads.ts');
+const { useSavedCard } = await import('../../src/features/contribute/use-saved-card.ts');
 const { hasOpenRecording } =
   await import('../../src/features/contribute/storage/open-recording.ts');
 
@@ -122,6 +123,8 @@ const ACCOUNT = { id: 'cccccccc-0000-4000-8000-000000000001', email: 'ana@exampl
 /** What the phone asked Para to save: nothing may be, while no account is signed in. */
 const sent = [];
 let session = { user: ACCOUNT };
+/** Para's answer to the next saves: null takes them, a promise holds them until it settles. */
+let refusal = null;
 setContributeClient({
   auth: { getSession: async () => ({ data: { session }, error: null }) },
   // Para holds none of the account's uploads: an editor deleted them.
@@ -129,7 +132,9 @@ setContributeClient({
   rpc: (name, args) => {
     if (name === 'save_contribution') sent.push(args);
     const data = name === 'save_contribution' ? 'saved' : null;
-    const answer = Promise.resolve({ data, error: null, status: 200 });
+    const answer = Promise.resolve(name === 'save_contribution' ? refusal : null).then((error) =>
+      error ? { data: null, error, status: 403 } : { data, error: null, status: 200 },
+    );
     answer.abortSignal = () => answer;
     return answer;
   },
@@ -239,6 +244,7 @@ afterEach(async () => {
   for (const page of [...open]) await page.close();
   phone.clear();
   session = { user: ACCOUNT };
+  refusal = null;
   sent.length = 0;
 });
 
@@ -311,6 +317,37 @@ test('pause, resume, finish and save, with the screen away between each', async 
   await until(() => rides()[0].upload?.state === 'uploaded', 'the ride was not sent');
   assert.equal(sent.length, 1, 'and it is sent, once');
   assert.equal(sent[0].recording.consent_version, 4, 'under the terms its account agreed to');
+});
+
+test('a saved ride deleted from the phone takes its card with it, and is never sent again', async () => {
+  let card = null;
+  const Card = () => {
+    const { recording, uploads } = useRecorderHost();
+    card = useSavedCard(recording.lastSaved, recording.saved, uploads.statusOf);
+    return null;
+  };
+  const page = await openPage(h(Card, { key: 'card' }));
+  let refuse;
+  refusal = new Promise((resolve) => (refuse = resolve));
+  await page.tap('start');
+  await ride(4);
+  await page.tap('openSave');
+  await page.tap('save', null);
+  const saved = card.recording;
+  assert.equal(saved.id, rides()[0].id);
+  await until(() => sent.length === 1, 'the ride was not sent');
+  await act(async () => card.close());
+  assert.equal(card.recording, null);
+  await act(async () => refuse({ code: '42501', message: 'blocked' }));
+  await settled();
+  assert.equal(card.recording?.id, saved.id, 'refused after Done, the card opens once more');
+  await page.tap('deleteSaved', saved);
+  assert.deepEqual([rides().length, fixes().length], [0, 0]);
+  assert.equal(card.recording, null, 'the ride gone, so is its card');
+  refusal = null;
+  await act(async () => page.host().uploads.upload(saved));
+  await settled();
+  assert.equal(sent.length, 1, 'a send already on its way to it sends nothing');
 });
 
 test('a discard takes the ride and its fixes off the phone, and stops the watch', async () => {
