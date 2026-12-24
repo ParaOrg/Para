@@ -19,6 +19,7 @@ import {
   body,
   check,
   clickAt,
+  px,
   directionsOf,
   done,
   draftOf,
@@ -177,7 +178,7 @@ check(
   (await page.getByTestId('osm-check-spot').count()) === 1 &&
     (await page.getByTestId('osm-check-spot').innerText()).trim() === '1',
 );
-const endFlag = (end) => page.locator(`[data-testid="drawing-end-flag"][data-end="${end}"]`);
+const endFlag = (end) => page.locator(`[data-testid="drawing-end"][data-end="${end}"]`);
 check(
   '  a Start flag and an End flag stand on the line’s two ends',
   (await endFlag('start').count()) === 1 && (await endFlag('end').count()) === 1,
@@ -566,11 +567,23 @@ await page.waitForTimeout(600);
 await idle();
 await page.getByTestId('snap-draw').getByRole('button', { name: 'Snap' }).click();
 const pointsBefore = await pointsShown();
-await clickAt((await drawnPoints())[1], 400);
+// One that the hint over the map's left side leaves in sight.
+const hintNow = await page.getByRole('region', { name: 'From an OSM route' }).boundingBox();
+const toSelect = await (async () => {
+  for (const [index, at] of (await drawnPoints()).entries()) {
+    const [x, y] = await px(at);
+    const isInMap = x < 1280 - 24 && y > 140 && y < 800 - 24;
+    if (index > 0 && isInMap && x > hintNow.x + hintNow.width + 24) return { index, at };
+  }
+  throw new Error('no drawn point stands clear of the hint');
+})();
+await clickAt(toSelect.at, 400);
 const selectedBefore = await selectedPoints();
 check(
   'a point added and one selected, Snap picked: something for each key to change',
-  pointsBefore === SEEDED + 1 && selectedBefore === '[1]' && (await tool('Snap')) === 'true',
+  pointsBefore === SEEDED + 1 &&
+    selectedBefore === `[${toSelect.index}]` &&
+    (await tool('Snap')) === 'true',
   `${pointsBefore} points, selected ${selectedBefore}`,
 );
 await page.setViewportSize({ width: 390, height: 844 });

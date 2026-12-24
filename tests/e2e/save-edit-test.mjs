@@ -22,6 +22,7 @@
 // the drawing keys alive after signing in from Done (9); a line back to its
 // start; the save panel and the toast on a phone with a notch and a home bar;
 // no React warnings (the duplicate key).
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { waitFor } from './lib/harness.mjs';
 import {
   approveAll,
@@ -200,7 +201,7 @@ check(
 );
 check('  and nothing is written', writesSince(n).length === 0, said(writesSince(n)));
 await backToMap();
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await page.waitForTimeout(300);
 
 // ---- 10b. The Studio bar, and a card left open under another map
@@ -582,7 +583,7 @@ await page.waitForTimeout(300);
   ])
     tables.draft = tables.draft.filter((d) => !stopsNamed(name).includes(d));
   await backToMap();
-  await page.getByTitle('Discard this route').click();
+  await discardDrawing(page);
   await page.waitForTimeout(300);
 }
 
@@ -669,7 +670,7 @@ check(
       (await page.getByTestId('save-tail').inputValue()),
 );
 await backToMap();
-await page.getByTitle('Discard this route').click();
+await discardDrawing(page);
 await page.waitForTimeout(300);
 // ---- 11b. Unpublish: a published route opened with Edit route, unchanged, offers it in the saves' place
 {

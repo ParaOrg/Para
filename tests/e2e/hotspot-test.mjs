@@ -17,6 +17,7 @@
 // the links its draft holds, None saving no bound at all, no choice on a train's or an MRT-7
 // station, and the choice at a phone's width.
 import { chromium } from 'playwright';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { BASE, bareStyle, harness, nodeFetch, waitFor, waitForSource } from './lib/harness.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
@@ -238,7 +239,7 @@ check(
 );
 
 await page.screenshot({ path: 'hotspot-trace.png' });
-await page.getByRole('button', { name: /^Discard this/ }).click();
+await discardDrawing(page);
 
 // ---- Regression: a 2-point route still snaps to roads
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -335,7 +336,7 @@ check(
 );
 check('route: geometry is road-following (>2 coords)', route.coords > 2, `${route.coords} coords`);
 check('route: no polygon fill in route mode', route.polygons === 0);
-check('route: brand colour', route.lineColor === '#4900be', route.lineColor);
+check("route: the drawn line's blue", route.lineColor === '#155dfc', route.lineColor);
 check(
   'route: freehand toggle + distance readout back',
   route.freehandVisible && route.distanceShown,
