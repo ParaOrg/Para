@@ -13,6 +13,7 @@ import { useCommuterWhere } from '../../src/app/public-map/use-commuter-where.ts
 import { useGoHereStart } from '../../src/app/public-map/use-go-here-start.ts';
 import { createWentAway } from '../../src/app/public-map/went-away.ts';
 import { useSearchGoHere } from '../../src/app/public-map/use-search-go-here.ts';
+import { useStreetWalksOf } from '../../src/app/public-map/use-street-walks-of.ts';
 import { useSearchPick } from '../../src/app/public-map/use-search-pick.ts';
 import { useGoHere } from '../../src/features/routes/cards/use-go-here.ts';
 import { useGoHereEnds } from '../../src/features/routes/cards/use-go-here-ends.ts';
@@ -912,6 +913,26 @@ async function locating() {
   };
 }
 const NEAR_FIX = [121.061, 14.652];
+
+test('the walks found along the streets are held for the trip they were found for', async () => {
+  const [way, other] = [{ title: 'one' }, { title: 'other' }];
+  const [board, stop] = [{ metres: 240 }, { metres: 160 }];
+  const held = await rendered(({ open }) => useStreetWalksOf(open), { open: way });
+  const finds = (...found) => act(async () => held.now().onStreetWalk(...found));
+  const { onStreetWalk, streetWalks: none } = held.now();
+  assert.deepEqual(none, {});
+  await finds(way, 'to-board', board);
+  await finds(way, 'from-stop', stop);
+  assert.deepEqual(held.now().streetWalks, { 'to-board': board, 'from-stop': stop });
+  assert.equal(held.now().onStreetWalk, onStreetWalk, 'the same function each render');
+  await held.render({ open: other });
+  assert.equal(held.now().streetWalks, none, 'the other trip has none of them');
+  await finds(other, 'from-stop', board);
+  assert.deepEqual(held.now().streetWalks, { 'from-stop': board });
+  await held.render({ open: null });
+  assert.equal(held.now().streetWalks, none);
+  await held.unmount();
+});
 
 test('a start from a vague fix is planned from again once, where it sharpens', async () => {
   const start = await locating();

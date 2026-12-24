@@ -57,6 +57,7 @@ import {
   PABALIK_TAP,
   TWO_WAY_MAP,
   WEST_TERMINAL,
+  serveStreets,
   serveTwoWayMap,
   serveWaysMap,
   WAYS_IN_ORDER,
@@ -6982,6 +6983,7 @@ if (runsPart(2) && isPlaceSearchShown) {
 
     await closeCard();
     await serveWaysMap(page);
+    const noMoreStreets = await serveStreets(page);
     await openedAfresh();
     const ask = sheet.getByRole('heading', { name: 'Start from where you are?' });
     const from = sheet.getByRole('combobox', { name: 'From', exact: true });
@@ -7168,6 +7170,49 @@ if (runsPart(2) && isPlaceSearchShown) {
       (mapsHref ?? '').startsWith('https://www.openstreetmap.org/directions?'),
       mapsHref ?? 'no link',
     );
+    // From this far the map holds no streets, so both are straight. Looked at closely, the walk to
+    // board follows them; the other, never looked at, stays as it is.
+    const walkPoints = async () => {
+      const lines = await page.evaluate(async () => (await window.__src('go-here-walks')).features);
+      return Object.fromEntries(
+        lines.map((f) => [f.properties.walk, f.geometry.coordinates.length]),
+      );
+    };
+    const sayings = async () => (await steps.allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+    const straight = await walkPoints();
+    const farView = await page.evaluate(
+      ([center]) => {
+        const m = window.__map;
+        const { lng, lat } = m.getCenter();
+        const view = { center: [lng, lat], zoom: m.getZoom() };
+        m.jumpTo({ center, zoom: 16 });
+        return view;
+      },
+      [bayan.point.coordinates],
+    );
+    const isAlong = (said) => /^Walk to .* \d+ min walk · \d+ m$/.test(said[0]);
+    const near = await until(sayings, isAlong, 15000);
+    const followed = await walkPoints();
+    check(
+      '  zoomed in on, the walk to board follows the streets and says its own length, the other straight still',
+      straight['to-board'] === 2 &&
+        followed['to-board'] > 2 &&
+        followed['from-stop'] === 2 &&
+        isAlong(near) &&
+        near[2] === stepTexts[2],
+      `${JSON.stringify(straight)}, then ${JSON.stringify(followed)}; ${JSON.stringify(near)}`,
+    );
+    await page.evaluate((view) => {
+      window.__map.jumpTo(view);
+    }, farView);
+    await mapIdle(page);
+    const keptPoints = await walkPoints();
+    check(
+      '  and keeps to them from far away again',
+      keptPoints['to-board'] === followed['to-board'] && isAlong(await sayings()),
+      JSON.stringify(keptPoints),
+    );
+    await noMoreStreets();
     await toList.waitFor({ timeout: 10000 }).catch(() => {});
     await buttonTap(toList, async () => (await wayTrip.count()) === 0);
     check(

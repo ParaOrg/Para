@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentProps } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { createQueryClient } from '@/shared/lib/query-client';
@@ -101,6 +101,60 @@ type Story = StoryObj<typeof meta>;
 
 /** A new hintuan. The name is what is on the ground; the informal name is what people say, offered from the ones in use. */
 export const NewHintuan: Story = {};
+
+/** A saved hintuan with a bound: its choice as saved, and None again leaves nothing said of it. */
+export const EditBoundHintuan: Story = {
+  args: {
+    draw: outline('hintuan', 's-malaria'),
+    existing: { ...hotspots[2], bound: 'Northbound' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('radio', { name: 'Northbound' })).toBeChecked();
+    await expect(await canvas.findByTestId('bound-result')).toHaveTextContent(
+      'No saved route goes Northbound past this box.',
+    );
+    await userEvent.click(canvas.getByRole('radio', { name: 'None' }));
+    await expect(canvas.queryByText(/No saved route goes/)).toBeNull();
+  },
+};
+
+/** A bound picked before the outline has three corners: no line can pass it yet, so nothing is said. */
+export const BoundBeforeOutline: Story = {
+  args: { draw: { ...outline('hintuan'), controlPoints: [] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('radio', { name: 'Northbound' }));
+    // The lines are read, so what follows is the answer and not the wait for them.
+    await waitFor(() => expect(canvas.queryByText('Reading the lines near it…')).toBeNull());
+    await expect(canvas.queryByText(/No saved route goes/)).toBeNull();
+  },
+};
+
+/** A train's station serves both ways: no choice of a bound. */
+export const TrainStation: Story = {
+  args: {
+    draw: outline('hintuan', 's-boni'),
+    existing: { ...hotspot('s-boni', 'MRT-3 Boni Station', 'hintuan'), line: 'MRT-3' },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('radio')).toBeNull();
+  },
+};
+
+/** An MRT-7 station, its line not running yet and so not named: told by its import's note, it has none either. */
+export const PlannedStation: Story = {
+  args: {
+    draw: outline('hintuan', 's-tandang-sora'),
+    existing: {
+      ...hotspot('s-tandang-sora', 'Tandang Sora Station', 'hintuan'),
+      note: 'OpenStreetMap way/1234',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('radio')).toBeNull();
+  },
+};
 
 /** A new terminal: the same two names, and the routes that stage here to tick. */
 export const NewTerminal: Story = {

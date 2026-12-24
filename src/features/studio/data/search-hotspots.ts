@@ -5,7 +5,7 @@ import type { Hotspot } from '@/features/routes/model/hotspots';
 
 import type { DraftRow } from './review-schema';
 
-/** A hotspot draft's payload, as far as search reads it: the row it would save (hotspotDraftPayload). */
+/** A hotspot draft's payload, as far as search reads it: the row it would save (hotspotPayloadOf). */
 const hotspotDraftStopSchema = z.object({
   stop: z.looseObject({
     name: z.string(),

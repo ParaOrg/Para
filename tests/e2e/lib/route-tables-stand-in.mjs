@@ -30,7 +30,7 @@ export const databaseUrl = () => {
 const liveColumns = (() => {
   const types = readFileSync(`${ROOT}src/shared/types/database.types.ts`, 'utf8');
   const columns = {};
-  for (const table of ['route', 'route_variant', 'route_stop', 'stop']) {
+  for (const table of ['route', 'route_variant', 'route_stop', 'stop', 'stop_entry_point']) {
     const row = new RegExp(`\\n\\s+${table}: \\{\\s*Row: \\{(.*?)\\n\\s+\\}`, 's').exec(types);
     if (!row) throw new Error(`database.types.ts has no Row for ${table}`);
     columns[table] = new Set([...row[1].matchAll(/\n\s+(\w+)\??:/g)].map((m) => m[1]));
@@ -70,11 +70,18 @@ const splitTop = (select) => {
   return items;
 };
 
-/** A row as `select` asks for it: `*`, columns, or the one embed the studio uses. */
+/**
+ * A row as `select` asks for it: `*`, columns, or one of the two embeds the studio uses. No
+ * station of the published map has an entry point yet, so that one is empty.
+ */
 const shaped = (table, row, select) => {
   if (select === '*') return { ...row };
   const out = {};
   for (const item of splitTop(select)) {
+    if (item === '*') {
+      Object.assign(out, row);
+      continue;
+    }
     const embed = /^(?:(\w+):)?(\w+)\((.*)\)$/.exec(item);
     if (!embed) {
       knownColumn(table, item);
@@ -82,6 +89,14 @@ const shaped = (table, row, select) => {
       continue;
     }
     const [, alias, relation, inner] = embed;
+    if (table === 'stop' && relation === 'stop_entry_point') {
+      for (const column of inner.split(',')) {
+        if (!liveColumns.stop_entry_point.has(column))
+          refuse(`${relation} has no column ${column}`);
+      }
+      out[alias ?? relation] = [];
+      continue;
+    }
     if (table !== 'route_variant' || relation !== 'route' || inner !== '*') {
       refuse(`the embed ${item} on ${table}`);
     }
@@ -139,7 +154,7 @@ const answer = (request) => {
   const url = new URL(request.url());
   if (request.method() !== 'GET') refuse(`${request.method()}: only reads are stood in`);
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];
-  if (!table || !(table in liveColumns)) refuse(`the path ${url.pathname}`);
+  if (!table || !(table in rows())) refuse(`the path ${url.pathname}`);
   const headers = request.headers();
   // The studio pages through a table with its total count (data/read-all.ts): the one Prefer known.
   const isCounted = headers.prefer === 'count=exact';

@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { refreshDraftBase } from './draft-base';
 import { listDrafts, putBack, takeDown } from './drafts';
 import { osmRouteLinkKeys } from './osm-route-link-keys';
+import { retryBoxesLeft } from './place-publish';
 import { fetchPublicationState, type PublicationSubject } from './publication';
 import { runReviewCommand } from './review-commands';
 import { reviewKeys } from './review-keys';
@@ -26,6 +27,15 @@ export function useReviewMutation() {
         client.invalidateQueries({ queryKey: reviewKeys.all }),
         client.invalidateQueries({ queryKey: osmRouteLinkKeys.all }),
       ]),
+  });
+}
+
+/** Try again on the boxes a publish left at their place (useBoxesLeft); the drafts are read again. */
+export function useRetryBoxesLeftMutation() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: retryBoxesLeft,
+    onSettled: () => client.invalidateQueries({ queryKey: reviewKeys.all }),
   });
 }
 

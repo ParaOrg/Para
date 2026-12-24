@@ -1,6 +1,6 @@
 # 07: Studio: the box's bound
 
-Status: needs-info
+Status: built by the pull request from `claude/studio-box-bound`, 2026-12-24
 Type: task
 Blocked by: 06; the owner's design (spec, section f, 5)
 

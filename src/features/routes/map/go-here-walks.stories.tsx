@@ -6,7 +6,12 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
 
-import { GO_HERE_WALK_LINE, type GoHereWalkEnds } from './go-here-walk-layers';
+import {
+  GO_HERE_WALK_HALO,
+  GO_HERE_WALK_LINE,
+  type GoHereWalkEnds,
+  type StreetWalks,
+} from './go-here-walk-layers';
 import { GoHereWalks } from './go-here-walks';
 import { LAYERS } from './layers';
 
@@ -23,6 +28,15 @@ const WALKS: GoHereWalkEnds = {
   place: [121.0601, 14.6106],
 };
 
+/** The walk to board round a corner, as the streets give it; the other found on none. */
+const ROUND_A_CORNER: StreetWalks = {
+  'to-board': {
+    coordinates: [WALKS.start, [121.0502, 14.6232], WALKS.boardAt],
+    metres: 640,
+    straightBecause: null,
+  },
+};
+
 declare global {
   interface Window {
     /** The story's map, for its play to ask what it drew. */
@@ -32,6 +46,7 @@ declare global {
 
 interface OnAMapProps {
   walks: GoHereWalkEnds | null;
+  streetWalks: StreetWalks;
 }
 
 /**
@@ -39,7 +54,7 @@ interface OnAMapProps {
  * ride stands in for the routes' rim (LAYERS.routesCasing), which the walks wait for and lie
  * under, drawn in the lit line's colour between the two hintuans.
  */
-function OnAMap({ walks }: OnAMapProps) {
+function OnAMap({ walks, streetWalks }: OnAMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   useEffect(() => {
@@ -82,7 +97,7 @@ function OnAMap({ walks }: OnAMapProps) {
   }, []);
   return (
     <div ref={containerRef} className="h-[420px] w-full">
-      {map && <GoHereWalks map={map} walks={walks} />}
+      {map && <GoHereWalks map={map} walks={walks} streetWalks={streetWalks} />}
     </div>
   );
 }
@@ -98,7 +113,7 @@ const meta = {
     ),
   ],
   parameters: { layout: 'fullscreen' },
-  args: { walks: WALKS },
+  args: { walks: WALKS, streetWalks: {} },
 } satisfies Meta<typeof OnAMap>;
 
 export default meta;
@@ -120,6 +135,20 @@ export const TripOpen: Story = {
   },
 };
 
+/** The walk to board found along the streets: the same dashes, round the corner. */
+export const AlongTheStreets: Story = {
+  args: { streetWalks: ROUND_A_CORNER },
+  play: async () => {
+    await waitFor(() => expect(new Set(drawnWalks())).toEqual(new Set(['to-board', 'from-stop'])));
+    // At the corner, which the straight line cuts off.
+    const map = window.__storyMap;
+    const corner = map?.project([121.0502, 14.6232]);
+    await expect(
+      corner && map?.queryRenderedFeatures(corner, { layers: [GO_HERE_WALK_HALO] }).length,
+    ).toBeGreaterThan(0);
+  },
+};
+
 /** No trip open: nothing drawn. */
 export const NoTrip: Story = {
   args: { walks: null },
@@ -134,7 +163,7 @@ function ClosingTrip() {
   const [walks, setWalks] = useState<GoHereWalkEnds | null>(WALKS);
   return (
     <>
-      <OnAMap walks={walks} />
+      <OnAMap walks={walks} streetWalks={{}} />
       <button type="button" className="p-2" onClick={() => setWalks(null)}>
         Close the trip
       </button>

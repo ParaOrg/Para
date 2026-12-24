@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { hotspotToEdit } from '../../src/features/studio/data/hotspot-to-edit.ts';
+import { hotspotsOfRows } from '../../src/features/studio/data/hotspots-read.ts';
 
 const ring = [
   [121, 14],
@@ -59,4 +60,57 @@ test("with the editor's draft, Edit opens the draft's names, outline and links",
 
 test('a draft that is not a box throws, for the query to report', () => {
   assert.throws(() => hotspotToEdit(approved, draftOf({ name: 'x' }, [])));
+});
+
+const stopOf = (over = {}) => {
+  const { name, informal, aliases, kind, note, area, point } = approved;
+  return { name, informal, aliases, kind, note, area, point, line: null, ...over };
+};
+const entrance = (bound, lng) => ({ bound, point: { type: 'Point', coordinates: [lng, 14] } });
+
+test("a draft's bound and entry points are what Edit opens", () => {
+  const draft = draftOf(stopOf({ bound: 'Southbound' }), []);
+  draft.payload.entry_points = [entrance('Both', 121), entrance('Northbound', 121.001)];
+  const saved = { ...approved, bound: 'Northbound', entryPoints: [{ bound: 'Both', at: [1, 1] }] };
+  const { hotspot } = hotspotToEdit(saved, draft);
+  assert.equal(hotspot.bound, 'Southbound');
+  assert.deepEqual(hotspot.entryPoints, [
+    { bound: 'Both', at: [121, 14] },
+    { bound: 'Northbound', at: [121.001, 14] },
+  ]);
+});
+
+test('the station line set in a draft is what Edit opens, and so is one taken off', () => {
+  const lineOf = (saved, drafted) =>
+    hotspotToEdit({ ...approved, line: saved }, draftOf(stopOf({ line: drafted }), [])).hotspot
+      .line;
+  assert.equal(lineOf(null, 'EDSA-C'), 'EDSA-C');
+  assert.equal(lineOf('EDSA-C', null), null);
+});
+
+test('a draft from before them opens with the saved bound and entry points', () => {
+  const saved = { ...approved, bound: 'Northbound', entryPoints: [{ bound: 'Both', at: [1, 1] }] };
+  const { hotspot } = hotspotToEdit(saved, draftOf(stopOf(), []));
+  assert.equal(hotspot.bound, 'Northbound');
+  assert.deepEqual(hotspot.entryPoints, saved.entryPoints);
+});
+
+test('a draft that takes them off opens with none', () => {
+  const draft = draftOf(stopOf({ bound: null }), []);
+  draft.payload.entry_points = [];
+  const saved = { ...approved, bound: 'Northbound', entryPoints: [{ bound: 'Both', at: [1, 1] }] };
+  const { hotspot } = hotspotToEdit(saved, draft);
+  assert.equal('bound' in hotspot || 'entryPoints' in hotspot, false);
+});
+
+test("a station's entry points are read in the editor's order, and unreadable ones as none", () => {
+  const row = { ...approved, created_at: approved.createdAt, status: 'approved' };
+  const read = (stop_entry_point) => hotspotsOfRows([{ ...row, stop_entry_point }])[0].entryPoints;
+  const second = { position: 2, ...entrance('Northbound', 121.001) };
+  assert.deepEqual(read([second, { position: 1, ...entrance('Both', 121) }]), [
+    { bound: 'Both', at: [121, 14] },
+    { bound: 'Northbound', at: [121.001, 14] },
+  ]);
+  for (const none of [[], undefined, [{ ...second, bound: 'Up' }]])
+    assert.equal(read(none), undefined);
 });

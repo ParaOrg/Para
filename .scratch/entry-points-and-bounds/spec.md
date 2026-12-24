@@ -12,7 +12,7 @@ Written 2026-12-22. The owner approved the feature, all of it before launch. The
 
 ## Decided (the owner)
 
-1. Train and ferry station boxes take no bound. One box serves both ways; their entrances carry it.
+1. Train and ferry station boxes take no bound, an MRT-7 station's neither. One box serves both ways; their entrances carry it.
 2. With a train's trip open, its entrances show from about where footbridges appear (zoom 15); with none open, at street zoom (`STREET_DETAIL_ZOOM`).
 3. "Entrance" on the public map, "Entry point" in the studio.
 4. No entrance names for launch.
@@ -36,7 +36,7 @@ Written 2026-12-22. The owner approved the feature, all of it before launch. The
 
 A row belongs to the box, not a route (both directions share the station), and is not a JSON column on `stop`, so the database can check each. LRT-1 and MRT-3 take North, South or Both; LRT-2 East, West or Both; PRFS Both only; any other box none.
 
-**Box bound: `stop.bound`**, null by default. Refused on LRT, MRT and ferry boxes; allowed on every road box and on Carousel stations.
+**Box bound: `stop.bound`**, null by default. Refused on LRT, MRT and ferry boxes; allowed on every road box and on Carousel stations. The studio offers it on hintuans and Carousel stations alone: not on a terminal, whose links are ticks, nor on an MRT-7 station, which has no line in the database yet and is told by its import's note.
 
 **Row-level security:** the read pair `stop` has (anyone reads approved, editors read all). No write grants: only `private.apply_draft` writes.
 
@@ -73,7 +73,7 @@ The rule is ADR 0021's, in `src/features/routes/geo/box-bound.ts` and `src/featu
 | Beside stops (ADR 0013) | The bound applies to them too | `stops-along.ts` |
 | Studio preview, nightly map check | The same rule, or every skipped box warns "passes but is not linked" | `hotspots-geometry.ts`, `check-map-data.mjs` |
 
-**Known gap:** on a line that passes a bounded box both ways, the green shows on both passes. The studio warns of it.
+**Known gap:** on a line that passes a bounded box both ways, the green shows on both passes. The studio does not warn of it (left out of ticket 07, as the cut order below allows): the real case looked at, Cubao → Remedios at Welcom Rotonda, stops at its right pass.
 
 **Existing routes pick up a new bound when the hotspot is published, but its own route list (`linksThrough`) is not all that changes.** A direction that skips the box may now be owed a link at another box of the same place, beside its line, so that save must rewrite the links of the place's other boxes too, or the direction loses the place. On today's map with a Northbound bound: Philcoa on five directions, Malaria on two, Fairview Center Mall on one (ticket 06 names them). It is the same when a bound is changed or taken off.
 
@@ -107,7 +107,7 @@ Entry points show when an existing LRT, MRT or ferry station is opened with Edit
 | Set its bound | Choose on its row; only that line's bounds; a ferry's says Both | Arrow keys in the choice |
 | Delete | Delete on its row | Delete on the focused icon or row; focus moves to the next row |
 | Undo and redo | The toolbar's buttons | Ctrl+Z and Ctrl+Shift+Z, one history with the corners |
-| Set a box's bound | One choice: None, Northbound, Southbound, Eastbound, Westbound; hidden on train and ferry stations | Arrow keys |
+| Set a box's bound | One choice: None, Northbound, Southbound, Eastbound, Westbound; hidden on terminals and on train, ferry and MRT-7 stations | Arrow keys |
 
 Each entry point is a real button on the map with a spoken name, and moves are announced ("Northbound entry point, 42 m from the station").
 
@@ -115,12 +115,12 @@ Each entry point is a real button on the map with a spoken name, and moves are a
 
 | Mistake | What happens |
 | --- | --- |
-| A bound no line matches | Warning: "No saved route goes Northbound past this box" |
+| A bound no line matches | Warning: "No saved route goes Northbound past this box." |
 | The wrong bound | The panel lists who stops, and under it "Skipped, going the other way" |
-| A place is lost: a direction skips the box, and no other box of the place is its stop | Warning: "3 directions will no longer stop at Lagro" |
-| Direction unclear | "Kept: the road runs across this bound" beside that route |
-| A route starts or ends here going the other way | Warning; it still stops |
-| A line passes the box both ways | Warning |
+| A place is lost: a direction skips the box, and no other box of the place is its stop | Warning: "With this bound, 3 directions don't stop at Lagro." |
+| Direction unclear | "Which way these go past this box is unclear, so they still stop.", and which they are |
+| A route starts or ends here going the other way | "These start or end here, so they still stop.", and which they are |
+| A line passes the box both ways | Nothing: left out, see the known gap above |
 | An entrance far from its station | Warning past 150 m from the box's edge, refused past 400 m (station boxes are 71 to 241 m corner to corner) |
 | No entrance for one bound | Warning: "No entry point for Southbound" |
 | Two entrances within 5 m with one bound | Warning |
@@ -164,7 +164,7 @@ The basemap's tiles already carry entrances (`src/features/routes/map/monochrome
 | 04 | [The fields in the file, and readers skip](issues/04-fields-and-readers.md) | built | 03 |
 | 05 | [Publish and map check](issues/05-publish-and-map-check.md) | built | 02 applied, 04 |
 | 06 | [Studio save and drafts](issues/06-studio-save-and-drafts.md) | ready-for-agent | 02 applied, 03, 04 |
-| 07 | [Studio: the box's bound](issues/07-studio-box-bound.md) | needs-info | 06; the design |
+| 07 | [Studio: the box's bound](issues/07-studio-box-bound.md) | built, `claude/studio-box-bound` | 06; the design |
 | 08 | [Studio: the entry point editor](issues/08-studio-entry-points.md) | needs-info | 06, 07; the design |
 | 09 | [Public map: the entrances](issues/09-public-map-entrances.md) | built | 04; the design |
 | 10 | [Entrance words on the cards](issues/10-entrance-words.md) | built, bar Go here's trip | 04; commuter search 08; Go here 11; the design |

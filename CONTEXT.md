@@ -115,14 +115,15 @@ _Avoid_: route name, label
 **Hotspot**:
 One drawn box on the ground where something about jeeps happens: a terminal
 or a hintuan. A hotspot has a name (what is written there) and may have an
-informal name (what people say). It may say its bound.
+informal name (what people say). A hintuan may say its bound.
 _Avoid_: stop, box, area, polygon
 
 **Bound** (of a box):
 The one way of travel a hotspot's box serves: Northbound, Southbound,
 Eastbound or Westbound. A direction going the other way as it passes skips the
 box. Optional; most boxes have none and serve every direction that passes.
-Never on a train's or the ferry's station, which serves both ways.
+A hintuan's only: a terminal has none, and nor does a train's or the ferry's
+station, an MRT-7 one too, which serves both ways.
 [ADR 0021](docs/adr/0021-a-box-can-say-its-bound-and-a-station-marks-its-entrances.md)
 _Avoid_: direction (a direction is one of a route's two ways)
 

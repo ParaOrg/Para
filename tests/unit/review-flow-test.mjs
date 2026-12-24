@@ -33,17 +33,19 @@ const draft = {
 };
 
 test('Publish sends the draft revision on screen to publish_draft, in one call', async () => {
-  const { client, log } = fakeSupabase(() => ({ data: { code: 'approved' } }));
+  const { client, log } = fakeSupabase((q) =>
+    q.table === 'rpc' ? { data: { code: 'approved' } } : { data: [] },
+  );
   setSupabase(client);
   assert.equal((await runReviewCommand({ action: 'publish', draft })).code, 'approved');
   assert.deepEqual(
-    log.map((entry) => [entry.op, entry.payload]),
+    log.filter((q) => q.table === 'rpc').map((entry) => [entry.op, entry.payload]),
     [['publish_draft', { p_draft: 'd', p_revision: 3 }]],
   );
 });
 test('a refused publish is the answer', async () => {
-  const { client } = fakeSupabase(() => ({
-    data: { code: 'revision_mismatch', current_revision: 5 },
+  const { client } = fakeSupabase((q) => ({
+    data: q.table === 'rpc' ? { code: 'revision_mismatch', current_revision: 5 } : [],
   }));
   setSupabase(client);
   const result = await runReviewCommand({ action: 'publish', draft });

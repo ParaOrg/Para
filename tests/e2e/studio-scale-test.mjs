@@ -186,9 +186,9 @@ console.log(
 );
 
 // ---------------------------------------------------------- the stand-in
-/** The columns a select asks for, or null for all of them. `route:route(*)` is the column `route`. */
+/** The columns a select asks for, or null for all of them. `route:route(*)` is the column `route`; the embed beside a `*`, a station's entry points, is left out, as for a map with none. */
 const columnsOf = (select) =>
-  !select || select === '*'
+  !select || select.split(',').includes('*')
     ? null
     : select.split(',').map((c) => c.trim().split(':')[0].split('(')[0]);
 const pick = (row, cols) =>

@@ -47,7 +47,7 @@ Go here was paused until after launch earlier on 2026-12-21; the owner brought i
 - **Location off:** Para's own sentence first ("Start from where you are?"), then the browser's prompt.
 - **A walking icon** from the Temaki set.
 - **Nothing about a trip is kept** on a reload. This answers question 7.
-- **The walks stay straight lines:** the walking router is parked until after launch.
+- **The walks stay straight lines:** the walking router is parked until after launch. Changed 2026-12-23 (the owner): on an open trip they follow the streets the map has loaded, where the phone finds a way (ticket 05). The list stays straight.
 
 **Not in the launch:**
 - the footbridge hint (in 116 below): not in the approved design, and its data isn't built;
@@ -81,8 +81,8 @@ From a searched place (a Para place or a landmark), "Go here" lists every one-ri
 ### 116: Honest walking
 
 Every walk in Go here says what Para knows and no more:
-- **On the map:** a dashed straight line for each walk (to board, from your stop).
-- **On the card:** "About N m in a straight line".
+- **On the map:** a dashed line for each walk (to board, from your stop): along the streets where the phone finds a way, else straight.
+- **On the card:** "N min walk · N m" along the streets, "About N m in a straight line" when it is straight.
 - **"Open in your maps app":** hands the walk to board to the phone's own maps for a real path.
   - Android: a `geo:` link; iPhone: `maps://`, Apple Maps.
   - On a computer, the link opens openstreetmap.org's directions.
