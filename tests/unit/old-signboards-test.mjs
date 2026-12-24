@@ -48,6 +48,7 @@ test('each published file still here has the fingerprint its row says', async ()
   assert.ok(read > 0, 'no published signboard was read');
 });
 
-test('the undo takes out the same signboards', () => {
+test('the check looks for the same signboards, and the undo takes them out', () => {
+  assert.deepEqual(boardsIn(sqlOf('check')), boards);
   assert.deepEqual(boardsIn(sqlOf('revert')), boards);
 });

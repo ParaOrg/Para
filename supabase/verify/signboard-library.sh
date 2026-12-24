@@ -5,8 +5,9 @@
 # read-only rows are all true, anon runs nothing new, publish_reader reads nothing of it and the
 # backup role everything, two editors sending one picture at the same moment leave one signboard,
 # and the old signboards come in twice with the same result, no route touched, an editor's changes
-# kept. On the second: each undo refuses while it would lose an editor's work, then runs twice and
-# leaves the schema as one the migration never touched, and re-applying passes the check.
+# kept, its check true of both. Each check gives one result. On the second: each undo refuses while it
+# would lose an editor's work, then runs twice and leaves the schema as one the migration never
+# touched, and re-applying passes the check.
 #   PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/signboard-library.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -68,6 +69,20 @@ checked() {
   ! echo "$rows" | grep -v ' | t$' || fail 'the check'
 }
 
+# The old signboards' check: 4 checks and the 23 pictures, every one t.
+old_checked() {
+  local rows
+  rows=$($PSQL -d "$DB" -v ON_ERROR_STOP=1 -qAt -F ' | ' < ../apply/${OLD}_check.sql)
+  [ "$(echo "$rows" | wc -l)" = 27 ] || fail "the old signboards' check gave $(echo "$rows" | wc -l) rows: $rows"
+  ! echo "$rows" | grep -vE '^[0-9]+ \| [^|]+ \| t \|' || fail "the old signboards' check, $1"
+}
+# The SQL editor may show the last result alone: a check gives one.
+one_result() {
+  local sets
+  sets=$($PSQL -d "$DB" -v ON_ERROR_STOP=1 -q -P footer=on < "../apply/$1_check.sql" 2>/dev/null | grep -cE '^\([0-9]+ rows?\)$')
+  [ "$sets" = 1 ] || fail "$1_check.sql gives $sets results, not one"
+}
+
 sed -n "/^-- >>> supabase\/migrations\/${NAME}.sql/,/^-- <<< /p" ../apply/${NAME}_apply.sql | sed '1d;$d' \
   | diff -q - ../migrations/${NAME}.sql >/dev/null \
   || fail "apply/${NAME}_apply.sql does not carry the migration unchanged"
@@ -116,8 +131,9 @@ linked=$(value 'select count(*) from public.signboard_stop')
 first=$(library)
 apply < ../apply/${OLD}_apply.sql
 [ "$(library)" = "$first" ] || fail 'a second run changed the library'
-rows=$($PSQL -d "$DB" -v ON_ERROR_STOP=1 -qAt -F ' | ' < ../apply/${OLD}_check.sql | tail -4)
-[ "$(echo "$rows" | grep -c ' | t$')" = 4 ] || fail "the old signboards' check: $rows"
+old_checked 'as they came in'
+one_result $NAME
+one_result $OLD
 
 # An editor's changes to one, and a picture an editor had already added, are kept.
 apply -c "update public.signboard set name = 'Centris QC', taken_out_at = now() where name = 'Centris'" \
@@ -133,6 +149,11 @@ apply < ../apply/${OLD}_apply.sql
 [ "$(value "select cardinality(other_file_names) from public.signboard where name = 'Maligaya, ours'")" = 3 ] \
   || fail "an editor's own signboard did not gain the old files of its picture"
 [ "$(value 'select count(*) from public.signboard')" = 23 ] || fail 'a run over changes added a signboard'
+old_checked 'one of them an editor added before'
+apply -c "update public.signboard set other_file_names = '{}' where name = 'Maligaya, ours'"
+missing=$($PSQL -d "$DB" -qAt -F ' | ' < ../apply/${OLD}_check.sql | grep -c ' | f | ')
+[ "$missing" = 2 ] || fail "a picture without its old files fails $missing rows of the check, not 2"
+apply < ../apply/${OLD}_apply.sql
 [ "$(routes)" = "$before" ] || fail 'a route changed'
 
 apply < ../migrations/20261224090000_publish_reader.sql
