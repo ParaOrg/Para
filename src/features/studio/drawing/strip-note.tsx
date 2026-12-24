@@ -25,7 +25,7 @@ export function StripNote({ draw, isBeside = false }: StripNoteProps) {
   if ((isPlacing || refusal) && !isBeside) return <EntryPointNote entryPoints={draw.entryPoints} />;
   if (draw.canPutBack) return <PutBack draw={draw} />;
   if (draw.followOffer) return <FollowChip draw={draw} />;
-  if (selectedId !== null) return isFinger ? null : <MoveHint id={selectedId} />;
+  if (selectedId !== null) return isFinger || isPlacing ? null : <MoveHint id={selectedId} />;
   const hint = toolHint(draw, isFinger);
   return hint && <DrawHint text={hint} />;
 }
