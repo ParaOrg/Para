@@ -6,7 +6,8 @@ import type { LngLat } from '@/shared/utils/geo';
 import { nearestSpot } from './borrow';
 import { fromFinger, isEcho, type DrawContext, type IndexedFeature } from './draw-context';
 import { featureIds } from './draw-gestures';
-import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, SELECTED_LAYER } from './draw-layers';
+import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER } from './draw-layers';
+import { POINT_LAYER, SELECTED_LAYER } from './draw-point-layers';
 import { drawnGap, drawnPoint } from './drawn-index';
 import { mapClickAction } from './map-click';
 import { hasSelection, isToggleKey } from './selection';
@@ -130,9 +131,8 @@ export function clickHandlers(ctx: DrawContext) {
     // By the closing point (the first stretch's start) a click closes; Shift's still straightens.
     const closeAt = closeTargetOf(map);
     if (closeAt && !fromFinger(ctx) && !isShift && isNearClose(map, e.point, closeAt)) return;
-    // Clicking the closing edge of a hotspot appends a corner: the ring
-    // re-closes through the new point, which is what "insert here" means
-    // on that edge. Nothing to straighten — area edges are already straight.
+    // On a hotspot's closing edge "insert here" appends a corner: the ring re-closes through it.
+    // Nothing to straighten: area edges are already straight.
     if (gap === CLOSING) {
       if (!isShift) void addPoint([e.lngLat.lng, e.lngLat.lat]);
       return;

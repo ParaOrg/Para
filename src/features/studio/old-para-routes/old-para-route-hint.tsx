@@ -2,6 +2,7 @@ import { Button } from '@/design-system/primitives/button';
 import type { LngLat } from '@/shared/utils/geo';
 
 import type { OldParaStart } from './use-old-para-route-start';
+import { LINE_SOURCE_HINT } from '../drawing/draw-toolbar-look';
 import { CheckSpotList } from '../osm-routes/check-spot-list';
 import type { CheckSpot } from '../osm-routes/check-spots';
 
@@ -21,10 +22,7 @@ interface OldParaRouteHintProps {
 export function OldParaRouteHint({ start, spots, onLookAt, onForget }: OldParaRouteHintProps) {
   const { end } = start;
   return (
-    <section
-      aria-label="From an old Para route"
-      className="absolute top-[calc(1rem+var(--map-safe-top))] left-4 z-10 flex max-h-[calc(100%-2rem)] w-72 max-w-[calc(100%-2rem)] flex-col gap-2 overflow-y-auto rounded-2xl bg-surface p-4 text-sm text-content-secondary shadow-lg ring-1 ring-content-primary/10"
-    >
+    <section aria-label="From an old Para route" className={LINE_SOURCE_HINT}>
       <h2 className="text-base font-bold text-content-primary">From old Para: {start.name}</h2>
       <p className="text-xs text-content-tertiary">Placeholder look</p>
       {start.part ? (

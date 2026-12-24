@@ -1,17 +1,32 @@
 /**
- * The drawing toolbar's white pills, after the owner's frame (4304:21645): the
- * contributor page's toolbar pill (bottom-toolbar.tsx), the same white on shadow-large.
+ * The strip's groups (Figma 5448:3118): one white pill on shadow-large on a wide map, its groups
+ * parted by thin lines; on a narrow one, a phone's, each group is a pill of its own and they wrap.
  */
-export const PILL = 'flex items-center gap-0.5 rounded-full bg-surface p-1 shadow-large';
+export const STRIP =
+  'pointer-events-auto flex flex-wrap items-stretch justify-center gap-2 ' +
+  '@wide:flex-nowrap @wide:gap-0 @wide:rounded-full @wide:bg-bg-surface @wide:shadow-large';
+
+export const STRIP_GROUP =
+  'flex items-center gap-1 rounded-full bg-bg-surface p-1.5 shadow-large ' +
+  '@wide:rounded-none @wide:bg-transparent @wide:shadow-none ' +
+  '@wide:not-first:border-l @wide:not-first:border-stroke-default';
+
+/** An icon alone in the strip: Undo, Redo and the ✕. */
+export const ICON_TOOL =
+  'flex size-8 items-center justify-center rounded-full text-text-primary hover:bg-bg-fill-secondary disabled:cursor-not-allowed disabled:opacity-40';
+
+/** The thin line before Done, where the tools and Done share a group. */
+export const STRIP_RULE = '-my-1.5 mx-0.5 hidden w-px self-stretch bg-stroke-default @wide:block';
 
 /**
- * A worded tool button, the same size under a finger as under a mouse: touch
- * targets have no 44 px floor (they follow Figma). Its words' colour is the
- * caller's, so two colours never fight over one button.
+ * The hint over the map while a drawing came from another line (an OSM route's, an old Para
+ * route's, an upload's), at the map's top left. The strip and its note stand over the top too, in
+ * the middle: the hint goes under them where the map is too narrow for both, 68 rem, and on a
+ * phone, whose strip is at the foot, back up.
  */
-export const TOOL =
-  'rounded-full px-3 py-1.5 text-sm hover:bg-surface-secondary disabled:cursor-not-allowed disabled:opacity-40';
-
-/** Undo's and Redo's round buttons, an icon each. */
-export const ICON_TOOL =
-  'flex size-9 items-center justify-center rounded-full text-content-primary hover:bg-surface-secondary disabled:cursor-not-allowed disabled:opacity-40';
+export const LINE_SOURCE_HINT =
+  'absolute left-4 z-10 flex w-72 max-w-[calc(100%-2rem)] flex-col gap-2 overflow-y-auto ' +
+  'top-[calc(1rem+var(--map-safe-top))] max-h-[calc(100%-2rem)] ' +
+  '@wide:top-[calc(8.25rem+var(--map-safe-top))] @wide:max-h-[calc(100%-9.25rem)] ' +
+  '@min-[68rem]:top-[calc(1rem+var(--map-safe-top))] @min-[68rem]:max-h-[calc(100%-2rem)] ' +
+  'rounded-2xl bg-surface p-4 text-sm text-content-secondary shadow-lg ring-1 ring-content-primary/10';

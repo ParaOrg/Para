@@ -18,8 +18,10 @@
 // station, and the choice at a phone's width. Last, a train's station's entry points: placed by a
 // tap, none past 400 m, dragged, moved by the arrow keys, given a bound and deleted, on one undo
 // history with the box's corners, through a reload, by the keyboard alone, and left out of a save
-// that never touched them. By finger: studio-phone-test.
+// that never touched them. By finger: studio-phone-test. And an outline changed over a draft and
+// a reload, which Approve publishes as it is on screen.
 import { chromium } from 'playwright';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { fakeStudioDb } from './lib/fake-studio-db.mjs';
 import { BASE, bareStyle, harness, nodeFetch, waitFor, waitForSource } from './lib/harness.mjs';
 import { signInAsEditor } from './lib/studio-session.mjs';
@@ -241,7 +243,7 @@ check(
 );
 
 await page.screenshot({ path: 'hotspot-trace.png' });
-await page.getByRole('button', { name: /^Discard this/ }).click();
+await discardDrawing(page);
 
 // ---- Regression: a 2-point route still snaps to roads
 await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -338,7 +340,7 @@ check(
 );
 check('route: geometry is road-following (>2 coords)', route.coords > 2, `${route.coords} coords`);
 check('route: no polygon fill in route mode', route.polygons === 0);
-check('route: brand colour', route.lineColor === '#4900be', route.lineColor);
+check("route: the drawn line's blue", route.lineColor === '#155dfc', route.lineColor);
 check(
   'route: freehand toggle + distance readout back',
   route.freehandVisible && route.distanceShown,
@@ -958,8 +960,7 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
     .getByText('This changed on the map since you opened it. Close this and open it again.')
     .waitFor({ timeout: 10000 });
   await isReadAgain;
-  editor.once('dialog', (dialog) => void dialog.accept());
-  await station.getByRole('button', { name: 'Exit' }).click();
+  await discardDrawing(editor);
   await station.waitFor({ state: 'detached', timeout: 10000 });
   await editBox(editor, BONI);
   const theirs = await rowsIn(station).count();
@@ -969,6 +970,46 @@ const northOf = ([lng, lat], m) => [lng, lat + m / 110_600];
       theirs === 1 &&
       (await rowsIn(station).getByRole('radio', { name: 'Northbound' }).isChecked()),
     `${theirs} row, draft ${JSON.stringify(draftOf(db, 5))}`,
+  );
+  await editor.close();
+}
+
+// ---- Approve publishes the outline on screen, not the draft it was opened from
+{
+  const { editor, db } = await editorPage({ viewport: { width: 1280, height: 800 } });
+  let panel = await editBox(editor, ZABARTE);
+  await editor.getByPlaceholder('SM Fairview Ilalim').fill('Zabarte Road');
+  await saveAsDraft(editor, panel, db, 7);
+  await panel.waitFor({ state: 'detached', timeout: 10000 });
+  panel = await editBox(editor, ZABARTE);
+  // West of the box, between its last corner and its first: the outline must not cross itself.
+  const fifth = [ZABARTE[0] - HALF * 2, ZABARTE[1]];
+  await clickAt(editor, fifth);
+  await heldOnce(editor, ({ corners }) => corners.length === 5);
+
+  // The corner selected, and Exit asked: no key reaches the outline behind the question.
+  await clickAt(editor, fifth);
+  const card = editor.getByTestId('point-bar');
+  await card.waitFor({ timeout: 5000 });
+  await panel.getByRole('button', { name: 'Exit' }).click();
+  await editor.getByTestId('leave-dialog').waitFor({ timeout: 5000 });
+  for (const key of ['Delete', 'Control+z', 'Escape']) await editor.keyboard.press(key);
+  await editor.getByTestId('leave-dialog').waitFor({ state: 'detached', timeout: 5000 });
+  await editor.waitForTimeout(400);
+  check(
+    'behind the question on leaving, no key edits the outline or lets its corner go',
+    (await heldIn(editor)).corners.length === 5 && (await card.isVisible()),
+  );
+  await editor.reload({ waitUntil: 'load' });
+  await panel.waitFor({ timeout: 30000 });
+  await editor.getByText('Reading the lines near it…').waitFor({ state: 'detached' });
+  await panel.getByRole('button', { name: 'Approve', exact: true }).click();
+  const published = () => db.tables.stop.find((row) => row.id === stopId(7));
+  await waitFor(async () => published().name === 'Zabarte Road');
+  check(
+    'a corner added to a hintuan with a draft, and the page reloaded: Approve publishes that outline',
+    published().name === 'Zabarte Road' && published().area.coordinates[0].length === 6,
+    `${published().name}, ${published().area.coordinates[0].length - 1} corners`,
   );
   await editor.close();
 }

@@ -10,6 +10,7 @@
 // state it leaves: a draft holding the saved line from a fixed vertex on, with the
 // join at its first point. The draft is the same one a reload restores.
 import { chromium } from 'playwright';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, harness, waitForMapSettled, waitForSource } from './lib/harness.mjs';
 import { SUBJECT_LINES } from './fixtures/route-tables.mjs';
 import { assertNoOverview, centreIndex, subjectLine, watchOverviews } from './lib/subject-line.mjs';
@@ -353,7 +354,7 @@ check(
   d.controlPoints.length === 1 && !d.borrow,
   `points ${d.controlPoints.length}`,
 );
-await page.locator('button[title="Discard this route"]').click();
+await discardDrawing(page);
 await page.waitForTimeout(300);
 
 // Leave nothing behind for the owner's next visit.

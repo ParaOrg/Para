@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode, type SyntheticEvent } from 'react';
+import type { ReactNode, SyntheticEvent } from 'react';
 
 import { coarse } from '@/features/routes/map/map-view';
+import { useModalDialog } from '@/shared/hooks/use-modal-dialog';
 
 /**
  * The panel's look: `card` is the Figma card the sign-in and the reset link's screens wear
@@ -29,25 +30,9 @@ interface AuthDialogProps {
  * the panel closes.
  */
 export function AuthDialog({ labelledBy, onDismiss, look = 'panel', children }: AuthDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (!dialog.open) dialog.showModal();
-    // showModal focuses the first field, which on touch would open the keyboard unasked:
-    // there the dialog itself takes the focus, as the panels' own autoFocus intends.
-    if (coarse) dialog.focus();
-    return () => {
-      // Closed first, so the page behind can take the focus again. Given back only when it is
-      // still ours to give: nothing else has claimed it, and the opener is still on the page.
-      if (dialog.open) dialog.close();
-      const now = document.activeElement;
-      if ((now === null || now === document.body || dialog.contains(now)) && opener?.isConnected)
-        opener.focus({ preventScroll: true });
-    };
-  }, []);
+  // showModal focuses the first field, which on touch would open the keyboard unasked: there the
+  // dialog itself takes the focus, as the panels' own autoFocus intends.
+  const dialogRef = useModalDialog({ isSelfFocused: coarse });
 
   // Escape is the dialog's own cancel: the panel decides whether it closes.
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
