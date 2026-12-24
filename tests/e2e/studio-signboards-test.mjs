@@ -18,7 +18,13 @@
 // its places, a hotspot picked on the map, a new board added from the card and
 // switched on, the same picture offered instead of kept twice, and one taken
 // out, which changes no route. A database without the library keeps the card
-// as it was.
+// as it was. Between the two: a board added but not switched on is said on the
+// card, the focus and the map's taps go back to it, and Back steps through the
+// library, but not while another map covers it. With another editor at work:
+// their change to a signboard is kept, and their draft of the route switches
+// nothing.
+import { createHash } from 'node:crypto';
+
 import { chromium } from 'playwright';
 
 import { BASE, bareStyle, harness, waitFor, waitForSource } from './lib/harness.mjs';
@@ -178,6 +184,67 @@ const library = {
   ],
 };
 
+/** A draft's route, between the two terminals, with a line both ways that lists one board. */
+const draftPayload = (outId, backId, out) => ({
+  version: 1,
+  route: {
+    signboard: null,
+    mode: 'jeepney',
+    fare_note: null,
+    via: null,
+    head_stop_id: TALA,
+    tail_stop_id: FAIRVIEW,
+    is_loop: false,
+  },
+  directions: [outId, backId].map((id, i) => {
+    const line = i === 1 ? [...out].reverse() : out;
+    const shape = { type: 'LineString', coordinates: line };
+    return {
+      id,
+      reversed: i === 1,
+      control_points: line,
+      segments: [{ snap: 'freehand', coordinates: line, streets: [] }],
+      shape,
+      overview: shape,
+      signboards: ['bayan.svg'],
+      links: [],
+    };
+  }),
+});
+const draftRow = (over) => ({
+  id: 'eeeeeeee-0000-4000-8000-00000000000e',
+  kind: 'route',
+  subject_id: ROUTE_ID,
+  is_new: false,
+  base_revision: 1,
+  revision: 1,
+  status: 'draft',
+  payload: draftPayload(OUT_ID, BACK_ID, LINE),
+  note: null,
+  editor_id: null,
+  created_at: NOW,
+  updated_at: NOW,
+  submitted_at: null,
+  ...over,
+});
+const ANOTHER_EDITOR = '22222222-2222-4222-8222-222222222222';
+
+/** A route that is a draft only, both ways drawn, off to the east of the approved one. */
+const DRAFTED_LINE = [
+  [121.064, 14.7],
+  [121.064, 14.71],
+];
+const draftedRoute = draftRow({
+  subject_id: 'cccccccc-0000-4000-8000-0000000000dd',
+  is_new: true,
+  base_revision: null,
+  payload: draftPayload(
+    'dddddddd-0000-4000-8000-0000000000d1',
+    'dddddddd-0000-4000-8000-0000000000d2',
+    DRAFTED_LINE,
+  ),
+});
+
 const browser = await chromium.launch();
 const errors = [];
 
@@ -228,17 +295,17 @@ async function tapAt(page, ll) {
   await page.mouse.click(box.x + x, box.y + y);
 }
 
-/** Opens the route's card by tapping its line. */
-async function tapRoute(page) {
+/** Opens a route's card by tapping its line at `ll`. */
+async function tapRoute(page, ll = MIDDLE) {
   await page.evaluate((c) => {
     window.__map.jumpTo({ center: c, zoom: 15 });
-  }, MIDDLE);
+  }, ll);
   await page.waitForFunction(
     (c) => window.__map.queryRenderedFeatures(window.__map.project(c)).length > 0,
-    MIDDLE,
+    ll,
     { timeout: 15000 },
   );
-  await tapAt(page, MIDDLE);
+  await tapAt(page, ll);
 }
 
 /** The route's detail on a computer, on its way out, whichever the tap took. */
@@ -617,6 +684,200 @@ await page.close();
   await page.evaluate(() => window.history.back());
   await card(page).waitFor({ state: 'detached', timeout: 5000 });
   check('and then closes the card', (await card(page).count()) === 0);
+  await page.close();
+}
+
+// ---- What the card and the library share: a refusal, the keyboard's place, the map, and Back.
+{
+  const { page, db } = await studio({ ...map, ...library });
+  await openRoute(page);
+  await settled(() => boardsOf(page), FIRST);
+  const allSignboards = card(page).getByRole('button', { name: 'All signboards' });
+  const add = card(page).getByRole('button', { name: 'Add a signboard' });
+  const same = async () => {
+    await add.click();
+    await panel(page)
+      .getByTestId('new-signboard-file')
+      .setInputFiles({
+        name: 'tala.svg',
+        mimeType: 'image/svg+xml',
+        buffer: Buffer.from(svg('TALA')),
+      });
+    await panel(page).getByRole('button', { name: 'Use Tala Malaria' }).waitFor({ timeout: 5000 });
+  };
+  /** What the card says went wrong, with its switches or, the draft unread, without them. */
+  const detail = page.getByTestId('route-line-detail');
+  const refused = async () => {
+    const alert = detail.getByRole('alert').filter({ hasText: 'It ' });
+    await alert.waitFor({ timeout: 5000 }).catch(() => {});
+    return (await alert.count()) > 0 ? alert.innerText() : 'nothing';
+  };
+  await add.click();
+  await panel(page)
+    .getByTestId('new-signboard-file')
+    .setInputFiles({
+      name: 'made.svg',
+      mimeType: 'image/svg+xml',
+      buffer: Buffer.from(svg('MADE')),
+    });
+  await panel(page).getByRole('textbox', { name: 'Name' }).fill('Made here');
+  db.fault = (method, table) => method === 'POST' && table === 'claim_draft';
+  await panel(page).getByRole('button', { name: 'Save signboard' }).click();
+  let text = await refused();
+  check(
+    'a new one kept but not switched on: the card it goes back to says so',
+    text.startsWith('It was not switched on.') &&
+      db.tables.signboard.some((s) => s.name === 'Made here'),
+    text,
+  );
+  db.tables.signboard.find((s) => s.name === 'Tala Malaria').fingerprint = createHash('sha256')
+    .update(svg('TALA'))
+    .digest('hex');
+
+  // The draft can't be read by the time the board is taken.
+  await same();
+  // The route's own draft, not the list of every one the map draws. Refused, not failed: the client
+  // asks again after a failure, for seconds.
+  const ownDraft = /\/rest\/v1\/draft\?.*subject_id=eq/;
+  await page.route(ownDraft, (r) =>
+    r.fulfill({
+      status: 400,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ code: 'XX000', message: 'no', details: null, hint: null }),
+    }),
+  );
+  const failed = page.waitForResponse((r) => ownDraft.test(r.url()));
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await failed;
+  await page.waitForTimeout(300);
+  await panel(page).getByRole('button', { name: 'Use Tala Malaria' }).click();
+  text = await refused();
+  check(
+    'and so when the way’s boards were not read by then',
+    text.includes('it was not switched on') && text.includes('All signboards'),
+    text,
+  );
+  await page.unroute(ownDraft);
+  await detail.getByRole('button', { name: 'Try again' }).click();
+  await allSignboards.waitFor({ timeout: 5000 });
+
+  const isFocused = (locator) =>
+    waitFor(() => locator.evaluate((el) => el === document.activeElement), 3000);
+  await allSignboards.click();
+  await panel(page).getByTestId('library-row').first().waitFor();
+  await page.keyboard.press('Escape');
+  await panel(page).waitFor({ state: 'detached' });
+  check('closed, the library gives the focus back to its button', await isFocused(allSignboards));
+
+  await allSignboards.click();
+  await panel(page).getByTestId('library-row').first().click();
+  const name = panel(page).getByRole('textbox', { name: 'Name' });
+  await name.waitFor();
+  const empty = [AWAY[0] + 0.002, AWAY[1]];
+  await page.evaluate((c) => {
+    window.__map.jumpTo({ center: c, zoom: 16 });
+  }, empty);
+  await page.waitForFunction(() => window.__map.loaded());
+  await tapAt(page, empty);
+  await page.waitForTimeout(500);
+  check('the empty map tapped leaves the library open', await name.isVisible());
+
+  // Back while another map covers the library is that map's.
+  const back = () => page.evaluate(() => window.history.back());
+  const view = () => page.evaluate(() => new URLSearchParams(window.location.search).get('map'));
+  await page.getByRole('radio', { name: 'Public' }).check({ force: true });
+  await waitFor(async () => (await view()) === 'public', 5000);
+  await panel(page).waitFor({ state: 'hidden', timeout: 5000 });
+  await back();
+  await panel(page).waitFor({ state: 'visible', timeout: 5000 });
+  // A step of the library's own would be taken after the map's.
+  await page.waitForTimeout(500);
+  check(
+    'Back off the Public map returns to the library as it was left',
+    (await view()) !== 'public' && (await name.isVisible()),
+  );
+  await back();
+  await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
+  check('then a step back in it, to the list', (await name.count()) === 0);
+  await back();
+  await panel(page).waitFor({ state: 'detached', timeout: 5000 });
+  check('then to the card, still open', await card(page).isVisible());
+
+  await tapAt(page, empty);
+  check(
+    'the library closed, the map answers taps again: an empty one leaves the route',
+    await waitFor(async () => (await card(page).count()) === 0, 5000),
+  );
+  await page.close();
+}
+
+// ---- Two editors.
+{
+  const { page, db } = await studio({ ...map, ...library });
+  await openRoute(page);
+  await settled(() => boardsOf(page), FIRST);
+  await card(page).getByRole('button', { name: 'All signboards' }).click();
+  const tala = panel(page).getByRole('button', { name: /^Tala Malaria/ });
+  await tala.click();
+  await panel(page).getByRole('combobox', { name: 'Add a hotspot' }).fill('bay');
+  await page.keyboard.press('Enter');
+  // Another editor's save, since this page was opened.
+  db.tables.signboard[1].name = 'Tala Malaria SM';
+  db.tables.signboard_stop.push({ signboard_id: BOARDS[1].id, stop_id: QUIAPO });
+  await panel(page).getByRole('button', { name: 'Save signboard' }).click();
+  await panel(page).getByRole('searchbox').waitFor({ timeout: 5000 });
+  const places = db.tables.signboard_stop
+    .filter((l) => l.signboard_id === BOARDS[1].id)
+    .map((l) => l.stop_id)
+    .sort();
+  check(
+    'a save keeps the name and the hotspot another editor gave the signboard meanwhile',
+    isList(places, [TALA, BAYAN, QUIAPO]) && db.tables.signboard[1].name === 'Tala Malaria SM',
+    `${db.tables.signboard[1].name}: ${places.length} hotspots`,
+  );
+
+  // Another editor starts a draft of the route while this one has a signboard open.
+  await tala.click();
+  const toggle = panel(page).getByRole('switch', { name: /going northbound/ });
+  await toggle.waitFor();
+  db.tables.draft.push(draftRow({ editor_id: ANOTHER_EDITOR }));
+  await toggle.click();
+  const said = panel(page).getByRole('alert');
+  await said.waitFor({ timeout: 5000 });
+  check(
+    'a switch refused by another editor’s draft says so, not to check the connection',
+    /being changed by/.test(await said.innerText()),
+    await said.innerText(),
+  );
+  check(
+    'and from then on it is off, with the reason',
+    (await waitFor(() => toggle.isDisabled(), 5000)) &&
+      (await panel(page)
+        .getByText(/^This route is being changed by another editor/)
+        .isVisible()),
+  );
+  await page.close();
+}
+
+// ---- A route that is a draft only: the card and the library name its way alike.
+{
+  const { page } = await studio({ ...map, ...library, draft: [draftedRoute] });
+  await tapRoute(page, [DRAFTED_LINE[0][0], 14.705]);
+  const words = (scope) => scope.getByText(/^Shown to commuters/).innerText();
+  await card(page).getByRole('switch').first().waitFor({ timeout: 10000 });
+  const onCard = (await words(card(page))).split(' · ')[0];
+  await card(page).getByRole('button', { name: 'All signboards' }).click();
+  const bayan = panel(page).getByRole('button', { name: /^Bayan Simbahan/ });
+  await bayan.waitFor();
+  const row = (await bayan.innerText()).replace(/\s+/g, ' ');
+  await bayan.click();
+  const inLibrary = await words(panel(page));
+  check(
+    'a drafted route’s way is named in the library as on its card, and counts as a route',
+    /going \w/.test(onCard) && inLibrary === onCard && row.endsWith('1 route'),
+    `${onCard} | ${inLibrary} | ${row}`,
+  );
   await page.close();
 }
 
