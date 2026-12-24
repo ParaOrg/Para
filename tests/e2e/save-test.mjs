@@ -663,6 +663,22 @@ check(
     /^Point 2:/.test(afterClose) && afterDelete === 'Map' && (await pointsShown()) === 1,
     `${afterClose}, then ${afterDelete}`,
   );
+
+  // Done's keys from inside the card: the card goes, and the panel's next step keeps the focus.
+  await clickAt(OUT[1], 300);
+  await row.press('Enter');
+  await card.getByRole('button', { name: 'Close' }).focus();
+  await page.keyboard.press('Control+Enter');
+  await card.waitFor({ state: 'detached', timeout: 5000 });
+  await page.waitForTimeout(200);
+  const next = await page.evaluate(() => document.activeElement?.closest('form')?.dataset.testid);
+  const isOnRow = /^Point 2:/.test(await focused());
+  check(
+    "  Ctrl+Enter from inside the card ends on the panel's next step, not on the point's row",
+    next === 'route-panel' && !isOnRow,
+    await focused(),
+  );
+
   await exit.click();
   await question.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.waitForTimeout(300);
