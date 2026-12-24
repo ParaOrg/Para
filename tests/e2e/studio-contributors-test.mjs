@@ -646,7 +646,6 @@ const recordingImages = () =>
       .sort()
       .join(', '),
   );
-const imagesBefore = await recordingImages();
 // Counted from now: the check below waits for the new style, not the old one still showing.
 await page.evaluate(() => {
   window.__styleLoads = 0;
@@ -676,10 +675,22 @@ check(
     })),
   JSON.stringify({ switched, ...(await afterSwitch()) }),
 );
+// The stand-in's basemaps differ too little for MapLibre to build the style anew, which is what
+// drops its images: built anew here.
+await page.evaluate(async () => {
+  const styled = new Promise((resolve) => window.__map.once('style.load', resolve));
+  window.__map.setStyle(window.__map.getStyle(), { diff: false });
+  await styled;
+});
+const ITS_IMAGES = [
+  ...['arrow', 'cut', 'end', 'flag', 'hinto:1 min', 'hinto:2 min', 'start'].map(
+    (name) => `studio-recording-${name}`,
+  ),
+  'walk-foot',
+].join(', ');
 check(
-  "  and every other image the recording is drawn with: its ends, its hintos' minutes, its arrows",
-  imagesBefore.includes('studio-recording-hinto:') &&
-    (await waitFor(async () => (await recordingImages()) === imagesBefore)),
+  '  and every image the recording is drawn with, on a style that brings none',
+  await waitFor(async () => (await recordingImages()) === ITS_IMAGES),
   await recordingImages(),
 );
 check(
