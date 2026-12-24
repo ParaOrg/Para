@@ -18,9 +18,14 @@ const ALREADY_THERE = '409';
 
 /**
  * A cleaned drawing sent to the bucket as `name`, a fresh uuid of the caller's. The name taken is
- * this same drawing, from a save whose later step failed: a retry goes on from there.
+ * this same drawing, from a save whose later step failed: a retry goes on from there. A refusal
+ * says which file by `calledBy`, the editor's own name for it.
  */
-export async function uploadSignboard(name: string, svg: string): Promise<void> {
+export async function uploadSignboard(
+  name: string,
+  svg: string,
+  calledBy = 'The picture',
+): Promise<void> {
   const client = getSupabase();
   if (!client) throw new Error('Supabase is not configured.');
   const { error } = await client.storage
@@ -30,5 +35,5 @@ export async function uploadSignboard(name: string, svg: string): Promise<void> 
       upsert: false,
     });
   if (!error || ('statusCode' in error && error.statusCode === ALREADY_THERE)) return;
-  throw new Error(`The picture was not uploaded: ${error.message}`);
+  throw new Error(`${calledBy} was not uploaded: ${error.message}`);
 }

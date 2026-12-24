@@ -70,7 +70,7 @@ export async function addSignboard(
 ): Promise<string[]> {
   const svg = await cleanedSignboard(file);
   const name = `${crypto.randomUUID()}.svg`;
-  await uploadSignboard(name, svg);
+  await uploadSignboard(name, svg, file.name);
   return writeList(directionId, [...current, name]);
 }
 

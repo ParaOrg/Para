@@ -4,14 +4,13 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { changeSignboards } from './change-signboards';
 import { reviewKeys } from './review-keys';
+import { signboardLibraryKeys } from './signboard-library-keys';
 import type { SignboardListChange } from './signboard-list-change';
 
 interface DirectionChange {
   direction: Pick<DirectionRow, 'id' | 'routeId'>;
   change: SignboardListChange;
 }
-
-const changesKey = (routeId: string) => ['studio-signboard-change', routeId] as const;
 
 const isDirectionChange = (value: unknown): value is DirectionChange =>
   typeof value === 'object' && value !== null && 'direction' in value && 'change' in value;
@@ -24,17 +23,17 @@ const isDirectionChange = (value: unknown): value is DirectionChange =>
  */
 export function useSignboardChanges(
   direction: Pick<DirectionRow, 'id' | 'routeId'>,
-  onRefused: (change: SignboardListChange, error: Error) => void,
+  onRefused: (refused: DirectionChange, error: Error) => void,
 ) {
   const client = useQueryClient();
   const { routeId } = direction;
   const { mutate } = useMutation({
-    mutationKey: changesKey(routeId),
-    scope: { id: changesKey(routeId).join() },
+    mutationKey: signboardLibraryKeys.changesOf(routeId),
+    scope: { id: signboardLibraryKeys.changesOf(routeId).join() },
     // Offline, a change is refused and said, rather than kept waiting with its switch looking done.
     networkMode: 'always',
     mutationFn: (asked: DirectionChange) => changeSignboards(asked.direction, asked.change),
-    onError: (error, asked) => onRefused(asked.change, error),
+    onError: (error, asked) => onRefused(asked, error),
     onSettled: () => {
       // The drafts drawn on the map: a first change makes one.
       void client.invalidateQueries({ queryKey: reviewKeys.drafts() });
@@ -43,7 +42,7 @@ export function useSignboardChanges(
     },
   });
   const pending = useMutationState({
-    filters: { mutationKey: changesKey(routeId), status: 'pending' },
+    filters: { mutationKey: signboardLibraryKeys.changesOf(routeId), status: 'pending' },
     select: (mutation) => mutation.state.variables,
   })
     .filter(isDirectionChange)
