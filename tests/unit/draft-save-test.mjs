@@ -3,10 +3,11 @@
 // `draft` only — never a write to route, route_variant, stop or route_stop.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/draft-save-test.mjs
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeSupabase } from './fixtures/fake-supabase.mjs';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
+import { changeSignboards } from '../../src/features/studio/data/change-signboards.ts';
 import {
   deleteDirectionDraft,
   draftRefusal,
@@ -16,6 +17,7 @@ import {
 } from '../../src/features/studio/data/draft-save.ts';
 import { hintuanLinksFor } from '../../src/features/studio/data/hintuan-links.ts';
 import {
+  DIRECTION_GONE,
   withDirectionEmptied,
   withDirectionSaved,
 } from '../../src/features/studio/data/route-draft-edits.ts';
@@ -359,6 +361,45 @@ test('an edit of a kept draft builds on it, saved at its revision through save_d
     dirs.map((d) => d.signboards),
     [['new.svg'], ['b.svg']],
   );
+});
+
+test('a signboard change is made on the list the draft holds, not the approved one', async () => {
+  const payload = routePayloadOf(live());
+  payload.directions.find((d) => d.id === 'out').signboards = ['drafted.svg'];
+  const kept = keptDraft(payload);
+  const f = fake({
+    draft: () => ({ data: kept }),
+    rpc: () => ({ data: { code: 'ok', created: false, draft: { ...kept, revision: 4 } } }),
+  });
+  const heard = [];
+  await signboardsDraft({ id: 'out', routeId: 'r' }, (list) => {
+    heard.push([...list]);
+    return [...list, 'new.svg'];
+  });
+  const dirs = f.log.find((q) => q.op === 'save_draft').payload.p_payload.directions;
+  assert.deepEqual(heard, [['drafted.svg']]);
+  assert.deepEqual(dirs.find((d) => d.id === 'out').signboards, ['drafted.svg', 'new.svg']);
+});
+
+test("a switch refused by a rule says why; the network's and the database's words stay in the console", async () => {
+  const warned = mock.method(console, 'warn', () => {});
+  const on = (id) =>
+    changeSignboards({ id, routeId: 'r' }, { kind: 'on', fileName: 'a.svg', fileNames: ['a.svg'] });
+  const f = fake({
+    draft: () => ({ data: keptDraft(routePayloadOf(live()), { editor_id: 'a' }) }),
+    editor_name: () => ({ data: [{ user_id: 'a', name: 'Marisol' }], count: 1 }),
+  });
+  f.client.auth = {
+    getSession: async () => ({ data: { session: { user: { id: 'b' } } }, error: null }),
+  };
+  await assert.rejects(on('out'), /being changed by Marisol/);
+  fake({ draft: () => ({ data: keptDraft(routePayloadOf(live())) }) });
+  await assert.rejects(on('gone'), new RegExp(DIRECTION_GONE));
+  assert.equal(warned.mock.callCount(), 0);
+  fake({ draft: () => ({ error: { message: 'relation "draft" is locked' } }) });
+  await assert.rejects(on('out'), /Check your connection and try again/);
+  assert.equal(warned.mock.callCount(), 1);
+  warned.mock.restore();
 });
 
 test('a kept draft changed since it was read is not overwritten', async () => {
