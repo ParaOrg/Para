@@ -5,7 +5,7 @@ import { retryingImport } from '@/shared/utils/retrying-import';
 
 import type { RecordingTrail } from './recording-trail';
 import { historyKeys } from '../history/history-keys';
-import { fixOfRow } from '../recorder/recording-fixes';
+import { fixesOfRide } from '../recorder/recording-fixes';
 import { trailOf } from '../recorder/recording-rules';
 import type { Recording } from '../storage/recording-schema';
 import { loadFixes } from '../storage/recording-store';
@@ -24,14 +24,19 @@ async function fetchRideTrail(
 ): Promise<RecordingTrail | null> {
   try {
     if (saved) {
-      const fixes = (await loadFixes(saved.id)).map(fixOfRow);
+      const fixes = fixesOfRide(saved, await loadFixes(saved.id));
       return trailOf(keptFixes(fixes), saved.modes, saved.marks ?? []);
     }
     const { fetchRideLine } = await loadRideLine();
     const line = await fetchRideLine(rideId);
-    return line && line.length >= 2
-      ? { lines: [{ mode: 'ride', path: line }], markers: [], marks: [] }
-      : null;
+    if (!line || line.length < 2) return null;
+    return {
+      lines: [{ mode: 'ride', path: line }],
+      markers: [],
+      marks: [],
+      startAt: line[0],
+      endAt: line[line.length - 1],
+    };
   } catch (error) {
     // The screen still shows the ride, with no trail on its map: said here, so it is not lost.
     console.warn("A ride's trail could not be read; its map shows none.", error);

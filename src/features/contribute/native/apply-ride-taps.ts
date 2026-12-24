@@ -51,10 +51,13 @@ async function applyTaps(
 ): Promise<{ recording: Recording; isFinished: boolean }> {
   if (!taps) return { recording, isFinished: false };
   const tapped = withRideTaps(recording, taps);
+  const lostFixes = tapped.recording.failedFixWrites ?? 0;
+  // Its fixes are not read yet, so nothing it holds is cut here: the recorder does that with them,
+  // on its way to the Save form.
   const applied =
     tapped.stopAt === null
       ? tapped.recording
-      : stoppedRecording(tapped.recording, tapped.stopAt, tapped.recording.failedFixWrites ?? 0);
+      : stoppedRecording(tapped.recording, tapped.stopAt, lostFixes, []);
   await putRecording(applied);
   return { recording: applied, isFinished: tapped.isFinished };
 }

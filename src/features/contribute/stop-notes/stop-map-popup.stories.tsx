@@ -19,6 +19,8 @@ const TRAIL: RecordingTrail = {
     },
   ],
   markers: [],
+  startAt: [121.0547, 14.6519],
+  endAt: [121.0592, 14.6561],
   marks: [{ at: AT }],
 };
 

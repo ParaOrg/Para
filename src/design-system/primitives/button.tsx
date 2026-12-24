@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 import { ICON, buttonClasses, type VariantAndSize } from './button-look';
 
@@ -22,7 +22,7 @@ import { ICON, buttonClasses, type VariantAndSize } from './button-look';
  */
 
 type Props = Omit<
-  ComponentPropsWithoutRef<'button'>,
+  ComponentProps<'button'>,
   'children' | 'className' | 'style' | 'dangerouslySetInnerHTML'
 > &
   VariantAndSize & {

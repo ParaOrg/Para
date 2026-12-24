@@ -12,6 +12,7 @@ import { chromium } from 'playwright';
 
 import { bareStyle, harness } from './lib/harness.mjs';
 import { openHistoryThroughAccount } from './lib/open-history.mjs';
+import { closeSavedCard, finishRecording, nameEnds, saveRecording } from './lib/save-form.mjs';
 
 const { check, tally } = harness();
 const BASE = (process.env.PARA_PREVIEW ?? 'http://127.0.0.1:4280').replace(/\/$/, '');
@@ -136,7 +137,7 @@ async function openHistory(page) {
 async function recordAndSave(page, name, lat, seconds = 40) {
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   // A recording starts on Lakad (walk); hintos count while riding.
-  await page.getByRole('button', { name: 'Switch to Sakay' }).click();
+  await page.getByRole('button', { name: 'Sakay', exact: true }).click();
   for (let s = 0; s < seconds; s += 1) {
     const standing = s >= 15 && s < 25;
     const north = (standing ? 15 : s < 15 ? s : s - 10) * 8;
@@ -145,12 +146,10 @@ async function recordAndSave(page, name, lat, seconds = 40) {
       lat + north / 111_320,
     );
   }
-  await page.getByRole('button', { name: 'Pause', exact: true }).click();
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await page.getByLabel('Start point name').fill(`${name} ${RUN}`);
-  await page.getByLabel('End point name').fill('Cubao');
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor();
+  await finishRecording(page);
+  await nameEnds(page, { start: `${name} ${RUN}`, end: 'Cubao' });
+  await saveRecording(page);
+  await closeSavedCard(page);
   // Back on Record: the upload is read from the database itself, as this phone may read it.
   const startName = encodeURIComponent(`${name} ${RUN}`);
   for (let tries = 0; tries < 100; tries += 1) {

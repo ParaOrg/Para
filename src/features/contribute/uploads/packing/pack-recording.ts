@@ -1,7 +1,7 @@
 import { keptFixes, mergeGaps, summarize, type Fix } from '@/features/routes/model/ride-recording';
-import type { LngLat } from '@/shared/utils/geo';
 import { overviewOf } from '@/shared/utils/line-precision';
 
+import { boxOf, inBox } from './line-box';
 import { markEvent } from './mark-event';
 import { walkRideSplit } from './walk-ride-split';
 import type { ContributionPayload, PointBatch } from '../../api/contribution-payload-schema';
@@ -17,8 +17,6 @@ import { RECORDING_VERSION, type Recording } from '../../storage/recording-schem
  */
 export const RULES_VERSION = 3;
 
-/** The Philippines, as the database checks it. */
-const BOX = { south: 4, north: 22, west: 116, east: 127 } as const;
 const MICRO = 1e6;
 /** Metres per millionth of a degree of latitude, as the database measures. */
 const M_PER_MICRO = 0.11132;
@@ -31,8 +29,6 @@ export type PackResult =
   | { ok: false; reason: PackRefusal };
 
 const iso = (ms: number): string => new Date(ms).toISOString();
-const inBox = (lat: number, lng: number): boolean =>
-  lat >= BOX.south && lat <= BOX.north && lng >= BOX.west && lng <= BOX.east;
 
 interface MicroPoint {
   time: number;
@@ -103,20 +99,6 @@ function batchesOf(points: readonly MicroPoint[]): PointBatch[] {
   return batches;
 }
 
-function boxOf(
-  line: readonly LngLat[],
-): Pick<ContributionPayload, 'west' | 'south' | 'east' | 'north'> {
-  if (line.length === 0) return { west: null, south: null, east: null, north: null };
-  const lngs = line.map(([lng]) => lng);
-  const lats = line.map(([, lat]) => lat);
-  return {
-    west: Math.min(...lngs),
-    south: Math.min(...lats),
-    east: Math.max(...lngs),
-    north: Math.max(...lats),
-  };
-}
-
 /**
  * A saved recording in the shape the database stores, or why it can never be
  * stored. Pure: the same recording and fixes always pack the same way, apart
@@ -161,13 +143,22 @@ export function packRecording(
 
   // The mode it started on and every switch: a contribution with none is all ride.
   const modes = recording.modes.map((m) => ({ time: m.time, kind: 'mode', to: m.to }));
+  // Which names Para filled in, at the ride's end. A reader that knows no such event skips it.
+  const filledNames = (recording.filledNames ?? []).map((to) => ({
+    kind: 'filled-name',
+    at: iso(ended),
+    to,
+  }));
   // The start, stop and save always go in, so marks are what yields to the limit.
-  const marks = marksThatFit(recording.marks ?? [], modes.length + 3).map(markEvent);
+  const marks = marksThatFit(recording.marks ?? [], modes.length + filledNames.length + 3).map(
+    markEvent,
+  );
   // Array.sort is stable: a mode and a mark at the same millisecond keep that order.
   const between = [...modes, ...marks]
     .sort((a, b) => a.time - b.time)
     .map(({ time, kind, ...rest }) => ({ kind, at: iso(time), ...rest }));
   const tail = [
+    ...filledNames,
     ...(recording.stoppedAt === null ? [] : [{ kind: 'stop', at: iso(recording.stoppedAt) }]),
     ...(recording.savedAt === null ? [] : [{ kind: 'save', at: iso(recording.savedAt) }]),
   ];

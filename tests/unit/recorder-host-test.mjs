@@ -115,6 +115,8 @@ const { setContributeClient } =
   await import('../../src/features/contribute/api/contribute-client.ts');
 const { accountKeys } = await import('../../src/features/contribute/api/account-keys.ts');
 const { useUploads } = await import('../../src/features/contribute/uploads/use-uploads.ts');
+const { useSavedCard } = await import('../../src/features/contribute/use-saved-card.ts');
+const { putRecording } = await import('../../src/features/contribute/storage/recording-store.ts');
 const { hasOpenRecording } =
   await import('../../src/features/contribute/storage/open-recording.ts');
 
@@ -122,6 +124,8 @@ const ACCOUNT = { id: 'cccccccc-0000-4000-8000-000000000001', email: 'ana@exampl
 /** What the phone asked Para to save: nothing may be, while no account is signed in. */
 const sent = [];
 let session = { user: ACCOUNT };
+/** Para's answer to the next saves: null takes them, a promise holds them until it settles. */
+let refusal = null;
 setContributeClient({
   auth: { getSession: async () => ({ data: { session }, error: null }) },
   // Para holds none of the account's uploads: an editor deleted them.
@@ -129,7 +133,9 @@ setContributeClient({
   rpc: (name, args) => {
     if (name === 'save_contribution') sent.push(args);
     const data = name === 'save_contribution' ? 'saved' : null;
-    const answer = Promise.resolve({ data, error: null, status: 200 });
+    const answer = Promise.resolve(name === 'save_contribution' ? refusal : null).then((error) =>
+      error ? { data: null, error, status: 403 } : { data, error: null, status: 200 },
+    );
     answer.abortSignal = () => answer;
     return answer;
   },
@@ -214,13 +220,15 @@ async function openPage(outside = null) {
   return page;
 }
 
-/** One fix a second for `seconds`, 5 m further north each, to whoever is watching. */
+const HOUR = 3_600_000;
+
+/** One fix a second for `seconds`, `metresEach` further north each, to whoever is watching. */
 let clock = Date.now();
 let north = 14.6;
-async function ride(seconds) {
+async function ride(seconds, metresEach = 5) {
   for (let i = 0; i < seconds; i += 1) {
     clock += 1000;
-    north += 5 / 111_320;
+    north += metresEach / 111_320;
     const fix = {
       timestamp: clock,
       coords: { latitude: north, longitude: 121.05, accuracy: 5 },
@@ -237,6 +245,7 @@ afterEach(async () => {
   for (const page of [...open]) await page.close();
   phone.clear();
   session = { user: ACCOUNT };
+  refusal = null;
   sent.length = 0;
 });
 
@@ -311,6 +320,37 @@ test('pause, resume, finish and save, with the screen away between each', async 
   assert.equal(sent[0].recording.consent_version, 4, 'under the terms its account agreed to');
 });
 
+test('a saved ride deleted from the phone takes its card with it, and is never sent again', async () => {
+  let card = null;
+  const Card = () => {
+    const { recording, uploads } = useRecorderHost();
+    card = useSavedCard(recording.lastSaved, recording.saved, uploads.statusOf);
+    return null;
+  };
+  const page = await openPage(h(Card, { key: 'card' }));
+  let refuse;
+  refusal = new Promise((resolve) => (refuse = resolve));
+  await page.tap('start');
+  await ride(4);
+  await page.tap('openSave');
+  await page.tap('save', null);
+  const saved = card.recording;
+  assert.equal(saved.id, rides()[0].id);
+  await until(() => sent.length === 1, 'the ride was not sent');
+  await act(async () => card.close());
+  assert.equal(card.recording, null);
+  await act(async () => refuse({ code: '42501', message: 'blocked' }));
+  await settled();
+  assert.equal(card.recording?.id, saved.id, 'refused after Done, the card opens once more');
+  await page.tap('deleteSaved', saved);
+  assert.deepEqual([rides().length, fixes().length], [0, 0]);
+  assert.equal(card.recording, null, 'the ride gone, so is its card');
+  refusal = null;
+  await act(async () => page.host().uploads.upload(saved));
+  await settled();
+  assert.equal(sent.length, 1, 'a send already on its way to it sends nothing');
+});
+
 test('a discard takes the ride and its fixes off the phone, and stops the watch', async () => {
   const page = await openPage();
   await page.tap('start');
@@ -338,6 +378,212 @@ test('a reload during a ride brings it back as Unfinished with every fix, and Re
     rides()[0].gaps.map((gap) => gap.reasons),
     [['resumed']],
   );
+});
+
+test('six hours after its start a ride stops by itself on Save, with nothing past the limit', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock });
+  const page = await openPage();
+  await page.tap('start');
+  const { startedAt } = page.host().recording.current;
+  await ride(5);
+  const pass = (ms) => act(async () => t.mock.timers.tick(ms));
+  await pass(5.5 * HOUR - 1000);
+  assert.equal(page.host().recording.limitStage, 'clear');
+  await pass(1000);
+  assert.equal(page.host().recording.limitStage, 'near', 'half an hour before, it says so');
+  assert.equal(page.phase(), 'recording', 'and records on');
+  // The phone sleeps through the limit: its last fixes come as it wakes, after the six hours.
+  clock = startedAt + 6 * HOUR - 2000;
+  t.mock.timers.setTime(startedAt + 6 * HOUR + 60_000);
+  await ride(5);
+  await pass(1000);
+  assert.equal(page.phase(), 'form');
+  assert.equal(watches.size, 0);
+  assert.equal(page.host().recording.current.stoppedAt, startedAt + 6 * HOUR);
+  assert.equal(fixes().length, 7, 'the fixes up to the limit are kept, and none after');
+  assert.equal(page.host().recording.limitStage, 'ended', 'which the form says');
+  assert.equal(page.host().recording.announcement, 'Stopped at 6 hours', 'and a screen reader');
+  await page.tap('keepRecording');
+  assert.equal(page.phase(), 'form', 'and it cannot go on');
+  await page.tap('save', null);
+  await until(() => rides()[0].upload?.state === 'uploaded', 'the six hours were not sent');
+});
+
+/** A fix every four minutes for `minutes`, to whoever is watching. */
+async function rideLong(minutes) {
+  for (let i = 0; i < minutes / 4; i += 1) {
+    clock += 239_000;
+    await ride(1);
+  }
+}
+const timesOf = (events, kind) =>
+  events.filter((event) => event.kind === kind).map(({ at }) => Date.parse(at));
+
+test('what is logged after the six hours, before the page notices, is not part of the ride', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock });
+  const page = await openPage();
+  await page.tap('start');
+  const { startedAt } = page.host().recording.current;
+  const limitAt = startedAt + 6 * HOUR;
+  await rideLong(356);
+  t.mock.timers.setTime(clock);
+  await page.tap('switchMode');
+  await page.tap('markPlace');
+  const flaggedAt = clock;
+  // The GPS runs a little ahead of the phone's clock: this fix comes in before the limit does.
+  t.mock.timers.setTime(limitAt - 1000);
+  clock = limitAt + 1000;
+  await ride(1);
+  // The page has slept through the limit, and is tapped before its clock is read.
+  t.mock.timers.setTime(limitAt + 30_000);
+  await page.tap('switchMode');
+  await page.tap('markPlace');
+  await act(async () => t.mock.timers.tick(1000));
+  assert.equal(page.phase(), 'form');
+  const { current } = page.host().recording;
+  assert.equal(current.stoppedAt, limitAt);
+  assert.deepEqual([current.modes.length, current.marks], [2, [{ time: flaggedAt }]]);
+  await page.tap('save', null);
+  await until(() => sent.length === 1, 'the ride was not sent');
+  const { events, ended_at: endedAt, point_count: points } = sent[0].recording;
+  assert.equal(Date.parse(endedAt), limitAt);
+  assert.deepEqual(timesOf(events, 'mark'), [flaggedAt]);
+  assert.deepEqual(timesOf(events, 'mode'), [startedAt, flaggedAt]);
+  assert.equal(points, 89, 'the point past the limit is not sent');
+  assert.equal(fixes().length, 90, 'and the phone keeps it all the same');
+});
+
+test('a clock hours slow, put right in the middle of a ride, costs it no flag, switch or fix', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock - 7 * HOUR });
+  const page = await openPage();
+  await page.tap('start');
+  await ride(30);
+  await page.tap('markPlace');
+  // Put right: the ride is a minute long, and its start looks seven hours old.
+  t.mock.timers.setTime(clock);
+  await page.tap('switchMode');
+  await page.tap('markPlace');
+  await act(async () => t.mock.timers.tick(1000));
+  assert.equal(page.phase(), 'form');
+  assert.equal(page.host().recording.current.marks.length, 2);
+  assert.equal(page.host().recording.current.modes.length, 2);
+  await page.tap('save', null);
+  await until(() => sent.length === 1, 'the ride was not sent');
+  const { events, point_count: points } = sent[0].recording;
+  assert.equal(points, 30);
+  assert.deepEqual([timesOf(events, 'mark').length, timesOf(events, 'mode').length], [2, 2]);
+});
+
+test('a ride paused, or left open by a reload, past its six hours goes to Save on Resume', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock });
+  const before = await openPage();
+  await before.tap('start');
+  await ride(4);
+  await before.close();
+  t.mock.timers.setTime(clock + 7 * HOUR);
+  const page = await openPage();
+  assert.equal(page.phase(), 'unfinished');
+  await page.tap('resume');
+  assert.equal(page.phase(), 'form');
+  assert.equal(
+    page.host().recording.current.stoppedAt,
+    clock,
+    'stopped where its last fix left it',
+  );
+  assert.equal(fixes().length, 4);
+  assert.equal(page.host().recording.limitStage, 'ended', 'the form says why Resume opened it');
+  assert.equal(page.host().recording.announcement, 'Stopped at 6 hours');
+});
+
+test('a ride left open past its six hours, stopped by choice, does not say the limit did it', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock });
+  const before = await openPage();
+  await before.tap('start');
+  await ride(4);
+  await before.close();
+  t.mock.timers.setTime(clock + 7 * HOUR);
+  const page = await openPage();
+  await page.tap('stopAtLastFix');
+  await page.tap('openSave');
+  await act(async () => t.mock.timers.tick(1000));
+  assert.equal(page.phase(), 'form');
+  assert.equal(page.host().recording.limitStage, 'over', 'it cannot go on, and that is all');
+  assert.equal(page.host().recording.announcement, '');
+});
+
+test('a ride an earlier app left paused past six hours ends at them on its way to Save, and is sent', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  for (const action of ['openSave', 'resume']) {
+    const startedAt = clock;
+    t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: startedAt });
+    const before = await openPage();
+    await before.tap('start');
+    await ride(20);
+    await before.tap('markPlace');
+    await before.close();
+    // As that app paused it, eight hours in: it had no limit.
+    const [left] = rides();
+    await putRecording({ ...left, status: 'stopped', stoppedAt: startedAt + 8 * HOUR });
+    t.mock.timers.setTime(startedAt + 9 * HOUR);
+    const page = await openPage();
+    assert.equal(page.phase(), 'paused');
+    await page.tap(action);
+    assert.equal(page.phase(), 'form');
+    assert.equal(rides()[0].stoppedAt, startedAt + 6 * HOUR, 'on the phone too');
+    assert.equal(rides()[0].marks.length, 1);
+    await page.tap('save', null);
+    await until(() => rides()[0].upload?.state === 'uploaded', `${action}: it was not sent`);
+    assert.equal(sent.at(-1).recording.point_count, 20);
+    await page.close();
+    phone.clear();
+    t.mock.timers.reset();
+  }
+});
+
+test('moving as a vehicle does on Lakad asks for Sakay once, until it is answered', async () => {
+  const page = await openPage();
+  const isAsked = () => page.host().recording.isSakayAsked;
+  await page.tap('start');
+  await ride(50);
+  assert.equal(isAsked(), false, 'not before a whole minute of it');
+  await ride(12);
+  assert.equal(isAsked(), true);
+  assert.equal(page.host().recording.mode, 'walk', 'and nothing is switched by itself');
+  await page.tap('dismissSakayAsk');
+  await ride(12);
+  assert.equal(isAsked(), false, 'Stay on Lakad holds while the same stretch goes on');
+  const again = await (await page.close(), openPage());
+  await again.tap('resume');
+  await ride(62);
+  assert.equal(again.host().recording.isSakayAsked, true);
+  await again.tap('switchMode');
+  assert.equal(again.host().recording.mode, 'ride');
+  assert.equal(again.host().recording.isSakayAsked, false);
+});
+
+test('Stay on Lakad after a stop at a light holds too, until a slower minute has passed', async () => {
+  const page = await openPage();
+  const isAsked = () => page.host().recording.isSakayAsked;
+  await page.tap('start');
+  await ride(62);
+  await ride(80, 0);
+  await ride(62);
+  assert.equal(isAsked(), true, 'asked once, the question stands through the stop');
+  await page.tap('dismissSakayAsk');
+  await ride(30);
+  assert.equal(isAsked(), false, 'answered, the stop before the answer does not ask again');
+  await ride(80, 0);
+  await ride(62);
+  assert.equal(isAsked(), true, 'the next one does');
 });
 
 test('a session ended during a ride: Sign in is asked for, the ride goes on and is not sent', async () => {

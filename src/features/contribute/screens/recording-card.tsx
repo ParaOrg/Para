@@ -2,104 +2,92 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-import { distanceFigure, timeFigure, type Figure } from '../common/format';
+import { distanceFigure, figureText, rideTimeText } from '../common/format';
+import { MODE_LABEL } from '../common/mode-label';
+import type { RecordingFigures } from '../recorder/recording-figures';
+import type { Mode } from '../recorder/recording-rules';
 
-/** Figma's RecordingComponent states: RecordingLakad, RecordingSakay and Paused. */
-export type RecordingCardState = 'lakad' | 'sakay' | 'paused';
+/** What the recording is doing: running, running with no position coming in, or paused. */
+export type RecordingStatus = 'recording' | 'no-location' | 'paused';
 
-interface RecordingCardProps {
-  /** Time recorded so far, pauses left out. */
-  elapsedSeconds: number;
-  distanceM: number;
-  state: RecordingCardState;
-  /** The two bars along its foot, each with its outer corner rounded. */
-  children: ReactNode;
+/** The status dot's colour: the mode's while recording. */
+export function statusDot(mode: Mode, status: RecordingStatus): string {
+  if (status === 'paused') return 'bg-content-tertiary';
+  if (status === 'no-location') return 'bg-content-warning';
+  return mode === 'walk' ? 'bg-blue-700' : 'bg-green-700';
 }
 
-/** The big word in the middle: the mode recording now, or none while paused. */
-const MIDDLE = {
-  lakad: 'Lakad',
-  sakay: 'Sakay',
-  paused: '--',
-} satisfies Record<RecordingCardState, string>;
+interface StatusLineProps {
+  mode: Mode;
+  status: RecordingStatus;
+}
 
-const STATUS = {
-  lakad: 'Recording',
-  sakay: 'Recording',
-  paused: 'Paused',
-} satisfies Record<RecordingCardState, string>;
-
-// The status dot: a pale ring round a dark dot, in the mode's colours (Figma 4482:24006, 24042,
-// 24024). Blue and green are Figma's "(don't-add)" card colours, taken from Tailwind directly as
-// the tracking bars take them; paused is the neutrals'.
-const DOT_RING = {
-  lakad: 'bg-blue-100',
-  sakay: 'bg-green-200',
-  paused: 'bg-surface-tertiary',
-} satisfies Record<RecordingCardState, string>;
-
-const DOT = {
-  lakad: 'bg-blue-700',
-  sakay: 'bg-green-700',
-  paused: 'bg-content-primary',
-} satisfies Record<RecordingCardState, string>;
-
-// Recording reads quiet; Paused, a shade darker, so the stop is noticed.
-const STATUS_TONE = {
-  lakad: 'text-content-disabled',
-  sakay: 'text-content-disabled',
-  paused: 'text-content-quaternary',
-} satisfies Record<RecordingCardState, string>;
+/** Under the mode's word: what the recording is doing. */
+function StatusLine({ mode, status }: StatusLineProps) {
+  if (status === 'no-location') return <span className="text-content-warning">No Location</span>;
+  if (status === 'paused') {
+    return (
+      <>
+        <span className="sr-only">Status</span>
+        <span aria-hidden>----</span>
+      </>
+    );
+  }
+  return (
+    <>
+      <span aria-hidden className={cn('size-2.5 shrink-0 rounded-full', statusDot(mode, status))} />
+      Recording
+    </>
+  );
+}
 
 interface StatProps {
   label: string;
-  figure: Figure;
+  figure: string;
 }
 
-/** Time or Distance: the figure over its name, as Figma stacks them. */
+/** Time or Distance: the figure over its name. */
 function Stat({ label, figure }: StatProps) {
   return (
-    <div className="flex flex-1 flex-col-reverse text-center">
-      <dt className="text-sm/5 text-content-disabled">{label}</dt>
-      <dd className="text-xl/7 font-semibold text-content-primary">
-        {figure.value} <span className="text-content-quaternary">{figure.unit}</span>
-      </dd>
+    <div className="flex min-w-0 flex-1 flex-col-reverse text-center">
+      <dt className="text-sm/5 text-content-tertiary">{label}</dt>
+      <dd className="text-xl/7 font-bold text-content-primary">{figure}</dd>
     </div>
   );
 }
 
+interface RecordingCardProps {
+  figures: RecordingFigures;
+  mode: Mode;
+  status: RecordingStatus;
+  /** On the card's top edge: the grabber that folds it away. */
+  grabber?: ReactNode;
+  /** Under the figures: the mode switch and the buttons. */
+  children: ReactNode;
+}
+
 /**
- * Figma's RecordingComponent (4482:24091, its RecordingLakad, RecordingSakay and Finish): Time, the mode with its dot and
- * whether it is recording, and Distance, over two bars. The figures change
- * every second, so nothing here is a live region; a switch of mode is
- * announced once on its own (use-recording.ts).
+ * Figma's Recorder panel (5469:32423): Time, the mode with what the recording is doing, and
+ * Distance, over the switch and the buttons. The figures change every second, so nothing here
+ * is a live region; a switch of mode is announced once on its own (use-recording.ts).
  */
-export function RecordingCard({ elapsedSeconds, distanceM, state, children }: RecordingCardProps) {
+export function RecordingCard({ figures, mode, status, grabber, children }: RecordingCardProps) {
   return (
-    <div className="flex flex-col rounded-4xl bg-surface font-sn-pro shadow-large">
-      <dl
-        role="group"
-        aria-label="Recording so far"
-        className="flex items-end justify-between px-2 py-4"
-      >
-        <Stat label="Time" figure={timeFigure(elapsedSeconds)} />
+    <div className="flex flex-col gap-3 rounded-4xl bg-surface px-4 pt-2.5 pb-4 font-sn-pro shadow-large">
+      {grabber}
+      <dl role="group" aria-label="Recording so far" className="flex items-end">
+        <Stat label="Time" figure={rideTimeText(figures.elapsedSeconds)} />
         <div className="flex flex-1 flex-col-reverse gap-0.5 text-center">
-          <dt
-            className={cn('flex items-center justify-center gap-1 text-sm/5', STATUS_TONE[state])}
-          >
-            <span aria-hidden className={cn('rounded-full p-1', DOT_RING[state])}>
-              <span className={cn('block size-2 rounded-full', DOT[state])} />
-            </span>
-            {STATUS[state]}
+          <dt className="flex items-center justify-center gap-1.5 text-sm/5 font-medium whitespace-nowrap text-content-tertiary">
+            <StatusLine mode={mode} status={status} />
           </dt>
-          <dd className="text-3xl/9 font-semibold text-content-primary">
-            <span aria-hidden={state === 'paused'}>{MIDDLE[state]}</span>
-            {state === 'paused' && <span className="sr-only">no mode</span>}
+          <dd className="text-3xl/8 font-bold text-content-primary">
+            {status === 'paused' ? 'Paused' : MODE_LABEL[mode]}
           </dd>
         </div>
-        <Stat label="Distance" figure={distanceFigure(distanceM)} />
+        <Stat label="Distance" figure={figureText(distanceFigure(figures.distanceM))} />
       </dl>
-      <div className="flex">{children}</div>
+      {children}
     </div>
   );
 }

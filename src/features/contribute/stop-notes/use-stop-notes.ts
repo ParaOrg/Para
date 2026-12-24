@@ -47,7 +47,7 @@ export interface StopNotes {
 /**
  * The stops' notes on the recording screen: the pill after each flag, the card it opens, and
  * Stops notes from its button. They belong to the recording screen, so each is dropped the moment
- * the page leaves it, as ✕'s question is (use-stop-question.ts).
+ * the page leaves it.
  */
 export function useStopNotes(
   recording: StopNotesRecording,

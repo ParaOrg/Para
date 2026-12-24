@@ -28,7 +28,7 @@ interface StopNotesViewProps {
 
 /**
  * A stop's note card or the Stops notes page, each stop named by the nearest published hotspot.
- * The recording screen loads it lazily (lazy-screens.ts); the save form and History carry it.
+ * The recording screen loads it lazily (lazy-screens.ts); the Save form and History carry it.
  */
 export function StopNotesView({ view, stopNotes, onClose }: StopNotesViewProps) {
   const { marks, trail, isTrailReading = false, onNoteMark, onDeleteMark } = stopNotes;

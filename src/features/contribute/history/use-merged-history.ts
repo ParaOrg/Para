@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { mergeHistory } from './history-merge';
-import { uploadFactsOf } from './ride-facts';
+import { uploadFactsOf } from './stored-facts';
 import type { AccountUpload } from '../api/account-uploads';
 import type { Recording } from '../storage/recording-schema';
 
