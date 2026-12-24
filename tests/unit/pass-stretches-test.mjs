@@ -396,7 +396,7 @@ test("the rule's fingerprint is pinned to PASS_RULE", () => {
   );
 });
 
-test('the publish and the map data check import nothing from npm but zod, all the way down (their workflow installs the runtime dependencies for it)', () => {
+test('the publish and the map data check import nothing from npm but zod and the database driver, all the way down (their workflow installs the runtime dependencies for it)', () => {
   const root = new URL('../../', import.meta.url);
   const seen = new Set();
   const outside = [];
@@ -452,9 +452,17 @@ test('the publish and the map data check import nothing from npm but zod, all th
     [...seen].some((u) => u.endsWith('/src/features/routes/published/map-file.ts')),
     'they reach map-file.ts',
   );
-  // zod reads the index's shape for them: the one package, and the workflow's
-  // `npm ci --omit=dev` is for it. Anything else from npm is a surprise.
-  assert.deepEqual([...new Set(outside.map((o) => o.split(': ')[1]))], ['zod/mini']);
+  // zod reads the index's shape for them, and postgres signs in as publish_reader, in that one
+  // file: the two packages the workflow's `npm ci --omit=dev` is for. Anything else from npm is a
+  // surprise.
+  assert.deepEqual([...new Set(outside.map((o) => o.split(': ')[1]))].sort(), [
+    'postgres',
+    'zod/mini',
+  ]);
+  assert.deepEqual(
+    outside.filter((o) => o.endsWith(': postgres')),
+    ['scripts/publish/read-postgres.mjs: postgres'],
+  );
 });
 
 // The committed map, as the next publish would write it: a copy of

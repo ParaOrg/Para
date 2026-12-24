@@ -472,3 +472,23 @@ and putting back) must raise nothing and leave no row behind, and its 5 read-onl
 `draft-published-race.sh` runs again over it. On a second database the apply refuses without
 lock_map_tables, and again while an app role holds a write grant, changing nothing. On a third, apply then
 revert twice leaves the schema as before, and re-applying passes the check.
+
+## close-map-reads.sh
+
+`migrations/20261224090000_publish_reader.sql` and `migrations/20261224090100_close_map_reads.sql` on databases of their
+own, run by `run.sh` or alone (on a server `signup-hook.sh` has run on, and without the review preview's `para_preview`,
+which holds the same role):
+
+    PSQL="docker exec -i pg-verify psql -U postgres" bash supabase/verify/close-map-reads.sh
+
+It builds the database as live has it, with a small map. close_map_reads must refuse, changing no right and no ledger
+row: without publish_reader, without the owner's `'yes'`, over a policy its undo would not put back, over a
+publish_reader that reads other rows than the publish does, and while a table is busy. publish_reader, applied, must
+change no grant, policy or read of anyone else's; its check must pass; and the columns it may read must be the ones the
+publisher asks for (`publish-reader.mjs`, which hands over the publisher's own SQL). close_map_reads is then applied, its
+check must pass, the publishable key must be refused, and the publisher's rows, an editor's every row and column, and the
+backup's must be what they were. On a second database, publish_reader's undo must refuse under close_map_reads; each undo
+runs twice, last first, and leaves the schema as before; re-applying passes the checks.
+
+That the REST API and the publisher's SQL give byte-identical files is `tests/e2e/review-publication-test.mjs`'s to show,
+on the review preview.
