@@ -2,6 +2,7 @@ import type { Fix } from '@/features/routes/model/ride-recording';
 
 import type { RecordingFigures } from './recording-figures';
 import type { Mode } from './recording-rules';
+import type { RideLimitStage } from './ride-limit';
 import type { PageProblem } from '../notices/page-problem';
 import type { Recording, RideKind } from '../storage/recording-schema';
 
@@ -33,6 +34,8 @@ export interface RecordingState {
   figures: RecordingFigures | null;
   /** The mode the recording is on now: walk is Lakad, ride is Sakay. */
   mode: Mode;
+  /** How near the recording in hand is to the longest a ride may be: past it, it cannot go on. */
+  limitStage: RideLimitStage;
   /** The recording saved last on this page: each save is a new one, for the page to tell of it. */
   lastSaved: Recording | null;
   /** Every recording saved on this phone, newest first. */
@@ -48,8 +51,13 @@ export interface RecordingState {
   stop: () => void;
   /** Stops a recording found open after a reload where its last fix left it, as Pause does: paused, with Finish and Resume. */
   stopAtLastFix: () => void;
+  /** Carries on; past the ride's limit, opens the Save form instead. */
   resume: () => void;
   switchMode: () => void;
+  /** "Switch to Sakay?" stands: moving as a vehicle does while on Lakad, and not answered yet. */
+  isSakayAsked: boolean;
+  /** Stay on Lakad: not asked again until a slower minute has passed. */
+  dismissSakayAsk: () => void;
   /** Marks the place the ride is at: the time of the tap. False if it marked none. */
   markPlace: () => boolean;
   /** Sets the note of the flag at `time`, or takes it off when empty. False if there is none. */

@@ -1,28 +1,22 @@
 import { useCallback, useState } from 'react';
 
-import { locationProblem } from './location-problem';
-import { takeWatchedFixes } from './recording-fixes';
-import { MODE_LABEL, currentMode } from './recording-rules';
 import type { Phase, RecordingState } from './recording-state';
-import {
-  newRecording,
-  resumedRecording,
-  stoppedRecording,
-  switchedMode,
-} from './recording-transitions';
-import { useGeolocationWatch } from './use-geolocation-watch';
+import { newRecording, resumedRecording } from './recording-transitions';
+import { rideLimitAt } from './ride-limit';
 import { useHiddenGaps } from './use-hidden-gaps';
 import { useLiveFigures } from './use-live-figures';
 import { useMarkActions } from './use-mark-actions';
+import { useModeSwitch } from './use-mode-switch';
 import { useNativeFinish } from './use-native-finish';
 import { useRecorderOpening } from './use-recorder-opening';
 import { useRecorderProblems } from './use-recorder-problems';
+import { useRecordingEnd } from './use-recording-end';
 import { useRecordingFixWrites } from './use-recording-fix-writes';
+import { useRecordingFixes } from './use-recording-fixes';
 import { useRecordingInHand } from './use-recording-in-hand';
 import { useRecordingSave } from './use-recording-save';
 import { useRideNotice } from './use-ride-notice';
 import { useWakeLock } from './use-wake-lock';
-import type { WatchedFix } from '../native-bridge/native-contract';
 import { keepsRecordingInBackground } from '../native-bridge/native-fixes';
 import { useSavedRecordings } from '../storage/use-saved-recordings';
 
@@ -90,26 +84,15 @@ export function useRecording(consentVersion: number): RecordingState {
   const isWakeRefused = useWakeLock(isRecording);
   const { figures, restartClock } = useLiveFigures(current, fixes, isRecording);
 
-  /**
-   * Takes the fixes the watch hands over: those after the last one held, stored in one write and
-   * counted as one step. The app hands over a whole stretch at once when the page wakes from the
-   * screen being off. `until` is a Stop's time: later fixes are not taken.
-   */
-  function takeFixes(watched: WatchedFix[], until?: number) {
-    const recording = currentRef.current;
-    // Fixes that land after the ride stopped, before the watch lets go.
-    if (!recording || recording.status !== 'recording') return;
-    if (isFinishingRef.current && until === undefined) return;
-    const taken = takeWatchedFixes(fixesRef.current, watched, until);
-    if (taken.length === 0) return;
-    writeFixes(recording.id, taken);
-    setFixList([...fixesRef.current, ...taken]);
-    setLocationProblem(null);
-  }
-
-  useGeolocationWatch(isRecording, current?.id ?? null, {
-    onFixes: takeFixes,
-    onError: (error) => setLocationProblem(locationProblem(error)),
+  const takeFixes = useRecordingFixes({
+    isRecording,
+    recordingId: current?.id ?? null,
+    currentRef,
+    fixesRef,
+    isFinishingRef,
+    writeFixes,
+    setFixList,
+    setLocationProblem,
   });
 
   // In the app a hidden page loses nothing: the foreground service goes on and its fixes are kept.
@@ -130,23 +113,21 @@ export function useRecording(consentVersion: number): RecordingState {
     setPhase('recording');
   }
 
-  /** Stops the recording at `at`, then shows `next`; in the app after the native log is read. */
-  function finish(at: number, next: 'paused' | 'form') {
-    finishNatively(
-      at,
-      (logged) => takeFixes(logged, at),
-      () => {
-        const recording = currentRef.current;
-        if (!recording) return;
-        keep(stoppedRecording(recording, at, failedFixWrites()));
-        setPhase(next);
-      },
-    );
-  }
+  const { limitStage, finish, finishAtLastFix } = useRecordingEnd({
+    phase,
+    current,
+    fixes,
+    currentRef,
+    keep,
+    takeFixes,
+    finishNatively,
+    failedFixWrites,
+    setPhase,
+  });
   useRideNoticeInApp({ phase, recording: current, currentRef, keep, finish, setPhase });
 
   const stop = () => finish(Date.now(), 'paused');
-  const stopAtLastFix = () => finish(fixes[fixes.length - 1]?.time ?? Date.now(), 'paused');
+  const stopAtLastFix = () => finishAtLastFix('paused');
 
   function openSave() {
     // Cleared, so the same words are announced again after the next Keep recording.
@@ -159,6 +140,12 @@ export function useRecording(consentVersion: number): RecordingState {
     const recording = currentRef.current;
     if (!recording) return;
     const resumedAt = Date.now();
+    // Past its limit it takes no more: what it has goes to the Save form.
+    if (resumedAt >= rideLimitAt(recording.startedAt)) {
+      if (phase === 'unfinished') finishAtLastFix('form');
+      else setPhase('form');
+      return;
+    }
     const lastFixTime = fixes[fixes.length - 1]?.time ?? null;
     restartClock(resumedAt);
     setLocationProblem(null);
@@ -169,19 +156,20 @@ export function useRecording(consentVersion: number): RecordingState {
   function keepRecording() {
     // A save under way has settled the fix writes it waits for; new ones would be dropped.
     if (isSaving()) return;
+    if (current && Date.now() >= rideLimitAt(current.startedAt)) return;
     resume();
     setFocusTarget('pause');
     setAnnouncement('Recording again');
   }
 
-  function switchMode() {
-    const recording = currentRef.current;
-    if (!recording) return;
-    const switched = switchedMode(recording, Date.now());
-    keep(switched.recording);
-    setAnnouncement(`Switched to ${MODE_LABEL[switched.to]}`);
-  }
-
+  const { mode, switchMode, isSakayAsked, dismissSakayAsk } = useModeSwitch({
+    phase,
+    current,
+    kept,
+    currentRef,
+    keep,
+    announce: setAnnouncement,
+  });
   const { markPlace, noteMark, deleteMark } = useMarkActions(
     currentRef,
     keep,
@@ -195,7 +183,8 @@ export function useRecording(consentVersion: number): RecordingState {
     fixes,
     kept,
     figures,
-    mode: currentMode(current?.modes ?? []),
+    mode,
+    limitStage,
     lastSaved,
     saved,
     isWakeRefused,
@@ -206,6 +195,8 @@ export function useRecording(consentVersion: number): RecordingState {
     stopAtLastFix,
     resume,
     switchMode,
+    isSakayAsked,
+    dismissSakayAsk,
     markPlace,
     noteMark,
     deleteMark,

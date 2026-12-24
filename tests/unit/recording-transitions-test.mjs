@@ -1,7 +1,7 @@
 // The recorder's steps on a recording (src/features/contribute/recorder/recording-transitions.ts) and its
 // live totals (recording-figures.ts): Start, Stop with the fixes the phone could not keep, Resume
 // after a pause or a reload, a switch of mode, Save with or without details, and the time and
-// distance the stats strip shows.
+// distance the stats strip shows. And its limit (ride-limit.ts): six hours, as the database's.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/recording-transitions-test.mjs
 import { test } from 'node:test';
@@ -19,8 +19,13 @@ import {
   stoppedRecording,
   switchedMode,
 } from '../../src/features/contribute/recorder/recording-transitions.ts';
+import {
+  isStoppedAtLimit,
+  rideLimitStage,
+} from '../../src/features/contribute/recorder/ride-limit.ts';
 
 const STARTED = 1_000_000;
+const HOUR = 3_600_000;
 const running = () => newRecording('ride-1', STARTED, 4);
 const stoppedAt = (at) => stoppedRecording(running(), at, 0);
 
@@ -49,6 +54,49 @@ test('a Stop stops it at its time, and carries lost fix writes only when there a
   assert.equal(stopped.stoppedAt, STARTED + 60_000);
   assert.equal('failedFixWrites' in stopped, false);
   assert.equal(stoppedRecording(running(), STARTED + 60_000, 3).failedFixWrites, 3);
+});
+
+test('a Stop past six hours is made at six hours, and what was logged after goes', () => {
+  const limitAt = STARTED + 6 * HOUR;
+  const long = {
+    ...running(),
+    modes: [
+      { time: STARTED, to: 'walk' },
+      { time: limitAt - 1, to: 'ride' },
+      { time: limitAt + 1, to: 'walk' },
+    ],
+    marks: [{ time: limitAt, note: 'Terminal' }, { time: limitAt + 5 }],
+    gaps: [
+      { from: STARTED + HOUR, to: STARTED + 2 * HOUR, reasons: ['paused'] },
+      { from: limitAt - 10, to: limitAt + 10, reasons: ['hidden'] },
+      { from: limitAt + 20, to: limitAt + 30, reasons: ['hidden'] },
+    ],
+  };
+  const stopped = stoppedRecording(long, limitAt + HOUR, 0);
+  assert.equal(stopped.stoppedAt, limitAt);
+  assert.equal(isStoppedAtLimit(stopped), true);
+  assert.deepEqual(stopped.modes, long.modes.slice(0, 2));
+  assert.deepEqual(stopped.marks, [{ time: limitAt, note: 'Terminal' }]);
+  assert.deepEqual(stopped.gaps, [
+    long.gaps[0],
+    { from: limitAt - 10, to: limitAt, reasons: ['hidden'] },
+  ]);
+  // Stopped before the limit, a ride keeps all it holds, whatever its clock says.
+  const early = stoppedRecording(long, STARTED + 60_000, 0);
+  assert.deepEqual([early.modes, early.marks, early.gaps], [long.modes, long.marks, long.gaps]);
+  assert.equal(isStoppedAtLimit(early), false);
+});
+
+test('a ride is warned half an hour before its six hours, and over at them', () => {
+  const stageAt = (hours) => rideLimitStage(STARTED, STARTED + hours * HOUR);
+  assert.deepEqual([0, 5.4, 5.5, 5.99, 6, 9].map(stageAt), [
+    'clear',
+    'clear',
+    'near',
+    'near',
+    'over',
+    'over',
+  ]);
 });
 
 test('a Resume after a Stop counts the time since the Stop as paused', () => {

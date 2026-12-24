@@ -214,6 +214,8 @@ async function openPage(outside = null) {
   return page;
 }
 
+const HOUR = 3_600_000;
+
 /** One fix a second for `seconds`, 5 m further north each, to whoever is watching. */
 let clock = Date.now();
 let north = 14.6;
@@ -338,6 +340,78 @@ test('a reload during a ride brings it back as Unfinished with every fix, and Re
     rides()[0].gaps.map((gap) => gap.reasons),
     [['resumed']],
   );
+});
+
+test('six hours after its start a ride stops by itself on Save, with nothing past the limit', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock });
+  const page = await openPage();
+  await page.tap('start');
+  const { startedAt } = page.host().recording.current;
+  await ride(5);
+  const pass = (ms) => act(async () => t.mock.timers.tick(ms));
+  await pass(5.5 * HOUR - 1000);
+  assert.equal(page.host().recording.limitStage, 'clear');
+  await pass(1000);
+  assert.equal(page.host().recording.limitStage, 'near', 'half an hour before, it says so');
+  assert.equal(page.phase(), 'recording', 'and records on');
+  // The phone sleeps through the limit: its last fixes come as it wakes, after the six hours.
+  clock = startedAt + 6 * HOUR - 2000;
+  t.mock.timers.setTime(startedAt + 6 * HOUR + 60_000);
+  await ride(5);
+  await pass(1000);
+  assert.equal(page.phase(), 'form');
+  assert.equal(watches.size, 0);
+  assert.equal(page.host().recording.current.stoppedAt, startedAt + 6 * HOUR);
+  assert.equal(fixes().length, 7, 'the fixes up to the limit are kept, and none after');
+  assert.equal(page.host().recording.limitStage, 'over');
+  await page.tap('keepRecording');
+  assert.equal(page.phase(), 'form', 'and it cannot go on');
+  await page.tap('save', null);
+  await until(() => rides()[0].upload?.state === 'uploaded', 'the six hours were not sent');
+});
+
+test('a ride paused, or left open by a reload, past its six hours goes to Save on Resume', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock });
+  const before = await openPage();
+  await before.tap('start');
+  await ride(4);
+  await before.close();
+  t.mock.timers.setTime(clock + 7 * HOUR);
+  const page = await openPage();
+  assert.equal(page.phase(), 'unfinished');
+  await page.tap('resume');
+  assert.equal(page.phase(), 'form');
+  assert.equal(
+    page.host().recording.current.stoppedAt,
+    clock,
+    'stopped where its last fix left it',
+  );
+  assert.equal(fixes().length, 4);
+});
+
+test('moving as a vehicle does on Lakad asks for Sakay once, until it is answered', async () => {
+  const page = await openPage();
+  const isAsked = () => page.host().recording.isSakayAsked;
+  await page.tap('start');
+  await ride(50);
+  assert.equal(isAsked(), false, 'not before a whole minute of it');
+  await ride(12);
+  assert.equal(isAsked(), true);
+  assert.equal(page.host().recording.mode, 'walk', 'and nothing is switched by itself');
+  await page.tap('dismissSakayAsk');
+  await ride(12);
+  assert.equal(isAsked(), false, 'Stay on Lakad holds while the same stretch goes on');
+  const again = await (await page.close(), openPage());
+  await again.tap('resume');
+  await ride(62);
+  assert.equal(again.host().recording.isSakayAsked, true);
+  await again.tap('switchMode');
+  assert.equal(again.host().recording.mode, 'ride');
+  assert.equal(again.host().recording.isSakayAsked, false);
 });
 
 test('a session ended during a ride: Sign in is asked for, the ride goes on and is not sent', async () => {

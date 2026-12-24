@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 
+import { withinRideLimit } from './ride-limit';
 import type { Recording } from '../storage/recording-schema';
 
 /**
@@ -23,10 +24,9 @@ export function useHiddenGaps(
       const recording = currentRef.current;
       hiddenAt = null;
       if (from === null || !recording) return;
-      keep({
-        ...recording,
-        gaps: [...recording.gaps, { from, to: Date.now(), reasons: ['hidden'] }],
-      });
+      const gaps = [...recording.gaps, { from, to: Date.now(), reasons: ['hidden' as const] }];
+      // A page that slept past the ride's limit logs the gap up to it, where the ride ends.
+      keep(withinRideLimit({ ...recording, gaps }));
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
