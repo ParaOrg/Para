@@ -409,6 +409,73 @@ test('six hours after its start a ride stops by itself on Save, with nothing pas
   await until(() => rides()[0].upload?.state === 'uploaded', 'the six hours were not sent');
 });
 
+/** A fix every four minutes for `minutes`, to whoever is watching. */
+async function rideLong(minutes) {
+  for (let i = 0; i < minutes / 4; i += 1) {
+    clock += 239_000;
+    await ride(1);
+  }
+}
+const timesOf = (events, kind) =>
+  events.filter((event) => event.kind === kind).map(({ at }) => Date.parse(at));
+
+test('what is logged after the six hours, before the page notices, is not part of the ride', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock });
+  const page = await openPage();
+  await page.tap('start');
+  const { startedAt } = page.host().recording.current;
+  const limitAt = startedAt + 6 * HOUR;
+  await rideLong(356);
+  t.mock.timers.setTime(clock);
+  await page.tap('switchMode');
+  await page.tap('markPlace');
+  const flaggedAt = clock;
+  // The GPS runs a little ahead of the phone's clock: this fix comes in before the limit does.
+  t.mock.timers.setTime(limitAt - 1000);
+  clock = limitAt + 1000;
+  await ride(1);
+  // The page has slept through the limit, and is tapped before its clock is read.
+  t.mock.timers.setTime(limitAt + 30_000);
+  await page.tap('switchMode');
+  await page.tap('markPlace');
+  await act(async () => t.mock.timers.tick(1000));
+  assert.equal(page.phase(), 'form');
+  const { current } = page.host().recording;
+  assert.equal(current.stoppedAt, limitAt);
+  assert.deepEqual([current.modes.length, current.marks], [2, [{ time: flaggedAt }]]);
+  await page.tap('save', null);
+  await until(() => sent.length === 1, 'the ride was not sent');
+  const { events, ended_at: endedAt, point_count: points } = sent[0].recording;
+  assert.equal(Date.parse(endedAt), limitAt);
+  assert.deepEqual(timesOf(events, 'mark'), [flaggedAt]);
+  assert.deepEqual(timesOf(events, 'mode'), [startedAt, flaggedAt]);
+  assert.equal(points, 89, 'the point past the limit is not sent');
+  assert.equal(fixes().length, 90, 'and the phone keeps it all the same');
+});
+
+test('a clock hours slow, put right in the middle of a ride, costs it no flag, switch or fix', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock - 7 * HOUR });
+  const page = await openPage();
+  await page.tap('start');
+  await ride(30);
+  await page.tap('markPlace');
+  // Put right: the ride is a minute long, and its start looks seven hours old.
+  t.mock.timers.setTime(clock);
+  await page.tap('switchMode');
+  await page.tap('markPlace');
+  await act(async () => t.mock.timers.tick(1000));
+  assert.equal(page.phase(), 'form');
+  assert.equal(page.host().recording.current.marks.length, 2);
+  assert.equal(page.host().recording.current.modes.length, 2);
+  await page.tap('save', null);
+  await until(() => sent.length === 1, 'the ride was not sent');
+  const { events, point_count: points } = sent[0].recording;
+  assert.equal(points, 30);
+  assert.deepEqual([timesOf(events, 'mark').length, timesOf(events, 'mode').length], [2, 2]);
+});
+
 test('a ride paused, or left open by a reload, past its six hours goes to Save on Resume', async (t) => {
   const clockBefore = clock;
   t.after(() => void (clock = clockBefore));

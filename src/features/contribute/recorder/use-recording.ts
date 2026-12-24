@@ -43,8 +43,8 @@ export function useRecording(consentVersion: number): RecordingState {
     console.error('The fixes kept by the app could not be imported.', error);
   }, []);
 
-  const { current, fixes, kept, currentRef, fixesRef, keep, hold, setFixList, forget } =
-    useRecordingInHand(reportStore);
+  const inHand = useRecordingInHand(reportStore);
+  const { current, fixes, kept, currentRef, fixesRef, keep, hold, setFixList, forget } = inHand;
 
   const { writeFixes, writeAllFixes, failedFixWrites, resetFixWrites, noteFailedWrites } =
     useRecordingFixWrites(currentRef, keep, reportStore);
@@ -115,10 +115,7 @@ export function useRecording(consentVersion: number): RecordingState {
 
   const { limitStage, finish, finishAtLastFix } = useRecordingEnd({
     phase,
-    current,
-    fixes,
-    currentRef,
-    keep,
+    inHand,
     takeFixes,
     finishNatively,
     failedFixWrites,

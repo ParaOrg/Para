@@ -1,4 +1,4 @@
-import type { GapReason } from '@/features/routes/model/ride-recording';
+import type { Fix, GapReason } from '@/features/routes/model/ride-recording';
 
 import { OTHER_MODE, currentMode, type Mode } from './recording-rules';
 import type { Phase, RecordingDetails } from './recording-state';
@@ -31,20 +31,21 @@ export function newRecording(id: string, startedAt: number, consentVersion: numb
 /**
  * The recording stopped at `at`, carrying the fix writes the phone could not keep. Never stopped
  * past the ride's limit: one stopped later (the page or the app's notification slept through it)
- * ends at the limit, with what it held by then.
+ * ends at the limit, with what it held by then as its `fixes` show it.
  */
 export function stoppedRecording(
   recording: Recording,
   at: number,
   failedFixWrites: number,
+  fixes: readonly Fix[],
 ): Recording {
-  const limitAt = rideLimitAt(recording.startedAt);
-  return {
-    ...(at > limitAt ? withinRideLimit(recording) : recording),
+  const stopped: Recording = {
+    ...recording,
     status: 'stopped',
-    stoppedAt: Math.min(at, limitAt),
+    stoppedAt: Math.min(at, rideLimitAt(recording.startedAt)),
     ...(failedFixWrites > 0 && { failedFixWrites }),
   };
+  return withinRideLimit(stopped, fixes);
 }
 
 /**

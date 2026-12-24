@@ -1,3 +1,5 @@
+import type { Fix } from '@/features/routes/model/ride-recording';
+
 import { UPLOAD_LIMITS } from './recording-limits';
 import type { Recording } from '../storage/recording-schema';
 
@@ -35,17 +37,37 @@ export function rideLimitStage(startedAt: number, now: number): RideLimitStage {
 export const isStoppedAtLimit = ({ startedAt, stoppedAt }: Recording): boolean =>
   stoppedAt === rideLimitAt(startedAt);
 
+/** The longest silence between two fixes that still shows a ride went on through it. */
+const MAX_SILENCE_MS = 5 * 60_000;
+
 /**
- * What the recording holds up to its limit: a switch, a flag or a gap logged after it (a page that
- * slept through it wakes late) is past the end of the ride. Unchanged when there is none.
+ * Whether the fixes show the ride ran to its limit: one after another from its start to its limit,
+ * with no long silence. Its start, its switches and its flags are timed by the phone's own clock,
+ * which may be hours slow and be put right in the middle of a ride: they then look past the limit
+ * and are not. A clock put right leaves a hole of those hours in the fixes, or a first fix hours
+ * after the start, and so does a ride the phone lost for a while: neither shows it.
  */
-export function withinRideLimit(recording: Recording): Recording {
+function isShownToReachLimit(startedAt: number, fixes: readonly Fix[]): boolean {
+  const limitAt = rideLimitAt(startedAt);
+  let last = startedAt;
+  for (const { time } of fixes) {
+    if (Math.abs(time - last) > MAX_SILENCE_MS) return false;
+    if (time >= limitAt) return true;
+    last = time;
+  }
+  return limitAt - last <= MAX_SILENCE_MS;
+}
+
+/**
+ * What a recording stopped at its limit holds up to it: a switch, a flag or a gap logged after it
+ * (a page that slept through it wakes late) is past the end of the ride. Unchanged when its fixes
+ * do not show it ran that long: what only looks late stays.
+ */
+export function withinRideLimit(recording: Recording, fixes: readonly Fix[]): Recording {
+  if (!isStoppedAtLimit(recording) || !isShownToReachLimit(recording.startedAt, fixes)) {
+    return recording;
+  }
   const limitAt = rideLimitAt(recording.startedAt);
-  const isPast =
-    recording.modes.some(({ time }) => time > limitAt) ||
-    recording.marks?.some(({ time }) => time > limitAt) ||
-    recording.gaps.some(({ to }) => to > limitAt);
-  if (!isPast) return recording;
   return {
     ...recording,
     modes: recording.modes.filter(({ time }) => time <= limitAt),
@@ -54,4 +76,11 @@ export function withinRideLimit(recording: Recording): Recording {
       .filter(({ from }) => from < limitAt)
       .map((gap) => ({ ...gap, to: Math.min(gap.to, limitAt) })),
   };
+}
+
+/** The fixes that belong to a recording: all of them, less those past the limit it was stopped at. */
+export function fixesWithinRideLimit(recording: Recording, fixes: readonly Fix[]): Fix[] {
+  const isCut = isStoppedAtLimit(recording) && isShownToReachLimit(recording.startedAt, fixes);
+  const limitAt = rideLimitAt(recording.startedAt);
+  return fixes.filter(({ time }) => !isCut || time <= limitAt);
 }

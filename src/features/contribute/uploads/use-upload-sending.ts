@@ -70,7 +70,7 @@ export function useUploadSending({
     inFlight.current.add(recording.id);
     setStatus(recording.id, { state: 'uploading' });
     try {
-      const fixes = await fixesToSend(recording.id);
+      const fixes = await fixesToSend(recording);
       if (!fixes) return;
       // Not fetched (offline before the worker kept them): the catch takes it as no signal.
       const [{ packRecording }, { uploadContribution }] = await Promise.all([

@@ -5,7 +5,7 @@ import { retryingImport } from '@/shared/utils/retrying-import';
 
 import type { RecordingTrail } from './recording-trail';
 import { historyKeys } from '../history/history-keys';
-import { fixOfRow } from '../recorder/recording-fixes';
+import { fixesOfRide } from '../recorder/recording-fixes';
 import { trailOf } from '../recorder/recording-rules';
 import type { Recording } from '../storage/recording-schema';
 import { loadFixes } from '../storage/recording-store';
@@ -24,7 +24,7 @@ async function fetchRideTrail(
 ): Promise<RecordingTrail | null> {
   try {
     if (saved) {
-      const fixes = (await loadFixes(saved.id)).map(fixOfRow);
+      const fixes = fixesOfRide(saved, await loadFixes(saved.id));
       return trailOf(keptFixes(fixes), saved.modes, saved.marks ?? []);
     }
     const { fetchRideLine } = await loadRideLine();
