@@ -1,6 +1,6 @@
 # 02: The switches on the route card, and the library
 
-Status: claimed
+Status: resolved
 Type: task
 Blocked by: 01
 
@@ -28,3 +28,16 @@ Read `../spec.md` first. Design: frames 7a (`5485:10213`), 7b (`5485:10315`), 7c
 ## Done
 
 Stories, unit checks and a browser suite for the switches, the draft and the library. No studio code on the public or contributor page. `npm run check` passes.
+
+## Answer
+
+The card's switches, the library and its signboard pages are in `src/features/studio/signboards/`; reading and writing are in `src/features/studio/data/`. ADR 0022 records the decision. Without the tables the studio works as it did.
+
+Where the frames were silent:
+
+- A signboard is offered, and its hotspots picked, by place: every hotspot people call by one name counts as one.
+- The list puts first the signboards most routes show, then goes by name.
+- From the library, a board is switched on for the open way on its own page.
+- Edit route's upload goes once the library is in place: a picture is added to the library first.
+- On a phone the library covers the screen, and Back goes one step.
+- Pointing at a row never moves the map, so a board whose hotspot is out of view is not seen.

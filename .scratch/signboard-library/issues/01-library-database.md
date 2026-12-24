@@ -1,6 +1,6 @@
 # 01: The library's tables, and the old signboards in them
 
-Status: claimed
+Status: resolved
 Type: task
 Blocked by: none
 
@@ -14,3 +14,9 @@ Read `../spec.md` first.
 - Checks in `supabase/verify/run.sh`, on Postgres 17: who can read and write, the same picture refused twice, and undo leaves the database as it was.
 
 Not applied to the live database.
+
+## Answer
+
+Migration `20261224100000_signboard_library.sql` adds `signboard` and `signboard_stop`, and the function `save_signboard`, which writes a signboard and its hotspots together. One file name belongs to one signboard, and one picture (its fingerprint) to one signboard. A second migration, data only, `supabase/apply/20261224110000_old_signboards_apply.sql`, brings in the 23 pictures of the 39 published files. A hotspot is matched where its name, or the name people call it by, is in the board's words: 72 rows; five signboards have none. Run twice, it changes nothing the second time, and no route is touched. The verify suite covers who can read and write, the same picture refused twice, and undo.
+
+Not applied to the live database: the owner runs both, in that order. `.github/workflows/backup.yml` names its tables, so the two new ones join it once they exist.
