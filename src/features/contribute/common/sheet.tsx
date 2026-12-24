@@ -104,7 +104,8 @@ function useTapOutside(ref: RefObject<HTMLElement | null>, onTap: () => void): v
     const listensFrom = performance.now() + DOUBLE_TAP_MS;
     const handleClick = (event: MouseEvent) => {
       if (event.timeStamp < listensFrom) return;
-      if (event.target instanceof Node && ref.current?.contains(event.target)) return;
+      // The path the tap took, not where its target is now: Clear is gone once it is pressed.
+      if (ref.current && event.composedPath().includes(ref.current)) return;
       latest.current();
     };
     window.addEventListener('click', handleClick);

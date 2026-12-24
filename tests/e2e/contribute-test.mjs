@@ -1438,6 +1438,23 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
     `${await namesRow.innerText()} / ${await focusName()}`,
   );
   await namesRow.click();
+  // Past the moment in which a sheet ignores taps, as the one that opened it.
+  await page.waitForTimeout(400);
+  for (const press of ['click', 'tap']) {
+    await namesSheet.getByLabel('End point name').fill('Wrong');
+    // Its own Clear: the start's stands above it.
+    await namesSheet.getByRole('button', { name: 'Clear' }).last()[press]();
+    await page.waitForTimeout(100);
+    check(
+      `Clear, a ${press}, empties its name and leaves the sheet open, focus on the field`,
+      (await namesSheet.count()) === 1 &&
+        (await namesSheet.getByLabel('End point name').inputValue()) === '' &&
+        (await namesSheet.getByLabel('Start point name').inputValue()) === 'Tala' &&
+        (await namesSheet
+          .getByLabel('End point name')
+          .evaluate((field) => field === document.activeElement)),
+    );
+  }
   await namesSheet.getByLabel('End point name').fill('Cubao');
   await namesSheet.getByRole('button', { name: 'Done' }).click();
   await namesSheet.waitFor({ state: 'detached' });
