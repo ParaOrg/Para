@@ -58,6 +58,7 @@ const marksOf = (line, { likely = null, ...given } = {}) =>
       isReversed: false,
       isEdit: false,
       isWhole: true,
+      isLoop: false,
       ...given,
     }),
     likely,

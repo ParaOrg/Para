@@ -1,5 +1,5 @@
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import type { DirectionRow, RouteRow } from '@/features/routes/model/routes';
+import { isClosedLine, type DirectionRow, type RouteRow } from '@/features/routes/model/routes';
 import { drawnFromTheEnd } from '@/features/routes/model/timeline';
 import { haversine, type LngLat } from '@/shared/utils/geo';
 
@@ -58,7 +58,20 @@ interface LineEndsInput {
   isEdit: boolean;
   /** The line was laid out whole (useRouteStarts): its last point is where it ends. */
   isWhole: boolean;
+  /** The line is an ikot's (isIkotLine): it goes round, and has no end to reach. */
+  isLoop: boolean;
 }
+
+/**
+ * Whether the line is an ikot's: what its route is, once there is one, as a route is made an ikot
+ * or not and stays so (0021). A new line is one while it closes, until the editor ticks or
+ * unticks it.
+ */
+export const isIkotLine = (
+  route: RouteRow | null,
+  picked: boolean | null,
+  line: readonly LngLat[],
+): boolean => (route ? route.isLoop === true : (picked ?? isClosedLine(line)));
 
 const isNear = (box: HotspotRow | undefined, at: LngLat | undefined): boolean =>
   !!box && !!at && haversine(box.point.coordinates, at) <= AT_PLACE_M;
@@ -75,6 +88,7 @@ export function lineEnds({
   isReversed,
   isEdit,
   isWhole,
+  isLoop,
 }: LineEndsInput): LineEnds {
   const boxOf = (id: string | null) => (id ? hotspots.find((s) => s.id === id) : undefined);
   const own = route && {
@@ -96,6 +110,7 @@ export function lineEnds({
   // end and never turns the line round.
   const [ownStart, ownEnd] = [boxOf(own?.start ?? null), boxOf(own?.end ?? null)];
   const isBackward =
+    !isLoop &&
     !!first &&
     !!last &&
     !isSamePoint(first, last) &&
@@ -115,7 +130,7 @@ export function lineEnds({
       isSettled: !!startId && (isStartChosen || isNear(start.box, startAt)),
     },
     end: { ...end, isChosen: isEndChosen, isSettled: !!endId && (isEndChosen || isEndNear) },
-    isEndReached: !!endAt && (isEdit || isWhole || !!picked.end || isEndNear),
+    isEndReached: !isLoop && !!endAt && (isEdit || isWhole || !!picked.end || isEndNear),
     isFromTail: isWayBack,
     isBackward,
   };

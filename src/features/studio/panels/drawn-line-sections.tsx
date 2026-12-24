@@ -50,8 +50,7 @@ export function DrawnLineSections({
 }: DrawnLineSectionsProps) {
   const { ends, isLoop, parent, routeLocked } = panel;
   const { controlPoints, segments, select, toggleSelect } = draw;
-  const isBackward = !isLoop && ends.isBackward;
-  const isEndReached = !isLoop && ends.isEndReached;
+  const { isBackward, isEndReached } = ends;
   const points = useMemo(
     () => pointFacts(controlPoints, segments, { isBackward, isEndReached }),
     [controlPoints, segments, isBackward, isEndReached],

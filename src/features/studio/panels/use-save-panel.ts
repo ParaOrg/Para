@@ -1,13 +1,9 @@
 import { useState } from 'react';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
-import {
-  isClosedLine,
-  type RouteRow,
-  type TransportMode,
-  type DirectionRow,
-} from '@/features/routes/model/routes';
+import type { RouteRow, TransportMode, DirectionRow } from '@/features/routes/model/routes';
 
+import { isIkotLine } from './line-ends';
 import { returnTripNotes } from './return-trip-notes';
 import { loopSaveRefusal, saveRefusal } from './save-checks';
 import type { SaveIntent } from './save-intent';
@@ -17,7 +13,8 @@ import { useSaveFacts } from './use-save-facts';
 import type { Drawing } from '../drawing/use-drawing';
 
 export interface UseSavePanelOptions {
-  draw: LineWithEnds & Pick<Drawing, 'line' | 'segments' | 'borrow' | 'metres' | 'cancel'>;
+  draw: LineWithEnds &
+    Pick<Drawing, 'line' | 'segments' | 'borrow' | 'metres' | 'cancel' | 'pickedLoop' | 'pickLoop'>;
   /** The direction being edited, when this is an edit rather than a new save. */
   existing: DirectionRow | null;
   /** The parent route, when adding another direction to a route that exists. */
@@ -64,6 +61,7 @@ export function useSavePanel({
   onPlaceSaved,
 }: UseSavePanelOptions) {
   const parent = existing?.route ?? route;
+  const isLoop = isIkotLine(parent, draw.pickedLoop, draw.line);
   const ends = useSaveEnds({
     draw,
     savedHotspots,
@@ -71,6 +69,7 @@ export function useSavePanel({
     parent,
     isReversed: existing?.reversed ?? slotReversed ?? false,
     isWhole,
+    isLoop,
     directions,
     onPlaceSaved,
   });
@@ -81,10 +80,6 @@ export function useSavePanel({
   // Kept as the route has it: the form no longer asks for one.
   const fareNote = parent?.fareNote ?? '';
   const [via, setVia] = useState(parent?.via ?? '');
-  // An ikot is made one or not and stays so (0021): an edit, a return trip or a retried save keeps
-  // what the route is. A new line is ticked while it closes, until the editor ticks or unticks it.
-  const [pickedLoop, setIsLoop] = useState<boolean | null>(null);
-  const isLoop = parent ? parent.isLoop === true : (pickedLoop ?? isClosedLine(draw.line));
 
   // What this line is, as the panel and the save see it.
   const facts = useSaveFacts({
@@ -165,7 +160,7 @@ export function useSavePanel({
     via,
     setVia,
     isLoop,
-    setIsLoop,
+    setIsLoop: draw.pickLoop,
     facts,
     loop,
     busy,

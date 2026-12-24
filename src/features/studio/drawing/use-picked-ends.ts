@@ -9,14 +9,17 @@ export interface PickedEnds {
 const NONE: PickedEnds = { start: null, end: null };
 
 /**
- * The places picked by hand for where the line starts and ends. They belong to the drawing, not to
- * the form that asks for them: Reverse changes them over with the line, its Undo changes them
- * back, and the marks on the map are named for them. Kept as the line first ran, and read through
- * whether it is turned round (`isTurned`), which is all the history has to hold.
+ * What is picked by hand of the line's ends: the places it starts and ends at, or that it is an
+ * ikot and has none. It belongs to the drawing, not to the form that asks for it: the marks on the
+ * map go by it, Reverse changes the places over with the line, and its Undo changes them back.
+ * They are kept as the line first ran, and read through whether it is turned round, which is all
+ * the history has to hold.
  */
 export function usePickedEnds(turnedRef: RefObject<boolean>) {
   const [picked, setPicked] = useState<PickedEnds>(NONE);
   const [isTurned, setTurned] = useState(false);
+  /** Whether the editor ticked or unticked the ikot; null while they have not touched it. */
+  const [pickedLoop, setPickedLoop] = useState<boolean | null>(null);
 
   const setIsTurned = useCallback(
     (next: boolean) => {
@@ -37,9 +40,19 @@ export function usePickedEnds(turnedRef: RefObject<boolean>) {
   /** A drawing begun afresh: nothing picked, nothing turned. */
   const clearEnds = useCallback(() => {
     setPicked(NONE);
+    setPickedLoop(null);
     setIsTurned(false);
   }, [setIsTurned]);
 
   const pickedEnds: PickedEnds = isTurned ? { start: picked.end, end: picked.start } : picked;
-  return { pickedEnds, isTurned, pickEnd, setIsTurned, clearEnds };
+  return {
+    pickedEnds,
+    pickEnd,
+    pickedLoop,
+    pickLoop: setPickedLoop,
+    /** Turned round by Reverse since it began, so its end is where its start was. */
+    isTurned,
+    setIsTurned,
+    clearEnds,
+  };
 }

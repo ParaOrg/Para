@@ -7,7 +7,7 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { endMarks, type EndMarkPlace } from './end-marks';
-import { lineEnds } from './line-ends';
+import { isIkotLine, lineEnds } from './line-ends';
 import { groupPlaces } from './places';
 import type { RouteStarts } from './use-route-starts';
 import type { SaveTarget } from './use-save-target';
@@ -63,16 +63,18 @@ function LineOnMap({
 }: DrawingOnMapProps & { map: MapLibreMap }) {
   const { controlPoints, segments, pickedEnds } = draw;
   const places = useMemo(() => groupPlaces(hotspots), [hotspots]);
+  const route = editing?.route ?? parentRoute;
   const ends = lineEnds({
     places,
     hotspots,
     directions,
     line: controlPoints,
     picked: pickedEnds,
-    route: editing?.route ?? parentRoute,
+    route,
     isReversed: editing?.reversed ?? slotReversed ?? false,
     isEdit: editing !== null,
     isWhole: starts.isWhole,
+    isLoop: isIkotLine(route, draw.pickedLoop, draw.line),
   });
   const { start, end } = endMarks(ends, starts.osm.likelyEnds);
   const { isBackward, isEndReached } = ends;

@@ -68,12 +68,13 @@ function drawing(segments: Segment[]): Drawing {
   return sampleDrawing({ controlPoints, line: controlPoints, segments, metres: 640 });
 }
 
-/** The panel over a drawing that keeps the ends picked in it, as the real one does. */
+/** The panel over a drawing that keeps the ends and the ikot tick picked in it, as the real one does. */
 function PanelOverDrawing({ draw, ...props }: ComponentProps<typeof SavePanel>) {
   const [pickedEnds, setPickedEnds] = useState<PickedEnds>({ start: null, end: null });
   const pickEnd = (end: 'start' | 'end', id: string) =>
     setPickedEnds((was) => ({ ...was, [end]: id }));
-  return <SavePanel {...props} draw={{ ...draw, pickedEnds, pickEnd }} />;
+  const [pickedLoop, pickLoop] = useState<boolean | null>(null);
+  return <SavePanel {...props} draw={{ ...draw, pickedEnds, pickEnd, pickedLoop, pickLoop }} />;
 }
 
 const routed = (streets?: Segment['streets']): Segment => ({

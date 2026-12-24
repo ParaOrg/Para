@@ -27,6 +27,8 @@ interface UseSaveEndsOptions {
   isReversed: boolean;
   /** The line was laid out whole (useRouteStarts). */
   isWhole: boolean;
+  /** The line is an ikot's, which has no ends to pick. */
+  isLoop: boolean;
   directions: DirectionRow[];
   /** Hears of a place made from the pickers, so the map's own list is read again. */
   onPlaceSaved?: () => void;
@@ -50,6 +52,7 @@ export function useSaveEnds({
   parent,
   isReversed,
   isWhole,
+  isLoop,
   directions,
   onPlaceSaved,
 }: UseSaveEndsOptions) {
@@ -74,6 +77,7 @@ export function useSaveEnds({
     isReversed,
     isEdit: existing !== null,
     isWhole,
+    isLoop,
   });
 
   /** An end with what its picker shows: the picked box's line, a terminal's own when several. */

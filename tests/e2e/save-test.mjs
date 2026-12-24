@@ -656,6 +656,21 @@ check(
   (await page.getByTestId('save-head').inputValue()) !== '' &&
     (await page.getByTestId('save-tail').inputValue()) !== '',
 );
+{
+  const endMark = page.locator('[data-testid="drawing-end"][data-end="end"]');
+  const tick = page.getByTestId('save-loop-toggle');
+  const asRoute = await endMark.count();
+  await tick.check();
+  await page.waitForTimeout(200);
+  const asIkot = await endMark.count();
+  await tick.uncheck();
+  await page.waitForTimeout(200);
+  check(
+    'ticked as an ikot the line has no B on the map, and unticked it has one again',
+    asRoute === 1 && asIkot === 0 && (await endMark.count()) === 1,
+    `${asRoute}, ${asIkot}, ${await endMark.count()}`,
+  );
+}
 let n = log.length;
 await saveButton().click();
 await drafted();

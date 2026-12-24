@@ -81,6 +81,8 @@ export function sampleDrawing(state: Partial<Drawing> = {}): Drawing {
     setStretches: fn(() => Promise.resolve()),
     reverse: fn(),
     pickedEnds: { start: null, end: null },
+    pickedLoop: null,
+    pickLoop: fn(),
     isTurned: false,
     pickEnd: fn(),
     lit: createLitPoint(),

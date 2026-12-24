@@ -158,7 +158,7 @@ export function useDrawing(
   const gaps = useGapResolver(drawRefs, setSegments);
   const { writeSegments, resolveGaps, isStandIn, markStandIn, settled, resumeWaiting } = gaps;
 
-  const { pickedEnds, isTurned, pickEnd, setIsTurned, clearEnds } = usePickedEnds(turnedRef);
+  const { setIsTurned, clearEnds, ...ends } = usePickedEnds(turnedRef);
 
   /** Snap (false) or Draw (true) for the stretches to come; either leaves Move. */
   const setFreehand = useCallback((isStraight: boolean) => {
@@ -651,11 +651,8 @@ export function useDrawing(
     setStretches,
     /** The line turned round, its ends' places with it (use-line-turns.ts). */
     reverse,
-    /** The boxes picked by hand for where the line starts and ends, and picking one. */
-    pickedEnds,
-    /** Turned round by Reverse since it began, so its end is where its start was. */
-    isTurned,
-    pickEnd,
+    /** What is picked by hand of the line's ends, and picking it (use-picked-ends.ts). */
+    ...ends,
     lit,
     isByHandShown,
     setIsByHandShown,

@@ -5,7 +5,7 @@
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/line-ends-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lineEnds } from '../../src/features/studio/panels/line-ends.ts';
+import { isIkotLine, lineEnds } from '../../src/features/studio/panels/line-ends.ts';
 import { groupPlaces } from '../../src/features/studio/panels/places.ts';
 
 /** A terminal at [lng, 14.7]: sample data, shaped like the hotspot rows. */
@@ -35,6 +35,7 @@ const endsOf = (line, given = {}) =>
     isReversed: false,
     isEdit: false,
     isWhole: false,
+    isLoop: false,
     ...given,
   });
 
@@ -117,6 +118,29 @@ test('no end is guessed for a route that already has its own', () => {
   const ends = endsOf(line, { route: ROUTE, isEdit: true, places: unread, directions: unread });
   assert.deepEqual([ends.start.box, ends.end.box], [TALA, FAIRVIEW]);
   assert.equal(ends.isFromTail, false);
+});
+
+test('an ikot goes round: no end to reach, and never read backwards', () => {
+  const line = [at(121.099), at(121.05), at(121.001)];
+  // Near a place, picked, laid out whole, or saved: each makes any other line's last point B.
+  for (const given of [
+    {},
+    { picked: { start: null, end: FAIRVIEW.id } },
+    { isWhole: true },
+    { route: ROUTE, isEdit: true },
+  ]) {
+    const ends = endsOf(line, { ...given, isLoop: true });
+    assert.deepEqual([ends.isEndReached, ends.isBackward], [false, false]);
+  }
+});
+
+test('a new line is an ikot while it closes, until it is ticked or unticked; a saved one stays', () => {
+  const open = [at(121.0), at(121.1)];
+  const closed = [...open, [121.05, 14.71], at(121.0)];
+  assert.deepEqual([isIkotLine(null, null, open), isIkotLine(null, null, closed)], [false, true]);
+  assert.deepEqual([isIkotLine(null, true, open), isIkotLine(null, false, closed)], [true, false]);
+  assert.equal(isIkotLine({ ...ROUTE, isLoop: true }, null, open), true);
+  assert.equal(isIkotLine(ROUTE, true, closed), false);
 });
 
 test('picking another place renames an end and never turns the line round', () => {
