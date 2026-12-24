@@ -1,17 +1,12 @@
 import type { MapLibreMap, MapMouseEvent } from 'maplibre-gl';
 
+import { MAP_PAINT } from '@/design-system/foundation/map-colours';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { CLICK_AFTER_MS, DRAG_PX, grab, letGo, type DrawContext } from './draw-context';
 import { isPastDrag } from './draw-gestures';
-import {
-  EMPTY,
-  HANDLE_ARM_WIDTH,
-  HANDLE_DOT_LAYER,
-  POINT_LAYER,
-  ROUTE_COLOUR,
-  isGeoJSON,
-} from './draw-layers';
+import { EMPTY, HANDLE_ARM_WIDTH, HANDLE_DOT_LAYER, isGeoJSON } from './draw-layers';
+import { POINT_LAYER } from './draw-point-layers';
 import { isBoxPress, isToggleKey, pointsInBox } from './selection';
 
 /**
@@ -19,12 +14,14 @@ import { isBoxPress, isToggleKey, pointsInBox } from './selection';
  * as in Figma, and every point inside it when let go joins the selection (selection.ts). With
  * Shift alone a press on a point drags the point instead (draw-mouse.ts). A press let go without
  * a drag is a click, which adds the point under it or takes it out (map-click.ts). The box is
- * drawn in the line's colour, thin, as the handles' arms are, over a faint fill. A mouse's: a
+ * dashed in the brand's violet, as what is picked is, never in the line's own blue. A mouse's: a
  * finger has the point bar.
  */
 
 /** The box's source; its two layers, the fill and the edge, are named after it. */
 export const SELECT_BOX_SRC = 'draw-select-box';
+
+const BOX_COLOUR = MAP_PAINT['Paint/draw-select-box'];
 
 /** Its source and layers, on top of the drawing, the first time a drawing listens for it. */
 function addBoxLayers(map: MapLibreMap): void {
@@ -34,13 +31,17 @@ function addBoxLayers(map: MapLibreMap): void {
     id: `${SELECT_BOX_SRC}-fill`,
     type: 'fill',
     source: SELECT_BOX_SRC,
-    paint: { 'fill-color': ROUTE_COLOUR, 'fill-opacity': 0.08 },
+    paint: { 'fill-color': BOX_COLOUR, 'fill-opacity': 0.08 },
   });
   map.addLayer({
     id: `${SELECT_BOX_SRC}-edge`,
     type: 'line',
     source: SELECT_BOX_SRC,
-    paint: { 'line-color': ROUTE_COLOUR, 'line-width': HANDLE_ARM_WIDTH },
+    paint: {
+      'line-color': BOX_COLOUR,
+      'line-width': HANDLE_ARM_WIDTH,
+      'line-dasharray': [4, 2.5],
+    },
   });
 }
 

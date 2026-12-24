@@ -3,7 +3,7 @@ import type { ReactNode, Ref } from 'react';
 import type { SheetHeight } from '@/shared/ui/bottom-sheet';
 
 import { rideFactsOf } from './ride-facts-of';
-import { TimelineRouteDetailCard } from './timeline-route-detail-card';
+import { TimelineRouteDetailCard, type TripSheet } from './timeline-route-detail-card';
 import { fareFor, pickedFareFor, publishedSignboard, tripFacts } from './trip-facts';
 import { useFareKind } from './use-fare-kind';
 import { switchWord } from '../model/departures';
@@ -17,9 +17,8 @@ import type { TripTimeline } from '../model/trip-timeline';
 
 /**
  * The chosen direction as Figma's trip card (TimelineRouteDetailCard), from the map file (tripFacts):
- * its ends and via, the ride's length and pesos, the hintuans on the way, and the colour it opened
- * in (useTripLivery), kept as it turns round. A picked hintuan's pill prices the ride to there. The
- * studio's editor facts sit at the foot (`extras`). The address does not follow the card.
+ * its ends and via, the ride's length and pesos, its stations' entrances and the hintuans on the way.
+ * A picked hintuan's pill prices the ride to there. The address does not follow the card.
  */
 export function TripCard({
   direction,
@@ -33,6 +32,7 @@ export function TripCard({
   pickedCode,
   start = null,
   startCode = null,
+  boardAt,
   onSetStart,
   onRemoveStart,
   onPick,
@@ -43,9 +43,9 @@ export function TripCard({
   onOtherRoute,
   signboardUrl = publishedSignboard,
   extras,
-  walk = null,
   onDrawOtherWay,
   onClose,
+  sheet,
 }: {
   direction: Direction;
   directions: readonly Direction[];
@@ -55,8 +55,9 @@ export function TripCard({
   /** The colour it opened in, kept through SWITCH; its line wears it too. */
   livery: Livery;
   onSwitch: (sibling: Direction) => void;
-  /** Escape and a pull down from Low (TimelineRouteDetailCard's). */
+  /** Escape, and a pull down where the sheet closes on one (TimelineRouteDetailCard's). */
   onClose: () => void;
+  sheet?: TripSheet;
   /** The hintuan picked on the timeline (useRideTo), the ride's end, and how far the ride between the picks runs, when the line reaches them. */
   picked: string | null;
   pickedMetres: number | undefined;
@@ -66,6 +67,7 @@ export function TripCard({
   start?: string | null;
   /** On a train, the start station's sign code (useRideTo's `startCode`); else null. */
   startCode?: string | null;
+  boardAt?: string | null; // Where the commuter boards, opened from Routes near (useFromYou's place).
   /** Set as start, under the picked hintuan's row (useRideTo's `setStart`). */
   onSetStart?: () => void;
   /** × Remove as start, under the start's row (useRideTo's `removeStart`). */
@@ -85,14 +87,11 @@ export function TripCard({
   signboardUrl?: (name: string) => string;
   /** At the foot, the studio's alone: its facts and its Edit, Extend and Delete. */
   extras?: ReactNode;
-  /** The walk from the ride's end to the landmark "Go here" was for (ticket 07), or null. */
-  walk?: string | null;
   /** The studio's: with the other way not drawn, SWITCH starts drawing it, not resting disabled. */
   onDrawOtherWay?: () => void;
 }) {
   const trip = tripFacts(direction, directions, timeline);
   const { isLoop: loop, from, to, line, sibling, metres } = trip;
-  const ride = rideFactsOf(direction, metres, timeline.between.length);
   const canDrawOtherWay = trip.isOtherWayUndrawn && !!onDrawOtherWay;
   const [fareKind, setFareKind] = useFareKind();
   const others = onOtherRoute ? otherRoutesFrom(directions, direction, hotspots) : [];
@@ -134,10 +133,11 @@ export function TripCard({
         else if (canDrawOtherWay) onDrawOtherWay?.();
       }}
       onClose={onClose}
-      ride={ride}
+      sheet={sheet}
+      ride={rideFactsOf(direction, metres, timeline.between.length)}
       signboards={(direction.signboards ?? []).map(signboardUrl)}
       note={LINE_NOTES[direction.route?.routeCode ?? '']}
-      walk={walk}
+      entrancesOf={extras ? undefined : { trip: direction, hotspots, boardAt }} // No signs on its map.
       otherRoutes={others.map((v) => ({ id: v.id, ...directionRowParts(v) }))}
       onOtherRoute={(id) => {
         const v = others.find((o) => o.id === id);

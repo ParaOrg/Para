@@ -41,8 +41,10 @@ interface PlaygroundToolsProps {
   isChoosing: boolean;
   isNewMenuOpen: boolean;
   onNewMenuOpenChange: (isOpen: boolean) => void;
-  /** Done on the toolbar; absent while the route's form stands beside the map, whose Save is Done. */
-  onDone?: () => void;
+  /** The drawing's form stands beside the map. */
+  isBeside: boolean;
+  /** Done on the strip, where there is no form beside the map yet: it opens the form. */
+  onDone: () => void;
 }
 
 /**
@@ -64,6 +66,7 @@ export function PlaygroundTools({
   isChoosing,
   isNewMenuOpen,
   onNewMenuOpenChange,
+  isBeside,
   onDone,
   onOpenDraft,
 }: PlaygroundToolsProps) {
@@ -84,8 +87,8 @@ export function PlaygroundTools({
         />
       )}
 
-      {contribution.start && (
-        <ContributionHint start={contribution.start} onForget={contribution.forget} />
+      {contribution.source && (
+        <ContributionHint source={contribution.source} onForget={contribution.forget} />
       )}
 
       <OsmRouteStartTools
@@ -101,8 +104,15 @@ export function PlaygroundTools({
       {draw.drawing ? (
         <DrawToolbar
           draw={draw}
-          onDone={onDone}
-          keys={isPlayground && !isCovered && !isSaving && !isAccountDialogOpen}
+          onDone={isBeside ? (draw.area ? undefined : draw.finish) : onDone}
+          isBeside={isBeside}
+          keys={
+            isPlayground &&
+            !isCovered &&
+            // A form out of the way for an entry point's tap leaves the map its keys.
+            (!isSaving || draw.entryPoints.isPlacing) &&
+            !isAccountDialogOpen
+          }
           ends={extendEnds}
         />
       ) : isChoosing ? null : (

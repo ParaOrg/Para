@@ -45,6 +45,7 @@
 // The router is the public OSRM demo (about one request a second, shared), so
 // after every gesture the script waits for "snapping…" to clear and then 1.5 s.
 import { chromium } from 'playwright';
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { BASE, harness, nodeFetch, waitForSource } from './lib/harness.mjs';
 import { drawing } from './lib/studio.mjs';
 
@@ -289,7 +290,7 @@ const newRoute = async () => {
   await page.getByTestId('draw-toolbar').waitFor({ timeout: 5000 });
 };
 const discard = async () => {
-  await page.getByRole('button', { name: /^Discard this/ }).click();
+  await discardDrawing(page);
   await page
     .getByRole('button', { name: 'New route, terminal or hintuan' })
     .waitFor({ timeout: 5000 });
@@ -638,7 +639,7 @@ const previewDash = await page.evaluate(() =>
   window.__map.getPaintProperty('draw-preview-line', 'line-dasharray'),
 );
 check(
-  'preview: dashed, the one dashed line in the drawing',
+  'preview: dotted, the one dotted line in the drawing',
   Array.isArray(previewDash),
   JSON.stringify(previewDash),
 );
@@ -1027,11 +1028,12 @@ await page.waitForTimeout(150);
 check('handles: Escape deselects it', !(await showsHandlesOf(1)));
 await page.mouse.click(box0.x + sx1, box0.y + sy1);
 await page.waitForTimeout(250);
-const [fx, fy] = await proj(E);
-await page.mouse.click(box0.x + fx + 60, box0.y + fy + 60);
+// Beside the point's card, which stands on the point: a click on the card is not one on the map.
+const card = await page.getByTestId('point-bar').boundingBox();
+await page.mouse.click(card.x > 80 ? card.x - 40 : card.x + card.width + 40, card.y + 20);
 await page.waitForTimeout(250);
-// With the point bar open, a click away only closes it, so that putting the bar away never adds a
-// point.
+// With the point's card open, a click away only closes it, so that putting the card away never adds
+// a point.
 check(
   'handles: a click elsewhere on the map deselects it, adding no point',
   !(await showsHandlesOf(1)) && (await cps()).length === 4,

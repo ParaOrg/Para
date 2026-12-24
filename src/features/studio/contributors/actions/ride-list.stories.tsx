@@ -15,7 +15,12 @@ const ride = (piece: number, lengthM: number) => ({
 const meta = {
   title: 'Features/Studio/RideList',
   component: RideList,
-  args: { rides: [ride(1, 6200), ride(3, 2400)], onUse: fn(), onHighlight: fn() },
+  args: {
+    rides: [ride(1, 6200), ride(3, 2400)],
+    isStarting: false,
+    onUse: fn(),
+    onHighlight: fn(),
+  },
   decorators: [
     (Story) => (
       <div className="w-96 bg-surface p-4 font-sn-pro text-sm text-content-secondary">
@@ -42,3 +47,6 @@ export const TwoRides: Story = {
 export const ThreeRides: Story = {
   args: { rides: [ride(1, 6200), ride(3, 2400), ride(5, 900)] },
 };
+
+/** One pressed, while the database is asked whether the upload may still be drawn from. */
+export const Starting: Story = { args: { isStarting: true } };

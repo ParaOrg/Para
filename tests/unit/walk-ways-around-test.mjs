@@ -1,11 +1,13 @@
 // The basemap's ways round a walk (walkWaysAround), read from a stand-in for the map's loaded
 // tiles: only the ways near the walk of the deepest zoom loaded at both ends, each with its tile,
-// and none while no zoom's tile at either end is loaded.
+// and none while no zoom's tile at either end is loaded. And whether all the tiles round it are in
+// (streetAnswerAround).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/walk-ways-around-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { streetAnswerAround } from '../../src/features/routes/map/street-walk-around.ts';
 import { walkWaysAround } from '../../src/features/routes/map/walk-ways-around.ts';
 
 // Two points about 150 m apart in Sampaloc, in z14 tile 13698/7519.
@@ -86,4 +88,48 @@ test('z15 loaded at one end only: the z14 tiles whole at both ends are read', ()
   const ways = walkWaysAround(mapOf([deepAtStart, shallow]), START, board);
   assert.equal(ways.length, 1);
   assert.deepEqual(ways[0].tile, { z: 14, x: 13698, y: 7519 });
+});
+
+test('a way through a tile not in yet: no answer till it is, and no search twice in the same tiles', () => {
+  // Both ends near the east edge of their tile, on two streets that meet only in the next one.
+  const [start, board] = [
+    [121.0028, 14.6085],
+    [121.0028, 14.61],
+  ];
+  const street = (lat, tile) =>
+    line(
+      [
+        [121.001, lat],
+        [121.005, lat],
+      ],
+      tile,
+    );
+  const east = { ...TILE, _x: 13699 };
+  const inFirst = [street(14.6085, TILE), street(14.61, TILE)];
+  const joined = line(
+    [
+      [121.0038, 14.6085],
+      [121.0038, 14.61],
+    ],
+    east,
+  );
+  const inNext = [street(14.6085, east), street(14.61, east), joined];
+  const part = streetAnswerAround(mapOf(inFirst), start, board, new Set());
+  assert.equal(part.walk.straightBecause, 'no-path');
+  assert.equal(part.isWhole, false);
+  const seen = new Set([part.tilesName]);
+  assert.equal(streetAnswerAround(mapOf(inFirst), start, board, seen), null);
+  const whole = streetAnswerAround(mapOf([...inFirst, ...inNext]), start, board, seen);
+  assert.equal(whole.walk.straightBecause, null);
+  assert.equal(whole.isWhole, true);
+});
+
+test('a tile in, but not round the walk, is no reason to look again', () => {
+  const street = line([START, BOARD]);
+  const farOff = line([[121.05, 14.6]], { ...TILE, _x: 13701 });
+  const { tilesName } = streetAnswerAround(mapOf([street]), START, BOARD, new Set());
+  assert.equal(
+    streetAnswerAround(mapOf([street, farOff]), START, BOARD, new Set([tilesName])),
+    null,
+  );
 });

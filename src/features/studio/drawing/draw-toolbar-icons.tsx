@@ -1,7 +1,7 @@
 import './draw-toolbar-icons.css';
 
 /**
- * The drawing toolbar's icons, from the owner's toolbar frame (4614:15351):
+ * The drawing screen's icons, from the owner's toolbar frame (4614:15351) and drawing screen:
  * Figma's own files, painted in currentColor through a mask
  * (draw-toolbar-icons.css), 20 across as the frame draws them. Draw's file
  * is drawn on a 24 grid where the others are on 20; the frame scales its
@@ -32,4 +32,19 @@ export function SnapIcon() {
 /** Draw's pencil: the stretch goes where the hand puts it. */
 export function DrawIcon() {
   return <span aria-hidden className="draw-icon draw-icon-draw size-5" />;
+}
+
+/** Reverse's two arrows: where the line starts and ends change over. */
+export function ReverseIcon() {
+  return <span aria-hidden className="draw-icon draw-icon-reverse size-5" />;
+}
+
+/** Delete's bin. */
+export function DeleteIcon() {
+  return <span aria-hidden className="draw-icon draw-icon-delete size-5" />;
+}
+
+/** A route's line between its two ends: the start from an OSM route. */
+export function OsmRouteIcon() {
+  return <span aria-hidden className="draw-icon draw-icon-osm-route size-5.5" />;
 }

@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 
 import { hotspotRefusal, type HotspotCheck } from './hotspot-checks';
+import { SaveCheckContext } from './save-check';
 import { NOT_PUBLISHED, type SaveIntent } from './save-intent';
 import { draftRefusal, saveHotspotDraft } from '../data/draft-save';
 import type { SaveHotspotInput } from '../data/hotspot-save-input';
@@ -12,6 +13,8 @@ interface UseHotspotSaveOptions {
   onDrafted?: (hotspotId: string) => void;
   /** Hears the hotspot a publish made published: the map has changed. */
   onPublished?: (hotspotId: string) => void;
+  /** The hotspot was published anew since the form opened: reads the map's own list again. */
+  onConflict?: () => Promise<void>;
 }
 
 /**
@@ -19,18 +22,23 @@ interface UseHotspotSaveOptions {
  * its approval in the same press; busy with what was asked while it runs, its error in the
  * panel's words.
  */
-export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions) {
+export function useHotspotSave({ onDrafted, onPublished, onConflict }: UseHotspotSaveOptions) {
   const [busy, setBusy] = useState<SaveIntent | null>(null);
   const [error, setError] = useState<string | null>(null);
   // A new hotspot's id for its draft, the same on every retry (useRouteSave's newRouteId).
   const newHotspotId = useRef<string | null>(null);
   const review = useReviewMutation();
+  const checkSave = useContext(SaveCheckContext);
 
-  /** Saves the form, `check` the refusal's view of it, `input` what is written, as `intent` asks. */
+  /**
+   * Saves the form, `check` the refusal's view of it, `input` what is written, as `intent` asks.
+   * `onStored` hears that the draft has the input, or may have: never after a refusal.
+   */
   async function save(
     check: HotspotCheck,
     input: Omit<SaveHotspotInput, 'hotspotId' | 'hotspots'>,
     intent: SaveIntent,
+    onStored: () => void,
   ) {
     setError(null);
     const refusal = hotspotRefusal(check);
@@ -40,13 +48,21 @@ export function useHotspotSave({ onDrafted, onPublished }: UseHotspotSaveOptions
     }
     setBusy(intent);
     try {
+      await checkSave?.();
       newHotspotId.current ??= crypto.randomUUID();
       const { result, hotspotId } = await saveHotspotDraft(
         { hotspotId: check.hotspotId, hotspots: check.hotspots, ...input },
         newHotspotId.current,
-      );
+      ).catch((err: unknown) => {
+        // The answer may be all that was lost, and the draft stored.
+        onStored();
+        throw err;
+      });
+      // Read again before the refusal lets go of the form: opened again, it shows what is published.
+      if (result.code === 'conflict') await onConflict?.();
       const refusal = draftRefusal(result);
       if (refusal) throw new Error(refusal);
+      onStored();
       // Publish is the draft save and then publish_draft at the revision it saved, in one press.
       if (intent === 'publish') {
         if (!result.draft) throw new Error(NOT_PUBLISHED);

@@ -1,7 +1,8 @@
 import type { MapLibreMap } from 'maplibre-gl';
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 
 import type { Hotspot } from '@/features/routes/model/hotspots';
+import type { SearchPlace } from '@/features/routes/model/place-search';
 import type { Direction } from '@/features/routes/model/routes';
 import type { StreetLoaders } from '@/features/routes/search/street-files';
 import { useAreaBoundary } from '@/features/routes/search/use-area-boundary';
@@ -79,9 +80,16 @@ export function StudioSearch({
   // match costs up to some 20 ms, while the workshop renders far more often than this changes.
   const searchable = useMemo(() => searchableHotspots(hotspots, drafts), [hotspots, drafts]);
 
+  // Stable while the drafts are: the search's rows memo keys on it (useSearchRows).
+  const noteOf = useCallback(
+    (place: SearchPlace) =>
+      place.hotspots.every((hotspot) => searchable.draftIds.has(hotspot.id)) ? 'Draft' : null,
+    [searchable.draftIds],
+  );
+
   const picks = useSearchPicks({ map, searchable, ...props });
   const area = useAreaBoundary({ map, onMark: picks.showMark, load: props.loadAreas });
-  const { spots, askStores, statusFor } = useStoreSpots(
+  const { spots, statusFor } = useStoreSpots(
     map,
     picks.showMark,
     props.loadStores,
@@ -93,8 +101,7 @@ export function StudioSearch({
     directionsAt: props.directionsAt,
     // Equal matches list nearest the map's centre: a chain's nearest branches first.
     whereNow: () => (map ? [map.getCenter().lng, map.getCenter().lat] : null),
-    noteOf: (place) =>
-      place.hotspots.every((hotspot) => searchable.draftIds.has(hotspot.id)) ? 'Draft' : null,
+    noteOf,
     loadLandmarks: props.loadLandmarks,
     areas: area.areas,
     spots,
@@ -119,7 +126,7 @@ export function StudioSearch({
       spots={{ ...spots, ...statusFor(search.query) }}
       picked={picks.picked}
       mark={picks.mark}
-      onFocus={askStores}
+      onFocus={search.ask}
       onSubjectChanged={isSignedIn ? props.onSubjectChanged : undefined}
     />
   );

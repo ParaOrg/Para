@@ -9,6 +9,7 @@ import { fakeSupabase } from './fixtures/fake-supabase.mjs';
 import { setSupabase } from '../../src/features/studio/data/supabase.ts';
 import {
   deleteDirectionDraft,
+  draftRefusal,
   saveHotspotDraft,
   saveRouteDraft,
   signboardsDraft,
@@ -413,8 +414,159 @@ test('saveHotspotDraft: a new hotspot gets its id and no base', async () => {
   assert.equal(call.payload.p_base_revision, null);
 });
 
+const entrance = (bound, lng) => ({ bound, point: { type: 'Point', coordinates: [lng, 14.7] } });
+/** The payload a save of `over` stores, on this approved row and, when there is one, this kept draft. */
+async function hotspotPayload(over, approvedRow = {}, keptPayload = null) {
+  const kept =
+    keptPayload && keptDraft(keptPayload, { kind: 'hotspot', subject_id: 'h', status: 'draft' });
+  const f = fake({
+    draft: () => ({ data: kept }),
+    stop: () => ({ data: { revision: 9, line: null, bound: null, ...approvedRow } }),
+    rpc: (q) => (q.op === 'claim_draft' ? claimed(q) : { data: { code: 'ok', draft: kept } }),
+  });
+  await saveHotspotDraft({ ...hotspotInput, hotspots: [], ...over });
+  return f.log.find((q) => q.table === 'rpc').payload.p_payload;
+}
+const northward = {
+  id: 'north',
+  routeId: 'r',
+  reversed: false,
+  route: { mode: 'jeepney', headHotspotId: 'a', tailHotspotId: 'b', isLoop: true },
+  shape: {
+    type: 'LineString',
+    coordinates: Array.from({ length: 21 }, (_, i) => [121.045, 14.69 + i * 0.001]),
+  },
+};
+const keptStop = { version: 1, stop: { line: null }, links: [] };
+
+test('a hotspot with no bound and no entry points is stored without a word of them', async () => {
+  for (const over of [{}, { bound: null, entryPoints: [] }]) {
+    const payload = await hotspotPayload(over, { stop_entry_point: [] });
+    assert.deepEqual(Object.keys(payload), ['version', 'stop', 'links']);
+    assert.deepEqual(Object.keys(payload.stop), [
+      ...['name', 'informal', 'aliases', 'kind', 'note', 'area', 'point', 'line'],
+    ]);
+  }
+});
+
+test("a hotspot's bound and entry points are stored, and its links follow the bound", async () => {
+  const over = { bound: 'Southbound', directions: [northward] };
+  const payload = await hotspotPayload({
+    ...over,
+    entryPoints: [{ bound: 'Both', at: [121.04512345678, 14.7] }],
+  });
+  assert.equal(payload.stop.bound, 'Southbound');
+  assert.deepEqual(payload.links, []);
+  assert.deepEqual(payload.entry_points, [entrance('Both', 121.045123)]);
+  const its = await hotspotPayload({ ...over, bound: 'Northbound' });
+  assert.deepEqual(
+    its.links.map((l) => l.route_variant_id),
+    ['north'],
+  );
+});
+
+test('a save that says neither leaves the approved ones, its links by the approved bound', async () => {
+  const saved = {
+    bound: 'Southbound',
+    stop_entry_point: [{ position: 1, ...entrance('Both', 121) }],
+  };
+  // An older draft holds neither key, as a first save from a form that has no such field.
+  for (const kept of [null, keptStop]) {
+    const payload = await hotspotPayload({ directions: [northward] }, saved, kept);
+    assert.equal('bound' in payload.stop || 'entry_points' in payload, false);
+    assert.deepEqual(payload.links, []);
+  }
+});
+
+test("a save that says neither keeps the draft's own; one that takes them off says so", async () => {
+  const kept = { ...keptStop, stop: { line: null, bound: 'Northbound' } };
+  kept.entry_points = [entrance('Northbound', 121), entrance('Both', 121.001)];
+  const again = await hotspotPayload({}, {}, kept);
+  assert.equal(again.stop.bound, 'Northbound');
+  assert.deepEqual(again.entry_points, kept.entry_points);
+  const saved = {
+    bound: 'Southbound',
+    stop_entry_point: [{ position: 1, ...entrance('Both', 121) }],
+  };
+  const off = await hotspotPayload({ bound: null, entryPoints: [] }, saved, kept);
+  assert.equal(off.stop.bound, null);
+  assert.deepEqual(off.entry_points, []);
+});
+
+test('entry points another editor published since the form opened are not saved over', async () => {
+  const north = { bound: 'Northbound', at: [121, 14.7] };
+  const added = { entryPoints: [{ bound: 'Both', at: [121.001, 14.7] }], openedEntryPoints: [] };
+  const published = { revision: 9, line: 'MRT-3', bound: null };
+  const rows = [{ position: 1, ...entrance('Northbound', 121) }];
+  const save = async (over, stop_entry_point, kept = null) => {
+    const f = fake({
+      draft: () => ({ data: kept }),
+      stop: () => ({ data: { ...published, stop_entry_point } }),
+      rpc: (q) => (q.op === 'claim_draft' ? claimed(q) : { data: { code: 'ok', draft: kept } }),
+    });
+    const { result } = await saveHotspotDraft({ ...hotspotInput, hotspots: [], ...over });
+    return { result, stored: f.log.filter((q) => q.table === 'rpc').length };
+  };
+  const refused = await save(added, rows);
+  assert.deepEqual(refused, { result: { code: 'conflict' }, stored: 0 });
+  assert.match(draftRefusal(refused.result), /^This changed on the map since you opened it\./);
+  assert.equal((await save({ ...added, openedEntryPoints: [north] }, rows)).stored, 1);
+  assert.equal((await save(added, [])).stored, 1, 'none then, none now');
+  assert.equal((await save({}, rows)).stored, 1, 'a name alone');
+  // A publish whose answer was lost, pressed again: what is published is what is sent.
+  const again = { ...added, entryPoints: [north] };
+  assert.equal((await save(again, rows)).stored, 1, 'nothing to overwrite');
+  // A draft with its own is checked against what is published by its base, as it is published.
+  const kept = (payload) =>
+    keptDraft(payload, { kind: 'hotspot', subject_id: 'h', status: 'draft' });
+  const own = { ...keptStop, entry_points: [entrance('Both', 121.002)] };
+  assert.equal((await save(added, rows, kept(own))).stored, 1);
+  assert.equal(
+    (await save(added, [], kept(keptStop))).stored,
+    1,
+    'a draft without, none published',
+  );
+});
+
+test("another editor's entry points are not wiped through a draft that says nothing of them", async () => {
+  // Published by another editor after this page read the station, which showed none.
+  const theirs = [{ position: 1, ...entrance('Northbound', 121) }];
+  let kept = null;
+  const f = fake({
+    draft: () => ({ data: kept }),
+    stop: () => ({ data: { revision: 9, line: 'MRT-3', bound: null, stop_entry_point: theirs } }),
+    rpc: (q) => {
+      if (q.op === 'claim_draft') {
+        kept = claimed(q).data.draft;
+        return claimed(q);
+      }
+      kept = { ...kept, payload: q.payload.p_payload, revision: kept.revision + 1 };
+      return { data: { code: 'ok', draft: kept } };
+    },
+  });
+  const save = (over) => saveHotspotDraft({ ...hotspotInput, hotspots: [], ...over });
+
+  // The name alone first: its draft is based on their publish, and says nothing of entry points.
+  assert.equal((await save({ openedEntryPoints: [] })).result.code, 'ok');
+  assert.equal(kept.base_revision, 9);
+  assert.equal('entry_points' in kept.payload, false);
+  // Edit again in the same tab, a Southbound added, saved.
+  const south = { bound: 'Southbound', at: [121.001, 14.7] };
+  const added = await save({ entryPoints: [south], openedEntryPoints: [] });
+  assert.deepEqual(added.result, { code: 'conflict' });
+  assert.equal('entry_points' in kept.payload, false);
+  assert.equal(f.log.filter((q) => q.table === 'rpc').length, 1, 'only the name was stored');
+  // Opened again with theirs, both are kept.
+  const north = { bound: 'Northbound', at: [121, 14.7] };
+  const both = await save({ entryPoints: [north, south], openedEntryPoints: [north] });
+  assert.equal(both.result.code, 'ok');
+  assert.deepEqual(
+    kept.payload.entry_points.map((e) => e.bound),
+    ['Northbound', 'Southbound'],
+  );
+});
+
 test('draftRefusal: stored or taken down says nothing; every refusal says why', async () => {
-  const { draftRefusal } = await import('../../src/features/studio/data/draft-save.ts');
   assert.equal(draftRefusal({ code: 'ok' }), null);
   assert.equal(draftRefusal({ code: 'taken_down' }), null);
   for (const code of [

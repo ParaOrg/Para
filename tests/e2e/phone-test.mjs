@@ -10,8 +10,8 @@
 // hotspot edge with no line beside it, then projects those to screen pixels and
 // taps them. A check today's data cannot support prints SKIP instead of failing.
 //
-// Covers: touch chrome — no zoom buttons, attribution moved to the top right,
-// no horizontal scroll; the opening (the owner's Q1 and Q4, 2026-10-04) — the
+// Covers: touch chrome — no zoom buttons, the map's credits (one line as the map opens, then a
+// row of the Map Style card), no horizontal scroll; the opening (the owner's Q1 and Q4, 2026-10-04) — the
 // map made on the busiest spot at about 1 km and kept there, with the file
 // still on its way the centre at zoom 11 and that view gone to as it
 // comes, unless a finger has moved the map first (or, at 1280×800, an
@@ -24,16 +24,16 @@
 // trip card a lone route opens (the owner's TimelineRouteDetailCard, 2026-09-29) —
 // its ends and every stop,
 // ⇅ turning it round keeping its
-// colour, leaving it listing the routes sharing an end only where another runs its way; the
+// colour, a stray tap leaving it as it is and its back button closing it to the map; the
 // route list where two routes share a road ("N Routes", a card per place), the trip a
-// row opens in its card's colour and the empty map tapped back to the list, every card at rest; a tap
+// row opens in its card's colour and its back button to the list, every card at rest; a tap
 // just outside a hotspot, and the bottom sheet on a hotspot's card — tap and
 // drag the handle, Middle → Max → Low → Middle → Low → gone (in a build with
 // VITE_HOTSPOT_TAPS; without, a tap there opens no place's card); a trip opened
 // by a tap on its own line (no ?r= link since the owner took trip links out,
-// 2026-10-03), the view it frames, and leaving it listing the routes sharing an
-// end with its own; the fine-pointer desktop control (±5 px, no zoom
-// buttons for a mouse either since 2026-09-29, attribution bottom right,
+// 2026-10-03), the view it frames, and leaving it back to the map, with no list of the routes
+// sharing an end; the fine-pointer desktop control (±5 px, no zoom
+// buttons for a mouse either since 2026-09-29, the credits' line at the bottom right,
 // the pointer a hand over a line); a first tap at the opening view
 // compiling no GL program, and asking the map what it landed on once
 // (2026-10-04); and housekeeping.
@@ -46,6 +46,7 @@ import {
   mapIdle,
   nodeFetch,
   takeHeldReload,
+  tripBack,
   until,
   waitForSource,
 } from './lib/harness.mjs';
@@ -56,7 +57,10 @@ import {
   PABALIK_TAP,
   TWO_WAY_MAP,
   WEST_TERMINAL,
+  serveStreets,
   serveTwoWayMap,
+  serveWaysMap,
+  WAYS_IN_ORDER,
 } from './fixtures/two-way-map.mjs';
 import {
   colourOf,
@@ -277,6 +281,17 @@ function pointerRecorder() {
       (e) => window.__odd.push(`${Math.round(performance.now())} ${t}@${tag(e)}`),
       true,
     );
+  // When and where the last finger lifted: MapLibre takes a tap that lands soon and near enough
+  // after it as a double tap (see waitOutDoubleTap).
+  window.__lastLift = null;
+  document.addEventListener(
+    'touchend',
+    (e) => {
+      const touch = e.changedTouches[0];
+      if (touch) window.__lastLift = { at: performance.now(), x: touch.clientX, y: touch.clientY };
+    },
+    true,
+  );
   window.__src = async (id) => {
     const s = window.__map?.getSource(id);
     return s ? await s.getData() : null;
@@ -587,6 +602,36 @@ const handSent = (what) => {
   console.log(`      by hand: Chromium made no pointer events from the touch on ${what}`);
 };
 
+/** How long ago, and how far from page point (x, y), the last finger lifted; null if none has. */
+const sinceLastLift = (x, y) =>
+  page.evaluate(
+    ([px, py]) => {
+      const last = window.__lastLift;
+      if (!last) return null;
+      return {
+        ms: Math.round(performance.now() - last.at),
+        px: Math.round(Math.hypot(last.x - px, last.y - py)),
+      };
+    },
+    [x, y],
+  );
+/**
+ * MapLibre takes a finger's tap within 500 ms and 30 px of the last lift as the second of a double
+ * tap (MAX_TAP_INTERVAL and MAX_DIST in its tap_recognizer.ts): it zooms the map in and cancels the
+ * tap's click (tap_zoom.ts). A person leaves a trip, and then the list it leaves to, with taps
+ * seconds apart; this suite taps the same empty point for both a few hundred ms apart, so a tap
+ * there first waits until the last one can no longer pair with it.
+ */
+const DOUBLE_TAP_MS = 500;
+const DOUBLE_TAP_PX = 30;
+const waitOutDoubleTap = async (x, y) => {
+  const lift = await sinceLastLift(x, y);
+  if (!lift || lift.px >= DOUBLE_TAP_PX || lift.ms >= DOUBLE_TAP_MS) return;
+  const ms = DOUBLE_TAP_MS - lift.ms + 50;
+  console.log(`      waited ${ms} ms: the last lift, ${lift.px} px off, would make a double tap`);
+  await page.waitForTimeout(ms);
+};
+
 /** The sheets' heights, for a failure to name. */
 const snapsNow = () =>
   page.evaluate(
@@ -635,6 +680,9 @@ const mapTap = async (x, y) => {
     await missed(`the map at (${Math.round(x)}, ${Math.round(y)})`, `${onTop} is over it there`);
     return;
   }
+  await waitOutDoubleTap(x, y);
+  const lift = await sinceLastLift(x, y);
+  const zoomBefore = await page.evaluate(() => window.__map.getZoom());
   const presses = await pointerPresses();
   await page.touchscreen.tap(x, y);
   // The page may be busy drawing for a while after the touch; only then does
@@ -643,9 +691,11 @@ const mapTap = async (x, y) => {
   const clicks = () => page.evaluate(() => window.__clicks);
   if ((await until(clicks, (n) => n !== before, 1500)) !== before) return;
   if ((await pointerPresses()) !== presses) {
+    const zoomNow = await page.evaluate(() => window.__map.getZoom());
+    const lifted = lift ? `${lift.ms} ms and ${lift.px} px from the last lift` : 'no lift before';
     await missed(
       `the map at (${Math.round(x)}, ${Math.round(y)})`,
-      'pressed, and no click in 1.5 s',
+      `pressed, and no click in 1.5 s (${lifted}; zoom ${zoomBefore.toFixed(2)} → ${zoomNow.toFixed(2)})`,
     );
     return;
   }
@@ -833,33 +883,45 @@ check(
   'no zoom buttons on a touch screen',
   (await page.locator('.maplibregl-ctrl-zoom-in').count()) === 0,
 );
-// The map's credits: its own ⓘ in the map's top-left corner (the owner, 4885:44809; the studio and
-// the contributor page keep theirs at the bottom left), MapLibre's corner credits stepped aside; the ⓘ opens them as the Map Data Source sheet
-// (4494:10177), so the licences' credit is always a tap away. Checked by mouse and keys (Escape, Enter) on a
-// phone of its own: the shared one is touched by finger alone (guardTouchOnly).
+// The map's credits: no ⓘ on the public map (the studio and the contributor page have theirs at the
+// bottom left), MapLibre's corner credits stepped aside; the Map Style card's last row opens them
+// as the Map Data Source sheet (4494:10177), so the licences' credit is always in reach. Checked by mouse and
+// keys (Escape, Enter) on a phone of its own: the shared one is touched by finger alone
+// (guardTouchOnly).
 {
   const keysPhone = await openPhone();
   const keysPage = keysPhone.page;
-  const info = keysPage.getByRole('button', { name: 'Map data sources' });
+  const layers = keysPage.getByRole('button', { name: 'Map design' });
+  const styleCard = keysPage.getByRole('dialog', { name: 'Map Style' });
+  const row = styleCard.getByRole('button', { name: 'Map data sources' });
   const sheet = keysPage.getByRole('dialog', { name: 'Map Data Source' });
-  const infoBox = await info.boundingBox();
-  // With place search on, the bar spans a phone's top (16 down, 94 tall), and the ⓘ stands 8 under
-  // it (--search-drop, sheet-top-under-search.ts) so it stays a tap away.
-  const isSearchOn = (await keysPage.locator('[data-place-search="on"]').count()) > 0;
-  const infoTop = isSearchOn ? 118 : 24;
-  check(
-    `the map's ⓘ sits in the top-left corner, 16 in and ${infoTop} down, 28 across (4885:44809), and MapLibre's corner credits are gone`,
-    !!infoBox &&
-      Math.abs(infoBox.x - 16) < 1 &&
-      Math.abs(infoBox.width - 28) < 1 &&
-      Math.abs(infoBox.y - infoTop) < 1 &&
-      !(await keysPage.locator('.maplibregl-ctrl-attrib').isVisible()),
-    JSON.stringify(infoBox),
+  const hasNoInfoOnMap =
+    (await keysPage.getByRole('button', { name: 'Map data sources' }).count()) === 0 &&
+    !(await keysPage.locator('.maplibregl-ctrl-attrib').isVisible());
+  await layers.click();
+  await row.waitFor();
+  // Read at rest: the card pops in, its rows scaled meanwhile (map-style.css).
+  await styleCard.evaluate((card) =>
+    Promise.all(card.getAnimations().map((a) => a.finished)).then(() => {}),
   );
-  const isFocusOnInfo = () =>
+  const rowBox = await row.boundingBox();
+  const labelsBox = await styleCard.getByRole('switch', { name: 'Location Labels' }).boundingBox();
+  check(
+    "no ⓘ on the map and MapLibre's corner credits gone: Map data sources is the Map Style card's last row, under Location Labels",
+    hasNoInfoOnMap && !!rowBox && !!labelsBox && rowBox.y > labelsBox.y + labelsBox.height,
+    JSON.stringify({ hasNoInfoOnMap, rowBox, labelsBox }),
+  );
+  await layers.click();
+  await styleCard.waitFor({ state: 'detached' });
+  /** The way to the credits: the layers button, then the card's last row. */
+  const pressRow = async () => {
+    await layers.click();
+    await row.click();
+  };
+  const isFocusOnLayers = () =>
     keysPage
       .waitForFunction(
-        () => document.activeElement?.getAttribute('aria-label') === 'Map data sources',
+        () => document.activeElement?.getAttribute('aria-label') === 'Map design',
         null,
         { timeout: 5000 },
       )
@@ -869,7 +931,7 @@ check(
     keysPage.evaluate(
       () => !!document.querySelector('[data-testid="map-view"]')?.closest('[inert]'),
     );
-  await info.click();
+  await pressRow();
   await sheet.waitFor();
   // Half way through its rise (map-data-source-sheet.css), held there: the sheet part way up from
   // below the screen.
@@ -907,29 +969,33 @@ check(
   await sheet.getByRole('button', { name: 'Close' }).click();
   await sheet.waitFor({ state: 'detached' });
   check(
-    '  ✕ closes it, once it has slid down: focus back on the ⓘ, the map live again',
-    (await isFocusOnInfo()) && !(await isMapInert()),
+    '  ✕ closes it, once it has slid down: focus on the layers button, the map live again',
+    (await isFocusOnLayers()) && !(await isMapInert()),
   );
-  await info.click();
+  await pressRow();
   await sheet.waitFor();
   await keysPage.keyboard.press('Escape');
   await sheet.waitFor({ state: 'detached' });
-  check('  Escape closes it too, focus back on the ⓘ', await isFocusOnInfo());
+  check('  Escape closes it too, focus on the layers button', await isFocusOnLayers());
 
   // Closed mid-rise, it goes down from where it is; opened again by keyboard while it slides
   // down, the new sheet stays open: the old one's slide is not the new one's close.
-  await info.click();
+  await pressRow();
   await keysPage.keyboard.press('Escape');
   await sheet.waitFor({ state: 'detached' });
-  const isBackAfterMidRise = await isFocusOnInfo();
-  await info.focus();
-  await keysPage.keyboard.press('Enter');
+  const isBackAfterMidRise = await isFocusOnLayers();
+  /** The same way by keyboard alone, from the layers button, where the focus is. */
+  const pressRowByKeys = async () => {
+    await keysPage.keyboard.press('Enter');
+    await row.press('Enter');
+  };
+  await pressRowByKeys();
   await sheet.waitFor();
   await keysPage.keyboard.press('Escape');
-  await keysPage.keyboard.press('Enter');
+  await pressRowByKeys();
   await keysPage.waitForTimeout(1200);
   check(
-    '  closed mid-rise it goes, focus on the ⓘ; reopened by keyboard while it slides down, the new sheet stays, focus in it',
+    '  closed mid-rise it goes, focus on the layers button; reopened by keyboard while it slides down, the new sheet stays, focus in it',
     isBackAfterMidRise &&
       (await sheet.count()) === 1 &&
       (await keysPage.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))),
@@ -939,7 +1005,7 @@ check(
 
   // What's new, the sheet's first row (Figma "Proposal: Update dialog", way in 1): the changelog
   // page at its own address, over the whole map, the focus on its title. Back, Escape and the
-  // browser's Back each close it, the focus back on the ⓘ and the address the map's again.
+  // browser's Back each close it, the focus on the layers button and the address the map's again.
   const whatsNew = keysPage.getByTestId('whats-new');
   const whatsNewRow = sheet.getByRole('link', { name: /What’s new in Para/ });
   const addressQuery = () => new URL(keysPage.url()).search;
@@ -955,13 +1021,13 @@ check(
       .then(() => true)
       .catch(() => false);
   const openWhatsNew = async () => {
-    await info.click();
+    await pressRow();
     await sheet.waitFor();
     await whatsNewRow.click();
     await whatsNew.waitFor();
     await isFocusOnTitle();
   };
-  await info.click();
+  await pressRow();
   await sheet.waitFor();
   const firstRow = await sheet.getByRole('link').first().textContent();
   await whatsNewRow.click();
@@ -979,25 +1045,25 @@ check(
   await whatsNew.getByRole('button', { name: 'Back' }).click();
   await whatsNew.waitFor({ state: 'detached' });
   check(
-    "  its Back goes back to the map: the address the map's, the focus on the ⓘ, the map live",
-    addressQuery() === '' && (await isFocusOnInfo()) && !(await isMapInert()),
+    "  its Back goes back to the map: the address the map's, the focus on the layers button, the map live",
+    addressQuery() === '' && (await isFocusOnLayers()) && !(await isMapInert()),
     addressQuery(),
   );
   await openWhatsNew();
   await keysPage.keyboard.press('Escape');
   await whatsNew.waitFor({ state: 'detached' });
-  const isBackOnEscape = addressQuery() === '' && (await isFocusOnInfo());
+  const isBackOnEscape = addressQuery() === '' && (await isFocusOnLayers());
   await openWhatsNew();
   await keysPage.goBack();
   await whatsNew.waitFor({ state: 'detached' });
   check(
-    "  Escape closes it too, and so does the browser's Back, the focus on the ⓘ each time",
-    isBackOnEscape && addressQuery() === '' && (await isFocusOnInfo()),
+    "  Escape closes it too, and so does the browser's Back, the focus on the layers button each time",
+    isBackOnEscape && addressQuery() === '' && (await isFocusOnLayers()),
   );
 
   // Less motion asked for: no slide either way, shown and gone at once.
   await keysPage.emulateMedia({ reducedMotion: 'reduce' });
-  await info.click();
+  await pressRow();
   await sheet.waitFor();
   const isStill = await keysPage.evaluate(
     () =>
@@ -1010,25 +1076,253 @@ check(
   const isGoneAtOnce = (await sheet.count()) === 0;
   check(
     '  with less motion asked for, the sheet neither rises nor sinks: shown and gone at once',
-    isStill && isGoneAtOnce && (await isFocusOnInfo()),
+    isStill && isGoneAtOnce && (await isFocusOnLayers()),
   );
   await keysPage.emulateMedia({ reducedMotion: null });
 
   // A link to the changelog opens it with the map; its Back stays in Para, on the map's address.
-  // Nothing on the map opened it, so the focus goes to the ⓘ, not to the body.
+  // Nothing on the map opened it, so the focus goes to the map's title, not to the body.
   await keysPage.goto(`${BASE}/?whats-new`, { waitUntil: 'load' });
   await whatsNew.waitFor();
   await whatsNew.getByRole('button', { name: 'Back' }).click();
   await whatsNew.waitFor({ state: 'detached' });
   check(
-    "  a link to /?whats-new opens the changelog over the map, and its Back leaves the map's address, the focus on the ⓘ",
+    "  a link to /?whats-new opens the changelog over the map, and its Back leaves the map's address, the focus on the map's title",
     new URL(keysPage.url()).pathname === '/' &&
       addressQuery() === '' &&
       !(await isMapInert()) &&
-      (await isFocusOnInfo()),
+      (await keysPage.evaluate(
+        () =>
+          document.activeElement?.tagName === 'H1' && document.activeElement.textContent === 'Para',
+      )),
     keysPage.url(),
   );
   await keysPhone.context.close();
+}
+
+/**
+ * A stand-in basemap for `p`, once `styleHeld` is in: its gray, and one source of its own whose
+ * tiles are held till `tilesIn()`, so the map's 'load' waits for them as for a real basemap's.
+ */
+const holdTiles = async (p, styleHeld = Promise.resolve()) => {
+  let tilesIn;
+  const tilesHeld = new Promise((r) => (tilesIn = r));
+  let asked = 0;
+  await p.route(/tiles\.openfreemap\.org\/styles\//, async (route) => {
+    await styleHeld;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        version: 8,
+        sources: {
+          held: {
+            type: 'vector',
+            tiles: ['https://tiles.openfreemap.org/held/{z}/{x}/{y}.pbf'],
+            maxzoom: 14,
+          },
+        },
+        layers: [
+          { id: 'bg', type: 'background', paint: { 'background-color': '#eee' } },
+          { id: 'held', type: 'line', source: 'held', 'source-layer': 'transportation' },
+        ],
+      }),
+    });
+  });
+  await p.route(/tiles\.openfreemap\.org\/held\//, async (route) => {
+    asked++;
+    await tilesHeld;
+    // An empty tile: nothing to draw, nothing to ask again.
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/x-protobuf',
+      body: Buffer.alloc(0),
+    });
+  });
+  return { tilesIn, asked: () => asked };
+};
+
+// The credits as the map opens: one line of small text in the map's bottom corner, with nothing
+// tapped, as the licences ask. It goes after five seconds in sight or at the commuter's own move of
+// the map, never at the app's, and does not come back.
+if (runsPart(1)) {
+  /** Notes in the page, each frame, when the line shows and goes, the map's 'load' and its moves. */
+  const noteCredits = () => {
+    const seen = { shownAt: 0, loadedAt: 0, movedAt: 0, goneAt: 0, appMoves: 0 };
+    window.__credits = seen;
+    let isListening = false;
+    const read = () => {
+      const isShown = !!document.querySelector('[data-testid="opening-credits"][data-shown]');
+      const now = performance.now();
+      if (isShown) seen.shownAt ||= now;
+      else if (seen.shownAt) seen.goneAt ||= now;
+      if (document.querySelector('[data-testid="map-view"][data-loaded]')) seen.loadedAt ||= now;
+      if (window.__map && !isListening) {
+        isListening = true;
+        window.__map.on('movestart', (e) => {
+          if (!seen.shownAt || seen.goneAt) return;
+          if (e.originalEvent) seen.movedAt ||= performance.now();
+          else seen.appMoves += 1;
+        });
+      }
+      requestAnimationFrame(read);
+    };
+    requestAnimationFrame(read);
+  };
+  /** A page whose line is noted; `holdMs`: its 'load' held back that long after the line shows. */
+  const openNoted = async (options, holdMs = 0) => {
+    const notedContext = await b.newContext(options);
+    const noted = await notedContext.newPage();
+    watch(noted);
+    await nodeFetch(noted);
+    await noted.addInitScript(noteCredits);
+    const held = holdMs > 0 ? await holdTiles(noted) : null;
+    await noted.goto(`${BASE}/`, { waitUntil: 'load' });
+    if (held) {
+      await noted.waitForFunction(() => window.__credits.shownAt, null, { timeout: 30000 });
+      await noted.waitForTimeout(holdMs);
+      held.tilesIn();
+    }
+    await noted.waitForFunction(
+      () =>
+        window.__credits.shownAt &&
+        window.__credits.loadedAt &&
+        document.querySelector('[data-testid="where"]') &&
+        document.querySelector('[data-testid="explore-cards"], [data-testid="near"]:not([hidden])'),
+      null,
+      { timeout: 30000 },
+    );
+    return { context: notedContext, page: noted };
+  };
+  const readLine = (p) =>
+    p.evaluate(() => {
+      const boxOf = (selector) => {
+        const box = document.querySelector(selector)?.getBoundingClientRect();
+        return box && { left: box.left, top: box.top, right: box.right, bottom: box.bottom };
+      };
+      return {
+        words: document.querySelector('[data-testid="opening-credits"]')?.textContent,
+        line: boxOf('[data-testid="opening-credits"]'),
+        locate: boxOf('[data-testid="where"]'),
+        cards: boxOf('[data-testid="explore-cards"], [data-testid="near"]:not([hidden])'),
+        scale: boxOf('.maplibregl-ctrl-scale'),
+        pill: boxOf('[data-testid="map-view-pill"]'),
+      };
+    });
+  const gone = (p) =>
+    p
+      .waitForFunction(() => window.__credits.goneAt > 0, null, { timeout: 20000 })
+      .then(() => p.evaluate(() => window.__credits));
+
+  const phoneSize = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
+  // The 'load' held back, so the time from it and from the line's first sight are well apart.
+  const still = await openNoted({ ...phoneSize, deviceScaleFactor: 3 }, 2500);
+  const onPhone = await readLine(still.page);
+  // The dev server draws from OpenFreeMap unless told otherwise, and the words follow the host.
+  const isOpenFreeMap = await still.page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .some((entry) => /^https:\/\/tiles\.openfreemap\.org\/styles\//.test(entry.name)),
+  );
+  const wanted = `© OpenStreetMap contributors · ${isOpenFreeMap ? 'OpenFreeMap · ' : ''}© OpenMapTiles.org · © Para contributors`;
+  check(
+    'the map opens with its credits in sight at the bottom left: over the sheet, left of locate-me, clear of the scale bar',
+    onPhone.words === wanted &&
+      !!onPhone.line &&
+      !!onPhone.locate &&
+      !!onPhone.cards &&
+      !!onPhone.scale &&
+      Math.abs(onPhone.line.left - 16) < 1 &&
+      onPhone.line.right <= onPhone.locate.left &&
+      onPhone.line.bottom <= onPhone.cards.top &&
+      onPhone.line.top > onPhone.scale.bottom,
+    JSON.stringify(onPhone),
+  );
+  // The app's own camera, as its opening view or a first fix moves it: no gesture's event with it.
+  await still.page.evaluate(() => {
+    window.__map.panBy([20, 0], { duration: 200 });
+  });
+  const timed = await gone(still.page);
+  const heldFor = timed.goneAt - timed.loadedAt;
+  check(
+    "  the app's own camera moves leave it; it goes five seconds after the map has loaded, however long it stood before",
+    timed.appMoves > 0 &&
+      timed.movedAt === 0 &&
+      timed.loadedAt - timed.shownAt > 2000 &&
+      heldFor > 4800 &&
+      heldFor < 9000,
+    JSON.stringify(timed),
+  );
+  await still.context.close();
+
+  // Too short for the line between the scale bar and the explore cards: it stands over the bar. The
+  // cards may cover all of a phone on its side; lowered, the line is there, its time not run out.
+  for (const [name, viewport] of [
+    ['a small phone in its browser', { width: 375, height: 560 }],
+    ['a phone on its side', { width: 844, height: 390 }],
+  ]) {
+    const short = await openNoted({ ...phoneSize, viewport });
+    await short.page.waitForTimeout(500);
+    const opened = await readLine(short.page);
+    const isUnderCards = !!opened.cards && !!opened.line && opened.cards.top < opened.line.bottom;
+    if (isUnderCards) {
+      await short.page.getByRole('button', { name: 'Lower these cards' }).press('Enter');
+      await short.page.waitForTimeout(800);
+    }
+    const at = await readLine(short.page);
+    check(
+      `  on ${name} it is whole at the map's top, clear of the scale bar, the map view pill and the cards`,
+      !!at.line &&
+        !!at.scale &&
+        !!at.pill &&
+        !!at.cards &&
+        at.line.top >= 0 &&
+        at.line.bottom <= at.scale.top &&
+        at.line.right <= at.pill.left &&
+        at.line.bottom <= at.cards.top &&
+        (await short.page.getByTestId('opening-credits').getAttribute('data-shown')) !== null,
+      JSON.stringify({ isUnderCards, ...at }),
+    );
+    await short.context.close();
+  }
+
+  const wide = await openNoted({ viewport: { width: 1280, height: 800 } });
+  const onWide = await readLine(wide.page);
+  await wide.page.mouse.move(800, 400);
+  await wide.page.mouse.down();
+  await wide.page.mouse.move(700, 360, { steps: 5 });
+  await wide.page.mouse.up();
+  const moved = await gone(wide.page);
+  check(
+    '  on a wide map it is at the bottom right, level with locate-me and clear of it and of the floating cards',
+    !!onWide.line &&
+      !!onWide.locate &&
+      !!onWide.cards &&
+      onWide.line.left >= onWide.cards.right &&
+      onWide.line.right <= onWide.locate.left &&
+      Math.abs(onWide.line.bottom - onWide.locate.bottom) < 1,
+    JSON.stringify(onWide),
+  );
+  check(
+    "  the commuter's own move of the map ends it at once",
+    moved.movedAt > 0 && moved.goneAt - moved.movedAt < 1000,
+    JSON.stringify(moved),
+  );
+  await mapIdle(wide.page);
+  await wide.page.mouse.move(700, 400);
+  await wide.page.mouse.down();
+  await wide.page.mouse.move(800, 440, { steps: 5 });
+  await wide.page.mouse.up();
+  await mapIdle(wide.page);
+  check(
+    '  and it does not come back at the next',
+    await wide.page
+      .getByTestId('opening-credits')
+      .evaluate(
+        (line) => !line.hasAttribute('data-shown') && getComputedStyle(line).opacity === '0',
+      ),
+  );
+  await wide.context.close();
 }
 const noHScroll = (p) =>
   p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -1170,8 +1464,9 @@ if (runsPart(3)) {
   {
     const { p, release } = await heldBack();
     const before = await camOf(p);
+    // Over the map, above the first card's sheet, which the search field's head makes taller.
     const x = 195;
-    const y = 422;
+    const y = 300;
     const pdc = await context.newCDPSession(p);
     let how = 'touch';
     try {
@@ -1320,46 +1615,12 @@ if (runsPart(3)) {
   watch(ap);
   await nodeFetch(ap);
   await ap.addInitScript(liftRecorder);
-  // The basemap's style held till `styleIn()`; then a stand-in's gray and
-  // one source of its own, whose tiles are held till `tilesIn()`, so the
-  // map's 'load' waits for them as it waits for a real basemap's (the
-  // owner's answer to question A, 2026-10-06).
+  // The basemap's style held till `styleIn()`, its tiles till `tilesIn()` (the owner's answer to
+  // question A, 2026-10-06).
   let styleIn;
   const styleHeld = new Promise((r) => (styleIn = r));
-  let tilesIn;
-  const tilesHeld = new Promise((r) => (tilesIn = r));
-  let tilesAsked = 0;
-  await ap.route(/tiles\.openfreemap\.org\/styles\//, async (route) => {
-    await styleHeld;
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        version: 8,
-        sources: {
-          held: {
-            type: 'vector',
-            tiles: ['https://tiles.openfreemap.org/held/{z}/{x}/{y}.pbf'],
-            maxzoom: 14,
-          },
-        },
-        layers: [
-          { id: 'bg', type: 'background', paint: { 'background-color': '#eee' } },
-          { id: 'held', type: 'line', source: 'held', 'source-layer': 'transportation' },
-        ],
-      }),
-    });
-  });
-  await ap.route(/tiles\.openfreemap\.org\/held\//, async (route) => {
-    tilesAsked++;
-    await tilesHeld;
-    // An empty tile: nothing to draw, nothing to ask again.
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/x-protobuf',
-      body: Buffer.alloc(0),
-    });
-  });
+  const basemap = await holdTiles(ap, styleHeld);
+  const { tilesIn } = basemap;
   await ap.goto(`${BASE}/`, { waitUntil: 'load' });
   await ap.waitForSelector('[data-directions]', { timeout: 30000 }).catch(() => {});
   const app = await loadingLook(ap);
@@ -1379,7 +1640,7 @@ if (runsPart(3)) {
     .waitForFunction(() => window.__lift, null, { timeout: 30000 })
     .then((h) => h.jsonValue())
     .catch(() => null);
-  const asked = tilesAsked;
+  const asked = basemap.asked();
   check(
     "  and it goes at the first frame that draws the routes, the basemap's tiles still on their way: before the map's 'load' (the owner's answer to A)",
     !!lift && !lift.loaded && lift.drawn > 0 && asked > 0,
@@ -1495,10 +1756,10 @@ const turnedIds = new Set(
 /** The `back` a list holds to show direction `d`. */
 const listBack = (d) => turnedIds.has(d.id);
 /**
- * What a trip on direction `id` lists behind its ‹ when it was opened on its
- * own (the owner's ask, 2026-09-29): the directions, drawn and the same way
- * round on a list, of its route and of every route sharing its head or its
- * tail — its own included. The trip has ‹ when that is more than itself.
+ * The directions, drawn and the same way round on a list, of direction `id`'s
+ * route and of every route sharing its head or its tail, its own included:
+ * what the studio's trip opened on its own goes back to, and the public map's
+ * never does.
  */
 const fanOf = (id) => {
   const v = fileDirections.find((d) => d.id === id);
@@ -3102,12 +3363,13 @@ const dragSheetTo = async (target) => {
   return (await sheetState()) === target;
 };
 /**
- * A trip, or the route list, left as a commuter leaves it, with no ‹ or ✕ (the owner, 2026-11-21):
- * a finger on the empty map above its sheet; at full height, where no map shows, the phone's Back.
- * Whether `done()` came true within 3 s.
+ * A trip, or the route list, left as a commuter leaves it: a trip by its back button, in reach at
+ * every height; the list, which has none, by a finger on the empty map above its sheet, or, at full
+ * height, where no map shows, by the phone's Back. Whether `done()` came true within 3 s.
  */
 const leaveTrip = async (done) => {
   await cardsSettled(page);
+  if (await buttonTap(tripBack(page), done)) return (await until(done, Boolean, 3000)) === true;
   const at = await emptyMapPoint(page);
   if (at) await mapTap(at.x, at.y);
   else await page.goBack();
@@ -3118,11 +3380,11 @@ const closeCard = async () => {
   if (isTouchOnly) {
     // A phone touched by finger alone: by finger, never a mouse's click or Escape. Cards stack (a
     // trip over the place it was opened from, which shows ‹ in place of ✕): a place's card is left
-    // by its ✕ or its ‹, a trip and the route list, which have neither (the owner, 2026-11-21), by
-    // the empty map (leaveTrip), in turn, as a person does, until none is open.
+    // by its ✕ or its ‹ (a search's, by the ✕ back to its results), a trip by its back button and
+    // the route list by the empty map (leaveTrip), in turn, as a person does, until none is open.
     const leave = page
       .locator('[data-testid="card"]:not([hidden])')
-      .getByRole('button', { name: /^(Close|Back)$/ })
+      .getByRole('button', { name: /^(Close|Back|Back to Results)$/ })
       .first();
     const atTop = () =>
       page.evaluate(
@@ -3607,8 +3869,9 @@ if (runsPart(1)) {
       sameCamera(camBeforeLineTap, camAfterLineTap) && isOfferedAtOpen,
       JSON.stringify({ camBeforeLineTap, camAfterLineTap, isOfferedAtOpen }),
     );
-    // A route's line tapped takes its card to the middle (TRIP_OPENS_AT, 45% of the map) from
-    // wherever the sheet stood: lowered to Low and the line tapped again, it rises there.
+    // A route's line tapped takes its card to the middle (TRIP_OPENS_AT, 45% of the map). From then
+    // the map takes no tap till the trip is left: lowered to Low, the line tapped again moves
+    // nothing, and a pull down from Low stops there too.
     const middleOf = async () => {
       const share = await tripMiddle();
       return card()
@@ -3619,16 +3882,17 @@ if (runsPart(1)) {
     const isLowered = await handleTo('low');
     await mapTap(tx, ty);
     await cardsSettled(page);
-    const shownAfterTap = (await card().count()) ? await shownOf(card()) : null;
+    const afterTap = await sheetState();
+    await dragSheet(120);
+    const afterPull = await sheetState();
     const middle = await middleOf();
     check(
-      '  it opens at the middle, and lowered, a tap on its line takes it back up there',
-      Math.abs(shownAtOpen - middle) <= 4 &&
-        isLowered &&
-        shownAfterTap !== null &&
-        Math.abs(shownAfterTap - middle) <= 4,
-      `opened at ${shownAtOpen} px, lowered ${isLowered}, after the tap ${shownAfterTap} px; the middle ${middle} px`,
+      '  it opens at the middle, and lowered, neither a tap on its line nor a pull down moves it off Low',
+      Math.abs(shownAtOpen - middle) <= 4 && isLowered && afterTap === 'low' && afterPull === 'low',
+      `opened at ${shownAtOpen} px, the middle ${middle} px; lowered ${isLowered}, after the tap ${afterTap}, after the pull ${afterPull}`,
     );
+    // Back at the middle, for what is framed above it. A drag takes hold DRAG_PX (24) in.
+    await dragSheet((await shownOf(card())) - middle - 24);
 
     if (isOfferedAtOpen) await buttonTap(overview, async () => !(await overview.isVisible()));
     await page
@@ -3674,9 +3938,6 @@ if (runsPart(1)) {
       lit.length === 1 && sameRoute.includes(lit[0]),
       JSON.stringify(lit),
     );
-    // No list is behind it: leaving it lists the routes sharing an end only where another is
-    // drawn its way round (the owner's ask, 2026-09-29); checked as it is left, below.
-    const fanned = fanOf(lit[0]).length > 1;
     const looks = await paintNow(page);
     const openColour = (await trip().count())
       ? await trip().first().getAttribute('data-livery')
@@ -3853,48 +4114,53 @@ if (runsPart(1)) {
     }
 
     const trip2 = await tripChecks();
-    // The ⓘ keeps its corner with a card open: it no longer rides over the sheet.
+    // The trip's back button takes the map's top-left corner. The way out of the trip, and the way to
+    // the credits (the layers button), stay clear of the sheet at every height.
     if (['free', 'low'].includes(await sheetState())) {
       await cardsSettled(page);
-      const corner = await page.evaluate(() => {
-        const info = document
-          .querySelector('button[aria-label="Map data sources"]')
-          ?.getBoundingClientRect();
-        return info ? { x: Math.round(info.left), y: Math.round(info.top) } : null;
-      });
+      const isOnTop = (selector) =>
+        page.evaluate((s) => {
+          const button = document.querySelector(s);
+          const box = button?.getBoundingClientRect();
+          if (!button || !box) return false;
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return button.contains(hit);
+        }, selector);
+      const LAYERS = 'button[aria-label="Map design"]';
+      const TRIP_BACK = '[data-testid="trip-back"]';
       check(
-        "  with a card open the map's ⓘ stays in the top-left corner, 16 in and 24 down",
-        corner !== null && Math.abs(corner.x - 16) < 2 && Math.abs(corner.y - 24) < 2,
-        JSON.stringify(corner),
+        "  with a trip open the layers button, the way to the map's credits, is clear of the sheet",
+        await isOnTop(LAYERS),
       );
 
-      // The ⓘ is the licences' credit, MapLibre's corner gone. At full height no map shows and the
-      // card fills its corner: it is hidden, not drawn and out of the keyboard's way (the owner,
-      // 2026-11-22); held part way up, with map showing, it is back in its corner, reachable.
-      const infoReachable = () =>
-        page.evaluate(() => {
-          const info = document.querySelector('button[aria-label="Map data sources"]');
-          const box = info?.getBoundingClientRect();
-          if (!info || !box) return null;
-          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-          return { top: Math.round(box.top), isOnTop: !!hit && info.contains(hit) };
-        });
+      // A trip at full height leaves both a strip of map, the sheet's top 12 under the back button.
       const before = await sheetState();
       const atFull = (await handleTo('full'))
-        ? await page.evaluate(() => {
-            const info = document.querySelector('button[aria-label="Map data sources"]');
-            return info
-              ? { drawn: info.checkVisibility(), box: info.getClientRects().length }
-              : null;
-          })
+        ? {
+            isBackOnTop: await isOnTop(TRIP_BACK),
+            isLayersOnTop: await isOnTop(LAYERS),
+            ...(await page.evaluate(() => {
+              const boxOf = (id) =>
+                document
+                  .querySelector(`[data-testid="${id}"]:not([hidden])`)
+                  .getBoundingClientRect();
+              return {
+                gap: Math.round(boxOf('card').top - boxOf('trip-back').bottom),
+                sheetTop: Math.round(boxOf('card').top),
+              };
+            })),
+          }
         : null;
       check(
-        "  with the card at full height, the map's ⓘ is hidden: not drawn, not focusable",
-        atFull !== null && !atFull.drawn && atFull.box === 0,
+        '  with the trip at full height, the back and layers buttons stand over its strip of map, 84 tall',
+        atFull !== null &&
+          atFull.isBackOnTop &&
+          atFull.isLayersOnTop &&
+          atFull.gap === 12 &&
+          atFull.sheetTop === 84,
         JSON.stringify(atFull),
       );
-      // The scale bar stands 4 under the ⓘ's place (16 in, its top 56 down: the ⓘ's 24 and 28),
-      // under every card and sheet: at full height, the card filling the screen covers it.
+      // The scale bar stands 12 right of the back button's 48, its top 56 down, over the strip too.
       const scaleAtFull = await page.evaluate(() => {
         const scale = document.querySelector('.maplibregl-ctrl-scale');
         const box = scale?.getBoundingClientRect();
@@ -3907,17 +4173,17 @@ if (runsPart(1)) {
         };
       });
       check(
-        "  the scale bar stands under the ⓘ's place, 16 in and 56 down, under the full card",
+        '  the scale bar stands beside the back button, 76 in and 56 down, in the strip of map',
         scaleAtFull !== null &&
-          Math.abs(scaleAtFull.x - 16) < 2 &&
+          Math.abs(scaleAtFull.x - 76) < 2 &&
           Math.abs(scaleAtFull.y - 56) < 2 &&
-          !scaleAtFull.isOnTop,
+          scaleAtFull.isOnTop,
         JSON.stringify(scaleAtFull),
       );
       await toRaised();
       await cardsSettled(page);
       const grip = await handle().first().boundingBox();
-      let midway = null;
+      let isBackOnTopMidway = false;
       if (grip) {
         // Held part way up by a finger on the handle, read while it is still held.
         const [x, y] = [grip.x + grip.width / 2, grip.y + grip.height / 2];
@@ -3929,28 +4195,24 @@ if (runsPart(1)) {
           });
           await page.waitForTimeout(16);
         }
-        midway = await infoReachable();
+        isBackOnTopMidway = await isOnTop(TRIP_BACK);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await cardsSettled(page);
       }
       check(
-        "  with the card held part way up, the map's ⓘ is back in its corner, reachable",
-        midway?.isOnTop === true,
-        JSON.stringify(midway),
+        '  with the card held part way up, the back button is still reachable',
+        isBackOnTopMidway,
       );
       if (before) await handleTo(before);
     }
 
-    // Left by the empty map, as it has no ‹ or ✕ (the owner, 2026-11-21): where another route
-    // sharing an end runs its way, to their list; else it closes.
+    // Left by its back button: opened from its line, it goes back to the map, no list with it.
     const isListUp = async () =>
       (await page.locator('[data-testid="chooser"]:not([hidden])').count()) > 0;
     const left = await leaveTrip(async () => (await trip().count()) === 0);
     check(
-      fanned
-        ? '  another route sharing an end runs its way, so leaving it lists them'
-        : '  no other route sharing an end runs its way, so leaving it closes it',
-      left && (await isListUp()) === fanned,
+      '  its back button closes it to the plain map, no list opened',
+      left && !(await isListUp()),
       `left ${left}; list ${await isListUp()}`,
     );
     // Negative control: 40 px out is twice as far as the box reaches — but only
@@ -4449,7 +4711,7 @@ if (runsPart(3)) {
       const again = (await listShown()) ? await chooser.first().innerText() : '';
       const litBack = (await litIds(page)) ?? [];
       check(
-        '  the empty map tapped on the trip goes back to the list at rest, every route it lists lit',
+        '  the back button on the trip goes back to the list at rest, every route it lists lit',
         again === chooserText &&
           (await card().count()) === 0 &&
           !(await isPicked()) &&
@@ -4561,7 +4823,6 @@ if (runsPart(3)) {
           ) <= 2,
         `list at full ${listAtFull}, ${listTopPx} px; trip ${tripPx} px, ${await sheetState()}`,
       );
-      // No map, or little, shows to tap: the phone's Back leaves it (leaveTrip).
       await leaveTrip(listShown);
       const listBackPx = (await chooser.count()) ? await shownOf(chooser) : null;
       check(
@@ -5719,16 +5980,12 @@ if (runsPart(1)) {
         `focus on the map: ${focusOn}`,
       );
 
-      // Opened on its own, no list is behind the trip: leaving it lists the routes sharing an end
-      // only where another is drawn its way round (the owner's ask, 2026-09-29).
-      const fannedR = fanOf(r.id).length > 1;
+      // Opened on its own, no list is behind the trip, and leaving it opens none.
       const leftR = await leaveTrip(async () => (await trip().count()) === 0);
       const listedR = (await page.locator('[data-testid="chooser"]:not([hidden])').count()) > 0;
       check(
-        fannedR
-          ? '  opened on its own, leaving the trip lists the routes sharing an end'
-          : '  opened on its own, leaving the trip closes it: no other route sharing an end runs its way',
-        leftR && listedR === fannedR,
+        '  opened on its own, leaving the trip closes it to the map, no list opened',
+        leftR && !listedR,
         `left ${leftR}; list ${listedR}`,
       );
     }
@@ -5768,13 +6025,11 @@ if (runsPart(1)) {
   }
 }
 
-// ------------------------------------------ 5b. ‹ on a trip opened on its own
-// A trip opened by a tap on its own line has no list behind it. Where other routes sharing
-// its head or its tail are drawn its way round, ‹ lists them the way the trip
-// goes, as a tap where they all run would: Tala → Novaliches ‹ to Tala's
-// card, "1 Route", Novaliches and SM Fairview (the owner's ask, 2026-09-29).
-// A drawn direction (a slot has no line to tap, and its fan would leave it
-// out), one a tap can open alone: the first of up to ten that does.
+// ------------------------------------------ 5b. leaving a trip opened on its own
+// A trip opened by a tap on its own line has no card behind it. Other routes sharing its head or its
+// tail may run its way round, and none of that is what the commuter asked for: a stray tap on the
+// map leaves the trip as it is, and its back button closes it to the plain map, with no list. A
+// drawn direction with such routes, one a tap can open alone: the first of up to ten that does.
 if (runsPart(2)) {
   // Drawn at rest, so a tap on its own line opens it, not its way back on the same road.
   const fannedCandidates = fileDirections.filter(
@@ -5789,7 +6044,7 @@ if (runsPart(2)) {
     }
   if (!fannedOne) {
     skip(
-      'a trip opened on its own, left by the empty map, lists the routes sharing an end',
+      'a trip opened on its own, left by its back button, closes to the map: no list of the routes sharing an end',
       !published
         ? 'the published map could not be read'
         : fannedCandidates.length
@@ -5797,75 +6052,28 @@ if (runsPart(2)) {
           : 'no two routes sharing an end are drawn the same way round today',
     );
   } else {
-    const fan = fanOf(fannedOne.id);
     // The trip opens once its line is read: on a slow runner, after the map.
     await trip()
       .first()
       .waitFor({ state: 'visible', timeout: 10000 })
       .catch(() => {});
+    await cardsSettled(page);
     const opened = await tripLabel();
-    const openedColour = (await trip().count())
-      ? await trip().first().getAttribute('data-livery')
-      : null;
-    const chooser = page.locator('[data-testid="chooser"]');
-    const listShown = async () =>
-      (await chooser.count()) > 0 && (await chooser.first().isVisible());
-    const tapped = await leaveTrip(listShown);
+    const listed = () => page.locator('[data-testid="chooser"]').count();
+    const empty = await emptyMapPoint(page);
+    if (empty) await mapTap(empty.x, empty.y);
+    await cardsSettled(page);
     check(
-      `a trip opened on its own, "${opened}", left by the empty map, lists the routes sharing an end`,
-      tapped && (await listShown()) && (await trip().count()) === 0,
-      `list shown ${await listShown()}, trip ${await trip().count()}`,
+      `a trip opened on its own, "${opened}", stays open when the empty map is tapped`,
+      !!empty && (await tripLabel()) === opened && (await listed()) === 0,
+      `tapped ${JSON.stringify(empty)}; "${await tripLabel()}"; list ${await listed()}`,
     );
-    if (await listShown()) {
-      // As many cards as the app groups the fan into, the way the trip went (departures.ts
-      // routeCards: a place and livery each, so a jeep and an e-jeep from one place are two,
-      // and a rail line's bounds and a loop apart). A row for each direction.
-      const ends = fan.map((d) => (d.name ?? '').split(' → '));
-      const cards = await page.evaluate(
-        ({ directions, back }) =>
-          Promise.all([
-            import('/src/features/routes/model/departures.ts'),
-            import('/src/features/routes/model/compass-way.ts'),
-          ]).then(
-            ([{ routeCards }, { compassWay }]) =>
-              routeCards(directions, back, 'way-round', compassWay(null)).length,
-          ),
-        { directions: fan, back: listBack(fannedOne) },
-      );
-      const title = `${cards} ${cards === 1 ? 'Route' : 'Routes'}`;
-      const named = await chooser.first().getAttribute('aria-label');
-      check(`  named "${title}", a card per place and livery`, named === title, String(named));
-      const items = chooser.locator('button[data-testid="chooser-item"]');
-      const rows = [];
-      for (let i = 0; i < (await items.count()); i++)
-        rows.push((await items.nth(i).innerText()).trim());
-      check(
-        "  a row for each, where it goes, the trip's own among them",
-        rows.length === fan.length && ends.every(([, to = '']) => rows.some((t) => t.includes(to))),
-        rows.join(' | '),
-      );
-      const lit = ((await litIds(page)) ?? []).sort();
-      check(
-        '  and lit, as a tap where they all run would light them',
-        JSON.stringify(lit) === JSON.stringify(fan.map((d) => d.id).sort()),
-        JSON.stringify(lit),
-      );
-      // One card: it wears the colour the trip wore — the list
-      // leads with the trip's route (sharingAnEnd), a card wears its first
-      // row's route's colour (liveries.ts), and the trip's route was drawn as
-      // it opened.
-      if (cards === 1) {
-        const listColour = await chooser
-          .locator('[data-livery]')
-          .first()
-          .getAttribute('data-livery');
-        check(
-          "  its card wears the trip's colour",
-          !!openedColour && listColour === openedColour,
-          `trip ${openedColour}, card ${listColour}`,
-        );
-      }
-    }
+    const left = await leaveTrip(async () => (await trip().count()) === 0);
+    check(
+      `a trip opened on its own, "${opened}", left by its back button, closes to the map: no list of the ${fanOf(fannedOne.id).length} directions sharing an end`,
+      left && (await listed()) === 0,
+      `left ${left}; list ${await listed()}`,
+    );
     await closeCard();
   }
 
@@ -6087,21 +6295,22 @@ if (runsPart(1)) {
     (await dpage.locator('.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-compass').count()) === 0,
   );
   check(
-    "a fine pointer gets the same ⓘ, MapLibre's corner credits gone",
-    (await dpage.getByRole('button', { name: 'Map data sources' }).isVisible()) &&
+    "a fine pointer gets the same way to the credits, MapLibre's corner credits gone",
+    (await dpage.getByRole('button', { name: 'Map design' }).isEnabled()) &&
       !(await dpage.locator('.maplibregl-ctrl-attrib').isVisible()),
   );
 
-  // The sheet's code out of reach (offline before the worker kept it): the ⓘ's tap hands the
-  // credits back to MapLibre's corner, focus on it, and the page is live, not blank.
+  // The sheet's code out of reach (offline before the worker kept it): the row's tap hands the
+  // credits back to MapLibre's corner, focus on it, and the page is live, not blank. The Map Style
+  // card's code out of reach: the layers button's press hands them back too, as there is no row.
   {
     const fpage = await desktop.newPage();
     await nodeFetch(fpage);
     await fpage.route(/map-data-source-view/, (route) => route.abort('internetdisconnected'));
     await fpage.goto(`${BASE}/`, { waitUntil: 'load' });
-    const info = fpage.getByRole('button', { name: 'Map data sources' });
-    await info.waitFor({ timeout: 30000 });
-    await info.click();
+    const row = fpage.getByRole('button', { name: 'Map data sources' });
+    await fpage.getByRole('button', { name: 'Map design' }).click({ timeout: 30000 });
+    await row.click();
     await fpage
       .locator('.maplibregl-ctrl-attrib')
       .waitFor({ state: 'visible', timeout: 10000 })
@@ -6109,7 +6318,7 @@ if (runsPart(1)) {
     check(
       "the sheet's code out of reach: MapLibre's corner credits come back, focus on them, the page live",
       (await fpage.locator('.maplibregl-ctrl-attrib').isVisible()) &&
-        (await info.count()) === 0 &&
+        (await row.count()) === 0 &&
         (await fpage.evaluate(
           () =>
             !!document.activeElement?.closest('.maplibregl-ctrl-attrib') &&
@@ -6117,6 +6326,49 @@ if (runsPart(1)) {
         )),
     );
     await fpage.close();
+
+    // The card alone, from the dev server or a build: the layers button's own file is another.
+    const cpage = await desktop.newPage();
+    await nodeFetch(cpage);
+    await cpage.route(/\/map-style(\.tsx|-[\w-]{8}\.js)/, (route) =>
+      route.abort('internetdisconnected'),
+    );
+    await cpage.goto(`${BASE}/`, { waitUntil: 'load' });
+    await cpage.getByRole('button', { name: 'Map design' }).click({ timeout: 30000 });
+    await cpage
+      .locator('.maplibregl-ctrl-attrib')
+      .waitFor({ state: 'visible', timeout: 10000 })
+      .catch(() => {});
+    check(
+      "the Map Style card's code out of reach: MapLibre's corner credits come back",
+      (await cpage.locator('.maplibregl-ctrl-attrib').isVisible()) &&
+        (await cpage.getByTestId('opening-credits').count()) === 0,
+    );
+    await cpage.close();
+
+    // By finger, where MapLibre puts them at the top right: beside the map view pill, not over it.
+    const touch = await b.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    const tpage = await touch.newPage();
+    await nodeFetch(tpage);
+    await tpage.route(/\/map-style(\.tsx|-[\w-]{8}\.js)/, (route) =>
+      route.abort('internetdisconnected'),
+    );
+    await tpage.goto(`${BASE}/`, { waitUntil: 'load' });
+    await tpage.getByRole('button', { name: 'Map design' }).tap({ timeout: 30000 });
+    const corner = tpage.locator('.maplibregl-ctrl-attrib');
+    await corner.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
+    const cornerBox = await corner.boundingBox();
+    const pillBox = await tpage.getByTestId('map-view-pill').boundingBox();
+    check(
+      '  on a phone they stand left of the map view pill, whole',
+      !!cornerBox && !!pillBox && cornerBox.x >= 0 && cornerBox.x + cornerBox.width <= pillBox.x,
+      JSON.stringify({ cornerBox, pillBox }),
+    );
+    await touch.close();
   }
 
   if (!routeA) {
@@ -6185,20 +6437,31 @@ if (runsPart(1)) {
   }
 }
 
-// ------------------------------------- 6b. place search: a landmark's pin
-// A landmark picked in place search (.scratch/place-search, ticket 06) leaves a
-// pin on its point while its routes near here are open: another pick moves it,
-// closing the panel takes it away. Two malls from today's landmark file, each
+// ------------------------------------- 6b. place search: the place card and its pin
+// A landmark picked in search (commuter search, ticket 08) opens the place card, a pin on its
+// point while the card is open; ✕ goes back to the results it was picked from, the text and the
+// focus kept, and takes the pin away. Two malls from today's landmark file, each
 // the only landmark of its name, a kilometre or more apart; the page is still on
 // the made-up map, whose places share no name with them, so each is listed as a
 // landmark, not as a Para place. A build without place search (VITE_PLACE_SEARCH) skips it, read
-// from the build's flag on the page, not the field: the bar is fetched after the map
-// (public-map-app.tsx), so a build with search on may not have drawn it yet.
+// from the build's flag on the page, not the field, which tops the first card's sheet.
 const isPlaceSearchShown = (await page.locator('[data-place-search="on"]').count()) > 0;
 if (runsPart(2) && !isPlaceSearchShown) {
   console.log('SKIP  place search: hidden in this build (VITE_PLACE_SEARCH)');
 }
 if (runsPart(2) && isPlaceSearchShown) {
+  // A picked place's card, named for it.
+  const placeCard = (name) => page.getByRole('dialog', { name, exact: true });
+  // A landmark's row: in Places, or in Areas & streets for a barangay; never a hintuan's. By its
+  // whole name: "Batis" also finds "Barangay Batis Chapel", which is listed above it.
+  const landmarkRow = (name) => {
+    const whole = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+    return page
+      .getByRole('group', { name: /^(Places|Areas & streets)$/ })
+      .getByRole('option')
+      .filter({ has: page.locator('span', { hasText: whole }) })
+      .first();
+  };
   {
     const file = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
     const named = new Map();
@@ -6208,21 +6471,51 @@ if (runsPart(2) && isPlaceSearchShown) {
     const second = malls.find(
       (l) => Math.hypot(l.point[0] - first.point[0], l.point[1] - first.point[1]) > 0.01,
     );
-    const field = page.getByRole('combobox', { name: 'Search places' });
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
     await field.waitFor({ timeout: 10000 });
+    // The field tops the first card's sheet (Figma 5388:2720): a tap raises the sheet to 56 from
+    // the map's top (5388:2784), with Cancel at the field's right, which lowers it back and lets
+    // the field go.
+    await closeCard();
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    const fieldTop = async () => (await field.boundingBox())?.y ?? Number.NaN;
+    // The first card's sheet (the ways to explore, or the routes near): its top under the map's.
+    const sheetOf = () =>
+      field.evaluate((el) => {
+        const sheet = el.closest('[data-testid="explore-cards"], [data-testid="near"]');
+        const map = el.closest('[data-dock-host]');
+        return {
+          sheet: sheet?.getAttribute('data-testid') ?? 'none',
+          top: Math.round(
+            (sheet?.getBoundingClientRect().top ?? Number.NaN) -
+              (map?.getBoundingClientRect().top ?? 0),
+          ),
+          field: Math.round(el.getBoundingClientRect().top),
+        };
+      });
+    await buttonTap(field, async () => (await fieldTop()) < 120);
+    const raised = await until(sheetOf, ({ top }) => Math.abs(top - 56) < 2, 2000);
+    check(
+      'a tap on the search field raises its sheet to 56 from the top, Cancel at its right',
+      Math.abs(raised.top - 56) < 2 && (await cancel.isVisible()),
+      JSON.stringify(raised),
+    );
+    await buttonTap(cancel, async () => (await fieldTop()) > 200);
+    const loweredTop = await until(fieldTop, (y) => y > 200, 2000);
+    check(
+      '  Cancel lowers it back, the field let go',
+      loweredTop > 200 &&
+        (await cancel.count()) === 0 &&
+        !(await field.evaluate((el) => el === document.activeElement)),
+      `field at ${loweredTop}`,
+    );
     const pins = page.locator('[data-testid="landmark-pin"]');
+    const toResults = page.getByRole('button', { name: 'Back to Results', exact: true });
     const pick = async (landmark) => {
       await field.fill(landmark.name);
-      const row = page
-        .getByRole('option')
-        .filter({ hasText: landmark.name })
-        .filter({ hasText: 'Landmark' })
-        .first();
+      const row = landmarkRow(landmark.name);
       await row.waitFor({ timeout: 10000 });
-      await buttonTap(
-        row,
-        async () => (await page.getByRole('region', { name: landmark.name }).count()) > 0,
-      );
+      await buttonTap(row, async () => (await placeCard(landmark.name).count()) > 0);
       await mapIdle(page);
     };
     // How far the pin's circle is from the landmark's point on screen, in px.
@@ -6251,10 +6544,35 @@ if (runsPart(2) && isPlaceSearchShown) {
         (d) => d < 2,
         3000,
       );
+      const heading = placeCard(first.name).getByRole('heading', { name: first.name, exact: true });
       check(
-        'a landmark picked in search leaves a pin on its point',
+        'a landmark picked in search opens its card, its name the heading, the field put away',
+        (await heading.count()) === 1 && !(await field.isVisible()),
+        `${await heading.count()} heading(s), field shown: ${await field.isVisible()}`,
+      );
+      check(
+        '  and a pin on its point',
         (await pins.count()) === 1 && firstOff < 2,
         `${first.name}: ${await pins.count()} pin(s), ${firstOff.toFixed(1)} px off`,
+      );
+      await buttonTap(toResults, async () => (await toResults.count()) === 0);
+      const left = await until(
+        () => pins.count(),
+        (n) => n === 0,
+        3000,
+      );
+      const isRowFocused = await until(
+        () =>
+          landmarkRow(first.name)
+            .evaluate((el) => el === document.activeElement, null, { timeout: 1000 })
+            .catch(() => false),
+        Boolean,
+        3000,
+      );
+      check(
+        '  its ✕ goes back to the results: the text kept, the focus on its row, the pin gone',
+        isRowFocused && (await field.inputValue()) === first.name && left === 0,
+        `"${await field.inputValue()}", row focused: ${isRowFocused}, ${left} pin(s)`,
       );
       await pick(second);
       const secondOff = await until(
@@ -6263,29 +6581,20 @@ if (runsPart(2) && isPlaceSearchShown) {
         3000,
       );
       check(
-        'another landmark picked moves the pin there',
+        'another landmark picked then has the pin on its own point',
         (await pins.count()) === 1 && secondOff < 2,
         `${second.name}: ${await pins.count()} pin(s), ${secondOff.toFixed(1)} px off`,
       );
-      await buttonTap(
-        page.getByRole('region', { name: second.name }).getByRole('button', { name: 'Close' }),
-        async () => (await pins.count()) === 0,
-      );
-      const left = await until(
-        () => pins.count(),
-        (n) => n === 0,
-        2000,
-      );
-      check('closing its routes near here takes the pin away', left === 0, `${left} pin(s)`);
+      await buttonTap(toResults, async () => (await toResults.count()) === 0);
+      await buttonTap(cancel, async () => (await cancel.count()) === 0);
     }
   }
 
-  // ------------------------------- 6c. "Go here": a trip that ends near a landmark
-  // "Go here" on a hintuan near a landmark (ticket 07) opens that place's routes;
-  // a route picked there opens its trip with its end already picked at the
-  // hintuan nearest the landmark, the walk from there said on the card, and the
-  // landmark's pin still on the map. Today's landmark file, the made-up map's
-  // hintuans: the landmark nearest any of them, within 400 m.
+  // ------------------------------- 6c. the place card's routes near here
+  // The card lists the hintuans near a picked place with their routes (commuter search, ticket
+  // 08): a route's name opens its cards, and "‹ Results" over them goes back to the results. Today's
+  // landmark file, the made-up map's hintuans: the landmark nearest any of them, within 400 m. Not a
+  // barangay: it is searched as an area, and a hintuan inside an area says no distance.
   {
     const file = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
     const named = new Map();
@@ -6297,7 +6606,7 @@ if (runsPart(2) && isPlaceSearchShown) {
       return 6371000 * Math.hypot(x, (by - ay) * k);
     };
     const nearest = file.landmarks
-      .filter((l) => named.get(l.name) === 1 && l.kind !== 'street')
+      .filter((l) => named.get(l.name) === 1 && l.kind !== 'street' && l.kind !== 'barangay')
       .map((l) => ({
         l,
         d: Math.min(...hintuans.map((h) => metres(l.point, h.point.coordinates))),
@@ -6306,64 +6615,802 @@ if (runsPart(2) && isPlaceSearchShown) {
       .sort((a, b) => a.d - b.d)[0]?.l;
     await closeCard();
     if (!nearest) {
-      console.log('SKIP  "Go here": no landmark within 400 m of the made-up map');
+      console.log('SKIP  routes near a place: no landmark within 400 m of the made-up map');
     } else {
-      const field = page.getByRole('combobox', { name: 'Search places' });
+      const field = page.getByRole('combobox', { name: 'Search', exact: true });
+      const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+      const toResults = page.getByRole('button', { name: 'Back to Results', exact: true });
+      const chooser = page.locator('[data-testid="chooser"]:not([hidden])');
+      const near = placeCard(nearest.name).getByRole('listitem');
       await field.fill(nearest.name);
-      const row = page
-        .getByRole('option')
-        .filter({ hasText: nearest.name })
-        .filter({ hasText: 'Landmark' })
-        .first();
+      const row = landmarkRow(nearest.name);
       await row.waitFor({ timeout: 10000 });
-      await buttonTap(
-        row,
-        async () => (await page.getByRole('region', { name: nearest.name }).count()) > 0,
-      );
+      await buttonTap(row, async () => (await placeCard(nearest.name).count()) > 0);
       await mapIdle(page);
-      const placeRoute = page
-        .locator('[data-testid="card"]:not([hidden]) button[data-testid="card-item"]:enabled')
-        .first();
-      await buttonTap(
-        page
-          .getByRole('region', { name: nearest.name })
-          .getByRole('button', { name: /^Go here:/ })
-          .first(),
-        async () => (await placeRoute.count()) > 0,
+      const said = (await near.count()) > 0 ? await near.first().innerText() : '';
+      check(
+        'its card lists the hintuans near it, nearest first, each with how far and its routes',
+        /(Hintuan|Terminal) · \d+ m away/.test(said) &&
+          (await near.getByRole('button').count()) > 0,
+        `"${said.replace(/\s+/g, ' ')}", ${await near.count()} near`,
       );
-      const listed = await placeRoute
-        .waitFor({ timeout: 10000 })
-        .then(() => true)
-        .catch(() => false);
-      check('"Go here" opens that hintuan\'s routes', listed);
-      if (listed) {
-        // Sent to the row itself: at the sheet's resting height it can sit below the screen.
-        await placeRoute.dispatchEvent('click');
-        const walk = page.getByTestId('trip-walk');
-        const said = await walk
-          .waitFor({ timeout: 10000 })
-          .then(() => walk.innerText())
-          .catch(() => '');
-        await cardsSettled(page);
-        const ends = await page.locator('[data-testid="hintuan-pin"]').count();
-        const goalPins = await page.locator('[data-testid="landmark-pin"]').count();
-        check(
-          'a route picked there opens its trip ending near the landmark, the walk said',
-          /^About \d+ m to .+, in a straight line$/.test(said) &&
-            said.includes(nearest.name) &&
-            ends === 1 &&
-            goalPins === 1,
-          `"${said}"; ${ends} end pin(s), ${goalPins} landmark pin(s)`,
-        );
-        await closeCard();
-        const gone = await until(
-          () => page.locator('[data-testid="landmark-pin"]').count(),
-          (n) => n === 0,
-          2000,
-        );
-        check('closing the cards lets the landmark go', gone === 0, `${gone} landmark pin(s)`);
-      }
+      // Sent to the name itself: at the sheet's resting height it can sit below the screen.
+      await near.getByRole('button').first().dispatchEvent('click');
+      const listed = await until(
+        () => chooser.count(),
+        (n) => n > 0,
+        5000,
+      );
+      check(
+        "  a route's name opens its cards, '‹ Results' over them, and the place's card is let go",
+        listed > 0 &&
+          (await toResults.isVisible()) &&
+          (await placeCard(nearest.name).count()) === 0 &&
+          (await page.locator('[data-testid="landmark-pin"]').count()) === 0,
+        `${listed} list(s), ${await placeCard(nearest.name).count()} place card(s)`,
+      );
+      await buttonTap(toResults, async () => (await chooser.count()) === 0);
+      const isBack = await until(() => row.isVisible(), Boolean, 3000);
+      check(
+        '  and ‹ Results goes back to the results, the text kept',
+        isBack && (await field.inputValue()) === nearest.name,
+        `"${await field.inputValue()}"`,
+      );
+      await buttonTap(cancel, async () => (await cancel.count()) === 0);
     }
+  }
+
+  // ------------------------------- 6d. Recents: a pick kept on this phone
+  // A place picked in search (commuter search, ticket 03) is first in Recents once the field is
+  // tapped again with nothing typed; a reload keeps it (localStorage, `para-recent-searches`), and
+  // its ✕ takes it off the list. The made-up map's west terminal, served here as the page's own
+  // map (serveTwoWayMap), so no live file decides what is found.
+  {
+    const name = 'Kanluran Terminal';
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    const recents = page.getByRole('listbox', { name: 'Recents' });
+    const firstRecent = async () =>
+      (await recents.count()) > 0
+        ? ((await recents.getByRole('option').first().textContent()) ?? '')
+        : '';
+    await closeCard();
+    await field.fill(name);
+    const row = page.getByRole('option').filter({ hasText: name }).first();
+    await row.waitFor({ timeout: 10000 });
+    await buttonTap(row, async () => (await card().count()) > 0);
+    await closeCard();
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
+    await buttonTap(field, async () => (await recents.count()) > 0);
+    const picked = await until(firstRecent, (text) => text.startsWith(name), 3000);
+    check(
+      'a place picked in search is first in Recents when the field is tapped again',
+      picked.startsWith(name),
+      `"${picked}"`,
+    );
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__map && window.__map.loaded(), null, {
+      timeout: 30000,
+    });
+    await field.waitFor({ timeout: 10000 });
+    await buttonTap(field, async () => (await recents.count()) > 0);
+    const kept = await until(firstRecent, (text) => text.startsWith(name), 5000);
+    check('  a reload keeps it', kept.startsWith(name), `"${kept}"`);
+    const remove = page.getByRole('button', { name: `Remove from recent: ${name}` });
+    await buttonTap(remove, async () => (await remove.count()) === 0);
+    check(
+      '  its ✕ takes it off the list',
+      (await remove.count()) === 0 && !(await firstRecent()).startsWith(name),
+      `"${await firstRecent()}"`,
+    );
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
+  }
+
+  // ------------------------------- 6d2. the results in their groups
+  // Typing lists the results in groups, in one order, three rows each (commuter search, ticket 06):
+  // "View all" opens a group alone and "‹ Results" goes back; a route opens its cards, and
+  // "‹ Results" over them brings the results back, the text kept. The made-up map's one route and
+  // its places; the landmark file may add a group after them. The arrows are loop-test's: this
+  // phone has no keys.
+  {
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    const results = page.getByRole('listbox', { name: 'Search results' });
+    const options = results.getByRole('option');
+    const back = page.getByRole('button', { name: 'Back to Results' });
+    const chooser = page.locator('[data-testid="chooser"]:not([hidden])');
+    const ORDER = ['Routes', 'Hintuans & stations', 'Places', 'Areas & streets'];
+    const headings = () =>
+      results
+        .getByRole('group')
+        .evaluateAll((groups) =>
+          groups.map(
+            (group) =>
+              group.getAttribute('aria-label') ??
+              document.getElementById(group.getAttribute('aria-labelledby') ?? '')?.textContent,
+          ),
+        );
+    await closeCard();
+    await buttonTap(field, async () => (await cancel.count()) > 0);
+    await field.fill('Papunta');
+    const all = page.getByRole('button', { name: /^View all \(4\) hintuans/ });
+    await all.waitFor({ timeout: 10000 }).catch(() => {});
+    const hintuans = results.getByRole('group', { name: 'Hintuans & stations' });
+    const cut = await hintuans.getByRole('option').count();
+    await buttonTap(all, async () => (await back.count()) > 0);
+    const alone = await headings();
+    const whole = await options.count();
+    check(
+      'a group of the results lists three rows, and View all opens all of it alone',
+      cut === 3 && whole === 4 && alone.join() === 'Hintuans & stations',
+      `${cut} rows, then ${whole} in "${alone.join(', ')}"`,
+    );
+    await buttonTap(back, async () => (await back.count()) === 0);
+    check(
+      '  ‹ Results goes back to the groups, the text kept',
+      (await hintuans.getByRole('option').count()) === 3 &&
+        (await field.inputValue()) === 'Papunta',
+      `${await hintuans.getByRole('option').count()} rows, "${await field.inputValue()}"`,
+    );
+    await field.fill('Kanluran');
+    const route = results.getByRole('group', { name: 'Routes' }).getByRole('option').first();
+    await route.waitFor({ timeout: 10000 }).catch(() => {});
+    const named = await headings();
+    check(
+      'typing lists the results in groups, in order: the routes, then the hintuans & stations',
+      named[0] === ORDER[0] &&
+        named[1] === ORDER[1] &&
+        named.join() === ORDER.filter((title) => named.includes(title)).join(),
+      named.join(', '),
+    );
+    await buttonTap(route, async () => (await chooser.count()) > 0);
+    const listed = await until(
+      () => chooser.count(),
+      (n) => n > 0,
+      5000,
+    );
+    check(
+      "a route picked in search opens its cards, '‹ Results' over them",
+      listed > 0 && (await back.isVisible()),
+      `${listed} list(s), ${await back.count()} back`,
+    );
+    await buttonTap(back, async () => (await chooser.count()) === 0);
+    await route.waitFor({ timeout: 10000 }).catch(() => {});
+    check(
+      '  ‹ Results brings the results back, the text kept',
+      (await chooser.count()) === 0 &&
+        (await route.isVisible()) &&
+        (await field.inputValue()) === 'Kanluran',
+      `"${await field.inputValue()}", ${await options.count()} rows`,
+    );
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
+  }
+
+  // ------------------------------- 6d3. the search's states
+  // A file on its way, one that failed, nothing matched, and location off (commuter search,
+  // ticket 07). The landmark file is held back, then broken, by this page's own route: broken as a
+  // file that does not parse, since the browser logs an error of its own for one that never came.
+  // Location is not allowed here yet, and 6e allows it.
+  {
+    const LANDMARKS = '**/data/landmarks.v1.json';
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    // Each by its button: the live region says the same words.
+    const pill = page.getByRole('button', { name: 'Turn on location', exact: true });
+    const skeleton = page.getByTestId('search-skeleton');
+    const retry = page.getByRole('button', { name: 'Try again', exact: true });
+    const failed = page
+      .locator('p')
+      .filter({ hasText: 'Places couldn’t load. Check your connection.', has: retry });
+    const hintuans = page.getByRole('group', { name: 'Hintuans & stations' });
+    const chips = page.getByRole('button', { name: 'Terminals', exact: true });
+    const { landmarks } = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
+    const mall = landmarks.find(
+      (l) => l.kind === 'mall' && landmarks.filter(({ name }) => name === l.name).length === 1,
+    ).name;
+    const seen = (locator, isUp = true) =>
+      until(
+        async () => (await locator.count()) > 0 && (await locator.first().isVisible()),
+        (isSeen) => isSeen === isUp,
+        10000,
+      );
+    const reopened = async () => {
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => window.__map && window.__map.loaded(), null, {
+        timeout: 30000,
+      });
+      await field.waitFor({ timeout: 10000 });
+      await buttonTap(field, async () => (await cancel.count()) > 0);
+    };
+
+    await closeCard();
+    let letThrough = () => {};
+    const held = new Promise((resolve) => (letThrough = resolve));
+    await page.route(LANDMARKS, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await reopened();
+    check('with location off, the pill says search still works', await seen(pill));
+    await field.fill(mall);
+    check('  it goes as something is typed', !(await seen(pill, false)));
+    check('a landmark file on its way shows grey rows', await seen(skeleton));
+    letThrough();
+    const isIn = await seen(landmarkRow(mall));
+    check(
+      '  its places take their place as it comes in',
+      isIn && !(await seen(skeleton, false)),
+      `"${mall}" listed: ${isIn}`,
+    );
+    await field.fill('');
+    check(
+      '  with the field emptied, the pill stays away for the visit',
+      (await seen(chips)) && (await pill.count()) === 0,
+      `${await pill.count()} pill(s)`,
+    );
+    await field.fill('qqxyz');
+    const said = await seen(page.getByText('No place called “qqxyz” yet'));
+    check(
+      'nothing matched says so, with the chips to browse instead',
+      said && (await seen(chips)),
+      `said: ${said}`,
+    );
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
+
+    await page.unroute(LANDMARKS);
+    await page.route(LANDMARKS, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: 'not the file' }),
+    );
+    await reopened();
+    await field.fill('Papunta');
+    const isFailed = await seen(failed);
+    check(
+      'a landmark file that failed says so, and Para’s own places stay',
+      isFailed && (await seen(hintuans)),
+      `said: ${isFailed}`,
+    );
+    await page.unroute(LANDMARKS);
+    await buttonTap(retry, async () => (await retry.count()) === 0);
+    await field.fill(mall);
+    check('  Try again brings the places in', await seen(landmarkRow(mall)));
+    await buttonTap(cancel, async () => (await cancel.count()) === 0);
+  }
+
+  // ------------------------------- 6e. the first card held while the field is raised
+  // With the field raised on a phone, the first card that was showing stays put as routes near the
+  // commuter leave or come (`search.isHeld`, idle-sheet.tsx): the field, its focus and a phone's
+  // keyboard are never taken away mid-search. Cancel lets it change. A pretend GPS at one of the
+  // made-up map's hintuans, then 5 km north of it, where none is near. Each check waits for the
+  // page's own count of routes near (`routes-near-count`) to show the move arrived first.
+  {
+    const hintuan = TWO_WAY_MAP.stops.find((st) => st.kind === 'hintuan');
+    const [longitude, latitude] = hintuan.point.coordinates;
+    const context = page.context();
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
+    const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+    const firstCard = () =>
+      page.evaluate(() => {
+        if (document.querySelector('[data-testid="near"]:not([hidden])')) return 'near';
+        return document.querySelector('[data-testid="explore-cards"]') ? 'explore' : 'none';
+      });
+    const nearCount = () =>
+      page.evaluate(() =>
+        Number(
+          document.querySelector('[data-testid="routes-near-count"]')?.getAttribute('data-count') ??
+            -1,
+        ),
+      );
+    const isFocused = () => field.evaluate((el) => el === document.activeElement);
+    await closeCard();
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ longitude, latitude, accuracy: 20 });
+    await buttonTap(
+      page.locator('[data-testid="where"]'),
+      async () => (await firstCard()) === 'near',
+    );
+    if ((await until(firstCard, (card) => card === 'near', 10000)) !== 'near') {
+      console.log('SKIP  the first card held: no routes near the made-up map’s hintuan');
+    } else {
+      await buttonTap(field, async () => (await cancel.count()) > 0);
+      await context.setGeolocation({ longitude, latitude: latitude + 0.045, accuracy: 20 });
+      const gone = await until(nearCount, (count) => count === 0, 10000);
+      const held = await firstCard();
+      check(
+        'with the field raised, routes near leaving keep their sheet, the field focused',
+        gone === 0 && held === 'near' && (await isFocused()) && (await cancel.count()) > 0,
+        `${gone} near, ${held}, focused ${await isFocused()}`,
+      );
+      await buttonTap(cancel, async () => (await cancel.count()) === 0);
+      const letGo = await until(firstCard, (card) => card === 'explore', 8000);
+      check(
+        '  Cancel lets it change: Ways to explore takes their place',
+        letGo === 'explore',
+        letGo,
+      );
+      await buttonTap(field, async () => (await cancel.count()) > 0);
+      await context.setGeolocation({ longitude, latitude, accuracy: 20 });
+      const come = await until(nearCount, (count) => count > 0, 10000);
+      const kept = await firstCard();
+      check(
+        '  and routes near coming keep Ways to explore while the field is raised',
+        come > 0 && kept === 'explore' && (await isFocused()),
+        `${come} near, ${kept}, focused ${await isFocused()}`,
+      );
+      await buttonTap(cancel, async () => (await cancel.count()) === 0);
+      const back = await until(firstCard, (card) => card === 'near', 8000);
+      check('  until Cancel lets the routes near in', back === 'near', back);
+    }
+    await context.clearPermissions();
+  }
+
+  // ------------------------------- 6f. Go here: every one-ride way to a place
+  // "Go here" on a place's card (go-here, tickets 02, 03, 04, 10 and 11), to Paaralan on a made-up
+  // map with six ways there from Bayan and one back (serveWaysMap). First with location off: the
+  // ask, a start picked, a reload, location turned on. Then from a pretend GPS at Bayan: the best
+  // five, the rest behind More ways, ⇅, a way's trip and its ways back, its other routes, planned
+  // again from further on and with location off, ✕ and Back to the card, a reload; then a landmark
+  // no ride goes near, and a place one ride does go to, offered in its stead.
+  {
+    const context = page.context();
+    const bayan = TWO_WAY_MAP.stops.find((st) => st.informal === 'Bayan');
+    const [longitude, latitude] = bayan.point.coordinates;
+    const field = page.getByRole('combobox', { name: 'Search', exact: true });
+    const goHere = page.getByRole('button', { name: 'Go here', exact: true });
+    const sheet = page.getByRole('dialog', { name: 'Go here', exact: true });
+    const close = sheet.getByRole('button', { name: 'Close Go here' });
+    const ways = sheet.getByRole('listitem');
+    const more = sheet.getByRole('button', { name: /^More ways/ });
+    const swap = sheet.getByRole('button', { name: 'Swap start and destination' });
+    const said = page.getByTestId('go-here-aloud');
+    const wayTexts = async () => (await ways.allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+    const inOrder = (texts, count) =>
+      texts.length === count && texts.every((t, i) => t.includes(WAYS_IN_ORDER[i]));
+    const isFocused = (locator) => locator.evaluate((el) => el === document.activeElement);
+    const row = page.getByRole('option').filter({ hasText: 'Paaralan' }).first();
+    /** The page opened afresh, with Paaralan's card up and Go here pressed on it. */
+    const openedAfresh = async () => {
+      await page.reload({ waitUntil: 'load' });
+      await page.waitForFunction(() => window.__map && window.__map.loaded(), null, {
+        timeout: 30000,
+      });
+      await field.waitFor({ timeout: 10000 });
+      await field.fill('Paaralan Papunta');
+      await row.waitFor({ timeout: 10000 });
+      await buttonTap(row, async () => (await placeCard('Paaralan').count()) > 0);
+      await goHere.waitFor({ timeout: 10000 }).catch(() => {});
+      await buttonTap(goHere, async () => (await sheet.count()) > 0);
+    };
+
+    await closeCard();
+    await serveWaysMap(page);
+    const noMoreStreets = await serveStreets(page);
+    await openedAfresh();
+    const ask = sheet.getByRole('heading', { name: 'Start from where you are?' });
+    const from = sheet.getByRole('combobox', { name: 'From', exact: true });
+    const isAsked = async () => {
+      await ask.waitFor({ timeout: 10000 }).catch(() => {});
+      return (await ask.count()) === 1 && (await until(() => isFocused(ask), Boolean, 3000));
+    };
+    const isFromReady = async () => {
+      await from.waitFor({ timeout: 10000 }).catch(() => {});
+      return (
+        (await ask.count()) === 0 &&
+        (await from.count()) === 1 &&
+        (await until(() => isFocused(from), Boolean, 3000))
+      );
+    };
+    check('with location off, Go here asks where to start from first', await isAsked());
+    await buttonTap(
+      sheet.getByRole('button', { name: 'Pick a start instead' }),
+      async () => (await ask.count()) === 0,
+    );
+    check('  Pick a start instead puts the finger in an empty From', await isFromReady());
+    await from.fill('Bayan Papunta');
+    const startRow = sheet.getByRole('option').filter({ hasText: 'Bayan' }).first();
+    await startRow.waitFor({ timeout: 10000 }).catch(() => {});
+    await buttonTap(startRow, async () => (await ways.count()) > 0);
+    const picked = await until(wayTexts, (texts) => texts.length === 5, 10000);
+    check(
+      '  a start picked fills it, and every way from there is listed',
+      inOrder(picked, 5) && (await from.inputValue()) === 'Bayan',
+      `"${await from.inputValue()}", ${JSON.stringify(picked)}`,
+    );
+    await openedAfresh();
+    check('  a reload asks again', await isAsked());
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({ longitude, latitude, accuracy: 20 });
+    // What the page was last told, and the permission taken back as a browser says it (code 1).
+    await page.evaluate(() => {
+      const geo = navigator.geolocation;
+      const watch = geo.watchPosition.bind(geo);
+      geo.watchPosition = (onFix, onError, options) => {
+        window.__takeLocationBack = () =>
+          onError({ code: 1, message: 'User denied Geolocation', PERMISSION_DENIED: 1 });
+        const handleFix = (at) => {
+          onFix(at);
+          window.__toldLongitude = at.coords.longitude;
+        };
+        return watch(handleFix, onError, options);
+      };
+    });
+    await buttonTap(
+      sheet.getByRole('button', { name: 'Turn on location' }),
+      async () => (await ask.count()) === 0,
+    );
+    const located = await until(wayTexts, (texts) => texts.length === 5, 10000);
+    check(
+      '  Turn on location, allowed, lists the ways from where the commuter is',
+      inOrder(located, 5) && (await sheet.getByText('Your location').count()) > 0,
+      JSON.stringify(located),
+    );
+    await buttonTap(close, async () => (await sheet.count()) === 0);
+    await closeCard();
+    await buttonTap(
+      page.getByRole('button', { name: 'Cancel', exact: true }),
+      async () => (await page.getByRole('button', { name: 'Cancel', exact: true }).count()) === 0,
+    );
+    await page
+      .locator('[data-testid="near"]')
+      .waitFor({ timeout: 10000 })
+      .catch(() => {});
+    await field.fill('Paaralan Papunta');
+    await row.waitFor({ timeout: 10000 });
+    await buttonTap(row, async () => (await placeCard('Paaralan').count()) > 0);
+    await goHere.waitFor({ timeout: 10000 }).catch(() => {});
+    const cardTop = async () => Math.round((await placeCard('Paaralan').boundingBox())?.y ?? -1);
+    await mapIdle(page);
+    const topBefore = await cardTop();
+    await buttonTap(goHere, async () => (await sheet.count()) > 0);
+    const five = await until(wayTexts, (texts) => texts.length === 5, 10000);
+    check(
+      'Go here lists the best five one-ride ways, least walking first, and says how many there are',
+      inOrder(five, 5) && (await said.innerText()) === '6 ways',
+      `${JSON.stringify(five)}, "${await said.innerText()}"`,
+    );
+    const priced = await until(wayTexts, (texts) => texts.every((t) => t.includes('₱')), 10000);
+    check(
+      '  each with its fare once its full line is read',
+      priced.length === 5 && priced.every((t) => t.includes('₱')),
+      JSON.stringify(priced),
+    );
+    await buttonTap(more, async () => (await more.count()) === 0);
+    const six = await wayTexts();
+    check('  More ways shows the rest', inOrder(six, 6), JSON.stringify(six));
+    await buttonTap(swap, async () => (await ways.count()) === 1);
+    const back = await wayTexts();
+    check(
+      '  ⇅ asks for the ride back',
+      back.length === 1 && back[0].includes('Jeep · Silangan to Kanluran'),
+      JSON.stringify(back),
+    );
+    await buttonTap(swap, async () => (await ways.count()) >= 5);
+
+    // The way that walks furthest of the five, so its walks are long enough to see on the map.
+    const wayRow = ways.nth(4).getByRole('button');
+    const toList = page.getByRole('button', { name: 'Back to Go here' });
+    const wayTrip = page.locator('[data-testid="go-here-trip"]');
+    const wayCard = page.getByRole('dialog', { name: WAYS_IN_ORDER[4], exact: true });
+    const steps = wayTrip.getByRole('listitem');
+    const lastRowFoot = () =>
+      wayTrip.evaluate((el) => Math.round(el.lastElementChild.getBoundingClientRect().bottom));
+    const cardWhole = async () => (await lastRowFoot()) <= page.viewportSize().height;
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
+    check(
+      'a way opens its trip over the list, and no route’s trip card with it',
+      (await wayCard.isVisible()) && !(await sheet.isVisible()) && (await trip().count()) === 0,
+      `${await wayCard.count()} card(s), ${await trip().count()} trip(s)`,
+    );
+    await until(cardWhole, Boolean, 3000);
+    check(
+      '  as tall as its whole card, its last row in sight without a pull',
+      await cardWhole(),
+      `the last row ends at ${await lastRowFoot()} of ${page.viewportSize().height}`,
+    );
+    const stepTexts = (await steps.allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+    check(
+      '  its three steps: walk to board, ride, walk to the place, each walk in metres',
+      stepTexts.length === 3 &&
+        /^Walk to .* About \d+ m in a straight line$/.test(stepTexts[0]) &&
+        /^Ride to /.test(stepTexts[1]) &&
+        /^Walk to Paaralan.* About \d+ m in a straight line$/.test(stepTexts[2]),
+      JSON.stringify(stepTexts),
+    );
+    const walksDrawn = () =>
+      page.evaluate(() => {
+        const m = window.__map;
+        if (!m.getLayer('go-here-walks-line')) return [];
+        const drawn = m.queryRenderedFeatures({ layers: ['go-here-walks-line'] });
+        return [...new Set(drawn.map((f) => f.properties.walk))].sort();
+      });
+    const walks = await until(walksDrawn, (found) => found.length === 2, 10000);
+    const marks = page.locator('[data-testid="go-here-mark"]');
+    check(
+      '  both walks dashed on the map, and its four places marked, two by what is done there',
+      walks.join() === 'from-stop,to-board' &&
+        (await until(
+          () => marks.count(),
+          (n) => n === 4,
+          10000,
+        )) === 4 &&
+        (await marks.filter({ hasText: /^Board: / }).count()) === 1 &&
+        (await marks.filter({ hasText: /^Get off: / }).count()) === 1,
+      `walks ${walks.join()}; ${JSON.stringify(await marks.allInnerTexts())}`,
+    );
+    await mapIdle(page);
+    const wayTop = (await wayCard.boundingBox())?.y ?? 0;
+    const markSpots = await marks.evaluateAll((els) =>
+      els.map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [Math.round(x + width / 2), Math.round(y + height / 2)];
+      }),
+    );
+    check(
+      '  the camera takes in all four, clear of the card',
+      markSpots.length === 4 &&
+        markSpots.every(([x, y]) => x > 0 && x < page.viewportSize().width && y > 0 && y < wayTop),
+      `${JSON.stringify(markSpots)}, the card from ${Math.round(wayTop)}`,
+    );
+    const placePin = page.locator('[data-testid="landmark-pin"]');
+    check(
+      '  the place’s own pin gone, now its marks are there',
+      (await until(
+        () => placePin.count(),
+        (n) => n === 0,
+        3000,
+      )) === 0,
+      `${await placePin.count()} pin(s)`,
+    );
+    const lit = await page.evaluate(() => window.__map.querySourceFeatures('ride-rest').length);
+    check('  its ride lit, the rest of the line pale', lit > 0, `${lit} pale piece(s)`);
+    const mapsHref = await wayTrip
+      .getByRole('link', { name: 'Open in your maps app' })
+      .getAttribute('href');
+    check(
+      '  the walk to board is handed to openstreetmap.org, on a browser that names no phone',
+      (mapsHref ?? '').startsWith('https://www.openstreetmap.org/directions?'),
+      mapsHref ?? 'no link',
+    );
+    // From this far the map holds no streets, so both are straight. Looked at closely, the walk to
+    // board follows them; the other, never looked at, stays as it is.
+    const walkPoints = async () => {
+      const lines = await page.evaluate(async () => (await window.__src('go-here-walks')).features);
+      return Object.fromEntries(
+        lines.map((f) => [f.properties.walk, f.geometry.coordinates.length]),
+      );
+    };
+    const sayings = async () => (await steps.allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+    const straight = await walkPoints();
+    const farView = await page.evaluate(
+      ([center]) => {
+        const m = window.__map;
+        const { lng, lat } = m.getCenter();
+        const view = { center: [lng, lat], zoom: m.getZoom() };
+        m.jumpTo({ center, zoom: 16 });
+        return view;
+      },
+      [bayan.point.coordinates],
+    );
+    const isAlong = (said) => /^Walk to .* \d+ min walk · \d+ m$/.test(said[0]);
+    const near = await until(sayings, isAlong, 15000);
+    const followed = await walkPoints();
+    check(
+      '  zoomed in on, the walk to board follows the streets and says its own length, the other straight still',
+      straight['to-board'] === 2 &&
+        followed['to-board'] > 2 &&
+        followed['from-stop'] === 2 &&
+        isAlong(near) &&
+        near[2] === stepTexts[2],
+      `${JSON.stringify(straight)}, then ${JSON.stringify(followed)}; ${JSON.stringify(near)}`,
+    );
+    await page.evaluate((view) => {
+      window.__map.jumpTo(view);
+    }, farView);
+    await mapIdle(page);
+    const keptPoints = await walkPoints();
+    check(
+      '  and keeps to them from far away again',
+      keptPoints['to-board'] === followed['to-board'] && isAlong(await sayings()),
+      JSON.stringify(keptPoints),
+    );
+    await noMoreStreets();
+    await toList.waitFor({ timeout: 10000 }).catch(() => {});
+    await buttonTap(toList, async () => (await wayTrip.count()) === 0);
+    check(
+      '  and Back goes back to the list, the focus on that way, the map cleared of it',
+      (await sheet.isVisible()) &&
+        (await until(() => isFocused(wayRow), Boolean, 3000)) &&
+        (await marks.count()) === 0 &&
+        (await placePin.count()) === 1 &&
+        (await until(walksDrawn, (found) => found.length === 0, 3000)).length === 0,
+      `${await sheet.count()} list(s), ${await marks.count()} mark(s)`,
+    );
+    // A trip's last rows stand near the screen's foot: pulled up, they are in a finger's reach.
+    const anyWayCard = page.locator('[data-testid="card"]').filter({ has: wayTrip });
+    const tapLastRow = async (name) => {
+      const box = await anyWayCard.boundingBox();
+      if (box) await fingerPan(box.x + 24, box.y + 24, 0, -160);
+      await cardsSettled(page).catch(() => {});
+      await buttonTap(
+        anyWayCard.getByRole('button', { name, exact: true }),
+        async () => (await wayTrip.count()) === 0,
+      );
+    };
+    // The same way again, from the whole list: More ways is still open once back.
+    await buttonTap(more, async () => (await more.count()) === 0);
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
+    await tapLastRow('Other routes for this ride');
+    const listAgain = await wayTexts();
+    check(
+      '  Other routes for this ride goes back to the same list, all six, the focus on that way',
+      inOrder(listAgain, 6) && (await until(() => isFocused(wayRow), Boolean, 3000)),
+      JSON.stringify(listAgain),
+    );
+
+    // Ridden on to Simbahan, 645 m from Bayan, where one of the six stops.
+    const moveTo = async ([lng, lat]) => {
+      await context.setGeolocation({ longitude: lng, latitude: lat, accuracy: 20 });
+      await page
+        .waitForFunction((x) => Math.abs(window.__toldLongitude - x) < 1e-6, lng, {
+          timeout: 10000,
+        })
+        .catch(() => {});
+      await settled();
+    };
+    const simbahan = TWO_WAY_MAP.stops.find((st) => st.informal === 'Simbahan');
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
+    await moveTo(simbahan.point.coordinates);
+    await tapLastRow('Re-plan from here');
+    const fromThere = await until(wayTexts, (texts) => texts.length === 1, 10000);
+    const title = sheet.getByRole('heading', { name: 'Go here', exact: true });
+    check(
+      '  Re-plan from here lists the ways from where the commuter is by now, the focus on Go here',
+      inOrder(fromThere, 1) && (await until(() => isFocused(title), Boolean, 3000)),
+      JSON.stringify(fromThere),
+    );
+    await buttonTap(ways.first().getByRole('button'), async () => (await wayTrip.count()) > 0);
+    await page.evaluate(() => window.__takeLocationBack());
+    await settled();
+    await tapLastRow('Re-plan from here');
+    check('  and with location off by then, it asks where to start from', await isAsked());
+    await context.setGeolocation({ longitude, latitude, accuracy: 20 });
+    await buttonTap(
+      sheet.getByRole('button', { name: 'Turn on location' }),
+      async () => (await ask.count()) === 0,
+    );
+    const locatedAgain = await until(wayTexts, (texts) => texts.length === 5, 10000);
+    check(
+      '  turned on, the ways from there',
+      inOrder(locatedAgain, 5),
+      JSON.stringify(locatedAgain),
+    );
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
+    await buttonTap(
+      wayCard.getByRole('button', { name: 'Close Go here' }),
+      async () => (await wayTrip.count()) === 0,
+    );
+    check(
+      '  its ✕ closes Go here too, back to the place’s card',
+      (await sheet.count()) === 0 && (await placeCard('Paaralan').isVisible()),
+      `${await sheet.count()} list(s)`,
+    );
+    await buttonTap(goHere, async () => (await sheet.count()) > 0);
+    await ways.first().waitFor({ timeout: 10000 });
+    await buttonTap(close, async () => (await sheet.count()) === 0);
+    check(
+      '  ✕ goes back to the place’s card, the focus on Go here',
+      (await placeCard('Paaralan').isVisible()) &&
+        (await until(() => isFocused(goHere), Boolean, 3000)),
+      `${await placeCard('Paaralan').count()} card(s)`,
+    );
+    const topAfter = await until(cardTop, (y) => Math.abs(y - topBefore) <= 2, 3000);
+    check(
+      '  at the height it had before',
+      topBefore > 0 && Math.abs(topAfter - topBefore) <= 2,
+      `${topBefore}, then ${topAfter}`,
+    );
+    await buttonTap(goHere, async () => (await sheet.count()) > 0);
+    await page.goBack();
+    check(
+      '  and so does Android’s Back',
+      (await until(
+        () => sheet.count(),
+        (n) => n === 0,
+        3000,
+      )) === 0 && (await placeCard('Paaralan').isVisible()),
+      `${await sheet.count()} list(s)`,
+    );
+
+    // A tap on the map the sheet leaves in sight, on a route's line where one is: one step back.
+    await buttonTap(goHere, async () => (await sheet.count()) > 0);
+    await cardsSettled(page).catch(() => {});
+    const top = await sheet.boundingBox();
+    if (top) await fingerPan(top.x + 24, top.y + 24, 0, 220);
+    await cardsSettled(page).catch(() => {});
+    const spot = await page.evaluate(() => {
+      const m = window.__map;
+      const { left, top: canvasTop } = m.getCanvas().getBoundingClientRect();
+      const layers = m
+        .getStyle()
+        .layers.filter((l) => l.source === 'saved-routes' && l.type === 'line')
+        .map((l) => l.id);
+      let bare = null;
+      for (let y = 60; y < innerHeight * 0.6; y += 8)
+        for (let x = 60; x < innerWidth - 70; x += 8) {
+          if (document.elementFromPoint(x, y) !== m.getCanvas()) continue;
+          const at = [x - left, y - canvasTop];
+          const isOnLine = m.queryRenderedFeatures(at, { layers }).length > 0;
+          if (isOnLine) return { x, y, isOnLine };
+          bare ??= { x, y, isOnLine };
+        }
+      return bare;
+    });
+    if (spot) await mapTap(spot.x, spot.y);
+    check(
+      '  and so does a tap on the map, a line’s too: the place is kept and nothing opens',
+      spot !== null &&
+        (await until(
+          () => sheet.count(),
+          (n) => n === 0,
+          3000,
+        )) === 0 &&
+        (await placeCard('Paaralan').isVisible()) &&
+        (await trip().count()) === 0,
+      `tapped ${JSON.stringify(spot)}; ${await sheet.count()} list(s)`,
+    );
+
+    // A landmark east of the map, too far from every hintuan of it for a walk at its end; a
+    // long name, which the search finds alone.
+    const { landmarks } = await (await fetch(`${BASE}/data/landmarks.v1.json`)).json();
+    const far = landmarks.find(
+      (l) =>
+        l.point[0] > 121.07 &&
+        l.point[0] < 121.15 &&
+        Math.abs(l.point[1] - 14.6) < 0.1 &&
+        l.kind === 'mall' &&
+        l.name.length > 10 &&
+        landmarks.filter(({ name }) => name === l.name).length === 1,
+    );
+    await closeCard();
+    if (!far) {
+      console.log('SKIP  no one-ride way: no mall east of the made-up map in the landmark file');
+    } else {
+      await field.fill(far.name);
+      await landmarkRow(far.name).waitFor({ timeout: 10000 });
+      await buttonTap(landmarkRow(far.name), async () => (await placeCard(far.name).count()) > 0);
+      await buttonTap(goHere, async () => (await sheet.count()) > 0);
+      const none = sheet.getByRole('heading', { name: 'No one-ride way there yet' });
+      await none.waitFor({ timeout: 10000 }).catch(() => {});
+      check(
+        'a place no single ride goes to says so, with the three nearest it that one ride does go to',
+        (await none.count()) === 1 && (await ways.count()) === 3,
+        `${await none.count()} heading(s), ${await ways.count()} place(s)`,
+      );
+      await buttonTap(ways.first().getByRole('button'), async () => (await none.count()) === 0);
+      const planned = await wayTexts();
+      check(
+        '  and one tapped is planned to instead',
+        planned.length > 0 && planned.every((t) => t.includes('Walk')),
+        JSON.stringify(planned),
+      );
+      await buttonTap(close, async () => (await sheet.count()) === 0);
+      await closeCard();
+    }
+
+    await field.fill('Paaralan Papunta');
+    await row.waitFor({ timeout: 10000 });
+    await buttonTap(row, async () => (await placeCard('Paaralan').count()) > 0);
+    await buttonTap(goHere, async () => (await sheet.count()) > 0);
+    await wayRow.waitFor({ timeout: 10000 });
+    await buttonTap(wayRow, async () => (await wayTrip.count()) > 0);
+    const wasOpen = await wayTrip.count();
+    await page.reload({ waitUntil: 'load' });
+    await field.waitFor({ timeout: 10000 });
+    check(
+      'a reload with a way’s trip open starts from the map',
+      wasOpen === 1 && (await wayTrip.count()) === 0 && (await sheet.count()) === 0,
+      `${wasOpen} trip(s) before, ${await wayTrip.count()} after`,
+    );
+    await context.clearPermissions();
   }
 }
 

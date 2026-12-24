@@ -1,6 +1,7 @@
 import { readFixLog } from './native-fix-log';
 import { startNativeWatch } from './native-location';
 import { readRideNow, setRideNoticeState } from './ride-notice';
+import { CONSENT_VERSION } from '../consent/consent-version';
 import { LIMITS } from '../map/basemap-cache';
 import { fixOfRow, rowOfFix, takeWatchedFixes } from '../recorder/recording-fixes';
 import { newRecording } from '../recorder/recording-transitions';
@@ -82,7 +83,7 @@ export async function runEmulatorRide(): Promise<void> {
     const hasCaughtUp = await waitForImport(recording.id);
     say(`imported id=${recording.id} caught=${hasCaughtUp} ${await snapshot(recording.id)}`);
   } else {
-    recording = newRecording(crypto.randomUUID(), Date.now());
+    recording = newRecording(crypto.randomUUID(), Date.now(), CONSENT_VERSION);
     await putRecording(recording);
     // Said as the ride exists, before the watch: an activity rebuilt from here on finds it open.
     say(`started id=${recording.id}`);

@@ -6,10 +6,11 @@ import type { LngLat } from '@/shared/utils/geo';
 import { nearestSpot } from './borrow';
 import { fromFinger, isEcho, type DrawContext, type IndexedFeature } from './draw-context';
 import { featureIds } from './draw-gestures';
-import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, SELECTED_LAYER } from './draw-layers';
+import { CLOSING, HANDLE_DOT_LAYER, HIT_LAYER } from './draw-layers';
+import { POINT_LAYER, SELECTED_LAYER } from './draw-point-layers';
 import { drawnGap, drawnPoint } from './drawn-index';
 import { mapClickAction } from './map-click';
-import { isToggleKey } from './selection';
+import { hasSelection, isToggleKey } from './selection';
 import { insertedAt, placedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
@@ -35,7 +36,7 @@ export function clickHandlers(ctx: DrawContext) {
   /** A click on the line with the point bar open only closes it, inserting nothing. */
   const closesBar = () => {
     setFollowOffer(null);
-    if (refs.selected.current.length === 0) return false;
+    if (!hasSelection(refs)) return false;
     select(null);
     return true;
   };
@@ -97,7 +98,7 @@ export function clickHandlers(ctx: DrawContext) {
       isToggle: isToggleKey(keys),
       isMoving: refs.moving.current,
       isPicking: refs.picking.current !== null,
-      hasSelection: refs.selected.current.length > 0,
+      hasSelection: hasSelection(refs),
       hasDragged: ctx.drag.moved && !!dot,
     });
     // This click's alone: the next press on a point sets it afresh.
@@ -130,9 +131,8 @@ export function clickHandlers(ctx: DrawContext) {
     // By the closing point (the first stretch's start) a click closes; Shift's still straightens.
     const closeAt = closeTargetOf(map);
     if (closeAt && !fromFinger(ctx) && !isShift && isNearClose(map, e.point, closeAt)) return;
-    // Clicking the closing edge of a hotspot appends a corner: the ring
-    // re-closes through the new point, which is what "insert here" means
-    // on that edge. Nothing to straighten — area edges are already straight.
+    // On a hotspot's closing edge "insert here" appends a corner: the ring re-closes through it.
+    // Nothing to straighten: area edges are already straight.
     if (gap === CLOSING) {
       if (!isShift) void addPoint([e.lngLat.lng, e.lngLat.lat]);
       return;

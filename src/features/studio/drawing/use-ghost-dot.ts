@@ -6,11 +6,12 @@ import { useLayerReady } from '@/features/routes/map/layers';
 import type { Segment } from '@/shared/utils/geo';
 
 import type { DrawRefs } from './draw-context';
-import { HANDLE_DOT_LAYER, HIT_LAYER, POINT_LAYER, isGeoJSON } from './draw-layers';
+import { HANDLE_DOT_LAYER, HIT_LAYER, isGeoJSON } from './draw-layers';
+import { POINT_LAYER } from './draw-point-layers';
 import { drawnGap } from './drawn-index';
 import { GHOST_SRC as SRC, addGhostLayer, ghostSpot, isGhostShown } from './ghost-dot';
 import { hoverSource } from './hover-source';
-import { isKeyedPress } from './selection';
+import { hasSelection, isKeyedPress } from './selection';
 import { insertedAt } from './tap-point';
 import { closeTargetOf, isNearClose } from './use-connect-hint';
 
@@ -25,7 +26,7 @@ import { closeTargetOf, isNearClose } from './use-connect-hint';
 /** What the ghost reads as the mouse moves: the drawing's own refs. */
 type GhostRefs = Pick<
   DrawRefs,
-  'points' | 'segments' | 'area' | 'hotspots' | 'moving' | 'picking' | 'selected'
+  'points' | 'segments' | 'area' | 'hotspots' | 'moving' | 'picking' | 'selected' | 'entryPoint'
 >;
 
 /** The keys held, as a mouse or a key event reports them. */
@@ -58,8 +59,8 @@ export function useGhostDot(
   const mouseRef = useRef<Mouse | null>(null);
 
   useEffect(() => {
-    if (map && isPointReady) addGhostLayer(map);
-  }, [map, isPointReady]);
+    if (map && isPointReady) addGhostLayer(map, refs.area.current !== null);
+  }, [map, isPointReady, refs]);
 
   useEffect(() => {
     const src = map?.getSource(SRC);
@@ -85,7 +86,7 @@ export function useGhostDot(
         isModified: mouse.keys.shiftKey || isKeyedPress(mouse.keys),
         isMoving: refs.moving.current,
         isPicking: refs.picking.current !== null,
-        hasSelection: refs.selected.current.length > 0,
+        hasSelection: hasSelection(refs),
       });
       if (!isShown || index === null) return clear();
       const spot = ghostSpot(refs.segments.current, index, insertedAt(refs, index, mouse.lngLat));

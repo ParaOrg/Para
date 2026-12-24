@@ -24,14 +24,14 @@ export const FOOTER =
   'max-sm:bg-surface max-sm:px-6 max-sm:pt-3 max-sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))]';
 
 /**
- * The sidebar left of the map on a computer, a route's or a hotspot's (Figma 4300:20893): 380 across, the full
+ * The sidebar left of the map on a computer, a route's or a hotspot's (Figma 5448:3118): 384 across, the full
  * height, its sections scrolling on their own above the footer.
  */
 export const BESIDE =
-  'flex w-95 shrink-0 flex-col border-r border-border-primary bg-surface font-sn-pro';
+  'flex w-96 shrink-0 flex-col border-r border-border-primary bg-surface font-sn-pro';
 
-/** The sidebar's sections: 16 in, 20 between them. */
-export const BESIDE_BODY = 'flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4';
+/** The sidebar's sections: 16 in, 24 between them. */
+export const BESIDE_BODY = 'flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4';
 
 /** The sidebar's footer, Exit and its saves, held at its foot under the bottom toolbar's shadow. */
 export const FOOTER_BESIDE =

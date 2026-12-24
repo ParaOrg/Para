@@ -18,6 +18,8 @@ import { backgroundColour } from '../../src/app/public-map/status-bar.ts';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
+// Read as text: Node cannot load map-view.tsx (Vite's `?worker&url`), and with the check the map
+// draws the same, only later.
 test('the map is made with no whole-style check', () => {
   const made = read('../../src/features/routes/map/map-view.tsx').match(
     /new MapLibreMap\(\{[\s\S]*?\n\s*\}\)/,

@@ -1,14 +1,14 @@
 // The save panel's places (src/features/studio/panels/places.ts): the hotspots a route
 // can end at, grouped by the name people say, the one box a picked place
 // stands on, and the panel's first guess at a new route's ends (end-guess.ts). And its pickers' lines
-// (end-choices.ts): a place with several terminals lists each one.
+// (end-choices.ts): a place with several terminals lists each one. And the places Go here offers when
+// no single ride goes to one (src/features/routes/model/nearest-para-places.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/places-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   boxFor,
-  endsByHead,
   groupPlaces,
   nearestHotspot,
   placeAlreadyNamed,
@@ -19,6 +19,7 @@ import {
   choiceOfBox,
   endChoices,
 } from '../../src/features/studio/panels/end-choices.ts';
+import { nearestParaPlaces } from '../../src/features/routes/model/nearest-para-places.ts';
 import { guessBox, guessEnds } from '../../src/features/studio/panels/end-guess.ts';
 
 let n = 0;
@@ -82,21 +83,6 @@ test('a box belongs to its place; an unknown or empty id to none', () => {
   assert.equal(placeOfBox(places, ''), undefined);
 });
 
-test("the line's ends by the route's head, whichever way it was drawn", () => {
-  const start = [121.0, 14.7];
-  const mid = [121.05, 14.7];
-  const end = [121.1, 14.7];
-  const head = box('Tala', 121.099);
-  // Drawn from the tail: the end nearer the head comes first.
-  assert.deepEqual(endsByHead([start, mid, end], head), [end, start]);
-  assert.deepEqual(endsByHead([end, mid, start], head), [end, start]);
-  // A new route has no head yet: its line starts at its head.
-  assert.deepEqual(endsByHead([start, mid, end], undefined), [start, end]);
-  // Equally far either way: the line's own order.
-  assert.deepEqual(endsByHead([start, end], box('Middle', 121.05)), [start, end]);
-  assert.deepEqual(endsByHead([], head), [undefined, undefined]);
-});
-
 test("a line end's box: the nearest box's place, standing on its terminal", () => {
   const ilalim = box('SM Fairview Ilalim', 121.0, 'hintuan', 'SM Fairview');
   const terminal = box('SM Fairview Terminal B', 121.01, 'terminal', 'SM Fairview');
@@ -107,7 +93,10 @@ test("a line end's box: the nearest box's place, standing on its terminal", () =
   assert.equal(guessBox([], [], [121.0, 14.7]), '');
 });
 
-test("a new route's ends follow its line, swapped when that pair is a route the other way round", () => {
+/** What guessEnds gives a new route. */
+const newRoute = (start, end) => ({ start, end, isWayBack: false });
+
+test("a new route's ends follow its line, and are the way back when that pair is a route already", () => {
   const tala = box('Tala', 121.0, 'terminal');
   const fairview = box('SM Fairview', 121.1, 'terminal');
   const stops = [tala, fairview];
@@ -116,14 +105,30 @@ test("a new route's ends follow its line, swapped when that pair is a route the 
     [121.001, 14.7],
     [121.099, 14.7],
   ];
-  assert.deepEqual(guessEnds(places, stops, line, []), [tala.id, fairview.id]);
+  assert.deepEqual(guessEnds(places, stops, line, []), newRoute(tala.id, fairview.id));
   const fairviewTala = { route: { headHotspotId: fairview.id, tailHotspotId: tala.id } };
-  assert.deepEqual(guessEnds(places, stops, line, [fairviewTala]), [fairview.id, tala.id]);
-  // The pair the same way round is no reason to swap.
+  assert.deepEqual(guessEnds(places, stops, line, [fairviewTala]), {
+    start: tala.id,
+    end: fairview.id,
+    isWayBack: true,
+  });
+  // The pair the same way round is that route again, not its way back.
   const talaFairview = { route: { headHotspotId: tala.id, tailHotspotId: fairview.id } };
-  assert.deepEqual(guessEnds(places, stops, line, [talaFairview]), [tala.id, fairview.id]);
+  assert.deepEqual(guessEnds(places, stops, line, [talaFairview]), newRoute(tala.id, fairview.id));
   // No places: nothing guessed.
-  assert.deepEqual(guessEnds([], [], line, []), ['', '']);
+  assert.deepEqual(guessEnds([], [], line, []), newRoute('', ''));
+});
+
+test('one point is where a new route starts, and no guess at where it ends', () => {
+  const tala = box('Tala', 121.0, 'terminal');
+  const fairview = box('SM Fairview', 121.1, 'terminal');
+  const stops = [tala, fairview];
+  const places = groupPlaces(stops);
+  const point = [[121.099, 14.7]];
+  assert.deepEqual(guessEnds(places, stops, point, []), newRoute(fairview.id, ''));
+  // An end picked by hand stands, wherever the line is.
+  const picked = { start: null, end: tala.id };
+  assert.deepEqual(guessEnds(places, stops, point, [], picked), newRoute(fairview.id, tala.id));
 });
 
 test('a name that is already a place is found, as the pickers group it: case and spacing do not matter', () => {
@@ -222,12 +227,12 @@ test("a new route's ends stand on the terminal nearest each end of its line", ()
     [121.001, 14.7],
     [121.299, 14.7],
   ];
-  assert.deepEqual(guessEnds(places, stops, fromWest, []), [ejeep.id, tala.id]);
+  assert.deepEqual(guessEnds(places, stops, fromWest, []), newRoute(ejeep.id, tala.id));
   const toEast = [
     [121.299, 14.7],
     [121.099, 14.7],
   ];
-  assert.deepEqual(guessEnds(places, stops, toEast, []), [tala.id, mercury.id]);
+  assert.deepEqual(guessEnds(places, stops, toEast, []), newRoute(tala.id, mercury.id));
   // The ilalim is the nearest box, yet the end stands on its place's nearest terminal.
   assert.equal(guessBox(places, stops, [121.045, 14.7]), ejeep.id);
   assert.equal(guessBox(places, stops, [121.055, 14.7]), mercury.id);
@@ -252,7 +257,99 @@ test('a way back that starts at another terminal of the place is still the route
     [121.001, 14.7],
     [121.299, 14.7],
   ];
-  assert.deepEqual(guessEnds(places, stops, wayBack, [talaCubao]), [tala.id, mercury.id]);
+  assert.deepEqual(guessEnds(places, stops, wayBack, [talaCubao]), {
+    start: mercury.id,
+    end: tala.id,
+    isWayBack: true,
+  });
   // Without that route, the line is a new one from EJeep.
-  assert.deepEqual(guessEnds(places, stops, wayBack, []), [ejeep.id, tala.id]);
+  assert.deepEqual(guessEnds(places, stops, wayBack, []), newRoute(ejeep.id, tala.id));
+});
+
+test('Go here offers the nearest places one ride goes to: one row a place, never the place itself', () => {
+  const start = box('Lacson', 120.9);
+  const here = box('UST', 121.0);
+  // Nearest of all, but only on a ride that never comes from the start.
+  const dapitan = box('Dapitan', 121.001);
+  const curb = box('Morayta Ilalim', 121.013, 'hintuan', 'Morayta');
+  const terminal = box('Morayta Terminal', 121.014, 'terminal', 'Morayta');
+  const unserved = box('Mendiola', 121.015);
+  const legarda = box('Legarda', 121.016);
+  const quiapo = box('Quiapo', 121.018);
+  const recto = box('Recto', 121.03);
+  const running = (id, stops) => ({
+    direction: {
+      id,
+      name: id,
+      route: { isLoop: false },
+      shape: { type: 'LineString', coordinates: stops.map((stop) => stop.point.coordinates) },
+    },
+    links: stops.map((stop, sequence) => ({ directionId: id, hotspotId: stop.id, sequence })),
+  });
+  const there = running('there', [start, curb, terminal, legarda, quiapo, recto]);
+  const elsewhere = running('elsewhere', [here, dapitan]);
+  const index = {
+    hotspots: [recto, quiapo, legarda, unserved, terminal, curb, dapitan, here, start],
+    directions: [there.direction, elsewhere.direction],
+    links: [...there.links, ...elsewhere.links],
+  };
+  const place = { name: 'UST', at: [121.0, 14.7], hotspotId: here.id };
+  const from = start.point.coordinates;
+  const plan = { place, from, isFromPlace: false };
+  const near = nearestParaPlaces(plan, index);
+  assert.deepEqual(
+    near.map(({ name, hotspot }) => [name, hotspot.id]),
+    [
+      ['Morayta', curb.id],
+      ['Legarda', legarda.id],
+      ['Quiapo', quiapo.id],
+    ],
+  );
+  assert.ok(Math.abs(near[0].distanceM - 1398) < 5);
+  // Swapped, a ride has to come back to the start: this one only leaves it.
+  assert.deepEqual(nearestParaPlaces({ ...plan, isFromPlace: true }, index), []);
+  assert.deepEqual(nearestParaPlaces({ ...plan, from: [120.8, 14.7] }, index), []);
+  // The place itself is left out; a landmark that only shares its name is another place.
+  const named = (extra) => ({ ...plan, place: { name: 'Morayta', at: [121.0, 14.7], ...extra } });
+  assert.equal(nearestParaPlaces(named({ hotspotId: terminal.id }), index)[0].name, 'Legarda');
+  assert.equal(nearestParaPlaces(named({}), index)[0].name, 'Morayta');
+});
+
+test('nor a place they can walk to, nor one no nearer to where they are going', () => {
+  const legarda = box('Legarda', 121.012);
+  // Across the road from the start, on the side the place is.
+  const across = box('Jenny Ilalim', 121.018, 'hintuan', 'Jenny');
+  const start = box('Jenny Kanto', 121.02, 'hintuan', 'Jenny');
+  // Another place, on the way and near enough to walk to.
+  const palengke = box('Palengke', 121.016);
+  // A third box of Jenny's, too far to walk to: the same place still.
+  const dulo = box('Jenny Dulo', 121.013, 'hintuan', 'Jenny');
+  const recto = box('Recto', 121.03);
+  const running = (id, stops) => ({
+    direction: {
+      id,
+      name: id,
+      route: { isLoop: false },
+      shape: { type: 'LineString', coordinates: stops.map((stop) => stop.point.coordinates) },
+    },
+    links: stops.map((stop, sequence) => ({ directionId: id, hotspotId: stop.id, sequence })),
+  });
+  const ways = [
+    running('there', [recto, start, across, palengke, dulo, legarda]),
+    running('back', [legarda, dulo, palengke, across, start, recto]),
+  ];
+  const index = {
+    hotspots: [legarda, dulo, palengke, across, start, recto],
+    directions: ways.map(({ direction }) => direction),
+    links: ways.flatMap(({ links }) => links),
+  };
+  const place = { name: 'UST', at: [121.0, 14.7] };
+  // From the phone's own location, 30 m from the box: nothing says it is that place's.
+  const from = [121.0203, 14.7];
+  // Swapped, the ride is from one of these to the start: still the ones nearer to the place.
+  for (const isFromPlace of [false, true])
+    assert.deepEqual(
+      nearestParaPlaces({ place, from, isFromPlace }, index).map(({ name }) => name),
+      ['Legarda'],
+    );
 });

@@ -14,6 +14,8 @@ interface Open {
   choosing: boolean;
   /** How many times a route's line has been tapped: each takes the card it brings up to the middle. */
   lineTaps: number;
+  /** Where a trip opened with no list behind it opens: TRIP_OPENS_AT, or its whole card, for Go here's. */
+  tripOpensAt?: Snap;
 }
 
 /**
@@ -24,7 +26,8 @@ interface Open {
  * (heightAfterLineTap); ‹ back from a trip gives the list the height it had; anything else keeps
  * it.
  */
-export function useSharedHeight({ trip, place, choosing, lineTaps }: Open) {
+export function useSharedHeight(open: Open) {
+  const { trip, place, choosing, lineTaps, tripOpensAt = TRIP_OPENS_AT } = open;
   const [snap, setSnap] = useState<Snap>('low');
   const [idle, setIdle] = useState<Snap>('low');
   // The list's own height while a trip picked from it is up.
@@ -35,7 +38,7 @@ export function useSharedHeight({ trip, place, choosing, lineTaps }: Open) {
   if (resting !== snap) setSnap(resting);
   if (anyOpen !== wasOpen) {
     setWasOpen(anyOpen);
-    if (anyOpen && trip && !choosing) setSnap(TRIP_OPENS_AT);
+    if (anyOpen && trip && !choosing) setSnap(tripOpensAt);
   }
   if (listSnap !== null && !trip && !place) {
     setListSnap(null);
@@ -54,7 +57,8 @@ export function useSharedHeight({ trip, place, choosing, lineTaps }: Open) {
     height,
     setIdle,
     openTripFromList: () => {
-      setListSnap(snap);
+      // Picked on a place's card that a list waits behind: the height kept is the list's still.
+      setListSnap((kept) => (place && choosing ? (kept ?? snap) : snap));
       setSnap(TRIP_OPENS_AT);
     },
   };

@@ -7,7 +7,9 @@
 //   data/index.v6.json      schema 6, what the app reads (MAP_FILE_URL): the
 //                           index below with every line in, the EDSA
 //                           Carousel's too (mode 'busway', its stations'
-//                           `line` EDSA-C).
+//                           `line` EDSA-C). The only shape with a box's bound
+//                           and a station's entrances (ADR 0021), each on its
+//                           stop's row when it has any.
 //   data/index.v5.json      schema 5: the same without the EDSA Carousel
 //                           (without-lines.mjs), for an app whose schema does
 //                           not know its mode and would refuse the whole
@@ -63,7 +65,8 @@
 // and deploy it. The signboards are held the same way (board-guard.mjs):
 // many of the boards directions name gone from the bucket at once, or every
 // one of them.
-// `--force` overrides these checks, for a deliberate removal.
+// `--force` overrides these checks, for a deliberate removal. No direction,
+// no hotspot or no link at all is refused even then.
 //
 // The rules are the app's own, imported from src/ as check-map-data does —
 // the thinning, the rounding, a hotspot's label, the route and direction
@@ -77,7 +80,7 @@ import { fileURLToPath } from 'node:url';
 import { ShapeError, buildFiles, indexRowsOf } from './shapes.mjs';
 import { boardsPublishedIn, boardsRefusal } from './board-guard.mjs';
 import { indexWeightWarning } from './index-weight.mjs';
-import { shrinkRefusals, takenDownSets } from './shrink-guard.mjs';
+import { emptyRefusals, shrinkRefusals, takenDownSets } from './shrink-guard.mjs';
 import { AssembleError, assembleMap, publishedAtOf, sourceRevisionsOf } from './assemble.mjs';
 import { laneSides } from './lane-sides.mjs';
 import { toDirection } from '../../src/features/routes/model/direction-schema.ts';
@@ -110,9 +113,33 @@ const config = databaseConfig(root);
 if (!config) {
   fail('No Supabase URL and publishable key: set them in .env.production or the environment.');
 }
-const database = databaseReader(config);
+let database;
+try {
+  database = databaseReader(config);
+} catch (e) {
+  fail(`FAIL  ${e.message}`);
+}
 
-const { directionRows, hotspotRows, linkRows } = await database.tables();
+if (database.readsAs === 'anon') {
+  console.warn(
+    '::warning::PUBLISH_DATABASE_URL is not set, so the map is read with the publishable key. ' +
+      'That stops working once close_map_reads is applied (.scratch/close-database-reads/spec.md).',
+  );
+}
+
+let tables;
+try {
+  tables = await database.tables();
+} catch (e) {
+  fail(`FAIL  ${e.message}`);
+}
+const { directionRows, hotspotRows, linkRows, entryRows } = tables;
+console.log(
+  `Read as ${database.readsAs}: ${directionRows.length} direction(s), ${hotspotRows.length} hotspot(s), ` +
+    `${linkRows.length} link(s), ${entryRows.length} entrance(s).`,
+);
+const empty = emptyRefusals(tables);
+if (empty.length) fail(empty.map((r) => `FAIL  ${r}`).join('\n'));
 
 const leaks = await database.leaks();
 if (leaks.length) fail(leaks.map((l) => `FAIL  ${l}`).join('\n'));
@@ -159,7 +186,7 @@ if (!FORCE) {
 
 let assembled;
 try {
-  assembled = assembleMap(directionRows, hotspotRows, linkRows);
+  assembled = assembleMap(directionRows, hotspotRows, linkRows, entryRows);
 } catch (e) {
   if (e instanceof AssembleError) fail(e.message);
   throw e;
@@ -220,7 +247,7 @@ for (const [name, cut] of [
 // ------------------------------------------------------------------ write
 
 const before = writeMapFiles(paths, files);
-const lines = writeLines(paths, variants, stops, fullLines);
+const lines = writeLines(paths, all, fullLines);
 const boards = writeBoards(paths, boardText, boardsOf);
 
 // ------------------------------------------------------------------ report

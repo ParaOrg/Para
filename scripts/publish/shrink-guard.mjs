@@ -9,6 +9,11 @@
 // left. Rows gone with no takedown behind them still count, so a table read
 // back empty, or a third of it lost, still fails however many takedowns there
 // were elsewhere.
+//
+// The stations' entrances are a table of their own (stop_entry_point): were it
+// read back empty, every station would still be there without them. So that is
+// refused as well: some of the stations still published had entrances, and now
+// none has.
 
 const routeIdOf = (v) => v.route_id ?? v.route?.id ?? v.routeId;
 
@@ -44,7 +49,31 @@ export function shrinkRefusals({ was, now, takenDown, maxShrink }) {
       );
     }
   }
+  const hasEntrances = (s) => s.entry_points?.length > 0;
+  const stillThere = new Set((now.stops ?? []).map((s) => s.id));
+  const had = (was.stops ?? []).filter((s) => hasEntrances(s) && stillThere.has(s.id)).length;
+  if (had > 0 && !now.stops.some(hasEntrances)) {
+    refusals.push(
+      `entry points: ${had} station(s) had entrances on the published map, and now none has. ` +
+        'Not publishing. If the removal is deliberate, run with --force.',
+    );
+  }
   return refusals;
+}
+
+/**
+ * Why rows just read cannot be a map at all, one line per table, or none. Row security answers a
+ * reader it has no rule for with no rows and no error. No clear-out empties a whole table, so
+ * --force does not pass this one.
+ */
+export function emptyRefusals({ directionRows, hotspotRows, linkRows }) {
+  return Object.entries({
+    route_variant: directionRows,
+    stop: hotspotRows,
+    route_stop: linkRows,
+  })
+    .filter(([, rows]) => !rows.length)
+    .map(([table]) => `${table}: the database gave no row. Not publishing, --force or not.`);
 }
 
 /** The takedown rows still in force, as the Sets shrinkRefusals takes. */

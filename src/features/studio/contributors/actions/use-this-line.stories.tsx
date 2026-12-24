@@ -17,6 +17,7 @@ const meta = {
     contribution: STORY_CONTRIBUTIONS[0],
     detail: STORY_DETAIL,
     isDetailLoading: false,
+    isStarting: false,
     onStart: fn(),
     onHighlightRide: fn(),
   },
@@ -139,5 +140,15 @@ export const TwoRides: Story = {
         ],
       }),
     );
+  },
+};
+
+/** Pressed, while the database is asked whether the upload may still be drawn from. */
+export const Starting: Story = {
+  args: { isStarting: true },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByRole('button', { name: 'Use this line' }),
+    ).toBeDisabled();
   },
 };

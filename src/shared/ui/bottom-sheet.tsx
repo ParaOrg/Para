@@ -15,9 +15,9 @@ import { cn } from '@/shared/utils/cn';
 import { raisedHeightOf } from './raised-height';
 import {
   CARD_SHAPE,
-  MAX_STRIP_PX,
   fitHeightsFor,
   heightsFor,
+  maxGapCss,
   measureSafeTop,
   shownAt,
   slide,
@@ -80,8 +80,8 @@ interface Props {
   fits?: boolean;
   /**
    * Off: a pull or a flick down from Low leaves it at Low, and only Escape or the page's own way
-   * back closes it. For a card that is a screen of its own, as a contributor's ride is, where
-   * closing means leaving it. On for every other card: down from Low, it closes.
+   * back closes it. For a card that is a screen of its own, as a contributor's ride is and the
+   * public map's trip, where closing means leaving it. On for every other card: down from Low, it closes.
    */
   closesOnPull?: boolean;
   /**
@@ -181,14 +181,15 @@ export function BottomSheet({
     const sheet = own.current;
     const content = contentRef.current;
     if (!fits || !sheet || !content) return;
-    const measure = () =>
-      setFit({
-        mapPx: sheet.offsetHeight,
-        contentPx:
-          (handleRef.current?.offsetHeight ?? 0) +
-          (headRef.current?.offsetHeight ?? 0) +
-          raisedHeightOf(content),
-      });
+    const measure = () => {
+      const contentPx =
+        (handleRef.current?.offsetHeight ?? 0) +
+        (headRef.current?.offsetHeight ?? 0) +
+        raisedHeightOf(content);
+      setFit({ mapPx: sheet.offsetHeight, contentPx });
+      // Written here, not rendered: the camera may read it as the card opens, before the render.
+      sheet.dataset.fitPx = String(contentPx);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     for (const el of [sheet, headRef.current, content]) if (el) observer.observe(el);
@@ -309,6 +310,7 @@ export function BottomSheet({
       data-resting={isResting || undefined}
       data-low-px={shape.lowPx}
       data-max-full={shape.isMaxFull || undefined}
+      data-strip-px={shape.stripPx}
       hidden={hidden}
       style={opensAt}
       onPointerDown={onPointerDown}
@@ -373,7 +375,7 @@ const HANDLE = {
 function fullBodyStyle(shape: SheetShape): CSSProperties {
   return shape.isMaxFull
     ? { paddingTop: 'var(--map-safe-top)' }
-    : { paddingBottom: 'calc(var(--map-safe-top) + ' + MAX_STRIP_PX + 'px)' };
+    : { paddingBottom: maxGapCss(shape) };
 }
 
 /** The handle's spoken name: the height, and which way Enter steps it a third (stepFrom). */

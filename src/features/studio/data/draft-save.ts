@@ -2,10 +2,11 @@ import type { HotspotRow } from '@/features/routes/model/hotspots';
 import type { DirectionRow } from '@/features/routes/model/routes';
 
 import { directionRows } from './direction-rows';
-import { hotspotDraftBase, routeDraftState, stateForNewLine } from './draft-reads';
+import { routeDraftState, stateForNewLine } from './draft-reads';
 import { claimDraft, saveDraft, type DraftKind, type ReviewResult } from './drafts';
 import { hintuanLinksFor } from './hintuan-links';
-import { hotspotPayloadOf } from './hotspot-draft-state';
+import { hotspotDraftBase } from './hotspot-draft-base';
+import { hotspotPayloadOf, isOverOthersEntryPoints, NOTHING_KEPT } from './hotspot-draft-state';
 import type { SaveHotspotInput } from './hotspot-save-input';
 import { withDirectionEmptied, withDirectionSaved, withSignboards } from './route-draft-edits';
 import { routePayloadOf, servedRouteOf, type DraftBase } from './route-draft-state';
@@ -17,9 +18,9 @@ import { routeTravelEnds } from './route-travel-ends';
 // hotspot with all its links — and stores it in `draft`. Nothing here writes
 // route, route_variant, stop or route_stop: only approve_draft does, in one
 // transaction, after checking nobody changed the approved rows since
-// `base_revision` was read. The state is read in draft-reads.ts and built by
-// the pure functions in route-draft-state.ts, route-draft-edits.ts and
-// hotspot-draft-state.ts.
+// `base_revision` was read. The state is read in draft-reads.ts and
+// hotspot-draft-base.ts, and built by the pure functions in
+// route-draft-state.ts, route-draft-edits.ts and hotspot-draft-state.ts.
 
 /**
  * The draft stored: a first one claimed with its base, a kept one replaced if
@@ -91,8 +92,10 @@ export async function signboardsDraft(
 
 /**
  * A hotspot's save, as a draft of the hotspot with all its links. A new
- * hotspot gets its id here; its station line is the input's, or, when the
- * input has none, carried from the draft kept for it or the approved row.
+ * hotspot gets its id here; its station line, bound and entry points are the
+ * input's, or, where the input has none, those it has (hotspotDraftBase).
+ * Entry points that would go over others published since the form opened are
+ * not stored: it answers `conflict` (isOverOthersEntryPoints).
  */
 export async function saveHotspotDraft(
   input: SaveHotspotInput,
@@ -104,13 +107,13 @@ export async function saveHotspotDraft(
     const result = await storeDraft(
       'hotspot',
       { subjectId: hotspotId, isNew: true, baseRevision: null, draft: null },
-      hotspotPayloadOf(input, input.line ?? null),
+      hotspotPayloadOf(input, NOTHING_KEPT),
     );
     return { result, hotspotId };
   }
   const hotspotId = input.hotspotId;
-  const { base, line } = await hotspotDraftBase(hotspotId);
-  const kept = input.line === undefined ? line : input.line;
+  const { base, kept } = await hotspotDraftBase(hotspotId);
+  if (isOverOthersEntryPoints(input, kept)) return { result: { code: 'conflict' }, hotspotId };
   const result = await storeDraft('hotspot', base, hotspotPayloadOf(input, kept));
   return { result, hotspotId };
 }

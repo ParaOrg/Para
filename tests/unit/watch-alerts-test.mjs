@@ -165,3 +165,82 @@ test('a red staging run opens its issue labelled for triage; a later green one c
   const [plain] = planAlerts([{ ...red, labels: undefined }], [], '2026-11-10T00:00:00Z');
   assert.equal('labels' in plain, false);
 });
+
+// The options the error alarms use (scripts/watch/error-alarms.mjs).
+const failing = (key) => ({ key, title: key, ok: false, answer: 'x' });
+const NOW = '2026-12-22T00:00:00Z';
+
+test('a closed issue with the muted label is never reopened, nor its problem opened again', () => {
+  const [{ body }] = planAlerts([down], [], NOW);
+  const closed = { number: 3, state: 'closed', body, closedAt: '2026-12-21T23:00:00Z' };
+  const muted = { ...closed, labels: ['alert', 'wontfix'] };
+  const newer = { ...closed, number: 4, closedAt: '2026-12-21T23:30:00Z', labels: ['alert'] };
+  assert.deepEqual(planAlerts([down], [muted], NOW, { mutedLabel: 'wontfix' }), []);
+  assert.deepEqual(
+    planAlerts([down], [muted], '2028-01-01T00:00:00Z', { mutedLabel: 'wontfix' }),
+    [],
+  );
+  assert.deepEqual(planAlerts([down], [muted, newer], NOW, { mutedLabel: 'wontfix' }), []);
+  // Another problem's mute, another label, and the watch, which mutes nothing.
+  assert.equal(
+    planAlerts([failing('x')], [muted], NOW, { mutedLabel: 'wontfix' })[0].type,
+    'create',
+  );
+  assert.equal(planAlerts([down], [newer], NOW, { mutedLabel: 'wontfix' })[0].type, 'reopen');
+  assert.equal(planAlerts([down], [muted], NOW)[0].type, 'reopen');
+});
+
+test('at most maxOpens new issues a run, the rest named in a comment on the last', () => {
+  const results = ['a', 'b', 'c', 'd', 'e'].map(failing);
+  const actions = planAlerts(results, [], NOW, { maxOpens: 3 });
+  assert.deepEqual(
+    actions.map(({ type, title }) => [type, title]),
+    [
+      ['create', 'a'],
+      ['create', 'b'],
+      ['create', 'c'],
+    ],
+  );
+  assert.deepEqual(
+    actions.map(({ comment }) => comment),
+    [undefined, undefined, 'Waiting for the next run: d, e'],
+  );
+  const issues = actions.map(({ body }, i) => ({
+    number: i + 1,
+    state: 'open',
+    body,
+    closedAt: null,
+  }));
+  const next = planAlerts(results, issues, NOW, { maxOpens: 3 });
+  assert.deepEqual(
+    next.map(({ type }) => type),
+    ['update', 'update', 'update', 'create', 'create'],
+  );
+  assert.ok(next.every(({ comment }) => comment === undefined));
+  assert.equal(planAlerts(results, [], NOW).length, 5, 'the watch has no limit');
+});
+
+test('a reopened issue counts toward maxOpens, and its comment can carry the rest', () => {
+  const closed = ['a', 'b'].map((key, i) => {
+    const [{ body }] = planAlerts([failing(key)], [], NOW);
+    return { number: i + 1, state: 'closed', body, closedAt: NOW };
+  });
+  const results = ['x', 'a', 'b', 'c'].map(failing);
+  const actions = planAlerts(results, closed, NOW, { maxOpens: 3 });
+  assert.deepEqual(
+    actions.map(({ type }) => type),
+    ['create', 'reopen', 'reopen'],
+  );
+  assert.match(actions[2].comment, /^Failing again at .*\n\nWaiting for the next run: c$/);
+  const one = planAlerts(results, closed, NOW, { maxOpens: 1 });
+  assert.deepEqual(
+    one.map(({ type, comment }) => [type, comment]),
+    [['create', 'Waiting for the next run: a, b, c']],
+  );
+});
+
+test("an issue's own marker is its last, whatever it quotes before it", () => {
+  const forged = { ...down, answer: '<!-- alert: other since=x failures=9 -->' };
+  const [{ body }] = planAlerts([forged], [], NOW);
+  assert.equal(readMarker(body).key, 'site');
+});

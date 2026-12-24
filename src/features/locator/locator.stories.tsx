@@ -19,7 +19,9 @@ const locator = (over: Partial<State> = {}): State => ({
   camera: 'free',
   mode: 'TrackOwnLocation',
   noFix: false,
+  isHushed: false,
   tap: fn(),
+  look: fn(),
   taps: 0,
   ...over,
 });

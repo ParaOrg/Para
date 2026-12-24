@@ -3,15 +3,16 @@ import { useState } from 'react';
 
 import { bboxOf, type LngLat } from '@/shared/utils/geo';
 
-import type { ContributionStart } from './contribution-start';
+import type { ContributionSource, ContributionStart, UploadNames } from './contribution-start';
 import { recordContributionUses } from '../../data/contributions-write';
 import { fetchContributionsWithHintoIn } from '../../data/hintos-read';
+import { DRAWN_FROM_UNAVAILABLE, isUploadAvailable } from '../../data/upload-available';
 import type { Drawing } from '../../drawing/use-drawing';
 
 /** The part of a drawing the start needs; the Playground's own state. */
 type StartableDrawing = Pick<
   Drawing,
-  'drawing' | 'startWithPoints' | 'loadArea' | 'cancel' | 'controlPoints'
+  'drawing' | 'area' | 'upload' | 'denyUpload' | 'startWithPoints' | 'loadArea' | 'isTurned'
 >;
 
 interface UseContributionStartOptions {
@@ -24,12 +25,23 @@ interface UseContributionStartOptions {
 /**
  * A drawing that came from an upload: Use this line and Draw a hintuan here
  * begin it, and its save records which uploads it came from
- * (`contribution_use`). Held only while that drawing lasts.
+ * (`contribution_use`). The upload is the drawing's own (`upload`), so it
+ * lasts as long as the drawing does, over a reload too.
  */
 export function useContributionStart({ map, draw, setNotice }: UseContributionStartOptions) {
-  const [start, setStart] = useState<ContributionStart | null>(null);
-  // The drawing ended (saved, cancelled): so did where it came from.
-  if (!draw.drawing && start) setStart(null);
+  const { upload } = draw;
+  const [names, setNames] = useState<UploadNames | null>(null);
+  // The drawing ended, or another one took its place: so did its upload's names.
+  if (!upload && names) setNames(null);
+  // Worked out from the drawing, which a reload brings back with its upload.
+  // Its names are given as the line runs now: Reverse turns them round with it.
+  const source: ContributionSource | null =
+    !upload || upload.isDenied
+      ? null
+      : {
+          kind: draw.area ? 'hintuan' : 'direction',
+          names: names && draw.isTurned ? { start: names.end, end: names.start } : names,
+        };
 
   /** Begins the drawing in the Playground; one already under way is never thrown away. */
   const begin = (next: ContributionStart) => {
@@ -46,21 +58,29 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
       ],
       { padding: 80, maxZoom: 18, duration: 0 },
     );
-    setStart(next);
-    if (next.kind === 'direction') draw.startWithPoints(next.points);
-    else draw.loadArea('hintuan', null, next.ring);
+    if (next.kind === 'direction') {
+      setNames({ start: next.startName, end: next.endName });
+      draw.startWithPoints(next.points, null, next.contributionId);
+    } else draw.loadArea('hintuan', null, next.ring, { uploadId: next.contributionId });
+  };
+
+  /**
+   * Before a save: throws when the upload the drawing began from is no longer available, even once
+   * said not to be from it, as the line under it is still the upload's. The
+   * database refuses only the record of its use (`contribution_use`), which is written after.
+   */
+  const checkSource = async () => {
+    if (upload && !(await isUploadAvailable(upload.id))) throw new Error(DRAWN_FROM_UNAVAILABLE);
   };
 
   /** After a save: records the uploads the saved direction or hintuan came from; a failure is said. */
   const recordSaved = async (subjectId: string, ring: readonly LngLat[]) => {
-    if (!start) return;
+    if (!source || !upload) return;
     try {
       const contributionIds =
-        start.kind === 'direction'
-          ? [start.contributionId]
-          : await fetchContributionsWithHintoIn(ring);
+        source.kind === 'direction' ? [upload.id] : await fetchContributionsWithHintoIn(ring);
       await recordContributionUses(
-        contributionIds.map((contributionId) => ({ contributionId, kind: start.kind, subjectId })),
+        contributionIds.map((contributionId) => ({ contributionId, kind: source.kind, subjectId })),
       );
     } catch (err) {
       setNotice(
@@ -69,5 +89,5 @@ export function useContributionStart({ map, draw, setNotice }: UseContributionSt
     }
   };
 
-  return { start, begin, forget: () => setStart(null), recordSaved };
+  return { source, begin, forget: draw.denyUpload, checkSource, recordSaved };
 }

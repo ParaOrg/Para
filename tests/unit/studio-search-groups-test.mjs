@@ -15,7 +15,7 @@ import {
   scopeNoun,
 } from '../../src/features/studio/maps/search-groups.ts';
 import { searchRowFacts } from '../../src/features/studio/maps/search-row-facts.ts';
-import { nameParts } from '../../src/features/studio/maps/search-match.ts';
+import { nameParts } from '../../src/features/routes/search/name-parts.ts';
 import { searchKeyAction } from '../../src/features/studio/maps/search-keys.ts';
 import { studioSearchAnnouncement } from '../../src/features/studio/maps/studio-search-announcement.ts';
 

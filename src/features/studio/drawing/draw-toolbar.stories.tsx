@@ -1,28 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { DirectionDrawing, RouteRow } from '@/features/routes/model/routes';
-import type { LngLat, Segment } from '@/shared/utils/geo';
+import type { LngLat } from '@/shared/utils/geo';
 
 import { DrawToolbar } from './draw-toolbar';
+import { sampleStation, sampleEntryPoints, STATION_RING } from './entry-points-story-data';
+import { SAMPLE_POINTS, routedStretch, sampleDrawing, straightStretch } from './sample-drawing';
 import type { Drawing } from './use-drawing';
+import { markId } from './use-focus-after';
 
-/** The sample line: Tala to SM Fairview, three points. */
-const points: LngLat[] = [
-  [121.043326, 14.742006],
-  [121.04184, 14.742003],
-  [121.0424, 14.741507],
-];
-const routed = (from: LngLat, to: LngLat): Segment => ({
-  snap: 'snapped',
-  coordinates: [from, to],
-  streets: [{ name: 'Sinai Street', metres: 160 }],
-});
-const straight = (from: LngLat, to: LngLat): Segment => ({
-  snap: 'freehand',
-  coordinates: [from, to],
-});
-
+const points = SAMPLE_POINTS.slice(0, 3);
 const talaFairview: RouteRow & { name: string } = {
   id: 'sample-route',
   signboard: null,
@@ -51,82 +39,22 @@ const parent: DirectionDrawing = {
   updatedAt: '2026-09-21T00:00:00Z',
   route: talaFairview,
   controlPoints: points,
-  segments: [routed(points[0], points[1]), routed(points[1], points[2])],
+  segments: [routedStretch(points[0], points[1]), routedStretch(points[1], points[2])],
 };
-
-/**
- * A drawing in memory, every part of it: sample data only, nothing routed or
- * saved. The buttons report through `fn()`; the toolbar is drawn from what is
- * passed, so a story sets the state it shows rather than reaching it. Points
- * placed are placed by edits, so Undo can take them back unless a story says
- * otherwise (OpenedToEdit).
- */
-function drawing(state: Partial<Drawing> = {}): Drawing {
-  const hasPoints = (state.controlPoints ?? []).length > 0;
-  return {
-    drawing: true,
-    controlPoints: [],
-    segments: [],
-    line: [],
-    snapping: 0,
-    unresolved: false,
-    freehand: false,
-    setFreehand: fn(),
-    moving: false,
-    setMoving: fn(),
-    target: { routeId: null, directionId: null },
-    area: null,
-    borrow: null,
-    picking: null,
-    startExtend: fn(),
-    keep: fn(),
-    joinGate: fn(),
-    connect: fn(),
-    lineNow: fn(() => []),
-    hasJoin: fn(() => false),
-    uTurns: [],
-    load: fn(),
-    metres: 0,
-    start: fn(),
-    startWithPoints: fn(),
-    startArea: fn(),
-    loadArea: fn(),
-    adoptHotspot: fn(),
-    cancel: fn(),
-    undo: fn(),
-    redo: fn(),
-    canUndo: hasPoints,
-    canRedo: false,
-    addPoint: fn(),
-    insertPoint: fn(),
-    deletePoint: fn(),
-    toggleSegment: fn(() => Promise.resolve()),
-    selected: [],
-    select: fn(),
-    hideHandles: fn(),
-    deleteSelected: fn(),
-    canPutBack: false,
-    deletedCount: 0,
-    putBack: fn(),
-    followOffer: null,
-    takeFollowOffer: fn(),
-    ...state,
-  };
-}
 
 /** Three points routed along the streets, 640 m of line. */
 const drawn = (state: Partial<Drawing> = {}) =>
-  drawing({
+  sampleDrawing({
     controlPoints: points,
-    segments: [routed(points[0], points[1]), routed(points[1], points[2])],
+    segments: [routedStretch(points[0], points[1]), routedStretch(points[1], points[2])],
     line: points,
     metres: 640,
     ...state,
   });
 
 /**
- * Matches `(pointer: coarse)` for one story, so the toolbar takes the
- * finger's path: its hint in a pill, ✕ asking first.
+ * Matches `(pointer: coarse)` for one story, so the strip takes the
+ * finger's path: its hint says Tap.
  */
 const asFinger = () => {
   const real = window.matchMedia;
@@ -145,15 +73,14 @@ const asFinger = () => {
 const meta = {
   title: 'Features/Studio/DrawToolbar',
   component: DrawToolbar,
-  // The toolbar sits at the foot of the map. The `phone` parameter gives it
-  // a handset's width instead, as card-actions.stories.tsx does.
+  // The strip sizes itself by the map's own width. The `phone` parameter gives it a handset's.
   decorators: [
     (Story, ctx) => (
       <div
         className={
           ctx.parameters.phone
-            ? 'relative h-160 w-97.5 bg-surface-quaternary'
-            : 'relative h-96 bg-surface-quaternary'
+            ? '@container relative h-160 w-97.5 bg-surface-quaternary'
+            : '@container relative h-96 bg-surface-quaternary'
         }
       >
         <Story />
@@ -169,7 +96,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Nothing placed yet: Undo and Done rest, and a mouse is told nothing until the first point. */
 export const Empty: Story = {
-  args: { draw: drawing() },
+  args: { draw: sampleDrawing() },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Undo' })).toBeDisabled();
@@ -179,11 +106,11 @@ export const Empty: Story = {
 
 /** One point: Done still rests, and says why in its title. */
 export const OnePoint: Story = {
-  args: { draw: drawing({ controlPoints: [points[0]], segments: [], line: [points[0]] }) },
+  args: { draw: sampleDrawing({ controlPoints: [points[0]], segments: [], line: [points[0]] }) },
   play: async ({ canvasElement }) => {
     const done = within(canvasElement).getByRole('button', { name: 'Done' });
     await expect(done).toBeDisabled();
-    await expect(done).toHaveAttribute('title', 'Add at least 2 points');
+    await expect(done).toHaveAccessibleDescription('Add at least 2 points');
   },
 };
 
@@ -252,15 +179,11 @@ export const KeysOnASelectedPoint: Story = {
 };
 
 /**
- * Several points selected with Ctrl/⌘: the bar counts them, and Delete or Backspace is its Delete,
- * of them all.
+ * Several points selected with Ctrl/⌘: Delete or Backspace is their card's Delete, of them all.
  */
 export const KeysOnSelectedPoints: Story = {
   args: { draw: drawn({ selected: [0, 1, 2] }) },
-  play: async ({ canvasElement, args }) => {
-    await expect(within(canvasElement).getByTestId('point-bar')).toHaveTextContent(
-      '3 points selected',
-    );
+  play: async ({ args }) => {
     await waitFor(async () => {
       await userEvent.keyboard('{Delete}');
       await expect(args.draw.deleteSelected).toHaveBeenCalled();
@@ -279,18 +202,17 @@ export const KeysKeepThreeCornersOfSeveral: Story = {
       area: { kind: 'terminal', hotspotId: null },
     }),
   },
-  play: async ({ canvasElement, args }) => {
+  play: async ({ args }) => {
     await waitFor(async () => {
       await userEvent.keyboard('{Escape}');
       await expect(args.draw.select).toHaveBeenCalledWith(null);
     });
     await userEvent.keyboard('{Delete}{Backspace}');
     await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
-    await expect(within(canvasElement).getByText('A hotspot needs 3 corners')).toBeVisible();
   },
 };
 
-/** One of a hotspot's three corners selected: Delete keeps it, as the bar does. */
+/** One of a hotspot's three corners selected: Delete keeps it, as its card does. */
 export const KeysKeepThreeCorners: Story = {
   args: { draw: drawn({ selected: [0], area: { kind: 'terminal', hotspotId: null } }) },
   play: async ({ args }) => {
@@ -321,6 +243,21 @@ export const KeysInAField: Story = {
     await userEvent.type(within(canvasElement).getByLabelText('A field'), 'd{Backspace}');
     await expect(args.draw.setFreehand).not.toHaveBeenCalled();
     await expect(args.draw.deleteSelected).not.toHaveBeenCalled();
+  },
+};
+
+/**
+ * Enter held down on Done repeats in the field Done moved the focus to: it must not submit that
+ * field's form, even while the drawing's own keys are off.
+ */
+export const HeldEnterInAField: Story = {
+  ...KeysInAField,
+  args: { keys: false },
+  play: async ({ canvas }) => {
+    await settled();
+    const field = canvas.getByLabelText('A field');
+    await expect(fireEvent.keyDown(field, { key: 'Enter', repeat: true })).toBe(false);
+    await expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(true);
   },
 };
 
@@ -426,7 +363,7 @@ export const WithAStraightStretch: Story = {
   args: {
     draw: drawn({
       freehand: true,
-      segments: [routed(points[0], points[1]), straight(points[1], points[2])],
+      segments: [routedStretch(points[0], points[1]), straightStretch(points[1], points[2])],
     }),
   },
   play: async ({ canvasElement }) => {
@@ -439,15 +376,44 @@ export const WithAStraightStretch: Story = {
   },
 };
 
-/** Beside the route's form on a computer, whose Save is Done: no Done here, and Ctrl/⌘+Enter does nothing. */
+/** Beside the route's form on a computer: Done finishes the line, and the form's Exit is the way out. */
 export const BesideTheForm: Story = {
-  args: { onDone: undefined },
+  args: { isBeside: true },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const done = canvas.getByRole('button', { name: 'Done' });
+    await expect(done).toHaveAccessibleDescription('Finish the line');
+    await expect(canvas.queryByRole('button', { name: 'Discard this route' })).toBeNull();
+    await userEvent.click(done);
+    await expect(args.onDone).toHaveBeenCalledOnce();
+  },
+};
+
+/** A hotspot beside its form: only the form saves, so the strip is Undo and Redo alone. */
+export const HotspotBesideTheForm: Story = {
+  args: {
+    isBeside: true,
+    onDone: undefined,
+    draw: sampleDrawing({ area: { kind: 'terminal', hotspotId: null }, controlPoints: points }),
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: 'Done' })).toBeNull();
-    await expect(canvas.getByRole('button', { name: 'Snap' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Undo' })).toBeVisible();
     await settled();
     await userEvent.keyboard('{Control>}{Enter}{/Control}');
+  },
+};
+
+/** The keyboard on a tool shows its tooltip at once: what it does and its key. */
+export const ToolTooltip: Story = {
+  play: async ({ canvasElement }) => {
+    const move = within(canvasElement).getByRole('button', { name: 'Move' });
+    await expect(move).toHaveAccessibleDescription('Move points and stretches');
+    await expect(move).toHaveAttribute('aria-keyshortcuts', 'V');
+    await userEvent.tab();
+    await userEvent.tab();
+    await waitFor(() => expect(within(canvasElement).getByText('V')).toBeVisible());
   },
 };
 
@@ -458,7 +424,7 @@ export const Snapping: Story = {
     const canvas = within(canvasElement);
     const done = canvas.getByRole('button', { name: 'Done' });
     await expect(done).toBeDisabled();
-    await expect(done).toHaveAttribute('title', 'Waiting for the router');
+    await expect(done).toHaveAccessibleDescription('Waiting for the router');
     await expect(canvas.getByRole('status')).toHaveTextContent(/snapping…/);
   },
 };
@@ -471,8 +437,7 @@ export const WaitingForTheLine: Story = {
   args: { draw: drawn({ unresolved: true }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Done' })).toHaveAttribute(
-      'title',
+    await expect(canvas.getByRole('button', { name: 'Done' })).toHaveAccessibleDescription(
       'Waiting for the router',
     );
     await expect(canvas.getByRole('status')).not.toHaveTextContent(/snapping/);
@@ -510,7 +475,7 @@ export const LongContent: Story = {
   args: {
     draw: drawn({
       controlPoints: Array.from({ length: 48 }, (_, i): LngLat => [121 + i / 1000, 14.74]),
-      segments: [straight(points[0], points[1]), straight(points[1], points[2])],
+      segments: [straightStretch(points[0], points[1]), straightStretch(points[1], points[2])],
       metres: 12_345,
       uTurns: [
         { point: 3, stub: [], metres: 60 },
@@ -523,7 +488,7 @@ export const LongContent: Story = {
 /** Tracing a terminal: corners, not points, three needed, and no Snap | Draw. */
 export const TerminalOutline: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       area: { kind: 'terminal', hotspotId: null },
       controlPoints: points.slice(0, 2),
       line: points.slice(0, 2),
@@ -537,8 +502,7 @@ export const TerminalOutline: Story = {
     await expect(args.draw.setFreehand).not.toHaveBeenCalled();
     await userEvent.keyboard('v');
     await expect(args.draw.setMoving).not.toHaveBeenCalled();
-    await expect(canvas.getByRole('button', { name: 'Done' })).toHaveAttribute(
-      'title',
+    await expect(canvas.getByRole('button', { name: 'Done' })).toHaveAccessibleDescription(
       'Add at least 3 corners',
     );
   },
@@ -547,7 +511,7 @@ export const TerminalOutline: Story = {
 /** A hintuan's outline with its four corners: ready to save. */
 export const HintuanOutline: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       area: { kind: 'hintuan', hotspotId: null },
       controlPoints: [...points, [121.0435, 14.7415]],
     }),
@@ -556,13 +520,13 @@ export const HintuanOutline: Story = {
 
 /** Extend, before a spot is tapped: the bar asks for one. */
 export const ExtendPickASpot: Story = {
-  args: { draw: drawing({ picking: { direction: parent, spot: null } }) },
+  args: { draw: sampleDrawing({ picking: { direction: parent, spot: null } }) },
 };
 
 /** Extend from a line whose ends are not known: the buttons say the start and the end. */
 export const ExtendWithoutEnds: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       picking: {
         direction: parent,
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
@@ -579,7 +543,7 @@ export const ExtendWithoutEnds: Story = {
 /** Extend, a spot tapped: keep the part before it or after it, named in travel order. */
 export const ExtendKeepAPart: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       picking: {
         direction: parent,
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
@@ -596,7 +560,7 @@ export const ExtendKeepAPart: Story = {
 /** The stored line runs the other way round: the same words keep the other part. */
 export const ExtendKeepAPartBackwards: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       picking: {
         direction: parent,
         spot: { seg: 0, edge: 0, point: points[1], metres: 160 },
@@ -615,7 +579,7 @@ export const ExtendKeepAPartBackwards: Story = {
 /** Ends with long names: the keep buttons wrap inside the map's width. */
 export const ExtendLongNames: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       picking: {
         direction: parent,
         spot: { seg: 0, edge: 0, point: points[1], metres: 2_480 },
@@ -629,15 +593,15 @@ export const ExtendLongNames: Story = {
   },
 };
 
-/** Under a finger, nothing placed: the toolbar alone, no hint over it. */
+/** Under a finger, nothing placed: the hint says Tap. */
 export const FingerEmpty: Story = {
-  args: { draw: drawing() },
+  args: { draw: sampleDrawing() },
   beforeEach: asFinger,
 };
 
 /** Under a finger, one point placed: Done rests until a second. */
 export const FingerOnePoint: Story = {
-  args: { draw: drawing({ controlPoints: [points[0]], line: [points[0]] }) },
+  args: { draw: sampleDrawing({ controlPoints: [points[0]], line: [points[0]] }) },
   beforeEach: asFinger,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('button', { name: 'Done' })).toBeDisabled();
@@ -646,22 +610,21 @@ export const FingerOnePoint: Story = {
 
 /** Under a finger, a hotspot not yet begun: the toolbar alone, no Snap | Draw. */
 export const FingerHotspot: Story = {
-  args: { draw: drawing({ area: { kind: 'terminal', hotspotId: null } }) },
+  args: { draw: sampleDrawing({ area: { kind: 'terminal', hotspotId: null } }) },
   beforeEach: asFinger,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByTestId('snap-draw')).toBeNull();
   },
 };
 
-/** Under a finger, ✕ on a hotspot's outline asks about the hotspot. */
-export const FingerConfirmDiscardHotspot: Story = {
+/** ✕ on a hotspot's outline asks about the hotspot. */
+export const ConfirmDiscardHotspot: Story = {
   args: {
-    draw: drawing({
+    draw: sampleDrawing({
       area: { kind: 'hintuan', hotspotId: null },
       controlPoints: [...points, [121.0435, 14.7415]],
     }),
   },
-  beforeEach: asFinger,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
@@ -669,9 +632,8 @@ export const FingerConfirmDiscardHotspot: Story = {
   },
 };
 
-/** Under a finger, ✕ asks before it throws the drawing away. */
-export const FingerConfirmDiscard: Story = {
-  beforeEach: asFinger,
+/** ✕ asks before it throws the drawing away; its Save as draft is Done, which opens the form. */
+export const ConfirmDiscard: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
@@ -680,8 +642,28 @@ export const FingerConfirmDiscard: Story = {
     await userEvent.keyboard('{Control>}{Enter}{/Control}');
     await expect(args.onDone).not.toHaveBeenCalled();
     await expect(args.draw.cancel).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Save as draft' }));
+    await expect(args.onDone).toHaveBeenCalledOnce();
+    await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
     await userEvent.click(canvas.getByRole('button', { name: 'Discard' }));
     await expect(args.draw.cancel).toHaveBeenCalledOnce();
+  },
+};
+
+/** While a dialog asks, the drawing under it is out of the keys' reach, until it is answered. */
+export const KeysBehindADialog: Story = {
+  args: { draw: drawn({ selected: [1], canUndo: true, canRedo: true }) },
+  play: async ({ canvas, args: { draw } }) => {
+    await settled();
+    await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
+    await expect(canvas.getByRole('dialog')).toBeVisible();
+    await userEvent.keyboard('{Delete}{Control>}z{/Control}{Control>}y{/Control}vsdf{Escape}');
+    for (const act of [draw.deleteSelected, draw.undo, draw.redo, draw.setMoving, draw.setFreehand])
+      await expect(act).not.toHaveBeenCalled();
+    await expect(draw.select).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Keep drawing' }));
+    await userEvent.keyboard('{Delete}');
+    await expect(draw.deleteSelected).toHaveBeenCalledOnce();
   },
 };
 
@@ -695,4 +677,84 @@ export const FingerPointSelected: Story = {
 export const Phone: Story = {
   parameters: { phone: true },
   beforeEach: asFinger,
+};
+
+/** The box of a station with one entry point, open to edit: `state` is the entry points'. */
+const stationBox = (state: Partial<Drawing['entryPoints']>) =>
+  sampleDrawing({
+    area: { kind: 'hintuan', hotspotId: 'sample-station' },
+    controlPoints: STATION_RING,
+    entryPoints: sampleEntryPoints({
+      station: sampleStation('MRT-3', [['Northbound', 48, 0]]),
+      ...state,
+    }),
+  });
+
+/** An entry point selected from its row: only a drag moves it, for the arrow keys are the row's. */
+export const EntryPointSelected: Story = {
+  args: { draw: stationBox({ selectedId: '1' }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Drag to move')).toBeVisible();
+  },
+};
+
+/** Its sign on the map has the focus: the keys that move it and take it off are named too. */
+export const EntryPointFocused: Story = {
+  args: EntryPointSelected.args,
+  decorators: [
+    (Story) => (
+      <>
+        <button type="button" id={markId('1')}>
+          Its sign
+        </button>
+        <Story />
+      </>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    canvas.getByRole('button', { name: 'Its sign' }).focus();
+    await expect(await canvas.findByText(/^Drag to move · arrow keys 1 m/)).toBeVisible();
+    canvas.getByRole('button', { name: 'Undo' }).focus();
+    await expect(await canvas.findByText('Drag to move')).toBeVisible();
+  },
+};
+
+/** An entry point being placed on a phone, its form out of the way: what to do, and Cancel. */
+export const PlacingOnAPhone: Story = {
+  parameters: { phone: true },
+  args: { draw: stationBox({ isPlacing: true }) },
+  play: async ({ args, canvas }) => {
+    await expect(canvas.getByText('Tap the map to place it.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Cancel' }));
+    await expect(args.draw.entryPoints.stopPlacing).toHaveBeenCalledOnce();
+  },
+};
+
+/** On a phone, a tap too far from the station: said over the map. */
+export const PlacedTooFarOnAPhone: Story = {
+  parameters: { phone: true },
+  args: { draw: stationBox({ isPlacing: true, refusal: { kind: 'place', metres: 460 } }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Tap the map again, or cancel.');
+  },
+};
+
+/** On a phone, a drag let go too far from the station: said until the next edit or selection. */
+export const MovedTooFarOnAPhone: Story = {
+  parameters: { phone: true },
+  args: { draw: stationBox({ selectedId: '1', refusal: { kind: 'move', metres: 460 } }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      'That spot is 460 m from the station. Keep it within 400 m.It stays where it was.',
+    );
+  },
+};
+
+/** The form beside the map says all of it itself: nothing more over the map. */
+export const PlacingBesideTheForm: Story = {
+  args: { ...PlacedTooFarOnAPhone.args, onDone: undefined, isBeside: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('alert')).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Cancel' })).toBeNull();
+  },
 };

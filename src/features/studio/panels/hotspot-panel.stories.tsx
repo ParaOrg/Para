@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentProps } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 import { createQueryClient } from '@/shared/lib/query-client';
@@ -9,6 +9,17 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import { HotspotPanel } from './hotspot-panel';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
+import { sampleEntryPoints, sampleStation } from '../drawing/entry-points-story-data';
+
+const [X, Y] = [121.0424, 14.741507];
+const HALF = 0.0003;
+/** The four corners every sample hotspot is saved with, and is drawn by. */
+const CORNERS: LngLat[] = [
+  [X - HALF, Y - HALF],
+  [X + HALF, Y - HALF],
+  [X + HALF, Y + HALF],
+  [X - HALF, Y + HALF],
+];
 
 /** Sample data only, shaped like saved rows. Not read from Supabase. */
 function hotspot(
@@ -23,8 +34,8 @@ function hotspot(
     informal,
     aliases: [],
     kind,
-    point: { type: 'Point', coordinates: [121.0424, 14.741507] },
-    area: null,
+    point: { type: 'Point', coordinates: [X, Y] },
+    area: { type: 'Polygon', coordinates: [[...CORNERS, CORNERS[0]]] },
     note: null,
     createdAt: '2026-09-21T00:00:00Z',
   };
@@ -46,15 +57,12 @@ function outline(
   kind: 'terminal' | 'hintuan',
   hotspotId: string | null = null,
 ): ComponentProps<typeof HotspotPanel>['draw'] {
-  const [x, y] = [121.0424, 14.741507];
-  const d = 0.0003;
-  const controlPoints: LngLat[] = [
-    [x - d, y - d],
-    [x + d, y - d],
-    [x + d, y + d],
-    [x - d, y + d],
-  ];
-  return { controlPoints, area: { kind, hotspotId }, cancel: fn() };
+  return {
+    controlPoints: CORNERS,
+    area: { kind, hotspotId },
+    entryPoints: sampleEntryPoints(),
+    cancel: fn(),
+  };
 }
 
 const meta = {
@@ -102,6 +110,67 @@ type Story = StoryObj<typeof meta>;
 /** A new hintuan. The name is what is on the ground; the informal name is what people say, offered from the ones in use. */
 export const NewHintuan: Story = {};
 
+/** A saved hintuan with a bound: its choice as saved, and None again leaves nothing said of it. */
+export const EditBoundHintuan: Story = {
+  args: {
+    draw: outline('hintuan', 's-malaria'),
+    existing: { ...hotspots[2], bound: 'Northbound' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('radio', { name: 'Northbound' })).toBeChecked();
+    await expect(await canvas.findByTestId('bound-result')).toHaveTextContent(
+      'No saved route goes Northbound past this box.',
+    );
+    await userEvent.click(canvas.getByRole('radio', { name: 'None' }));
+    await expect(canvas.queryByText(/No saved route goes/)).toBeNull();
+  },
+};
+
+/** A bound picked before the outline has three corners: no line can pass it yet, so nothing is said. */
+export const BoundBeforeOutline: Story = {
+  args: { draw: { ...outline('hintuan'), controlPoints: [] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('radio', { name: 'Northbound' }));
+    // The lines are read, so what follows is the answer and not the wait for them.
+    await waitFor(() => expect(canvas.queryByText('Reading the lines near it…')).toBeNull());
+    await expect(canvas.queryByText(/No saved route goes/)).toBeNull();
+  },
+};
+
+/** A train's station serves both ways: no choice of a bound for its box, but its entry points. */
+export const TrainStation: Story = {
+  args: {
+    draw: {
+      ...outline('hintuan', 's-boni'),
+      entryPoints: sampleEntryPoints({ station: sampleStation('MRT-3', []) }),
+    },
+    existing: { ...hotspot('s-boni', 'MRT-3 Boni Station', 'hintuan'), line: 'MRT-3' },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('radio')).toBeNull();
+    await expect(canvas.getByRole('heading', { name: 'Entry points' })).toBeVisible();
+  },
+};
+
+/** An MRT-7 station, its line not running yet and so not named: told by its import's note, it has none either. */
+export const PlannedStation: Story = {
+  args: {
+    draw: outline('hintuan', 's-tandang-sora'),
+    existing: {
+      ...hotspot('s-tandang-sora', 'Tandang Sora Station', 'hintuan'),
+      note: 'OpenStreetMap way/1234',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('radio')).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: 'Entry points' })).toBeNull();
+  },
+};
+
 /** A new terminal: the same two names, and the routes that stage here to tick. */
 export const NewTerminal: Story = {
   args: { draw: outline('terminal') },
@@ -144,6 +213,22 @@ export const BesideTheMapPublished: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('line-detail')).toHaveTextContent('StatusPublished');
     await expect(canvas.getByRole('button', { name: 'Unpublish' })).toBeVisible();
+  },
+};
+
+/** The same terminal opened with a corner already moved, as after a reload: no longer as published. */
+export const BesideTheMapPublishedThenReshaped: Story = {
+  ...BesideTheMapPublished,
+  args: {
+    ...BesideTheMapPublished.args,
+    draw: {
+      ...outline('terminal', 's-tala'),
+      controlPoints: [[X - HALF, Y - 2 * HALF], ...CORNERS.slice(1)],
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByTestId('line-detail')).not.toHaveTextContent('Published');
+    await expect(canvas.queryByRole('button', { name: 'Unpublish' })).toBeNull();
   },
 };
 

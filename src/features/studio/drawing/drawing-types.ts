@@ -3,6 +3,7 @@ import type { DirectionDrawing } from '@/features/routes/model/routes';
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import type { LineSpot } from './borrow';
+import type { StationEntryPoints } from './station-entry-points';
 
 /**
  * The drawing's shared types: what a save writes to, which hotspot an outline
@@ -51,6 +52,13 @@ export interface Picking {
   spot: LineSpot | null;
 }
 
+/** The upload a drawing began from, whose contributor may yet withdraw their consent. */
+export interface DrawnUpload {
+  id: string;
+  /** Not from an upload was said: its use is not recorded, though each save still asks about it. */
+  isDenied: boolean;
+}
+
 /**
  * How a drawing begins (useDrawing's `begin`): what it will save to — a
  * hotspot's outline (`area`) or a route's direction (`target`, a new route
@@ -65,6 +73,10 @@ export interface DrawingStart {
   picking?: Picking | null;
   /** Begin in Move, where clicks select and drag but add nothing: a saved line opened to edit. */
   moving?: boolean;
+  /** The upload the drawing begins from. */
+  uploadId?: string | null;
+  /** The entry points of the station whose box it is. */
+  station?: StationEntryPoints | null;
 }
 
 /** The handle the last point, placed smooth, sends the stretch to come (curves.ts, outHandle). */

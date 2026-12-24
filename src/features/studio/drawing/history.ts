@@ -1,6 +1,7 @@
 import type { LngLat, Segment } from '@/shared/utils/geo';
 
 import type { Borrow, PendingOut } from './drawing-types';
+import type { DrawnEntryPoint } from './station-entry-points';
 
 /**
  * The drawing's undo history, pure: the drawing as it was before each edit, and before each
@@ -20,6 +21,10 @@ export interface Snapshot {
   borrow: Borrow | null;
   /** The handle the last point, placed smooth, sends the stretch still to come. */
   pendingOut: PendingOut | null;
+  /** Whether the line runs the other way round from how it began (use-line-turns.ts, reverse). */
+  isTurned: boolean;
+  /** The station's entry points; null while the drawing is no station. */
+  entryPoints: DrawnEntryPoint[] | null;
 }
 
 export interface History {

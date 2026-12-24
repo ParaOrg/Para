@@ -769,9 +769,8 @@ run), and so do `takedown`'s, which the nightly publish reads through.
 reapply. `public.waitlist` holds the emails people left on `/app/` and Coming soon to be told when the app is
 out. Nothing in the app reads it. The form on `/app/` and the `waitlist` Edge Function's code are removed from the
 repo; Coming soon goes with the site Worker's switch (#1439). The deployed function, its secrets and the table's
-end are the owner's steps in "Ending the waitlist" (#1440). The schema snapshot does not list the table yet
-(`verify/schema-snapshot.sh`): adding it needs a `--write` on Postgres 17, a change of its own. Its three files
-stay as the record of how it was made:
+end are the owner's steps in "Ending the waitlist" (#1440). Its three files stay as the record of how
+it was made:
 
 | File | What it does |
 | --- | --- |
@@ -1071,7 +1070,7 @@ and 3).
 
 # Ending the waitlist on the live project
 
-**Not applied live.** Para is live, so the waitlist's form (on `/app/` and Coming soon) and the `waitlist` Edge
+**The first is applied live** (ledger `20261224030921`, seen on 2026-12-24); **the second is not.** Para is live, so the waitlist's form (on `/app/` and Coming soon) and the `waitlist` Edge
 Function are removed from the code, in the same release as the first migration below (#1439 and #1441). Two
 migrations end the list itself, in two steps, weeks apart:
 
@@ -1127,8 +1126,8 @@ editor. Sending it with every address in Bcc keeps the people on the list from s
 4. Record the ledger version in `migrations/README.md`, and regenerate `src/shared/types/database.types.ts`: the
    `waitlist` type goes.
 
-The schema snapshot (`verify/schema-snapshot.sh`, `schema/snapshot.sql`) does not list `waitlist` yet, though it
-was applied live in November; adding it, then these two, needs a `--write` on Postgres 17, a change of its own.
+The schema snapshot has the list as `stop_waitlist_writes` left it. Once `drop_waitlist` is applied, add it to `APPLIED`
+in `verify/ledger.sh` and rewrite the snapshot (`--write`, on Postgres 17).
 
 ## Recovery
 
@@ -1175,3 +1174,128 @@ After it, `0018_check.sql`'s row 6 (three uniqueness indexes) reads false: expec
 - Applied, and it must be withdrawn: while two approved terminals share a place the revert refuses and names
   them. Take one of each down, or give it another informal name, then run
   `20261215090000_many_terminals_per_place_revert.sql`.
+
+# Applying contributor_consent to the live project
+
+**Applied on 2026-12-23** (ledger `20261223102401`); its check passed, 11 rows all `t`. Kept for the record; do not reapply.
+
+Ticket C1 of the plan to put Record and Account inside the commuter app. It records what each
+account agreed to, lets it withdraw and delete the rides it sent, and marks each ride, since a deleted account's rides
+no longer say whose they were. A ride may be sold or train only if it began with that choice on, and nothing new is
+drawn from a withdrawn one (ADR 0004). It also makes the phone number optional, and closes a gap: deleting an account
+left the notes typed on stops. The pages and apps already out keep working: an account that never agreed still sends
+rides, and the studio still uses every ride that isn't withdrawn.
+
+| File | What it does |
+| --- | --- |
+| `20261223090000_contributor_consent_count.sql` | Read-only, run first. One row: rides stored, rides from deleted accounts, how many of those hold notes, and how many notes the clean-up will erase. Shows no one's words. |
+| `20261223090000_contributor_consent_apply.sql` | One transaction. Checks this has not run and that the six functions it replaces are the ones in `schema/snapshot.sql`. Applies `migrations/20261223090000_contributor_consent.sql` (carried unchanged; `verify/contributor-consent.sh` checks the copy). Then, as its own step 3, the **one-time clean-up**: on rides of accounts already deleted, and no others, it erases the notes on stops and marks the ride as a deleted account's. Checks the result and writes the ledger row `contributor_consent`. Any failed check raises and nothing is changed. A second run stops at the first check. |
+| `20261223090000_contributor_consent_check.sql` | Part one adds test users with rides, goes through agreeing, choosing, withdrawing, claiming, deleting rides and deleting accounts, and rolls all of it back. Part two is read-only: 11 rows, all `ok` should be `t`. |
+| `20261223090000_contributor_consent_revert.sql` | One transaction: the table, the columns and the calls go, the six functions come back as they were, and the ledger row goes. Refuses, changing nothing, once anyone has agreed or withdrawn, or a ride carries a yes or a withdrawal. Safe to run twice. It does not bring back the notes the clean-up erased, or rides people deleted. |
+
+## Steps
+
+1. Run `20261223090000_contributor_consent_count.sql` and read its last two numbers: that is all the clean-up erases.
+2. Run `20261223090000_contributor_consent_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+   "canceling statement due to lock timeout" means a table was busy for more than 5 seconds: wait a minute and run
+   the whole file again.
+3. Run `20261223090000_contributor_consent_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 11 rows, all `ok = t`.
+4. If `backup_reader` has been applied by then, run `migrations/20261022100000_backup_reader.sql` again: it now names
+   the new table. `.github/workflows/backup.yml` names its tables too and needs the new one added.
+5. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'contributor_consent';`) in
+   `migrations/README.md`, add `20261223090000_contributor_consent` to `APPLIED` in `verify/ledger.sh` and rewrite the
+   snapshot (`--write`, on Postgres 17). The generated types already have it.
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- Applied, and it must be withdrawn: run `20261223090000_contributor_consent_revert.sql` before anyone agrees. After that the
+  answers are the only proof of what people chose, so fix forward with a new migration instead.
+
+# Applying box_bound_and_entry_points to the live project
+
+**Applied on 2026-12-23** (ledger `20261223121708`); its check passed, 6 rows all `t`. Kept for the record; do not reapply.
+
+Ticket 02 of the plan for station entry points and a bound on a hotspot's box. It adds an empty
+column, `stop.bound`, and an empty table, `stop_entry_point`, and teaches the four functions that carry a hotspot's
+draft about both. No row changes and nothing an editor or commuter sees does either. The studio already out sends
+neither field, and a field left out leaves what is stored as it is. It does not need `contributor_consent`, nor the
+other way round: apply them in either order.
+
+| File | What it does |
+| --- | --- |
+| `20261223100000_box_bound_and_entry_points_apply.sql` | One transaction. Checks this has not run and that the four functions it replaces are the ones in `schema/snapshot.sql`. Applies `migrations/20261223100000_box_bound_and_entry_points.sql` (carried unchanged; `verify/entry-points.sh` checks the copy). Checks the table's policies and grants, and that no box took a bound. Writes the ledger row `box_bound_and_entry_points`. Any failed check raises and nothing is changed. A second run stops at the first check. |
+| `20261223100000_box_bound_and_entry_points_check.sql` | Part one adds a test editor and five boxes, publishes, unpublishes, takes down and puts back, and rolls all of it back. Part two is read-only: 6 rows, all `ok` should be `t`. |
+| `20261223100000_box_bound_and_entry_points_revert.sql` | One transaction: the column, the table and the new function go, the four functions come back as they were, and the ledger row goes. Refuses, changing nothing, while any box has a bound, any station an entry point, or a draft holds either. Safe to run twice. |
+
+## Steps
+
+1. Run `20261223100000_box_bound_and_entry_points_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+   "canceling statement due to lock timeout" means a table was busy for more than 5 seconds: wait a minute and run
+   the whole file again.
+2. Run `20261223100000_box_bound_and_entry_points_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 6 rows, all
+   `ok = t`.
+3. Only then may the code that reads the new column and table be merged: the publish names them.
+4. If `backup_reader` has been applied by then, run `migrations/20261022100000_backup_reader.sql` again: it now names
+   the new table. `.github/workflows/backup.yml` names its tables too and needs the new one added.
+5. Record the ledger version
+   (`select version from supabase_migrations.schema_migrations where name = 'box_bound_and_entry_points';`) in
+   `migrations/README.md`, add `20261223100000_box_bound_and_entry_points` to `APPLIED` in `verify/ledger.sh` and rewrite
+   the snapshot (`--write`, on Postgres 17). The generated types already have it.
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- Applied, and it must be withdrawn: run `20261223100000_box_bound_and_entry_points_revert.sql`. Once bounds or entry points are in
+  use it refuses; clear them in the studio first. Withdraw the code that reads them before it.
+
+# Applying publish_reader to the live project
+
+**Not applied live.** The first of two; `.scratch/close-database-reads/spec.md` has the owner's steps for both, in order.
+It gives the nightly publish a login that can read the published map's columns and nothing else. Nothing changes for
+anyone else, and the publish uses it only once its secret is set.
+
+| File | What it does |
+| --- | --- |
+| `20261224090000_publish_reader_apply.sql` | One transaction. Checks this has not run and that the six map tables are there with row level security on. Applies `migrations/20261224090000_publish_reader.sql` (carried unchanged; `verify/close-map-reads.sh` checks the copy). Checks the login has no power beyond reading exactly those columns. Writes the ledger row `publish_reader`. Any failed check raises and nothing is changed. A second run stops at the first check. |
+| `20261224090000_publish_reader_check.sql` | Part one adds a test editor, routes and hotspots, approved and taken down, reads them as `publish_reader`, tries every read and write it must not have, and rolls all of it back. Part two is read-only: 5 rows, all `ok` should be `t`. |
+| `20261224090000_publish_reader_revert.sql` | One transaction: the policies, the grants, the login and the ledger row go. Refuses, changing nothing, while `close_map_reads` is applied. Safe to run twice. |
+
+## Steps
+
+1. Run `20261224090000_publish_reader_apply.sql`. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261224090000_publish_reader_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 5 rows, all
+   `ok = t`.
+3. Set the password, in a query that is not saved: `alter role publish_reader with password '…';`. It goes in the secret
+   `PUBLISH_DATABASE_URL` of the `publish` environment and nowhere else.
+4. Record the ledger version (`select version from supabase_migrations.schema_migrations where name = 'publish_reader';`) in
+   `migrations/README.md`, add `20261224090000_publish_reader` to `APPLIED` in `verify/ledger.sh` and rewrite the snapshot.
+
+# Applying close_map_reads to the live project
+
+**Not applied live.** The second of two. It stops the publishable key, and anyone signed in who is no editor, reading
+`route`, `route_variant`, `stop`, `route_stop`, `stop_entry_point` and `takedown`. **Apply it only after a Publish map run
+on `main` has said "Read as publish_reader"**: sooner, the nightly publish stops.
+
+| File | What it does |
+| --- | --- |
+| `20261224090100_close_map_reads_apply.sql` | One transaction. Refuses, changing nothing, unless `publish_reader` is applied, the owner has changed `'no'` to `'yes'` on its `set_config` line, the policies it drops are the ones the undo puts back, and `publish_reader` reads exactly the rows the publishable key does, and not none. Applies `migrations/20261224090100_close_map_reads.sql` (carried unchanged). Checks the tables are closed and that `publish_reader` still reads the same rows. Writes the ledger row `close_map_reads`. A second run stops at the first check. |
+| `20261224090100_close_map_reads_check.sql` | Part one adds test users, routes and hotspots; the publishable key must be refused on all six tables, someone signed in and a phone's anonymous sign-in must read no row, an editor every row, `publish_reader` the published ones; an editor unpublishes and publishes a route. All of it is rolled back. Part two is read-only: 6 rows, all `ok` should be `t`. |
+| `20261224090100_close_map_reads_revert.sql` | One transaction: the grants and the six policies come back as they were, and the ledger row goes. Safe to run twice. |
+
+## Steps
+
+1. Paste `20261224090100_close_map_reads_apply.sql`, change `'no'` to `'yes'` in the editor, never in the repo's copy, and
+   run it. It ends with `COMMIT`; an error means nothing changed.
+2. Run `20261224090100_close_map_reads_check.sql`: part one ends with `ROLLBACK` and no error; part two gives 6 rows, all
+   `ok = t`.
+3. Run Publish map once more on `main`: green, "Read as publish_reader".
+4. Record the ledger version, add `20261224090100_close_map_reads` to `APPLIED` and rewrite the snapshot, as above. Remove
+   the read with the publishable key from `scripts/publish/read-database.mjs`.
+
+## Recovery
+
+- Apply failed: nothing changed. The message names what it found.
+- The publish cannot sign in: run `20261224090100_close_map_reads_revert.sql`, delete the secret `PUBLISH_DATABASE_URL`, and
+  run Publish map: it reads with the publishable key again.

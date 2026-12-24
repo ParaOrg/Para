@@ -71,7 +71,6 @@ export function StudioTripCard({
       startCode={ride.startCode}
       onSetStart={picking?.setStart}
       onRemoveStart={picking?.removeStart}
-      walk={trip.walk}
       onPick={picking?.pick}
       onEnd={picking?.end}
       endPicked={ride.endPicked}

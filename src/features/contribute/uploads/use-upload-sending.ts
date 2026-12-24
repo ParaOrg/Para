@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 
 import { loadPacking } from './packing/load-packing';
 import { FAILED, problemOfError } from './upload-failures';
-import { isSentOnItsOwn, storedUploadStatus } from './upload-rules';
+import { isSentOnItsOwn, maySend, storedUploadStatus } from './upload-rules';
 import type { UploadGate, UploadStatus } from './upload-state';
 import { loadContributionRequests } from '../api/load-contribution-requests';
 import { UploadError } from '../api/upload-problem';
@@ -65,8 +65,8 @@ export function useUploadSending({
   }
 
   async function send(recording: Recording) {
-    // Nothing leaves the phone without consent to the current text, whoever asks.
-    if (!gateRef.current.hasConsent || inFlight.current.has(recording.id)) return;
+    // Nothing leaves the phone before an account agreed to the terms in force, whoever asks.
+    if (!maySend(gateRef.current) || inFlight.current.has(recording.id)) return;
     inFlight.current.add(recording.id);
     setStatus(recording.id, { state: 'uploading' });
     try {
@@ -79,8 +79,7 @@ export function useUploadSending({
       const packed = packRecording(
         recording,
         rows.map(fixOfRow),
-        // Sent under the terms it was made with; an earlier recording the person chose to send
-        // goes under today's, which having the account agrees to.
+        // Sent under the terms it was made with, never under later ones.
         sentConsentVersion(recording.consentVersion),
         Date.now(),
       );
@@ -124,9 +123,10 @@ export function useUploadSending({
     savedRef.current = saved;
   }, [saved]);
 
+  const { isSignedIn, hasAgreed, earlier } = gate;
   useEffect(() => {
-    gateRef.current = { hasConsent: gate.hasConsent, earlier: gate.earlier };
-  }, [gate.hasConsent, gate.earlier]);
+    gateRef.current = { isSignedIn, hasAgreed, earlier };
+  }, [isSignedIn, hasAgreed, earlier]);
 
   // A recording not tried yet is sent as soon as the list holds it: the page opened, or one was
   // just saved, or consent or the answer about earlier ones arrived. A delete retries nothing.
@@ -138,7 +138,7 @@ export function useUploadSending({
     }
     // send reads only refs and setters; a new list or gate is what should send.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-  }, [saved, isAvailable, gate.hasConsent, gate.earlier]);
+  }, [saved, isAvailable, isSignedIn, hasAgreed, earlier]);
 
   // One that failed for want of signal (or the day's limit, or Para not taking
   // uploads) is tried again when the phone comes back online or the page comes

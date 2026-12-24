@@ -47,8 +47,7 @@ function Dock({ shows, ...props }: DockProps) {
 
 /**
  * The controls over a phone's map (Figma 4831:54489), 393 wide, a card's sheet up from the bottom:
- * they stand `--dock-gap` over the sheet at the left edge, the map's ⓘ in the top-left corner
- * (drawn here as its 32 box).
+ * they stand `--dock-gap` over the sheet at the left edge.
  * The sheet's top is set as BottomSheet sets it (`--dock-y`), at 60% of the frame.
  */
 const meta = {
@@ -65,7 +64,6 @@ const meta = {
           className="@container relative h-160 w-98.25 overflow-hidden bg-bg-surface-secondary [--dock-y:60%]"
         >
           <div className="absolute inset-x-0 top-[60%] bottom-0 rounded-t-3xl bg-bg-surface" />
-          <div className="absolute top-3 left-3 size-8 rounded-full bg-bg-surface" />
           <Story />
         </div>
       ),

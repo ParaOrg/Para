@@ -35,6 +35,7 @@
 // (3), a refused step of it said (16); no React warnings.
 import { readFileSync } from 'node:fs';
 
+import { discardDrawing } from './lib/discard-drawing.mjs';
 import { routeFitted } from './lib/framing.mjs';
 import { waitFor } from './lib/harness.mjs';
 import {
@@ -280,7 +281,7 @@ check(
       metresBetween(placed[3], first.centre) > 5,
     `${first.name}: ${placed.length} point(s), the last added ${added ? metresBetween(added, beside).toFixed(2) : '?'} m from its tap, held ${last.held ? metresBetween(last.held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${placed[3] ? `${metresBetween(placed[3], first.tap).toFixed(2)} m from the pointer, ${metresBetween(placed[3], first.centre).toFixed(2)} m from its centre` : 'nowhere'}`,
   );
-  await page.locator('button[title="Discard this route"]').click();
+  await discardDrawing(page);
   await page.waitForTimeout(300);
   // A new line's only point has no stretch to go by, so the toolbar decides: in Snap, as a new
   // route opens, it is dropped at the box's centre, as a Snap tap there would add it.
@@ -302,7 +303,7 @@ check(
       metresBetween(alone.placed[0], first.centre) < 0.1,
     `${first.name}: ${alone.placed.length} point(s), held ${alone.held ? metresBetween(alone.held, first.tap).toFixed(2) : '?'} m from the pointer, dropped ${alone.placed[0] ? metresBetween(alone.placed[0], first.centre).toFixed(2) : '?'} m from its centre`,
   );
-  await page.locator('button[title="Discard this route"]').click();
+  await discardDrawing(page);
   await page.waitForTimeout(300);
 }
 
@@ -436,7 +437,7 @@ check(
   );
   await page.goForward();
   await page.waitForTimeout(300);
-  await page.locator('button[title="Discard this route"]').click();
+  await discardDrawing(page);
   await page.waitForTimeout(300);
   check(
     '  the line can still be discarded after the visits',
@@ -462,7 +463,7 @@ check(
   );
 }
 
-// ---- 2c. The map's ⓘ, as on the public map: at the map's bottom left, opening Map Data Source
+// ---- 2c. The map's ⓘ: at the map's bottom left, opening Map Data Source
 {
   check(
     'the top bar has no Drafts button: drafts open from the map',
@@ -538,9 +539,9 @@ check(
     JSON.stringify({ side, bar }),
   );
   check(
-    '  the map beside it is live, and the toolbar has no Done: Save is Done',
+    '  the map beside it is live, and Done waits for a line in the toolbar',
     !(await page.locator('[data-map-box]').evaluate((e) => e.inert)) &&
-      (await page.getByRole('button', { name: 'Done' }).count()) === 0,
+      (await page.getByRole('button', { name: 'Done' }).isDisabled()),
   );
   check(
     '  Line detail says a new route is Not saved',
@@ -552,8 +553,10 @@ check(
   );
   await clickAt(OUT[0], 300);
   check(
-    '  one point is no line yet: no end is guessed',
-    (await page.getByTestId('save-head').inputValue()) === '',
+    '  one point is no line yet: A has the place it stands at, and B none',
+    (await page.getByTestId('save-head').inputValue()) !== '' &&
+      (await page.getByTestId('save-tail').inputValue()) === '',
+    await page.getByTestId('save-tail').inputValue(),
   );
   for (const p of OUT.slice(1)) await clickAt(p, 300);
   await idle();
@@ -565,15 +568,22 @@ check(
       (await save.isEnabled()),
     await page.getByTestId('save-head').inputValue(),
   );
+  await page.getByRole('button', { name: 'Done' }).click();
+  check(
+    '  Done, beside the form, moves on to it: the line kept, and Move picked',
+    (await panel.evaluate((e) => e.contains(document.activeElement))) &&
+      (await page.getByRole('button', { name: 'Move' }).getAttribute('aria-pressed')) === 'true' &&
+      (await pointsShown()) === OUT.length,
+  );
   const panelBox = await panel.boundingBox();
   const mapBox = await page.locator('[data-map-box]').boundingBox();
   check(
-    '  the form stands left of the map, 380 px wide, and the map starts where it ends',
+    '  the form stands left of the map, 384 px wide, and the map starts where it ends',
     panelBox !== null &&
       mapBox !== null &&
       panelBox.x === 0 &&
-      Math.round(panelBox.width) === 380 &&
-      Math.round(mapBox.x) === 380,
+      Math.round(panelBox.width) === 384 &&
+      Math.round(mapBox.x) === 384,
     JSON.stringify({ panel: panelBox, map: mapBox }),
   );
   const infoBesideBox = await page.getByRole('button', { name: 'Map data sources' }).boundingBox();
@@ -583,7 +593,7 @@ check(
     JSON.stringify(infoBesideBox),
   );
   // Shift+Tab from the toolbar's first button walks back into the form: it comes before the map in the page.
-  await page.getByTitle('Discard this route').focus();
+  await page.getByTestId('draw-toolbar').getByRole('button', { name: 'Move' }).focus();
   let tabs = 0;
   while (tabs < 40 && !(await panel.evaluate((e) => e.contains(document.activeElement)))) {
     await page.keyboard.press('Shift+Tab');
@@ -597,14 +607,14 @@ check(
   await page.setViewportSize({ width: 900, height: 800 });
   await page.waitForTimeout(300);
   check(
-    '  narrower than a computer, the form leaves and Done comes back',
-    !(await panel.isVisible()) && (await page.getByRole('button', { name: 'Done' }).isVisible()),
+    '  narrower than a computer, the form leaves and ✕ comes back',
+    !(await panel.isVisible()) && (await page.getByTitle('Discard this route').isVisible()),
   );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.waitForTimeout(300);
-  await page.getByTitle('Discard this route').click();
+  await discardDrawing(page);
   await page.waitForTimeout(300);
-  check('  ✕ takes the form away with the line', !(await panel.isVisible()));
+  check('  Exit and Discard take the form away with the line', !(await panel.isVisible()));
 
   // Exit, at the sidebar's foot: it asks before it loses a line, and ends the drawing.
   await page.getByRole('button', { name: 'New route, terminal or hintuan' }).click();
@@ -613,27 +623,50 @@ check(
   const exit = panel.getByRole('button', { name: 'Exit' });
   await clickAt(OUT[0], 300);
   await clickAt(OUT[1], 300);
-  // The suite's own dialog handler says yes to every question, so the page's is answered here.
-  const answerConfirm = (answer) =>
-    page.evaluate((a) => {
-      window.confirm = (message) => {
-        window.__asked = message;
-        return a;
-      };
-    }, answer);
-  await answerConfirm(false);
+  const question = page.getByTestId('leave-dialog');
+  await panel.getByRole('button', { name: /^Point 2:/ }).click();
   await exit.click();
+  const asked = await question.innerText({ timeout: 5000 });
+  for (const key of ['Delete', 'Control+z', 'Control+z']) await page.keyboard.press(key);
   await page.waitForTimeout(300);
-  const asked = await page.evaluate(() => window.__asked);
+  check('  no key edits the line behind the question', (await pointsShown()) === 2);
+  // On the question's words, not its buttons, which Space presses.
+  await question.locator('h2').evaluate((title) => {
+    title.dispatchEvent(new window.KeyboardEvent('keydown', { code: 'Space', bubbles: true }));
+  });
+  const cursor = await page.evaluate(() => window.__map.getCanvas().style.cursor);
+  check('  nor does Space start a pan of the map there', cursor !== 'grab', cursor);
+  await question.getByRole('button', { name: 'Keep drawing' }).click();
+  await page.waitForTimeout(300);
   check(
-    '  Exit with a line asks "Discard your changes?"; No keeps the line and the form',
-    asked === 'Discard your changes?' && (await panel.isVisible()) && (await pointsShown()) === 2,
+    '  Exit with a line asks "Discard this route?"; Keep drawing keeps the line and the form',
+    /^Discard this route\?/.test(asked) && (await panel.isVisible()) && (await pointsShown()) === 2,
     asked,
   );
-  await answerConfirm(true);
+  // The card's own buttons go with it: the focus goes back to the row, or with it gone to the map.
+  const card = page.getByTestId('point-bar');
+  const row = panel.getByRole('button', { name: /^Point 2:/ });
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement;
+      return el?.getAttribute('aria-label') ?? el?.tagName ?? '';
+    });
+  await card.getByRole('button', { name: 'Close' }).press('Enter');
+  await card.waitFor({ state: 'detached', timeout: 5000 });
+  const afterClose = await focused();
+  await row.press('Enter');
+  await card.getByRole('button', { name: /^Delete this point/ }).press('Enter');
+  await card.waitFor({ state: 'detached', timeout: 5000 });
+  const afterDelete = await focused();
+  check(
+    "  the card's Close gives the focus back to the point's row, and its Delete to the map",
+    /^Point 2:/.test(afterClose) && afterDelete === 'Map' && (await pointsShown()) === 1,
+    `${afterClose}, then ${afterDelete}`,
+  );
   await exit.click();
+  await question.getByRole('button', { name: 'Discard', exact: true }).click();
   await page.waitForTimeout(300);
-  check('  and Yes ends the drawing', !(await panel.isVisible()));
+  check('  and Discard ends the drawing', !(await panel.isVisible()));
 }
 
 // ---- 3. A route between them, saved with its slot
@@ -649,6 +682,21 @@ check(
   (await page.getByTestId('save-head').inputValue()) !== '' &&
     (await page.getByTestId('save-tail').inputValue()) !== '',
 );
+{
+  const endMark = page.locator('[data-testid="drawing-end"][data-end="end"]');
+  const tick = page.getByTestId('save-loop-toggle');
+  const asRoute = await endMark.count();
+  await tick.check();
+  await page.waitForTimeout(200);
+  const asIkot = await endMark.count();
+  await tick.uncheck();
+  await page.waitForTimeout(200);
+  check(
+    'ticked as an ikot the line has no B on the map, and unticked it has one again',
+    asRoute === 1 && asIkot === 0 && (await endMark.count()) === 1,
+    `${asRoute}, ${asIkot}, ${await endMark.count()}`,
+  );
+}
 let n = log.length;
 await saveButton().click();
 await drafted();

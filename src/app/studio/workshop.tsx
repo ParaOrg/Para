@@ -13,7 +13,7 @@ import { directionsAtHotspots } from '@/features/routes/model/directions-at';
 import {
   CONTRIBUTIONS,
   DRAFT_LINES_HIT,
-  DrawingEndFlags,
+  DrawingOnMap,
   lineOf,
   listDirections,
   loadHotspotsFromSupabase,
@@ -208,20 +208,19 @@ export function Workshop({ session, recovery }: WorkshopProps) {
   const starts = useRouteStarts({ map, draw, setNotice, saved, hotspots, startReturnTrip, target });
 
   const onDone = () => {
+    draw.entryPoints.stopPlacing();
     if (!isSignedIn) openSignIn();
     else setIsSaving(true);
   };
 
-  // On a computer, a signed-in editor's sidebar stands beside the map the whole
-  // time a route or a hotspot is drawn, and its saves are Done. Not while Extend
-  // is still choosing where to leave a line: there is no line yet.
+  // On a computer, a signed-in editor's sidebar stands beside the map the whole time a route or a
+  // hotspot is drawn. Not while Extend is still choosing where to leave a line: there is none yet.
   const isBeside = isWideScreen && isPlayground && isSignedIn && draw.drawing && !draw.picking;
 
-  // While a save sheet or an account dialog is open over the map, nothing behind it, the bar's
-  // search too, can be reached: the toolbar would change the line under the form. As shown by
-  // StudioSaveSheets and AuthDialogs. The form beside the map is no sheet: the map stays live.
-  const isSheetOpen =
-    (isPlayground && isSaving && draw.drawing && !isBeside) || isAccountDialogOpen;
+  // Nothing behind a save sheet or an account dialog can be reached, the bar's search too: the
+  // toolbar would change the line under it. A sheet steps aside for an entry point's tap.
+  const isFormOpen = isSaving && !isBeside && !draw.entryPoints.isPlacing;
+  const isSheetOpen = (isPlayground && isFormOpen && draw.drawing) || isAccountDialogOpen;
 
   // Delete on the trip's card and the hotspot's: signed out, it asks for sign-in.
   const deletes = useDeleteActions({
@@ -232,7 +231,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     setNotice,
   });
 
-  // The map's credits, opened by its ⓘ as on the public map: the page is out of reach under them.
+  // The map's credits, opened by its ⓘ: the page is out of reach under them.
   const credits = useMapCredits(root);
   const reloadMap = () => void Promise.all([saved.reload(), hotspots.reload()]);
 
@@ -259,7 +258,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
             target={target}
             saveFlow={saveFlow}
             contribution={contribution}
-            osmStart={starts.osm}
+            starts={starts}
             draftHotspots={draftOnly.hotspots}
           />
           <div ref={setLeftPanel} className={isPlayground ? 'contents' : 'hidden'} />
@@ -284,7 +283,7 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 basemapThumbnails={STUDIO_BASEMAP_THUMBNAILS}
                 areCreditsShown={credits.isSheetMissing}
               />
-              {/* The public map's ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
+              {/* The credits' ⓘ, at the map's bottom left; MapLibre's corner credits step aside. */}
               {!credits.isSheetMissing && (
                 <MemoizedMapCreditsDock
                   isDocked={cards.open}
@@ -304,9 +303,9 @@ export function Workshop({ session, recovery }: WorkshopProps) {
               />
             </div>
 
-            {/* A config or load problem is a banner, never a blank page. */}
+            {/* A config or load problem is a banner, never a blank page; under the drawing's strip and its note while they stand over the top. */}
             {(supabaseConfigError || saved.error || hotspots.error) && (
-              <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200">
+              <div className="absolute top-[calc(1rem+var(--map-safe-top))] left-1/2 z-20 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-amber-50 px-4 py-2 text-xs text-amber-900 shadow ring-1 ring-amber-200 @wide:group-has-data-draw-strip/map:top-[calc(8.25rem+var(--map-safe-top))]">
                 {supabaseConfigError ??
                   `Couldn't load saved routes: ${saved.error ?? hotspots.error}`}
               </div>
@@ -371,9 +370,10 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 isChoosing={cards.choosing}
                 isNewMenuOpen={isNewMenuOpen}
                 onNewMenuOpenChange={setIsNewMenuOpen}
-                onDone={isBeside ? undefined : onDone}
+                isBeside={isBeside}
+                onDone={onDone}
               />
-              <DrawingEndFlags map={map} draw={draw} starts={starts} target={target} />
+              <DrawingOnMap {...{ map, draw, saved, hotspots, starts, target }} />
             </div>
           </div>
         </div>

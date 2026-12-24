@@ -34,7 +34,7 @@ interface SaveFooterProps {
 }
 
 /**
- * The sidebar's footer: Exit, Publish, and Save as draft, the form's submit (Figma 4300:20893);
+ * The sidebar's footer: Exit, Publish, and Save as draft, the form's submit (Figma 5448:3118);
  * published and unchanged, Exit and Unpublish (4614:15082). Over the map on a phone, Back to map
  * stands in Exit's place, since the line is kept. With a draft stored, Publish reads Approve, and
  * the maker has Discard beside Exit: a look for now, until the owner designs it.
@@ -131,17 +131,15 @@ function SaveButtons({
 }: SaveButtonsProps) {
   return (
     <>
-      <Grow>
-        <Button
-          variant="secondary"
-          size="small"
-          type="button"
-          label={publishLabel}
-          onClick={onPublish}
-          disabled={isDisabled}
-          title={blockedTitle}
-        />
-      </Grow>
+      <Button
+        variant="secondary"
+        size="small"
+        type="button"
+        label={publishLabel}
+        onClick={onPublish}
+        disabled={isDisabled}
+        title={blockedTitle}
+      />
       <Grow>
         <Button
           variant="primary"
@@ -156,7 +154,7 @@ function SaveButtons({
   );
 }
 
-/** A footer button that takes its share of the row, as Figma's Publish and Save as draft do. */
+/** The footer's main button takes the room the others leave, as Figma's Save as draft does. */
 function Grow({ children }: { children: ReactNode }) {
   return <div className="flex flex-1 *:w-full *:whitespace-nowrap">{children}</div>;
 }

@@ -1,5 +1,7 @@
 import type { RefObject } from 'react';
 
+import type { LngLat } from '@/shared/utils/geo';
+
 import type { Ridden } from './use-ride-to';
 import type { Hush } from '../cards/use-back-closes-cards';
 import type { CommuterWhere } from '../model/loop-tip';
@@ -24,10 +26,11 @@ export interface RouteCardsOptions {
   isActive?: boolean;
   /**
    * A card of the page's own standing in the cards' place, and what closes it: the empty map
-   * tapped and Back close it, as they leave a trip. The studio's draft-only route detail; default
-   * none.
+   * tapped and Back close it, as they leave the studio's trip. The studio's draft-only route detail and the
+   * public map's place card, whose Back shows its search's results: the empty map then only
+   * `leave`s it. Default none.
    */
-  ownCard?: { close: () => void } | null;
+  ownCard?: { close: () => void; leave?: () => void } | null;
   /** Layers the page draws and answers itself (the studio's drafts): a tap on one is not empty. */
   ownLayers?: readonly string[];
   /**
@@ -41,7 +44,7 @@ export interface RouteCardsOptions {
   hiddenDirectionId?: string | null;
   /**
    * On a phone the cards' controls (MapSheetControls) stand right of the map's ⓘ, which the
-   * studio keeps at the bottom left. Default false: 16 in, the public map's ⓘ in its top corner.
+   * studio keeps at the bottom left. Default false: 16 in, as the public map has no ⓘ.
    */
   isBesideCredits?: boolean;
   /**
@@ -55,4 +58,9 @@ export interface RouteCardsOptions {
    * other way. Default none: the studio has no Routes near, and carries none of its code.
    */
   fromYou?: { ridden: Ridden | null; letGo: () => void } | null;
+  /**
+   * The walks at either end of the open trip's ride (Go here's): its overview takes them in with
+   * the ride, and its picks, made as it opens, glide the camera nowhere. Default none.
+   */
+  walks?: readonly (readonly LngLat[])[] | null;
 }

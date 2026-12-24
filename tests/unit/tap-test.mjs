@@ -6,11 +6,13 @@
 // its queries. And the hand over a line or a box bound only where a pointer
 // can hover, from when one can (bindHover; the taps review, 2026-10-05),
 // against a stand-in map that keeps its listeners and a stand-in
-// matchMedia.
+// matchMedia. Last, the taps the public map holds over a trip (held-taps.ts), through the hooks
+// themselves, in real React on a stand-in map.
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/tap-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { act, createElement as h } from 'react';
 import {
   ROUTES_HIT_LAYER,
   HOTSPOTS_FILL_LAYER,
@@ -19,7 +21,10 @@ import {
   tapBox,
   tapTargets,
 } from '../../src/features/routes/map/tap.ts';
-import { setTappableRoute } from '../../src/features/routes/map/route-tappable.ts';
+import { useEmptyMapTap } from '../../src/features/routes/map/use-empty-map-tap.ts';
+import { useHotspotTaps } from '../../src/features/routes/map/use-hotspot-taps.ts';
+import { useOthersHidden } from '../../src/features/routes/map/use-others-hidden.ts';
+import { useRouteTaps } from '../../src/features/routes/map/use-route-taps.ts';
 
 /**
  * A map with the two hit layers: `under` gives, for a layer, what a query
@@ -256,17 +261,141 @@ test('without matchMedia the hand is bound at once, as on every device before st
   }
 });
 
-test('while a trip hides the other routes, a tap keeps to its line: a hidden one opens nothing', () => {
-  const both = [
-    { id: 'trip-out', routeId: 'trip' },
-    { id: 'other-out', routeId: 'other' },
-  ];
-  const map = standIn({ [ROUTES_HIT_LAYER]: both });
-  setTappableRoute(map, 'trip-out');
-  assert.deepEqual(tapTargets(map, { x: 1, y: 2 }, touch()).routeIds, ['trip-out']);
-  const hiddenOnly = standIn({ [ROUTES_HIT_LAYER]: [both[1]] });
-  setTappableRoute(hiddenOnly, 'trip-out');
-  assert.deepEqual(resolveTap(tapTargets(hiddenOnly, { x: 1, y: 2 }, touch())).kind, 'none');
-  setTappableRoute(map, null);
-  assert.deepEqual(tapTargets(map, { x: 3, y: 4 }, touch()).routeIds, ['trip-out', 'other-out']);
+// ------------------------------------------------------------ held taps, through the hooks
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.window ??= globalThis;
+globalThis.HTMLIFrameElement ??= class {};
+const noop = () => {};
+const container = {
+  nodeType: 1,
+  nodeName: 'DIV',
+  tagName: 'DIV',
+  namespaceURI: 'http://www.w3.org/1999/xhtml',
+  addEventListener: noop,
+  removeEventListener: noop,
+};
+globalThis.document ??= {
+  nodeType: 9,
+  addEventListener: noop,
+  removeEventListener: noop,
+  defaultView: globalThis,
+  documentElement: container,
+  body: container,
+  activeElement: null,
+};
+container.ownerDocument = globalThis.document;
+const { createRoot } = await import('react-dom/client');
+
+const TRIP = { id: 'trip-out', routeId: 'trip' };
+const OTHER = { id: 'other-out', routeId: 'other' };
+/** Where a finger lands: the trip's own line, another route's, a hotspot's box, the empty map. */
+const SPOTS = {
+  'its own line': { [ROUTES_HIT_LAYER]: [TRIP] },
+  "another route's line": { [ROUTES_HIT_LAYER]: [OTHER] },
+  'a hotspot': { inside: [{ id: 's1' }] },
+  'the empty map': {},
+};
+
+/**
+ * The public map's taps, the hooks that answer them bound as the page binds them, to one map: a
+ * list stands behind the open trip. `tap(spot)` gives what the tap changed, as [what, to what].
+ */
+async function publicMap() {
+  let under = {};
+  let said = [];
+  const says =
+    (what) =>
+    (...to) =>
+      void said.push([what, ...to]);
+  const clicks = new Set();
+  const map = {
+    getLayer: (id) => ({ id }),
+    getCanvas: () => ({ style: {} }),
+    getPaintProperty: () => 1,
+    setPaintProperty: noop,
+    queryRenderedFeatures: (where, { layers }) =>
+      (under[Array.isArray(where[0]) ? layers[0] : 'inside'] ?? []).map((properties) => ({
+        properties,
+      })),
+    on: (type, f) => type === 'click' && clicks.add(f),
+    off: (type, f) => type === 'click' && clicks.delete(f),
+  };
+  const drawing = { current: false };
+  const routes = new Map([TRIP, OTHER].map((v) => [v.id, v]));
+  const routesRead = {
+    drawing,
+    byId: { current: routes },
+    shown: { current: [TRIP.id] },
+    back: { current: false },
+  };
+  const routesSet = {
+    highlight: says('highlight'),
+    selectedId: says('trip'),
+    candidates: (c) => (says('list')(c.length), () => false),
+    back: says('way round'),
+    listing: says('listing'),
+  };
+  const hotspotsRead = { drawing, byId: { current: new Map() } };
+  const hotspotsSet = { selectedId: says('place'), candidates: says('places') };
+  const Page = ({ isTripOpen, isStepOver }) => {
+    useOthersHidden(map, isTripOpen, isStepOver);
+    useRouteTaps(map, routesRead, routesSet);
+    useHotspotTaps(map, hotspotsRead, hotspotsSet, true);
+    useEmptyMapTap(map, isTripOpen || isStepOver ? says('empty tap') : null);
+    return null;
+  };
+  const query = hoverQuery(false);
+  const root = createRoot({ ...container });
+  const show = (cards) =>
+    act(async () => root.render(h(Page, { isTripOpen: false, isStepOver: false, ...cards })));
+  await show({});
+  return {
+    show,
+    tap: async (spot) => {
+      [under, said] = [SPOTS[spot], []];
+      const point = { x: 100, y: 100 };
+      await act(async () => {
+        for (const f of clicks) f({ point, originalEvent: touch() });
+      });
+      return said;
+    },
+    done: async () => {
+      await act(async () => root.unmount());
+      query.restore();
+    },
+  };
+}
+
+test('over an open trip a tap answers nothing, wherever it lands: the trip and what it goes back to stay', async () => {
+  const map = await publicMap();
+  try {
+    await map.show({ isTripOpen: true });
+    for (const spot of Object.keys(SPOTS)) assert.deepEqual(await map.tap(spot), [], spot);
+  } finally {
+    await map.done();
+  }
+});
+
+test('with a card one step over another, a tap closes that card wherever it lands, and opens nothing', async () => {
+  const map = await publicMap();
+  try {
+    await map.show({ isStepOver: true });
+    for (const spot of Object.keys(SPOTS))
+      assert.deepEqual(await map.tap(spot), [['empty tap']], spot);
+  } finally {
+    await map.done();
+  }
+});
+
+test('the trip left, the map answers its taps again', async () => {
+  const map = await publicMap();
+  try {
+    await map.show({ isTripOpen: true });
+    await map.show({});
+    const opened = async (spot) => (await map.tap(spot)).filter(([, to]) => typeof to === 'string');
+    assert.deepEqual(await opened("another route's line"), [['trip', OTHER.id]]);
+    assert.deepEqual(await opened('a hotspot'), [['place', 's1']]);
+  } finally {
+    await map.done();
+  }
 });

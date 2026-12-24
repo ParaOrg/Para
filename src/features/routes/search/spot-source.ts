@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 
 import type { BBox, LngLat } from '@/shared/utils/geo';
 
+import type { MatchQuality } from '../model/place-search';
+
 /** A result from another source, listed after the places and landmarks: camera-only. */
 export interface Spot {
   /** Unique among the source's spots, for the row's key. */
@@ -16,6 +18,8 @@ export interface Spot {
 
 export interface SpotMatch {
   spot: Spot;
+  /** How well it matched, where the source says: the commuter's streets are listed among areas. */
+  quality?: MatchQuality;
   /** Straight-line metres from where the search was made; null without a location. */
   distanceM: number | null;
 }

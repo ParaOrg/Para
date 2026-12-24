@@ -66,6 +66,28 @@ export const LocationOff: Story = {
   },
 };
 
+/** Asked for again by a part that says they are being found: the locator's note is not said too. */
+export const HushedLocatorNote: Story = {
+  args: {
+    locatorNote: {
+      note: {
+        id: 'location',
+        title: 'No fix yet',
+        body: 'Try again outdoors, or check that location is on.',
+        isHushed: true,
+      },
+      saying: 2,
+    },
+    load: FAILED,
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(within(toast(canvasElement)).getByText('The routes could not load')).toBeVisible(),
+    );
+    await expect(within(canvasElement).queryByText('No fix yet')).toBeNull();
+  },
+};
+
 /** The load failed: what happened, and Try again, which closes the toast. */
 export const LoadFailed: Story = {
   args: { load: FAILED },

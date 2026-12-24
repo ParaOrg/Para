@@ -14,8 +14,11 @@ export type UploadStatus =
   | { state: 'held' }
   | { state: 'unavailable' };
 
-/** What lets a recording go: consent to the current text, and for earlier recordings the person's answer. */
+/** What lets a recording go: an account that agreed, and for earlier recordings the person's answer. */
 export interface UploadGate {
-  hasConsent: boolean;
+  /** An account is signed in, and the session check has said so. */
+  isSignedIn: boolean;
+  /** That account has agreed to the terms in force. */
+  hasAgreed: boolean;
   earlier: EarlierChoice | null;
 }

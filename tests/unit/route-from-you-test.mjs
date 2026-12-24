@@ -1,5 +1,5 @@
 // A route opened from Routes near (src/features/routes/model/board-split.ts, geo/street-walk.ts,
-// walk-time.ts, stops-anywhere.ts, nearby-from.ts): the walk starts where the list was measured
+// walk-words.ts, stops-anywhere.ts, nearby-from.ts): the walk starts where the list was measured
 // from, the commuter or the middle in sight; it follows the streets when the map's streets are
 // given, else it is the straight line; it is told in whole minutes at WALK_M_PER_MIN; and the
 // direction's line splits where it is boarded: a route that stops anywhere at the point of its
@@ -26,7 +26,7 @@ import {
   WALK_M_PER_MIN,
   walkMinutes,
   walkTimeWords,
-} from '../../src/features/routes/model/walk-time.ts';
+} from '../../src/features/routes/model/walk-words.ts';
 import { haversine, lineLength } from '../../src/shared/utils/geo.ts';
 
 const COMMUTER = [121.0, 14.6];

@@ -22,6 +22,8 @@ import { useTellPage } from './use-tell-page';
 export interface CommuterLocationHandle {
   /** Locate, or bring the camera to the commuter (the public map's "Turn on location" row). */
   locate: () => void;
+  /** The same, with no "No fix yet" said again until it has looked again (Go here says so). */
+  look: () => void;
   /** Where the dot stands now: the fix it is drawn on, every fix; null with none. */
   fixAt: () => LngLat | null;
 }
@@ -94,13 +96,17 @@ export function CommuterLocation({
   const locator = useLocator(map, { compass: coarse, snap, offset, cameraTurn });
   // Asks for the location, or brings the camera back to the commuter, as the button's first taps
   // do; never its compass step, which a row reading "Turn on location" does not promise.
-  const { mode, tap } = locator;
+  const { mode, tap, look } = locator;
   const isOnCommuter = mode === 'TrackedLocation' || mode === 'TracksTheMapBasedOnCompassFacing';
   const fixAt = locator.fix?.at ?? null;
   useImperativeHandle(
     ref,
-    () => ({ locate: () => (isOnCommuter ? undefined : tap()), fixAt: () => fixAt }),
-    [isOnCommuter, tap, fixAt],
+    () => ({
+      locate: () => (isOnCommuter ? undefined : tap()),
+      look: () => (isOnCommuter ? undefined : look()),
+      fixAt: () => fixAt,
+    }),
+    [isOnCommuter, tap, look, fixAt],
   );
   // How the dot feels: glad as the location comes, a boing at a tap on the
   // button or on the dot, now and then a huff (locatorMood).
