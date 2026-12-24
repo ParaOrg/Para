@@ -4,6 +4,7 @@ import { pointSchema, polygonSchema } from '@/features/routes/model/geojson-sche
 import { boundSchema } from '@/features/routes/model/hotspot-schema';
 import type { HotspotRow } from '@/features/routes/model/hotspots';
 
+import { isAnothersDraft } from './draft-lock';
 import { storedEntryPointSchema, toEntryPoint } from './entry-points';
 import type { DraftRow } from './review-schema';
 
@@ -38,10 +39,17 @@ export interface HotspotToEdit {
  * station line is the draft's, none where it says none, as publishing it would
  * have it. A bound or entry points the draft does not say, as one from before
  * them, stay the row's: saving and publishing it leaves them. Another editor's
- * draft never reaches this: the card offers no Edit on it.
+ * draft, made since the form opened, is not theirs to start from: the save is
+ * refused on it (draft-guard.ts).
  */
-export function hotspotToEdit(approved: HotspotRow, draft: DraftRow | null): HotspotToEdit {
-  if (!draft) return { hotspot: approved, linkedDirectionIds: null };
+export function hotspotToEdit(
+  approved: HotspotRow,
+  draft: DraftRow | null,
+  /** The signed-in editor. */
+  userId: string | null,
+): HotspotToEdit {
+  if (!draft || (userId !== null && isAnothersDraft(draft, userId)))
+    return { hotspot: approved, linkedDirectionIds: null };
   const { stop, links, entry_points: drafted } = hotspotDraftFieldsSchema.parse(draft.payload);
   const { bound: savedBound, entryPoints: savedPoints, ...saved } = approved;
   const { bound = savedBound, line = null, ...columns } = stop;

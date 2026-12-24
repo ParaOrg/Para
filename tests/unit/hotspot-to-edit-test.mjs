@@ -22,10 +22,13 @@ const approved = {
   createdAt: '2026-10-01T00:00:00Z',
   line: null,
 };
-const draftOf = (stop, links) => ({ payload: { version: 1, stop, links } });
+const draftOf = (stop, links, editor_id = 'me') => ({
+  editor_id,
+  payload: { version: 1, stop, links },
+});
 
 test('with no draft, Edit opens the approved box and its approved links', () => {
-  assert.deepEqual(hotspotToEdit(approved, null), {
+  assert.deepEqual(hotspotToEdit(approved, null, 'me'), {
     hotspot: approved,
     linkedDirectionIds: null,
   });
@@ -48,6 +51,7 @@ test("with the editor's draft, Edit opens the draft's names, outline and links",
       },
       [{ route_variant_id: 'v1', stop_sequence: 0 }],
     ),
+    'me',
   );
   assert.equal(opened.hotspot.name, 'Tala Terminal B');
   assert.deepEqual(opened.hotspot.aliases, ['Bagong Silang']);
@@ -58,8 +62,16 @@ test("with the editor's draft, Edit opens the draft's names, outline and links",
   assert.deepEqual(opened.linkedDirectionIds, ['v1']);
 });
 
+test("another editor's draft is not started from: the approved box and links stand", () => {
+  const theirs = draftOf(stopOf({ name: 'Theirs' }), [{ route_variant_id: 'v1' }], 'someone-else');
+  assert.deepEqual(hotspotToEdit(approved, theirs, 'me'), {
+    hotspot: approved,
+    linkedDirectionIds: null,
+  });
+});
+
 test('a draft that is not a box throws, for the query to report', () => {
-  assert.throws(() => hotspotToEdit(approved, draftOf({ name: 'x' }, [])));
+  assert.throws(() => hotspotToEdit(approved, draftOf({ name: 'x' }, []), 'me'));
 });
 
 const stopOf = (over = {}) => {
@@ -72,7 +84,7 @@ test("a draft's bound and entry points are what Edit opens", () => {
   const draft = draftOf(stopOf({ bound: 'Southbound' }), []);
   draft.payload.entry_points = [entrance('Both', 121), entrance('Northbound', 121.001)];
   const saved = { ...approved, bound: 'Northbound', entryPoints: [{ bound: 'Both', at: [1, 1] }] };
-  const { hotspot } = hotspotToEdit(saved, draft);
+  const { hotspot } = hotspotToEdit(saved, draft, 'me');
   assert.equal(hotspot.bound, 'Southbound');
   assert.deepEqual(hotspot.entryPoints, [
     { bound: 'Both', at: [121, 14] },
@@ -82,15 +94,15 @@ test("a draft's bound and entry points are what Edit opens", () => {
 
 test('the station line set in a draft is what Edit opens, and so is one taken off', () => {
   const lineOf = (saved, drafted) =>
-    hotspotToEdit({ ...approved, line: saved }, draftOf(stopOf({ line: drafted }), [])).hotspot
-      .line;
+    hotspotToEdit({ ...approved, line: saved }, draftOf(stopOf({ line: drafted }), []), 'me')
+      .hotspot.line;
   assert.equal(lineOf(null, 'EDSA-C'), 'EDSA-C');
   assert.equal(lineOf('EDSA-C', null), null);
 });
 
 test('a draft from before them opens with the saved bound and entry points', () => {
   const saved = { ...approved, bound: 'Northbound', entryPoints: [{ bound: 'Both', at: [1, 1] }] };
-  const { hotspot } = hotspotToEdit(saved, draftOf(stopOf(), []));
+  const { hotspot } = hotspotToEdit(saved, draftOf(stopOf(), []), 'me');
   assert.equal(hotspot.bound, 'Northbound');
   assert.deepEqual(hotspot.entryPoints, saved.entryPoints);
 });
@@ -99,7 +111,7 @@ test('a draft that takes them off opens with none', () => {
   const draft = draftOf(stopOf({ bound: null }), []);
   draft.payload.entry_points = [];
   const saved = { ...approved, bound: 'Northbound', entryPoints: [{ bound: 'Both', at: [1, 1] }] };
-  const { hotspot } = hotspotToEdit(saved, draft);
+  const { hotspot } = hotspotToEdit(saved, draft, 'me');
   assert.equal('bound' in hotspot || 'entryPoints' in hotspot, false);
 });
 
