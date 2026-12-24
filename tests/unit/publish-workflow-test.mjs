@@ -3,7 +3,8 @@
 // credential, the install runs no package's scripts, and only the step that
 // checks the key is set and the step that pushes ever read the secret
 // (.github/workflows/publish-map.yml). The signboards go up to R2 before the commit, and
-// only that step reads the bucket's secrets. And the copy onto staging carries only the files
+// only that step reads the bucket's secrets. The publish step alone is handed publish_reader's
+// address. And the copy onto staging carries only the files
 // the publish writes (write-files.mjs's dataPaths) but the signboards, which staging gets from
 // R2 through production (ADR 0016), never the rest of public/data.
 //
@@ -76,6 +77,14 @@ test('the signboards go up to R2 before the commit, and only that step reads the
   );
   assert.deepEqual(readers, ['Upload the signboards to R2']);
   assert.doesNotMatch(WORKFLOW, /toJSON\(secrets\)|secrets\[/);
+});
+
+test('only the publish step is handed the way into the database, and it is never written out', () => {
+  const readers = STEPS.filter((step) => step.includes('secrets.PUBLISH_DATABASE_URL')).map(
+    (step) => step.match(/name: (.+)/)?.[1],
+  );
+  assert.deepEqual(readers, ['Publish the map']);
+  assert.doesNotMatch(stepNamed('Publish the map'), /\$\{?PUBLISH_DATABASE_URL/);
 });
 
 test('staging is given the files the publish writes but the signboards, and no other data', async () => {

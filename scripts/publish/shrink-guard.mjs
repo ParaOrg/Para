@@ -61,6 +61,21 @@ export function shrinkRefusals({ was, now, takenDown, maxShrink }) {
   return refusals;
 }
 
+/**
+ * Why rows just read cannot be a map at all, one line per table, or none. Row security answers a
+ * reader it has no rule for with no rows and no error. No clear-out empties a whole table, so
+ * --force does not pass this one.
+ */
+export function emptyRefusals({ directionRows, hotspotRows, linkRows }) {
+  return Object.entries({
+    route_variant: directionRows,
+    stop: hotspotRows,
+    route_stop: linkRows,
+  })
+    .filter(([, rows]) => !rows.length)
+    .map(([table]) => `${table}: the database gave no row. Not publishing, --force or not.`);
+}
+
 /** The takedown rows still in force, as the Sets shrinkRefusals takes. */
 export function takenDownSets(rows) {
   const routes = new Set();

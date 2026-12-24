@@ -11,13 +11,16 @@
 //
 // Station outlines and track © OpenStreetMap contributors, ODbL 1.0
 // (https://www.openstreetmap.org/copyright), read from api.openstreetmap.org. The links come from
-// the published tables, read as the publish reads them (publishable key, published rows only,
-// nothing written), worked out with the studio's own save rule (relink.mjs's planRelink).
+// the published tables, read as the publish reads them (read-database.mjs: published rows only,
+// nothing written; once close_map_reads is applied, with PUBLISH_DATABASE_URL set), worked out with the studio's own save rule (relink.mjs's planRelink).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs scripts/import/mrt7-stations.mjs
 //                                    dry run: reads, prints the boxes, links and clashes, writes nothing
 //   ... scripts/import/mrt7-stations.mjs --write
-//                                    also writes supabase/apply/20261201120000_mrt7_stations_*.sql
+//                                    also writes supabase/apply/20261201120000_mrt7_stations_*.sql.
+//                                    Works only while the publishable key can read route_variant:
+//                                    it asks when each direction was saved, which publish_reader may
+//                                    not see.
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -217,6 +220,11 @@ async function directionsSavedAt({ url, key }) {
       },
       signal: AbortSignal.timeout(30_000),
     });
+    if (res.status === 401 || res.status === 403)
+      throw new Error(
+        '--write needs route_variant.updated_at, which the publishable key may no longer read ' +
+          '(20261224090100_close_map_reads). Run it without --write.',
+      );
     if (!res.ok && res.status !== 206)
       throw new Error(`route_variant: HTTP ${res.status} ${await res.text()}`);
     const page = await res.json();
@@ -243,7 +251,8 @@ async function main() {
   const config = databaseConfig(ROOT);
   if (!config) throw new Error('No database address or publishable key (.env.production).');
   // Read first: a line redrawn after this is one the apply's guard catches.
-  const savedAt = await directionsSavedAt(config);
+  const isWriting = process.argv.includes('--write');
+  const savedAt = isWriting ? await directionsSavedAt(config) : new Map();
   const rows = await databaseReader(config).tables();
   // The road routes' lines, for a box that reaches across to the roads.
   const roads = rows.directionRows
@@ -299,7 +308,7 @@ async function main() {
   refusals.push(...fresh.filter((m) => m.startsWith('problem:')));
   refusals.push(...added.map((o) => `a link not theirs to add: ${o}`));
   if (refusals.length) console.log(`\nRefused for --write:\n  ${refusals.join('\n  ')}`);
-  if (!process.argv.includes('--write')) return;
+  if (!isWriting) return;
   if (refusals.length) throw new Error('Nothing written: see "Refused for --write" above.');
   if (add.some((a) => !savedAt.has(a.variantId)))
     throw new Error('Nothing written: a linked direction was not there when the lines were read.');
