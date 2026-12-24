@@ -45,7 +45,11 @@ export function SaveSheets({
       );
     case 'fare':
       return (
-        <FareSheet farePhp={details.farePhp} onChange={saveDetails.setFarePhp} onClose={onClose} />
+        <FareSheet
+          typed={saveDetails.fareText}
+          onChange={saveDetails.setFareText}
+          onClose={onClose}
+        />
       );
     case 'stops':
       return <StopNotesView view={{ kind: 'screen' }} stopNotes={stopNotes} onClose={onClose} />;

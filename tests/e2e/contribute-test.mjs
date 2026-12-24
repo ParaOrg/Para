@@ -1486,6 +1486,19 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
     (await fareSheet.count()) === 1 &&
       (await fareSheet.getByText('Enter an amount from ₱0 to ₱2,000').count()) === 1,
   );
+  await page.keyboard.press('Escape');
+  await fareSheet.waitFor({ state: 'detached' });
+  check(
+    '  the sheet closed on it: its row says it can’t be saved and what to do, the names as typed',
+    (await fareRow.innerText()).includes('This fare can’t be saved. Tap to fix it.') &&
+      /Tala[^]*Cubao/.test(await namesRow.innerText()),
+  );
+  await fareRow.click();
+  check(
+    '  opened again, the field is as typed, with what is wrong under it',
+    (await fareField.inputValue()) === '₱99999' &&
+      (await fareSheet.getByText('This fare can’t be saved. Enter an amount').count()) === 1,
+  );
   await fareField.fill('15');
   await fareSheet.getByRole('button', { name: 'Done' }).click();
   await fareSheet.waitFor({ state: 'detached' });
