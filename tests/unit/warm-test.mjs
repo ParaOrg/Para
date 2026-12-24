@@ -14,7 +14,12 @@ import {
   validateStyleMin,
 } from '@maplibre/maplibre-gl-style-spec';
 
-import { MAP_COLOURS } from '../../src/design-system/foundation/map-colours.ts';
+import {
+  MAP_COLOURS,
+  MAP_OPACITY,
+  MAP_PAINT,
+  MODE_COLOURS,
+} from '../../src/design-system/foundation/map-colours.ts';
 import { WARM_LEAN, WARM_PAINT } from '../../src/design-system/foundation/warm-colours.ts';
 import { MONOCHROME, styleToDraw } from '../../src/features/routes/map/basemap.ts';
 import { loadDressings } from '../../src/features/routes/map/dressings-loader.ts';
@@ -23,6 +28,7 @@ import { RAIL_AT_REST } from '../../src/features/routes/map/rail-rest-layers.ts'
 import { addSavedRoutes } from '../../src/features/routes/map/saved-routes-layers.ts';
 import { STUDIO_BASEMAPS } from '../../src/features/studio/drawing/studio-basemaps.ts';
 import { warmStyle } from '../../src/features/studio/drawing/warm.ts';
+import { PAINT_BY_LAYER } from '../../src/features/studio/drawing/warm-paints.ts';
 import {
   edgeFilter,
   keepTrainEdge,
@@ -88,6 +94,74 @@ test("the e2e suites' bare style, with no tiles, keeps its layers", () => {
   );
 });
 
+test('every layer the palette names is one of Monochrome’s', () => {
+  const drawn = new Set(monochrome.layers.map((l) => l.id));
+  assert.deepEqual(
+    [...PAINT_BY_LAYER.keys()].filter((id) => !drawn.has(id)),
+    [],
+  );
+});
+
+test('each part of the map is painted in its own colour of the palette', () => {
+  const [fill, line, text] = ['fill-color', 'line-color', 'text-color'];
+  for (const [id, property, name, cls] of [
+    ['background', 'background-color', 'land'],
+    ['landuse_residential', fill, 'land'],
+    ['road_area_pier', fill, 'land'],
+    ['road_pier', line, 'land'],
+    ['water', fill, 'water'],
+    ['waterway', line, 'water'],
+    ['park', fill, 'park'],
+    ['landcover_wood', fill, 'park'],
+    ['building', fill, 'building'],
+    ['building', 'fill-outline-color', 'building-edge'],
+    ['detail-buildings-3d', 'fill-extrusion-color', 'building'],
+    ['highway_path', line, 'path'],
+    ['detail-street-edge', line, 'street-edge'],
+    ['highway_minor', line, 'street'],
+    ['highway_major_subtle', line, 'road-far', 'primary'],
+    ['highway_major_subtle', line, 'street-edge', 'tertiary'],
+    ['highway_motorway_subtle', line, 'road-far'],
+    ['highway_motorway_casing', line, 'road-edge', 'motorway'],
+    ['tunnel_motorway_casing', line, 'road-edge', 'motorway'],
+    ['tunnel_motorway_inner', line, 'tunnel'],
+    ['detail-tunnel-edge', line, 'road-edge', 'primary'],
+    ['detail-tunnel-edge', line, 'bridge-edge', 'minor'],
+    ['detail-tunnel', line, 'tunnel', 'primary'],
+    ['detail-tunnel', line, 'land', 'minor'],
+    ['detail-bridge-1-edge', line, 'bridge-edge'],
+    ['detail-bridge-2-edge', line, 'bridge-edge'],
+    ['detail-bridge-3-edge', line, 'skyway-edge'],
+    ['detail-bridge-4-edge', line, 'skyway-edge'],
+    ['railway', line, 'rail'],
+    ['railway_dashline', line, 'land'],
+    ['railway_service', line, 'rail'],
+    ['railway_service_dashline', line, 'land'],
+    ['railway_transit', line, 'rail'],
+    ['railway_transit_dashline', line, 'land'],
+    ['highway-name-major', text, 'road-name'],
+    ['highway-name-minor', text, 'road-name'],
+    ['highway-name-path', text, 'road-name'],
+    ['label_other', text, 'area-name'],
+    ['label_barangays', text, 'area-name'],
+    ['label_village', text, 'area-name'],
+    ['label_town', text, 'city-name'],
+    ['label_city', text, 'city-name'],
+    ['label_city_capital', text, 'city-name'],
+    ['waterway_line_label', text, 'water-name'],
+    ['water_name_point_label', text, 'water-name'],
+    ['water_name_line_label', text, 'water-name'],
+    ['detail-house-numbers', text, 'house-number'],
+    ['detail-places', text, 'area-name'],
+    ['detail-landmarks', text, 'area-name'],
+    ['detail-landmarks-minor', text, 'area-name', 'place_of_worship'],
+    ['detail-landmarks-minor', text, 'park-name', 'park'],
+  ]) {
+    assert.equal(colourOf(id, property, cls), paint(name), `${id} ${property} ${cls ?? ''}`);
+    if (property === text) assert.equal(colourOf(id, 'text-halo-color'), paint('halo'), id);
+  }
+});
+
 test('the main roads are yellow with an orange edge, every other street white with a gray one', () => {
   for (const cls of ['trunk', 'primary', 'secondary']) {
     assert.equal(lineColour('highway_major_inner', cls), paint('road'), cls);
@@ -135,6 +209,73 @@ const contrast = (a, b) => {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
+
+/** `hex` at `opacity` over `ground`. */
+const over = (hex, opacity, ground) =>
+  '#' +
+  [1, 3, 5]
+    .map((i) => {
+      const [top, under] = [hex, ground].map((c) => parseInt(c.slice(i, i + 2), 16));
+      return Math.round(top * opacity + under * (1 - opacity))
+        .toString(16)
+        .padStart(2, '0');
+    })
+    .join('');
+
+// The measured contrast of what Para draws, on the land, a street, a main road at any zoom and its
+// thin line far out: no figure may fall below these. The pale ones are low on every map style; a lit
+// line of theirs has the dark casing. MRT-3's are the reason for the edge below.
+test('every line Para draws stays as readable as it was measured', () => {
+  const rail = (line, role) => MAP_COLOURS[`Map/Rail/${line}/${role}`];
+  for (const [what, hex, ...floors] of [
+    ['a route or draft at rest', MAP_COLOURS['Map/RouteLine/surface-default'], 1.5, 1.7, 1.5, 1.35],
+    ['a lit route', MAP_COLOURS['Map/RouteLine/surface-selected'], 9, 10, 9, 8],
+    ['a lit line’s casing', MAP_COLOURS['Map/RouteLine/casing'], 13, 15, 13, 12],
+    ['the line being drawn', MAP_PAINT['Paint/draw-line'], 9, 10, 9, 8],
+    ['the line being drawn, in the new blue', '#155dfc', 4.7, 5.2, 4.7, 4.2],
+    ['Jeep', MODE_COLOURS['Card/Jeep/Jeep-surface'], 6, 6.5, 6, 5],
+    ['UV Express', MODE_COLOURS['Card/UVExpress/UVExpress-surface-border'], 2.3, 2.5, 2.3, 2],
+    ['E-Jeep', MODE_COLOURS['Card/Ejeep/Ejeep-surface-border'], 1.3, 1.4, 1.3, 1.15],
+    ['Bus', MODE_COLOURS['Card/Bus/Bus-surface'], 4.5, 5, 4.5, 4],
+    ['Carousel', MODE_COLOURS['Card/Red/Red-surface'], 7, 8, 7, 6.5],
+    ['Carousel’s pale', MODE_COLOURS['Card/Red/Red-surface-pale'], 1.7, 1.9, 1.7, 1.5],
+    ['Ferry', MAP_COLOURS['Map/Ferry/surface'], 9.5, 10.5, 9.5, 8.5],
+    ['LRT-1 lit', rail('LightRailWayOne', 'surface'), 5, 5.5, 5, 4.4],
+    ['LRT-2 lit', rail('LightRailWayTwo', 'surface'), 9, 9.9, 8.9, 7.9],
+    ['MRT-3 lit', rail('MetroRailWayThree', 'surface'), 1.5, 1.65, 1.5, 1.3],
+    [
+      'a hintuan stretch',
+      MAP_COLOURS['Map/RouteLine/Hintuan/surface-default'],
+      1.6,
+      1.7,
+      1.55,
+      1.4,
+    ],
+  ])
+    for (const [i, ground] of ['land', 'street', 'road', 'road-far'].entries()) {
+      const ratio = contrast(hex, paint(ground));
+      assert.ok(ratio >= floors[i], `${what} on ${ground}: ${ratio.toFixed(2)}`);
+    }
+});
+
+test('a hotspot’s box shows on every ground, and its name reads on the box', () => {
+  for (const kind of ['Hintuan', 'Terminal']) {
+    const [surface, content] = [
+      `Map/OverlayCard/${kind}/surface`,
+      `Map/OverlayCard/${kind}/content`,
+    ];
+    for (const ground of ['land', 'street', 'road', 'building']) {
+      const box = over(MAP_COLOURS[surface], MAP_OPACITY[surface], paint(ground));
+      assert.ok(contrast(box, paint(ground)) >= 1.2, `${kind}'s box on ${ground}`);
+      assert.ok(contrast(MAP_COLOURS[content], box) >= 4.5, `${kind}'s name on ${ground}`);
+      // The box's edge is in the name's colour.
+      assert.ok(
+        contrast(MAP_COLOURS[content], paint(ground)) >= 4.5,
+        `${kind}'s edge on ${ground}`,
+      );
+    }
+  }
+});
 
 // ----------------------------------------------------------------- the train lines' edge
 
