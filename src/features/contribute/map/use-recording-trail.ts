@@ -5,13 +5,16 @@ import { FOOT_IMAGE, addFootImage } from '@/features/routes/map/walk-foot';
 
 import { addRecordingTrail, setRecordingTrail, type RecordingTrail } from './recording-trail';
 import { addTrailPin } from './trail-pins';
+import { useTrailPlaces } from './use-trail-places';
 
 /**
  * A contributor's recording drawn on `map` as it is made: walked runs dashed
- * with a foot along them, ridden runs solid, a dot at each switch, and the
- * flagstop pin at each flagged stop, and S and E where it began and ended.
+ * with a foot along them, ridden runs solid, a dot at each switch, a round pin
+ * at each flagged stop with its place beside it, and S and E where it began
+ * and ended.
  */
 export function useRecordingTrail(map: MapLibreMap | null, trail: RecordingTrail): void {
+  const placeOf = useTrailPlaces(trail.marks.length);
   useEffect(() => {
     if (!map) return;
     addRecordingTrail(map);
@@ -27,6 +30,6 @@ export function useRecordingTrail(map: MapLibreMap | null, trail: RecordingTrail
   }, [map]);
 
   useEffect(() => {
-    if (map) setRecordingTrail(map, trail);
-  }, [map, trail]);
+    if (map) setRecordingTrail(map, trail, placeOf);
+  }, [map, trail, placeOf]);
 }

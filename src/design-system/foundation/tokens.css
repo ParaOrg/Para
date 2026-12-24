@@ -372,8 +372,8 @@
   /* The pins where a contributor's recording began and ended (5448:5661). Provisional: not named
      in Figma yet. */
   --map-trail-end: var(--color-neutral-900);
-  /* The contributor page's flagged stop: Figma's flagstop pin (4496:18697), in Card/red/surface. */
-  --map-trail-flag: var(--color-red-800);
+  /* A recording's flagged stop, and the words of the label beside it (5448:8667). */
+  --map-trail-flag: var(--color-neutral-900);
   /* The train lines, each in its own colour: LRT-1, LRT-2 and MRT-3 as Figma
      names them, LightRailWayOne… Their RouteCards (4074:7402, 4080:4124,
      4080:4241) wear surface and border-primary, as a livery's card does. */

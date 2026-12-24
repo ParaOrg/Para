@@ -10,6 +10,7 @@ import {
   captureTrailPicture,
 } from '../../src/features/contribute/map/capture-trail-picture.ts';
 
+const LABELS = 'recording-trail-labels';
 const trail = {
   lines: [
     {
@@ -41,9 +42,12 @@ function standInMap({ isDrawing, glidesFrom }) {
   let zoom = glidesFrom ? 12 : 17;
   let isGliding = glidesFrom !== undefined;
   const jumps = [];
+  // How the flags' labels are turned, in order.
+  const labels = [];
   const emit = (event) => [...(listeners.get(event) ?? [])].forEach((listener) => listener());
   const map = {
     jumps,
+    labels,
     getCanvas: () => ({ clientWidth: 400, clientHeight: 800, width: 800, height: 1600 }),
     getCenter: () => center,
     getZoom: () => zoom,
@@ -71,9 +75,9 @@ function standInMap({ isDrawing, glidesFrom }) {
           emit('moveend');
         });
     },
-    getLayer: () => undefined,
-    getLayoutProperty: () => 'visible',
-    setLayoutProperty: () => {},
+    getLayer: (id) => (id === LABELS ? { id } : undefined),
+    getLayoutProperty: () => labels.at(-1) ?? 'visible',
+    setLayoutProperty: (_id, _name, visibility) => labels.push(visibility),
     fitBounds: ([[west, south], [east, north]]) => {
       center = point((west + east) / 2, (south + north) / 2);
       zoom = 15.5;
@@ -108,6 +112,7 @@ test('a frame never drawn: the capture ends with no picture, in about RENDER_MS'
   // The camera is back where the rider had it, not on the trail's frame.
   assert.equal(map.jumps.length, 1);
   assert.equal(map.jumps[0].center.lng, 121.0056);
+  assert.deepEqual(map.labels, ['none', 'visible'], "the flags' labels left out of it, then back");
   assert.equal(map.jumps[0].zoom, 17);
   // One warning, with each step and when it came: the frame is the step that held it up.
   assert.equal(warnings.length, 1);

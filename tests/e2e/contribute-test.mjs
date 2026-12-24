@@ -1141,7 +1141,7 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
   await shot(page, '3b-flagged');
   const marked = await mapSource(page);
   check(
-    "  Figma's flagstop pin is left on the trail, its point on the place, above the line",
+    '  a round pin is left on the trail, its middle on the place, above the line',
     marked?.features.filter((f) => f.properties.kind === 'mark').length === 1 &&
       (await page.evaluate(() => {
         const m = window.__map;
@@ -1150,11 +1150,22 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
         return (
           layer?.type === 'symbol' &&
           m.getLayoutProperty('recording-trail-marks', 'icon-image') === 'recording-trail-flag' &&
-          m.getLayoutProperty('recording-trail-marks', 'icon-anchor') === 'bottom-left' &&
+          m.getLayoutProperty('recording-trail-marks', 'icon-anchor') === undefined &&
           m.hasImage('recording-trail-flag') &&
           ids.indexOf('recording-trail-marks') > ids.indexOf('recording-trail-line')
         );
       })),
+  );
+  const label = await until(
+    async () =>
+      (await mapSource(page))?.features.find((f) => f.properties.kind === 'mark')?.properties.label,
+    (name) => name !== undefined,
+  );
+  check(
+    '  and the place it is at stands beside it, in the words Stops notes uses',
+    /^recording-trail-label:(Near )?\w/.test(label ?? '') &&
+      (await page.evaluate((name) => window.__map.hasImage(name), label ?? '')),
+    label,
   );
   // A second flag while it shows: the pill drawn afresh for it, never a second pill.
   await flagButton(page).click();

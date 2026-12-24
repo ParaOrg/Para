@@ -2,6 +2,7 @@ import type { MapLibreMap } from 'maplibre-gl';
 
 import type { LngLat } from '@/shared/utils/geo';
 
+import { SHAPE_ONLY } from './trail-marks';
 import { END_IMAGE, START_IMAGE } from './trail-pins';
 
 /** Where a recording began and ended; null for an end it has not got. */
@@ -28,7 +29,8 @@ export function addTrailEnds(map: MapLibreMap, source: string): void {
     layout: {
       'icon-image': ['get', 'image'],
       'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
+      // Placed with the labels, so none covers it.
+      'icon-padding': SHAPE_ONLY,
     },
   });
 }

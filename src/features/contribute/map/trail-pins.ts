@@ -5,9 +5,9 @@ import { retryingImport } from '@/shared/utils/retrying-import';
 import type * as PinImages from './trail-pin-images';
 
 /*
- * The pins a recording's trail stands on the map: a flagged stop, and where it began and ended. The
- * trail's layers name them here; their drawings are a chunk of their own, off the page's opening
- * path, fetched with the recording screens (use-screen-warmup.ts).
+ * The pins a recording's trail stands on the map: a flagged stop, the label beside it, and where it
+ * began and ended. The trail's layers name them here; their drawings are a chunk of their own, off
+ * the page's opening path, fetched with the recording screens (use-screen-warmup.ts).
  */
 
 /** The pin a flagged stop is drawn as. */
@@ -16,8 +16,10 @@ export const START_IMAGE = 'recording-trail-start';
 export const END_IMAGE = 'recording-trail-end';
 const PINS: readonly string[] = [FLAG_IMAGE, START_IMAGE, END_IMAGE];
 
-/** Where the flag's point is, from its image's bottom-left corner: the middle of its 4 px stem, at its foot. */
-export const FLAG_POINT_X = 2;
+/** A label's image is this and the place it names: one image a place. */
+export const LABEL_IMAGE = 'recording-trail-label:';
+/** The room every pin's and label's image has round its shape for the shadow, in CSS pixels. */
+export const PIN_SHADOW_ROOM_PX = 15;
 
 const fetchImages = retryingImport(() => import('./trail-pin-images'));
 let images: typeof PinImages | null = null;
@@ -29,12 +31,12 @@ export async function loadTrailPins(): Promise<typeof PinImages> {
 }
 
 /**
- * Gives the map the pin `id`, if it is one and the map lacks it: on first use, and after a basemap
- * switch brings a style without them. At once when the drawings are here; else the map draws the
- * points as they arrive, or, never fetched, shows the line without them.
+ * Gives the map the pin or the label `id`, if it is one and the map lacks it: on first use, and
+ * after a basemap switch brings a style without them. At once when the drawings are here; else the
+ * map draws the points as they arrive, or, never fetched, shows the line without them.
  */
 export function addTrailPin(map: MapLibreMap, id: string): void {
-  if (!PINS.includes(id) || map.hasImage(id)) return;
+  if (!(PINS.includes(id) || id.startsWith(LABEL_IMAGE)) || map.hasImage(id)) return;
   if (images) {
     images.drawTrailPin(map, id);
     return;

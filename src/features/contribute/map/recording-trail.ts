@@ -7,7 +7,15 @@ import type { Mode } from '@/features/routes/model/ride-recording';
 import type { LngLat } from '@/shared/utils/geo';
 
 import { addTrailEnds, endPoints, type TrailEnds } from './trail-ends';
-import { FLAG_IMAGE, FLAG_POINT_X, addTrailPins } from './trail-pins';
+import {
+  addLabelImages,
+  addTrailLabels,
+  addTrailMarks,
+  markPoints,
+  type PlaceOf,
+  type TrailMark,
+} from './trail-marks';
+import { addTrailPins } from './trail-pins';
 
 /** A run of the trail on one mode: walk is Lakad, ride is Sakay. */
 export interface TrailLine {
@@ -19,11 +27,6 @@ export interface TrailLine {
 export interface TrailMarker {
   at: LngLat;
   mode: Mode;
-}
-
-/** A flagged stop: a pin where the contributor marked the place they were. */
-export interface TrailMark {
-  at: LngLat;
 }
 
 /** What the recording has drawn so far. No `endAt` while it goes on: the rider's own dot is there. */
@@ -48,7 +51,6 @@ const RIDE = 'recording-trail-line';
 const WALK = 'recording-trail-walk';
 const FEET = 'recording-trail-feet';
 const MARKERS = 'recording-trail-markers';
-const MARKS = 'recording-trail-marks';
 
 const pointAt = (at: LngLat, properties: Record<string, string>) => ({
   type: 'Feature' as const,
@@ -56,8 +58,11 @@ const pointAt = (at: LngLat, properties: Record<string, string>) => ({
   geometry: { type: 'Point' as const, coordinates: [...at] },
 });
 
-/** The trail as its source takes it: a line per run, then a point per switch, end and mark. */
-export function trailData(trail: RecordingTrail) {
+/**
+ * The trail as its source takes it: a line per run, then a point per switch, end and mark. Without
+ * `placeOf`, not read yet or not to be had, the marks go unlabelled.
+ */
+export function trailData(trail: RecordingTrail, placeOf: PlaceOf | null = null) {
   return {
     type: 'FeatureCollection' as const,
     features: [
@@ -70,7 +75,9 @@ export function trailData(trail: RecordingTrail) {
         })),
       ...trail.markers.map(({ at, mode }) => pointAt(at, { kind: 'switch', mode })),
       ...endPoints(trail).map(({ at, image }) => pointAt(at, { kind: 'end', image })),
-      ...trail.marks.map(({ at }) => pointAt(at, { kind: 'mark' })),
+      ...markPoints(trail.marks, placeOf).map(({ at, ...label }) =>
+        pointAt(at, { kind: 'mark', ...label }),
+      ),
     ],
   };
 }
@@ -142,24 +149,17 @@ export function addRecordingTrail(map: MapLibreMap): void {
       'circle-stroke-width': 3,
     },
   });
+  addTrailLabels(map, TRAIL_SRC);
   addTrailEnds(map, TRAIL_SRC);
-  // Figma's flagstop pin, its point (the stem's foot) on the place: always drawn, over the rest.
-  map.addLayer({
-    id: MARKS,
-    type: 'symbol',
-    source: TRAIL_SRC,
-    filter: ['==', ['get', 'kind'], 'mark'],
-    layout: {
-      'icon-image': FLAG_IMAGE,
-      'icon-anchor': 'bottom-left',
-      'icon-offset': [-FLAG_POINT_X, 0],
-      'icon-allow-overlap': true,
-      'icon-ignore-placement': true,
-    },
-  });
+  addTrailMarks(map, TRAIL_SRC);
 }
 
-/** Lays the trail out in its source. */
-export function setRecordingTrail(map: MapLibreMap, trail: RecordingTrail): void {
-  map.getSource<GeoJSONSource>(TRAIL_SRC)?.setData(trailData(trail));
+/** Lays the trail out in its source, each flagged stop with its place where `placeOf` knows one. */
+export function setRecordingTrail(
+  map: MapLibreMap,
+  trail: RecordingTrail,
+  placeOf: PlaceOf | null,
+): void {
+  addLabelImages(map, trail.marks, placeOf);
+  map.getSource<GeoJSONSource>(TRAIL_SRC)?.setData(trailData(trail, placeOf));
 }

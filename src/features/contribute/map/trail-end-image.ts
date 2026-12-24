@@ -1,4 +1,6 @@
-import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
+import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
+
+import { PIN_PX, roundImage } from './round-pin';
 
 /*
  * The pins where a recording began and ended (1c, 5448:5661): Figma's S and E discs, drawn on a
@@ -13,16 +15,8 @@ const START =
 const END =
   'M10.4 20.4C16.1438 20.4 20.8 15.7438 20.8 10C20.8 4.25625 16.1438 -0.400001 10.4 -0.400001C4.65625 -0.400001 0 4.25625 0 10C0 15.7438 4.65625 20.4 10.4 20.4ZM7.20566 16.427C6.73245 16.427 6.36794 16.2991 6.11211 16.0433C5.85632 15.7875 5.72842 15.423 5.72842 14.9497V5.05026C5.72842 4.57702 5.85632 4.2125 6.11211 3.95671C6.36794 3.70091 6.73245 3.57298 7.20566 3.57298H13.8629C14.2338 3.57298 14.528 3.66888 14.7454 3.86074C14.9629 4.03984 15.0716 4.3084 15.0716 4.66654C15.0716 5.02467 14.9629 5.29967 14.7454 5.49147C14.528 5.68333 14.2338 5.7793 13.8629 5.7793H8.35677V8.58027H13.4216C13.7926 8.58027 14.0868 8.67624 14.3042 8.8681C14.5216 9.0599 14.6303 9.3349 14.6303 9.69303C14.6303 10.0512 14.5216 10.3262 14.3042 10.518C14.0868 10.6971 13.7926 10.7866 13.4216 10.7866H8.35677V14.2207H13.8629C14.2338 14.2207 14.528 14.3167 14.7454 14.5085C14.9629 14.7003 15.0716 14.9753 15.0716 15.3335C15.0716 15.6916 14.9629 15.9666 14.7454 16.1584C14.528 16.3375 14.2338 16.427 13.8629 16.427H7.20566Z';
 
-/** A pin across, white round its disc; and the disc's own width. In CSS pixels. */
-const PIN_PX = 30;
+/** The disc's own width, in CSS pixels. */
 const DISC_PX = 24;
-/** shadow-sm under a pin: its blur, and the room round the pin that it takes. */
-const SHADOW_PX = 12;
-const SHADOW_ROOM_PX = 15;
-/** shadow-sm's colour (tokens.css), which a canvas cannot read. */
-const SHADOW = 'rgb(43 43 43 / 0.12)';
-/** Drawn at twice its size, for a sharp screen. */
-const SCALE = 2;
 
 interface Disc {
   path: string;
@@ -31,30 +25,13 @@ interface Disc {
   middle: readonly [number, number];
 }
 
-/** A disc in its white round, on its shadow; null where there is no canvas. */
-function pinImage({ path, width, middle }: Disc): ImageData | null {
-  const size = (PIN_PX + 2 * SHADOW_ROOM_PX) * SCALE;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (!context) return null;
-  context.translate(size / 2, size / 2);
-  context.scale(SCALE, SCALE);
-  context.shadowColor = SHADOW;
-  context.shadowBlur = SHADOW_PX * SCALE;
-  context.shadowOffsetY = 3 * SCALE;
-  context.beginPath();
-  context.arc(0, 0, PIN_PX / 2, 0, 2 * Math.PI);
-  context.fillStyle = MAP_PAINT['Paint/casing'];
-  context.fill();
-  context.shadowColor = 'transparent';
-  context.scale(DISC_PX / width, DISC_PX / width);
-  context.translate(-middle[0], -middle[1]);
-  context.fillStyle = MAP_COLOURS['Map/Trail/end'];
-  context.fill(new Path2D(path), 'evenodd');
-  return context.getImageData(0, 0, size, size);
-}
+const pinImage = ({ path, width, middle }: Disc): ImageData | null =>
+  roundImage(PIN_PX, PIN_PX, (context) => {
+    context.scale(DISC_PX / width, DISC_PX / width);
+    context.translate(-middle[0], -middle[1]);
+    context.fillStyle = MAP_COLOURS['Map/Trail/end'];
+    context.fill(new Path2D(path), 'evenodd');
+  });
 
 export const startImage = (): ImageData | null =>
   pinImage({ path: START, width: 24, middle: [12, 12] });
