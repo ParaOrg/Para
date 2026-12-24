@@ -13,8 +13,14 @@ export const RIDE_LIMIT_MS = UPLOAD_LIMITS.hours * 3_600_000;
 /** How long before the limit the contributor is warned. */
 export const RIDE_WARNING_MS = 30 * 60_000;
 
-/** Near: inside the warning. Over: the limit has passed, and the recording can no longer go on. */
-export type RideLimitStage = 'clear' | 'near' | 'over';
+/** What the contributor is told when the limit ends a recording, on the Save form and out loud. */
+export const STOPPED_AT_LIMIT = 'Stopped at 6 hours';
+
+/**
+ * Near: inside the warning. Over: the limit has passed, and the recording can no longer go on.
+ * Ended: it is what ended the recording, not the contributor.
+ */
+export type RideLimitStage = 'clear' | 'near' | 'over' | 'ended';
 
 /** The moment past which a recording begun at `startedAt` takes nothing. */
 export const rideLimitAt = (startedAt: number): number => startedAt + RIDE_LIMIT_MS;

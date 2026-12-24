@@ -2510,6 +2510,49 @@ const ON_THE_FORM_MS = 100_000;
   await page.context().close();
 }
 
+// ------------------------------- six hours: the ride stops by itself, and says so; found later, too
+{
+  const HOUR = 3_600_000;
+  const notice = (page) => page.getByText('Stopped at 6 hours', { exact: true });
+  const isSaidOnForm = async (page) =>
+    (await page.getByRole('heading', { name: 'Save recording' }).count()) === 1 &&
+    // On the form, and in the status line a screen reader hears.
+    (await notice(page).count()) === 2 &&
+    (await statusText(page)) === 'Stopped at 6 hours' &&
+    (await page.getByRole('button', { name: 'Resume', exact: true }).count()) === 0;
+  const { page, context, errors } = await phone();
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await ride(page, 0, 200);
+  await page.evaluate((ms) => window.__advance(ms), 6 * HOUR);
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
+  check(
+    'six hours in, the ride stops by itself on the Save form, which says so, aloud too, with no Resume',
+    await isSaidOnForm(page),
+    await statusText(page),
+  );
+  await saveRecording(page);
+  await closeSavedCard(page);
+
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await ride(page, 0, 200);
+  await until(
+    () => stored(page),
+    ({ fixes }) => fixes === 42,
+  );
+  await page.reload({ waitUntil: 'load' });
+  await page.getByRole('heading', { name: 'A recording was left open' }).waitFor();
+  await page.evaluate((ms) => window.__advance(ms), 14 * HOUR);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
+  check(
+    '  Resume on a ride found past its six hours opens the Save form, which says why, aloud too',
+    await isSaidOnForm(page),
+    await statusText(page),
+  );
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+  await context.close();
+}
+
 // ------------------------------- the hotspots read while the names are being typed: none lands in a field
 {
   const { page, errors } = await phone();

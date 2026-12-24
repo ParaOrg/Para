@@ -1,6 +1,14 @@
+import { useState } from 'react';
+
 import type { Phase } from './recording-state';
 import { stoppedRecording } from './recording-transitions';
-import { fixesWithinRideLimit, rideLimitAt, type RideLimitStage } from './ride-limit';
+import {
+  STOPPED_AT_LIMIT,
+  fixesWithinRideLimit,
+  isStoppedAtLimit,
+  rideLimitAt,
+  type RideLimitStage,
+} from './ride-limit';
 import type { NativeFinish } from './use-native-finish';
 import type { RecordingInHand } from './use-recording-in-hand';
 import { useRideLimit } from './use-ride-limit';
@@ -14,6 +22,7 @@ interface RecordingEndOptions {
   finishNatively: NativeFinish['finishNatively'];
   failedFixWrites: () => number;
   setPhase: (phase: Phase) => void;
+  announce: (words: string) => void;
 }
 
 export interface RecordingEnd {
@@ -22,6 +31,11 @@ export interface RecordingEnd {
   finish: (at: number, next: 'paused' | 'form') => void;
   /** Stops it where its last fix left it. */
   finishAtLastFix: (next: 'paused' | 'form') => void;
+  /**
+   * Asked to go on past its limit, a recording takes no more: what it has goes to the Save form,
+   * which says why. False, doing nothing, while it may go on.
+   */
+  endPastLimit: () => boolean;
 }
 
 /** Every way a recording stops: asked for, on the app's notification, or by itself at its limit. */
@@ -32,8 +46,11 @@ export function useRecordingEnd({
   finishNatively,
   failedFixWrites,
   setPhase,
+  announce,
 }: RecordingEndOptions): RecordingEnd {
   const { current, fixes, currentRef, fixesRef, keep, setFixList } = inHand;
+  // The recording last refused a Resume: stopped earlier, its own Stop does not say the limit did it.
+  const [refusedId, setRefusedId] = useState<string | null>(null);
 
   function finish(asked: number, next: 'paused' | 'form') {
     const at = Math.min(asked, rideLimitAt(currentRef.current?.startedAt ?? asked));
@@ -53,13 +70,24 @@ export function useRecordingEnd({
     );
   }
 
-  const limitStage = useRideLimit(current?.startedAt ?? null, phase === 'recording', (limitAt) =>
-    finish(limitAt, 'form'),
-  );
+  const finishAtLastFix = (next: 'paused' | 'form') =>
+    finish(fixes[fixes.length - 1]?.time ?? Date.now(), next);
 
-  return {
-    limitStage,
-    finish,
-    finishAtLastFix: (next) => finish(fixes[fixes.length - 1]?.time ?? Date.now(), next),
-  };
+  const stage = useRideLimit(current?.startedAt ?? null, phase === 'recording', (limitAt) => {
+    finish(limitAt, 'form');
+    announce(STOPPED_AT_LIMIT);
+  });
+  const isEnded = current !== null && (isStoppedAtLimit(current) || refusedId === current.id);
+
+  function endPastLimit(): boolean {
+    const recording = currentRef.current;
+    if (!recording || Date.now() < rideLimitAt(recording.startedAt)) return false;
+    setRefusedId(recording.id);
+    announce(STOPPED_AT_LIMIT);
+    if (phase === 'unfinished') finishAtLastFix('form');
+    else setPhase('form');
+    return true;
+  }
+
+  return { limitStage: isEnded ? 'ended' : stage, finish, finishAtLastFix, endPastLimit };
 }

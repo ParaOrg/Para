@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 
 import type { Phase, RecordingState } from './recording-state';
 import { newRecording, resumedRecording } from './recording-transitions';
-import { rideLimitAt } from './ride-limit';
 import { useHiddenGaps } from './use-hidden-gaps';
 import { useLiveFigures } from './use-live-figures';
 import { useMarkActions } from './use-mark-actions';
@@ -115,13 +114,14 @@ export function useRecording(consentVersion: number): RecordingState {
     setPhase('recording');
   }
 
-  const { limitStage, finish, finishAtLastFix } = useRecordingEnd({
+  const { limitStage, finish, finishAtLastFix, endPastLimit } = useRecordingEnd({
     phase,
     inHand,
     takeFixes,
     finishNatively,
     failedFixWrites,
-    setPhase,
+    setPhase: showPhase,
+    announce: setAnnouncement,
   });
   useRideNoticeInApp({ phase, recording: current, currentRef, keep, finish, setPhase: showPhase });
 
@@ -135,28 +135,22 @@ export function useRecording(consentVersion: number): RecordingState {
     else showPhase('form');
   }
 
-  function resume() {
+  /** Whether it records on: a ride past its limit does not. */
+  function resume(): boolean {
     const recording = currentRef.current;
-    if (!recording) return;
+    if (!recording || endPastLimit()) return false;
     const resumedAt = Date.now();
-    // Past its limit it takes no more: what it has goes to the Save form.
-    if (resumedAt >= rideLimitAt(recording.startedAt)) {
-      if (phase === 'unfinished') finishAtLastFix('form');
-      else showPhase('form');
-      return;
-    }
     const lastFixTime = fixes[fixes.length - 1]?.time ?? null;
     restartClock(resumedAt);
     setLocationProblem(null);
     keep(resumedRecording(recording, resumedAt, lastFixTime, phase === 'unfinished'));
     setPhase('recording');
+    return true;
   }
 
   function keepRecording() {
     // A save under way has settled the fix writes it waits for; new ones would be dropped.
-    if (isSaving()) return;
-    if (current && Date.now() >= rideLimitAt(current.startedAt)) return;
-    resume();
+    if (isSaving() || !resume()) return;
     setFocusTarget('pause');
     setAnnouncement('Recording again');
   }

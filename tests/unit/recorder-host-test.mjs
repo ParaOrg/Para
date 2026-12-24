@@ -403,7 +403,8 @@ test('six hours after its start a ride stops by itself on Save, with nothing pas
   assert.equal(watches.size, 0);
   assert.equal(page.host().recording.current.stoppedAt, startedAt + 6 * HOUR);
   assert.equal(fixes().length, 7, 'the fixes up to the limit are kept, and none after');
-  assert.equal(page.host().recording.limitStage, 'over');
+  assert.equal(page.host().recording.limitStage, 'ended', 'which the form says');
+  assert.equal(page.host().recording.announcement, 'Stopped at 6 hours', 'and a screen reader');
   await page.tap('keepRecording');
   assert.equal(page.phase(), 'form', 'and it cannot go on');
   await page.tap('save', null);
@@ -496,6 +497,26 @@ test('a ride paused, or left open by a reload, past its six hours goes to Save o
     'stopped where its last fix left it',
   );
   assert.equal(fixes().length, 4);
+  assert.equal(page.host().recording.limitStage, 'ended', 'the form says why Resume opened it');
+  assert.equal(page.host().recording.announcement, 'Stopped at 6 hours');
+});
+
+test('a ride left open past its six hours, stopped by choice, does not say the limit did it', async (t) => {
+  const clockBefore = clock;
+  t.after(() => void (clock = clockBefore));
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'], now: clock });
+  const before = await openPage();
+  await before.tap('start');
+  await ride(4);
+  await before.close();
+  t.mock.timers.setTime(clock + 7 * HOUR);
+  const page = await openPage();
+  await page.tap('stopAtLastFix');
+  await page.tap('openSave');
+  await act(async () => t.mock.timers.tick(1000));
+  assert.equal(page.phase(), 'form');
+  assert.equal(page.host().recording.limitStage, 'over', 'it cannot go on, and that is all');
+  assert.equal(page.host().recording.announcement, '');
 });
 
 test('a ride an earlier app left paused past six hours ends at them on its way to Save, and is sent', async (t) => {

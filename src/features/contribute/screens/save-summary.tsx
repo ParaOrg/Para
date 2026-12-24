@@ -10,7 +10,7 @@ import { SaveMap } from './save-map';
 import { distanceFigure, figureText, rideTimeText } from '../common/format';
 import type { RecordingTrail } from '../map/recording-trail';
 import type { RecordingFigures } from '../recorder/recording-figures';
-import { isStoppedAtLimit } from '../recorder/ride-limit';
+import { STOPPED_AT_LIMIT } from '../recorder/ride-limit';
 import type { Recording } from '../storage/recording-schema';
 import { walkRideSplit, type WalkRideSplit } from '../uploads/packing/walk-ride-split';
 
@@ -21,21 +21,28 @@ interface SaveSummaryProps {
   figures: RecordingFigures;
   /** Its trail, or null with none: then there is no map to show. */
   trail: RecordingTrail | null;
+  /** The longest a ride may be is what ended it, not the contributor. */
+  isEndedByLimit: boolean;
 }
 
 /** The ride as it was recorded, at the top of the Save form (3a, 5449:7739, and 2c, 5449:7516). */
-export function SaveSummary({ recording, fixes, figures, trail }: SaveSummaryProps) {
-  const isAtLimit = isStoppedAtLimit(recording);
+export function SaveSummary({
+  recording,
+  fixes,
+  figures,
+  trail,
+  isEndedByLimit,
+}: SaveSummaryProps) {
   // Kept between renders: six hours of fixes take some 10 ms on a laptop, and the form renders
   // with every key typed in a sheet over it.
   const split = useMemo(() => splitOf(recording, fixes), [recording, fixes]);
   return (
     <>
-      {isAtLimit && (
+      {isEndedByLimit && (
         <AmberNotice
           place="form"
           icon="info"
-          title="Stopped at 6 hours"
+          title={STOPPED_AT_LIMIT}
           body="Everything up to here is kept."
         />
       )}
@@ -44,7 +51,7 @@ export function SaveSummary({ recording, fixes, figures, trail }: SaveSummaryPro
           <div
             className={cn(
               'relative shrink-0 overflow-hidden rounded-2xl bg-surface-secondary',
-              isAtLimit ? 'h-32' : 'h-46.5',
+              isEndedByLimit ? 'h-32' : 'h-46.5',
             )}
           >
             <SaveMap trail={trail} />

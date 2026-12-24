@@ -470,7 +470,7 @@ export function ContributePage({ locator }: ContributePageProps) {
                 fixes={recording.kept}
                 figures={figures}
                 stopNotes={stopNotes.data}
-                isPastLimit={recording.limitStage === 'over'}
+                limitStage={recording.limitStage}
                 onDiscard={recording.cancel}
                 onKeepRecording={recording.keepRecording}
                 onSave={recording.save}

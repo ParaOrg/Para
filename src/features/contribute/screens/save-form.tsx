@@ -13,6 +13,7 @@ import { useSaveCountdown } from './use-save-countdown';
 import { useSaveDetails } from './use-save-details';
 import type { RecordingFigures } from '../recorder/recording-figures';
 import type { RecordingDetails } from '../recorder/recording-state';
+import type { RideLimitStage } from '../recorder/ride-limit';
 import type { StopNotesData } from '../stop-notes/stop-notes-view';
 import type { Recording } from '../storage/recording-schema';
 
@@ -24,8 +25,8 @@ interface SaveFormProps {
   figures: RecordingFigures;
   /** Its flagged stops, and its trail: notes are written there, and stops deleted. */
   stopNotes: StopNotesData;
-  /** The ride has reached the longest it may be: it cannot go on. */
-  isPastLimit: boolean;
+  /** Past the longest a ride may be it cannot go on; the form says so when that is what ended it. */
+  limitStage: RideLimitStage;
   /** Resume: back to recording, for a stop that was a mistake. */
   onKeepRecording: () => void;
   /** Save recording, and the form's ten minutes running out: saves with what was said. */
@@ -46,7 +47,7 @@ export function SaveForm({
   fixes,
   figures,
   stopNotes,
-  isPastLimit,
+  limitStage,
   onKeepRecording,
   onSave,
   onDiscard,
@@ -64,6 +65,7 @@ export function SaveForm({
   const save = () => onSave(saveDetails.details);
   const touch = useSaveCountdown(save, openSheet !== null);
   const failedFixWrites = recording.failedFixWrites ?? 0;
+  const canResume = limitStage !== 'over' && limitStage !== 'ended';
 
   // Focus back on what opened it, by hand: the form went inert as the sheet opened, so its button
   // had already lost focus and the sheet has nothing to give back. The last stop deleted, the
@@ -100,7 +102,13 @@ export function SaveForm({
         </header>
         <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-4 pb-4 *:shrink-0">
           {failedFixWrites > 0 && <RoomProblem id={`${ids}-room`} />}
-          <SaveSummary recording={recording} fixes={fixes} figures={figures} trail={trail} />
+          <SaveSummary
+            recording={recording}
+            fixes={fixes}
+            figures={figures}
+            trail={trail}
+            isEndedByLimit={limitStage === 'ended'}
+          />
           <SaveRows
             saveDetails={saveDetails}
             stopCount={stopNotes.marks.length}
@@ -110,7 +118,7 @@ export function SaveForm({
         <div className="flex shrink-0 flex-col gap-1 bg-surface px-4 pt-3 pb-[max(2.125rem,env(safe-area-inset-bottom))]">
           <Button variant="primary" size="large" label="Save recording" onClick={save} />
           <div className="flex gap-2 *:flex-1">
-            {!isPastLimit && (
+            {canResume && (
               <Button variant="plain" size="small" label="Resume" onClick={onKeepRecording} />
             )}
             <Button

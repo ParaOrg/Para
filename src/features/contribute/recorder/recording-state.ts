@@ -48,14 +48,14 @@ export interface RecordingState {
   problem: PageProblem | null;
   /** The position is not coming in while recording: what happened, and what to do. */
   locationProblem: PageProblem | null;
-  /** What a screen reader hears once: a switch of mode, a mark, or recording again. */
+  /** What a screen reader hears once: a switch of mode, a mark, recording again, or stopped at the limit. */
   announcement: string;
   start: () => void;
   /** Pauses the recording; Resume carries on. */
   stop: () => void;
   /** Stops a recording found open after a reload where its last fix left it, as Pause does: paused, with Finish and Resume. */
   stopAtLastFix: () => void;
-  /** Carries on; past the ride's limit, opens the Save form instead. */
+  /** Carries on; past the ride's limit, opens the Save form instead, which says why. */
   resume: () => void;
   switchMode: () => void;
   /** "Switch to Sakay?" stands: moving as a vehicle does while on Lakad, and not answered yet. */

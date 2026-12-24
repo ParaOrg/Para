@@ -56,7 +56,7 @@ const meta = {
       onNoteMark: fn(),
       onDeleteMark: fn(),
     },
-    isPastLimit: false,
+    limitStage: 'clear',
     onKeepRecording: fn(),
     onSave: fn(),
     onDiscard: fn(),
@@ -173,7 +173,7 @@ export const StoppedAtLimit: Story = {
     recording: { ...RECORDING, stoppedAt: STARTED + RIDE_LIMIT_MS, marks: [] },
     figures: { elapsedSeconds: 6 * 3600, distanceM: 52_600 },
     stopNotes: { marks: [], trail: trailOf(FIXES, MODES, []) },
-    isPastLimit: true,
+    limitStage: 'ended',
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
