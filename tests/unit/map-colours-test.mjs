@@ -224,7 +224,6 @@ const WARM_PRIMITIVES = {
   'skyway-edge': 'olive-500',
   path: 'olive-400',
   rail: 'olive-400',
-  'rail-far': 'olive-500',
   'city-name': 'mauve-800',
   'house-number': 'mauve-500',
   'water-name': 'sky-700',
