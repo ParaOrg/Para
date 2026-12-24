@@ -5,7 +5,7 @@
 //   node tests/e2e/contribute-test.mjs
 //
 // PARA_SHOTS=dir keeps screenshots of Ready, Recording (Lakad, then
-// Sakay), the Save form and the Route recorded toast on Record at 393×852.
+// Sakay), the Save form and the Saved card on Record at 393×852.
 //
 // The GPS is a stand-in navigator.geolocation the suite feeds fix by fix, with
 // timestamps of its own (a second apart), so a kilometre out and back takes
@@ -15,6 +15,15 @@ import { chromium } from 'playwright';
 import { fakeContributions } from './lib/fake-contributions.mjs';
 import { BASE, bareStyle, harness, nodeFetch, until, waitFor } from './lib/harness.mjs';
 import { checkLocationLabels } from './lib/location-labels.mjs';
+import {
+  closeSavedCard,
+  describe,
+  discardRecording,
+  finishRecording,
+  NAMES_ROW,
+  savedHeading,
+  saveRecording,
+} from './lib/save-form.mjs';
 import { mapControlsInTabOrder } from './lib/tab-order.mjs';
 
 const { check, tally } = harness();
@@ -276,12 +285,11 @@ const recordedSeconds = (stats) => {
   const [, value, unit] = stats.match(/Time\s+(\d+) (sec|min)/) ?? [];
   return Number(value) * (unit === 'min' ? 60 : 1);
 };
-/** Pause, then Finish: how a recording ends and opens the Save form. */
-const finishRecording = async (page) => {
-  const pause = page.getByRole('button', { name: 'Pause', exact: true });
-  if (await pause.count()) await pause.click();
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
-};
+/** The mode switch: the half that says this mode. */
+const modeButton = (page, mode) => page.getByRole('button', { name: mode, exact: true });
+/** The mode the recording is on: the switch's half filled in. */
+const isOnMode = async (page, mode) =>
+  (await modeButton(page, mode).getAttribute('aria-pressed')) === 'true';
 /** Start's ⓘ, which opens the map's credits as the Map Data Source sheet. */
 const creditsButton = (page) => page.getByRole('button', { name: 'Map data sources' });
 
@@ -307,12 +315,8 @@ const toastSettled = (page) =>
  * (empty but for info toasts) once a problem has brought the toasts in.
  */
 const statusText = async (page) => (await page.getByRole('status').allInnerTexts()).join('');
-/** The fold: the chevron at the left over the card, or at the foot with it folded away. */
+/** The fold: the grabber on the panel's top edge, or the chevron on the pill it folds into. */
 const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the recording card$/ });
-const buttons = (page) =>
-  page
-    .getByRole('button')
-    .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') ?? e.textContent));
 
 // ----------------------------------- no consent screen, whatever the phone kept
 {
@@ -391,7 +395,10 @@ const buttons = (page) =>
       const target =
         label === null
           ? document.querySelector('[data-start-tracking]')
-          : document.querySelector(`button[aria-label="${label}"]`);
+          : [...document.querySelectorAll('button')].find(
+              (button) =>
+                (button.getAttribute('aria-label') ?? button.textContent?.trim()) === label,
+            );
       const card = document.querySelector('[role="dialog"]');
       const spot = card?.parentElement?.firstElementChild;
       if (!target || !card || !spot) return null;
@@ -410,11 +417,10 @@ const buttons = (page) =>
     }, name);
   const STEPS = [
     ['Start tracking', null],
-    ['Lakad or Sakay', 'Switch to Sakay'],
+    ['Lakad or Sakay', 'Sakay'],
     ['Flag a stop', 'Flag a stop'],
     ['Pause anytime', 'Pause'],
     ['See more of the map', 'Hide the recording card'],
-    ['Stop without saving', 'Discard recording'],
     ['Finish and save', 'Finish'],
   ];
   await openTutorial();
@@ -429,7 +435,7 @@ const buttons = (page) =>
     );
     const place = await placement(target);
     const seen = {
-      count: await dialog.getByText(`${index + 1} of 7`).count(),
+      count: await dialog.getByText(`${index + 1} of 6`).count(),
       skips: await dialog.getByRole('button', { name: 'Skip' }).count(),
       focus: await page.evaluate(() => document.activeElement?.textContent),
       recordingWatchers: await page.evaluate(() => window.__watchers()),
@@ -438,12 +444,18 @@ const buttons = (page) =>
       isTargetInert:
         target === null ||
         (await page.evaluate(
-          (label) => !!document.querySelector(`button[aria-label="${label}"]`)?.closest('[inert]'),
+          (label) =>
+            !![...document.querySelectorAll('button')]
+              .find(
+                (button) =>
+                  (button.getAttribute('aria-label') ?? button.textContent?.trim()) === label,
+              )
+              ?.closest('[inert]'),
           target,
         )),
     };
     check(
-      `the tutorial's step ${index + 1}, ${title}: "${index + 1} of 7", ${isLast ? 'Got it alone' : 'Skip and Next'}, focus on ${isLast ? 'Got it' : 'Next'}; the spotlight 8 round ${target ?? 'Start tracking'}, the card 32 in on its near side; no location asked for`,
+      `the tutorial's step ${index + 1}, ${title}: "${index + 1} of 6", ${isLast ? 'Got it alone' : 'Skip and Next'}, focus on ${isLast ? 'Got it' : 'Next'}; the spotlight 8 round ${target ?? 'Start tracking'}, the card 32 in on its near side; no location asked for`,
       seen.count === 1 &&
         seen.skips === (isLast ? 0 : 1) &&
         seen.focus === (isLast ? 'Got it' : 'Next') &&
@@ -550,7 +562,7 @@ const buttons = (page) =>
       (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) ===
         'How to record' &&
         (await dialog.count()) === 0 &&
-        (await page.getByRole('button', { name: 'Switch to Sakay' }).count()) === 0 &&
+        (await modeButton(page, 'Sakay').count()) === 0 &&
         (await flagButton(page).count()) === 0,
     );
   }
@@ -573,7 +585,7 @@ const buttons = (page) =>
     check(
       "  the phone's Back on step 2 closes it and stays on the page: Record, no demo, focus on the ?",
       (await dialog.count()) === 0 &&
-        (await page.getByRole('button', { name: 'Switch to Sakay' }).count()) === 0 &&
+        (await modeButton(page, 'Sakay').count()) === 0 &&
         after.url === before.url &&
         after.focus === 'How to record',
       JSON.stringify({ before, after }),
@@ -591,8 +603,7 @@ const buttons = (page) =>
     await page.getByRole('heading', { level: 1, name: 'History' }).waitFor({ timeout: 5000 });
     check(
       '  a hash move onto History ends it: History shows with no coachmark and no demo over it',
-      (await dialog.count()) === 0 &&
-        (await page.getByRole('button', { name: 'Switch to Sakay' }).count()) === 0,
+      (await dialog.count()) === 0 && (await modeButton(page, 'Sakay').count()) === 0,
     );
   }
   check('  the tutorial raised no page errors', errors.length === 0, errors.join(' | '));
@@ -781,19 +792,21 @@ const buttons = (page) =>
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   check(
-    'Start begins on Lakad: the stats say so, and the mode button offers Sakay',
+    'Start begins on Lakad: the figures say so, and the switch has Lakad filled in',
     (await page.getByRole('group', { name: 'Recording so far' }).innerText()).includes('Lakad') &&
       (await page.getByRole('group', { name: 'Recording so far' }).innerText()).includes(
         'Recording',
       ) &&
-      (await buttons(page)).join('|').includes('Switch to Sakay'),
+      (await isOnMode(page, 'Lakad')) &&
+      !(await isOnMode(page, 'Sakay')),
   );
   check(
-    '  Pause, Switch to Sakay and ✕ (Discard recording) are buttons, and nothing else ends it',
+    '  Pause and the switch are the only controls: nothing on the running panel ends or discards it',
     (await page.getByRole('button', { name: 'Finish', exact: true }).count()) === 0 &&
+      (await page.getByRole('button', { name: /discard/i }).count()) === 0 &&
       (
         await Promise.all(
-          ['Pause', 'Switch to Sakay', 'Discard recording'].map((n) =>
+          ['Pause', 'Lakad', 'Sakay'].map((n) =>
             page.getByRole('button', { name: n, exact: true }).count(),
           ),
         )
@@ -908,13 +921,13 @@ const buttons = (page) =>
   );
   const pausedCard = await page.getByRole('group', { name: 'Recording so far' }).innerText();
   check(
-    'Pause: Resume and Finish replace Pause and the mode button, and the card says Paused and --',
+    'Pause: Resume and Finish replace Pause and the switch, and the card says Paused and ----',
     (await page.getByRole('button', { name: 'Pause', exact: true }).count()) === 0 &&
-      (await page.getByRole('button', { name: /^Switch to/ }).count()) === 0 &&
+      (await modeButton(page, 'Lakad').count()) === 0 &&
+      (await modeButton(page, 'Sakay').count()) === 0 &&
       (await page.getByRole('button', { name: 'Finish', exact: true }).count()) === 1 &&
-      (await page.getByRole('button', { name: 'Discard recording' }).count()) === 1 &&
       pausedCard.includes('Paused') &&
-      pausedCard.includes('--'),
+      pausedCard.includes('----'),
     pausedCard.replace(/\n/g, ' '),
   );
   // Paused, the map frosts over; the card and the map's own buttons stay crisp over it.
@@ -1040,11 +1053,19 @@ const buttons = (page) =>
       ),
   );
 
-  // The mode button.
-  await page.getByRole('button', { name: 'Switch to Sakay' }).click();
-  await page.getByRole('button', { name: 'Switch to Lakad' }).waitFor();
+  // The mode switch: a tap on the mode already on changes nothing.
+  await modeButton(page, 'Lakad').click();
   check(
-    'the mode switch is announced once, politely, and the stats now say Sakay',
+    'a tap on the mode it is already on switches nothing',
+    (await isOnMode(page, 'Lakad')) && (await statusText(page)) !== 'Switched to Lakad',
+    await statusText(page),
+  );
+  await modeButton(page, 'Sakay').click();
+  await page.waitForFunction(
+    () => document.querySelector('[aria-label="Sakay"]')?.getAttribute('aria-pressed') === 'true',
+  );
+  check(
+    'the mode switch is announced once, politely, and the figures now say Sakay',
     (await statusText(page)) === 'Switched to Sakay' &&
       (await page.getByRole('group', { name: 'Recording so far' }).innerText()).includes('Sakay'),
     `${await statusText(page)} / ${(await page.getByRole('group', { name: 'Recording so far' }).innerText()).replace(/\n/g, ' ')}`,
@@ -1089,7 +1110,8 @@ const buttons = (page) =>
       flagBox.height === 48 &&
       Math.abs(flagBox.x - locatorBox.x) < 1 &&
       Math.abs(styleBox.y - (flagBox.y + flagBox.height) - 16) < 0.5 &&
-      Math.abs(393 - (locatorBox.x + locatorBox.width) - 20) < 0.5,
+      // In line with the panel's right edge, as Figma's recording frames have the column.
+      Math.abs(393 - (locatorBox.x + locatorBox.width) - 16) < 0.5,
     JSON.stringify([flagBox, styleBox, locatorBox]),
   );
   await flagButton(page).click();
@@ -1208,59 +1230,60 @@ const buttons = (page) =>
   check(
     'back within 300 m of the start after a kilometre, the recording goes on: it never stops itself',
     (await page.getByRole('button', { name: 'Pause', exact: true }).count()) === 1 &&
-      (await page.getByRole('heading', { name: 'Save Recording' }).count()) === 0,
+      (await page.getByRole('heading', { name: 'Save recording' }).count()) === 0,
   );
   await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor({ timeout: 10000 });
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor({ timeout: 10000 });
   check(
     'Pause and Finish open the Save form, focus on its heading',
-    await page.evaluate(() => document.activeElement?.textContent === 'Save Recording'),
+    await page.evaluate(() => document.activeElement?.textContent === 'Save recording'),
   );
   check('  the watch let go of the GPS', (await page.evaluate(() => window.__watchers())) === 0);
-  const labels = await page.locator('label').allInnerTexts();
+  const rows = await page
+    .getByRole('button')
+    .evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
   check(
-    '  five visible labels: start point name, end point name, fare, What did you ride?, description',
-    ['Start point name', 'End point name', 'Fare', 'What did you ride?', 'Description'].every((l) =>
-      labels.some((t) => t.startsWith(l)),
-    ),
-    labels.map((l) => l.split('\n')[0]).join(' | '),
+    '  a row for each thing that may be said: the ends, the ride, the fare, the flagged stops, a description',
+    ['What did you ride? Add', 'Fare Add', 'Flagged stops 2', 'Description Add'].every((row) =>
+      rows.includes(row),
+    ) && rows.some((row) => /Start and end|nearest hotspots/.test(row)),
+    rows.join(' | '),
   );
   check(
-    '  Save recordings and Resume, Discard recordings, under Recording Information',
+    '  Save recording, Resume and Discard, and nothing that must be answered first',
     (await page.getByRole('button', { name: 'Save recording' }).count()) === 1 &&
       (await page.getByRole('button', { name: 'Resume', exact: true }).count()) === 1 &&
-      (await page.getByRole('button', { name: 'Discard recording' }).count()) === 1 &&
-      (await page.getByRole('heading', { name: 'Recording Information' }).count()) === 1,
+      (await page.getByRole('button', { name: 'Discard', exact: true }).count()) === 1 &&
+      (await page.getByRole('textbox').count()) === 0,
   );
   await shot(page, '4-form');
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  const recorded = toastSaying(page, 'Route recorded');
-  await recorded.waitFor({ timeout: 5000 });
-  await page.getByRole('button', { name: 'Start Tracking' }).waitFor();
+  await saveRecording(page);
+  // This build uploads nothing, so the recording stays on the phone.
   check(
-    'Save recording with nothing typed saves and is straight back on Record: no Saved screen',
-    (await page.getByRole('heading', { name: 'Successfully recorded' }).count()) === 0 &&
-      (await page.getByRole('button', { name: 'Record again' }).count()) === 0 &&
-      (await page.getByText('Saved on this phone').count()) === 0,
-  );
-  // This build uploads nothing, so the route stays on the phone.
-  check(
-    '  one "Route recorded" info toast, with the check, saying it is kept on this phone, read politely',
-    (await page.getByTestId('toast').count()) === 1 &&
-      (await recorded.getAttribute('data-kind')) === 'info' &&
-      (await recorded.innerText()).includes('Kept on this phone.') &&
-      (await page.getByRole('status').filter({ hasText: 'Route recorded' }).count()) === 1,
-    await page
-      .getByTestId('toast')
-      .allInnerTexts()
-      .then((texts) => texts.join(' | ')),
-  );
-  check(
-    '  focus lands on Start tracking',
-    await page.evaluate(() => document.activeElement?.hasAttribute('data-start-tracking') ?? false),
+    'Save recording with nothing typed saves: the Saved card in Start’s place, focus on its heading, and no toast',
+    (await page.getByText('Kept on this phone.', { exact: true }).count()) === 1 &&
+      (await page.getByRole('button', { name: 'Start Tracking' }).count()) === 0 &&
+      (await page.evaluate(() => document.activeElement?.textContent === 'Saved')) &&
+      (await page.getByTestId('toast').count()) === 0,
     await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? 'none'),
   );
-  await shot(page, '5-route-recorded');
+  check(
+    '  with the recording’s own card, See it and Done, and the tabs still under it',
+    (await page.getByRole('list', { name: 'The recording' }).getByRole('listitem').count()) === 1 &&
+      (await page.getByRole('button', { name: 'See it' }).count()) === 1 &&
+      (await page.getByRole('button', { name: 'Try again' }).count()) === 0 &&
+      (await historyTab(page).count()) === 1,
+  );
+  await shot(page, '5-saved');
+  await closeSavedCard(page);
+  check(
+    '  Done is back on Record, focus on Start tracking',
+    (await savedHeading(page).count()) === 0 &&
+      (await page.evaluate(
+        () => document.activeElement?.hasAttribute('data-start-tracking') ?? false,
+      )),
+    await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80) ?? 'none'),
+  );
   // Nothing of the recording stays over Record: no card, no Start morph's ghost, and nothing of
   // the page's fixed over the screen but the toasts' own place (ToastHost's, at --toast-top).
   const leftOver = await page.evaluate(() => ({
@@ -1301,18 +1324,11 @@ const buttons = (page) =>
     `${file.marks.length} marks`,
   );
   check('  and no Flag a stop on Record', (await flagButton(page).count()) === 0);
-  check(
-    '  "Route recorded" leaves by itself',
-    await recorded.waitFor({ state: 'detached', timeout: 8000 }).then(
-      () => true,
-      () => false,
-    ),
-  );
   check('no page errors on the loop', errors.length === 0, errors.join('; '));
   await page.context().close();
 }
 
-// ----------------------------------------------- Finish by hand, and ✕
+// ----------------------------------------------- Finish by hand, the form’s sheets, and Discard
 {
   const { page, errors } = await phone();
   await page.getByRole('button', { name: 'Start Tracking' }).click();
@@ -1330,136 +1346,18 @@ const buttons = (page) =>
     (await page.getByRole('group', { name: 'Recording so far' }).innerText()).replace(/\n/g, ' '),
   );
   await ride(page, 310, 330);
-  // ✕ pauses the recording and asks over the whole screen.
-  const stopScreen = page.getByRole('alertdialog', { name: 'Stop and delete this ride?' });
-  const distanceShown = (await page.getByRole('group', { name: 'Recording so far' }).innerText())
-    .match(/Distance\s+(\S+ \S+)|(\S+ (?:m|km))\s+Distance/)
-    ?.slice(1)
-    .find(Boolean);
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await stopScreen.waitFor();
-  check(
-    '✕ pauses the recording and asks on a screen of its own, with the distance so far, focus on Keep recording',
-    (await page.evaluate(() => window.__watchers())) === 0 &&
-      (await stopScreen.getAttribute('aria-modal')) === 'true' &&
-      (
-        await page.evaluate(() => {
-          const screen = document.querySelector('[role="alertdialog"]');
-          const text = document.getElementById(screen?.getAttribute('aria-describedby') ?? '');
-          return text?.textContent ?? '';
-        })
-      ).startsWith('You’ve recorded ') &&
-      (await stopScreen.innerText()).includes('Recording Paused') &&
-      (await page.evaluate(() => document.activeElement?.textContent === 'Keep recording')) &&
-      (await page.evaluate(
-        () => !!document.querySelector('[aria-label="Discard recording"]')?.closest('[inert]'),
-      )),
-    distanceShown,
-  );
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
-  check(
-    '  Tab goes round its two buttons',
-    await page.evaluate(() => !!document.activeElement?.closest('[role="alertdialog"]')),
-  );
-  // Where the question and the figures stand, and whether the screen scrolls to reach them.
-  const stopLayout = () =>
-    page.evaluate(() => {
-      const screen = document.querySelector('[role="alertdialog"]');
-      const box = (testId) =>
-        screen.querySelector(`[data-testid="${testId}"]`).getBoundingClientRect();
-      const question = box('stop-question');
-      const paused = box('stop-paused');
-      return {
-        middle: question.top + question.height / 2,
-        questionBottom: question.bottom,
-        pausedTop: paused.top,
-        pausedBottom: paused.bottom,
-        height: screen.clientHeight,
-        isScrolling: screen.scrollHeight > screen.clientHeight,
-      };
-    });
-  {
-    const layout = await stopLayout();
-    check(
-      "  as the frame has it: the question's middle 40 over the screen's, the figures at its foot, no scroll",
-      Math.abs(layout.middle - (layout.height / 2 - 40)) < 1 &&
-        Math.abs(layout.pausedBottom - layout.height) < 1 &&
-        layout.questionBottom <= layout.pausedTop &&
-        !layout.isScrolling,
-      JSON.stringify(layout),
-    );
-  }
-  // A short phone, or one on its side: the whole screen scrolls, the figures last, nothing overlaps.
-  await page.setViewportSize({ width: 360, height: 480 });
-  await page.waitForTimeout(200);
-  {
-    const layout = await stopLayout();
-    const keep = stopScreen.getByRole('button', { name: 'Keep recording' });
-    const stop = stopScreen.getByRole('button', { name: 'Stop without saving' });
-    await stop.scrollIntoViewIfNeeded();
-    const isStopInView = await stop.evaluate((button) => {
-      const { top, bottom } = button.getBoundingClientRect();
-      return top >= 0 && bottom <= window.innerHeight;
-    });
-    // Scrolled to the end, the figures are whole on the screen.
-    const isPausedInView = await stopScreen.evaluate((screen) => {
-      screen.scrollTop = screen.scrollHeight;
-      const paused = screen.querySelector('[data-testid="stop-paused"]').getBoundingClientRect();
-      return paused.top >= 0 && paused.bottom <= window.innerHeight + 0.5;
-    });
-    await keep.scrollIntoViewIfNeeded();
-    const isKeepInView = await keep.evaluate((button) => {
-      const { top, bottom } = button.getBoundingClientRect();
-      return top >= 0 && bottom <= window.innerHeight;
-    });
-    check(
-      '  at 360×480 the screen scrolls: both answers and the figures are reached, none over another',
-      layout.isScrolling &&
-        layout.questionBottom + 24 <= layout.pausedTop + 0.5 &&
-        isStopInView &&
-        isPausedInView &&
-        isKeepInView,
-      JSON.stringify({ ...layout, isStopInView, isPausedInView, isKeepInView }),
-    );
-  }
-  await page.setViewportSize({ width: 393, height: 852 });
-  await stopScreen.getByRole('button', { name: 'Keep recording' }).click();
-  await stopScreen.waitFor({ state: 'detached' });
-  check(
-    '  Keep recording resumes the recording it paused, and puts focus back on ✕',
-    (await page.getByRole('button', { name: 'Pause', exact: true }).count()) === 1 &&
-      (await page.evaluate(() => window.__watchers())) === 1 &&
-      (await page.evaluate(
-        () => document.activeElement?.getAttribute('aria-label') === 'Discard recording',
-      )),
-  );
-  await page.getByRole('button', { name: 'Pause', exact: true }).click();
-  await page.getByRole('button', { name: 'Resume' }).waitFor();
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await stopScreen.waitFor();
-  await page.keyboard.press('Escape');
-  await stopScreen.waitFor({ state: 'detached' });
-  check(
-    '  paused before ✕, Escape keeps recording and it stays paused',
-    (await page.getByRole('button', { name: 'Resume' }).count()) === 1 &&
-      (await page.evaluate(
-        () => document.activeElement?.getAttribute('aria-label') === 'Discard recording',
-      )),
-  );
-  await page.getByRole('button', { name: 'Resume' }).click();
-  await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
   await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor();
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
   check(
     'Pause and Finish by hand stop the recording and show the same form',
     (await page.evaluate(() => window.__watchers())) === 0 &&
       (await page.getByRole('button', { name: 'Save recording' }).count()) === 1,
   );
   // "What did you ride?": a sheet that holds the keyboard, its rides a radio group.
-  const rideField = page.getByRole('button', { name: 'What did you ride?' });
+  const rideField = page.getByRole('button', { name: /^What did you ride/ });
   const rideSheet = page.getByRole('dialog', { name: 'What did you ride?' });
   const isFocusOnRideField = () =>
-    page.evaluate(() => document.activeElement?.getAttribute('aria-haspopup') === 'dialog');
+    page.evaluate(() => document.activeElement?.textContent?.startsWith('What did you ride?'));
   await rideField.click();
   await rideSheet.waitFor();
   const rides = (await rideSheet.getByRole('radio').allInnerTexts()).map((t) => t.trim());
@@ -1472,10 +1370,10 @@ const buttons = (page) =>
   );
   await page.keyboard.press('Escape');
   check(
-    '  Escape closes it with nothing picked, focus back on the field, still "Pick one"',
+    '  Escape closes it with nothing picked, focus back on its row, still "Add"',
     (await rideSheet.count()) === 0 &&
       (await isFocusOnRideField()) &&
-      (await rideField.innerText()).includes('Pick one'),
+      (await rideField.innerText()).includes('Add'),
   );
   await rideField.click();
   await rideSheet.waitFor();
@@ -1501,7 +1399,7 @@ const buttons = (page) =>
     [afterOneTab, afterTwoTabs, afterThreeTabs].join(' → '),
   );
   await page.keyboard.press('Tab');
-  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Tab');
   const afterArrowTab = await focusName();
   await page.keyboard.press('Shift+Tab');
@@ -1515,38 +1413,110 @@ const buttons = (page) =>
   );
   await page.keyboard.press('Enter');
   check(
-    '  the arrow keys move along the rides, and Enter picks one: the sheet closes, the field shows it',
+    '  the arrow keys move among the tiles, and Enter picks one: the sheet closes, the row shows it',
     (await rideSheet.count()) === 0 &&
       (await isFocusOnRideField()) &&
       (await rideField.innerText()).includes('E-Jeep'),
     await rideField.innerText(),
   );
 
-  // Discard asks over the whole screen, as ✕ does while recording; Keep it is back to the form.
-  await page.getByLabel('Start point name').fill('Tala');
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  const discardQuestion = page.getByRole('alertdialog');
-  await discardQuestion.waitFor();
+  // The ends' names and the fare, each on its own sheet: what is typed stays however it closes.
+  const namesRow = page.getByRole('button', { name: NAMES_ROW });
+  const namesSheet = page.getByRole('dialog', { name: 'Start and end' });
+  await namesRow.click();
+  await namesSheet.getByLabel('Start point name').fill('Tala');
+  await page.keyboard.press('Escape');
+  await namesSheet.waitFor({ state: 'detached' });
   check(
-    'Discard recording on the form asks first, on the Stopping screen: Keep it or Stop without saving',
-    (await discardQuestion.getByRole('button', { name: 'Keep it' }).count()) === 1 &&
-      (await discardQuestion.getByRole('button', { name: 'Stop without saving' }).count()) === 1 &&
-      (await discardQuestion.getByRole('button', { name: 'Keep recording' }).count()) === 0,
+    'the ends’ names, typed on their sheet, are kept when Escape closes it, focus back on their row',
+    (await namesRow.innerText()).includes('Tala') && (await focusName()).includes('Tala'),
+    `${await namesRow.innerText()} / ${await focusName()}`,
   );
-  await discardQuestion.getByRole('button', { name: 'Keep it' }).click();
-  check(
-    '  Keep it is back on the form as it was, focus on Discard recordings',
-    (await page.getByRole('alertdialog').count()) === 0 &&
-      (await page.getByLabel('Start point name').inputValue()) === 'Tala' &&
-      (await focusName()) === 'Discard recordings',
-  );
+  await namesRow.click();
+  await namesSheet.getByLabel('End point name').fill('Cubao');
+  await namesSheet.getByRole('button', { name: 'Done' }).click();
+  await namesSheet.waitFor({ state: 'detached' });
 
-  await page.getByLabel('End point name').fill('Cubao');
-  await page.getByLabel('Fare').fill('15');
+  const fareRow = page.getByRole('button', { name: /^Fare/ });
+  const fareSheet = page.getByRole('dialog', { name: 'Fare' });
+  const fareField = fareSheet.getByLabel('What you paid, in pesos');
+  await fareRow.click();
+  await fareField.fill('99999');
+  await fareSheet.getByRole('button', { name: 'Done' }).click();
+  check(
+    'a fare that cannot be one is said on its sheet, which stays open',
+    (await fareSheet.count()) === 1 &&
+      (await fareSheet.getByText('Enter an amount from ₱0 to ₱2,000').count()) === 1,
+  );
+  await fareField.fill('15');
+  await fareSheet.getByRole('button', { name: 'Done' }).click();
+  await fareSheet.waitFor({ state: 'detached' });
+  check('  put right, its row shows it', (await fareRow.innerText()).includes('₱15'));
+
+  // Discard asks first, over the form: its safe answer has the focus.
+  const discard = page.getByRole('button', { name: 'Discard', exact: true });
+  const question = page.getByRole('alertdialog', { name: 'Discard this recording?' });
+  await discard.click();
+  await question.waitFor();
+  check(
+    'Discard asks first: Keep it, focused, or Discard recording, the form inert under it',
+    (await focusName()) === 'Keep it' &&
+      (await question.getAttribute('aria-modal')) === 'true' &&
+      (await question.getByRole('button', { name: 'Discard recording' }).count()) === 1 &&
+      (await page.evaluate(
+        () =>
+          !!document.activeElement?.closest('[role="alertdialog"]') &&
+          [...document.querySelectorAll('button')]
+            .filter((button) => !button.closest('[role="alertdialog"]'))
+            .every((button) => !!button.closest('[inert]')),
+      )),
+    await focusName(),
+  );
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
+  check(
+    '  Tab goes round its two buttons',
+    await page.evaluate(() => !!document.activeElement?.closest('[role="alertdialog"]')),
+  );
+  // A short phone, or one on its side: both answers are in reach.
+  await page.setViewportSize({ width: 360, height: 480 });
+  await page.waitForTimeout(200);
+  {
+    const boxes = await Promise.all(
+      ['Keep it', 'Discard recording'].map((name) =>
+        question.getByRole('button', { name }).boundingBox(),
+      ),
+    );
+    check(
+      '  at 360×480 both answers are on the screen, neither over the other',
+      boxes.every((box) => box && box.x >= 0 && box.y >= 0 && box.y + box.height <= 480) &&
+        (boxes[0].y + boxes[0].height <= boxes[1].y + 0.5 ||
+          boxes[0].x + boxes[0].width <= boxes[1].x + 0.5 ||
+          boxes[1].y + boxes[1].height <= boxes[0].y + 0.5),
+      JSON.stringify(boxes),
+    );
+  }
+  await page.setViewportSize({ width: 393, height: 852 });
+  for (const answer of ['Keep it', 'Escape']) {
+    if (answer === 'Escape') {
+      await discard.click();
+      await question.waitFor();
+      await page.keyboard.press('Escape');
+    } else {
+      await question.getByRole('button', { name: 'Keep it' }).click();
+    }
+    await question.waitFor({ state: 'detached' });
+    check(
+      `  ${answer} is back on the form as it was, focus on Discard`,
+      (await namesRow.innerText()).includes('Tala') &&
+        (await fareRow.innerText()).includes('₱15') &&
+        (await focusName()) === 'Discard',
+      await focusName(),
+    );
+  }
+
   await rideField.click();
   await page.getByRole('radio', { name: 'Jeep', exact: true }).click();
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor();
+  await saveRecording(page);
   const file = await lastSavedRide(page);
   check(
     'Save recording saves with the details, the fare among them',
@@ -1557,31 +1527,21 @@ const buttons = (page) =>
     JSON.stringify([file.startPointName, file.endPointName, file.rideKind, file.farePhp]),
   );
 
-  // Discard's Stop without saving throws the stopped recording away.
+  // Discard's yes throws the stopped recording away, and only that one.
+  await closeSavedCard(page);
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 100);
-  await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor();
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await page.getByRole('button', { name: 'Stop without saving' }).click();
-  await page.getByRole('button', { name: 'Start Tracking' }).waitFor();
+  await discardRecording(page);
   const afterDiscard = await stored(page);
   check(
-    '  and Stop without saving from the form throws it away and lands on Start',
-    afterDiscard.recordings.every((r) => r.status === 'saved') &&
-      (await lastSavedRide(page)).startPointName === 'Tala',
-    JSON.stringify(afterDiscard.recordings),
-  );
-  await page.getByRole('button', { name: 'Start Tracking' }).click();
-  await page.getByRole('button', { name: 'Discard recording' }).waitFor();
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await page.getByRole('button', { name: 'Stop without saving' }).click();
-  await page.getByRole('button', { name: 'Start Tracking' }).waitFor();
-  check(
-    '✕ then Stop without saving throws the recording away and lands on Start',
-    (await page.getByRole('alertdialog').count()) === 0 &&
+    'Discard recording throws it away and lands on Start, the one saved before it still kept',
+    afterDiscard.recordings.length === 1 &&
+      afterDiscard.recordings[0].status === 'saved' &&
+      (await lastSavedRide(page)).startPointName === 'Tala' &&
+      (await page.getByRole('alertdialog').count()) === 0 &&
       (await page.evaluate(() => window.__watchers())) === 0,
+    JSON.stringify(afterDiscard.recordings),
   );
   check('no page errors', errors.length === 0, errors.join('; '));
   await page.context().close();
@@ -1618,31 +1578,22 @@ const buttons = (page) =>
     }),
   );
 
-  const discard = await page.getByRole('button', { name: 'Discard recording' }).boundingBox();
-  check(
-    "✕ stands 20 in and 17 under the safe area's top, as the recording frames have it",
-    Math.abs(discard.x - 20) < 0.5 && Math.abs(discard.y - 17) < 0.5,
-    JSON.stringify(discard),
-  );
-
-  // The flag's note pill stands over the card for its five seconds, the column and the chevron
-  // sliding up for it: the card, open and folded, is measured without it.
+  // The flag's note pill stands over the panel for its five seconds, the column sliding up for
+  // it: the panel, open and folded, is measured without it.
   await page
     .getByRole('button', { name: /Add a stop note/ })
     .waitFor({ state: 'detached', timeout: 8000 });
   await page.waitForTimeout(800);
-  const card = page.getByRole('group', { name: 'Recording so far' });
+  const card = page.locator('[data-recording-card]');
   const open = {
-    fold: await foldButton(page).boundingBox(),
     locator: await locate(page).boundingBox(),
     card: await card.boundingBox(),
   };
   check(
-    'open, the chevron is at the left, 20 in, level with the column, both 16 over the card',
+    'open, the panel stands 16 under the column, its grabber folding it away',
     (await foldButton(page).getAttribute('aria-label')) === 'Hide the recording card' &&
       (await foldButton(page).getAttribute('aria-expanded')) === 'true' &&
-      Math.abs(open.fold.x - 20) < 0.5 &&
-      Math.abs(open.fold.y + open.fold.height - (open.locator.y + open.locator.height)) < 0.5,
+      Math.abs(open.card.y - (open.locator.y + open.locator.height) - 16) < 0.5,
     JSON.stringify(open),
   );
   // The ⓘ under the card opens the credits, and has the focus back once they close.
@@ -1652,7 +1603,7 @@ const buttons = (page) =>
   check(
     'while recording, the ⓘ under the card opens Map Data Source, the screen inert under it',
     await page.evaluate(
-      () => !!document.querySelector('[aria-label="Discard recording"]')?.closest('[inert]'),
+      () => !!document.querySelector('[data-recording-card]')?.closest('[inert]'),
     ),
   );
   await page.keyboard.press('Escape');
@@ -1665,28 +1616,25 @@ const buttons = (page) =>
   );
   await foldButton(page).click();
   await card.waitFor({ state: 'hidden' });
-  // The column and the chevron slide down together (duration/sheet).
+  // The column slides down with it (duration/sheet).
   await page.waitForTimeout(800);
+  const foldedPill = page.getByRole('group', { name: 'Recording so far' }).locator('..');
   const folded = {
-    fold: await foldButton(page).boundingBox(),
+    pill: await foldedPill.boundingBox(),
     locator: await locate(page).boundingBox(),
-    stack: await page.locator('section[aria-labelledby="recording-heading"]').boundingBox(),
+    flag: await flagButton(page).boundingBox(),
   };
-  // Folded, the stack is Figma's 40 under the column, less the column's 16 over it. That the
-  // screen may sleep is a toast at the top, not in the stack.
-  const foldedFoot = 852 - (folded.locator.y + folded.locator.height);
   check(
-    '  folded: the card hides, and the column and the chevron, turned up, slide down to 16 over what is left of the stack',
+    '  folded: a pill 64 tall with the mode and the figures, the column down to 16 over it, focus on its chevron',
     (await foldButton(page).getAttribute('aria-label')) === 'Show the recording card' &&
       (await foldButton(page).getAttribute('aria-expanded')) === 'false' &&
-      folded.locator.y + folded.locator.height > open.locator.y + open.locator.height + 100 &&
-      Math.abs(folded.stack.y - (folded.locator.y + folded.locator.height) - 16) < 0.5 &&
-      Math.abs(foldedFoot - 40) < 0.5 &&
-      Math.abs(folded.fold.y + folded.fold.height - (folded.locator.y + folded.locator.height)) <
-        0.5 &&
-      (await page.evaluate(() => document.activeElement?.getAttribute('aria-expanded'))) ===
-        'false',
-    JSON.stringify(folded),
+      Math.abs(folded.pill.height - 64) < 0.5 &&
+      /^Lakad\s+\d+ (sec|min) · \d+ m$/.test((await foldedPill.innerText()).trim()) &&
+      folded.locator.y > open.locator.y &&
+      Math.abs(folded.pill.y - (folded.locator.y + folded.locator.height) - 16) < 0.5 &&
+      (await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) ===
+        'Show the recording card',
+    `${JSON.stringify({ open, folded })} ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))}`,
   );
   await creditsButton(page).click();
   await sheet.waitFor();
@@ -1725,8 +1673,7 @@ const buttons = (page) =>
     /Time\s+\d+ (sec|min)/.test(await card.innerText()) &&
       (await foldButton(page).getAttribute('aria-expanded')) === 'true',
   );
-  await page.getByRole('button', { name: 'Switch to Sakay' }).click();
-  await page.getByRole('button', { name: 'Switch to Lakad' }).waitFor();
+  await modeButton(page, 'Sakay').click();
   await foldButton(page).click();
   await card.waitFor({ state: 'hidden' });
   await ride(page, 91, 100);
@@ -1735,9 +1682,10 @@ const buttons = (page) =>
     (await card.isHidden()) &&
       (await foldButton(page).getAttribute('aria-label')) === 'Show the recording card',
   );
-  // ✕ is still there with the card folded: discard, and the next recording opens with its card.
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await page.getByRole('button', { name: 'Stop without saving' }).click();
+  // Opened and thrown away, folded as it was a moment ago: the next one still opens with its panel.
+  await foldButton(page).click();
+  await card.waitFor();
+  await discardRecording(page);
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await card.waitFor();
   check(
@@ -1761,7 +1709,6 @@ const buttons = (page) =>
   check(
     'Flag a stop not fetched: the recording screen still shows, and records, with no Flag a stop',
     (await page.getByRole('button', { name: 'Pause', exact: true }).count()) === 1 &&
-      (await page.getByRole('button', { name: 'Discard recording' }).count()) === 1 &&
       (await flagButton(page).count()) === 0 &&
       /Distance\s+\d+ m/.test(
         await page.getByRole('group', { name: 'Recording so far' }).innerText(),
@@ -1856,8 +1803,8 @@ const buttons = (page) =>
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 100);
   await finishRecording(page);
-  const description = page.getByLabel('Description');
-  const isFormShown = await description
+  const isFormShown = await page
+    .getByRole('button', { name: /^Description/ })
     .waitFor({ timeout: 10000 })
     .then(() => true)
     .catch(() => false);
@@ -1867,12 +1814,12 @@ const buttons = (page) =>
     JSON.stringify({ isFetchAheadFailed, isFormShown }),
   );
   if (isFormShown) {
-    await description.fill('Fetched again');
+    await describe(page, 'Fetched again');
     await page.getByRole('button', { name: 'Save recording' }).click();
   }
   check(
-    '  and Save recording saves it: Route recorded, back on Record',
-    await toastSaying(page, 'Route recorded')
+    '  and Save recording saves it: the Saved card shows',
+    await savedHeading(page)
       .waitFor({ timeout: 10000 })
       .then(() => true)
       .catch(() => false),
@@ -1905,7 +1852,7 @@ const buttons = (page) =>
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 600);
   await finishRecording(page);
-  await page.getByLabel('Description').waitFor();
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
   await until(
     () => storedCount(page, 'thumbnails'),
     (count) => count > 0,
@@ -1933,8 +1880,7 @@ const buttons = (page) =>
     Math.abs(centre[0] - eastOf(600)[0]) < 1e-5 && Math.abs(centre[1] - START[1]) < 0.01,
     JSON.stringify(centre),
   );
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor();
+  await saveRecording(page);
   await openHistory(page);
   const card = page.getByRole('listitem').first();
   await card.locator('img').waitFor({ timeout: 10000 });
@@ -2032,7 +1978,7 @@ const buttons = (page) =>
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 300);
   await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor();
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
   await isCaptureHeld;
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
@@ -2065,12 +2011,10 @@ const buttons = (page) =>
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 300);
   await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor();
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
   await isCaptureHeld;
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await page.getByRole('button', { name: 'Stop without saving' }).click();
-  await page.getByRole('button', { name: 'Start Tracking' }).waitFor();
+  await discardRecording(page);
   releaseCapture();
   await page.waitForTimeout(3000);
   const left = await page.evaluate(
@@ -2083,11 +2027,7 @@ const buttons = (page) =>
         };
       }),
   );
-  check(
-    '  Stop without saving before it arrives leaves no picture behind',
-    left === 0,
-    String(left),
-  );
+  check('  Discard before it arrives leaves no picture behind', left === 0, String(left));
   check('  no page error', errors.length === 0, errors.join('; '));
   await page.context().close();
 }
@@ -2115,7 +2055,7 @@ const buttons = (page) =>
   await ride(page, 0, 200);
   await finishRecording(page);
   await page.getByRole('button', { name: 'Save recording' }).click();
-  const isSaved = await toastSaying(page, 'Route recorded')
+  const isSaved = await savedHeading(page)
     .waitFor({ timeout: 10000 })
     .then(() => true)
     .catch(() => false);
@@ -2148,17 +2088,17 @@ const ON_THE_FORM_MS = 100_000;
   const { page, errors } = await phone();
   const stats = async () =>
     (await page.getByRole('group', { name: 'Recording so far' }).innerText()).replace(/\n/g, ' ');
-  const activeName = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  const activeName = () => page.evaluate(() => document.activeElement?.textContent?.trim());
 
   // (a) a Save after a switch, a while on the form, and back.
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 1200);
-  await page.getByRole('button', { name: 'Switch to Sakay' }).click();
+  await modeButton(page, 'Sakay').click();
   await ride(page, 1190, 200);
   const secondsBeforeForm = recordedSeconds(await stats());
   await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor({ timeout: 30000 });
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor({ timeout: 30000 });
   await page.evaluate((ms) => window.__advance(ms), ON_THE_FORM_MS);
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
@@ -2177,7 +2117,7 @@ const ON_THE_FORM_MS = 100_000;
   await page.waitForTimeout(500);
   check(
     '  a fix near the start does not stop it, and the modes are kept',
-    (await page.getByRole('heading', { name: 'Save Recording' }).count()) === 0 &&
+    (await page.getByRole('heading', { name: 'Save recording' }).count()) === 0 &&
       (await stats()).includes('Sakay') &&
       (await mapSource(page)).features.filter((f) => f.properties.kind === 'switch').length === 1,
     await stats(),
@@ -2186,8 +2126,7 @@ const ON_THE_FORM_MS = 100_000;
   // (c) then Pause, Finish and Save recording save it once, as one contribution.
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await finishRecording(page);
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor();
+  await saveRecording(page);
   const counts = await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -2204,13 +2143,14 @@ const ON_THE_FORM_MS = 100_000;
     JSON.stringify(counts),
   );
 
-  // (b) a Save by hand, then Keep recording.
+  // (b) a Finish by hand, then Resume.
+  await closeSavedCard(page);
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 300);
   const secondsBeforeStop = recordedSeconds(await stats());
   await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor();
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
   await page.evaluate((ms) => window.__advance(ms), ON_THE_FORM_MS);
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
@@ -2374,7 +2314,7 @@ const ON_THE_FORM_MS = 100_000;
   await page.getByRole('button', { name: 'Resume' }).waitFor();
   check(
     'Stop on a recording left open pauses it too: Resume and Finish, no form',
-    (await page.getByRole('heading', { name: 'Save Recording' }).count()) === 0 &&
+    (await page.getByRole('heading', { name: 'Save recording' }).count()) === 0 &&
       (await page.getByRole('button', { name: 'Finish', exact: true }).count()) === 1,
   );
   check('no page errors', errors.length === 0, errors.join('; '));
@@ -2390,31 +2330,43 @@ const ON_THE_FORM_MS = 100_000;
   // Installed before the form opens, so the form's own timer runs on it.
   await page.clock.install();
   await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor();
-  // Never under something the contributor is answering: the sheet holds the ten minutes.
-  await page.getByRole('button', { name: 'What did you ride?' }).click();
-  await page.clock.runFor(605_000);
-  check(
-    'the form does not save itself while the ride sheet is open over it',
-    (await page.getByRole('heading', { name: 'Save Recording' }).count()) === 1 &&
-      (await page.getByRole('dialog', { name: 'What did you ride?' }).count()) === 1,
-  );
-  await page.keyboard.press('Escape');
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
+  // Never under something the contributor is answering: whatever is open holds the ten minutes.
+  for (const [opener, role, name] of [
+    [/^What did you ride/, 'dialog', 'What did you ride?'],
+    [NAMES_ROW, 'dialog', 'Start and end'],
+    [/^Fare/, 'dialog', 'Fare'],
+    [/^Description/, 'dialog', 'Description'],
+    ['Discard', 'alertdialog', 'Discard this recording?'],
+  ]) {
+    await page.getByRole('button', { name: opener, exact: true }).click();
+    const sheet = page.getByRole(role, { name });
+    await sheet.waitFor();
+    await page.clock.runFor(605_000);
+    check(
+      `the form does not save itself while "${name}" is open over it`,
+      (await sheet.count()) === 1 &&
+        (await savedHeading(page).count()) === 0 &&
+        (await stored(page)).recordings[0]?.status === 'stopped',
+    );
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'detached' });
+  }
   await page.clock.runFor(61_000);
   check(
     'a minute alone, the form is still open: it says nothing of its ten minutes, it keeps them',
-    (await page.getByRole('heading', { name: 'Save Recording' }).count()) === 1,
+    (await page.getByRole('heading', { name: 'Save recording' }).count()) === 1,
   );
   // A hand on the form starts the ten minutes again: still open 598 s after it.
-  await page.getByLabel('Description').fill('Crowded');
+  await describe(page, 'Crowded');
   await page.clock.runFor(2_000);
   await page.clock.runFor(596_000);
   check(
     'a hand on the form starts the ten minutes again: still on it a couple of seconds before',
-    (await page.getByRole('heading', { name: 'Save Recording' }).count()) === 1,
+    (await page.getByRole('heading', { name: 'Save recording' }).count()) === 1,
   );
   await page.clock.runFor(3_000);
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor({ timeout: 5000 });
+  await savedHeading(page).waitFor({ timeout: 5000 });
   check('left alone for ten minutes, the form closes and saves', true);
   await page.clock.resume();
   const file = await lastSavedRide(page);
@@ -2461,10 +2413,12 @@ const ON_THE_FORM_MS = 100_000;
   await ride(page, 200, 400);
   await page.clock.install();
   await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor();
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
   const onTheForm = async () =>
-    (await page.getByRole('heading', { name: 'Save Recording' }).count()) === 1;
-  // A stop's map open over the form, left alone well past the form's ten minutes.
+    (await page.getByRole('heading', { name: 'Save recording' }).count()) === 1;
+  // The flagged stops over the form, and a stop's map over them, left alone well past the form's ten minutes.
+  await page.getByRole('button', { name: /^Flagged stops/ }).click();
+  await stopsNotes.waitFor();
   await page.getByRole('button', { name: 'Stop 1 on the map' }).click();
   const map = page.getByRole('dialog', { name: 'Stop 1 on the map' });
   await map.waitFor();
@@ -2481,10 +2435,17 @@ const ON_THE_FORM_MS = 100_000;
   );
   await question.getByRole('button', { name: 'Keep' }).click();
   await map.getByRole('button', { name: 'Close' }).click();
+  await page.clock.runFor(605_000);
+  check('  nor on the flagged stops, with the map closed', await onTheForm());
+  await page
+    .getByRole('region', { name: /^Stops notes/ })
+    .getByRole('button', { name: 'Back' })
+    .click();
+  await stopsNotes.waitFor({ state: 'detached' });
   await page.clock.runFor(598_000);
-  check('  the map closed, the ten minutes run again from there', await onTheForm());
+  check('  the flagged stops closed, the ten minutes run again from there', await onTheForm());
   await page.clock.runFor(5_000);
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor({ timeout: 5000 });
+  await savedHeading(page).waitFor({ timeout: 5000 });
   check('  and run out, the form saves', true);
   await page.clock.resume();
   check('  no page errors', errors.length === 0, errors.join('; '));
@@ -2502,9 +2463,8 @@ const ON_THE_FORM_MS = 100_000;
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 100);
   await finishRecording(page);
-  await page.getByLabel('Description').fill('Reload me');
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor();
+  await describe(page, 'Reload me');
+  await saveRecording(page);
   await openHistory(page);
   const rowTitles = page.locator('[data-ride-card]').filter({ hasText: 'Reload me' });
   await rowTitles.first().waitFor();
@@ -2553,7 +2513,7 @@ const STORE_PROBLEM = 'Recording not kept';
   await setFail(page, 'fixes', false);
   await page.waitForTimeout(300);
   await finishRecording(page);
-  await page.getByRole('heading', { name: 'Save Recording' }).waitFor();
+  await page.getByRole('heading', { name: 'Save recording' }).waitFor();
   const ROOM_WARNING = 'Your phone ran out of room for part of this recording.';
   check(
     'fix writes that failed are noted on the form in one line, with no Download',
@@ -2573,7 +2533,7 @@ const STORE_PROBLEM = 'Recording not kept';
   const refused = await stored(page);
   check(
     'a save the phone refuses stays on the form, says so, and is not marked saved',
-    (await page.getByRole('heading', { name: 'Save Recording' }).count()) === 1 &&
+    (await page.getByRole('heading', { name: 'Save recording' }).count()) === 1 &&
       (await toastSaying(page, STORE_PROBLEM).count()) > 0 &&
       refused.recordings[0]?.status === 'stopped',
     JSON.stringify(refused),
@@ -2588,15 +2548,16 @@ const STORE_PROBLEM = 'Recording not kept';
     (await page.getByText(ROOM_WARNING).count()) === 0,
   );
   await setFail(page, 'recordings', false);
-  await page.getByLabel('Description').fill('Crowded');
+  await describe(page, 'Crowded');
   // A tap and the form's own timeout landing together: one save, the first.
   await page.evaluate(() => {
-    const byText = (t) =>
-      [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === t);
-    byText('Save recordings').click();
-    byText('Save recordings').click();
+    const save = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent.trim() === 'Save recording',
+    );
+    save.click();
+    save.click();
   });
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor({ timeout: 5000 });
+  await savedHeading(page).waitFor({ timeout: 5000 });
   await page.waitForTimeout(300);
   const saved = await stored(page);
   check(
@@ -2695,8 +2656,7 @@ const ANIMATIONS = () => {
   );
 
   // Pause mid-morph: what the ghost covers takes the tap.
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await page.getByRole('button', { name: 'Stop without saving' }).click();
+  await discardRecording(page);
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   const isMorphing = await page.evaluate(() => !!document.querySelector('[data-start-morph]'));
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -2727,8 +2687,7 @@ const ANIMATIONS = () => {
   await page.waitForFunction(() => !document.querySelector('[data-start-morph]'), null, {
     timeout: 5000,
   });
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await page.getByRole('button', { name: 'Stop without saving' }).click();
+  await discardRecording(page);
 
   // Pause while the pill opens into the card: the copy of the card it shows is out of date, so
   // the morph ends there and then.
@@ -2765,9 +2724,7 @@ const ANIMATIONS = () => {
       (await page.getByRole('button', { name: 'Resume' }).count()) === 1,
     JSON.stringify(pausedWhileOpening),
   );
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await page.getByRole('button', { name: 'Stop without saving' }).click();
-  await page.getByRole('button', { name: 'Start Tracking' }).waitFor();
+  await discardRecording(page);
 
   // A start that fails (a second tab, which records nothing): the card never comes, the button does.
   const second = await context.newPage();
@@ -2795,8 +2752,7 @@ const ANIMATIONS = () => {
       )) === '1',
   );
   await second.close();
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  await page.getByRole('button', { name: 'Stop without saving' }).click();
+  await discardRecording(page);
 
   // Reduced motion: no ghost, the card only fades in, quickly.
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -2856,9 +2812,8 @@ const ANIMATIONS = () => {
   }
   await openHistory(second);
   await finishRecording(page);
-  await page.getByLabel('Description').fill('From the first tab');
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor();
+  await describe(page, 'From the first tab');
+  await saveRecording(page);
   await second
     .getByRole('heading', { level: 1, name: 'History' })
     .waitFor({ timeout: 5000 })
@@ -3117,44 +3072,10 @@ const REFUSING_WAKE = () => {
       () => false,
     ),
   );
-  // Over the top row: where the toast meets the recording's ✕, the toast is what a tap reaches.
-  await toastSettled(page);
-  const overTopRow = await page.evaluate(() => {
-    const toast = document.querySelector('[data-testid="toast"]');
-    const discard = document.querySelector('button[aria-label="Discard recording"]');
-    if (!toast || !discard) return { isOver: false, reason: 'missing' };
-    const box = discard.getBoundingClientRect();
-    const toastBox = toast.getBoundingClientRect();
-    const x = box.left + box.width / 2;
-    const y = box.top + box.height / 2;
-    const isUnderToast =
-      x >= toastBox.left && x <= toastBox.right && y >= toastBox.top && y <= toastBox.bottom;
-    return {
-      isOver: isUnderToast && toast.contains(document.elementFromPoint(x, y)),
-      discard: { x, y },
-      toast: { top: toastBox.top, bottom: toastBox.bottom },
-    };
-  });
-  check(
-    "  the toast sits over the top row: over the recording's ✕ while it shows",
-    overTopRow.isOver,
-    JSON.stringify(overTopRow),
-  );
-  // Closed with its own ✕, the recording's ✕ under it is there to press.
-  await asleep.getByRole('button', { name: 'Close' }).click();
+  // Paused, the lock is let go with the problem; recording again asks again, refused.
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await asleep.waitFor({ state: 'detached', timeout: 5000 });
-  await page.getByRole('button', { name: 'Discard recording' }).click({ timeout: 5000 });
-  const stopScreen = page.getByRole('alertdialog', { name: 'Stop and delete this ride?' });
-  check(
-    "  closed, the recording's ✕ under it is pressed and asks to stop",
-    await stopScreen.waitFor({ timeout: 5000 }).then(
-      () => true,
-      () => false,
-    ),
-  );
-  // ✕ paused it, so the lock was let go with the problem; Keep recording asks again, refused.
-  await stopScreen.getByRole('button', { name: 'Keep recording' }).click();
-  await stopScreen.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: 'Resume' }).click();
   await page.waitForFunction(() => window.__wakeAsks === 3);
   await page.evaluate(() => window.__answerWake());
   await asleep.waitFor({ timeout: 5000 });
@@ -3177,7 +3098,20 @@ const REFUSING_WAKE = () => {
   await page.context().close();
 }
 
-// ------------------ the locator refused: its note a toast, one with the recorder's, never stacked
+// ------------------ the locator refused: its note a toast, the recorder's over its own panel
+/** The switches of the recording in hand, as the phone keeps them. */
+const readModes = () =>
+  new Promise((resolve) => {
+    const open = indexedDB.open('para-contribute');
+    open.onerror = () => resolve(null);
+    open.onsuccess = () => {
+      const all = open.result.transaction('recordings').objectStore('recordings').getAll();
+      all.onsuccess = () => {
+        open.result.close();
+        resolve(all.result[0]?.modes ?? null);
+      };
+    };
+  });
 const REFUSING_LOCATION = () => {
   const refuse = (error) =>
     setTimeout(() => error?.({ code: 1, PERMISSION_DENIED: 1, message: 'User denied' }), 50);
@@ -3236,37 +3170,53 @@ const REFUSING_LOCATION = () => {
       () => false,
     ),
   );
-  // The recorder is refused too: one location problem, one toast, in the recorder's words.
+  // The recorder is refused too: it says so over its panel, where the ride is, in its own words;
+  // the locator's note, about the same thing, makes way.
   await page.getByRole('button', { name: 'Start Tracking' }).click();
-  const blocked = toastSaying(page, 'Location is blocked');
+  const blocked = page.getByRole('status').filter({ hasText: 'Location is blocked' });
+  const card = page.getByRole('group', { name: 'Recording so far' });
   check(
-    "  Start refused as well: the recorder's words take the one location toast",
-    await blocked.waitFor({ timeout: 5000 }).then(
+    "  Start refused as well: the recorder's words over its panel, No Location on it, and no toast beside them",
+    (await blocked.waitFor({ timeout: 5000 }).then(
       () => true,
       () => false,
-    ),
+    )) &&
+      (await card.innerText()).includes('No Location') &&
+      (await refused.waitFor({ state: 'detached', timeout: 5000 }).then(
+        () => true,
+        () => false,
+      )),
     await page
       .getByTestId('toast')
       .allInnerTexts()
       .then((texts) => texts.join(' | ')),
   );
-  await blocked.getByRole('button', { name: 'Close' }).click();
-  await blocked.waitFor({ state: 'detached', timeout: 5000 });
-  await page.waitForTimeout(1000);
+  // The switch stays: a switch made with no fix is kept at its time, so the ride that comes back
+  // is on the right mode from there.
+  await page.evaluate(() => window.__advance(90_000));
+  const switchedAt = await page.evaluate(() => Date.now());
+  await modeButton(page, 'Sakay').click();
+  await until(
+    () => page.evaluate(readModes),
+    (modes) => modes?.length === 2,
+    5000,
+  );
+  const modes = await page.evaluate(readModes);
   check(
-    "  closed, no second location toast waits behind it: the locator's note is not said twice",
-    (await page.getByTestId('toast').count()) === 0,
-    await page
-      .getByTestId('toast')
-      .allInnerTexts()
-      .then((texts) => texts.join(' | ')),
+    '  with no location, a switch to Sakay is still taken, kept at the time of its tap',
+    (await isOnMode(page, 'Sakay')) &&
+      modes?.length === 2 &&
+      modes[1].to === 'ride' &&
+      modes[1].time === switchedAt &&
+      (await card.innerText()).includes('Sakay'),
+    JSON.stringify({ modes, switchedAt }),
   );
   // Paused, the recorder is not locating: its closed problem no longer holds the one location
   // toast, and the locate button's own note is said at its tap.
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await tapRefused();
   check(
-    "  paused, a tap on the locate button says its own note, not held back by the recorder's closed one",
+    "  paused, a tap on the locate button says its own note, not held back by the recorder's",
     await refused.waitFor({ timeout: 5000 }).then(
       () => true,
       () => false,
@@ -3297,11 +3247,7 @@ const REFUSING_LOCATION = () => {
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   await page.getByRole('group', { name: 'Recording so far' }).waitFor();
   await ride(page, 0, 300);
-  check(
-    'Recording has ✕ where Back to the map was, and no way back of its own',
-    (await back.count()) === 0 &&
-      (await page.getByRole('button', { name: 'Discard recording' }).count()) === 1,
-  );
+  check('Recording has no way back of its own', (await back.count()) === 0);
   // Recording keeps the credits behind its own ⓘ, as Start does: no corner one beside it.
   const hasOwnCredits = async () =>
     (await creditsButton(page).isVisible()) &&
@@ -3414,9 +3360,8 @@ const REFUSING_LOCATION = () => {
     onForm.length === 0,
     onForm.join(' | '),
   );
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor();
-  await page.getByRole('button', { name: 'Start Tracking' }).waitFor();
+  await saveRecording(page);
+  await closeSavedCard(page);
   const afterSave = await mapControlsInTabOrder(page);
   check(
     'saved, it is straight back on Record, as Start is: no Back to the map, the map in reach again',
@@ -4054,26 +3999,10 @@ for (const [how, answer] of [
       (await leaves()) === 1,
   );
 
-  // A ride: ✕'s question takes Back as Keep recording, the safe answer.
   await page.getByRole('button', { name: 'Start Tracking' }).click();
   const recordingCard = page.getByRole('group', { name: 'Recording so far' });
   await recordingCard.waitFor({ timeout: 10000 });
   await ride(page, 0, 60);
-  await page.getByRole('button', { name: 'Discard recording' }).click();
-  const keep = page.getByRole('button', { name: 'Keep recording' });
-  await keep.waitFor({ timeout: 5000 });
-  await back();
-  check(
-    "✕'s question: Back is Keep recording, the ride going on, not discarded, focus back on ✕",
-    (await gone(keep)) &&
-      (await page.getByRole('button', { name: 'Pause', exact: true }).count()) === 1 &&
-      (await recordingCard.isVisible()) &&
-      (await page.evaluate(() => window.__watchers())) === 1 &&
-      (await page.evaluate(
-        () => document.activeElement?.getAttribute('aria-label') === 'Discard recording',
-      )) &&
-      (await leaves()) === 1,
-  );
 
   // A flagged stop's note card: Back cancels a note left as it was; a note typed into stays open.
   await page.getByRole('button', { name: 'Flag a stop' }).click();
@@ -4144,6 +4073,68 @@ for (const [how, answer] of [
   check(
     'mid-ride, nothing over Record: Back leaves the app, the ride still recording',
     (await leaves()) === 2 && (await recordingCard.isVisible()),
+    `${await leaves()} leave(s)`,
+  );
+
+  // Folded away, and paused: Back leaves the ride as it is too.
+  await foldButton(page).click();
+  await back();
+  check(
+    '  folded: Back leaves the app too, the pill still there',
+    (await leaves()) === 3 && (await foldButton(page).getAttribute('aria-expanded')) === 'false',
+    `${await leaves()} leave(s)`,
+  );
+  await foldButton(page).click();
+
+  // The Save form: Back closes the sheet on top, keeping what was typed, and never the form.
+  await finishRecording(page);
+  const form = page.getByRole('heading', { name: 'Save recording' });
+  await form.waitFor();
+  for (const [row, name, words] of [
+    [NAMES_ROW, 'Start and end', 'Tala'],
+    [/^What did you ride/, 'What did you ride?', null],
+    [/^Fare/, 'Fare', '15'],
+    [/^Description/, 'Description', 'Crowded'],
+  ]) {
+    const opener = page.getByRole('button', { name: row });
+    const sheet = page.getByRole('dialog', { name });
+    await opener.click();
+    await sheet.waitFor();
+    if (words !== null) await sheet.getByRole('textbox').first().fill(words);
+    await back();
+    check(
+      `the ${name} sheet: Back closes it${words === null ? '' : ', what was typed kept'}, the form still there, and does not leave`,
+      (await gone(sheet)) &&
+        (await form.isVisible()) &&
+        (words === null || (await opener.innerText()).includes(words)) &&
+        (await leaves()) === 3,
+      `${await opener.innerText()}, ${await leaves()} leave(s)`,
+    );
+  }
+  await page.getByRole('button', { name: /^Flagged stops/ }).click();
+  await notesHeading.waitFor({ timeout: 10000 });
+  await back();
+  check(
+    'the flagged stops over the form: Back closes them, the form still there, and does not leave',
+    (await gone(notesHeading)) && (await form.isVisible()) && (await leaves()) === 3,
+  );
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  const discardQuestion = page.getByRole('alertdialog', { name: 'Discard this recording?' });
+  await discardQuestion.waitFor();
+  await back();
+  check(
+    'Discard’s question: Back is Keep it, the form and its recording still there',
+    (await gone(discardQuestion)) && (await form.isVisible()) && (await leaves()) === 3,
+  );
+
+  // The Saved card: Back is Done.
+  await saveRecording(page);
+  await back();
+  check(
+    'the Saved card: Back closes it, on Start, and does not leave',
+    (await gone(savedHeading(page))) &&
+      (await page.getByRole('button', { name: 'Start Tracking' }).isVisible()) &&
+      (await leaves()) === 3,
     `${await leaves()} leave(s)`,
   );
 

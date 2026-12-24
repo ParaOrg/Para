@@ -16,6 +16,15 @@ import { chromium } from 'playwright';
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
 import { openHistoryThroughAccount } from './lib/open-history.mjs';
+import {
+  closeSavedCard,
+  finishRecording,
+  nameEnds,
+  payFare,
+  pickRide,
+  savedHeading,
+  saveRecording,
+} from './lib/save-form.mjs';
 
 const { check, tally } = harness();
 const SHOTS = process.env.PARA_SHOTS;
@@ -243,9 +252,9 @@ const deleteRecord = async (page) => {
   await deleteQuestion(page).getByRole('button', { name: 'Delete this record' }).click();
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
 };
-/** The open ride's Status row button: Tap to upload, or Tap retry upload. */
+/** The open ride's Status row button: Tap to upload, or Not uploaded. Try again. */
 const rideStatusButton = (page) =>
-  page.getByRole('button', { name: /^(Tap to upload|Tap retry upload), / });
+  page.getByRole('button', { name: /^(Tap to upload|Not uploaded\. Try again), / });
 /** Waits for the card named `name` whose status line, the one under its date, matches `pattern`. */
 const waitForStatus = async (page, name, pattern) => {
   await openHistory(page);
@@ -273,7 +282,7 @@ const isReceived = async (fake, startName, ms = 15000) => {
 const NO_SIGNAL = /^Waiting for signal$/;
 /** A true failure's status line, which is its retry button. */
 const retryButton = (page, name) =>
-  row(page, name).getByRole('button', { name: /^Tap retry upload, / });
+  row(page, name).getByRole('button', { name: /^Not uploaded\. Try again, / });
 
 // ------------------------------------------------- record, save, uploaded
 {
@@ -287,18 +296,42 @@ const retryButton = (page, name) =>
     );
   }
   await page.getByRole('button', { name: 'Flag a stop' }).click();
-  await page.getByRole('button', { name: 'Pause', exact: true }).click();
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await page.getByLabel('Start point name').fill('SM Fairview');
-  await page.getByRole('button', { name: 'Save recording' }).click();
-  const recorded = page.getByTestId('toast').filter({ hasText: 'Route recorded' });
-  await recorded.waitFor();
+  await finishRecording(page);
+  await nameEnds(page, { start: 'SM Fairview' });
+  fake.next.save = 'hold';
+  await saveRecording(page);
+  const card = page.getByRole('region', { name: 'Saved' });
+  const cardStatus = card.locator('[aria-live]');
   check(
-    'saved, the page is back on Record and its toast says the route is on its way to Para',
-    (await recorded.innerText()).includes('Thanks! It’s on its way to Para.') &&
-      (await page.getByRole('button', { name: 'Start Tracking' }).count()) === 1,
-    await recorded.innerText(),
+    'saved, the Saved card says the recording goes to Para by itself, with no toast',
+    (await card.innerText()).includes('Thank you! It goes to Para by itself.') &&
+      (await page.getByTestId('toast').count()) === 0,
+    await card.innerText(),
   );
+  check(
+    '  and shows it on its way',
+    await cardStatus
+      .filter({ hasText: /^Sending…$/ })
+      .waitFor({ timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      ),
+    await cardStatus.innerText(),
+  );
+  fake.release();
+  check(
+    '  then Uploaded, on the same card',
+    await cardStatus
+      .filter({ hasText: UPLOADED })
+      .waitFor({ timeout: 15000 })
+      .then(
+        () => true,
+        () => false,
+      ),
+    await cardStatus.innerText(),
+  );
+  await closeSavedCard(page);
   await isReceived(fake, 'SM Fairview');
   const [stored] = [...fake.rows.values()];
   check(
@@ -447,7 +480,7 @@ const retryButton = (page, name) =>
     savedRide('aaaaaaaa-0000-4000-8000-000000000004', T0, { name: 'Refused ride' }),
   ]);
   await page.reload({ waitUntil: 'load' });
-  await waitForStatus(page, 'Refused ride', /^Tap retry upload$/);
+  await waitForStatus(page, 'Refused ride', /^Not uploaded\. Try again$/);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await page.waitForTimeout(500);
   check(
@@ -483,7 +516,7 @@ const retryButton = (page, name) =>
   fake.next.save = 'bad_points';
   await seed(page, [savedRide(id, T0, { name: 'Own screen ride' })]);
   await page.reload({ waitUntil: 'load' });
-  await waitForStatus(page, 'Own screen ride', /^Tap retry upload$/);
+  await waitForStatus(page, 'Own screen ride', /^Not uploaded\. Try again$/);
   await openRide(page, 'Own screen ride');
   const hashOf = () => page.evaluate(() => location.hash);
   check('a ride opens at #ride/ and its id', (await hashOf()) === `#ride/${id}`);
@@ -495,12 +528,12 @@ const retryButton = (page, name) =>
   await page.goBack();
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor();
   check('  Back returns to History', (await hashOf()) === '#history');
-  await waitForStatus(page, 'Own screen ride', /^Tap retry upload$/);
+  await waitForStatus(page, 'Own screen ride', /^Not uploaded\. Try again$/);
   await openRide(page, 'Own screen ride');
   await raiseSheet(page);
-  const retry = page.getByRole('button', { name: /^Tap retry upload, / });
+  const retry = page.getByRole('button', { name: /^Not uploaded\. Try again, / });
   check(
-    "  its ride's sheet reads Tap retry upload on the Status row, a button",
+    "  its ride's sheet reads Not uploaded. Try again on the Status row, a button",
     (await retry.count()) === 1,
   );
   const sendsBefore = fake.saveRequests;
@@ -508,7 +541,7 @@ const retryButton = (page, name) =>
   await page.getByRole('button', { name: 'Close' }).click();
   await waitForStatus(page, 'Own screen ride', UPLOADED);
   check(
-    '  Tap retry upload sends it',
+    '  Not uploaded. Try again sends it',
     fake.rows.size === 1 && fake.saveRequests === sendsBefore + 1,
   );
 }
@@ -524,31 +557,39 @@ const retryButton = (page, name) =>
       [T0 + s * 1000, 14.7 + (s * 8) / 111_320],
     );
   }
-  await page.getByRole('button', { name: 'Pause', exact: true }).click();
-  await page.getByRole('button', { name: 'Finish', exact: true }).click();
-  await page.getByLabel('Start point name').fill('Refused on save');
+  await finishRecording(page);
+  await nameEnds(page, { start: 'Refused on save' });
   await page.getByRole('button', { name: 'Save recording' }).click();
-  const recorded = page.getByTestId('toast').filter({ hasText: 'Route recorded' });
-  await recorded.waitFor();
-  // The refusal comes a moment after the save: it waits its turn behind "Route recorded".
-  const failed = page.getByTestId('toast').filter({ hasText: 'Upload didn’t go through' });
+  // The refusal comes a moment after the save: the same card says so, and offers the retry.
+  const card = page.getByRole('region', { name: 'Not uploaded yet' });
   check(
-    'a just-saved route refused by Para: back on Record, "Upload didn’t go through" in its own words',
-    await failed.waitFor({ timeout: 15000 }).then(
+    'a just-saved recording refused by Para: its card says it is not uploaded yet, in the refusal’s plain words',
+    (await card.waitFor({ timeout: 15000 }).then(
       () => true,
       () => false,
-    ),
-    await page
-      .getByTestId('toast')
-      .allInnerTexts()
-      .then((texts) => texts.join(' | ')),
+    )) && (await card.innerText()).includes("Para's checks refused this recording."),
+    (await card.count()) ? await card.innerText() : 'no card',
   );
   check(
-    '  a problem, read at once, with the refusal’s plain words',
-    (await failed.getAttribute('data-kind')) === 'problem' &&
-      (await failed.innerText()).includes("Para's checks refused this recording.") &&
-      (await page.getByRole('alert').filter({ hasText: 'Upload didn’t go through' }).count()) === 1,
-    await failed.innerText(),
+    '  said there, not as a toast, with Try again beside Later',
+    (await page.getByTestId('toast').count()) === 0 &&
+      (await card.getByRole('button', { name: 'Try again', exact: true }).count()) === 1 &&
+      (await card.getByRole('button', { name: 'Later' }).count()) === 1,
+  );
+  await shot(page, 'saved-refused');
+  const sendsBefore = fake.saveRequests;
+  await card.getByRole('button', { name: 'Try again', exact: true }).click();
+  check(
+    '  Try again sends it, once, and the card is Saved again',
+    (await savedHeading(page)
+      .waitFor({ timeout: 15000 })
+      .then(
+        () => true,
+        () => false,
+      )) &&
+      (await isReceived(fake, 'Refused on save')) &&
+      fake.saveRequests === sendsBefore + 1,
+    `${fake.saveRequests - sendsBefore} send(s)`,
   );
   check('  no page errors', errors.length === 0, errors.join(' | '));
   await page.context().close();
@@ -911,28 +952,29 @@ const retryButton = (page, name) =>
         [T0 + 3_600_000 * (before + 1) + s * 1000, 14.7 + (s * 8) / 111_320],
       );
     }
-    await page.getByRole('button', { name: 'Pause', exact: true }).click();
-    await page.getByRole('button', { name: 'Finish', exact: true }).click();
-    await page.getByLabel('Start point name').fill(`On a ${kind}`);
-    await page.getByRole('button', { name: 'What did you ride?' }).click();
-    await page.getByRole('radio', { name: label }).click();
-    if (fareText) await page.getByLabel('Fare').fill(fareText);
-    await page.getByRole('button', { name: 'Save recording' }).click();
+    await finishRecording(page);
+    await nameEnds(page, { start: `On a ${kind}` });
+    await pickRide(page, label);
     if (fareText === '2500') {
-      // A fare out of range is not saved: the form stays, says what it takes, and the field is
-      // put right (here, emptied) before the ride goes.
-      await page.getByText('Enter an amount from ₱0 to ₱2,000').waitFor();
+      // A fare out of range is said on its sheet; the sheet left as it is, nothing is kept, so
+      // the save below is not held up by it and sends no fare.
+      const sheet = page.getByRole('dialog', { name: 'Fare' });
+      await page.getByRole('button', { name: /^Fare/ }).click();
+      await sheet.getByLabel('What you paid, in pesos').fill(fareText);
+      await sheet.getByRole('button', { name: 'Done' }).click();
+      await sheet.getByText('Enter an amount from ₱0 to ₱2,000').waitFor();
       check(
-        '  a fare over ₱2,000 keeps the form open with the field in error, focus on it, nothing sent',
-        (await page.getByRole('heading', { name: 'Save Recording' }).count()) === 1 &&
-          (await page.evaluate(() => document.activeElement?.getAttribute('inputmode'))) ===
-            'decimal' &&
-          fake.rows.size === before,
+        '  a fare over ₱2,000 keeps its sheet open with the field in error, focus on it, nothing sent',
+        (await page.evaluate(() => document.activeElement?.getAttribute('inputmode'))) ===
+          'decimal' && fake.rows.size === before,
       );
-      await page.getByLabel('Fare').fill('');
-      await page.getByRole('button', { name: 'Save recording' }).click();
+      await page.keyboard.press('Escape');
+      await sheet.waitFor({ state: 'detached' });
+    } else if (fareText) {
+      await payFare(page, fareText);
     }
-    await page.getByTestId('toast').filter({ hasText: 'Route recorded' }).waitFor();
+    await saveRecording(page);
+    await closeSavedCard(page);
     const isUploaded = await isReceived(fake, `On a ${kind}`);
     const stored = [...fake.rows.values()].find(
       (row) => row.recording.start_name === `On a ${kind}`,
@@ -946,6 +988,74 @@ const retryButton = (page, name) =>
     );
   }
   check('  no page errors', errors.length === 0, errors.join(' | '));
+}
+
+// -------- a ride left open by the version before: opened, saved and uploaded by this one
+for (const [version, status] of [
+  [1, 'recording'],
+  [2, 'recording'],
+  [2, 'stopped'],
+]) {
+  const { page, fake, errors } = await phone();
+  const id = `aaaaaaaa-0000-4000-8000-0000000001${version}${status === 'stopped' ? 1 : 0}`;
+  const name = `Version ${version} ${status}`;
+  const { recording, fixes } = savedRide(id, T0);
+  await seed(page, [
+    {
+      recording: {
+        ...recording,
+        version,
+        status,
+        stoppedAt: status === 'stopped' ? recording.stoppedAt : null,
+        savedAt: null,
+        startPointName: '',
+        endPointName: '',
+        rideKind: null,
+        marks: [{ time: T0 + 5000 }, { time: T0 + 15_000, note: 'Waiting shed' }],
+        // Version 1 had no Lakad and Sakay: a ride kept as 1 is all ride.
+        ...(version === 1
+          ? {}
+          : {
+              modes: [
+                { time: T0, to: 'walk' },
+                { time: T0 + 10_000, to: 'ride' },
+              ],
+            }),
+      },
+      fixes,
+    },
+  ]);
+  await page.reload({ waitUntil: 'load' });
+  // Left recording it is asked about; stopped on the Save form, it comes back paused.
+  const unfinished = page.getByRole('heading', { name: 'A recording was left open' });
+  await unfinished.or(page.getByRole('button', { name: 'Finish', exact: true })).waitFor();
+  if (await unfinished.count()) {
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  }
+  await finishRecording(page);
+  const stops = page.getByRole('button', { name: /^Flagged stops/ });
+  await stops.waitFor();
+  check(
+    `a version ${version} ride left ${status} opens on the Save form with its two flagged stops`,
+    /2/.test(await stops.innerText()),
+    await stops.innerText(),
+  );
+  await nameEnds(page, { start: name });
+  await saveRecording(page);
+  const isUploaded = await isReceived(fake, name);
+  const sent = [...fake.rows.values()][0]?.recording;
+  const modes = (sent?.events ?? []).filter((event) => event.kind === 'mode');
+  check(
+    '  saved, it uploads whole: every point, its flags and note, and the modes it was on',
+    isUploaded &&
+      sent.point_count === fixes.length &&
+      sent.events.filter((event) => event.kind === 'mark').length === 2 &&
+      JSON.stringify(sent.events).includes('Waiting shed') &&
+      modes.map((event) => event.to).join() === (version === 1 ? '' : 'walk,ride'),
+    JSON.stringify(sent?.events),
+  );
+  check('  no page errors', errors.length === 0, errors.join(' | '));
+  await page.context().close();
 }
 
 await browser.close();
