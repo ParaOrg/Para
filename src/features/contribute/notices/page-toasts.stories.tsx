@@ -3,14 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import type { MapNoteGiven } from './map-note';
 import { PageToasts } from './page-toasts';
-import {
-  LOCATION_BLOCKED_PROBLEM,
-  LOCATION_OFF_PROBLEM,
-  OTHER_TAB_PROBLEM,
-  POSITION_TIMEOUT_PROBLEM,
-  POSITION_UNAVAILABLE_PROBLEM,
-  STORAGE_PROBLEM,
-} from './recorder-problems';
+import { OTHER_TAB_PROBLEM, STORAGE_PROBLEM } from './recorder-problems';
 import type { RouteRecordedGiven } from './route-recorded';
 import { uploadFailedProblem } from './upload-failed-problem';
 import type { UploadStatus } from '../uploads/upload-state';
@@ -39,25 +32,6 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-/** Location off for the app: the location arrow, in Content/error. */
-export const LocationOff: Story = {
-  args: { problem: LOCATION_OFF_PROBLEM },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId('toast')).toHaveTextContent('Location is off for Para');
-    await expect(canvas.getByRole('alert')).toHaveTextContent(/^Location is off for Para\. /);
-  },
-};
-
-/** The browser blocks location for the page. */
-export const LocationBlocked: Story = { args: { problem: LOCATION_BLOCKED_PROBLEM } };
-
-/** The phone cannot work out where it is. */
-export const PositionUnavailable: Story = { args: { problem: POSITION_UNAVAILABLE_PROBLEM } };
-
-/** Finding the position took too long. */
-export const PositionTimeout: Story = { args: { problem: POSITION_TIMEOUT_PROBLEM } };
 
 /** The phone could not keep the recording: the warning circle. */
 export const StorageNotKept: Story = { args: { problem: STORAGE_PROBLEM } };
@@ -119,21 +93,6 @@ export const LocatorLocationOffInTheApp: Story = {
   },
 };
 
-/** The recorder and the locator both say location is wrong: one toast, the recorder's. */
-export const RecorderAndLocator: Story = {
-  args: { problem: LOCATION_BLOCKED_PROBLEM, mapNote: LOCATOR_NOTE },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByTestId('toast')).toHaveTextContent('Location is blocked');
-    // Closed, no second location toast waits behind it.
-    await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(canvas.queryByTestId('toast')).toBeNull());
-    // Long enough for a waiting toast to have come in after the closed one's exit.
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    await expect(canvas.queryByTestId('toast')).toBeNull();
-  },
-};
-
 /** A stop's card or Stops notes could not be fetched: it closed, and this stays until ✕. */
 export const StopNotesFailed: Story = {
   args: { stopNotesFailures: 1 },
@@ -150,7 +109,7 @@ export const StopNotesFailed: Story = {
 
 /** Two at once: one at a time, the recorder's first, the screen's after it is closed. */
 export const TwoAtOnce: Story = {
-  args: { problem: POSITION_UNAVAILABLE_PROBLEM, isScreenFreeToSleep: true },
+  args: { problem: STORAGE_PROBLEM, isScreenFreeToSleep: true },
 };
 
 /** A stop's note saved from its card: "Note successfully added", the compact info toast. */

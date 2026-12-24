@@ -90,7 +90,7 @@ export function pageScreens(state: PageScreensState): PageScreens {
   };
 }
 
-/** What is drawn over the screens: the tutorial, the map's credits and ✕'s question. */
+/** What is drawn over the screens: the tutorial, the map's credits and a stop's notes. */
 export interface PageOverlays {
   /** The recording's time and distance are here: the recording screens wait for them. */
   hasFigures: boolean;
@@ -100,7 +100,7 @@ export interface PageOverlays {
   isCreditsOpen: boolean;
   /** Closed and sliding down: still drawn, the page under it live again. */
   isCreditsLeaving: boolean;
-  isStopShown: boolean;
+  isStopNotesOpen: boolean;
 }
 
 export interface PageLayout extends PageScreens {
@@ -113,7 +113,7 @@ export interface PageLayout extends PageScreens {
   isMapCovered: boolean;
   /** Start and the toolbar: inert under the credits and the tutorial, as the map is. */
   isStartOutOfReach: boolean;
-  /** The recording screen: inert under the credits and ✕'s question. */
+  /** The recording screen: inert under the credits and a stop's notes. */
   isRecordingOutOfReach: boolean;
   /** The tab the page's one toolbar marks, or null when it is not drawn. */
   toolbarTab: ScreenTab | null;
@@ -143,10 +143,10 @@ export function pageLayout(screens: PageScreens, overlays: PageOverlays): PageLa
       screens.isPermissionsShown ||
       isCreditsShown ||
       overlays.isTutorialOpen ||
-      overlays.isStopShown ||
+      overlays.isStopNotesOpen ||
       screens.isFormShown,
     isStartOutOfReach: isCreditsShown || overlays.isTutorialOpen,
-    isRecordingOutOfReach: isCreditsShown || overlays.isStopShown,
+    isRecordingOutOfReach: isCreditsShown || overlays.isStopNotesOpen,
     toolbarTab,
   };
 }

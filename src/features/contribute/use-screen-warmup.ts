@@ -10,7 +10,6 @@ import {
   loadStopNotePill,
   loadStopNotesButton,
   loadStopNotesView,
-  loadStopRecordingScreen,
   loadUnfinishedScreen,
 } from './lazy-screens';
 import type { Phase } from './recorder/recording-state';
@@ -37,7 +36,6 @@ export function useScreenWarmup(phase: Phase, fetchStartMorph: () => Promise<voi
     Promise.all([
       loadRecordingScreen(),
       loadUnfinishedScreen(),
-      loadStopRecordingScreen(),
       loadFlagStopButton(),
       loadStopNotePill(),
       loadStopNotesButton(),

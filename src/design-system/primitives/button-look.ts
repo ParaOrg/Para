@@ -7,7 +7,7 @@
 
 export type Size = 'large' | 'base' | 'small';
 
-/** The sizes every voice but Secondary has: Large is drawn for Secondary alone. */
+/** The sizes of the voices with no Large: it is drawn for Secondary and Primary alone. */
 type BaseOrSmall = Exclude<Size, 'large'>;
 
 /**
@@ -16,12 +16,13 @@ type BaseOrSmall = Exclude<Size, 'large'>;
  * Pressed and Disabled: 3742:1196, for the timeline's "Set as start",
  * 4147:11947); Primary Small is Primary's fills and shadows at Small's sizes.
  * `size="small"` on error is a compile error until it is designed. Large is
- * Secondary's alone, the commuter map's floating pills (Vice Versa, 4885:42130).
+ * Secondary's, the commuter map's floating pills (Vice Versa, 4885:42130), and
+ * Primary's beside it on the contributor's recording card (Resume, 5448:5775).
  */
 export type VariantAndSize =
   | { variant: 'special'; size?: BaseOrSmall; fill?: never; tone?: never }
   | { variant: 'secondary'; size?: Size; fill?: never; tone?: never }
-  | { variant: 'primary'; size?: BaseOrSmall; fill?: 'brand'; tone?: never }
+  | { variant: 'primary'; size?: Size; fill?: 'brand'; tone?: never }
   // A card's fill only as the design draws it, Primary Small and enabled
   // (4147:11947): its Base and its Disabled are compile errors until they are
   // designed.

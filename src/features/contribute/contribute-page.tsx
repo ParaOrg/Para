@@ -15,7 +15,6 @@ import {
   RecordingScreen,
   SaveForm,
   StopNotePill,
-  StopRecordingScreen,
   TrackRoutesOffer,
   Tutorial,
   UnfinishedScreen,
@@ -37,7 +36,6 @@ import { pageLayout, pageScreens } from './page-layout';
 import { accountChunk, historyChunk, warmScreen } from './screen-loaders';
 import { ReadyScreen } from './screens/ready-screen';
 import { ScreenUnavailable } from './screens/screen-unavailable';
-import { useStopQuestion } from './screens/use-stop-question';
 import { useStopNotes } from './stop-notes/use-stop-notes';
 import { putThumbnail } from './storage/recording-store';
 import { BottomToolbar } from './toolbar/bottom-toolbar';
@@ -135,14 +133,13 @@ export function ContributePage({ locator }: ContributePageProps) {
   });
   const tutorial = useTutorialEntry(screens.isReadyClear);
   const credits = useCreditsSheet();
-  const stopQuestion = useStopQuestion(recording);
   const layout = pageLayout(screens, {
     hasFigures: figures !== null,
     isTutorialOpen: tutorial.isOpen,
     tutorialDemo: tutorial.demo,
     isCreditsOpen: credits.isOpen,
     isCreditsLeaving: credits.isLeaving,
-    isStopShown: stopQuestion.isShown || stopNotes.view !== null,
+    isStopNotesOpen: stopNotes.view !== null,
   });
   // The ride whose screen shows: the map draws an overview of its whole trail and frames it, from
   // its fixes when this phone keeps it, else from the line Para keeps of the upload.
@@ -208,11 +205,10 @@ export function ContributePage({ locator }: ContributePageProps) {
   const closeHistory = () =>
     hasAccount ? history.closeTo(SCREENS.profile.hash) : openRecordFromHistory();
 
-  // The phone's Back closes what shows on top, as its own control does (use-back-layer.ts): ✕'s
-  // question with Keep recording, the tutorial with its close, a ride back to History, History
+  // The phone's Back closes what shows on top, as its own control does (use-back-layer.ts): the
+  // tutorial with its close, a ride back to History, History
   // back to Account (closeHistory), Account back to Record. With nothing over Record, it leaves.
   useAndroidBack();
-  useBackLayer(stopQuestion.isShown, stopQuestion.keep);
   useBackLayer(tutorial.isOfferShown, tutorial.closeOffer);
   useBackLayer(tutorial.isShown, tutorial.close);
   useBackLayer(ride.rideId !== null, () => ride.closeTo(SCREENS.history.hash));
@@ -414,6 +410,7 @@ export function ContributePage({ locator }: ContributePageProps) {
               <div inert={layout.isCreditsShown} className="contents">
                 <UnfinishedScreen
                   figures={figures}
+                  mode={recording.mode}
                   onResume={recording.resume}
                   onStop={recording.stopAtLastFix}
                   onOpenCredits={credits.open}
@@ -434,10 +431,12 @@ export function ContributePage({ locator }: ContributePageProps) {
                   onResume={recording.resume}
                   onModeSwitch={recording.switchMode}
                   onFinish={recording.openSave}
-                  onAskToStop={stopQuestion.ask}
-                  discardButtonRef={stopQuestion.discardButtonRef}
-                  isCardFolded={isCardFolded}
-                  onCardFoldedChange={(isFolded) =>
+                  isLimitNear={recording.limitStage === 'near'}
+                  locationProblem={recording.locationProblem}
+                  isSakayAsked={recording.isSakayAsked}
+                  onStayOnLakad={recording.dismissSakayAsk}
+                  isFolded={isCardFolded}
+                  onFoldedChange={(isFolded) =>
                     setFoldedRecordingId(isFolded ? (recording.current?.id ?? null) : null)
                   }
                   onOpenCredits={credits.open}
@@ -453,15 +452,6 @@ export function ContributePage({ locator }: ContributePageProps) {
                   }
                 />
               </div>
-            </Suspense>
-          )}
-          {stopQuestion.isShown && figures && (
-            <Suspense fallback={null}>
-              <StopRecordingScreen
-                figures={figures}
-                onKeep={stopQuestion.keep}
-                onStop={stopQuestion.stopWithoutSaving}
-              />
             </Suspense>
           )}
           {stopNotes.view && (

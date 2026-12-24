@@ -65,12 +65,11 @@ export function PageToasts({
   routeRecorded,
   uploadProblem,
 }: PageToastsProps) {
-  // The recorder and the locator both say what is wrong with location, under one id: one toast.
-  // The recorder's, when both have one, as it knows more; either going leaves the other's.
-  const noteProblem: PageProblem | null =
-    mapNote && mapNote.note.id !== problem?.id
-      ? { ...mapNote.note, icon: 'location', timesAsked: mapNote.timesGiven }
-      : null;
+  const noteProblem: PageProblem | null = mapNote && {
+    ...mapNote.note,
+    icon: 'location',
+    timesAsked: mapNote.timesGiven,
+  };
   const problems = [
     problem,
     noteProblem,

@@ -189,6 +189,7 @@ export function useRecording(consentVersion: number): RecordingState {
     saved,
     isWakeRefused,
     problem: problems.problem,
+    locationProblem: problems.locationProblem,
     announcement,
     start,
     stop,

@@ -26,7 +26,7 @@ const NOTHING_OVER = {
   tutorialDemo: null,
   isCreditsOpen: false,
   isCreditsLeaving: false,
-  isStopShown: false,
+  isStopNotesOpen: false,
 };
 
 function layoutOf(state, overlays = {}) {
@@ -175,8 +175,8 @@ test('a recording left open (unfinished) leaves the map uncovered, with the ⓘ'
   assert.equal(layout.isMapCovered, false);
 });
 
-test("✕'s question covers the map and puts the recording screen out of reach", () => {
-  const layout = layoutOf({ phase: 'paused' }, { hasFigures: true, isStopShown: true });
+test("a stop's note card or Stops notes covers the map and puts the recording screen out of reach", () => {
+  const layout = layoutOf({ phase: 'paused' }, { hasFigures: true, isStopNotesOpen: true });
   assert.equal(layout.isMapCovered, true);
   assert.equal(layout.isRecordingOutOfReach, true);
   assert.equal(layout.isStartOutOfReach, false);

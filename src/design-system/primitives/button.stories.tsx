@@ -125,6 +125,8 @@ export const SpecialSmall: Story = { args: { variant: 'special', size: 'small' }
 
 export const SecondarySmall: Story = { args: { variant: 'secondary', size: 'small' } };
 
+export const PrimaryLarge: Story = { args: { variant: 'primary', size: 'large' } };
+
 /**
  * Primary at Small's sizes (3742:1196); the timeline's "Set as start" wears it
  * on cards (PrimarySmallOnCards).

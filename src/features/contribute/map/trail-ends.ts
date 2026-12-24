@@ -1,4 +1,4 @@
-import type { MapLibreMap, StyleImageInterface } from 'maplibre-gl';
+import type { MapLibreMap } from 'maplibre-gl';
 
 import { MAP_COLOURS, MAP_PAINT } from '@/design-system/foundation/map-colours';
 import type { LngLat } from '@/shared/utils/geo';
@@ -82,7 +82,7 @@ export interface TrailEnds {
 }
 
 /** The ends as points of the trail's source, each naming its pin. */
-export function endPoints({ startAt, endAt }: TrailEnds): Array<{ at: LngLat; image: string }> {
+export function endPoints({ startAt, endAt }: TrailEnds): { at: LngLat; image: string }[] {
   return [
     ...(startAt ? [{ at: startAt, image: START_IMAGE }] : []),
     ...(endAt ? [{ at: endAt, image: END_IMAGE }] : []),

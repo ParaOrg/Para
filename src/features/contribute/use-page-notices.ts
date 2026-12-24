@@ -11,7 +11,7 @@ import type { Uploads } from './uploads/use-uploads';
 
 type NoticesRecording = Pick<
   RecordingState,
-  'phase' | 'problem' | 'isWakeRefused' | 'lastSaved' | 'markPlace'
+  'phase' | 'problem' | 'locationProblem' | 'isWakeRefused' | 'lastSaved' | 'markPlace'
 >;
 
 interface PageNoticesInput {
@@ -102,7 +102,8 @@ export function usePageNotices({
     toasts: {
       problem: recording.problem,
       isScreenFreeToSleep,
-      mapNote,
+      // The recording screen says it over its card: a toast would say it twice.
+      mapNote: recording.locationProblem ? null : mapNote,
       notesAdded,
       stopNotesFailures,
       routeRecorded,

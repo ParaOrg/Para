@@ -73,9 +73,6 @@ export const PageToasts = lazy(() =>
 // afresh.
 export const loadRecordingScreen = retryingImport(() => import('./screens/recording-screen'));
 export const loadUnfinishedScreen = retryingImport(() => import('./screens/unfinished-screen'));
-export const loadStopRecordingScreen = retryingImport(
-  () => import('./screens/stop-recording-screen'),
-);
 export const loadFlagStopButton = retryingImport(() => import('./screens/flag-stop-button'));
 export const loadSaveForm = retryingImport(() => import('./screens/save-form'));
 // The stops' notes, fetched ahead with the recording screens: the pill, the Stops notes button,
@@ -103,9 +100,6 @@ export const StopNotePill = lazy<ComponentType<StopNotePillProps>>(() =>
 );
 export const StopNotesButton = lazy<ComponentType<StopNotesButtonProps>>(() =>
   loadStopNotesButton().then((module) => ({ default: module.StopNotesButton }), withoutMapButton),
-);
-export const StopRecordingScreen = lazy(() =>
-  loadStopRecordingScreen().then((module) => ({ default: module.StopRecordingScreen })),
 );
 export const FlagStopButton = lazy<ComponentType<FlagStopButtonProps>>(() =>
   loadFlagStopButton().then((module) => ({ default: module.FlagStopButton }), withoutMapButton),
