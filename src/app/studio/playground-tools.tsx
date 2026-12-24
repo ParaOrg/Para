@@ -41,8 +41,10 @@ interface PlaygroundToolsProps {
   isChoosing: boolean;
   isNewMenuOpen: boolean;
   onNewMenuOpenChange: (isOpen: boolean) => void;
-  /** Done on the toolbar; absent while the route's form stands beside the map, whose Save is Done. */
-  onDone?: () => void;
+  /** The drawing's form stands beside the map. */
+  isBeside: boolean;
+  /** Done on the strip, where there is no form beside the map yet: it opens the form. */
+  onDone: () => void;
 }
 
 /**
@@ -64,6 +66,7 @@ export function PlaygroundTools({
   isChoosing,
   isNewMenuOpen,
   onNewMenuOpenChange,
+  isBeside,
   onDone,
   onOpenDraft,
 }: PlaygroundToolsProps) {
@@ -101,7 +104,8 @@ export function PlaygroundTools({
       {draw.drawing ? (
         <DrawToolbar
           draw={draw}
-          onDone={onDone}
+          onDone={isBeside ? (draw.area ? undefined : draw.finish) : onDone}
+          isBeside={isBeside}
           keys={isPlayground && !isCovered && !isSaving && !isAccountDialogOpen}
           ends={extendEnds}
         />

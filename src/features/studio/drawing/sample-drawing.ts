@@ -45,6 +45,8 @@ export function sampleDrawing(state: Partial<Drawing> = {}): Drawing {
     setFreehand: fn(),
     moving: false,
     setMoving: fn(),
+    finish: fn(),
+    finishedCount: 0,
     target: { routeId: null, directionId: null },
     area: null,
     borrow: null,

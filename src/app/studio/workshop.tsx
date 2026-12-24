@@ -212,9 +212,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
     else setIsSaving(true);
   };
 
-  // On a computer, a signed-in editor's sidebar stands beside the map the whole
-  // time a route or a hotspot is drawn, and its saves are Done. Not while Extend
-  // is still choosing where to leave a line: there is no line yet.
+  // On a computer, a signed-in editor's sidebar stands beside the map the whole time a route or a
+  // hotspot is drawn. Not while Extend is still choosing where to leave a line: there is none yet.
   const isBeside = isWideScreen && isPlayground && isSignedIn && draw.drawing && !draw.picking;
 
   // While a save sheet or an account dialog is open over the map, nothing behind it, the bar's
@@ -371,7 +370,8 @@ export function Workshop({ session, recovery }: WorkshopProps) {
                 isChoosing={cards.choosing}
                 isNewMenuOpen={isNewMenuOpen}
                 onNewMenuOpenChange={setIsNewMenuOpen}
-                onDone={isBeside ? undefined : onDone}
+                isBeside={isBeside}
+                onDone={onDone}
               />
               <DrawingEndFlags map={map} draw={draw} starts={starts} target={target} />
             </div>

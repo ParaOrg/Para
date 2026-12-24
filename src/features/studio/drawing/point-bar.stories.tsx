@@ -3,7 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import type { LngLat } from '@/shared/utils/geo';
 
-import { FollowChip, PointBar, PutBack } from './point-bar';
+import { PointBar } from './point-bar';
 import { SAMPLE_POINTS, routedStretch, sampleDrawing, straightStretch } from './sample-drawing';
 import type { Drawing } from './use-drawing';
 
@@ -161,49 +161,6 @@ export const LongRoute: Story = {
         (i % 2 ? straightStretch : routedStretch)([121 + i / 1000, 14.74], [121 + i / 1000, 14.74]),
       ),
     }),
-  },
-};
-
-/** For a few seconds after Delete: the point back where it was. */
-export const PutBackAfterDelete: Story = {
-  args: { draw: drawing({ canPutBack: true }) },
-  render: (args) => <PutBack {...args} />,
-  play: async ({ canvasElement, args }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText('Point deleted')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Put back' }));
-    await expect(args.draw.putBack).toHaveBeenCalledOnce();
-  },
-};
-
-/** After a Delete of three points: all three back, in one Put back. */
-export const PutBackSeveral: Story = {
-  args: { draw: drawing({ canPutBack: true, deletedCount: 3 }) },
-  render: (args) => <PutBack {...args} />,
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('3 points deleted')).toBeVisible();
-  },
-};
-
-/** The same, for a hotspot's corner. */
-export const PutBackCorner: Story = {
-  args: {
-    draw: drawing({ canPutBack: true, area: { kind: 'terminal', hotspotId: null } }),
-  },
-  render: (args) => <PutBack {...args} />,
-};
-
-/** A finger tap landed on a saved line: the offer to follow it to its end. */
-export const FollowOffer: Story = {
-  args: {
-    draw: drawing({
-      followOffer: { ids: ['sample-out'], at: points[3], point: points[3] },
-    }),
-  },
-  render: (args) => <FollowChip {...args} />,
-  play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByTestId('follow-chip'));
-    await expect(args.draw.takeFollowOffer).toHaveBeenCalledOnce();
   },
 };
 

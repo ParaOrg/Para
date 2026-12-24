@@ -21,7 +21,7 @@ interface UseDrawKeysOptions {
  * between Snap and Draw (a route's only); Escape deselects every point,
  * hiding the handles and closing the bar; Delete or Backspace is the point
  * bar's Delete, of every point selected; both with Shift held too, as a Shift+click
- * leaves it. Plain Enter is no shortcut: it stays a focused button's. A key
+ * leaves it. Plain Enter is no shortcut: it stays a focused button's, once a press. A key
  * typed in a field is the field's.
  */
 export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: UseDrawKeysOptions) {
@@ -29,6 +29,8 @@ export function useDrawKeys({ draw, isOn, points, canDone, isArea, onDone }: Use
     if (!isOn) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event.target) || event.altKey) return;
+      // Enter held down on Done goes on repeating, by then on the button Done moved the focus to.
+      if (event.key === 'Enter' && event.repeat) return event.preventDefault();
       const isCommandHeld = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
       if (isCommandHeld && ((event.shiftKey && key === 'z') || (!event.shiftKey && key === 'y'))) {

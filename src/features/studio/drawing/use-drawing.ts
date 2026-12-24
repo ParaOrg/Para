@@ -32,6 +32,7 @@ import { useByHandMarks } from './use-by-hand-marks';
 import { useCursorLine } from './use-cursor-line';
 import { useDrawEvents } from './use-draw-events';
 import { useDrawRendering } from './use-draw-rendering';
+import { useFinish } from './use-finish';
 import { useGapResolver } from './use-gap-resolver';
 import { useGhostDot } from './use-ghost-dot';
 import { useHistory } from './use-history';
@@ -170,8 +171,7 @@ export function useDrawing(
   /** Move, where clicks select and drag but never add a point; or back to Snap | Draw. */
   const setMoving = useCallback((isMoving: boolean) => setMovingState(isMoving), []);
 
-  // A point added or taken away moves every index after it, so a selection
-  // lasts only while the drawing keeps its number of points.
+  // A point added or taken away moves every index after it, so it ends the selection.
   const writePoints = useCallback(
     (pts: LngLat[]) => {
       if (pts.length !== cpRef.current.length) {
@@ -608,15 +608,9 @@ export function useDrawing(
     freehand && !moving,
     drawRefs,
   );
-  useSnapPreview(
-    map,
-    drawing,
-    controlPoints,
-    // Draw or Move: no Snap preview.
-    freehand || moving,
-    drawRefs,
-  );
+  useSnapPreview(map, drawing, controlPoints, freehand || moving, drawRefs);
 
+  const { finish, finishedCount } = useFinish({ select, showHandlesAt, setMovingState });
   const lit = useLitPoint(map, drawing, controlPoints.length);
 
   return {
@@ -629,9 +623,11 @@ export function useDrawing(
     unresolved,
     freehand,
     setFreehand,
-    /** Move: clicks select and drag, never add a point (V). Snap | Draw leave it. */
+    /** Move: clicks never add a point (V). */
     moving,
     setMoving,
+    finish,
+    finishedCount,
     target,
     /** Non-null while tracing a hotspot; null while drawing a route. */
     area,

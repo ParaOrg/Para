@@ -51,8 +51,8 @@ const drawn = (state: Partial<Drawing> = {}) =>
   });
 
 /**
- * Matches `(pointer: coarse)` for one story, so the toolbar takes the
- * finger's path: its hint in a pill, ✕ asking first.
+ * Matches `(pointer: coarse)` for one story, so the strip takes the
+ * finger's path: its hint says Tap.
  */
 const asFinger = () => {
   const real = window.matchMedia;
@@ -71,15 +71,14 @@ const asFinger = () => {
 const meta = {
   title: 'Features/Studio/DrawToolbar',
   component: DrawToolbar,
-  // The toolbar sits at the foot of the map. The `phone` parameter gives it
-  // a handset's width instead, as card-actions.stories.tsx does.
+  // The strip sizes itself by the map's own width. The `phone` parameter gives it a handset's.
   decorators: [
     (Story, ctx) => (
       <div
         className={
           ctx.parameters.phone
-            ? 'relative h-160 w-97.5 bg-surface-quaternary'
-            : 'relative h-96 bg-surface-quaternary'
+            ? '@container relative h-160 w-97.5 bg-surface-quaternary'
+            : '@container relative h-96 bg-surface-quaternary'
         }
       >
         <Story />
@@ -109,7 +108,7 @@ export const OnePoint: Story = {
   play: async ({ canvasElement }) => {
     const done = within(canvasElement).getByRole('button', { name: 'Done' });
     await expect(done).toBeDisabled();
-    await expect(done).toHaveAttribute('title', 'Add at least 2 points');
+    await expect(done).toHaveAccessibleDescription('Add at least 2 points');
   },
 };
 
@@ -365,15 +364,44 @@ export const WithAStraightStretch: Story = {
   },
 };
 
-/** Beside the route's form on a computer, whose Save is Done: no Done here, and Ctrl/⌘+Enter does nothing. */
+/** Beside the route's form on a computer: Done finishes the line, and the form's Exit is the way out. */
 export const BesideTheForm: Story = {
-  args: { onDone: undefined },
+  args: { isBeside: true },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const done = canvas.getByRole('button', { name: 'Done' });
+    await expect(done).toHaveAccessibleDescription('Finish the line');
+    await expect(canvas.queryByRole('button', { name: 'Discard this route' })).toBeNull();
+    await userEvent.click(done);
+    await expect(args.onDone).toHaveBeenCalledOnce();
+  },
+};
+
+/** A hotspot beside its form: only the form saves, so the strip is Undo and Redo alone. */
+export const HotspotBesideTheForm: Story = {
+  args: {
+    isBeside: true,
+    onDone: undefined,
+    draw: sampleDrawing({ area: { kind: 'terminal', hotspotId: null }, controlPoints: points }),
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: 'Done' })).toBeNull();
-    await expect(canvas.getByRole('button', { name: 'Snap' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Undo' })).toBeVisible();
     await settled();
     await userEvent.keyboard('{Control>}{Enter}{/Control}');
+  },
+};
+
+/** The keyboard on a tool shows its tooltip at once: what it does and its key. */
+export const ToolTooltip: Story = {
+  play: async ({ canvasElement }) => {
+    const move = within(canvasElement).getByRole('button', { name: 'Move' });
+    await expect(move).toHaveAccessibleDescription('Move points and stretches');
+    await expect(move).toHaveAttribute('aria-keyshortcuts', 'V');
+    await userEvent.tab();
+    await userEvent.tab();
+    await waitFor(() => expect(within(canvasElement).getByText('V')).toBeVisible());
   },
 };
 
@@ -384,7 +412,7 @@ export const Snapping: Story = {
     const canvas = within(canvasElement);
     const done = canvas.getByRole('button', { name: 'Done' });
     await expect(done).toBeDisabled();
-    await expect(done).toHaveAttribute('title', 'Waiting for the router');
+    await expect(done).toHaveAccessibleDescription('Waiting for the router');
     await expect(canvas.getByRole('status')).toHaveTextContent(/snapping…/);
   },
 };
@@ -397,8 +425,7 @@ export const WaitingForTheLine: Story = {
   args: { draw: drawn({ unresolved: true }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Done' })).toHaveAttribute(
-      'title',
+    await expect(canvas.getByRole('button', { name: 'Done' })).toHaveAccessibleDescription(
       'Waiting for the router',
     );
     await expect(canvas.getByRole('status')).not.toHaveTextContent(/snapping/);
@@ -463,8 +490,7 @@ export const TerminalOutline: Story = {
     await expect(args.draw.setFreehand).not.toHaveBeenCalled();
     await userEvent.keyboard('v');
     await expect(args.draw.setMoving).not.toHaveBeenCalled();
-    await expect(canvas.getByRole('button', { name: 'Done' })).toHaveAttribute(
-      'title',
+    await expect(canvas.getByRole('button', { name: 'Done' })).toHaveAccessibleDescription(
       'Add at least 3 corners',
     );
   },
@@ -555,7 +581,7 @@ export const ExtendLongNames: Story = {
   },
 };
 
-/** Under a finger, nothing placed: the toolbar alone, no hint over it. */
+/** Under a finger, nothing placed: the hint says Tap. */
 export const FingerEmpty: Story = {
   args: { draw: sampleDrawing() },
   beforeEach: asFinger,
@@ -579,15 +605,14 @@ export const FingerHotspot: Story = {
   },
 };
 
-/** Under a finger, ✕ on a hotspot's outline asks about the hotspot. */
-export const FingerConfirmDiscardHotspot: Story = {
+/** ✕ on a hotspot's outline asks about the hotspot. */
+export const ConfirmDiscardHotspot: Story = {
   args: {
     draw: sampleDrawing({
       area: { kind: 'hintuan', hotspotId: null },
       controlPoints: [...points, [121.0435, 14.7415]],
     }),
   },
-  beforeEach: asFinger,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
@@ -595,9 +620,8 @@ export const FingerConfirmDiscardHotspot: Story = {
   },
 };
 
-/** Under a finger, ✕ asks before it throws the drawing away. */
-export const FingerConfirmDiscard: Story = {
-  beforeEach: asFinger,
+/** ✕ asks before it throws the drawing away; its Save as draft is Done, which opens the form. */
+export const ConfirmDiscard: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
@@ -606,6 +630,9 @@ export const FingerConfirmDiscard: Story = {
     await userEvent.keyboard('{Control>}{Enter}{/Control}');
     await expect(args.onDone).not.toHaveBeenCalled();
     await expect(args.draw.cancel).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Save as draft' }));
+    await expect(args.onDone).toHaveBeenCalledOnce();
+    await userEvent.click(canvas.getByRole('button', { name: /^Discard this/ }));
     await userEvent.click(canvas.getByRole('button', { name: 'Discard' }));
     await expect(args.draw.cancel).toHaveBeenCalledOnce();
   },

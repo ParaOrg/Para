@@ -97,37 +97,3 @@ export function PointBar({ draw }: { draw: Drawing }) {
     </div>
   );
 }
-
-/** What the point bar's last Delete took: "Point", or "3 points". */
-const deletedWhat = ({ area, deletedCount }: Drawing): string => {
-  const noun = area ? 'Corner' : 'Point';
-  return deletedCount > 1 ? `${deletedCount} ${noun.toLowerCase()}s` : noun;
-};
-
-/** For a few seconds after the point bar's Delete: the points back where they were. */
-export function PutBack({ draw }: { draw: Drawing }) {
-  if (!draw.canPutBack) return null;
-  return (
-    <div className={BAR + ' flex items-center gap-2 pl-3'}>
-      <span className="text-neutral-600">{deletedWhat(draw)} deleted</span>
-      <button type="button" onClick={draw.putBack} className={BUTTON}>
-        Put back
-      </button>
-    </div>
-  );
-}
-
-/** A finger tap added a point on a saved line: follow that line to its end instead. */
-export function FollowChip({ draw }: { draw: Drawing }) {
-  if (!draw.followOffer) return null;
-  return (
-    <button
-      type="button"
-      data-testid="follow-chip"
-      onClick={draw.takeFollowOffer}
-      className="rounded-full bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-lg ring-1 ring-black/10 hover:bg-neutral-50"
-    >
-      Follow this line to its end ›
-    </button>
-  );
-}
