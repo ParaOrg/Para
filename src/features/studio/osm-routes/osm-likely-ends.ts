@@ -7,8 +7,8 @@ import type { LikelyEnds } from '../drawing/drawing-ends';
 /*
  * The names on a drawing's Start and End flags while it is seeded from an OSM route (Figma
  * 5132:21190): OSM's first and last stop, else the relation's From and To, as the OSM routes
- * page's drawer names them. Only likely ends: the editor picks the real ones, Origin and
- * Destination, at Done.
+ * page's drawer names them. Only likely ends: the editor picks the real ones, A and B, on the points
+ * list.
  */
 
 /** A stop this close to a half's end, where a route goes out and back, names that end. */
@@ -52,6 +52,6 @@ export function osmLikelyEnds(
   return {
     start: startStop || (isRouteStart ? route.from : route.to),
     end: endStop || (isRouteEnd && !isRouteStart ? route.from : route.to),
-    startNote: `Likely start, from ${from}. You choose Origin at Done.`,
+    startNote: `Likely start, from ${from}. You choose A on the points list.`,
   };
 }

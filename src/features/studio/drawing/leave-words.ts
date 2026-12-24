@@ -8,9 +8,11 @@ export interface LeaveWords {
 
 interface LeavingDrawing {
   controlPoints: readonly unknown[];
-  metres: number;
+  /** The line's length; an outline has none to say. */
+  metres?: number;
   area: AreaTarget | null;
-  target: Target;
+  /** What a route's save will write to; an outline says it in its `area`. */
+  target?: Target;
 }
 
 const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
@@ -19,8 +21,13 @@ const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
  * What leaving a drawing would lose, for LeaveDialog: a new route's or hotspot's own size, since
  * all of it goes, or, for one that is saved, that only the changes do.
  */
-export function leaveWords({ controlPoints, metres, area, target }: LeavingDrawing): LeaveWords {
-  const isSaved = area ? area.hotspotId !== null : target.directionId !== null;
+export function leaveWords({
+  controlPoints,
+  metres = 0,
+  area,
+  target,
+}: LeavingDrawing): LeaveWords {
+  const isSaved = area ? area.hotspotId !== null : !!target?.directionId;
   const noun = area ? 'hotspot' : 'route';
   if (isSaved)
     return { title: 'Discard your changes?', detail: `The ${noun} stays as it was last saved.` };

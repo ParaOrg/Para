@@ -41,8 +41,8 @@ export function OsmRouteHint({ route, ends, spots, onLookAt, onForget }: OsmRout
             <RouteStopSign kind="end" />
           </div>
           <p>
-            Likely ends, from OSM’s first and last stop. You choose the real ones, Origin and
-            Destination, at Done.
+            Likely ends, from OSM’s first and last stop. You choose the real ones, A and B, on the
+            points list.
           </p>
           <p className="sr-only">
             Likely start: {ends.start || 'not named'}. Likely end: {ends.end || 'not named'}.

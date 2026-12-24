@@ -1,0 +1,113 @@
+import type { HotspotRow } from '@/features/routes/model/hotspots';
+import type { DirectionRow, RouteRow } from '@/features/routes/model/routes';
+import { drawnFromTheEnd } from '@/features/routes/model/timeline';
+import { haversine, type LngLat } from '@/shared/utils/geo';
+
+import { guessEnds } from './end-guess';
+import type { Place } from './places';
+import type { PickedEnds } from '../drawing/use-picked-ends';
+
+/**
+ * Where the drawn line starts and ends, as its jeeps run it: the places a save writes, and whether
+ * the line has reached them. One reading for the points list and the marks on the map, so the two
+ * never disagree. Pure, so tests/unit/line-ends-test.mjs can hold it.
+ */
+
+/** A drawn end this close to a hotspot stands at it. */
+export const AT_PLACE_M = 150;
+
+export interface LineEnd {
+  /** The box the save writes at this end, by id; '' for none yet. */
+  boxId: string;
+  box: HotspotRow | undefined;
+  /**
+   * The place is this end's for certain: the route's own, picked by hand, or right there. A guess
+   * from far off is still what a save would write, and is shown as one still to be settled.
+   */
+  isSettled: boolean;
+  /** The line's point at this end, once there is one. */
+  at: LngLat | undefined;
+}
+
+export interface LineEnds {
+  start: LineEnd;
+  end: LineEnd;
+  /** The line's last point stands where it ends: it is B, not one more point on the way. */
+  isEndReached: boolean;
+  /** The jeeps leave from the route's tail (its Destination): this is the way back. */
+  isFromTail: boolean;
+  /** The points were drawn from where the jeeps arrive, so they are read the other way round. */
+  isBackward: boolean;
+}
+
+interface LineEndsInput {
+  places: Place[];
+  hotspots: HotspotRow[];
+  directions: DirectionRow[];
+  /** The drawing's points. */
+  line: LngLat[];
+  /** The places picked by hand, by the line's own start and end. */
+  picked: PickedEnds;
+  /** The route the line is for, when it exists already: it says the ends. */
+  route: RouteRow | null;
+  /** Which way round that route's direction runs. */
+  isReversed: boolean;
+  /** An existing direction is edited: its line reaches both its ends already. */
+  isEdit: boolean;
+  /** The line was laid out whole, from an OSM route: its last point is where it ends. */
+  isWhole: boolean;
+}
+
+const isNear = (box: HotspotRow | undefined, at: LngLat | undefined): boolean =>
+  !!box && !!at && haversine(box.point.coordinates, at) <= AT_PLACE_M;
+
+const isSamePoint = (a: LngLat, b: LngLat): boolean => a[0] === b[0] && a[1] === b[1];
+
+export function lineEnds({
+  places,
+  hotspots,
+  directions,
+  line,
+  picked,
+  route,
+  isReversed,
+  isEdit,
+  isWhole,
+}: LineEndsInput): LineEnds {
+  const boxOf = (id: string | null) => (id ? hotspots.find((s) => s.id === id) : undefined);
+  const own = route && {
+    start: (isReversed ? route.tailHotspotId : route.headHotspotId) ?? '',
+    end: (isReversed ? route.headHotspotId : route.tailHotspotId) ?? '',
+  };
+  const guess = guessEnds(places, hotspots, line, directions, picked);
+  const startId = own ? (picked.start ?? own.start) : guess.start;
+  const endId = own ? (picked.end ?? own.end) : guess.end;
+
+  const first = line.at(0);
+  const last = line.length > 1 ? line.at(-1) : undefined;
+  // Read off the route's stored ends, not the ones just picked: picking another place renames an
+  // end and never turns the line round.
+  const [ownStart, ownEnd] = [boxOf(own?.start ?? null), boxOf(own?.end ?? null)];
+  const isBackward =
+    !!first &&
+    !!last &&
+    !isSamePoint(first, last) &&
+    !!ownStart &&
+    !!ownEnd &&
+    drawnFromTheEnd(first, ownStart, ownEnd);
+  const [startAt, endAt] = isBackward ? [last, first] : [first, last];
+
+  const start = { boxId: startId, box: boxOf(startId), at: startAt };
+  const end = { boxId: endId, box: boxOf(endId), at: endAt };
+  const isEndNear = isNear(end.box, endAt);
+  return {
+    start: {
+      ...start,
+      isSettled: !!startId && (!!own || !!picked.start || isNear(start.box, startAt)),
+    },
+    end: { ...end, isSettled: !!endId && (!!own || !!picked.end || isEndNear) },
+    isEndReached: !!endAt && (isEdit || isWhole || !!picked.end || isEndNear),
+    isFromTail: own ? isReversed : guess.isWayBack,
+    isBackward,
+  };
+}

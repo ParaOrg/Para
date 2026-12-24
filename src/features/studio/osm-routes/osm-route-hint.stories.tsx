@@ -43,7 +43,7 @@ const meta = {
     ends: {
       start: 'Monumento',
       end: 'PITX',
-      startNote: 'Likely start, from the OSM route. You choose Origin at Done.',
+      startNote: 'Likely start, from the OSM route. You choose A on the points list.',
     },
     spots: [
       { kind: 'gap', at: [120.9908, 14.5121], metres: 32 },

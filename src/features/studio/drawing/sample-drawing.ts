@@ -85,6 +85,7 @@ export function sampleDrawing(state: Partial<Drawing> = {}): Drawing {
     setIsByHandShown: fn(),
     selected: [],
     select: fn(),
+    toggleSelect: fn(),
     hideHandles: fn(),
     deleteSelected: fn(),
     canPutBack: false,

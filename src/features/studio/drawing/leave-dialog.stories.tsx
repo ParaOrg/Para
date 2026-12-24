@@ -26,7 +26,7 @@ type Story = StoryObj<typeof meta>;
 export const NewRoute: Story = {
   play: async ({ canvasElement, args }) => {
     const dialog = within(
-      within(canvasElement).getByRole('dialog', { name: 'Discard this route?' }),
+      await within(canvasElement).findByRole('dialog', { name: 'Discard this route?' }),
     );
     await expect(dialog.getByText('7 points and 4.6 km, not saved yet.')).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: 'Save as draft' }));

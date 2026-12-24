@@ -6,13 +6,15 @@ import type { LngLat } from '@/shared/utils/geo';
 
 import type { AddWay } from './add-way';
 import { sameWayNotice } from './return-trip-notes';
+import type { OtherStart } from './start-choices';
 import type { SaveTarget } from './use-save-target';
+import type { Drawing } from '../drawing/use-drawing';
 import { useOldParaRouteStart } from '../old-para-routes/use-old-para-route-start';
 import { useOsmRouteStart, type StartableDrawing } from '../osm-routes/use-osm-route-start';
 
 interface UseRouteStartsOptions {
   map: MapLibreMap | null;
-  draw: StartableDrawing;
+  draw: StartableDrawing & Pick<Drawing, 'target' | 'cancel'>;
   /** Says something in the Playground's toast. */
   setNotice: (text: string | null) => void;
   /** The saved directions, for the slot's route and its drawn way, and the hotspots they end at. */
@@ -60,7 +62,24 @@ export function useRouteStarts({
     if (how === 'old-para') oldPara.openPicker({ routeId });
   };
 
-  return { osm, oldPara, addOtherWay };
+  /**
+   * The sidebar's "Or start from", over a route with nothing drawn yet: its drawing gives way to
+   * the picker, and the line picked is for the same route's slot, when it was for one.
+   */
+  const startInstead = (start: OtherStart) => {
+    const { routeId } = draw.target;
+    const slot = routeId ? { routeId } : null;
+    draw.cancel();
+    osm.closePicker();
+    oldPara.closePicker();
+    if (start === 'osm') osm.openPicker(slot);
+    else oldPara.openPicker(slot);
+  };
+
+  /** The drawing was seeded with a whole line, start to end, not drawn from its first click. */
+  const isWhole = osm.route !== null || !!oldPara.start?.part;
+
+  return { osm, oldPara, addOtherWay, startInstead, isWhole };
 }
 
 export type RouteStarts = ReturnType<typeof useRouteStarts>;

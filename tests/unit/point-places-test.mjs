@@ -1,6 +1,7 @@
 // The drawing screen's words for a drawn line, from what is in memory: each point's street and how
 // far along it stands (point-places.ts), and how much of the line follows the streets against how
-// much is drawn by hand (line-runs.ts).
+// much is drawn by hand (line-runs.ts). And the list those make, A to B, in the order the line's
+// jeeps pass its points (point-rows.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs --test tests/unit/point-places-test.mjs
 import { test } from 'node:test';
@@ -9,6 +10,7 @@ import assert from 'node:assert/strict';
 const { distanceAlong, pointPlaces } =
   await import('../../src/features/studio/drawing/point-places.ts');
 const { lineRuns } = await import('../../src/features/studio/drawing/line-runs.ts');
+const { pointFacts } = await import('../../src/features/studio/drawing/point-rows.ts');
 const { joinSegments, lineLength } = await import('../../src/shared/utils/geo.ts');
 
 /** A point `m` metres east of the start, near Manila's latitude. */
@@ -83,4 +85,33 @@ test('how the line runs: the two parts add up, and a part that is there is never
   assert.deepEqual([sliver.streetsPercent, sliver.byHandPercent], [99, 1]);
   assert.deepEqual(lineRuns([byHand(0, 100)]).byHandPercent, 100);
   assert.deepEqual(lineRuns([]), { streetsM: 0, byHandM: 0, streetsPercent: 0, byHandPercent: 0 });
+});
+
+/** Three points: 900 m along Banawe Road, then 700 m along Marilag Street. */
+const THREE = [at(0), at(900), at(1600)];
+const BANAWE_MARILAG = [
+  routed(0, 900, ['Banawe Road', 900]),
+  routed(900, 1600, ['Marilag Street', 700]),
+];
+const rowsOf = (order) =>
+  pointFacts(THREE, BANAWE_MARILAG, order).map((p) => [p.index, p.label, p.distance]);
+
+test('the last point is B only once the line has reached where it ends', () => {
+  assert.deepEqual(rowsOf({ isBackward: false, isEndReached: false }), [
+    [0, 'A', '0 km'],
+    [1, 2, '0.9 km'],
+    [2, 3, '1.6 km'],
+  ]);
+  assert.equal(rowsOf({ isBackward: false, isEndReached: true }).at(-1)[1], 'B');
+  // One point is where it starts, never both ends.
+  const [only] = pointFacts([at(0)], [], { isBackward: false, isEndReached: true });
+  assert.equal(only.label, 'A');
+});
+
+test("a line drawn from its far end is listed the jeeps' way, each row still its own point", () => {
+  assert.deepEqual(rowsOf({ isBackward: true, isEndReached: true }), [
+    [2, 'A', '0 km'],
+    [1, 2, '0.7 km'],
+    [0, 'B', '1.6 km'],
+  ]);
 });

@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { DrawingEndFlag } from './drawing-end-flag';
 
-const NOTE = 'Likely start, from OSM’s first stop. You choose Origin at Done.';
+const NOTE = 'Likely start, from OSM’s first stop. You choose A on the points list.';
 
 const meta = {
   title: 'Features/Studio/DrawingEndFlag',

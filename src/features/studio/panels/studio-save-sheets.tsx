@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 
 import type { useSavedHotspots } from '@/features/routes/map/use-saved-hotspots';
 import type { useSavedRoutes } from '@/features/routes/map/use-saved-routes';
@@ -9,6 +8,8 @@ import type { DirectionRow } from '@/features/routes/model/routes';
 import { HotspotPanel } from './hotspot-panel';
 import { SaveBesideFrame, SaveSheetFrame } from './save-frames';
 import { SavePanel } from './save-panel';
+import type { OtherStart } from './start-choices';
+import { useIsLineAsOpened } from './use-is-line-as-opened';
 import type { SaveTarget } from './use-save-target';
 import { useStudioSession } from '../auth/use-studio-session';
 import { isAnothersDraft } from '../data/draft-lock';
@@ -34,6 +35,10 @@ interface StudioSaveSheetsProps {
   saved: Pick<Saved, 'directions'>;
   hotspots: Pick<Hotspots, 'hotspots' | 'linkedDirectionIds' | 'reload'>;
   target: Pick<SaveTarget, 'editing' | 'parentRoute' | 'slotReversed'>;
+  /** The line was laid out whole, from another route's: its last point is where it ends. */
+  isWhole?: boolean;
+  /** Starts the route from another line instead (SavePanel). */
+  onStartFrom?: (start: OtherStart) => void;
   /** Hotspots that are drafts only (useDraftOnly): an outline drawn for one opens on its draft. */
   draftHotspots?: readonly HotspotRow[];
   /** Hears what a save stored as a draft; a route's save names its route too. */
@@ -59,6 +64,8 @@ export function StudioSaveSheets({
   saved,
   hotspots,
   target,
+  isWhole,
+  onStartFrom,
   onDrafted,
   onPublished,
   onUnpublished,
@@ -89,17 +96,7 @@ export function StudioSaveSheets({
     ? client.getQueryData<DraftRow | null>(reviewKeys.draftOf('route', approvedRoute.id))
     : undefined;
   const hasOwnDraft = !!routeDraft && (userId === null || !isAnothersDraft(routeDraft, userId));
-  // The line as it first came in for this route and direction (or the outline, for this
-  // hotspot), kept here rather than in the form, which starts again when the draft's read lands:
-  // a line moved before that is a change all the same.
-  const lineKey = draw.area
-    ? `hotspot:${draw.area.hotspotId ?? 'new'}`
-    : `${draw.target.routeId}:${draw.target.directionId}`;
-  const lineNow = JSON.stringify(draw.controlPoints);
-  const [openedLine, setOpenedLine] = useState<{ key: string; line: string } | null>(null);
-  if (draw.drawing && draw.controlPoints.length > 0 && openedLine?.key !== lineKey)
-    setOpenedLine({ key: lineKey, line: lineNow });
-  const isLineAsOpened = openedLine?.key === lineKey && openedLine.line === lineNow;
+  const isLineAsOpened = useIsLineAsOpened(draw);
   const isPublished = !!target.editing && routeToEdit.isSuccess && !hasOwnDraft && isLineAsOpened;
   // Until the draft is read, Save would build on facts the form does not show: it waits.
   const draftNotRead =
@@ -128,6 +125,8 @@ export function StudioSaveSheets({
     existing: target.editing && draftedRoute ? { ...target.editing, route: draftedRoute } : null,
     route: target.parentRoute ? draftedRoute : null,
     slotReversed: target.slotReversed,
+    isWhole,
+    onStartFrom,
     hotspots: hotspots.hotspots,
     directions: saved.directions,
     onDrafted: handleDrafted,

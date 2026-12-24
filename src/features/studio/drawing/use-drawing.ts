@@ -670,13 +670,13 @@ export function useDrawing(
     /** The boxes picked by hand for where the line starts and ends, and picking one. */
     pickedEnds,
     pickEnd,
-    /** The point under the pointer, on the map or in the points list (lit-point.ts). */
     lit,
     isByHandShown,
     setIsByHandShown,
     /** The points selected, ascending; their card is point-card.tsx. */
     selected,
     select,
+    toggleSelect,
     /** Hides the selected point's handles: Escape, with select(null) (use-draw-keys.ts). */
     hideHandles: useCallback(() => showHandlesAt(null), [showHandlesAt]),
     deleteSelected: pointBar.deleteSelected,
