@@ -2493,6 +2493,48 @@ const ON_THE_FORM_MS = 100_000;
   await page.context().close();
 }
 
+// ------------------------------- the hotspots read while the names are being typed: none lands in a field
+{
+  const { page, errors } = await phone();
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(/\.json(\?.*)?$/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Start Tracking' }).click();
+  await page.getByRole('group', { name: 'Recording so far' }).waitFor();
+  // By Cubao's hotspots: both ends would have a name.
+  await page.evaluate(() => {
+    for (let s = 0; s < 40; s += 1) {
+      window.__fix(121.0503 + s * 0.00005, 14.619, window.__advance(4000));
+    }
+  });
+  await finishRecording(page);
+  await page.getByRole('button', { name: NAMES_ROW }).click();
+  const start = page.getByLabel('Start point name');
+  const end = page.getByLabel('End point name');
+  await start.waitFor();
+  release();
+  await page.waitForTimeout(2000);
+  check(
+    'names found while their sheet is open wait for it to close',
+    (await start.inputValue()) === '' && (await end.inputValue()) === '',
+    `${await start.inputValue()} / ${await end.inputValue()}`,
+  );
+  await start.fill('Palengke');
+  await page.getByRole('button', { name: 'Done' }).click();
+  const names = await page.getByRole('button', { name: NAMES_ROW }).innerText();
+  check(
+    '  closed, the end left empty has the nearest hotspot, and the one typed is as typed',
+    /^Palengke/.test(names) && names.includes('Cubao'),
+    names,
+  );
+  check('  no page errors', errors.length === 0, errors.join('; '));
+  await page.context().close();
+}
+
 // ------------------------------------------- saved recordings, still there after a reload
 {
   const { page, errors } = await phone();

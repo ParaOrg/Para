@@ -56,7 +56,11 @@ export function SaveForm({
   const openerRef = useRef<HTMLElement | null>(null);
   const [openSheet, setOpenSheet] = useState<SaveSheet | null>(null);
   const { trail } = stopNotes;
-  const saveDetails = useSaveDetails(trail?.startAt ?? null, trail?.endAt ?? null);
+  const saveDetails = useSaveDetails(
+    trail?.startAt ?? null,
+    trail?.endAt ?? null,
+    openSheet === 'names',
+  );
   const save = () => onSave(saveDetails.details);
   const touch = useSaveCountdown(save, openSheet !== null);
   const failedFixWrites = recording.failedFixWrites ?? 0;

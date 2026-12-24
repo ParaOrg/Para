@@ -22,10 +22,18 @@ export interface SaveDetails {
 /**
  * What is said of a ride on the Save form, all of it optional. The names of its ends start as the
  * nearest published hotspots', once those are read; one typed over, or cleared, is the
- * contributor's from then on.
+ * contributor's from then on. While `areNamesOpen`, their sheet shows what it opened with: names
+ * read meanwhile wait for it to close, so none lands in a field being typed into.
  */
-export function useSaveDetails(startAt: LngLat | null, endAt: LngLat | null): SaveDetails {
-  const hotspots = useHotspotsRead() ?? [];
+export function useSaveDetails(
+  startAt: LngLat | null,
+  endAt: LngLat | null,
+  areNamesOpen: boolean,
+): SaveDetails {
+  const hotspotsRead = useHotspotsRead();
+  const [hotspotsShown, setHotspotsShown] = useState(hotspotsRead);
+  if (!areNamesOpen && hotspotsShown !== hotspotsRead) setHotspotsShown(hotspotsRead);
+  const hotspots = hotspotsShown ?? [];
   const [typedNames, setTypedNames] = useState<Partial<Record<RideEnd, string>>>({});
   const [rideKind, setRideKind] = useState<RideKind | null>(null);
   const [farePhp, setFarePhp] = useState<number>();
