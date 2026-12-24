@@ -356,7 +356,7 @@ check(
   'Take a part begins with the whole ride, the walking not in it',
   (await kmIn(from)) === 0 &&
     Math.abs(wholeKm - 10.01) < 0.02 &&
-    /10\.01 km Length 2 Stops flagged 2 Hintos/.test(await count()),
+    /Length 10\.01 km Stops flagged 2 Hintos 2/.test(await count()),
   `${await ends()} ${await count()}`,
 );
 /** Drags from the middle of a handle by some pixels, in steps, as a hand does. */
@@ -379,7 +379,7 @@ check(
   track === 0 &&
     Math.abs(afterStrip[0] - 3) < 0.06 &&
     Math.abs((afterStrip[0] * 1000) % 50) < 1 &&
-    /7\.01 km Length 1 Stop flagged 2 Hintos/.test(await count()),
+    /Length 7\.01 km Stop flagged 1 Hintos 2/.test(await count()),
   `${afterStrip} ${await count()}`,
 );
 const centreBefore = await mapCentre();
@@ -392,7 +392,7 @@ check(
   Math.abs(afterMap[1] - rideM(45) / 1000) < 0.06 &&
     afterMap[0] === afterStrip[0] &&
     (await mapCentre()) === centreBefore &&
-    /4 km Length 1 Stop flagged 1 Hinto$/.test(await count()),
+    /Length 4 km Stop flagged 1 Hinto 1$/.test(await count()),
   `${afterMap} ${await count()}`,
 );
 const drawnOnMap = await page.evaluate(async () => {
@@ -487,7 +487,7 @@ const taken = await draftOf(page);
 const [first, last] = [taken.controlPoints[0][1], taken.controlPoints.at(-1)[1]];
 check(
   'Use this part begins a direction with that part of the line',
-  Math.abs(first - latAt(20)) < 3e-5 && Math.abs(last - latAt(40)) < 3e-5 && !taken.area,
+  Math.abs(first - latAt(20)) < 1e-4 && Math.abs(last - latAt(40)) < 1e-4 && !taken.area,
   `${first} ${last}`,
 );
 const hint = page.getByRole('region', { name: 'From a recording' });

@@ -13,7 +13,7 @@
 // mapIdle, cardsSettled and until, the waits on the state a check reads: commuter.
 // waitForMapSettled, the map loaded while chevrons flow: extend, regression-gestures and
 // studio-osm-start.
-// waitFor: save-studio, save, save-ikot, save-edit, save-drafts and
+// waitFor: save-studio, save, save-ikot, save-edit, save-drafts,
 // studio-contributors and studio-recording-strip.
 
 import { execFileSync } from 'node:child_process';

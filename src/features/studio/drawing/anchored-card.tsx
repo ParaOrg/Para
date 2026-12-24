@@ -60,7 +60,8 @@ export function AnchoredCard({ map, at, room = 'drawing', children }: AnchoredCa
       <div
         ref={cardRef}
         className="pointer-events-auto absolute w-76 max-w-full rounded-2xl bg-bg-surface shadow-large"
-        style={place ? { left: place.left, top: place.top } : { visibility: 'hidden' }}
+        // Until it has its place only see-through: hidden, it could not take the focus as it opens.
+        style={place ? { left: place.left, top: place.top } : { opacity: 0 }}
       >
         {place && <Pointer place={place} />}
         <div className="relative rounded-2xl bg-bg-surface">{children}</div>
