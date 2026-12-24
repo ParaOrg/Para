@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 
 import { canUpload } from './api/contribute-config';
-import { loadContributionRequests } from './api/load-contribution-requests';
 import { loadEarlierRecordingsPanel } from './consent/lazy-earlier-recordings-panel';
 import {
+  loadConsentStep,
   loadFlagStopButton,
   loadRecordingScreen,
   loadSaveForm,
@@ -16,7 +16,7 @@ import {
 import type { Phase } from './recorder/recording-state';
 import { warmScreen } from './screen-loaders';
 import { warmToolbarSlide } from './toolbar/use-toolbar-slide';
-import { loadPacking } from './uploads/packing/load-packing';
+import { loadSendRecording } from './uploads/load-send-recording';
 
 /** How long Start waits for the browser's idle time before fetching History and Account anyway. */
 const WARM_SCREENS_WITHIN_MS = 2000;
@@ -28,10 +28,10 @@ const WARM_SCREENS_WITHIN_MS = 2000;
  *   fetched with the recording screens. A stable reference.
  */
 export function useScreenWarmup(phase: Phase, fetchStartMorph: () => Promise<void>): void {
-  // On Ready the recording screens are fetched ahead of Start, and the save screens, the upload's
-  // packing and request, and the earlier recordings' question too, also when the page opens on a ride already under way, so stopping and sending one
-  // never wait on the network. A failure here is only a missed head start: the lazy screen asks
-  // again when it is shown, and a send when it packs.
+  // On Ready the recording screens are fetched ahead of Start, and the save screens, what sends a
+  // ride, the consent step and the earlier recordings' question too, also when the page opens on a
+  // ride already under way, so stopping and sending one never wait on the network. A failure here is
+  // only a missed head start: the lazy screen asks again when it is shown, and a send as it starts.
   useEffect(() => {
     if (phase !== 'ready' && phase !== 'recording' && phase !== 'paused') return;
     Promise.all([
@@ -43,9 +43,9 @@ export function useScreenWarmup(phase: Phase, fetchStartMorph: () => Promise<voi
       loadStopNotesButton(),
       loadStopNotesView(),
       loadSaveForm(),
-      loadPacking(),
-      loadContributionRequests(),
+      loadSendRecording(),
       loadEarlierRecordingsPanel(),
+      canUpload() ? loadConsentStep() : undefined,
       fetchStartMorph(),
     ]).catch((error: unknown) => {
       console.warn('The recording screens could not be fetched ahead of Start.', error);

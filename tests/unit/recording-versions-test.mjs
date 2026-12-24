@@ -11,6 +11,7 @@ import {
   recordingSchema,
   storedRecordingSchema,
 } from '../../src/features/contribute/storage/recording-schema.ts';
+import { ownedBy } from '../../src/features/contribute/storage/ride-owner.ts';
 import { rideFixes, rideRecording } from './fixtures/contribution-ride.mjs';
 
 const current = rideRecording('id-1', rideFixes(5));
@@ -43,6 +44,28 @@ test('a version 1 recording reads as version 2 with no modes, so all ride; its s
   assert.equal(read.data.startPointName, current.startPointName);
   // What it reads as is a recording the current schema takes, so it can be stored again.
   assert.ok(recordingSchema.safeParse(read.data).success);
+});
+
+test('whose ride it is reads back from either version, and a ride with no owner reads without one', () => {
+  for (const stored of [current, versionOne()]) {
+    assert.equal('owner' in storedRecordingSchema.parse(stored), false);
+    const read = storedRecordingSchema.parse({ ...stored, owner: 'ana' });
+    assert.equal(read.owner, 'ana');
+    // The number an older page knows: with another it would leave the ride out as unreadable.
+    assert.equal(read.version, 2);
+  }
+});
+
+test('a ride given an owner keeps no terms later than an account’s own: nobody can say who agreed', () => {
+  assert.deepEqual(ownedBy({ id: 'r', consentVersion: 5 }, 'ana'), {
+    id: 'r',
+    owner: 'ana',
+    consentVersion: 4,
+  });
+  assert.equal(ownedBy({ id: 'r', consentVersion: 2 }, 'ana').consentVersion, 2);
+  assert.equal('consentVersion' in ownedBy({ id: 'r' }, 'ana'), false);
+  const bens = { id: 'r', owner: 'ben', consentVersion: 5 };
+  assert.equal(ownedBy(bens, 'ana'), bens, 'and one that has an owner keeps both');
 });
 
 test('a version 1 recording made before switches and marks reads too', () => {

@@ -3,6 +3,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { HistoryScreen } from './history-screen';
 import type { HistoryItems, HistoryLoad } from './use-history-items';
+import { othersWaitingWords, WAITS_FOR_AGREEMENT } from '../consent/consent-words';
 import type { Recording } from '../storage/recording-schema';
 import { BottomToolbar } from '../toolbar/bottom-toolbar';
 import { TOOLBAR_PLACE } from '../toolbar/toolbar-place';
@@ -149,6 +150,24 @@ export const NotAccepting: Story = { args: { items: itemsOf(rides, allOf(NOT_ACC
 
 /** Para's checks refused it: Tap retry upload on every card. */
 export const Refused: Story = { args: { items: itemsOf(rides, allOf(REFUSED)) } };
+
+/** Agreed, but Para does not have the answer yet; and rides of other accounts, by number alone. */
+export const WaitingForAgreement: Story = {
+  args: {
+    items: itemsOf(rides, allOf({ state: 'waiting', isAgreementPending: true })),
+    othersWaitingCount: 2,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText(WAITS_FOR_AGREEMENT.card)).toHaveLength(rides.length);
+    await expect(canvas.getByText(othersWaitingWords(2))).toBeInTheDocument();
+  },
+};
+
+/** Nothing of this account's, on a phone that holds another's. */
+export const EmptyWithAnothersRide: Story = {
+  args: { items: itemsOf([], allOf(UPLOADED)), othersWaitingCount: 1 },
+};
 
 export const Uploaded: Story = { args: { items: itemsOf(rides, allOf(UPLOADED)) } };
 

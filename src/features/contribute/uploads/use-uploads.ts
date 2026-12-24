@@ -8,8 +8,6 @@ import { useUploadsStillThere } from './use-uploads-still-there';
 import { accountKeys } from '../api/account-keys';
 import { canUpload } from '../api/contribute-config';
 import { turnstileSiteKey } from '../api/env';
-import { currentIdentity } from '../api/upload-contribution';
-import { UploadError } from '../api/upload-problem';
 import type { Recording } from '../storage/recording-schema';
 
 export interface Uploads {
@@ -42,27 +40,17 @@ export function useUploads(saved: readonly Recording[], gate: UploadGate): Uploa
   const tokenRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
 
-  /**
-   * The account's identity a send goes under. Never an anonymous one (nothing is sent until an
-   * account that agreed is signed in): a session gone since Supabase last said (the account
-   * deleted, or signed out on another phone) has the page ask again, which shows Sign in, and the
-   * recording waits on the phone.
-   */
-  async function identityForUpload(): Promise<string | null> {
-    const known = await currentIdentity();
-    if (known) return known;
-    void queryClient.invalidateQueries({ queryKey: accountKeys.session() });
-    throw new UploadError('signed-out', 'No account is signed in on this phone.');
-  }
-
   const sending = useUploadSending({
     saved,
     gate,
     isAvailable,
-    identityForUpload,
-    onCheckNeeded: (isRefused) => {
-      if (isRefused) setCheckRound((round) => round + 1);
-      setIsCheckNeeded(true);
+    events: {
+      // The page asks who is signed in again, and the recording waits on the phone.
+      onOwnerGone: () => void queryClient.invalidateQueries({ queryKey: accountKeys.session() }),
+      onCheckRefused: () => {
+        setCheckRound((round) => round + 1);
+        setIsCheckNeeded(true);
+      },
     },
   });
   const { statusOf } = sending;

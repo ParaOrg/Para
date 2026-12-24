@@ -75,7 +75,11 @@ function stubClient({ session = null, answers = {} } = {}) {
       exchangeCodeForSession: (code) => answer('exchangeCodeForSession', code),
       updateUser: (...args) => answer('updateUser', args),
     },
-    rpc: (name, args) => answer(name, args).then((result) => ({ status: 200, ...result })),
+    rpc: (name, args) => {
+      const asked = answer(name, args).then((result) => ({ status: 200, ...result }));
+      asked.setHeader = () => asked;
+      return asked;
+    },
   };
 }
 

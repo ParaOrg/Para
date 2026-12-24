@@ -33,6 +33,18 @@ const CASES = [
     toast: { online: ON_ITS_WAY, offline: SENDS_WHEN_ONLINE },
   },
   {
+    name: 'waiting for its account’s agreement to reach Para',
+    status: { state: 'waiting', isAgreementPending: true },
+    card: {
+      online: ['quiet', 'Waiting for your agreement to reach Para'],
+      offline: ['quiet', 'Waiting for signal'],
+    },
+    toast: {
+      online: 'Kept on this phone. It sends once Para has your agreement.',
+      offline: SENDS_WHEN_ONLINE,
+    },
+  },
+  {
     name: 'checking',
     status: { state: 'checking' },
     card: ['quiet', 'Sending…'],
@@ -64,6 +76,12 @@ const CASES = [
   },
   { name: 'held', status: { state: 'held' }, card: ['quiet', 'Only on this phone'], toast: KEPT },
   {
+    name: 'held until its account agrees',
+    status: { state: 'held', needsConsent: true },
+    card: ['quiet', 'Waits until you agree'],
+    toast: 'Kept on this phone. It sends once you agree to recording.',
+  },
+  {
     name: 'unavailable',
     status: { state: 'unavailable' },
     card: ['quiet', 'Only on this phone'],
@@ -75,7 +93,6 @@ const CASES = [
 const FAILED_CARDS = {
   offline: ['quiet', 'Waiting for signal'],
   'day-cap': ['quiet', '20 recordings sent today'],
-  'signed-out': ['quiet', 'Signed out'],
   'not-accepting': ['quiet', "Para isn't taking uploads now"],
   refused: ['retry', 'Tap retry upload'],
   blocked: ['retry', 'Tap retry upload'],

@@ -2,15 +2,45 @@ import type { UploadGate, UploadStatus } from './upload-state';
 import { isEarlierRecording } from '../consent/consent-version';
 import type { Recording } from '../storage/recording-schema';
 
-/** Whether anything may leave the phone: only for a signed-in account that agreed to the terms in force. */
-export function maySend(gate: Pick<UploadGate, 'isSignedIn' | 'hasAgreed'>): boolean {
-  return gate.isSignedIn && gate.hasAgreed;
+/**
+ * Whether this recording may leave the phone: only for the account it was made under, while that
+ * one is signed in and has agreed to the terms in force, once Para holds that agreement.
+ */
+export function maySend(
+  { owner }: Pick<Recording, 'owner'>,
+  gate: Omit<UploadGate, 'earlier'>,
+): boolean {
+  const isOwners = owner !== undefined && owner === gate.accountId;
+  return isOwners && gate.isSignedIn && gate.hasAgreed && gate.isAgreementRecorded;
 }
+
+/**
+ * Where an upload stands for the person, by the `status` it would have with its account's consent:
+ * one not on Para yet waits for that first, whatever came of a send before.
+ */
+export function statusUnderConsent(status: UploadStatus, gate: UploadGate): UploadStatus {
+  // One on its way as the consent went is told by what comes of it.
+  if (!gate.isSignedIn || status.state === 'uploading') return status;
+  if (gate.hasAgreed) {
+    const isPending = !gate.isAgreementRecorded && isWaitingToGo(status);
+    return isPending ? { state: 'waiting', isAgreementPending: true } : status;
+  }
+  if (isNotSent(status)) return { state: 'held', needsConsent: true };
+  return status.state === 'removed' ? { ...status, needsConsent: true } : status;
+}
+
+/** Whether this recording needs no asking to be sent, once it may be. */
+const goesUnasked = (recording: Recording, gate: UploadGate): boolean =>
+  !isEarlierRecording(recording.consentVersion) || gate.earlier === 'send';
 
 /** Whether this recording is sent without being asked for. */
 export function isSentOnItsOwn(recording: Recording, gate: UploadGate): boolean {
-  if (!maySend(gate)) return false;
-  return !isEarlierRecording(recording.consentVersion) || gate.earlier === 'send';
+  return maySend(recording, gate) && goesUnasked(recording, gate);
+}
+
+/** Whether this visit's status, if there is one, may pass by itself: it is tried again. */
+export function isTriedAgain(status: UploadStatus | undefined): boolean {
+  return status?.state === 'waiting' || (status?.state === 'failed' && status.willRetry);
 }
 
 /** Where a recording's upload stands by what the phone keeps, before anything this visit did. */
@@ -24,7 +54,10 @@ export function storedUploadStatus(
     return { state: 'removed', byEditor: recording.upload.byEditor === true };
   }
   if (!isAvailable) return { state: 'unavailable' };
-  return isSentOnItsOwn(recording, gate) ? { state: 'waiting' } : { state: 'held' };
+  // An agreement still on its way to Para goes by itself, and the ride after it.
+  return gate.isSignedIn && gate.hasAgreed && goesUnasked(recording, gate)
+    ? { state: 'waiting' }
+    : { state: 'held' };
 }
 
 /** Whether an upload still has to go: not sent yet, being sent, or failed. */
@@ -34,8 +67,8 @@ export function isWaitingToGo(status: UploadStatus): boolean {
 }
 
 /**
- * Whether a saved recording has not reached Para: one still to go, and one held back as made
- * before the current consent text. Logging out leaves these behind on the phone, unsent.
+ * Whether a saved recording has not reached Para: one still to go, and one held back until its
+ * person agrees or sends it. Logging out leaves these behind on the phone, unsent.
  */
 export function isNotSent(status: UploadStatus): boolean {
   return isWaitingToGo(status) || status.state === 'held';

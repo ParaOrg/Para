@@ -4,6 +4,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { MapNoteGiven } from './map-note';
 import { PageToasts } from './page-toasts';
 import {
+  ANOTHERS_RIDE_PROBLEM,
+  ANOTHERS_RIDE_REFUSED_PROBLEM,
   LOCATION_BLOCKED_PROBLEM,
   LOCATION_OFF_PROBLEM,
   OTHER_TAB_PROBLEM,
@@ -64,6 +66,12 @@ export const StorageNotKept: Story = { args: { problem: STORAGE_PROBLEM } };
 
 /** Another tab holds the recorder. */
 export const OtherTab: Story = { args: { problem: OTHER_TAB_PROBLEM } };
+
+/** Another account's open ride that the phone will not save: no ride starts until it does. */
+export const AnothersRide: Story = { args: { problem: ANOTHERS_RIDE_PROBLEM } };
+
+/** The same, where the phone refused to keep that ride: it may be full. */
+export const AnothersRideRefused: Story = { args: { problem: ANOTHERS_RIDE_REFUSED_PROBLEM } };
 
 /** The phone refused to keep the screen awake while recording. */
 export const ScreenMaySleep: Story = {

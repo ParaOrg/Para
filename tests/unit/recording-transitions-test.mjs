@@ -41,6 +41,8 @@ test('a new recording is running from its start on Lakad, empty, under the terms
   assert.equal(recording.rideKind, null);
   assert.equal(recording.consentVersion, 4);
   assert.equal(newRecording('ride-2', STARTED, 5).consentVersion, 5);
+  assert.equal(newRecording('ride-2', STARTED, 5, 'ana').owner, 'ana');
+  assert.equal('owner' in newRecording('ride-2', STARTED, 5, null), false);
 });
 
 test('a Stop stops it at its time, and carries lost fix writes only when there are some', () => {

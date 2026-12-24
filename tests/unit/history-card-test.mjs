@@ -74,6 +74,9 @@ test('the ride sheet offers Tap to upload for one kept back or taken off Para, a
   assert.deepEqual(rideStatusOf({ state: 'removed', byEditor: true }, false), tapToUpload);
   for (const status of [
     { state: 'waiting' },
+    // Before its account agrees a tap could not send it.
+    { state: 'held', needsConsent: true },
+    { state: 'removed', needsConsent: true },
     { state: 'unavailable' },
     { state: 'uploaded', at: 1, by: 'p' },
     failed('refused'),

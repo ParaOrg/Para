@@ -1,9 +1,12 @@
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { keptFixes, type Fix } from '@/features/routes/model/ride-recording';
 
+import { useWhenBack } from '../common/use-when-back';
 import type { Recording } from '../storage/recording-schema';
 import { putRecording } from '../storage/recording-store';
+import { ownedBy, writeRideOwner } from '../storage/ride-owner';
+import { claimRides } from '../storage/rides-claim';
 
 export interface RecordingInHand {
   /** The recording being made, or stopped and not yet saved; null on Ready. */
@@ -27,9 +30,14 @@ export interface RecordingInHand {
 
 /**
  * The recording in hand and its fixes: in state for the screens, and beside it in refs for the
- * handlers, which write it without waiting for a render.
+ * handlers, which write it without waiting for a render. One kept before rides had an owner is
+ * given to `accountId`, the account signed in, or to the first that signs in; refused by the phone,
+ * that is written again as the page comes back to the front.
  */
-export function useRecordingInHand(reportStore: (error: unknown) => void): RecordingInHand {
+export function useRecordingInHand(
+  reportStore: (error: unknown) => void,
+  accountId: string | null,
+): RecordingInHand {
   const [current, setCurrent] = useState<Recording | null>(null);
   // The fixes and the ones that count, set together: the rules run once per fix, not once per render.
   const [{ fixes, kept }, setTrack] = useState<{ fixes: Fix[]; kept: Fix[] }>({
@@ -62,6 +70,32 @@ export function useRecordingInHand(reportStore: (error: unknown) => void): Recor
     },
     [setFixList],
   );
+
+  // The ride whose new owner the phone has not written yet.
+  const [unwritten, setUnwritten] = useState<Recording | null>(null);
+  const writeOwner = useCallback(
+    (recording: Recording) => {
+      if (recording.owner === undefined) return;
+      writeRideOwner(recording, recording.owner)
+        .then(() => setUnwritten(null))
+        .catch(reportStore);
+    },
+    [reportStore],
+  );
+  useWhenBack(unwritten !== null, () => {
+    if (unwritten) writeOwner(unwritten);
+  });
+
+  const isUnowned = current !== null && current.owner === undefined;
+  useEffect(() => {
+    const recording = currentRef.current;
+    if (accountId === null || !isUnowned || !recording) return;
+    const owned = ownedBy(recording, claimRides(accountId));
+    currentRef.current = owned;
+    setCurrent(owned);
+    setUnwritten(owned);
+    writeOwner(owned);
+  }, [accountId, isUnowned, writeOwner]);
 
   function forget() {
     currentRef.current = null;

@@ -10,6 +10,24 @@ export const STORAGE_PROBLEM: PageProblem = {
   body: 'Close other tabs of this page and try again.',
 };
 
+/**
+ * Another account's ride, still open, that the phone will not save: it is tried again by itself,
+ * and no ride can start until it is saved.
+ */
+// TODO: the owner's words; these are a proposal.
+export const ANOTHERS_RIDE_PROBLEM: PageProblem = {
+  id: 'anothers-ride',
+  icon: 'warning',
+  title: 'You can’t record yet',
+  body: 'A ride from another account is still being saved on this phone. Para keeps trying.',
+};
+
+/** The same, where the phone refused to keep it: most often, it is full. */
+export const ANOTHERS_RIDE_REFUSED_PROBLEM: PageProblem = {
+  ...ANOTHERS_RIDE_PROBLEM,
+  body: `${ANOTHERS_RIDE_PROBLEM.body} Free some space if this stays.`,
+};
+
 export const OTHER_TAB_PROBLEM: PageProblem = {
   id: 'other-tab',
   icon: 'warning',

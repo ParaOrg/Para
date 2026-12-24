@@ -1,4 +1,5 @@
 import type { UploadStatus } from './upload-state';
+import { WAITS_FOR_AGREEMENT, WAITS_FOR_CONSENT } from '../consent/consent-words';
 
 // Each said for more than one state, so written once.
 const WAITING_FOR_SIGNAL = 'Waiting for signal';
@@ -16,8 +17,16 @@ const SENDS_WHEN_ONLINE = `${KEPT_ON_PHONE} It sends when you’re online.`;
  */
 export const UPLOAD_WORDS = {
   waiting: {
-    card: { online: 'Waiting to send', offline: WAITING_FOR_SIGNAL },
-    toast: { online: ON_ITS_WAY, offline: SENDS_WHEN_ONLINE },
+    card: {
+      online: 'Waiting to send',
+      offline: WAITING_FOR_SIGNAL,
+      agreement: WAITS_FOR_AGREEMENT.card,
+    },
+    toast: {
+      online: ON_ITS_WAY,
+      offline: SENDS_WHEN_ONLINE,
+      agreement: WAITS_FOR_AGREEMENT.toast,
+    },
   },
   checking: { card: SENDING, toast: ON_ITS_WAY },
   uploading: { card: SENDING, toast: ON_ITS_WAY },
@@ -31,7 +40,10 @@ export const UPLOAD_WORDS = {
     card: { byEditor: 'Removed by an editor', byYou: ONLY_ON_PHONE },
     toast: KEPT_ON_PHONE,
   },
-  held: { card: ONLY_ON_PHONE, toast: KEPT_ON_PHONE },
+  held: {
+    card: { kept: ONLY_ON_PHONE, needsConsent: WAITS_FOR_CONSENT.card },
+    toast: { kept: KEPT_ON_PHONE, needsConsent: WAITS_FOR_CONSENT.toast },
+  },
   unavailable: { card: ONLY_ON_PHONE, toast: KEPT_ON_PHONE },
 } as const satisfies Record<UploadStatus['state'], { card: unknown; toast: unknown }>;
 

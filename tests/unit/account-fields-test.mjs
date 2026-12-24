@@ -16,10 +16,8 @@ import {
   PASSWORD_RULE,
 } from '../../src/features/contribute/account/account-fields.ts';
 import { normalisePhoneNumber } from '../../src/features/contribute/account/phone-number.ts';
-import {
-  ACCOUNT_MESSAGES,
-  accountProblemOf,
-} from '../../src/features/contribute/api/account-problem.ts';
+import { ACCOUNT_MESSAGES } from '../../src/features/contribute/account/account-message.ts';
+import { accountProblemOf } from '../../src/features/contribute/api/account-problem.ts';
 
 test('a local mobile number is stored with +63 in place of its 0', () => {
   assert.equal(normalisePhoneNumber('09171234567'), '+639171234567');

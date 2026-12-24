@@ -14,6 +14,8 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 
+import { agreeToConsent, consentStep } from './lib/consent-step.mjs';
+import { keptConsent } from './lib/fake-consent.mjs';
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
 import { openHistoryThroughAccount } from './lib/open-history.mjs';
@@ -41,7 +43,7 @@ async function phone({ fake: shared, isCheckInteractive = false, checkMode } = {
   await bareStyle(page);
   const fake = await fakeContributions(page);
   // A second phone shares the first's accounts: the database is one.
-  if (shared) fake.users = shared.users;
+  if (shared) Object.assign(fake, { users: shared.users, consents: shared.consents });
   await fakeTurnstile(page, { interactive: isCheckInteractive, mode: checkMode });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -95,11 +97,9 @@ async function signOut(page) {
   const { page, fake, errors } = await phone();
   await SCREENS.signIn(page).waitFor({ timeout: 30000 });
   await shot(page, '1-sign-in');
-  // The map and its controls are the page's first part; Sign in covers it all.
-  await page.getByRole('button', { name: 'Map design', includeHidden: true }).waitFor({
-    state: 'attached',
-    timeout: 15000,
-  });
+  // The map is the page's first part, and Sign in covers it. Its locator, with Map design, comes
+  // only once an account has agreed to be recorded.
+  await page.locator('.maplibregl-canvas').waitFor({ state: 'attached', timeout: 15000 });
   const onSignIn = await mapControlsInTabOrder(page);
   check(
     '  and no map control under it can be tabbed to or read out',
@@ -318,10 +318,18 @@ const shared = {};
       (await page.getByRole('button', { name: 'Continue' }).count()) === 1,
   );
   await page.getByRole('button', { name: 'Continue' }).click();
-  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await consentStep(page).waitFor({ timeout: 15000 });
+  check(
+    '  Continue opens the consent step: a new account is asked before its first ride, nothing ticked',
+    (await SCREENS.start(page).count()) === 0 &&
+      (await page.getByRole('checkbox').count()) === 3 &&
+      (await page.getByRole('checkbox', { checked: true }).count()) === 0 &&
+      fake.consentsGiven.length === 0,
+  );
+  await agreeToConsent(page);
   const [[id, account]] = [...fake.users];
   check(
-    '  the account was made, and Continue opens Ready',
+    '  the account was made, and agreeing opens Ready',
     fake.users.size === 1 &&
       account.isAccount &&
       account.email === 'juan@example.com' &&
@@ -352,6 +360,7 @@ const shared = {};
     (await SCREENS.signIn(page).count()) === 0 && fake.signIns === 1 && fake.passwordSignIns === 0,
   );
   shared.users = fake.users;
+  shared.consents = fake.consents;
   shared.id = id;
   check('  no request the stand-in does not know', fake.unknown.length === 0, fake.unknown.join());
   check('  no page errors', errors.length === 0, errors.join(' | '));
@@ -397,7 +406,7 @@ const shared = {};
   await field(page, 'Verification code').fill(fake.codes.get(TESTER.Email) ?? '');
   await SCREENS.thankYou(page).waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Continue' }).click();
-  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await agreeToConsent(page);
   check(
     '  the right code makes the account: the same user, its password, name and number stored',
     fake.users.size === 1 &&
@@ -472,7 +481,7 @@ const shared = {};
   await field(page, 'Full name').fill(TESTER['Full name']);
   await field(page, 'Phone Number').fill(TESTER['Phone Number']);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await agreeToConsent(page);
   check(
     '  the code makes the account with the password set with the email; then the name and number',
     waiting.isAccount &&
@@ -724,7 +733,7 @@ const shared = {};
   await field(page, 'Full name').fill('Ana Reyes');
   await field(page, 'Phone Number').fill('918 123 4567');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await SCREENS.start(page).waitFor({ timeout: 15000 });
+  await agreeToConsent(page);
   const mine = [...fake.users.values()].find((user) => user.email === 'ana@example.com');
   check(
     '  saving them finishes it on the same user: one account, only the profile sent again',
@@ -738,9 +747,14 @@ const shared = {};
 }
 
 // ----------------------------- Start never waits on the network: the stored session decides
+/** Runs in the page: what the phone kept as its account agreed, before the page is asked anything. */
+const keepConsent = ([key, value]) => {
+  if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+};
+
 /**
- * A phone already signed in to an account with its name stored. `storedSession` is what the
- * phone kept; the page is opened only once `beforeOpen` has set the stand-in up.
+ * A phone already signed in to an account that agreed to recording, its name stored.
+ * `storedSession` is what the phone kept; the page is opened only once `beforeOpen` has set the stand-in up.
  */
 async function signedInPhone({ storedSession, beforeOpen }) {
   const context = await browser.newContext({
@@ -772,6 +786,7 @@ async function signedInPhone({ storedSession, beforeOpen }) {
     },
     [AUTH_KEY, storedSession],
   );
+  if (storedSession) await page.addInitScript(keepConsent, keptConsent(storedSession.user.id));
   await beforeOpen?.(page, fake);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -927,14 +942,15 @@ const keptProfile = (page) =>
 }
 
 /**
- * Keeps `stored` as the phone's session and one saved recording waiting to go, as the phone would
- * have them after a ride: written into the page's own storage, for the next opening to find.
+ * Keeps `stored` as the phone's session, its account's consent and one saved recording waiting to
+ * go, as the phone would have them after a ride: written into the page's own storage, for the next opening to find.
  */
 const keepOnPhone = (page, key, stored) =>
   page.evaluate(
-    ([authKey, kept]) =>
+    ([authKey, kept, [consentKey, consent]]) =>
       new Promise((resolve, reject) => {
         localStorage.setItem(authKey, JSON.stringify(kept));
+        localStorage.setItem(consentKey, consent);
         const open = indexedDB.open('para-contribute');
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
@@ -972,7 +988,7 @@ const keepOnPhone = (page, key, stored) =>
           tx.onerror = () => reject(tx.error);
         };
       }),
-    [key, stored],
+    [key, stored, keptConsent(stored.user.id)],
   );
 
 {
@@ -1246,7 +1262,7 @@ const keepOnPhone = (page, key, stored) =>
   await nodeFetch(other);
   await bareStyle(other);
   const otherFake = await fakeContributions(other);
-  otherFake.users = fake.users;
+  Object.assign(otherFake, { users: fake.users, consents: fake.consents });
   await fakeTurnstile(other);
   await other.goto(`${BASE}/contribute/`, { waitUntil: 'load' });
   await SCREENS.start(other).waitFor({ timeout: 15000 });

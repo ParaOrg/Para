@@ -59,9 +59,8 @@ export type MarkRow = z.infer<typeof markSchema>;
 
 /**
  * What became of a saved recording's upload, as this phone last knew it. Absent
- * until the first upload goes through. `by` is the phone's identity at the time:
- * only that identity can tell whether Para still has it. `removed` keeps the
- * phone's copy and stops it being sent again unless the contributor asks.
+ * until the first upload goes through. `by` is the phone's identity at the time: only that identity can
+ * tell whether Para still has it. `removed` keeps the phone's copy, sent again only when asked.
  */
 export const uploadMarkSchema = z.union([
   z.object({ state: z.literal('uploaded'), at: z.number(), by: z.string() }),
@@ -85,8 +84,13 @@ const recordingShape = {
   gaps: z.array(gapSchema),
   /** Each tap on the mark button, in order; absent on a recording made before marks. */
   marks: z.optional(z.array(markSchema)),
-  /** Fixes the phone reported but could not write to IndexedDB; absent when none failed. */
+  /** Fixes the phone could not write to IndexedDB; absent when none failed. */
   failedFixWrites: z.optional(z.number()),
+  /**
+   * The id of the account it was begun under, which alone it is sent and shown for. Absent before
+   * that was kept (ride-owner.ts) and with no accounts. An older page reads past it: no new version.
+   */
+  owner: z.optional(z.string()),
   startPointName: z.string(),
   endPointName: z.string(),
   description: z.string(),

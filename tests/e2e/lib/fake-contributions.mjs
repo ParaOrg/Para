@@ -49,6 +49,9 @@
 // `fake.googleTrips` lists the trips ('link' or 'sign-in') in order.
 //   google = 'cancel'          the person turns Google's consent down: access_denied
 //
+// What each account agreed to, and give_consent, are in fake-consent.mjs: agreed, unless a suite says
+// otherwise.
+//
 // Faults, set on `fake.next` before the request they are for:
 //   recover = 'rateLimit'      POST /recover is answered 429 over_email_send_rate_limit
 //   verify = 'expired'         POST /verify is answered 403 otp_expired whatever the code
@@ -87,6 +90,8 @@
 //   finishClaim = 'forgotten'  the server's day-old cleanup has deleted the used tokens first
 
 import { createHash } from 'node:crypto';
+
+import { consentAnswer, consentState } from './fake-consent.mjs';
 
 const json = (route, status, body) =>
   route.fulfill({
@@ -186,7 +191,10 @@ export async function fakeContributions(page) {
   const fake = {
     /** The contributions stored, by id, each with the phone that sent it. Delete one to play an editor. */
     rows: new Map(),
-    /** Accounts and anonymous users, by id: { email, password, isAccount, profile }. */
+    /**
+     * Accounts and anonymous users, by id: { email, password, isAccount, profile }. One made an
+     * account on the page is `isNew` too: it has not been asked about consent (fake-consent.mjs).
+     */
     users: new Map(),
     signIns: 0,
     passwordSignIns: 0,
@@ -221,6 +229,7 @@ export async function fakeContributions(page) {
     googleUsers: new Map(),
     isManualLinkingOn: true,
     googleTrips: [],
+    ...consentState(),
     unknown: [],
     captchaTokens: [],
     next: {},
@@ -233,7 +242,7 @@ export async function fakeContributions(page) {
     openEmailLink(email) {
       const found = [...this.users].find(([, user]) => user.pendingEmail === email);
       if (!found) return false;
-      Object.assign(found[1], { email, pendingEmail: null, isAccount: true });
+      Object.assign(found[1], { email, pendingEmail: null, isAccount: true, isNew: true });
       this.codes.delete(email);
       return true;
     },
@@ -279,14 +288,20 @@ export async function fakeContributions(page) {
       const taken = accountByEmail(email);
       if (taken && taken[0] !== flow.userId) return { error: 'email_exists' };
       // The same id, now an account: every upload already made stays its own.
-      Object.assign(fake.users.get(flow.userId), { email, isAccount: true });
+      Object.assign(fake.users.get(flow.userId), { email, isAccount: true, isNew: true });
       fake.googleUsers.set(sub, flow.userId);
       return { userId: flow.userId };
     }
     let userId = owner ?? accountByEmail(email)?.[0];
     if (!userId) {
       userId = crypto.randomUUID();
-      fake.users.set(userId, { email, password: null, isAccount: true, profile: null });
+      fake.users.set(userId, {
+        email,
+        password: null,
+        isAccount: true,
+        isNew: true,
+        profile: null,
+      });
     }
     fake.googleUsers.set(sub, userId);
     return { userId };
@@ -422,7 +437,12 @@ export async function fakeContributions(page) {
         return json(route, 200, session(id, { email: known.email, isAccount: true }).user);
       }
       // The same id, now an account: every upload already made stays its own.
-      Object.assign(known, { email: body.email, password: body.password, isAccount: true });
+      Object.assign(known, {
+        email: body.email,
+        password: body.password,
+        isAccount: true,
+        isNew: true,
+      });
       return json(route, 200, session(id, { email: known.email, isAccount: true }).user);
     }
     if (url.pathname === '/auth/v1/token' && method === 'POST') {
@@ -621,6 +641,9 @@ export async function fakeContributions(page) {
       if (known) known.profile = { name, phone };
       return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     }
+
+    const aboutConsent = consentAnswer(fake, request, userOf(request));
+    if (aboutConsent) return json(route, aboutConsent.status, aboutConsent.body);
 
     if (url.pathname === '/rest/v1/rpc/begin_claim' && method === 'POST') {
       fake.claims.push('begin_claim');

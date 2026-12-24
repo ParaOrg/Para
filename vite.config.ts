@@ -285,14 +285,15 @@ export default defineConfig({
             //    (walk-words.ts): place search and Go here, both lazy, say it. A
             //    module lands in `shared` when two chunks import it, whichever
             //    pages they are.
-            //  - contribute-core: the contributor page's client and its two error
-            //    kinds, which its opening and its lazy chunks (the claim, the
-            //    upload requests) both import. Left alone, Rolldown gives each a
-            //    file of its own, and every file the page opens with costs it
-            //    bytes against its budget (check-build.mjs); one file holds them.
+            //  - contribute-core: the contributor page's client, its call to a database
+            //    function, its error kinds and the claim's token, which its opening
+            //    and its lazy chunks (the claim, the upload requests, the account)
+            //    both import. Left alone, Rolldown gives each a file of its own, and
+            //    every file the page opens with costs it bytes against its budget
+            //    (check-build.mjs); one file holds them.
             {
               name: 'contribute-core',
-              test: /[\\/]src[\\/]features[\\/]contribute[\\/]api[\\/](env|contribute-config|contribute-client|require-client|upload-problem|account-problem)\.ts$/,
+              test: /[\\/]src[\\/]features[\\/]contribute[\\/]api[\\/](env|contribute-config|contribute-client|require-client|upload-problem|account-problem|account-errors|call-rpc|claim-token)\.ts$/,
               priority: 1,
             },
             {

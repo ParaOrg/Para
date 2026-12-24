@@ -11,6 +11,7 @@
 //   node tests/e2e/claim-test.mjs
 import { chromium } from 'playwright';
 
+import { agreeToConsent } from './lib/consent-step.mjs';
 import { fakeContributions, session } from './lib/fake-contributions.mjs';
 import { fakeTurnstile } from './lib/fake-turnstile.mjs';
 import { BASE, bareStyle, harness, nodeFetch } from './lib/harness.mjs';
@@ -298,7 +299,7 @@ async function signInAs(page) {
   await field(page, 'Email').fill('ana@example.com');
   await field(page, 'Password').fill(ACCOUNT.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  // No consent step: the second account is on Start at once.
+  // The second account has agreed already: it is on Start at once.
   const signedIn = start(page);
   await signedIn.waitFor({ timeout: 15000 });
   await page.reload({ waitUntil: 'load' });
@@ -365,7 +366,7 @@ async function signInAs(page) {
     .getByRole('heading', { name: 'Thank you for signing up!' })
     .waitFor({ timeout: 15000 });
   await page.getByRole('button', { name: 'Continue' }).click();
-  await start(page).waitFor({ timeout: 15000 });
+  await agreeToConsent(page, { isFirst: false });
   const [[id, user]] = [...fake.users];
   check(
     'creating an account on this phone claims nothing: no claim call, no token',

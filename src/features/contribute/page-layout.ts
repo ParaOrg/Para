@@ -1,24 +1,26 @@
 import type { AccountGateState } from './account/use-account-gate';
-import { SCREENS } from './navigation/screen-routes';
+import type { ConsentView } from './consent/use-consent-view';
+import { openableScreens } from './navigation/openable-screens';
 import type { Phase } from './recorder/recording-state';
 import type { ScreenTab } from './toolbar/toolbar-tabs';
 import type { TutorialDemo } from './tutorial/tutorial-steps';
 
 /*
  * What the contributor page shows, worked out from its state during render: which screen is over
- * the map, which question covers it, what is out of reach under them, and which tab is marked.
- * No React and no DOM, so a unit check can walk its cases (tests/unit/page-layout-test.mjs).
+ * the map, what covers it, what is out of reach under them, and which tab is marked. No React and
+ * no DOM, so a unit check can walk its cases (tests/unit/page-layout-test.mjs).
  */
 
-/** What decides the screens over the map. */
 export interface PageScreensState {
   phase: Phase;
   accountGate: AccountGateState;
   /** Whether this build has accounts: Account is a tab, and its screens can open. */
   hasAccount: boolean;
+  /** What stands in Start's place until the account agrees to be recorded, or null once it has. */
+  consent: ConsentView | null;
   /** The Android app's permissions screen, once per phone, not yet done. */
   isPermissionsPending: boolean;
-  /** Each screen a hash opens, as the URL has it (useScreenView). */
+  /** Each screen a hash opens (useScreenView). */
   isHistoryOpen: boolean;
   /** A ride's screen, inside History (useRideView). */
   isRideDetailOpen: boolean;
@@ -31,9 +33,13 @@ export interface PageScreensState {
 export interface PageScreens {
   /** Account settings or a screen inside it, which Account shows in its place, with no toolbar. */
   isInsideAccount: boolean;
-  /** Sign-in, sign-up or the profile step, before anything else. */
+  /** Sign-in, sign-up or the profile step. */
   isAccountGateShown: boolean;
   isPermissionsShown: boolean;
+  /** The consent step, on Record in Start's place. */
+  consentShown: ConsentView | null;
+  /** The locator, which can ask where the phone is: not before consent, but for a ride left open. */
+  hasLocator: boolean;
   isHistoryShown: boolean;
   /** A ride's screen: over the map, which stays live under it, with no toolbar. */
   isRideDetailShown: boolean;
@@ -46,7 +52,6 @@ export interface PageScreens {
   /** The recording screen, or the card of one left open: each has the credits' ⓘ. */
   isRideScreenShown: boolean;
   isFormShown: boolean;
-  /** The hashes of the toolbar's screens that can open now, space-separated (OPENABLE_SCREENS_ATTR). */
   openableScreens: string;
 }
 
@@ -57,36 +62,30 @@ export function pageScreens(state: PageScreensState): PageScreens {
   const isInsideAccount =
     state.isAccountSettingsOpen || state.isChangePasswordOpen || state.isDeleteAccountOpen;
   const isReady = isSignedIn && phase === 'ready';
-  // Once per phone, after sign-in: the screen itself closes at once if every permission is granted.
-  const isPermissionsShown = state.isPermissionsPending && isReady;
+  const isAgreed = state.consent === null;
+  // Once per phone, after consent: the screen itself closes at once if every permission is granted.
+  const isPermissionsShown = state.isPermissionsPending && isReady && isAgreed;
   const isHistoryShown = isReady && state.isHistoryOpen && !isPermissionsShown;
   const isRideDetailShown = isReady && state.isRideDetailOpen && !isPermissionsShown;
   const isProfileShown =
     isReady && hasAccount && (state.isProfileOpen || isInsideAccount) && !isPermissionsShown;
+  const isRecordClear =
+    isReady && !isHistoryShown && !isRideDetailShown && !isProfileShown && !isPermissionsShown;
   const isRecordingShown = phase === 'recording' || phase === 'paused';
   return {
     isInsideAccount,
     isAccountGateShown: accountGate === 'needs-account' || accountGate === 'needs-profile',
     isPermissionsShown,
+    consentShown: isRecordClear ? state.consent : null,
+    hasLocator: isAgreed || (phase !== 'loading' && phase !== 'ready'),
     isHistoryShown,
     isRideDetailShown,
     isProfileShown,
-    isReadyClear:
-      isReady && !isHistoryShown && !isRideDetailShown && !isProfileShown && !isPermissionsShown,
+    isReadyClear: isRecordClear && isAgreed,
     isRecordingShown,
     isRideScreenShown: isSignedIn && (isRecordingShown || phase === 'unfinished'),
     isFormShown: phase === 'form',
-    // A move to any other screen draws nothing to wait for (tab-motion.ts).
-    openableScreens: [
-      isSignedIn && SCREENS.history.hash,
-      isSignedIn && SCREENS.ride.hash,
-      hasAccount && SCREENS.profile.hash,
-      hasAccount && SCREENS.accountSettings.hash,
-      hasAccount && SCREENS.changePassword.hash,
-      hasAccount && SCREENS.deleteAccount.hash,
-    ]
-      .filter(Boolean)
-      .join(' '),
+    openableScreens: openableScreens(isSignedIn, hasAccount),
   };
 }
 
@@ -124,11 +123,11 @@ export function pageLayout(screens: PageScreens, overlays: PageOverlays): PageLa
   const isStartShown = screens.isReadyClear && overlays.tutorialDemo === null;
   const hasCreditsButton = isStartShown || (screens.isRideScreenShown && overlays.hasFigures);
   const isCreditsShown = hasCreditsButton && overlays.isCreditsOpen;
-  // The page's one toolbar, over Record, History and Account alike.
+  const isConsentTextShown = screens.consentShown === 'text';
   let toolbarTab: ScreenTab | null = null;
   if (screens.isHistoryShown) toolbarTab = 'history';
   else if (screens.isProfileShown && !screens.isInsideAccount) toolbarTab = 'account';
-  else if (isStartShown) toolbarTab = 'record';
+  else if (isStartShown || (screens.consentShown && !isConsentTextShown)) toolbarTab = 'record';
   return {
     ...screens,
     isStartShown,
@@ -141,6 +140,7 @@ export function pageLayout(screens: PageScreens, overlays: PageOverlays): PageLa
       screens.isHistoryShown ||
       screens.isProfileShown ||
       screens.isPermissionsShown ||
+      isConsentTextShown ||
       isCreditsShown ||
       overlays.isTutorialOpen ||
       overlays.isStopShown ||

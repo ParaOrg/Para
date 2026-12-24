@@ -1,10 +1,10 @@
 import { useBackLayer } from '@/shared/hooks/use-back-layer';
 
-import { messageOf } from './account-message';
+import { ACCOUNT_MESSAGES, messageOf } from './account-message';
 import type { Captcha } from './use-captcha';
 import { VerifyCodeScreen } from './verify-code-screen';
 import type { Account } from '../api/account';
-import { ACCOUNT_MESSAGES, AccountError } from '../api/account-problem';
+import { AccountError } from '../api/account-problem';
 import type { PendingSignUp } from '../api/confirm-sign-up';
 import { keepPendingEmail } from '../api/pending-sign-up';
 import { useConfirmSignUpMutation } from '../api/use-confirm-sign-up-mutation';
