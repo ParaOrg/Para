@@ -1,15 +1,19 @@
 // The design a page opens on (src/features/routes/map/basemap.ts, readBasemap and rememberBasemap):
-// one key a device, shared by the public map, the contributor page and the studio, whose defaults
-// differ. Each page opens on its own default until a design it offers was picked.
+// the public map and the contributor page share one key, the studio has its own, started once from
+// the shared one (src/features/studio/drawing/studio-basemap-start.ts).
 //
 //   node --experimental-strip-types --import ./scripts/node/ts-resolve.mjs tests/unit/remembered-basemap-test.mjs
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { BASEMAPS, readBasemap, rememberBasemap } from '../../src/features/routes/map/basemap.ts';
-import { STUDIO_BASEMAPS } from '../../src/features/studio/drawing/studio-basemaps.ts';
+import { startStudioBasemap } from '../../src/features/studio/drawing/studio-basemap-start.ts';
+import {
+  STUDIO_BASEMAP_KEY,
+  STUDIO_BASEMAPS,
+} from '../../src/features/studio/drawing/studio-basemaps.ts';
 
-const KEY = 'para.basemap.v1';
+const SHARED_KEY = 'para.basemap.v1';
 const items = new Map();
 const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 const useStorage = (value) =>
@@ -28,47 +32,60 @@ afterEach(() => {
   else delete globalThis.localStorage;
 });
 
-const openedOn = (offered) => readBasemap(offered).id;
+const publicOpensOn = () => readBasemap(BASEMAPS).id;
+/** The studio opened: its own key started, then read. */
+const studioOpensOn = () => {
+  startStudioBasemap();
+  return readBasemap(STUDIO_BASEMAPS).id;
+};
 const pick = (id, offered) =>
   rememberBasemap(
     offered.find((b) => b.id === id),
     offered,
   );
 
-test('with nothing picked the studio opens on Warm, the public map on Monochrome', () => {
-  assert.equal(openedOn(STUDIO_BASEMAPS), 'warm');
-  assert.equal(openedOn(BASEMAPS), 'positron');
+test('with nothing picked the studio opens on Warm, the public pages on Monochrome', () => {
+  assert.equal(studioOpensOn(), 'warm');
+  assert.equal(publicOpensOn(), 'positron');
+  assert.equal(items.has(SHARED_KEY), false);
 });
 
-test('Monochrome picked in the studio stays picked there, and is the public map’s default still', () => {
-  pick('positron', STUDIO_BASEMAPS);
-  assert.equal(items.get(KEY), 'positron');
-  assert.equal(openedOn(STUDIO_BASEMAPS), 'positron');
-  assert.equal(openedOn(BASEMAPS), 'positron');
-});
-
-test('every other design picked in the studio stays picked, Warm again after one too', () => {
-  for (const { id } of STUDIO_BASEMAPS) {
-    pick(id, STUDIO_BASEMAPS);
-    assert.equal(openedOn(STUDIO_BASEMAPS), id);
-  }
-  pick('warm', STUDIO_BASEMAPS);
-  assert.equal(openedOn(STUDIO_BASEMAPS), 'warm');
-});
-
-test('a studio design kept on the device opens the public map on its own default', () => {
-  for (const id of ['warm', 'terrain', 'satellite']) {
-    items.set(KEY, id);
-    assert.equal(openedOn(BASEMAPS), 'positron', id);
+test('a style picked while the pages shared a key is the studio’s first, and stays the public map’s', () => {
+  for (const id of ['liberty', 'fiord', 'terrain', 'satellite']) {
+    items.clear();
+    items.set(SHARED_KEY, id);
+    assert.equal(studioOpensOn(), id);
+    assert.equal(items.get(SHARED_KEY), id);
   }
 });
 
-test('a pick on the public map is kept as before: its default as nothing', () => {
+test('the shared key is read once: a pick on the public map never changes the studio’s', () => {
+  assert.equal(studioOpensOn(), 'warm');
   pick('fiord', BASEMAPS);
-  assert.equal(items.get(KEY), 'fiord');
-  assert.equal(openedOn(STUDIO_BASEMAPS), 'fiord');
+  assert.equal(items.get(SHARED_KEY), 'fiord');
+  assert.equal(studioOpensOn(), 'warm');
   pick('positron', BASEMAPS);
-  assert.equal(items.has(KEY), false);
+  assert.equal(items.has(SHARED_KEY), false);
+  assert.equal(studioOpensOn(), 'warm');
+});
+
+test('every style picked in the studio stays picked there, and leaves the public map’s alone', () => {
+  items.set(SHARED_KEY, 'fiord');
+  assert.equal(studioOpensOn(), 'fiord');
+  for (const { id } of [...STUDIO_BASEMAPS, STUDIO_BASEMAPS[0]]) {
+    pick(id, STUDIO_BASEMAPS);
+    assert.equal(studioOpensOn(), id);
+    assert.equal(publicOpensOn(), 'fiord');
+  }
+});
+
+test('a style no longer offered, or a word that is none, opens each page on its default', () => {
+  for (const id of ['gone', 'warm', 'terrain', 'satellite']) {
+    items.set(SHARED_KEY, id);
+    assert.equal(publicOpensOn(), 'positron', id);
+  }
+  items.set(STUDIO_BASEMAP_KEY, 'gone');
+  assert.equal(studioOpensOn(), 'warm');
 });
 
 test('with storage blocked each page opens on its default, and a pick is not an error', () => {
@@ -76,7 +93,7 @@ test('with storage blocked each page opens on its default, and a pick is not an 
     throw new Error('blocked');
   };
   useStorage({ getItem: refuse, setItem: refuse, removeItem: refuse });
-  assert.equal(openedOn(STUDIO_BASEMAPS), 'warm');
-  assert.equal(openedOn(BASEMAPS), 'positron');
+  assert.equal(studioOpensOn(), 'warm');
+  assert.equal(publicOpensOn(), 'positron');
   pick('fiord', STUDIO_BASEMAPS);
 });

@@ -15,6 +15,7 @@ export { getSupabase, setSupabase, supabaseConfig, supabaseConfigError } from '.
 export { DrawToolbar } from './drawing/draw-toolbar';
 export { DrawingMarks } from './drawing/drawing-marks';
 export { STUDIO_BASEMAP_THUMBNAILS } from './drawing/studio-basemap-thumbnails';
+export { startStudioBasemap } from './drawing/studio-basemap-start';
 export { STUDIO_BASEMAPS } from './drawing/studio-basemaps';
 export { useDrawing } from './drawing/use-drawing';
 export { useWarmTrainEdge } from './drawing/warm-train-edge';

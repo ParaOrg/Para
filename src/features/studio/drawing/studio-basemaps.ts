@@ -16,12 +16,16 @@ import { warmStyle } from './warm';
  * (scripts/checks/check-build.mjs proves no studio module does).
  */
 
+/** Where the studio keeps the map style picked in it, apart from the public map's. */
+export const STUDIO_BASEMAP_KEY = 'para.studio.basemap.v1';
+
 /** Monochrome's drawing in the owner's warm palette (warm.ts). */
 const WARM: Basemap = {
   id: 'warm',
   label: 'Warm',
   url: MONOCHROME.url,
   dressing: (style) => warmStyle(MONOCHROME.dressing(style)),
+  storageKey: STUDIO_BASEMAP_KEY,
 };
 
 /*

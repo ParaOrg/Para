@@ -48,6 +48,11 @@ export interface Basemap {
   imagery?: Imagery;
   /** The ground's shape under the design: its slopes shaded, raised when tilted (terrain.ts). */
   elevation?: Elevation;
+  /**
+   * On a page's default design, where the page keeps the one picked: a key of its own (the
+   * studio's). The public pages have none and share BASEMAP_STORAGE_KEY.
+   */
+  storageKey?: string;
 }
 
 export interface Elevation {
@@ -93,12 +98,13 @@ const FIORD: Basemap = {
 /** The public map's designs and the contributor page's, their default first. */
 export const BASEMAPS: readonly Basemap[] = [MONOCHROME, COLOUR, FIORD];
 
-export const DEFAULT_BASEMAP = MONOCHROME;
+/** Where a page that offers `offered` keeps the design picked on it. */
+const keyOf = ([{ storageKey = BASEMAP_STORAGE_KEY }]: readonly Basemap[]): string => storageKey;
 
 /** The remembered design among `offered`, else the page's default: the first it offers. */
 export function readBasemap(offered: readonly Basemap[]): Basemap {
   try {
-    const id = localStorage.getItem(BASEMAP_STORAGE_KEY);
+    const id = localStorage.getItem(keyOf(offered));
     return offered.find((b) => b.id === id) ?? offered[0];
   } catch {
     return offered[0];
@@ -106,14 +112,14 @@ export function readBasemap(offered: readonly Basemap[]): Basemap {
 }
 
 /**
- * Remembers `b`, picked on a page that offers `offered`: the page's default by keeping nothing.
- * One device, one key: Monochrome picked in the studio, whose default is Warm, is written down,
- * and the public map reads it as the default it is there.
+ * Remembers `b`, picked on a page that offers `offered`. The public pages keep nothing for
+ * Monochrome, their default; the studio, whose default is another, writes every pick down, so its
+ * key is never empty again (startStudioBasemap).
  */
 export function rememberBasemap(b: Basemap, offered: readonly Basemap[]): void {
   try {
-    if (b.id === offered[0].id) localStorage.removeItem(BASEMAP_STORAGE_KEY);
-    else localStorage.setItem(BASEMAP_STORAGE_KEY, b.id);
+    if (b === offered[0] && b === MONOCHROME) localStorage.removeItem(BASEMAP_STORAGE_KEY);
+    else localStorage.setItem(keyOf(offered), b.id);
   } catch {
     // Private mode or blocked storage: the choice lasts for this page only.
   }
