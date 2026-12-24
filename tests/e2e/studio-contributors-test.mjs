@@ -65,6 +65,7 @@ const upload = (id, phone, over) => ({
   hidden_note: null,
   consent_withdrawn_at: null,
   fare_php: null,
+  events: [],
   ...over,
 });
 /** C1's trail, one fix a minute along its line, as the phone packs it (degrees × 1e6). */
@@ -367,8 +368,10 @@ check(
   await wayText(),
 );
 check(
-  '  each near the place Para knows, or none',
-  /Near Fairview Terminal|Fairview Terminal/.test(await wayText()) || /Near /.test(await wayText()),
+  '  a stop inside a hotspot by its name, one beside it Near it',
+  /Fairview Terminal [^·]*· “Dito ang pila” Near Cubao Terminal [^·]*· No note/.test(
+    await wayText(),
+  ),
   await wayText(),
 );
 check(
@@ -605,14 +608,14 @@ const walkLook = await page.evaluate(() => {
     dashes: m.getPaintProperty('studio-contribution-walk', 'line-dasharray'),
     placement: m.getLayoutProperty('studio-contribution-walk-feet', 'symbol-placement'),
     icon: m.getLayoutProperty('studio-contribution-walk-feet', 'icon-image'),
-    hasFoot: m.hasImage('studio-walk-foot'),
+    hasFoot: m.hasImage('walk-foot'),
   };
 });
 check(
   '  the walking dashed, with a foot repeated along it',
   Array.isArray(walkLook.dashes) &&
     walkLook.placement === 'line' &&
-    walkLook.icon === 'studio-walk-foot' &&
+    walkLook.icon === 'walk-foot' &&
     walkLook.hasFoot,
   JSON.stringify(walkLook),
 );
@@ -629,7 +632,7 @@ const afterSwitch = async () =>
     const m = window.__map;
     const order = m.getStyle().layers.map((l) => l.id);
     return {
-      hasFoot: m.hasImage('studio-walk-foot'),
+      hasFoot: m.hasImage('walk-foot'),
       feetUnderPins:
         order.indexOf('studio-contribution-walk-feet') <
           order.indexOf('studio-contribution-hintos') &&

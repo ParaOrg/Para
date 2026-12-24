@@ -231,15 +231,15 @@ await studio.goto(`${BASE}/studio/?map=contributors`, { waitUntil: 'load' });
 await studio.getByText('Studio sign in').waitFor({ timeout: 30000 });
 check(
   'a signed-out visitor meets the studio sign-in, and no upload is read',
-  (await studio.getByRole('list', { name: 'Uploads' }).count()) === 0,
+  (await studio.getByRole('list', { name: 'Recordings' }).count()) === 0,
 );
 await shot(studio, '3-studio-signed-out');
 await studio.getByRole('textbox', { name: 'Email', exact: true }).fill(EDITOR_EMAIL);
 await studio.getByLabel('Password', { exact: true }).fill('preview');
 await studio.locator('button[type="submit"]').click();
-await studio.getByRole('list', { name: 'Uploads' }).waitFor({ timeout: 20000 });
+await studio.getByRole('list', { name: 'Recordings' }).waitFor({ timeout: 20000 });
 const rows = await studio
-  .getByRole('list', { name: 'Uploads' })
+  .getByRole('list', { name: 'Recordings' })
   .getByRole('listitem')
   .allInnerTexts();
 const ours = rows.filter((r) => r.includes(` ${RUN} `));
@@ -248,12 +248,12 @@ check(
   ours.length === 3 &&
     ours[0].startsWith(`Novaliches B ${RUN}`) &&
     ours.some((r) => r.startsWith(`Fairview A ${RUN}`)),
-  ours.map((r) => r.split('\n')[0]).join(' | '),
+  ours.map((r) => r.replaceAll('\n', ' ')).join(' | '),
 );
 check(
   '  minutes and distance read as recorded',
   /0\.2 km · 1 min/.test(ours[0]),
-  ours[0]?.split('\n')[1],
+  ours[0]?.replaceAll('\n', ' '),
 );
 await studio.waitForFunction(() => !!window.__map?.getSource('studio-contributions'), null, {
   timeout: 20000,
@@ -276,68 +276,79 @@ check(
 );
 check(
   '  the phone code is six characters, never the whole identity',
-  rows.every((r) => /Phone [0-9a-f]{6} ·/.test(r)),
+  rows.every((r) => /Phone [0-9a-f]{6}$/.test(r.trim())),
 );
 await shot(studio, '4-studio-list');
 
 await studio.getByRole('button', { name: new RegExp(`^Fairview A ${RUN}`) }).click();
-await studio.getByText(/On the map: the whole trail, \d+ points/).waitFor({ timeout: 20000 });
-const details = await studio.locator('section dl').innerText();
-const trailText = await studio.getByText(/On the map: the whole trail/).innerText();
+const way = studio.getByRole('list', { name: 'Along the way' });
+await way.waitFor({ timeout: 20000 });
+const details = await studio
+  .getByRole('region', { name: new RegExp(`^Fairview A ${RUN}`) })
+  .innerText();
 check(
-  'opening an upload shows what the phone saved: places, vehicle, totals, points',
+  'opening a recording shows what the phone saved: places, totals, points',
   details.includes(`Fairview A ${RUN}`) &&
     details.includes('Cubao') &&
-    /Points\s+\d+/.test(details),
+    details.includes('Stops flagged') &&
+    /Phone [0-9a-f]{6} · 40 points/.test(details),
   details.replaceAll('\n', ' '),
 );
 check(
-  '  and its whole trail with its hinto, on the map',
-  /40 points, and 1 hinto/.test(trailText),
-  trailText,
+  '  and its hinto, in its place between its start and its end',
+  (await way.getByText(/^Hinto, /).count()) === 1 &&
+    (await way.getByRole('listitem').count()) === 3,
+  (await way.innerText()).replaceAll('\n', ' '),
 );
-const opened = await studio.evaluate(() =>
-  window.__map
-    .getSource('studio-contribution-opened')
-    .serialize()
-    .data.features.map((f) => f.properties.kind),
-);
+const openedOnMap = await studio.evaluate(() => {
+  const of = (source) => window.__map.getSource(source).serialize().data.features;
+  return {
+    parts: of('studio-contribution-opened').map((f) => f.properties.mode),
+    pins: of('studio-contribution-pins').map((f) => f.properties.kind),
+  };
+});
 check(
-  '  the map holds the trail and the hinto',
-  opened.includes('trail') && opened.includes('hinto'),
-  opened.join(','),
+  '  the map holds the trail, the hinto and the two ends',
+  openedOnMap.parts.includes('ride') &&
+    ['start', 'hinto', 'end'].every((kind) => openedOnMap.pins.includes(kind)),
+  JSON.stringify(openedOnMap),
 );
 await shot(studio, '5-studio-opened');
-await studio.getByRole('button', { name: 'Close' }).click();
+await studio.getByRole('button', { name: 'Back to the recordings' }).click();
 check(
-  '  Close returns to the list',
-  (await studio.getByRole('list', { name: 'Uploads' }).count()) === 1,
+  '  the arrow goes back to the list',
+  (await studio.getByRole('list', { name: 'Recordings' }).count()) === 1,
 );
 
 // ------------------------------------------------ an editor hides an upload
+const menu = async (item) => {
+  await studio.getByRole('button', { name: 'More', exact: true }).click();
+  await studio.getByRole('menuitem', { name: item }).click();
+};
+const hiddenSwitch = studio.getByRole('switch', { name: 'Hidden' });
 const fairview = new RegExp(`^Fairview A ${RUN}`);
 const listed = async () =>
-  studio.getByRole('list', { name: 'Uploads' }).getByRole('listitem').allInnerTexts();
+  studio.getByRole('list', { name: 'Recordings' }).getByRole('listitem').allInnerTexts();
 await studio.getByRole('button', { name: fairview }).click();
-await studio.getByRole('button', { name: 'Hide', exact: true }).click();
+await menu('Hide');
 await studio.getByLabel('Why hide it? (optional)').fill('Test ride, not a route');
 await shot(studio, '6a-studio-hide-note');
-await studio.getByRole('button', { name: 'Hide upload' }).click();
-await studio.getByText('Upload hidden. Show hidden lists it again.').waitFor({ timeout: 15000 });
-await studio.getByRole('list', { name: 'Uploads' }).waitFor();
+await studio.getByRole('button', { name: 'Hide recording' }).click();
+await studio
+  .getByText('Recording hidden. Turn on Hidden to see it again.')
+  .waitFor({ timeout: 15000 });
+await studio.getByRole('list', { name: 'Recordings' }).waitFor();
 check(
   'Hide takes the upload out of the default list, and says how to get it back',
   !(await listed()).some((r) => fairview.test(r)),
 );
-await studio.getByLabel('Show hidden').check();
-await studio
-  .getByRole('button', { name: new RegExp(`^Hidden · Fairview A ${RUN}`) })
-  .waitFor({ timeout: 15000 });
+await hiddenSwitch.click();
+await studio.getByRole('button', { name: fairview }).waitFor({ timeout: 15000 });
 check(
-  '  Show hidden lists it again, marked Hidden',
-  (await listed()).some((r) => r.startsWith(`Hidden · Fairview A ${RUN}`)),
+  '  Hidden lists it again, and says it is hidden',
+  (await listed()).some((r) => fairview.test(r) && / · hidden/.test(r)),
 );
-await studio.getByRole('button', { name: new RegExp(`^Hidden · Fairview A ${RUN}`) }).click();
+await studio.getByRole('button', { name: fairview }).click();
 await studio.getByText(/Hidden .*: Test ride, not a route/).waitFor();
 await shot(studio, '6b-studio-hidden-opened');
 check(
@@ -346,10 +357,10 @@ check(
     (r) => r.start_name === `Fairview A ${RUN}`,
   ),
 );
-await studio.getByRole('button', { name: 'Show again' }).click();
-await studio.getByText('Upload shown again.').waitFor({ timeout: 15000 });
-await studio.getByRole('button', { name: 'Close' }).click();
-await studio.getByLabel('Show hidden').uncheck();
+await menu('Show again');
+await studio.getByText('Recording shown again.').waitFor({ timeout: 15000 });
+await studio.getByRole('button', { name: 'Back to the recordings' }).click();
+await hiddenSwitch.click();
 await studio.getByRole('button', { name: fairview }).waitFor({ timeout: 15000 });
 check(
   '  Show again puts it back in the default list',
@@ -362,12 +373,12 @@ const lagroId = (await phoneRead(a.page, 'contribution?select=id,start_name')).b
   r.start_name.startsWith('Lagro A'),
 ).id;
 await studio.getByRole('button', { name: lagro }).click();
-await studio.getByRole('button', { name: 'Delete upload' }).click();
+await menu('Delete from Para');
+const question = studio.getByRole('dialog', { name: 'Delete this recording from Para?' });
 check(
-  'Delete upload asks first: it goes for every editor, and the phone keeps its copy; focus on Keep it',
-  (await studio.getByRole('group', { name: /Delete this upload/ }).innerText()).includes(
-    "The contributor's phone keeps its own copy.",
-  ) && (await studio.evaluate(() => document.activeElement?.textContent)) === 'Keep it',
+  'Delete asks first: it goes for every editor, and the phone keeps its copy; focus on Keep it',
+  (await question.innerText()).includes('The contributor’s phone keeps its own copy.') &&
+    (await studio.evaluate(() => document.activeElement?.textContent)) === 'Keep it',
 );
 await shot(studio, '6-studio-delete-question');
 await studio.getByRole('button', { name: 'Keep it' }).click();
@@ -375,13 +386,10 @@ check(
   '  Keep it deletes nothing',
   (await phoneRead(a.page, 'contribution?select=id')).body.some((r) => r.id === lagroId),
 );
-await studio.getByRole('button', { name: 'Delete upload' }).click();
-await studio
-  .getByRole('group', { name: /Delete this upload/ })
-  .getByRole('button', { name: 'Delete upload' })
-  .click();
-await studio.getByText('Upload deleted from Para.').waitFor({ timeout: 15000 });
-await studio.getByRole('list', { name: 'Uploads' }).waitFor();
+await menu('Delete from Para');
+await question.getByRole('button', { name: 'Delete recording' }).click();
+await studio.getByText('Recording deleted from Para.').waitFor({ timeout: 15000 });
+await studio.getByRole('list', { name: 'Recordings' }).waitFor();
 await studio.waitForFunction(
   (id) =>
     !window.__map
@@ -391,7 +399,7 @@ await studio.waitForFunction(
   lagroId,
 );
 const afterRows = await studio
-  .getByRole('list', { name: 'Uploads' })
+  .getByRole('list', { name: 'Recordings' })
   .getByRole('listitem')
   .allInnerTexts();
 check(
@@ -426,7 +434,7 @@ await sharedStudio.goto(`${BASE}/studio/?map=contributors`, { waitUntil: 'load' 
 await sharedStudio.getByRole('textbox', { name: 'Email', exact: true }).fill(EDITOR_EMAIL);
 await sharedStudio.getByLabel('Password', { exact: true }).fill('preview');
 await sharedStudio.locator('button[type="submit"]').click();
-await sharedStudio.getByRole('list', { name: 'Uploads' }).waitFor({ timeout: 20000 });
+await sharedStudio.getByRole('list', { name: 'Recordings' }).waitFor({ timeout: 20000 });
 check(
   "in one browser, the editor's sign-in leaves the phone's session as it was, and the phone's never became the studio's",
   (await sharedStudio.evaluate((k) => localStorage.getItem(k), PHONE_KEY)) === phoneSession &&
