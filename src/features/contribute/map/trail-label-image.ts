@@ -2,7 +2,7 @@ import { MAP_COLOURS } from '@/design-system/foundation/map-colours';
 
 import { roundImage } from './round-pin';
 
-/** The label beside a flagged stop (5444:2761): its height and its sides' room, in CSS pixels. */
+/** The label under a flagged stop (5444:2761): its height and its sides' room, in CSS pixels. */
 const HEIGHT_PX = 24;
 const SIDE_PX = 10;
 /** text-xs in semibold, as a canvas takes it. */

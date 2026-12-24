@@ -16,7 +16,7 @@ const RETRY_MS = 10_000;
 /**
  * A contributor's recording drawn on `map` as it is made: walked runs dashed
  * with a foot along them, ridden runs solid, a dot at each switch, a round pin
- * at each flagged stop with its place beside it, and S and E where it began
+ * at each flagged stop with its place under it, and S and E where it began
  * and ended.
  */
 export function useRecordingTrail(map: MapLibreMap | null, trail: RecordingTrail): void {

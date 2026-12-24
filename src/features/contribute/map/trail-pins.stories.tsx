@@ -7,7 +7,7 @@ import { flagImage } from './trail-flag-image';
 import { LABEL_FONT, labelImage } from './trail-label-image';
 
 interface TrailPinsProps {
-  /** The place on the label beside the flagged stop. */
+  /** The place on the flagged stop's label. */
   place: string;
 }
 

@@ -1162,9 +1162,14 @@ const foldButton = (page) => page.getByRole('button', { name: /^(Hide|Show) the 
     (name) => name !== undefined,
   );
   check(
-    '  and the place it is at stands beside it, in the words Stops notes uses',
+    '  and the place it is at stands under it, in the words Stops notes uses',
     /^recording-trail-label:(Near )?\w/.test(label ?? '') &&
-      (await page.evaluate((name) => window.__map.hasImage(name), label ?? '')),
+      (await page.evaluate(
+        (name) =>
+          window.__map.hasImage(name) &&
+          window.__map.getLayoutProperty('recording-trail-labels', 'icon-anchor') === 'top',
+        label ?? '',
+      )),
     label,
   );
   // A second flag while it shows: the pill drawn afresh for it, never a second pill.
