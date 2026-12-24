@@ -9,27 +9,42 @@ import { recordingPins } from './recording-pins';
 import { stretchesOf, type Stretch } from './recording-stretches';
 import { endName, type PlaceOf } from './way-words';
 import type { Contribution } from '../data/contributions-read';
-import { useContributionDetailQuery } from '../data/use-contributions-query';
+import { useContributionDetailQuery, useRefusedIds } from '../data/use-contributions-query';
 
 const NO_STRETCHES: readonly Stretch[] = [];
 const NO_WAY: readonly WayPoint[] = [];
 const NO_PINS: readonly RecordingPin[] = [];
 
+interface Opening {
+  openedId: string | null;
+  /** The recording last closed, where the list puts the focus as it comes back. */
+  closedId: string | null;
+}
+
 /**
  * The recording opened from the list, read whole: its line's stretches, everything along it with
- * the place each is near, and its pins for the map. A withdrawn one is never read.
+ * the place each is near, and its pins for the map. A withdrawn one is never read. Null is a list
+ * not read yet; one read without the opened recording closes it for good.
  */
 export function useOpenedRecording(
-  contributions: readonly Contribution[],
+  contributions: readonly Contribution[] | null,
   hotspots: readonly Hotspot[],
 ) {
-  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [{ openedId, closedId }, setOpening] = useState<Opening>({
+    openedId: null,
+    closedId: null,
+  });
   const [highlightedPiece, setHighlightedPiece] = useState<number | null>(null);
-  const opened = contributions.find((c) => c.id === openedId) ?? null;
+  const refused = useRefusedIds();
+  const opened = contributions?.find((c) => c.id === openedId) ?? null;
+  // Set as it renders, so no list read later brings it back opened.
+  if (openedId !== null && contributions && !opened)
+    setOpening({ openedId: null, closedId: openedId });
   const isWithdrawn = !!opened && opened.consentWithdrawnAt !== null;
   const read = useContributionDetailQuery(opened && !isWithdrawn ? opened.id : null);
-  // The list may be older than this read: either one saying no is a no.
-  const isAvailable = !isWithdrawn && read.data?.isAvailable !== false;
+  // The list may be older than this read, and this read than the last check: any no is a no.
+  const isAvailable =
+    !isWithdrawn && read.data?.isAvailable !== false && !(opened && refused.includes(opened.id));
   const detail = opened && isAvailable ? (read.data ?? null) : null;
 
   // Memoized: the map draws the pins again whenever they are not the same ones.
@@ -47,13 +62,18 @@ export function useOpenedRecording(
     return { stretches, way, pins: recordingPins(opened, way, stretches, pinName), placeOf };
   }, [opened, detail, hotspots]);
 
-  const open = useCallback((id: string | null) => {
-    setOpenedId(id);
+  const open = useCallback((id: string) => {
+    setOpening((was) => ({ ...was, openedId: id }));
     setHighlightedPiece(null);
   }, []);
+  // By its id: a change that ends late never closes a recording opened since.
+  const close = (id: string) =>
+    setOpening((was) => (was.openedId === id ? { openedId: null, closedId: id } : was));
   return {
     opened,
     open,
+    close,
+    closedId,
     detail,
     isAvailable,
     isReading: read.isPending,

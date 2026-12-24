@@ -21,6 +21,18 @@ const IS_IN: Record<ContributionTab, (c: Contribution) => boolean> = {
   all: () => true,
 };
 
+/**
+ * The recordings read, with no line or place on the map for those the database has since said are no
+ * longer available: the list still holding them may be older than that, or fail to be read again.
+ */
+export const withoutPlacesOf = (
+  contributions: readonly Contribution[],
+  refused: readonly string[],
+): readonly Contribution[] =>
+  refused.length === 0
+    ? contributions
+    : contributions.map((c) => (refused.includes(c.id) ? { ...c, line: null, box: null } : c));
+
 /** The rows of a view, in the list's order. */
 export const rowsOf = (
   contributions: readonly Contribution[],
