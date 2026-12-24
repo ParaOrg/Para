@@ -12,7 +12,7 @@ import { MapStyleRows } from './map-style-rows';
 import './map-style.css';
 
 interface MapStyleProps {
-  /** The designs offered, in order: three on the public map, five in the studio. */
+  /** The designs offered, in order: three on the public map, six in the studio. */
   basemaps: readonly Basemap[];
   /** The design the map shows now, ringed. */
   selectedId: string;
@@ -38,7 +38,7 @@ interface MapStyleProps {
 /**
  * The MapStyle card (Figma 4179:10790): "Map Style" and ✕ over a picture of
  * each design, its name under it, the one shown ringed in Brand/surface (the
- * frame draws no ring). Three a row, so the studio's five wrap onto a second.
+ * frame draws no ring). Three a row, so the studio's six fill two.
  * Under them, Location Labels and the page's own rows (MapStyleRows),
  * then the way to the map's credits.
  * A pick switches the map behind and moves the ring; the card stays until ✕,

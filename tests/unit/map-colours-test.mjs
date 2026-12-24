@@ -22,6 +22,7 @@ import {
   MONOCHROME_LEAN,
   MONOCHROME_PAINT,
 } from '../../src/design-system/foundation/monochrome-colours.ts';
+import { WARM_PAINT } from '../../src/design-system/foundation/warm-colours.ts';
 
 /** Every Map/… hex: map-colours.ts's, and the establishments' and the basemap's, each in a file of its own. */
 const MAP_COLOURS = { ...MAP_COLOURS_ALONE, ...ESTABLISHMENT_COLOURS, ...BASEMAP_COLOURS };
@@ -200,6 +201,44 @@ test('no colour is written in the map code outside map-colours.ts', () => {
 
 test("Monochrome's lean is parabrand/600, as tokens.css has it", () => {
   assert.equal(MONOCHROME_LEAN.brand, primitiveHex('parabrand-600'));
+});
+
+/** The primitive each of Warm's colours is, as the Figma table names it (its steps 1 to 15). */
+const WARM_PRIMITIVES = {
+  land: 'olive-100',
+  building: 'olive-200',
+  street: 'white',
+  'street-edge': 'olive-300',
+  road: 'amber-100',
+  'road-edge': 'amber-300',
+  water: 'sky-200',
+  park: 'lime-100',
+  'road-name': 'mauve-700',
+  'area-name': 'mauve-600',
+  'park-name': 'green-700',
+  halo: 'white',
+  'building-edge': 'olive-300',
+  'road-far': 'amber-200',
+  tunnel: 'amber-50',
+  'bridge-edge': 'olive-400',
+  'skyway-edge': 'olive-500',
+  path: 'olive-400',
+  rail: 'olive-400',
+  'rail-far': 'olive-500',
+  'city-name': 'mauve-800',
+  'house-number': 'mauve-500',
+  'water-name': 'sky-700',
+};
+
+test("each of Warm's colours is the primitive the design names", () => {
+  assert.deepEqual(
+    Object.keys(WARM_PAINT),
+    Object.keys(WARM_PRIMITIVES).map((name) => `Paint/warm-${name}`),
+  );
+  for (const [name, primitive] of Object.entries(WARM_PRIMITIVES)) {
+    const [hex, want] = [WARM_PAINT[`Paint/warm-${name}`], primitiveHex(primitive)];
+    assert.ok(near(hex, want), `${name} is ${hex}, but ${primitive} is ${want}`);
+  }
 });
 
 test('every MAP_PAINT and MONOCHROME_PAINT colour is one MapLibre reads: a hex, or rgb()', () => {

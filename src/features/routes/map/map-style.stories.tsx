@@ -46,16 +46,17 @@ export const ColourSelected: Story = { args: { selectedId: 'liberty' } };
 /** Fiord shown. */
 export const FiordSelected: Story = { args: { selectedId: 'fiord' } };
 
-// The studio's two, as the stories may not reach into features/studio:
+// The studio's own three, as the stories may not reach into features/studio:
 // pictureless, which is the tile a design without a picture shows.
 const STUDIO_LIKE: readonly Basemap[] = [
+  { ...BASEMAPS[0], id: 'warm', label: 'Warm' },
   ...BASEMAPS,
   { ...BASEMAPS[1], id: 'terrain', label: 'Terrain' },
   { ...BASEMAPS[0], id: 'satellite', label: 'Satellite' },
 ];
 
-/** The studio's five, three a row; here Terrain and Satellite without pictures. */
-export const FiveWrap: Story = { args: { basemaps: STUDIO_LIKE, selectedId: 'terrain' } };
+/** The studio's six, three a row; here its own three without pictures. */
+export const SixWrap: Story = { args: { basemaps: STUDIO_LIKE, selectedId: 'warm' } };
 
 /** No picture for any design: plain tiles, the names still read. */
 export const NoPictures: Story = { args: { thumbnails: {} } };
