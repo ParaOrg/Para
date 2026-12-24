@@ -230,7 +230,8 @@ async function playground() {
   }
   const client = createQueryClient();
   /** Whether a no about the ride is kept, for every list and map that would show it. */
-  seen.isRefusalKept = () => RIDE in (client.getQueryData(contributionKeys.unavailable()) ?? {});
+  seen.isRefusalKept = () =>
+    RIDE in (client.getQueryData(contributionKeys.unavailable())?.noes ?? {});
   const unmount = await mount(function Shell() {
     seen.draw = useDrawing(null);
     seen.source = useContributionStart({

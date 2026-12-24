@@ -18,7 +18,13 @@ import {
 } from './contributions-read';
 import { fetchListedFlags } from './listed-flags-read';
 import { fetchListedHintos } from './listed-hintos-read';
-import { hear, missingFrom, NONE_UNAVAILABLE, type Unavailable } from './unavailable-recordings';
+import {
+  hear,
+  missingFrom,
+  NOTHING_REMEMBERED,
+  type Remembered,
+  type Unavailable,
+} from './unavailable-recordings';
 import { isUploadAvailable } from './upload-available';
 
 /*
@@ -31,13 +37,14 @@ import { isUploadAvailable } from './upload-available';
 export const FAILS_OFFLINE = 'always';
 
 function useUnavailable(): Unavailable {
-  const { data } = useQuery<Unavailable>({
+  const { data } = useQuery({
     queryKey: contributionKeys.unavailable(),
     queryFn: skipToken,
+    select: ({ noes }: Remembered) => noes,
     enabled: false,
     gcTime: Infinity,
   });
-  return data ?? NONE_UNAVAILABLE;
+  return data ?? NOTHING_REMEMBERED.noes;
 }
 
 /** The list as it stands now, whenever it was read. */

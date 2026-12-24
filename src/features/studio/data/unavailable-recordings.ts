@@ -33,27 +33,40 @@ interface Kept {
 }
 export type Unavailable = Readonly<Record<string, Kept>>;
 
-export const NONE_UNAVAILABLE: Unavailable = {};
+/** What is remembered: each no, and the turn of the last yes that counted. */
+export interface Remembered {
+  noes: Unavailable;
+  yeses: Readonly<Record<string, number>>;
+}
+export const NOTHING_REMEMBERED: Remembered = { noes: {}, yeses: {} };
 
 /** Counts the reads begun and the answers heard, in the order they came. */
 let turn = 0;
 const nextTurn = () => (turn += 1);
 
 /**
- * What is kept, once `told` is heard. A yes counts only from a read begun after the last no: one
- * begun before it may have been answered before the contributor withdrew.
+ * What is remembered, once it is told. A yes counts only from a read begun after the last no: one
+ * begun before it may have been answered before the contributor withdrew. So too a recording left
+ * out of a list is gone only if that list was asked for after the last yes. A withdrawal or a
+ * refusal always counts.
  */
 export function remember(
-  kept: Unavailable,
+  { noes, yeses }: Remembered,
   { available = [], withdrawn = [], refused = [], missing = [] }: Told,
   { begun, heard }: { begun: number; heard: number },
-): Unavailable {
-  const next = new Map(Object.entries(kept));
-  for (const id of available) if ((next.get(id)?.turn ?? heard) < begun) next.delete(id);
-  for (const id of refused) next.set(id, { how: next.get(id)?.how ?? 'withdrawn', turn: heard });
-  for (const id of withdrawn) next.set(id, { how: 'withdrawn', turn: heard });
-  for (const id of missing) next.set(id, { how: 'gone', turn: heard });
-  return Object.fromEntries(next);
+): Remembered {
+  const no = new Map(Object.entries(noes));
+  const yes = new Map(Object.entries(yeses));
+  for (const id of available)
+    if ((no.get(id)?.turn ?? 0) < begun) {
+      no.delete(id);
+      yes.set(id, heard);
+    }
+  for (const id of refused) no.set(id, { how: no.get(id)?.how ?? 'withdrawn', turn: heard });
+  for (const id of withdrawn) no.set(id, { how: 'withdrawn', turn: heard });
+  for (const id of missing)
+    if ((yes.get(id) ?? 0) < begun) no.set(id, { how: 'gone', turn: heard });
+  return { noes: Object.fromEntries(no), yeses: Object.fromEntries(yes) };
 }
 
 /** Those of `known`, listed before `read` was asked for, that it would hold and does not. */
@@ -74,8 +87,8 @@ const keep = (client: QueryClient, told: Told, begun: number) => {
   const queryKey = contributionKeys.unavailable();
   // For as long as the page is open, whether or not anything on it is reading them.
   client.setQueryDefaults(queryKey, { gcTime: Infinity });
-  client.setQueryData<Unavailable>(queryKey, (kept = NONE_UNAVAILABLE) =>
-    remember(kept, told, { begun, heard: nextTurn() }),
+  client.setQueryData<Remembered>(queryKey, (remembered = NOTHING_REMEMBERED) =>
+    remember(remembered, told, { begun, heard: nextTurn() }),
   );
 };
 
@@ -86,8 +99,8 @@ const keep = (client: QueryClient, told: Told, begun: number) => {
 export function hear<T>(client: QueryClient, ask: (tell: Tell) => Promise<T>): Promise<T> {
   const begun = nextTurn();
   return ask((told) => {
-    const known =
-      client.getQueryData<Unavailable>(contributionKeys.unavailable()) ?? NONE_UNAVAILABLE;
+    const { noes: known } =
+      client.getQueryData<Remembered>(contributionKeys.unavailable()) ?? NOTHING_REMEMBERED;
     keep(client, told, begun);
     // The list says more of it, as when it was withdrawn, once it is read again.
     if (told.refused?.some((id) => !(id in known)))

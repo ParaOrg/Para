@@ -14,6 +14,7 @@ import {
   forgetRecording,
   hear,
   missingFrom,
+  NOTHING_REMEMBERED,
   remember,
 } from '../../src/features/studio/data/unavailable-recordings.ts';
 import { isUploadAvailable } from '../../src/features/studio/data/upload-available.ts';
@@ -31,7 +32,7 @@ const row = (id, over = {}) => ({
   ...over,
 });
 const list = (contributions, over = {}) => ({ contributions, since: 0, isCut: false, ...over });
-const keptBy = (client) => client.getQueryData(contributionKeys.unavailable()) ?? {};
+const keptBy = (client) => client.getQueryData(contributionKeys.unavailable())?.noes ?? {};
 const howKept = (client) =>
   Object.fromEntries(Object.entries(keptBy(client)).map(([id, { how }]) => [id, how]));
 
@@ -54,10 +55,10 @@ test('a withdrawn recording keeps its row with no place on the map; a gone one l
 });
 
 test('a yes takes a no back only from a read begun after it', () => {
-  const kept = { a: { how: 'withdrawn', turn: 5 } };
+  const kept = { noes: { a: { how: 'withdrawn', turn: 5 } }, yeses: {} };
   const yes = { available: ['a'] };
   assert.deepEqual(remember(kept, yes, { begun: 4, heard: 6 }), kept);
-  assert.deepEqual(remember(kept, yes, { begun: 6, heard: 7 }), {});
+  assert.deepEqual(remember(kept, yes, { begun: 6, heard: 7 }).noes, {});
   // Said again meanwhile, it is the later no that counts.
   const again = remember(kept, { refused: ['a'] }, { begun: 6, heard: 8 });
   assert.deepEqual(remember(again, yes, { begun: 7, heard: 9 }), again);
@@ -65,9 +66,24 @@ test('a yes takes a no back only from a read begun after it', () => {
 
 test('a refusal, which does not say deleted from withdrawn, brings no gone recording back', () => {
   const at = { begun: 2, heard: 3 };
-  const gone = { a: { how: 'gone', turn: 1 } };
-  assert.equal(remember(gone, { refused: ['a'] }, at).a.how, 'gone');
-  assert.equal(remember(gone, { withdrawn: ['a'] }, at).a.how, 'withdrawn');
+  const gone = { noes: { a: { how: 'gone', turn: 1 } }, yeses: {} };
+  assert.equal(remember(gone, { refused: ['a'] }, at).noes.a.how, 'gone');
+  assert.equal(remember(gone, { withdrawn: ['a'] }, at).noes.a.how, 'withdrawn');
+});
+
+test('a list begun before the last yes drops nothing it left out, but its other noes count', () => {
+  const told = (said, at) =>
+    remember(remember(NOTHING_REMEMBERED, { available: ['a'] }, { begun: 2, heard: 3 }), said, at)
+      .noes.a?.how;
+  const old = { begun: 1, heard: 4 };
+  assert.equal(told({ missing: ['a'] }, old), undefined);
+  assert.equal(told({ withdrawn: ['a'] }, old), 'withdrawn');
+  assert.equal(told({ refused: ['a'] }, old), 'withdrawn');
+  assert.equal(told({ missing: ['a'] }, { begun: 4, heard: 5 }), 'gone');
+  // A yes that did not count, as a withdrawal was heard since, is no yes.
+  const withdrawn = { noes: { a: { how: 'withdrawn', turn: 5 } }, yeses: {} };
+  const late = remember(withdrawn, { available: ['a'] }, { begun: 4, heard: 7 });
+  assert.equal(remember(late, { missing: ['a'] }, { begun: 6, heard: 8 }).noes.a.how, 'gone');
 });
 
 test('a list misses only what it would have held', () => {
